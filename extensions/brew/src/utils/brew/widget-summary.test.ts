@@ -44,6 +44,27 @@ describe("summarizeBrew", () => {
     expect(summarizeBrew(outdated, [], 0).services).toBeUndefined();
   });
 
+  it("keeps the earlier services count, with its date, only when the list could not be read", () => {
+    const previous = summarizeBrew(outdated, [service("redis", "started")], 10);
+    expect(summarizeBrew(outdated, undefined, 20, previous)).toMatchObject({
+      services: { running: 1, total: 1 },
+      servicesCheckedAt: 10,
+      checkedAt: 20,
+    });
+    const empty = summarizeBrew(outdated, [], 20, previous);
+    expect(empty.services).toBeUndefined();
+    expect(empty.servicesCheckedAt).toBeUndefined();
+  });
+
+  it("keeps the date the services count was read when the list fails again", () => {
+    const first = summarizeBrew(outdated, [service("redis", "started")], 10);
+    const second = summarizeBrew(outdated, undefined, 20, first);
+    expect(summarizeBrew(outdated, undefined, 30, second)).toMatchObject({
+      services: { running: 1, total: 1 },
+      servicesCheckedAt: 10,
+    });
+  });
+
   it("reads zero for an up-to-date Homebrew", () => {
     expect(summarizeBrew({ formulae: [], casks: [] }, undefined, 0)).toMatchObject({ formulae: 0, casks: 0 });
   });
@@ -68,7 +89,12 @@ describe("packagesTooltip", () => {
 
 describe("parseSavedSummary", () => {
   it("reads back what the widget saves", () => {
-    const saved = { greedy: true, brewPath: "", summary: summarizeBrew({ formulae: [], casks: [] }, undefined, 7) };
+    const saved = {
+      greedy: true,
+      brewPath: "",
+      reusable: true,
+      summary: summarizeBrew({ formulae: [], casks: [] }, undefined, 7),
+    };
     expect(parseSavedSummary(JSON.stringify(saved))).toEqual(saved);
   });
 
@@ -77,7 +103,11 @@ describe("parseSavedSummary", () => {
     expect(parseSavedSummary("{")).toBeUndefined();
     expect(parseSavedSummary('{"summary":{}}')).toBeUndefined();
     // Saved before the Homebrew installation was recorded.
-    const withoutPath = { greedy: false, summary: summarizeBrew({ formulae: [], casks: [] }, undefined, 7) };
+    const withoutPath = {
+      greedy: false,
+      reusable: true,
+      summary: summarizeBrew({ formulae: [], casks: [] }, undefined, 7),
+    };
     expect(parseSavedSummary(JSON.stringify(withoutPath))).toBeUndefined();
   });
 
@@ -85,6 +115,7 @@ describe("parseSavedSummary", () => {
     const good = {
       greedy: false,
       brewPath: "",
+      reusable: true,
       summary: summarizeBrew({ formulae: [], casks: [] }, [service("a", "started")], 7),
     };
     const bad = (summary: object) => JSON.stringify({ ...good, summary: { ...good.summary, ...summary } });
@@ -100,9 +131,10 @@ describe("isSummaryFresh", () => {
   const saved = {
     greedy: false,
     brewPath: "",
+    reusable: true,
     summary: summarizeBrew({ formulae: [], casks: [] }, undefined, 1_000_000),
   };
-  const context = { now: 1_000_000 + 60_000, greedy: false, brewPath: "", snapshotDirty: false };
+  const context = { now: 1_000_000 + 60_000, greedy: false, brewPath: "" };
 
   it("reuses a read from the last few minutes", () => {
     expect(isSummaryFresh(saved, context)).toBe(true);
@@ -113,19 +145,23 @@ describe("isSummaryFresh", () => {
     expect(isSummaryFresh(saved, { ...context, now: 999_000 })).toBe(false);
   });
 
-  it("reads again after an upgrade run, or when the greedy setting or Homebrew installation changed", () => {
-    expect(isSummaryFresh(saved, { ...context, snapshotDirty: true })).toBe(false);
+  it("reads again when the greedy setting or Homebrew installation changed", () => {
     expect(isSummaryFresh(saved, { ...context, greedy: true })).toBe(false);
     expect(isSummaryFresh(saved, { ...context, brewPath: "/opt/custom/bin/brew" })).toBe(false);
+  });
+
+  it("reads again after a read that missed the services list", () => {
+    expect(isSummaryFresh({ ...saved, reusable: false }, context)).toBe(false);
   });
 
   it("reads when nothing is saved", () => {
     expect(isSummaryFresh(undefined, context)).toBe(false);
   });
 
-  it("reads again when an upgrade run finished after the saved read", () => {
-    expect(isSummaryFresh(saved, { ...context, outdatedChangedAt: 1_000_001 })).toBe(false);
-    expect(isSummaryFresh(saved, { ...context, outdatedChangedAt: 999_999 })).toBe(true);
+  it("reads again when Homebrew changed since the saved read started", () => {
+    expect(isSummaryFresh(saved, { ...context, homebrewChangedAt: 1_000_001 })).toBe(false);
+    expect(isSummaryFresh(saved, { ...context, homebrewChangedAt: 1_000_000 })).toBe(false);
+    expect(isSummaryFresh(saved, { ...context, homebrewChangedAt: 999_999 })).toBe(true);
   });
 });
 

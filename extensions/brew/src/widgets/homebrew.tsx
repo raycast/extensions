@@ -1,22 +1,11 @@
 import { Action, ActionPanel, Icon, Widget } from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
 import { preferences } from "../utils/preferences";
-import { isOutdatedSnapshotDirty, outdatedChangedAt } from "../utils/outdated-dirty";
-import { brewFetchOutdated } from "../utils/brew/fetch";
-import { brewFetchServices } from "../utils/brew/services";
-import {
-  isSummaryFresh,
-  packagesTooltip,
-  pinnedTooltip,
-  readFailure,
-  summarizeBrew,
-  WIDGET_BREW_ENV,
-  type BrewWidgetSummary,
-} from "../utils/brew/widget-summary";
+import { homebrewChangedAt } from "../utils/brew/widget-invalidation";
+import { readBrewSummary } from "../utils/brew/widget-read";
+import { isSummaryFresh, packagesTooltip, pinnedTooltip, type BrewWidgetSummary } from "../utils/brew/widget-summary";
 import { loadSavedSummary, openCommandFromWidget, saveSummary } from "../utils/brew/widget-cache";
 
-// A widget run stops after 30 seconds; both reads take a few seconds.
-const READ_TIMEOUT_MS = 20_000;
 // Set by Refresh, so a press always reads Homebrew again.
 let skipFreshnessCheck = false;
 
@@ -30,36 +19,24 @@ async function readSummary(): Promise<BrewWidgetSummary> {
   // minutes of the last read, show that read instead of starting brew again.
   const saved = loadSavedSummary();
   const now = Date.now();
-  const context = {
-    now,
-    greedy,
-    brewPath,
-    snapshotDirty: isOutdatedSnapshotDirty(),
-    outdatedChangedAt: outdatedChangedAt(),
-  };
-  if (!force && isSummaryFresh(saved, context)) {
+  if (!force && isSummaryFresh(saved, { now, greedy, brewPath, homebrewChangedAt: homebrewChangedAt() })) {
     return saved.summary;
   }
 
-  const signal = AbortSignal.timeout(READ_TIMEOUT_MS);
-  try {
-    const [outdated, services] = await Promise.all([
-      brewFetchOutdated(greedy, signal, true, WIDGET_BREW_ENV),
-      // The upgrade counts still help when only the services list fails.
-      brewFetchServices(signal, WIDGET_BREW_ENV).catch(() => undefined),
-    ]);
-    // Dated from the start of the read: an upgrade that finishes while the
-    // reads run is then later than the summary, and the next card reads again.
-    const summary = summarizeBrew(outdated, services, now);
-    saveSummary({ greedy, brewPath, summary });
-    return summary;
-  } catch (error) {
-    throw readFailure(error, signal);
-  }
+  // If this read fails, the card marks the older counts as out of date; the
+  // next card must not show them as fresh again.
+  if (force && saved) saveSummary({ ...saved, reusable: false });
+
+  const previous = saved && saved.brewPath === brewPath ? saved.summary : undefined;
+  const { summary, complete } = await readBrewSummary({ greedy, startedAt: now, previous });
+  // Saved even without the services list, so an older read can't come back;
+  // the next card then reads again.
+  saveSummary({ greedy, brewPath, reusable: complete, summary });
+  return summary;
 }
 
-function lastCheckedTooltip(summary: BrewWidgetSummary, extra?: string): string {
-  const checked = new Date(summary.checkedAt);
+function lastCheckedTooltip(checkedAt: number, extra?: string): string {
+  const checked = new Date(checkedAt);
   // A time alone would read as today for a value kept from an earlier day.
   const sameDay = checked.toDateString() === new Date().toDateString();
   const when = checked.toLocaleString(
@@ -74,7 +51,7 @@ export default function HomebrewWidget() {
   const { data, isLoading, error, revalidate } = useCachedPromise(readSummary, [], { onError: () => {} });
   const isStale = Boolean(error);
   const tooltip = (summary: BrewWidgetSummary, extra?: string) =>
-    isStale ? lastCheckedTooltip(summary, extra) : extra;
+    isStale ? lastCheckedTooltip(summary.checkedAt, extra) : extra;
 
   const showUpgrades = (
     <Action title="Show Upgrades" icon={Icon.ArrowUpCircle} onAction={() => openCommandFromWidget("outdated")} />
@@ -111,7 +88,11 @@ export default function HomebrewWidget() {
         </ActionPanel>
       }
     >
-      <Widget.EmptyState title="Couldn't Read Homebrew" subtitle="Open Show Upgrades for details" />
+      {error && !isLoading ? (
+        <Widget.EmptyState title="Couldn't Read Homebrew" subtitle="Open Show Upgrades for details" />
+      ) : (
+        <Widget.EmptyState title="Reading Homebrew…" />
+      )}
       {/* Narrow cards show only the first item, so the total leads. */}
       {data && (
         <Widget.Stats.Item
@@ -148,8 +129,8 @@ export default function HomebrewWidget() {
           id="services"
           title="Services Running"
           value={`${data.services.running} of ${data.services.total}`}
-          isStale={isStale}
-          tooltip={tooltip(data)}
+          isStale={isStale || data.servicesCheckedAt !== undefined}
+          tooltip={data.servicesCheckedAt !== undefined ? lastCheckedTooltip(data.servicesCheckedAt) : tooltip(data)}
           actions={
             <ActionPanel>
               {manageServices}

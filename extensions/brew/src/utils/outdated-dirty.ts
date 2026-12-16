@@ -15,21 +15,10 @@ import { Cache } from "@raycast/api";
 
 const cache = new Cache();
 const DIRTY_KEY = "outdated-snapshot-dirty";
-// When an upgrade run last changed what is outdated. Unlike the dirty flag, no
-// command clears it, so the Homebrew widget can tell that its saved counts
-// predate the run even after Show Upgrades has fetched fresh data.
-const CHANGED_AT_KEY = "outdated-changed-at";
 
 /** An upgrade run changed what is outdated — the cached snapshot is stale. */
 export function markOutdatedSnapshotDirty(): void {
   cache.set(DIRTY_KEY, "1");
-  cache.set(CHANGED_AT_KEY, String(Date.now()));
-}
-
-/** When an upgrade run last changed what is outdated, if one has. */
-export function outdatedChangedAt(): number | undefined {
-  const value = Number(cache.get(CHANGED_AT_KEY));
-  return Number.isFinite(value) && value > 0 ? value : undefined;
 }
 
 /** A fresh `brew outdated` landed — the cached snapshot is trustworthy again. */

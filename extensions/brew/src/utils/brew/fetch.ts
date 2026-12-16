@@ -38,6 +38,7 @@ import { isCask, normalizeOutdatedResults } from "./helpers";
 import { execBrew, execBrewJson } from "./commands";
 import { parseBrewVulns, VulnResults } from "./vulns";
 import { invalidateBrewMajorVersion } from "./brew-version";
+import { changingHomebrew } from "./widget-invalidation";
 import { compactCaskArtifacts } from "./link";
 import { ADOPT_INDEX_FILE, adoptIndexEntry, caskAppdir, caskOptsAppdir, type AdoptIndex } from "./adopt";
 import { AdoptIndexUnavailableError, isAbortError } from "../errors";
@@ -393,7 +394,7 @@ export async function brewFetchVulns(cancel?: AbortSignal): Promise<VulnResults>
  */
 export async function brewUpdate(cancel?: AbortSignal): Promise<void> {
   brewLogger.log("Running brew update");
-  await execBrew(`update`, { signal: cancel });
+  await changingHomebrew(() => execBrew(`update`, { signal: cancel }));
   // `brew update` can upgrade Homebrew itself, so the memoised major version is
   // now a guess. Dropping it here covers every caller (background refresh,
   // Check for Updates, the outdated fetch); the next mount re-reads.

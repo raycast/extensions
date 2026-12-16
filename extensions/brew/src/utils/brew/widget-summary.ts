@@ -24,8 +24,10 @@ export interface BrewWidgetSummary {
   /** Every outdated cask Show Upgrades lists, pinned ones included. */
   casks: number;
   pinnedCasks: number;
-  /** Absent when the services list could not be read, or no service is installed. */
+  /** Absent when no service is installed, or the list could not be read and no earlier count is known. */
   services?: { running: number; total: number };
+  /** Set when the services list could not be read: when the count kept in `services` was read. */
+  servicesCheckedAt?: number;
   /** When the read started, in milliseconds since the epoch. */
   checkedAt: number;
 }
@@ -35,23 +37,33 @@ export interface SavedBrewWidgetSummary {
   greedy: boolean;
   /** The Custom Brew Path preference, empty for the default installation. */
   brewPath: string;
+  /** False when the next card must read again: part of the read failed, or a command was opened from the card. */
+  reusable: boolean;
   summary: BrewWidgetSummary;
 }
 
+/**
+ * @param services - `undefined` when the list could not be read; the count from
+ * `previous` is then kept, with the time it was read.
+ */
 export function summarizeBrew(
   outdated: OutdatedResults,
   services: Service[] | undefined,
   checkedAt: number,
+  previous?: BrewWidgetSummary,
 ): BrewWidgetSummary {
+  const keepPrevious = !services && previous?.services !== undefined;
   return {
     formulae: outdated.formulae.length,
     pinnedFormulae: outdated.formulae.filter((formula) => formula.pinned).length,
     casks: outdated.casks.length,
     pinnedCasks: outdated.casks.filter((cask) => cask.pinned).length,
-    services:
-      services && services.length > 0
+    services: keepPrevious
+      ? previous.services
+      : services && services.length > 0
         ? { running: services.filter(brewServiceIsRunning).length, total: services.length }
         : undefined,
+    ...(keepPrevious && { servicesCheckedAt: previous.servicesCheckedAt ?? previous.checkedAt }),
     checkedAt,
   };
 }
@@ -89,7 +101,8 @@ export function parseSavedSummary(raw: string | undefined): SavedBrewWidgetSumma
     ];
     const services = summary?.services;
     const servicesValid = services === undefined || (isCount(services?.running) && isCount(services?.total));
-    const settingsValid = typeof saved?.greedy === "boolean" && typeof saved?.brewPath === "string";
+    const settingsValid =
+      typeof saved?.greedy === "boolean" && typeof saved?.brewPath === "string" && typeof saved?.reusable === "boolean";
     return settingsValid && counts.every(isCount) && servicesValid ? saved : undefined;
   } catch {
     return undefined;
@@ -97,19 +110,18 @@ export function parseSavedSummary(raw: string | undefined): SavedBrewWidgetSumma
 }
 
 /**
- * Whether the saved summary can be shown again without starting brew: read
- * less than five minutes ago, with the same greedy setting and Homebrew
- * installation, and no upgrade run since then. `outdatedChangedAt` is when an upgrade run last finished changing
- * what is outdated; it stays set after Show Upgrades fetches fresh data and
- * clears the dirty flag, so a run is noticed either way.
+ * Whether the saved summary can be shown again without starting brew: read in
+ * full less than five minutes ago, with the same greedy setting and Homebrew
+ * installation, and nothing changed by this extension since the read started.
+ * A command that runs in a terminal is not noticed.
  */
 export function isSummaryFresh(
   saved: SavedBrewWidgetSummary | undefined,
-  context: { now: number; greedy: boolean; brewPath: string; snapshotDirty: boolean; outdatedChangedAt?: number },
+  context: { now: number; greedy: boolean; brewPath: string; homebrewChangedAt?: number },
 ): saved is SavedBrewWidgetSummary {
-  if (!saved || context.snapshotDirty) return false;
+  if (!saved?.reusable) return false;
   if (saved.greedy !== context.greedy || saved.brewPath !== context.brewPath) return false;
-  if (context.outdatedChangedAt !== undefined && context.outdatedChangedAt > saved.summary.checkedAt) return false;
+  if (context.homebrewChangedAt !== undefined && context.homebrewChangedAt >= saved.summary.checkedAt) return false;
   const age = context.now - saved.summary.checkedAt;
   return age >= 0 && age < WIDGET_FRESH_FOR_MS;
 }

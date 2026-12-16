@@ -1,14 +1,15 @@
 /**
- * The widget's saved summary and the upgrade-run timestamp, against an
- * in-memory `Cache` and a recorded `launchCommand`.
+ * The widget's saved summary, against an in-memory `Cache` and a recorded
+ * `launchCommand`.
  */
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const raycast = vi.hoisted(() => ({
   stores: new Map<string, Map<string, string>>(),
-  launches: [] as { name: string; savedAtLaunch: unknown }[],
-  loadSaved: undefined as undefined | (() => unknown),
+  launches: [] as string[],
+  launchError: undefined as Error | undefined,
+  failureToasts: [] as { error: unknown; title?: string }[],
 }));
 
 vi.mock("@raycast/api", async (importOriginal) => {
@@ -38,18 +39,25 @@ vi.mock("@raycast/api", async (importOriginal) => {
     Cache,
     LaunchType: { UserInitiated: "userInitiated" },
     launchCommand: async ({ name }: { name: string }) => {
-      raycast.launches.push({ name, savedAtLaunch: raycast.loadSaved?.() });
+      raycast.launches.push(name);
+      if (raycast.launchError) throw raycast.launchError;
     },
   };
 });
 
+vi.mock("@raycast/utils", () => ({
+  showFailureToast: async (error: unknown, options?: { title?: string }) => {
+    raycast.failureToasts.push({ error, title: options?.title });
+  },
+}));
+
 const { loadSavedSummary, openCommandFromWidget, saveSummary } = await import("./widget-cache");
-const { clearOutdatedSnapshotDirty, markOutdatedSnapshotDirty, outdatedChangedAt } = await import("../outdated-dirty");
-const { isSummaryFresh, summarizeBrew } = await import("./widget-summary");
+const { summarizeBrew } = await import("./widget-summary");
 
 const saved = (checkedAt: number) => ({
   greedy: false,
   brewPath: "",
+  reusable: true,
   summary: summarizeBrew({ formulae: [], casks: [] }, undefined, checkedAt),
 });
 
@@ -57,49 +65,27 @@ describe("openCommandFromWidget", () => {
   beforeEach(() => {
     raycast.stores.clear();
     raycast.launches = [];
-    raycast.loadSaved = loadSavedSummary;
+    raycast.launchError = undefined;
+    raycast.failureToasts = [];
   });
 
-  it.each(["outdated", "manage-services"] as const)("drops the saved summary before it opens %s", async (name) => {
+  it.each(["outdated", "manage-services"] as const)(
+    "keeps the counts but has the next card read again when it opens %s",
+    async (name) => {
+      saveSummary(saved(1));
+      expect(loadSavedSummary()).toEqual(saved(1));
+      await openCommandFromWidget(name);
+      expect(raycast.launches).toEqual([name]);
+      expect(loadSavedSummary()).toEqual({ ...saved(1), reusable: false });
+      expect(raycast.failureToasts).toEqual([]);
+    },
+  );
+
+  it("keeps the saved summary and shows a toast when the command does not open", async () => {
+    raycast.launchError = new Error("Command is disabled");
     saveSummary(saved(1));
+    await openCommandFromWidget("outdated");
     expect(loadSavedSummary()).toEqual(saved(1));
-    await openCommandFromWidget(name);
-    expect(raycast.launches).toEqual([{ name, savedAtLaunch: undefined }]);
-    expect(loadSavedSummary()).toBeUndefined();
-  });
-});
-
-describe("outdatedChangedAt", () => {
-  beforeEach(() => {
-    raycast.stores.clear();
-    vi.useRealTimers();
-  });
-
-  it("is unset until an upgrade run marks the snapshot", () => {
-    expect(outdatedChangedAt()).toBeUndefined();
-  });
-
-  it("records the run and survives the dirty flag being cleared", () => {
-    vi.useFakeTimers({ now: 5_000 });
-    markOutdatedSnapshotDirty();
-    clearOutdatedSnapshotDirty();
-    vi.useRealTimers();
-    expect(outdatedChangedAt()).toBe(5_000);
-  });
-
-  it("makes the widget read again after a run Show Upgrades already refreshed for", () => {
-    vi.useFakeTimers({ now: 5_000 });
-    markOutdatedSnapshotDirty();
-    clearOutdatedSnapshotDirty(); // Show Upgrades fetched fresh data
-    vi.useRealTimers();
-    const context = {
-      now: 6_000,
-      greedy: false,
-      brewPath: "",
-      snapshotDirty: false,
-      outdatedChangedAt: outdatedChangedAt(),
-    };
-    expect(isSummaryFresh(saved(4_000), context)).toBe(false);
-    expect(isSummaryFresh(saved(5_500), context)).toBe(true);
+    expect(raycast.failureToasts).toEqual([{ error: raycast.launchError, title: "Couldn't open Show Upgrades" }]);
   });
 });

@@ -8,6 +8,7 @@
 import { ParseError } from "../errors";
 import { actionsLogger, fetchLogger } from "../logger";
 import { execBrew } from "./commands";
+import { changingHomebrew } from "./widget-invalidation";
 
 /**
  * A brew service status as reported by `brew services list`.
@@ -126,7 +127,7 @@ const SERVICE_ACTION_RUNNERS: Record<ServiceAction, (name: string, cancel?: Abor
  * `mutate`) rather than paying for a second `brew services list` here.
  */
 export async function runServiceCommand(action: ServiceAction, name: string): Promise<void> {
-  await SERVICE_ACTION_RUNNERS[action](name);
+  await changingHomebrew(() => SERVICE_ACTION_RUNNERS[action](name));
 }
 
 /**
