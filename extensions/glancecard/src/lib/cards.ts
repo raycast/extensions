@@ -3,25 +3,33 @@
 import { environment } from "@raycast/api";
 import {
   REPO_SECTIONS,
+  clock,
   fetchProfile,
   fetchRepo,
+  fetchYear,
   loadImages,
   profileModel,
   renderProfile,
   renderRepo,
+  renderYear,
   repoModel,
+  reviewYear,
   starStore,
   theme,
+  yearModel,
   type CardData,
   type ProfileModel,
   type RepoModel,
+  type YearModel,
 } from "glancecard";
 import { createHash, randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { gh, sameLogin, timeZone, viewerLogin } from "./github";
 
-export type Target = { kind: "profile"; login: string } | { kind: "repo"; full: string };
+/** A profile, a repository, or a login's year in review. */
+export type Target =
+  { kind: "profile"; login: string } | { kind: "year"; login: string } | { kind: "repo"; full: string };
 
 export interface CardOptions {
   calendar: string;
@@ -43,6 +51,7 @@ export interface Card {
 
 /** A card's data is read again after this long; until then it is shown as kept. */
 export const STALE_MS = 30 * 60 * 1000;
+const DAY = 24 * 3600 * 1000;
 
 const dir = (...parts: string[]) => {
   const d = path.join(environment.supportPath, ...parts);
@@ -50,8 +59,9 @@ const dir = (...parts: string[]) => {
   return d;
 };
 
-export const targetName = (t: Target) => (t.kind === "profile" ? t.login : t.full);
-export const targetTitle = (t: Target) => (t.kind === "profile" ? `@${t.login}` : t.full);
+export const targetName = (t: Target) => (t.kind === "repo" ? t.full : t.login);
+export const targetTitle = (t: Target) =>
+  t.kind === "repo" ? t.full : t.kind === "year" ? `@${t.login}'s year` : `@${t.login}`;
 export const targetUrl = (t: Target) => `https://github.com/${targetName(t)}`;
 const targetKey = (t: Target) => `${t.kind}-${targetName(t).toLowerCase().replace("/", "--")}`;
 const dataFile = (t: Target) => path.join(dir("data"), `${targetKey(t)}.json`);
@@ -72,7 +82,22 @@ export function keptCard(target: Target): Card | null {
   }
 }
 
-export const isStale = (card: Card) => Date.now() - new Date(card.data.fetchedAt).getTime() > STALE_MS;
+/** The year a review shows today, glancecard's rule: the running one from 1 December, the last one before. */
+export const yearToReview = (now = new Date()) => reviewYear(clock(timeZone()).day(now));
+
+/** That rule in words, for whoever chooses the card. */
+export const REVIEWED_YEAR = "the running year from 1 December, the year just ended before";
+
+/**
+ * Older than half an hour (a day for the review of a year already over when it was read, which no
+ * longer changes), or a review of a year that is no longer the one to show (1 December came).
+ */
+export function isStale(card: Card): boolean {
+  const { fetchedAt, year } = card.data;
+  if (card.target.kind === "year" && year !== yearToReview()) return true;
+  const over = card.target.kind === "year" && Number(year) < Number(fetchedAt.slice(0, 4));
+  return Date.now() - new Date(fetchedAt).getTime() > (over ? DAY : STALE_MS);
+}
 
 const reading = new Map<string, Promise<Card>>();
 let queue: Promise<unknown> = Promise.resolve();
@@ -146,8 +171,8 @@ function plainError(error: unknown, target: Target): string {
   if (/\/contributors\b.*HTTP 403/.test(message)) {
     return `GitHub does not list the contributors of a repository as large as ${targetName(target)}, so glancecard cannot draw its card`;
   }
-  if (/Could not resolve to a User/.test(message)) {
-    return `${targetName(target)} is not a user: glancecard draws the profiles of users, and the repositories of organizations`;
+  if (/Could not resolve to a User|No GitHub user/.test(message)) {
+    return `${targetName(target)} is not a user: glancecard draws the profiles and the years of users, and the repositories of organizations`;
   }
   return message;
 }
@@ -159,16 +184,19 @@ async function readTarget(
   stars: ReturnType<typeof starStore>,
 ): Promise<Card> {
   const client = gh();
-  if (target.kind === "profile") {
-    const data = await fetchProfile(client, target.login, { now, stars });
-    const model = profileModel(data, { now, timeZone: timeZone() });
-    const images = await loadImages(client, [model.user.avatarUrl], 160);
+  if (target.kind !== "repo") {
+    const year = target.kind === "year";
+    const data = year
+      ? await fetchYear(client, target.login, { year: yearToReview(now), now, stars })
+      : await fetchProfile(client, target.login, { now, stars });
+    const { user } = (year ? yearModel : profileModel)(data, { now, timeZone: timeZone() });
+    const images = await loadImages(client, [user.avatarUrl], 160);
     // GitHub's own spelling of the login, whatever was typed.
     return {
-      target: { kind: "profile", login: model.user.login },
+      target: { kind: target.kind, login: user.login },
       data,
       images,
-      mine: sameLogin(model.user.login, viewer),
+      mine: sameLogin(user.login, viewer),
       viewer,
     };
   }
@@ -184,8 +212,6 @@ async function readTarget(
   );
   return { target: { kind: "repo", full: model.repo.nameWithOwner }, data, images, mine: permission, viewer };
 }
-
-const DAY = 24 * 3600 * 1000;
 
 /**
  * What no view will show again: the drawings of cards not read for a week, the copies made for
@@ -224,6 +250,10 @@ export function repoOf(card: Card): RepoModel {
   return repoModel(card.data, { timeZone: timeZone() });
 }
 
+export function reviewOf(card: Card): YearModel {
+  return yearModel(card.data, { timeZone: timeZone() });
+}
+
 /** The sections a repository's thumbnail shows: enough to tell a look, short enough to read in a Grid. */
 const THUMB_SECTIONS = ["hero", "tiles"];
 
@@ -233,6 +263,9 @@ export function renderCard(card: Card, look: string, options: CardOptions, thumb
   const common = { theme: t, images: card.images, calendar: options.calendar, starsChart: options.starsChart };
   // `stars: true` as the Action passes it whenever it reads the histories; a missing history draws no panel.
   if (card.target.kind === "profile") return renderProfile(profileOf(card), { ...common, stars: true });
+  // No stars chart on the year: its stars are a tile.
+  if (card.target.kind === "year")
+    return renderYear(reviewOf(card), { theme: t, images: card.images, calendar: options.calendar });
   const sections = thumb ? THUMB_SECTIONS : options.sections.length ? options.sections : REPO_SECTIONS;
   return renderRepo(repoOf(card), { ...common, sections });
 }
@@ -242,8 +275,10 @@ export function renderCard(card: Card, look: string, options: CardOptions, thumb
  * instant, the look, the options), so a drawing is made once and a new read draws anew.
  */
 export function cardFile(card: Card, look: string, options: CardOptions, thumb = false): string {
+  // A year is drawn with its calendar alone: the other options name no other drawing of it.
+  const drawn = card.target.kind === "year" ? options.calendar : options;
   const hash = createHash("sha1")
-    .update(JSON.stringify([card.data.fetchedAt, look, options, thumb]))
+    .update(JSON.stringify([card.data.fetchedAt, look, drawn, thumb]))
     .digest("hex")
     .slice(0, 12);
   const file = path.join(dir("cards", targetKey(card.target)), `${look}${thumb ? "-thumb" : ""}-${hash}.svg`);
@@ -253,7 +288,13 @@ export function cardFile(card: Card, look: string, options: CardOptions, thumb =
 
 /** The name a card is saved and copied under: what the Action would call it, with its look. */
 export function exportName(card: Card, look: string): string {
-  const base = card.target.kind === "profile" ? `profile-${card.target.login}` : card.target.full.split("/")[1];
+  const t = card.target;
+  const base =
+    t.kind === "repo"
+      ? t.full.split("/")[1]
+      : t.kind === "year"
+        ? `year-${card.data.year}-${t.login}`
+        : `profile-${t.login}`;
   return `${base}-${look}.svg`;
 }
 

@@ -139,6 +139,6 @@
     "eslint": "9.39.4",
     "prettier": "3.9.6",
     "typescript": "5.9.3",
-    "vitest": "4.1.10"
+    "vitest": "4.1.12"
   }
 }

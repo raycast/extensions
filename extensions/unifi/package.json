@@ -267,7 +267,7 @@
     "prettier": "3.9.6",
     "react": "19.0.0",
     "typescript": "6.0.3",
-    "vitest": "5.0.0"
+    "vitest": "5.0.3"
   },
   "scripts": {
     "build": "ray build -e dist -o ./dist",
