@@ -2,6 +2,8 @@
 
 It's like a step counter, but for your time. [MyDay](https://trymyday.com) tracks where each minute of your day went, without you tracking time by hand. It sorts your time into Work and Play, and your work into projects, with little setup. These widgets show it above Raycast's search.
 
+**Pricing:** MyDay is free during the beta. After the beta, the signed app costs $12 a month. Building it from source stays free.
+
 - **Today**: time so far for Work, Play, Move, People, Unsorted and Sleep, as rings, always in that order. Pick which ones show in the widget's preferences.
 - **Today and Projects**: Work and Play first, then each project. One card for people short on widget slots.
 - **Projects**: time per project today, as rings, longest first.
@@ -12,7 +14,7 @@ A wide card shows up to four rings at once and a narrow one fewer. Page through 
 
 ## Setup
 
-You need the MyDay app on your Mac. It's free at [trymyday.com](https://trymyday.com). The widgets find it by themselves. If you keep it outside Applications, pick it in the extension's preferences.
+You need the MyDay app on your Mac, from [trymyday.com](https://trymyday.com). The widgets find it by themselves. If you keep it outside Applications, pick it in the extension's preferences.
 
 ## Privacy
 

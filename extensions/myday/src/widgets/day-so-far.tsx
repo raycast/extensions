@@ -1,17 +1,17 @@
 import { Color, getPreferenceValues, Icon, Widget } from "@raycast/api";
 import { CardActions } from "../actions";
 import { useMyDay } from "../hooks";
-import { ask, Category, categoryMap, Day, dayArgs, emptyState, hm, MyDayError } from "../myday";
+import { ask, Category, categoryMap, Day, emptyState, hm, MyDayError } from "../myday";
 
 async function load() {
-  const [day, cats] = await ask([{ name: "get_day", arguments: dayArgs() }, { name: "get_categories" }]);
+  const [day, cats] = await ask([{ name: "get_day", arguments: {} }, { name: "get_categories" }]);
   return { day: day as Day, cats: cats as Category[] };
 }
 
 const clock = (ms: number) => new Date(ms).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
 
 export default function DaySoFar() {
-  const { showNames } = getPreferenceValues<{ showNames?: boolean }>();
+  const { showNames } = getPreferenceValues<Preferences.Widgets.DaySoFar>();
   const { data, isLoading, error, revalidate } = useMyDay(load);
   const cat = categoryMap(data?.cats);
   // newest first; time away and blips under a minute stay out

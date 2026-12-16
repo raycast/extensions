@@ -1,23 +1,10 @@
 import { getPreferenceValues, Widget } from "@raycast/api";
 import { CardActions } from "../actions";
 import { useMyDay } from "../hooks";
-import {
-  ask,
-  Category,
-  categoryMap,
-  dayArgs,
-  emptyState,
-  hm,
-  MyDayError,
-  ORDER,
-  parseYmd,
-  WeekDay,
-  ymd,
-} from "../myday";
+import { ask, Category, categoryMap, emptyState, hm, MyDayError, ORDER, parseYmd, WeekDay, ymd } from "../myday";
 
 async function load() {
-  const pick = dayArgs().date;
-  const today = pick ? parseYmd(pick, 12) : new Date();
+  const today = new Date();
   const lastWeek = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 7, 12);
   const [week, last, cats] = await ask([
     { name: "get_week", arguments: { date: ymd(today) } },
@@ -30,10 +17,10 @@ async function load() {
 const minutesOf = (d: WeekDay, id: string) => d.totals.find((t) => t.category === id)?.minutes ?? 0;
 
 export default function ThisWeek() {
-  const { category } = getPreferenceValues<{ category?: string }>();
+  const { category } = getPreferenceValues<Preferences.Widgets.ThisWeek>();
   const { data, isLoading, error, revalidate } = useMyDay(load);
   const cat = categoryMap(data?.cats);
-  const today = dayArgs().date ?? ymd(new Date());
+  const today = ymd(new Date());
   // days up to today; later days have no totals yet
   const days = (data?.week ?? []).filter((d) => d.date <= today && d.totals.length > 0);
   const lastDays = (data?.last ?? []).filter((d) => d.totals.length > 0);

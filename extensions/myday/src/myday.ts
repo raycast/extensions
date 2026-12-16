@@ -1,11 +1,10 @@
-import { getApplications, getPreferenceValues, environment } from "@raycast/api";
+import { getApplications, getPreferenceValues } from "@raycast/api";
 import { spawn } from "node:child_process";
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { demoCalls } from "./demo";
 
-// MyDay answers the same local MCP server Claude uses: the app's own binary with --mcp, over stdin and stdout.
+// MyDay answers through its local MCP server: the app's own binary with --mcp, over stdin and stdout.
 // Nothing here goes online. The app builds the day and scrubs names, emails and paths before answering.
 
 export const BUNDLE_ID = "com.pedanticdesign.myday";
@@ -47,7 +46,7 @@ export type Call = { name: string; arguments?: Record<string, unknown> };
 
 /** The MyDay app, from the preference, or found by its bundle id. */
 export async function findApp(): Promise<string> {
-  const pref = getPreferenceValues<{ app?: { path: string } }>().app;
+  const pref = getPreferenceValues<Preferences>().app;
   if (pref?.path && existsSync(pref.path)) return pref.path;
   const apps = await getApplications();
   const found = apps.find((a) => a.bundleId === BUNDLE_ID);
@@ -76,23 +75,8 @@ export function minutesOf(time: string): number {
   return Number(h ?? 0) * 60 + Number(m ?? 0);
 }
 
-/** In development, ~/.myday-raycast-date (YYYY-MM-DD) shows that day instead of today, for screenshots. */
-export function dayArgs(): Record<string, string> {
-  if (!environment.isDevelopment) return {};
-  const f = join(homedir(), ".myday-raycast-date");
-  if (!existsSync(f)) return {};
-  const date = readFileSync(f, "utf8").trim();
-  return /^\d{4}-\d{2}-\d{2}$/.test(date) ? { date } : {};
-}
-
-/** In development, a file at ~/.myday-raycast-demo swaps in a made-up day, for store screenshots. */
-function demo(): boolean {
-  return environment.isDevelopment && existsSync(join(homedir(), ".myday-raycast-demo"));
-}
-
 /** Runs the calls in one MyDay process and returns each answer, parsed. */
 export async function ask(calls: Call[]): Promise<unknown[]> {
-  if (demo()) return demoCalls(calls);
   const exe = binary(await findApp());
   return new Promise((resolve, reject) => {
     const child = spawn(exe, ["--mcp"], { stdio: ["pipe", "pipe", "ignore"] });
@@ -109,8 +93,10 @@ export async function ask(calls: Call[]): Promise<unknown[]> {
     };
     const timer = setTimeout(() => finish(new MyDayError("failed", "MyDay took too long to answer")), TIMEOUT_MS);
     child.on("error", (e) => finish(new MyDayError("failed", e.message)));
-    child.stdout.on("data", (chunk: Buffer) => {
-      buf += chunk.toString("utf8");
+    // decode as one stream, so a letter split across two chunks stays whole
+    child.stdout.setEncoding("utf8");
+    child.stdout.on("data", (chunk: string) => {
+      buf += chunk;
       let nl: number;
       while ((nl = buf.indexOf("\n")) >= 0) {
         const line = buf.slice(0, nl).trim();
@@ -133,6 +119,8 @@ export async function ask(calls: Call[]): Promise<unknown[]> {
     child.on("close", () =>
       finish(answers.size === calls.length ? undefined : new MyDayError("failed", "MyDay stopped")),
     );
+    // if MyDay exits before reading, the write fails with EPIPE: show the error card instead of crashing
+    child.stdin.on("error", (e) => finish(new MyDayError("failed", e.message)));
     const send = (m: object) => child.stdin.write(JSON.stringify({ jsonrpc: "2.0", ...m }) + "\n");
     send({
       id: 0,
@@ -177,7 +165,7 @@ export function parseYmd(s: string, hour = 0): Date {
 export function emptyState(error: unknown): { title: string; subtitle?: string } | undefined {
   if (!error) return undefined;
   if (error instanceof MyDayError && error.kind === "missing") {
-    return { title: "MyDay isn't on this Mac", subtitle: "Get it free at trymyday.com" };
+    return { title: "MyDay isn't on this Mac", subtitle: "Get it at trymyday.com" };
   }
   return { title: "Couldn't read MyDay", subtitle: error instanceof Error ? error.message : undefined };
 }

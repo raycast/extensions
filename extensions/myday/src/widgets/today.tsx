@@ -1,15 +1,15 @@
 import { getPreferenceValues, Widget } from "@raycast/api";
 import { CardActions } from "../actions";
 import { useMyDay } from "../hooks";
-import { ask, Category, categoryMap, Day, dayArgs, emptyState, hm, MyDayError, ORDER } from "../myday";
+import { ask, Category, categoryMap, Day, emptyState, hm, MyDayError, ORDER } from "../myday";
 
 async function load() {
-  const [day, cats] = await ask([{ name: "get_day", arguments: dayArgs() }, { name: "get_categories" }]);
+  const [day, cats] = await ask([{ name: "get_day", arguments: {} }, { name: "get_categories" }]);
   return { day: day as Day, cats: cats as Category[] };
 }
 
 export default function Today() {
-  const prefs = getPreferenceValues<Record<string, boolean | undefined>>();
+  const prefs: Record<string, unknown> = getPreferenceValues<Preferences.Widgets.Today>();
   const { data, isLoading, error, revalidate } = useMyDay(load);
   const cat = categoryMap(data?.cats);
   const totals = data?.day.totals ?? [];
