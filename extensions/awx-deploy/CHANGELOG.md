@@ -1,6 +1,6 @@
 # AWX Deploy Changelog
 
-## [Type Filter and Favorite Templates] - {PR_MERGE_DATE}
+## [Type Filter and Favorite Templates] - 2026-12-16
 
 - **Search Templates** has a type filter again: all templates, workflows only, or job templates only. Open it with ⌘P, or switch directly with ⌘1 / ⌘2 / ⌘3. Each command remembers its last choice.
 - **Add to Favorites** (⌘⇧P) on any template in Search Templates. Favorites show a star.
