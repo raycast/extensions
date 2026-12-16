@@ -98,8 +98,9 @@ function contextAround(text: string, start: number, end: number): string {
 /// email, one match per code they carry, newest email first. A code in the
 /// subject is the only one taken from that email; otherwise every number in
 /// the body is, likeliest first. `bodyOf` is asked only for emails whose
-/// subject has no code; a body it can't give is skipped. Team comments are
-/// left out: their "subject" is the comment text.
+/// subject has no code. A body that can't be read fails the whole search,
+/// so that a search with an email left unread never looks complete. Team
+/// comments are left out: their "subject" is the comment text.
 export async function recentCodes(
   emails: EmailSummary[],
   bodyOf: (email: EmailSummary) => Promise<string | undefined>,
@@ -117,7 +118,7 @@ export async function recentCodes(
       const inSubject = codeInSubject(email.subject);
       const codes: { code: string; context?: string }[] = inSubject
         ? [{ code: inSubject }]
-        : codesInBody(await bodyOf(email).catch(() => undefined));
+        : codesInBody(await bodyOf(email));
       return { email, time, codes };
     }),
   );

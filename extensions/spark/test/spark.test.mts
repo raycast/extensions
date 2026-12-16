@@ -740,7 +740,6 @@ test("codes: verification subjects, code from the subject or else every number i
     ],
     async ({ id }) => {
       asked.push(id);
-      if (id === 8) throw new Error("thread unavailable");
       return bodies[id];
     },
     now,
@@ -756,4 +755,16 @@ test("codes: verification subjects, code from the subject or else every number i
   );
   // Bodies are fetched only for recent verification subjects without a code.
   assert.deepEqual(asked.sort(), [6, 7, 8]);
+
+  // A body that can't be read fails the search, not just that email.
+  await assert.rejects(
+    recentCodes(
+      [email(1, 1, "Your code: 11111"), email(2, 2, "Your verification code")],
+      async () => {
+        throw new Error("Spark Desktop took too long to respond.");
+      },
+      now,
+    ),
+    /took too long/,
+  );
 });
