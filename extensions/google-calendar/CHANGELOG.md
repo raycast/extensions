@@ -1,5 +1,9 @@
 # Google Calendar Changelog
 
+## [Today's Agenda Widget] - {PR_MERGE_DATE}
+
+- Add a **Today's Agenda** widget to Manage Widgets on macOS and Windows. See today's remaining events in Root Search, join a video call or open an event, and jump to List Events.
+
 ## [All Calendars in List Events] - 2026-12-10
 
 - Add an **All Calendars** option to the List Events calendar dropdown that shows upcoming events from every visible calendar in one list, sorted by start time. Each event shows a dot in its calendar's color, and its actions (response, delete) apply to that calendar.
