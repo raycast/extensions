@@ -1,5 +1,9 @@
 # Image Modification Changelog
 
+## [JXL Conversion Support] - {PR_MERGE_DATE}
+
+- Added JPEG XL (`JXL`) format support to the Convert Images command and AI tool using Homebrew's `jpeg-xl` (`cjxl`/`djxl`), including lossless conversion support ([#32913](https://github.com/raycast/extensions/issues/32913)).
+
 ## [Fix ExifTool installation] - 2026-11-25
 
 - Fixed the Strip EXIF Data command always failing with "Checksum verification failed" when installing ExifTool. exiftool.org only hosts the latest version, so the pinned download returned a 404 page. ExifTool 13.55 is now downloaded from CPAN, which keeps past releases, and download errors are reported instead of a checksum failure.

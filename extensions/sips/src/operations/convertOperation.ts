@@ -14,6 +14,7 @@ import path from "path";
 import { environment, getPreferenceValues } from "@raycast/api";
 
 import { getAVIFEncPaths, losslessAvifEncArgs } from "../utilities/avif";
+import { getJXLEncPaths, losslessJxlEncArgs } from "../utilities/jxl";
 import {
   addItemToRemove,
   convertPDF,
@@ -49,6 +50,7 @@ export const imageFormats = [
   "ICO",
   "JPEG",
   "JP2",
+  "JXL",
   "KTX",
   "PBM",
   "PDF",
@@ -96,6 +98,12 @@ export default async function convert(
         await using pngFile = await getScopedTempFile("tmp", "png");
         execFileSync(decoderPath, [item, pngFile.path]);
         execFileSync(cwebpPath, cwebpCommandArgs(pngFile.path, newPath, preferences.useLosslessConversion));
+      } else if (originalType.toLowerCase() == "jxl") {
+        // JXL -> PNG -> WebP
+        const { decoderPath } = await getJXLEncPaths();
+        await using pngFile = await getScopedTempFile("tmp", "png");
+        execFileSync(decoderPath, [item, pngFile.path]);
+        execFileSync(cwebpPath, cwebpCommandArgs(pngFile.path, newPath, preferences.useLosslessConversion));
       } else if (originalType.toLowerCase() == "pdf") {
         // PDF -> PNG -> WebP
         const folderPath = path.join(
@@ -117,11 +125,11 @@ export default async function convert(
         execFileSync(cwebpPath, cwebpCommandArgs(item, newPath, preferences.useLosslessConversion));
       }
     } else if (originalType.toLowerCase() == "svg") {
-      if (["AVIF", "PDF", "WEBP"].includes(desiredType)) {
-        // SVG -> PNG -> AVIF, PDF, or WebP
+      if (["AVIF", "JXL", "PDF", "WEBP"].includes(desiredType)) {
+        // SVG -> PNG -> AVIF, JXL, PDF, or WebP
         await using pngFile = await getScopedTempFile("tmp", "png");
         await convertSVG("PNG", item, pngFile.path);
-        return await convert([pngFile.path], desiredType, [newPath]);
+        return await convert([pngFile.path], desiredType, [newPath], intermediate);
       } else {
         // SVG -> NSBitmapImageRep -> Desired Format
         await convertSVG(desiredType, item, newPath);
@@ -135,6 +143,13 @@ export default async function convert(
         await using pngFile = await getScopedTempFile("tmp", "png");
         const [dwebpPath] = await getWebPBinaryPath();
         execFileSync(dwebpPath, [item, "-o", pngFile.path]);
+        execFileSync("sips", ["--setProperty", "format", "bmp", pngFile.path, "--out", bmpFile.path]);
+        execFileSync(potraceBinaryPath(), ["-s", "--tight", "-o", newPath, bmpFile.path]);
+      } else if (originalType.toLowerCase() == "jxl") {
+        // JXL -> PNG -> BMP -> SVG
+        await using pngFile = await getScopedTempFile("tmp", "png");
+        const { decoderPath } = await getJXLEncPaths();
+        execFileSync(decoderPath, [item, pngFile.path]);
         execFileSync("sips", ["--setProperty", "format", "bmp", pngFile.path, "--out", bmpFile.path]);
         execFileSync(potraceBinaryPath(), ["-s", "--tight", "-o", newPath, bmpFile.path]);
       } else if (originalType.toLowerCase() == "pdf") {
@@ -189,6 +204,38 @@ export default async function convert(
           newPath,
         ]);
       }
+    } else if (desiredType == "JXL") {
+      // Input Format -> PNG -> JXL
+      const { encoderPath } = await getJXLEncPaths();
+      if (originalType.toLowerCase() == "pdf") {
+        // PDF -> PNG -> JXL
+        const folderPath = path.join(
+          newPath.split("/").slice(0, -1).join("/"),
+          path.basename(newPath, ".jxl") + " JXL",
+        );
+        execFileSync("mkdir", ["-p", folderPath]);
+        await convertPDF("PNG", item, folderPath);
+
+        const pngFiles = readdirSync(folderPath)
+          .map((file) => path.join(folderPath, file))
+          .filter((file) => file.endsWith(".png"));
+        for (const pngFile of pngFiles) {
+          execFileSync(encoderPath, [
+            ...(preferences.useLosslessConversion ? losslessJxlEncArgs : []),
+            pngFile,
+            pngFile.replace(".png", ".jxl"),
+          ]);
+          await addItemToRemove(pngFile);
+        }
+      } else {
+        await using pngFile = await getScopedTempFile("tmp", "png");
+        await convert([item], "PNG", [pngFile.path], true);
+        execFileSync(encoderPath, [
+          ...(preferences.useLosslessConversion ? losslessJxlEncArgs : []),
+          pngFile.path,
+          newPath,
+        ]);
+      }
     } else if (originalType.toLowerCase() == "webp") {
       // WebP -> PNG -> Desired Format
       const [dwebpPath] = await getWebPBinaryPath();
@@ -206,7 +253,13 @@ export default async function convert(
       const { decoderPath } = await getAVIFEncPaths();
       await using pngFile = await getScopedTempFile("tmp", "png");
       execFileSync(decoderPath, [item, pngFile.path]);
-      return await convert([pngFile.path], desiredType, [newPath]);
+      await convert([pngFile.path], desiredType, [newPath], true);
+    } else if (originalType.toLowerCase() == "jxl") {
+      // JXL -> PNG -> Desired Format
+      const { decoderPath } = await getJXLEncPaths();
+      await using pngFile = await getScopedTempFile("tmp", "png");
+      execFileSync(decoderPath, [item, pngFile.path]);
+      await convert([pngFile.path], desiredType, [newPath], true);
     } else {
       // General Input Format -> Desired Format
       execFileSync("sips", ["--setProperty", "format", desiredType.toLowerCase(), item, "--out", newPath]);
