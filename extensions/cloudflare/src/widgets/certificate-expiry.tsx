@@ -58,6 +58,8 @@ async function loadCertificates(
     async (context): Promise<ZoneCertificate | undefined> => {
       const packs = await service.listCertificatePacks(context.zone.id);
       const states = packs
+        // Backup certificates aren't served, so their expiry affects no visitor.
+        .filter((pack) => pack.status !== 'backup_issued')
         .map((pack) => ({
           pack,
           ...certificatePackHealth(
