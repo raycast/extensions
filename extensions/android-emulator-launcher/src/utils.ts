@@ -1,3 +1,4 @@
+import { runAppleScript } from "@raycast/utils";
 import { execFile, spawn } from "child_process";
 import fs from "fs";
 import os from "os";
@@ -78,8 +79,24 @@ export async function listAvds(emulatorPath: string): Promise<string[]> {
     .filter((line) => line.length > 0);
 }
 
+const STARTUP_VERIFY_MS = 750;
+
+function formatStartupError(stderrText: string, code: number | null, signal: NodeJS.Signals | null): string {
+  const lines = stderrText
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter((line) => line.length > 0);
+  if (lines.length === 0) {
+    return signal ? `Emulator exited with signal ${signal}` : `Emulator exited with code ${code ?? "unknown"}`;
+  }
+  const errorLines = lines.filter((line) => /error|fatal|unknown|invalid|panick|failed/i.test(line));
+  const picked = (errorLines.length > 0 ? errorLines : lines).slice(-4).join(" | ");
+  return picked.length > 300 ? `${picked.slice(0, 297)}...` : picked;
+}
+
 /**
- * Spawn the Android emulator detached in the background with the given AVD name and flags.
+ * Spawn the Android emulator detached in the background with the given AVD name and flags,
+ * verifying it does not exit immediately with a startup error.
  */
 export async function launchAvd(emulatorPath: string, avdName: string, flags: string[]): Promise<void> {
   const resolvedPath = resolveHomePath(emulatorPath);
@@ -87,30 +104,92 @@ export async function launchAvd(emulatorPath: string, avdName: string, flags: st
     throw new Error(`Emulator binary not found at: ${resolvedPath}`);
   }
 
-  const child = spawn(resolvedPath, ["-avd", avdName, ...flags], {
-    detached: true,
-    stdio: "ignore",
-    env: process.env,
-  });
+  const errLogPath = path.join(
+    os.tmpdir(),
+    `raycast-avd-${process.pid}-${Date.now()}-${Math.random().toString(16).slice(2)}.log`,
+  );
+  const errFd = fs.openSync(errLogPath, "w+");
+
+  let child: ReturnType<typeof spawn>;
+  try {
+    child = spawn(resolvedPath, ["-avd", avdName, ...flags], {
+      detached: true,
+      stdio: ["ignore", "ignore", errFd],
+      env: process.env,
+    });
+  } catch (err) {
+    try {
+      fs.closeSync(errFd);
+    } catch {
+      // Ignore close errors.
+    }
+    try {
+      fs.unlinkSync(errLogPath);
+    } catch {
+      // Ignore unlink errors.
+    }
+    throw err;
+  }
 
   await new Promise<void>((resolve, reject) => {
     let settled = false;
 
+    const cleanup = (readError: boolean): string => {
+      let stderrText = "";
+      try {
+        fs.closeSync(errFd);
+      } catch {
+        // Ignore close errors.
+      }
+      if (readError) {
+        try {
+          stderrText = fs.readFileSync(errLogPath, "utf8");
+        } catch {
+          // Ignore read errors.
+        }
+      }
+      try {
+        fs.unlinkSync(errLogPath);
+      } catch {
+        // Ignore unlink errors.
+      }
+      return stderrText;
+    };
+
     const onError = (err: Error) => {
       if (settled) return;
       settled = true;
+      clearTimeout(timer);
+      child.removeListener("exit", onExit);
+      cleanup(false);
       reject(err);
     };
 
-    child.once("error", onError);
+    const onExit = (code: number | null, signal: NodeJS.Signals | null) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      child.removeListener("error", onError);
+      const stderrText = cleanup(true);
+      if (code !== 0 || signal !== null) {
+        reject(new Error(formatStartupError(stderrText, code, signal)));
+      } else {
+        resolve();
+      }
+    };
 
-    setImmediate(() => {
+    const timer = setTimeout(() => {
       if (settled) return;
       settled = true;
       child.removeListener("error", onError);
+      child.removeListener("exit", onExit);
+      cleanup(false);
       child.unref();
       resolve();
-    });
+    }, STARTUP_VERIFY_MS);
+
+    child.once("error", onError);
+    child.once("exit", onExit);
   });
 }
 
@@ -415,7 +494,8 @@ const ACTIVATE_APP_SCRIPT = [
 ].join("\n");
 
 async function runJavaScriptForAutomation(script: string, args: string[] = []): Promise<string> {
-  const { stdout } = await execFileAsync("/usr/bin/osascript", ["-l", "JavaScript", "-e", script, ...args], {
+  const stdout = await runAppleScript(script, args, {
+    language: "JavaScript",
     timeout: 10000,
   });
   return stdout.trim();
