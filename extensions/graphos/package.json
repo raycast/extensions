@@ -1,0 +1,69 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "graphos",
+  "title": "Apollo GraphOS",
+  "description": "Search your Apollo GraphOS graphs and variants, open them in Studio, and ask Raycast AI about them.",
+  "icon": "extension-icon.png",
+  "author": "DaleSeo",
+  "license": "MIT",
+  "categories": [
+    "Developer Tools"
+  ],
+  "platforms": [
+    "macOS",
+    "Windows"
+  ],
+  "commands": [
+    {
+      "name": "search-graphs",
+      "title": "Search Graphs",
+      "description": "Search graphs and variants in every GraphOS organization you belong to, then open them in Studio or copy their graph refs.",
+      "mode": "view",
+      "keywords": [
+        "apollo",
+        "graphql",
+        "studio",
+        "variant",
+        "supergraph"
+      ]
+    }
+  ],
+  "preferences": [
+    {
+      "name": "apiKey",
+      "title": "Personal API Key",
+      "description": "Optional. A GraphOS personal API key to use instead of signing in with GraphOS. Raycast AI always signs in with GraphOS.",
+      "type": "password",
+      "required": false,
+      "placeholder": "Leave blank to sign in with GraphOS"
+    }
+  ],
+  "ai": {
+    "mcp": {
+      "url": "https://mcp.apollographql.com",
+      "type": "http",
+      "oauth": {
+        "type": "dynamic"
+      }
+    }
+  },
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "publish": "npx @raycast/api@latest publish"
+  },
+  "dependencies": {
+    "@raycast/api": "^2.17.1",
+    "@raycast/utils": "^2.3.3"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "eslint": "^10.17.0",
+    "prettier": "^3.10.3",
+    "typescript": "~6.0.3"
+  }
+}
