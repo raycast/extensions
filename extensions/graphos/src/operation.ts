@@ -83,7 +83,13 @@ function requestHeaders(rows: OperationHeader[]): Headers {
   return headers;
 }
 
-export async function sendOperation(request: OperationRequest): Promise<Response> {
+export type OperationResponse = {
+  status: number;
+  elapsedMs: number;
+  body: string;
+};
+
+export async function sendOperation(request: OperationRequest): Promise<OperationResponse> {
   const operations = parseOperations(request.query);
   const selected =
     operations.length === 1 ? operations[0] : operations.find((op) => op.name?.value === request.operationName);
@@ -104,10 +110,14 @@ export async function sendOperation(request: OperationRequest): Promise<Response
     variables: parseVariables(request.variables),
     operationName: selected.name?.value ?? null,
   };
-  return fetch(endpoint, {
+  const headers = requestHeaders(request.headers);
+  const start = performance.now();
+  const response = await fetch(endpoint, {
     method: "POST",
-    headers: requestHeaders(request.headers),
+    headers,
     body: JSON.stringify(body),
     redirect: "error",
   });
+  const text = await response.text();
+  return { status: response.status, elapsedMs: Math.round(performance.now() - start), body: text };
 }

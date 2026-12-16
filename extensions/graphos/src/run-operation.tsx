@@ -1,7 +1,8 @@
-import { Action, ActionPanel, Form, Icon, Keyboard, open, showToast, Toast } from "@raycast/api";
+import { Action, ActionPanel, Form, Icon, Keyboard, open, Toast, useNavigation } from "@raycast/api";
 import { Fragment, useMemo, useRef, useState } from "react";
 import { operationNames, sendOperation, UnsupportedOperationError, type OperationHeader } from "./operation";
 import { queryPlatformApi } from "./platform-api";
+import { ResponseView } from "./response-view";
 import { usePlatformList } from "./use-platform-list";
 
 const SAVED_OPERATION = /* GraphQL */ `
@@ -113,32 +114,31 @@ export function RunOperationForm({ target, savedOperation }: { target: RunTarget
   const names = useMemo(() => operationNames(query), [query]);
   const [headerCount, setHeaderCount] = useState(revision?.headers?.length || 1);
   const sending = useRef(false);
+  const { push } = useNavigation();
 
   async function run(values: RunFormValues) {
     if (sending.current) {
       return;
     }
     sending.current = true;
+    const toast = new Toast({ style: Toast.Style.Animated, title: "Running operation…" });
     try {
+      await toast.show();
       const headers = Array.from({ length: headerCount }, (_, index) => ({
         name: values[`headerName-${index}`],
         value: values[`headerValue-${index}`],
       }));
-      const toast = await showToast({ style: Toast.Style.Animated, title: "Running operation…" });
-      try {
-        const response = await sendOperation({ ...values, headers });
-        await response.body?.cancel();
-        toast.style = response.ok ? Toast.Style.Success : Toast.Style.Failure;
-        toast.title = `HTTP ${response.status} ${response.statusText}`;
-      } catch (error) {
-        toast.style = Toast.Style.Failure;
-        if (error instanceof UnsupportedOperationError) {
-          toast.title = error.message;
-          toast.primaryAction = { title: "Open in Studio", onAction: () => open(target.explorerUrl) };
-        } else {
-          toast.title = "Couldn't run operation";
-          toast.message = error instanceof Error ? error.message : String(error);
-        }
+      const response = await sendOperation({ ...values, headers });
+      await toast.hide();
+      push(<ResponseView response={response} />);
+    } catch (error) {
+      toast.style = Toast.Style.Failure;
+      if (error instanceof UnsupportedOperationError) {
+        toast.title = error.message;
+        toast.primaryAction = { title: "Open in Studio", onAction: () => open(target.explorerUrl) };
+      } else {
+        toast.title = "Couldn't run operation";
+        toast.message = error instanceof Error ? error.message : String(error);
       }
     } finally {
       sending.current = false;
