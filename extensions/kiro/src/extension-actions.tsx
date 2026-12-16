@@ -2,7 +2,10 @@ import { showToast, Toast, Action, Icon, Color, confirmAlert, Alert, showHUD } f
 import { showFailureToast } from "@raycast/utils";
 import { getKiroCLI } from "./lib/kiro";
 
-export function InstallExtensionByIDAction(props: { extensionID: string; afterInstall?: () => void }): React.JSX.Element {
+export function InstallExtensionByIDAction(props: {
+  extensionID: string;
+  afterInstall?: () => void;
+}): React.JSX.Element {
   const handle = async () => {
     try {
       await showToast({
@@ -25,7 +28,10 @@ export function InstallExtensionByIDAction(props: { extensionID: string; afterIn
   return <Action onAction={handle} title="Install Extension" icon={{ source: Icon.Plus }} />;
 }
 
-export function UninstallExtensionByIDAction(props: { extensionID: string; afterUninstall?: () => void }): React.JSX.Element {
+export function UninstallExtensionByIDAction(props: {
+  extensionID: string;
+  afterUninstall?: () => void;
+}): React.JSX.Element {
   const handle = async () => {
     try {
       if (
