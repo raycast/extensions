@@ -9,6 +9,7 @@ import { useFreeAgent } from "./hooks/useFreeAgent";
 
 const CreateNewInvoice = function Command() {
   const [contacts, setContacts] = useState<Contact[]>([]);
+  const [hasLoadedContacts, setHasLoadedContacts] = useState(false);
   const [isLoadingContacts, setIsLoadingContacts] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [defaultDate] = useState(() => new Date());
@@ -17,24 +18,42 @@ const CreateNewInvoice = function Command() {
   const defaultPaymentTerms = preferences.default_payment_terms_in_days?.trim() || "30";
 
   useEffect(() => {
-    async function loadContacts() {
-      if (!isAuthenticated || !accessToken) {
-        if (!isLoading) setIsLoadingContacts(false);
-        return;
-      }
+    if (isLoading) {
+      return;
+    }
 
+    if (!isAuthenticated || !accessToken) {
+      setIsLoadingContacts(false);
+      return;
+    }
+
+    let cancelled = false;
+
+    async function loadContacts(token: string) {
       setIsLoadingContacts(true);
+      setHasLoadedContacts(false);
       try {
-        const contactList = await fetchContacts(accessToken, "active");
-        setContacts(contactList);
+        const contactList = await fetchContacts(token, "active");
+        if (!cancelled) {
+          setContacts(contactList);
+          setHasLoadedContacts(true);
+        }
       } catch (error) {
-        handleError(error, "Failed to fetch contacts");
+        if (!cancelled) {
+          handleError(error, "Failed to fetch contacts");
+        }
       } finally {
-        setIsLoadingContacts(false);
+        if (!cancelled) {
+          setIsLoadingContacts(false);
+        }
       }
     }
 
-    loadContacts();
+    loadContacts(accessToken);
+
+    return () => {
+      cancelled = true;
+    };
   }, [isAuthenticated, accessToken, isLoading]);
 
   async function handleSubmit(values: InvoiceFormValues) {
@@ -92,7 +111,7 @@ const CreateNewInvoice = function Command() {
     >
       <Form.Description text="Create a new invoice in FreeAgent" />
 
-      {!isLoadingContacts && contacts.length === 0 && (
+      {hasLoadedContacts && !isLoadingContacts && contacts.length === 0 && (
         <Form.Description text="No active contacts found in FreeAgent. Add a contact in FreeAgent before creating an invoice." />
       )}
 
