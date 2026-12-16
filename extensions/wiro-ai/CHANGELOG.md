@@ -1,5 +1,9 @@
 # Wiro AI Changelog
 
+## [Model ID Example] - 2026-12-13
+
+- The model ID error now gives openai/gpt-image-2-6-sunburst as its example, since OpenAI ends GPT Image 2 on February 10, 2027
+
 ## [Initial Version] - 2026-11-30
 
 - Generate Image: pick a text-to-image model from the Wiro AI catalog, write a prompt and see the price for your settings before you run it

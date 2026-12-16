@@ -95,7 +95,10 @@ test("GIF searches ask the proxy for smart search and trending does not", async 
   await (await giphy()).trending({ limit: 5 });
   await (await klipy()).trending({ limit: 5 });
 
-  assert.deepEqual(requests.map((request) => request.url.searchParams.get("smart")), ["1", "1", null, null]);
+  assert.deepEqual(
+    requests.map((request) => request.url.searchParams.get("smart")),
+    ["1", "1", null, null],
+  );
 });
 
 test("GIPHY GIFs and Clips keep their provider names", async () => {
@@ -112,6 +115,21 @@ test("GIPHY GIFs and Clips keep their provider names", async () => {
       ["GIPHY Clips", "videos"],
     ],
   );
+});
+
+test("GIPHY Clips preview the 200 px rendition and keep the original for copying", async () => {
+  const clip = giphyFixture("video", "clip");
+  clip.images.fixed_width = { ...clip.images.original, url: "https://media.giphy.com/media/clip/200w.gif" };
+  const bare = giphyFixture("video", "bare");
+  const { stub } = withFetch(() => ({ data: [clip, bare] }));
+  const { default: giphy } = load("models/giphy", { "@raycast/api": raycastApi(), "lib/fetchProviderJson": stub });
+
+  const [withRendition, without] = (await (await giphy("videos")).search("otter")).results;
+
+  assert.equal(withRendition.small_preview_gif_url, "https://media.giphy.com/media/clip/200w.gif");
+  assert.equal(withRendition.large_preview_gif_url, "https://media.giphy.com/media/clip/200w.gif");
+  assert.equal(withRendition.gif_url, "https://media.giphy.com/media/clip/giphy.gif");
+  assert.equal(without.small_preview_gif_url, "https://media.giphy.com/media/bare/giphy.gif");
 });
 
 test("sticker page URLs resolve to the GIPHY Stickers service", () => {
@@ -359,9 +377,7 @@ test("a Klipy search result keeps the slug its favorites lookup returns", async 
     type: "clip",
     file: { mp4: "https://static.klipy.com/c.mp4", gif: "https://static.klipy.com/c.gif" },
   };
-  const { klipyContent } = loadKlipyContent((url) =>
-    klipyPage([url.pathname.endsWith("/clips") ? clip : sticker]),
-  );
+  const { klipyContent } = loadKlipyContent((url) => klipyPage([url.pathname.endsWith("/clips") ? clip : sticker]));
 
   const [stickerResult] = (await klipyContent("stickers").search("cat")).results;
   const [clipResult] = (await klipyContent("clips").search("cat")).results;
@@ -474,4 +490,52 @@ test("an All Sources request that finishes after a newer one doesn't report its 
   release();
   await stale;
   assert.equal(reported.length, 1);
+});
+
+test("widget trending uses the selected provider and limits usable, unique GIFs to 12", async () => {
+  const calls = [];
+  const gif = (id) => ({ id, gif_url: `https://example.com/${id}.gif` });
+  const results = [
+    gif("first"),
+    gif("first"),
+    { id: "missing-media" },
+    ...Array.from({ length: 15 }, (_, i) => gif(String(i))),
+  ];
+  const provider = (name) => async () => ({
+    trending: async (options) => {
+      calls.push({ name, limit: options.limit });
+      return { results };
+    },
+  });
+  const { getWidgetTrending } = load("lib/widgetTrending", {
+    "models/giphy": { default: provider("giphy"), __esModule: true },
+    "models/klipy": { default: provider("klipy"), __esModule: true },
+  });
+  for (const name of ["giphy", "klipy"]) {
+    const gifs = await getWidgetTrending(name);
+    assert.equal(gifs.length, 12);
+    assert.equal(new Set(gifs.map((gif) => gif.id)).size, 12);
+    assert.ok(gifs.every((gif) => gif.gif_url));
+    assert.equal(gifs[0].id, "first");
+  }
+  assert.deepEqual(calls, [
+    { name: "giphy", limit: 12 },
+    { name: "klipy", limit: 12 },
+  ]);
+});
+
+test("widget trending handles empty results and propagates provider errors to the card", async () => {
+  const { getWidgetTrending } = load("lib/widgetTrending", {
+    "models/giphy": { default: async () => ({ trending: async () => ({ results: [] }) }), __esModule: true },
+    "models/klipy": {
+      default: async () => ({
+        trending: async () => {
+          throw new Error("offline");
+        },
+      }),
+      __esModule: true,
+    },
+  });
+  assert.equal((await getWidgetTrending("giphy")).length, 0);
+  await assert.rejects(getWidgetTrending("klipy"), /offline/);
 });
