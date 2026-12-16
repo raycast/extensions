@@ -1,6 +1,6 @@
 # Hue Changelog
 
-## [Add Hue Rooms and Zones widget] - {PR_MERGE_DATE}
+## [Add Hue Rooms and Zones widget] - 2026-12-16
 
 - Hue Rooms and Zones widget: shows whether each room and zone is on and how bright, opens Control Groups, turns a room
   or zone on or off, and turns all lights off
