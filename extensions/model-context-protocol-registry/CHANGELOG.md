@@ -1,12 +1,12 @@
 # Model Context Protocol Registry Changelog
 
-## [Add Dark Money MCP Server] - 2026-12-16
-
-- Add Dark Money to the community registry. List cashback programs, build cashback links using a member’s public tracking code, or join Dark Money. Runs locally via `npx -y dark-money-mcp`.
-
 ## [Add OneFeedAPI MCP Server] - 2026-12-16
 
 - Add OneFeedAPI with a direct HTTP endpoint and an npm fallback for social data queries.
+
+## [Add Dark Money MCP Server] - 2026-12-16
+
+- Add Dark Money to the community registry. List cashback programs, build cashback links using a member’s public tracking code, or join Dark Money. Runs locally via `npx -y dark-money-mcp`.
 
 ## [Add Revyl MCP Server] - 2026-12-16
 
