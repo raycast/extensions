@@ -1,5 +1,9 @@
 # IPCheck Changelog
 
+## [HTTPS fallback for Query IP] - {PR_MERGE_DATE}
+
+- Query IP now falls back to ipwho.is over HTTPS when the ip-api.com request fails, for example where cleartext HTTP is blocked. The mobile, proxy and hosting flags are left out of that result.
+
 ## [Version 1.2] - 2026-08-17
 
 - Add Windows support

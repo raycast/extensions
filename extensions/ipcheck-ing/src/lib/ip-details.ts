@@ -1,9 +1,11 @@
 import { lookupCache } from "./cache";
+import { optionalCountryCode, optionalText } from "./geo";
 import { requestText } from "./http";
 import { IPDetails } from "./types";
 
 // ip-api.com's free tier is HTTP-only; TLS is paid, and free HTTPS alternatives omit the
-// mobile / proxy / hosting flags this detail view is built around. The list's city column
+// mobile / proxy / hosting flags this detail view is built around. When the HTTP request
+// fails (for example where cleartext HTTP is blocked), ipwho.is over HTTPS is the fallback. The list's city column
 // uses a separate HTTPS lookup — this path is only hit when the user asks for a full record.
 const FIELDS = [
   "status",
@@ -37,23 +39,101 @@ interface DetailsResponse extends Omit<IPDetails, "ip"> {
   query: string;
 }
 
+/** ip-api.com answered, but could not resolve the address. A fallback would not help. */
+class LookupRejectedError extends Error {}
+
 export async function fetchIPDetails(ip: string): Promise<IPDetails> {
   const cached = lookupCache.read<IPDetails>(detailsKey(ip));
   if (cached) return cached;
 
+  let details: IPDetails;
+  try {
+    details = await fetchFromIPAPI(ip);
+  } catch (error) {
+    if (error instanceof LookupRejectedError) throw new Error(error.message);
+
+    // The plain-HTTP request failed, for example because the runtime blocks cleartext HTTP.
+    // Try the HTTPS service the list already uses; if that fails too, report the first error.
+    try {
+      details = await fetchFromIPWhoIs(ip);
+    } catch {
+      throw error;
+    }
+  }
+
+  lookupCache.write(detailsKey(ip), details);
+  return details;
+}
+
+async function fetchFromIPAPI(ip: string): Promise<IPDetails> {
   const body = await requestText(`http://ip-api.com/json/${encodeURIComponent(ip)}?fields=${FIELDS}`, {
     accept: "application/json",
   });
 
   const payload = JSON.parse(body) as DetailsResponse;
   if (payload.status !== "success") {
-    throw new Error(payload.message ?? "The lookup service could not resolve this address");
+    throw new LookupRejectedError(payload.message ?? "The lookup service could not resolve this address");
   }
 
-  const details: IPDetails = { ...payload, ip: payload.query };
-  lookupCache.write(detailsKey(ip), details);
+  return { ...payload, ip: payload.query, source: "ip-api.com" };
+}
 
+async function fetchFromIPWhoIs(ip: string): Promise<IPDetails> {
+  const body = await requestText(`https://ipwho.is/${encodeURIComponent(ip)}`, { accept: "application/json" });
+  const details = parseIPWhoIs(body, ip);
+  if (!details) throw new Error("The fallback lookup service could not resolve this address");
   return details;
+}
+
+/**
+ * Maps an ipwho.is reply to our record. Replies for a different address, or with fields of
+ * the wrong shape, are dropped, as in the list lookup. This service has no mobile / proxy /
+ * hosting flags, so those stay undefined.
+ */
+export function parseIPWhoIs(body: string, requestedIp: string): IPDetails | undefined {
+  let payload: unknown;
+  try {
+    payload = JSON.parse(body);
+  } catch {
+    return undefined;
+  }
+  if (!payload || typeof payload !== "object") return undefined;
+
+  const item = payload as Record<string, unknown>;
+  if (item.success !== true || typeof item.ip !== "string") return undefined;
+  if (item.ip.toLowerCase() !== requestedIp.toLowerCase()) return undefined;
+
+  const timezone = objectOf(item.timezone);
+  const connection = objectOf(item.connection);
+  const asn = typeof connection?.asn === "number" && Number.isInteger(connection.asn) ? connection.asn : undefined;
+  const org = optionalText(connection?.org);
+
+  return {
+    ip: item.ip,
+    source: "ipwho.is",
+    continent: optionalText(item.continent),
+    country: optionalText(item.country),
+    countryCode: optionalCountryCode(item.country_code),
+    region: optionalText(item.region_code),
+    regionName: optionalText(item.region),
+    city: optionalText(item.city),
+    zip: optionalText(item.postal),
+    lat: finiteNumber(item.latitude),
+    lon: finiteNumber(item.longitude),
+    timezone: optionalText(timezone?.id),
+    offset: finiteNumber(timezone?.offset),
+    isp: optionalText(connection?.isp),
+    org,
+    as: asn === undefined ? undefined : [`AS${asn}`, org].filter(Boolean).join(" "),
+  };
+}
+
+function objectOf(value: unknown): Record<string, unknown> | undefined {
+  return value && typeof value === "object" ? (value as Record<string, unknown>) : undefined;
+}
+
+function finiteNumber(value: unknown): number | undefined {
+  return typeof value === "number" && Number.isFinite(value) ? value : undefined;
 }
 
 function detailsKey(ip: string): string {

@@ -75,6 +75,7 @@ function PublicMetadata({ details }: { details: IPDetails | undefined }) {
   const flag = details.countryCode ? countryCodeToFlagEmoji(details.countryCode) : "";
   const region = [details.regionName, details.region && `(${details.region})`].filter(Boolean).join(" ");
   const city = [details.city, details.district].filter(Boolean).join(", ");
+  const hasFlags = details.mobile !== undefined || details.proxy !== undefined || details.hosting !== undefined;
   const coordinates =
     details.lat !== undefined && details.lon !== undefined ? `${details.lat}, ${details.lon}` : undefined;
   const offset = formatUTCOffset(details.offset);
@@ -98,13 +99,21 @@ function PublicMetadata({ details }: { details: IPDetails | undefined }) {
       {details.asname && <Detail.Metadata.Label title="AS Name" text={details.asname} />}
       {details.reverse && <Detail.Metadata.Label title="Reverse DNS" text={details.reverse} />}
 
-      <Detail.Metadata.Separator />
-      <BooleanLabel title="Mobile Network" value={details.mobile} />
-      <BooleanLabel title="Proxy or VPN" value={details.proxy} />
-      <BooleanLabel title="Hosting Provider" value={details.hosting} />
+      {hasFlags && (
+        <>
+          <Detail.Metadata.Separator />
+          <BooleanLabel title="Mobile Network" value={details.mobile} />
+          <BooleanLabel title="Proxy or VPN" value={details.proxy} />
+          <BooleanLabel title="Hosting Provider" value={details.hosting} />
+        </>
+      )}
 
       <Detail.Metadata.Separator />
-      <Detail.Metadata.Link title="Data Source" target="https://ip-api.com" text="ip-api.com" />
+      <Detail.Metadata.Link
+        title="Data Source"
+        target={details.source === "ipwho.is" ? "https://ipwho.is" : "https://ip-api.com"}
+        text={details.source ?? "ip-api.com"}
+      />
     </>
   );
 }

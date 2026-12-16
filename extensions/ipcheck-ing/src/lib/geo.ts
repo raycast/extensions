@@ -124,7 +124,7 @@ function parseGeoResponse(
   };
 }
 
-function optionalText(value: unknown): string | undefined {
+export function optionalText(value: unknown): string | undefined {
   if (typeof value !== "string" || value.length > 80) return undefined;
   if ([...value].some((char) => char.charCodeAt(0) < 32)) return undefined;
 
@@ -132,7 +132,7 @@ function optionalText(value: unknown): string | undefined {
   return text || undefined;
 }
 
-function optionalCountryCode(value: unknown): string | undefined {
+export function optionalCountryCode(value: unknown): string | undefined {
   if (typeof value !== "string" || !/^[A-Za-z]{2}$/.test(value)) return undefined;
   return value.toUpperCase();
 }
