@@ -15,7 +15,8 @@ export function isAttentionStatus(status: RunStatus): boolean {
 
 /** A run that ended badly within the last day. Whether the user has seen it is checked separately. */
 export function wantsAttention(run: RunView, now = Date.now()): boolean {
-  if (run.isActive || !isAttentionStatus(run.status)) return false;
+  // A run another run continues no longer waits for the user.
+  if (run.isActive || run.continuedBy || !isAttentionStatus(run.status)) return false;
   const endedAt = run.endedAt?.getTime() ?? run.startedAt.getTime();
   return now - endedAt < ATTENTION_WINDOW_MS;
 }

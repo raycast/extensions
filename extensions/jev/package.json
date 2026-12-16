@@ -93,7 +93,7 @@
     "eslint": "10.10.0",
     "prettier": "3.9.6",
     "typescript": "6.0.3",
-    "vitest": "5.0.0"
+    "vitest": "5.0.3"
   },
   "scripts": {
     "build": "ray build -e dist",

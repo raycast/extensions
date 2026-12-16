@@ -105,6 +105,35 @@
       "description": "Pick one of your Ardia profiles and open a new window in it.",
       "mode": "view",
       "subtitle": "Ardia"
+    },
+    {
+      "name": "open-in-ardia",
+      "title": "Open URL",
+      "subtitle": "Ardia",
+      "description": "Open a URL or a web search in a new Ardia tab. Uses the URL on the clipboard when nothing is typed.",
+      "mode": "no-view",
+      "arguments": [
+        {
+          "name": "url",
+          "placeholder": "URL or Search",
+          "type": "text",
+          "required": false
+        }
+      ]
+    },
+    {
+      "name": "new-tab",
+      "title": "New Tab",
+      "subtitle": "Ardia",
+      "description": "Open a new tab in Ardia.",
+      "mode": "no-view"
+    },
+    {
+      "name": "new-incognito-window",
+      "title": "New Incognito Window",
+      "subtitle": "Ardia",
+      "description": "Open a new incognito window in Ardia.",
+      "mode": "no-view"
     }
   ],
   "dependencies": {
@@ -199,10 +228,15 @@
       "name": "search-bookmarks",
       "title": "Search Bookmarks",
       "description": "Search Ardia bookmarks."
+    },
+    {
+      "name": "get-tab-contents",
+      "title": "Get Tab Contents",
+      "description": "Read the visible text of an Ardia tab, or of the tab the user is looking at."
     }
   ],
   "ai": {
-    "instructions": "Ardia is a browser with profiles. Use list-profiles to resolve profile names to ids before other tools. Prefer specific tools; use the call-method tool (method 'methods' lists everything) for anything else.",
+    "instructions": "Ardia is a browser with profiles. Use list-profiles to resolve profile names to ids before other tools. Prefer specific tools; use the call-method tool (method 'methods' lists everything) for anything else. To summarize a page or answer questions about it, call list-tabs, pick the tab (the one marked current is the page the user is looking at), then call get-tab-contents with its id; never answer from a tab title or URL alone. If the text ends with \"[truncated]\", say the answer is based on the start of the page.",
     "evals": [
       {
         "input": "@ardia which profiles do I have?",
@@ -303,6 +337,43 @@
             }
           }
         ]
+      },
+      {
+        "input": "@ardia summarize the page I am on",
+        "expected": [
+          {
+            "callsTool": {
+              "name": "list-tabs"
+            }
+          }
+        ]
+      },
+      {
+        "input": "@ardia summarize the page I am on",
+        "mocks": {
+          "list-tabs": [
+            {
+              "id": "tab-7",
+              "profile": "default",
+              "url": "https://example.com/article",
+              "title": "Example article",
+              "pinned": null,
+              "group": null,
+              "active": true,
+              "current": true
+            }
+          ]
+        },
+        "expected": [
+          {
+            "callsTool": {
+              "name": "get-tab-contents",
+              "arguments": {
+                "tab": "tab-7"
+              }
+            }
+          }
+        ]
       }
     ]
   },
@@ -314,6 +385,39 @@
       "type": "textfield",
       "required": false,
       "placeholder": "/Users/you/.local/bin/ardia"
+    },
+    {
+      "name": "searchEngine",
+      "title": "Search Engine",
+      "description": "Used by Open URL when the text is not a URL.",
+      "type": "dropdown",
+      "required": false,
+      "default": "google",
+      "data": [
+        {
+          "title": "Google",
+          "value": "google"
+        },
+        {
+          "title": "DuckDuckGo",
+          "value": "duckduckgo"
+        },
+        {
+          "title": "Bing",
+          "value": "bing"
+        },
+        {
+          "title": "Brave Search",
+          "value": "brave"
+        },
+        {
+          "title": "Ecosia",
+          "value": "ecosia"
+        }
+      ]
     }
+  ],
+  "contributors": [
+    "dargan_crowley-long"
   ]
 }

@@ -391,19 +391,19 @@
   ],
   "dependencies": {
     "@giphy/js-fetch-api": "^5.4.0",
-    "@raycast/api": "^1.103.0",
+    "@raycast/api": "^2.16.1",
     "@raycast/utils": "^2.2.2",
     "date-fns": "^3.6.0",
     "tempy": "^2.0.0"
   },
   "devDependencies": {
+    "@giphy/js-types": "^5.1.0",
     "@raycast/eslint-config": "^2.0.4",
-    "@types/node": "22.13.10",
-    "@types/react": "19.0.10",
+    "@types/node": "^26.6.5",
+    "@types/react": "^19.3.0",
     "eslint": "^9.22.0",
     "prettier": "^3.5.3",
-    "typescript": "^5.8.2",
-    "@giphy/js-types": "^5.1.0"
+    "typescript": "^5.8.2"
   },
   "scripts": {
     "test": "node --test tests/*.test.mjs",
@@ -412,5 +412,33 @@
     "fix-lint": "ray lint --fix",
     "lint": "ray lint",
     "publish": "npx @raycast/api@latest publish"
-  }
+  },
+  "widgets": [
+    {
+      "name": "trending-gifs",
+      "title": "Trending GIFs",
+      "description": "Browse trending GIFs from GIPHY or Klipy and copy their links.",
+      "interval": "15m",
+      "preferences": [
+        {
+          "name": "provider",
+          "title": "GIF Provider",
+          "type": "dropdown",
+          "required": false,
+          "default": "giphy",
+          "description": "Choose the source of trending GIFs. Uses the extension’s locale preference for that provider.",
+          "data": [
+            {
+              "title": "GIPHY",
+              "value": "giphy"
+            },
+            {
+              "title": "Klipy",
+              "value": "klipy"
+            }
+          ]
+        }
+      ]
+    }
+  ]
 }

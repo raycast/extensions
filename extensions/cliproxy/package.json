@@ -54,8 +54,36 @@
       "interval": "15m"
     }
   ],
+  "widgets": [
+    {
+      "name": "provider-quota",
+      "title": "Provider Quota",
+      "description": "See the remaining quota for your CLIProxyAPI providers",
+      "interval": "15m",
+      "preferences": [
+        {
+          "name": "quotaWindow",
+          "title": "Quota Window",
+          "description": "Choose which quota window to show in the widget",
+          "type": "dropdown",
+          "required": false,
+          "default": "7d",
+          "data": [
+            {
+              "title": "Weekly",
+              "value": "7d"
+            },
+            {
+              "title": "5-Hour",
+              "value": "5h"
+            }
+          ]
+        }
+      ]
+    }
+  ],
   "dependencies": {
-    "@raycast/api": "^2.8.2",
+    "@raycast/api": "^2.16.1",
     "@raycast/utils": "^2.3.2"
   },
   "devDependencies": {
