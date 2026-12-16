@@ -299,35 +299,36 @@ function Items({ listId, name }: { listId: string; name: string }) {
   };
 
   const query = search.trim();
-  const quickAdd = async () => {
+  const { push } = useNavigation();
+  // Adds the typed name. With `edit`, opens the new item's form, so the category is the one Listonic picked.
+  const quickAdd = async (edit = false) => {
     try {
       const created = await mutate(serial(() => addItem(listId, { Name: query })));
       setSearch("");
       if (created?.Id) record(`Added: ${query}`, presenceStep(listId, [created], true));
       else showToast({ title: `Added: ${query}` });
+      if (edit && created?.Id)
+        push(<ItemForm listId={listId} categories={categories} item={created} record={record} onDone={revalidate} />);
     } catch (e) {
       showFailureToast(e, { title: "Could not add" });
     }
   };
   const addActions = (
     <>
-      {query && <Action title={`Add "${query}"`} icon={Icon.PlusCircle} onAction={quickAdd} />}
+      {query && <Action title={`Add "${query}"`} icon={Icon.PlusCircle} onAction={() => quickAdd()} />}
+      {query && (
+        <Action
+          title={`Add "${query}" with Details`}
+          icon={Icon.Plus}
+          shortcut={Keyboard.Shortcut.Common.New}
+          onAction={() => quickAdd(true)}
+        />
+      )}
       <Action.Push
-        title={query ? `Add "${query}" with Details` : "Add Item"}
+        title="Add Item"
         icon={Icon.Plus}
-        shortcut={Keyboard.Shortcut.Common.New}
-        target={
-          <ItemForm
-            listId={listId}
-            categories={categories}
-            name={query}
-            record={record}
-            onDone={() => {
-              setSearch("");
-              revalidate();
-            }}
-          />
-        }
+        shortcut={query ? undefined : Keyboard.Shortcut.Common.New}
+        target={<ItemForm listId={listId} categories={categories} record={record} onDone={revalidate} />}
       />
     </>
   );
