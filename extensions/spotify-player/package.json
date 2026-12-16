@@ -580,7 +580,7 @@
   },
   "scripts": {
     "build": "ray build",
-    "test": "node --test src/__tests__/library.test.mjs src/__tests__/lyrics.test.mjs src/__tests__/queuePlayback.test.mjs",
+    "test": "node --test src/__tests__/library.test.mjs src/__tests__/lyrics.test.mjs src/__tests__/queuePlayback.test.mjs src/__tests__/widget.test.mjs",
     "test:memory": "node --expose-gc --max-old-space-size=100 src/__tests__/memory.mjs",
     "dev": "ray develop",
     "fix-lint": "ray lint --fix",

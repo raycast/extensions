@@ -1,6 +1,6 @@
 import { Action, ActionPanel, Icon, Widget, open } from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 
 import { findCatalogArtwork, loadSpotifyPlayback, WidgetSetupRequired } from "./spotify-playback";
 import { togglePlayback } from "../togglePlayPause";
@@ -9,6 +9,7 @@ import { runSpotifyScript, SpotifyScriptType } from "../helpers/script";
 type PlaybackCommand = "toggle-play-pause" | "next-track" | "previous-track";
 
 const spotifyIcon = "extension-icon.png";
+export const REVALIDATION_LOADING_DELAY_MS = 500;
 
 export default function SpotifyPlayerWidget() {
   const {
@@ -28,6 +29,28 @@ export default function SpotifyPlayerWidget() {
     [playback?.media.title ?? "", playback?.media.artist, playback?.album],
     { execute: Boolean(playback && !playback.media.artwork), onError: () => {} },
   );
+
+  const [hasLoaded, setHasLoaded] = useState(false);
+  const [showDelayedLoading, setShowDelayedLoading] = useState(false);
+
+  // Keep `isLoading` true on the initial load so snapshot runs finish with fresh data,
+  // then delay it on subsequent polls so quick checks while Spotify is closed don't flicker the empty state.
+  useEffect(() => {
+    if (!isLoading) {
+      setHasLoaded(true);
+      setShowDelayedLoading(false);
+      return;
+    }
+
+    if (!hasLoaded) return;
+
+    const timer = setTimeout(() => {
+      setShowDelayedLoading(true);
+    }, REVALIDATION_LOADING_DELAY_MS);
+    return () => clearTimeout(timer);
+  }, [hasLoaded, isLoading]);
+
+  const widgetIsLoading = isLoading && (!hasLoaded || showDelayedLoading);
 
   // Raycast keeps the widget running while its card is visible, so follow playback while it's on screen.
   useEffect(() => {
@@ -89,7 +112,7 @@ export default function SpotifyPlayerWidget() {
   );
   return (
     <Widget.Media
-      isLoading={isLoading}
+      isLoading={widgetIsLoading}
       media={
         playback
           ? {

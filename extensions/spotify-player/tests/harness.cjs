@@ -59,6 +59,8 @@ for (const type of [List, Grid]) {
 }
 const MenuBarExtra = component("MenuBarExtra");
 for (const name of ["Item", "Section", "Submenu"]) MenuBarExtra[name] = component(`MenuBarExtra.${name}`);
+const Widget = component("Widget");
+for (const name of ["Media", "EmptyState"]) Widget[name] = component(`Widget.${name}`);
 const preferences = { "Default-View": "all", duplicateSongCheck: true };
 const toasts = [];
 const api = {
@@ -74,6 +76,7 @@ const api = {
   Detail,
   Grid,
   MenuBarExtra,
+  Widget,
   Cache,
   Icon: new Proxy({}, { get: (_, k) => k }),
   Image: { Mask: {} },
@@ -100,6 +103,11 @@ const api = {
   showHUD: async () => {},
   popToRoot: async () => {},
   launchCommand: async () => {},
+  open: async () => {},
+  getApplications: async () =>
+    host.spotifyInstalled
+      ? [{ bundleId: "com.spotify.client", name: "Spotify", localizedName: "Spotify", path: "/Applications/Spotify.app" }]
+      : [],
   LocalStorage: {
     getItem: async (k) => local.get(k),
     setItem: async (k, v) => {
@@ -112,10 +120,12 @@ const api = {
 };
 let client;
 // Spotify app detection and AppleScript, which tests can replace.
-const host = { spotifyInstalled: false, runSpotifyScript: async () => {}, spotifyAppData: async () => undefined };
+const host = { spotifyInstalled: false, runSpotifyScript: async () => {}, runAppleScript: async () => "null", spotifyAppData: async () => undefined };
 const originalLoad = Module._load;
 Module._load = function (name, parent, main) {
   if (name === "@raycast/api") return api;
+  if (name === "@raycast/utils")
+    return { ...originalLoad(name, parent, main), runAppleScript: (...args) => host.runAppleScript(...args) };
   if (name.includes("withSpotifyClient"))
     return {
       getSpotifyClient: () => ({ spotifyClient: client }),

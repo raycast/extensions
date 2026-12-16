@@ -1,5 +1,9 @@
 # Spotify Player Changelog
 
+## [Prevent Spotify Player Widget Flicker] - {PR_MERGE_DATE}
+
+- Keep the Spotify Player widget's empty state visible during quick playback checks while Spotify is closed instead of flashing a loading state every two seconds (#35062)
+
 ## [Now Playing Playlist Status & Cache] - 2026-12-13
 
 - Cache track-in-playlist membership in memory by playlist `snapshot_id` so revisiting Now Playing avoids re-scanning unchanged playlists
