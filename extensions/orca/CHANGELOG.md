@@ -1,6 +1,6 @@
 # Orca Changelog
 
-## [Wait for Agent Queries] - {PR_MERGE_DATE}
+## [Wait for Agent Queries] - 2026-12-16
 
 - Show Waiting Agents waits for both Orca CLI commands to finish when one fails.
 
