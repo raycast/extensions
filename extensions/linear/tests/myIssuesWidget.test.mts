@@ -3,15 +3,18 @@ import test from "node:test";
 
 import { isCommandUnavailableError, openWidgetTarget, type OpenWidgetTargetDeps } from "../src/helpers/widgetIssues.ts";
 
-function createMockDeps(overrides?: Partial<OpenWidgetTargetDeps>) {
+function createMockDeps(
+  onLaunch?: (opts: Parameters<OpenWidgetTargetDeps["launch"]>[0]) => Promise<void> | void,
+) {
   const calls = {
-    launch: [] as string[],
+    launch: [] as Parameters<OpenWidgetTargetDeps["launch"]>[0][],
     openUrl: [] as string[],
     notifyFailure: [] as { error: unknown; title: string }[],
   };
   const deps: OpenWidgetTargetDeps = {
     launch: async (opts) => {
-      calls.launch.push(opts.name);
+      calls.launch.push(opts);
+      await onLaunch?.(opts);
     },
     openUrl: async (url) => {
       calls.openUrl.push(url);
@@ -19,7 +22,6 @@ function createMockDeps(overrides?: Partial<OpenWidgetTargetDeps>) {
     notifyFailure: async (error, title) => {
       calls.notifyFailure.push({ error, title });
     },
-    ...overrides,
   };
   return { calls, deps };
 }
@@ -41,19 +43,19 @@ test("openWidgetTarget launches primary command when enabled", async () => {
     },
     deps,
   );
-  assert.deepEqual(calls.launch, ["assigned-issues"]);
+  assert.deepEqual(
+    calls.launch.map((c) => ({ name: c.name, context: c.context })),
+    [{ name: "assigned-issues", context: { widgetIssueId: "123" } }],
+  );
   assert.deepEqual(calls.openUrl, []);
   assert.deepEqual(calls.notifyFailure, []);
 });
 
 test("openWidgetTarget falls back to search-issues when primary command is disabled", async () => {
-  const { calls, deps } = createMockDeps({
-    launch: async (opts) => {
-      calls.launch.push(opts.name);
-      if (opts.name === "assigned-issues") {
-        throw new Error("No enabled command: linear/linear/assigned-issues");
-      }
-    },
+  const { calls, deps } = createMockDeps((opts) => {
+    if (opts.name === "assigned-issues") {
+      throw new Error("No enabled command: linear/linear/assigned-issues");
+    }
   });
   await openWidgetTarget(
     "assigned-issues",
@@ -64,17 +66,20 @@ test("openWidgetTarget falls back to search-issues when primary command is disab
     },
     deps,
   );
-  assert.deepEqual(calls.launch, ["assigned-issues", "search-issues"]);
+  assert.deepEqual(
+    calls.launch.map((c) => ({ name: c.name, context: c.context })),
+    [
+      { name: "assigned-issues", context: { widgetIssueId: "123" } },
+      { name: "search-issues", context: { widgetIssueId: "123" } },
+    ],
+  );
   assert.deepEqual(calls.openUrl, []);
   assert.deepEqual(calls.notifyFailure, []);
 });
 
 test("openWidgetTarget falls back to issue URL when all target commands are disabled", async () => {
-  const { calls, deps } = createMockDeps({
-    launch: async (opts) => {
-      calls.launch.push(opts.name);
-      throw new Error(`No enabled command: linear/linear/${opts.name}`);
-    },
+  const { calls, deps } = createMockDeps((opts) => {
+    throw new Error(`No enabled command: linear/linear/${opts.name}`);
   });
   await openWidgetTarget(
     "assigned-issues",
@@ -85,17 +90,20 @@ test("openWidgetTarget falls back to issue URL when all target commands are disa
     },
     deps,
   );
-  assert.deepEqual(calls.launch, ["assigned-issues", "search-issues"]);
+  assert.deepEqual(
+    calls.launch.map((c) => ({ name: c.name, context: c.context })),
+    [
+      { name: "assigned-issues", context: { widgetIssueId: "123" } },
+      { name: "search-issues", context: { widgetIssueId: "123" } },
+    ],
+  );
   assert.deepEqual(calls.openUrl, ["https://linear.app/acme/issue/ENG-1"]);
   assert.deepEqual(calls.notifyFailure, []);
 });
 
 test("openWidgetTarget reports friendly disabled message when no URL and commands disabled", async () => {
-  const { calls, deps } = createMockDeps({
-    launch: async (opts) => {
-      calls.launch.push(opts.name);
-      throw new Error(`No enabled command: linear/linear/${opts.name}`);
-    },
+  const { calls, deps } = createMockDeps((opts) => {
+    throw new Error(`No enabled command: linear/linear/${opts.name}`);
   });
   await openWidgetTarget("assigned-issues", { fallbackCommands: ["search-issues"] }, deps);
   assert.equal(calls.notifyFailure.length, 1);
