@@ -1,17 +1,27 @@
-import { getPreferenceValues, useNavigation } from "@raycast/api";
+import { getPreferenceValues, LaunchProps, useNavigation } from "@raycast/api";
 import React, { useCallback, useState } from "react";
 import { MonthCalendarView } from "../components/MonthCalendar";
 import { TaskList } from "../components/TaskList";
 import { useCalendars } from "../hooks/useCalendars";
 import { useTasks } from "../hooks/useTasks";
-import { TaskFilterState } from "../types";
+import {
+  DashboardLaunchContext,
+  DateFilterPreset,
+  TaskFilterState,
+} from "../types";
 
 /** Classic task-list dashboard (grouped by Overdue / Today / This Week…). */
 function TaskListDashboard({
   initialCalendarId,
+  initialDatePreset,
+  initialSomedayListId,
+  initialSelectedTaskId,
   onCalendarChange,
 }: {
   initialCalendarId?: string;
+  initialDatePreset?: DateFilterPreset;
+  initialSomedayListId?: string;
+  initialSelectedTaskId?: string;
   onCalendarChange?: (calId: string) => void;
 }) {
   const prefs = getPreferenceValues<Preferences>();
@@ -54,10 +64,10 @@ function TaskListDashboard({
   const [filter, setFilter] = useState<TaskFilterState>({
     searchText: "",
     calendarId: activeCalendarId,
-    datePreset: "all",
+    datePreset: initialDatePreset || "all",
     colorFilter: "all",
     hideCompleted: Boolean(prefs.hideCompleted),
-    somedayListId: "all",
+    somedayListId: initialSomedayListId || "all",
   });
 
   const handleUpdateFilter = useCallback((patch: Partial<TaskFilterState>) => {
@@ -123,6 +133,7 @@ function TaskListDashboard({
       onBulkUpdate={bulkUpdate}
       onBulkDelete={bulkDelete}
       onOpenMonthView={handleOpenMonthView}
+      initialSelectedTaskId={initialSelectedTaskId}
     />
   );
 }
@@ -152,14 +163,17 @@ function MonthDashboard({
   );
 }
 
-export default function DashboardCommand() {
+export default function DashboardCommand(
+  props?: LaunchProps<{ launchContext?: DashboardLaunchContext }>,
+) {
   const prefs = getPreferenceValues<Preferences>();
+  const ctx = props?.launchContext;
   const [view, setView] = useState<"month" | "list">(
-    prefs.defaultToMonthView ? "month" : "list",
+    ctx?.view ?? (prefs.defaultToMonthView ? "month" : "list"),
   );
   const [selectedCalendarId, setSelectedCalendarId] = useState<
     string | undefined
-  >(undefined);
+  >(ctx?.calendarId);
 
   return view === "month" ? (
     <MonthDashboard
@@ -173,6 +187,9 @@ export default function DashboardCommand() {
   ) : (
     <TaskListDashboard
       initialCalendarId={selectedCalendarId}
+      initialDatePreset={ctx?.datePreset}
+      initialSomedayListId={ctx?.somedayListId}
+      initialSelectedTaskId={ctx?.selectedTaskId}
       onCalendarChange={setSelectedCalendarId}
     />
   );
