@@ -1,7 +1,9 @@
+import { notifyWidgets } from "../src/composables/WidgetChanges";
 import { getUnresolvedLaunchedTaskError, logTime } from "../src/logTime";
 import { showFailureToast } from "@raycast/utils";
 import { fetchWithTimeout } from "../src/composables/HttpClient";
 
+jest.mock("../src/composables/WidgetChanges", () => ({ notifyWidgets: jest.fn() }));
 jest.mock("@raycast/api", () => ({ LocalStorage: { getItem: jest.fn() }, showHUD: jest.fn() }), { virtual: true });
 jest.mock("@raycast/utils", () => ({ showFailureToast: jest.fn() }));
 jest.mock("../src/composables/FetchData", () => ({}));
@@ -16,6 +18,7 @@ const values = { note: "", typeOfWorkId: "work", date: null, duration: "1h", isB
 const request = jest.mocked(fetchWithTimeout);
 
 beforeEach(() => {
+  jest.mocked(notifyWidgets).mockClear();
   request.mockReset();
   request.mockResolvedValue(new Response(null, { status: 201 }));
 });
@@ -40,6 +43,7 @@ it.each<[string, string, string | undefined, string | undefined]>([
   "books project %s and task %s using their resolved IDs",
   async (projectId, taskId, expectedProject, expectedTask) => {
     expect(await logTime("token", { ...values, projectId, taskId }, tasks)).toBe(true);
+    expect(notifyWidgets).toHaveBeenCalledWith("time");
     const body = JSON.parse(String(request.mock.calls[0][1]?.body));
     expect(body.projectId).toBe(expectedProject);
     expect(body.taskId).toBe(expectedTask);
@@ -64,6 +68,7 @@ it.each([
   request.mockResolvedValue(Response.json({ description: "Project is required." }, { status: 400 }));
 
   expect(await logTime("token", { ...values, projectId, taskId }, tasks)).toBe(false);
+  expect(notifyWidgets).not.toHaveBeenCalled();
   const { message } = jest.mocked(showFailureToast).mock.lastCall?.[0] as Error;
   expect(message).toContain("Project is required.");
   expect(message.includes("requires a project for time tracking")).toBe(mentionsProjectRule);

@@ -3,13 +3,17 @@
 // Every change is a GitHub page the viewer commits, so reading is all the extension needs; whoever
 // lets it write gets it committed and run in one confirmation instead ("… for Me").
 import { Action, ActionPanel, Clipboard, Detail, Icon, Keyboard, open, showHUD, showToast, Toast } from "@raycast/api";
-import { REPO_SECTIONS } from "glancecard";
-import { plan, seasonHint } from "glancecard/setup";
+import { seasonHint } from "glancecard/setup";
+import { usePromise } from "@raycast/utils";
 import { useMemo } from "react";
 import {
   DEPENDABOT_PATH,
+  FALLBACK_RELEASE,
   WORKFLOW_PATH,
   actionRef,
+  cardPatch,
+  needsYearRelease,
+  withYearRelease,
   dependabotEntry,
   buildPrompt,
   buildWorkflow,
@@ -24,12 +28,13 @@ import {
   repositoryEmbed,
   workflowRunUrl,
   type FoundWorkflow,
+  type SetupRequest,
   type SetupStatus,
   type Setup,
 } from "../lib/setup";
-import { lineDiff, placeCard, reposBeside, type CardRef } from "../lib/workflow-patch";
+import { lineDiff, reposBeside } from "../lib/workflow-patch";
+import { REVIEWED_YEAR } from "../lib/cards";
 import { CommitForMe } from "./commit-for-me";
-import type { SetupRequest } from "./setup-form";
 
 const fence = (lang: string, text: string) => `\`\`\`${lang}\n${text.trimEnd()}\n\`\`\``;
 
@@ -111,7 +116,7 @@ export function SetupResult({ setup, status }: { setup: Setup; status: SetupStat
   const repo = profileRepo(login);
   // Before the repository exists its branch is unknown: raw.githubusercontent.com reads HEAD as the default one.
   const branch = home?.branch ?? "HEAD";
-  const version = actionRef(status.latest);
+  const version = actionRef(status.latest ?? FALLBACK_RELEASE);
   const p = planOf(setup);
   const yaml = buildWorkflow(setup, login, version);
   const path = existing?.path ?? WORKFLOW_PATH;
@@ -128,10 +133,10 @@ export function SetupResult({ setup, status }: { setup: Setup; status: SetupStat
 
   const markdown = [
     `# Your glancecard setup`,
-    version === status.latest
+    !status.latest || version === status.latest
       ? `glancecard **${version}**, refreshing the cards in \`${repo}\`.`
       : `glancecard **${version}**, which follows every release (now ${status.latest}), refreshing the cards in \`${repo}\`.`,
-    `*Set up for Me* commits all of it${setup.profile ? ", your profile card in the README included," : ""} and runs it once, after you confirm the list of files; or put it on GitHub yourself, as below.`,
+    `*Set up for Me* commits all of it${setup.profile ? `, your profile card${setup.year ? " and year in review" : ""} in the README included,` : ""} and runs it once, after you confirm the list of files; or put it on GitHub yourself, as below.`,
     p.season ? `> ${seasonHint(p.season, p.seasonPaired)}` : "",
     !home
       ? `**Your profile repository**, \`${repo}\`, does not exist yet: *Set up for Me* creates it. By hand, create it with a README (tick *Add a README file*): the cards live there, and its README is the first one people see. Then open *Set up Glancecard* again, and the workflow and the embeds go there in a click.`
@@ -241,35 +246,33 @@ export function PatchResult({
   const { login, home } = status;
   const repo = profileRepo(login);
   const branch = home?.branch ?? "main";
-  const card: CardRef = request.repo ? { kind: "repo", full: request.repo } : { kind: "profile", login };
-  const p = plan({
-    ...request.choice,
-    sections: request.sections && request.sections.length < REPO_SECTIONS.length ? request.sections : undefined,
-    // The embed's credit line says how often the workflow already refreshes.
-    refresh: { often: workflow.setup.choice.refresh.often },
-  });
   const result = useMemo(() => {
     try {
-      const want = {
-        theme: p.theme ?? "both",
-        calendar: p.calendar ?? "chart",
-        stars: p.stars ?? "steps",
-        sections: p.sections ?? "all",
-      };
-      return { patched: placeCard(workflow.text, card, want) };
+      return cardPatch(workflow, request, login);
     } catch (error) {
       return { error: error instanceof Error ? error.message : String(error) };
     }
-  }, [workflow.text, JSON.stringify(card), JSON.stringify(p)]);
+  }, [workflow.text, JSON.stringify(request), login]);
+  // The year on a release that cannot draw it moves glancecard on first, which may ask GitHub for a commit.
+  const placed = "error" in result ? null : result.patched;
+  const moving = Boolean(placed && needsYearRelease(placed));
+  const release = usePromise(
+    async (patch: typeof placed, latest: string | null) => (patch ? withYearRelease(patch, latest) : null),
+    [placed, status.latest],
+    { execute: moving, onError: () => undefined },
+  );
 
-  if ("error" in result) {
+  if ("error" in result || release.error) {
+    const failed = "error" in result ? result.error : release.error?.message;
     return (
       <Detail
-        markdown={`# Could not change \`${workflow.path}\`\n\n${result.error}\n\nUse *Set up Glancecard* to start over with a new workflow.`}
+        markdown={`# Could not change \`${workflow.path}\`\n\n${failed}\n\nUse *Set up Glancecard* to start over with a new workflow.`}
       />
     );
   }
-  const { patched } = result;
+  if (moving && !release.data) return <Detail isLoading markdown="" />;
+  const { card, plan: p } = result;
+  const patched = release.data ?? result.patched;
   const unchanged = patched.text === workflow.text;
   const outDir = patched.outDir;
   const embed: Embed =
@@ -284,18 +287,19 @@ export function PatchResult({
             outDir,
           }),
         };
-  const what = card.kind === "profile" ? "Your profile card" : card.full;
+  const what = request.year ? "Your year in review" : card.kind === "profile" ? "Your profile card" : card.full;
 
   const markdown = [
     `# ${what} on GitHub`,
     p.season ? `> ${seasonHint(p.season, p.seasonPaired)}` : "",
+    request.year ? `The year in review is drawn by your profile card's step, in its looks: ${REVIEWED_YEAR}.` : "",
     unchanged
       ? `Your workflow, \`${workflow.path}\`, already draws ${card.kind === "profile" ? "it" : "this card"} this way: only the embed is left.`
       : `**A change to \`${workflow.path}\`**, the rest of the file as it is:\n\n${patched.changes.map((c) => `- ${c}`).join("\n")}\n\n${fence("diff", lineDiff(workflow.text, patched.text))}`,
     unchanged
       ? ""
       : `*Commit for Me* commits it${card.kind === "profile" ? " and the card's embed in your README" : ""} and runs it once, after you confirm. By hand, *Copy Workflow and Open It on GitHub* copies the whole file: in GitHub's editor, select all (⌘A), paste over it and commit. Then **run it once** from the Actions tab.`,
-    `**The embed** for ${card.kind === "profile" ? "your profile README" : `${card.full}'s README`}${unchanged ? "" : ": the file names follow the look, so an embed already there needs this one"}:`,
+    `**The embed** for ${card.kind === "profile" ? `your profile README${p.year ? ", the year in review after the profile card" : ""}` : `${card.full}'s README`}${unchanged ? "" : ": the file names follow the look, so an embed already there needs this one"}:`,
     fence("html", embed.text),
   ]
     .filter(Boolean)
