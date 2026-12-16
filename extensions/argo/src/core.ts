@@ -2,7 +2,16 @@ import { open } from "node:fs/promises";
 import { homedir } from "node:os";
 import { isAbsolute, join } from "node:path";
 import { id, localUrl } from "./protocol.js";
-import type { Answer, BridgeEvent, Interaction, Pairing, Session, Snapshot } from "./protocol.js";
+import type {
+  Answer,
+  BridgeEvent,
+  Interaction,
+  InteractionPage,
+  Message,
+  Pairing,
+  Session,
+  Snapshot,
+} from "./protocol.js";
 
 export type ClientConfig = { url: string; token: string; bridgeId?: string };
 export type Connection = "connecting" | "live" | "offline";
@@ -72,14 +81,14 @@ export function remotePrompt(name: string, url: string, code: string, adapter: "
   localUrl(url);
   if (!/^ARGO-[a-f0-9]{32}$/.test(code)) throw new Error("Invalid pairing code");
   if (adapter === "codex")
-    return `Read https://github.com/MatrixA/argo/blob/v0.1.4/docs/connect-codex.md and follow it to connect THIS existing Codex session to Argo, not a subagent or a new model.
+    return `Read https://github.com/MatrixA/argo/blob/v0.1.5/docs/connect-codex.md and follow it to connect THIS existing Codex session to Argo, not a subagent or a new model.
 Bridge address reachable FROM THIS AGENT MACHINE: ${url}
 Display name: ${JSON.stringify(name)}
 One-time pairing code: ${code}
 First verify this session supplies authoritative CODEX_THREAD_ID and the existing shared App Server supports app-server proxy. If unavailable, stop and report the exact missing prerequisite. Do not guess from history, restart Codex, start a new daemon/thread, use codex exec/resume, or change sandbox/approval policy to fake attachment.
-Install pinned v0.1.4 with --agent codex. Claim the single-use code via stdin. Never read or print the resulting durable credential. Use the existing transport and this exact bridge address. Do not change SSH tunnels or global settings.
+Install pinned v0.1.5 with --agent codex. Claim the single-use code via stdin. Never read or print the resulting durable credential. Use the existing transport and this exact bridge address. Do not change SSH tunnels or global settings.
 Run the installed connector with its private credential file and this exact loaded thread. Keep only this connector alive using the session's supported background execution. Report ready only after authenticated registration. Native populated-session rejoin is experimental; on failure report it without falling back to another session.`;
-  return `Read https://github.com/MatrixA/argo/blob/v0.1.4/docs/connect.md and follow it to install Argo and bind THIS existing Claude session, not a subagent or a new model.
+  return `Read https://github.com/MatrixA/argo/blob/v0.1.5/docs/connect.md and follow it to install Argo and bind THIS existing Claude session, not a subagent or a new model.
 Bridge address reachable FROM THIS AGENT MACHINE: ${url}
 Display name: ${JSON.stringify(name)}
 One-time pairing code: ${code}
@@ -110,6 +119,7 @@ export class InteractionPreflightError extends Error {}
 export async function consumeEvents(
   body: ReadableStream<Uint8Array>,
   onEvent: (event: BridgeEvent) => void,
+  activity?: () => void,
 ): Promise<void> {
   const reader = body.getReader();
   const decoder = new TextDecoder();
@@ -146,6 +156,7 @@ export async function consumeEvents(
     while (true) {
       const chunk = await reader.read();
       if (chunk.done) break;
+      activity?.();
       buffer += decoder.decode(chunk.value, { stream: true });
       if (buffer.length + data.join("").length > 1_000_000) throw new Error("Hub event too large");
       let newline: number;
@@ -191,6 +202,27 @@ export function interactionIssue(
     return "This Agent does not support this interaction. Use its original terminal.";
 }
 
+// Inputs are ascending and stable by creation time. Only allocate when a row changes.
+export function mergeMessages(current: Message[], changes: Message[]): Message[] {
+  if (!changes.length) return current;
+  if (!current.length) return changes;
+  const updates = new Map(changes.map((item) => [item.id, item]));
+  const result = current.map((item) => {
+    const next = updates.get(item.id);
+    updates.delete(item.id);
+    return next ?? item;
+  });
+  if (updates.size) {
+    const additions = [...updates.values()];
+    result.push(...additions);
+    if (additions[0]!.createdAt <= current.at(-1)!.createdAt) result.sort((a, b) => a.createdAt - b.createdAt);
+  }
+  return result;
+}
+
+// Rows leaving the live window only travel in memory, for readers of older pages.
+export type ClientSnapshot = Snapshot & { outsidePage?: Message[] };
+
 export class Hub {
   private controller = new AbortController();
   private clock?: { server: number; received: number };
@@ -207,7 +239,7 @@ export class Hub {
   private async fetch<T>(
     path: string,
     options: RequestInit,
-    consume: (response: Response) => Promise<T>,
+    consume: (response: Response, activity: () => void) => Promise<T>,
     timeout = 12_000,
   ): Promise<T> {
     const controller = new AbortController();
@@ -233,7 +265,7 @@ export class Hub {
         await response.body?.cancel();
         throw new HubError(response.status);
       }
-      return await consume(response);
+      return await consume(response, () => timer.refresh());
     } finally {
       clearTimeout(timer);
       controller.abort();
@@ -250,9 +282,65 @@ export class Hub {
       throw new Error("This endpoint did not return an Argo bridge response.");
     return result;
   }
-  snapshot(bindingId: string, before?: number) {
-    return this.json<Snapshot>(
-      `/v1/sessions/${encodeURIComponent(bindingId)}${before === undefined ? "" : `?before=${before}`}`,
+  async snapshot(bindingId: string, before?: number, previous?: Snapshot | null): Promise<ClientSnapshot> {
+    const params = new URLSearchParams();
+    if (before !== undefined) params.set("before", String(before));
+    if (previous !== undefined) params.set("view", "live");
+    if (previous?.sync?.version === 1 && before === undefined) {
+      params.set("since", String(previous.cursor));
+      params.set("epoch", previous.sync.epoch);
+    }
+    const path = `/v1/sessions/${encodeURIComponent(bindingId)}`;
+    const result = await this.json<Snapshot>(path + (params.size ? "?" + params : ""));
+    if (result.session.id !== bindingId || !Number.isSafeInteger(result.cursor) || result.cursor < 0)
+      throw new Error("Invalid session snapshot");
+    if (!result.sync) return result;
+    if (result.sync.version !== 1) {
+      if (previous === undefined) throw new Error("Unsupported session snapshot");
+      return this.snapshot(bindingId, before);
+    }
+    if (result.sync.from === undefined) return result;
+    if (!previous) throw new Error("Unexpected delta for a full snapshot");
+    if (
+      !previous ||
+      result.sync.epoch !== previous.sync?.epoch ||
+      result.sync.from !== previous.cursor ||
+      previous.session.generation !== result.session.generation ||
+      result.cursor < previous.cursor
+    )
+      return this.snapshot(bindingId);
+    let interactions = result.interactions;
+    if (result.sync.activeIds) {
+      const active = new Map(previous.interactions.map((item) => [item.requestId, item]));
+      for (const item of result.interactions) active.set(item.requestId, item);
+      if (result.sync.activeIds.some((id) => !active.has(id))) return this.snapshot(bindingId, undefined, null);
+      interactions = result.sync.activeIds.map((id) => active.get(id)!);
+    }
+    const messages = mergeMessages(previous.messages, result.messages);
+    return {
+      ...result,
+      interactions,
+      ...(messages.length > 200 ? { outsidePage: messages.slice(0, -200) } : {}),
+      messages: messages.length > 200 ? messages.slice(-200) : messages,
+      hasMore: previous.hasMore || messages.length > 200,
+    };
+  }
+  lookup(binding: string, messageId: string) {
+    id.parse(messageId);
+    if (messageId === "." || messageId === "..") throw new Error("Invalid message ID");
+    return this.json<{ generation: string; message: Message | null }>(
+      `/v1/sessions/${encodeURIComponent(binding)}/messages/${messageId}`,
+    );
+  }
+  history(binding: string, search: string, before?: number) {
+    return this.fetch<InteractionPage>(
+      `/v1/sessions/${encodeURIComponent(binding)}/interactions`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ search, before }),
+      },
+      (response) => response.json() as Promise<InteractionPage>,
     );
   }
   async answerInteraction(bindingId: string, generation: string, reviewed: Interaction, answer: Answer): Promise<void> {
@@ -314,8 +402,8 @@ export class Hub {
       },
     );
   }
-  async mutate(bindingId: string, suffix: string, body?: object, method = "POST"): Promise<void> {
-    await this.fetch(
+  async mutate(bindingId: string, suffix: string, body?: object, method = "POST"): Promise<number | void> {
+    return this.fetch(
       `/v1/sessions/${encodeURIComponent(bindingId)}${suffix}`,
       {
         method,
@@ -324,6 +412,8 @@ export class Hub {
       },
       async (response) => {
         await response.body?.cancel();
+        const cursor = Number(response.headers.get("X-Argo-Cursor"));
+        return Number.isSafeInteger(cursor) && cursor > 0 ? cursor : undefined;
       },
     );
   }
@@ -349,15 +439,19 @@ export class Hub {
           await this.fetch(
             `/v1/events?after=${cursor}`,
             { headers: { Accept: "text/event-stream" } },
-            async (response) => {
+            async (response, activity) => {
               if (!response.body || !response.headers.get("content-type")?.includes("text/event-stream"))
                 throw new Error("Invalid event stream");
               status("live");
-              await consumeEvents(response.body, (event) => {
-                if (event.cursor <= cursor) return;
-                cursor = event.cursor;
-                onEvent(event);
-              });
+              await consumeEvents(
+                response.body,
+                (event) => {
+                  if (event.cursor <= cursor) return;
+                  cursor = event.cursor;
+                  onEvent(event);
+                },
+                activity,
+              );
             },
             60_000,
           );

@@ -3,54 +3,91 @@ import { usePromise } from "@raycast/utils";
 import { formatDate } from "date-fns";
 import groupBy from "lodash.groupby";
 import { useState } from "react";
-import { getCoppaRounds, getMatches } from "./api";
+import { competitionIds, getMatchdays, getMatches, getSeasons } from "./api";
+import ErrorView from "./components/error_view";
 import Matchday from "./components/matchday";
-import { seasons } from "./components/season_dropdown";
+
+// The current edition's rounds, from the preliminary round to the final.
+const getRounds = async () => {
+  const [season] = await getSeasons(competitionIds.coppaItalia);
+
+  return {
+    seasonId: season.seasonId,
+    rounds: await getMatchdays(season.seasonId),
+  };
+};
 
 export default function Fixture() {
   const [roundId, setRoundId] = useState<string>();
 
-  const { data: rounds } = usePromise(getCoppaRounds, [seasons[0]], {
-    onData: (rounds) => {
-      setRoundId(rounds.reverse()[0].id_category.toString());
+  const rounds = usePromise(getRounds, [], {
+    // Open on the first round still to be played, or the final once it has been.
+    onData: ({ rounds }) => {
+      setRoundId(
+        (
+          rounds.find((r) => r.matchdayStatus !== "Played") ??
+          rounds[rounds.length - 1]
+        )?.matchSetId,
+      );
     },
   });
 
-  const { data: matches, isLoading } = usePromise(
-    async (season, round_id) => {
-      return round_id ? await getMatches(season, { round_id }) : undefined;
-    },
-    [seasons[0], roundId],
+  const matches = usePromise(
+    getMatches,
+    [rounds.data?.seasonId ?? "", roundId ?? ""],
+    { execute: Boolean(rounds.data && roundId) },
   );
 
-  const matchday = groupBy(matches, (m) =>
-    formatDate(m.date_time, "eeee, dd MMM yyyy"),
+  const matchday = groupBy(matches.data, (m) =>
+    m.isUnknownKickOffTime && m.status === "UPCOMING"
+      ? "To be defined"
+      : formatDate(m.matchDateUtc, "eeee, dd MMM yyyy"),
   );
 
   return (
     <List
       throttle
-      isLoading={isLoading}
+      isLoading={rounds.isLoading || matches.isLoading}
       searchBarAccessory={
         <List.Dropdown
           tooltip="Filter by Round"
           value={roundId}
           onChange={setRoundId}
         >
-          {rounds?.reverse().map((round) => {
-            return (
-              <List.Dropdown.Item
-                key={round.id_category}
-                value={round.id_category.toString()}
-                title={round.title}
-              />
-            );
-          })}
+          {rounds.data?.rounds.map((round) => (
+            <List.Dropdown.Item
+              key={round.matchSetId}
+              value={round.matchSetId}
+              title={round.name}
+            />
+          ))}
         </List.Dropdown>
       }
     >
+      {rounds.error ? (
+        <ErrorView
+          title="Couldn't Load the Rounds"
+          error={rounds.error}
+          onRetry={rounds.revalidate}
+        />
+      ) : (
+        matches.error && (
+          <ErrorView
+            title="Couldn't Load the Matches"
+            error={matches.error}
+            onRetry={matches.revalidate}
+          />
+        )
+      )}
       {Object.entries(matchday).map(([date, fixtures]) => {
-        return <Matchday date={date} fixtures={fixtures} key={date} />;
+        return (
+          <Matchday
+            date={date}
+            fixtures={fixtures}
+            competition="coppa-italia"
+            key={date}
+          />
+        );
       })}
     </List>
   );

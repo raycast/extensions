@@ -3,6 +3,7 @@ import {
   ActionPanel,
   Detail,
   environment,
+  getPreferenceValues,
   Icon,
   Keyboard,
   LaunchProps,
@@ -18,16 +19,23 @@ import {
   getExactModKey,
   parseComboQuery,
   heldKeys,
+  KEYMAP_ORDER,
   matchesModFilter,
   modFilters,
   MODE_NAMES,
   PROFILE_NAMES,
   renderKeyboardSvg,
+  type Keymap,
   type Layout,
   type Mode,
   type Profile,
 } from "../assets/keyboard-map";
-import { loadHotkeys, shortcutRows, type Snapshot } from "./hotkeys";
+import {
+  getComfort,
+  loadHotkeys,
+  shortcutRows,
+  type Snapshot,
+} from "./hotkeys";
 
 const viewActions = [
   { view: "map", key: "1", icon: Icon.Keyboard },
@@ -35,16 +43,17 @@ const viewActions = [
   { view: "heatmap", key: "3", icon: Icon.BarChart },
 ] as const;
 
-function EditorAction() {
+function EditorAction({ selectedKey }: { selectedKey?: string } = {}) {
   return (
     <Action
-      title="Open in Editor"
+      title={selectedKey ? "Open Key in Editor" : "Open in Editor"}
       icon={Icon.AppWindow}
       onAction={async () => {
         try {
           await launchCommand({
             name: "open-hotkeys-map",
             type: LaunchType.UserInitiated,
+            context: selectedKey ? { selectedKey } : undefined,
           });
         } catch (error) {
           await showFailureToast(error, { title: "Could not open editor" });
@@ -66,12 +75,14 @@ function escapeMarkdown(value: string) {
 function ShortcutList({
   data,
   layout,
+  keymap,
   profile,
   initialId,
   pushed,
 }: {
   data: Snapshot;
   layout: Layout;
+  keymap: Keymap;
   profile: Profile;
   initialId?: string;
   pushed?: boolean;
@@ -100,7 +111,8 @@ function ShortcutList({
   );
   let markdown = "";
   if (selected) {
-    markdown = `## ${escapeMarkdown(selected.title)}\n\n${h ? "Shortcut" : "Alias"} · **${escapeMarkdown(selected.value)}**\n\n${escapeMarkdown(selected.group)}`;
+    const comfort = h ? getComfort(h, data.hyperIncludeShift) : undefined;
+    markdown = `## ${escapeMarkdown(selected.title)}\n\n${h ? "Shortcut" : "Alias"} · **${escapeMarkdown(selected.value)}**${comfort ? ` · ${comfort}` : ""}\n\n${escapeMarkdown(selected.group)}`;
     if (h) {
       const reasons = conflicts.filter((conflict) => conflict.h === h);
       const preview = svgImage({
@@ -117,6 +129,7 @@ function ShortcutList({
             ? "tkl"
             : profile,
         layout: h.key === "§" || h.key === "Enter2" ? "ISO" : layout,
+        keymap,
       });
       markdown += `\n\n${preview}`;
       for (const conflict of reasons)
@@ -189,7 +202,7 @@ function ShortcutList({
                 title={row.hotkey ? "Copy Shortcut" : "Copy Alias"}
                 content={row.value}
               />
-              <EditorAction />
+              <EditorAction selectedKey={row.hotkey?.key} />
             </ActionPanel>
           }
         />
@@ -228,13 +241,24 @@ function ChoiceMenu<T extends string>({
 export default function Command({
   launchContext,
 }: LaunchProps<{ launchContext: { shortcutId?: string } }>) {
-  const { data, isLoading, revalidate, error } = usePromise(loadHotkeys, []);
+  const prefs = getPreferenceValues<Preferences.ViewHotkeysMap>();
+  const { data, isLoading, revalidate, error } = usePromise(
+    (hyperShift: boolean) => loadHotkeys(undefined, hyperShift),
+    [Boolean(prefs.hyperIncludeShift)],
+  );
   const [mode, setMode] = useCachedState<Mode>("map-mode", "map");
   const [profile, setProfile] = useCachedState<Profile>(
     "keyboard-profile",
-    "macbook",
+    (prefs.defaultProfile as Profile) || "macbook",
   );
-  const [layout, setLayout] = useCachedState<Layout>("keyboard-layout", "ANSI");
+  const [layout, setLayout] = useCachedState<Layout>(
+    "keyboard-layout",
+    (prefs.defaultLayout as Layout) || "ANSI",
+  );
+  const [keymap, setKeymap] = useCachedState<Keymap>(
+    "keyboard-keymap",
+    (prefs.defaultKeymap as Keymap) || "QWERTY",
+  );
   const [modifier, setModifier] = useCachedState("modifier-filter", "all");
   const conflicts = useMemo(
     () => (data ? findConflicts(data.hotkeys, data.layers, data.ignored) : []),
@@ -266,6 +290,7 @@ export default function Command({
       <ShortcutList
         data={data}
         layout={layout}
+        keymap={keymap}
         profile={profile}
         initialId={launchContext.shortcutId}
       />
@@ -278,9 +303,9 @@ export default function Command({
     .filter((c) => matchesModFilter(c.h, modifier))
     .map((c) => c.h.key);
   const markdown = [
-    ...(data.fallbackWarning ? [`⚠️ ${data.fallbackWarning}`] : []),
     svgImage({
       layout,
+      keymap,
       profile,
       mode,
       hotkeys: shown,
@@ -289,15 +314,12 @@ export default function Command({
       conflictKeys,
     }),
     [
-      data.starter
-        ? "Starter map"
-        : data.fallbackWarning
-          ? "Backup map"
-          : "Saved map",
+      data.starter ? "Starter map" : "Saved map",
       filterLabel,
       "`⌥1–3` Switch view",
       "`⇧⌘M` Filter",
     ].join(" · "),
+    ...(data.fallbackWarning ? [`⚠️ ${data.fallbackWarning}`] : []),
     ...(mode === "free" ? ["A dot marks each free key."] : []),
     ...(mode === "heatmap"
       ? ["Stronger shading shows keys with more shortcuts."]
@@ -324,6 +346,7 @@ export default function Command({
               <ShortcutList
                 data={data}
                 layout={layout}
+                keymap={keymap}
                 profile={profile}
                 pushed
               />
@@ -365,6 +388,12 @@ export default function Command({
                 { id: "ANSI", label: "ANSI" },
                 { id: "ISO", label: "ISO" },
               ]}
+            />
+            <ChoiceMenu
+              title="Keymap"
+              value={keymap}
+              onChange={setKeymap}
+              choices={KEYMAP_ORDER.map((id) => ({ id, label: id }))}
             />
             <ChoiceMenu
               title="Keyboard Profile"

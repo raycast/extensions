@@ -54,17 +54,27 @@ import { errorText, escapeMarkdown, withoutImages } from "../lib/format.js";
 import { formatCount, qualityName } from "../lib/media-info.js";
 import { timestampUrl } from "../lib/sources/video.js";
 import { uniqueFilePath } from "../lib/unique-path.js";
-import {
-  downloadPath,
-  getGalleryDlPath,
-  getffmpegPath,
-  getytdlPath,
-  isValidUrl,
-  sanitizeVideoTitle,
-} from "../utils.js";
+import { downloadPath, isValidUrl, sanitizeVideoTitle } from "../utils.js";
 import Installer from "./installer.js";
+import { missingTools } from "../lib/tool-setup.js";
+import { requiredTools } from "../lib/filetype.js";
 
 type Suggestion = { title: string; icon: Icon; prompt: string };
+
+const VIDEO_DETAILS: Suggestion[] = [
+  {
+    title: "Summarize available video details",
+    icon: Icon.Text,
+    prompt:
+      "No transcript is available. Summarize only the title, description and any listed chapters. Explain what cannot be inferred about the video itself.",
+  },
+  {
+    title: "Review video statistics",
+    icon: Icon.List,
+    prompt:
+      "Report only the available public statistics. Don't infer watch time, audience retention or what was said in the video.",
+  },
+];
 
 const SUGGESTIONS: Record<LinkKind, Suggestion[]> = {
   video: [
@@ -163,13 +173,6 @@ const WORDS: Record<LinkKind, { noun: string; loading: string; about: string; do
   },
   post: { noun: "post", loading: "Reading the post", about: "About This Post", download: "Download Images" },
   page: { noun: "page", loading: "Reading the page", about: "About This Page", download: "Save Page" },
-};
-
-/** The tools each kind of link is read with; a missing one opens the installer. */
-const TOOL_PATHS: Record<LinkKind, Record<string, () => string>> = {
-  video: { "yt-dlp": getytdlPath, ffmpeg: getffmpegPath },
-  post: { "gallery-dl": getGalleryDlPath },
-  page: {},
 };
 
 type Turn = ChatTurn & {
@@ -438,10 +441,18 @@ export function LinkChat({ url, initialQuestion, root }: { url: string; initialQ
   const kind = ctx?.kind ?? expectedKind;
   const words = WORDS[kind];
 
-  const missingTool = useMemo(() => {
-    const tools = TOOL_PATHS[expectedKind];
-    return Object.keys(tools).find((name) => !fs.existsSync(tools[name]()));
-  }, [refresh, expectedKind]);
+  const missing = useMemo(
+    () =>
+      missingTools(
+        expectedKind === "video"
+          ? requiredTools("video", "transcript", url)
+          : expectedKind === "post"
+            ? ["gallery-dl"]
+            : [],
+      ),
+    [refresh, expectedKind, url],
+  );
+  const missingTool = missing[0];
 
   const update = (id: string, patch: Partial<Turn>) =>
     setTurns((prev) => prev.map((t) => (t.id === id ? { ...t, ...patch } : t)));
@@ -493,6 +504,14 @@ export function LinkChat({ url, initialQuestion, root }: { url: string; initialQ
       // right away can't be saved over a conversation that wasn't restored yet.
       const stored = await findChat(chatKey(context)).catch(() => undefined);
       if (controller.signal.aborted) return undefined;
+      const changed = ctx && chatKey(ctx) !== chatKey(context);
+      if (changed) {
+        abortRef.current?.abort();
+        unsaved.current = false;
+        pendingText.current.clear();
+        setTurns([]);
+        setSelectedId(undefined);
+      }
       setCtx(context);
       if (stored) {
         // Restore whenever the list is empty — also after Try Again on a failed first
@@ -652,7 +671,7 @@ export function LinkChat({ url, initialQuestion, root }: { url: string; initialQ
   }
 
   if (missingTool) {
-    return <Installer executable={missingTool} onRefresh={() => setRefresh((r) => r + 1)} />;
+    return <Installer tools={missing} onRefresh={() => setRefresh((count) => count + 1)} />;
   }
 
   const done = turns.filter((t) => t.status === "done").reverse();
@@ -769,6 +788,13 @@ export function LinkChat({ url, initialQuestion, root }: { url: string; initialQ
       onSelectionChange={(id) => setSelectedId(id ?? undefined)}
       searchBarAccessory={
         <List.Dropdown tooltip="AI Engine" value={engine} onChange={(v) => setEngine(v as EnginePreference)}>
+          {engine === "unavailable" && (
+            <List.Dropdown.Item
+              value="unavailable"
+              title="Unavailable — Choose an Engine"
+              icon={Icon.ExclamationMark}
+            />
+          )}
           <List.Dropdown.Item value="auto" title="Automatic" icon={Icon.Wand} />
           <List.Dropdown.Section title="Engines">
             {enginesFor().map((id) => (
@@ -886,7 +912,7 @@ export function LinkChat({ url, initialQuestion, root }: { url: string; initialQ
               }
             />
           )}
-          {SUGGESTIONS[ctx.kind].map((s) => (
+          {(ctx.kind === "video" && !hasBody(ctx) ? VIDEO_DETAILS : SUGGESTIONS[ctx.kind]).map((s) => (
             <List.Item
               key={s.title}
               id={`suggestion-${s.title}`}

@@ -153,7 +153,7 @@
     "publish": "npx @raycast/api@latest publish"
   },
   "overrides": {
-    "brace-expansion": "5.0.9",
-    "fast-uri": "3.1.8"
+    "brace-expansion": "5.0.13",
+    "fast-uri": "3.1.9"
   }
 }

@@ -8,7 +8,8 @@ import { descendantGroups, isSameProcess } from "@/lib/process";
 import { isWindows } from "@/lib/platform";
 import { ACTIVE_STATUSES, deriveStatus, displayGoal, heartbeatIsFresh } from "@/lib/runs/status";
 import { loadSupervisorModule } from "@/lib/runs/supervisor";
-import type { RunMeta, RunState, RunView } from "@/lib/runs/types";
+import type { ContinuedMarker, GoalState, RunMeta, RunState, RunStatus, RunView } from "@/lib/runs/types";
+import { readSessionGoal, sessionFileFor } from "@/lib/sessions";
 
 const MAX_RUNS = 200;
 const STDERR_TAIL_BYTES = 4000;
@@ -28,6 +29,7 @@ export const runFiles = {
   events: (dir: string) => path.join(dir, "events.jsonl"),
   stderr: (dir: string) => path.join(dir, "stderr.log"),
   killed: (dir: string) => path.join(dir, "killed.json"),
+  continued: (dir: string) => path.join(dir, "continued.json"),
   supervisorLog: (dir: string) => path.join(dir, "supervisor.log"),
   transcript: (dir: string) => path.join(dir, "transcript.html"),
 };
@@ -72,6 +74,17 @@ function identityOf(meta: RunMeta) {
   return meta.identity ?? { pid: meta.pid };
 }
 
+/** Final statuses a goal can still leave: the same goal may be completed afterwards in its session. */
+const UNFINISHED_GOAL: RunStatus[] = ["blocked", "budget_limited", "error", "failed", "killed", "finished", "lost"];
+
+/** The goal's state in the session when the same goal was completed after the run stopped, else null. */
+async function goalCompletedLater(meta: RunMeta, state: RunState | null, status: RunStatus): Promise<GoalState | null> {
+  const goalId = state?.goal?.goalId;
+  if (meta.kind !== "goal" || !goalId || !state?.sessionId || !UNFINISHED_GOAL.includes(status)) return null;
+  const goal = await readSessionGoal(await sessionFileFor(state.sessionId));
+  return goal?.goalId === goalId && goal.status === "complete" ? goal : null;
+}
+
 export async function readRun(id: string, now = Date.now()): Promise<RunView | null> {
   if (!isRunId(id)) return null;
   const dir = runDir(id);
@@ -80,13 +93,16 @@ export async function readRun(id: string, now = Date.now()): Promise<RunView | n
   const state = meta.supervised ? await readJson<RunState>(runFiles.state(dir)) : await stateFromEvents(dir);
   const killed = await readJson<{ at: string }>(runFiles.killed(dir));
   const killedAt = killed?.at ?? null;
+  const continuedBy = await readJson<ContinuedMarker>(runFiles.continued(dir));
   // Checking the process costs a `ps`/`tasklist` call: only do it when the
   // exit record and the heartbeat cannot settle the status. A stale heartbeat is
   // always checked, since a machine waking from sleep writes its next one a few
   // seconds late and the run must not read as lost meanwhile.
   const needsLiveness = !state?.exit && (!meta.supervised || Boolean(killedAt) || !heartbeatIsFresh(state, now));
   const processAlive = needsLiveness ? await isSameProcess(identityOf(meta)) : false;
-  const status = deriveStatus({ meta, state, killedAt, processAlive, now });
+  const derived = deriveStatus({ meta, state, killedAt, processAlive, now });
+  const laterGoal = await goalCompletedLater(meta, state, derived);
+  const status: RunStatus = laterGoal ? "complete" : derived;
   const isActive = ACTIVE_STATUSES.includes(status);
   const stderrTail = isActive ? "" : (await readTail(runFiles.stderr(dir), STDERR_TAIL_BYTES)).trim();
   const ended = state?.exit?.endedAt ?? (isActive ? null : (state?.heartbeatAt ?? killedAt));
@@ -96,8 +112,10 @@ export async function readRun(id: string, now = Date.now()): Promise<RunView | n
     killedAt,
     status,
     isActive,
-    goal: displayGoal(meta, state),
+    goal: laterGoal ?? displayGoal(meta, state),
     stderrTail,
+    continuedBy,
+    completedLater: laterGoal ? new Date(laterGoal.updatedAt ?? Date.now()) : null,
     startedAt: new Date(meta.createdAt),
     endedAt: ended ? new Date(ended) : null,
     dir,

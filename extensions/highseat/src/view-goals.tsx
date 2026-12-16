@@ -1,8 +1,8 @@
-import { Action, ActionPanel, Icon, Keyboard, List } from "@raycast/api"
+import { Action, ActionPanel, Icon, Keyboard, LaunchProps, List } from "@raycast/api"
 import { useCachedPromise, useCachedState, withAccessToken } from "@raycast/utils"
 import { LoadError, RefreshAction, SitesEmptyView } from "./components/load-state"
 import { PeriodDropdown } from "./components/period-dropdown"
-import { Site, SwitchSiteAction, useSelectedSite } from "./components/site-picker"
+import { Site, SiteLaunchContext, SwitchSiteAction, useSelectedSite } from "./components/site-picker"
 import { formatCount, formatPercent } from "./lib/format"
 import { api, APP_URL, highseat } from "./lib/highseat"
 import { DEFAULT_PERIOD } from "./lib/periods"
@@ -67,8 +67,8 @@ function Goals({ site, sites, onSwitchSite }: GoalsProps) {
   )
 }
 
-function ViewGoals() {
-  const { sites, site, setSiteId, isLoading, error, revalidate } = useSelectedSite()
+function ViewGoals({ launchContext }: LaunchProps<{ launchContext: SiteLaunchContext }>) {
+  const { sites, site, setSiteId, isLoading, error, revalidate } = useSelectedSite(launchContext?.siteId)
 
   if (!site) {
     return (

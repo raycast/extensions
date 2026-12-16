@@ -32,6 +32,7 @@ export default function CreateNoteView() {
     reachable: apiReachable,
     offline,
     unauthorized,
+    configError,
     isRecovering,
     canStart,
     start,
@@ -130,13 +131,13 @@ export default function CreateNoteView() {
       actions={
         <ActionPanel>
           {/* First = bound to ↵ while offline; see OfflineFormNotice. */}
-          <OpenSettingsAction unauthorized={unauthorized} />
+          <OpenSettingsAction unauthorized={unauthorized} configError={configError} />
           <StartKarakeepAction offline={offline} canStart={canStart} isRecovering={isRecovering} onStart={start} />
           <Action.SubmitForm title={t("note.create")} onSubmit={onSubmit} />
         </ActionPanel>
       }
     >
-      <OfflineFormNotice offline={offline} canStart={canStart} unauthorized={unauthorized} />
+      <OfflineFormNotice offline={offline} canStart={canStart} unauthorized={unauthorized} configError={configError} />
 
       <Form.TextArea
         id="content"

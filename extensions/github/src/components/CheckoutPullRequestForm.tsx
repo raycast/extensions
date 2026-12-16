@@ -17,6 +17,7 @@ import {
 } from "@raycast/api";
 import { showFailureToast, useForm } from "@raycast/utils";
 
+import { gitHubRemoteProtocolFor } from "../helpers/remote-url";
 import {
   ACCEPTABLE_CLONE_TOOLS,
   AcceptableCloneProtocol,
@@ -94,10 +95,15 @@ export default function CheckoutPullRequestForm({ pullRequest }: CheckoutPullReq
 
           successMessage = `Checked out PR #${pullRequest.number} in ${repoName}`;
         } else {
-          // With git, fetch the pull request's refs/pull/<number>/head from the base repository's own
-          // URL: every pull request has it, fork or not, and a remote name could point at a fork whose
-          // pull request numbers mean something else. It is checked out detached, so no branch is
-          // created, moved or reset. `switch` (unlike `checkout`) refuses during a merge or rebase.
+          // With git, fetch the pull request's refs/pull/<number>/head from the base repository: every
+          // pull request has it, fork or not. The URL is always built from the repository name, so it never
+          // carries a token from the clone and no remote's settings apply to the fetch. The protocol is
+          // the clone protocol preference, except that an existing clone whose `origin` (its first URL,
+          // the one git fetches from) is this repository over SSH is fetched over SSH: SSH-only access
+          // then works without changing the preference. An HTTPS `origin` never overrides the preference.
+          // A fork in `origin` is ignored, since its pull request numbers differ. The pull request is
+          // checked out detached, so no branch is created or reset. `switch` (unlike `checkout`) refuses
+          // during a merge or rebase.
           if (!existsSync(targetDir)) {
             await showToast({
               title: `Cloning ${nameWithOwner}`,
@@ -116,8 +122,17 @@ export default function CheckoutPullRequestForm({ pullRequest }: CheckoutPullReq
             style: Toast.Style.Animated,
           });
 
-          const baseUrl = formatRepositoryUrl(nameWithOwner, repositoryCloneProtocol as AcceptableCloneProtocol);
-          await execFileAsync("git", ["fetch", baseUrl, `refs/pull/${pullRequest.number}/head`], { cwd: targetDir });
+          const originUrl = await execFileAsync("git", ["config", "--get-all", "remote.origin.url"], {
+            cwd: targetDir,
+          })
+            .then(({ stdout }) => stdout.split("\n")[0].trim())
+            .catch(() => "");
+          const protocol: AcceptableCloneProtocol =
+            gitHubRemoteProtocolFor(originUrl, nameWithOwner) === "ssh"
+              ? "ssh"
+              : (repositoryCloneProtocol as AcceptableCloneProtocol);
+          const fetchUrl = formatRepositoryUrl(nameWithOwner, protocol);
+          await execFileAsync("git", ["fetch", fetchUrl, `refs/pull/${pullRequest.number}/head`], { cwd: targetDir });
           await execFileAsync("git", ["switch", "--detach", "FETCH_HEAD"], { cwd: targetDir });
 
           successMessage = `Checked out PR #${pullRequest.number} (detached HEAD)`;

@@ -1,0 +1,186 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "mxr",
+  "title": "mxr",
+  "description": "Search email, read threads, reply and track tasks with the mxr Mac app or CLI running locally.",
+  "icon": "extension-icon.png",
+  "author": "bhekanik",
+  "access": "public",
+  "license": "MIT",
+  "platforms": [
+    "macOS"
+  ],
+  "categories": [
+    "Communication",
+    "Productivity"
+  ],
+  "commands": [
+    {
+      "name": "now",
+      "title": "Now",
+      "subtitle": "mxr",
+      "description": "See who needs a reply, which tasks are due and what to read next.",
+      "mode": "view",
+      "icon": "command-now.png"
+    },
+    {
+      "name": "inbox",
+      "title": "Inbox",
+      "subtitle": "mxr",
+      "description": "Search your mail, read conversations and reply from your inbox.",
+      "mode": "view",
+      "keywords": [
+        "search",
+        "mail",
+        "email"
+      ],
+      "icon": "command-inbox.png"
+    },
+    {
+      "name": "copy-code",
+      "title": "Copy Latest Code",
+      "subtitle": "mxr",
+      "description": "Copy the one-time code from your latest sign-in or verification email, without opening a window.",
+      "mode": "no-view",
+      "keywords": [
+        "otp",
+        "2fa",
+        "totp",
+        "verification",
+        "code",
+        "login"
+      ],
+      "icon": "command-copy-code.png"
+    },
+    {
+      "name": "sync-now",
+      "title": "Sync Now",
+      "subtitle": "mxr",
+      "description": "Fetch new mail from every enabled account without opening a window.",
+      "mode": "no-view",
+      "keywords": [
+        "sync",
+        "refresh",
+        "fetch",
+        "mail",
+        "email"
+      ],
+      "icon": "command-sync-now.png"
+    },
+    {
+      "name": "messages",
+      "title": "Messages",
+      "subtitle": "mxr",
+      "description": "Find conversations with people who are waiting for your reply.",
+      "mode": "view",
+      "icon": "command-messages.png"
+    },
+    {
+      "name": "todo",
+      "title": "Todos",
+      "subtitle": "mxr",
+      "description": "See tasks from email by due date and mark them complete.",
+      "mode": "view",
+      "icon": "command-todo.png"
+    },
+    {
+      "name": "updates",
+      "title": "Notices",
+      "subtitle": "mxr",
+      "description": "Check alerts, delivery updates and automated messages.",
+      "mode": "view",
+      "icon": "command-updates.png"
+    },
+    {
+      "name": "reading",
+      "title": "Newsletters",
+      "subtitle": "mxr",
+      "description": "Read newsletters and save them for later.",
+      "mode": "view",
+      "icon": "command-reading.png"
+    },
+    {
+      "name": "archive",
+      "title": "Records",
+      "subtitle": "mxr",
+      "description": "Find receipts, bookings and documents in your mail.",
+      "mode": "view",
+      "icon": "command-archive.png"
+    }
+  ],
+  "widgets": [
+    {
+      "name": "mail-overview",
+      "title": "Mail Overview",
+      "description": "Check the counts for Your Turn, tasks due soon and messages in your latest digest.",
+      "icon": "command-now.png"
+    },
+    {
+      "name": "your-turn",
+      "title": "Your Turn",
+      "description": "See the first three conversations in Now and jump to one in Raycast.",
+      "icon": "command-messages.png",
+      "preferences": [
+        {
+          "name": "showNames",
+          "type": "checkbox",
+          "title": "Names",
+          "label": "Show names",
+          "description": "Raycast saves the last card to disk, including any names you show.",
+          "required": false,
+          "default": false
+        }
+      ]
+    },
+    {
+      "name": "due-soon",
+      "title": "Due Soon",
+      "description": "See when to act on the first three tasks in Now and open a task in Raycast.",
+      "icon": "command-todo.png",
+      "preferences": [
+        {
+          "name": "showTaskTitles",
+          "type": "checkbox",
+          "title": "Task Titles",
+          "label": "Show task titles",
+          "description": "Raycast saves the last card to disk, including any titles you show.",
+          "required": false,
+          "default": false
+        }
+      ]
+    }
+  ],
+  "preferences": [
+    {
+      "name": "dataDirectory",
+      "title": "mxr Data Directory",
+      "description": "Choose a custom mxr data folder. Leave blank to use the default folder in Application Support.",
+      "type": "directory",
+      "required": false
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "2.16.0",
+    "@raycast/utils": "^2.3.3",
+    "turndown": "^7.2.4"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "26.6.5",
+    "@types/react": "19.3.0",
+    "@types/turndown": "^5.0.6",
+    "eslint": "^10.12.0",
+    "prettier": "^3.9.10",
+    "typescript": "^5.9.3"
+  },
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "lint": "ray lint",
+    "fix-lint": "ray lint --fix",
+    "publish": "ray publish"
+  },
+  "allowScripts": {
+    "esbuild@0.28.2": true
+  }
+}
