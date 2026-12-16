@@ -1,6 +1,6 @@
 # Addy Changelog
 
-## [Deleted Aliases & Filter Sections] - {PR_MERGE_DATE}
+## [Deleted Aliases & Filter Sections] - 2026-12-16
 
 ### Added
 - deleted aliases are now visible under a Deleted filter and can be copied/edited
