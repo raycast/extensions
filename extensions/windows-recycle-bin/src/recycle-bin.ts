@@ -1,10 +1,8 @@
-import { execFile, spawn } from "node:child_process";
+import { runPowerShellScript } from "@raycast/utils";
+import { spawn } from "node:child_process";
 import { win32 } from "node:path";
-import { promisify } from "node:util";
 
 const windows = process.env.SystemRoot ?? "C:\\Windows";
-const powershell = win32.join(windows, "System32", "WindowsPowerShell", "v1.0", "powershell.exe");
-const run = promisify(execFile);
 
 // Only fixed scripts are executed. Names and paths from the shell are returned as JSON.
 const setup = `
@@ -15,20 +13,6 @@ $shell = New-Object -ComObject Shell.Application
 $bin = $shell.NameSpace(10)
 if ($null -eq $bin) { throw 'Recycle Bin unavailable' }
 `;
-
-async function runScript(script: string, signal?: AbortSignal) {
-  const { stdout } = await run(
-    powershell,
-    ["-NoLogo", "-NoProfile", "-NonInteractive", "-STA", "-Command", setup + script],
-    {
-      windowsHide: true,
-      encoding: "utf8",
-      maxBuffer: 64 * 1024 * 1024,
-      signal,
-    },
-  );
-  return stdout.trim();
-}
 
 export interface RecycledItem {
   id: string;
@@ -62,8 +46,11 @@ $rows = @(foreach ($item in $bin.Items()) {
 ConvertTo-Json -InputObject $rows -Compress
 `;
 
+// PowerShell reads stdin one statement at a time. A blank line submits the whole block.
+// Large bins can exceed the helper's default 10-second timeout.
 export async function listRecycleBin(signal?: AbortSignal): Promise<RecycledItem[]> {
-  const items: RecycledItem[] = JSON.parse(await runScript(listScript, signal));
+  const output = await runPowerShellScript(`& {\n${setup}\n${listScript}\n}\n\n`, { signal, timeout: 0 });
+  const items: RecycledItem[] = JSON.parse(output);
   return items.sort((a, b) => (b.deletedAt ?? 0) - (a.deletedAt ?? 0));
 }
 
@@ -83,7 +70,7 @@ if ($bin.Items().Count -eq 0) {
 `;
 
 export async function emptyRecycleBin() {
-  const status = await runScript(emptyScript);
+  const status = await runPowerShellScript(`& {\n${setup}\n${emptyScript}\n}\n\n`, { timeout: 0 });
   if (status !== "cleared" && status !== "already-empty") throw new Error("Unexpected Recycle Bin status");
   return status;
 }

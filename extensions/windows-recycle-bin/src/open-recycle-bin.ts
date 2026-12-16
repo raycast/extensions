@@ -1,16 +1,13 @@
-import { labels } from "./labels";
-import { closeMainWindow, showToast, Toast } from "@raycast/api";
+import { closeMainWindow } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { openRecycleBin } from "./recycle-bin";
 
 export default async function openInExplorer() {
   try {
     await openRecycleBin();
-    await closeMainWindow();
-  } catch {
-    await showToast({
-      style: Toast.Style.Failure,
-      title: labels.openError,
-      message: labels.checkExplorer,
-    });
+  } catch (error) {
+    await showFailureToast(error, { title: "Could Not Open Recycle Bin" });
+    return;
   }
+  await closeMainWindow();
 }
