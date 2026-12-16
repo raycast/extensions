@@ -1,5 +1,10 @@
 # WishApp Changelog
 
+## [Wish Categories] - {PR_MERGE_DATE}
+
+- Add to Wishlist: pick one of the wishlist's categories for the new item, when the wishlist has any
+- My Wishlists: an open wishlist shows each item's category, finds items by category name in search, and can be filtered by category from the dropdown in the search bar
+
 ## [Currency List Update] - 2026-10-27
 
 - The currency picker now lists the same currencies as the WishApp website. Retired codes such as HRK and BGN are gone, and current ones such as MRU, VES and ZWG are added

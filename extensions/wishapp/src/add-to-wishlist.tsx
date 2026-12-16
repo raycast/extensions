@@ -11,6 +11,7 @@ import { ALLOWED_IMAGE_EXTENSIONS, isAllowedImagePath, uploadItemImage } from ".
 
 type FormState = {
   wishlistId: string;
+  categoryId: string; // "" is None
   url: string;
   title: string;
   description: string;
@@ -24,6 +25,7 @@ type FormState = {
 
 const EMPTY_FORM: FormState = {
   wishlistId: "",
+  categoryId: "",
   url: "",
   title: "",
   description: "",
@@ -87,6 +89,8 @@ function AddForm({ onUnauthorized }: { onUnauthorized: () => void }) {
     setValues((previous) => ({
       ...previous,
       wishlistId,
+      // Categories belong to one wishlist, so the choice doesn't carry over.
+      categoryId: "",
       currency: wishlist ? wishlist.defaultCurrency : previous.currency,
     }));
   };
@@ -182,6 +186,7 @@ function AddForm({ onUnauthorized }: { onUnauthorized: () => void }) {
     }
   };
 
+  const categories = wishlists.find((candidate) => candidate.id === values.wishlistId)?.categories ?? [];
   const hasUrl = httpsUrl(values.url) !== undefined;
   const titleEmpty = values.title.trim().length === 0;
   // When the user pasted a URL but hasn't set a title, promote "Fetch Details"
@@ -238,6 +243,24 @@ function AddForm({ onUnauthorized }: { onUnauthorized: () => void }) {
             </Form.Dropdown.Section>
           ))}
       </Form.Dropdown>
+      {categories.length > 0 && (
+        <Form.Dropdown
+          id="categoryId"
+          title="Category"
+          value={values.categoryId}
+          onChange={(categoryId) => setValues((previous) => ({ ...previous, categoryId }))}
+        >
+          <Form.Dropdown.Item value="" title="None" />
+          {categories.map((category) => (
+            <Form.Dropdown.Item
+              key={category.id}
+              value={category.id}
+              title={category.name}
+              icon={category.icon ?? undefined}
+            />
+          ))}
+        </Form.Dropdown>
+      )}
       <Form.TextField
         id="url"
         title="URL"
@@ -362,6 +385,8 @@ function buildItem(
   if (extras.imageKey) item.imageKey = extras.imageKey;
   else if (values.image.trim()) item.image = values.image.trim();
   if (extras.price !== undefined) item.price = extras.price;
+  // Sent only for a category this wishlist still has; never null or "".
+  if (wishlist.categories?.some((category) => category.id === values.categoryId)) item.categoryId = values.categoryId;
   return item;
 }
 
