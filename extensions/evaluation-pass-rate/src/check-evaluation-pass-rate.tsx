@@ -59,6 +59,9 @@ export default function Command() {
   }
 
   function submit(values: FormValues) {
+    // Editing a related field can make a previous cross-field error obsolete.
+    fields.forEach(({ id }) => setValidationError(id, undefined));
+
     for (const { id, min, max } of fields) {
       const text = values[id].trim();
       const value = Number(text);
