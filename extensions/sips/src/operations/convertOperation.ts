@@ -9,6 +9,7 @@
 
 import { execFileSync } from "child_process";
 import { readdirSync } from "fs";
+import os from "os";
 import path from "path";
 
 import { environment, getPreferenceValues } from "@raycast/api";
@@ -111,16 +112,22 @@ export default async function convert(
           path.basename(newPath, ".webp") + " WebP",
         );
         execFileSync("mkdir", ["-p", folderPath]);
-        await convertPDF("PNG", item, folderPath);
+        await convertPDF("PNG", item, folderPath, true);
 
-        const pngFiles = readdirSync(folderPath).map((file) => path.join(folderPath, file));
+        const pngFiles = readdirSync(folderPath)
+          .filter((file) => file.endsWith(".png"))
+          .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))
+          .map((file) => path.join(folderPath, file));
         for (const pngFile of pngFiles) {
-          execFileSync(
-            cwebpPath,
-            cwebpCommandArgs(pngFile, pngFile.replace(".png", ".webp"), preferences.useLosslessConversion),
-          );
+          const webpPath = pngFile.replace(/\.png$/, ".webp");
+          execFileSync(cwebpPath, cwebpCommandArgs(pngFile, webpPath, preferences.useLosslessConversion));
           await addItemToRemove(pngFile);
+          resultPaths.push(webpPath);
         }
+        if (os.tmpdir() === path.dirname(newPath)) {
+          await addItemToRemove(folderPath);
+        }
+        continue;
       } else {
         execFileSync(cwebpPath, cwebpCommandArgs(item, newPath, preferences.useLosslessConversion));
       }
@@ -129,11 +136,11 @@ export default async function convert(
         // SVG -> PNG -> AVIF, JXL, PDF, or WebP
         await using pngFile = await getScopedTempFile("tmp", "png");
         await convertSVG("PNG", item, pngFile.path);
-        return await convert([pngFile.path], desiredType, [newPath], intermediate);
+        await convert([pngFile.path], desiredType, [newPath], true);
       } else {
         // SVG -> NSBitmapImageRep -> Desired Format
         await convertSVG(desiredType, item, newPath);
-        return await convert([newPath], desiredType, [newPath]);
+        await convert([newPath], desiredType, [newPath], true);
       }
     } else if (desiredType == "SVG") {
       await using bmpFile = await getScopedTempFile("tmp", "bmp");
@@ -159,14 +166,23 @@ export default async function convert(
           path.basename(newPath, ".svg") + " SVG",
         );
         execFileSync("mkdir", ["-p", folderPath]);
-        await convertPDF("PNG", item, folderPath);
+        await convertPDF("PNG", item, folderPath, true);
 
-        const pngFiles = readdirSync(folderPath).map((file) => path.join(folderPath, file));
+        const pngFiles = readdirSync(folderPath)
+          .filter((file) => file.endsWith(".png"))
+          .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))
+          .map((file) => path.join(folderPath, file));
         for (const pngFile of pngFiles) {
+          const svgPath = pngFile.replace(/\.png$/, ".svg");
           execFileSync("sips", ["--setProperty", "format", "bmp", pngFile, "--out", bmpFile.path]);
-          execFileSync(potraceBinaryPath(), ["-s", "--tight", "-o", pngFile.replace(".png", ".svg"), bmpFile.path]);
+          execFileSync(potraceBinaryPath(), ["-s", "--tight", "-o", svgPath, bmpFile.path]);
           await addItemToRemove(pngFile);
+          resultPaths.push(svgPath);
         }
+        if (os.tmpdir() === path.dirname(newPath)) {
+          await addItemToRemove(folderPath);
+        }
+        continue;
       } else {
         // Input Format -> BMP -> SVG
         execFileSync("sips", ["--setProperty", "format", "bmp", item, "--out", bmpFile.path]);
@@ -182,19 +198,26 @@ export default async function convert(
           path.basename(newPath, ".avif") + " AVIF",
         );
         execFileSync("mkdir", ["-p", folderPath]);
-        await convertPDF("PNG", item, folderPath);
+        await convertPDF("PNG", item, folderPath, true);
 
         const pngFiles = readdirSync(folderPath)
-          .map((file) => path.join(folderPath, file))
-          .filter((file) => file.endsWith(".png"));
+          .filter((file) => file.endsWith(".png"))
+          .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))
+          .map((file) => path.join(folderPath, file));
         for (const pngFile of pngFiles) {
+          const avifPath = pngFile.replace(/\.png$/, ".avif");
           execFileSync(encoderPath, [
             ...(preferences.useLosslessConversion ? losslessAvifEncArgs : []),
             pngFile,
-            pngFile.replace(".png", ".avif"),
+            avifPath,
           ]);
           await addItemToRemove(pngFile);
+          resultPaths.push(avifPath);
         }
+        if (os.tmpdir() === path.dirname(newPath)) {
+          await addItemToRemove(folderPath);
+        }
+        continue;
       } else {
         await using pngFile = await getScopedTempFile("tmp", "png");
         await convert([item], "PNG", [pngFile.path], true);
@@ -214,19 +237,26 @@ export default async function convert(
           path.basename(newPath, ".jxl") + " JXL",
         );
         execFileSync("mkdir", ["-p", folderPath]);
-        await convertPDF("PNG", item, folderPath);
+        await convertPDF("PNG", item, folderPath, true);
 
         const pngFiles = readdirSync(folderPath)
-          .map((file) => path.join(folderPath, file))
-          .filter((file) => file.endsWith(".png"));
+          .filter((file) => file.endsWith(".png"))
+          .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))
+          .map((file) => path.join(folderPath, file));
         for (const pngFile of pngFiles) {
+          const jxlPath = pngFile.replace(/\.png$/, ".jxl");
           execFileSync(encoderPath, [
             ...(preferences.useLosslessConversion ? losslessJxlEncArgs : []),
             pngFile,
-            pngFile.replace(".png", ".jxl"),
+            jxlPath,
           ]);
           await addItemToRemove(pngFile);
+          resultPaths.push(jxlPath);
         }
+        if (os.tmpdir() === path.dirname(newPath)) {
+          await addItemToRemove(folderPath);
+        }
+        continue;
       } else {
         await using pngFile = await getScopedTempFile("tmp", "png");
         await convert([item], "PNG", [pngFile.path], true);
