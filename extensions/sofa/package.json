@@ -318,8 +318,6 @@
     "dev": "ray develop",
     "fix-lint": "ray lint --fix",
     "lint": "ray lint",
-    "test": "tsc -p tsconfig.test.json && node --test \".test-build/test/*.test.js\"",
-    "update-fixtures": "node scripts/update-fixtures.mjs",
     "publish": "npx @raycast/api@latest publish",
     "test-evals": "npx ray evals"
   }

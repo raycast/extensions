@@ -1,6 +1,6 @@
 /**
  * Turns the raw SOFA feeds into one dataset for all commands. Pure functions without Raycast imports,
- * so they are covered by unit tests (see test/).
+ * so they can be unit tested.
  */
 import { compareVersions } from "./format";
 import { PLATFORMS } from "./platforms";

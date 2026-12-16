@@ -1,7 +1,7 @@
 /**
  * Plans a macOS update the way SOFA's update planner does (https://sofa.macadmins.io/updates/): deferral
  * dates, the DDM declarations that enforce an update, and the AutoInstallProductKeys command that installs
- * it overnight. Pure functions without Raycast imports, covered by test/planner.test.ts.
+ * it overnight. Pure functions without Raycast imports.
  */
 import { compareVersions } from "./format";
 import { productKeysFor, shortName, universalBuild } from "./normalize";
@@ -79,14 +79,27 @@ export function localDateTime(date: Date): string {
   );
 }
 
+/** Whether the parts are a real date and time: no 31 February, no hour 24, no second 99. */
+function isDateTime([year, month, day, hour, minute, second]: number[]): boolean {
+  const date = new Date(Date.UTC(year, month - 1, day));
+  return (
+    date.getUTCFullYear() === year &&
+    date.getUTCMonth() === month - 1 &&
+    date.getUTCDate() === day &&
+    hour < 24 &&
+    minute < 60 &&
+    second < 60
+  );
+}
+
 /** "2026-12-20 18:00", "2026-12-20T18:00:00", "2026-12-20" → "2026-12-20T18:00:00"; throws otherwise. */
 export function parseDeadline(input: string | undefined): string | undefined {
   const text = (input ?? "").trim();
   if (!text) return undefined;
   const match = /^(\d{4})-(\d{2})-(\d{2})(?:[T\s](\d{2}):(\d{2})(?::(\d{2}))?)?$/.exec(text);
-  const valid =
-    match && !Number.isNaN(Date.parse(`${match[1]}-${match[2]}-${match[3]}T${match[4] ?? "00"}:${match[5] ?? "00"}`));
-  if (!match || !valid) throw new Error(`"${text}" is not a deadline. Use YYYY-MM-DD or YYYY-MM-DDTHH:MM.`);
+  if (!match || !isDateTime(match.slice(1).map((part) => Number(part ?? 0)))) {
+    throw new Error(`"${text}" is not a deadline. Use YYYY-MM-DD or YYYY-MM-DDTHH:MM.`);
+  }
   // Without a time the deadline is the evening, not midnight at the start of that day.
   return `${match[1]}-${match[2]}-${match[3]}T${match[4] ?? "18"}:${match[5] ?? "00"}:${match[6] ?? "00"}`;
 }

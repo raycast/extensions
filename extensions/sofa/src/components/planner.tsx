@@ -1,5 +1,16 @@
-import { Action, ActionPanel, Detail, Form, getPreferenceValues, Icon } from "@raycast/api";
-import { useMemo, useState } from "react";
+import {
+  Action,
+  ActionPanel,
+  Detail,
+  Form,
+  getPreferenceValues,
+  Icon,
+  showToast,
+  Toast,
+  useNavigation,
+} from "@raycast/api";
+import { FormValidation, useForm } from "@raycast/utils";
+import { useMemo } from "react";
 import { formatDate } from "../sofa/format";
 import { shortName } from "../sofa/normalize";
 import {
@@ -157,62 +168,91 @@ function startLabel(dataset: Dataset, plan: UpdatePlan, start: StartFrom): strin
   return `${from ?? "?"}.x – ${start === "upgrade" ? "Upgrade" : "Update"}`;
 }
 
-/** The form that plans one macOS update. */
-export function UpdatePlanner(props: { dataset: Dataset; initialVersion?: string }) {
+interface PlannerValues {
+  version: string;
+  /** Empty until the user picks one: the plan then uses the build most Macs need */
+  build?: string;
+  /** Empty until the user picks one: the plan then uses an update where there is one */
+  startFrom?: string;
+  deferral: string;
+  deadline: Date | null;
+}
+
+function deferralProblem(input: string | undefined): string | undefined {
+  try {
+    parseDeferral(input);
+  } catch (error) {
+    return error instanceof Error ? error.message : String(error);
+  }
+}
+
+/** The plan for what the form holds; no plan while a field is invalid, so nothing wrong can be copied. */
+function planFor(dataset: Dataset, values: PlannerValues): { plan?: UpdatePlan; planError?: string } {
+  try {
+    return {
+      plan: buildPlan(dataset, {
+        version: values.version,
+        build: values.build,
+        startFrom: values.startFrom as StartFrom | undefined,
+        deferralDays: parseDeferral(values.deferral),
+        deadline: values.deadline ? localDateTime(values.deadline) : undefined,
+      }),
+    };
+  } catch (error) {
+    return { planError: error instanceof Error ? error.message : String(error) };
+  }
+}
+
+/** The form that plans one macOS update. Pass `navigationTitle` only where it is pushed, not as a command's root. */
+export function UpdatePlanner(props: { dataset: Dataset; initialVersion?: string; navigationTitle?: string }) {
   const { dataset } = props;
+  const { push } = useNavigation();
   const releases = useMemo(() => plannableReleases(dataset), [dataset]);
   const families = useMemo(() => dataset.families.filter((family) => family.platform === "macos"), [dataset]);
 
-  const [version, setVersion] = useState(props.initialVersion ?? releases[0]?.version ?? "");
-  const [build, setBuild] = useState<string | undefined>();
-  const [startFrom, setStartFrom] = useState<StartFrom | undefined>();
-  const [deferral, setDeferral] = useState(() => String(preferredDeferral() ?? ""));
-  const [deadline, setDeadline] = useState<Date | null>(null);
+  const { handleSubmit, itemProps, values, setValue } = useForm<PlannerValues>({
+    initialValues: {
+      version: props.initialVersion ?? releases[0]?.version ?? "",
+      deferral: String(preferredDeferral() ?? ""),
+      deadline: null,
+    },
+    validation: {
+      version: FormValidation.Required,
+      deferral: deferralProblem,
+    },
+    async onSubmit(submitted) {
+      const { plan, planError } = planFor(dataset, submitted);
+      if (plan) push(<PlanDetail plan={plan} />);
+      else await showToast({ style: Toast.Style.Failure, title: "No plan", message: planError });
+    },
+  });
 
-  let deferralDays: number | undefined;
-  let deferralError: string | undefined;
-  try {
-    deferralDays = parseDeferral(deferral);
-  } catch (error) {
-    deferralError = error instanceof Error ? error.message : String(error);
-  }
-
-  const { plan, planError } = useMemo(() => {
-    try {
-      return {
-        plan: buildPlan(dataset, {
-          version,
-          build,
-          startFrom,
-          deferralDays,
-          deadline: deadline ? localDateTime(deadline) : undefined,
-        }),
-      };
-    } catch (error) {
-      return { planError: error instanceof Error ? error.message : String(error) };
-    }
-  }, [dataset, version, build, startFrom, deferralDays, deadline]);
+  const { version, build, startFrom, deferral, deadline } = values;
+  const { plan, planError } = useMemo(
+    () => planFor(dataset, { version, build, startFrom, deferral, deadline }),
+    [dataset, version, build, startFrom, deferral, deadline],
+  );
 
   return (
     <Form
+      navigationTitle={props.navigationTitle}
       actions={
         <ActionPanel>
-          {plan && <Action.Push title="Show Plan" icon={Icon.Document} target={<PlanDetail plan={plan} />} />}
+          <Action.SubmitForm title="Show Plan" icon={Icon.Document} onSubmit={handleSubmit} />
           {plan && <PlanCopyActions plan={plan} />}
           <Action.OpenInBrowser title="Open SOFA Update Planner" url={PLANNER_URL} />
         </ActionPanel>
       }
     >
       <Form.Dropdown
-        id="version"
+        {...itemProps.version}
         title="Target Release"
-        defaultValue={version}
         onChange={(value) => {
           if (value === version) return;
           // Build and starting point belong to a release.
-          setVersion(value);
-          setBuild(undefined);
-          setStartFrom(undefined);
+          setValue("version", value);
+          setValue("build", undefined);
+          setValue("startFrom", undefined);
         }}
       >
         {families.map((family) => (
@@ -229,15 +269,13 @@ export function UpdatePlanner(props: { dataset: Dataset; initialVersion?: string
       </Form.Dropdown>
 
       {plan && plan.builds.length > 1 && (
-        // Remounted per release: a dropdown keeps its own value otherwise.
         <Form.Dropdown
-          key={`build-${version}`}
-          id="build"
+          {...itemProps.build}
           title="Build"
-          defaultValue={plan.build}
+          value={plan.build}
           info="Some releases have extra builds for new hardware. Most Macs need the build with the most models."
           onChange={(value) => {
-            if (value !== plan.build) setBuild(value);
+            if (value !== plan.build) setValue("build", value);
           }}
         >
           {plan.builds.map((entry) => (
@@ -252,13 +290,12 @@ export function UpdatePlanner(props: { dataset: Dataset; initialVersion?: string
 
       {plan && plan.available.length > 1 && (
         <Form.Dropdown
-          key={`start-${version}-${plan.build}`}
-          id="startFrom"
+          {...itemProps.startFrom}
           title="Macs Start On"
-          defaultValue={plan.startFrom}
+          value={plan.startFrom}
           info="An update stays within the major version; an upgrade comes from the one before. They use different product keys."
           onChange={(value) => {
-            if (value !== plan.startFrom) setStartFrom(value as StartFrom);
+            if (value !== plan.startFrom) setValue("startFrom", value);
           }}
         >
           {plan.available.map((start) => (
@@ -268,21 +305,18 @@ export function UpdatePlanner(props: { dataset: Dataset; initialVersion?: string
       )}
 
       <Form.TextField
-        id="deferral"
+        {...itemProps.deferral}
         title="Deferral (Days)"
         placeholder="None"
-        value={deferral}
-        error={deferralError}
+        // Shown while typing, not only once the field loses focus.
+        error={deferralProblem(deferral)}
         info="How long your DDM settings hold a release back, 1 to 90 days. Empty for none. The default comes from the extension preferences."
-        onChange={setDeferral}
       />
       <Form.DatePicker
-        id="deadline"
+        {...itemProps.deadline}
         title="Deadline"
         type={Form.DatePicker.Type.DateTime}
-        value={deadline}
         info="Device local time. At the deadline macOS force quits apps and restarts. Needed for the enforcement declaration."
-        onChange={setDeadline}
       />
 
       <Form.Separator />

@@ -1,6 +1,6 @@
 /**
  * Questions the AI tools ask the dataset, answered as small plain objects. Pure functions without Raycast
- * imports, covered by test/query.test.ts.
+ * imports.
  */
 import { compareVersions, daysSince, formatBytes } from "./format";
 import { installersFor, isAppleSilicon, latestReleaseForModel, searchCves, shortName } from "./normalize";

@@ -33,7 +33,9 @@ export function UpdateActions(props: { release: Release; dataset: Dataset }) {
         title="Plan Update…"
         icon={Icon.Calendar}
         shortcut={{ modifiers: ["cmd", "shift"], key: "u" }}
-        target={<UpdatePlanner dataset={dataset} initialVersion={release.version} />}
+        target={
+          <UpdatePlanner dataset={dataset} initialVersion={release.version} navigationTitle="Plan macOS Update" />
+        }
       />
       {groups.length > 0 && (
         <ActionPanel.Submenu
