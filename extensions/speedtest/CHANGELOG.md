@@ -2,8 +2,13 @@
 
 ## [Add Last Speed Test Widget] - {PR_MERGE_DATE}
 
-- Added a "Last Speed Test" widget that shows the download, upload and ping of the last finished test. It marks the values as out of date after 24 hours. Its actions open the result in the browser, open the Test Internet Speed command (which starts a new test) and copy the results. The widget never starts a test on its own.
-- Test Internet Speed and the Run Speed Test AI tool now save the result of each finished test for the widget.
+- Added a "Last Speed Test" widget that shows the download, upload and ping of the newest test in **Speed Test History**. It marks the values as out of date after 24 hours. Its actions open the result in the browser, open the Test Internet Speed command (which starts a new test), copy the results and open Speed Test History. The widget never starts a test on its own.
+
+## [Add Speed Test History] - 2026-12-16
+
+- Added the **Speed Test History** command. Every finished test is saved on this computer and can be searched, copied, opened on speedtest.net or removed.
+- Added a **History Size** preference (off, 10, 50 or 100 tests, 50 by default). The limit can also be set to a custom count.
+- Added **History Retention Days** to remove tests by age independently of the count limit.
 
 ## [Fix Windows CLI Extract] - 2026-12-07
 
