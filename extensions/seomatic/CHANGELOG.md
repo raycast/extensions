@@ -1,6 +1,6 @@
 # SEOmatic Changelog
 
-## [Initial Version] - {PR_MERGE_DATE}
+## [Initial Version] - 2026-12-16
 
 - Ask SEOmatic: ask a question about your site's SEO.
 - Check Page: score a public page for AI answerability.
