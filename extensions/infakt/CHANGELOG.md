@@ -1,6 +1,6 @@
 # inFakt Changelog
 
-## [KSeF, Widgets, Clients and Reliable Prices] - {PR_MERGE_DATE}
+## [KSeF, Widgets, Clients and Reliable Prices] - 2026-12-16
 
 - Added sending invoices to KSeF with their status and KSeF number. An invoice sent to KSeF can no longer be edited or deleted.
 - Added downloading an invoice as a PDF. inFakt marks a downloaded invoice as printed.
