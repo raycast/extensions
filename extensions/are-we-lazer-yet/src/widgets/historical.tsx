@@ -60,24 +60,25 @@ export default function Historical() {
     >
       {usersError || ratioError ? (
         <Widget.EmptyState title="Couldn't load data" subtitle="Check your connection and reload" />
-      ) : null}
-      {entries.map((entry) => (
-        <Widget.List.Item
-          key={entry.id}
-          subtitle={entry.title}
-          title={`Lazer: ${entry.data?.lazer} • Stable: ${entry.data?.stable} Total: ${entry.data?.sum} • Ratio: 1:${entry.data?.ratio.toFixed(2)}`}
-          icon={{
-            value: { source: entry.icon, tintColor: entry.color },
-            tooltip: "Open",
-          }}
-          accessories={[
-            {
-              icon: Icon.Clock,
-              tooltip: `Achieved on ${entry.data ? formatTime(entry.data.timestamp) : "—"}`,
-            },
-          ]}
-        />
-      ))}{" "}
+      ) : (
+        entries.map((entry) => (
+          <Widget.List.Item
+            key={entry.id}
+            subtitle={entry.title}
+            title={`Lazer: ${entry.data?.lazer} • Stable: ${entry.data?.stable} Total: ${entry.data?.sum} • Ratio: 1:${entry.data?.ratio.toFixed(2)}`}
+            icon={{
+              value: { source: entry.icon, tintColor: entry.color },
+              tooltip: "Open",
+            }}
+            accessories={[
+              {
+                icon: Icon.Clock,
+                tooltip: `Achieved on ${entry.data ? formatTime(entry.data.timestamp) : "—"}`,
+              },
+            ]}
+          />
+        ))
+      )}
     </Widget.List>
   );
 }
