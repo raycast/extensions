@@ -51,6 +51,8 @@ import {
 } from "./agents/provider-hooks.ts";
 import type { Accessory, AgentDefinition, AgentId, AgentVisibilityPreferences, UsageState } from "./agents/types.ts";
 import { getListIcon } from "./agents/ui.tsx";
+import { WidgetAccountsForm } from "./agents/WidgetAccountsForm.tsx";
+import type { WidgetAccountField } from "./agents/widget-config.ts";
 import { formatAihubmixUsageText, getAihubmixAccessory, renderAihubmixDetail } from "./aihubmix/renderer.tsx";
 import type { AihubmixError, AihubmixUsage } from "./aihubmix/types.ts";
 import { formatAmpUsageText, getAmpAccessory, renderAmpDetail } from "./amp/renderer.tsx";
@@ -100,7 +102,7 @@ import { formatZaiUsageText, getZaiAccessory, renderZaiDetail } from "./zai/rend
 import type { ZaiError, ZaiUsage } from "./zai/types.ts";
 
 type ErrorLike = { type: string; message: string };
-type CommandLaunchContext = { selectedAgentId?: string };
+type CommandLaunchContext = { selectedAgentId?: string; widgetAccountFields?: WidgetAccountField[] };
 
 interface AgentRegistryEntry<TUsage, TError extends ErrorLike> extends AgentDefinition {
   useUsage: (enabled?: boolean) => UsageState<TUsage, TError>;
@@ -538,6 +540,11 @@ function getProviderName(agentId: MultiAccountAgentId): string {
 }
 
 export default function Command(props: LaunchProps<{ launchContext: CommandLaunchContext }>) {
+  const { widgetAccountFields } = props.launchContext ?? {};
+  return widgetAccountFields ? <WidgetAccountsForm fields={widgetAccountFields} /> : <AgentUsage {...props} />;
+}
+
+function AgentUsage(props: LaunchProps<{ launchContext: CommandLaunchContext }>) {
   const prefs = getPreferenceValues<AgentVisibilityPreferences>();
   const { push } = useNavigation();
 
@@ -759,9 +766,37 @@ export default function Command(props: LaunchProps<{ launchContext: CommandLaunc
   const [selectedItemId, setSelectedItemId] = useState<string | undefined>(() =>
     getRequestedSelectedRowId(requestedSelectedAgentId),
   );
+  // A widget action can request an account row that only exists once that provider's
+  // accounts load. Keep the target pending so the fallback below doesn't steal it.
+  const pendingRowId = useRef(getRequestedSelectedRowId(requestedSelectedAgentId));
+
+  const isLoading =
+    allRows.some((row) => row.view.isLoading) ||
+    [claudeState, clinePassState, codexState, copilotState, kimiState, syntheticState, zaiState].some(
+      (state) => state.isLoading,
+    );
 
   useEffect(() => {
     if (!orderLoaded) return;
+
+    const selectableRows = allRows.map((row) =>
+      row.kind === "agent"
+        ? { agentId: row.view.id, rowId: row.view.id }
+        : { agentId: row.view.agentId, rowId: row.view.rowId },
+    );
+    const allIds = selectableRows.map((row) => row.rowId);
+
+    const target = pendingRowId.current;
+    if (target) {
+      if (allIds.includes(target)) {
+        pendingRowId.current = undefined;
+        setSelectedItemId(target);
+        return;
+      }
+      // Still waiting on the provider that owns the requested row: don't fall back yet.
+      if (isLoading) return;
+      pendingRowId.current = undefined;
+    }
 
     if (allRows.length === 0) {
       if (selectedItemId !== undefined) {
@@ -770,21 +805,9 @@ export default function Command(props: LaunchProps<{ launchContext: CommandLaunc
       return;
     }
 
-    const selectableRows = allRows.map((row) =>
-      row.kind === "agent"
-        ? { agentId: row.view.id, rowId: row.view.id }
-        : { agentId: row.view.agentId, rowId: row.view.rowId },
-    );
-    const allIds = selectableRows.map((row) => row.rowId);
     if (selectedItemId && allIds.includes(selectedItemId)) return;
     setSelectedItemId(getInitialSelectedRowId(selectableRows, hasStoredAgentOrder ? agentOrder : undefined));
-  }, [selectedItemId, allRows, agentOrder, hasStoredAgentOrder, orderLoaded]);
-
-  const isLoading =
-    allRows.some((row) => row.view.isLoading) ||
-    [claudeState, clinePassState, codexState, copilotState, kimiState, syntheticState, zaiState].some(
-      (state) => state.isLoading,
-    );
+  }, [selectedItemId, allRows, agentOrder, hasStoredAgentOrder, orderLoaded, isLoading]);
 
   const hasPromptedGeminiReauth = useRef(false);
 

@@ -1,6 +1,19 @@
 # GitHub Changelog
 
-## [My Pull Requests Widget] - {PR_MERGE_DATE}
+## [My Pull Requests Widget Repository Filter] - 2026-12-15
+
+- The My Pull Requests widget respects Repository Filter Mode and Repository List, the same preferences the My Pull Requests command and menu bar already use.
+
+## [SSH Pull Request Checkouts] - 2026-12-13
+
+- Check Out Pull Request with Git uses SSH for a folder that was cloned over SSH, so SSH-only access works even when the Repository Clone Protocol preference is HTTPS.
+
+## [Shorter Unread Notifications Menu] - 2026-12-11
+
+- The Unread Notifications menu bar shows at most 10 notifications by default, with a "more" item that opens Notifications. Set the number with the new Max Notifications preference.
+- Status icons in the menu use the same colors as the Notifications command, and are fetched only for the notifications shown.
+
+## [My Pull Requests Widget] - 2026-12-10
 
 - Add a **My Pull Requests** widget that lists the pull requests you created, are assigned to, or need to review. You can choose whether it includes drafts.
 - Select a pull request in the widget to open it in Raycast. If you're signed out, you can sign in from the widget.

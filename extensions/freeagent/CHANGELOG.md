@@ -1,5 +1,11 @@
 # FreeAgent Changelog
 
+## [Fix Create New Invoice 422 Errors] - 2026-12-16
+
+- Defaulted **Send New Invoice Emails** to unchecked in **Create New Invoice**, preventing HTTP 422 errors when no New Invoice email template is configured in FreeAgent (and avoiding emailing a blank invoice before line items are added)
+- Added form validation for contact selection and payment terms (including `0` days for Due on Receipt), tracked contacts loading before submission, and loaded all active contacts across pages
+- Surfaced detailed validation error messages returned by the FreeAgent API on HTTP errors
+
 ## [Root Search widgets] - 2026-12-10
 
 - Added four widgets for Raycast's Root Search (Raycast 2.16 or later), set up in Manage Widgets:

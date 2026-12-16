@@ -11,6 +11,7 @@ import { AbortError } from "./run.js";
 import { loadArchivedArticle } from "./sources/archive.js";
 import { PageArticle, loadPageArticle, markdownFileTitle } from "./sources/page.js";
 import { uniqueFilePath } from "./unique-path.js";
+import { safeDeviceName } from "./platform-paths.js";
 
 // The Markdown save mode for webpages: the article Reader View would show
 // (Mozilla Readability), written as one `.md` file with its title, source and
@@ -24,7 +25,6 @@ const MAX_NAME_BYTES = 200;
 // eslint-disable-next-line no-control-regex
 const UNSAFE = /[<>:"/\\|?*\u0000-\u001f\u007f]+/g;
 /** Names Windows reserves, with or without an extension. */
-const RESERVED = /^(con|prn|aux|nul|com\d|lpt\d)$/i;
 
 /** A file name (without extension) from the page's title, or from its URL when the title leaves nothing. */
 export function markdownBasename(title: string | undefined, url: string): string {
@@ -48,7 +48,7 @@ export function markdownBasename(title: string | undefined, url: string): string
   }
   if (kept.length < [...name].length) name = kept.join("").replace(/[. ]+$/g, "");
   if (!name) name = webpageFilename(url).replace(/\.html$/, "");
-  return RESERVED.test(name) ? `_${name}` : name;
+  return safeDeviceName(name);
 }
 
 /** A YAML double-quoted string (JSON's escaping is valid YAML). */

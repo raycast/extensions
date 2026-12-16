@@ -1,11 +1,10 @@
-import { Clipboard, showToast, Toast } from "@raycast/api";
+import { Clipboard } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 
 export async function showErrorToast(title: string, error: unknown) {
   const errorMessage = error instanceof Error ? error.message : String(error);
-  await showToast({
-    style: Toast.Style.Failure,
+  await showFailureToast(errorMessage, {
     title,
-    message: errorMessage,
     primaryAction: {
       title: "Copy Error",
       onAction: (toast) => {

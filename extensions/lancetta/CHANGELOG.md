@@ -1,5 +1,11 @@
 # Lancetta Changelog
 
+## [Widgets] - 2026-12-11
+
+- Agent Quota widget: each agent's 5-hour and 7-day windows as rings in Root Search, used or left as Lancetta shows them, with Lancetta's forecast in the tooltips
+- Quota Trend widget: each window as a line from its opening to now, with a warning icon when Lancetta's forecast says the pace runs out before the reset
+- Updated to `@raycast/api` 2.16.1
+
 ## [Initial Version] - 2026-12-03
 
 - Show Quota: each agent's 5-hour and 7-day windows, per-model weeks, refusals and Lancetta's suggestions with their windows, with Lancetta's week charts and 5-hour clock in a side pane

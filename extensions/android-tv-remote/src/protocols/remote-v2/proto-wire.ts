@@ -396,9 +396,9 @@ export interface DecodedRemoteMessage {
   remoteStart?: { started: boolean };
   volumeState?: {
     playerModel?: string;
-    volumeMax: number;
-    volumeLevel: number;
-    volumeMuted: boolean;
+    volumeMax?: number;
+    volumeLevel?: number;
+    volumeMuted?: boolean;
   };
 }
 
@@ -612,9 +612,9 @@ export function decodeRemoteMessage(frame: Buffer): DecodedRemoteMessage {
       case 50: {
         // RemoteSetVolumeLevel
         let playerModel: string | undefined;
-        let volumeMax = 100;
-        let volumeLevel = 0;
-        let volumeMuted = false;
+        let volumeMax: number | undefined;
+        let volumeLevel: number | undefined;
+        let volumeMuted: boolean | undefined;
         if (f.bytes) {
           for (const vf of parseProtoFields(f.bytes)) {
             if (vf.fieldNumber === 3 && vf.bytes) playerModel = vf.bytes.toString("utf8");

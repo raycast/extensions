@@ -6,6 +6,13 @@ import { pathToFileURL } from "node:url";
 type RepositoryFilterModule = {
   buildOwnerSearchFilter: (owners: { userLogin?: string | null; orgLogins?: (string | null | undefined)[] }) => string;
   matchesOwnerSearchFilter: (nameWithOwner: string, searchFilter: string | null | undefined) => boolean;
+  buildMyPullRequestsWidgetQuery: (options: {
+    view: "assigned" | "authored" | "review";
+    login: string;
+    includeDrafts: boolean;
+    filterMode: string;
+    repositoryList: string | null | undefined;
+  }) => string;
 };
 
 async function loadRepositoryFilter(): Promise<RepositoryFilterModule> {
@@ -40,4 +47,49 @@ test("does not filter recent repositories without owner qualifiers", async () =>
 
   assert.equal(matchesOwnerSearchFilter("anyone/anything", ""), true);
   assert.equal(matchesOwnerSearchFilter("anyone/anything", null), true);
+});
+
+test("my pull requests widget query applies the repository filter", async () => {
+  const { buildMyPullRequestsWidgetQuery } = await loadRepositoryFilter();
+
+  assert.equal(
+    buildMyPullRequestsWidgetQuery({
+      view: "authored",
+      login: "octocat",
+      includeDrafts: false,
+      filterMode: "include",
+      repositoryList: "acme/app, me/dotfiles",
+    }),
+    "is:pr is:open author:octocat draft:false repo:acme/app repo:me/dotfiles",
+  );
+  assert.equal(
+    buildMyPullRequestsWidgetQuery({
+      view: "review",
+      login: "octocat",
+      includeDrafts: true,
+      filterMode: "exclude",
+      repositoryList: "work/secret, ",
+    }),
+    "is:pr is:open review-requested:octocat -repo:work/secret",
+  );
+  assert.equal(
+    buildMyPullRequestsWidgetQuery({
+      view: "assigned",
+      login: "octocat",
+      includeDrafts: false,
+      filterMode: "all",
+      repositoryList: "acme/app",
+    }),
+    "is:pr is:open assignee:octocat draft:false",
+  );
+  assert.equal(
+    buildMyPullRequestsWidgetQuery({
+      view: "authored",
+      login: "octocat",
+      includeDrafts: false,
+      filterMode: "include",
+      repositoryList: " , ",
+    }),
+    "is:pr is:open author:octocat draft:false",
+  );
 });

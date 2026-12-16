@@ -7,7 +7,6 @@ import {
   Action,
   LocalStorage,
   Toast,
-  Image,
   confirmAlert,
   Alert,
   Keyboard,
@@ -18,16 +17,7 @@ import AddFeedForm from "./subscription-form";
 import RenameFeedForm from "./rename-form";
 import DuplicateFeedForm from "./duplicate-form";
 import FeedTimeZoneForm from "./time-zone-form";
-
-export interface Feed {
-  url: string;
-  title: string;
-  link?: string;
-  icon: Image.ImageLike;
-  originalTitle?: string;
-  /** IANA time zone for this feed's dates that have none; local time when unset. */
-  timeZone?: string;
-}
+import { getFeeds, type Feed } from "./utils/feed-data";
 
 function FeedsList() {
   const { isLoading, revalidate, data: feeds = [] } = usePromise(getFeeds);
@@ -156,15 +146,6 @@ function FeedsList() {
       ))}
     </List>
   );
-}
-
-export async function getFeeds() {
-  const feedsString = (await LocalStorage.getItem("feeds")) as string;
-  if (feedsString === undefined) {
-    return [];
-  }
-  const feedItems = JSON.parse(feedsString) as Feed[];
-  return feedItems;
 }
 
 export default FeedsList;

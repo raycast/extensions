@@ -1,5 +1,9 @@
 # Tapo Smart Devices Changelog
 
+## [Tapo Devices Widget] - 2026-12-10
+
+- Add a **Tapo Devices** widget to Root Search. Click a device to turn it on or off, and choose tiles or rows in the widget's preferences
+
 ## [Up to 95% Faster Loading] - 2026-10-01
 
 - Devices load in ~0.3s instead of 5–10s

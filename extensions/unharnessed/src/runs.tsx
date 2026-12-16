@@ -2,6 +2,7 @@ import { Action, Color, Icon, type LaunchProps, List } from "@raycast/api";
 import path from "path";
 import { useEffect, useState } from "react";
 import { isAttentionStatus, markSeen, wantsAttention } from "@/lib/attention";
+import { ContinueRunById } from "@/lib/components/ContinueForm";
 import { ElsewhereActions } from "@/lib/components/ElsewhereActions";
 import { RunActions } from "@/lib/components/RunActions";
 import { RunDetail } from "@/lib/components/RunDetail";
@@ -21,7 +22,7 @@ import {
 import { useRunningSessions, useRuns } from "@/lib/hooks";
 import { displayPath, samePathKey } from "@/lib/platform";
 import type { RunView } from "@/lib/runs/types";
-import type { SessionInfo } from "@/lib/sessions";
+import { type SessionInfo, sessionRunningSince, sessionsOutsideRuns } from "@/lib/sessions";
 
 type StatusFilter = "all" | "active" | "attention" | "done";
 
@@ -58,13 +59,14 @@ function projectsOf(cwds: string[]): Project[] {
 }
 
 /**
- * Widgets launch this command with a run's id to open its details (and its transcript, with `transcript`),
- * or a session's id to select it in the list.
+ * Widgets launch this command with a run's id to open its details (and its transcript, with `transcript`,
+ * or the Continue form, with `continue`), or a session's id to select it in the list.
  */
-type LaunchContext = { runId?: string; sessionId?: string; transcript?: string };
+type LaunchContext = { runId?: string; sessionId?: string; transcript?: string; continue?: string };
 
 export default function Command(props: LaunchProps<{ launchContext: LaunchContext }>) {
-  const { runId, sessionId, transcript } = props.launchContext ?? {};
+  const { runId, sessionId, transcript, continue: continueRun } = props.launchContext ?? {};
+  if (runId && continueRun === "open") return <ContinueRunById runId={runId} />;
   return runId ? (
     <RunDetail runId={runId} isRoot openTranscript={transcript === "open"} />
   ) : (
@@ -82,9 +84,8 @@ function Runs({ selectedSessionId }: { selectedSessionId?: string }) {
     markSeen(runs.filter((run) => wantsAttention(run)).map((run) => run.meta.id)).catch(() => undefined);
   }, [runs]);
 
-  // A session a Raycast run started is already listed as that run.
-  const runSessions = new Set(runs.map((run) => run.state?.sessionId).filter(Boolean));
-  const elsewhere = sessions.filter((session) => !runSessions.has(session.id));
+  // A session an active Raycast run holds is already listed as that run.
+  const elsewhere = sessionsOutsideRuns(sessions, runs);
   const projects = projectsOf([...runs.map((run) => run.meta.cwd), ...elsewhere.map((session) => session.cwd)]);
 
   const project = filter.startsWith(PROJECT_PREFIX) ? filter.slice(PROJECT_PREFIX.length) : null;
@@ -196,8 +197,8 @@ function ElsewhereItem({ session, onRefresh }: { session: SessionInfo; onRefresh
     });
   }
   accessories.push({
-    text: formatDuration(Date.now() - session.createdAt.getTime()),
-    tooltip: session.createdAt.toLocaleString(),
+    text: formatDuration(Date.now() - sessionRunningSince(session).getTime()),
+    tooltip: sessionRunningSince(session).toLocaleString(),
   });
   return (
     <List.Item
