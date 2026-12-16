@@ -2,6 +2,8 @@
 
 Dictate speech to text live on macOS with a floating translucent glass caption overlay, automatic filler-word removal, and searchable Clean vs. Raw transcript history powered by Google Gemini (`gemini-transcribe-live-1`).
 
+![Floating Translucent Glass Live Overlay](./media/glass-overlay-showcase.png)
+
 ## Features
 
 - **Floating Translucent Glass Live Overlay**:
