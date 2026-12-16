@@ -1,6 +1,6 @@
 # Vitals Changelog
 
-## [Widgets] - {PR_MERGE_DATE}
+## [Widgets] - 2026-12-16
 
 - Ten widgets for the top of root search, live while Raycast is open: Mac at a Glance, Sensors, Battery, Today, Top Apps, AI Plan Limits, Coding Agents, Dev Servers, Network and What's Wrong
 - The README says what to turn on in Vitals: Let AI Assistants Ask Vitals, in Settings → Integrations
