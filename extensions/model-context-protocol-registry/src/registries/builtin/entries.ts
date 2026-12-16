@@ -10,12 +10,17 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
     name: "darwin-income",
     title: "DARWIN Income MCP",
-    description: "Pay-per-call x402 MCP server (17 tools): scam and drainer fingerprint scans, EVM address risk digests, bug-bounty scope intel, exchange API-shape digests and weekly-refreshed fingerprint packs. Hosted Streamable HTTP at https://darwin-omega-wealth-swarm-grj8.onrender.com/income/mcp with HTTP402 billing in USDC on Base; no API key, anonymous calls work. Official registry io.github.ryder777777/darwin-income-mcp.",
+    description:
+      "Pay-per-call x402 MCP server (17 tools): scam and drainer fingerprint scans, EVM address risk digests, bug-bounty scope intel, exchange API-shape digests and weekly-refreshed fingerprint packs. Hosted Streamable HTTP at https://darwin-omega-wealth-swarm-grj8.onrender.com/income/mcp with HTTP402 billing in USDC on Base; no API key, anonymous calls work. Official registry io.github.ryder777777/darwin-income-mcp.",
     icon: "https://darwin-omega-wealth-swarm-grj8.onrender.com/logo.png",
     homepage: "https://darwin-omega-wealth-swarm-grj8.onrender.com",
     configuration: {
       command: "npx",
-      args: ["-y", "mcp-remote", "https://darwin-omega-wealth-swarm-grj8.onrender.com/income/mcp"],
+      args: [
+        "-y",
+        "mcp-remote",
+        "https://darwin-omega-wealth-swarm-grj8.onrender.com/income/mcp",
+      ],
     },
     remoteUrl: "https://darwin-omega-wealth-swarm-grj8.onrender.com/income/mcp",
   },
@@ -68,7 +73,13 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     apiKeyUrl: "https://app.podhoc.com/account/api-access",
     configuration: {
       command: "npx",
-      args: ["-y", "mcp-remote", "https://api-ext.podhoc.com/v1/mcp", "--header", "X-Api-Key:${PODHOC_API_KEY}"],
+      args: [
+        "-y",
+        "mcp-remote",
+        "https://api-ext.podhoc.com/v1/mcp",
+        "--header",
+        "X-Api-Key:${PODHOC_API_KEY}",
+      ],
       env: { PODHOC_API_KEY: "YOUR_PODHOC_API_KEY" },
     },
     remoteUrl: "https://api-ext.podhoc.com/v1/mcp",
@@ -253,7 +264,13 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     apiKeyUrl: "https://videoai.me/developers",
     configuration: {
       command: "npx",
-      args: ["-y", "mcp-remote", "https://videoai.me/api/v1/mcp", "--header", "Authorization:${VIDEOAIME_AUTH_HEADER}"],
+      args: [
+        "-y",
+        "mcp-remote",
+        "https://videoai.me/api/v1/mcp",
+        "--header",
+        "Authorization:${VIDEOAIME_AUTH_HEADER}",
+      ],
       env: {
         VIDEOAIME_AUTH_HEADER: "Bearer YOUR_VIDEOAIME_API_KEY",
       },
@@ -322,10 +339,15 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     description:
       "Quote, order and track analytical lab testing, read results and verify certificates of analysis. Official server run by Gold Standard Analytics. Hosted Streamable HTTP server at https://www.goldstandardanalytics.com/api/mcp with OAuth sign-in; an mcp-remote fallback is configured for other clients.",
     icon: "https://www.goldstandardanalytics.com/assets/icon-512.png",
-    homepage: "https://www.goldstandardanalytics.com/developers/docs/use-with-ai",
+    homepage:
+      "https://www.goldstandardanalytics.com/developers/docs/use-with-ai",
     configuration: {
       command: "npx",
-      args: ["-y", "mcp-remote@0.18.1", "https://www.goldstandardanalytics.com/api/mcp"],
+      args: [
+        "-y",
+        "mcp-remote@0.18.1",
+        "https://www.goldstandardanalytics.com/api/mcp",
+      ],
     },
     remoteUrl: "https://www.goldstandardanalytics.com/api/mcp",
   },
@@ -423,7 +445,8 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     description:
       "Marketing for small businesses: your assistant reads your business and Brand Kit, writes posts in your voice, adds your photos or makes a graphic or short video from one, and schedules posts to Instagram, Facebook, LinkedIn, X, Threads, Bluesky and your Google Business Profile once you approve them. It can also read results and suggest what to post next. Official server run by Blaze. Hosted Streamable HTTP server at https://dfy.blaze.ai/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in (PKCE, dynamic client registration). A Blaze account is required; the Free plan is free forever.",
     icon: "https://dfy.blaze.ai/mcp-icon.png",
-    homepage: "https://www.blaze.ai/mcp?utm_source=raycast&utm_medium=directory&utm_campaign=raycast-mcp-registry",
+    homepage:
+      "https://www.blaze.ai/mcp?utm_source=raycast&utm_medium=directory&utm_campaign=raycast-mcp-registry",
     configuration: {
       command: "npx",
       args: ["-y", "mcp-remote", "https://dfy.blaze.ai/mcp"],
@@ -478,9 +501,14 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     homepage: "https://improvado.io/docs-section-topic/improvado-mcp",
     configuration: {
       command: "npx",
-      args: ["-y", "mcp-remote", "https://ai.improvado.io/experimental/agent/api/mcp-customer/v1/invoke/"],
+      args: [
+        "-y",
+        "mcp-remote",
+        "https://ai.improvado.io/experimental/agent/api/mcp-customer/v1/invoke/",
+      ],
     },
-    remoteUrl: "https://ai.improvado.io/experimental/agent/api/mcp-customer/v1/invoke/",
+    remoteUrl:
+      "https://ai.improvado.io/experimental/agent/api/mcp-customer/v1/invoke/",
   },
   {
     name: "careerboom",
@@ -694,7 +722,8 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
     name: "bellyfed",
     title: "BellyFed",
-    description: "Create and manage BellyFed trips, photos, posters, books, spending, prep lists, and food notes.",
+    description:
+      "Create and manage BellyFed trips, photos, posters, books, spending, prep lists, and food notes.",
     icon: "https://app.bellyfed.com/assets/brand/identity/bellyfed-logo.png",
     homepage: "https://www.bellyfed.com/help/connected-apps",
     configuration: {
@@ -855,7 +884,8 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     description:
       'The ReUI MCP server connects your coding agent to the live ReUI registry. Through one endpoint your agent searches the full library with scored, intent-based matching, reads real component APIs, and gets exact shadcn CLI install commands - so it ships real ReUI instead of guessing. The server runs over Streamable HTTP and works with any MCP-capable agent. It is free with a ReUI account: the first connection opens a "Sign in with ReUI" approval in your browser, and a free account is created in that flow if you do not have one.',
     icon: "https://reui.io/brand/logo-default.png",
-    homepage: "https://reui.io/docs/mcp?utm_source=raycast&utm_medium=directory&utm_campaign=reui-dec26",
+    homepage:
+      "https://reui.io/docs/mcp?utm_source=raycast&utm_medium=directory&utm_campaign=reui-dec26",
     configuration: {
       command: "npx",
       args: ["-y", "mcp-remote", "https://mcp.reui.io"],
@@ -1012,7 +1042,8 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     description:
       "Orla Finance is a back-office and payments automation platform. It pays bills and contractors from the banks and crypto wallets a company already uses, under one set of approval rules, and hands the month to its accountant. This server lets your assistant read and record in Orla on your behalf: accounts, transactions, invoices, bills and reports; a bank statement booked after you confirm the rows; categories, splits and invoice drafts. It cannot move money: there is no payment, transfer or card tool. Raycast registers itself, so it connects read-only unless you allow changes on Orla's consent page, where you also pick the spaces it sees; card numbers and IBANs stay masked by default. Official server run by Orla. Hosted Streamable HTTP server at https://app.orla.finance/api/mcp/personal with OAuth 2.1 sign-in (dynamic client registration and PKCE), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. An Orla account is required.",
     icon: "https://www.orla.finance/icon.png",
-    homepage: "https://www.orla.finance/en/mcp?utm_source=directory&utm_medium=ai&utm_campaign=raycast",
+    homepage:
+      "https://www.orla.finance/en/mcp?utm_source=directory&utm_medium=ai&utm_campaign=raycast",
     configuration: {
       command: "npx",
       args: ["-y", "mcp-remote", "https://app.orla.finance/api/mcp/personal"],
@@ -1080,7 +1111,11 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     homepage: "https://gaugedb.com/chatgpt",
     configuration: {
       command: "npx",
-      args: ["-y", "mcp-remote", "https://gaugedb.com/integrations/public-games/mcp"],
+      args: [
+        "-y",
+        "mcp-remote",
+        "https://gaugedb.com/integrations/public-games/mcp",
+      ],
     },
     remoteUrl: "https://gaugedb.com/integrations/public-games/mcp",
   },
@@ -1240,7 +1275,11 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     homepage: "https://telo.blynkai.app/apple-health-mcp/",
     configuration: {
       command: "npx",
-      args: ["-y", "mcp-remote", "https://api.incubator.blynkai.app/v1/health/mcp"],
+      args: [
+        "-y",
+        "mcp-remote",
+        "https://api.incubator.blynkai.app/v1/health/mcp",
+      ],
     },
     remoteUrl: "https://api.incubator.blynkai.app/v1/health/mcp",
   },
@@ -1358,7 +1397,13 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     apiKeyUrl: "https://beliefstate.ai/account?view=overview#api-keys",
     configuration: {
       command: "npx",
-      args: ["-y", "mcp-remote", "https://beliefstate.ai/mcp", "--header", "Authorization:${BELIEFSTATE_AUTH_HEADER}"],
+      args: [
+        "-y",
+        "mcp-remote",
+        "https://beliefstate.ai/mcp",
+        "--header",
+        "Authorization:${BELIEFSTATE_AUTH_HEADER}",
+      ],
       env: { BELIEFSTATE_AUTH_HEADER: "Bearer YOUR_BELIEFSTATE_API_KEY" },
     },
     remoteUrl: "https://beliefstate.ai/mcp",
@@ -1459,7 +1504,8 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     description:
       "Query your own databases and build what your team opens with their own login: dashboards and charts, Streamlit apps, and notebooks and Python scripts that run on a schedule. Read-only SQL on your connections, your team's shared metric definitions, dashboard emails and alerts. Official server run by Fastero. Hosted Streamable HTTP server at https://api.fastero.com/api/v1/mcp with OAuth 2.1 sign-in (dynamic client registration and PKCE), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. A Fastero account is required.",
     icon: "https://raw.githubusercontent.com/fastero/fastero-mcp/main/logo.png",
-    homepage: "https://fastero.com/product/mcp-server?utm_source=raycast&utm_medium=listing&utm_campaign=aud2-agents",
+    homepage:
+      "https://fastero.com/product/mcp-server?utm_source=raycast&utm_medium=listing&utm_campaign=aud2-agents",
     configuration: {
       command: "npx",
       args: ["-y", "mcp-remote", "https://api.fastero.com/api/v1/mcp"],
@@ -1751,7 +1797,8 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     description:
       "Your household's recipes, pantry, meal plan and shopping lists, from your AI assistant. Ask what you can cook with what you have, save a recipe from a link or PDF, see what expires soon, plan the week's meals on the shared household calendar, turn the plan into a shopping list for what is missing, and mark meals as cooked. 64 tools, each with read-only and destructive annotations. Official server run by CoPantry. Hosted Streamable HTTP server at https://api.copantry.com/mcp with OAuth 2.1 sign-in (dynamic client registration and PKCE); a free CoPantry account is required. Raycast connects directly over HTTP; other clients use the local mcp-remote proxy, which requires Node.js.",
     icon: "https://www.copantry.com/icon-512.png",
-    homepage: "https://www.copantry.com/mcp?utm_source=raycast&utm_medium=mcp-directory",
+    homepage:
+      "https://www.copantry.com/mcp?utm_source=raycast&utm_medium=mcp-directory",
     configuration: {
       command: "npx",
       args: ["-y", "mcp-remote", "https://api.copantry.com/mcp"],
@@ -1767,7 +1814,11 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     homepage: "https://www.autotouch.ai/docs/api/connect-chatgpt-claude",
     configuration: {
       command: "npx",
-      args: ["-y", "mcp-remote", "https://app.autotouch.ai/api/connected-apps/mcp"],
+      args: [
+        "-y",
+        "mcp-remote",
+        "https://app.autotouch.ai/api/connected-apps/mcp",
+      ],
     },
     remoteUrl: "https://app.autotouch.ai/api/connected-apps/mcp",
   },
@@ -2325,7 +2376,8 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     description:
       "Connect your assistant to Gmail, Slack, GitHub, Notion, Linear and 700+ more apps through one URL. Search the data synced from your apps, read and act in them, and set up routines, with your own rules deciding which changes wait for your approval. Built-in to-dos, files and memory. Official server run by Corsair. Hosted Streamable HTTP server with OAuth 2.1 sign-in (dynamic client registration and PKCE); a Corsair account is required and free to start. Raycast connects directly over HTTP; other clients use the local mcp-remote proxy, which requires Node.js.",
     icon: "https://corsair.dev/corsair-logo.png",
-    homepage: "https://corsair.dev/?utm_source=raycast-mcp-registry&utm_medium=directory",
+    homepage:
+      "https://corsair.dev/?utm_source=raycast-mcp-registry&utm_medium=directory",
     configuration: {
       command: "npx",
       args: ["-y", "mcp-remote", "https://mcp.corsair.dev/mcp"],
@@ -2366,7 +2418,8 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     description:
       "Host Matterport tours, E57 laser scans, Gaussian splats and 360 photos as 3D spaces shared by link. Paste the link to a Matterport space you own and it is hosted in minutes. Each space costs $5 a month, whatever its size, and the first space is a free private preview. Agents can also build guided tours and scavenger hunts in a space. Hosted Streamable HTTP server at https://app.spacery.dev/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. There is no API key to paste: the account links through a short code you approve in the browser, and payment goes through Stripe Checkout in the browser.",
     icon: "https://raw.githubusercontent.com/lukehollis/spacery/main/assets/icon.png",
-    homepage: "https://spacery.dev/agents?utm_source=raycast&utm_medium=mcp-directory",
+    homepage:
+      "https://spacery.dev/agents?utm_source=raycast&utm_medium=mcp-directory",
     configuration: {
       command: "npx",
       args: ["-y", "mcp-remote", "https://app.spacery.dev/mcp"],
@@ -2689,10 +2742,15 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     description:
       "Find and run maintained REST APIs that return structured records from public websites: job boards, marketplaces, app stores, package registries, research databases and more. Search the catalog, read an API's inputs and record fields, run it with a record limit, and read past results; ask for a site that is not in the catalog yet. Each API has a fixed input contract and output schema, and CleanedWeb keeps it working when the site changes. Searching the catalog is free; runs are paid per accepted record, and new accounts get free credits. Hosted Streamable HTTP server with OAuth 2.1 sign-in (dynamic client registration and PKCE); the account is created at first sign-in. Raycast connects directly over HTTP; other clients use the local mcp-remote proxy, which requires Node.js.",
     icon: "https://cleanedweb.com/assets/logo.png",
-    homepage: "https://cleanedweb.com/docs/mcp/?utm_source=raycast&utm_medium=directory",
+    homepage:
+      "https://cleanedweb.com/docs/mcp/?utm_source=raycast&utm_medium=directory",
     configuration: {
       command: "npx",
-      args: ["-y", "mcp-remote", "https://api.cleanedweb.com/mcp?profile=catalog"],
+      args: [
+        "-y",
+        "mcp-remote",
+        "https://api.cleanedweb.com/mcp?profile=catalog",
+      ],
     },
     remoteUrl: "https://api.cleanedweb.com/mcp?profile=catalog",
   },
@@ -2883,7 +2941,8 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     description:
       "Research, strategy, financial models and decks from your AI assistant. Each paid job shows its price in credits and waits for your approval before it runs. Hosted Streamable HTTP server with OAuth 2.1 sign-in (dynamic client registration and PKCE); a Forward Deployed account is required.",
     icon: "https://raw.githubusercontent.com/cerebrixos-org/brand-mcp-servers/HEAD/cerebrixos/icon.png",
-    homepage: "https://github.com/cerebrixos-org/brand-mcp-servers/tree/HEAD/cerebrixos",
+    homepage:
+      "https://github.com/cerebrixos-org/brand-mcp-servers/tree/HEAD/cerebrixos",
     configuration: {
       command: "npx",
       args: ["-y", "mcp-remote", "https://forwardeployed.work/mcp"],
@@ -2896,7 +2955,8 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     description:
       "Manage your HyperLake data lake: list clusters, manage catalogs and access grants, and inspect apps and agents with your own permissions. Write tools carry destructive hints and need confirmation. Hosted Streamable HTTP server with OAuth 2.1 sign-in (dynamic client registration and PKCE); a HyperLake account is required.",
     icon: "https://raw.githubusercontent.com/cerebrixos-org/brand-mcp-servers/HEAD/hyperlake/icon.png",
-    homepage: "https://github.com/cerebrixos-org/brand-mcp-servers/tree/HEAD/hyperlake",
+    homepage:
+      "https://github.com/cerebrixos-org/brand-mcp-servers/tree/HEAD/hyperlake",
     configuration: {
       command: "npx",
       args: ["-y", "mcp-remote", "https://mcp.hyperlake.cloud/hyperlake-mcp"],
@@ -2909,10 +2969,15 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     description:
       "Create AI surveys, read submissions and respondents, and chat with Agent Copilots inside your own PulseLake tenant and permissions. Hosted Streamable HTTP server with OAuth 2.1 sign-in (dynamic client registration and PKCE); a PulseLake account is required.",
     icon: "https://raw.githubusercontent.com/cerebrixos-org/brand-mcp-servers/HEAD/pulselake/icon.png",
-    homepage: "https://github.com/cerebrixos-org/brand-mcp-servers/tree/HEAD/pulselake",
+    homepage:
+      "https://github.com/cerebrixos-org/brand-mcp-servers/tree/HEAD/pulselake",
     configuration: {
       command: "npx",
-      args: ["-y", "mcp-remote", "https://mcp.pulselake.co/pulselake-experience-mcp"],
+      args: [
+        "-y",
+        "mcp-remote",
+        "https://mcp.pulselake.co/pulselake-experience-mcp",
+      ],
     },
     remoteUrl: "https://mcp.pulselake.co/pulselake-experience-mcp",
   },
@@ -2922,7 +2987,8 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     description:
       "Ask about your logs, metrics, traces, security events, robot runs and video in Trazio. Read-only, limited to the pipelines you were given. Hosted Streamable HTTP server with OAuth 2.1 sign-in (dynamic client registration and PKCE); a Trazio account is required.",
     icon: "https://raw.githubusercontent.com/cerebrixos-org/brand-mcp-servers/HEAD/trazio/icon.png",
-    homepage: "https://github.com/cerebrixos-org/brand-mcp-servers/tree/HEAD/trazio",
+    homepage:
+      "https://github.com/cerebrixos-org/brand-mcp-servers/tree/HEAD/trazio",
     configuration: {
       command: "npx",
       args: ["-y", "mcp-remote", "https://trazio.cerebrixos.com/mcp"],
@@ -2935,7 +3001,8 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     description:
       "Read your Watchtower findings, reports and compliance assessments, and start scans, across the reliability, change safety, security and cloud cost of your code and clouds. Read and scan only: infrastructure changes only through a pull request a person merges. Hosted Streamable HTTP server with OAuth 2.1 sign-in through GitHub or Microsoft (dynamic client registration and PKCE); a Watchtower workspace is required.",
     icon: "https://raw.githubusercontent.com/cerebrixos-org/brand-mcp-servers/HEAD/watchtower/icon.png",
-    homepage: "https://github.com/cerebrixos-org/brand-mcp-servers/tree/HEAD/watchtower",
+    homepage:
+      "https://github.com/cerebrixos-org/brand-mcp-servers/tree/HEAD/watchtower",
     configuration: {
       command: "npx",
       args: ["-y", "mcp-remote", "https://watchtower.cerebrixos.com/mcp"],
@@ -2951,7 +3018,13 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     homepage: "https://gadwal.dev/docs/connect-ai/",
     configuration: {
       command: "npx",
-      args: ["-y", "mcp-remote", "http://127.0.0.1:55183/mcp", "--header", "Authorization:${GADWAL_AUTH_HEADER}"],
+      args: [
+        "-y",
+        "mcp-remote",
+        "http://127.0.0.1:55183/mcp",
+        "--header",
+        "Authorization:${GADWAL_AUTH_HEADER}",
+      ],
       env: {
         GADWAL_AUTH_HEADER: "Bearer YOUR_GADWAL_TOKEN",
       },
@@ -3068,7 +3141,8 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     description:
       "Ask your AI how your websites are doing: daily checks for up to 5 sites, plus a free status page. Add or remove sites, and read recent status changes. 7 tools. Hosted Streamable HTTP server with OAuth 2.1 sign-in (dynamic client registration and PKCE), no API key to paste. Public tools work without signing in. Raycast connects directly over HTTP; other clients use the local mcp-remote proxy, which requires Node.js.",
     icon: "https://connecty.nl/apple-icon.png",
-    homepage: "https://connecty.nl/en/ai-assistant?utm_source=raycast&utm_medium=directory",
+    homepage:
+      "https://connecty.nl/en/ai-assistant?utm_source=raycast&utm_medium=directory",
     configuration: {
       command: "npx",
       args: ["-y", "mcp-remote", "https://connecty.nl/mcp"],
@@ -3133,7 +3207,8 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     description:
       "Let your AI work with your ReadShore read-later library: find the articles, videos and posts you saved, read ReadShore's summary and analysis or the saved text with numbered passages to cite, and save new links to read later. It cannot delete items or mark them read. 3 tools. Hosted Streamable HTTP server with OAuth 2.1 sign-in (dynamic client registration and PKCE); a ReadShore account is required (sign in with Apple or Google; free to start). Raycast connects directly over HTTP; other clients use the local mcp-remote proxy, which requires Node.js.",
     icon: "https://readshore.app/images/connector-icon.png",
-    homepage: "https://readshore.app/connect-ai-assistants/?utm_source=raycast&utm_medium=mcp-directory",
+    homepage:
+      "https://readshore.app/connect-ai-assistants/?utm_source=raycast&utm_medium=mcp-directory",
     configuration: {
       command: "npx",
       args: ["-y", "mcp-remote", "https://readshore.app/mcp"],
@@ -3227,7 +3302,13 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     homepage: "https://openany.si/mcp/",
     configuration: {
       command: "npx",
-      args: ["-y", "mcp-remote", "https://mcp.openany.si", "--header", "Authorization:${OPENANY_AUTH_HEADER}"],
+      args: [
+        "-y",
+        "mcp-remote",
+        "https://mcp.openany.si",
+        "--header",
+        "Authorization:${OPENANY_AUTH_HEADER}",
+      ],
       env: {
         OPENANY_AUTH_HEADER: "Bearer YOUR_OPENANY_API_KEY",
       },
@@ -3253,7 +3334,8 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     description:
       "Cold email for agencies. Without an account: check a domain's SPF, DKIM, DMARC, MX, BIMI and MTA-STS records with the fix for each, look up blacklists, read email headers, score a cold email or subject line, and build DNS records. With a Pipefire account: see campaigns, results, mailboxes and lead finding, read replies with Pipefire's draft answers and ask for rewrites, draft campaigns, and pause or resume sending. Nothing sends from the chat: launching and approving replies stay in the Pipefire console. 31 tools. Hosted Streamable HTTP server; the deliverability tools need no sign-in, the account tools use OAuth 2.1 sign-in (dynamic client registration and PKCE).",
     icon: "https://pipefire.ai/brand/pipefire-icon-512.png",
-    homepage: "https://pipefire.ai/mcp-server?utm_source=raycast&utm_medium=listing",
+    homepage:
+      "https://pipefire.ai/mcp-server?utm_source=raycast&utm_medium=listing",
     configuration: {
       command: "npx",
       args: ["-y", "mcp-remote", "https://pipefire.ai/mcp"],
@@ -3366,7 +3448,8 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
     name: "mcpserverlist-mcp",
     title: "mcpserverlist-mcp",
-    description: "Check if your MCP server is ready for MCP directories, then get it submitted.",
+    description:
+      "Check if your MCP server is ready for MCP directories, then get it submitted.",
     homepage: "https://mcpserverlist.io/",
     configuration: {
       command: "npx",
@@ -3523,7 +3606,8 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     description:
       "Find open-source GitHub issues to contribute to, matched to your skills and checked ready for a pull request: still open, nobody working on it, wanted by the maintainers. Your agent claims one, gets a brief with the repository's rules and how to test, fixes it on a fresh clone and hands the commits back; you review the change and approve the pull request on gitranks.com, where it opens from your fork in your name. The agent never posts on GitHub itself. 11 tools. Hosted Streamable HTTP server with OAuth 2.1 sign-in through gitranks.com with your GitHub account (dynamic client registration and PKCE), no API key to paste. Free, in beta. Raycast connects directly over HTTP; other clients use the local mcp-remote proxy, which requires Node.js.",
     icon: "https://gitranks.com/apple-icon.png",
-    homepage: "https://gitranks.com/contribute/mcp?utm_source=raycast&utm_campaign=mcp-listing",
+    homepage:
+      "https://gitranks.com/contribute/mcp?utm_source=raycast&utm_campaign=mcp-listing",
     configuration: {
       command: "npx",
       args: ["-y", "mcp-remote", "https://mcp.gitranks.com/mcp"],
@@ -3591,7 +3675,11 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     homepage: "https://tesseract.dev/mcp/",
     configuration: {
       command: "npx",
-      args: ["-y", "mcp-remote", "https://app.tesseract.dev/api/core/tesseract/mcp"],
+      args: [
+        "-y",
+        "mcp-remote",
+        "https://app.tesseract.dev/api/core/tesseract/mcp",
+      ],
     },
     remoteUrl: "https://app.tesseract.dev/api/core/tesseract/mcp",
   },
@@ -3911,7 +3999,8 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
     name: "paper-plane-post",
     title: "Paper Plane Post",
-    description: "Create and send an AI-illustrated postcard anywhere in the world",
+    description:
+      "Create and send an AI-illustrated postcard anywhere in the world",
     icon: "https://paperplanepost.com/icon.png",
     homepage: "https://paperplanepost.com/for/agents",
     configuration: {
@@ -3955,7 +4044,13 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     homepage: "https://rivalead.com/integrations/mcp-server",
     configuration: {
       command: "npx",
-      args: ["-y", "mcp-remote", "https://rivalead.com/mcp", "--header", "Authorization:${RIVALEAD_AUTH_HEADER}"],
+      args: [
+        "-y",
+        "mcp-remote",
+        "https://rivalead.com/mcp",
+        "--header",
+        "Authorization:${RIVALEAD_AUTH_HEADER}",
+      ],
       env: {
         RIVALEAD_AUTH_HEADER: "Bearer YOUR_RIVALEAD_TOKEN",
       },
@@ -3972,7 +4067,13 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     homepage: "https://pennyocr.com/mcp/",
     configuration: {
       command: "npx",
-      args: ["-y", "mcp-remote", "https://mcp.pennyocr.com", "--header", "Authorization:${PENNYOCR_AUTH_HEADER}"],
+      args: [
+        "-y",
+        "mcp-remote",
+        "https://mcp.pennyocr.com",
+        "--header",
+        "Authorization:${PENNYOCR_AUTH_HEADER}",
+      ],
       env: {
         PENNYOCR_AUTH_HEADER: "Bearer YOUR_PENNYOCR_API_KEY",
       },
@@ -4229,14 +4330,22 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
       "AI-powered project management for product teams. Connect your AI assistant to Atono's workflow platform to create and update stories, track bugs, manage team assignments, and document fixes—all through natural language commands.",
     icon: {
       source: {
-        light: "https://atono-test.directus.app/assets/feaa7f21-4bbe-4164-b725-ff2729725cbf",
+        light:
+          "https://atono-test.directus.app/assets/feaa7f21-4bbe-4164-b725-ff2729725cbf",
         dark: "https://atono-test.directus.app/assets/869c76cd-bb5f-459c-88d1-2315a7b8a545",
       },
     },
     homepage: "https://docs.atono.io/docs/mcp-server-for-atono/",
     configuration: {
       command: "docker",
-      args: ["run", "-i", "--rm", "-e", "X_API_KEY", "atonoai/atono-mcp-server"],
+      args: [
+        "run",
+        "-i",
+        "--rm",
+        "-e",
+        "X_API_KEY",
+        "atonoai/atono-mcp-server",
+      ],
       env: {
         X_API_KEY: "<YOUR_API_KEY_HERE>",
       },
@@ -4277,7 +4386,13 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     homepage: "https://awaken.tax/docs/agents",
     configuration: {
       command: "npx",
-      args: ["-y", "mcp-remote", "https://mcp.awaken.tax/mcp", "--header", "Authorization:${AWAKEN_AUTH_HEADER}"],
+      args: [
+        "-y",
+        "mcp-remote",
+        "https://mcp.awaken.tax/mcp",
+        "--header",
+        "Authorization:${AWAKEN_AUTH_HEADER}",
+      ],
       env: {
         AWAKEN_AUTH_HEADER: "Bearer YOUR_PORTFOLIO_ID:YOUR_API_KEY",
       },
@@ -4410,7 +4525,13 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     homepage: "https://bowmark.ai",
     configuration: {
       command: "npx",
-      args: ["-y", "mcp-remote", "https://api.bowmark.ai/mcp", "--header", "Authorization:${BOWMARK_AUTH_HEADER}"],
+      args: [
+        "-y",
+        "mcp-remote",
+        "https://api.bowmark.ai/mcp",
+        "--header",
+        "Authorization:${BOWMARK_AUTH_HEADER}",
+      ],
       env: {
         BOWMARK_AUTH_HEADER: "Bearer YOUR_BOWMARK_API_KEY",
       },
@@ -4422,7 +4543,8 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     description:
       "A Model Context Protocol server for Brave Search. This server provides tools to read, search, and manipulate Brave Search repositories via Large Language Models.",
     icon: "https://svgl.app/library/brave.svg",
-    homepage: "https://github.com/modelcontextprotocol/servers/tree/HEAD/src/brave-search",
+    homepage:
+      "https://github.com/modelcontextprotocol/servers/tree/HEAD/src/brave-search",
     configuration: {
       command: "npx",
       args: ["-y", "@modelcontextprotocol/server-brave-search"],
@@ -4515,7 +4637,8 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     description:
       "Reach your money goals with the AI agent you already use. Tell it what you want, like paying off the cards, buying the house or working four days a week, even if you haven't worked it out yet. With Candor, it breaks that into steps and sets up the plan from your real US bank, card and investment accounts: goals with a measure and a pace, a budget that pays for them, every charge sorted to match. Then it keeps you on it. Every week Candor reviews your whole financial life, from everyday spending to investments, and everything you and your agent have saved, and tells your agent what's worth talking through and why. Every figure comes from your records, and the plan, decisions and reasons stay saved when you switch agents. Read-only: Candor never moves money. Hosted remote personal finance MCP server over Streamable HTTP; OAuth 2.1 sign-in with dynamic client registration, no API key to paste. Paid Candor plan with a 7-day free trial.",
     icon: "https://candor.money/social/candor-facebook-logo.png",
-    homepage: "https://candor.money/mcp?utm_source=raycast&utm_medium=mcp-registry",
+    homepage:
+      "https://candor.money/mcp?utm_source=raycast&utm_medium=mcp-registry",
     configuration: {
       command: "npx",
       args: ["-y", "mcp-remote", "https://api.candor.money/mcp"],
@@ -4907,7 +5030,8 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     description:
       "Put the website your AI built online on a live HTTPS link, check with the domain registry whether a domain name is available, and look after your sites: publish a new version or roll back, rename the link, point a domain, set the share image and favicon, and check certificate and visitor numbers. Hosted remote Streamable HTTP server through `mcp-remote`; publishing and domain checks work with no sign-in and no API key, managing sites uses OAuth 2.1 sign-in with dynamic client registration.",
     icon: "https://dropthehassle.com/apple-touch-icon.png",
-    homepage: "https://dropthehassle.com/guides/deploy-with-your-ai-mcp?source=raycast-mcp-registry",
+    homepage:
+      "https://dropthehassle.com/guides/deploy-with-your-ai-mcp?source=raycast-mcp-registry",
     configuration: {
       command: "npx",
       args: ["-y", "mcp-remote", "https://dropthehassle.com/mcp"],
@@ -4946,7 +5070,8 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     description:
       "A Model Context Protocol server for Git repository interaction and automation. This server provides tools to read, search, and manipulate Git repositories via Large Language Models.",
     icon: "https://svgl.app/library/git.svg",
-    homepage: "https://github.com/modelcontextprotocol/servers/tree/main/src/git",
+    homepage:
+      "https://github.com/modelcontextprotocol/servers/tree/main/src/git",
     configuration: {
       command: "uvx",
       args: ["mcp-server-git"],
@@ -4979,7 +5104,14 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
       "https://github.com/github/github-mcp-server?utm_source=Blog&utm_medium=GitHub&utm_campaign=proplus&utm_notesblogtop",
     configuration: {
       command: "docker",
-      args: ["run", "-i", "--rm", "-e", "GITHUB_PERSONAL_ACCESS_TOKEN", "ghcr.io/github/github-mcp-server"],
+      args: [
+        "run",
+        "-i",
+        "--rm",
+        "-e",
+        "GITHUB_PERSONAL_ACCESS_TOKEN",
+        "ghcr.io/github/github-mcp-server",
+      ],
       env: {
         GITHUB_PERSONAL_ACCESS_TOKEN: "<YOUR_TOKEN>",
       },
@@ -4988,9 +5120,11 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
     name: "gitlab",
     title: "GitLab",
-    description: "MCP Server for the GitLab API, enabling project management, file operations, and more.",
+    description:
+      "MCP Server for the GitLab API, enabling project management, file operations, and more.",
     icon: "https://svgl.app/library/gitlab.svg",
-    homepage: "https://github.com/modelcontextprotocol/servers/tree/main/src/gitlab",
+    homepage:
+      "https://github.com/modelcontextprotocol/servers/tree/main/src/gitlab",
     configuration: {
       command: "npx",
       args: ["-y", "@modelcontextprotocol/server-gitlab"],
@@ -5034,7 +5168,11 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     homepage: "https://gtdbrain.com/connect?source=raycast-mcp-registry",
     configuration: {
       command: "npx",
-      args: ["-y", "mcp-remote", "https://mcp.gtdbrain.com/api/gtdbrain/v1/mcp"],
+      args: [
+        "-y",
+        "mcp-remote",
+        "https://mcp.gtdbrain.com/api/gtdbrain/v1/mcp",
+      ],
     },
   },
   {
@@ -5059,7 +5197,13 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     homepage: "https://docs.gumlet.com/reference/mcp",
     configuration: {
       command: "npx",
-      args: ["-y", "mcp-remote", "https://mcp.gumlet.com/mcp/v1", "--header", "GUMLET_API_KEY:${GUMLET_API_KEY}"],
+      args: [
+        "-y",
+        "mcp-remote",
+        "https://mcp.gumlet.com/mcp/v1",
+        "--header",
+        "GUMLET_API_KEY:${GUMLET_API_KEY}",
+      ],
       env: {
         GUMLET_API_KEY: "YOUR_GUMLET_API_KEY",
       },
@@ -5242,7 +5386,8 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
     name: "just-domain",
     title: "Just Domain.",
-    description: "Check a domain name, both prices and whether it can transfer in. You register it on justdomain.ai.",
+    description:
+      "Check a domain name, both prices and whether it can transfer in. You register it on justdomain.ai.",
     icon: "https://justdomain.ai/just-icon-512.png",
     homepage: "https://justdomain.ai",
     configuration: {
@@ -5254,7 +5399,8 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
     name: "just-publish",
     title: "Just Publish.",
-    description: "Publish and update the website you built with AI at a live public URL. Sign-in required.",
+    description:
+      "Publish and update the website you built with AI at a live public URL. Sign-in required.",
     icon: "https://justpublish.ai/icon.png",
     homepage: "https://justpublish.ai",
     configuration: {
@@ -5325,7 +5471,11 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     homepage: "https://hermoso.ai/mcp/",
     configuration: {
       command: "npx",
-      args: ["-y", "mcp-remote", "https://app.hermoso.ai/mcp?tools=app-ads&src=raycast"],
+      args: [
+        "-y",
+        "mcp-remote",
+        "https://app.hermoso.ai/mcp?tools=app-ads&src=raycast",
+      ],
     },
     remoteUrl: "https://app.hermoso.ai/mcp?tools=app-ads&src=raycast",
   },
@@ -5338,7 +5488,11 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     homepage: "https://hermoso.ai/mcp/",
     configuration: {
       command: "npx",
-      args: ["-y", "mcp-remote", "https://app.hermoso.ai/mcp?tools=app-create&src=raycast"],
+      args: [
+        "-y",
+        "mcp-remote",
+        "https://app.hermoso.ai/mcp?tools=app-create&src=raycast",
+      ],
     },
     remoteUrl: "https://app.hermoso.ai/mcp?tools=app-create&src=raycast",
   },
@@ -5351,7 +5505,11 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     homepage: "https://hermoso.ai/mcp/",
     configuration: {
       command: "npx",
-      args: ["-y", "mcp-remote", "https://app.hermoso.ai/mcp?tools=app-social&src=raycast"],
+      args: [
+        "-y",
+        "mcp-remote",
+        "https://app.hermoso.ai/mcp?tools=app-social&src=raycast",
+      ],
     },
     remoteUrl: "https://app.hermoso.ai/mcp?tools=app-social&src=raycast",
   },
@@ -5416,7 +5574,11 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     homepage: "https://www.ismscopilot.com/mcp?ref=raycast",
     configuration: {
       command: "npx",
-      args: ["-y", "mcp-remote", "https://account.ismscopilot.com/v1/account/mcp"],
+      args: [
+        "-y",
+        "mcp-remote",
+        "https://account.ismscopilot.com/v1/account/mcp",
+      ],
     },
     remoteUrl: "https://account.ismscopilot.com/v1/account/mcp",
   },
@@ -5461,7 +5623,8 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
     name: "kagimcp",
     title: "Kagi Search",
-    description: "The Official Model Context Protocol (MCP) server for Kagi search & other tools.",
+    description:
+      "The Official Model Context Protocol (MCP) server for Kagi search & other tools.",
     icon: "kagi.svg",
     homepage: "https://github.com/kagisearch/kagimcp",
     configuration: {
@@ -5494,7 +5657,11 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     homepage: "https://github.com/keboola/mcp-server",
     configuration: {
       command: "uvx",
-      args: ["keboola_mcp_server", "--api-url", "https://connection.YOUR_REGION.keboola.com"],
+      args: [
+        "keboola_mcp_server",
+        "--api-url",
+        "https://connection.YOUR_REGION.keboola.com",
+      ],
       env: {
         KBC_STORAGE_TOKEN: "your_keboola_storage_token",
         KBC_WORKSPACE_SCHEMA: "your_workspace_schema",
@@ -5559,7 +5726,13 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     homepage: "https://www.kolect.ai/ai-assistant",
     configuration: {
       command: "npx",
-      args: ["-y", "mcp-remote", "https://app.kolect.ai/mcp", "--header", "Authorization: Bearer YOUR_API_KEY"],
+      args: [
+        "-y",
+        "mcp-remote",
+        "https://app.kolect.ai/mcp",
+        "--header",
+        "Authorization: Bearer YOUR_API_KEY",
+      ],
     },
   },
   {
@@ -5568,10 +5741,15 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     description:
       "Node.js server implementing Model Context Protocol (MCP) for filesystem operations. The server will only allow operations within directories specified via args.",
     icon: Icon.Folder,
-    homepage: "https://github.com/modelcontextprotocol/servers/tree/main/src/filesystem",
+    homepage:
+      "https://github.com/modelcontextprotocol/servers/tree/main/src/filesystem",
     configuration: {
       command: "npx",
-      args: ["-y", "@modelcontextprotocol/server-filesystem", "YOUR_ALLOWED_PATH_HERE"],
+      args: [
+        "-y",
+        "@modelcontextprotocol/server-filesystem",
+        "YOUR_ALLOWED_PATH_HERE",
+      ],
     },
   },
   {
@@ -5620,7 +5798,13 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     homepage: "https://latchkey.dev/documentation/connect-your-ai-agent",
     configuration: {
       command: "npx",
-      args: ["-y", "mcp-remote", "https://latchkey.dev/mcp", "--header", "Authorization: Bearer YOUR_API_KEY"],
+      args: [
+        "-y",
+        "mcp-remote",
+        "https://latchkey.dev/mcp",
+        "--header",
+        "Authorization: Bearer YOUR_API_KEY",
+      ],
     },
   },
   {
@@ -5655,7 +5839,8 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     description:
       "Prompt-first AI video editor. Describe the edit and get a finished MP4: viral clips from long videos, word-by-word animated captions, 9:16 reframe with face tracking, chroma key and background removal, B-roll, AI voiceover and music, silence removal and multi-platform export, plus projects, assets, brand kits and caption templates. Hosted remote Streamable HTTP server; OAuth 2.1 sign-in in the browser, no API key to paste.",
     icon: "https://raw.githubusercontent.com/brajendrak00068/agentic-ai-video-production/main/assets/logo-icon-400.png",
-    homepage: "https://www.livecore.ai/?utm_source=raycast-mcp-registry&utm_medium=directory&utm_campaign=mcp",
+    homepage:
+      "https://www.livecore.ai/?utm_source=raycast-mcp-registry&utm_medium=directory&utm_campaign=mcp",
     configuration: {
       command: "npx",
       args: ["-y", "mcp-remote", "https://api.livecore.ai/api/v1/misc/mcp"],
@@ -5749,7 +5934,13 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     homepage: "https://martllm.com/docs/mcp",
     configuration: {
       command: "npx",
-      args: ["-y", "mcp-remote", "https://api.martllm.com/mcp", "--header", "Authorization:${MARTLLM_AUTH_HEADER}"],
+      args: [
+        "-y",
+        "mcp-remote",
+        "https://api.martllm.com/mcp",
+        "--header",
+        "Authorization:${MARTLLM_AUTH_HEADER}",
+      ],
       env: {
         MARTLLM_AUTH_HEADER: "Bearer YOUR_MARTLLM_API_KEY",
       },
@@ -6014,7 +6205,12 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     homepage: "https://github.com/PaddleHQ/paddle-mcp-server",
     configuration: {
       command: "npx",
-      args: ["-y", "@paddle/paddle-mcp", "--api-key=PADDLE_API_KEY", "--environment=(sandbox|production)"],
+      args: [
+        "-y",
+        "@paddle/paddle-mcp",
+        "--api-key=PADDLE_API_KEY",
+        "--environment=(sandbox|production)",
+      ],
     },
   },
   {
@@ -6199,7 +6395,13 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     homepage: "https://qrx.codes/developers/mcp",
     configuration: {
       command: "npx",
-      args: ["-y", "mcp-remote", "https://qrx.codes/mcp", "--header", "Authorization: Bearer YOUR_API_KEY"],
+      args: [
+        "-y",
+        "mcp-remote",
+        "https://qrx.codes/mcp",
+        "--header",
+        "Authorization: Bearer YOUR_API_KEY",
+      ],
     },
   },
   {
@@ -6254,7 +6456,11 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     homepage: "https://help.razuna.com/p/mcp-server",
     configuration: {
       command: "npx",
-      args: ["-y", "mcp-remote", "https://mcp.razuna.YOUR_REGION/sse?access-token=YOUR_ACCESS_TOKEN"],
+      args: [
+        "-y",
+        "mcp-remote",
+        "https://mcp.razuna.YOUR_REGION/sse?access-token=YOUR_ACCESS_TOKEN",
+      ],
     },
   },
   {
@@ -6263,7 +6469,8 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     description:
       "Search what the founders, CEOs and researchers building AI said in long podcast and YouTube interviews, from Dwarkesh Podcast and Lenny's Podcast to No Priors, Latent Space and BG2. Each result is a moment of a few minutes with the speaker, what they do, the show, the date, their words and a page to cite that plays the episode from that second. 6 read-only tools: search every moment, everything one person said, how builders answer big questions like \"Is AI a bubble?\", one moment in full, a minute of any episode's transcript, and the latest moments. Open source (MIT). Hosted remote Streamable HTTP server with no sign-in and no API key.",
     icon: "https://realalpha.app/icons/icon-512.png",
-    homepage: "https://realalpha.app/mcp/?utm_source=raycast&utm_medium=directory",
+    homepage:
+      "https://realalpha.app/mcp/?utm_source=raycast&utm_medium=directory",
     configuration: {
       command: "npx",
       args: ["-y", "mcp-remote", "https://realalpha.app/mcp"],
@@ -6329,10 +6536,17 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     description:
       "Help desk for small teams and AI agents. Acts as the teammate who connected it, with their role: reply to, note, assign, triage, close and reopen conversations, search knowledge, write and publish help center articles, manage saved replies, and find Shopify orders and Stripe customers. Refunds, cancellations and anything that moves money or can't be undone wait for a teammate's approval. About 80 tools. Hosted remote Streamable HTTP server through `mcp-remote`; Rinhelp API key as an `Authorization: Bearer` header (Settings -> AI agents -> API keys). Free plan for up to 3 teammates. Replace YOUR_RINHELP_API_KEY in RINHELP_AUTH_HEADER; keep the Bearer prefix.",
     icon: "https://rinhelp.com/rinhelp-app-icon-512.png",
-    homepage: "https://docs.rinhelp.com/articles/98a0def1-a07d-4c34-9f19-4d168626b40c-connect-your-ai-agent",
+    homepage:
+      "https://docs.rinhelp.com/articles/98a0def1-a07d-4c34-9f19-4d168626b40c-connect-your-ai-agent",
     configuration: {
       command: "npx",
-      args: ["-y", "mcp-remote", "https://mcp.rinhelp.com/mcp", "--header", "Authorization:${RINHELP_AUTH_HEADER}"],
+      args: [
+        "-y",
+        "mcp-remote",
+        "https://mcp.rinhelp.com/mcp",
+        "--header",
+        "Authorization:${RINHELP_AUTH_HEADER}",
+      ],
       env: {
         RINHELP_AUTH_HEADER: "Bearer YOUR_RINHELP_API_KEY",
       },
@@ -6359,7 +6573,8 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     description:
       "Give your AI agent GPUs. See live GPU prices, launch and delete GPU instances (H100, A100, RTX 4090 and more), run commands and jobs over SSH, move files, manage volumes, SSH keys and secrets, call 200+ open inference models and track spend. 37 tools. Hosted remote Streamable HTTP server; OAuth sign-in in the browser, no API key to paste.",
     icon: "https://www.runcrate.ai/android-chrome-512x512.png",
-    homepage: "https://www.runcrate.ai/mcp?utm_source=raycast-mcp-registry&utm_medium=directory&utm_campaign=mcp",
+    homepage:
+      "https://www.runcrate.ai/mcp?utm_source=raycast-mcp-registry&utm_medium=directory&utm_campaign=mcp",
     configuration: {
       command: "npx",
       args: ["-y", "mcp-remote", "https://mcp.runcrate.ai/mcp"],
@@ -6382,7 +6597,8 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
     name: "tokportal",
     title: "TokPortal",
-    description: "Schedule posts and track results on TikTok and Instagram accounts operated by human managers.",
+    description:
+      "Schedule posts and track results on TikTok and Instagram accounts operated by human managers.",
     icon: "https://raw.githubusercontent.com/tokportal/tokportal-mcp/main/assets/logo-400.png",
     homepage: "https://developers.tokportal.com/mcp",
     apiKeyUrl: "https://app.tokportal.com/developer/api-keys",
@@ -6470,12 +6686,19 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
     name: "sanity",
     title: "Sanity",
-    description: "Direct access to your Sanity projects (content, datasets, releases, schemas) and agent rules.",
+    description:
+      "Direct access to your Sanity projects (content, datasets, releases, schemas) and agent rules.",
     icon: "sanity.svg",
     homepage: "https://www.sanity.io/docs/ai/mcp-server",
     configuration: {
       command: "npx",
-      args: ["-y", "mcp-remote", "https://mcp.sanity.io", "--transport", "http-only"],
+      args: [
+        "-y",
+        "mcp-remote",
+        "https://mcp.sanity.io",
+        "--transport",
+        "http-only",
+      ],
     },
   },
   {
@@ -6545,7 +6768,13 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     homepage: "https://send21.io/docs/mcp",
     configuration: {
       command: "npx",
-      args: ["-y", "mcp-remote", "https://send21.io/mcp", "--header", "Authorization: Bearer YOUR_API_KEY"],
+      args: [
+        "-y",
+        "mcp-remote",
+        "https://send21.io/mcp",
+        "--header",
+        "Authorization: Bearer YOUR_API_KEY",
+      ],
     },
   },
   {
@@ -6564,7 +6793,8 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
     name: "sentry",
     title: "Sentry",
-    description: "This service provides a Model Context Provider (MCP) for interacting with Sentry's API.",
+    description:
+      "This service provides a Model Context Provider (MCP) for interacting with Sentry's API.",
     icon: "sentry.svg",
     homepage: "https://mcp.sentry.dev/",
     configuration: {
@@ -6613,9 +6843,11 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
     name: "slack",
     title: "Slack",
-    description: "This service provides a Model Context Provider (MCP) for interacting with Slack's API.",
+    description:
+      "This service provides a Model Context Provider (MCP) for interacting with Slack's API.",
     icon: "https://svgl.app/library/slack.svg",
-    homepage: "https://github.com/modelcontextprotocol/servers/tree/main/src/slack",
+    homepage:
+      "https://github.com/modelcontextprotocol/servers/tree/main/src/slack",
     configuration: {
       command: "npx",
       args: ["-y", "@modelcontextprotocol/server-slack"],
@@ -6774,7 +7006,12 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     homepage: "https://github.com/stripe/ai",
     configuration: {
       command: "npx",
-      args: ["-y", "@stripe/mcp", "--tools=all", "--api-key=YOUR_STRIPE_SECRET_KEY"],
+      args: [
+        "-y",
+        "@stripe/mcp",
+        "--tools=all",
+        "--api-key=YOUR_STRIPE_SECRET_KEY",
+      ],
     },
   },
   {
@@ -6786,7 +7023,12 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     homepage: "https://supabase.com/docs/guides/getting-started/mcp",
     configuration: {
       command: "npx",
-      args: ["-y", "@supabase/mcp-server-supabase@latest", "--access-token", "<personal-access-token>"],
+      args: [
+        "-y",
+        "@supabase/mcp-server-supabase@latest",
+        "--access-token",
+        "<personal-access-token>",
+      ],
     },
   },
   {
@@ -6831,7 +7073,8 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
     name: "tapline",
     title: "Tapline",
-    description: "Structured JSON from YouTube, Airbnb, TikTok, Instagram, Facebook, LinkedIn, Zillow and Google Maps.",
+    description:
+      "Structured JSON from YouTube, Airbnb, TikTok, Instagram, Facebook, LinkedIn, Zillow and Google Maps.",
     icon: "https://api.tapline.sh/favicon.png",
     homepage: "https://tapline.sh/docs/mcp",
     remoteUrl: "https://api.tapline.sh/mcp",
@@ -6843,7 +7086,8 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
     name: "taplio",
     title: "Taplio",
-    description: "Write, schedule and analyze LinkedIn posts, find inspiration, comment, like and connect via Taplio.",
+    description:
+      "Write, schedule and analyze LinkedIn posts, find inspiration, comment, like and connect via Taplio.",
     icon: "https://cdn.prod.website-files.com/6939243f5769a4de787769c3/693fd25c10dab46c2d863cbd_taplio_webclip.png",
     homepage: "https://taplio.com/taplio-linkedin-mcp",
     remoteUrl: "https://mcp.taplio.com/",
@@ -6967,7 +7211,11 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     remoteUrl: "https://toolbridge.cloud/v1/public/mcp-check/mcp",
     configuration: {
       command: "npx",
-      args: ["-y", "mcp-remote", "https://toolbridge.cloud/v1/public/mcp-check/mcp"],
+      args: [
+        "-y",
+        "mcp-remote",
+        "https://toolbridge.cloud/v1/public/mcp-check/mcp",
+      ],
     },
   },
   {
@@ -6979,7 +7227,13 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     homepage: "https://api.topxai.xyz/mcp",
     configuration: {
       command: "npx",
-      args: ["-y", "mcp-remote", "https://api.topxai.xyz/mcp/models", "--header", "Authorization: Bearer YOUR_API_KEY"],
+      args: [
+        "-y",
+        "mcp-remote",
+        "https://api.topxai.xyz/mcp/models",
+        "--header",
+        "Authorization: Bearer YOUR_API_KEY",
+      ],
     },
   },
   {
@@ -6991,7 +7245,13 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     homepage: "https://trendsmcp.ai",
     configuration: {
       command: "npx",
-      args: ["-y", "mcp-remote", "https://api.trendsmcp.ai/mcp", "--header", "Authorization: Bearer YOUR_API_KEY"],
+      args: [
+        "-y",
+        "mcp-remote",
+        "https://api.trendsmcp.ai/mcp",
+        "--header",
+        "Authorization: Bearer YOUR_API_KEY",
+      ],
     },
   },
   {
@@ -7104,7 +7364,13 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     homepage: "https://vomo.ai/cli",
     configuration: {
       command: "npx",
-      args: ["-y", "mcp-remote", "https://mcp.vomo.ai/mcp", "--host", "127.0.0.1"],
+      args: [
+        "-y",
+        "mcp-remote",
+        "https://mcp.vomo.ai/mcp",
+        "--host",
+        "127.0.0.1",
+      ],
     },
   },
   {
@@ -7126,7 +7392,8 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     description:
       "Wave AI is an AI note taker for phone calls, meetings and in-person conversations. Ask what was decided, what a person said (Voice ID finds people you have named in Wave), or what you still owe, then update action items, organize folders and share recordings without opening Wave. Wave never deletes recordings or edits transcripts, and it asks before sharing. Hosted remote Streamable HTTP server; OAuth 2.0 sign-in with PKCE and dynamic client registration, free Wave account, no API key to paste.",
     icon: "https://wave.co/brand/icon-rounded-512.png",
-    homepage: "https://help.wave.co/integrations/connect-wave-to-other-ai-tools",
+    homepage:
+      "https://help.wave.co/integrations/connect-wave-to-other-ai-tools",
     configuration: {
       command: "npx",
       args: ["-y", "mcp-remote", "https://mcp.wave.co"],
@@ -7246,7 +7513,8 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
     name: "wolfsms",
     title: "WolfSMS",
-    description: "WolfSMS lets you access SMS from your own phone. Pair using the WolfSMS Android app.",
+    description:
+      "WolfSMS lets you access SMS from your own phone. Pair using the WolfSMS Android app.",
     icon: "https://usewolfsms.com/logo.svg",
     homepage: "https://usewolfsms.com",
     configuration: {
@@ -7373,7 +7641,8 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
       command: "npx",
       args: ["-y", "@notionhq/notion-mcp-server"],
       env: {
-        OPENAPI_MCP_HEADERS: '{"Authorization": "Bearer ntn_****", "Notion-Version": "2022-06-28" }',
+        OPENAPI_MCP_HEADERS:
+          '{"Authorization": "Bearer ntn_****", "Notion-Version": "2022-06-28" }',
       },
     },
   },
@@ -7412,12 +7681,22 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
     name: "polar",
     title: "Polar",
-    description: "Extend the capabilities of your AI Agents with Polar as MCP Server",
+    description:
+      "Extend the capabilities of your AI Agents with Polar as MCP Server",
     icon: "polar.svg",
     homepage: "https://docs.polar.sh/integrate/mcp",
     configuration: {
       command: "npx",
-      args: ["-y", "--package", "@polar-sh/sdk", "--", "mcp", "start", "--access-token", "YOUR_ACCESS_TOKEN_HERE"],
+      args: [
+        "-y",
+        "--package",
+        "@polar-sh/sdk",
+        "--",
+        "mcp",
+        "start",
+        "--access-token",
+        "YOUR_ACCESS_TOKEN_HERE",
+      ],
     },
   },
   {
@@ -7470,7 +7749,13 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
       "https://platform.acedata.cloud/console/applications?utm_source=raycast&utm_medium=referral&utm_campaign=evergreen",
     configuration: {
       command: "uvx",
-      args: ["--from", "mcp-openai-pro>=2026.11.27.1", "mcp-openai-pro", "--profile", "gpt-image"],
+      args: [
+        "--from",
+        "mcp-openai-pro>=2026.11.27.1",
+        "mcp-openai-pro",
+        "--profile",
+        "gpt-image",
+      ],
       env: { ACEDATACLOUD_API_TOKEN: "YOUR_ACE_APPLICATION_TOKEN" },
     },
   },
@@ -7754,7 +8039,8 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
     name: "ace-short-url",
     title: "Short URL",
-    description: "Create short links for individual URLs or a batch of URLs. Sign in with an Ace Data Cloud account.",
+    description:
+      "Create short links for individual URLs or a batch of URLs. Sign in with an Ace Data Cloud account.",
     icon: "https://cdn.acedata.cloud/uploads/plugin-shorturl-raycast-770511373c58e4d298e4.png",
     homepage: "https://github.com/AceDataCloud/ShortURLMCP",
     configuration: {
@@ -7810,7 +8096,8 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
     name: "nuxt",
     title: "Nuxt",
-    description: "Access Nuxt documentation, migration guide, modules, and blog posts with the public Nuxt MCP server",
+    description:
+      "Access Nuxt documentation, migration guide, modules, and blog posts with the public Nuxt MCP server",
     icon: "nuxt.svg",
     homepage: "https://nuxt.com/mcp",
     configuration: {
@@ -7879,7 +8166,17 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     homepage: "https://github.com/grafana/mcp-grafana",
     configuration: {
       command: "docker",
-      args: ["run", "--rm", "-p", "8000:8000", "-e", "GRAFANA_URL", "-e", "GRAFANA_API_KEY", "mcp/grafana"],
+      args: [
+        "run",
+        "--rm",
+        "-p",
+        "8000:8000",
+        "-e",
+        "GRAFANA_URL",
+        "-e",
+        "GRAFANA_API_KEY",
+        "mcp/grafana",
+      ],
       env: {
         GRAFANA_URL: "YOUR_GRAFANA_URL_HERE",
         GRAFANA_API_KEY: "YOUR_SERVICE_ACCOUNT_TOKEN_HERE",
@@ -7897,7 +8194,8 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
       command: "npx",
       args: ["-y", "@anyproto/anytype-mcp"],
       env: {
-        OPENAPI_MCP_HEADERS: '{"Authorization":"Bearer <YOUR_API_KEY>", "Anytype-Version":"2025-11-08"}',
+        OPENAPI_MCP_HEADERS:
+          '{"Authorization":"Bearer <YOUR_API_KEY>", "Anytype-Version":"2025-11-08"}',
       },
     },
   },
@@ -8050,7 +8348,11 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     homepage: "https://github.com/Toloka/tendem-mcp",
     configuration: {
       command: "npx",
-      args: ["-y", "mcp-remote", "https://mcp.tendem.ai/mcp?utm_hash=66fdb1535f"],
+      args: [
+        "-y",
+        "mcp-remote",
+        "https://mcp.tendem.ai/mcp?utm_hash=66fdb1535f",
+      ],
     },
   },
   {
@@ -8125,7 +8427,13 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     homepage: "https://docs.audiopod.ai/sdks/mcp",
     configuration: {
       command: "npx",
-      args: ["-y", "mcp-remote", "https://mcp.audiopod.ai", "--header", "X-API-Key:${AUDIOPOD_API_KEY}"],
+      args: [
+        "-y",
+        "mcp-remote",
+        "https://mcp.audiopod.ai",
+        "--header",
+        "X-API-Key:${AUDIOPOD_API_KEY}",
+      ],
       env: {
         AUDIOPOD_API_KEY: "YOUR_API_KEY_HERE",
       },
@@ -8434,7 +8742,8 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
     name: "visdenda-free",
     title: "Visdenda Free",
-    description: "anonymous SEO MCP (remote Streamable HTTP, no auth) + stdio bridge via npx @visdenda/mcp-free-bridge",
+    description:
+      "anonymous SEO MCP (remote Streamable HTTP, no auth) + stdio bridge via npx @visdenda/mcp-free-bridge",
     icon: getFavicon("https://visdenda.com"),
     homepage: "https://github.com/Visdenda/mcp-free-bridge",
     configuration: {
@@ -8657,7 +8966,13 @@ export const COMMUNITY_ENTRIES: RegistryEntry[] = [
     homepage: "https://github.com/LucasHild/mcp-server-bigquery",
     configuration: {
       command: "uvx",
-      args: ["mcp-server-bigquery", "--project", "YOUR_PROJECT_ID", "--location", "YOUR_LOCATION"],
+      args: [
+        "mcp-server-bigquery",
+        "--project",
+        "YOUR_PROJECT_ID",
+        "--location",
+        "YOUR_LOCATION",
+      ],
     },
   },
   {
@@ -8711,7 +9026,8 @@ export const COMMUNITY_ENTRIES: RegistryEntry[] = [
       "Run a Discord server from your AI with your own bot: read and send messages, moderate (timeouts, bans, AutoMod rules), manage roles, channels and permissions, and build a whole server from a one-paragraph brief. 160+ tools; destructive actions show a preview and wait for confirmation, and changes to channels, roles and permissions can be undone. Local stdio server `@orygn/discord-mcp` from npm (Apache-2.0); needs Node.js 22+ and a Discord bot token, and `npx @orygn/discord-mcp init` walks you through creating the bot and inviting it. Not affiliated with Discord.",
     icon: {
       source: {
-        light: "https://raw.githubusercontent.com/OrygnsCode/discord-mcp/main/assets/icon-light.png",
+        light:
+          "https://raw.githubusercontent.com/OrygnsCode/discord-mcp/main/assets/icon-light.png",
         dark: "https://raw.githubusercontent.com/OrygnsCode/discord-mcp/main/assets/icon-dark.png",
       },
     },
@@ -8767,7 +9083,8 @@ export const COMMUNITY_ENTRIES: RegistryEntry[] = [
   {
     name: "firebase",
     title: "Firebase",
-    description: "Firebase MCP enables AI assistants to work directly with Firebase services.",
+    description:
+      "Firebase MCP enables AI assistants to work directly with Firebase services.",
     icon: "https://svgl.app/library/firebase.svg",
     homepage: "https://github.com/gannonh/firebase-mcp",
     configuration: {
@@ -8802,7 +9119,8 @@ export const COMMUNITY_ENTRIES: RegistryEntry[] = [
   {
     name: "iterm",
     title: "iTerm",
-    description: "A Model Context Protocol server that provides access to your iTerm session.",
+    description:
+      "A Model Context Protocol server that provides access to your iTerm session.",
     icon: "iterm.svg",
     homepage: "https://github.com/ferrislucas/iterm-mcp",
     configuration: {
@@ -8911,7 +9229,13 @@ export const COMMUNITY_ENTRIES: RegistryEntry[] = [
     homepage: "https://github.com/ariaxhan/metabrain",
     configuration: {
       command: "uvx",
-      args: ["--from", "metabrain[mcp]", "metabrain-mcp", "--db", METABRAIN_DB_PATH],
+      args: [
+        "--from",
+        "metabrain[mcp]",
+        "metabrain-mcp",
+        "--db",
+        METABRAIN_DB_PATH,
+      ],
     },
   },
   {
@@ -9104,7 +9428,13 @@ export const COMMUNITY_ENTRIES: RegistryEntry[] = [
     homepage: "https://stellary.co/docs/mcp/",
     configuration: {
       command: "npx",
-      args: ["-y", "mcp-remote", "https://api.stellary.co/mcp", "--header", "Authorization: Bearer YOUR_API_KEY"],
+      args: [
+        "-y",
+        "mcp-remote",
+        "https://api.stellary.co/mcp",
+        "--header",
+        "Authorization: Bearer YOUR_API_KEY",
+      ],
     },
   },
   {
