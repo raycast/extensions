@@ -74,6 +74,15 @@ Raycast Speedtest gives you the real-time data you need to:
 > **Note:** Ookla rate-limits the CLI. If you run the test many times in a short period you will see a "rate limit reached" message; wait a few minutes and try again.
 
 
+## **Speed Test History**
+
+Open **Speed Test History** to browse the completed tests saved on this computer.
+
+- **History Size** keeps the newest tests. Choose a preset or **Custom**, then set **Custom History Size** to a whole number from 1 to 1000.
+- **History Retention Days** takes a whole number from 1 to 3650. Leave it blank or set it to 0 to keep records indefinitely, subject to the count limit.
+
+Opening history or saving a test permanently removes records outside these limits. **Off** stops saving new tests without clearing existing ones; the age limit still applies when you open history.
+
 ## ⚠️ Speedtest.net CLI license agreements ⚠️
 
 This extension command automatically agree the license agreements of the official [speedtest.net CLI](https://www.speedtest.net/apps/cli) for easy usage.

@@ -1,5 +1,11 @@
 # Audio Device Changelog
 
+## [Current Audio Devices Widget] - 2026-12-14
+
+- New Current Audio Devices widget for Root Search: shows the active input and output device with their volume or mute state, even at the smallest size. Click a device, or press ⌘1 or ⌘2, to open Set Input Device or Set Output Device.
+- Set Output Device now shows a speaker icon, not a microphone, for devices that do both input and output, such as USB headsets.
+- Requires Raycast 2.16 or later.
+
 ## [Fix Switching Devices on macOS] - 2026-12-03
 
 - Fix "Failed setting … as output device" when choosing a device on macOS, a regression from the previous release.

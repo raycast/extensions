@@ -57,7 +57,7 @@ export default function Command() {
       actions={
         <ActionPanel>
           <Action.SubmitForm
-            title="Re-Host with uPic"
+            title="Re-Host with UPic"
             onSubmit={handleSubmit}
           />
         </ActionPanel>

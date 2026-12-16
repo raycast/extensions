@@ -10,6 +10,15 @@ Browse your own posts and media, write Markdown drafts, and publish to Bear Blog
 
 Each key connects one blog. See the [Bear Blog API guide](https://docs.bearblog.dev/api/) for details.
 
+## Widgets
+
+Open **Manage Widgets** in Raycast and add either or both widgets to Root Search. Each uses your existing Bear Blog connection.
+
+- **Blog Overview** shows counts for Published, Drafts, and Scheduled, including standalone pages. Click a number to browse that list. Counts are reused for up to a minute when you reopen Raycast. Choose **Refresh** in the action panel for the latest numbers.
+- **Blog Drafts** shows up to 12 draft titles. Click a title to resume editing, including local changes to that draft. Raycast saves the last card, including its titles, on this device. Unfinished new posts stay in Raycast’s **Drafts** until you save them to Bear Blog.
+
+With a widget selected, use `⌘1` through `⌘9` on macOS or `Ctrl+1` through `Ctrl+9` on Windows to open a visible item. Both widgets offer **Create Post** in the action panel.
+
 ## Commands
 
 - **Browse Posts** lists posts and standalone pages, newest first, with the total returned by Bear. Filter by type or publication status, then search titles, paths, and tags. Scroll to load older posts. While filtering, choose **Search All Titles** to search the remaining pages in the selected status. Open a post to read it and inspect its path, tags, and publication and modification dates. In Actions, choose **Edit Post** or open the post in your browser. A draft's **Copy Draft Preview Link** action copies a link anyone can open. If both you and someone in the dashboard edit the same field, review the two versions before saving. You can also permanently delete a post or page from Actions. To publish a draft immediately, open the post and choose **Publish Post…**.

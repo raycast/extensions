@@ -89,8 +89,16 @@
       "subtitle": "SkyFrom"
     }
   ],
+  "widgets": [
+    {
+      "name": "live-skies",
+      "title": "Live Skies",
+      "description": "The sky right now over your default city and favorite cities, with each city’s local time.",
+      "interval": "15m"
+    }
+  ],
   "dependencies": {
-    "@raycast/api": "^2.13.0",
+    "@raycast/api": "^2.16.0",
     "@raycast/utils": "^2.3.3",
     "proper-lockfile": "^4.1.2",
     "suncalc": "^2.1.4"

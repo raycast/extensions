@@ -1,5 +1,6 @@
 import { Color, Icon, Image, List } from "@raycast/api";
 import { Standing } from "../types";
+import { mediaUrl } from "../utils";
 
 export default function StandingV3(props: {
   standing: Standing[] | undefined;
@@ -71,8 +72,8 @@ export default function StandingV3(props: {
           if (Array.isArray(stat.statsValue)) {
             stat.statsValue.forEach((val) => {
               let color = Color.SecondaryText;
-              if (val.formLabelAbbreviation === "D") color = Color.Green;
-              if (val.formLabelAbbreviation === "L") color = Color.Red;
+              if (val.formType === "W") color = Color.Green;
+              if (val.formType === "L") color = Color.Red;
 
               forms.push({
                 text: val.formLabelAbbreviation,
@@ -89,21 +90,23 @@ export default function StandingV3(props: {
 
     return (
       <List.Item
-        key={team.team_id}
+        key={team.teamId}
         icon={{
           source: {
-            light: team.team_image,
-            dark: team.team_image_secondary,
+            light: mediaUrl(team.imagery.teamLogo) ?? "",
+            dark:
+              mediaUrl(team.imagery.teamLogoLight ?? team.imagery.teamLogo) ??
+              "",
           },
         }}
         title={title}
-        subtitle={team.mediaName}
+        subtitle={team.mediaShortName}
         keywords={[
           team.mediaName,
           team.shortName,
           team.mediaShortName,
-          team.mediaName,
           team.officialName,
+          team.acronymName,
         ]}
         accessories={[accessory]}
         detail={

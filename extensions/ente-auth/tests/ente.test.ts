@@ -1,10 +1,10 @@
-import { execFileSync } from "child_process";
-import fse from "fs-extra";
+import { execFileSync } from "node:child_process";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import os from "os";
 import path from "path";
 import { checkEnteBinary, exportEnteAuthSecrets, parseEnteCliVersion } from "../src/helpers/ente";
 
-jest.mock("child_process", () => ({ execFileSync: jest.fn() }));
+jest.mock("node:child_process", () => ({ execFileSync: jest.fn() }));
 jest.mock("@raycast/api", () => ({
 	getPreferenceValues: jest.fn(() => ({ cliPath: "C:/ente/ente.exe" })),
 	trash: jest.fn(),
@@ -61,17 +61,17 @@ describe("exportEnteAuthSecrets", () => {
 	let tempFile: string;
 
 	beforeEach(() => {
-		exportDir = fse.mkdtempSync(path.join(os.tmpdir(), "ente-auth-test-"));
+		exportDir = mkdtempSync(path.join(os.tmpdir(), "ente-auth-test-"));
 		exportFile = path.join(exportDir, "ente_auth.txt");
 		tempFile = `${exportFile}.tmp`;
 	});
 
 	afterEach(() => {
-		fse.removeSync(exportDir);
+		rmSync(exportDir, { recursive: true, force: true });
 	});
 
 	it("exports the auth account to a temporary file and then replaces the export", () => {
-		mockCli((outputPath) => fse.writeFileSync(outputPath, `${exportedLine}\n`));
+		mockCli((outputPath) => writeFileSync(outputPath, `${exportedLine}\n`));
 
 		exportEnteAuthSecrets(exportDir);
 
@@ -88,19 +88,19 @@ describe("exportEnteAuthSecrets", () => {
 			["auth", "export", "--plaintext", "--no-input", "--output", tempFile, "--account", "auth@example.com"],
 			expect.anything()
 		);
-		expect(fse.readFileSync(exportFile, "utf8")).toBe(`${exportedLine}\n`);
-		expect(fse.existsSync(tempFile)).toBe(false);
+		expect(readFileSync(exportFile, "utf8")).toBe(`${exportedLine}\n`);
+		expect(existsSync(tempFile)).toBe(false);
 	});
 
 	it("keeps the previous export when the CLI export fails", () => {
-		fse.writeFileSync(exportFile, "previous export\n");
+		writeFileSync(exportFile, "previous export\n");
 		mockCli(() => {
 			throw new Error("network error");
 		});
 
 		expect(() => exportEnteAuthSecrets(exportDir)).toThrow("Export failed. network error");
-		expect(fse.readFileSync(exportFile, "utf8")).toBe("previous export\n");
-		expect(fse.existsSync(tempFile)).toBe(false);
+		expect(readFileSync(exportFile, "utf8")).toBe("previous export\n");
+		expect(existsSync(tempFile)).toBe(false);
 	});
 
 	it("fails clearly when no account is logged in to the auth app", () => {
@@ -112,7 +112,7 @@ describe("exportEnteAuthSecrets", () => {
 					])) as unknown as typeof execFileSync);
 
 		expect(() => exportEnteAuthSecrets(exportDir)).toThrow("Auth account not found in Ente CLI");
-		expect(fse.existsSync(exportFile)).toBe(false);
+		expect(existsSync(exportFile)).toBe(false);
 	});
 });
 
@@ -150,11 +150,11 @@ describe("exportEnteAuthSecrets with Ente CLI < 0.4", () => {
 	let exportDir: string;
 
 	beforeEach(() => {
-		exportDir = fse.mkdtempSync(path.join(os.tmpdir(), "ente-auth-legacy-test-"));
+		exportDir = mkdtempSync(path.join(os.tmpdir(), "ente-auth-legacy-test-"));
 	});
 
 	afterEach(() => {
-		fse.removeSync(exportDir);
+		rmSync(exportDir, { recursive: true, force: true });
 	});
 
 	it("uses the legacy `export` command", () => {
