@@ -5,46 +5,62 @@ import {
   buildGhosttyNewWindowAppleScript,
   buildITermAppleScript,
   buildTerminalAppleScript,
-  escapeAppleScriptString,
+  expandHomeDirectory,
   getTerminalLaunchAction,
 } from "../src/launcher";
 
-test("escapeAppleScriptString escapes backslashes and double quotes", () => {
-  assert.equal(escapeAppleScriptString("/tmp/a\\b\"c"), "/tmp/a\\\\b\\\"c");
+test("expandHomeDirectory expands ~ and ~/ without altering other paths", () => {
+  assert.equal(expandHomeDirectory("~", "/Users/dev"), "/Users/dev");
+  assert.equal(expandHomeDirectory("~/Projects/app", "/Users/dev"), "/Users/dev/Projects/app");
+  assert.equal(expandHomeDirectory("/tmp/demo", "/Users/dev"), "/tmp/demo");
+  assert.equal(expandHomeDirectory("", "/Users/dev"), "");
 });
 
 test("buildTerminalAppleScript preserves tab behavior when openInNewWindow is false", () => {
-  const script = buildTerminalAppleScript({ kind: "finder" }, false);
+  const { script, args } = buildTerminalAppleScript({ kind: "finder" }, false);
+  assert.deepEqual(args, []);
   assert.match(script, /keystroke "t" using command down/);
   assert.match(script, /do script \("cd " & pathList\) in first window/);
 });
 
-test("buildTerminalAppleScript opens a new window when openInNewWindow is true", () => {
-  const script = buildTerminalAppleScript({ kind: "path", directory: "/tmp/my \"project\"" }, true);
+test("buildTerminalAppleScript passes path via argv and creates window before activate", () => {
+  const dirtyPath = '/tmp/my "project"\n$(whoami)';
+  const { script, args } = buildTerminalAppleScript({ kind: "path", directory: dirtyPath }, true);
+  assert.deepEqual(args, [dirtyPath]);
+  assert.match(script, /on run argv/);
+  assert.match(script, /set pathList to quoted form of \(item 1 of argv\)/);
+  assert.doesNotMatch(script, /my "project"/);
   assert.doesNotMatch(script, /keystroke "t"/);
-  assert.match(script, /set pathList to quoted form of "\/tmp\/my \\\"project\\\""/);
-  assert.match(script, /do script \("cd " & pathList\)/);
   assert.doesNotMatch(script, /in first window/);
+  assert.ok(script.indexOf('do script ("cd " & pathList)') < script.indexOf("activate"));
 });
 
 test("buildITermAppleScript preserves tab behavior when openInNewWindow is false", () => {
-  const script = buildITermAppleScript({ kind: "finder" }, false);
+  const { script, args } = buildITermAppleScript({ kind: "finder" }, false);
+  assert.deepEqual(args, []);
   assert.match(script, /create tab with default profile/);
 });
 
-test("buildITermAppleScript creates a new window when openInNewWindow is true", () => {
-  const script = buildITermAppleScript({ kind: "path", directory: "/tmp/iterm dir" }, true);
+test("buildITermAppleScript passes path via argv and creates window before activate", () => {
+  const { script, args } = buildITermAppleScript({ kind: "path", directory: "/tmp/iterm dir" }, true);
+  assert.deepEqual(args, ["/tmp/iterm dir"]);
+  assert.match(script, /on run argv/);
+  assert.match(script, /set pathList to quoted form of \(item 1 of argv\)/);
+  assert.doesNotMatch(script, /\/tmp\/iterm dir/);
   assert.doesNotMatch(script, /create tab with default profile/);
-  assert.match(script, /if isRunning or hasNoWindows then/);
-  assert.match(script, /set targetWindow to \(create window with default profile\)/);
+  assert.ok(script.indexOf("create window with default profile") < script.indexOf("activate"));
 });
 
-test("buildGhosttyNewWindowAppleScript checks running state and configures working directory", () => {
-  const script = buildGhosttyNewWindowAppleScript("/Applications/Ghostty.app", "/Users/dev/my project");
-  assert.match(script, /if application "\/Applications\/Ghostty\.app" is not running then/);
+test("buildGhosttyNewWindowAppleScript passes app and directory via argv and creates window before activate", () => {
+  const { script, args } = buildGhosttyNewWindowAppleScript("/Applications/Ghostty.app", "/Users/dev/my project");
+  assert.deepEqual(args, ["/Applications/Ghostty.app", "/Users/dev/my project"]);
+  assert.match(script, /on run argv/);
+  assert.match(script, /set appPath to item 1 of argv/);
+  assert.match(script, /set targetDir to item 2 of argv/);
+  assert.doesNotMatch(script, /\/Users\/dev\/my project/);
   assert.match(script, /set cfg to new surface configuration/);
-  assert.match(script, /set initial working directory of cfg to "\/Users\/dev\/my project"/);
-  assert.match(script, /new window with configuration cfg/);
+  assert.match(script, /set initial working directory of cfg to targetDir/);
+  assert.ok(script.indexOf("new window with configuration cfg") < script.indexOf("activate"));
 });
 
 test("getTerminalLaunchAction keeps existing open() behavior when openInNewWindow is false", () => {
@@ -53,6 +69,28 @@ test("getTerminalLaunchAction keeps existing open() behavior when openInNewWindo
     type: "open",
     target: "/tmp/demo",
     application: "/Applications/Warp.app",
+  });
+});
+
+test("getTerminalLaunchAction expands ~/ paths for all terminals", () => {
+  const expanded = expandHomeDirectory("~/Projects");
+  assert.deepEqual(
+    getTerminalLaunchAction("Warp", { path: "/Applications/Warp.app", bundleId: "dev.warp.Warp-Stable" }, "~/Projects", true),
+    {
+      type: "open",
+      target: `warp://action/new_window?path=${encodeURIComponent(expanded)}`,
+    },
+  );
+  const terminalAction = getTerminalLaunchAction(
+    "Terminal",
+    { path: "/System/Applications/Utilities/Terminal.app", bundleId: "com.apple.Terminal" },
+    "~/Projects",
+    false,
+  );
+  assert.deepEqual(terminalAction, {
+    type: "open",
+    target: expanded,
+    application: "/System/Applications/Utilities/Terminal.app",
   });
 });
 
@@ -93,6 +131,7 @@ test("getTerminalLaunchAction builds new window actions for Ghostty, kitty, WezT
   );
   assert.equal(ghostty.type, "ghostty-new-window");
   if (ghostty.type === "ghostty-new-window") {
+    assert.deepEqual(ghostty.args, ["/Applications/Ghostty.app", dir]);
     assert.deepEqual(ghostty.fallbackArgs, [
       "-n",
       "-a",

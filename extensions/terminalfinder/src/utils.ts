@@ -8,14 +8,15 @@ import { formatCmuxError } from "./cmux-error";
 import { getTerminalLaunchAction, type LaunchAction } from "./launcher";
 import { extractTernWorkingDirectory, type TernSessionList } from "./tern";
 
-export async function runAppleScript(script: string) {
+export async function runAppleScript(script: string, args: string[] = []) {
   if (process.platform !== "darwin") {
     throw new Error("macOS only");
   }
 
   const locale = process.env.LC_ALL;
   delete process.env.LC_ALL;
-  const { stdout, stderr } = spawnSync("osascript", ["-e", script]);
+  const osascriptArgs = ["-e", script, ...(args.length > 0 ? ["--", ...args] : [])];
+  const { stdout, stderr } = spawnSync("osascript", osascriptArgs);
   process.env.LC_ALL = locale;
   if (stderr?.length) throw new Error(stderr.toString());
   return stdout.toString();
@@ -115,14 +116,14 @@ async function executeLaunchAction(action: LaunchAction) {
       await open(action.target, action.application);
       break;
     case "applescript":
-      await runAppleScript(action.script);
+      await runAppleScript(action.script, action.args);
       break;
     case "spawn-open":
       runSpawnOpen(action.args);
       break;
     case "ghostty-new-window":
       try {
-        const result = (await runAppleScript(action.script)).trim();
+        const result = (await runAppleScript(action.script, action.args)).trim();
         if (result === "not_running") {
           await open(action.directory, action.appPath);
         }

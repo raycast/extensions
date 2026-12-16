@@ -1,27 +1,44 @@
 import type { Application } from "@raycast/api";
+import { homedir } from "node:os";
+import path from "node:path";
 import type { Terminal } from "./utils";
 
 export type AppleScriptTarget = { kind: "finder" } | { kind: "path"; directory: string };
 
+export interface AppleScriptCommand {
+  script: string;
+  args: string[];
+}
+
 export type LaunchAction =
   | { type: "open"; target: string; application?: string }
-  | { type: "applescript"; script: string }
+  | { type: "applescript"; script: string; args: string[] }
   | { type: "spawn-open"; args: string[] }
   | {
       type: "ghostty-new-window";
       appPath: string;
       directory: string;
       script: string;
+      args: string[];
       fallbackArgs: string[];
     };
 
-export function escapeAppleScriptString(value: string): string {
-  return value.replaceAll("\\", "\\\\").replaceAll('"', '\\"');
+export function expandHomeDirectory(directory: string, homeDirectory = homedir()): string {
+  if (directory === "~") {
+    return homeDirectory;
+  }
+
+  if (directory.startsWith("~/")) {
+    return path.join(homeDirectory, directory.slice(2));
+  }
+
+  return directory;
 }
 
-function buildFinderOrPathPrefix(target: AppleScriptTarget): string {
+function buildFinderOrPathPrefix(target: AppleScriptTarget): { body: string; args: string[] } {
   if (target.kind === "finder") {
-    return `
+    return {
+      body: `
         if application "Finder" is not running then
             return "Not running"
         end if
@@ -29,33 +46,46 @@ function buildFinderOrPathPrefix(target: AppleScriptTarget): string {
         tell application "Finder"
             set pathList to (quoted form of POSIX path of (folder of the front window as alias))
         end tell
-    `;
+      `,
+      args: [],
+    };
   }
 
-  return `
-        set pathList to quoted form of "${escapeAppleScriptString(target.directory)}"
-    `;
+  return {
+    body: `
+        set pathList to quoted form of (item 1 of argv)
+    `,
+    args: [expandHomeDirectory(target.directory)],
+  };
 }
 
-export function buildTerminalAppleScript(target: AppleScriptTarget, openInNewWindow: boolean): string {
-  const prefix = buildFinderOrPathPrefix(target);
+function wrapAppleScript(body: string, hasArgs: boolean): string {
+  if (!hasArgs) {
+    return body;
+  }
 
-  if (openInNewWindow) {
-    return `${prefix}
+  return `on run argv
+${body}
+end run`;
+}
+
+export function buildTerminalAppleScript(target: AppleScriptTarget, openInNewWindow: boolean): AppleScriptCommand {
+  const { body: prefix, args } = buildFinderOrPathPrefix(target);
+
+  const scriptBody = openInNewWindow
+    ? `${prefix}
         tell application "System Events"
             if not (exists (processes where name is "Terminal")) then
                 do shell script "open -a Terminal " & pathList
             else
                 tell application "Terminal"
-                    activate
                     do script ("cd " & pathList)
+                    activate
                 end tell
             end if
         end tell
-    `;
-  }
-
-  return `${prefix}
+    `
+    : `${prefix}
         tell application "System Events"
             if not (exists (processes where name is "Terminal")) then
                 do shell script "open -a Terminal " & pathList
@@ -73,20 +103,24 @@ export function buildTerminalAppleScript(target: AppleScriptTarget, openInNewWin
             end if
         end tell
     `;
+
+  return {
+    script: wrapAppleScript(scriptBody, args.length > 0),
+    args,
+  };
 }
 
-export function buildITermAppleScript(target: AppleScriptTarget, openInNewWindow: boolean): string {
-  const prefix = buildFinderOrPathPrefix(target);
+export function buildITermAppleScript(target: AppleScriptTarget, openInNewWindow: boolean): AppleScriptCommand {
+  const { body: prefix, args } = buildFinderOrPathPrefix(target);
 
-  if (openInNewWindow) {
-    return `${prefix}
+  const scriptBody = openInNewWindow
+    ? `${prefix}
         tell application "System Events"
             -- some versions might identify as "iTerm2" instead of "iTerm"
             set isRunning to (exists (processes where name is "iTerm")) or (exists (processes where name is "iTerm2"))
         end tell
 
         tell application "iTerm"
-            activate
             set hasNoWindows to ((count of windows) is 0)
             if isRunning or hasNoWindows then
                 set targetWindow to (create window with default profile)
@@ -94,15 +128,14 @@ export function buildITermAppleScript(target: AppleScriptTarget, openInNewWindow
                 set targetWindow to first window
             end if
             select targetWindow
+            activate
 
             tell targetWindow
                 tell current session to write text "clear; cd " & pathList
             end tell
         end tell
-    `;
-  }
-
-  return `${prefix}
+    `
+    : `${prefix}
         tell application "System Events"
             -- some versions might identify as "iTerm2" instead of "iTerm"
             set isRunning to (exists (processes where name is "iTerm")) or (exists (processes where name is "iTerm2"))
@@ -124,25 +157,37 @@ export function buildITermAppleScript(target: AppleScriptTarget, openInNewWindow
             end tell
         end tell
     `;
+
+  return {
+    script: wrapAppleScript(scriptBody, args.length > 0),
+    args,
+  };
 }
 
-export function buildGhosttyNewWindowAppleScript(appPath: string, directory: string): string {
-  const escapedAppPath = escapeAppleScriptString(appPath);
-  const escapedDirectory = escapeAppleScriptString(directory);
+export function buildGhosttyNewWindowAppleScript(appPath: string, directory: string): AppleScriptCommand {
+  const resolvedDirectory = expandHomeDirectory(directory);
 
-  return `
-        if application "${escapedAppPath}" is not running then
-            return "not_running"
-        end if
+  return {
+    script: `on run argv
+        set appPath to item 1 of argv
+        set targetDir to item 2 of argv
 
-        tell application "${escapedAppPath}"
-            activate
-            set cfg to new surface configuration
-            set initial working directory of cfg to "${escapedDirectory}"
-            new window with configuration cfg
-            return "opened"
-        end tell
-    `;
+        using terms from application "Ghostty"
+            if application appPath is not running then
+                return "not_running"
+            end if
+
+            tell application appPath
+                set cfg to new surface configuration
+                set initial working directory of cfg to targetDir
+                new window with configuration cfg
+                activate
+                return "opened"
+            end tell
+        end using terms from
+    end run`,
+    args: [appPath, resolvedDirectory],
+  };
 }
 
 export function getTerminalLaunchAction(
@@ -151,47 +196,58 @@ export function getTerminalLaunchAction(
   directory: string,
   openInNewWindow: boolean,
 ): LaunchAction {
+  const resolvedDirectory = expandHomeDirectory(directory);
+
   if (!openInNewWindow) {
-    return { type: "open", target: directory, application: app.path };
+    return { type: "open", target: resolvedDirectory, application: app.path };
   }
 
   switch (terminal) {
-    case "Terminal":
+    case "Terminal": {
+      const command = buildTerminalAppleScript({ kind: "path", directory: resolvedDirectory }, true);
       return {
         type: "applescript",
-        script: buildTerminalAppleScript({ kind: "path", directory }, true),
+        script: command.script,
+        args: command.args,
       };
-    case "iTerm":
+    }
+    case "iTerm": {
+      const command = buildITermAppleScript({ kind: "path", directory: resolvedDirectory }, true);
       return {
         type: "applescript",
-        script: buildITermAppleScript({ kind: "path", directory }, true),
+        script: command.script,
+        args: command.args,
       };
+    }
     case "Warp": {
       const scheme = app.bundleId === "dev.warp.Warp-Preview" ? "warppreview" : "warp";
       return {
         type: "open",
-        target: `${scheme}://action/new_window?path=${encodeURIComponent(directory)}`,
+        target: `${scheme}://action/new_window?path=${encodeURIComponent(resolvedDirectory)}`,
       };
     }
-    case "Ghostty":
+    case "Ghostty": {
+      const command = buildGhosttyNewWindowAppleScript(app.path, resolvedDirectory);
       return {
         type: "ghostty-new-window",
         appPath: app.path,
-        directory,
-        script: buildGhosttyNewWindowAppleScript(app.path, directory),
-        fallbackArgs: ["-n", "-a", app.path, "--args", `--working-directory=${directory}`],
+        directory: resolvedDirectory,
+        script: command.script,
+        args: command.args,
+        fallbackArgs: ["-n", "-a", app.path, "--args", `--working-directory=${resolvedDirectory}`],
       };
+    }
     case "kitty":
       return {
         type: "spawn-open",
-        args: ["-n", "-a", app.path, "--args", "--directory", directory],
+        args: ["-n", "-a", app.path, "--args", "--directory", resolvedDirectory],
       };
     case "WezTerm":
       return {
         type: "spawn-open",
-        args: ["-n", "-a", app.path, "--args", "start", "--cwd", directory],
+        args: ["-n", "-a", app.path, "--args", "start", "--cwd", resolvedDirectory],
       };
     default:
-      return { type: "open", target: directory, application: app.path };
+      return { type: "open", target: resolvedDirectory, application: app.path };
   }
 }

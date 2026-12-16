@@ -5,10 +5,10 @@ import { runAppleScript } from "./utils";
 
 export default async () => {
   const { openInNewWindow } = getPreferenceValues<Preferences>();
-  const script = buildTerminalAppleScript({ kind: "finder" }, Boolean(openInNewWindow));
+  const { script, args } = buildTerminalAppleScript({ kind: "finder" }, Boolean(openInNewWindow));
 
   try {
-    const result = await runAppleScript(script);
+    const result = await runAppleScript(script, args);
     await showToast(Toast.Style.Success, "Done", result);
   } catch (err) {
     await showFailureToast(err);
