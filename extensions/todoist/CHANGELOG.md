@@ -1,5 +1,9 @@
 # Todoist Changelog
 
+## [Today for Todoist Widget] - 2026-12-16
+
+- Add **Today for Todoist** to Manage Widgets on macOS and Windows. See today's and overdue tasks in Root Search, open individual tasks, or jump to the full Today list.
+
 ## [Fix out-of-memory crash when scrolling tasks] - 2026-09-28
 
 - Fix "Command Out of Memory" when moving quickly through task lists: selecting a task no longer re-reads and parses the whole cached Todoist data or lists every installed application.

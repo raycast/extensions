@@ -2,7 +2,7 @@
 // download, share, and delete. No Raycast imports, so tests run it under plain Node
 // with a fake `fetch`.
 
-import type { FileObject } from "@xai-official/sdk"
+import type { FileObject } from "@grok/sdk"
 import * as Arr from "effect/Array"
 import * as Context from "effect/Context"
 import * as Duration from "effect/Duration"
