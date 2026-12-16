@@ -1,6 +1,6 @@
 # raycast-zabbix Changelog
 
-## [Feature] - {PR_MERGE_DATE}
+## [Feature] - 2026-12-16
 
 - "Problems" Widget: add accessories for the acknowledged message count and problem duration, like the "Problems" Command.
 - Both Widgets: "Open Problems" is the first action on cards, severity rows and problem tiles, launches the "Problems" Command.
