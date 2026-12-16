@@ -1,6 +1,6 @@
 # Tweek Task Manager Changelog
 
-## [Root Search Widgets] - {PR_MERGE_DATE}
+## [Root Search Widgets] - 2026-12-16
 
 - **Root Search Widgets**: Added 4 interactive Raycast widgets (`Today & Upcoming Tasks`, `Task Progress & Stats`, `Someday Tasks`, and `Activity Trend`) with background refresh intervals, per-widget calendar overrides, and direct task completion/scheduling actions.
 - **Dashboard Deep-Linking**: Clicking a widget item or stat opens `Tweek Dashboard` directly on the corresponding view, preset, or task.
