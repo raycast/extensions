@@ -273,9 +273,12 @@ async function resolveUnpairedLocalBase(dir: string): Promise<string> {
   if (port !== undefined) {
     return `http://127.0.0.1:${port}`;
   }
-  if (getPreferenceValues<Preferences>().dataDirectory?.trim()) {
+  const hasExplicitFolder = Boolean(
+    getPreferenceValues<Preferences>().dataDirectory?.trim() || process.env.MXR_CONFIG_DIR?.trim(),
+  );
+  if (hasExplicitFolder) {
     throw new BridgeError(
-      "Check the mxr data folder in Raycast settings and start mxr for that profile.",
+      "Check the mxr data folder in Raycast settings or MXR_CONFIG_DIR and start mxr for that profile.",
       undefined,
       "invalid_data_directory",
     );

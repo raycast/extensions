@@ -1,8 +1,9 @@
 import { Action, ActionPanel, Icon, LaunchType, Widget, launchCommand, openExtensionPreferences } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
-import { BridgeError } from "../bridge/client";
+import { BridgeError, resetSessionTarget } from "../bridge/client";
 import { getNow } from "../bridge/modes";
 import { useLiveRefresh } from "../components/live";
+import { useCommandSession } from "../components/session";
 
 const commands = {
   now: "Open Now",
@@ -60,14 +61,21 @@ function unavailableSubtitle(error: unknown): string {
 }
 
 export function useNowCard(command: Command, emptyTitle: string) {
+  useCommandSession();
   const { data, error, isLoading, revalidate } = usePromise(() => getNow(undefined, AbortSignal.timeout(12_000)), [], {
     onError: () => undefined,
   });
   useLiveRefresh(revalidate, !isLoading);
+  const onRefresh = () => {
+    if (error instanceof BridgeError && error.code === "selection_changed") {
+      resetSessionTarget();
+    }
+    revalidate();
+  };
   const actions = (
     <ActionPanel>
       {!error && openMode(command)}
-      <Action title={error ? "Retry" : "Refresh"} icon={Icon.ArrowClockwise} onAction={revalidate} />
+      <Action title={error ? "Retry" : "Refresh"} icon={Icon.ArrowClockwise} onAction={onRefresh} />
       {error && <Action title="Open Extension Preferences" icon={Icon.Gear} onAction={openExtensionPreferences} />}
     </ActionPanel>
   );

@@ -6,6 +6,7 @@ import type { UpdateLine, UpdatesDigest } from "./bridge/types";
 import { AccountDropdown } from "./components/AccountDropdown";
 import { useAccountBadge } from "./components/accountBadge";
 import { useLiveRefresh } from "./components/live";
+import { useCommandSession } from "./components/session";
 import { MailLoadError, SearchSection, useMailSearch } from "./components/MailRow";
 import { senderFace } from "./components/faces";
 import { MailPane, PaneAction, searchRowThread, usePane, usePreview } from "./components/pane";
@@ -17,6 +18,7 @@ import { useWebBase, web } from "./components/web";
 import { keyFor } from "./components/keys";
 
 export default function Updates() {
+  useCommandSession();
   const [account, setAccount] = useState<string>();
   const { data, error, isLoading, revalidate } = useMailList(getUpdates, [account]);
   const webBase = useWebBase();

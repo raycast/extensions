@@ -1,9 +1,10 @@
 import { showHUD } from "@raycast/api";
-import { BridgeError } from "./bridge/client";
+import { BridgeError, resetSessionTarget } from "./bridge/client";
 import { syncMailNow } from "./bridge/mail";
 import { message } from "./components/previewed";
 
 export default async function SyncNowCommand() {
+  resetSessionTarget();
   try {
     await showHUD("Syncing mail…");
     const result = await syncMailNow();

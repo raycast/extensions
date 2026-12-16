@@ -1,10 +1,11 @@
 import { Clipboard, showHUD } from "@raycast/api";
-import { BridgeError } from "./bridge/client";
+import { BridgeError, resetSessionTarget } from "./bridge/client";
 import { codeSender, getFreshCodes } from "./bridge/mail";
 import { message } from "./components/previewed";
 import { when } from "./components/time";
 
 export default async function CopyLatestCode() {
+  resetSessionTarget();
   try {
     await showHUD("Looking for a code…");
     const codes = await getFreshCodes();
