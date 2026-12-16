@@ -1,5 +1,5 @@
 import { Action, ActionPanel, Detail, Form, Icon, Keyboard, List, useNavigation } from "@raycast/api";
-import { createDeeplink, useCachedState, usePromise } from "@raycast/utils";
+import { createDeeplink, FormValidation, useCachedState, useForm, usePromise } from "@raycast/utils";
 import { useState } from "react";
 import { channels, parseChannel, route, type Channel } from "./catalog";
 import { birdRequest } from "./auth";
@@ -451,42 +451,42 @@ function Filters({
   onApply: (value: Values) => void;
 }) {
   const operation = route(operationName);
-  const [values, setValues] = useState<Values>(() => formValues(operation.query, initialValues));
-  const [errors, setErrors] = useState<Record<string, string>>({});
   const { pop } = useNavigation();
   const fields = operation.query.filter(
     (field) => !["limit", "starting_after", "ending_before", "include_total"].includes(field.name),
   );
+  const {
+    values,
+    reset: setValues,
+    itemProps,
+    setValidationError,
+    handleSubmit,
+  } = useForm<Values>({
+    initialValues: formValues(operation.query, initialValues),
+    validation: Object.fromEntries(
+      fields.filter((field) => field.required).map((field) => [field.name, FormValidation.Required]),
+    ),
+    onSubmit: () => {
+      try {
+        onApply(formBody(fields, values));
+        pop();
+      } catch (error) {
+        if (!(error instanceof FieldError)) throw error;
+        setValidationError(error.field, error.message);
+        return false;
+      }
+    },
+  });
   return (
     <Form
       navigationTitle="Filter Results"
       actions={
         <ActionPanel>
-          <Action.SubmitForm
-            title="Apply Filters"
-            icon={Icon.Filter}
-            onSubmit={() => {
-              try {
-                onApply(formBody(fields, values));
-                pop();
-              } catch (error) {
-                if (error instanceof FieldError) setErrors({ [error.field]: error.message });
-                else throw error;
-              }
-            }}
-          />
+          <Action.SubmitForm title="Apply Filters" icon={Icon.Filter} onSubmit={() => handleSubmit(values)} />
         </ActionPanel>
       }
     >
-      <InputFields
-        fields={fields}
-        values={values}
-        setValues={(next) => {
-          setValues(next);
-          setErrors({});
-        }}
-        errors={errors}
-      />
+      <InputFields fields={fields} values={values} setValues={setValues} itemProps={itemProps} />
     </Form>
   );
 }

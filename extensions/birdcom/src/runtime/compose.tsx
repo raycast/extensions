@@ -15,7 +15,7 @@ import {
   showToast,
   useNavigation,
 } from "@raycast/api";
-import { showFailureToast } from "@raycast/utils";
+import { FormValidation, showFailureToast, useForm } from "@raycast/utils";
 import { useEffect, useRef, useState } from "react";
 import { channels, route, type Channel } from "./catalog";
 import { display, displayAddress, FieldError, formBody, readPath, validateContent } from "./forms";
@@ -34,21 +34,35 @@ export function SendForm({
   channel,
   initialValues = {},
   onSent,
+  root = false,
 }: {
   channel: Channel;
   initialValues?: Values;
   onSent?: () => void;
+  /** Rendered as the command root, where Raycast shows the command title. */
+  root?: boolean;
 }) {
   const operation = route(`${channel}.send`);
-  const [values, setValues] = useState<Values>(() =>
-    defaultComposeValues(channel, initialValues, getPreferenceValues<Preferences>().default_email_from),
-  );
   const [mode, setMode] = useState(
     initialValues["template.id"] ? "template" : channel === "email" ? "message" : "text",
   );
   const template = mode === "template";
   const [advanced, setAdvanced] = useState(false);
-  const [errors, setErrors] = useState<Record<string, string>>({});
+  const {
+    values,
+    reset: setValues,
+    itemProps,
+    setValidationError,
+    handleSubmit,
+  } = useForm<Values>({
+    initialValues: defaultComposeValues(channel, initialValues, getPreferenceValues<Preferences>().default_email_from),
+    validation: Object.fromEntries(
+      operation.body
+        .filter((field) => field.required && field.kind !== "object" && field.const === undefined)
+        .map((field) => [field.name, FormValidation.Required]),
+    ),
+    onSubmit: review,
+  });
   const [loading, setLoading] = useState(false);
   const lock = useRef(false);
   const { push } = useNavigation();
@@ -66,16 +80,12 @@ export function SendForm({
   const shown = advanced ? applicable : main;
   const addresses = new Set(["from", "to", "cc", "bcc", "reply_to"]);
   const extras = new Set(["attachments", "tags"]);
-  const updateValues = (next: Values) => {
-    setValues(next);
-    setErrors({});
-  };
 
   async function review() {
     if (lock.current) return;
     lock.current = true;
     setLoading(true);
-    setErrors({});
+    setValues(values);
     const toast = await showToast(Toast.Style.Animated, "Preparing Message");
     try {
       // Collapsing optional controls changes presentation, never the reviewed payload.
@@ -123,11 +133,12 @@ export function SendForm({
       toast.hide();
     } catch (error) {
       if (error instanceof FieldError) {
-        setErrors({ [error.field]: error.message });
+        setValidationError(error.field, error.message);
         setAdvanced(true);
       }
       toast.hide();
       await showFailureToast(error, { title: "Could Not Prepare Message" });
+      return false;
     } finally {
       lock.current = false;
       setLoading(false);
@@ -136,11 +147,12 @@ export function SendForm({
 
   return (
     <Form
-      navigationTitle={`Send ${channelInfo.title}`}
+      navigationTitle={root ? undefined : `Send ${channelInfo.title}`}
       isLoading={loading}
       actions={
         <ActionPanel>
-          <Action.SubmitForm title="Review Message" icon={Icon.Eye} onSubmit={review} />
+          {/* Native submissions omit collapsed fields and structured editor state. */}
+          <Action.SubmitForm title="Review Message" icon={Icon.Eye} onSubmit={() => handleSubmit(values)} />
           <InputActions fields={shown} values={values} setValues={setValues} />
         </ActionPanel>
       }
@@ -148,8 +160,8 @@ export function SendForm({
       <InputFields
         fields={main.filter((field) => addresses.has(field.name))}
         values={values}
-        setValues={updateValues}
-        errors={errors}
+        setValues={setValues}
+        itemProps={itemProps}
         pickers={pickers}
       />
       <Form.Separator />
@@ -159,7 +171,7 @@ export function SendForm({
         value={mode}
         onChange={(value) => {
           setMode(value);
-          setErrors({});
+          setValues(values);
         }}
       >
         {messageModes(operation, channel).map((item) => (
@@ -193,8 +205,8 @@ export function SendForm({
       <InputFields
         fields={main.filter((field) => !addresses.has(field.name) && !extras.has(field.name))}
         values={values}
-        setValues={updateValues}
-        errors={errors}
+        setValues={setValues}
+        itemProps={itemProps}
         pickers={pickers}
         advanced
       />
@@ -202,8 +214,8 @@ export function SendForm({
       <InputFields
         fields={main.filter((field) => extras.has(field.name))}
         values={values}
-        setValues={updateValues}
-        errors={errors}
+        setValues={setValues}
+        itemProps={itemProps}
         pickers={pickers}
       />
       <Form.Checkbox
@@ -223,8 +235,8 @@ export function SendForm({
         <InputFields
           fields={additional}
           values={values}
-          setValues={updateValues}
-          errors={errors}
+          setValues={setValues}
+          itemProps={itemProps}
           pickers={pickers}
           advanced={advanced}
         />

@@ -1,5 +1,6 @@
 import { Form } from "@raycast/api";
 import { Fragment, useState } from "react";
+import type { useForm } from "@raycast/utils";
 import { basename } from "node:path";
 import type { Field, Values, Picker } from "./types";
 import { label, objectFields } from "./forms";
@@ -12,7 +13,7 @@ export function InputFields({
   fields,
   values,
   setValues,
-  errors,
+  itemProps,
   prefix = "",
   pickers = {},
   advanced = true,
@@ -20,7 +21,7 @@ export function InputFields({
   fields: Field[];
   values: Values;
   setValues: (values: Values) => void;
-  errors: Record<string, string>;
+  itemProps: ReturnType<typeof useForm<Values>>["itemProps"];
   prefix?: string;
   pickers?: Record<string, Picker>;
   advanced?: boolean;
@@ -45,12 +46,16 @@ export function InputFields({
                       : id === "text.body"
                         ? "Message"
                         : label(id.replaceAll(".", " "));
+        const binding = itemProps[id];
         const common = {
+          ...binding,
+          defaultValue: undefined,
           id,
           title,
           info: field.description,
-          error: errors[id],
+          error: binding.error ?? undefined,
         };
+        // A field can change another field's requirements, so clear schema errors together.
         const onChange = (value: unknown) => setValues({ ...values, [id]: value });
         if (pickers[id])
           return (
@@ -77,7 +82,7 @@ export function InputFields({
                 )}
               values={values}
               setValues={setValues}
-              errors={errors}
+              itemProps={itemProps}
               prefix={id + "."}
               pickers={pickers}
               advanced={advanced}
@@ -88,7 +93,14 @@ export function InputFields({
         if (field.const !== undefined) return <Form.Description key={id} title={title} text={label(field.const)} />;
         if (isCollection(field))
           return (
-            <CollectionField key={id} field={field} id={id} value={values[id]} onChange={onChange} error={errors[id]} />
+            <CollectionField
+              key={id}
+              field={field}
+              id={id}
+              value={values[id]}
+              onChange={onChange}
+              error={binding.error ?? undefined}
+            />
           );
         if (field.kind === "files") {
           const files = Array.isArray(values[id]) ? (values[id] as string[]) : [];

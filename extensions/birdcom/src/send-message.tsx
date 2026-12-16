@@ -13,7 +13,7 @@ export function ChannelChooser({
   launchContext?: { channel?: unknown };
 }) {
   const initialChannel = parseChannel(launchContext?.channel);
-  if (initialChannel) return <SendForm key={initialChannel} channel={initialChannel} />;
+  if (initialChannel) return <SendForm key={initialChannel} channel={initialChannel} root />;
   return (
     <List navigationTitle={navigationTitle} searchBarPlaceholder="Choose a channel…">
       <List.Section title="Channels">

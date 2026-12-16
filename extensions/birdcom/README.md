@@ -13,7 +13,7 @@ Send email, SMS, WhatsApp, and Apple Messages from Raycast. Track delivery with 
 3. Select **Connect Workspace**, sign in, and choose your workspace.
 4. Approve access to the channels you want to use. When your workspace name appears, you're connected. Reopening **Connect Workspace** later shows your workspace connection directly.
 
-If you need an account, [sign up for Bird](https://bird.com/dashboard/signup).
+You need a Bird account. If you don't have one, [sign up for Bird](https://bird.com/dashboard/signup).
 
 Open **Send Message** to compose a message or **Search Messages** to check recent activity. Configure your senders in the [Bird dashboard](https://bird.com/dashboard) before sending.
 

@@ -1,5 +1,6 @@
 import { Action, ActionPanel, Form, Icon, Keyboard, List, useNavigation } from "@raycast/api";
 import { Fragment, useState } from "react";
+import { useForm } from "@raycast/utils";
 import { FieldError, formBody, formValues, label, objectFields, readPath } from "./forms";
 import { InputActions, InputFields } from "./fields";
 import type { Field, Values } from "./types";
@@ -221,28 +222,33 @@ function ItemEditor({
   initial?: Values;
   onSave: (value: Values) => void;
 }) {
-  const [values, setValues] = useState(() => formValues(schema.fields ?? [], initial));
+  const {
+    values,
+    reset: setValues,
+    itemProps,
+    setValidationError,
+    handleSubmit,
+  } = useForm<Values>({
+    initialValues: formValues(schema.fields ?? [], initial),
+    onSubmit: () => {
+      try {
+        onSave(formBody(fields, values));
+        pop();
+      } catch (error) {
+        if (!(error instanceof FieldError)) throw error;
+        setValidationError(error.field, error.message);
+        return false;
+      }
+    },
+  });
   const fields = objectFields(schema, values);
-  const [errors, setErrors] = useState<Record<string, string>>({});
   const { pop } = useNavigation();
   return (
     <Form
       navigationTitle={title}
       actions={
         <ActionPanel>
-          <Action.SubmitForm
-            title="Save Item"
-            icon={Icon.Check}
-            onSubmit={() => {
-              try {
-                onSave(formBody(fields, values));
-                pop();
-              } catch (error) {
-                if (error instanceof FieldError) setErrors({ [error.field]: error.message });
-                else throw error;
-              }
-            }}
-          />
+          <Action.SubmitForm title="Save Item" icon={Icon.Check} onSubmit={() => handleSubmit(values)} />
           <InputActions fields={fields} values={values} setValues={setValues} />
         </ActionPanel>
       }
@@ -250,11 +256,8 @@ function ItemEditor({
       <InputFields
         fields={[...fields].sort((a, b) => Number(b.required) - Number(a.required))}
         values={values}
-        setValues={(next) => {
-          setValues(next);
-          setErrors({});
-        }}
-        errors={errors}
+        setValues={setValues}
+        itemProps={itemProps}
       />
     </Form>
   );

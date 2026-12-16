@@ -29,12 +29,18 @@ function hasInvalidSavedKey(): boolean {
   }
 }
 
-export function CheckConnection({ onChooseMethod }: { onChooseMethod?: () => void }) {
+export function CheckConnection({
+  onChooseMethod,
+  navigationTitle,
+}: {
+  onChooseMethod?: () => void;
+  navigationTitle?: string;
+}) {
   const { data, isLoading, error, revalidate } = usePromise(() => birdRequest(route("workspace.get")));
   const recoverFirst = needsCredentialRecovery(error) || hasInvalidSavedKey();
   return (
     <Detail
-      navigationTitle="Bird Connection"
+      navigationTitle={navigationTitle}
       isLoading={isLoading}
       markdown={
         error
@@ -116,7 +122,7 @@ export default function Connection() {
   if (key || (hasSession && !chooseMethod)) {
     return <CheckConnection onChooseMethod={!key ? () => setChooseMethod(true) : undefined} />;
   }
-  if (isLoading) return <Detail navigationTitle="Bird Connection" isLoading markdown="" />;
+  if (isLoading) return <Detail isLoading markdown="" />;
   return (
     <List searchBarPlaceholder="Choose a connection method">
       <List.Section title="Account">
@@ -126,7 +132,7 @@ export default function Connection() {
           icon={{ source: Icon.Person, tintColor: Color.Blue }}
           actions={
             <ActionPanel>
-              <Action.Push title="Connect Workspace" target={<CheckConnection />} />
+              <Action.Push title="Connect Workspace" target={<CheckConnection navigationTitle="Bird Connection" />} />
             </ActionPanel>
           }
         />
