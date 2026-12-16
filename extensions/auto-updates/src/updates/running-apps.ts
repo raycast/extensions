@@ -30,6 +30,10 @@ export async function open(appPath: string): Promise<void> {
   await run("/usr/bin/open", [appPath]);
 }
 
+async function reopenInBackground(app: InstalledApp): Promise<void> {
+  await run("/usr/bin/open", ["-g", app.path]);
+}
+
 export async function whileQuit(apps: InstalledApp[], action: () => Promise<void>): Promise<void> {
   const quitApps: InstalledApp[] = [];
   try {
@@ -40,6 +44,6 @@ export async function whileQuit(apps: InstalledApp[], action: () => Promise<void
     }
     await action();
   } finally {
-    for (const app of quitApps) await open(app.path);
+    for (const app of quitApps) await reopenInBackground(app);
   }
 }
