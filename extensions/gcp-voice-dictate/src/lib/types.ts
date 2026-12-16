@@ -12,11 +12,10 @@ export interface SessionConfig {
   pasteDeeplink?: string;
 }
 
-export interface PendingPastePayload {
-  text: string;
-  cleanForClipboard: string;
-  keepInClipboard: boolean;
-  createdAtMs: number;
+export interface LaunchPasteContext {
+  text?: string;
+  cleanForClipboard?: string;
+  keepInClipboard?: boolean;
 }
 
 export interface IPCCommand {

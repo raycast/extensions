@@ -502,21 +502,23 @@ final class SessionController {
                 }
             }
         } else {
-            // Do not touch NSPasteboard before delegating to Raycast; pass exact requested payload via pending-paste.json
-            AppPaths.ensureBaseDir()
-            let payload = PendingPastePayload(
+            // Do not touch NSPasteboard before delegating to Raycast; pass exact requested text directly via Raycast deeplink context
+            let baseLink = pasteDeeplink ?? "raycast://extensions/abrar_fahim/gcp-voice-dictate/paste-last-clean"
+            var components = URLComponents(string: baseLink)
+            let contextPayload = LaunchPasteContext(
                 text: text,
                 cleanForClipboard: cleanForClipboard,
-                keepInClipboard: keepInClipboard,
-                createdAtMs: Int64(Date().timeIntervalSince1970 * 1000)
+                keepInClipboard: keepInClipboard
             )
-            if let data = try? JSONEncoder().encode(payload) {
-                try? data.write(to: AppPaths.pendingPasteURL, options: .atomic)
-                chmod(AppPaths.pendingPasteURL.path, 0o600)
+            if let contextData = try? JSONEncoder().encode(contextPayload),
+               let contextJSON = String(data: contextData, encoding: .utf8) {
+                var items = components?.queryItems ?? []
+                items.removeAll { $0.name == "context" }
+                items.append(URLQueryItem(name: "context", value: contextJSON))
+                components?.queryItems = items
             }
 
-            let link = pasteDeeplink ?? "raycast://extensions/abrar_fahim/gcp-voice-dictate/paste-last-clean"
-            if let raycastURL = URL(string: link) {
+            if let raycastURL = components?.url {
                 let config = NSWorkspace.OpenConfiguration()
                 config.activates = false
                 NSWorkspace.shared.open(raycastURL, configuration: config, completionHandler: nil)

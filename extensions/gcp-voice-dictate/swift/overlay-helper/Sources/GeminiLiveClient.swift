@@ -15,7 +15,9 @@ final class GeminiLiveClient: NSObject, URLSessionWebSocketDelegate {
     private var isSetupComplete = false
     private var isClosed = false
     private var didSendActivityEnd = false
-    private var didReceivePostEndFinalTranscription = false
+    private var postEndSmartFinalText: String?
+    private var postEndReceivedTranscript = false
+    private var selfRetainForFinish: GeminiLiveClient?
     private var preSetupAudioChunks: [Data] = []
 
     private var archivedRawSegments: [String] = []
@@ -58,7 +60,8 @@ final class GeminiLiveClient: NSObject, URLSessionWebSocketDelegate {
             self.isSetupComplete = false
             self.isClosed = false
             self.didSendActivityEnd = false
-            self.didReceivePostEndFinalTranscription = false
+            self.postEndSmartFinalText = nil
+            self.postEndReceivedTranscript = false
         }
 
         task.resume()
@@ -92,21 +95,30 @@ final class GeminiLiveClient: NSObject, URLSessionWebSocketDelegate {
             return
         }
 
+        // Retain self until completion is delivered so URLSession invalidation cannot release an in-flight fallback
+        selfRetainForFinish = self
+        let wrappedCompletion: (Result<FinalTranscriptionOutput, Error>) -> Void = { result in
+            self.selfRetainForFinish = nil
+            completion(result)
+        }
+
         var canAwaitLive = false
         stateQueue.sync {
             if !isClosed && isSetupComplete && webSocketTask != nil {
                 didSendActivityEnd = true
+                postEndSmartFinalText = nil
+                postEndReceivedTranscript = false
                 canAwaitLive = true
             }
         }
 
         if canAwaitLive {
             awaitLiveFinalTranscript { liveClean in
-                self.finalizeWithFallbackIfNeeded(liveResult: liveClean, fullPCM: fullPCM, completion: completion)
+                self.finalizeWithFallbackIfNeeded(liveResult: liveClean, fullPCM: fullPCM, completion: wrappedCompletion)
             }
         } else {
             closeWebSocket()
-            finalizeWithFallbackIfNeeded(liveResult: nil, fullPCM: fullPCM, completion: completion)
+            finalizeWithFallbackIfNeeded(liveResult: nil, fullPCM: fullPCM, completion: wrappedCompletion)
         }
     }
 
@@ -135,10 +147,8 @@ final class GeminiLiveClient: NSObject, URLSessionWebSocketDelegate {
         logHelper("GeminiLiveClient: WebSocket closed code=\(closeCode.rawValue) reason=\(reasonStr)")
 
         var wasEndedOrClosed = false
-        var completedPostEnd = false
         stateQueue.sync {
             wasEndedOrClosed = self.didSendActivityEnd || self.isClosed
-            completedPostEnd = self.didReceivePostEndFinalTranscription
             self.isClosed = true
         }
 
@@ -170,9 +180,8 @@ final class GeminiLiveClient: NSObject, URLSessionWebSocketDelegate {
             }
         }
 
-        // Only trust live transcript if finalization arrived AFTER activityEnd; otherwise force full-audio WAV fallback
-        let finalOrNil = (closeCode == .normalClosure && completedPostEnd) ? currentBestLiveFinal() : nil
-        resolveLiveFinishIfPending(with: finalOrNil)
+        // Unexpected socket close before turn completion: pass nil so full-recording WAV fallback preserves the ending
+        resolveLiveFinishIfPending(with: nil)
     }
 
     func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
@@ -182,9 +191,8 @@ final class GeminiLiveClient: NSObject, URLSessionWebSocketDelegate {
         runOnMainRunLoop { [weak self] in
             self?.onConnectionStateChange?(false)
         }
-        // On socket error, pass nil unless post-end final transcript was already committed so WAV fallback captures the full ending
-        let completedPostEnd = stateQueue.sync { self.didReceivePostEndFinalTranscription }
-        resolveLiveFinishIfPending(with: completedPostEnd ? currentBestLiveFinal() : nil)
+        // Any transport error before turn completion forces full-recording WAV fallback
+        resolveLiveFinishIfPending(with: nil)
     }
 
     // MARK: - Live WebSocket Wire Protocol
@@ -332,8 +340,7 @@ final class GeminiLiveClient: NSObject, URLSessionWebSocketDelegate {
 
             case .failure(let error):
                 logHelper("GeminiLiveClient: receive terminated: \(error.localizedDescription)")
-                let completedPostEnd = self.stateQueue.sync { self.didReceivePostEndFinalTranscription }
-                self.resolveLiveFinishIfPending(with: completedPostEnd ? self.currentBestLiveFinal() : nil)
+                self.resolveLiveFinishIfPending(with: nil)
             }
         }
     }
@@ -388,7 +395,10 @@ final class GeminiLiveClient: NSObject, URLSessionWebSocketDelegate {
                 }
 
                 if didSendActivityEnd {
-                    didReceivePostEndFinalTranscription = true
+                    postEndReceivedTranscript = true
+                    if config.cleanupStyle != "verbatim" {
+                        postEndSmartFinalText = finalText
+                    }
                     shouldScheduleQuickSettle = true
                 }
             }
@@ -398,8 +408,7 @@ final class GeminiLiveClient: NSObject, URLSessionWebSocketDelegate {
                 || (sc["generationComplete"] as? Bool == true)
                 || (sc["generation_complete"] as? Bool == true)
 
-            if didSendActivityEnd && turnDone {
-                didReceivePostEndFinalTranscription = true
+            if didSendActivityEnd && turnDone && postEndReceivedTranscript {
                 shouldResolveImmediately = true
             }
         }
@@ -411,7 +420,7 @@ final class GeminiLiveClient: NSObject, URLSessionWebSocketDelegate {
         }
 
         if shouldResolveImmediately {
-            resolveLiveFinishIfPending(with: currentBestLiveFinal())
+            resolveLiveFinishIfPending(with: confirmedPostEndFinal())
         } else if shouldScheduleQuickSettle {
             scheduleQuickSettleResolution()
         }
@@ -425,13 +434,14 @@ final class GeminiLiveClient: NSObject, URLSessionWebSocketDelegate {
         return parts.joined(separator: " ").trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
-    private func currentBestLiveFinal() -> String? {
+    private func confirmedPostEndFinal() -> String? {
         return stateQueue.sync {
+            guard postEndReceivedTranscript else { return nil }
             if config.cleanupStyle == "verbatim" {
                 let joined = verbatimFinalSegments.joined(separator: " ").trimmingCharacters(in: .whitespacesAndNewlines)
                 return joined.isEmpty ? nil : joined
             } else {
-                if let smart = latestSmartFinalText, !smart.isEmpty {
+                if let smart = postEndSmartFinalText, !smart.isEmpty {
                     return smart
                 }
                 return nil
@@ -455,9 +465,8 @@ final class GeminiLiveClient: NSObject, URLSessionWebSocketDelegate {
         let timeout = DispatchWorkItem { [weak self] in
             guard let self = self else { return }
             logHelper("GeminiLiveClient: live finalization timed out after 3.2s, falling back to full WAV")
-            let completedPostEnd = self.stateQueue.sync { self.didReceivePostEndFinalTranscription }
-            // On timeout before post-end completion, pass nil so WAV fallback transcribes the entire recording without dropping the ending
-            self.resolveLiveFinishIfPending(with: completedPostEnd ? self.currentBestLiveFinal() : nil)
+            // Unconditionally pass nil on timeout so full-recording WAV fallback never drops trailing words
+            self.resolveLiveFinishIfPending(with: nil)
         }
         stateQueue.sync {
             self.timeoutWorkItem = timeout
@@ -468,7 +477,7 @@ final class GeminiLiveClient: NSObject, URLSessionWebSocketDelegate {
     private func scheduleQuickSettleResolution() {
         let item = DispatchWorkItem { [weak self] in
             guard let self = self else { return }
-            self.resolveLiveFinishIfPending(with: self.currentBestLiveFinal())
+            self.resolveLiveFinishIfPending(with: self.confirmedPostEndFinal())
         }
         stateQueue.sync {
             self.settleWorkItem?.cancel()

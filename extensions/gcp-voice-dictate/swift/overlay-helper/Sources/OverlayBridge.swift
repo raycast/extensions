@@ -3,6 +3,17 @@ import Darwin
 import Foundation
 import RaycastSwiftMacros
 
+struct DictationHistoryItem: Codable, Identifiable {
+    var id: String
+    var createdAt: String
+    var durationMs: Int
+    var cleanText: String
+    var rawText: String
+    var cleanupStyle: String
+    var languageCode: String
+    var wordCount: Int
+}
+
 private enum OverlayWorkerError: LocalizedError {
     case encodingFailed
 
@@ -78,6 +89,7 @@ final class OverlayAppDelegate: NSObject, NSApplicationDelegate {
 
     private func releaseSingleInstanceLock() {
         guard lockDescriptor >= 0 else { return }
+        _ = ftruncate(lockDescriptor, 0)
         _ = flock(lockDescriptor, LOCK_UN)
         close(lockDescriptor)
         lockDescriptor = -1
@@ -126,4 +138,33 @@ func runOverlayWorker(supportDir: String, socketPath: String) async {
             app.run()
         }
     }
+}
+
+@raycast
+func readHistoryEntries(supportDir: String) throws -> [DictationHistoryItem] {
+    let dir = URL(fileURLWithPath: supportDir, isDirectory: true)
+    return try HistoryStore.readAll(in: dir)
+}
+
+@raycast
+func updateHistoryEntry(
+    supportDir: String,
+    id: String,
+    cleanText: String,
+    cleanupStyle: String?
+) throws -> [DictationHistoryItem] {
+    let dir = URL(fileURLWithPath: supportDir, isDirectory: true)
+    return try HistoryStore.updateCleanText(id: id, newCleanText: cleanText, cleanupStyle: cleanupStyle, in: dir)
+}
+
+@raycast
+func deleteHistoryEntry(supportDir: String, id: String) throws -> [DictationHistoryItem] {
+    let dir = URL(fileURLWithPath: supportDir, isDirectory: true)
+    return try HistoryStore.deleteItem(id: id, in: dir)
+}
+
+@raycast
+func clearHistoryEntries(supportDir: String) throws {
+    let dir = URL(fileURLWithPath: supportDir, isDirectory: true)
+    try HistoryStore.clearAll(in: dir)
 }

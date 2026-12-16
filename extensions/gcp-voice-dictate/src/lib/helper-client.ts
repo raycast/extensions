@@ -2,7 +2,7 @@ import { createDeeplink } from "@raycast/utils";
 import fs from "node:fs";
 import net from "node:net";
 import { startOverlayWorker } from "swift:../../swift/overlay-helper";
-import { BASE_DIR, SOCKET_PATH } from "./constants";
+import { BASE_DIR, SOCKET_PATH, WORKER_LOCK_PATH } from "./constants";
 import { CleanupStyle, FinishBehavior, IPCCommand, IPCResult, SessionConfig } from "./types";
 
 export function parseVocabulary(raw: string | undefined): string[] {
@@ -36,6 +36,72 @@ export function buildSessionConfig(prefs: Preferences): SessionConfig {
 
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function readLockedWorkerPid(): number | null {
+  try {
+    if (!fs.existsSync(WORKER_LOCK_PATH)) {
+      return null;
+    }
+    const raw = fs.readFileSync(WORKER_LOCK_PATH, "utf8").trim();
+    const pid = Number.parseInt(raw, 10);
+    return Number.isInteger(pid) && pid > 1 ? pid : null;
+  } catch {
+    return null;
+  }
+}
+
+function isProcessAlive(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (err) {
+    return (err as NodeJS.ErrnoException).code === "EPERM";
+  }
+}
+
+async function terminateExistingWorkerAndWaitForLockRelease(knownPid?: number): Promise<void> {
+  const pid = knownPid ?? readLockedWorkerPid();
+
+  try {
+    await sendIPCCommand({ cmd: "quit" }, 650);
+  } catch {
+    // Worker may be unresponsive on socket; fall back to signal termination below
+  }
+
+  const targetPid = pid ?? readLockedWorkerPid();
+  if (targetPid && isProcessAlive(targetPid)) {
+    for (let i = 0; i < 12; i++) {
+      await sleep(60);
+      if (!isProcessAlive(targetPid)) break;
+    }
+
+    if (isProcessAlive(targetPid)) {
+      try {
+        process.kill(targetPid, "SIGTERM");
+      } catch {
+        // Process already exited
+      }
+      for (let i = 0; i < 15; i++) {
+        await sleep(60);
+        if (!isProcessAlive(targetPid)) break;
+      }
+    }
+
+    if (isProcessAlive(targetPid)) {
+      try {
+        process.kill(targetPid, "SIGKILL");
+      } catch {
+        // Process already exited
+      }
+      for (let i = 0; i < 15; i++) {
+        await sleep(60);
+        if (!isProcessAlive(targetPid)) break;
+      }
+    }
+  }
+
+  fs.rmSync(SOCKET_PATH, { force: true });
 }
 
 export function sendIPCCommand(command: IPCCommand, timeoutMs = 4000): Promise<IPCResult> {
@@ -117,6 +183,12 @@ export async function ensureHelperRunning(): Promise<IPCResult> {
     return alive;
   }
 
+  // If a previous worker holds worker.lock while its socket is dead/unresponsive, stop it first
+  const lockedPid = readLockedWorkerPid();
+  if (lockedPid && isProcessAlive(lockedPid)) {
+    await terminateExistingWorkerAndWaitForLockRelease(lockedPid);
+  }
+
   fs.mkdirSync(BASE_DIR, { recursive: true });
   await startOverlayWorker(BASE_DIR, SOCKET_PATH);
 
@@ -132,16 +204,8 @@ export async function ensureHelperRunning(): Promise<IPCResult> {
 }
 
 export async function restartHelper(): Promise<IPCResult> {
-  try {
-    await sendIPCCommand({ cmd: "quit" }, 700);
-    for (let i = 0; i < 20; i++) {
-      await sleep(75);
-      const stillUp = await tryPingHelper();
-      if (!stillUp) break;
-    }
-  } catch {
-    fs.rmSync(SOCKET_PATH, { force: true });
-  }
+  const currentPong = await tryPingHelper();
+  await terminateExistingWorkerAndWaitForLockRelease(currentPong?.pid);
 
   fs.mkdirSync(BASE_DIR, { recursive: true });
   await startOverlayWorker(BASE_DIR, SOCKET_PATH);
