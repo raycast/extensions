@@ -1,6 +1,6 @@
 # Elec Training Revision Changelog
 
-## [Initial Version] - {PR_MERGE_DATE}
+## [Initial Version] - 2026-12-16
 
 - Added 24 original electrical fundamentals practice questions and worked examples.
 - Added topic quizzes, mixed practice, and a review mistakes mode.
