@@ -1,6 +1,6 @@
 # Dia Changelog
 
-## [Windows Tab Search and Actions] - {PR_MERGE_DATE}
+## [Windows Tab Search and Actions] - 2026-12-16
 
 - Fixed collapsed-sidebar detection on Dia 1.10, reused the Windows helper for faster tab switching, and revealed the selected tab’s close button when needed.
 - New Window can target a named space. Open Extension tries a matching Extensions menu item before opening a URL.
