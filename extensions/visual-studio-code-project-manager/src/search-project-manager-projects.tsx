@@ -9,18 +9,15 @@ import {
   Icon,
   Keyboard,
   List,
+  open,
   openExtensionPreferences,
-  showToast,
-  Toast,
 } from "@raycast/api";
-import { useFrecencySorting } from "@raycast/utils";
-import { execFile } from "child_process";
+import { showFailureToast, useFrecencySorting } from "@raycast/utils";
 import { dirname } from "path";
 import { Fragment, ReactElement, useMemo, useState } from "react";
 import tildify from "tildify";
-import { Preferences, ProjectEntry } from "./types";
+import { ProjectEntry } from "./types";
 import {
-  buildRemoteLaunchCommand,
   filterAndSortProjects,
   filterProjectsByTag,
   getDefaultStoragePath,
@@ -29,12 +26,13 @@ import {
   getProjectsGroupedByTag,
   getProjectsLocationPath,
   getProjectTags,
-  getVSCodeCLIPath,
   isAppInstalled,
   isGitRepo,
   isRemoteProject,
   isWindows,
   isWindowsTerminalApp,
+  openInWindowsTerminal,
+  runEditorCLI,
 } from "./utils";
 
 type FrecencyReturnType<T extends { id: string }> = ReturnType<typeof useFrecencySorting<T>>;
@@ -43,12 +41,27 @@ type FrecencyUpdateType<T extends { id: string }> = Pick<FrecencyReturnType<T>, 
 interface AppContext {
   vscodeApp: Application;
   vscodeAppNameShort: string;
-  vscodeAppCLI: string;
   storagePath: string;
   terminalApp?: Application;
   terminalInstalled: boolean;
   gitClientApp?: Application;
   gitClientInstalled: boolean;
+}
+
+async function openTargetInEditor(vscodeApp: Application, target: string): Promise<void> {
+  if (isRemoteProject(target)) {
+    const flag = target.endsWith(".code-workspace") ? "--file-uri" : "--folder-uri";
+    const ranCli = await runEditorCLI(vscodeApp, [flag, target]);
+    if (!ranCli) {
+      throw new Error(`Could not locate CLI for ${vscodeApp.name}`);
+    }
+    return;
+  }
+
+  const ranCli = await runEditorCLI(vscodeApp, [target]);
+  if (!ranCli) {
+    await open(target, vscodeApp);
+  }
 }
 
 function getProjectsGroupedByTagAsElements(
@@ -143,7 +156,6 @@ export default function Command() {
   const context: AppContext = {
     vscodeApp,
     vscodeAppNameShort: getEditorAppNameShort(vscodeApp),
-    vscodeAppCLI: getVSCodeCLIPath(vscodeApp),
     storagePath: projectsLocationPath,
     terminalApp: preferences.terminalApp,
     terminalInstalled: isAppInstalled(preferences.terminalApp),
@@ -244,7 +256,6 @@ function ProjectListItem({
   const {
     vscodeApp,
     vscodeAppNameShort,
-    vscodeAppCLI,
     storagePath,
     terminalApp,
     terminalInstalled,
@@ -265,35 +276,21 @@ function ProjectListItem({
       actions={
         <ActionPanel>
           <ActionPanel.Section>
-            {isRemoteProject(path) ? (
+            {isRemoteProject(path) || isWindows ? (
               <Action
-                title={`Open in ${vscodeApp.name} (Remote)`}
+                title={
+                  isRemoteProject(path)
+                    ? `Open in ${vscodeApp.name} (Remote)`
+                    : `Open in ${vscodeAppNameShort || vscodeApp.name}`
+                }
                 icon={{ fileIcon: vscodeApp.path }}
-                onAction={() => {
-                  visitItem(item);
+                onAction={async () => {
                   try {
-                    const cmd = buildRemoteLaunchCommand(vscodeAppCLI, path);
-                    execFile(
-                      cmd.file,
-                      cmd.args,
-                      { windowsVerbatimArguments: cmd.windowsVerbatimArguments },
-                      (error) => {
-                        if (error) {
-                          showToast({
-                            style: Toast.Style.Failure,
-                            title: `Failed to open in ${vscodeApp.name}`,
-                            message: error.message,
-                          });
-                        }
-                      },
-                    );
-                    closeMainWindow();
+                    await openTargetInEditor(vscodeApp, path);
+                    visitItem(item);
+                    await closeMainWindow();
                   } catch (error) {
-                    showToast({
-                      style: Toast.Style.Failure,
-                      title: `Failed to open in ${vscodeApp.name}`,
-                      message: error instanceof Error ? error.message : String(error),
-                    });
+                    await showFailureToast(error, { title: `Failed to open in ${vscodeApp.name}` });
                   }
                 }}
               />
@@ -317,18 +314,14 @@ function ProjectListItem({
                     macOS: { modifiers: ["cmd"], key: "t" },
                     Windows: { modifiers: ["ctrl"], key: "t" },
                   }}
-                  onAction={() => {
-                    visitItem(item);
-                    execFile("wt.exe", ["-d", path], (error) => {
-                      if (error) {
-                        showToast({
-                          style: Toast.Style.Failure,
-                          title: "Failed to open in Terminal",
-                          message: error.message,
-                        });
-                      }
-                    });
-                    closeMainWindow();
+                  onAction={async () => {
+                    try {
+                      await openInWindowsTerminal(terminalApp, path);
+                      visitItem(item);
+                      await closeMainWindow();
+                    } catch (error) {
+                      await showFailureToast(error, { title: "Failed to open in Terminal" });
+                    }
                   }}
                 />
               ) : (
@@ -422,12 +415,27 @@ function ExtensionError({
 function DevelopmentActionSection({ storagePath, vscodeApp }: { storagePath: string; vscodeApp: Application }) {
   return environment.isDevelopment ? (
     <ActionPanel.Section title="Development">
-      <Action.Open
-        title="Open Projects.json File in Code"
-        icon="command-icon.png"
-        target={storagePath}
-        application={vscodeApp}
-      />
+      {isWindows ? (
+        <Action
+          title="Open Projects.json File in Code"
+          icon="command-icon.png"
+          onAction={async () => {
+            try {
+              await openTargetInEditor(vscodeApp, storagePath);
+              await closeMainWindow();
+            } catch (error) {
+              await showFailureToast(error, { title: `Failed to open in ${vscodeApp.name}` });
+            }
+          }}
+        />
+      ) : (
+        <Action.Open
+          title="Open Projects.json File in Code"
+          icon="command-icon.png"
+          target={storagePath}
+          application={vscodeApp}
+        />
+      )}
       <Action.ShowInFinder
         title={isWindows ? "Show Projects.json File in File Explorer" : "Show Projects.json File in Finder"}
         path={storagePath}

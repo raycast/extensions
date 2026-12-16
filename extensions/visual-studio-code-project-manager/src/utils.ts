@@ -1,9 +1,13 @@
 import type { Application } from "@raycast/api";
-import { existsSync, lstatSync, readFileSync } from "fs";
+import { execFile } from "child_process";
+import { Dirent, existsSync, lstatSync, readdirSync, readFileSync, statSync } from "fs";
 import { homedir } from "os";
 import config from "parse-git-config";
 import { dirname, join, posix, win32 } from "path";
+import { promisify } from "util";
 import type { CachedProjectEntry, ProjectEntry } from "./types";
+
+const execFileAsync = promisify(execFile);
 
 export const isWindows = process.platform === "win32";
 export const remotePrefix = "vscode-remote://";
@@ -39,27 +43,10 @@ export function getDefaultStoragePath(
   );
 }
 
-export function getVSCodeCLIPath(
+export function getMacOSCLIPath(
   vscodeApp: Pick<Application, "name" | "path">,
-  platform: NodeJS.Platform = process.platform,
   fileExists: (targetPath: string) => boolean = existsSync,
 ): string {
-  if (platform === "win32") {
-    const appDir = win32.dirname(vscodeApp.path);
-    const exeStem = win32.basename(vscodeApp.path, ".exe").toLowerCase();
-    const normalizedStem = exeStem
-      .replace(/\s*-\s*/g, "-")
-      .replace(/\s+/g, "-")
-      .replace(/^vscodium/, "codium");
-    const candidates = [
-      win32.join(appDir, "bin", `${normalizedStem}.cmd`),
-      win32.join(appDir, "bin", "code.cmd"),
-      win32.join(appDir, "resources", "app", "bin", `${normalizedStem}.cmd`),
-      win32.join(appDir, "resources", "app", "bin", "code.cmd"),
-    ];
-    return candidates.find((candidate) => fileExists(candidate)) ?? vscodeApp.path;
-  }
-
   const defaultCli = posix.join(vscodeApp.path, "Contents", "Resources", "app", "bin", "code");
   if (fileExists(defaultCli)) {
     return defaultCli;
@@ -73,23 +60,82 @@ export function getVSCodeCLIPath(
   return altCli && fileExists(altCli) ? altCli : defaultCli;
 }
 
-export function buildRemoteLaunchCommand(
-  cliPath: string,
-  remoteUri: string,
-  platform: NodeJS.Platform = process.platform,
-): { file: string; args: string[]; windowsVerbatimArguments?: boolean } {
-  if (/["\r\n]/.test(remoteUri)) {
-    throw new Error("Invalid remote URI");
+export function resolveWindowsCLIJsPath(
+  executablePath: string,
+  fsOps: {
+    fileExists: (targetPath: string) => boolean;
+    readDir: (dirPath: string) => Pick<Dirent, "name" | "isDirectory">[];
+    getMtimeMs: (targetPath: string) => number;
+  } = {
+    fileExists: existsSync,
+    readDir: (dirPath) => readdirSync(dirPath, { withFileTypes: true }),
+    getMtimeMs: (targetPath) => statSync(targetPath).mtimeMs,
+  },
+): string | undefined {
+  const installDir = win32.dirname(executablePath);
+  const directCliJs = win32.join(installDir, "resources", "app", "out", "cli.js");
+  if (fsOps.fileExists(directCliJs)) {
+    return directCliJs;
   }
-  const flag = remoteUri.endsWith(".code-workspace") ? "--file-uri" : "--folder-uri";
-  if (platform === "win32" && /\.(cmd|bat)$/i.test(cliPath)) {
+
+  try {
+    const versionedCandidates = fsOps
+      .readDir(installDir)
+      .filter((entry) => entry.isDirectory() && /^[0-9a-f]{10}$/i.test(entry.name))
+      .map((entry) => ({
+        dirPath: win32.join(installDir, entry.name),
+        cliJsPath: win32.join(installDir, entry.name, "resources", "app", "out", "cli.js"),
+      }))
+      .filter((candidate) => fsOps.fileExists(candidate.cliJsPath));
+
+    if (versionedCandidates.length === 0) {
+      return undefined;
+    }
+
+    return versionedCandidates.reduce((latest, current) =>
+      fsOps.getMtimeMs(current.dirPath) > fsOps.getMtimeMs(latest.dirPath) ? current : latest,
+    ).cliJsPath;
+  } catch {
+    return undefined;
+  }
+}
+
+export function getEditorCLICommand(
+  vscodeApp: Pick<Application, "name" | "path">,
+  args: string[],
+  platform: NodeJS.Platform = process.platform,
+  cliJsResolver: (executablePath: string) => string | undefined = resolveWindowsCLIJsPath,
+  fileExists: (targetPath: string) => boolean = existsSync,
+): { file: string; args: string[]; env?: NodeJS.ProcessEnv; windowsHide?: boolean } | undefined {
+  if (platform === "win32") {
+    const cliJsPath = cliJsResolver(vscodeApp.path);
+    if (!cliJsPath) {
+      return undefined;
+    }
     return {
-      file: "cmd.exe",
-      args: ["/d", "/s", "/c", `""${cliPath}" "${flag}" "${remoteUri}""`],
-      windowsVerbatimArguments: true,
+      file: vscodeApp.path,
+      args: [cliJsPath, ...args],
+      env: { ...process.env, ELECTRON_RUN_AS_NODE: "1", VSCODE_DEV: "" },
+      windowsHide: true,
     };
   }
-  return { file: cliPath, args: [flag, remoteUri] };
+
+  return {
+    file: getMacOSCLIPath(vscodeApp, fileExists),
+    args,
+  };
+}
+
+export async function runEditorCLI(vscodeApp: Pick<Application, "name" | "path">, args: string[]): Promise<boolean> {
+  const command = getEditorCLICommand(vscodeApp, args);
+  if (!command) {
+    return false;
+  }
+  await execFileAsync(command.file, command.args, {
+    env: command.env,
+    windowsHide: command.windowsHide,
+  });
+  return true;
 }
 
 export function expandProjectPath(
@@ -126,10 +172,34 @@ export function isWindowsTerminalApp(app?: Pick<Application, "path" | "windowsAp
   if (!app) {
     return false;
   }
-  if (app.windowsAppId === "Microsoft.WindowsTerminal_8wekyb3d8bbwe") {
+  if (app.windowsAppId?.startsWith("Microsoft.WindowsTerminal") === true) {
     return true;
   }
-  return app.path.split(/[/\\]/).pop()?.toLowerCase() === "wt.exe";
+  return win32.basename(app.path).toLowerCase() === "wt.exe";
+}
+
+export function getWindowsTerminalExecutable(
+  terminalApp: Pick<Application, "path" | "windowsAppId">,
+  localAppData: string | undefined = process.env.LOCALAPPDATA,
+  home: string = homedir(),
+): string {
+  if (terminalApp.windowsAppId) {
+    const packageFamilyName = terminalApp.windowsAppId.split("!")[0];
+    const baseLocalAppData = localAppData || win32.join(home, "AppData", "Local");
+    if (packageFamilyName) {
+      return win32.join(baseLocalAppData, "Microsoft", "WindowsApps", packageFamilyName, "wt.exe");
+    }
+    return win32.join(baseLocalAppData, "Microsoft", "WindowsApps", "wt.exe");
+  }
+  return terminalApp.path;
+}
+
+export async function openInWindowsTerminal(
+  terminalApp: Pick<Application, "path" | "windowsAppId">,
+  folderPath: string,
+): Promise<void> {
+  const executable = getWindowsTerminalExecutable(terminalApp);
+  await execFileAsync(executable, ["-d", folderPath], { windowsHide: true });
 }
 
 export function isAppInstalled(
@@ -140,7 +210,7 @@ export function isAppInstalled(
   if (!app) {
     return false;
   }
-  if (platform === "win32" && (app.windowsAppId || isWindowsTerminalApp(app))) {
+  if (platform === "win32" && (app.windowsAppId || /[\\/]Microsoft[\\/]WindowsApps[\\/]/i.test(app.path))) {
     return true;
   }
   return Boolean(app.path) && fileExists(app.path);
