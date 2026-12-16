@@ -122,7 +122,11 @@ export function CveList(props: CveListProps) {
         (props.cves.length === 0 && props.emptyView ? (
           props.emptyView
         ) : (
-          <List.EmptyView icon={Icon.MagnifyingGlass} title="No CVE matches" />
+          <List.EmptyView
+            icon={Icon.MagnifyingGlass}
+            title="No CVE matches"
+            actions={props.extraActions ? <ActionPanel>{props.extraActions}</ActionPanel> : undefined}
+          />
         ))}
       <List.Section title={sectionTitle}>
         {matches.map((cve) => (

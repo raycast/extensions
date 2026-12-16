@@ -5,6 +5,7 @@
     "src/sofa/platforms.ts",
     "src/sofa/normalize.ts",
     "src/sofa/query.ts",
+    "src/sofa/planner.ts",
     "src/sofa/format.ts",
     "test/**/*.ts"
   ],

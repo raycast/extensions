@@ -88,6 +88,8 @@ export interface RawFeed {
   CVEDetails?: Record<string, RawCveDetail>;
   XProtectPlistConfigData?: Record<string, string>;
   XProtectPayloads?: Record<string, string>;
+  /** macOS only: major version the Mac is on → keys for AutoInstallProductKeys */
+  ProductKeys?: Record<string, { Update?: string[]; Upgrade?: string[]; BackgroundSecurityImprovement?: string[] }>;
   InstallationApps?: {
     LatestUMA?: RawInstaller;
     AllPreviousUMA?: RawInstaller[];
@@ -100,6 +102,11 @@ export interface RawFeed {
 }
 
 export type RawFeeds = Partial<Record<PlatformId, RawFeed>>;
+
+/** summary.json: only the part the extension reads. Keys of Betas are platform names such as "macOS". */
+export interface RawSummary {
+  Betas?: Record<string, { Version?: string; Build?: string; Released?: string } | null>;
+}
 
 // ---------------------------------------------------------------------------------------------------------
 // Normalized data
@@ -125,6 +132,10 @@ export interface Release {
   /** Build → devices it is for; only filled where a release has device-specific builds */
   builds: { build: string; devices: string[] }[];
   releaseDate?: string;
+  /**
+   * The latest date a deferral can hold the release back, so it stays installable until then. For the newest
+   * release Apple moves this date forward every day.
+   */
   expirationDate?: string;
   securityInfo?: string;
   context?: string;
@@ -192,6 +203,30 @@ export interface Installer {
   date?: string;
 }
 
+/** One key for AutoInstallProductKeys, e.g. "MSU_UPDATE_26C62_patch_27.3_minor". */
+export interface ProductKey {
+  key: string;
+  build: string;
+  /** The version the key installs */
+  version: string;
+  variant: "patch" | "full";
+  /** "minor": update within a major version; "major": upgrade from the previous one; "rsr": background security improvement */
+  kind: "minor" | "major" | "rsr";
+  /** Major version a Mac must be on to use the key, e.g. "26" */
+  fromMajor: string;
+}
+
+export interface Beta {
+  platform: PlatformId;
+  /** "macOS 27.4 beta" */
+  name: string;
+  /** "27.4 beta" */
+  version: string;
+  build?: string;
+  /** ISO date */
+  released?: string;
+}
+
 export interface XProtectInfo {
   config?: string;
   framework?: string;
@@ -209,6 +244,10 @@ export interface Dataset {
   /** macOS installers, newest first */
   installers: Installer[];
   xprotect?: XProtectInfo;
+  /** macOS keys for AutoInstallProductKeys, in feed order (newest release first) */
+  productKeys: ProductKey[];
+  /** Current developer betas, in platform order */
+  betas: Beta[];
   /** When SOFA last checked Apple's sources, per platform */
   lastCheck: Partial<Record<PlatformId, string>>;
 }

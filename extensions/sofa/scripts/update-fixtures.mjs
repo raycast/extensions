@@ -8,7 +8,7 @@
  *
  * The tests in test/fixtures.test.ts only check properties that hold for any snapshot.
  */
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -70,6 +70,7 @@ function trim(feed) {
     Devices: feed.Devices,
     XProtectPlistConfigData: feed.XProtectPlistConfigData,
     XProtectPayloads: feed.XProtectPayloads,
+    ProductKeys: feed.ProductKeys,
     InstallationApps: apps && {
       LatestUMA: apps.LatestUMA,
       AllPreviousUMA: (apps.AllPreviousUMA ?? []).slice(0, MAX_INSTALLERS),
@@ -81,6 +82,8 @@ function trim(feed) {
 
 mkdirSync(target, { recursive: true });
 for (const platform of PLATFORMS) {
+  // With a folder of downloaded feeds, platforms without a file keep their fixture.
+  if (sourceDir && !existsSync(join(sourceDir, `${platform}.json`))) continue;
   const trimmed = trim(await read(platform));
   const text = JSON.stringify(trimmed, null, 1);
   writeFileSync(join(target, `${platform}.json`), `${text}\n`);

@@ -87,3 +87,13 @@ test("macOS installers point to Apple's CDN", () => {
     assert.ok(installer.version);
   }
 });
+
+test("product keys belong to releases and builds of the feed", () => {
+  assert.ok(dataset.productKeys.length > 0);
+  const newest = dataset.families.find((family) => family.platform === "macos")?.latest;
+  assert.ok(newest);
+  const keys = dataset.productKeys.filter((key) => key.version === newest.version);
+  assert.ok(keys.some((key) => key.kind === "minor" && key.variant === "patch"));
+  for (const key of keys)
+    assert.ok(newest.allBuilds.includes(key.build), `${key.key} names a build of ${newest.version}`);
+});

@@ -5,6 +5,7 @@
 import { compareVersions, daysSince, formatBytes } from "./format";
 import { installersFor, isAppleSilicon, latestReleaseForModel, searchCves, shortName } from "./normalize";
 import { PLATFORMS, platformName } from "./platforms";
+import { buildPlan, deferralTimeline, parseDeadline, parseDeferral, StartFrom } from "./planner";
 import { CveEntry, Dataset, Family, Installer, Model, PlatformId, Release } from "./types";
 
 /** Lists in a tool result stay short; the model can ask again with a narrower question. */
@@ -161,7 +162,8 @@ export function releaseDetails(dataset: Dataset, platform: PlatformId, versionIn
     found: true as const,
     ...summarizeRelease(release, now),
     description: release.context,
-    expirationDate: dateOnly(release.expirationDate),
+    // The latest date a deferral can hold the release back; for the newest release Apple moves it forward daily.
+    installableUntil: dateOnly(release.expirationDate),
     daysAfterPreviousRelease: release.daysSincePrevious,
     supportedDeviceCount: release.supportedDevices.length || undefined,
     cveIds: ids.slice(0, MAX_CVE_IDS),
@@ -193,9 +195,17 @@ export function versionStatus(dataset: Dataset, platform: PlatformId, versionInp
   }
 
   const newer = family.releases.filter((release) => compareVersions(release.version, version) > 0);
+  // Fixes already contained in the installed release or an earlier one are not missing.
+  const alreadyFixed = new Set<string>();
+  for (const release of family.releases) {
+    if (compareVersions(release.version, version) <= 0) for (const cve of release.cves) alreadyFixed.add(cve.id);
+  }
   const missing = new Map<string, boolean>();
   for (const release of newer) {
-    for (const cve of release.cves) missing.set(cve.id, (missing.get(cve.id) ?? false) || cve.exploited);
+    for (const cve of release.cves) {
+      if (alreadyFixed.has(cve.id)) continue;
+      missing.set(cve.id, (missing.get(cve.id) ?? false) || cve.exploited);
+    }
   }
   const exploited = [...missing].filter(([, isExploited]) => isExploited).map(([id]) => id);
   const newestFamily = families[0];
@@ -374,5 +384,90 @@ export function findModels(dataset: Dataset, queryInput: string, platform?: Plat
     total: matches.length,
     returned: Math.min(limit, matches.length),
     models: matches.slice(0, limit).map((model) => summarizeModel(model, dataset)),
+  };
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// Betas and update planning
+// ---------------------------------------------------------------------------------------------------------
+
+/** The current developer betas, optionally for one platform. */
+export function betaList(dataset: Dataset, platform?: PlatformId, now: Date = new Date()) {
+  const betas = dataset.betas.filter((beta) => !platform || beta.platform === platform);
+  return {
+    betas: betas.map((beta) => ({
+      platform: beta.platform,
+      name: beta.name,
+      version: beta.version,
+      build: beta.build,
+      released: beta.released,
+      daysSinceRelease: daysSince(beta.released, now),
+    })),
+    note:
+      dataset.betas.length === 0
+        ? "SOFA lists no betas at the moment, or its summary could not be loaded."
+        : betas.length === 0
+          ? "SOFA lists no beta for this platform. Safari betas are not tracked."
+          : undefined,
+  };
+}
+
+export interface PlanQuery {
+  version?: string;
+  build?: string;
+  /** "update" or "upgrade" */
+  startFrom?: string;
+  deferralDays?: number;
+  /** "YYYY-MM-DD" or "YYYY-MM-DDTHH:MM" in device local time */
+  deadline?: string;
+}
+
+/** A plan for one macOS update: product keys, DDM declarations, install-tonight command and dates. */
+export function updatePlan(dataset: Dataset, query: PlanQuery, now: Date = new Date()) {
+  const newest = dataset.families.find((family) => family.platform === "macos")?.latest.version;
+  const version = parseVersion(query.version) || newest;
+  if (!version) throw new Error("The macOS feed is not available.");
+  const start = query.startFrom?.trim().toLowerCase();
+  if (start && start !== "update" && start !== "upgrade") {
+    throw new Error('startFrom is "update" (same major version) or "upgrade" (from the previous one).');
+  }
+  const deferralDays = parseDeferral(query.deferralDays);
+  const plan = buildPlan(
+    dataset,
+    {
+      version,
+      build: query.build,
+      startFrom: start as StartFrom | undefined,
+      deferralDays,
+      deadline: parseDeadline(query.deadline),
+    },
+    now,
+  );
+  const { release } = plan;
+  return {
+    target: shortName(release),
+    version: release.version,
+    build: plan.build,
+    builds: plan.builds.map((entry) => ({ build: entry.build, macModels: entry.macs || undefined })),
+    isLatestOfMajorVersion: release.isLatest,
+    released: dateOnly(release.releaseDate),
+    installableUntil: dateOnly(release.expirationDate),
+    installableUntilMovesForward: release.isLatest ? true : undefined,
+    macsStartOn: plan.fromMajor ? `${plan.fromMajor}.x (${plan.startFrom})` : undefined,
+    deferralDays: plan.deferralDays,
+    offeredToDeferredDevicesOn: plan.visibleOn,
+    deferralTimeline: deferralTimeline(release, deferralDays, now).map((step) => ({
+      deferralDays: step.days,
+      offeredOn: step.date,
+      inDays: step.inDays,
+    })),
+    productKeys: plan.keys.map((key) => key.key),
+    installTonightCommand: plan.installTonight,
+    ddmEnforcementDeclaration: plan.enforcement ?? "Give a deadline to get the enforcement declaration.",
+    ddmSettingsDeclaration: plan.settings,
+    checkCommands: plan.checkCommands,
+    warnings: plan.warnings.length > 0 ? plan.warnings : undefined,
+    securityNotes: release.securityInfo,
+    howItWorks: "https://sofa.macadmins.io/updates/",
   };
 }

@@ -2,6 +2,8 @@ import { Action, ActionPanel, Color, Icon, List, Keyboard } from "@raycast/api";
 import { useMemo, useState } from "react";
 import { CveList } from "./components/cves";
 import { InstallerActions } from "./components/installers";
+import { installableText, preferredDeferral } from "./components/planner";
+import { UpdateActions } from "./components/product-keys";
 import {
   capitalize,
   EXPLOITED_ICON,
@@ -14,7 +16,8 @@ import {
 import { useSofa } from "./hooks";
 import { daysSince, formatDate, relativeDays } from "./sofa/format";
 import { installersFor } from "./sofa/normalize";
-import { CveEntry, Installer, Release } from "./sofa/types";
+import { deferralTimeline, DeferralStep } from "./sofa/planner";
+import { CveEntry, Dataset, Release } from "./sofa/types";
 
 /** Exploited CVEs listed by ID in the detail view before the rest is summed up. */
 const MAX_EXPLOITED_TAGS = 8;
@@ -39,9 +42,18 @@ function releaseSummary(release: Release): string {
   return lines.filter(Boolean).join("\n");
 }
 
-function ReleaseDetail(props: { release: Release }) {
+function stepText(step: DeferralStep): string {
+  if (step.inDays > 0) return `in ${step.inDays} ${step.inDays === 1 ? "day" : "days"}`;
+  return step.inDays === 0 ? "today" : "already offered";
+}
+
+function ReleaseDetail(props: { release: Release; deferral?: number }) {
   const { release } = props;
   const days = daysSince(release.releaseDate);
+  // When devices with a deferral are offered the release; past dates say nothing new.
+  const timeline = deferralTimeline(release, props.deferral);
+  const ownStep = timeline.find((step) => step.days === props.deferral);
+  const upcoming = timeline.filter((step) => step.inDays > 0);
   const exploited = release.cves.filter((cve) => cve.exploited);
   const Metadata = List.Item.Detail.Metadata;
   return (
@@ -65,8 +77,23 @@ function ReleaseDetail(props: { release: Release }) {
           {release.daysSincePrevious !== undefined && (
             <Metadata.Label title="After Previous Release" text={`${release.daysSincePrevious} days`} />
           )}
-          {release.expirationDate && (
-            <Metadata.Label title="Expiration Date" text={formatDate(release.expirationDate)} />
+          {release.expirationDate && <Metadata.Label title="Installable Until" text={installableText(release)} />}
+          {ownStep && (
+            <Metadata.Label
+              title={`Offered With ${ownStep.days}-Day Deferral`}
+              text={`${formatDate(ownStep.date)} · ${stepText(ownStep)}`}
+            />
+          )}
+          {upcoming.length > 0 && (
+            <Metadata.TagList title="Deferrals Ending">
+              {upcoming.map((step) => (
+                <Metadata.TagList.Item
+                  key={step.days}
+                  text={`${step.days}d: ${formatDate(step.date).replace(/ \d{4}$/, "")}`}
+                  color={step.days === props.deferral ? Color.Blue : undefined}
+                />
+              ))}
+            </Metadata.TagList>
           )}
           {release.deviceScope === "device-specific" && (
             <Metadata.Label title="Scope" text={`Only for ${release.supportedDevices.length || "some"} devices`} />
@@ -100,13 +127,14 @@ function ReleaseDetail(props: { release: Release }) {
 function ReleaseItem(props: {
   release: Release;
   cveIndex: Map<string, CveEntry>;
-  installers: Installer[];
+  dataset: Dataset;
+  deferral?: number;
   onReload: () => void;
 }) {
   const { release } = props;
   const days = daysSince(release.releaseDate);
   const installers =
-    release.platform === "macos" ? installersFor(props.installers, release.version, release.build) : [];
+    release.platform === "macos" ? installersFor(props.dataset.installers, release.version, release.build) : [];
   return (
     <List.Item
       title={release.name}
@@ -119,7 +147,7 @@ function ReleaseItem(props: {
         ...(release.isLatest ? [{ icon: Icon.Star, tooltip: "Latest release of this version" }] : []),
         ...(days !== undefined ? [{ text: `${days}d`, tooltip: `Released ${formatDate(release.releaseDate)}` }] : []),
       ]}
-      detail={<ReleaseDetail release={release} />}
+      detail={<ReleaseDetail release={release} deferral={props.deferral} />}
       actions={
         <ActionPanel>
           <ActionPanel.Section>
@@ -158,6 +186,7 @@ function ReleaseItem(props: {
               shortcut={{ modifiers: ["cmd", "shift"], key: "m" }}
             />
           </ActionPanel.Section>
+          <UpdateActions release={release} dataset={props.dataset} />
           <InstallerActions installers={installers} />
           <FeedActions onReload={props.onReload} />
         </ActionPanel>
@@ -170,6 +199,7 @@ export default function Command() {
   const sofa = useSofa();
   const [platform, setPlatform] = useState<PlatformFilter>("all");
   const { dataset } = sofa;
+  const deferral = useMemo(preferredDeferral, []);
 
   const families = useMemo(
     () => (dataset?.families ?? []).filter((family) => platform === "all" || family.platform === platform),
@@ -192,7 +222,8 @@ export default function Command() {
               key={release.key}
               release={release}
               cveIndex={cveIndex}
-              installers={dataset?.installers ?? []}
+              dataset={dataset as Dataset}
+              deferral={deferral}
               onReload={sofa.reload}
             />
           ))}

@@ -12,7 +12,7 @@ export async function loadDataset(): Promise<{ dataset: Dataset; warning?: strin
   }
   const failed = result.errors.map((error) => platformName(error.platform));
   return {
-    dataset: buildDataset(result.feeds),
+    dataset: buildDataset(result.feeds, result.summary),
     // An older copy from the cache is used for these; a platform without any copy is missing entirely.
     warning: failed.length > 0 ? `Could not refresh: ${failed.join(", ")}. Their data may be outdated.` : undefined,
   };

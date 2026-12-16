@@ -5,6 +5,7 @@
 import { compareVersions } from "./format";
 import { PLATFORMS } from "./platforms";
 import {
+  Beta,
   CveEntry,
   CveRef,
   Dataset,
@@ -12,10 +13,12 @@ import {
   Installer,
   Model,
   PlatformId,
+  ProductKey,
   RawFamily,
   RawFeed,
   RawFeeds,
   RawRelease,
+  RawSummary,
   Release,
   XProtectInfo,
 } from "./types";
@@ -369,10 +372,91 @@ function buildXProtect(feed: RawFeed | undefined): XProtectInfo | undefined {
 }
 
 // ---------------------------------------------------------------------------------------------------------
+// Product keys and betas
+// ---------------------------------------------------------------------------------------------------------
+
+/** "MSU_UPDATE_26C62_patch_27.3_minor" → its parts; undefined for a key in another format. */
+export function parseProductKey(key: string, fromMajor: string): ProductKey | undefined {
+  const match = /^MSU_UPDATE_([0-9A-Za-z]+)_(patch|full)_([\d.]+)_(minor|major|rsr)$/.exec(key);
+  if (!match) return undefined;
+  return {
+    key,
+    build: match[1],
+    variant: match[2] as ProductKey["variant"],
+    version: match[3],
+    kind: match[4] as ProductKey["kind"],
+    fromMajor,
+  };
+}
+
+function buildProductKeys(feed: RawFeed | undefined): ProductKey[] {
+  const keys: ProductKey[] = [];
+  for (const [fromMajor, groups] of Object.entries(feed?.ProductKeys ?? {})) {
+    for (const key of [
+      ...(groups.Update ?? []),
+      ...(groups.Upgrade ?? []),
+      ...(groups.BackgroundSecurityImprovement ?? []),
+    ]) {
+      const parsed = parseProductKey(key, fromMajor);
+      if (parsed) keys.push(parsed);
+    }
+  }
+  return keys;
+}
+
+const KEY_KINDS: ProductKey["kind"][] = ["minor", "major", "rsr"];
+
+/** The keys that install one version, optionally one build of it: updates before upgrades, patch before full. */
+export function productKeysFor(keys: ProductKey[], version: string, build?: string): ProductKey[] {
+  return keys
+    .filter((key) => compareVersions(key.version, version) === 0 && (!build || key.build === build))
+    .sort(
+      (a, b) =>
+        KEY_KINDS.indexOf(a.kind) - KEY_KINDS.indexOf(b.kind) ||
+        Number(a.variant === "full") - Number(b.variant === "full"),
+    );
+}
+
+/**
+ * The build most Macs need. Releases can have extra builds for new hardware, and the feed names one of
+ * those as the release's build.
+ */
+export function universalBuild(release: Pick<Release, "build" | "builds">): string | undefined {
+  const widest = [...release.builds].sort((a, b) => b.devices.length - a.devices.length)[0];
+  return widest?.build ?? release.build;
+}
+
+const BETA_PREFIX: Record<PlatformId, string> = {
+  macos: "macOS",
+  ios: "iOS & iPadOS",
+  safari: "Safari",
+  tvos: "tvOS",
+  watchos: "watchOS",
+  visionos: "visionOS",
+};
+
+function buildBetas(summary: RawSummary | undefined): Beta[] {
+  const betas: Beta[] = [];
+  const entries = Object.entries(summary?.Betas ?? {});
+  for (const platform of PLATFORMS) {
+    const raw = entries.find(([name]) => name.toLowerCase() === platform.id)?.[1];
+    if (!raw?.Version) continue;
+    betas.push({
+      platform: platform.id,
+      name: `${BETA_PREFIX[platform.id]} ${raw.Version}`,
+      version: raw.Version,
+      build: raw.Build || undefined,
+      released: raw.Released || undefined,
+    });
+  }
+  return betas;
+}
+
+// ---------------------------------------------------------------------------------------------------------
 // Dataset
 // ---------------------------------------------------------------------------------------------------------
 
-export function buildDataset(feeds: RawFeeds): Dataset {
+export function buildDataset(feeds: RawFeeds, summary?: RawSummary): Dataset {
   const families: Family[] = [];
   const models: Model[] = [];
   const lastCheck: Dataset["lastCheck"] = {};
@@ -411,6 +495,8 @@ export function buildDataset(feeds: RawFeeds): Dataset {
     models,
     installers: buildInstallers(feeds.macos),
     xprotect: buildXProtect(feeds.macos),
+    productKeys: buildProductKeys(feeds.macos),
+    betas: buildBetas(summary),
     lastCheck,
   };
 }

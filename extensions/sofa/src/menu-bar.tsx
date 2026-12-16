@@ -14,7 +14,7 @@ import {
 } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
 import { describeErrors } from "./hooks";
-import { FeedError, loadFeeds } from "./sofa/feeds";
+import { FeedError, LoadResult, loadFeeds } from "./sofa/feeds";
 import { daysSince, formatDate } from "./sofa/format";
 import { buildDataset, shortName } from "./sofa/normalize";
 import { Dataset, Family, PlatformId } from "./sofa/types";
@@ -58,9 +58,12 @@ interface MenuData {
 }
 
 async function load(force: boolean): Promise<MenuData> {
-  const result = await loadFeeds({ force });
+  return buildMenuData(await loadFeeds({ force }));
+}
+
+async function buildMenuData(result: LoadResult): Promise<MenuData> {
   if (Object.keys(result.feeds).length === 0) return { fresh: [], errors: result.errors };
-  const dataset = buildDataset(result.feeds);
+  const dataset = buildDataset(result.feeds, result.summary);
 
   const seen = await readSeen();
   if (!seen) {
@@ -77,13 +80,18 @@ function ageText(family: Family): string {
   return days === undefined ? "" : days === 0 ? "today" : `${days}d ago`;
 }
 
-function FamilyItem(props: { family: Family; isFresh: boolean; onSeen: (family: Family) => Promise<void> }) {
+function FamilyItem(props: {
+  family: Family;
+  isFresh: boolean;
+  titlePrefix?: string;
+  onSeen: (family: Family) => Promise<void>;
+}) {
   const { family } = props;
   const release = family.latest;
   const exploited = release.exploitedCount;
   return (
     <MenuBarExtra.Item
-      title={shortName(release)}
+      title={`${props.titlePrefix ?? ""}${shortName(release)}`}
       subtitle={ageText(family)}
       icon={
         props.isFresh
@@ -127,7 +135,7 @@ async function openCommand(name: string) {
 
 export default function Command() {
   const preferences = getPreferenceValues<Preferences.MenuBar>();
-  const { data, isLoading, revalidate, mutate } = usePromise(load, [false]);
+  const { data, isLoading, mutate } = usePromise(load, [false]);
   const dataset = data?.dataset;
   const fresh = data?.fresh ?? [];
   const freshKeys = new Set(fresh.map((family) => family.key));
@@ -146,9 +154,9 @@ export default function Command() {
   };
 
   const reload = async () => {
-    // Fills the cache; the revalidation then reads the new feeds from it.
-    await loadFeeds({ force: true });
-    await revalidate();
+    const result = await loadFeeds({ force: true });
+    if (result.errors.length > 0) await showHUD(`Reload failed: ${describeErrors(result.errors)}`);
+    await mutate(buildMenuData(result), { shouldRevalidateAfter: false });
   };
 
   const familiesOf = (platform: PlatformId) =>
@@ -156,6 +164,7 @@ export default function Command() {
   const others = OTHER_PLATFORMS.map((platform) => familiesOf(platform)[0]).filter(
     (family): family is Family => family !== undefined,
   );
+  const betas = dataset?.betas ?? [];
   const lastCheck = dataset?.lastCheck.macos ?? Object.values(dataset?.lastCheck ?? {})[0];
 
   return (
@@ -178,7 +187,13 @@ export default function Command() {
       {fresh.length > 0 && (
         <MenuBarExtra.Section title="New Since You Last Looked">
           {fresh.map((family) => (
-            <FamilyItem key={family.key} family={family} isFresh onSeen={(entry) => onSeen([entry])} />
+            <FamilyItem
+              key={family.key}
+              family={family}
+              isFresh
+              titlePrefix="New: "
+              onSeen={(entry) => onSeen([entry])}
+            />
           ))}
           <MenuBarExtra.Item title="Mark All as Seen" icon={Icon.Checkmark} onAction={() => onSeen(fresh)} />
         </MenuBarExtra.Section>
@@ -214,6 +229,28 @@ export default function Command() {
         </MenuBarExtra.Section>
       )}
 
+      {preferences.showBetas && betas.length > 0 && (
+        <MenuBarExtra.Section title="Betas">
+          {betas.map((beta) => {
+            const days = daysSince(beta.released);
+            const text = `${beta.version}${beta.build ? ` (${beta.build})` : ""}`;
+            return (
+              <MenuBarExtra.Item
+                key={beta.platform}
+                title={beta.name}
+                subtitle={days === undefined ? "" : days === 0 ? "today" : `${days}d ago`}
+                icon={Icon.Hammer}
+                tooltip={`Build ${beta.build ?? "unknown"} · click to copy version and build`}
+                onAction={async () => {
+                  await Clipboard.copy(text);
+                  await showHUD(`Copied ${text}`);
+                }}
+              />
+            );
+          })}
+        </MenuBarExtra.Section>
+      )}
+
       {dataset?.xprotect?.config && (
         <MenuBarExtra.Section title="XProtect">
           <MenuBarExtra.Item
@@ -236,6 +273,7 @@ export default function Command() {
           icon={Icon.MagnifyingGlass}
           onAction={() => openCommand("search-cves")}
         />
+        <MenuBarExtra.Item title="Plan macOS Update" icon={Icon.Calendar} onAction={() => openCommand("plan-update")} />
         <MenuBarExtra.Item
           title="Model Compatibility"
           icon={Icon.Devices}

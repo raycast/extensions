@@ -1,26 +1,24 @@
 {
  "SchemaVersion": "2026.11.15.1",
  "Version": "2.0",
- "UpdateHash": "b0de3e24c971b48e54a107300f89f12209d99cd06d1e7e850c992dadfc236814",
- "LastCheck": "2026-12-14T01:00:39.475540870+00:00",
+ "UpdateHash": "87023a1ee966317da26e1f22bcbd14f97d7bec2acf9eff6b3de53a5408163f6d",
+ "LastCheck": "2026-12-16T06:39:11.355055524+00:00",
  "OSVersions": [
   {
    "OSVersion": "Golden Gate 27",
    "Latest": {
-    "UpdateName": "macOS Golden Gate 27.2.1",
+    "UpdateName": "macOS Golden Gate 27.3",
     "ProductName": "macOS",
-    "ProductVersion": "27.2.1",
-    "Build": "26B8132",
+    "ProductVersion": "27.3",
+    "Build": "26C62",
     "AllBuilds": [
-     "26B8132",
-     "26B7131",
-     "26B131"
+     "26C62"
     ],
-    "ReleaseDate": "2026-11-09T00:00:00Z",
-    "ExpirationDate": "2027-03-14",
+    "ReleaseDate": "2026-12-14T00:00:00Z",
+    "ExpirationDate": "2027-03-16",
     "ReleaseType": "OS",
-    "SecurityInfo": "https://support.apple.com/en-us/149718",
-    "SecurityInfoContext": "macOS Golden Gate has been updated to version 27.2.1, released on November 09, 2026. This update addresses 8 security issues (including one exploited in other products, per CISA KEV) and is the most recent approved version. This update comes 14 days after the previous release.",
+    "SecurityInfo": "https://support.apple.com/en-us/150143",
+    "SecurityInfoContext": "macOS Golden Gate has been updated to version 27.3, released on December 14, 2026. This update addresses 268 security issues (including one exploited in other products, per CISA KEV) and is the most recent approved version. This update comes 35 days after the previous release.",
     "SupportedDevices": [
      "J180dAP",
      "J274AP",
@@ -90,28 +88,33 @@
      "VMA2MACOSAP"
     ],
     "CVEs": {
-     "CVE-2026-111497": {
-      "NISTURL": "https://nvd.nist.gov/vuln/detail/CVE-2026-111497",
+     "CVE-2026-125350": {
+      "NISTURL": "https://nvd.nist.gov/vuln/detail/CVE-2026-125350",
       "ActivelyExploited": true,
       "InKEV": true
      },
-     "CVE-2026-113960": {},
-     "CVE-2026-113961": {},
-     "CVE-2026-113964": {},
-     "CVE-2026-113965": {},
-     "CVE-2026-113968": {},
-     "CVE-2026-113969": {},
-     "CVE-2026-113970": {}
+     "CVE-2026-112411": {},
+     "CVE-2026-112578": {},
+     "CVE-2026-112579": {},
+     "CVE-2026-112580": {},
+     "CVE-2026-112581": {},
+     "CVE-2026-112583": {},
+     "CVE-2026-112584": {},
+     "CVE-2026-112586": {},
+     "CVE-2026-112587": {},
+     "CVE-2026-112588": {},
+     "CVE-2026-112589": {},
+     "CVE-2026-112590": {}
     },
     "ActivelyExploitedCVEs": [
-     "CVE-2026-111497"
+     "CVE-2026-125350"
     ],
-    "UniqueCVEsCount": 8,
-    "DaysSincePreviousRelease": 14,
+    "UniqueCVEsCount": 268,
+    "DaysSincePreviousRelease": 35,
     "DeviceScope": "universal",
     "UpdateSummary": {
      "Priority": "high",
-     "Summary": "Fixes 1 vulnerability exploited in other products (CISA KEV: Google Brotli)",
+     "Summary": "Fixes 1 vulnerability exploited in other products (CISA KEV: Google Chromium)",
      "Recommendation": "Update soon - Apple reports no attacks on macOS",
      "Stats": {
       "Exploited": 1,
@@ -121,12 +124,12 @@
       "Medium": 0,
       "Low": 0,
       "Remote": 0,
-      "Total": 8
+      "Total": 268
      }
     },
     "Builds": [
      {
-      "Build": "26B131",
+      "Build": "26C62",
       "SupportedDevices": [
        "J180dAP",
        "J274AP",
@@ -183,36 +186,157 @@
        "J773sAP",
        "J775cAP",
        "J775dAP",
+       "J804AP",
        "J813AP",
        "J815AP",
+       "J833ctAP",
        "J873gAP",
        "J873sAP",
-       "VMA2MACOSAP"
-      ]
-     },
-     {
-      "Build": "26B7131",
-      "SupportedDevices": [
-       "J804AP",
-       "J833ctAP"
-      ]
-     },
-     {
-      "Build": "26B8132",
-      "SupportedDevices": [
        "K114cAP",
        "K114sAP",
        "K116cAP",
-       "K116sAP"
+       "K116sAP",
+       "VMA2MACOSAP"
       ]
      }
     ],
     "Advisory": {
      "Severity": "Medium",
-     "URL": "https://support.apple.com/en-us/149718"
+     "URL": "https://support.apple.com/en-us/150143"
     }
    },
    "SecurityReleases": [
+    {
+     "UpdateName": "macOS Golden Gate 27.3",
+     "ProductName": "macOS",
+     "ProductVersion": "27.3",
+     "Build": "26C62",
+     "AllBuilds": [
+      "26C62"
+     ],
+     "ReleaseDate": "2026-12-14T00:00:00Z",
+     "ExpirationDate": "2027-03-16",
+     "ReleaseType": "OS",
+     "SecurityInfo": "https://support.apple.com/en-us/150143",
+     "SecurityInfoContext": "macOS has been updated to version 27.3, released on December 14, 2026. This update addresses 268 security issues (including one exploited in other products, per CISA KEV) and is the most recent approved version.",
+     "CVEs": {
+      "CVE-2026-125350": {
+       "NISTURL": "https://nvd.nist.gov/vuln/detail/CVE-2026-125350",
+       "ActivelyExploited": true,
+       "InKEV": true
+      },
+      "CVE-2026-112411": {},
+      "CVE-2026-112578": {},
+      "CVE-2026-112579": {},
+      "CVE-2026-112580": {},
+      "CVE-2026-112581": {},
+      "CVE-2026-112583": {},
+      "CVE-2026-112584": {},
+      "CVE-2026-112586": {},
+      "CVE-2026-112587": {},
+      "CVE-2026-112588": {},
+      "CVE-2026-112589": {},
+      "CVE-2026-112590": {}
+     },
+     "ActivelyExploitedCVEs": [
+      "CVE-2026-125350"
+     ],
+     "UniqueCVEsCount": 268,
+     "DaysSincePreviousRelease": 35,
+     "DeviceScope": "universal",
+     "UpdateSummary": {
+      "Priority": "high",
+      "Summary": "Fixes 1 vulnerability exploited in other products (CISA KEV: Google Chromium)",
+      "Recommendation": "Update soon - Apple reports no attacks on macOS",
+      "Stats": {
+       "Exploited": 1,
+       "ExploitedElsewhere": 1,
+       "Critical": 0,
+       "High": 0,
+       "Medium": 0,
+       "Low": 0,
+       "Remote": 0,
+       "Total": 268
+      }
+     },
+     "Builds": [
+      {
+       "Build": "26C62",
+       "SupportedDevices": [
+        "J180dAP",
+        "J274AP",
+        "J293AP",
+        "J313AP",
+        "J314cAP",
+        "J314sAP",
+        "J316cAP",
+        "J316sAP",
+        "J375cAP",
+        "J375dAP",
+        "J413AP",
+        "J414cAP",
+        "J414sAP",
+        "J415AP",
+        "J416cAP",
+        "J416sAP",
+        "J433AP",
+        "J434AP",
+        "J456AP",
+        "J457AP",
+        "J473AP",
+        "J474sAP",
+        "J475cAP",
+        "J475dAP",
+        "J493AP",
+        "J504AP",
+        "J514cAP",
+        "J514mAP",
+        "J514sAP",
+        "J516cAP",
+        "J516mAP",
+        "J516sAP",
+        "J575cAP",
+        "J575dAP",
+        "J604AP",
+        "J613AP",
+        "J614cAP",
+        "J614sAP",
+        "J615AP",
+        "J616cAP",
+        "J616sAP",
+        "J623AP",
+        "J624AP",
+        "J700AP",
+        "J704AP",
+        "J713AP",
+        "J714cAP",
+        "J714sAP",
+        "J715AP",
+        "J716cAP",
+        "J716sAP",
+        "J773gAP",
+        "J773sAP",
+        "J775cAP",
+        "J775dAP",
+        "J804AP",
+        "J813AP",
+        "J815AP",
+        "J833ctAP",
+        "J873gAP",
+        "J873sAP",
+        "K114cAP",
+        "K114sAP",
+        "K116cAP",
+        "K116sAP",
+        "VMA2MACOSAP"
+       ]
+      }
+     ],
+     "Advisory": {
+      "Severity": "Medium",
+      "URL": "https://support.apple.com/en-us/150143"
+     }
+    },
     {
      "UpdateName": "macOS Golden Gate 27.2.1",
      "ProductName": "macOS",
@@ -224,10 +348,10 @@
       "26B131"
      ],
      "ReleaseDate": "2026-11-09T00:00:00Z",
-     "ExpirationDate": "2027-03-14",
+     "ExpirationDate": "2027-03-16",
      "ReleaseType": "OS",
      "SecurityInfo": "https://support.apple.com/en-us/149718",
-     "SecurityInfoContext": "macOS has been updated to version 27.2.1, released on November 09, 2026. This update addresses 8 security issues (including one exploited in other products, per CISA KEV) and is the most recent approved version.",
+     "SecurityInfoContext": "macOS 27.2.1 was released on November 09, 2026. This release addressed 8 security issues (including one exploited in other products, per CISA KEV). Newer updates are now available, so please check to see if they apply to your devices.",
      "CVEs": {
       "CVE-2026-111497": {
        "NISTURL": "https://nvd.nist.gov/vuln/detail/CVE-2026-111497",
@@ -248,6 +372,12 @@
      "UniqueCVEsCount": 8,
      "DaysSincePreviousRelease": 14,
      "DeviceScope": "universal",
+     "SupersededBy": {
+      "ProductVersion": "27.3",
+      "Build": "26C62",
+      "ReleaseDate": "2026-12-14T00:00:00Z",
+      "DaysLater": 35
+     },
      "UpdateSummary": {
       "Priority": "high",
       "Summary": "Fixes 1 vulnerability exploited in other products (CISA KEV: Google Brotli)",
@@ -365,7 +495,7 @@
      "ExpirationDate": "2027-02-07",
      "ReleaseType": "OS",
      "SecurityInfo": "https://support.apple.com/en-us/149521",
-     "SecurityInfoContext": "macOS 27.2 was released on October 26, 2026. This release addressed 274 security issues. Newer updates are now available, so please check to see if they apply to your devices.",
+     "SecurityInfoContext": "macOS 27.2 was released on October 26, 2026. This release addressed 323 security issues. Newer updates are now available, so please check to see if they apply to your devices.",
      "CVEs": {
       "CVE-2022-26704": {},
       "CVE-2026-112410": {},
@@ -373,15 +503,15 @@
       "CVE-2026-112414": {},
       "CVE-2026-112415": {},
       "CVE-2026-112416": {},
+      "CVE-2026-112419": {},
+      "CVE-2026-112420": {},
       "CVE-2026-112421": {},
+      "CVE-2026-112422": {},
       "CVE-2026-112423": {},
-      "CVE-2026-112424": {},
-      "CVE-2026-112425": {},
-      "CVE-2026-112427": {},
-      "CVE-2026-112428": {}
+      "CVE-2026-112424": {}
      },
      "ActivelyExploitedCVEs": [],
-     "UniqueCVEsCount": 274,
+     "UniqueCVEsCount": 323,
      "DaysSincePreviousRelease": 28,
      "DeviceScope": "universal",
      "SupersededBy": {
@@ -392,7 +522,7 @@
      },
      "UpdateSummary": {
       "Priority": "high",
-      "Summary": "Addresses 274 security issues",
+      "Summary": "Addresses 323 security issues",
       "Recommendation": "Update to stay secure - security fixes available",
       "Stats": {
        "Exploited": 0,
@@ -401,7 +531,7 @@
        "Medium": 0,
        "Low": 0,
        "Remote": 0,
-       "Total": 274
+       "Total": 323
       }
      },
      "Builds": [
@@ -491,258 +621,24 @@
       "Severity": "Medium",
       "URL": "https://support.apple.com/en-us/149521"
      }
-    },
-    {
-     "UpdateName": "macOS Golden Gate 27.0.1",
-     "ProductName": "macOS",
-     "ProductVersion": "27.0.1",
-     "Build": "26A5434",
-     "AllBuilds": [
-      "26A5434",
-      "26A434"
-     ],
-     "ReleaseDate": "2026-09-28T00:00:00Z",
-     "ExpirationDate": "2027-01-24",
-     "ReleaseType": "OS",
-     "SecurityInfo": "https://support.apple.com/en-us/100100",
-     "SecurityInfoContext": "macOS 27.0.1 was released on September 28, 2026. This update has no published CVE entries. Newer updates are now available, so please check to see if they apply to your devices.",
-     "SupportedDevices": [
-      "J180dAP",
-      "J274AP",
-      "J293AP",
-      "J313AP",
-      "J314cAP",
-      "J314sAP",
-      "J316cAP",
-      "J316sAP",
-      "J375cAP",
-      "J375dAP",
-      "J413AP",
-      "J414cAP",
-      "J414sAP",
-      "J415AP",
-      "J416cAP",
-      "J416sAP",
-      "J433AP",
-      "J434AP",
-      "J456AP",
-      "J457AP",
-      "J473AP",
-      "J474sAP",
-      "J475cAP",
-      "J475dAP",
-      "J493AP",
-      "J504AP",
-      "J514cAP",
-      "J514mAP",
-      "J514sAP",
-      "J516cAP",
-      "J516mAP",
-      "J516sAP",
-      "J575cAP",
-      "J575dAP",
-      "J604AP",
-      "J613AP",
-      "J614cAP",
-      "J614sAP",
-      "J615AP",
-      "J616cAP",
-      "J616sAP",
-      "J623AP",
-      "J624AP",
-      "J700AP",
-      "J704AP",
-      "J713AP",
-      "J714cAP",
-      "J714sAP",
-      "J715AP",
-      "J716cAP",
-      "J716sAP",
-      "J773gAP",
-      "J773sAP",
-      "J775cAP",
-      "J775dAP",
-      "J813AP",
-      "J815AP",
-      "J873gAP",
-      "J873sAP",
-      "VMA2MACOSAP"
-     ],
-     "CVEs": {},
-     "ActivelyExploitedCVEs": [],
-     "UniqueCVEsCount": 0,
-     "DaysSincePreviousRelease": 14,
-     "DeviceScope": "universal",
-     "SupersededBy": {
-      "ProductVersion": "27.2",
-      "Build": "26B8125",
-      "ReleaseDate": "2026-10-26T00:00:00Z",
-      "DaysLater": 28
-     },
-     "UpdateSummary": {
-      "Priority": "low",
-      "Summary": "Maintenance update with no published CVE entries",
-      "Recommendation": "Update recommended - may include unpublished security improvements",
-      "Stats": {
-       "Exploited": 0,
-       "Critical": 0,
-       "High": 0,
-       "Medium": 0,
-       "Low": 0,
-       "Remote": 0,
-       "Total": 0
-      }
-     },
-     "Builds": [
-      {
-       "Build": "26A434",
-       "SupportedDevices": [
-        "J180dAP",
-        "J274AP",
-        "J293AP",
-        "J313AP",
-        "J314cAP",
-        "J314sAP",
-        "J316cAP",
-        "J316sAP",
-        "J375cAP",
-        "J375dAP",
-        "J413AP",
-        "J414cAP",
-        "J414sAP",
-        "J415AP",
-        "J416cAP",
-        "J416sAP",
-        "J433AP",
-        "J434AP",
-        "J456AP",
-        "J457AP",
-        "J473AP",
-        "J474sAP",
-        "J475cAP",
-        "J475dAP",
-        "J493AP",
-        "J504AP",
-        "J514cAP",
-        "J514mAP",
-        "J514sAP",
-        "J516cAP",
-        "J516mAP",
-        "J516sAP",
-        "J575cAP",
-        "J575dAP",
-        "J604AP",
-        "J613AP",
-        "J614cAP",
-        "J614sAP",
-        "J615AP",
-        "J616cAP",
-        "J616sAP",
-        "J623AP",
-        "J624AP",
-        "J700AP",
-        "J704AP",
-        "J713AP",
-        "J714cAP",
-        "J714sAP",
-        "J715AP",
-        "J716cAP",
-        "J716sAP",
-        "J773gAP",
-        "J773sAP",
-        "J775cAP",
-        "J775dAP",
-        "J813AP",
-        "J815AP",
-        "J873gAP",
-        "J873sAP",
-        "VMA2MACOSAP"
-       ]
-      },
-      {
-       "Build": "26A5434",
-       "SupportedDevices": [
-        "J180dAP",
-        "J274AP",
-        "J293AP",
-        "J313AP",
-        "J314cAP",
-        "J314sAP",
-        "J316cAP",
-        "J316sAP",
-        "J375cAP",
-        "J375dAP",
-        "J413AP",
-        "J414cAP",
-        "J414sAP",
-        "J415AP",
-        "J416cAP",
-        "J416sAP",
-        "J433AP",
-        "J434AP",
-        "J456AP",
-        "J457AP",
-        "J473AP",
-        "J474sAP",
-        "J475cAP",
-        "J475dAP",
-        "J493AP",
-        "J504AP",
-        "J514cAP",
-        "J514mAP",
-        "J514sAP",
-        "J516cAP",
-        "J516mAP",
-        "J516sAP",
-        "J575cAP",
-        "J575dAP",
-        "J604AP",
-        "J613AP",
-        "J614cAP",
-        "J614sAP",
-        "J615AP",
-        "J616cAP",
-        "J616sAP",
-        "J623AP",
-        "J624AP",
-        "J700AP",
-        "J704AP",
-        "J713AP",
-        "J714cAP",
-        "J714sAP",
-        "J715AP",
-        "J716cAP",
-        "J716sAP",
-        "J773gAP",
-        "J773sAP",
-        "J775cAP",
-        "J775dAP",
-        "J813AP",
-        "J815AP",
-        "J873gAP",
-        "J873sAP",
-        "VMA2MACOSAP"
-       ]
-      }
-     ]
     }
    ]
   },
   {
    "OSVersion": "Tahoe 26",
    "Latest": {
-    "UpdateName": "macOS Tahoe 26.7.3",
+    "UpdateName": "macOS Tahoe 26.7.4",
     "ProductName": "macOS",
-    "ProductVersion": "26.7.3",
-    "Build": "25G342",
+    "ProductVersion": "26.7.4",
+    "Build": "25G429",
     "AllBuilds": [
-     "25G342"
+     "25G429"
     ],
-    "ReleaseDate": "2026-11-09T00:00:00Z",
-    "ExpirationDate": "2027-03-14",
+    "ReleaseDate": "2026-12-14T00:00:00Z",
+    "ExpirationDate": "2027-03-16",
     "ReleaseType": "OS",
-    "SecurityInfo": "https://support.apple.com/en-us/149719",
-    "SecurityInfoContext": "macOS Tahoe has been updated to version 26.7.3, released on November 09, 2026. This update addresses 8 security issues (including one exploited in other products, per CISA KEV) and is the most recent approved version. This update comes 14 days after the previous release.",
+    "SecurityInfo": "https://support.apple.com/en-us/150144",
+    "SecurityInfoContext": "macOS Tahoe has been updated to version 26.7.4, released on December 14, 2026. This update addresses 205 security issues and is the most recent approved version. This update comes 35 days after the previous release.",
     "SupportedDevices": [
      "J152FAP",
      "J160AP",
@@ -809,43 +705,40 @@
      "VMM-x86_64"
     ],
     "CVEs": {
-     "CVE-2026-111497": {
-      "NISTURL": "https://nvd.nist.gov/vuln/detail/CVE-2026-111497",
-      "ActivelyExploited": true,
-      "InKEV": true
-     },
-     "CVE-2026-113960": {},
-     "CVE-2026-113961": {},
-     "CVE-2026-113964": {},
-     "CVE-2026-113965": {},
-     "CVE-2026-113968": {},
-     "CVE-2026-113969": {},
-     "CVE-2026-113970": {}
+     "CVE-2026-112419": {},
+     "CVE-2026-112420": {},
+     "CVE-2026-112431": {},
+     "CVE-2026-112435": {},
+     "CVE-2026-112436": {},
+     "CVE-2026-112439": {},
+     "CVE-2026-112445": {},
+     "CVE-2026-112450": {},
+     "CVE-2026-112452": {},
+     "CVE-2026-112458": {},
+     "CVE-2026-112460": {},
+     "CVE-2026-112461": {}
     },
-    "ActivelyExploitedCVEs": [
-     "CVE-2026-111497"
-    ],
-    "UniqueCVEsCount": 8,
-    "DaysSincePreviousRelease": 14,
+    "ActivelyExploitedCVEs": [],
+    "UniqueCVEsCount": 205,
+    "DaysSincePreviousRelease": 35,
     "DeviceScope": "universal",
     "UpdateSummary": {
      "Priority": "high",
-     "Summary": "Fixes 1 vulnerability exploited in other products (CISA KEV: Google Brotli)",
-     "Recommendation": "Update soon - Apple reports no attacks on macOS",
+     "Summary": "Addresses 205 security issues",
+     "Recommendation": "Update to stay secure - security fixes available",
      "Stats": {
-      "Exploited": 1,
-      "ExploitedElsewhere": 1,
+      "Exploited": 0,
       "Critical": 0,
       "High": 0,
       "Medium": 0,
       "Low": 0,
       "Remote": 0,
-      "Total": 8
+      "Total": 205
      }
     },
     "Builds": [
      {
-      "Build": "25G342",
+      "Build": "25G429",
       "SupportedDevices": [
        "J152FAP",
        "J160AP",
@@ -915,10 +808,130 @@
     ],
     "Advisory": {
      "Severity": "Medium",
-     "URL": "https://support.apple.com/en-us/149719"
+     "URL": "https://support.apple.com/en-us/150144"
     }
    },
    "SecurityReleases": [
+    {
+     "UpdateName": "macOS Tahoe 26.7.4",
+     "ProductName": "macOS",
+     "ProductVersion": "26.7.4",
+     "Build": "25G429",
+     "AllBuilds": [
+      "25G429"
+     ],
+     "ReleaseDate": "2026-12-14T00:00:00Z",
+     "ExpirationDate": "2027-03-16",
+     "ReleaseType": "OS",
+     "SecurityInfo": "https://support.apple.com/en-us/150144",
+     "SecurityInfoContext": "macOS has been updated to version 26.7.4, released on December 14, 2026. This update addresses 205 security issues and is the most recent approved version.",
+     "CVEs": {
+      "CVE-2026-112419": {},
+      "CVE-2026-112420": {},
+      "CVE-2026-112431": {},
+      "CVE-2026-112435": {},
+      "CVE-2026-112436": {},
+      "CVE-2026-112439": {},
+      "CVE-2026-112445": {},
+      "CVE-2026-112450": {},
+      "CVE-2026-112452": {},
+      "CVE-2026-112458": {},
+      "CVE-2026-112460": {},
+      "CVE-2026-112461": {}
+     },
+     "ActivelyExploitedCVEs": [],
+     "UniqueCVEsCount": 205,
+     "DaysSincePreviousRelease": 35,
+     "DeviceScope": "universal",
+     "UpdateSummary": {
+      "Priority": "high",
+      "Summary": "Addresses 205 security issues",
+      "Recommendation": "Update to stay secure - security fixes available",
+      "Stats": {
+       "Exploited": 0,
+       "Critical": 0,
+       "High": 0,
+       "Medium": 0,
+       "Low": 0,
+       "Remote": 0,
+       "Total": 205
+      }
+     },
+     "Builds": [
+      {
+       "Build": "25G429",
+       "SupportedDevices": [
+        "J152FAP",
+        "J160AP",
+        "J180dAP",
+        "J185AP",
+        "J185FAP",
+        "J214KAP",
+        "J215AP",
+        "J274AP",
+        "J293AP",
+        "J313AP",
+        "J314cAP",
+        "J314sAP",
+        "J316cAP",
+        "J316sAP",
+        "J375cAP",
+        "J375dAP",
+        "J413AP",
+        "J414cAP",
+        "J414sAP",
+        "J415AP",
+        "J416cAP",
+        "J416sAP",
+        "J433AP",
+        "J434AP",
+        "J456AP",
+        "J457AP",
+        "J473AP",
+        "J474sAP",
+        "J475cAP",
+        "J475dAP",
+        "J493AP",
+        "J504AP",
+        "J514cAP",
+        "J514mAP",
+        "J514sAP",
+        "J516cAP",
+        "J516mAP",
+        "J516sAP",
+        "J575cAP",
+        "J575dAP",
+        "J604AP",
+        "J613AP",
+        "J614cAP",
+        "J614sAP",
+        "J615AP",
+        "J616cAP",
+        "J616sAP",
+        "J623AP",
+        "J624AP",
+        "J700AP",
+        "J704AP",
+        "J713AP",
+        "J714cAP",
+        "J714sAP",
+        "J715AP",
+        "J716cAP",
+        "J716sAP",
+        "J773gAP",
+        "J773sAP",
+        "J813AP",
+        "J815AP",
+        "VMA2MACOSAP",
+        "VMM-x86_64"
+       ]
+      }
+     ],
+     "Advisory": {
+      "Severity": "Medium",
+      "URL": "https://support.apple.com/en-us/150144"
+     }
+    },
     {
      "UpdateName": "macOS Tahoe 26.7.3",
      "ProductName": "macOS",
@@ -928,10 +941,10 @@
       "25G342"
      ],
      "ReleaseDate": "2026-11-09T00:00:00Z",
-     "ExpirationDate": "2027-03-14",
+     "ExpirationDate": "2027-03-16",
      "ReleaseType": "OS",
      "SecurityInfo": "https://support.apple.com/en-us/149719",
-     "SecurityInfoContext": "macOS has been updated to version 26.7.3, released on November 09, 2026. This update addresses 8 security issues (including one exploited in other products, per CISA KEV) and is the most recent approved version.",
+     "SecurityInfoContext": "macOS 26.7.3 was released on November 09, 2026. This release addressed 8 security issues (including one exploited in other products, per CISA KEV). Newer updates are now available, so please check to see if they apply to your devices.",
      "CVEs": {
       "CVE-2026-111497": {
        "NISTURL": "https://nvd.nist.gov/vuln/detail/CVE-2026-111497",
@@ -952,6 +965,12 @@
      "UniqueCVEsCount": 8,
      "DaysSincePreviousRelease": 14,
      "DeviceScope": "universal",
+     "SupersededBy": {
+      "ProductVersion": "26.7.4",
+      "Build": "25G429",
+      "ReleaseDate": "2026-12-14T00:00:00Z",
+      "DaysLater": 35
+     },
      "UpdateSummary": {
       "Priority": "high",
       "Summary": "Fixes 1 vulnerability exploited in other products (CISA KEV: Google Brotli)",
@@ -1054,7 +1073,7 @@
      "ExpirationDate": "2027-02-07",
      "ReleaseType": "OS",
      "SecurityInfo": "https://support.apple.com/en-us/149522",
-     "SecurityInfoContext": "macOS 26.7.2 was released on October 26, 2026. This release addressed 219 security issues. Newer updates are now available, so please check to see if they apply to your devices.",
+     "SecurityInfoContext": "macOS 26.7.2 was released on October 26, 2026. This release addressed 236 security issues. Newer updates are now available, so please check to see if they apply to your devices.",
      "CVEs": {
       "CVE-2026-112410": {},
       "CVE-2026-112413": {},
@@ -1062,15 +1081,15 @@
       "CVE-2026-112415": {},
       "CVE-2026-112416": {},
       "CVE-2026-112421": {},
+      "CVE-2026-112422": {},
       "CVE-2026-112423": {},
       "CVE-2026-112424": {},
       "CVE-2026-112425": {},
       "CVE-2026-112428": {},
-      "CVE-2026-112429": {},
-      "CVE-2026-112430": {}
+      "CVE-2026-112429": {}
      },
      "ActivelyExploitedCVEs": [],
-     "UniqueCVEsCount": 219,
+     "UniqueCVEsCount": 236,
      "DaysSincePreviousRelease": 28,
      "DeviceScope": "universal",
      "SupersededBy": {
@@ -1081,7 +1100,7 @@
      },
      "UpdateSummary": {
       "Priority": "high",
-      "Summary": "Addresses 219 security issues",
+      "Summary": "Addresses 236 security issues",
       "Recommendation": "Update to stay secure - security fixes available",
       "Stats": {
        "Exploited": 0,
@@ -1090,7 +1109,7 @@
        "Medium": 0,
        "Low": 0,
        "Remote": 0,
-       "Total": 219
+       "Total": 236
       }
      },
      "Builds": [
@@ -1166,128 +1185,6 @@
      "Advisory": {
       "Severity": "Medium",
       "URL": "https://support.apple.com/en-us/149522"
-     }
-    },
-    {
-     "UpdateName": "macOS Tahoe 26.7.1",
-     "ProductName": "macOS",
-     "ProductVersion": "26.7.1",
-     "Build": "25G241",
-     "AllBuilds": [
-      "25G241"
-     ],
-     "ReleaseDate": "2026-09-28T00:00:00Z",
-     "ExpirationDate": "2027-01-24",
-     "ReleaseType": "OS",
-     "SecurityInfo": "https://support.apple.com/en-us/149228",
-     "SecurityInfoContext": "macOS 26.7.1 was released on September 28, 2026. This release addressed one security issue (including one actively exploited vulnerability). Newer updates are now available, so please check to see if they apply to your devices.",
-     "CVEs": {
-      "CVE-2026-86950": {
-       "NISTURL": "https://nvd.nist.gov/vuln/detail/CVE-2026-86950",
-       "ActivelyExploited": true,
-       "InKEV": true,
-       "AppleExploitationNotes": "Apple is aware of a report that this issue may have been exploited in an extremely sophisticated attack against specific targeted individuals on versions of iOS before iOS 27."
-      }
-     },
-     "ActivelyExploitedCVEs": [
-      "CVE-2026-86950"
-     ],
-     "UniqueCVEsCount": 1,
-     "DaysSincePreviousRelease": 14,
-     "DeviceScope": "universal",
-     "SupersededBy": {
-      "ProductVersion": "26.7.2",
-      "Build": "25G332",
-      "ReleaseDate": "2026-10-26T00:00:00Z",
-      "DaysLater": 28
-     },
-     "UpdateSummary": {
-      "Priority": "critical",
-      "Summary": "Contains 1 actively exploited vulnerability",
-      "Recommendation": "Update immediately - actively exploited vulnerabilities",
-      "Stats": {
-       "Exploited": 1,
-       "Critical": 0,
-       "High": 0,
-       "Medium": 0,
-       "Low": 0,
-       "Remote": 0,
-       "Total": 1
-      }
-     },
-     "Builds": [
-      {
-       "Build": "25G241",
-       "SupportedDevices": [
-        "J152FAP",
-        "J160AP",
-        "J180dAP",
-        "J185AP",
-        "J185FAP",
-        "J214KAP",
-        "J215AP",
-        "J274AP",
-        "J293AP",
-        "J313AP",
-        "J314cAP",
-        "J314sAP",
-        "J316cAP",
-        "J316sAP",
-        "J375cAP",
-        "J375dAP",
-        "J413AP",
-        "J414cAP",
-        "J414sAP",
-        "J415AP",
-        "J416cAP",
-        "J416sAP",
-        "J433AP",
-        "J434AP",
-        "J456AP",
-        "J457AP",
-        "J473AP",
-        "J474sAP",
-        "J475cAP",
-        "J475dAP",
-        "J493AP",
-        "J504AP",
-        "J514cAP",
-        "J514mAP",
-        "J514sAP",
-        "J516cAP",
-        "J516mAP",
-        "J516sAP",
-        "J575cAP",
-        "J575dAP",
-        "J604AP",
-        "J613AP",
-        "J614cAP",
-        "J614sAP",
-        "J615AP",
-        "J616cAP",
-        "J616sAP",
-        "J623AP",
-        "J624AP",
-        "J700AP",
-        "J704AP",
-        "J713AP",
-        "J714cAP",
-        "J714sAP",
-        "J715AP",
-        "J716cAP",
-        "J716sAP",
-        "J773gAP",
-        "J773sAP",
-        "J813AP",
-        "J815AP",
-        "VMA2MACOSAP",
-        "VMM-x86_64"
-       ]
-      }
-     ],
-     "Advisory": {
-      "Severity": "High",
-      "URL": "https://support.apple.com/en-us/149228"
      }
     }
    ]
@@ -3214,17 +3111,90 @@
   "com.apple.XProtectFramework.XProtect": "171",
   "com.apple.XprotectFramework.PluginService": "74"
  },
+ "ProductKeys": {
+  "26": {
+   "Update": [
+    "MSU_UPDATE_25G429_patch_26.7.4_minor",
+    "MSU_UPDATE_25G429_full_26.7.4_minor",
+    "MSU_UPDATE_25G342_patch_26.7.3_minor",
+    "MSU_UPDATE_25G342_full_26.7.3_minor",
+    "MSU_UPDATE_25G332_patch_26.7.2_minor",
+    "MSU_UPDATE_25G332_full_26.7.2_minor",
+    "MSU_UPDATE_25G241_patch_26.7.1_minor",
+    "MSU_UPDATE_25G241_full_26.7.1_minor",
+    "MSU_UPDATE_25G229_patch_26.7_minor",
+    "MSU_UPDATE_25G229_full_26.7_minor"
+   ],
+   "Upgrade": [
+    "MSU_UPDATE_26C62_patch_27.3_major",
+    "MSU_UPDATE_26C62_full_27.3_major",
+    "MSU_UPDATE_26B131_patch_27.2.1_major",
+    "MSU_UPDATE_26B131_full_27.2.1_major",
+    "MSU_UPDATE_26B123_patch_27.2_major",
+    "MSU_UPDATE_26B123_full_27.2_major",
+    "MSU_UPDATE_26A434_patch_27.0.1_major",
+    "MSU_UPDATE_26A434_full_27.0.1_major",
+    "MSU_UPDATE_26A5434_patch_27.0.1_major",
+    "MSU_UPDATE_26A5434_full_27.0.1_major",
+    "MSU_UPDATE_26A428_patch_27.0_major",
+    "MSU_UPDATE_26A428_full_27.0_major",
+    "MSU_UPDATE_26A5428_patch_27.0_major",
+    "MSU_UPDATE_26A5428_full_27.0_major"
+   ],
+   "BackgroundSecurityImprovement": [
+    "MSU_UPDATE_25D771400a_patch_26.3.2_rsr",
+    "MSU_UPDATE_25D771400a_full_26.3.2_rsr",
+    "MSU_UPDATE_25D771280a_patch_26.3.1_rsr",
+    "MSU_UPDATE_25D771280a_full_26.3.1_rsr"
+   ]
+  },
+  "27": {
+   "Update": [
+    "MSU_UPDATE_26C62_patch_27.3_minor",
+    "MSU_UPDATE_26C62_full_27.3_minor",
+    "MSU_UPDATE_26B131_patch_27.2.1_minor",
+    "MSU_UPDATE_26B131_full_27.2.1_minor",
+    "MSU_UPDATE_26B7131_patch_27.2.1_minor",
+    "MSU_UPDATE_26B7131_full_27.2.1_minor",
+    "MSU_UPDATE_26B8132_patch_27.2.1_minor",
+    "MSU_UPDATE_26B8132_full_27.2.1_minor",
+    "MSU_UPDATE_26B123_patch_27.2_minor",
+    "MSU_UPDATE_26B123_full_27.2_minor",
+    "MSU_UPDATE_26B7124_patch_27.2_minor",
+    "MSU_UPDATE_26B7124_full_27.2_minor",
+    "MSU_UPDATE_26B8125_patch_27.2_minor",
+    "MSU_UPDATE_26B8125_full_27.2_minor",
+    "MSU_UPDATE_26A434_patch_27.0.1_minor",
+    "MSU_UPDATE_26A434_full_27.0.1_minor",
+    "MSU_UPDATE_26A5434_patch_27.0.1_minor",
+    "MSU_UPDATE_26A5434_full_27.0.1_minor",
+    "MSU_UPDATE_26A428_patch_27.0_minor",
+    "MSU_UPDATE_26A428_full_27.0_minor",
+    "MSU_UPDATE_26A5428_patch_27.0_minor",
+    "MSU_UPDATE_26A5428_full_27.0_minor"
+   ]
+  }
+ },
  "InstallationApps": {
   "LatestUMA": {
    "Title": "macOS 27 Golden Gate",
-   "Version": "27.2.1",
-   "Build": "26B131",
-   "AppleSlug": "142-52990",
-   "URL": "https://swcdn.apple.com/content/downloads/57/06/142-52990-A_M5PDCSKEVA/zkg1s5t3ro2xe0lskvh7wyyc6cf37j4i4f/InstallAssistant.pkg",
-   "PostingDate": "2026-11-09T18:18:15Z",
-   "Size": 17820346196
+   "Version": "27.3",
+   "Build": "26C62",
+   "AppleSlug": "142-81311",
+   "URL": "https://swcdn.apple.com/content/downloads/14/21/142-81311-A_95T7MUXHJI/cs1e1tighchvfvkr9nds7jeljkl08cf1e5/InstallAssistant.pkg",
+   "PostingDate": "2026-12-14T18:20:46Z",
+   "Size": 18050105306
   },
   "AllPreviousUMA": [
+   {
+    "Title": "macOS 27 Golden Gate",
+    "Version": "27.2.1",
+    "Build": "26B131",
+    "AppleSlug": "142-52990",
+    "URL": "https://swcdn.apple.com/content/downloads/57/06/142-52990-A_M5PDCSKEVA/zkg1s5t3ro2xe0lskvh7wyyc6cf37j4i4f/InstallAssistant.pkg",
+    "PostingDate": "2026-11-09T18:18:15Z",
+    "Size": 17820346196
+   },
    {
     "Title": "macOS 27 Golden Gate",
     "Version": "27.2.1",
@@ -3251,21 +3221,12 @@
     "URL": "https://swcdn.apple.com/content/downloads/11/49/142-52618-A_3KJCAKDKAK/3ezbu5p177r2xvfphp803sduetahnw914q/InstallAssistant.pkg",
     "PostingDate": "2026-11-05T19:14:34Z",
     "Size": 15336910122
-   },
-   {
-    "Title": "macOS 27 Golden Gate",
-    "Version": "27.2",
-    "Build": "26B7124",
-    "AppleSlug": "142-16607",
-    "URL": "https://swcdn.apple.com/content/downloads/26/50/142-16607-A_JXDI69BEGN/r45lva8qa0ox3v7bxlqs3yynpa538jdzxk/InstallAssistant.pkg",
-    "PostingDate": "2026-11-05T19:15:37Z",
-    "Size": 15336642433
    }
   ],
   "LatestMacIPSW": {
-   "MacOSIPSWURL": "https://updates.cdn-apple.com/2026FallFCS/c202a724-db7e-4d56-917b-110aa0226507/UniversalMac_27.2.1_26B131_Restore.ipsw",
-   "MacOSIPSWBuild": "26B131",
-   "MacOSIPSWVersion": "27.2.1",
+   "MacOSIPSWURL": "https://updates.cdn-apple.com/2026FallFCS/4686dae0-e307-41d0-91de-505318423d84/UniversalMac_27.3_26C62_Restore.ipsw",
+   "MacOSIPSWBuild": "26C62",
+   "MacOSIPSWVersion": "27.3",
    "MacOSIPSWAppleSlug": "unknown"
   }
  },
@@ -3310,6 +3271,16 @@
     "AvailableFor": "macOS Golden Gate"
    }
   },
+  "CVE-2026-112411": {
+   "Exploited": false,
+   "Apple": {
+    "Advisory": "APPLE-SA-150143",
+    "Component": "Compression",
+    "Impact": "An app may be able to disclose kernel memory",
+    "Description": "A memory initialization issue was addressed with improved memory handling.",
+    "AvailableFor": "macOS Golden Gate"
+   }
+  },
   "CVE-2026-112413": {
    "Exploited": false,
    "Apple": {
@@ -3350,6 +3321,26 @@
     "AvailableFor": "macOS Golden Gate"
    }
   },
+  "CVE-2026-112419": {
+   "Exploited": false,
+   "Apple": {
+    "Advisory": "APPLE-SA-150142",
+    "Component": "ImageIO",
+    "Impact": "Processing a maliciously crafted image may result in disclosure of process memory",
+    "Description": "An out-of-bounds read was addressed with improved bounds checking.",
+    "AvailableFor": "iPhone 11 and later, iPad Pro 12.9-inch 3rd generation and later, iPad Pro 11-inch 1st generation and later, iPad Air 3rd generation and later, iPad 8th generation and later, and iPad mini 5th generation and later"
+   }
+  },
+  "CVE-2026-112420": {
+   "Exploited": false,
+   "Apple": {
+    "Advisory": "APPLE-SA-150144",
+    "Component": "Photos Storage",
+    "Impact": "An app may be able to access sensitive user data",
+    "Description": "A logic issue was addressed with improved path validation.",
+    "AvailableFor": "macOS Tahoe"
+   }
+  },
   "CVE-2026-112421": {
    "Exploited": false,
    "Apple": {
@@ -3358,6 +3349,16 @@
     "Impact": "An app may be able to modify protected parts of the file system",
     "Description": "A race condition was addressed with improved handling of symbolic links.",
     "AvailableFor": "macOS Golden Gate"
+   }
+  },
+  "CVE-2026-112422": {
+   "Exploited": false,
+   "Apple": {
+    "Advisory": "APPLE-SA-150145",
+    "Component": "Audio",
+    "Impact": "An app may be able to cause unexpected system termination or corrupt process memory",
+    "Description": "An out-of-bounds write was addressed with improved input validation.",
+    "AvailableFor": "macOS Sequoia"
    }
   },
   "CVE-2026-112423": {
@@ -3390,16 +3391,6 @@
     "AvailableFor": "macOS Golden Gate"
    }
   },
-  "CVE-2026-112427": {
-   "Exploited": false,
-   "Apple": {
-    "Advisory": "APPLE-SA-149521",
-    "Component": "Remote Management",
-    "Impact": "A remote attacker may be able to cause arbitrary code execution",
-    "Description": "An authentication issue was addressed with improved state management.",
-    "AvailableFor": "macOS Golden Gate"
-   }
-  },
   "CVE-2026-112428": {
    "Exploited": false,
    "Apple": {
@@ -3420,13 +3411,213 @@
     "AvailableFor": "macOS Golden Gate"
    }
   },
-  "CVE-2026-112430": {
+  "CVE-2026-112431": {
+   "Exploited": false,
+   "Apple": {
+    "Advisory": "APPLE-SA-150144",
+    "Component": "SharedFileList",
+    "Impact": "An app may be able to gain root privileges",
+    "Description": "An authorization issue was addressed with improved state management.",
+    "AvailableFor": "macOS Tahoe"
+   }
+  },
+  "CVE-2026-112435": {
+   "Exploited": false,
+   "Apple": {
+    "Advisory": "APPLE-SA-150142",
+    "Component": "ImageIO",
+    "Impact": "Processing a maliciously crafted image may lead to unexpected process termination",
+    "Description": "An integer overflow was addressed with improved bounds checking.",
+    "AvailableFor": "iPhone 11 and later, iPad Pro 12.9-inch 3rd generation and later, iPad Pro 11-inch 1st generation and later, iPad Air 3rd generation and later, iPad 8th generation and later, and iPad mini 5th generation and later"
+   }
+  },
+  "CVE-2026-112436": {
+   "Exploited": false,
+   "Apple": {
+    "Advisory": "APPLE-SA-150144",
+    "Component": "LaunchServices",
+    "Impact": "An app may be able to break out of its sandbox",
+    "Description": "A permissions issue was addressed with additional sandbox restrictions.",
+    "AvailableFor": "macOS Tahoe"
+   }
+  },
+  "CVE-2026-112439": {
+   "Exploited": false,
+   "Apple": {
+    "Advisory": "APPLE-SA-150144",
+    "Component": "AirPlay",
+    "Impact": "An app may be able to gain root privileges",
+    "Description": "This issue was addressed with improved checks.",
+    "AvailableFor": "macOS Tahoe"
+   }
+  },
+  "CVE-2026-112445": {
+   "Exploited": false,
+   "Apple": {
+    "Advisory": "APPLE-SA-150144",
+    "Component": "libxpc",
+    "Impact": "An app may be able to gain root privileges",
+    "Description": "A permissions issue was addressed with additional restrictions.",
+    "AvailableFor": "macOS Tahoe"
+   }
+  },
+  "CVE-2026-112450": {
+   "Exploited": false,
+   "Apple": {
+    "Advisory": "APPLE-SA-150142",
+    "Component": "ImageIO",
+    "Impact": "Processing a maliciously crafted image may corrupt process memory",
+    "Description": "An out-of-bounds write issue was addressed with improved bounds checking.",
+    "AvailableFor": "iPhone 11 and later, iPad Pro 12.9-inch 3rd generation and later, iPad Pro 11-inch 1st generation and later, iPad Air 3rd generation and later, iPad 8th generation and later, and iPad mini 5th generation and later"
+   }
+  },
+  "CVE-2026-112452": {
+   "Exploited": false,
+   "Apple": {
+    "Advisory": "APPLE-SA-150142",
+    "Component": "ImageIO",
+    "Impact": "Processing a maliciously crafted image may result in disclosure of process memory",
+    "Description": "An out-of-bounds read was addressed with improved input validation.",
+    "AvailableFor": "iPhone 11 and later, iPad Pro 12.9-inch 3rd generation and later, iPad Pro 11-inch 1st generation and later, iPad Air 3rd generation and later, iPad 8th generation and later, and iPad mini 5th generation and later"
+   }
+  },
+  "CVE-2026-112458": {
+   "Exploited": false,
+   "Apple": {
+    "Advisory": "APPLE-SA-150144",
+    "Component": "Printing",
+    "Impact": "A malicious app may be able to break out of its sandbox",
+    "Description": "A path handling issue was addressed with improved validation.",
+    "AvailableFor": "macOS Tahoe"
+   }
+  },
+  "CVE-2026-112460": {
+   "Exploited": false,
+   "Apple": {
+    "Advisory": "APPLE-SA-150144",
+    "Component": "Maps",
+    "Impact": "An app may be able to access sensitive user data",
+    "Description": "This issue was addressed with additional entitlement checks.",
+    "AvailableFor": "macOS Tahoe"
+   }
+  },
+  "CVE-2026-112461": {
    "Exploited": false,
    "Apple": {
     "Advisory": "APPLE-SA-149521",
-    "Component": "Security",
+    "Component": "Model I/O",
+    "Impact": "Processing a maliciously crafted 3D model may lead to memory corruption",
+    "Description": "An out-of-bounds write issue was addressed with improved bounds checking.",
+    "AvailableFor": "macOS Golden Gate"
+   }
+  },
+  "CVE-2026-112578": {
+   "Exploited": false,
+   "Apple": {
+    "Advisory": "APPLE-SA-150143",
+    "Component": "IOKit",
     "Impact": "An app may be able to gain root privileges",
-    "Description": "An authentication issue was addressed with improved validation of user attributes.",
+    "Description": "A permissions issue was addressed with additional restrictions.",
+    "AvailableFor": "macOS Golden Gate"
+   }
+  },
+  "CVE-2026-112579": {
+   "Exploited": false,
+   "Apple": {
+    "Advisory": "APPLE-SA-150143",
+    "Component": "CUPS",
+    "Impact": "Adding a malicious printer on the local network may lead to arbitrary code execution",
+    "Description": "An injection issue was addressed with improved input validation.",
+    "AvailableFor": "macOS Golden Gate"
+   }
+  },
+  "CVE-2026-112580": {
+   "Exploited": false,
+   "Apple": {
+    "Advisory": "APPLE-SA-150143",
+    "Component": "Mail",
+    "Impact": "A remote attacker may be able to cause a denial-of-service",
+    "Description": "A denial-of-service issue was addressed with improved input validation.",
+    "AvailableFor": "macOS Golden Gate"
+   }
+  },
+  "CVE-2026-112581": {
+   "Exploited": false,
+   "Apple": {
+    "Advisory": "APPLE-SA-150143",
+    "Component": "Kernel",
+    "Impact": "An app may be able to disclose kernel memory",
+    "Description": "A use-after-free issue was addressed with improved memory management.",
+    "AvailableFor": "macOS Golden Gate"
+   }
+  },
+  "CVE-2026-112583": {
+   "Exploited": false,
+   "Apple": {
+    "Advisory": "APPLE-SA-150143",
+    "Component": "IOGPUFamily",
+    "Impact": "An app may be able to cause unexpected system termination or corrupt kernel memory",
+    "Description": "The issue was addressed with improved memory handling.",
+    "AvailableFor": "macOS Golden Gate"
+   }
+  },
+  "CVE-2026-112584": {
+   "Exploited": false,
+   "Apple": {
+    "Advisory": "APPLE-SA-150143",
+    "Component": "Kernel",
+    "Impact": "An app may be able to disclose kernel memory",
+    "Description": "A memory initialization issue was addressed with improved memory handling.",
+    "AvailableFor": "macOS Golden Gate"
+   }
+  },
+  "CVE-2026-112586": {
+   "Exploited": false,
+   "Apple": {
+    "Advisory": "APPLE-SA-150143",
+    "Component": "Xsan",
+    "Impact": "Connecting to a malicious Xsan server may cause unexpected system termination or corrupt kernel memory",
+    "Description": "An integer overflow was addressed with improved input validation.",
+    "AvailableFor": "macOS Golden Gate"
+   }
+  },
+  "CVE-2026-112587": {
+   "Exploited": false,
+   "Apple": {
+    "Advisory": "APPLE-SA-150143",
+    "Component": "Xsan",
+    "Impact": "An app may be able to cause unexpected system termination or corrupt kernel memory",
+    "Description": "An out-of-bounds write issue was addressed with improved bounds checking.",
+    "AvailableFor": "macOS Golden Gate"
+   }
+  },
+  "CVE-2026-112588": {
+   "Exploited": false,
+   "Apple": {
+    "Advisory": "APPLE-SA-150143",
+    "Component": "Kernel",
+    "Impact": "An app may be able to cause unexpected system termination or corrupt kernel memory",
+    "Description": "An out-of-bounds write issue was addressed with improved bounds checking.",
+    "AvailableFor": "macOS Golden Gate"
+   }
+  },
+  "CVE-2026-112589": {
+   "Exploited": false,
+   "Apple": {
+    "Advisory": "APPLE-SA-150143",
+    "Component": "StorageKit",
+    "Impact": "An app may be able to gain root privileges",
+    "Description": "A race condition was addressed with improved handling of symbolic links.",
+    "AvailableFor": "macOS Golden Gate"
+   }
+  },
+  "CVE-2026-112590": {
+   "Exploited": false,
+   "Apple": {
+    "Advisory": "APPLE-SA-150143",
+    "Component": "Heimdal",
+    "Impact": "An app may be able to cause a denial-of-service",
+    "Description": "A race condition was addressed with improved locking.",
     "AvailableFor": "macOS Golden Gate"
    }
   },
@@ -3500,26 +3691,24 @@
     "AvailableFor": "macOS Golden Gate"
    }
   },
-  "CVE-2026-86950": {
+  "CVE-2026-125350": {
    "Exploited": true,
    "ExploitedSources": [
-    "Apple",
     "KEV"
    ],
    "Apple": {
-    "Advisory": "APPLE-SA-149225",
-    "Component": "CoreGraphics",
-    "Impact": "Processing a maliciously crafted file may lead to arbitrary code execution. Apple is aware of a report that this issue may have been exploited in an extremely sophisticated attack against specific targeted individuals on versions of iOS before iOS 27.",
-    "Description": "An out-of-bounds write issue was addressed with improved bounds checking.",
-    "AvailableFor": "iPhone XS, iPhone XS Max, iPhone XR, iPad 7th generation",
-    "ExploitedStatement": "Apple is aware of a report that this issue may have been exploited in an extremely sophisticated attack against specific targeted individuals on versions of iOS before iOS 27."
+    "Advisory": "APPLE-SA-150143",
+    "Component": "libxslt",
+    "Impact": "Processing maliciously crafted web content may lead to memory corruption",
+    "Description": "A double free issue was addressed with improved memory management.",
+    "AvailableFor": "macOS Golden Gate"
    },
    "KEV": {
-    "DateAdded": "2026-09-29",
-    "DueDate": "2026-10-13",
+    "DateAdded": "2026-11-10",
+    "DueDate": "2026-11-24",
     "KnownRansomwareCampaignUse": "Unknown",
-    "VendorProject": "Apple",
-    "Product": "Multiple Products"
+    "VendorProject": "Google",
+    "Product": "Chromium"
    }
   }
  }
