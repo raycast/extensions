@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add LotsTech MCP Servers] - {PR_MERGE_DATE}
+## [Add LotsTech MCP Servers] - 2026-12-16
 
 - Add LotsTech's hosted MCP servers: LotsAgent, LotsMail, LotsBlog, LotsInvoice, LotsNotes, LotsCRM, LotsLink, LotsBusiness, LotsStore, LotsDirectory, LotsTeam, LotsSocial. Each is an official Streamable HTTP server on its product's own domain with OAuth 2.1 sign-in (PKCE and dynamic client registration).
 
