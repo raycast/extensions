@@ -1,7 +1,7 @@
 import { saveAccount } from "../src/composables/WidgetCache";
 import { client } from "../src/composables/WebClient";
 import { useWidgetData } from "../src/composables/useWidgetData";
-import { WidgetError, widgetSession } from "../src/composables/WidgetData";
+import { lookupWidgetAccount, WidgetError, widgetSession } from "../src/composables/WidgetData";
 
 // State lives in `mockState`. `refresh()` renders with the effect, `read()` renders without it.
 const mockState: unknown[] = [];
@@ -41,6 +41,7 @@ jest.mock("../src/composables/WidgetChanges", () => ({ watchWidgetChanges: jest.
 jest.mock("../src/composables/WidgetData", () => ({
   ...jest.requireActual("../src/composables/WidgetData"),
   widgetSession: jest.fn(),
+  lookupWidgetAccount: jest.fn(),
 }));
 
 const session = { request: jest.fn(), userId: "me", url: "https://workspace.awork.test" };
@@ -135,6 +136,42 @@ it.each([{ userId: "other" }, { url: "https://other.awork.test" }])(
     expect((await refresh()).snapshot).toBeUndefined();
   },
 );
+
+const storedTokens = (accessToken: string) => ({ accessToken, updatedAt: new Date(), isExpired: () => false });
+
+it("keeps a fresh result after a concurrent token rotation for the same account", async () => {
+  load.mockImplementation(async () => {
+    jest.mocked(client.getTokens).mockResolvedValue(storedTokens("two"));
+    return 3600;
+  });
+  jest.mocked(lookupWidgetAccount).mockResolvedValue(session);
+  expect((await refresh()).snapshot?.data).toBe(3600);
+  expect(lookupWidgetAccount).toHaveBeenCalledWith("two", expect.any(AbortSignal));
+});
+
+it.each([{ userId: "another user" }, { url: "https://another-workspace.awork.test" }])(
+  "does not display a result after rotating to a different identity %j",
+  async (change) => {
+    load.mockImplementation(async () => {
+      jest.mocked(client.getTokens).mockResolvedValue(storedTokens("two"));
+      return 3600;
+    });
+    jest.mocked(lookupWidgetAccount).mockResolvedValue({ ...session, ...change });
+    expect((await refresh()).snapshot).toBeUndefined();
+  },
+);
+
+it("does not display a result when the token changes again during the identity lookup", async () => {
+  load.mockImplementation(async () => {
+    jest.mocked(client.getTokens).mockResolvedValue(storedTokens("two"));
+    return 3600;
+  });
+  jest.mocked(lookupWidgetAccount).mockImplementation(async () => {
+    jest.mocked(client.getTokens).mockResolvedValue(undefined);
+    return session;
+  });
+  expect((await refresh()).snapshot).toBeUndefined();
+});
 
 it("rejects a response when the user changes during a request", async () => {
   load.mockImplementation(async () => {

@@ -18,35 +18,33 @@ export type Query = Record<string, string>;
 export type WidgetRequest = (path: string, query?: Query) => Promise<Response>;
 export type WidgetSession = { request: WidgetRequest; userId: string; url: string };
 
+async function identify(response: Response): Promise<Account> {
+  if (!response.ok) throw new WidgetError(response.status);
+  const me = (await response.json()) as { id: string; workspace: { url: string } };
+  const workspace = me?.workspace?.url;
+  if (typeof me?.id !== "string" || !me.id || typeof workspace !== "string" || !workspace)
+    throw new Error("Missing awork account");
+  const url = new URL(workspace.includes("://") ? workspace : "https://" + workspace);
+  if (url.protocol !== "https:" && url.protocol !== "http:") throw new Error("Invalid workspace");
+  return { userId: me.id, url: url.origin };
+}
+
+export async function lookupWidgetAccount(accessToken: string, signal: AbortSignal): Promise<Account> {
+  return identify(
+    await fetchWithTimeout(baseURI + "/me", { headers: { Authorization: "Bearer " + accessToken }, signal }, 10000),
+  );
+}
+
 export async function widgetSession(signal: AbortSignal, cache?: Cache): Promise<WidgetSession> {
   const tokens = await getTokens({ allowUserInteraction: false });
   if (!tokens) throw new WidgetError(401);
   let identity = cache && cachedAccount(cache, tokens.accessToken);
-  async function identify(response: Response): Promise<Account> {
-    if (!response.ok) throw new WidgetError(response.status);
-    const me = (await response.json()) as { id: string; workspace: { url: string } };
-    const workspace = me?.workspace?.url;
-    if (typeof me?.id !== "string" || !me.id || typeof workspace !== "string" || !workspace)
-      throw new Error("Missing awork account");
-    const url = new URL(workspace.includes("://") ? workspace : "https://" + workspace);
-    if (url.protocol !== "https:" && url.protocol !== "http:") throw new Error("Invalid workspace");
-    return { userId: me.id, url: url.origin };
-  }
   async function renew() {
     const renewed = await refreshToken({ allowUserInteraction: false });
     if (!renewed) throw new WidgetError(401);
     if (identity) {
       // A concurrent sign-in could have replaced the account while this request was running.
-      const current = await identify(
-        await fetchWithTimeout(
-          baseURI + "/me",
-          {
-            headers: { Authorization: "Bearer " + renewed.accessToken },
-            signal,
-          },
-          10000,
-        ),
-      );
+      const current = await lookupWidgetAccount(renewed.accessToken, signal);
       if (identity.userId !== current.userId || identity.url !== current.url) throw new WidgetError(403);
       if (cache) saveAccount(cache, renewed.accessToken, current);
     }

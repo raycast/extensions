@@ -2,7 +2,7 @@ import { Action, ActionPanel, Cache, Icon, Widget } from "@raycast/api";
 import { useEffect, useState } from "react";
 import { getTokens, refreshToken, client } from "./WebClient";
 import { localDay } from "./TaskPayload";
-import { WidgetError, widgetSession, WidgetSession } from "./WidgetData";
+import { lookupWidgetAccount, WidgetError, widgetSession, WidgetSession } from "./WidgetData";
 import { Account, cachedAccount, prepareCache, readSnapshot, Snapshot, snapshotKey } from "./WidgetCache";
 import { watchWidgetChanges } from "./WidgetChanges";
 
@@ -26,19 +26,31 @@ export function useWidgetData<T>(key: string, load: (session: WidgetSession, now
 
     // Check the credential currently held by Raycast, even when it has expired and
     // a network failure prevented a new widget session from being established.
-    async function currentAccount() {
-      // Leave enough time for Raycast to render an error even if the credential store hangs.
+    async function currentAccount(verifyRotation = false) {
+      // Bound the entire verification, including reads from the credential store.
+      const lookup = new AbortController();
+      const signal = AbortSignal.any([controller.signal, lookup.signal]);
       let timer: ReturnType<typeof setTimeout> | undefined;
+      async function read() {
+        const tokens = await client.getTokens();
+        if (!tokens) return;
+        const cached = cachedAccount(cache, tokens.accessToken);
+        if (cached || !verifyRotation) return cached;
+        signal.throwIfAborted();
+        const current = await lookupWidgetAccount(tokens.accessToken, signal).catch(() => undefined);
+        // Don't show data if the user signs out or switches credentials mid-lookup.
+        if ((await client.getTokens())?.accessToken === tokens.accessToken) return current;
+      }
       try {
-        const tokens = await Promise.race([
-          client.getTokens(),
+        return await Promise.race([
+          read(),
           new Promise<undefined>((resolve) => {
             timer = setTimeout(() => resolve(undefined), 2000);
           }),
         ]);
-        return tokens && cachedAccount(cache, tokens.accessToken);
       } finally {
         clearTimeout(timer);
+        lookup.abort();
       }
     }
     function matches(current: Account) {
@@ -74,7 +86,7 @@ export function useWidgetData<T>(key: string, load: (session: WidgetSession, now
         controller.signal.throwIfAborted();
         account = { userId: session.userId, url: session.url };
         const data = await load(session, now);
-        const current = await currentAccount();
+        const current = await currentAccount(true);
         controller.signal.throwIfAborted();
         if (!current || !matches(current) || localDay(new Date()) !== localDay(now)) throw new WidgetError(0);
         const result = { ...account, data, timestamp: Date.now() };
