@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add Lodol MCP Server] - {PR_MERGE_DATE}
+
+- Add Lodol to the official registry: build, run and fix workflows that keep running across 3,950+ apps, from any AI assistant. Hosted Streamable HTTP server at https://mcp.lodol.com/mcp with OAuth sign-in (dynamic client registration), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
 ## [Add 500Toolbox MCP Server] - 2026-12-16
 
 - Add 500Toolbox to the community registry: 30 MCP tools for PDF, image, video, file conversion and developer tasks. Hosted server at https://api.500toolbox.com/api/v1/mcp with Bearer API key auth, plus the local npm package `@500toolbox/mcp`. Free tier: 100 credits a month plus 200 welcome credits, then pay per successful call, with no subscription.
