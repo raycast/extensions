@@ -1,6 +1,7 @@
 import { Action, ActionPanel, Detail, Icon, List } from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
 import { useState } from "react";
+import { LoadFailedEmptyView } from "./components/load-failed-view";
 import { callTool } from "./mcp/client";
 import {
   CalendarEvent,
@@ -54,7 +55,7 @@ function EventDetail({ event }: { event: CalendarEvent }) {
 export default function Command() {
   const [windowHours, setWindowHours] = useState("24");
 
-  const { data, isLoading, pagination } = useCachedPromise(
+  const { data, isLoading, pagination, error, revalidate } = useCachedPromise(
     (hours: string) =>
       async ({ cursor }: { cursor?: string }) => {
         const result = await callTool("list_upcoming_meetings", {
@@ -77,6 +78,7 @@ export default function Command() {
     <List
       isLoading={isLoading}
       pagination={pagination}
+      searchBarPlaceholder="Filter upcoming meetings by title"
       searchBarAccessory={
         <List.Dropdown
           tooltip="Time Window"
@@ -89,11 +91,19 @@ export default function Command() {
         </List.Dropdown>
       }
     >
-      <List.EmptyView
-        icon={Icon.Calendar}
-        title="No upcoming meetings"
-        description="Wispr Flow found no calendar events in this time window."
-      />
+      {error && !data?.length ? (
+        <LoadFailedEmptyView
+          title="Could not load upcoming meetings"
+          error={error}
+          onRetry={revalidate}
+        />
+      ) : (
+        <List.EmptyView
+          icon={Icon.Calendar}
+          title="No upcoming meetings"
+          description="Wispr Flow found no calendar events in this time window."
+        />
+      )}
       {(data ?? []).map((event) => (
         <List.Item
           key={event.id || event.title + String(event.start)}

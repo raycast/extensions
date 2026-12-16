@@ -1,7 +1,6 @@
 import { showHUD, showToast, Toast } from "@raycast/api";
 import { showFailureToast } from "@raycast/utils";
 import { callTool } from "./mcp/client";
-import { isRecord } from "./mcp/normalize";
 
 export default async function Command() {
   const toast = await showToast({
@@ -9,15 +8,10 @@ export default async function Command() {
     title: "Connecting to Wispr Flow",
   });
   try {
-    const result = await callTool("get_account_info");
-    const name =
-      isRecord(result.json) && typeof result.json.name === "string"
-        ? result.json.name
-        : undefined;
+    // Any successful call proves the sign-in works. This one is read-only and small.
+    await callTool("search_meetings", { limit: 1 });
     await toast.hide();
-    await showHUD(
-      name ? `Connected to Wispr Flow as ${name}` : "Connected to Wispr Flow",
-    );
+    await showHUD("Connected to Wispr Flow");
   } catch (error) {
     await toast.hide();
     await showFailureToast(error, { title: "Could not connect to Wispr Flow" });

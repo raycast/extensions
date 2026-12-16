@@ -1,10 +1,11 @@
-import { Action, ActionPanel, Icon, List } from "@raycast/api";
+import { Action, ActionPanel, Icon, Keyboard, List } from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
 import { useMemo, useState } from "react";
 import MeetingDetail, {
   TranscriptView,
   saveTranscriptToFile,
 } from "./components/meeting-detail";
+import { LoadFailedEmptyView } from "./components/load-failed-view";
 import { callTool } from "./mcp/client";
 import {
   Meeting,
@@ -17,7 +18,7 @@ import {
 export default function Command() {
   const [query, setQuery] = useState("");
 
-  const { data, isLoading, pagination } = useCachedPromise(
+  const { data, isLoading, pagination, error, revalidate } = useCachedPromise(
     (searchText: string) =>
       async ({ cursor }: { cursor?: string }) => {
         const result = await callTool("search_meetings", {
@@ -53,11 +54,19 @@ export default function Command() {
       searchBarPlaceholder="Search meetings by title, summary, notes or speaker"
       throttle
     >
-      <List.EmptyView
-        icon={Icon.Microphone}
-        title="No meetings found"
-        description="Search matches titles, summaries and notes. It does not match words spoken in the transcript."
-      />
+      {error && !data?.length ? (
+        <LoadFailedEmptyView
+          title="Could not load meetings"
+          error={error}
+          onRetry={revalidate}
+        />
+      ) : (
+        <List.EmptyView
+          icon={Icon.Microphone}
+          title="No meetings found"
+          description="Search matches titles, summaries and notes. It does not match words spoken in the transcript."
+        />
+      )}
       {groups.map(([day, meetings]) => (
         <List.Section key={day} title={day}>
           {meetings.map((meeting) => (
@@ -87,14 +96,13 @@ export default function Command() {
                   <Action
                     title="Save Transcript to File"
                     icon={Icon.SaveDocument}
-                    shortcut={{ modifiers: ["cmd"], key: "s" }}
+                    shortcut={Keyboard.Shortcut.Common.Save}
                     onAction={() => saveTranscriptToFile(meeting)}
                   />
                   {meeting.summary && (
                     <Action.CopyToClipboard
                       title="Copy Summary"
                       content={meeting.summary}
-                      shortcut={{ modifiers: ["cmd"], key: "c" }}
                     />
                   )}
                   {meeting.shareLink && (

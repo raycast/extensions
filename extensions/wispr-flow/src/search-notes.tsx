@@ -1,6 +1,7 @@
 import { Action, ActionPanel, Detail, Icon, List } from "@raycast/api";
 import { usePromise, useCachedPromise } from "@raycast/utils";
 import { useState } from "react";
+import { LoadFailedEmptyView } from "./components/load-failed-view";
 import { callTool } from "./mcp/client";
 import {
   ScratchpadNote,
@@ -44,7 +45,7 @@ function NoteDetail({ note }: { note: ScratchpadNote }) {
 export default function Command() {
   const [query, setQuery] = useState("");
 
-  const { data, isLoading, pagination } = useCachedPromise(
+  const { data, isLoading, pagination, error, revalidate } = useCachedPromise(
     (searchText: string) =>
       async ({ cursor }: { cursor?: string }) => {
         const result = await callTool("search_scratchpad_notes", {
@@ -71,7 +72,15 @@ export default function Command() {
       searchBarPlaceholder="Search Scratchpad notes"
       throttle
     >
-      <List.EmptyView icon={Icon.Pencil} title="No notes found" />
+      {error && !data?.length ? (
+        <LoadFailedEmptyView
+          title="Could not load notes"
+          error={error}
+          onRetry={revalidate}
+        />
+      ) : (
+        <List.EmptyView icon={Icon.Pencil} title="No notes found" />
+      )}
       {(data ?? []).map((note) => (
         <List.Item
           key={note.id}

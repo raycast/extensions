@@ -1,17 +1,20 @@
 import {
   Action,
   ActionPanel,
+  Alert,
   Clipboard,
   Detail,
   Icon,
+  Keyboard,
   Toast,
+  confirmAlert,
   getPreferenceValues,
   openExtensionPreferences,
   showInFinder,
   showToast,
 } from "@raycast/api";
 import { usePromise, showFailureToast } from "@raycast/utils";
-import { mkdir, writeFile } from "fs/promises";
+import { access, mkdir, writeFile } from "fs/promises";
 import { join } from "path";
 import { callTool } from "../mcp/client";
 import {
@@ -20,6 +23,8 @@ import {
   normalizeMeetingDetails,
 } from "../mcp/normalize";
 import { fetchFullTranscript } from "../mcp/transcript";
+
+type LoadedTranscript = { text: string; complete: boolean; note?: string };
 
 function slugify(text: string): string {
   return (
@@ -37,7 +42,7 @@ function utcStamp(date: Date | undefined): string {
 /** Loads the whole transcript and reports progress in a toast. Returns undefined on failure. */
 async function loadTranscriptWithToast(
   meetingId: string,
-): Promise<string | undefined> {
+): Promise<LoadedTranscript | undefined> {
   const toast = await showToast({
     style: Toast.Style.Animated,
     title: "Loading transcript",
@@ -57,7 +62,11 @@ async function loadTranscriptWithToast(
       ? "Transcript loaded"
       : "Transcript only partly loaded";
     toast.message = result.complete ? undefined : result.note;
-    return result.text;
+    return {
+      text: result.text,
+      complete: result.complete,
+      note: result.note,
+    };
   } catch (error) {
     await toast.hide();
     await showFailureToast(error, { title: "Could not load transcript" });
@@ -120,8 +129,27 @@ async function saveTranscriptToFile(meeting: Meeting): Promise<void> {
     });
     return;
   }
-  const transcript = await loadTranscriptWithToast(meeting.id);
-  if (!transcript) return;
+  const date = (meeting.start ?? new Date()).toISOString().slice(0, 10);
+  const filename = `${date}_Wispr_${slugify(meeting.title)}_${meeting.id.slice(0, 8)}.md`;
+  const path = join(transcriptExportFolder, filename);
+  const exists = await access(path).then(
+    () => true,
+    () => false,
+  );
+  if (exists) {
+    const replace = await confirmAlert({
+      title: "Replace the existing file?",
+      message: `${filename} already exists in the transcript folder. Saving replaces it, including any edits you made.`,
+      primaryAction: {
+        title: "Replace",
+        style: Alert.ActionStyle.Destructive,
+      },
+    });
+    if (!replace) return;
+  }
+
+  const loaded = await loadTranscriptWithToast(meeting.id);
+  if (!loaded) return;
 
   const detailsResult = await callTool("get_meeting", {
     meeting_id: meeting.id,
@@ -130,8 +158,6 @@ async function saveTranscriptToFile(meeting: Meeting): Promise<void> {
     detailsResult.json,
     detailsResult.text,
   );
-  const date = (meeting.start ?? new Date()).toISOString().slice(0, 10);
-  const filename = `${date}_Wispr_${slugify(meeting.title)}.md`;
   const lines = [
     `# ${meeting.title}`,
     "",
@@ -140,15 +166,21 @@ async function saveTranscriptToFile(meeting: Meeting): Promise<void> {
   const link = meeting.shareLink ?? details.shareLink;
   if (link) lines.push(`Wispr share link: ${link}`);
   if (details.summary) lines.push("", "## Wispr summary", "", details.summary);
-  lines.push("", "## Transcript", "", transcript, "");
+  lines.push("", "## Transcript", "");
+  if (!loaded.complete) {
+    lines.push(
+      `> This is a partial transcript. ${loaded.note ?? "Wispr Flow did not return all of it."}`,
+      "",
+    );
+  }
+  lines.push(loaded.text, "");
 
   try {
     await mkdir(transcriptExportFolder, { recursive: true });
-    const path = join(transcriptExportFolder, filename);
     await writeFile(path, lines.join("\n"), "utf8");
     await showToast({
       style: Toast.Style.Success,
-      title: "Transcript saved",
+      title: loaded.complete ? "Transcript saved" : "Partial transcript saved",
       message: filename,
       primaryAction: {
         title: "Show in File Manager",
@@ -184,8 +216,8 @@ export default function MeetingDetail({ meeting }: { meeting: Meeting }) {
   }
 
   const copyTranscript = async () => {
-    const transcript = await loadTranscriptWithToast(meeting.id);
-    if (transcript) await Clipboard.copy(transcript);
+    const loaded = await loadTranscriptWithToast(meeting.id);
+    if (loaded) await Clipboard.copy(loaded.text);
   };
 
   return (
@@ -231,13 +263,13 @@ export default function MeetingDetail({ meeting }: { meeting: Meeting }) {
             <Action
               title="Copy Full Transcript"
               icon={Icon.CopyClipboard}
-              shortcut={{ modifiers: ["cmd", "shift"], key: "c" }}
+              shortcut={Keyboard.Shortcut.Common.Copy}
               onAction={copyTranscript}
             />
             <Action
               title="Save Transcript to File"
               icon={Icon.SaveDocument}
-              shortcut={{ modifiers: ["cmd"], key: "s" }}
+              shortcut={Keyboard.Shortcut.Common.Save}
               onAction={() => saveTranscriptToFile(meeting)}
             />
           </ActionPanel.Section>
@@ -246,7 +278,6 @@ export default function MeetingDetail({ meeting }: { meeting: Meeting }) {
               <Action.CopyToClipboard
                 title="Copy Summary"
                 content={(data?.summary ?? meeting.summary) as string}
-                shortcut={{ modifiers: ["cmd"], key: "c" }}
               />
             )}
             {data?.notes && (

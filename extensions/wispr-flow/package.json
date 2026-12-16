@@ -277,6 +277,150 @@
     }
   ],
   "ai": {
-    "instructions": "Meeting, transcript, note and calendar tools read the user's Wispr Flow account through the Wispr Flow MCP server. Search matches meeting titles, summaries, notes and speaker names, not the words in transcripts. When a meeting has a transcript, answer from the transcript rather than the summary. Transcripts come in character ranges: when a result is cut short, call Read Meeting again with the continuation offset from the marker until the transcript ends. Wispr Flow returns timestamps in UTC; show them in the user's local time zone unless told otherwise. Dictation history is separate: use the Search Transcripts command for that, not these tools."
+    "instructions": "Meeting, transcript, note and calendar tools read the user's Wispr Flow account through the Wispr Flow MCP server. Search matches meeting titles, summaries, notes and speaker names, not the words in transcripts. When a meeting has a transcript, answer from the transcript rather than the summary. Transcripts come in character ranges: when a result is cut short, call Read Meeting again with the continuation offset from the marker until the transcript ends. Wispr Flow returns timestamps in UTC; show them in the user's local time zone unless told otherwise. Dictation history is separate: use the Search Transcripts command for that, not these tools.",
+    "evals": [
+      {
+        "input": "@wispr-flow what meetings did I have this week?",
+        "mocks": {
+          "find-meetings": {
+            "count": 1,
+            "has_more": false,
+            "meetings": [
+              {
+                "id": "meeting-1",
+                "title": "Quarterly planning",
+                "content_excerpt": "The team agreed the plan for next quarter.",
+                "has_transcript": true,
+                "finalized": true,
+                "attendees": [],
+                "start": "2026-03-10T09:00:00Z",
+                "end": "2026-03-10T09:30:00Z",
+                "share_link": "https://example.com/share/meeting-1"
+              }
+            ]
+          }
+        },
+        "expected": [
+          {
+            "callsTool": "find-meetings"
+          },
+          {
+            "includes": "Quarterly planning"
+          }
+        ]
+      },
+      {
+        "input": "@wispr-flow read me the transcript of my Quarterly planning meeting",
+        "mocks": {
+          "find-meetings": {
+            "count": 1,
+            "has_more": false,
+            "meetings": [
+              {
+                "id": "meeting-1",
+                "title": "Quarterly planning",
+                "content_excerpt": "The team agreed the plan for next quarter.",
+                "has_transcript": true,
+                "finalized": true,
+                "attendees": [],
+                "start": "2026-03-10T09:00:00Z",
+                "end": "2026-03-10T09:30:00Z",
+                "share_link": "https://example.com/share/meeting-1"
+              }
+            ]
+          },
+          "read-meeting": {
+            "id": "meeting-1",
+            "title": "Quarterly planning",
+            "summary": "The team agreed the plan for next quarter.",
+            "transcript": "Speaker 1: Let us start with the plan for next quarter.\nSpeaker 2: Agreed."
+          }
+        },
+        "expected": [
+          {
+            "callsTool": "find-meetings"
+          },
+          {
+            "callsTool": {
+              "name": "read-meeting",
+              "arguments": {
+                "meetingId": "meeting-1"
+              }
+            }
+          },
+          {
+            "includes": "plan for next quarter"
+          }
+        ]
+      },
+      {
+        "input": "@wispr-flow what are my upcoming meetings in the next 48 hours?",
+        "mocks": {
+          "list-upcoming-meetings": {
+            "count": 0,
+            "events": []
+          }
+        },
+        "expected": [
+          {
+            "callsTool": {
+              "name": "list-upcoming-meetings",
+              "arguments": {
+                "windowHours": 48
+              }
+            }
+          }
+        ]
+      },
+      {
+        "input": "@wispr-flow find my Scratchpad notes about the budget",
+        "mocks": {
+          "find-notes": {
+            "notes": [
+              {
+                "id": "note-1",
+                "title": "Budget ideas",
+                "content_excerpt": "Ideas for the budget.",
+                "modified_at": "2026-03-09T10:00:00Z"
+              }
+            ],
+            "has_more": false
+          }
+        },
+        "expected": [
+          {
+            "callsTool": "find-notes"
+          },
+          {
+            "includes": "Budget ideas"
+          }
+        ]
+      },
+      {
+        "input": "@wispr-flow which tools can you use with my Wispr Flow account?",
+        "mocks": {
+          "list-wispr-mcp-tools": [
+            {
+              "name": "search_meetings",
+              "description": "Search meetings"
+            },
+            {
+              "name": "list_folders",
+              "description": "List folders"
+            }
+          ]
+        },
+        "expected": [
+          {
+            "callsTool": "list-wispr-mcp-tools"
+          },
+          {
+            "not": {
+              "callsTool": "call-wispr-mcp-tool"
+            }
+          }
+        ]
+      }
+    ]
   }
 }

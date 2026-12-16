@@ -7,8 +7,8 @@ import {
   List,
   useNavigation,
 } from "@raycast/api";
-import { useCachedPromise, usePromise } from "@raycast/utils";
-import { useState } from "react";
+import { useCachedPromise, useForm, usePromise } from "@raycast/utils";
+import { LoadFailedEmptyView } from "./components/load-failed-view";
 import { McpTool, callTool, listTools } from "./mcp/client";
 
 /** Builds a starting JSON object from the required fields of a tool's input schema. */
@@ -65,7 +65,28 @@ function ToolResult({ tool, args }: { tool: McpTool; args: string }) {
 
 function CallToolForm({ tool }: { tool: McpTool }) {
   const { push } = useNavigation();
-  const [error, setError] = useState<string | undefined>();
+  const { handleSubmit, itemProps } = useForm<{ args: string }>({
+    initialValues: { args: skeletonArguments(tool) },
+    onSubmit(values) {
+      push(<ToolResult tool={tool} args={values.args} />);
+    },
+    validation: {
+      args: (value) => {
+        try {
+          const parsed: unknown = JSON.parse(value || "{}");
+          if (
+            typeof parsed !== "object" ||
+            parsed === null ||
+            Array.isArray(parsed)
+          ) {
+            return "Arguments must be a JSON object.";
+          }
+        } catch {
+          return "Arguments must be valid JSON.";
+        }
+      },
+    },
+  });
   return (
     <Form
       navigationTitle={`Call ${tool.name}`}
@@ -74,18 +95,7 @@ function CallToolForm({ tool }: { tool: McpTool }) {
           <Action.SubmitForm
             title="Call Tool"
             icon={Icon.Play}
-            onSubmit={(values: { args: string }) => {
-              try {
-                const parsed = JSON.parse(values.args || "{}");
-                if (typeof parsed !== "object" || Array.isArray(parsed)) {
-                  throw new Error("Arguments must be a JSON object.");
-                }
-                setError(undefined);
-                push(<ToolResult tool={tool} args={values.args} />);
-              } catch (e) {
-                setError(e instanceof Error ? e.message : String(e));
-              }
-            }}
+            onSubmit={handleSubmit}
           />
         </ActionPanel>
       }
@@ -95,11 +105,9 @@ function CallToolForm({ tool }: { tool: McpTool }) {
         text="This calls the tool on your Wispr Flow account straight away. Tools that add or change data will do so."
       />
       <Form.TextArea
-        id="args"
         title="Arguments (JSON)"
-        defaultValue={skeletonArguments(tool)}
-        error={error}
-        onChange={() => setError(undefined)}
+        placeholder='{"meeting_id": "..."}'
+        {...itemProps.args}
       />
     </Form>
   );
@@ -116,14 +124,29 @@ function toolMarkdown(tool: McpTool): string {
 }
 
 export default function Command() {
-  const { data, isLoading } = useCachedPromise(listTools, []);
+  const { data, isLoading, error, revalidate } = useCachedPromise(
+    listTools,
+    [],
+  );
   return (
-    <List isLoading={isLoading} isShowingDetail>
-      <List.EmptyView
-        icon={Icon.Plug}
-        title="No tools found"
-        description="Connect your Wispr Flow account to see the tools it offers."
-      />
+    <List
+      isLoading={isLoading}
+      isShowingDetail
+      searchBarPlaceholder="Filter Wispr Flow tools by name"
+    >
+      {error && !data?.length ? (
+        <LoadFailedEmptyView
+          title="Could not load the tools"
+          error={error}
+          onRetry={revalidate}
+        />
+      ) : (
+        <List.EmptyView
+          icon={Icon.Plug}
+          title="No tools found"
+          description="Connect your Wispr Flow account to see the tools it offers."
+        />
+      )}
       {(data ?? []).map((tool) => (
         <List.Item
           key={tool.name}

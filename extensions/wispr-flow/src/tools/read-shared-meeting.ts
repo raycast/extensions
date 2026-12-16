@@ -5,7 +5,7 @@ type Input = {
   url: string;
   /**
    * Whether to ask for the transcript. Wispr Flow only returns it when the user owns the note,
-   * or was invited by email and the owner's organisation shares transcripts. Otherwise only the summary comes back.
+   * or was invited by email and the owner's organization shares transcripts. Otherwise only the summary comes back.
    */
   includeTranscript?: boolean;
   /** Character offset to start the transcript from when a previous result was cut short. */

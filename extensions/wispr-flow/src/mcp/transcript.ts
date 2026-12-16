@@ -20,8 +20,12 @@ export interface TranscriptChunk {
 //   <<<END TRANSCRIPT>>>
 // The first line is a safety notice, and the marker appears only when more text follows.
 const HEADER = /^\s*<<<PARTICIPANT NAMES[^\n]*>>>[ \t]*\r?\n?/;
-const FOOTER = /\s*<<<END TRANSCRIPT>>>\s*$/;
-const MARKER = /\s*\(\.\.\.truncated[^)]*?start_char\D{0,5}(\d+)[^)]*\)\s*$/i;
+// Only the line breaks the server adds around the footer and the marker are removed.
+// Spaces at the end of a range belong to the transcript, because the next range
+// starts exactly where this one stopped and the ranges are joined with no separator.
+const FOOTER = /(?:\r?\n)?<<<END TRANSCRIPT>>>\s*$/;
+const MARKER =
+  /(?:\r?\n){0,2}\(\.\.\.truncated[^)]*?start_char\D{0,5}(\d+)[^)]*\)\s*$/i;
 const OFFSET_FIELDS = [
   "next_start_char",
   "next_offset",

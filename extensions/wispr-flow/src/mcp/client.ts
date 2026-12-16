@@ -44,8 +44,8 @@ interface JsonRpcMessage {
 }
 
 let sessionId: string | undefined;
-let initialised = false;
-let initialising: Promise<void> | undefined;
+let initialized = false;
+let initializing: Promise<void> | undefined;
 let nextId = 1;
 
 function tryParseJson(text: string): unknown {
@@ -108,7 +108,7 @@ async function readMessage(
   throw new McpError("The Wispr Flow server sent no reply to the request.");
 }
 
-async function initialise(): Promise<void> {
+async function initialize(): Promise<void> {
   const id = nextId++;
   const response = await send({
     jsonrpc: "2.0",
@@ -135,15 +135,15 @@ async function initialise(): Promise<void> {
     method: "notifications/initialized",
   });
   await ack.text();
-  initialised = true;
+  initialized = true;
 }
 
 function ensureInitialised(): Promise<void> {
-  if (initialised) return Promise.resolve();
-  initialising ??= initialise().finally(() => {
-    initialising = undefined;
+  if (initialized) return Promise.resolve();
+  initializing ??= initialize().finally(() => {
+    initializing = undefined;
   });
-  return initialising;
+  return initializing;
 }
 
 async function requestOnce<T>(method: string, params?: unknown): Promise<T> {
@@ -168,7 +168,7 @@ async function request<T>(method: string, params?: unknown): Promise<T> {
   } catch (error) {
     if (!(error instanceof SessionExpiredError)) throw error;
     sessionId = undefined;
-    initialised = false;
+    initialized = false;
     await ensureInitialised();
     return requestOnce<T>(method, params);
   }

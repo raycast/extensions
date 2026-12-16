@@ -82,11 +82,11 @@ On Windows, these commands open the Notetaker page. Press Ctrl+N to start a reco
 
 These features use the official [Wispr Flow MCP server](https://docs.wisprflow.ai/articles/9551372685-connect-an-mcp-client-to-wispr-flow-remote-mcp-server) at `https://api.wisprflow.ai/connect/mcp`. You sign in once with your Wispr Flow account in the browser (OAuth). There is no API key. Raycast stores the tokens in its encrypted OAuth storage.
 
-- **Search Meetings** lists your Notetaker meetings, newest first. Search matches titles, summaries, your notes and speaker names. It does not match words spoken in the transcript, which is a limit of the Wispr Flow server.
-- **Transcripts** load in full by following the server's continuation offsets. You can show, copy, paste or save them. **Save Transcript to File** writes a markdown file named `YYYY-MM-DD_Wispr_<title>.md` into the Transcript Export Folder.
+- **Search Meetings** lists your Notetaker meetings, most recently changed first, and loads older ones as you scroll. Search matches titles, summaries, your notes and speaker names. It does not match words spoken in the transcript, which is a limit of the Wispr Flow server.
+- **Transcripts** load in full by following the server's continuation offsets. You can show, copy, paste or save them. **Save Transcript to File** writes a markdown file named `YYYY-MM-DD_Wispr_<title>_<meeting id>.md` into the Transcript Export Folder. It asks before replacing a file that already exists, and it marks a transcript that loaded only in part.
 - **Upcoming Meetings** shows calendar events for the next 24 hours, 48 hours or 7 days, with any pre-read.
 - **Wispr Flow MCP Tools** lists whatever tools the server offers to your account at that moment, with descriptions and input schemas, and lets you call one with JSON arguments. New server tools show up here without an extension update.
-- Wispr Flow limits what the server returns. It does not return dictations. Transcripts need ownership or an email invitation, and the owner's organisation must allow transcript sharing. Plans that keep 30 days of history hide older content.
+- Wispr Flow limits what the server returns. It does not return dictations. Transcripts need ownership or an email invitation, and the owner's organization must allow transcript sharing. Plans that keep 30 days of history hide older content.
 
 ### Raycast AI tools
 

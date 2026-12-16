@@ -48,9 +48,13 @@ interface TokenEndpointResponse {
 }
 
 export class AuthError extends Error {
-  constructor(message: string) {
+  /** True when the server rejected the saved sign-in, so the user must sign in again. */
+  readonly rejected: boolean;
+
+  constructor(message: string, rejected = false) {
     super(message);
     this.name = "AuthError";
+    this.rejected = rejected;
   }
 }
 
@@ -179,8 +183,11 @@ async function postToken(
     if (/invalid_client/.test(text)) {
       await LocalStorage.removeItem(REGISTRATION_KEY);
     }
+    // A 400 or 401 means the server refused the grant. Other codes are temporary.
+    const refused = response.status === 400 || response.status === 401;
     throw new AuthError(
       `Wispr Flow sign-in failed (HTTP ${response.status}): ${text.slice(0, 300)}`,
+      refused,
     );
   }
   return JSON.parse(text) as TokenEndpointResponse;
@@ -229,7 +236,7 @@ async function refreshTokens(refreshToken: string): Promise<string> {
   const metadata = await getMetadata();
   const registration = await loadRegistration(metadata);
   if (!registration) {
-    throw new AuthError("No stored sign-in registration.");
+    throw new AuthError("No stored sign-in registration.", true);
   }
   const tokens = await postToken(metadata, {
     grant_type: "refresh_token",
@@ -256,7 +263,10 @@ async function resolveAccessToken(forceRefresh: boolean): Promise<string> {
   if (tokens?.refreshToken) {
     try {
       return await refreshTokens(tokens.refreshToken);
-    } catch {
+    } catch (error) {
+      // Keep the saved tokens after a timeout, a lost connection or a server
+      // error. Only a refusal from the server ends the session.
+      if (!(error instanceof AuthError) || !error.rejected) throw error;
       await client.removeTokens();
     }
   }
