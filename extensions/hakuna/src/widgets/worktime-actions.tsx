@@ -7,6 +7,7 @@ import {
   showToast,
   Toast,
 } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { HakunaClient } from "../hakuna-api";
 
 interface WorktimeActionsProps {
@@ -32,11 +33,7 @@ export function WorktimeActions({
         message: `Stopped at ${stopped.end_time}`,
       });
     } catch (error) {
-      await showToast({
-        style: Toast.Style.Failure,
-        title: "Failed to stop timer",
-        message: error instanceof Error ? error.message : String(error),
-      });
+      await showFailureToast(error, { title: "Failed to stop timer" });
     }
     refresh();
   };
@@ -48,6 +45,11 @@ export function WorktimeActions({
         icon={isTimerRunning ? Icon.Clock : Icon.Play}
         onAction={launch("timer")}
       />
+      <Action
+        title="View Today's Entries"
+        icon={Icon.List}
+        onAction={launch("time-entries")}
+      />
       {isTimerRunning && (
         <Action title="Stop Timer" icon={Icon.Stop} onAction={stopTimer} />
       )}
@@ -55,11 +57,6 @@ export function WorktimeActions({
         title="Add Time Entry"
         icon={Icon.Plus}
         onAction={launch("time-entry")}
-      />
-      <Action
-        title="View Today's Entries"
-        icon={Icon.List}
-        onAction={launch("time-entries")}
       />
       <Action title="Refresh" icon={Icon.ArrowClockwise} onAction={refresh} />
       <Action.OpenInBrowser

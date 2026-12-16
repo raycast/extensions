@@ -13,10 +13,7 @@ import {
 import { useCachedPromise } from "@raycast/utils";
 import { AbsenceResponse, TimeEntryResponse } from "./hakuna-api";
 import { formatDuration, todayLocalDate } from "./duration";
-import { useNow } from "./use-now";
 import { elapsedSeconds, useTodayWorktime } from "./worktime";
-
-const ONE_MINUTE_MS = 60 * 1000;
 
 function absenceMenuIcon(absence: AbsenceResponse) {
   if (absence.absence_type.is_vacation) return Icon.AirplaneTakeoff;
@@ -40,7 +37,6 @@ export default function Command() {
     isLoading: isLoadingWorktime,
     refresh: refreshAll,
   } = useTodayWorktime();
-  const nowMs = useNow(ONE_MINUTE_MS, timerStart !== undefined);
 
   const { data: absences, isLoading: isLoadingAbsences } = useCachedPromise(
     async () => {
@@ -52,7 +48,7 @@ export default function Command() {
   const worktime =
     timeEntries != null
       ? formatDuration(
-          entriesSeconds + elapsedSeconds(timerStart, nowMs),
+          entriesSeconds + elapsedSeconds(timerStart, Date.now()),
           durationFormat,
         )
       : undefined;

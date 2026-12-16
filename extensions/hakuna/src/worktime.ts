@@ -1,19 +1,20 @@
-import { useMemo } from "react";
+import { useEffect, useMemo } from "react";
 import { useCachedPromise } from "@raycast/utils";
 import { HakunaClient, TimerResponse } from "./hakuna-api";
-import { parseTime, todayLocalDate } from "./duration";
+import { todayLocalDate } from "./duration";
 import { getSettings } from "./settings";
 
+const VISIBLE_REFRESH_MS = 60 * 1000;
 const logError = (error: Error) => console.error(error);
 
 export function timerStartDate(
   timer: TimerResponse | null | undefined,
 ): Date | undefined {
-  const time = parseTime(timer?.start_time);
-  if (!time) return undefined;
-  const start = new Date();
-  start.setHours(time.hours, time.minutes, 0, 0);
-  return start;
+  if (!timer?.date || !timer.start_time) return undefined;
+  const [year, month, day] = timer.date.split("-").map(Number);
+  const [hours, minutes, seconds] = timer.start_time.split(":").map(Number);
+  const start = new Date(year, month - 1, day, hours, minutes, seconds || 0);
+  return isNaN(start.getTime()) ? undefined : start;
 }
 
 export function elapsedSeconds(start: Date | undefined, nowMs: number): number {
@@ -39,17 +40,30 @@ export function useTodayWorktime() {
     { onError: logError },
   );
 
+  const refresh = () => {
+    overview.revalidate();
+    timer.revalidate();
+    entries.revalidate();
+  };
+
+  useEffect(() => {
+    const handle = setInterval(refresh, VISIBLE_REFRESH_MS);
+    return () => clearInterval(handle);
+  }, []);
+
   const entriesSeconds = useMemo(
     () =>
       (entries.data ?? []).reduce((sum, e) => sum + e.duration_in_seconds, 0),
     [entries.data],
   );
 
-  const refresh = () => {
-    overview.revalidate();
-    timer.revalidate();
-    entries.revalidate();
-  };
+  const isLoading =
+    overview.isLoading ||
+    company.isLoading ||
+    timer.isLoading ||
+    entries.isLoading;
+  const hasError = Boolean(timer.error || entries.error);
+  const hasData = timer.data !== undefined && entries.data !== undefined;
 
   return {
     client,
@@ -59,12 +73,9 @@ export function useTodayWorktime() {
     timerStart: timerStartDate(timer.data),
     timeEntries: entries.data,
     entriesSeconds,
-    isLoading:
-      overview.isLoading ||
-      company.isLoading ||
-      timer.isLoading ||
-      entries.isLoading,
-    isStale: Boolean(timer.error || entries.error),
+    isLoading,
+    isStale: hasError && hasData,
+    loadFailed: hasError && !hasData && !isLoading,
     refresh,
   };
 }

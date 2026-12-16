@@ -10,7 +10,7 @@
 
 ### Enhancements
 
-- Today's total now ticks every minute while a timer runs, in the menu bar and in the widgets
+- Stopping, cancelling or starting a timer now refreshes the cached timer and today's entries right away
 - Updated to Raycast API 2.x
 
 ## [Menu Bar, Entries, Profiles, Absences, and More] - 2026-05-25

@@ -37,10 +37,17 @@ export default function LiveWorktimeWidget() {
         />
       }
     >
-      <Widget.EmptyState
-        title="Nothing tracked today"
-        subtitle="Start a timer"
-      />
+      {worktime.loadFailed ? (
+        <Widget.EmptyState
+          title="Couldn't load Hakuna"
+          subtitle="Refresh to try again"
+        />
+      ) : (
+        <Widget.EmptyState
+          title="Nothing tracked today"
+          subtitle="Start a timer"
+        />
+      )}
     </Widget.Timer>
   );
 }
