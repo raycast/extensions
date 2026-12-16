@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add Dark Money MCP Server] - {PR_MERGE_DATE}
+## [Add Dark Money MCP Server] - 2026-12-16
 
 - Add Dark Money to the community registry. List cashback programs, build cashback links using a member’s public tracking code, or join Dark Money. Runs locally via `npx -y dark-money-mcp`.
 
