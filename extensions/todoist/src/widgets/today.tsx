@@ -122,7 +122,7 @@ export default function Today() {
   const pending = useRef(new Set<string>());
   const status = isAxiosError(error) ? error.response?.status : undefined;
   const rejected = status === 401 || status === 403;
-  const signedOut = data === null || (status === 401 && !todoist.personalAccessToken);
+  const signedOut = (!error && data === null) || (status === 401 && !todoist.personalAccessToken);
 
   useEffect(() => {
     if (signedOut || rejected) return;

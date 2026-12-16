@@ -8,30 +8,28 @@ function validToken(tokens?: OAuth.TokenSet) {
 
 // OAuthService.authorize() can open the consent screen if refresh fails. Only Sign In may do that.
 async function refresh(tokens: OAuth.TokenSet) {
-  try {
-    const response = await fetch(todoist.refreshTokenUrl ?? todoist.tokenUrl, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        client_id: todoist.clientId,
-        grant_type: "refresh_token",
-        refresh_token: tokens.refreshToken,
-      }),
-      signal: AbortSignal.timeout(10000),
-    });
-    const updated = response.ok ? todoist.tokenRefreshResponseParser(await response.json()) : undefined;
-    // A command may have refreshed, signed out, or switched accounts while the request was in flight.
-    const current = await todoist.client.getTokens();
-    if (current?.accessToken !== tokens.accessToken || current.refreshToken !== tokens.refreshToken) {
-      return validToken(current);
-    }
-    if (!updated?.access_token) return;
-    // Todoist rotates refresh tokens. Never write the consumed token back on a duplicate response.
-    await todoist.client.setTokens(updated);
-    return updated.access_token;
-  } catch {
-    return undefined;
+  const response = await fetch(todoist.refreshTokenUrl ?? todoist.tokenUrl, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      client_id: todoist.clientId,
+      grant_type: "refresh_token",
+      refresh_token: tokens.refreshToken,
+    }),
+    signal: AbortSignal.timeout(10000),
+  });
+  const updated = response.ok ? todoist.tokenRefreshResponseParser(await response.json()) : undefined;
+  // A command may have refreshed, signed out, or switched accounts while the request was in flight.
+  const current = await todoist.client.getTokens();
+  if (current?.accessToken !== tokens.accessToken || current.refreshToken !== tokens.refreshToken) {
+    return validToken(current);
   }
+  // Only a rejected grant needs sign-in. Let the widget retry timeouts, rate limits and outages.
+  if ([400, 401, 403].includes(response.status)) return;
+  if (!updated?.access_token) throw new Error("Could not refresh Todoist credentials.");
+  // Todoist rotates refresh tokens. Never write the consumed token back on a duplicate response.
+  await todoist.client.setTokens(updated);
+  return updated.access_token;
 }
 
 let pending: { refreshToken: string; result: Promise<string | undefined> } | undefined;
