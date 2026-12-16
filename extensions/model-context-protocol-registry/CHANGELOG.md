@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add 500Toolbox MCP Server] - 2026-12-16
+
+- Add 500Toolbox to the community registry: 30 MCP tools for PDF, image, video, file conversion and developer tasks. Hosted server at https://api.500toolbox.com/api/v1/mcp with Bearer API key auth, plus the local npm package `@500toolbox/mcp`. Free tier: 100 credits a month plus 200 welcome credits, then pay per successful call, with no subscription.
+
 ## [Update Corsair Description] - 2026-12-16
 
 - Corsair's entry now counts 1,000+ apps and no longer lists routines or built-in to-dos, files and memory, which Corsair no longer offers to every account.
