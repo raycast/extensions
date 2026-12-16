@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add AI SEO Lab Notes MCP Server] - 2026-12-16
+
+- Add AI SEO Lab Notes to the official registry: check what AI crawlers and assistants (ChatGPT, Claude, Perplexity) meet on a website, from robots.txt, one page, llms.txt and the sitemap, and search the site's notes on AI search. 3 read-only tools. Hosted Streamable HTTP server at https://aiseolabnotes.com/mcp with no sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
 ## [Add GoVisit Tools] - 2026-12-16
 
 - Add GoVisit Tools to the community registry for read-only travel discovery, published destination and place content, and availability where supported. Hosted Streamable HTTP endpoint at https://govisit.ai/mcp with no sign-in or API key; connects directly in Raycast, with an `mcp-remote` fallback for other clients.
