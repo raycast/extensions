@@ -14,6 +14,7 @@ const { TracksList } = loadSource("../components/TracksList.tsx");
 const Library = loadSource("../yourLibrary.tsx").default;
 const { useSearch } = loadSource("../hooks/useSearch.ts");
 const { AddToSavedTracksAction } = loadSource("../components/AddToSavedTracksAction.tsx");
+const { SpotifyScriptType } = loadSource("../helpers/script.ts");
 const tick = () => new Promise((r) => setImmediate(r));
 async function settle() {
   for (let n = 0; n < 45; n++) await act(tick);
@@ -1748,6 +1749,48 @@ widgetTest("a run that starts from a saved idle card isn't complete until it has
   host.cards = [];
   widget = await openWidget(t);
   assert.deepEqual([...new Set(completeCards())], ["Song A ♡"]);
+});
+
+// Makes Spotify refuse every playback command with `message`, and returns the commands sent to the Spotify app instead.
+function refusePlayback(client, message) {
+  const refuse = async () => {
+    throw new Error(message);
+  };
+  for (const command of ["Play", "Pause", "Seek", "Volume"]) client[`putMePlayer${command}`] = refuse;
+  for (const command of ["Next", "Previous"]) client[`postMePlayer${command}`] = refuse;
+  const sent = [];
+  host.spotifyInstalled = true;
+  host.runSpotifyScript = async (type, _silently, value) => {
+    sent.push([SpotifyScriptType[type], value].filter((part) => part !== undefined).join(" "));
+  };
+  return sent;
+}
+
+for (const message of ["Player command failed: Premium required", "Player command failed: Restricted device"]) {
+  widgetTest(`the widget controls the Spotify app when Spotify answers "${message}"`, async (t) => {
+    const client = fixture();
+    const state = { playing: true, track: "A", progress: 30_000 };
+    widgetSpotify(client, state);
+    const sent = refusePlayback(client, message);
+    const widget = await openWidget(t);
+    await press(widget.renderer, "Skip Forward 15 Seconds");
+    await press(widget.renderer, "Skip Back 15 Seconds");
+    await act(() => widget.card().onNext());
+    await act(() => widget.card().onPrevious());
+    // Pause then waits for Spotify to report the change, which this fake never does.
+    await start(widget.renderer, "Pause");
+    assert.deepEqual(sent, ["SetPosition 45", "SetPosition 15", "NextTrack", "PreviousTrack", "Pause"]);
+  });
+}
+
+widgetTest("Play on an idle card starts the Spotify app when no device is available", async (t) => {
+  const client = fixture();
+  widgetSpotify(client, { playing: false });
+  const sent = refusePlayback(client, "Player command failed: No active device found");
+  client.getMePlayerDevices = async () => ({ devices: [] });
+  const widget = await openWidget(t);
+  await start(widget.renderer, "Play");
+  assert.deepEqual(sent, ["Play"]);
 });
 
 widgetTest("skipping 15 seconds counts from where Spotify is now", async (t) => {
