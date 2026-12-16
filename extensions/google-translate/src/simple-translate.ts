@@ -1,5 +1,6 @@
 import { translate } from "../vendor/@iamtraction-translate/src";
 import * as googleTTS from "google-tts-api";
+import { randomUUID } from "crypto";
 import * as os from "os";
 import * as path from "path";
 import * as https from "https";
@@ -181,12 +182,177 @@ export async function doubleWayTranslate(text: string, options: LanguageCodeSet)
   }
 }
 
-export async function playTTS(text: string, langTo: string, proxy?: string) {
+const WINDOWS_AUDIO_PLAYER_SCRIPT = [
+  "$ErrorActionPreference = 'Stop'",
+  "$ProgressPreference = 'SilentlyContinue'",
+  "$path = $env:RAYCAST_TTS_AUDIO_PATH",
+  "try {",
+  "  Add-Type -TypeDefinition @'",
+  "using System;",
+  "using System.Runtime.InteropServices;",
+  "using System.Text;",
+  "public static class RaycastMciAudio {",
+  '  [DllImport("winmm.dll", CharSet = CharSet.Unicode)]',
+  "  public static extern int mciSendString(string command, StringBuilder buffer, int bufferSize, IntPtr hwndCallback);",
+  "}",
+  "'@",
+  "  $alias = 'raycast_tts'",
+  '  $rc = [RaycastMciAudio]::mciSendString("open `"$path`" type mpegvideo alias $alias", $null, 0, [IntPtr]::Zero)',
+  '  if ($rc -ne 0) { throw "MCI open failed with code $rc" }',
+  "  try {",
+  '    $rc = [RaycastMciAudio]::mciSendString("play $alias wait", $null, 0, [IntPtr]::Zero)',
+  '    if ($rc -ne 0) { throw "MCI play failed with code $rc" }',
+  "  } finally {",
+  '    [void][RaycastMciAudio]::mciSendString("close $alias", $null, 0, [IntPtr]::Zero)',
+  "  }",
+  "} catch {",
+  "  [Console]::Error.WriteLine($_.Exception.Message)",
+  "  exit 1",
+  "}",
+].join("\r\n");
+
+const WINDOWS_AUDIO_PLAYER_ENCODED = Buffer.from(WINDOWS_AUDIO_PLAYER_SCRIPT, "utf16le").toString("base64");
+
+let activePlaybackId = 0;
+let activePlayerProcess: child_process.ChildProcess | undefined;
+
+function stopActivePlayback() {
+  if (activePlayerProcess) {
+    const proc = activePlayerProcess;
+    activePlayerProcess = undefined;
+    proc.kill();
+  }
+}
+
+function removeTempFile(filePath: string) {
+  try {
+    if (existsSync(filePath)) {
+      unlinkSync(filePath);
+    }
+  } catch (error) {
+    console.error("Error removing temporary audio file:", error);
+  }
+}
+
+function downloadAudio(audioUrl: string, requestOptions: https.RequestOptions): Promise<Buffer> {
+  return new Promise((resolve, reject) => {
+    const request = https.get(audioUrl, requestOptions, (response) => {
+      const statusCode = response.statusCode ?? 0;
+      if (statusCode < 200 || statusCode >= 300) {
+        response.resume();
+        reject(new Error(`Failed to download audio (HTTP ${statusCode})`));
+        return;
+      }
+
+      const chunks: Uint8Array[] = [];
+      response.on("data", (chunk: Uint8Array) => {
+        chunks.push(chunk);
+      });
+      response.on("end", () => {
+        const audioData = Buffer.concat(chunks);
+        if (audioData.length === 0) {
+          reject(new Error("Received empty audio response"));
+          return;
+        }
+        resolve(audioData);
+      });
+      response.on("error", reject);
+    });
+
+    request.on("error", reject);
+  });
+}
+
+function spawnAudioPlayer(filePath: string): child_process.ChildProcess {
+  if (process.platform === "win32") {
+    return child_process.spawn(
+      "powershell.exe",
+      ["-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-EncodedCommand", WINDOWS_AUDIO_PLAYER_ENCODED],
+      {
+        windowsHide: true,
+        env: { ...process.env, RAYCAST_TTS_AUDIO_PATH: filePath },
+      },
+    );
+  }
+
+  if (process.platform === "darwin") {
+    return child_process.spawn("afplay", [filePath]);
+  }
+
+  throw new Error(`Text-to-speech playback is not supported on ${process.platform}`);
+}
+
+function playAudioFile(filePath: string, playbackId: number): Promise<void> {
+  return new Promise((resolve, reject) => {
+    let playerProcess: child_process.ChildProcess;
+    try {
+      playerProcess = spawnAudioPlayer(filePath);
+    } catch (error) {
+      reject(error);
+      return;
+    }
+
+    activePlayerProcess = playerProcess;
+    let settled = false;
+    let stderr = "";
+
+    playerProcess.stderr?.on("data", (chunk: Buffer | string) => {
+      stderr += chunk.toString();
+    });
+
+    const clearActive = () => {
+      if (activePlayerProcess === playerProcess) {
+        activePlayerProcess = undefined;
+      }
+    };
+
+    playerProcess.on("error", (error) => {
+      clearActive();
+      if (settled) return;
+      settled = true;
+      if (playbackId !== activePlaybackId) {
+        resolve();
+        return;
+      }
+      reject(error);
+    });
+
+    playerProcess.on("close", (code, signal) => {
+      clearActive();
+      if (settled) return;
+      settled = true;
+
+      if (playbackId !== activePlaybackId) {
+        resolve();
+        return;
+      }
+
+      if (code === 0) {
+        resolve();
+        return;
+      }
+
+      const detail = stderr.trim();
+      reject(
+        new Error(detail || `Audio player exited with ${signal ? `signal ${signal}` : `code ${code ?? "unknown"}`}`),
+      );
+    });
+  });
+}
+
+export async function playTTS(text: string, langTo: string, proxy?: string): Promise<void> {
+  if (!text.trim()) {
+    return;
+  }
+
   const audioUrl = googleTTS.getAudioUrl(text, {
     lang: langTo,
     slow: false,
     host: "https://translate.google.com",
   });
+
+  const playbackId = ++activePlaybackId;
+  stopActivePlayback();
 
   // https-proxy-agent (via agent-base) is imported lazily and only when a proxy is
   // set, so the common path never pulls it in.
@@ -201,34 +367,30 @@ export async function playTTS(text: string, langTo: string, proxy?: string) {
     }
   }
 
-  https.get(audioUrl, requestOptions, (response) => {
-    const chunks: Uint8Array[] = [];
+  if (playbackId !== activePlaybackId) {
+    return;
+  }
 
-    response.on("data", (chunk) => {
-      chunks.push(chunk);
-    });
+  let audioData: Buffer;
+  try {
+    audioData = await downloadAudio(audioUrl, requestOptions);
+  } catch (error) {
+    if (playbackId !== activePlaybackId) {
+      return;
+    }
+    throw error;
+  }
 
-    response
-      .on("end", () => {
-        const audioData = Buffer.concat(chunks);
+  if (playbackId !== activePlaybackId) {
+    return;
+  }
 
-        const tempFilePath = path.join(os.tmpdir(), "translation.mp3");
-        writeFileSync(tempFilePath, audioData);
+  const tempFilePath = path.join(os.tmpdir(), `raycast-google-translate-${randomUUID()}.mp3`);
+  writeFileSync(tempFilePath, audioData);
 
-        // Play the audio file using afplay
-        const afplayProcess = child_process.spawn("afplay", [tempFilePath]);
-
-        afplayProcess.on("exit", (code) => {
-          if (code !== 0) {
-            console.error(`Error playing audio: afplay exited with code ${code}`);
-          }
-          if (existsSync(tempFilePath)) {
-            unlinkSync(tempFilePath);
-          }
-        });
-      })
-      .on("error", (error) => {
-        console.error("Error downloading audio:", error);
-      });
-  });
+  try {
+    await playAudioFile(tempFilePath, playbackId);
+  } finally {
+    removeTempFile(tempFilePath);
+  }
 }

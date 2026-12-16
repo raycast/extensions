@@ -16,6 +16,16 @@ import { doubleWayTranslate, multiTranslate, playTTS } from "./simple-translate"
 import { ConfigurableCopyPasteActions, OpenOnGoogleTranslateWebsiteAction, ToggleFullTextAction } from "./actions";
 import { LanguageCodeSet } from "./types";
 
+function handlePlayTTS(text: string, langTo: string, proxy?: string) {
+  playTTS(text, langTo, proxy).catch((error) => {
+    showToast({
+      style: Toast.Style.Failure,
+      title: "Could not play text-to-speech",
+      message: error instanceof Error ? error.message : String(error),
+    });
+  });
+}
+
 const QuickLanguageSetShifterActions = () => {
   const [selectedLanguageSet, setSelectedLanguageSet] = useSelectedLanguagesSet();
   const preferencesLanguageSet = usePreferencesLanguageSet();
@@ -96,7 +106,7 @@ const DoubleWayTranslateItem: React.FC<{
                       title="Play Text-To-Speech"
                       icon={Icon.Play}
                       shortcut={{ macOS: { modifiers: ["cmd"], key: "t" }, Windows: { modifiers: ["ctrl"], key: "t" } }}
-                      onAction={() => playTTS(r.translatedText, r.langTo)}
+                      onAction={() => handlePlayTTS(r.translatedText, r.langTo, selectedLanguageSet.proxy)}
                     />
                     <OpenOnGoogleTranslateWebsiteAction translationText={value} translation={r} />
                   </ActionPanel.Section>
@@ -169,7 +179,7 @@ const MultiTranslateItems: React.FC<{
                       title="Play Text-To-Speech"
                       icon={Icon.Play}
                       shortcut={{ macOS: { modifiers: ["cmd"], key: "t" }, Windows: { modifiers: ["ctrl"], key: "t" } }}
-                      onAction={() => playTTS(r.translatedText, r.langTo)}
+                      onAction={() => handlePlayTTS(r.translatedText, r.langTo, selectedLanguageSet.proxy)}
                     />
                     <OpenOnGoogleTranslateWebsiteAction translationText={value} translation={r} />
                   </ActionPanel.Section>
