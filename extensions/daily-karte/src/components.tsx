@@ -1,7 +1,15 @@
 import { Action, ActionPanel, Color, Icon, List } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
-import type { Card } from "daily-karte";
+import type { ActivityColor, Card } from "daily-karte";
 import { APP_CONFIG } from "./service";
+
+export const ACTIVITY_COLORS: Record<ActivityColor, Color> = {
+  sage: Color.Green,
+  amber: Color.Yellow,
+  rose: Color.Red,
+  blue: Color.Blue,
+  lavender: Color.Purple,
+};
 
 export function activityIcon(card: Pick<Card, "icon" | "color">) {
   const symbols: Record<string, Icon> = {
@@ -16,13 +24,7 @@ export function activityIcon(card: Pick<Card, "icon" | "color">) {
     leaf: Icon.Leaf,
     sparkles: Icon.Stars,
   };
-  const colors: Record<string, Color> = {
-    sage: Color.Green,
-    amber: Color.Yellow,
-    rose: Color.Red,
-    blue: Color.Blue,
-    lavender: Color.Purple,
-  };
+  const colors: Record<string, Color> = ACTIVITY_COLORS;
   if (card.icon.startsWith("emoji:"))
     return {
       source: {

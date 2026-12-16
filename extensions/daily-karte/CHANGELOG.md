@@ -1,5 +1,10 @@
 # Daily Karte Changelog
 
+## [Charts and Timeline Widgets] - {PR_MERGE_DATE}
+
+- You can add the **Daily Karte Charts** widget to see today's hourly activity breakdown, this week's daily totals with a daily average line, and per-activity weekly trends in Root Search.
+- You can add the **Daily Karte Timeline** widget to see today's activities as a chronological icon timeline while keeping **Daily Karte Today** available.
+
 ## [Daily Karte Today Widget] - 2026-12-13
 
 - You can see today's record count, estimated time, and recent activities in Root Search.
