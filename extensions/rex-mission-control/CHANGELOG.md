@@ -1,6 +1,6 @@
 # Rex Mission Control Changelog
 
-## [One Live View of Sessions and Tabs] - {PR_MERGE_DATE}
+## [One Live View of Sessions and Tabs] - 2026-12-16
 
 - Rex Sessions now displays tabs within sessions by default (toggle still available in Filter menu and Raycast settings defaults). Rex status now included in right accessories and filter options, replacing the previously separate Rex Activity command.
 - Rex Activity is now part of Rex Sessions: a hotkey or alias set on Rex Activity needs to be reassigned to Rex Sessions.
