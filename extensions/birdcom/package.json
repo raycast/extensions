@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "birdcom",
   "title": "Bird",
-  "description": "Send email, SMS, WhatsApp, and Apple Messages, use templates, manage domains, and track channel metrics. Requires a Bird account.",
+  "description": "Send email, SMS, WhatsApp, and Apple Messages with a Bird account, search messages and templates, manage domains, and track channel metrics.",
   "icon": "bird-rounded.png",
   "author": "birddev",
   "owner": "bird",
