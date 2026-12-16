@@ -2,7 +2,7 @@
     "$schema": "https://www.raycast.com/schemas/extension.json",
     "name": "quick-math",
     "title": "Math to PNG",
-    "description": "Preview formulas and copy transparent PNGs. Requires a local LaTeX installation with dvipng or the Typst CLI.",
+    "description": "Preview LaTeX or Typst formulas and copy transparent PNGs using a local LaTeX installation with dvipng or the Typst CLI.",
     "icon": "circular-integral.png",
     "author": "Harumaru169",
     "contributors": [
