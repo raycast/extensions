@@ -1,6 +1,6 @@
 # Jira Changelog
 
-## [Fix projects with a reserved JQL word as key] - {PR_MERGE_DATE}
+## [Fix projects with a reserved JQL word as key] - 2026-12-16
 
 - Quote the project key in issue searches, so projects whose key is a reserved JQL word (e.g. `SET`) no longer fail with an error.
 
