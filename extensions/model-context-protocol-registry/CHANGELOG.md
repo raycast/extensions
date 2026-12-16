@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Update Corsair Description] - {PR_MERGE_DATE}
+## [Update Corsair Description] - 2026-12-16
 
 - Corsair's entry now counts 1,000+ apps and no longer lists routines or built-in to-dos, files and memory, which Corsair no longer offers to every account.
 
