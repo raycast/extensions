@@ -3,8 +3,8 @@
 ## [Year in Review on Its Own] - {PR_MERGE_DATE}
 
 - **The year in review on its own**: in Set up Glancecard, *Year in review* is a choice of three: off, after your profile card, or on its own, in place of your profile card in your README. *Add Year in Review on Its Own* turns it on that way, and *Use Year in Review on Its Own* or *Use Year in Review After Your Profile Card* moves it from one to the other in your README; the workflow is the same either way.
-- Set up Glancecard reads a workflow edited by hand as the Action does: `theme`, `calendar` and `stars-chart` in any case (`Aurora`, `GRID`, `BARS`), and a list written as a block (`sections: |`). *Add Year in Review* no longer stops at `stars-chart: BARS` or an expression such as `${{ vars.CHART }}`, and leaves that line as it is.
-- Starting over with a new workflow names what it does not keep of yours, such as an expression or a `commit-message`; a setup glancecard cannot write is shown as an error, no longer Raycast's error screen.
+- Set up Glancecard reads a workflow edited by hand as the Action does: `theme`, `calendar` and `stars-chart` in any case (`Aurora`, `GRID`, `BARS`), and a list written as a block (`sections: |`). *Add Year in Review* no longer stops at `stars-chart: BARS` or an expression such as `${{ vars.CHART }}`, and keeps that expression, quoted, when the year card moves to a step of its own. A repository card no longer joins a step whose `repos` is an expression such as `${{ vars.REPOS }}`.
+- Starting over with a new workflow names what it does not keep of yours, such as an expression (`repos: ${{ vars.REPOS }}` included) or a `commit-message`; a setup glancecard cannot write is shown as an error, no longer Raycast's error screen.
 - *Commit for Me* updates your year in review card where your README already shows it, in a block of its own or without your profile card, instead of adding a second one beside your profile card or at the end.
 - *Commit for Me* names the cards it writes in your README (your profile card, the year in review after it or on its own), and says the new cards show once the run that draws them ends.
 

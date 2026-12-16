@@ -32,7 +32,7 @@ import {
   type SetupStatus,
   type Setup,
 } from "../lib/setup";
-import { lineDiff, reposBeside } from "../lib/workflow-patch";
+import { lineDiff, outDirFor, reposBeside } from "../lib/workflow-patch";
 import { REVIEWED_YEAR } from "../lib/cards";
 import { CommitForMe } from "./commit-for-me";
 
@@ -192,7 +192,16 @@ export function SetupResult({ setup, status }: { setup: Setup; status: SetupStat
               changes={{
                 workflow: { path, text: yaml, was: existing?.text ?? null },
                 dependabot: needsDependabot,
-                readme: profile ? { embed: profile, outDirs: [existing?.outDir] } : undefined,
+                // The profile's own step may write to a folder of its own, after a step for the repositories.
+                readme: profile
+                  ? {
+                      embed: profile,
+                      outDirs: [
+                        existing?.outDir,
+                        existing ? outDirFor(existing.text, { kind: "profile", login }) : undefined,
+                      ],
+                    }
+                  : undefined,
               }}
               extra={embeds
                 .filter((e) => e.full !== repo)

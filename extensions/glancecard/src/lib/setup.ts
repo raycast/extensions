@@ -25,6 +25,8 @@ import {
   drawingFor,
   drawsYear,
   firstStepInputs,
+  isExpression,
+  outDirFor,
   placeCard,
   yearInPlace,
   type CardRef,
@@ -168,7 +170,9 @@ export async function readSetupStatus(defaultZone: string): Promise<SetupStatus>
       found.setup.year ? readProfileReadme((url) => restOrNull<{ path: string; content: string }>(url), repo) : null,
     ]);
     if (found.setup.year) {
-      status.yearInReadme = (readme && yearInReadme(decode(readme.content), [found.outDir])) ?? "none";
+      // The profile's own step may write to a folder of its own, after a step for the repositories.
+      const profileDir = outDirFor(found.text, { kind: "profile", login });
+      status.yearInReadme = (readme && yearInReadme(decode(readme.content), [found.outDir, profileDir])) ?? "none";
       if (status.yearInReadme === "alone") found.setup.year = "alone";
     }
     const run = runs?.workflow_runs[0];
@@ -250,6 +254,9 @@ export function parseWorkflow(file: string, defaultZone: string): Omit<FoundWork
   const allSections = sections.length === 1 && sections[0] === "all";
   cannotShow("sections", sectionList, () => allSections || sections.every((s) => REPO_SECTIONS.includes(s)));
   cannotShow("time-zone", zone, validZone);
+  // An expression (`${{ vars.REPOS }}`) is no list of repositories the form can show.
+  const reposValue = read("repos");
+  cannotShow("repos", reposValue, (v) => !isExpression(v));
   for (const [key, value] of inputs) if (value && !FORM_INPUTS.includes(key)) notKept(key, value);
   // `@v0.9.0`, or a SHA with its version in a comment: `@<sha> # v0.9.0`.
   const ref = first.slice("gfazioli/glancecard@".length).match(/^([^\s#"']+)["']?(?:\s*#\s*(v[\d.]+))?/);
@@ -258,14 +265,16 @@ export function parseWorkflow(file: string, defaultZone: string): Omit<FoundWork
     /^\s*repos:[ \t]*[|>][-+]?[ \t]*(?:#.*)?\n((?:[ \t]+[^\s:#]+\/[^\s:#]+[ \t]*(?:#.*)?\n?)+)/m,
   )?.[1];
   const reposLine = input("repos");
-  const repos = reposBlock
-    ? reposBlock
-        .split("\n")
-        .map((l) => l.replace(/#.*/, "").trim())
-        .filter(Boolean)
-    : reposLine && !/^[|>]/.test(reposLine)
-      ? reposLine.split(/[\s,]+/).filter(Boolean)
-      : [];
+  const repos = isExpression(reposValue ?? "")
+    ? []
+    : reposBlock
+      ? reposBlock
+          .split("\n")
+          .map((l) => l.replace(/#.*/, "").trim())
+          .filter(Boolean)
+      : reposLine && !/^[|>]/.test(reposLine)
+        ? reposLine.split(/[\s,]+/).filter(Boolean)
+        : [];
   const cron = text.match(/cron:\s*["']([^"']+)["']/)?.[1] ?? "30 5 * * *";
   const [, hour, , , weekday] = cron.split(/\s+/);
   return {
