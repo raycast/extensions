@@ -125,7 +125,7 @@ export function BrowseOperations({ graphRef, explorerUrl }: { graphRef: string; 
     return <List navigationTitle={graphRef} isLoading />;
   }
 
-  const target = { endpoint: data.url ?? "", explorerUrl };
+  const target = { graphRef, endpoint: data.url ?? "", explorerUrl };
   const collections = data.operationCollections;
   return (
     <List navigationTitle={graphRef} searchBarPlaceholder="Search operation collections">

@@ -1,6 +1,11 @@
-import { Action, ActionPanel, Form, Icon, Keyboard, open, Toast, useNavigation } from "@raycast/api";
-import { Fragment, useMemo, useRef, useState } from "react";
+import { Action, ActionPanel, Form, Icon, open, Toast, useNavigation } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
+import { GraphQLError } from "graphql/error";
+import { useMemo, useRef, useState } from "react";
+import { useHeaderRows, VariantHeadersAction } from "./headers";
 import { operationNames, sendOperation, UnsupportedOperationError, type OperationHeader } from "./operation";
+import { fillDocument, mergeHeaders, placeholderNames, resolvePlaceholders } from "./placeholders";
+import { loadRunSettings, rememberPlaceholders } from "./variant-settings";
 import { queryPlatformApi } from "./platform-api";
 import { ResponseView } from "./response-view";
 import { usePlatformList } from "./use-platform-list";
@@ -44,7 +49,7 @@ const SAVED_OPERATION = /* GraphQL */ `
   }
 `;
 
-export type RunTarget = { endpoint: string; explorerUrl: string };
+export type RunTarget = { graphRef: string; endpoint: string; explorerUrl: string };
 
 type SavedOperation = {
   __typename: "OperationCollectionEntry";
@@ -100,23 +105,46 @@ export function SavedOperationForm({ target, collectionId, operationId }: SavedO
   return <RunOperationForm target={target} savedOperation={data} />;
 }
 
-type RunFormValues = {
-  endpoint: string;
-  query: string;
-  variables: string;
-  operationName?: string;
-  [key: `headerName-${number}` | `headerValue-${number}`]: string;
-};
+type RunFormProps = { target: RunTarget; savedOperation?: SavedOperation };
 
-export function RunOperationForm({ target, savedOperation }: { target: RunTarget; savedOperation?: SavedOperation }) {
+export function RunOperationForm(props: RunFormProps) {
+  const { data, errorView } = usePlatformList(
+    loadRunSettings,
+    [props.target.graphRef],
+    "Couldn't load variant settings",
+  );
+  if (errorView) {
+    return errorView;
+  }
+  return data ? <RunForm {...props} settings={data} /> : <Form isLoading />;
+}
+
+type RunFormValues = { endpoint: string; operationName?: string };
+
+function RunForm({
+  target,
+  savedOperation,
+  settings,
+}: RunFormProps & { settings: Awaited<ReturnType<typeof loadRunSettings>> }) {
   const revision = savedOperation?.currentOperationRevision;
   const [query, setQuery] = useState(revision?.body ?? "");
-  const names = useMemo(() => operationNames(query), [query]);
-  const [headerCount, setHeaderCount] = useState(revision?.headers?.length || 1);
+  const [variables, setVariables] = useState(revision?.variables ?? "");
+  const [variantHeaders, setVariantHeaders] = useState(settings.headers);
+  const [values, setValues] = useState(settings.placeholders);
+  const rows = useHeaderRows(revision?.headers ?? []);
+  const headers = mergeHeaders(variantHeaders, rows.headers);
+  const placeholders = placeholderNames({ query, variables, headers });
+  const names = useMemo(() => {
+    try {
+      return operationNames(fillDocument(query, values));
+    } catch {
+      return [];
+    }
+  }, [query, values]);
   const sending = useRef(false);
   const { push } = useNavigation();
 
-  async function run(values: RunFormValues) {
+  async function run({ endpoint, operationName }: RunFormValues) {
     if (sending.current) {
       return;
     }
@@ -124,13 +152,16 @@ export function RunOperationForm({ target, savedOperation }: { target: RunTarget
     const toast = new Toast({ style: Toast.Style.Animated, title: "Running operation…" });
     try {
       await toast.show();
-      const headers = Array.from({ length: headerCount }, (_, index) => ({
-        name: values[`headerName-${index}`],
-        value: values[`headerValue-${index}`],
-      }));
-      const response = await sendOperation({ ...values, headers });
+      const request = resolvePlaceholders({ endpoint, operationName, query, variables, headers }, values);
+      const response = await sendOperation(request);
       await toast.hide();
       push(<ResponseView response={response} />);
+      if (placeholders.length) {
+        const used = Object.fromEntries(placeholders.map((name) => [name, values[name]]));
+        await rememberPlaceholders(target.graphRef, used).catch((error) =>
+          showFailureToast(error, { title: "Couldn't remember placeholder values" }),
+        );
+      }
     } catch (error) {
       toast.style = Toast.Style.Failure;
       if (error instanceof UnsupportedOperationError) {
@@ -138,7 +169,11 @@ export function RunOperationForm({ target, savedOperation }: { target: RunTarget
         toast.primaryAction = { title: "Open in Studio", onAction: () => open(target.explorerUrl) };
       } else {
         toast.title = "Couldn't run operation";
-        toast.message = error instanceof Error ? error.message : String(error);
+        if (error instanceof GraphQLError && placeholders.length) {
+          toast.message = "Check the GraphQL syntax and placeholder values.";
+        } else {
+          toast.message = error instanceof Error ? error.message : String(error);
+        }
       }
     } finally {
       sending.current = false;
@@ -151,12 +186,8 @@ export function RunOperationForm({ target, savedOperation }: { target: RunTarget
       actions={
         <ActionPanel>
           <Action.SubmitForm title="Run Operation" icon={Icon.Play} onSubmit={run} />
-          <Action
-            title="Add Header"
-            icon={Icon.Plus}
-            shortcut={Keyboard.Shortcut.Common.New}
-            onAction={() => setHeaderCount((count) => count + 1)}
-          />
+          {rows.actions}
+          <VariantHeadersAction graphRef={target.graphRef} onSave={setVariantHeaders} />
           <Action.OpenInBrowser title="Open in Studio" url={target.explorerUrl} />
         </ActionPanel>
       }
@@ -182,24 +213,28 @@ export function RunOperationForm({ target, savedOperation }: { target: RunTarget
           ))}
         </Form.Dropdown>
       )}
-      <Form.TextArea id="variables" title="Variables" placeholder="{}" defaultValue={revision?.variables ?? ""} />
+      <Form.TextArea id="variables" title="Variables" placeholder="{}" value={variables} onChange={setVariables} />
+      {placeholders.length > 0 && (
+        <>
+          <Form.Separator />
+          <Form.Description title="Placeholders" text={`Values are remembered on this Mac for ${target.graphRef}.`} />
+          {placeholders.map((name) => (
+            <Form.PasswordField
+              key={name}
+              id={`placeholder-${name}`}
+              title={name}
+              value={Object.hasOwn(values, name) ? values[name] : ""}
+              onChange={(value) => setValues((current) => ({ ...current, [name]: value }))}
+            />
+          ))}
+        </>
+      )}
       <Form.Separator />
-      <Form.Description title="Headers" text="Clear both fields to omit a header." />
-      {Array.from({ length: headerCount }, (_, index) => (
-        <Fragment key={index}>
-          <Form.TextField
-            id={`headerName-${index}`}
-            title={`Header ${index + 1}`}
-            placeholder="Name"
-            defaultValue={revision?.headers?.[index]?.name ?? ""}
-          />
-          <Form.TextField
-            id={`headerValue-${index}`}
-            title="Value"
-            defaultValue={revision?.headers?.[index]?.value ?? ""}
-          />
-        </Fragment>
-      ))}
+      {variantHeaders.length > 0 && (
+        <Form.Description title="Variant headers" text={variantHeaders.map(({ name }) => name).join(", ")} />
+      )}
+      <Form.Description title="Headers" text="These override variant headers for this run." />
+      {rows.fields}
     </Form>
   );
 }
