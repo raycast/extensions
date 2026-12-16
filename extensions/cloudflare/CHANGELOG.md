@@ -1,5 +1,15 @@
 # Cloudflare Changelog
 
+## [Widgets] - 2026-12-16
+
+- Added a Zone Traffic widget charting requests, visitors, bandwidth, and threats for one zone or all zones combined over the last 24 hours, 7 days, or 30 days.
+- Added a Recent Deployments widget with the latest deployment of each Pages project and Worker and its status, optionally limited to Pages or Workers.
+- Added a Certificate Expiry widget showing the days until the SSL certificates of your zones expire, with the most urgent first, optionally limited to chosen zones.
+- Added a Top Zones widget ranking your zones by requests, visitors, bandwidth, or threats over the last 24 hours.
+- Added a Cache Hit Ratio widget showing the share of requests served from cache per zone.
+- Added an Account Activity widget with the latest audit log entries, optionally limited to changes or failures.
+- Update to Raycast API 2.16.2 for widget support.
+
 ## [DNS and Deployment Health Skill] - 2026-09-24
 
 - Update to Raycast API 2.5.0 for public bundled-skill support.

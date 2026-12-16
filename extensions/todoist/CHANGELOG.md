@@ -1,9 +1,14 @@
 # Todoist Changelog
 
-## [Todoist Tasks Widget] - {PR_MERGE_DATE}
+## [Today for Todoist Improvements] - {PR_MERGE_DATE}
 
-- View and complete tasks in Root Search, filter by schedule, priority or project, and choose a default action.
-- Clicking a task opens its details in Raycast. **Open in Todoist** remains the second action, and **Complete Task** requires an explicit selection.
+- Filter tasks by schedule, priority, or project. Show project names and choose a primary action for the card.
+- Complete tasks, copy titles, and start new tasks from Root Search.
+- Refresh expired Todoist sessions in the background without opening sign-in.
+
+## [Today for Todoist Widget] - 2026-12-16
+
+- Add **Today for Todoist** to Manage Widgets on macOS and Windows. See today's and overdue tasks in Root Search, open individual tasks, or jump to the full Today list.
 
 ## [Fix out-of-memory crash when scrolling tasks] - 2026-09-28
 

@@ -365,12 +365,18 @@ function generateFullCalendarSvg(calendarData: CalendarCell[], isDark: boolean) 
         })
         .join("");
 
+      // 节日名可能远长于农历日期（如「全国中小学生安全教育日」）或多个节日并列，
+      // 过长时缩小字号并压缩字距，保证文本完整显示且不溢出到相邻格子
+      const lunarTextLength = Array.from(item.lunarText).length;
+      const lunarFontSize = lunarTextLength > 8 ? 9 : lunarTextLength > 6 ? 10 : 12;
+      const lunarTextLengthAttr = lunarTextLength > 6 ? ` textLength="88" lengthAdjust="spacingAndGlyphs"` : "";
+
       return `
         <g>
           ${rectSvg}
           ${badgeSvg}
           <text x="${centerX}" y="${centerY - 5}" font-size="24" font-weight="600" fill="${textColor}" text-anchor="middle" dominant-baseline="middle" font-family="${fontFamily}">${item.day}</text>
-          <text x="${centerX}" y="${centerY + 16}" font-size="12" font-weight="500" fill="${lunarColor}" text-anchor="middle" font-family="${fontFamily}">${item.lunarText}</text>
+          <text x="${centerX}" y="${centerY + 16}" font-size="${lunarFontSize}" font-weight="500" fill="${lunarColor}" text-anchor="middle" font-family="${fontFamily}"${lunarTextLengthAttr}>${item.lunarText}</text>
         </g>
       `;
     })

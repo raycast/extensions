@@ -94,6 +94,14 @@ export class OtherLibraryError extends Error {
   }
 }
 
+/** The database didn't answer in time: Photos holds it locked (an import, a migration) or the disk is slow. */
+export class LibraryBusyError extends Error {
+  constructor() {
+    super("Photos is busy with your library, or its disk is slow. Try again in a moment.");
+    this.name = "LibraryBusyError";
+  }
+}
+
 /** Photos' private database changed in a way this extension does not know yet. */
 export class LibrarySchemaError extends Error {
   constructor(detail: string) {
@@ -207,7 +215,13 @@ async function query<T = Row>(sql: string, signal?: AbortSignal): Promise<T[]> {
     const stdout = await sqlite(join(library, "database", "Photos.sqlite"), sql, signal);
     return stdout.trim() ? (JSON.parse(stdout) as T[]) : [];
   } catch (error) {
+    // Given up by the caller: not the library's doing.
+    if (signal?.aborted) throw error;
     const message = error instanceof Error ? error.message : String(error);
+    // Killed at sqlite's own time limit, or locked by Photos.
+    if ((error as { killed?: boolean }).killed || /database (table )?is locked|database is busy/i.test(message)) {
+      throw new LibraryBusyError();
+    }
     const schema = /no such (column|table): [\w.]+/i.exec(message);
     if (schema) throw new LibrarySchemaError(schema[0]);
     if (/unable to open|authorization denied|operation not permitted|not authorized/i.test(message)) {
@@ -253,8 +267,8 @@ async function filterCondition(filter: Filter): Promise<string> {
 export type AssetCriteria = {
   /** A filter, or several that every item passes: the AI tools combine a media type, an album and a person. */
   filter?: Filter | Filter[];
-  /** Taken within the span; a side left out is open. */
-  taken?: Partial<DateSpan>;
+  /** Taken within the span, or within any of several; a side left out is open. */
+  taken?: Partial<DateSpan> | Partial<DateSpan>[];
   /** A search: items whose filename contains it, or taken in the year, month or day it names (`2024`, `2024-05`, `2024-05-17`). */
   text?: string;
   /** Photos' own answer to the search: these items match too. With no text, only these items. */
@@ -279,7 +293,7 @@ const quoted = (uuids: string[]) =>
 /** The conditions, on `a` and `aa`, of the visible items that meet the criteria. */
 async function conditions({ filter, taken, text, uuids }: AssetCriteria): Promise<string[]> {
   const where = [VISIBLE, ...(await Promise.all([filter ?? []].flat().map(filterCondition)))];
-  if (taken) where.push(takenWithin(taken));
+  if (taken) where.push(`(${[taken].flat().map(takenWithin).join(" OR ")})`);
   const matches: string[] = [];
   if (text !== undefined) {
     matches.push(`COALESCE(aa.ZORIGINALFILENAME, a.ZFILENAME) LIKE ${likeContains(text)} ESCAPE '\\'`);
@@ -316,6 +330,57 @@ export async function countAssets(criteria: AssetCriteria, signal?: AbortSignal)
     signal,
   );
   return row?.count ?? 0;
+}
+
+/** Library Stats' figures: the visible items taken within a span, by kind, and every visible item. */
+export type KindCounts = { photos: number; videos: number; screenshots: number; library: number };
+
+/**
+ * `KindCounts` in one read: each kind as its media filter counts it (a screenshot is a photo too),
+ * within the span, and the whole library, from one pass over the visible items.
+ */
+export async function countsByKind(taken: Partial<DateSpan>, signal?: AbortSignal): Promise<KindCounts> {
+  const within = takenWithin(taken);
+  const kind = (media: MediaFilter) => `COALESCE(SUM(${within} AND ${MEDIA_CONDITION[media]}), 0)`;
+  const [row] = await query<KindCounts>(
+    `SELECT ${kind("photos")} AS photos, ${kind("videos")} AS videos, ${kind("screenshots")} AS screenshots,
+      COUNT(*) AS library FROM ZASSET a WHERE ${VISIBLE};`,
+    signal,
+  );
+  return row ?? { photos: 0, videos: 0, screenshots: 0, library: 0 };
+}
+
+/** A mean Gregorian year, in seconds: whole years before a day stay whole over centuries. */
+const YEAR_SECONDS = 31556952;
+
+/** An item On This Day may show, and how many whole years before the day it was taken. */
+export type EarlierAsset = Asset & { years: number };
+
+/**
+ * On This Day's choice: the visible items taken within any of the spans, screenshots left out, by
+ * whole years before `now`, counted `earlyDays` early so that the same week some years ago is that
+ * year's. At most `perYear` a year, so a year of many matches leaves room for the others: favorites
+ * first, then in an order the day turns, the same all day and another the next. Fewest years first.
+ */
+export async function earlierAssets(
+  spans: Partial<DateSpan>[],
+  { now, earlyDays, perYear }: { now: Date; earlyDays: number; perYear: number },
+  signal?: AbortSignal,
+): Promise<EarlierAsset[]> {
+  if (spans.length === 0) return [];
+  const where = [...(await conditions({ taken: spans })), `NOT (${MEDIA_CONDITION.screenshots})`];
+  const since = Math.floor(now.getTime() / 1000) + whole(earlyDays, 0) * 86400;
+  const day = now.getFullYear() * 10000 + (now.getMonth() + 1) * 100 + now.getDate();
+  // Knuth's multiplicative hash of when each was taken, turned by the day.
+  const order = `(created * 2654435761 + ${Math.imul(day, 2654435761) >>> 0}) % 4294967296`;
+  const rows = await query<Row & { years: number }>(
+    `SELECT * FROM (
+      SELECT *, ROW_NUMBER() OVER (PARTITION BY years ORDER BY favorite DESC, ${order}, uuid) AS pick
+      FROM (SELECT *, MAX(1, (${since} - created) / ${YEAR_SECONDS}) AS years FROM (${SELECT} WHERE ${where.join(" AND ")}))
+    ) WHERE pick <= ${whole(perYear, 1)} ORDER BY years, pick;`,
+    signal,
+  );
+  return rows.map((row) => ({ ...toAsset(row), years: row.years }));
 }
 
 /** The place Photos names for each item that has one, by UUID: the town and country Show Details shows. */
@@ -389,14 +454,16 @@ export type LibraryFiles = { thumbnail?: string; preview?: string; movie?: strin
 
 const knownFiles = new Map<string, LibraryFiles>();
 
+/** An edit changes where a video plays from. */
+const filesKey = (asset: Pick<Asset, "uuid" | "edited">) => `${asset.uuid} ${asset.edited}`;
+
 /**
  * Photos' own files for an item, when the library has them: its thumbnail (the small one first),
  * its preview (the large one first) and, for a video, the movie Quick Look plays. Looked up once
  * per item until `forgetFiles`: a few checks on disk each, a third of a second over a few thousand.
  */
 export function libraryFiles(asset: Asset): LibraryFiles {
-  // An edit changes where a video plays from.
-  const key = `${asset.uuid} ${asset.edited}`;
+  const key = filesKey(asset);
   const known = knownFiles.get(key);
   if (known) return known;
   const library = libraryPath();
@@ -413,8 +480,14 @@ export function libraryFiles(asset: Asset): LibraryFiles {
   return files;
 }
 
-/** Looks each item's files up again: Photos may have made a thumbnail or downloaded a video since. */
-export const forgetFiles = () => knownFiles.clear();
+/**
+ * Looks the files up again, of every item or only of `assets`: Photos may have made a thumbnail or
+ * downloaded a video since.
+ */
+export function forgetFiles(assets?: Pick<Asset, "uuid" | "edited">[]) {
+  if (!assets) return knownFiles.clear();
+  for (const asset of assets) knownFiles.delete(filesKey(asset));
+}
 
 type AlbumJoin = { tbl: string; albums: string; assets: string };
 let albumJoin: Promise<AlbumJoin | undefined> | undefined;

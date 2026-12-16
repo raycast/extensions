@@ -94,7 +94,7 @@ export default function ProblemsCounterWidget(): React.JSX.Element {
         <ActionPanel>
           <Action
             title="Open Problems"
-            icon={Icon.ArrowRight}
+            icon={Icon.AppWindowList}
             onAction={OpenProblems}
           />
           <Action
@@ -126,7 +126,7 @@ export default function ProblemsCounterWidget(): React.JSX.Element {
             <ActionPanel>
               <Action
                 title="Open Problems"
-                icon={Icon.ArrowRight}
+                icon={Icon.AppWindowList}
                 onAction={OpenProblems}
               />
             </ActionPanel>

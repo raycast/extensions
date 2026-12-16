@@ -34,6 +34,7 @@
     "yashpatel21",
     "alexi.build",
     "0xdhrv",
+    "christos_bouronikos",
     "abnershang"
   ],
   "platforms": [
@@ -42,9 +43,9 @@
   ],
   "widgets": [
     {
-      "name": "tasks",
-      "title": "Todoist Tasks",
-      "description": "View and complete Todoist tasks in Root Search.",
+      "name": "today",
+      "title": "Today for Todoist",
+      "description": "View, filter, and complete tasks in Root Search. This widget is not created by, affiliated with, or supported by Todoist.",
       "interval": "5m",
       "preferences": [
         {
@@ -55,10 +56,22 @@
           "required": false,
           "default": "today",
           "data": [
-            { "title": "Today & Overdue", "value": "today" },
-            { "title": "Scheduled", "value": "scheduled" },
-            { "title": "High Priority (P1)", "value": "high-priority" },
-            { "title": "All Incomplete", "value": "all" }
+            {
+              "title": "Today & Overdue",
+              "value": "today"
+            },
+            {
+              "title": "Scheduled",
+              "value": "scheduled"
+            },
+            {
+              "title": "High Priority (P1)",
+              "value": "high-priority"
+            },
+            {
+              "title": "All Incomplete",
+              "value": "all"
+            }
           ]
         },
         {
@@ -86,9 +99,18 @@
           "default": "create-task",
           "required": false,
           "data": [
-            { "title": "Create Task", "value": "create-task" },
-            { "title": "Quick Add Task", "value": "quick-add-task" },
-            { "title": "Open Today", "value": "home" }
+            {
+              "title": "Create Task",
+              "value": "create-task"
+            },
+            {
+              "title": "Quick Add Task",
+              "value": "quick-add-task"
+            },
+            {
+              "title": "Open Today",
+              "value": "home"
+            }
           ]
         }
       ]
@@ -734,7 +756,7 @@
   ],
   "dependencies": {
     "@raycast/api": "^2.16.2",
-    "@raycast/utils": "^2.2.6",
+    "@raycast/utils": "^2.3.3",
     "axios": "^1.17.0",
     "chrono-node": "^2.9.1",
     "date-fns": "^4.4.0",

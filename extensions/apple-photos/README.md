@@ -42,6 +42,30 @@ Imports photos and videos into Photos: the files selected in Finder when you sta
 
 Photos checks for duplicates and asks in its own window when it finds one; turn on Import duplicates without asking to skip the check. An image from the clipboard is saved first, as it is when it is a HEIC, JPEG or PNG and as a PNG otherwise, in the extension's support folder. Once Photos has imported it, it is removed when your library keeps its own copy, and stays when the library is set not to copy what it imports, as Photos then points at that file. An image Photos didn't import is removed by the next Import; after an import that failed partway, when Photos may have taken it, it stays.
 
+## Widgets
+
+Add them to Root Search with Manage Widgets. They read your library as Search Photos does, and never open Photos on their own.
+
+### Latest Photos
+
+Your newest photos and videos, up to twelve, with the thumbnails Photos keeps: when each was taken, the place Photos names for it, a heart on your favorites and a video's length. Click one to see it in Photos. A narrower card shows fewer, the newest first. The card's own actions open Search Photos, for the rest of your library, and Photos.
+
+![Latest Photos widget in Root Search, with the place and the time of the two newest photos](media/latest-photos-widget.png)
+
+### On This Day
+
+Photos and videos you took on this day in earlier years, up to twelve: how many years ago, and the place Photos names for each, or else its date. Each year shows one before any shows two, last year first, with your favorites first within a year; the choice changes every day. When this day has none, the same week in earlier years shows instead, and when that has none either, anything you took a year ago or more. Screenshots are left out. Click one to see it in Photos.
+
+![On This Day widget in Root Search, with a photo from last year in Rome and one from two years ago in Florence](media/on-this-day-widget.png)
+
+### Library Stats
+
+How many photos, videos and screenshots you took this year, from New Year's midnight where you are, and how many items your library holds. Photos are counted as Photos counts them, screenshots included.
+
+![Library Stats widget in Root Search, with the photos and videos taken this year](media/library-stats-widget.png)
+
+While a card is on screen it reads your library again every minute, so a photo you just took shows up; a hidden card is refreshed every 15 minutes (Latest Photos) or every hour (On This Day, Library Stats).
+
 ## Ask Ray
 
 In Raycast AI, mention `@apple-photos` and ask in your own words:

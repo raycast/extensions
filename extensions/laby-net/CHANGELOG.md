@@ -1,5 +1,11 @@
 # Laby.net Changelog
 
+## [Widgets] - 2026-12-16
+
+- **Server Players**: New widget charting the player counts of featured or chosen Minecraft servers over the last 24 hours
+- **Name Drop**: New widget counting down until a Minecraft name becomes available
+- **Upcoming Names**: New widget listing the Minecraft names that become available next, optionally limited by length or to OG names
+
 ## [Windows Support and Enhancements] - 2026-11-25
 
 - **Windows**: Now supports Windows platform

@@ -23,7 +23,7 @@
       "type": "directory",
       "title": "Tasks Folder",
       "required": true,
-      "description": "Folder holding your Markdown notes. Any local folder works: iCloud Drive, Dropbox, or an Obsidian vault. Subfolders are included."
+      "description": "Folder holding your Markdown notes. Any local folder works, including iCloud Drive and Dropbox. Subfolders are included."
     },
     {
       "name": "inboxNotePath",
@@ -89,6 +89,24 @@
       "description": "Where New Project creates notes, relative to the tasks folder. Leave empty for the top level."
     },
     {
+      "name": "taskTag",
+      "type": "textfield",
+      "title": "Task Tag",
+      "required": false,
+      "default": "",
+      "placeholder": "#task",
+      "description": "When set, only checkboxes with this tag count as tasks, and new tasks get it. Leave empty to treat every checkbox as a task. #waiting is reserved for Waiting For and is ignored here."
+    },
+    {
+      "name": "hideTaskTag",
+      "type": "checkbox",
+      "title": "Task Tag Display",
+      "label": "Hide the task tag in titles",
+      "required": false,
+      "default": false,
+      "description": "Shows titles without the task tag. It stays in your notes."
+    },
+    {
       "name": "dateFormat",
       "type": "dropdown",
       "title": "Date Format",
@@ -101,7 +119,7 @@
           "value": "emoji"
         },
         {
-          "title": "Dataview ([due:: 2026-12-15])",
+          "title": "Inline Fields ([due:: 2026-12-15])",
           "value": "dataview"
         }
       ]
@@ -181,7 +199,7 @@
       "title": "Excluded Folders",
       "placeholder": "Archive, Templates",
       "required": false,
-      "description": "Folder names to skip, comma separated. .git, .obsidian and .trash are always skipped."
+      "description": "Folder names to skip, comma separated. Hidden folders like .git are always skipped."
     }
   ],
   "commands": [
@@ -414,7 +432,7 @@
     {
       "name": "convertTaskDatesCommand",
       "title": "Convert Task Dates",
-      "description": "Rewrite every task's dates in Emoji or Dataview format.",
+      "description": "Rewrite every task's dates as emoji or inline fields.",
       "mode": "view"
     },
     {

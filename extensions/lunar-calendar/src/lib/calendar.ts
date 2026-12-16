@@ -58,19 +58,23 @@ const FETCH_TIMEOUT_MS = 10_000;
 // 全局请求去重锁，避免同一年份在并发时重复下载
 const inFlightRequests: { [year: number]: Promise<HolidayMap> } = {};
 
-const MAIN_SOLAR_FESTIVALS = [
-  "元旦",
-  "妇女节",
-  "植树节",
-  "劳动节",
-  "青年节",
-  "儿童节",
-  "建党节",
-  "建军节",
-  "教师节",
-  "国庆节",
-];
-const MAIN_LUNAR_FESTIVALS = ["除夕", "春节", "元宵节", "端午节", "七夕节", "中秋节", "重阳节", "腊八节"];
+/**
+ * 主题纪念日 / 国际日：lunar-javascript 收录的不放假的宣传倡导类日子，
+ * 既非传统节日、也非民俗节日，月历面板与 Widget 都不展示。
+ * 这是一份排除名单，不是允许显示的白名单：西方节日（情人节、圣诞节等）、
+ * 农历传统节日（含龙头节）、节气、主要公历节日与法定假日都不在其中，库将来新增的节日仍会自动显示。
+ */
+const HIDDEN_OBSERVANCE_DAYS = new Set([
+  "消费者权益日",
+  "全国中小学生安全教育日",
+  "全国助残日",
+  "全民国防教育日",
+  "世界住房日",
+]);
+
+function isFestivalVisible(name: string): boolean {
+  return !HIDDEN_OBSERVANCE_DAYS.has(name);
+}
 
 export function dateKey(date: Date): string {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
@@ -238,32 +242,43 @@ export function getHolidayStatus(solar: Solar, holidayItem?: HolidayItem): { isH
   return { isHoliday: false, isWork: false };
 }
 
-/** 获取农历或节日文本（完全基于农历库与传统节日，不受 API 文本覆盖） */
+/**
+ * 把节日名加入结果，不做任何白名单筛选。
+ * 「元旦」与「元旦节」这类同一节日的不同写法视为重复，保留更完整的名称，
+ * 避免官方放假名称与农历库名称在 Widget 上重复出现。
+ */
+function pushFestivalName(result: string[], name?: string): void {
+  if (!name) return;
+  const value = name.trim();
+  if (!value) return;
+
+  const sameIndex = result.findIndex(
+    (existing) => existing === value || existing === `${value}节` || value === `${existing}节`
+  );
+  if (sameIndex >= 0) {
+    if (value.length > result[sameIndex].length) result[sameIndex] = value;
+    return;
+  }
+  result.push(value);
+}
+
+/**
+ * 月历格子里的文本：优先展示当天节日 / 节气，否则显示农历日期。
+ * 主题纪念日 / 国际日不展示，同日多个节日用「·」连接。
+ */
 export function getLunarText(solar: Solar): string {
-  const solarFestivals = solar.getFestivals();
-  for (const f of solarFestivals) {
-    if (MAIN_SOLAR_FESTIVALS.some((m) => f.includes(m))) {
-      if (f.includes("国庆")) return "国庆节";
-      if (f.includes("元旦")) return "元旦";
-      if (f.includes("劳动")) return "劳动节";
-      if (f.includes("教师")) return "教师节";
-      if (f.includes("儿童")) return "儿童节";
-      if (f.includes("妇女")) return "妇女节";
-      return f;
-    }
-  }
-
   const lunar = solar.getLunar();
+  const festivals: string[] = [];
 
-  const jieQi = lunar.getJieQi();
-  if (jieQi) return jieQi;
-
-  const lunarFestivals = lunar.getFestivals();
-  for (const f of lunarFestivals) {
-    if (MAIN_LUNAR_FESTIVALS.includes(f)) {
-      return f;
-    }
+  for (const f of solar.getFestivals()) {
+    if (isFestivalVisible(f)) pushFestivalName(festivals, f);
   }
+  pushFestivalName(festivals, lunar.getJieQi());
+  for (const f of lunar.getFestivals()) {
+    if (isFestivalVisible(f)) pushFestivalName(festivals, f);
+  }
+
+  if (festivals.length > 0) return festivals.join("·");
 
   const lunarDay = lunar.getDayInChinese();
   if (lunarDay === "初一") {
@@ -273,22 +288,20 @@ export function getLunarText(solar: Solar): string {
   return lunarDay || "";
 }
 
-/** 汇总今日的节气、传统节日、公历节日与法定节假日名称 */
+/** 汇总今日的节气、传统节日、公历节日与法定节假日名称（不展示主题纪念日 / 国际日） */
 function getFestivals(solar: Solar, holidayName?: string): string[] {
   const result: string[] = [];
-  const push = (name?: string) => {
-    if (name && !result.includes(name)) result.push(name);
-  };
-
   const lunar = solar.getLunar();
-  push(lunar.getJieQi());
+
+  pushFestivalName(result, lunar.getJieQi());
   for (const f of lunar.getFestivals()) {
-    if (MAIN_LUNAR_FESTIVALS.some((m) => f.includes(m))) push(f);
+    if (isFestivalVisible(f)) pushFestivalName(result, f);
   }
   for (const f of solar.getFestivals()) {
-    if (MAIN_SOLAR_FESTIVALS.some((m) => f.includes(m))) push(f.includes("国庆") ? "国庆节" : f);
+    if (isFestivalVisible(f)) pushFestivalName(result, f);
   }
-  push(holidayName);
+  pushFestivalName(result, holidayName);
+
   return result;
 }
 
