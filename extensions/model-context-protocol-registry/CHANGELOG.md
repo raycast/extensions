@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add Klint MCP Server] - 2026-12-16
+## [Add Klint MCP Server] - {PR_MERGE_DATE}
 
 - Add Klint to the official registry: social media context and intelligence for agents across TikTok, Instagram, YouTube, X, Reddit and LinkedIn, with a research agent that reads real posts and reports back. Public data only. Hosted Streamable HTTP server at https://mcp.tryklint.ai/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in, and free sign-up includes 3,000 credits.
 
