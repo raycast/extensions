@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "rewuu-feedback-forms",
+    title: "Rewuu Feedback Forms",
+    description:
+      "Create feedback forms and read the original conversations your customers write, from your assistant. Official server run by Rewuu (AI customer feedback software). Hosted Streamable HTTP server at https://rewuu.com/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in as the Rewuu business owner, so no API key is required. You can also allow optional scopes to add rules your conversations follow or to start conversations from events; connected assistants cannot change or delete existing forms, conversations or rules, and never see withdrawn conversations or contact details.",
+    icon: "https://raw.githubusercontent.com/madashti23/rewuu-mcp/main/assets/logo-400.png",
+    homepage: "https://rewuu.com/docs/connecting-an-ai-assistant",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://rewuu.com/mcp"],
+    },
+    remoteUrl: "https://rewuu.com/mcp",
+  },
+  {
     name: "memoryrouter",
     title: "MemoryRouter",
     description:
