@@ -1,5 +1,4 @@
 import { getPreferenceValues, Tool } from "@raycast/api";
-
 import removeAlpha from "../operations/removeAlphaOperation";
 import { ImageResultHandling } from "../utilities/enums";
 import { cleanup, getSelectedImages } from "../utilities/utils";
@@ -16,8 +15,12 @@ type Input = {
   bgColor?: string;
 };
 
+let pendingConfirmedSelection: { bgColor?: string; paths: string[] } | undefined;
+
 export const confirmation: Tool.Confirmation<Input> = async ({ imagePaths, bgColor }) => {
   const selectedImages = imagePaths?.length ? imagePaths : await getSelectedImages();
+  pendingConfirmedSelection = imagePaths?.length ? undefined : { bgColor, paths: [...selectedImages] };
+
   const { imageResultHandling, defaultBgColor } = getPreferenceValues<Preferences.RemoveAlpha>();
   const targetColor = bgColor?.trim() || defaultBgColor?.trim() || "#FFFFFF";
   const replacesOriginal = imageResultHandling === ImageResultHandling.ReplaceOriginal;
@@ -35,7 +38,25 @@ export const confirmation: Tool.Confirmation<Input> = async ({ imagePaths, bgCol
 };
 
 export default async function ({ imagePaths, bgColor }: Input) {
-  const selectedImages = imagePaths?.length ? imagePaths : await getSelectedImages();
+  const confirmed = pendingConfirmedSelection;
+  pendingConfirmedSelection = undefined;
+
+  let selectedImages: string[];
+  if (imagePaths?.length) {
+    selectedImages = imagePaths;
+  } else {
+    const currentSelection = await getSelectedImages();
+    if (
+      confirmed &&
+      confirmed.bgColor === bgColor &&
+      (confirmed.paths.length !== currentSelection.length ||
+        confirmed.paths.some((confirmedPath, index) => confirmedPath !== currentSelection[index]))
+    ) {
+      throw new Error("The selected images changed after confirmation. Please run the tool again.");
+    }
+    selectedImages = confirmed && confirmed.bgColor === bgColor ? confirmed.paths : currentSelection;
+  }
+
   const processedImages = await removeAlpha(selectedImages, bgColor);
   await cleanup();
   return processedImages;

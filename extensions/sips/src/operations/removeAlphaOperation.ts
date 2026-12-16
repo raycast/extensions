@@ -6,7 +6,6 @@
 
 import { execFileSync } from "child_process";
 import * as fs from "fs";
-import * as os from "os";
 import path from "path";
 
 import { runAppleScript } from "@raycast/utils";
@@ -164,7 +163,7 @@ export function resolveSafeDestinationPath(
     if (targetPath === currentSourcePath) {
       return false;
     }
-    return os.tmpdir() !== path.dirname(targetPath) && fileExists(targetPath);
+    return fileExists(targetPath);
   };
 
   if (!isConflict(candidatePath)) {
