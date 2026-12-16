@@ -1,6 +1,6 @@
 # Resilience Club Changelog
 
-## [Task Lists by Name] - {PR_MERGE_DATE}
+## [Task Lists by Name] - 2026-12-16
 
 - Task lists are shown by name only, without an emoji.
 
