@@ -1,7 +1,8 @@
 # WishApp Changelog
 
-## [Wish Categories] - {PR_MERGE_DATE}
+## [Wish Categories and Previews] - {PR_MERGE_DATE}
 
+- Preview the product photo and wish details after fetching a link, then add the wish or go back to edit it
 - Add to Wishlist: pick one of the wishlist's categories for the new item, when the wishlist has any
 - My Wishlists: an open wishlist shows each item's category, finds items by category name in search, and can be filtered by category from the dropdown in the search bar
 

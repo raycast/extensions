@@ -72,6 +72,6 @@ export type CreateItemInput = {
   image?: string; // External URL (pasted or scraped from a product page)
   imageKey?: string; // R2 storage filename (returned by /api/v1/upload/items)
   description?: string;
-  quantity?: number;
+  quantity: number;
   categoryId?: string; // One of the wishlist's categories; left out for none
 };
