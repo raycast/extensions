@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add ListMitten MCP Server] - {PR_MERGE_DATE}
+
+- Add ListMitten to the official registry: the hosted MCP server at https://listmitten.com/mcp.
+
 ## [Add LotsTech MCP Servers] - 2026-12-16
 
 - Add LotsTech's hosted MCP servers: LotsAgent, LotsMail, LotsBlog, LotsInvoice, LotsNotes, LotsCRM, LotsLink, LotsBusiness, LotsStore, LotsDirectory, LotsTeam, LotsSocial. Each is an official Streamable HTTP server on its product's own domain with OAuth 2.1 sign-in (PKCE and dynamic client registration).
