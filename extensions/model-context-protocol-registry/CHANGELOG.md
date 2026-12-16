@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add ListMitten MCP Server] - {PR_MERGE_DATE}
+
+- Add ListMitten to the official registry: the hosted MCP server at https://listmitten.com/mcp.
+
 ## [Add Dark Money MCP Server] - 2026-12-16
 
 - Add Dark Money to the community registry. List cashback programs, build cashback links using a member’s public tracking code, or join Dark Money. Runs locally via `npx -y dark-money-mcp`.
