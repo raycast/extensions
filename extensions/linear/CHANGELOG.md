@@ -1,5 +1,9 @@
 # Linear Changelog
 
+## [Fix My Issues Widget Fallback] - {PR_MERGE_DATE}
+
+- Fall back to `Search Issues` or opening the issue directly in Linear when clicking an issue in the **My Issues** widget while the **My Issues** or **Created Issues** command is disabled.
+
 ## [My Issues Widget] - {PR_MERGE_DATE}
 
 - Add a **My Issues** widget that lists the issues assigned to you or created by you. You can filter it by status and sort it by priority or recent activity.
