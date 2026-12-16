@@ -1,3 +1,5 @@
+import { createHash } from "crypto";
+import { readFile } from "fs/promises";
 import { getPreferenceValues, Tool } from "@raycast/api";
 import removeAlpha from "../operations/removeAlphaOperation";
 import { ImageResultHandling } from "../utilities/enums";
@@ -15,11 +17,31 @@ type Input = {
   bgColor?: string;
 };
 
-let pendingConfirmedSelection: { bgColor?: string; paths: string[] } | undefined;
+type SelectionFingerprint = {
+  path: string;
+  sha256: string;
+};
+
+let pendingConfirmedSelection: { bgColor: string; entries: SelectionFingerprint[] } | undefined;
+
+async function fingerprintSelection(paths: string[]): Promise<SelectionFingerprint[]> {
+  return Promise.all(
+    paths.map(async (filePath) => {
+      const contents = await readFile(filePath);
+      const sha256 = createHash("sha256").update(contents).digest("hex");
+      return { path: filePath, sha256 };
+    }),
+  );
+}
 
 export const confirmation: Tool.Confirmation<Input> = async ({ imagePaths, bgColor }) => {
   const selectedImages = imagePaths?.length ? imagePaths : await getSelectedImages();
-  pendingConfirmedSelection = imagePaths?.length ? undefined : { bgColor, paths: [...selectedImages] };
+  pendingConfirmedSelection = imagePaths?.length
+    ? undefined
+    : {
+        bgColor: bgColor ?? "",
+        entries: await fingerprintSelection(selectedImages),
+      };
 
   const { imageResultHandling, defaultBgColor } = getPreferenceValues<Preferences.RemoveAlpha>();
   const targetColor = bgColor?.trim() || defaultBgColor?.trim() || "#FFFFFF";
@@ -46,15 +68,21 @@ export default async function ({ imagePaths, bgColor }: Input) {
     selectedImages = imagePaths;
   } else {
     const currentSelection = await getSelectedImages();
-    if (
-      confirmed &&
-      confirmed.bgColor === bgColor &&
-      (confirmed.paths.length !== currentSelection.length ||
-        confirmed.paths.some((confirmedPath, index) => confirmedPath !== currentSelection[index]))
-    ) {
-      throw new Error("The selected images changed after confirmation. Please run the tool again.");
+    if (confirmed) {
+      const currentEntries = await fingerprintSelection(currentSelection);
+      const selectionChanged =
+        confirmed.bgColor !== (bgColor ?? "") ||
+        confirmed.entries.length !== currentEntries.length ||
+        confirmed.entries.some(
+          (entry, index) => entry.path !== currentEntries[index].path || entry.sha256 !== currentEntries[index].sha256,
+        );
+      if (selectionChanged) {
+        throw new Error("The selected images changed after confirmation. Please run the tool again.");
+      }
+      selectedImages = confirmed.entries.map((entry) => entry.path);
+    } else {
+      selectedImages = currentSelection;
     }
-    selectedImages = confirmed && confirmed.bgColor === bgColor ? confirmed.paths : currentSelection;
   }
 
   const processedImages = await removeAlpha(selectedImages, bgColor);
