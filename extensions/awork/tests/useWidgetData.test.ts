@@ -26,7 +26,7 @@ jest.mock(
     Action: "Action",
     ActionPanel: "ActionPanel",
     Icon: {},
-    Widget: { Status: "Status" },
+    Widget: { EmptyState: "EmptyState" },
     Cache: jest.fn(() => ({
       clear: () => mockStore.clear(),
       get: (key: string) => mockStore.get(key),

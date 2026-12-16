@@ -1,4 +1,4 @@
-import { Action, ActionPanel, Cache, Icon, Widget } from "@raycast/api";
+import { Action, Cache, Icon, Widget } from "@raycast/api";
 import { useEffect, useState } from "react";
 import { getTokens, refreshToken, client } from "./WebClient";
 import { localDay } from "./TaskPayload";
@@ -123,22 +123,27 @@ export function useWidgetData<T>(key: string, load: (session: WidgetSession, now
     }
   };
   const refreshAction = <Action title="Refresh" icon={Icon.ArrowClockwise} onAction={refresh} />;
-  const status = (
-    <Widget.Status
-      isLoading={loading}
-      title={error?.message ?? "Loading awork…"}
-      subtitle={error?.status === 401 ? "Select to connect your account" : error ? "Select to retry" : undefined}
-      actions={
-        <ActionPanel>
-          {error?.status === 401 && <Action title="Sign in to awork" icon={Icon.Person} onAction={signIn} />}
-          {refreshAction}
-        </ActionPanel>
-      }
-    />
-  );
   const stale =
     error && snapshot
       ? `${error.message} · Last updated ${new Date(snapshot.timestamp).toLocaleTimeString()}`
       : undefined;
-  return { snapshot, stale, status, loading, refreshAction };
+  const signInAction =
+    !loading && error?.status === 401 ? (
+      <Action title="Sign in to awork" icon={Icon.Person} onAction={signIn} />
+    ) : undefined;
+  const emptyState = (title: string, subtitle?: string) => (
+    <Widget.EmptyState
+      title={loading ? "Loading awork…" : (error?.message ?? title)}
+      subtitle={
+        loading
+          ? undefined
+          : error?.status === 401
+            ? "Select to connect your account"
+            : error && !snapshot
+              ? "Select to retry"
+              : (stale ?? subtitle)
+      }
+    />
+  );
+  return { snapshot, stale, emptyState, loading, refreshAction, signInAction };
 }

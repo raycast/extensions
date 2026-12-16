@@ -1,4 +1,4 @@
-import { Children, ReactElement, ReactNode } from "react";
+import { Children, createElement, ReactElement, ReactNode } from "react";
 import { commands } from "../package.json";
 import { taskSources, taskViews, TaskView } from "../src/composables/TaskViews";
 import NewTasks from "../src/newTasks";
@@ -15,7 +15,7 @@ jest.mock(
   () => ({
     Action: Object.assign(() => null, { OpenInBrowser: "OpenInBrowser" }),
     ActionPanel: "ActionPanel",
-    Widget: { List: { Item: "ListItem" }, Stats: { Item: "StatItem" } },
+    Widget: { List: { Item: "ListItem" }, Stats: { Item: "StatItem" }, EmptyState: "EmptyState" },
     Color: {},
     Icon: {},
     LaunchType: { UserInitiated: "user" },
@@ -30,6 +30,7 @@ jest.mock("../src/composables/useWidgetData", () => ({
       url: "https://workspace.awork.test",
       data: (mockView === "all" ? taskSources : [mockView]).map((source) => ({ source, count: 3 })),
     },
+    emptyState: (title: string) => createElement("EmptyState", { title }),
     refreshAction: "Refresh",
   }),
 }));
@@ -61,7 +62,8 @@ it("keeps Raycast launches on individual rows and only browser actions and Refre
     "Open Private Tasks in awork",
     "Refresh",
   ]);
-  const rows = Children.toArray(widget.children) as ReactElement<{ actions: typeof widget.actions }>[];
+  const [emptyState, ...rows] = Children.toArray(widget.children) as ReactElement<{ actions: typeof widget.actions }>[];
+  expect(emptyState.type).toBe("EmptyState");
   taskSources.forEach((source, i) => {
     const { command, title } = taskViews[source];
     expect(commands).toContainEqual(expect.objectContaining({ name: command, title, mode: "view" }));

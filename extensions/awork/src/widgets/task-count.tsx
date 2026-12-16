@@ -13,15 +13,18 @@ const { taskView } = getPreferenceValues<Preferences.Widgets.TaskCount>();
 const load = (session: WidgetSession, now: Date) => taskCounts(session, now, taskView);
 
 export default function TaskCount() {
-  const { snapshot, loading, stale, status, refreshAction } = useWidgetData("counts:" + taskView, load);
-  if (!snapshot) return status;
-  const openInBrowser = (source: TaskSource) => (
-    <Action.OpenInBrowser
-      key={source}
-      title={`Open ${taskViews[source].title} in awork`}
-      url={snapshot.url + "/tasks/views/" + source}
-    />
+  const { snapshot, loading, stale, emptyState, refreshAction, signInAction } = useWidgetData(
+    "counts:" + taskView,
+    load,
   );
+  const openInBrowser = (source: TaskSource) =>
+    snapshot && (
+      <Action.OpenInBrowser
+        key={source}
+        title={`Open ${taskViews[source].title} in awork`}
+        url={snapshot.url + "/tasks/views/" + source}
+      />
+    );
   const actionsFor = (source: TaskSource) => (
     <ActionPanel>
       <Action
@@ -33,15 +36,25 @@ export default function TaskCount() {
       {refreshAction}
     </ActionPanel>
   );
+  const recoveryActions = (
+    <ActionPanel>
+      {signInAction}
+      {refreshAction}
+    </ActionPanel>
+  );
   if (taskView !== "all") {
+    const count = snapshot?.data[0]?.count;
     return (
-      <Widget.Stats isLoading={loading} actions={actionsFor(taskView)}>
-        <Widget.Stats.Item
-          title={taskViews[taskView].title}
-          value={String(snapshot.data[0].count)}
-          isStale={!!stale}
-          tooltip={stale}
-        />
+      <Widget.Stats isLoading={loading} actions={snapshot ? actionsFor(taskView) : recoveryActions}>
+        {emptyState("No Task Count")}
+        {count !== undefined && (
+          <Widget.Stats.Item
+            title={taskViews[taskView].title}
+            value={String(count)}
+            isStale={!!stale}
+            tooltip={stale}
+          />
+        )}
       </Widget.Stats>
     );
   }
@@ -50,13 +63,18 @@ export default function TaskCount() {
       layout="rows"
       isLoading={loading}
       actions={
-        <ActionPanel>
-          {snapshot.data.map(({ source }) => openInBrowser(source))}
-          {refreshAction}
-        </ActionPanel>
+        snapshot ? (
+          <ActionPanel>
+            {snapshot.data.map(({ source }) => openInBrowser(source))}
+            {refreshAction}
+          </ActionPanel>
+        ) : (
+          recoveryActions
+        )
       }
     >
-      {snapshot.data.map(({ source, count }) => (
+      {emptyState("No Task Counts")}
+      {snapshot?.data.map(({ source, count }) => (
         <Widget.List.Item
           key={source}
           id={source}
