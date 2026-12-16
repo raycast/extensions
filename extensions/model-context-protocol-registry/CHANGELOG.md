@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add Podhoc MCP Server] - {PR_MERGE_DATE}
+## [Add Podhoc MCP Server] - 2026-12-16
 
 - Add Podhoc to the official registry for quoting and generating private podcasts from source material using a delegated Podhoc API key.
 
