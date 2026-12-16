@@ -4,13 +4,13 @@
  * @summary Raycast command to remove the alpha channel from selected images and save as RGB PNG.
  */
 
-import { getPreferenceValues } from "@raycast/api";
+import { getPreferenceValues, LaunchProps } from "@raycast/api";
 
 import removeAlpha, { parseOpaqueColor } from "./operations/removeAlphaOperation";
 import runOperation from "./operations/runOperation";
 import { getSelectedImages, showErrorToast } from "./utilities/utils";
 
-export default async function RemoveAlphaCommand(props: { arguments: { bgcolor?: string } }) {
+export default async function RemoveAlphaCommand(props: LaunchProps<{ arguments: Arguments.RemoveAlpha }>) {
   const { bgcolor } = props.arguments;
   const preferences = getPreferenceValues<Preferences.RemoveAlpha>();
 

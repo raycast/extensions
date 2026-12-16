@@ -565,7 +565,8 @@
           "description": "The default color to flatten transparent areas against. Specify colors in hex format (e.g. #FFFFFF or FFFFFF) or by HTML name (e.g. white). Defaults to white (#FFFFFF).",
           "type": "textfield",
           "default": "#FFFFFF",
-          "required": false
+          "required": false,
+          "placeholder": "#FFFFFF"
         }
       ]
     }

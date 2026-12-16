@@ -4,11 +4,12 @@
  * @summary Removes the alpha channel from images by flattening against a background color and saving as RGB PNG.
  */
 
-import { execFile, execFileSync } from "child_process";
+import { execFileSync } from "child_process";
 import * as fs from "fs";
 import * as os from "os";
 import path from "path";
-import { promisify } from "util";
+
+import { runAppleScript } from "@raycast/utils";
 
 import { getAVIFEncPaths } from "../utilities/avif";
 import { Color, Colors } from "../utilities/types";
@@ -21,8 +22,6 @@ import {
   hexToRGBA,
   moveImageResultsToFinalDestination,
 } from "../utilities/utils";
-
-const execFileAsync = promisify(execFile);
 
 const REMOVE_ALPHA_JXA_SCRIPT = `
 ObjC.import("CoreGraphics");
@@ -147,20 +146,53 @@ export function parseOpaqueColor(colorString?: string): Color {
 }
 
 /**
- * Runs the CoreGraphics/ImageIO JXA script to strip the alpha channel from an image file and write an RGB PNG.
+ * Resolves a safe output path that only overwrites the current source file itself,
+ * never colliding with other existing files, earlier outputs, or remaining batch inputs.
+ */
+export function resolveSafeDestinationPath(
+  candidatePath: string,
+  currentSourcePath: string,
+  earlierOutputs: string[],
+  remainingSources: string[],
+  fileExists: (targetPath: string) => boolean = fs.existsSync,
+): string {
+  const protectedSources = new Set(remainingSources);
+  const isConflict = (targetPath: string) => {
+    if (earlierOutputs.includes(targetPath) || protectedSources.has(targetPath)) {
+      return true;
+    }
+    if (targetPath === currentSourcePath) {
+      return false;
+    }
+    return os.tmpdir() !== path.dirname(targetPath) && fileExists(targetPath);
+  };
+
+  if (!isConflict(candidatePath)) {
+    return candidatePath;
+  }
+
+  const dir = path.dirname(candidatePath);
+  const fileExt = path.extname(candidatePath);
+  const base = path.basename(candidatePath, fileExt);
+  let iter = 2;
+  let uniquePath = path.join(dir, `${base}-${iter}${fileExt}`);
+  while (isConflict(uniquePath)) {
+    iter++;
+    uniquePath = path.join(dir, `${base}-${iter}${fileExt}`);
+  }
+  return uniquePath;
+}
+
+/**
+ * Runs the CoreGraphics/ImageIO JXA script via Raycast's runAppleScript helper to strip the alpha channel
+ * from an image file and write an RGB PNG.
  */
 async function flattenAlphaToPng(sourcePath: string, outputPath: string, bgColor: Color): Promise<void> {
-  await execFileAsync("/usr/bin/osascript", [
-    "-l",
-    "JavaScript",
-    "-e",
+  await runAppleScript(
     REMOVE_ALPHA_JXA_SCRIPT,
-    sourcePath,
-    outputPath,
-    String(bgColor.red),
-    String(bgColor.green),
-    String(bgColor.blue),
-  ]);
+    [sourcePath, outputPath, String(bgColor.red), String(bgColor.green), String(bgColor.blue)],
+    { language: "JavaScript", timeout: 60 * 1000 * 5 },
+  );
 }
 
 /**
@@ -184,17 +216,8 @@ export default async function removeAlpha(sourcePaths: string[], bgColorString?:
     }
 
     const isPng = ext === ".png";
-    let newPath = (await getDestinationPaths([imagePath], false, isPng ? undefined : "png"))[0];
-    if (resultPaths.includes(newPath)) {
-      const dir = path.dirname(newPath);
-      const fileExt = path.extname(newPath);
-      const base = path.basename(newPath, fileExt);
-      let iter = 2;
-      while (resultPaths.includes(newPath) || (os.tmpdir() !== dir && fs.existsSync(newPath))) {
-        newPath = path.join(dir, `${base}-${iter}${fileExt}`);
-        iter++;
-      }
-    }
+    const candidatePath = (await getDestinationPaths([imagePath], false, isPng ? undefined : "png"))[0];
+    const newPath = resolveSafeDestinationPath(candidatePath, imagePath, resultPaths, expandedPaths.slice(index + 1));
 
     let inputPath = imagePath;
     await using tempDecodedPng = await getScopedTempFile(`sips-remove-alpha-src-${runId}-${index}`, "png");
