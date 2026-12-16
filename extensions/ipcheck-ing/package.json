@@ -198,6 +198,15 @@
           "required": false
         },
         {
+          "type": "textfield",
+          "name": "ipMappings",
+          "title": "IP to Text Mappings",
+          "description": "Optional menu bar overrides in the format: IP=Text, IP=Text (supports exact IPv4/IPv6 and CIDR ranges)",
+          "placeholder": "1.2.3.4=🏠, 5.6.7.8=🏢 Work",
+          "default": "",
+          "required": false
+        },
+        {
           "type": "dropdown",
           "name": "refreshEvery",
           "title": "Refresh Every",
@@ -337,6 +346,7 @@
     "fix-lint": "ray lint --fix",
     "lint": "ray lint",
     "prepublishOnly": "echo \"\\n\\nIt seems like you are trying to publish the Raycast extension to npm.\\n\\nIf you did intend to publish it to npm, remove the \\`prepublishOnly\\` script and rerun \\`npm publish\\` again.\\nIf you wanted to publish it to the Raycast Store instead, use \\`npm run publish\\` instead.\\n\\n\" && exit 1",
-    "publish": "npx @raycast/api@latest publish"
+    "publish": "npx @raycast/api@latest publish",
+    "test": "node --test tests/*.test.cjs"
   }
 }
