@@ -1,5 +1,10 @@
 # What Property Changelog
 
+## [Keep your calculator figures] - 2026-12-13
+
+- Enter prices and rents with pound signs or thousands separators. If a figure needs correcting, the calculator tells you which one.
+- Open or copy a link with the figures used for your result, including rental yield. Link actions appear once there is a result.
+
 ## [Initial Version] - 2026-12-07
 
 - Browse Checked Deals: UK homes for sale that What Property checked in full and scored Pursue, by place and strategy.

@@ -7,7 +7,7 @@ import { runWithWatchdog } from "./run.js";
 // prompt tokens (see `estimateTokens`) and leave room for the answer.
 
 export type EngineId = "raycast" | "apple" | "ollama";
-export type EnginePreference = EngineId | "auto";
+export type EnginePreference = EngineId | "auto" | "unavailable";
 
 export const ENGINE_TITLES: Record<EngineId, string> = {
   raycast: "Raycast AI",
@@ -21,13 +21,9 @@ export function enginesFor(platform: NodeJS.Platform = process.platform): Engine
   return platform === "darwin" ? all : all.filter((id) => id !== "apple");
 }
 
-/**
- * A saved engine preference this platform can honour; anything else counts as
- * Automatic — an engine an older version offered (the removed Private Cloud), or
- * Apple Intelligence picked in the preferences on Windows.
- */
 export function usableEngine(preference: string | undefined): EnginePreference {
-  return enginesFor().includes(preference as EngineId) ? (preference as EngineId) : "auto";
+  if (!preference || preference === "auto") return "auto";
+  return enginesFor().includes(preference as EngineId) ? (preference as EngineId) : "unavailable";
 }
 
 export type EngineSettings = {
@@ -301,14 +297,42 @@ export async function readNdjson(body: ReadableStream<Uint8Array>, onLine: (valu
   }
 }
 
-export async function firstOllamaModel(url: string, signal?: AbortSignal): Promise<string> {
+export function isChatModel(name: string): boolean {
+  return typeof name === "string" && !!name.trim() && !/embed|rerank/i.test(name);
+}
+
+export function selectOllamaModel(models: string[], preference?: string): string | undefined {
+  const wanted = preference?.trim();
+  if (!wanted) return models.find(isChatModel);
+  if (!isChatModel(wanted)) return undefined;
+  return models.includes(wanted) || (!wanted.includes(":") && models.includes(`${wanted}:latest`)) ? wanted : undefined;
+}
+
+class OllamaModelError extends Error {}
+
+function configuredModel(settings: EngineSettings) {
+  const wanted = settings.ollamaModel?.trim();
+  if (wanted && !isChatModel(wanted)) {
+    throw new OllamaModelError("Choose a chat model in Ollama Model preferences, not an embedding or ranking model.");
+  }
+  return wanted;
+}
+
+export async function firstOllamaModel(url: string, signal?: AbortSignal, wanted?: string): Promise<string> {
   const res = await fetch(`${base(url)}/api/tags`, { signal });
   if (!res.ok) throw new Error(`Ollama returned ${res.status}`);
   const data = (await res.json()) as { models?: { name: string }[] };
-  // An embedding model (nomic-embed-text, mxbai-embed-large) can't chat: skip one when anything else is installed.
-  const names = (data.models ?? []).map((m) => m.name).filter((n): n is string => typeof n === "string" && !!n);
-  const name = names.find((n) => !/embed/i.test(n)) ?? names[0];
-  if (!name) throw new Error("Ollama has no models installed. Run `ollama pull llama3.2` (or any model) first.");
+  const name = selectOllamaModel(
+    (data.models ?? []).map((model) => model.name),
+    wanted,
+  );
+  if (!name && wanted) {
+    throw new OllamaModelError("The selected chat model is unavailable. Change or clear Ollama Model in preferences.");
+  }
+  if (!name)
+    throw new OllamaModelError(
+      "Ollama has no models installed that can chat. Install a chat model on the configured Ollama server.",
+    );
   return name;
 }
 
@@ -321,7 +345,7 @@ export function ollamaEngine(settings: EngineSettings): Engine {
     imageTokens: 800,
     async seesImages() {
       try {
-        const model = settings.ollamaModel?.trim() || (await firstOllamaModel(settings.ollamaUrl));
+        const model = configuredModel(settings) || (await firstOllamaModel(settings.ollamaUrl));
         const res = await fetch(`${base(settings.ollamaUrl)}/api/show`, {
           method: "POST",
           headers: { "content-type": "application/json" },
@@ -342,7 +366,7 @@ export function ollamaEngine(settings: EngineSettings): Engine {
       // looking stuck.
       let clearLoading: () => void = () => undefined;
       try {
-        const model = settings.ollamaModel?.trim() || (await firstOllamaModel(settings.ollamaUrl, options.signal));
+        const model = configuredModel(settings) || (await firstOllamaModel(settings.ollamaUrl, options.signal));
         clearLoading = slowStartNotice(
           options.onStatus,
           `Loading ${model} in Ollama… The first answer after a break takes a moment.`,
@@ -371,7 +395,7 @@ export function ollamaEngine(settings: EngineSettings): Engine {
       } catch (error) {
         clearLoading();
         if (error instanceof Error && error.name === "AbortError") throw error;
-        if (error instanceof Error && /no models installed/.test(error.message)) throw error;
+        if (error instanceof OllamaModelError) throw error;
         throw new Error(`Couldn't reach Ollama at ${settings.ollamaUrl}. Is it running? (${String(error)})`);
       }
       if (!res.ok || !res.body) {
@@ -396,15 +420,6 @@ export function ollamaEngine(settings: EngineSettings): Engine {
   };
 }
 
-export async function ollamaAvailable(url: string, timeoutMs = 800): Promise<boolean> {
-  try {
-    const res = await fetch(`${base(url)}/api/tags`, { signal: AbortSignal.timeout(timeoutMs) });
-    return res.ok;
-  } catch {
-    return false;
-  }
-}
-
 // ---------------------------------------------------------------------------
 
 export function createEngine(id: EngineId, settings: EngineSettings): Engine {
@@ -425,9 +440,25 @@ export function createEngine(id: EngineId, settings: EngineSettings): Engine {
  */
 export async function resolveEngine(preference: EnginePreference, settings: EngineSettings): Promise<Engine> {
   const usable = usableEngine(preference);
-  if (usable !== "auto") return createEngine(usable, settings);
-  if (raycastAvailable()) return createEngine("raycast", settings);
-  if (await appleAvailable()) return createEngine("apple", settings);
-  if (await ollamaAvailable(settings.ollamaUrl)) return createEngine("ollama", settings);
-  return createEngine("raycast", settings);
+  if (usable === "unavailable") {
+    throw new Error(
+      "The selected AI engine isn't available on this computer. Choose another engine in Chat About Link.",
+    );
+  }
+  if (usable === "auto") {
+    if (raycastAvailable()) return createEngine("raycast", settings);
+    if (await appleAvailable()) return createEngine("apple", settings);
+  } else if (usable !== "ollama") {
+    return createEngine(usable, settings);
+  }
+  const wanted = configuredModel(settings);
+  if (usable === "ollama" && !wanted) return ollamaEngine(settings);
+  try {
+    const model = await firstOllamaModel(settings.ollamaUrl, AbortSignal.timeout(1_500), wanted);
+    return ollamaEngine({ ...settings, ollamaModel: model });
+  } catch (error) {
+    if (error instanceof OllamaModelError && wanted) throw error;
+    if (usable === "ollama") throw new Error("Couldn't check Ollama models. Check the server and try again.");
+    return createEngine("raycast", settings);
+  }
 }
