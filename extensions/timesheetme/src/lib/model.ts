@@ -68,10 +68,11 @@ export function earnings(entries: TimesheetEntry[], projects: Project[], context
   const defaultRate = context?.default_hourly_rate ?? 0;
   return entries.reduce((total, entry) => {
     if (entry.status === "REJECTED" || isUnassigned(entry)) return total;
-    const project = projects.find(
-      (p) =>
-        p.id === entry.project || (!!entry.project_name && p.name.toLowerCase() === entry.project_name.toLowerCase()),
-    );
+    // Exact id first; the name only when no project has that id (two projects can share a name)
+    const name = entry.project_name?.toLowerCase();
+    const project =
+      projects.find((p) => p.id === entry.project) ??
+      (name ? projects.find((p) => p.name.toLowerCase() === name) : undefined);
     const rate = project && typeof project.hourly_rate === "number" ? project.hourly_rate : defaultRate;
     return total + ((entry.duration_minutes || 0) / 60) * rate;
   }, 0);

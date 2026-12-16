@@ -1,9 +1,6 @@
 import { getPreferenceValues, open, showHUD, showToast, Toast } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { TimesheetMeClient, TsmError } from "../api/client";
-
-interface Preferences {
-  connectionFile?: string;
-}
 
 let client: TimesheetMeClient | null = null;
 
@@ -25,6 +22,8 @@ export function errorTitle(error: unknown): string {
   switch (error.kind) {
     case "not-running":
       return "TimesheetMe is not reachable";
+    case "connection-file":
+      return "Connection file unavailable";
     case "disabled":
       return "Local automation is off";
     case "plan":
@@ -43,6 +42,8 @@ export function errorHint(error: unknown): string {
   switch (error.kind) {
     case "not-running":
       return "Start TimesheetMe and turn on Integrations › Automation › Allow local automation.";
+    case "connection-file":
+      return `${error.message}. Check the Connection File preference against Integrations › Automation in TimesheetMe.`;
     case "disabled":
       return "Turn on Integrations › Automation › Allow local automation in TimesheetMe.";
     case "plan":
@@ -58,9 +59,10 @@ export function errorHint(error: unknown): string {
 
 /** Failure toast with the action that fixes it (open the app on the Automation tab). */
 export async function showError(error: unknown, title?: string) {
-  const fixable = error instanceof TsmError && (error.kind === "not-running" || error.kind === "disabled");
-  await showToast({
-    style: Toast.Style.Failure,
+  const fixable =
+    error instanceof TsmError &&
+    (error.kind === "not-running" || error.kind === "disabled" || error.kind === "connection-file");
+  await showFailureToast(error, {
     title: title ?? errorTitle(error),
     message: errorHint(error),
     primaryAction: fixable

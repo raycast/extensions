@@ -23,7 +23,18 @@ async function loadTargets() {
  * Logs time that no capture saw: a call, a meeting away from the computer, travel billed to a customer.
  * Used by the Add Time Entry command and pushed from Today / Search Projects with a project already chosen.
  */
-export function AddEntryForm({ projectId, date, onAdded }: { projectId?: string; date?: Date; onAdded?: () => void }) {
+export function AddEntryForm({
+  projectId,
+  date,
+  onAdded,
+  navigationTitle,
+}: {
+  projectId?: string;
+  date?: Date;
+  onAdded?: () => void;
+  /** Only when pushed from another view: a command's root view keeps the title Raycast gives it */
+  navigationTitle?: string;
+}) {
   const {
     data: targets,
     isLoading,
@@ -91,7 +102,7 @@ export function AddEntryForm({ projectId, date, onAdded }: { projectId?: string;
   return (
     <Form
       isLoading={isLoading}
-      navigationTitle="Add Time Entry"
+      navigationTitle={navigationTitle}
       actions={
         <ActionPanel>
           <Action.SubmitForm title="Add Entry" icon={Icon.Plus} onSubmit={handleSubmit} />

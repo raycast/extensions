@@ -86,7 +86,7 @@ export default function Today() {
         title="Add Time Entry"
         icon={Icon.Plus}
         shortcut={Keyboard.Shortcut.Common.New}
-        target={<AddEntryForm onAdded={revalidate} />}
+        target={<AddEntryForm navigationTitle="Add Time Entry" onAdded={revalidate} />}
       />
       <Action
         title={capture?.captureEnabled ? "Pause Capture" : "Resume Capture"}
@@ -140,8 +140,8 @@ export default function Today() {
   const recording = !!capture && capture.captureEnabled && (capture.withinWorkHours || capture.workHoursOverride);
 
   return (
-    <List isLoading={isLoading} navigationTitle={`Today · ${formatMinutes(data?.hours?.tracked_minutes)}`}>
-      <List.Section title="Today">
+    <List isLoading={isLoading} searchBarPlaceholder="Search today's entries…">
+      <List.Section title="Today" subtitle={data ? `${formatMinutes(data.hours?.tracked_minutes)} tracked` : undefined}>
         <List.Item
           icon={Icon.Clock}
           title="Tracked"
@@ -195,7 +195,7 @@ export default function Today() {
               <Action.Push
                 title={focus?.active ? "Focus on Another Project" : "Start Focus"}
                 icon={Icon.Center}
-                target={<FocusProjects onDone={revalidate} />}
+                target={<FocusProjects navigationTitle="Focus on Project" onDone={revalidate} />}
               />
               {dayActions}
             </ActionPanel>
@@ -228,7 +228,7 @@ export default function Today() {
         <List.EmptyView
           icon={Icon.Clock}
           title="No entries yet today"
-          description="Entries appear as TimesheetMe analyses your captures, or add one yourself."
+          description="Entries appear as TimesheetMe analyzes your captures, or add one yourself."
           actions={<ActionPanel>{dayActions}</ActionPanel>}
         />
       )}

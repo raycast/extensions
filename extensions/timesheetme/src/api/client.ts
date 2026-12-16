@@ -1,5 +1,5 @@
 /**
- * TimesheetMe local API client. Plain Node (no @raycast/api import) so scripts/check-client.ts can run it.
+ * TimesheetMe local API client. Plain Node (no @raycast/api import), so it also runs outside Raycast.
  *
  * Contract (generic, shared by every local client): TimesheetMe/docs/LOCAL-AUTOMATION-API.md. The app writes <userData>/local-api.json (port and a
  * reduced-scope token) while Integrations > Automation is on; the backend only answers on 127.0.0.1.
@@ -22,6 +22,7 @@ import type {
 
 export type TsmErrorKind =
   | "not-running" // no connection file, dead pid or nothing listening
+  | "connection-file" // the Connection File preference points to a file that can't be used
   | "disabled" // local automation turned off in the app
   | "forbidden" // route outside the integration scope: a bug of the extension
   | "plan" // PRO feature on the FREE plan
@@ -41,11 +42,12 @@ export class TsmError extends Error {
 
 const FILE_NAME = "local-api.json";
 
-/** Where the app writes the connection file, most likely first. */
-export function candidateConnectionFiles(customPath?: string): string[] {
+const expandHome = (file: string) => file.trim().replace(/^~(?=\/|$)/, os.homedir());
+
+/** Where the app writes the connection file (default locations, most likely first). */
+export function candidateConnectionFiles(): string[] {
   const home = os.homedir();
   const files: string[] = [];
-  if (customPath && customPath.trim()) files.push(customPath.trim().replace(/^~(?=\/|$)/, home));
   if (process.platform === "win32") {
     const appData = process.env.APPDATA || path.join(home, "AppData", "Roaming");
     files.push(path.join(appData, "TimesheetMe", FILE_NAME));
@@ -80,25 +82,48 @@ function isAlive(pid: number): boolean {
   }
 }
 
-function readConnection(file: string): ConnectionInfo | null {
+type ReadResult = { connection: ConnectionInfo } | { problem: string };
+
+function readConnection(file: string): ReadResult {
+  let data: Partial<ConnectionInfo> & { version?: unknown };
   try {
-    const data = JSON.parse(fs.readFileSync(file, "utf-8"));
-    if (data?.version !== 1 || typeof data.port !== "number" || typeof data.token !== "string") return null;
-    if (typeof data.pid === "number" && !isAlive(data.pid)) return null;
-    return { ...data, file };
-  } catch {
-    return null;
+    data = JSON.parse(fs.readFileSync(file, "utf-8"));
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException).code;
+    if (code === "ENOENT") return { problem: `${file} does not exist (TimesheetMe not running, or automation off)` };
+    if (code === "EACCES" || code === "EPERM") return { problem: `Raycast is not allowed to read ${file}` };
+    return { problem: `${file} can't be read: ${(error as Error).message}` };
   }
+  if (data?.version !== 1 || typeof data.port !== "number" || typeof data.token !== "string")
+    return { problem: `${file} is not a TimesheetMe connection file` };
+  if (typeof data.pid === "number" && !isAlive(data.pid))
+    return { problem: `${file} was written by a TimesheetMe that is no longer running` };
+  return { connection: { ...(data as ConnectionInfo), file } };
 }
 
-/** The connection of the running app (the most recent one when several files exist). */
+/**
+ * The connection of the running app. With `customPath` (the Connection File preference) only that file is used,
+ * and a file that can't be used is an error, never a silent fallback to the default locations. Otherwise the
+ * most recent of the default files.
+ */
 export function findConnection(customPath?: string): ConnectionInfo | null {
-  const found = candidateConnectionFiles(customPath)
+  if (customPath && customPath.trim()) {
+    const result = readConnection(expandHome(customPath));
+    if ("problem" in result) throw new TsmError("connection-file", result.problem);
+    return result.connection;
+  }
+  const found = candidateConnectionFiles()
     .map(readConnection)
-    .filter((c): c is ConnectionInfo => c !== null);
+    .flatMap((r) => ("connection" in r ? [r.connection] : []));
   if (found.length === 0) return null;
   found.sort((a, b) => (b.startedAt || "").localeCompare(a.startedAt || ""));
   return found[0];
+}
+
+/** True when fetch failed before the request reached the app (nothing listening), so sending it again is safe. */
+function failedBeforeSending(error: unknown): boolean {
+  const cause = (error as { cause?: { code?: string } })?.cause;
+  return cause?.code === "ECONNREFUSED";
 }
 
 export interface ClientOptions {
@@ -143,8 +168,10 @@ export class TimesheetMeClient {
           signal: AbortSignal.timeout(method === "GET" ? 10_000 : 60_000),
         });
       } catch (error) {
-        // Nothing listening: the app quit (or crashed) since the file was written; read the file again once
-        if (!staleRetried && !this.options.connection) {
+        // Nothing listening: the app quit (or crashed) since the file was written; read the file again once.
+        // Writes are sent again only when they never reached the app: after a timeout or a dropped connection the
+        // app may already have applied them (an entry added twice).
+        if (!staleRetried && !this.options.connection && (method === "GET" || failedBeforeSending(error))) {
           staleRetried = true;
           this.connect(true);
           continue;

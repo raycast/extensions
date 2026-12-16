@@ -27,10 +27,13 @@ export function FocusProjects({
   query = "",
   minutes,
   onDone,
+  navigationTitle,
 }: {
   query?: string;
   minutes?: number;
   onDone?: () => void;
+  /** Only when pushed from another view: a command's root view keeps the title Raycast gives it */
+  navigationTitle?: string;
 }) {
   const [search, setSearch] = useState(query);
   const { data, isLoading, error, revalidate } = useCachedPromise(loadFocusData, [], { keepPreviousData: true });
@@ -64,7 +67,7 @@ export function FocusProjects({
       onSearchTextChange={setSearch}
       filtering={false}
       searchBarPlaceholder="Focus on project…"
-      navigationTitle="Focus on Project"
+      navigationTitle={navigationTitle}
     >
       {focus?.active && (
         <List.Section title="Current Focus">

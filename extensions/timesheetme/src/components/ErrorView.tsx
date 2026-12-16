@@ -13,7 +13,7 @@ export function ErrorEmptyView({ error, onRetry }: { error: unknown; onRetry?: (
       description={errorHint(error)}
       actions={
         <ActionPanel>
-          {(kind === "not-running" || kind === "disabled") && (
+          {(kind === "not-running" || kind === "disabled" || kind === "connection-file") && (
             <Action title="Open TimesheetMe" icon={Icon.AppWindow} onAction={openAutomationSettings} />
           )}
           {kind === "plan" && (

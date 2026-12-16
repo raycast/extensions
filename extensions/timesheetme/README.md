@@ -4,6 +4,9 @@ Drive [TimesheetMe](https://timesheetme.com), the private AI timesheet that runs
 today's hours, pause or resume capture, focus on a project, log time and find your projects without opening the
 window. Everything stays on your computer: the extension only talks to the TimesheetMe app running on it.
 
+TimesheetMe is free forever for one customer. Pro is a paid plan for unlimited customers, invoices and
+integrations: see [pricing](https://timesheetme.com/pricing/).
+
 ## Setup
 
 1. Install TimesheetMe and open it.
@@ -30,26 +33,10 @@ read data from another app. Allow it.
 ## Preferences
 
 - **Connection File**: only if your TimesheetMe data lives in a custom folder; the Automation tab shows the path.
+  When set, the extension uses only this file and reports an error if it can't read it.
 
 ## Troubleshooting
 
 - *TimesheetMe is not reachable*: TimesheetMe is not running, or local automation is off. The **Open TimesheetMe**
   action opens the Automation tab.
 - *TimesheetMe Pro feature*: syncing to Clockify, Harvest or Toggl and invoices need a Pro license, as in the app.
-
-## Development
-
-```bash
-npm install
-npm run dev            # loads the extension in Raycast (ray develop)
-npm run build          # type check + bundle
-npm run lint
-scripts/check-e2e.sh   # API client checks against a real, isolated TimesheetMe backend (backend venv + model)
-```
-
-The Raycast CLI needs Node 22.22 or later. On an older Node 22, prefix the commands with
-`NODE_OPTIONS=--experimental-require-module`.
-
-The extension only uses the local automation API, documented for every local client in
-`TimesheetMe/docs/LOCAL-AUTOMATION-API.md`. `src/api/` and `src/lib/model.ts` do not import `@raycast/api`, so
-other clients can reuse them.

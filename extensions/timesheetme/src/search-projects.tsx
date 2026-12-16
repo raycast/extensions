@@ -83,7 +83,7 @@ export default function SearchProjects() {
                         title="Add Time Entry"
                         icon={Icon.Plus}
                         shortcut={Keyboard.Shortcut.Common.New}
-                        target={<AddEntryForm projectId={p.id} onAdded={revalidate} />}
+                        target={<AddEntryForm navigationTitle="Add Time Entry" projectId={p.id} onAdded={revalidate} />}
                       />
                     )}
                     <Action
