@@ -2087,13 +2087,17 @@ function recordPracticeAttempt(h, ok, elapsedMs) {
   persistUserState();
 }
 
+function closePractice() {
+  practiceState.active = false;
+  practiceModal.classList.remove("open");
+  syncNativeKeyCapture();
+}
+
 function evaluatePracticeInput({ key, ctrl, opt, shift, cmd }) {
   if (!practiceState.active || !practiceState.current || isPracticeControl(document.activeElement)) return false;
   if (key === "Tab" && !ctrl && !opt && !cmd) return false;
   if (key === "Escape") {
-    practiceState.active = false;
-    practiceModal.classList.remove("open");
-    syncNativeKeyCapture();
+    closePractice();
     return true;
   }
   if (!key || ["CmdL","CmdR","OptL","OptR","Ctrl"].includes(key)) return false;
@@ -2191,11 +2195,7 @@ document.getElementById("practiceBtn").onclick = () => {
   nextPracticeCard();
   updatePracticeStats();
 };
-document.getElementById("closePracticeBtn").onclick = () => {
-  practiceState.active = false;
-  practiceModal.classList.remove("open");
-  syncNativeKeyCapture();
-};
+document.getElementById("closePracticeBtn").onclick = closePractice;
 document.getElementById("revealPracticeBtn").onclick = () => {
   document.getElementById("practiceReveal").style.display = "inline-block";
   practiceCard.focus();
@@ -2880,6 +2880,11 @@ window.addEventListener("keydown", e => {
   // 2. Practice Mode. Leave keyboard navigation and select typeahead to WebKit.
   if (practiceState.active) {
     if (isPracticeControl(e.target)) {
+      // Escape closes from buttons, but a select needs it to dismiss its own menu.
+      if (e.key === "Escape" && e.target.closest("button")) {
+        e.preventDefault();
+        closePractice();
+      }
       e.stopImmediatePropagation();
       return;
     }
