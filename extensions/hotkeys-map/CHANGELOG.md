@@ -1,6 +1,6 @@
 # Raycast Hotkeys Map Changelog
 
-## [Interactive Rebinding, Practice Trainer, Ergonomics & Keymaps] - {PR_MERGE_DATE}
+## [Interactive Rebinding, Practice Trainer, Ergonomics & Keymaps] - 2026-12-16
 
 - Added Raycast extension preferences for default keyboard layout, keymap, profile, theme, and Hyper Key Shift setting
 - Added QWERTZ, AZERTY, Dvorak, and Colemak keymaps in both the native Raycast keyboard view and interactive desktop editor
