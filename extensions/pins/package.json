@@ -528,8 +528,8 @@
   ],
   "dependencies": {
     "@iarna/toml": "^2.2.5",
-    "@raycast/api": "^1.77.1",
-    "@raycast/utils": "^1.19.1",
+    "@raycast/api": "^1.104.25",
+    "@raycast/utils": "^2.3.3",
     "@types/papaparse": "^5.3.8",
     "@types/xml-js": "^1.0.0",
     "papaparse": "^5.4.1",
@@ -539,8 +539,8 @@
   },
   "devDependencies": {
     "@raycast/eslint-config": "^1.0.8",
-    "@types/node": "20.8.10",
-    "@types/react": "18.3.3",
+    "@types/node": "22.19.17",
+    "@types/react": "19.0.10",
     "eslint": "^8.57.0",
     "prettier": "^3.2.5",
     "typescript": "^5.4.5"
@@ -556,7 +556,10 @@
     "macOS"
   ],
   "overrides": {
-    "brace-expansion": "5.0.9",
+    "placeholders-toolkit": {
+      "@raycast/utils": "$@raycast/utils"
+    },
+    "brace-expansion": "5.0.13",
     "js-yaml@4": "4.3.2"
   }
 }
