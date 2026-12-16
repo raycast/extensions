@@ -1783,6 +1783,16 @@ for (const message of ["Player command failed: Premium required", "Player comman
   });
 }
 
+widgetTest("Play on a paused card resumes the Spotify app without Premium", async (t) => {
+  const client = fixture();
+  widgetSpotify(client, { playing: false, track: "A" });
+  const sent = refusePlayback(client, "Player command failed: Premium required");
+  client.getMePlayerDevices = async () => ({ devices: [{ id: "mac", is_active: true, type: "Computer" }] });
+  const widget = await openWidget(t);
+  await start(widget.renderer, "Play");
+  assert.deepEqual(sent, ["Play"]);
+});
+
 widgetTest("Play on an idle card starts the Spotify app when no device is available", async (t) => {
   const client = fixture();
   widgetSpotify(client, { playing: false });
