@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add ListMitten MCP Server] - {PR_MERGE_DATE}
+
+- Add ListMitten to the official registry: the hosted MCP server at https://listmitten.com/mcp.
+
 ## [Add CocoIndex Code MCP Server] - 2026-12-16
 
 - Add CocoIndex Code to the community registry: AST-based semantic code search over a local repository, with embeddings from a local model or a cloud provider and incremental re-indexing. One tool, search. Local stdio server through `uvx --with cocoindex-code[full] cocoindex-code serve` with `COCOINDEX_CODE_ROOT_PATH` set to the repository; it needs uv.
