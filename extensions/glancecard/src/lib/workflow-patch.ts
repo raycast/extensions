@@ -226,10 +226,14 @@ function setYear(lines: string[], s: Step, on: boolean): string[] {
 const yearChange = (on: boolean) =>
   on ? "Added the year in review beside the profile card" : "Took the year in review out of the profile card's step";
 
-/** `lines` with the step's `key` set to `value` (one line), or removed when `value` is null. */
+/**
+ * `lines` with the step's `key` set to `value` (one line), or removed when `value` is null; an input already
+ * set to `value` keeps its line, quotes and comment included.
+ */
 function setInput(lines: string[], s: Step, key: string, value: string | null): string[] {
   const e = get(s, key);
   const line = (v: string) => `${" ".repeat(s.keyIndent)}${key}: ${v}`;
+  if (e?.value === value) return lines;
   if (e) return [...lines.slice(0, e.start), ...(value === null ? [] : [line(value)]), ...lines.slice(e.end)];
   if (value === null) return lines;
   const at = s.entries.length ? Math.max(...s.entries.map((x) => x.end)) : s.withLine + 1;
@@ -453,6 +457,13 @@ export function drawingFor(text: string, card: CardRef): Drawing | null {
   const all = parseSteps(text.split(/\r?\n/));
   const step = all.find((s) => holds(s, card)) ?? all[0];
   return step ? drawingOf(step) : null;
+}
+
+/** The first glancecard step's inputs, each as written (quotes and comments off, a block's lines joined by newlines). */
+export function firstStepInputs(text: string): Map<string, string> {
+  const inputs = new Map<string, string>();
+  for (const e of parseSteps(text.split(/\r?\n/))[0]?.entries ?? []) if (!inputs.has(e.key)) inputs.set(e.key, e.value);
+  return inputs;
 }
 
 /** Whether the workflow draws the profile's year in review: a step with the profile and `year: true`. */
