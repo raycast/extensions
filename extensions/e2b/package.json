@@ -75,7 +75,7 @@
   "dependencies": {
     "@e2b/code-interpreter": "^1.2.0-beta.1",
     "@raycast/api": "^1.91.2",
-    "@raycast/utils": "^1.18.1",
+    "@raycast/utils": "^2.3.3",
     "cross-fetch": "^4.1.0",
     "node-fetch": "^3.3.2"
   },

@@ -143,8 +143,8 @@
     }
   ],
   "dependencies": {
-    "@raycast/api": "^1.83.1",
-    "@raycast/utils": "^1.17.0",
+    "@raycast/api": "^1.104.25",
+    "@raycast/utils": "^2.3.3",
     "lodash.get": "^4.4.2",
     "raycast-cross-extension": "^0.2.3",
     "run-applescript": "^6.1.0",
@@ -153,8 +153,8 @@
   "devDependencies": {
     "@raycast/eslint-config": "1.0.5",
     "@types/lodash.get": "^4.4.9",
-    "@types/node": "20.12.7",
-    "@types/react": "18.2.79",
+    "@types/node": "22.19.17",
+    "@types/react": "19.0.10",
     "@types/sql.js": "^1.4.9",
     "eslint": "^8.57.1",
     "eslint-plugin-react": "^7.36.1",
@@ -172,7 +172,7 @@
     "macOS"
   ],
   "overrides": {
-    "brace-expansion": "5.0.9",
+    "brace-expansion": "5.0.13",
     "js-yaml@4": "4.3.2"
   },
   "contributors": [
