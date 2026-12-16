@@ -751,8 +751,11 @@ class Service {
     const zone = response.data.data?.viewer.zones[0];
     const totals = zone?.totals[0];
     const bucket = hourly ? HOUR : 24 * HOUR;
+    // Only buckets starting after `since` are counted, so report the start of
+    // the first one instead of the requested time.
+    const firstBucket = (Math.floor(since.getTime() / bucket) + 1) * bucket;
     return {
-      since: since.toISOString(),
+      since: new Date(firstBucket).toISOString(),
       until: until.toISOString(),
       requests: totals?.sum.requests ?? 0,
       cachedRequests: totals?.sum.cachedRequests ?? 0,
