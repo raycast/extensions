@@ -1,6 +1,6 @@
 # Spotify Player Changelog
 
-## [Fix Widget Flicker] - {PR_MERGE_DATE}
+## [Fix Widget Flicker] - 2026-12-16
 
 - Keep “Nothing playing” visible during quick playback checks when Spotify is closed (#35062).
 
