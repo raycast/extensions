@@ -1620,11 +1620,20 @@ function syncViewModeButtons() {
   document.getElementById("clearFiltersBtn").style.display = hasAnyFilter ? "inline-block" : "none";
 }
 
-function syncNativeKeyCapture() {
+function isPracticeControl(target) {
+  const control = target?.closest?.("button, select");
+  return Boolean(control && practiceModal.contains(control));
+}
+
+function syncNativeKeyCapture(focus = document.activeElement) {
   const practicing = typeof practiceState !== "undefined" && practiceState.active;
   const active = state.rebindingIndex !== null || state.pinningIndex !== null || practicing;
   if (window.webkit?.messageHandlers?.setKeyCapture) {
-    window.webkit.messageHandlers.setKeyCapture.postMessage({ active });
+    window.webkit.messageHandlers.setKeyCapture.postMessage({
+      active,
+      practice: practicing,
+      controlsFocused: practicing && isPracticeControl(focus),
+    });
   }
   if (window.webkit?.messageHandlers?.setPracticeIntercept && !practicing) {
     window.webkit.messageHandlers.setPracticeIntercept.postMessage({ active: false });
@@ -2010,6 +2019,7 @@ function populatePracticeGroupSelect() {
 }
 
 const practiceModal = document.getElementById("practiceModal");
+const practiceCard = document.getElementById("practiceCard");
 const practiceState = { active: false, current: null, startedAt: 0, streak: 0, correct: 0, total: 0, times: [] };
 
 function nextPracticeCard() {
@@ -2078,7 +2088,8 @@ function recordPracticeAttempt(h, ok, elapsedMs) {
 }
 
 function evaluatePracticeInput({ key, ctrl, opt, shift, cmd }) {
-  if (!practiceState.active || !practiceState.current) return false;
+  if (!practiceState.active || !practiceState.current || isPracticeControl(document.activeElement)) return false;
+  if (key === "Tab" && !ctrl && !opt && !cmd) return false;
   if (key === "Escape") {
     practiceState.active = false;
     practiceModal.classList.remove("open");
@@ -2119,18 +2130,18 @@ function updatePracticeStats() {
   document.getElementById("practiceStats").textContent = `Streak: ${practiceState.streak} · Accuracy: ${acc} · Avg: ${avg}`;
 }
 
+// Pause both native capture paths while a control has focus, without
+// restarting the event tap or enabling it as a side effect of moving focus.
+document.addEventListener("focusin", event => {
+  if (practiceState.active) syncNativeKeyCapture(event.target);
+});
+document.addEventListener("focusout", event => {
+  // A WKWebView popup can move focus outside the page without a related target.
+  // Keep capture paused in that case until a real focus target is reported.
+  if (practiceState.active && event.relatedTarget) syncNativeKeyCapture(event.relatedTarget);
+});
 ["practiceGroupSelect", "practiceModeSelect"].forEach(id => {
-  const el = document.getElementById(id);
-  el.onfocus = () => {
-    if (practiceState.active) setPracticeIntercept(false);
-  };
-  el.onblur = () => {
-    if (practiceState.active) setPracticeIntercept(true, false);
-  };
-  el.onchange = () => {
-    el.blur();
-    nextPracticeCard();
-  };
+  document.getElementById(id).onchange = () => nextPracticeCard();
 });
 document.getElementById("resetPracticeStatsBtn").onclick = () => {
   if (!confirm("Reset all saved spaced-repetition practice stats?")) return;
@@ -2143,6 +2154,7 @@ document.getElementById("resetPracticeStatsBtn").onclick = () => {
   persistUserState();
   updatePracticeStats();
   nextPracticeCard();
+  practiceCard.focus();
 };
 
 window.__onPracticeInterceptStatus = res => {
@@ -2152,7 +2164,7 @@ window.__onPracticeInterceptStatus = res => {
   if (!row || !st || !btn) return;
   row.style.display = "flex";
   if (res && res.active) {
-    st.innerHTML = `<span style="color:#34d399;font-weight:600">● Safe Practice active</span> — global Raycast shortcuts are paused while this window is focused.`;
+    st.innerHTML = `<span style="color:#34d399;font-weight:600">● Safe Practice active</span> — global Raycast shortcuts are paused while practicing, except while a control is focused.`;
     btn.style.display = "none";
   } else {
     st.innerHTML = `<span style="color:#fbbf24;font-weight:600">⚠ Global shortcuts active</span> — grant Accessibility to Raycast so shortcuts don't launch apps while practicing.`;
@@ -2161,7 +2173,8 @@ window.__onPracticeInterceptStatus = res => {
 };
 
 document.getElementById("enablePracticeInterceptBtn").onclick = () => {
-  if (window.webkit?.messageHandlers?.setPracticeIntercept) {
+  if (practiceState.active && window.webkit?.messageHandlers?.setPracticeIntercept) {
+    practiceCard.focus();
     window.webkit.messageHandlers.setPracticeIntercept.postMessage({ active: true, prompt: true });
   }
 };
@@ -2170,9 +2183,10 @@ document.getElementById("practiceBtn").onclick = () => {
   populatePracticeGroupSelect();
   practiceState.active = true;
   practiceModal.classList.add("open");
+  practiceCard.focus();
   syncNativeKeyCapture();
   if (window.webkit?.messageHandlers?.setPracticeIntercept) {
-    window.webkit.messageHandlers.setPracticeIntercept.postMessage({ active: true, prompt: false });
+    window.__onPracticeInterceptStatus();
   }
   nextPracticeCard();
   updatePracticeStats();
@@ -2184,8 +2198,12 @@ document.getElementById("closePracticeBtn").onclick = () => {
 };
 document.getElementById("revealPracticeBtn").onclick = () => {
   document.getElementById("practiceReveal").style.display = "inline-block";
+  practiceCard.focus();
 };
-document.getElementById("skipPracticeBtn").onclick = () => nextPracticeCard();
+document.getElementById("skipPracticeBtn").onclick = () => {
+  nextPracticeCard();
+  practiceCard.focus();
+};
 
 // The editor export and Raycast preview use the same keyboard geometry and colors.
 document.getElementById("svgBtn").onclick = () => {
@@ -2859,8 +2877,12 @@ window.addEventListener("keydown", e => {
     return;
   }
 
-  // 2. Practice Mode
-  if (practiceState.active && practiceState.current) {
+  // 2. Practice Mode. Leave keyboard navigation and select typeahead to WebKit.
+  if (practiceState.active) {
+    if (isPracticeControl(e.target)) {
+      e.stopImmediatePropagation();
+      return;
+    }
     const keyId = mapEventKey(e);
     if (evaluatePracticeInput({ key: keyId, ctrl: e.ctrlKey, opt: e.altKey, shift: e.shiftKey, cmd: e.metaKey })) {
       e.preventDefault();

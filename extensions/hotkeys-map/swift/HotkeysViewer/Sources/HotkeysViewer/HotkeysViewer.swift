@@ -13,6 +13,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
     let initialHash: String
     private let mcpToken: String?
     var isCapturingKey = false
+    private var isPracticeMode = false
+    private var practiceControlsFocused = false
     var isPracticeIntercept = false
     var captureStartedAt: TimeInterval = 0
     var practiceEventTap: CFMachPort?
@@ -146,6 +148,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
             let code = Int(event.keyCode)
             guard let keyStr = AppDelegate.macKeyCodes[code] else { return event }
             let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
+            if self.isPracticeMode &&
+                (self.practiceControlsFocused ||
+                 (keyStr == "Tab" && flags.intersection([.control, .option, .command]).isEmpty)) {
+                return event
+            }
             let sourcePID = event.cgEvent?.getIntegerValueField(.eventSourceUnixProcessID) ?? 0
             if sourcePID != 0 && !(flags.contains(.control) && flags.contains(.option) && flags.contains(.command)) {
                 return event
@@ -225,8 +232,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
     }
 
     func handlePracticeTapKey(code: Int, flags: CGEventFlags) -> Bool {
-        guard isPracticeIntercept, NSApp.isActive else { return false }
+        guard isPracticeIntercept, isPracticeMode, NSApp.isActive, window?.isKeyWindow == true,
+              !practiceControlsFocused else { return false }
         guard let keyStr = AppDelegate.macKeyCodes[code] else { return false }
+        if keyStr == "Tab" && flags.intersection([.maskControl, .maskAlternate, .maskCommand]).isEmpty {
+            return false
+        }
         let hasModifier = flags.contains(.maskControl) || flags.contains(.maskAlternate)
             || flags.contains(.maskCommand) || flags.contains(.maskShift)
         let uiNavKeys: Set<String> = ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Enter", "Space", "Tab", "Escape"]
@@ -302,8 +313,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
                 reportSaveError("Could not save \(filename): \(error.localizedDescription)")
             }
         case "setKeyCapture":
-            guard body.count == 1, let number = body["active"] as? NSNumber,
-                  CFGetTypeID(number) == CFBooleanGetTypeID() else { return }
+            guard body.count == 3,
+                  let number = body["active"] as? NSNumber, CFGetTypeID(number) == CFBooleanGetTypeID(),
+                  let practice = body["practice"] as? NSNumber, CFGetTypeID(practice) == CFBooleanGetTypeID(),
+                  let controlsFocused = body["controlsFocused"] as? NSNumber,
+                  CFGetTypeID(controlsFocused) == CFBooleanGetTypeID() else { return }
+            self.isPracticeMode = practice.boolValue
+            self.practiceControlsFocused = practice.boolValue && controlsFocused.boolValue
             let active = number.boolValue
             if active && !self.isCapturingKey {
                 self.captureStartedAt = Date().timeIntervalSince1970
