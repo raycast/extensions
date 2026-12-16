@@ -12,9 +12,12 @@
  */
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Action, ActionPanel, Icon, Keyboard, launchCommand, LaunchType, showToast, Toast } from "@raycast/api";
+import { Action, ActionPanel, Icon, Image, Keyboard, launchCommand, LaunchType, showToast, Toast } from "@raycast/api";
 import {
+  brewUpgradeBatchCommand,
   ensureError,
+  markOutdatedSnapshotDirty,
+  preferences,
   showBrewFailureToast,
   upgradeKey,
   type OutdatedCask,
@@ -46,6 +49,8 @@ import { pin, unpin } from "./components/actions";
 import { OutdatedList, statusIcon } from "./components/outdatedList";
 import { UpgradePreview } from "./components/installPreview";
 import { STATUS_COLOR } from "./components/palette";
+import { useTerminalApp } from "./components/runInTerminal";
+import { ensureTrusted } from "./components/trust";
 
 // Blue, not green: green CheckCircle is the engine's "upgraded" outcome icon,
 // and a selection that shares it makes the post-run list (kept open unless
@@ -66,6 +71,7 @@ function ShowUpgradesContent() {
   const [searchText, setSearchText] = useState("");
   const { isLoading, isRefreshing, data, error, revalidate, cancelRefresh } = useBrewOutdated();
   const upgrade = useBrewUpgrade();
+  const { terminalName, terminalIcon, runCommandInTerminal } = useTerminalApp();
 
   // The user's last full selection map; the review selection shown is this
   // merged with the freshest package list (new packages get the default,
@@ -261,6 +267,57 @@ function ShowUpgradesContent() {
     pinOverrides,
   );
 
+  const terminalPackages = useMemo(() => {
+    const formulaeByName = new Map((listSource?.formulae ?? []).map((f) => [f.name, f]));
+    const casksByName = new Map((listSource?.casks ?? []).map((c) => [c.name, c]));
+    const resolved: (OutdatedFormula | OutdatedCask)[] = [];
+    for (const pkg of runPackages) {
+      if (upgrade.states.get(upgradeKey({ name: pkg.name, isCask: pkg.kind === "cask" }))?.status === "upgraded") {
+        continue;
+      }
+      const item = pkg.kind === "cask" ? casksByName.get(pkg.name) : formulaeByName.get(pkg.name);
+      if (item) resolved.push(item);
+    }
+    return resolved;
+  }, [listSource, runPackages, upgrade.states]);
+
+  const terminalRunTitle =
+    terminalPackages.length === 0
+      ? undefined
+      : terminalPackages.length === upgradableCount
+        ? `Run Upgrade All in ${terminalName}`
+        : `Run Upgrade ${terminalPackages.length} Selected in ${terminalName}`;
+
+  const startTerminalUpgrade = useCallback(async () => {
+    if (upgrade.isUpgrading || startingRef.current) return;
+    if (terminalPackages.length === 0) {
+      await showToast({
+        style: Toast.Style.Failure,
+        title: "Nothing Selected",
+        message: "Select at least one package to upgrade",
+      });
+      return;
+    }
+    startingRef.current = true;
+    try {
+      await cancelRefresh();
+      const all = terminalPackages.length === upgradableCount;
+      if (!all) {
+        for (const item of terminalPackages) {
+          if (!(await ensureTrusted(item))) return;
+        }
+      }
+      const command = brewUpgradeBatchCommand(terminalPackages, {
+        all,
+        greedy: preferences.greedyUpgrades,
+      });
+      await runCommandInTerminal(command);
+      markOutdatedSnapshotDirty();
+    } finally {
+      startingRef.current = false;
+    }
+  }, [upgrade.isUpgrading, terminalPackages, upgradableCount, cancelRefresh, runCommandInTerminal]);
+
   const actions = useCallback(
     (item: OutdatedCask | OutdatedFormula, isCask: boolean) => {
       if (upgrade.isUpgrading) {
@@ -281,10 +338,13 @@ function ShowUpgradesContent() {
           pinned={(pinOverrides.get(key) ?? item.pinned) === true}
           included={reviewSelection.get(key) === true}
           runTitle={runPackages.length > 0 ? runTitle : undefined}
+          terminalRunTitle={terminalRunTitle}
+          terminalIcon={terminalIcon}
           allSelected={allSelected}
           onToggle={() => toggle(key)}
           onToggleAll={toggleAll}
           onStart={startUpgrade}
+          onStartInTerminal={startTerminalUpgrade}
           onPinChange={(pinned) => handlePinChange(item, isCask ? "cask" : "formula", pinned)}
           onUpgrade={(status) => upgrade.setPackageState({ name: item.name, isCask }, { status })}
           onAction={handleAction}
@@ -302,6 +362,9 @@ function ShowUpgradesContent() {
       toggle,
       toggleAll,
       startUpgrade,
+      terminalRunTitle,
+      terminalIcon,
+      startTerminalUpgrade,
       handlePinChange,
       handleAction,
     ],
@@ -389,10 +452,13 @@ function ReviewActionPanel(props: {
    * Select All becomes the second action, and Raycast binds ⌘↩ to it.
    */
   runTitle?: string;
+  terminalRunTitle?: string;
+  terminalIcon: Image.ImageLike;
   allSelected: boolean;
   onToggle: () => void;
   onToggleAll: () => void;
   onStart: () => void;
+  onStartInTerminal: () => void;
   onPinChange: (pinned: boolean) => void;
   onUpgrade: (status: UpgradePackageStatus) => void;
   onAction: (result: boolean) => void;
@@ -419,6 +485,14 @@ function ReviewActionPanel(props: {
       target={<UpgradePreview outdated={props.results} onAction={props.onAction} />}
     />
   );
+  const terminalRunAction = props.terminalRunTitle ? (
+    <Action
+      title={props.terminalRunTitle}
+      icon={props.terminalIcon}
+      shortcut={{ modifiers: ["cmd", "opt"], key: "t" }}
+      onAction={props.onStartInTerminal}
+    />
+  ) : null;
   // This row's own upgrade, not the machine's. Cheap next to the all-packages
   // preview above — one package resolves one bottle manifest — but the pushed
   // view still puts its loading row up before the call starts.
@@ -458,6 +532,7 @@ function ReviewActionPanel(props: {
           />
           {runAction}
           {previewAction}
+          {terminalRunAction}
         </ActionPanel.Section>
         {/* Pinned: no upgrade command either — brew refuses an explicitly
             named pinned package outright. */}
@@ -506,6 +581,7 @@ function ReviewActionPanel(props: {
         {runAction}
         {previewOneAction}
         {previewAction}
+        {terminalRunAction}
       </ActionPanel.Section>
       <OutdatedActionSections
         outdated={props.outdated}

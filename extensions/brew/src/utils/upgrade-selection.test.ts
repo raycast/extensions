@@ -12,6 +12,7 @@ import { describe, expect, it } from "vitest";
 import {
   brewName,
   brewUninstallCommand,
+  brewUpgradeBatchCommand,
   brewUpgradeCommand,
   isCask,
   normalizeOutdatedResults,
@@ -934,5 +935,49 @@ describe("pin lookup key", () => {
     expect(pinLookupKey("brotli")).toBe("brotli");
     expect(pinLookupKey("python@3.14")).toBe("python@3.14");
     expect(pinLookupKey("1password")).toBe("1password");
+  });
+});
+
+describe("brewUpgradeBatchCommand", () => {
+  const formulaA = { name: "jq", installed_versions: ["1.7"], current_version: "1.8", pinned: false };
+  const formulaTap = { name: "acme/tap/tool", installed_versions: ["1.0"], current_version: "1.1", pinned: false };
+  const caskA = normalizeOutdatedResults({
+    formulae: [],
+    casks: [{ name: "raycast", installed_versions: ["1.0"], current_version: "1.1", pinned: false, token: "" }],
+  }).casks[0];
+  const caskB = normalizeOutdatedResults({
+    formulae: [],
+    casks: [{ name: "warp", installed_versions: ["1.0"], current_version: "1.1", pinned: false, token: "" }],
+  }).casks[0];
+
+  it("returns an empty string when nothing is selected", () => {
+    expect(brewUpgradeBatchCommand([])).toBe("");
+    expect(brewUpgradeBatchCommand([], { all: true })).toBe("");
+  });
+
+  it("uses bare brew upgrade (with --greedy when enabled) when all upgradable packages are included", () => {
+    expect(brewUpgradeBatchCommand([formulaA, caskA], { all: true })).toMatch(/\/brew upgrade$/);
+    expect(brewUpgradeBatchCommand([formulaA, caskA], { all: true, greedy: true })).toMatch(/\/brew upgrade --greedy$/);
+  });
+
+  it("builds a formula-only upgrade command when only formulae are selected as a subset", () => {
+    const cmd = brewUpgradeBatchCommand([formulaA, formulaTap]);
+    expect(cmd).toMatch(/\/brew upgrade --formula jq acme\/tap\/tool$/);
+  });
+
+  it("builds a cask-only upgrade command when only casks are selected as a subset", () => {
+    const cmd = brewUpgradeBatchCommand([caskA, caskB]);
+    expect(cmd).toMatch(/\/brew upgrade --cask raycast warp$/);
+  });
+
+  it("chains separate --formula and --cask upgrade commands when both kinds are selected as a subset", () => {
+    const cmd = brewUpgradeBatchCommand([formulaA, caskA, formulaTap, caskB]);
+    expect(cmd).toMatch(/\/brew upgrade --formula jq acme\/tap\/tool && .*\/brew upgrade --cask raycast warp$/);
+  });
+
+  it("shell-quotes package identifiers containing shell metacharacters", () => {
+    const weird = { name: "my tool's", installed_versions: ["1.0"], current_version: "1.1", pinned: false };
+    const cmd = brewUpgradeBatchCommand([weird]);
+    expect(cmd).toContain(String.raw`'my tool'\''s'`);
   });
 });

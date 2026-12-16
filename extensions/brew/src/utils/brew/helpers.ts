@@ -535,3 +535,41 @@ export function brewUpgradeCommand(upgradable: Cask | Formula | Nameable): strin
   const identifier = brewIdentifier(upgradable);
   return `${brewExecutable()} upgrade ${brewCaskOption(upgradable)} ${identifier}`.replace(/ +/g, " ");
 }
+
+/**
+ * Build the shell command to upgrade a reviewed batch of outdated packages in Terminal.
+ *
+ * When every upgradable package is included (`all: true`), emits a plain
+ * `brew upgrade` (plus `--greedy` when configured), matching `brewUpgradeAll`:
+ * Homebrew skips pinned packages and warns on untrusted taps without trusting
+ * them. When a subset is selected, names formulae and casks explicitly under
+ * `--formula` and `--cask` so a shared name upgrades only the chosen kind.
+ */
+export function brewUpgradeBatchCommand(
+  packages: readonly (Cask | Formula | Nameable)[],
+  options?: { all?: boolean; greedy?: boolean },
+): string {
+  if (packages.length === 0) return "";
+  const brew = shellQuote(brewExecutable());
+  if (options?.all) {
+    return `${brew} upgrade${options.greedy ? " --greedy" : ""}`;
+  }
+  const formulae: string[] = [];
+  const casks: string[] = [];
+  for (const pkg of packages) {
+    const id = shellQuote(brewIdentifier(pkg));
+    if (isCask(pkg)) {
+      casks.push(id);
+    } else {
+      formulae.push(id);
+    }
+  }
+  const commands: string[] = [];
+  if (formulae.length > 0) {
+    commands.push(`${brew} upgrade --formula ${formulae.join(" ")}`);
+  }
+  if (casks.length > 0) {
+    commands.push(`${brew} upgrade --cask ${casks.join(" ")}`);
+  }
+  return commands.join(" && ");
+}
