@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add Card Weather MCP Server] - 2026-12-16
+
+- Add Card Weather to the official registry: dated, sourced rules for 17 crypto debit and credit cards (fees, FX, cashback, limits, countries and recent changes), each with a truth label, source URL and check date. Hosted Streamable HTTP server at https://mcp.cardweather.com with no sign-in or API key; connects directly in Raycast, with an `mcp-remote` fallback for other clients.
+
 ## [Add 500Toolbox MCP Server] - 2026-12-16
 
 - Add 500Toolbox to the community registry: 30 MCP tools for PDF, image, video, file conversion and developer tasks. Hosted server at https://api.500toolbox.com/api/v1/mcp with Bearer API key auth, plus the local npm package `@500toolbox/mcp`. Free tier: 100 credits a month plus 200 welcome credits, then pay per successful call, with no subscription.
