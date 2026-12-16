@@ -8,6 +8,18 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "fission",
+    title: "Fission",
+    description:
+      "Decompile and analyze ELF, PE and Mach-O binaries from your AI assistant: list functions, decompile a function to C, disassemble, follow cross-references and the call graph, search bytes and strings, recover types and check decompiled code against the machine code. 27 tools, 26 of them read-only; patch writes changed bytes to a new file and never modifies the input. Code runs only in Fission's emulator, never natively. Official server run by Fission Systems. Local stdio server started as `fission_cli mcp` from the separately installed Fission CLI (Homebrew, Scoop or the GitHub release; Apache-2.0). No account or API key.",
+    icon: "https://raw.githubusercontent.com/fission-systems/fission-integrations/main/integrations/cursor/assets/logo.png",
+    homepage: "https://fission-systems.dev",
+    configuration: {
+      command: "fission_cli",
+      args: ["mcp"],
+    },
+  },
+  {
     name: "peeve",
     title: "Peeve",
     description:
