@@ -1,6 +1,6 @@
 {
   "$schema": "https://www.raycast.com/schemas/extension.json",
-  "name": "timeout",
+  "name": "timeout-screen-breaks",
   "title": "Timeout - Screen Breaks",
   "description": "Schedule recurring screen breaks that cover all displays with a fullscreen countdown, with snooze, skip, a menu bar timer and widgets.",
   "icon": "timeout-icon.png",
