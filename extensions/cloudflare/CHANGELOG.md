@@ -1,6 +1,6 @@
 # Cloudflare Changelog
 
-## [Fix Zone Analytics] - {PR_MERGE_DATE}
+## [Fix Zone Analytics] - 2026-12-16
 
 - Fixed the Zone Traffic, Top Zones, and Cache Hit Ratio widgets, the View Zone Analytics command, and the Get Zone Analytics AI tool by moving from Cloudflare's discontinued Zone Analytics API to the GraphQL Analytics API.
 - Fixed the Certificate Expiry widget reporting zones as expired because of unused backup certificates.
