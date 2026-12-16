@@ -3,7 +3,6 @@ import os from "node:os";
 import path from "node:path";
 
 export const BASE_DIR = environment.supportPath;
-export const WORKER_LOCK_PATH = path.join(BASE_DIR, "worker.lock");
 
 function resolveShortSocketPath(): string {
   const candidate = path.join(os.tmpdir(), "gcp-voice-dictate.sock");

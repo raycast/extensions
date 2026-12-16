@@ -127,6 +127,88 @@ func startOverlayWorker(supportDir: String, socketPath: String) throws {
     try worker.run()
 }
 
+private func isVerifiedOverlayWorkerProcess(pid: pid_t) -> Bool {
+    guard pid > 1, pid != getpid() else {
+        return false
+    }
+    var buffer = [CChar](repeating: 0, count: Int(MAXPATHLEN) * 4)
+    let ret = proc_pidpath(pid, &buffer, UInt32(buffer.count))
+    guard ret > 0 else {
+        return false
+    }
+    let targetPath = URL(fileURLWithPath: String(cString: buffer)).standardizedFileURL.path
+    let selfPath = URL(fileURLWithPath: CommandLine.arguments[0]).standardizedFileURL.path
+    return targetPath == selfPath || targetPath.hasSuffix("/compiled_raycast_swift/overlay-helper")
+}
+
+@raycast
+func stopOverlayWorker(supportDir: String) {
+    let baseDir = URL(fileURLWithPath: supportDir, isDirectory: true)
+    let lockURL = baseDir.appendingPathComponent("worker.lock")
+    guard FileManager.default.fileExists(atPath: lockURL.path) else {
+        return
+    }
+
+    let fd = open(lockURL.path, O_RDWR, S_IRUSR | S_IWUSR)
+    guard fd >= 0 else {
+        return
+    }
+    defer {
+        close(fd)
+    }
+
+    // 1. Non-blocking flock check: if we acquire LOCK_EX immediately, no live worker holds the lock (any saved PID is stale)
+    if flock(fd, LOCK_EX | LOCK_NB) == 0 {
+        _ = ftruncate(fd, 0)
+        _ = flock(fd, LOCK_UN)
+        return
+    }
+
+    // 2. A live process actively holds worker.lock — read its PID and verify its executable identity via proc_pidpath
+    let rawPid = (try? String(contentsOf: lockURL, encoding: .utf8))?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+    guard let pidVal = Int32(rawPid), isVerifiedOverlayWorkerProcess(pid: pidVal) else {
+        return
+    }
+
+    // Give graceful socket quit up to ~400ms to release the lock first
+    for _ in 0..<8 {
+        usleep(50_000)
+        if flock(fd, LOCK_EX | LOCK_NB) == 0 {
+            _ = ftruncate(fd, 0)
+            _ = flock(fd, LOCK_UN)
+            return
+        }
+    }
+
+    // Re-verify executable identity immediately before sending SIGTERM
+    if isVerifiedOverlayWorkerProcess(pid: pidVal) {
+        _ = kill(pidVal, SIGTERM)
+    }
+
+    for _ in 0..<18 {
+        usleep(50_000)
+        if flock(fd, LOCK_EX | LOCK_NB) == 0 {
+            _ = ftruncate(fd, 0)
+            _ = flock(fd, LOCK_UN)
+            return
+        }
+    }
+
+    // Escalate to SIGKILL only if the verified overlay-helper process still holds worker.lock
+    if isVerifiedOverlayWorkerProcess(pid: pidVal) {
+        _ = kill(pidVal, SIGKILL)
+    }
+
+    for _ in 0..<20 {
+        usleep(50_000)
+        if flock(fd, LOCK_EX | LOCK_NB) == 0 {
+            _ = ftruncate(fd, 0)
+            _ = flock(fd, LOCK_UN)
+            return
+        }
+    }
+}
+
 @raycast
 func runOverlayWorker(supportDir: String, socketPath: String) async {
     await MainActor.run {
