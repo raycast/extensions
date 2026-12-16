@@ -1,0 +1,78 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "windows-recycle-bin",
+  "title": "Recycle Bin",
+  "description": "Search the Windows Recycle Bin by name or original path, inspect deleted items, open File Explorer, and empty the bin after confirmation.",
+  "icon": "recycle-bin.png",
+  "author": "X73",
+  "platforms": [
+    "Windows"
+  ],
+  "categories": [
+    "System"
+  ],
+  "license": "MIT",
+  "commands": [
+    {
+      "name": "view-recycle-bin",
+      "title": "Search Recycle Bin",
+      "description": "Find deleted files and folders by name or original path and view their details",
+      "mode": "view",
+      "keywords": [
+        "回收站",
+        "查看回收站",
+        "huishouzhan",
+        "trash",
+        "view",
+        "deleted files"
+      ]
+    },
+    {
+      "name": "open-recycle-bin",
+      "title": "Open Recycle Bin",
+      "description": "Open the Windows Recycle Bin in File Explorer",
+      "mode": "no-view",
+      "keywords": [
+        "回收站",
+        "打开回收站",
+        "huishouzhan",
+        "trash",
+        "explorer"
+      ]
+    },
+    {
+      "name": "empty-recycle-bin",
+      "title": "Empty Recycle Bin",
+      "description": "Ask for confirmation before permanently deleting your Recycle Bin items on all drives",
+      "mode": "no-view",
+      "keywords": [
+        "回收站",
+        "清空回收站",
+        "huishouzhan",
+        "trash",
+        "clear"
+      ]
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.17.1"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "26.6.5",
+    "@types/react": "19.3.0",
+    "eslint": "^10.13.0",
+    "prettier": "^3.9.10",
+    "typescript": "^6.0.3"
+  },
+  "scripts": {
+    "build": "ray build -e dist",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "test": "node --experimental-strip-types --test tests/*.test.mjs",
+    "typecheck": "tsc --noEmit",
+    "publish": "npx @raycast/api@latest publish"
+  },
+  "private": true
+}
