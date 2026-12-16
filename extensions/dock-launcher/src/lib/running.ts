@@ -1,3 +1,4 @@
+import { runAppleScript } from "@raycast/utils";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -48,15 +49,8 @@ function run(argv) {
 
 /** Asks the app to quit. Resolves to false when no running instance accepted the request. */
 export async function quitApp(app: AppRef): Promise<boolean> {
-  const { stdout } = await execFileAsync("/usr/bin/osascript", [
-    "-l",
-    "JavaScript",
-    "-e",
-    QUIT_SCRIPT,
-    app.path,
-    app.bundleId ?? "",
-  ]);
-  return Number(stdout.trim()) > 0;
+  const accepted = await runAppleScript(QUIT_SCRIPT, [app.path, app.bundleId ?? ""], { language: "JavaScript" });
+  return Number(accepted.trim()) > 0;
 }
 
 function sameSet(a: RunningApps, b: RunningApps): boolean {

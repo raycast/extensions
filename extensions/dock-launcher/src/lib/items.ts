@@ -12,15 +12,20 @@ export type DockItem = AppItem | SeparatorItem;
 
 export type Section = { key: string; separator?: SeparatorItem; apps: AppItem[] };
 
-/** Drops separators that separate nothing: leading, trailing, or directly after another one. */
+/**
+ * Drops separators that separate nothing. A separator belongs to the apps after it, so of several in a row the
+ * last one stays: when a group loses its last app, the next group keeps its own name. For the same reason a
+ * named separator may stay first in the list; an unnamed one there, or any at the end, heads nothing.
+ */
 export function normalize(items: DockItem[]): DockItem[] {
   const result: DockItem[] = [];
   for (const item of items) {
     const previous = result[result.length - 1];
-    if (item.type === "separator" && (!previous || previous.type === "separator")) continue;
+    if (item.type === "separator" && previous?.type === "separator") result.pop();
     result.push(item);
   }
   if (result[result.length - 1]?.type === "separator") result.pop();
+  if (result[0]?.type === "separator" && !result[0].title) result.shift();
   return result;
 }
 

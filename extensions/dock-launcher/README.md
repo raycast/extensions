@@ -11,7 +11,7 @@ Stop reaching for the Dock with your mouse: open your Dock apps from Raycast wit
 ### App list
 
 - On first run the list is filled with the apps from your Dock (Finder included), and Dock spacers become separators in the list.
-- `↵` opens the app. If the app was moved, it is found by its bundle identifier; if it cannot be found, it is marked "Not Found".
+- `↵` opens the app. If the app was moved, it is found among your installed apps by its bundle identifier; if it cannot be found there, it is marked "Not Found".
 - Running apps have a dot on the right. The status updates while the command is open.
 - A running app can be quit with the "Quit Application" action (`⌃Q`).
 
@@ -38,7 +38,7 @@ Favorites and all apps are stored as two separate lists. Each has its own app or
 
 - A new favorite goes to the end of the favorites list.
 - "Remove from Favorites" removes the app from favorites only.
-- "Remove from List" removes the app from both lists.
+- "Remove from List" removes the app from both lists. The confirmation that appears has an Undo action.
 - "Add Application…" in the Favorites mode adds the app to favorites at the chosen position, and to the end of the full list.
 
 ### Order and groups
@@ -47,7 +47,7 @@ Favorites and all apps are stored as two separate lists. Each has its own app or
 - **Pick Up to Move…** picks an app up and drops it above or below any other app: a keyboard replacement for drag and drop.
 - **Add Separator Above / Below** splits the list into groups.
 - **Name Group… / Rename Group…** gives a group a name. A named group is shown as a header with the number of apps; an unnamed separator is shown as an empty gap between groups.
-- **Remove Separator Above Group** merges the group with the previous one.
+- **Remove Separator Above Group** merges the group with the previous one. This can be undone from the confirmation that appears.
 
 ### Managing the list
 
@@ -84,39 +84,3 @@ Shortcuts are set in the extension preferences: use the "Change Shortcuts…" ac
 - Shortcuts used by Raycast itself (`⌘K`, `⌘W`, `⌘Q`, `⌘P`, `⌘,`, `⌘↵`) are not accepted.
 
 If a preference is mistyped, is taken by Raycast or repeats the shortcut of another action, a message says so when the command opens; a mistyped preference falls back to the default shortcut. Changes apply the next time the command opens. The title of the mode dropdown shows the current shortcut.
-
-## How it works
-
-| File | Contents |
-| --- | --- |
-| `src/dock.tsx` | The command: list, modes, all actions, the forms for adding an app and naming a group |
-| `src/lib/use-dock-items.ts` | Storing the two lists in `LocalStorage` and migrating data from the old format |
-| `src/lib/items.ts` | Types and pure functions over the list: moving, separators, groups |
-| `src/lib/dock.ts` | Reading pinned apps from the Dock settings (`defaults export com.apple.dock`) |
-| `src/lib/shortcuts.ts` | Keyboard shortcuts: reading from extension preferences, parsing and validation |
-| `src/lib/running.ts` | Detecting running apps (`lsappinfo`) and quitting them |
-
-The lists are stored under the `lists-v2` key as `{ all, favorites }`. Data in the previous format (`items-v1`, one list with a favorite flag) is migrated automatically on first run.
-
-## Development
-
-```bash
-npm install
-```
-
-```bash
-npm run dev
-```
-
-```bash
-npm run build
-```
-
-```bash
-npm run lint
-```
-
-## Tried and dropped
-
-- **Hiding apps** (a short list without the hidden ones) was replaced by favorites.
-- **Running-app dot to the left of the icon**: Raycast cannot place anything to the left of the icon, so the dot had to be drawn into the icon image, which made the icons smaller. The dot went back to the right.

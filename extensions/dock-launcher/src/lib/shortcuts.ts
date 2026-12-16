@@ -26,7 +26,7 @@ const ACTIONS = {
   },
   addApplication: { preference: "shortcutAddApplication", title: "Add Application", default: "cmd+n" },
   addFromDock: { preference: "shortcutAddFromDock", title: "Add New Apps from Dock", default: "cmd+r" },
-} as const;
+} as const satisfies Record<string, { preference: keyof Preferences; title: string; default: string }>;
 
 export type ShortcutAction = keyof typeof ACTIONS;
 export type Shortcuts = Record<ShortcutAction, Keyboard.Shortcut | undefined>;
@@ -170,7 +170,7 @@ export function formatShortcut(shortcut: Keyboard.Shortcut | undefined): string 
  * is reported in `problems`, as is a shortcut given to two actions.
  */
 export function loadShortcuts(): { shortcuts: Shortcuts; problems: ShortcutProblem[] } {
-  const preferences = getPreferenceValues<Record<string, string | undefined>>();
+  const preferences = getPreferenceValues<Preferences>();
   const shortcuts = {} as Shortcuts;
   const problems: ShortcutProblem[] = [];
   const taken = new Map<string, string>();

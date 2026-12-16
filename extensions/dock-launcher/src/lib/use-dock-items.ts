@@ -1,4 +1,5 @@
-import { LocalStorage, Toast, showToast } from "@raycast/api";
+import { LocalStorage } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { readDock } from "./dock";
 import { DockItem, normalize } from "./items";
@@ -56,29 +57,68 @@ async function loadSaved(): Promise<Lists | undefined> {
 export function useDockItems() {
   const [lists, setLists] = useState<Lists>(EMPTY);
   const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState<Error>();
+  /** The lists as they will be once every pending save has gone through; the next change builds on them. */
   const current = useRef<Lists>(EMPTY);
+  /** The lists as they are in storage, and on screen. */
+  const saved = useRef<Lists>(EMPTY);
+  const saving = useRef<Promise<unknown>>(Promise.resolve());
 
-  const replace = useCallback((next: Lists) => {
+  /**
+   * Saves the lists, and only then shows them. Resolves to false when saving failed: the lists on screen are
+   * then still the saved ones, and the failure has been shown.
+   */
+  const replace = useCallback((next: Lists): Promise<boolean> => {
     const tidied = tidy(next);
     current.current = tidied;
-    setLists(tidied);
-    void LocalStorage.setItem(STORAGE_KEY, JSON.stringify(tidied));
+    // One save at a time and in order, so that quick changes in a row build on each other.
+    const result = saving.current.then(async () => {
+      try {
+        await LocalStorage.setItem(STORAGE_KEY, JSON.stringify(tidied));
+        saved.current = tidied;
+        setLists(tidied);
+        return true;
+      } catch (error) {
+        if (current.current === tidied) current.current = saved.current;
+        await showFailureToast(error, { title: "Could not save the list" });
+        return false;
+      }
+    });
+    saving.current = result;
+    return result;
   }, []);
 
   // Reads the latest lists from a ref so that actions fired from pushed views never work on stale state.
   const update = useCallback((change: (lists: Lists) => Lists) => replace(change(current.current)), [replace]);
 
-  useEffect(() => {
-    (async () => {
-      try {
-        replace((await loadSaved()) ?? { all: await readDock(), favorites: [] });
-      } catch (error) {
-        await showToast({ style: Toast.Style.Failure, title: "Could not read the Dock", message: String(error) });
-      } finally {
-        setIsLoading(false);
+  /** The lists including changes that are still being saved: what to go back to when undoing the next change. */
+  const snapshot = useCallback(() => current.current, []);
+
+  const load = useCallback(async () => {
+    setIsLoading(true);
+    setError(undefined);
+    try {
+      const stored = await loadSaved();
+      if (stored) {
+        const tidied = tidy(stored);
+        current.current = tidied;
+        saved.current = tidied;
+        setLists(tidied);
+      } else {
+        // First run: the Dock is the starting point. If saving fails it is read again next time.
+        await replace({ all: await readDock(), favorites: [] });
       }
-    })();
+    } catch (error) {
+      setError(error instanceof Error ? error : new Error(String(error)));
+      await showFailureToast(error, { title: "Could not read the Dock" });
+    } finally {
+      setIsLoading(false);
+    }
   }, [replace]);
 
-  return { lists, isLoading, update, replace };
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  return { lists, isLoading, error, reload: load, update, replace, snapshot };
 }

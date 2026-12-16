@@ -16,9 +16,10 @@ import {
   showToast,
   useNavigation,
 } from "@raycast/api";
+import { showFailureToast, usePromise } from "@raycast/utils";
 import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { appItem, readDock } from "./lib/dock";
 import {
   AppItem,
@@ -35,7 +36,7 @@ import {
 } from "./lib/items";
 import { formatShortcut, loadShortcuts } from "./lib/shortcuts";
 import { RunningApps, isRunning, quitApp, useRunningApps } from "./lib/running";
-import { useDockItems } from "./lib/use-dock-items";
+import { Lists, useDockItems } from "./lib/use-dock-items";
 
 const FINDER_BUNDLE_ID = "com.apple.finder";
 
@@ -45,12 +46,13 @@ const FINDER_BUNDLE_ID = "com.apple.finder";
  */
 const UNNAMED_SEPARATOR = "\u2800";
 
-async function launch(app: AppItem) {
+/** Opens the app at `path`: where it is now, which is not the saved path if it was moved since it was added. */
+async function launch(app: AppItem, path: string | undefined) {
   await closeMainWindow({ clearRootSearch: true });
-  if (existsSync(app.path)) {
-    await open(app.path);
+  if (path) {
+    await open(path);
   } else if (app.bundleId) {
-    // The app was moved since it was added: let Launch Services find it.
+    // Raycast does not list the app, but Launch Services may still know where it is.
     execFile("/usr/bin/open", ["-b", app.bundleId], (error) => {
       if (error) void showToast({ style: Toast.Style.Failure, title: `Could not open ${app.name}` });
     });
@@ -90,9 +92,24 @@ async function quit(app: AppItem, refresh: () => Promise<RunningApps>) {
 }
 
 export default function Command() {
-  const { lists, isLoading, update: updateLists, replace } = useDockItems();
+  const { lists, isLoading, error, reload, update: updateLists, replace, snapshot } = useDockItems();
   const items = lists.all;
   const { running, refresh } = useRunningApps();
+
+  // An app that was moved since it was added is looked up by its bundle id among the installed apps.
+  const { data: installed, isLoading: isLoadingInstalled } = usePromise(getApplications, [], {
+    failureToastOptions: { title: "Could not look up installed apps" },
+  });
+  const installedPaths = useMemo(() => {
+    const paths = new Map<string, string>();
+    for (const app of installed ?? []) if (app.bundleId) paths.set(app.bundleId, app.path);
+    return paths;
+  }, [installed]);
+  /** Where the app is now, or undefined when it cannot be found. */
+  function locate(app: AppItem): string | undefined {
+    if (existsSync(app.path)) return app.path;
+    return app.bundleId ? installedPaths.get(app.bundleId) : undefined;
+  }
 
   // The shortcuts come from the extension's preferences, so that they can be changed.
   const [{ shortcuts, problems }] = useState(loadShortcuts);
@@ -139,11 +156,39 @@ export default function Command() {
     ? [{ key: "search", apps: lists.all.filter((item): item is AppItem => item.type === "app") }]
     : toSections(shown);
 
-  /** Changes the list on screen and leaves the other one as it is. */
+  /** A change to the list on screen, which leaves the other one as it is. */
+  const onShown =
+    (change: (items: DockItem[]) => DockItem[]) =>
+    (current: Lists): Lists =>
+      showAll ? { ...current, all: change(current.all) } : { ...current, favorites: change(current.favorites) };
+
+  /** Changes the list on screen. Resolves to false when the change could not be saved. */
   function update(change: (items: DockItem[]) => DockItem[]) {
-    updateLists((current) =>
-      showAll ? { ...current, all: change(current.all) } : { ...current, favorites: change(current.favorites) },
-    );
+    return updateLists(onShown(change));
+  }
+
+  /** Makes a change that takes something away, and offers to undo it. */
+  async function removeWithUndo(title: string, change: (lists: Lists) => Lists) {
+    const before = snapshot();
+    if (!(await updateLists(change))) return;
+    const after = snapshot();
+    await showToast({
+      style: Toast.Style.Success,
+      title,
+      primaryAction: {
+        title: "Undo",
+        onAction: async (toast) => {
+          // Going back to the earlier lists would also throw away anything changed since.
+          if (snapshot() !== after) {
+            toast.style = Toast.Style.Failure;
+            toast.title = "Could not undo";
+            toast.message = "The list has changed since.";
+            return;
+          }
+          if (await replace(before)) await toast.hide();
+        },
+      },
+    });
   }
 
   const noFavorites = !showAll && !searching && favoriteCount === 0 && items.length > 0;
@@ -155,9 +200,9 @@ export default function Command() {
     setRequestedMode(next ? "all" : "favorites");
   }
 
-  function drop(target: AppItem, where: "above" | "below") {
+  async function drop(target: AppItem, where: "above" | "below") {
     if (!moving) return;
-    update((current) => moveTo(current, moving.id, target.id, where));
+    if (!(await update((current) => moveTo(current, moving.id, target.id, where)))) return;
     setMovingId(undefined);
     setSelectedId(moving.id);
   }
@@ -170,13 +215,13 @@ export default function Command() {
         await showToast({ style: Toast.Style.Success, title: "Already up to date with the Dock" });
         return;
       }
-      updateLists((current) => ({ ...current, all: [...current.all, ...missing] }));
+      if (!(await updateLists((current) => ({ ...current, all: [...current.all, ...missing] })))) return;
       await showToast({
         style: Toast.Style.Success,
         title: `Added ${missing.length} ${missing.length === 1 ? "app" : "apps"} from the Dock`,
       });
     } catch (error) {
-      await showToast({ style: Toast.Style.Failure, title: "Could not read the Dock", message: String(error) });
+      await showFailureToast(error, { title: "Could not read the Dock" });
     }
   }
 
@@ -188,10 +233,10 @@ export default function Command() {
     });
     if (!confirmed) return;
     try {
-      replace({ all: await readDock(), favorites: [] });
+      if (!(await replace({ all: await readDock(), favorites: [] }))) return;
       await showToast({ style: Toast.Style.Success, title: "Reset to the Dock" });
     } catch (error) {
-      await showToast({ style: Toast.Style.Failure, title: "Could not read the Dock", message: String(error) });
+      await showFailureToast(error, { title: "Could not read the Dock" });
     }
   }
 
@@ -212,7 +257,7 @@ export default function Command() {
             items={items}
             onAdd={(app) => {
               const added = appItem(app.name, app.path, app.bundleId);
-              updateLists((current) =>
+              return updateLists((current) =>
                 showAll
                   ? { ...current, all: insertAfter(current.all, afterId, [added]) }
                   : // An app added while looking at the favorites becomes one, or it would not show up.
@@ -245,7 +290,6 @@ export default function Command() {
       filtering={true}
       onSearchTextChange={setSearchText}
       selectedItemId={selectedId}
-      navigationTitle={moving ? `Moving ${moving.name}` : undefined}
       searchBarPlaceholder={
         moving ? `Choose where to drop ${moving.name}…` : showAll ? "Search all apps…" : "Search favorites…"
       }
@@ -265,16 +309,30 @@ export default function Command() {
         )
       }
     >
-      <List.EmptyView
-        icon={noFavorites ? Icon.Star : Icon.AppWindowGrid3x3}
-        title={noFavorites ? "No favorites yet" : "No apps here"}
-        description={
-          noFavorites
-            ? `Switch to all apps${modeKeys && ` (${modeKeys})`}, then add an app to your favorites${favoriteKeys && ` (${favoriteKeys})`}.`
-            : "Add an application or reset the list to your Dock."
-        }
-        actions={<ActionPanel>{listActions()}</ActionPanel>}
-      />
+      {error && items.length === 0 ? (
+        <List.EmptyView
+          icon={{ source: Icon.Warning, tintColor: Color.Red }}
+          title="Could not read the Dock"
+          description={error.message}
+          actions={
+            <ActionPanel>
+              <Action title="Try Again" icon={Icon.ArrowClockwise} onAction={reload} />
+              {listActions()}
+            </ActionPanel>
+          }
+        />
+      ) : (
+        <List.EmptyView
+          icon={noFavorites ? Icon.Star : Icon.AppWindowGrid3x3}
+          title={noFavorites ? "No favorites yet" : "No apps here"}
+          description={
+            noFavorites
+              ? `Switch to all apps${modeKeys && ` (${modeKeys})`}, then add an app to your favorites${favoriteKeys && ` (${favoriteKeys})`}.`
+              : "Add an application or reset the list to your Dock."
+          }
+          actions={<ActionPanel>{listActions()}</ActionPanel>}
+        />
+      )}
       {sections.map((section) => (
         <List.Section
           key={section.key}
@@ -288,7 +346,9 @@ export default function Command() {
             const previous: DockItem | undefined = searching ? undefined : shown[index - 1];
             const next: DockItem | undefined = searching ? undefined : shown[index + 1];
             const isFavorite = favoriteIds.has(app.id);
-            const missing = !existsSync(app.path);
+            const path = locate(app);
+            // Until the installed apps are known, a moved app is not called missing.
+            const missing = !path && !isLoadingInstalled;
             const appIsRunning = isRunning(running, app);
             const accessories: List.Item.Accessory[] = [];
             if (moving?.id === app.id) accessories.push({ tag: { value: "Moving", color: Color.Blue } });
@@ -305,7 +365,9 @@ export default function Command() {
                 // The favorite star sits next to the name; on the right it would crowd the running dot.
                 subtitle={isFavorite && (showAll || searching) ? "★" : undefined}
                 icon={
-                  missing ? { source: Icon.QuestionMarkCircle, tintColor: Color.SecondaryText } : { fileIcon: app.path }
+                  missing
+                    ? { source: Icon.QuestionMarkCircle, tintColor: Color.SecondaryText }
+                    : { fileIcon: path ?? app.path }
                 }
                 keywords={app.bundleId ? [app.bundleId] : undefined}
                 accessories={accessories}
@@ -337,8 +399,8 @@ export default function Command() {
                   ) : (
                     <ActionPanel>
                       <ActionPanel.Section>
-                        <Action title="Open" icon={Icon.AppWindow} onAction={() => launch(app)} />
-                        {!missing && <Action.ShowInFinder path={app.path} />}
+                        <Action title="Open" icon={Icon.AppWindow} onAction={() => launch(app, path)} />
+                        {path && <Action.ShowInFinder path={path} />}
                         {appIsRunning && app.bundleId !== FINDER_BUNDLE_ID && (
                           <Action
                             title="Quit Application"
@@ -396,7 +458,7 @@ export default function Command() {
                           style={Action.Style.Destructive}
                           shortcut={shortcuts.remove}
                           onAction={() =>
-                            updateLists((current) => ({
+                            removeWithUndo(`Removed ${app.name}`, (current) => ({
                               all: remove(current.all, app.id),
                               favorites: remove(current.favorites, app.id),
                             }))
@@ -440,8 +502,16 @@ export default function Command() {
                           <Action
                             title="Remove Separator Above Group"
                             icon={Icon.XMarkCircle}
+                            style={Action.Style.Destructive}
                             shortcut={shortcuts.removeSeparator}
-                            onAction={() => update((current) => remove(current, section.separator!.id))}
+                            onAction={() =>
+                              removeWithUndo(
+                                section.separator!.title
+                                  ? `Removed group "${section.separator!.title}"`
+                                  : "Removed separator",
+                                onShown((current) => remove(current, section.separator!.id)),
+                              )
+                            }
                           />
                         )}
                       </ActionPanel.Section>
@@ -459,7 +529,7 @@ export default function Command() {
   );
 }
 
-function RenameGroup(props: { separator: SeparatorItem; onRename: (title: string) => void }) {
+function RenameGroup(props: { separator: SeparatorItem; onRename: (title: string) => Promise<boolean> }) {
   const { pop } = useNavigation();
   return (
     <Form
@@ -468,9 +538,9 @@ function RenameGroup(props: { separator: SeparatorItem; onRename: (title: string
         <ActionPanel>
           <Action.SubmitForm
             title="Save"
-            onSubmit={(values: { title: string }) => {
-              props.onRename(values.title);
-              pop();
+            onSubmit={async (values: { title: string }) => {
+              // The form stays open when the name could not be saved.
+              if (await props.onRename(values.title)) pop();
             }}
           />
         </ActionPanel>
@@ -486,21 +556,37 @@ function RenameGroup(props: { separator: SeparatorItem; onRename: (title: string
   );
 }
 
-function AddApplication(props: { items: DockItem[]; onAdd: (app: Application) => void }) {
+function AddApplication(props: { items: DockItem[]; onAdd: (app: Application) => Promise<boolean> }) {
   const { pop } = useNavigation();
-  const [apps, setApps] = useState<Application[]>();
-
-  useEffect(() => {
-    getApplications()
-      .then((all) =>
-        setApps(all.filter((app) => !hasApp(props.items, app)).sort((a, b) => a.name.localeCompare(b.name))),
-      )
-      .catch(() => setApps([]));
-  }, []);
+  const { data, error, isLoading, revalidate } = usePromise(getApplications, [], {
+    failureToastOptions: { title: "Could not load installed apps" },
+  });
+  const apps = useMemo(
+    () => (data ?? []).filter((app) => !hasApp(props.items, app)).sort((a, b) => a.name.localeCompare(b.name)),
+    [data, props.items],
+  );
 
   return (
-    <List isLoading={!apps} navigationTitle="Add Application" searchBarPlaceholder="Search installed apps…">
-      {apps?.map((app) => (
+    <List isLoading={isLoading} navigationTitle="Add Application" searchBarPlaceholder="Search installed apps…">
+      {error ? (
+        <List.EmptyView
+          icon={{ source: Icon.Warning, tintColor: Color.Red }}
+          title="Could not load installed apps"
+          description={error.message}
+          actions={
+            <ActionPanel>
+              <Action title="Try Again" icon={Icon.ArrowClockwise} onAction={revalidate} />
+            </ActionPanel>
+          }
+        />
+      ) : (
+        <List.EmptyView
+          icon={Icon.AppWindowGrid3x3}
+          title="No apps to add"
+          description="Every installed app is already in the list."
+        />
+      )}
+      {apps.map((app) => (
         <List.Item
           key={app.path}
           title={app.name}
@@ -510,9 +596,9 @@ function AddApplication(props: { items: DockItem[]; onAdd: (app: Application) =>
               <Action
                 title="Add to List"
                 icon={Icon.Plus}
-                onAction={() => {
-                  props.onAdd(app);
-                  pop();
+                onAction={async () => {
+                  // The picker stays open when the app could not be saved.
+                  if (await props.onAdd(app)) pop();
                 }}
               />
             </ActionPanel>
