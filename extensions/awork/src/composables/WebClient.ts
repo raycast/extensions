@@ -1,6 +1,7 @@
 import { Alert, confirmAlert, getPreferenceValues, LocalStorage, OAuth } from "@raycast/api";
 import { showFailureToast } from "@raycast/utils";
 import { fetchWithTimeout } from "./HttpClient";
+import { withWorkerLock } from "./WorkerLock";
 
 interface workspace {
   id: string;
@@ -114,6 +115,9 @@ const authorizeClient = async () => {
   }
 };
 
+// awork answered and turned the refresh token down. Anything else may succeed on a retry.
+class RefreshRejected extends Error {}
+
 export const refreshToken = async (options: TokenOptions = {}) => {
   const { allowUserInteraction = true } = options;
   const tokens = await client.getTokens();
@@ -125,7 +129,8 @@ export const refreshToken = async (options: TokenOptions = {}) => {
     return await authorizeClient();
   }
 
-  if (!tokens.refreshToken) {
+  const refresh = tokens.refreshToken;
+  if (!refresh) {
     if (!allowUserInteraction) {
       return undefined;
     }
@@ -133,35 +138,35 @@ export const refreshToken = async (options: TokenOptions = {}) => {
     return undefined;
   }
 
-  console.log("Refreshing token...");
-
-  const body = new URLSearchParams();
-  body.append("grant_type", "refresh_token");
-  body.append("refresh_token", tokens.refreshToken);
-
   try {
-    const response = await fetchWithTimeout(`${baseURI}/accounts/token`, getRequestOptions(body));
-    if (!response.ok) {
-      if (allowUserInteraction) {
-        await showReauthorizeAlert();
-        return undefined;
-      }
-      throw new Error(`Unable to refresh token: ${response.status} ${response.statusText}`);
-    }
+    await withWorkerLock("refresh", async (assertOwner) => {
+      // A different command or widget may already have rotated this refresh token.
+      const current = await client.getTokens();
+      if (current?.refreshToken !== tokens.refreshToken || current?.accessToken !== tokens.accessToken) return;
 
-    const result = await response.text();
-    const newTokens = <OAuth.TokenResponse>JSON.parse(result);
-    await client.setTokens(newTokens);
+      const body = new URLSearchParams({ grant_type: "refresh_token", refresh_token: refresh });
+      const response = await fetchWithTimeout(`${baseURI}/accounts/token`, getRequestOptions(body), 15000);
+      await assertOwner();
+      if (!response.ok) {
+        const message = `Unable to refresh token: ${response.status} ${response.statusText}`;
+        throw [400, 401, 403].includes(response.status) ? new RefreshRejected(message) : new Error(message);
+      }
+      const result = (await response.json()) as OAuth.TokenResponse;
+      const latest = await client.getTokens();
+      if (latest?.refreshToken === refresh && latest.accessToken === tokens.accessToken) {
+        await assertOwner();
+        await client.setTokens(result);
+      }
+    });
     notifyTokenChanged();
   } catch (error) {
-    if (allowUserInteraction) {
-      await showReauthorizeAlert();
-    }
-    console.error(error);
+    // A timeout or server failure must never send a user through the token removal dialog.
+    if (!(error instanceof RefreshRejected)) throw error;
+    if (allowUserInteraction) await showReauthorizeAlert();
     return undefined;
   }
 
-  if (tokens.accessToken !== (await client.getTokens())?.accessToken) {
+  if (allowUserInteraction && tokens.accessToken !== (await client.getTokens())?.accessToken) {
     console.log("Refreshed Token");
     await getUserData();
   }
