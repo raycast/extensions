@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "brello",
   "title": "Brello",
-  "description": "See your Mac's health score, its busiest apps, what Clean up found and your latest downloads, and search your files, from Raycast. Requires the paid Brello app for Mac. Everything is read on your Mac, and nothing is changed.",
+  "description": "Check your Mac's health, top processes, space to free and latest downloads, and search your files, with the paid Brello app for Mac.",
   "icon": "icon.png",
   "author": "rehan47-star",
   "platforms": [

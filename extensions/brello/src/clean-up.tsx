@@ -1,4 +1,4 @@
-import { Icon, List } from "@raycast/api";
+import { ActionPanel, Icon, List } from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
 import { BrelloActions } from "./components/BrelloActions";
 import { FileItem } from "./components/FileItem";
@@ -15,19 +15,31 @@ export default function CleanUp() {
 
   const findings = data ?? [];
   const total = findings.reduce((sum, finding) => sum + finding.bytes, 0);
+  const items = findings.reduce((sum, finding) => sum + finding.count, 0);
+  const partial = findings.some((finding) => finding.partial);
 
   return (
-    <List
-      isLoading={isLoading}
-      navigationTitle={findings.length > 0 ? `${size(total)} Could Be Freed` : "Space to Free"}
-      searchBarPlaceholder="Filter what Clean up found"
-    >
+    <List isLoading={isLoading} searchBarPlaceholder="Filter what Clean up found">
       {!isLoading && (
         <List.EmptyView
           icon={Icon.CheckCircle}
           title="Nothing to Free"
           description="Brello's Clean up found no large files, forgotten downloads, old screenshots, old installers, big old videos or unused apps."
         />
+      )}
+      {findings.length > 0 && (
+        <List.Section title={`${size(total)} Could Be Freed${partial ? " So Far" : ""}`}>
+          <List.Item
+            icon={Icon.HardDrive}
+            title={`${items} ${items === 1 ? "item" : "items"} in ${findings.length} ${findings.length === 1 ? "list" : "lists"}`}
+            subtitle="Review and remove them in Brello"
+            actions={
+              <ActionPanel>
+                <BrelloActions openTitle="Review in Brello" onReload={revalidate} />
+              </ActionPanel>
+            }
+          />
+        </List.Section>
       )}
       {findings.map((finding) => (
         <List.Section

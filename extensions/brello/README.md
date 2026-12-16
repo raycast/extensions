@@ -4,11 +4,11 @@ Check on your Mac from Raycast with Brello: its health score and what needs atte
 
 ## You need Brello
 
-This extension uses the paid [Brello](https://brello.ai/brello/?utm_source=raycast&utm_medium=extension) app for Mac. It talks to the read-only helper inside the app (`Brello.app/Contents/MacOS/brello-mcp`), so Brello must be installed and licensed.
+This extension uses the paid [Brello](https://brello.ai/brello/?utm_source=raycast&utm_medium=extension) app for Mac, version 0.3.0 or later. If you have an older version, update it first: open Brello and choose Brello ▸ Check for Updates. It talks to the read-only helper inside the app (`Brello.app/Contents/MacOS/brello-mcp`), so Brello must be installed and licensed.
 
 ## Setup
 
-1. Install Brello and activate your license.
+1. Install Brello 0.3.0 or later and activate your license.
 2. In Brello, open **Settings** in the sidebar and, under **AI Apps**, turn on **Let AI apps read Brello**. It's off until you turn it on.
 3. If Brello isn't in the Applications folder, choose it in this extension's preferences.
 
