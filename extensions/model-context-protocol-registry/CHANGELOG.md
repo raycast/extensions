@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add MemoryRouter MCP Server] - 2026-12-16
+
+- Add MemoryRouter to the official registry: one memory for every AI, with tools to search and save decisions, preferences and project context in your own vault. Hosted Streamable HTTP server at https://mcp.memoryrouter.ai/mcp with OAuth 2.1 sign-in (dynamic client registration), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
 ## [Add FlowState Hosted MCP Server] - 2026-12-16
 
 - Add FlowState Hosted to the official registry for shared project memory (decisions, to-dos and a review queue). The hosted server supports direct HTTP in Raycast and an `mcp-remote` fallback for other clients.
