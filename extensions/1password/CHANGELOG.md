@@ -1,6 +1,6 @@
 # 1Password Changelog
 
-## [Remember Password Generator Settings] - {PR_MERGE_DATE}
+## [Remember Password Generator Settings] - 2026-12-16
 
 - Added a **Use as default** checkbox to **Generate Password**. When it is on, the length, numbers and symbols you choose are used the next time you open the command, like the 1Password app's password generator. It is off by default, so nothing changes unless you turn it on.
 
