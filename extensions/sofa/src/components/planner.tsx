@@ -195,7 +195,6 @@ export function UpdatePlanner(props: { dataset: Dataset; initialVersion?: string
 
   return (
     <Form
-      navigationTitle="Plan macOS Update"
       actions={
         <ActionPanel>
           {plan && <Action.Push title="Show Plan" icon={Icon.Document} target={<PlanDetail plan={plan} />} />}
