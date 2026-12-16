@@ -1,6 +1,6 @@
 # Preview++ Changelog
 
-## [Improved Search & Workspace Ordering] - {PR_MERGE_DATE}
+## [Improved Search & Workspace Ordering] - 2026-12-16
 
 - Match Preview++'s saved workspace order instead of sorting alphabetically
 - Improve search matching so short workspace and group names match from the first letter
