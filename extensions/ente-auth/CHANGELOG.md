@@ -1,5 +1,9 @@
 # Ente Auth Changelog
 
+## [Fix Web Crypto polyfill on startup] - {PR_MERGE_DATE}
+
+- Ensured `globalThis.crypto.getRandomValues` is polyfilled from `node:crypto` before `libsodium-wrappers-sumo` initializes, fixing startup crashes in **Get TOTP** and **Sign in to Ente** ([#35229](https://github.com/raycast/extensions/issues/35229)).
+
 ## [Cloud sign-in and automatic sync] - 2026-12-15
 
 - Added Ente password sign-in without CLI exports.

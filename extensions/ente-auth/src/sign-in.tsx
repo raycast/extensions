@@ -1,3 +1,4 @@
+import "./cloud/webcrypto";
 import { Detail, useNavigation } from "@raycast/api";
 import { PasskeySignInLimit } from "./components/sign-in/PasskeySignInLimit";
 import { SignInForm } from "./components/sign-in/SignInForm";

@@ -1,3 +1,4 @@
+import "./cloud/webcrypto";
 import { LaunchProps, showToast, Toast } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
 import { useEffect, useRef, useState } from "react";
