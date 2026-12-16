@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add Dark Money MCP Server] - {PR_MERGE_DATE}
+
+- Add Dark Money to the community registry. List cashback programs, build cashback links using a member’s public tracking code, or join Dark Money. Runs locally via `npx -y dark-money-mcp`.
+
 ## [Add Trading Agent Data MCP Server] - 2026-12-10
 
 - Add Trading Agent Data to the official registry: company financials from official filings and public registers in 13 markets, with every figure dated by its filing date. Eight read-only tools. Hosted Streamable HTTP server at https://www.tradingagentapp.com/api/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; works without a key on a demo tier.
