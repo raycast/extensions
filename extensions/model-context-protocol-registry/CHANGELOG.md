@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add StoreMundi MCP Server] - {PR_MERGE_DATE}
+
+- Add StoreMundi to the official registry for European ecommerce intelligence: discover stores by country, platform and technology, compare market adoption, enrich domains, find lookalikes and track technology changes. Hosted Streamable HTTP server at https://storemundi.eu/mcp with OAuth 2.1 sign-in (PKCE and dynamic client registration), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. A StoreMundi account is required; plan limits apply to retrieval and exports.
+
 ## [Add Peeve MCP Server] - 2026-12-15
 
 - Add Peeve to the official registry: work in Peeve, an AI customer support agent, from your AI assistant, as you and with your role. 116 tools. Hosted Streamable HTTP server at https://mcp.peeve.ai/mcp with OAuth 2.1 sign-in (PKCE and dynamic client registration), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. A Peeve account is required; free to start.

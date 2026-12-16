@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "storemundi",
+    title: "StoreMundi",
+    description:
+      "Search European ecommerce stores by country, platform (Shopify, WooCommerce, Magento), technology and business signals. Compare platform adoption, enrich domains, find similar stores and track platform or tool changes. Official StoreMundi server with 31 tools. Hosted Streamable HTTP with OAuth 2.1 sign-in (PKCE and dynamic client registration); Raycast connects directly, and other clients can use the mcp-remote proxy with Node.js. A StoreMundi account is required; plan limits apply to retrieval and exports.",
+    icon: "https://storemundi.eu/favicon.svg",
+    homepage: "https://storemundi.eu/api-docs/mcp/",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://storemundi.eu/mcp"],
+    },
+    remoteUrl: "https://storemundi.eu/mcp",
+  },
+  {
     name: "peeve",
     title: "Peeve",
     description:
