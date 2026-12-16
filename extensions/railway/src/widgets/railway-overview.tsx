@@ -74,6 +74,7 @@ function Overview() {
         </ActionPanel>
       }
     >
+      <Widget.EmptyState title="No Railway Data" subtitle="Refresh to load usage and deployments" />
       {usage ? (
         <Widget.List.Item
           id="usage"
