@@ -36,10 +36,14 @@ export default function NowPlaying() {
     };
   }, [refresh]);
 
-  const { data: artwork } = useCachedPromise(findArtwork, [playback?.artist, playback?.album], {
-    execute: Boolean(playback),
-    onError: (error) => console.error(error), // the card falls back to a placeholder
-  });
+  const { data: artwork, isLoading: artworkLoading } = useCachedPromise(
+    findArtwork,
+    [playback?.artist, playback?.album],
+    {
+      execute: Boolean(playback),
+      onError: (error) => console.error(error), // the card falls back to a placeholder
+    },
+  );
 
   const perform = async (command: number) => {
     if (!(await sendCommand(command))) await openTidal();
@@ -49,7 +53,7 @@ export default function NowPlaying() {
 
   return (
     <Widget.Media
-      isLoading={playback === undefined}
+      isLoading={playback === undefined || artworkLoading}
       media={
         playback
           ? {
