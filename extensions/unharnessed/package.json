@@ -351,6 +351,24 @@
       "default": "2000000"
     },
     {
+      "name": "quotaWaitHours",
+      "type": "textfield",
+      "required": false,
+      "title": "Quota Wait",
+      "description": "Hours a goal or autonomous run may wait for the provider's usage limit to reset before giving up (passed as --background-wait-ms). Unharnessed waits 10 minutes by default. 0 keeps that default.",
+      "placeholder": "5",
+      "default": "5"
+    },
+    {
+      "name": "autoContinue",
+      "type": "checkbox",
+      "required": false,
+      "title": "Auto-Continue",
+      "label": "Continue goals that stopped on an error",
+      "description": "With Runs in Menu Bar enabled, a goal that ended in error or was lost in the last day is continued in the background, at most twice in a row, after the wait the provider asked for. Blocked and budget-limited goals always wait for you.",
+      "default": false
+    },
+    {
       "name": "defaultThinking",
       "type": "dropdown",
       "required": false,

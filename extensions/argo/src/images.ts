@@ -1,16 +1,11 @@
+import { bytesAt } from "./image-file.js";
 import { environment, LocalStorage } from "@raycast/api";
 import { constants } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import { mkdir, open, readdir, rename, stat, unlink, writeFile } from "node:fs/promises";
 import { createHash, randomUUID } from "node:crypto";
 import { basename, join } from "node:path";
-import {
-  imageAttachmentSchema,
-  imageMime,
-  MAX_IMAGE_BYTES,
-  type ImageAttachment,
-  type ImageUpload,
-} from "./protocol.js";
+import { imageAttachmentSchema, imageMime, type ImageAttachment, type ImageUpload } from "./protocol.js";
 import { parseSessionTarget, type SessionTarget } from "./session-target.js";
 
 export type LocalImage = ImageAttachment & { id: string; path: string };
@@ -65,29 +60,6 @@ const imageId = (id: string) => {
 const suffix = { "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp" } as const;
 const digest = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex");
 
-async function bytesAt(path: string, privateFile = false): Promise<Buffer> {
-  const file = await open(path, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
-  try {
-    const stat = await file.stat();
-    if (!stat.isFile() || stat.size < 1 || stat.size > MAX_IMAGE_BYTES)
-      throw new Error("Choose a PNG, JPEG or WebP image up to 4 MiB.");
-    if (privateFile && ((stat.mode & 0o077) !== 0 || stat.uid !== process.getuid?.()))
-      throw new Error("The cached image must be private and owned by you.");
-    const buffer = Buffer.alloc(MAX_IMAGE_BYTES + 1);
-    let size = 0;
-    while (size < buffer.length) {
-      const { bytesRead } = await file.read(buffer, size, buffer.length - size, null);
-      if (!bytesRead) break;
-      size += bytesRead;
-    }
-    if (size !== stat.size || size > MAX_IMAGE_BYTES)
-      throw new Error("The image changed while being read. Choose it again.");
-    return buffer.subarray(0, size);
-  } finally {
-    await file.close();
-  }
-}
-
 async function recordAt(id: string): Promise<ImageRecord> {
   const path = join(cacheDirectory(), `${imageId(id)}.json`);
   const raw = await bytesAt(path, true);
@@ -129,6 +101,7 @@ async function cacheSpace(size: number) {
   const directory = cacheDirectory();
   await mkdir(directory, { recursive: true, mode: 0o700 });
   let total = 0;
+  let references: string[] | undefined;
   for (const file of await readdir(directory)) {
     if (!/^[a-f0-9-]{36}\.json$/.test(file)) continue;
     const id = file.slice(0, -5);
@@ -138,9 +111,10 @@ async function cacheSpace(size: number) {
     let remove = false;
     if (expired(saved)) {
       // Include drafts, unknown attempts and capture recovery, even partially unreadable JSON journals.
-      const referenced = Object.values(await LocalStorage.allItems()).some(
-        (value) => typeof value === "string" && value.includes(id),
+      references ??= Object.values(await LocalStorage.allItems()).filter(
+        (value): value is string => typeof value === "string",
       );
+      const referenced = references.some((value) => value.includes(id));
       saved = await recordAt(id);
       remove = !referenced && expired(saved);
     }

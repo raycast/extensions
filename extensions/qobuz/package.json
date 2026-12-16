@@ -194,7 +194,7 @@
     "eslint": "10.10.0",
     "prettier": "3.9.6",
     "typescript": "6.0.3",
-    "vitest": "4.1.4"
+    "vitest": "4.1.12"
   },
   "scripts": {
     "build": "ray build",

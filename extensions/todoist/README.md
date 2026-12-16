@@ -4,6 +4,14 @@
 
 Check your Todoist tasks from within Raycast and quickly create new ones.
 
+## Today for Todoist Widget
+
+Run **Manage Widgets** in Raycast, add **Today for Todoist**, and choose **Done**. In Root Search, click **Sign in to Todoist** or select the card and press Enter. Once you authorize Todoist, your tasks load automatically. If you've already connected the extension or configured a Todoist API token, the widget uses that account.
+
+The card shows up to 12 tasks due today or overdue, including deadlines. It skips tasks assigned to other people. The circles show priority, red dates indicate overdue tasks, and a target marks a deadline.
+
+Click a task to open its details in Raycast. Select the card and use **Open Today** for the full list or **Refresh Tasks** to update it immediately. The widget also refreshes every five minutes.
+
 ## Create Tasks View
 
 You can quickly access your `Home` command favorites views using deep-links and quick-links. Here's how:
