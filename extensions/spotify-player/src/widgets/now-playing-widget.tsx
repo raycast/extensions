@@ -86,21 +86,43 @@ async function loadPlayback(): Promise<Snapshot> {
   return { kind: "playing", playback, liked: trackId ? await isLiked(trackId) : undefined, observedAt };
 }
 
+const load = () => withDeadline(loadPlayback(), LOAD_TIMEOUT_MS);
+
 export default function SpotifyPlayerWidget() {
   const { showLikeStatus } = getPreferenceValues<Preferences.Widgets.NowPlayingWidget>();
-  const { data, error, isLoading, revalidate } = useCachedPromise(() => withDeadline(loadPlayback(), LOAD_TIMEOUT_MS));
-
-  // the next poll waits for the current load, so a slow load is never cut off by the next poll
-  useEffect(() => {
-    if (isLoading) return;
-    const id = setTimeout(revalidate, POLL_MS);
-    return () => clearTimeout(id);
-  }, [isLoading, revalidate]);
+  const { data, error, isLoading, revalidate } = useCachedPromise(load);
 
   // a failed load shows its error, not the last playback it read
   const card: Snapshot | { kind: "error"; message: string } = error
     ? { kind: "error", message: getErrorMessage(error) }
     : (data ?? { kind: "idle" });
+
+  // the next poll waits for the current one, so a slow load is never cut off by the next poll
+  useEffect(() => {
+    if (isLoading) return;
+    let stopped = false;
+    let timer: NodeJS.Timeout;
+    const poll = async () => {
+      // raycast blanks a card without a song while it's loading, so only reload it once there's something else to show
+      if (card.kind !== "playing") {
+        const kind = await load().then(
+          (next) => next.kind,
+          () => "error",
+        );
+        if (stopped) return;
+        if (kind === card.kind) return schedule();
+      }
+      revalidate();
+    };
+    const schedule = () => {
+      timer = setTimeout(poll, POLL_MS);
+    };
+    schedule();
+    return () => {
+      stopped = true;
+      clearTimeout(timer);
+    };
+  }, [card.kind, isLoading, revalidate]);
   const playback = card.kind === "playing" ? card.playback : undefined;
   const liked = card.kind === "playing" ? card.liked : undefined;
   const item = playback?.item;

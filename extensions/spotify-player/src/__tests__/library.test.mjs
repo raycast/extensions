@@ -1692,6 +1692,64 @@ widgetTest("a failed refresh shows the error instead of the old song, and the ne
   assert.equal(widget.title(), "Song A ♡");
 });
 
+// Raycast hides the empty state while a card is loading, so a poll that goes back to loading makes it flicker.
+for (const [empty, prepare] of [
+  ["Spotify", () => {}],
+  ["Signed out", () => (host.tokens = undefined)],
+  [
+    "Couldn't reach Spotify",
+    (client) => {
+      client.getMePlayerCurrentlyPlaying = async () => {
+        throw new Error("Service unavailable");
+      };
+    },
+  ],
+]) {
+  widgetTest(`the "${empty}" card stays on screen while polls find nothing new`, async (t) => {
+    const client = fixture();
+    widgetSpotify(client, { playing: false });
+    prepare(client);
+    const widget = await openWidget(t);
+    assert.equal(widget.empty(), empty);
+    host.cards = [];
+    await widget.wait(10_000);
+    await widget.wait(10_000);
+    assert.equal(widget.empty(), empty);
+    assert.ok(!host.cards.some((card) => card.isLoading));
+  });
+}
+
+widgetTest("an idle card picks up a song started elsewhere, and a failed read", async (t) => {
+  const state = { playing: false };
+  widgetSpotify(fixture(), state);
+  const widget = await openWidget(t);
+  assert.equal(widget.empty(), "Spotify");
+  await widget.wait(10_000);
+  Object.assign(state, { playing: true, track: "A" });
+  await widget.wait(10_000);
+  assert.equal(widget.title(), "Song A ♡");
+  Object.assign(state, { playing: false, track: undefined });
+  await widget.wait(10_000);
+  assert.equal(widget.empty(), "Spotify");
+  fixture().getMePlayerCurrentlyPlaying = async () => {
+    throw new Error("Service unavailable");
+  };
+  await widget.wait(10_000);
+  assert.equal(widget.empty(), "Couldn't reach Spotify");
+});
+
+widgetTest("a run that starts from a saved idle card isn't complete until it has read Spotify", async (t) => {
+  const state = { playing: false };
+  widgetSpotify(fixture(), state);
+  let widget = await openWidget(t);
+  assert.equal(widget.empty(), "Spotify");
+  await widget.close();
+  Object.assign(state, { playing: true, track: "A" });
+  host.cards = [];
+  widget = await openWidget(t);
+  assert.deepEqual([...new Set(completeCards())], ["Song A ♡"]);
+});
+
 widgetTest("skipping 15 seconds counts from where Spotify is now", async (t) => {
   const state = { playing: false, track: "A", progress: 30_000 };
   const sent = widgetSpotify(fixture(), state);
