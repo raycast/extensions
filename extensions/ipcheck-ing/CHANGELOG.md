@@ -1,6 +1,6 @@
 # IPCheck Changelog
 
-## [Custom Menu Bar Mappings] - {PR_MERGE_DATE}
+## [Custom Menu Bar Mappings] - 2026-12-16
 
 - Add an `IP to Text Mappings` preference to **IP in Menu Bar** so known IP addresses or CIDR ranges can display custom text or emoji in the menu bar
 
