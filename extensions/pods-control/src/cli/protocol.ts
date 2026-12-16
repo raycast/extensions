@@ -18,20 +18,17 @@ function isStringArray(value: unknown): value is string[] {
   return Array.isArray(value) && value.every((item) => typeof item === "string");
 }
 
+export function deviceNameFromPayload(payload: CliPayload | null): string | null {
+  const device = payload?.device;
+  return typeof device === "string" && device.length > 0 ? device : null;
+}
+
 function resourceForArgs(args: readonly string[]): CliResource | undefined {
   if (args.includes("listening-mode")) return "listeningMode";
   if (args.includes("conversation-awareness")) return "conversationAwareness";
   return undefined;
 }
 
-/**
- * Validate the JSON envelope emitted by the helper. JSON.parse intentionally
- * returns unknown here: the CLI is an external process and its output cannot
- * be trusted merely because it is valid JSON.
- *
- * The resource argument makes the command-specific state requirement explicit.
- * A field with JSON null is valid readback; an omitted field is a schema error.
- */
 export function validateCliPayload(value: unknown, args: readonly string[] = []): CliPayload | null {
   if (!isRecord(value)) return null;
 
@@ -59,15 +56,11 @@ export function validateCliPayload(value: unknown, args: readonly string[] = [])
   }
 
   const resource = resourceForArgs(args);
-  // Error payloads are useful even when an older helper omits its optional
-  // readback field. Successful and no-op resource responses, however, must
-  // carry the command-specific field so a schema drift cannot be mistaken for
-  // unsupported hardware.
+  // A missing field on success signals a schema mismatch, not a device limitation.
   if (resource && (result === "ok" || result === "no-op") && !hasOwn(value, resource)) return null;
   return value as unknown as CliPayload;
 }
 
-/** Parse and validate a helper response. Invalid JSON and invalid envelopes return null. */
 export function parseCliPayload(stdout: string, args: readonly string[] = []): CliPayload | null {
   try {
     const parsed: unknown = JSON.parse(stdout);

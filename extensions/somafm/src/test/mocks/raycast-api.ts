@@ -7,6 +7,7 @@ export const closeMainWindow = vi.fn();
 export const open = vi.fn();
 export const launchCommand = vi.fn();
 export const getPreferenceValues = vi.fn();
+export const Color = { Red: "red" };
 
 export const Toast = {
   Style: {
@@ -17,6 +18,8 @@ export const Toast = {
 };
 
 export const Icon = {
+  Play: "play-icon",
+  Stop: "stop-icon",
   Music: "music-icon",
   Star: "star-icon",
   List: "list-icon",
@@ -33,6 +36,7 @@ export const Icon = {
 };
 
 export const Action = {
+  OpenInBrowser: vi.fn(),
   Style: {
     Destructive: "destructive",
   },
@@ -45,11 +49,12 @@ export const LaunchType = {
 
 export const environment = {
   launchType: "background",
+  entryPointName: "menu-bar-player",
 };
 
 export const LocalStorage = {
-  getItem: vi.fn(),
-  setItem: vi.fn(),
+  getItem: vi.fn().mockResolvedValue(undefined),
+  setItem: vi.fn().mockResolvedValue(undefined),
   removeItem: vi.fn(),
   clear: vi.fn(),
 };
@@ -73,8 +78,15 @@ export const Grid = Object.assign(({ children }: MockComponentProps) => children
 });
 
 export const ActionPanel = Object.assign(({ children }: MockComponentProps) => children, {
+  Submenu: ({ children }: MockComponentProps) => children,
   Section: ({ children }: MockComponentProps) => children,
 });
+
+export const Widget = {
+  Media: vi.fn(),
+  EmptyState: vi.fn(),
+  List: Object.assign(vi.fn(), { Layout: { Rows: "rows" }, Item: vi.fn() }),
+};
 
 export const MenuBarExtra = Object.assign(({ children }: MockComponentProps) => children, {
   Item: ({ children }: MockComponentProps) => children,

@@ -5,19 +5,12 @@ import { useForm } from "@raycast/utils";
 import { REPO_SECTIONS } from "glancecard";
 import { DARK_LOOKS, LOOKS, STARS, hours, lightOf } from "glancecard/setup";
 import { useMemo, useRef } from "react";
+import { REVIEWED_YEAR } from "../lib/cards";
 import { timeZone } from "../lib/github";
 import { useMyRepositories, useSetupStatus } from "../lib/hooks";
 import { lookTitle } from "../lib/looks";
-import { DEFAULT_SETUP, type Setup, type SetupStatus } from "../lib/setup";
+import { DEFAULT_SETUP, type Setup, type SetupRequest, type SetupStatus } from "../lib/setup";
 import { PatchResult, SetupResult } from "./setup-result";
-
-/** What a card asks of the setup: itself among the cards, in its look, drawn its way. */
-export interface SetupRequest {
-  profile: boolean;
-  repo?: string;
-  choice: Pick<Setup["choice"], "mode" | "dark" | "light" | "look" | "calendar" | "stars">;
-  sections?: string[];
-}
 
 /** The setup to start from: the existing workflow's, or the defaults, with the card's request on top. */
 function startingSetup(status: SetupStatus | undefined, request: SetupRequest | undefined): Setup {
@@ -25,6 +18,7 @@ function startingSetup(status: SetupStatus | undefined, request: SetupRequest | 
   if (!request) return base;
   return {
     profile: base.profile || request.profile,
+    year: base.year || Boolean(request.year),
     repos: request.repo && !base.repos.includes(request.repo) ? [...base.repos, request.repo] : base.repos,
     choice: { ...base.choice, ...request.choice, sections: request.sections ?? base.choice.sections },
   };
@@ -40,6 +34,7 @@ const zonesWith = (zone: string) => (ZONES.includes(zone) ? ZONES : [zone, ...ZO
 
 interface Values {
   profile: boolean;
+  year: boolean;
   repos: string[];
   mode: string;
   dark: string;
@@ -104,6 +99,7 @@ function SetupFields(props: {
   const { handleSubmit, itemProps, values } = useForm<Values>({
     initialValues: {
       profile: start.profile,
+      year: start.year,
       repos: start.repos,
       mode: start.choice.mode,
       dark: start.choice.dark,
@@ -125,6 +121,7 @@ function SetupFields(props: {
     onSubmit: (v) =>
       onSubmit({
         profile: v.profile,
+        year: v.profile && v.year,
         repos: v.repos,
         choice: {
           mode: v.mode === "one" ? "one" : "follow",
@@ -156,6 +153,13 @@ function SetupFields(props: {
         text={`${status.login}/${status.login}${status.home ? "" : " (not created yet: the next step offers it)"}`}
       />
       <Form.Checkbox label="My profile card" {...itemProps.profile} />
+      {values.profile ? (
+        <Form.Checkbox
+          label="My year in review"
+          info={`Drawn beside your profile card, in its looks: ${REVIEWED_YEAR}`}
+          {...itemProps.year}
+        />
+      ) : null}
       <Form.TagPicker title="Repository cards" {...itemProps.repos}>
         {repositories.map((full) => (
           <Form.TagPicker.Item key={full} value={full} title={full} />

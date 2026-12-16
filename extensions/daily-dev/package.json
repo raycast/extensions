@@ -1,0 +1,93 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "daily-dev",
+  "title": "daily.dev",
+  "description": "Browse your daily.dev feed and popular posts, search developer news, manage bookmarks, and read weekly trends with a daily.dev account.",
+  "icon": "extension-icon.png",
+  "author": "nimrod_kramer",
+  "categories": [
+    "Developer Tools",
+    "News",
+    "Productivity"
+  ],
+  "license": "MIT",
+  "platforms": [
+    "macOS",
+    "Windows"
+  ],
+  "keywords": [
+    "daily.dev",
+    "developer news",
+    "dev news",
+    "feed",
+    "articles",
+    "bookmarks"
+  ],
+  "preferences": [
+    {
+      "name": "apiToken",
+      "type": "password",
+      "required": true,
+      "title": "Personal Access Token",
+      "description": "Create one at daily.dev/settings/api",
+      "placeholder": "Paste your daily.dev token"
+    }
+  ],
+  "commands": [
+    {
+      "name": "for-you",
+      "title": "For You Feed",
+      "subtitle": "daily.dev",
+      "description": "Browse your personalized daily.dev feed.",
+      "mode": "view"
+    },
+    {
+      "name": "popular",
+      "title": "Popular Posts",
+      "subtitle": "daily.dev",
+      "description": "See what is trending on daily.dev right now.",
+      "mode": "view"
+    },
+    {
+      "name": "search-posts",
+      "title": "Search Posts",
+      "subtitle": "daily.dev",
+      "description": "Search articles across the publishers daily.dev aggregates.",
+      "mode": "view"
+    },
+    {
+      "name": "bookmarks",
+      "title": "Bookmarks",
+      "subtitle": "daily.dev",
+      "description": "Open the posts you saved on daily.dev.",
+      "mode": "view"
+    },
+    {
+      "name": "trends",
+      "title": "Developer Trends",
+      "subtitle": "daily.dev",
+      "description": "Read this week's rising and cooling developer topics, and what kinds of posts worked.",
+      "mode": "view"
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.16.2",
+    "@raycast/utils": "^2.3.3"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.0.4",
+    "@types/node": "22.13.10",
+    "@types/react": "^19.3.3",
+    "eslint": "^9.22.0",
+    "prettier": "^3.5.3",
+    "typescript": "^5.8.2"
+  },
+  "scripts": {
+    "build": "ray build -e dist",
+    "dev": "ray develop",
+    "lint": "ray lint",
+    "fix-lint": "ray lint --fix",
+    "format": "prettier 'src/**' '!**/.DS_Store' --write",
+    "publish": "npx @raycast/api@latest publish"
+  }
+}

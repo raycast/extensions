@@ -8,7 +8,7 @@ type CreateOptions = {
   domain: Domain;
   format: Format;
   local_part?: string;
-  recipients_ids?: string[];
+  recipient_ids?: string[];
 };
 
 // @see https://app.addy.io/docs/#aliases-POSTapi-v1-aliases

@@ -22,10 +22,8 @@ export default function TeamDropdown(props: Props) {
         <List.Dropdown.Item title="Search across all teams" value="" />
       )}
       <List.Dropdown.Section>
-        {teams
-          .sort((a, b) =>
-            a.name.toLowerCase() < b.name.toLowerCase() ? -1 : 1,
-          )
+        {[...teams]
+          .sort((a, b) => a.name.localeCompare(b.name))
           .map((team) => (
             <List.Dropdown.Item
               key={team.slug}

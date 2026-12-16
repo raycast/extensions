@@ -9,6 +9,9 @@ events, invoices and more. Results open in your browser.
 2. Create an API key in easyVerein under Settings → easyVerein API.
 3. Paste the key into the extension preferences.
 
+API keys are valid for 30 days. The extension renews its key automatically while you use it; after 30 days
+without use, create a new key and enter it in the preferences.
+
 All pages are listed; easyVerein checks your permissions when you open one.
 
 ## Usage

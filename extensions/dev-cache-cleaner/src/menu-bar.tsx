@@ -1,45 +1,45 @@
 import { Icon, launchCommand, LaunchType, MenuBarExtra, showHUD } from "@raycast/api";
 import { useEffect, useState } from "react";
 import { CATEGORY_META } from "./types";
-import type { ScanCategory, ScanResult } from "./types";
+import type { CachedScan, ScanCategory, ScanResult } from "./types";
 import { scanAll } from "./scanners";
 import { formatBytes } from "./utils/disk";
-import { getCachedResults, getCacheAge, setCachedResults } from "./utils/cache-store";
+import { getCachedScan, refreshStaleScan } from "./utils/cache-store";
+import { isSafeToClean } from "./utils/cleaner";
+import { scanAgeLabel } from "./utils/scan-age";
 
+/** A run that found another launch scanning reads the stored scan again this much later, if still loaded. */
+const REREAD_AFTER_SKIP_MS = 20 * 1000;
+
+/**
+ * The stored scan, scanned again once it is a day old: the manifest's hourly interval lets the
+ * background run notice within the hour, and only then does it scan. A run that finds another
+ * launch scanning shows the stored scan, and the newer one if the menu is still open by the time
+ * that scan should be stored.
+ */
 export default function CacheStatusMenuBar() {
-  const [results, setResults] = useState<ScanResult[]>([]);
+  const [scan, setScan] = useState<CachedScan | null>(null);
   const [isLoading, setIsLoading] = useState(true);
-  const [lastScan, setLastScan] = useState("never");
+  // this launch is scanning a stale scan again
+  const [isScanning, setIsScanning] = useState(false);
 
   useEffect(() => {
-    (async () => {
-      // Try to load cached results first
-      const cached = await getCachedResults();
-      const age = await getCacheAge();
-
-      if (cached && cached.length > 0) {
-        // Cache exists — show it instantly, no rescan
-        setResults(cached);
-        setLastScan(age);
-        setIsLoading(false);
-        return;
-      }
-
-      // No cache — first run, must scan
-      try {
-        const fresh = await scanAll();
-        setResults(fresh);
-        await setCachedResults(fresh);
-        setLastScan("just now");
-      } catch {
-        // Nothing to show
-      }
-      setIsLoading(false);
-    })();
+    let reread: ReturnType<typeof setTimeout> | undefined;
+    refreshStaleScan(scanAll, setScan, setIsScanning)
+      .then((outcome) => {
+        if (outcome !== "skipped") return;
+        reread = setTimeout(() => getCachedScan().then(setScan, () => undefined), REREAD_AFTER_SKIP_MS);
+      })
+      // keeps Raycast from unloading the command until the scan has been stored
+      .finally(() => setIsLoading(false));
+    return () => clearTimeout(reread);
   }, []);
 
+  const results = scan?.results ?? [];
   const totalSize = results.reduce((sum, r) => sum + r.size, 0);
-  const safeSize = results.filter((r) => r.risk === "safe").reduce((sum, r) => sum + r.size, 0);
+  // what Clean Safe Caches removes, as the widget counts it
+  const safeSize = results.filter(isSafeToClean).reduce((sum, r) => sum + r.size, 0);
+  const lastScan = `Last scan: ${scanAgeLabel(scan?.scannedAt, Date.now())}`;
 
   const grouped = new Map<ScanCategory, ScanResult[]>();
   for (const r of results) {
@@ -49,7 +49,9 @@ export default function CacheStatusMenuBar() {
     grouped.set(r.category, list);
   }
 
-  const title = isLoading ? "..." : totalSize > 0 ? formatBytes(totalSize) : "0 B";
+  const isBusy = isLoading || isScanning;
+  // a stale scan keeps its total in the menu bar while it is scanned again
+  const title = isBusy && results.length === 0 ? "..." : formatBytes(totalSize);
 
   return (
     <MenuBarExtra icon={Icon.HardDrive} title={title} isLoading={isLoading}>
@@ -73,14 +75,10 @@ export default function CacheStatusMenuBar() {
           }}
         />
       </MenuBarExtra.Section>
-      {results.length === 0 && !isLoading ? (
-        <MenuBarExtra.Section>
-          <MenuBarExtra.Item title="No caches found" icon={Icon.CheckCircle} />
-        </MenuBarExtra.Section>
-      ) : results.length > 0 ? (
+      {results.length > 0 ? (
         <>
           <MenuBarExtra.Section title={`Total: ${formatBytes(totalSize)} (${formatBytes(safeSize)} safe)`}>
-            <MenuBarExtra.Item title={`Last scan: ${lastScan}`} icon={Icon.Clock} />
+            <MenuBarExtra.Item title={isScanning ? `${lastScan}, scanning again...` : lastScan} icon={Icon.Clock} />
           </MenuBarExtra.Section>
           {Array.from(grouped.entries()).map(([category, items]) => {
             const catSize = items.reduce((sum, r) => sum + r.size, 0);
@@ -98,7 +96,10 @@ export default function CacheStatusMenuBar() {
         </>
       ) : (
         <MenuBarExtra.Section>
-          <MenuBarExtra.Item title="Scanning caches..." icon={Icon.Clock} />
+          <MenuBarExtra.Item
+            title={isBusy ? "Scanning caches..." : scan ? "No caches found" : "No scan yet"}
+            icon={isBusy ? Icon.Clock : Icon.CheckCircle}
+          />
         </MenuBarExtra.Section>
       )}
     </MenuBarExtra>

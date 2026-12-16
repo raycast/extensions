@@ -4,7 +4,6 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   AccountSnapshot,
   QuotaWindow,
-  cacheSnapshot,
   fetchAccountSnapshot,
   formatCurrency,
   formatDateTime,
@@ -32,8 +31,7 @@ export default function Command() {
     setFailure(undefined);
 
     try {
-      const nextSnapshot = await fetchAccountSnapshot();
-      cacheSnapshot(nextSnapshot);
+      const nextSnapshot = await fetchAccountSnapshot({ cache: true });
       setSnapshot(nextSnapshot);
 
       if (showSuccessToast) {
