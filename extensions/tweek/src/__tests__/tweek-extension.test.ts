@@ -11,12 +11,16 @@ import {
 } from "../hooks/useTaskCache";
 import { TaskFilterState, TweekCalendar, TweekTask } from "../types";
 import {
+  classifyWidgetError,
   computeActivityTrendSeries,
   computeWidgetOverviewStats,
   MAX_WIDGET_ITEMS,
   parseDailyGoal,
+  resolveWidgetCalendar,
   selectSomedayWidgetTasks,
   selectTodayWidgetTasks,
+  shouldHideCompletedOnLaunch,
+  WidgetConfigError,
 } from "../utils/widget-data";
 import {
   addMonthsISO,
@@ -813,7 +817,53 @@ describe("widgets & widget-data", () => {
     expect(series.todayTotal).toBe(2);
   });
 
-  it("validates package.json widgets manifest and source files", () => {
+  it("rejects unmatched explicit widgetCalendar overrides instead of falling back", () => {
+    const calendars: TweekCalendar[] = [
+      { id: "cal_1", name: "Personal", isDefault: true, lists: [] },
+      { id: "cal_2", name: "Work", lists: [] },
+    ];
+
+    expect(resolveWidgetCalendar(calendars, "work").id).toBe("cal_2");
+    expect(resolveWidgetCalendar(calendars, "cal_2").id).toBe("cal_2");
+    expect(resolveWidgetCalendar(calendars, "", "Work").id).toBe("cal_2");
+    expect(resolveWidgetCalendar(calendars, "", "").id).toBe("cal_1");
+
+    let caught: unknown;
+    try {
+      resolveWidgetCalendar(calendars, "Renamed Calendar");
+    } catch (err) {
+      caught = err;
+    }
+    expect(caught).toBeInstanceOf(WidgetConfigError);
+    const classified = classifyWidgetError(caught);
+    expect(classified?.isCalendarOverrideError).toBe(true);
+    expect(classified?.isAuthError).toBe(false);
+    expect(classified?.title).toBe("Calendar Not Found");
+
+    let emptyErr: unknown;
+    try {
+      resolveWidgetCalendar([], "");
+    } catch (err) {
+      emptyErr = err;
+    }
+    const emptyClassified = classifyWidgetError(emptyErr);
+    expect(emptyClassified?.isCalendarOverrideError).toBe(false);
+    expect(emptyClassified?.title).toBe("No Tweek Calendars Found");
+  });
+
+  it("reveals completed tasks on launch when initialSelectedTaskId points to a completed task", () => {
+    const tasks: TweekTask[] = [
+      mkTask("done_1", { done: true }),
+      mkTask("todo_1", { done: false }),
+    ];
+
+    expect(shouldHideCompletedOnLaunch(true, tasks, "done_1")).toBe(false);
+    expect(shouldHideCompletedOnLaunch(true, tasks, "todo_1")).toBe(true);
+    expect(shouldHideCompletedOnLaunch(true, tasks, undefined)).toBe(true);
+    expect(shouldHideCompletedOnLaunch(false, tasks, "todo_1")).toBe(false);
+  });
+
+  it("validates package.json widgets manifest, placeholders, and source files", () => {
     const rootDir = path.resolve(__dirname, "../..");
     const pkg = JSON.parse(
       fs.readFileSync(path.join(rootDir, "package.json"), "utf-8"),
@@ -837,6 +887,14 @@ describe("widgets & widget-data", () => {
       expect(typeof widget.description).toBe("string");
       for (const badKey of forbiddenKeys) {
         expect(widget).not.toHaveProperty(badKey);
+      }
+      const prefs =
+        (widget.preferences as Array<Record<string, unknown>>) || [];
+      for (const pref of prefs) {
+        if (pref.type === "textfield") {
+          expect(typeof pref.placeholder).toBe("string");
+          expect((pref.placeholder as string).trim().length).toBeGreaterThan(0);
+        }
       }
       const entryPath = path.join(rootDir, "src/widgets", `${widget.name}.tsx`);
       expect(fs.existsSync(entryPath)).toBe(true);

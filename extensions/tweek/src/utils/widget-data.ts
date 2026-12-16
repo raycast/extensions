@@ -10,8 +10,112 @@ import {
   isInCurrentWeek,
   isOverdue,
 } from "./date-utils";
+import { TweekApiError } from "./tweek-client";
 
 export const MAX_WIDGET_ITEMS = 12;
+
+export interface WidgetErrorState {
+  title: string;
+  subtitle: string;
+  isAuthError: boolean;
+  isCalendarOverrideError: boolean;
+}
+
+export class WidgetConfigError extends Error {
+  public readonly title: string;
+  public readonly subtitle: string;
+  public readonly kind: "calendar_override" | "no_calendars";
+
+  constructor(
+    title: string,
+    subtitle: string,
+    kind: "calendar_override" | "no_calendars",
+  ) {
+    super(`${title}: ${subtitle}`);
+    this.name = "WidgetConfigError";
+    this.title = title;
+    this.subtitle = subtitle;
+    this.kind = kind;
+  }
+}
+
+export function resolveWidgetCalendar(
+  calendars: TweekCalendar[],
+  widgetCalendarOverride?: string,
+  extensionDefaultCalendar?: string,
+): TweekCalendar {
+  if (calendars.length === 0) {
+    throw new WidgetConfigError(
+      "No Tweek Calendars Found",
+      "Create a calendar in Tweek to see tasks here.",
+      "no_calendars",
+    );
+  }
+
+  const trimmedOverride = widgetCalendarOverride?.trim();
+  if (trimmedOverride) {
+    const query = trimmedOverride.toLowerCase();
+    const matched = calendars.find(
+      (c) => c.id.toLowerCase() === query || c.name.toLowerCase() === query,
+    );
+    if (!matched) {
+      throw new WidgetConfigError(
+        "Calendar Not Found",
+        `No calendar matching "${trimmedOverride}" was found. Configure the widget to choose another calendar.`,
+        "calendar_override",
+      );
+    }
+    return matched;
+  }
+
+  const trimmedDefault = extensionDefaultCalendar?.trim();
+  if (trimmedDefault) {
+    const query = trimmedDefault.toLowerCase();
+    const matched = calendars.find(
+      (c) => c.id.toLowerCase() === query || c.name.toLowerCase() === query,
+    );
+    if (matched) return matched;
+  }
+
+  return calendars.find((c) => c.isDefault) || calendars[0];
+}
+
+export function classifyWidgetError(err: unknown): WidgetErrorState | null {
+  if (!err) return null;
+
+  if (err instanceof WidgetConfigError) {
+    return {
+      title: err.title,
+      subtitle: err.subtitle,
+      isAuthError: false,
+      isCalendarOverrideError: err.kind === "calendar_override",
+    };
+  }
+
+  const isAuthError = err instanceof TweekApiError && err.isUnauthorized;
+  const message =
+    err instanceof Error ? err.message : "Failed to load Tweek data.";
+
+  return {
+    title: isAuthError ? "Tweek API Key Required" : "Unable to Load Tweek",
+    subtitle: isAuthError
+      ? "Open extension preferences to set your Personal API Key."
+      : message,
+    isAuthError,
+    isCalendarOverrideError: false,
+  };
+}
+
+export function shouldHideCompletedOnLaunch(
+  hideCompletedPref: boolean,
+  tasks: TweekTask[],
+  initialSelectedTaskId?: string,
+): boolean {
+  if (!hideCompletedPref) return false;
+  if (!initialSelectedTaskId) return true;
+  const target = tasks.find((t) => t.id === initialSelectedTaskId);
+  return target?.done ? false : true;
+}
 
 export interface TodayWidgetSelectOptions {
   scope?: TodayWidgetScope;

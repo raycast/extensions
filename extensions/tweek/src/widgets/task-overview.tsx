@@ -10,35 +10,30 @@ import {
 } from "@raycast/api";
 import React, { useMemo } from "react";
 import { WidgetCardActions } from "../components/WidgetSharedActions";
+import { useWidgetActions } from "../hooks/useWidgetActions";
 import { useWidgetData } from "../hooks/useWidgetData";
 import { WeekStartPreference } from "../types";
 import { computeWidgetOverviewStats } from "../utils/widget-data";
 
-type OverviewWidgetPreferences = Preferences & {
-  widgetCalendar?: string;
-};
-
 export default function TaskOverviewWidget() {
-  const prefs = getPreferenceValues<OverviewWidgetPreferences>();
+  const prefs = getPreferenceValues<Preferences.Widgets.TaskOverview>();
   const weekStartsOn: WeekStartPreference = prefs.weekStartsOn || "Monday";
 
   const {
-    customColors,
     activeCalendar,
     tasks,
+    hasData,
     isLoading,
     isOffline,
     error,
     refresh,
-    openDashboard,
-    openCreateTask,
+    mutate,
   } = useWidgetData({
     preferredCalendar: prefs.widgetCalendar,
     includeSomedayLists: true,
   });
 
-  // Reference customColors length only if needed later; avoid unused variable warnings
-  void customColors;
+  const { openDashboard, openCreateTask } = useWidgetActions(mutate);
 
   const stats = useMemo(
     () => computeWidgetOverviewStats(tasks, { weekStartsOn }),
@@ -59,9 +54,10 @@ export default function TaskOverviewWidget() {
     />
   );
 
-  const showEmptyError = Boolean(
-    error && tasks.length === 0 && !activeCalendar,
-  );
+  const emptyTitle = error ? error.title : "No Task Data";
+  const emptySubtitle = error
+    ? error.subtitle
+    : "No Tweek statistics available.";
 
   const makeItemActions = (
     datePreset: "today" | "this_week" | "overdue" | "someday",
@@ -104,9 +100,8 @@ export default function TaskOverviewWidget() {
 
   return (
     <Widget.Stats isLoading={isLoading} actions={cardActions}>
-      {showEmptyError ? (
-        <Widget.EmptyState title={error!.title} subtitle={error!.subtitle} />
-      ) : (
+      <Widget.EmptyState title={emptyTitle} subtitle={emptySubtitle} />
+      {hasData && (
         <>
           <Widget.Stats.Item
             id="today"

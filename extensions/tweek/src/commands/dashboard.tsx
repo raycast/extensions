@@ -1,5 +1,5 @@
 import { getPreferenceValues, LaunchProps, useNavigation } from "@raycast/api";
-import React, { useCallback, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { MonthCalendarView } from "../components/MonthCalendar";
 import { TaskList } from "../components/TaskList";
 import { useCalendars } from "../hooks/useCalendars";
@@ -9,6 +9,7 @@ import {
   DateFilterPreset,
   TaskFilterState,
 } from "../types";
+import { shouldHideCompletedOnLaunch } from "../utils/widget-data";
 
 /** Classic task-list dashboard (grouped by Overdue / Today / This Week…). */
 function TaskListDashboard({
@@ -61,14 +62,38 @@ function TaskListDashboard({
     includeSomedayLists: true,
   });
 
-  const [filter, setFilter] = useState<TaskFilterState>({
+  const [filter, setFilter] = useState<TaskFilterState>(() => ({
     searchText: "",
     calendarId: activeCalendarId,
     datePreset: initialDatePreset || "all",
     colorFilter: "all",
-    hideCompleted: Boolean(prefs.hideCompleted),
+    hideCompleted: shouldHideCompletedOnLaunch(
+      Boolean(prefs.hideCompleted),
+      tasks,
+      initialSelectedTaskId,
+    ),
     somedayListId: initialSomedayListId || "all",
-  });
+  }));
+
+  const checkedInitialSelectedRef = useRef(
+    Boolean(
+      !initialSelectedTaskId ||
+      tasks.some((t) => t.id === initialSelectedTaskId),
+    ),
+  );
+
+  useEffect(() => {
+    if (checkedInitialSelectedRef.current || !initialSelectedTaskId) return;
+    const target = tasks.find((t) => t.id === initialSelectedTaskId);
+    if (!target) return;
+
+    checkedInitialSelectedRef.current = true;
+    if (target.done) {
+      setFilter((prev) =>
+        prev.hideCompleted ? { ...prev, hideCompleted: false } : prev,
+      );
+    }
+  }, [tasks, initialSelectedTaskId]);
 
   const handleUpdateFilter = useCallback((patch: Partial<TaskFilterState>) => {
     setFilter((prev) => ({ ...prev, ...patch }));

@@ -10,6 +10,7 @@ import {
 } from "@raycast/api";
 import React, { useMemo } from "react";
 import { WidgetCardActions } from "../components/WidgetSharedActions";
+import { useWidgetActions } from "../hooks/useWidgetActions";
 import { useWidgetData } from "../hooks/useWidgetData";
 import {
   DateFormatPreference,
@@ -31,15 +32,8 @@ import {
 } from "../utils/format-task";
 import { selectTodayWidgetTasks } from "../utils/widget-data";
 
-type TodayWidgetPreferences = Preferences & {
-  widgetCalendar?: string;
-  scope?: TodayWidgetScope;
-  layout?: "rows" | "tiles";
-  showCompleted?: boolean;
-};
-
 export default function TodayTasksWidget() {
-  const prefs = getPreferenceValues<TodayWidgetPreferences>();
+  const prefs = getPreferenceValues<Preferences.Widgets.TodayTasks>();
   const dateFormat: DateFormatPreference = prefs.dateFormat || "dd/MM/yyyy";
   const weekStartsOn: WeekStartPreference = prefs.weekStartsOn || "Monday";
   const scope: TodayWidgetScope = prefs.scope || "today_and_overdue";
@@ -50,18 +44,23 @@ export default function TodayTasksWidget() {
     customColors,
     activeCalendar,
     tasks,
+    hasData,
     isLoading,
     isOffline,
     error,
     refresh,
-    toggleTaskCompletion,
-    rescheduleTask,
-    openDashboard,
-    openCreateTask,
+    mutate,
   } = useWidgetData({
     preferredCalendar: prefs.widgetCalendar,
     includeSomedayLists: false,
   });
+
+  const {
+    toggleTaskCompletion,
+    rescheduleTask,
+    openDashboard,
+    openCreateTask,
+  } = useWidgetActions(mutate);
 
   const visibleTasks = useMemo(
     () =>
@@ -81,7 +80,12 @@ export default function TodayTasksWidget() {
       calendarId={activeCalendar?.id}
       dashboardContext={{
         calendarId: activeCalendar?.id,
-        datePreset: scope === "this_week" ? "this_week" : "today",
+        datePreset:
+          scope === "today_only"
+            ? "today"
+            : scope === "this_week"
+              ? "this_week"
+              : "all",
         view: "list",
       }}
       error={error}
@@ -109,17 +113,11 @@ export default function TodayTasksWidget() {
       layout={isTiles ? Widget.List.Layout.Tiles : Widget.List.Layout.Rows}
       actions={cardActions}
     >
-      {error && visibleTasks.length === 0 ? (
-        <Widget.EmptyState
-          title={emptyStateTitle}
-          subtitle={emptyStateSubtitle}
-        />
-      ) : visibleTasks.length === 0 ? (
-        <Widget.EmptyState
-          title={emptyStateTitle}
-          subtitle={emptyStateSubtitle}
-        />
-      ) : (
+      <Widget.EmptyState
+        title={emptyStateTitle}
+        subtitle={emptyStateSubtitle}
+      />
+      {hasData &&
         visibleTasks.map((task) => {
           const overdue = isOverdue(task.date, task.done);
           const dateLabel = formatRelativeTaskDate(task.date, dateFormat);
@@ -242,8 +240,7 @@ export default function TodayTasksWidget() {
               }
             />
           );
-        })
-      )}
+        })}
     </Widget.List>
   );
 }

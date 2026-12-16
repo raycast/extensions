@@ -10,6 +10,7 @@ import {
 } from "@raycast/api";
 import React, { useMemo } from "react";
 import { WidgetCardActions } from "../components/WidgetSharedActions";
+import { useWidgetActions } from "../hooks/useWidgetActions";
 import { useWidgetData } from "../hooks/useWidgetData";
 import { DateFormatPreference } from "../types";
 import { addDaysISO, getTodayISO } from "../utils/date-utils";
@@ -21,14 +22,8 @@ import {
 } from "../utils/format-task";
 import { selectSomedayWidgetTasks } from "../utils/widget-data";
 
-type SomedayWidgetPreferences = Preferences & {
-  widgetCalendar?: string;
-  somedayList?: string;
-  layout?: "tiles" | "rows";
-};
-
 export default function SomedayTasksWidget() {
-  const prefs = getPreferenceValues<SomedayWidgetPreferences>();
+  const prefs = getPreferenceValues<Preferences.Widgets.SomedayTasks>();
   const dateFormat: DateFormatPreference = prefs.dateFormat || "dd/MM/yyyy";
   const isRows = prefs.layout === "rows";
 
@@ -36,20 +31,25 @@ export default function SomedayTasksWidget() {
     customColors,
     activeCalendar,
     tasks,
+    hasData,
     isLoading,
     isOffline,
     error,
     refresh,
-    toggleTaskCompletion,
-    rescheduleTask,
-    openDashboard,
-    openCreateTask,
+    mutate,
   } = useWidgetData({
     preferredCalendar: prefs.widgetCalendar,
     includeSomedayLists: true,
     dateFromOffsetDays: -1,
     dateToOffsetDays: 1,
   });
+
+  const {
+    toggleTaskCompletion,
+    rescheduleTask,
+    openDashboard,
+    openCreateTask,
+  } = useWidgetActions(mutate);
 
   const somedayItems = useMemo(
     () =>
@@ -95,11 +95,8 @@ export default function SomedayTasksWidget() {
       layout={isRows ? Widget.List.Layout.Rows : Widget.List.Layout.Tiles}
       actions={cardActions}
     >
-      {error && somedayItems.length === 0 ? (
-        <Widget.EmptyState title={emptyTitle} subtitle={emptySubtitle} />
-      ) : somedayItems.length === 0 ? (
-        <Widget.EmptyState title={emptyTitle} subtitle={emptySubtitle} />
-      ) : (
+      <Widget.EmptyState title={emptyTitle} subtitle={emptySubtitle} />
+      {hasData &&
         somedayItems.map(({ task, listName }) => {
           const colorOpt = resolveTaskColor(task.color, customColors);
           const listBadgeColor =
@@ -190,8 +187,7 @@ export default function SomedayTasksWidget() {
               }
             />
           );
-        })
-      )}
+        })}
     </Widget.List>
   );
 }

@@ -213,6 +213,7 @@
           "required": false,
           "title": "Calendar Name or ID",
           "description": "Override the default calendar for this widget.",
+          "placeholder": "Personal",
           "default": ""
         },
         {
@@ -264,6 +265,7 @@
           "required": false,
           "title": "Calendar Name or ID",
           "description": "Override the default calendar for this widget.",
+          "placeholder": "Personal",
           "default": ""
         }
       ]
@@ -280,6 +282,7 @@
           "required": false,
           "title": "Calendar Name or ID",
           "description": "Override the default calendar for this widget.",
+          "placeholder": "Personal",
           "default": ""
         },
         {
@@ -288,6 +291,7 @@
           "required": false,
           "title": "Someday List Name or ID",
           "description": "Optional specific Someday list name or ID. Leave empty to include all visible lists.",
+          "placeholder": "Reading",
           "default": ""
         },
         {
@@ -316,6 +320,7 @@
           "required": false,
           "title": "Calendar Name or ID",
           "description": "Override the default calendar for this widget.",
+          "placeholder": "Personal",
           "default": ""
         },
         {
@@ -324,6 +329,7 @@
           "required": false,
           "title": "Daily Goal",
           "description": "Target completed tasks per day (drawn as a dashed reference line; 0 to hide).",
+          "placeholder": "5",
           "default": "5"
         }
       ]
@@ -421,7 +427,8 @@
     }
   ],
   "dependencies": {
-    "@raycast/api": "^2.17.1"
+    "@raycast/api": "^2.17.1",
+    "@raycast/utils": "^2.3.3"
   },
   "devDependencies": {
     "@raycast/eslint-config": "^1.0.11",

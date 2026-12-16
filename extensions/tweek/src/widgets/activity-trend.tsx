@@ -10,33 +10,31 @@ import {
 } from "@raycast/api";
 import React, { useMemo } from "react";
 import { WidgetCardActions } from "../components/WidgetSharedActions";
+import { useWidgetActions } from "../hooks/useWidgetActions";
 import { useWidgetData } from "../hooks/useWidgetData";
 import { DashboardLaunchContext } from "../types";
 import { computeActivityTrendSeries } from "../utils/widget-data";
 
-type ActivityTrendPreferences = Preferences & {
-  widgetCalendar?: string;
-  dailyGoal?: string;
-};
-
 export default function ActivityTrendWidget() {
-  const prefs = getPreferenceValues<ActivityTrendPreferences>();
+  const prefs = getPreferenceValues<Preferences.Widgets.ActivityTrend>();
 
   const {
     activeCalendar,
     tasks,
+    hasData,
     isLoading,
     isOffline,
     error,
     refresh,
-    openDashboard,
-    openCreateTask,
+    mutate,
   } = useWidgetData({
     preferredCalendar: prefs.widgetCalendar,
     includeSomedayLists: false,
     dateFromOffsetDays: -14,
     dateToOffsetDays: 7,
   });
+
+  const { openDashboard, openCreateTask } = useWidgetActions(mutate);
 
   const series = useMemo(
     () => computeActivityTrendSeries(tasks, { dailyGoal: prefs.dailyGoal }),
@@ -56,9 +54,10 @@ export default function ActivityTrendWidget() {
     />
   );
 
-  const showEmptyError = Boolean(
-    error && tasks.length === 0 && !activeCalendar,
-  );
+  const emptyTitle = error ? error.title : "No Activity Data";
+  const emptySubtitle = error
+    ? error.subtitle
+    : "No Tweek activity data available.";
 
   const makeChartActions = (title: string, context: DashboardLaunchContext) => (
     <ActionPanel>
@@ -108,9 +107,8 @@ export default function ActivityTrendWidget() {
 
   return (
     <Widget.Charts isLoading={isLoading} actions={cardActions}>
-      {showEmptyError ? (
-        <Widget.EmptyState title={error!.title} subtitle={error!.subtitle} />
-      ) : (
+      <Widget.EmptyState title={emptyTitle} subtitle={emptySubtitle} />
+      {hasData && (
         <>
           <Widget.Charts.Item
             id="completed-14d"

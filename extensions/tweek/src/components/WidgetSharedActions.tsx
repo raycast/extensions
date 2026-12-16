@@ -88,6 +88,28 @@ export function WidgetCardActions({
     );
   }
 
+  if (error?.isCalendarOverrideError) {
+    return (
+      <ActionPanel>
+        <Action
+          title="Configure Widget"
+          icon={Icon.Gear}
+          onAction={openCommandPreferences}
+        />
+        <Action
+          title="Refresh Widget"
+          icon={Icon.RotateAntiClockwise}
+          onAction={onRefresh}
+        />
+        <Action
+          title={dashboardTitle}
+          icon={Icon.AppWindowList}
+          onAction={() => onOpenDashboard(undefined)}
+        />
+      </ActionPanel>
+    );
+  }
+
   return (
     <ActionPanel>
       <WidgetUtilityActionsSection
