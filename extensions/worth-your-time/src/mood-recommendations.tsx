@@ -244,6 +244,7 @@ function RecommendationsList({ mood }: { mood: string }) {
             {isAuthError && (
               <Action
                 title="Open Extension Preferences"
+                icon={Icon.Gear}
                 onAction={openExtensionPreferences}
               />
             )}
@@ -322,31 +323,28 @@ function RecommendationsList({ mood }: { mood: string }) {
 }
 
 export default function Command() {
-  const [selectedMood, setSelectedMood] = useState<string | null>(null);
   const [customMood, setCustomMood] = useState("");
-
-  if (selectedMood) {
-    return <RecommendationsList mood={selectedMood} />;
-  }
+  const trimmedMood = customMood.trim();
 
   return (
     <List
+      filtering={true}
       searchText={customMood}
       onSearchTextChange={setCustomMood}
       searchBarPlaceholder="Type a custom mood or select below..."
     >
-      {customMood.length >= 3 && (
+      {trimmedMood.length >= 3 && (
         <List.Section title="Custom Mood">
           <List.Item
-            title={`"${customMood}"`}
+            title={`"${trimmedMood}"`}
             subtitle="Get recommendations for this mood"
             icon={Icon.MagnifyingGlass}
             actions={
               <ActionPanel>
-                <Action
+                <Action.Push
                   title="Get Recommendations"
                   icon={Icon.FilmStrip}
-                  onAction={() => setSelectedMood(customMood)}
+                  target={<RecommendationsList mood={trimmedMood} />}
                 />
               </ActionPanel>
             }
@@ -362,10 +360,10 @@ export default function Command() {
             icon={mood.icon}
             actions={
               <ActionPanel>
-                <Action
+                <Action.Push
                   title="Get Recommendations"
                   icon={Icon.FilmStrip}
-                  onAction={() => setSelectedMood(mood.value)}
+                  target={<RecommendationsList mood={mood.value} />}
                 />
               </ActionPanel>
             }

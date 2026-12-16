@@ -290,6 +290,7 @@ export default function Command() {
             {isAuthError && (
               <Action
                 title="Open Extension Preferences"
+                icon={Icon.Gear}
                 onAction={openExtensionPreferences}
               />
             )}
@@ -307,7 +308,6 @@ export default function Command() {
   return (
     <List
       isLoading={isLoading}
-      navigationTitle="My Watchlist"
       searchBarPlaceholder="Search your watchlist..."
       searchBarAccessory={
         <List.Dropdown

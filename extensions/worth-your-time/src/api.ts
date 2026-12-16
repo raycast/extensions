@@ -4,7 +4,6 @@ import type {
   MarkWatchedResponse,
   MoodResponse,
   MovieDetails,
-  Preferences,
   RatingResponse,
   SearchResponse,
   WatchlistListResponse,

@@ -1,8 +1,3 @@
-export interface Preferences {
-  apiKey: string;
-  convexUrl?: string;
-}
-
 export interface SearchResult {
   id: string | null;
   tmdbId?: number;

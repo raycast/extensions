@@ -268,6 +268,7 @@ function MovieCheckView({ movie }: { movie: SearchResult }) {
             {isAuthError && (
               <Action
                 title="Open Extension Preferences"
+                icon={Icon.Gear}
                 onAction={openExtensionPreferences}
               />
             )}
@@ -298,7 +299,7 @@ Analyzing against your preferences...
 export default function Command() {
   const [searchText, setSearchText] = useState("");
 
-  const { isLoading, data, error } = useCachedPromise(
+  const { isLoading, data, error, revalidate } = useCachedPromise(
     async (query: string) => {
       if (query.length < 2) return { results: [] };
       return await searchMovies(query);
@@ -306,15 +307,11 @@ export default function Command() {
     [searchText],
     {
       keepPreviousData: true,
-      onError: (err) => {
-        showToast({
-          style: Toast.Style.Failure,
-          title: "Search Failed",
-          message: err.message,
-        });
-      },
+      failureToastOptions: { title: "Search Failed" },
     },
   );
+
+  const results = data?.results ?? [];
 
   const isAuthError =
     error?.message?.includes("API key") || error?.message?.includes("401");
@@ -327,6 +324,7 @@ export default function Command() {
           <ActionPanel>
             <Action
               title="Open Extension Preferences"
+              icon={Icon.Gear}
               onAction={openExtensionPreferences}
             />
           </ActionPanel>
@@ -355,11 +353,9 @@ export default function Command() {
 
       <List.Section
         title="Results"
-        subtitle={
-          data?.results.length ? `${data.results.length} found` : undefined
-        }
+        subtitle={results.length ? `${results.length} found` : undefined}
       >
-        {data?.results.map((movie) => (
+        {results.map((movie) => (
           <List.Item
             key={`${movie.title}-${movie.year}-${movie.type}`}
             title={movie.title}
@@ -395,13 +391,36 @@ export default function Command() {
         />
       )}
 
-      {searchText.length >= 2 && !isLoading && data?.results.length === 0 && (
-        <List.EmptyView
-          title="No Results"
-          description={`No movies found for "${searchText}"`}
-          icon={Icon.Video}
-        />
-      )}
+      {searchText.length >= 2 &&
+        !isLoading &&
+        error &&
+        results.length === 0 && (
+          <List.EmptyView
+            title="Search Failed"
+            description={error.message}
+            icon={Icon.ExclamationMark}
+            actions={
+              <ActionPanel>
+                <Action
+                  title="Retry"
+                  icon={Icon.ArrowClockwise}
+                  onAction={revalidate}
+                />
+              </ActionPanel>
+            }
+          />
+        )}
+
+      {searchText.length >= 2 &&
+        !isLoading &&
+        !error &&
+        results.length === 0 && (
+          <List.EmptyView
+            title="No Results"
+            description={`No movies found for "${searchText}"`}
+            icon={Icon.Video}
+          />
+        )}
     </List>
   );
 }
