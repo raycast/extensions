@@ -1,5 +1,9 @@
 # Summarize YouTube Video Changelog
 
+## [Chore] - {PR_MERGE_DATE}
+
+- Move `bl1nk` to past contributors.
+
 ## [Feature] - 2026-05-19
 
 - Add a Raycast AI tool to answer questions about YouTube videos from their transcript

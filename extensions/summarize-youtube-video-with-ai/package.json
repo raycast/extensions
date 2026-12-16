@@ -6,8 +6,10 @@
   "icon": "extension_icon.png",
   "author": "kom",
   "contributors": [
-    "bl1nk",
     "mateus_badalotti"
+  ],
+  "pastContributors": [
+    "bl1nk"
   ],
   "categories": [
     "Productivity",
