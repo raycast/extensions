@@ -3,7 +3,7 @@ import { addGlobally, upgrade } from "../mise/operations";
 import { miseCommandLine, shellCommandFor, shellQuote, terminalLaunches } from "./script";
 
 const ZSH = "/bin/zsh";
-const LOCATION = { path: "/Users/lachlan/.local/bin/mise" };
+const LOCATION = { path: "/Users/me/.local/bin/mise" };
 
 describe("shellQuote", () => {
   it("leaves bare words alone and single-quotes everything else", () => {
@@ -21,12 +21,10 @@ describe("shellQuote", () => {
 
 describe("miseCommandLine", () => {
   it("joins the mise path and the operation's args, quoting only what needs it", () => {
-    expect(miseCommandLine(LOCATION, addGlobally("jq"))).toBe("/Users/lachlan/.local/bin/mise use -g jq@latest");
-    expect(miseCommandLine(LOCATION, upgrade("jq", { jobs: 4 }))).toBe(
-      "/Users/lachlan/.local/bin/mise upgrade -j 4 jq",
-    );
+    expect(miseCommandLine(LOCATION, addGlobally("jq"))).toBe("/Users/me/.local/bin/mise use -g jq@latest");
+    expect(miseCommandLine(LOCATION, upgrade("jq", { jobs: 4 }))).toBe("/Users/me/.local/bin/mise upgrade -j 4 jq");
     expect(miseCommandLine(LOCATION, upgrade(undefined, { global: true, bump: true }))).toBe(
-      "/Users/lachlan/.local/bin/mise upgrade --global --bump",
+      "/Users/me/.local/bin/mise upgrade --global --bump",
     );
     expect(miseCommandLine({ path: "/Users/me/my mise/mise" }, addGlobally("jq"))).toBe(
       "'/Users/me/my mise/mise' use -g jq@latest",
@@ -45,7 +43,7 @@ describe("shellCommandFor", () => {
 });
 
 describe("terminalLaunches", () => {
-  const command = "/Users/lachlan/.local/bin/mise use -g jq@latest";
+  const command = "/Users/me/.local/bin/mise use -g jq@latest";
 
   it("opens a Ghostty window through AppleScript, with open -na as the fallback", () => {
     expect(terminalLaunches("com.mitchellh.ghostty", command, ZSH)).toEqual([

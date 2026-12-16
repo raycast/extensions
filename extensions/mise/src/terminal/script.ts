@@ -17,8 +17,18 @@ export function commandLine(argv: string[]): string {
   return argv.map(shellQuote).join(" ");
 }
 
-export function miseCommandLine(location: Pick<MiseLocation, "path">, op: Pick<MiseOperation, "args">): string {
-  return commandLine([location.path, ...op.args]);
+export function miseCommandLine(
+  location: Pick<MiseLocation, "path">,
+  op: Pick<MiseOperation, "args" | "andThen">,
+): string {
+  return [op.args, ...(op.andThen ?? [])].map((args) => commandLine([location.path, ...args])).join(" && ");
+}
+
+// Terminal runs independently of Raycast, so a failed upgrade cannot show a toast.
+export function upgradeInTerminal(location: MiseLocation, op: MiseOperation): string {
+  const hint =
+    "For a signer change, open Show Outdated Tools in Raycast, select the affected tool and press ⌘K → Review Upgrade Repair.";
+  return `${miseCommandLine(location, op)} || (code=$?; echo ${shellQuote(hint)} >&2; exit "$code")`;
 }
 
 // An interactive login shell: -l alone skips .zshrc, where PATH additions, mise activate and

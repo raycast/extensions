@@ -2,21 +2,35 @@ import {
   Action,
   ActionPanel,
   Alert,
+  Color,
   confirmAlert,
   Icon,
   launchCommand,
   type LaunchProps,
   LaunchType,
   List,
+  open,
+  showToast,
+  Toast,
   useNavigation,
 } from "@raycast/api";
-import { useCachedPromise } from "@raycast/utils";
+import { showFailureToast, useCachedPromise } from "@raycast/utils";
 import { basename } from "node:path";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { listConfigFiles } from "./mise/config";
 import { listInstalled, type InstalledTool, type InstalledVersion } from "./mise/installed";
 import type { MiseLocation } from "./mise/locate";
 import { uninstall, upgrade } from "./mise/operations";
 import { listRemote } from "./mise/remote";
+import {
+  readToolRequest,
+  removedBackendTools,
+  switchToGithub,
+  UBI_GUIDE,
+  UBI_REMOVED_IN,
+  ubiRemoved,
+  type RemovedBackendTool,
+} from "./mise/removed";
 import { miseCommandLine } from "./terminal/script";
 import { addGloballyTo, InstallTargetDropdown, UseGloballyIn, useInstallTarget } from "./ui/InstallTarget";
 import { LoadError, loadErrorInView } from "./ui/LoadError";
@@ -37,6 +51,7 @@ export default function Command(props: LaunchProps<{ launchContext?: LaunchConte
 
 function InstalledTools({ location, upgradeOnLaunch }: { location: MiseLocation; upgradeOnLaunch?: string }) {
   const installed = useCachedPromise(listInstalled, [location], loadErrorInView);
+  const configs = useCachedPromise(listConfigFiles, [location], { execute: ubiRemoved(location) });
   const [prefs] = useState(readPreferences);
   const [showDetail, setShowDetail] = useState(false);
   const launchHandled = useRef(false);
@@ -55,6 +70,13 @@ function InstalledTools({ location, upgradeOnLaunch }: { location: MiseLocation;
   const tools = installed.data ?? [];
   const activeTools = tools.filter((tool) => tool.versions.some((v) => v.active));
   const inactiveTools = tools.filter((tool) => !tool.versions.some((v) => v.active));
+  const loading = installed.isLoading || (ubiRemoved(location) && configs.isLoading);
+  const loadError = !installed.data && installed.error;
+  const removedTools = !loadError && ubiRemoved(location) ? removedBackendTools(configs.data ?? []) : [];
+  const afterSwitch = () => {
+    configs.revalidate();
+    installed.revalidate();
+  };
 
   const renderItem = (tool: InstalledTool) => (
     <ToolItem
@@ -69,13 +91,25 @@ function InstalledTools({ location, upgradeOnLaunch }: { location: MiseLocation;
   );
 
   return (
-    <List isLoading={installed.isLoading} isShowingDetail={showDetail} searchBarPlaceholder="Search installed tools">
-      {installed.error && !installed.data ? (
-        <LoadError error={installed.error} retry={installed.revalidate} />
+    <List isLoading={loading} isShowingDetail={showDetail} searchBarPlaceholder="Search installed tools">
+      {loadError ? (
+        <LoadError error={loadError} retry={installed.revalidate} />
       ) : (
-        !installed.isLoading && (
+        !loading && (
           <List.EmptyView icon={Icon.Box} title="No installed tools" description="Add one from Search Tools" />
         )
+      )}
+      {removedTools.length > 0 && (
+        <List.Section title="Needs Attention" subtitle={String(removedTools.length)}>
+          {removedTools.map((tool) => (
+            <RemovedBackendItem
+              key={`${tool.configFile}:${tool.name}`}
+              tool={tool}
+              location={location}
+              onSwitched={afterSwitch}
+            />
+          ))}
+        </List.Section>
       )}
       <List.Section title="Active" subtitle={String(activeTools.length)}>
         {activeTools.map(renderItem)}
@@ -91,6 +125,72 @@ function InstalledTools({ location, upgradeOnLaunch }: { location: MiseLocation;
 
 function refreshOutdated() {
   launchCommand({ name: "outdated-tools", type: LaunchType.Background }).catch(() => undefined);
+}
+
+function RemovedBackendItem({
+  tool,
+  location,
+  onSwitched,
+}: {
+  tool: RemovedBackendTool;
+  location: MiseLocation;
+  onSwitched: () => void;
+}) {
+  const switchTool = async () => {
+    let request;
+    try {
+      request = await readToolRequest(location, tool);
+    } catch (error) {
+      await showFailureToast(error, { title: `Reading ${tool.name} failed` });
+      return;
+    }
+    if ("options" in request) {
+      await showToast({
+        style: Toast.Style.Failure,
+        title: `${tool.name} sets options`,
+        message: "ubi options don't map one to one onto github; move them by hand",
+        primaryAction: { title: "Open Migration Guide", onAction: () => open(UBI_GUIDE) },
+      });
+      return;
+    }
+    const confirmed = await confirmAlert({
+      title: `Switch ${tool.name} to ${tool.replacement}?`,
+      message: `Installs ${tool.replacement}@${request.version} and removes ${tool.name} from ${basename(tool.configFile)}.`,
+      primaryAction: { title: "Switch", style: Alert.ActionStyle.Destructive },
+    });
+    if (confirmed) await runOperation(location, switchToGithub(tool, request.version), onSwitched);
+  };
+  return (
+    <List.Item
+      title={tool.name}
+      subtitle="ubi backend removed from mise"
+      icon={{ source: Icon.Warning, tintColor: Color.Orange }}
+      accessories={[{ text: `use ${tool.replacement}` }, { tag: basename(tool.configFile) }]}
+      detail={
+        <List.Item.Detail
+          markdown={[
+            `# ${tool.name}`,
+            "",
+            `mise ${UBI_REMOVED_IN} removed the ubi backend, so mise no longer lists, installs or upgrades this tool.`,
+            "",
+            `**Switch to GitHub** adds \`${tool.replacement}\` with the same version to \`${tool.configFile}\` and removes \`${tool.name}\`.`,
+          ].join("\n")}
+        />
+      }
+      actions={
+        <ActionPanel>
+          <Action
+            title={`Switch to ${tool.replacement}`}
+            icon={Icon.Switch}
+            style={Action.Style.Destructive}
+            onAction={switchTool}
+          />
+          <Action.OpenInBrowser title="Open Migration Guide" url={UBI_GUIDE} />
+          <Action.Open title="Open Config File" target={tool.configFile} />
+        </ActionPanel>
+      }
+    />
+  );
 }
 
 function shownVersion(tool: InstalledTool): InstalledVersion {
@@ -121,7 +221,7 @@ function ToolItem({
   if (tool.versions.length > 1) accessories.push({ text: `${tool.versions.length} versions` });
   if (shown.source) accessories.push({ tag: basename(shown.source.path) });
 
-  const upgradeOp = upgrade(tool.name, upgradeOptions(prefs, location));
+  const upgradeOp = upgrade(tool.name, upgradeOptions(prefs, location, prefs.includeInactive && !shown.active));
   const confirmUninstall = async (v: InstalledVersion) => {
     const unuse =
       prefs.uninstallRemovesConfig && v.source && v.requestedVersion

@@ -23,7 +23,7 @@ curl https://mise.run | sh
 
   On mise 2026.10.25 or later it can also create, edit and delete tasks. **Create Task** (⌘N) adds one to your global config with `mise tasks add --global`, from a name, a description and a run command. **Edit Task** (⌘E) changes the description or run command with `mise tasks set`, and **Delete Task** (⌃X) removes the task with `mise tasks rm` after you confirm. Edit and Delete act on the TOML file that defines the task, including files in `conf.d`, and are not offered for file tasks, which are scripts. mise quotes each word of the run command, so a command that needs the shell, such as one with a pipe, `&&` or `$VAR`, has to be wrapped as `sh -c '…'`. A task with several run commands keeps them; edit those in the file.
 
-  Tasks with `tags` (mise 2026.11.2 or later) show them, can be found by them, and can be filtered with the tag dropdown. **Run Tagged Tasks in Terminal** runs every task with one of the task's tags (`mise run --tag <tag>`). On mise 2026.11.3 or later each task shows how its last run ended and its median duration over successful runs, from `mise tasks history --summary`. mise keeps that history per directory, so it counts runs started from Raycast or from a shell in your home directory.
+  Tasks with `tags` (mise 2026.11.2 or later) show them, can be found by them, and can be filtered with the tag dropdown. **Run Tagged Tasks in Terminal** runs every task with one of the task's tags (`mise run --tag <tag>`). On mise 2026.11.3 or later each task shows how its last run ended and its median duration over successful runs. From mise 2026.11.7 the task list includes that history. Earlier supported versions use `mise tasks history --summary`. mise keeps that history per directory, so it counts runs started from Raycast or from a shell in your home directory.
 - **Tools Menu Bar** sits in the menu bar with the number of outdated tools, refreshed every twelve hours, and upgrades them with one click.
 - **Upgrade All Tools** runs `mise upgrade` for every tool behind a progress toast, without opening a window.
 - **Prune Unused Versions** runs `mise prune`, deleting installed versions that no config uses.
@@ -41,7 +41,18 @@ The command opens in your **Terminal Application**, so you see its output. Copy 
 
 All commands work on your global mise configuration, which is what applies when no project config is active.
 
-Every mise command runs from your home directory, so a `~/mise.toml` or a `MISE_<TOOL>_VERSION` variable would otherwise count as config. Manage Tasks passes `-g` to `mise tasks ls`, and on mise 2026.10.7 or later Show Outdated Tools, the Tools Menu Bar, Upgrade All Tools, the upgrades in Show Installed Tools and their **Run in Terminal** commands pass `--global` to `mise outdated` and `mise upgrade`, so only the global and system config count. Older mise releases reject `--global` and run without it. mise also rejects `--global` alongside `--inactive`, so **Include inactive tools** turns it off.
+The extension runs mise from your home directory by default, so a `~/mise.toml` or a `MISE_<TOOL>_VERSION` variable would otherwise count as config. Manage Tasks passes `-g` to `mise tasks ls`. For configured tools, the extension passes `--global` to `mise outdated` and `mise upgrade` on mise 2026.10.7 or later. Older mise releases run without it.
+
+### Review a failed upgrade
+
+mise can install binaries and print an upgrade summary before it finishes checking the lockfiles. A signer change can leave the old versions active for the whole batch.
+
+- In Raycast, choose **Copy Logs** for the full error or **Review Repair** to inspect the change. The confirmation shows the lockfile, both signer identities and the command Raycast will retry.
+- After a failure in Terminal or a HUD notification, open **Show Outdated Tools**, select the affected tool and press ⌘K → **Review Upgrade Repair**. This retries just that tool. Run **Upgrade All** again for the remaining updates.
+
+Check the signer change with the publisher before choosing **Back Up, Repair and Retry**. Raycast only offers this repair for a single `latest` Packslip entry in a standard global lockfile when the new signer is already [pinned by mise](https://mise.jdx.dev/dev-tools/backends/packslip.html#pinned-signers). It never resets pins. After confirmation, mise generates a replacement in a temporary directory. Raycast checks the version, signer, repository ID and platforms, saves a timestamped `.bak` beside the lockfile and replaces only the reviewed entry. Cancel leaves the lockfile untouched.
+
+If an upgrade leaves a newly locked tool missing, **Review Repair** can offer **Install Locked Version**. This runs `mise install --locked` for that tool after confirmation.
 
 ## Raycast AI
 
@@ -65,7 +76,7 @@ The tools run mise the way the commands do: the same binary, your login shell's 
 - **Mise Path** points at the binary when automatic detection fails.
 - **Terminal Application** is where **Run in Terminal** (⌘T on a tool, an upgrade or a version) opens the same mise command instead of running it behind a toast. Ghostty, iTerm2 and Terminal are supported; anything else falls back to Terminal.
 - **Upgrade past the configured range** adds `--bump` to `mise upgrade` and `mise outdated`, rewriting the version in your config.
-- **Include inactive tools** adds `--inactive` to `mise outdated` and `mise upgrade`, in place of `--global`.
+- **Include inactive tools** also checks tools with no active version. When the latest version is missing, the list labels the tool **Inactive**. Upgrade All runs the configured upgrade first, then upgrades those tools by name with `--inactive`. Keeping an older install alongside the current one won't put the tool back on the list.
 - **Remove the tool from config when uninstalling a configured version** runs `mise unuse` on the config file instead of `mise uninstall`.
 - **Parallel Jobs** passes `-j <n>` to `mise use` and `mise upgrade`.
 - **Show inactive tools in Show Installed Tools** toggles the Inactive section.
