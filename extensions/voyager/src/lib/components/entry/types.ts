@@ -31,6 +31,7 @@ export type EntryViewMode = "list" | "grid";
 export interface EntryListProps {
   isLoading: boolean;
   navigationTitle?: string;
+  selectedItemId?: string;
   searchBarPlaceholder: string;
   /** When false, the query is narrowed manually via onSearchTextChange. */
   filtering?: boolean;
@@ -39,7 +40,7 @@ export interface EntryListProps {
   sections: EntrySection[];
   /** Empty view shown when sections are empty. Failure views also land here. */
   emptyView?: ReactNode;
-  searchBarAccessory?: ReactNode;
+  searchBarAccessory?: import("@raycast/api").List.Props["searchBarAccessory"];
   viewMode?: EntryViewMode;
   gridColumns?: number;
 }
@@ -47,6 +48,8 @@ export interface EntryListProps {
 export interface EntryRowProps {
   entry: EntryRowData;
   actions: ReactNode;
+  file?: FileSelection;
+  subtitle?: string;
   viewMode?: EntryViewMode;
   prefs?: ExtensionPreferences;
 }
@@ -56,13 +59,12 @@ export interface EntryDropdownProps {
   onViewChange: (view: EntryViewMode) => void;
 }
 
-export type EntryRowActionPanelProps = {
-  entry: EntryRowData;
+export type BrowseEntryRowProps = Omit<EntryRowProps, "actions" | "file"> & {
   /** For folders, the list pushed in with ⏎. */
   target?: ReactNode;
   /** Push target for the detail view. */
   detailTarget?: ReactNode;
-  /** Copy, move, and trash operations. The section only appears when a path exists. */
+  containingFolder?: ReactNode;
   mutation?: import("../shared/action-panel").MutationTarget;
   onOpenInVoyager: () => void;
 };

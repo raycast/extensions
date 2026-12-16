@@ -8,6 +8,10 @@ Monitor Current Tab adds a monitor for the page open in your browser. It needs t
 
 If your API token can access more than one team, use the Switch Team command to choose one team or all teams. The choice applies to every command, widget and AI tool, and widgets follow on their next refresh. With all teams shown, monitors, heartbeats, incidents and on-call rows say which team they belong to. Listing teams needs a global API token; you can also set the Team ID preference (like `t123`) instead, and a team picked with Switch Team takes priority over it.
 
+## Raycast AI
+
+Mention Better Stack in Raycast AI to ask about monitors, heartbeats, incidents and who's on call. It can also acknowledge or resolve an incident and create a monitor. For those three, Raycast shows what it's about to do and waits for you to confirm.
+
 ## Widgets
 
 Add them with the Manage Widgets command in Raycast:

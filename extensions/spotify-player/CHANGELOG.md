@@ -13,6 +13,16 @@
 - While the card is on screen, the widget checks Spotify every 10 seconds instead of every 2, so a change made elsewhere can take up to 10 seconds to show. While Raycast is hidden, it refreshes every 5 minutes instead of every minute.
 - Liking or unliking a song no longer shows the old heart for up to 30 seconds when a check of it was already under way.
 
+## [Fix Widget Flicker] - 2026-12-16
+
+- Keep “Nothing playing” visible during quick playback checks when Spotify is closed (#35062).
+
+## [Now Playing Playlist Status & Cache] - 2026-12-13
+
+- Cache track-in-playlist membership in memory by playlist `snapshot_id` so revisiting Now Playing avoids re-scanning unchanged playlists
+- Show `Loading…` while checking playlist membership and `None` when the current track is not in any owned playlist in Now Playing
+- Refresh Now Playing playlist membership automatically after adding or removing the track in `Add to Playlist` (#34634)
+
 ## [Play From the Queue Without Losing It] - 2026-12-11
 
 - Playing a song from **Queue** skips forward to it, as the Spotify app does, instead of replacing the queue with that one song. The songs after it and the playlist or album you were in keep playing. Spotify's API has no way to jump to a queue position, so the skips are sent together, and a jump that stops before or goes past the song says so.

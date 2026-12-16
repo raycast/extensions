@@ -92,8 +92,8 @@
   ],
   "dependencies": {
     "@raycast/api": "^1.104.7",
-    "@raycast/utils": "^1.19.1",
-    "csv-parse": "^5.6.0",
+    "@raycast/utils": "^2.3.3",
+    "csv-parse": "^7.0.3",
     "uuid": "^11.1.1"
   },
   "devDependencies": {

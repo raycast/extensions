@@ -71,13 +71,34 @@ Raycast will open the extension in development mode. From Raycast, search for co
 6. Try **Setup Quick Access** and pin one Setup page.
 7. Try **Manage Users** in a sandbox/dev org if you have admin access.
 8. Optional: enable **Org Limits in Menu Bar** and confirm limits appear for your default org.
+9. Widgets (Raycast 2.16 or later): with the search bar empty, open **Manage Widgets** and add **Org Health**.
+   - Org Health shows rings: failed jobs in 24h (green check at 0), API calls, Setup changes today, data storage and file storage, with percentages that match Org Details.
+   - Change something in Setup, refresh, and check the Setup changes count goes up. Hover it to see your change; click it to open View Setup Audit Trail.
+   - In a widget's settings, set **Org** to another org's alias and confirm the widget switches to it.
+   - Set **Org** to a name that doesn't exist and confirm the widget says the org wasn't found.
+10. Everyday widgets, in a dev org or sandbox with a few test records:
+    - **My Day:** create a Task due yesterday, one due today and an Event today. Confirm the order (overdue in red, event, today's task). Use **Mark Complete** on a task, confirm the prompt, and check it disappears.
+    - **Pinned Report:** paste a report ID or link into the **Report** setting. Confirm the totals match the report. Try a report you can't access and a made-up ID.
+    - **My Cases:** with a few open cases owned by you, confirm the order (escalated and High priority before others). Right-click the card, choose **Close Case** and a test case, confirm, and check it disappears.
+    - **My Deals:** confirm past-due opportunities show first with red rings and amounts. Right-click the card, choose **Push Close Date 1 Week** on a test opportunity, and check the new date in Salesforce.
+    - **Pending Approvals:** submit a record for approval with you as approver. Approve from the widget (after the confirmation), then try **Reject with Comment** on another, which should open the Pending Approvals command with the comment form.
+
+11. Raycast AI (needs Raycast Pro or your own AI key): in Raycast AI, type `@quickforce` and try:
+    - "Which of my orgs is the default?" (lists your orgs)
+    - "How many open opportunities do I have?" (it should describe the object or count with SOQL, and name the org)
+    - "Did any Apex jobs fail this week?", "Who changed Setup today?", "How much data storage is used?"
+    - First set Settings → AI → Tools → Permissions to **Ask**, so Raycast shows every confirmation. In **Auto** (the default on paid plans) Raycast may skip them; that was seen on 2026-12-13.
+    - In a dev org or sandbox: "Create a lead named QF Test AI at QF Test Co". Check the confirmation lists the org and every field, then accept and open the link.
+    - "Change that lead's status to Working - Contacted": the confirmation shows the old and new value.
+    - Ask it to delete a record: it should say it can't.
+    - Production check: with **Allow AI to Change Production Orgs** off, ask for a change in a production org. The confirmation (or, without one, the tool's answer) says it can't run, and nothing changes.
 
 ## Safety Notes
 
 - Prefer testing in a sandbox, scratch org, or dev org.
 - **Create Record** writes real Salesforce records.
 - **Manage Users** includes admin actions. Only use freeze/unfreeze, activate/deactivate, and reset password in an org where you are comfortable testing those actions.
-- QuickForce currently uses a fast org-open bridge that briefly writes a local temporary HTML file containing a Salesforce session token. This is documented as a store-readiness item before wider release.
+- Opening an org signs you in through a one-time local web server on `127.0.0.1` with a random path. It hands your session to Salesforce's sign-in page, then shuts down within 15 seconds. Nothing is written to disk.
 
 ## Feedback Wanted
 

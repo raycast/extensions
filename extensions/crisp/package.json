@@ -20,8 +20,8 @@
   ],
   "tools": [],
   "dependencies": {
-    "@raycast/api": "^1.76.0",
-    "@raycast/utils": "^1.16.0",
+    "@raycast/api": "^1.104.25",
+    "@raycast/utils": "^2.3.3",
     "@supabase/supabase-js": "^2.43.4",
     "color-hash": "^2.0.2",
     "date-fns": "^3.6.0",
@@ -32,8 +32,8 @@
   "devDependencies": {
     "@raycast/eslint-config": "^1.0.6",
     "@types/color-hash": "^2.0.0",
-    "@types/node": "20.8.10",
-    "@types/react": "18.3.3",
+    "@types/node": "22.19.17",
+    "@types/react": "19.0.10",
     "eslint": "^8.51.0",
     "prettier": "^3.0.3",
     "typescript": "^5.2.2"
@@ -47,6 +47,6 @@
     "publish": "npx @raycast/api@latest publish"
   },
   "overrides": {
-    "brace-expansion": "5.0.9"
+    "brace-expansion": "5.0.13"
   }
 }

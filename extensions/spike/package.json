@@ -72,16 +72,16 @@
     }
   ],
   "dependencies": {
-    "@raycast/api": "^1.83.2",
-    "@raycast/utils": "^1.17.0",
+    "@raycast/api": "^1.104.25",
+    "@raycast/utils": "^2.3.3",
     "axios": "^1.18.0",
     "crypto-js": "^4.2.0",
     "moment-timezone": "^0.5.46"
   },
   "devDependencies": {
     "@raycast/eslint-config": "^1.0.11",
-    "@types/node": "20.8.10",
-    "@types/react": "18.3.3",
+    "@types/node": "22.19.17",
+    "@types/react": "19.0.10",
     "cross-env": "^7.0.3",
     "eslint": "^8.57.0",
     "prettier": "^3.3.3",
@@ -96,7 +96,7 @@
     "publish": "npx @raycast/api@latest publish"
   },
   "overrides": {
-    "brace-expansion": "5.0.9"
+    "brace-expansion": "5.0.13"
   },
   "platforms": [
     "macOS"
