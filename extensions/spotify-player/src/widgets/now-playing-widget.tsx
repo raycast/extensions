@@ -141,6 +141,8 @@ export default function SpotifyPlayerWidget() {
     }
   }
 
+  const togglePlayback = () => send(() => setPlayerPaused(Boolean(playback?.is_playing)));
+
   const media =
     card.kind === "playing" && item
       ? {
@@ -186,9 +188,7 @@ export default function SpotifyPlayerWidget() {
         <Action
           title={playback?.is_playing ? "Pause" : "Play"}
           icon={playback?.is_playing ? Icon.Pause : Icon.Play}
-          // the same shortcut as the media template's own Play/Pause action
-          shortcut={{ macOS: { modifiers: ["cmd"], key: "p" }, Windows: { modifiers: ["ctrl"], key: "p" } }}
-          onAction={() => send(() => setPlayerPaused(Boolean(playback?.is_playing)))}
+          onAction={togglePlayback}
         />
         {item && (
           <>
@@ -230,6 +230,8 @@ export default function SpotifyPlayerWidget() {
     <Widget.Media
       isLoading={isLoading}
       media={media}
+      // adds a second play/pause, since raycast only gives its shortcut to this one and enter only runs the first action
+      onTogglePlayback={card.kind === "playing" || card.kind === "idle" ? togglePlayback : undefined}
       onNext={item ? () => send(skipToNext) : undefined}
       onPrevious={item ? () => send(skipToPrevious) : undefined}
       actions={actions}

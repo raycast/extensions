@@ -1751,6 +1751,20 @@ widgetTest("a run that starts from a saved idle card isn't complete until it has
   assert.deepEqual([...new Set(completeCards())], ["Song A ♡"]);
 });
 
+widgetTest("Enter and Raycast's own Play/Pause shortcut both toggle playback", async (t) => {
+  const state = { playing: true, track: "A" };
+  const sent = widgetSpotify(fixture(), state);
+  const widget = await openWidget(t);
+  assert.equal(widget.actions()[0], "Pause");
+  // Raycast reserves its shortcut for onTogglePlayback and removes it from any other action.
+  assert.equal(findAction(widget.renderer, "Pause").props.shortcut, undefined);
+  await act(() => widget.card().onTogglePlayback());
+  await widget.wait(500);
+  assert.equal(widget.actions()[0], "Play");
+  await act(() => widget.card().onTogglePlayback());
+  assert.deepEqual(sent, ["pause", "play"]);
+});
+
 // Makes Spotify refuse every playback command with `message`, and returns the commands sent to the Spotify app instead.
 function refusePlayback(client, message) {
   const refuse = async () => {
