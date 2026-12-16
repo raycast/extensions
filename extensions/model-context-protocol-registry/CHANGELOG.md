@@ -4,6 +4,30 @@
 
 - Add A7s Analytics (A7s.ai) to the official registry: query web and AI traffic analytics, Google Search Console and SEO/GEO radars, Cloudflare edge and AI crawler telemetry, conversion funnels, and payment revenue attribution. Hosted Streamable HTTP server at https://a7s.ai/mcp with OAuth 2.1 sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Free plan available; payment connectors require Indie or Pro.
 
+## [Add Revyl MCP Server] - 2026-12-16
+
+- Add Revyl to the official registry: cloud iOS and Android devices, cloud browsers and cloud Macs that an agent starts, drives by screenshot and actions, tests and stops, plus Atlas maps of an app's screens and flows. Hosted Streamable HTTP server at https://backend.revyl.ai/api/v1/mcp with OAuth 2.1 sign-in or a Revyl API key as a Bearer header, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
+## [Add PulsePost MCP Server] - 2026-12-16
+
+- Add PulsePost to the official registry: list your connected channels, read each network's posting rules, create drafts, schedule or publish posts, manage your queued posts and upload media from a URL. Hosted Streamable HTTP server at https://nindzia.com/mcp with OAuth 2.1 sign-in (dynamic client registration) or a Bearer API key, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
+## [Add MemoryRouter MCP Server] - 2026-12-16
+
+- Add MemoryRouter to the official registry: one memory for every AI, with tools to search and save decisions, preferences and project context in your own vault. Hosted Streamable HTTP server at https://mcp.memoryrouter.ai/mcp with OAuth 2.1 sign-in (dynamic client registration), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
+## [Add FlowState Hosted MCP Server] - 2026-12-16
+
+- Add FlowState Hosted to the official registry for shared project memory (decisions, to-dos and a review queue). The hosted server supports direct HTTP in Raycast and an `mcp-remote` fallback for other clients.
+
+## [Add Podhoc MCP Server] - 2026-12-16
+
+- Add Podhoc to the official registry for quoting and generating private podcasts from source material using a delegated Podhoc API key.
+
+## [Add LotsTech MCP Servers] - 2026-12-16
+
+- Add LotsTech's hosted MCP servers: LotsAgent, LotsMail, LotsBlog, LotsInvoice, LotsNotes, LotsCRM, LotsLink, LotsBusiness, LotsStore, LotsDirectory, LotsTeam, LotsSocial. Each is an official Streamable HTTP server on its product's own domain with OAuth 2.1 sign-in (PKCE and dynamic client registration).
+
 ## [Add Peeve MCP Server] - 2026-12-15
 
 - Add Peeve to the official registry: work in Peeve, an AI customer support agent, from your AI assistant, as you and with your role. 116 tools. Hosted Streamable HTTP server at https://mcp.peeve.ai/mcp with OAuth 2.1 sign-in (PKCE and dynamic client registration), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. A Peeve account is required; free to start.

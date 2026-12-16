@@ -64,11 +64,14 @@ function resolveBinaryPath(): string {
   throw new SmctlNotFoundError();
 }
 
-async function runSmctl(args: readonly string[]): Promise<string> {
+async function runSmctl(
+  args: readonly string[],
+  timeoutMs = 15_000,
+): Promise<string> {
   const binary = resolveBinaryPath();
   try {
     const { stdout } = await execFileAsync(binary, [...args], {
-      timeout: 15_000,
+      timeout: timeoutMs,
     });
     return stdout;
   } catch (error) {
@@ -161,12 +164,15 @@ export async function setFanSpeed(
   await refreshToggleSubtitle();
 }
 
-/** Applies a fan profile. "auto" returns control to macOS. Requires the daemon. */
+/**
+ * Applies a fan profile. "auto" returns control to macOS. Requires the daemon.
+ * `timeoutMs` shortens the smctl call, e.g. inside a widget action.
+ */
 export async function setFanProfile(
   profile: FanProfile,
-  options: { refreshToggle?: boolean } = {},
+  options: { refreshToggle?: boolean; timeoutMs?: number } = {},
 ): Promise<void> {
-  await runSmctl(["fan", "profile", profile]);
+  await runSmctl(["fan", "profile", profile], options.timeoutMs);
   if (options.refreshToggle !== false) {
     await refreshToggleSubtitle();
   }
@@ -263,4 +269,46 @@ export function describeToggle(
       )
     : 0;
   return { current, next, subtitle: `${current} · ${highest}% → ${next}` };
+}
+
+/** The profile that takes the fans to `state.next`, as Toggle Fan Speed does. */
+export function profileForToggle(
+  state: ToggleState,
+  manualProfile: ToggleTarget,
+): FanProfile {
+  return state.next === "Auto" ? "auto" : manualProfile;
+}
+
+export interface FanGauge {
+  readonly id: string;
+  /** "Fan 1 · Auto": the fan and its control mode. */
+  readonly title: string;
+  /** Actual speed, e.g. "1,533 RPM". */
+  readonly value: string;
+  /** Actual speed / maximum RPM, from 0 to 1; undefined without a reading. */
+  readonly fraction: number | undefined;
+  /** "40% of 5,348 RPM"; undefined without a reading. */
+  readonly subtitle: string | undefined;
+  /** Target speed and the raw smctl mode, e.g. "Target 2,145 RPM · mode: auto". */
+  readonly tooltip: string;
+  readonly isManual: boolean;
+}
+
+/** One widget gauge for a fan: actual RPM as a fraction of its maximum. */
+export function describeFanGauge(fan: Fan): FanGauge {
+  const isManual = fan.mode === "manual";
+  const hasReading = Number.isFinite(fan.actualRPM) && fan.maximumRPM > 0;
+  return {
+    id: `fan-${fan.index}`,
+    title: `Fan ${fan.index + 1} · ${isManual ? "Manual" : "Auto"}`,
+    value: formatRPM(fan.actualRPM),
+    fraction: hasReading
+      ? Math.min(Math.max(fan.actualRPM / fan.maximumRPM, 0), 1)
+      : undefined,
+    subtitle: hasReading
+      ? `${percentOfMax(fan.actualRPM, fan.maximumRPM)}% of ${formatRPM(fan.maximumRPM)}`
+      : undefined,
+    tooltip: `Target ${formatRPM(fan.targetRPM)} · mode: ${fan.mode}`,
+    isManual,
+  };
 }

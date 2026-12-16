@@ -29,15 +29,16 @@
     }
   ],
   "dependencies": {
-    "@raycast/api": "^2.11.1"
+    "@raycast/api": "2.17.1",
+    "@raycast/utils": "2.3.3"
   },
   "devDependencies": {
-    "@raycast/eslint-config": "^2.2.0",
+    "@raycast/eslint-config": "2.2.0",
     "@types/node": "26.6.5",
     "@types/react": "19.3.0",
-    "eslint": "^10.13.0",
-    "prettier": "^3.9.10",
-    "typescript": "^6.0.3"
+    "eslint": "10.17.0",
+    "prettier": "3.9.10",
+    "typescript": "6.0.3"
   },
   "scripts": {
     "build": "ray build",
@@ -46,7 +47,8 @@
     "lint": "ray lint",
     "typecheck": "tsc --noEmit",
     "prepublishOnly": "echo \"\\n\\nIt seems like you are trying to publish the Raycast extension to npm.\\n\\nIf you did intend to publish it to npm, remove the \\`prepublishOnly\\` script and rerun \\`npm publish\\` again.\\nIf you wanted to publish it to the Raycast Store instead, use \\`npm run publish\\` instead.\\n\\n\" && exit 1",
-    "publish": "npx @raycast/api@latest publish"
+    "publish": "ray publish",
+    "pull-contributions": "ray pull-contributions"
   },
   "preferences": [
     {
@@ -123,6 +125,15 @@
       "label": "Show Modified Date",
       "description": "Show last modified date in list rows.",
       "default": true
+    },
+    {
+      "name": "showHidden",
+      "type": "checkbox",
+      "required": false,
+      "title": "",
+      "label": "Show Hidden Items",
+      "description": "Show hidden files and folders.",
+      "default": false
     }
   ]
 }
