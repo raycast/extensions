@@ -1,6 +1,6 @@
 # Bitwarden Changelog
 
-## [Edit Vault Items] - {PR_MERGE_DATE}
+## [Edit Vault Items] - 2026-12-16
 
 - Add an `Edit Item` action (⌘ + E) to edit any item type: name, folder, notes, favorite, master password re-prompt and the values of existing custom fields, plus login (username, password, TOTP secret, URIs), card and identity fields
 - SSH keys can be renamed, moved and annotated; their key material stays read-only
