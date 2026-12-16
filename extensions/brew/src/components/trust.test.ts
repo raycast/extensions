@@ -10,6 +10,7 @@ vi.mock("../utils", () => ({
   brewIdentifier: (item: { name: string }) => `kitlangton/tap/${item.name}`,
   brewName: (item: { name: string }) => item.name,
   brewPackageTrust: () => trustState(),
+  changingHomebrew: (run: () => unknown) => run(),
   brewTapCommand: (...args: string[]) => args.join(" "),
   ensureError: (err: unknown) => err,
   execBrew: (...args: unknown[]) => execBrew(...args),
