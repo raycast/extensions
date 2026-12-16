@@ -8,7 +8,7 @@ type Entries = {
   title: string;
   icon: Icon;
   color: string;
-  data: ChiffaResponse;
+  data: ChiffaResponse | undefined;
 };
 
 export default function Historical() {
@@ -24,22 +24,6 @@ export default function Historical() {
     error: ratioError,
     revalidate: revalidateRatio,
   } = useFetch<ChiffaResponse>("https://athena.chiffa.moe/api/changelogs/peak_ratio");
-
-  if (!usersData) {
-    return (
-      <Widget.List isLoading={usersLoading}>
-        <Widget.EmptyState title={usersError ? "Error" : "Loading"} />
-      </Widget.List>
-    );
-  }
-
-  if (!ratioData) {
-    return (
-      <Widget.List isLoading={ratioLoading}>
-        <Widget.EmptyState title={ratioError ? "Error" : "Loading"} />
-      </Widget.List>
-    );
-  }
 
   const revalidateAll = () => {
     revalidateRatio();
@@ -74,15 +58,26 @@ export default function Historical() {
         </ActionPanel>
       }
     >
+      {usersError || ratioError ? (
+        <Widget.EmptyState title="Couldn't load data" subtitle="Check your connection and reload" />
+      ) : null}
       {entries.map((entry) => (
         <Widget.List.Item
           key={entry.id}
           subtitle={entry.title}
-          title={`Lazer: ${entry.data.lazer} • Stable: ${entry.data.stable} Total: ${entry.data.sum} • Ratio: 1:${entry.data.ratio.toFixed(2)}`}
-          icon={{ value: { source: entry.icon, tintColor: entry.color }, tooltip: "Open" }}
-          accessories={[{ icon: Icon.Clock, tooltip: `Achieved on ${formatTime(entry.data.timestamp)}` }]}
+          title={`Lazer: ${entry.data?.lazer} • Stable: ${entry.data?.stable} Total: ${entry.data?.sum} • Ratio: 1:${entry.data?.ratio.toFixed(2)}`}
+          icon={{
+            value: { source: entry.icon, tintColor: entry.color },
+            tooltip: "Open",
+          }}
+          accessories={[
+            {
+              icon: Icon.Clock,
+              tooltip: `Achieved on ${entry.data ? formatTime(entry.data.timestamp) : "—"}`,
+            },
+          ]}
         />
-      ))}
+      ))}{" "}
     </Widget.List>
   );
 }
