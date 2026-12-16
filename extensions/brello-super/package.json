@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "brello-super",
   "title": "Brello Super",
-  "description": "Compress videos, remove backgrounds, merge and compress PDFs, convert images, make GIFs and translate documents from Raycast, with the file tools of Brello Super. Requires the paid Brello Super app for Mac. Everything runs on your Mac.",
+  "description": "Compress videos and PDFs, merge PDFs, remove backgrounds, convert images, make GIFs and translate files with the paid Brello Super app for Mac.",
   "icon": "icon.png",
   "author": "rehan47-star",
   "platforms": [

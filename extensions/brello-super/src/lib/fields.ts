@@ -52,6 +52,16 @@ function parseChoice(description: string, values: string[]) {
   return { label, titles, rest: rest || undefined };
 }
 
+/** A hint for an empty number field: its range, its default, or an example. */
+function numberHint(property: SchemaProperty): string {
+  const { minimum, maximum } = property;
+  if (minimum !== undefined && maximum !== undefined) return `${minimum} to ${maximum}`;
+  if (minimum !== undefined) return `${minimum} or more`;
+  if (maximum !== undefined) return `Up to ${maximum}`;
+  if (typeof property.default === "number") return `For example, ${property.default}`;
+  return "A number";
+}
+
 export function fieldsFor(properties: Record<string, SchemaProperty> = {}, required: string[] = []): Field[] {
   const fields: Field[] = [];
   for (const [key, property] of Object.entries(properties)) {
@@ -77,6 +87,7 @@ export function fieldsFor(properties: Record<string, SchemaProperty> = {}, requi
         kind: "number",
         title: parts[0]?.replace(/\.$/, "") || humanize(key),
         info: parts.slice(1).join(" ") || undefined,
+        placeholder: numberHint(property),
         minimum: property.minimum,
         maximum: property.maximum,
       });
@@ -104,7 +115,7 @@ export function fieldsFor(properties: Record<string, SchemaProperty> = {}, requi
           : colon > 0
             ? description.slice(0, colon)
             : humanize(key),
-        placeholder: example?.[1],
+        placeholder: example?.[1] ?? (colon > 0 ? description.slice(0, colon) : humanize(key)),
         info: example ? undefined : description || undefined,
       });
     }

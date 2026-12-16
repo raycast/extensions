@@ -44,11 +44,13 @@ const CLIENT = { name: "Raycast", version: "1.0.0" };
 /**
  * Starts brello-mcp, says hello, runs `work` with the open session, then ends the program.
  * `signal` stops the program early, for a form the person closed while a tool was running.
+ * `requestTimeoutMs` ends the program when it says nothing for that long while a request waits (default: five minutes);
+ * every message it sends, progress included, starts the wait again.
  */
 export async function withServer<T>(
   binary: string,
   work: (session: Session) => Promise<T>,
-  options: { args?: string[]; signal?: AbortSignal; startTimeoutMs?: number } = {},
+  options: { args?: string[]; signal?: AbortSignal; startTimeoutMs?: number; requestTimeoutMs?: number } = {},
 ): Promise<T> {
   const child = spawn(binary, options.args ?? [], { stdio: ["pipe", "pipe", "pipe"] });
   const waiting = new Map<
@@ -63,8 +65,11 @@ export async function withServer<T>(
   let buffer = "";
   let stderr = "";
   let ended: Error | undefined;
+  let quietLimit: number | undefined;
+  let quietTimer: NodeJS.Timeout | undefined;
 
   const failAll = (error: Error) => {
+    clearTimeout(quietTimer);
     ended = ended ?? error;
     for (const entry of waiting.values()) entry.reject(error);
     waiting.clear();
@@ -104,11 +109,13 @@ export async function withServer<T>(
       if (message.error) entry.reject(new Error(message.error.message ?? "Brello Super couldn't do that."));
       else entry.resolve(message.result);
     }
+    watch();
   });
   child.stderr.setEncoding("utf8");
   child.stderr.on("data", (chunk: string) => {
     stderr = (stderr + chunk).slice(-2000);
   });
+  child.stdin.on("error", (error) => failAll(new Error(stderr.trim() || error.message)));
   child.on("error", (error) => failAll(error));
   child.on("exit", (code) => {
     failAll(new Error(stderr.trim() || `Brello Super's tool program stopped (exit code ${code}).`));
@@ -123,6 +130,7 @@ export async function withServer<T>(
       return new Promise<R>((resolve, reject) => {
         waiting.set(id, { resolve: resolve as (value: unknown) => void, reject, progress: onProgress });
         child.stdin.write(JSON.stringify(body) + "\n");
+        watch();
       });
     },
     close() {
@@ -130,6 +138,16 @@ export async function withServer<T>(
       if (child.exitCode === null) child.kill();
     },
   };
+
+  /** Starts the wait for the helper's next word again, while a request is waiting and after hello. */
+  function watch() {
+    clearTimeout(quietTimer);
+    if (quietLimit === undefined || ended || waiting.size === 0) return;
+    quietTimer = setTimeout(() => {
+      failAll(new Error("Brello Super stopped answering. Try again, or open Brello Super and check it's working."));
+      session.close();
+    }, quietLimit);
+  }
 
   const abort = () => {
     failAll(new Error("Stopped."));
@@ -156,8 +174,10 @@ export async function withServer<T>(
       clearTimeout(timer);
     }
     child.stdin.write(JSON.stringify({ jsonrpc: "2.0", method: "notifications/initialized" }) + "\n");
+    quietLimit = options.requestTimeoutMs ?? 300000;
     return await work(session);
   } finally {
+    clearTimeout(quietTimer);
     options.signal?.removeEventListener("abort", abort);
     session.close();
   }

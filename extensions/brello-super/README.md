@@ -4,12 +4,12 @@ Run Brello Super's file tools from Raycast: compress videos, remove backgrounds,
 
 ## You need Brello Super
 
-This extension uses the paid [Brello Super](https://brello.ai/super/?utm_source=raycast&utm_medium=extension) app for Mac. It talks to the tool program inside the app (`Brello Super.app/Contents/MacOS/brello-mcp`), so Brello Super must be installed and licensed.
+This extension uses the paid [Brello Super](https://brello.ai/super/?utm_source=raycast&utm_medium=extension) app for Mac, version 0.3.0 or later. If you have an older version, update it first: open Brello Super and choose Brello Super ▸ Check for Updates. It talks to the tool program inside the app (`Brello Super.app/Contents/MacOS/brello-mcp`), so Brello Super must be installed and licensed.
 
 ## Setup
 
-1. Install Brello Super and activate your license.
-2. In Brello Super, open Settings, then Toolbox, then AI Apps, and turn on tools for other apps. You can switch single tools on or off there, and Raycast shows only the ones that are on.
+1. Install Brello Super 0.3.0 or later and activate your license.
+2. In Brello Super, open **Settings**, then **Toolbox**, then **AI Apps**, and turn on **Let AI apps use the Toolbox**. You can switch single tools on or off there, and Raycast shows only the ones that are on.
 3. If Brello Super isn't in the Applications folder, choose it in this extension's preferences.
 
 ## Commands

@@ -19,7 +19,11 @@ export default function SearchTools() {
           keywords={[tool.name, ...tool.name.split("_")]}
           actions={
             <ActionPanel>
-              <Action.Push title="Choose Files and Run" icon={Icon.Play} target={<ToolForm tool={tool} />} />
+              <Action.Push
+                title="Choose Files and Run"
+                icon={Icon.Play}
+                target={<ToolForm tool={tool} navigationTitle={tool.title || tool.name} />}
+              />
               <Action.Open
                 title="Open Brello Super"
                 target={appPath()}
