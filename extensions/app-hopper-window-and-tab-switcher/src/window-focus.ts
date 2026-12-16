@@ -12,7 +12,7 @@ import {
 } from "./windows";
 
 export interface FocusOperations {
-  queryWindows: () => Promise<Window[]>;
+  queryWindows: typeof queryWindows;
   queryAXWindows: (pid: number) => Promise<AXWindow[]>;
   focusNativeWindowById: (id: number, pid?: number) => Promise<void>;
   raiseAXWindow: (window: AXWindow) => Promise<void>;
@@ -41,7 +41,7 @@ export async function focusNativeWindow(target: Window, ops = systemOperations):
   } catch (error) {
     // A closed window should disappear from the list; a query failure must
     // preserve the original focus error rather than treating it as closure.
-    const latest = await ops.queryWindows().catch(() => null);
+    const latest = await ops.queryWindows(undefined, { pids: [target.pid] }).catch(() => null);
     if (latest && !latest.some((window) => sameWindow(window, target))) return "missing";
     throw error;
   }
@@ -75,7 +75,8 @@ export async function activateApplication(
     }
   }
 
-  const current = (await ops.queryWindows()).find((window) =>
+  const pids = [...new Set(app.windows.map((window) => window.pid))];
+  const current = (await ops.queryWindows(undefined, { pids })).find((window) =>
     app.windows.some((original) => sameWindow(window, original)),
   );
   if (!current) return "missing";

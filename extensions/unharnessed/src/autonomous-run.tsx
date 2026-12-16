@@ -68,7 +68,14 @@ export default function AutonomousRun() {
           gates,
           limits,
           ...choice,
-          args: autonomousArgs({ cwd, objective, gates, limits, ...choice }),
+          args: autonomousArgs({
+            cwd,
+            objective,
+            gates,
+            limits,
+            ...choice,
+            backgroundWaitMs: settings.backgroundWaitMs,
+          }),
         });
         if (!run) return;
         await showToast({ style: Toast.Style.Success, title: "Autonomous run started" });

@@ -89,7 +89,6 @@ async function performInstallation(operation: CliOperation): Promise<CliSetup> {
   }
 }
 
-/** Setup never runs the command that originally required the CLI. */
 export function promptForCliInstallation(): Promise<void> {
   pendingPrompt ??= offerInstallation().finally(() => {
     pendingPrompt = undefined;

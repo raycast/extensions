@@ -6,8 +6,15 @@ import { useEffect } from 'react';
 import { getListTodos, ThingsError } from '../api';
 import OpenInThings from '../components/OpenInThings';
 import { getDeadlineColor, getTodoIcon } from '../helpers';
+import { Todo } from '../types';
 
 const REFRESH_INTERVAL_MS = 15 * 60_000;
+
+function getWidgetIcon(todo: Todo): Widget.List.Item.Props['icon'] {
+  const icon = getTodoIcon(todo);
+  const notes = todo.notes.split('\n', 1)[0].trim();
+  return notes ? { value: icon, tooltip: notes } : icon;
+}
 
 function getEmptyState(error?: Error): Widget.EmptyState.Props {
   if (error instanceof ThingsError) {
@@ -66,8 +73,7 @@ export default function ThingsToday() {
               key={todo.id}
               id={todo.id}
               title={todo.name}
-              subtitle={todo.notes.split('\n', 1)[0].trim() || undefined}
-              icon={getTodoIcon(todo)}
+              icon={getWidgetIcon(todo)}
               accessories={
                 todo.dueDate
                   ? [

@@ -196,6 +196,14 @@ export const BlockSchema = z.object({
   isActive: z.boolean(),
   isGap: z.boolean(),
   totalTokens: z.number(),
+  tokenCounts: z
+    .object({
+      inputTokens: z.number(),
+      outputTokens: z.number(),
+      cacheCreationInputTokens: z.number(),
+      cacheReadInputTokens: z.number(),
+    })
+    .optional(),
   costUSD: z.number(),
   models: z.array(z.string()),
   burnRate: z

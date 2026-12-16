@@ -1,21 +1,49 @@
 import { Detail, Icon } from "@raycast/api";
-import { MutatePromise } from "@raycast/utils";
+import { useCachedPromise } from "@raycast/utils";
 
+import { ApiKsef } from "@/api/ksef";
 import { ActionsInvoice } from "@/components/invoices/ActionsInvoice";
+import { Mutate } from "@/hooks/useEntities";
 import { InvoiceObject } from "@/types/invoice";
-import { ApiPaginatedResponse } from "@/types/utils";
 import { formatPrice } from "@/utils/formatters";
+import { isKsefKind, ksefDocumentOf, ksefSummary } from "@/utils/ksef";
+import { invoiceClientLabel } from "@/utils/labels";
 
 type DetailsInvoiceProps = {
   invoice: InvoiceObject;
-  mutateInvoices: MutatePromise<ApiPaginatedResponse<InvoiceObject[]> | undefined>;
+  mutateInvoices: Mutate;
+  /** Only for a view pushed from another one. At the root Raycast shows the title of the command. */
+  navigationTitle?: string;
 };
 
-export function DetailsInvoice({ invoice, mutateInvoices }: DetailsInvoiceProps) {
+const fetchKsefStatus = (uuid: string) => ApiKsef.status({ uuid });
+
+export function DetailsInvoice({ invoice: listedInvoice, mutateInvoices, navigationTitle }: DetailsInvoiceProps) {
+  // The list may leave KSeF out, and it is only an addition here, so a failure stays silent.
+  const asksKsef = isKsefKind(listedInvoice) && !listedInvoice.ksef_number;
+  const {
+    data: ksefStatus,
+    isLoading,
+    revalidate,
+  } = useCachedPromise(fetchKsefStatus, [listedInvoice.uuid], {
+    execute: asksKsef,
+    onError: () => {},
+  });
+  // The actions reload only the list, and this view has to notice that the invoice was sent.
+  const mutate: Mutate = async (...args) => {
+    try {
+      return await mutateInvoices(...args);
+    } finally {
+      if (asksKsef) revalidate();
+    }
+  };
+  const invoice = ksefStatus ? { ...listedInvoice, ksef_data: ksefStatus } : listedInvoice;
+  const ksef = ksefDocumentOf(invoice);
+
   let markdown = `# Invoice ${invoice?.number}
 
 ## Client
-${invoice?.client_company_name || `${invoice?.client_first_name} ${invoice?.client_last_name}`}`;
+${invoiceClientLabel(invoice)}`;
 
   if (invoice?.client_street && invoice?.client_street_number && invoice?.client_post_code && invoice?.client_city) {
     markdown += `\n\n${invoice.client_street} ${invoice.client_street_number}${
@@ -34,38 +62,39 @@ ${invoice?.client_company_name || `${invoice?.client_first_name} ${invoice?.clie
       markdown += `\n\n- ${service.name}:\n`;
 
       if (service.net_price) {
-        markdown += `  - Net Price: ${formatPrice(service.net_price)}\n`;
+        markdown += `  - Net Price: ${formatPrice(service.net_price, invoice.currency)}\n`;
       }
 
       if (service.tax_price) {
-        markdown += `  - Vat Price: ${formatPrice(service.tax_price)}\n`;
+        markdown += `  - Vat Price: ${formatPrice(service.tax_price, invoice.currency)}\n`;
       }
 
       if (service.gross_price) {
-        markdown += `  - Gross Price: ${formatPrice(service.gross_price)}\n`;
+        markdown += `  - Gross Price: ${formatPrice(service.gross_price, invoice.currency)}\n`;
       }
     });
 
     markdown += `\n\n## Summary`;
 
     if (invoice?.net_price) {
-      markdown += `\n\n- Net Price: ${formatPrice(invoice.net_price)}`;
+      markdown += `\n\n- Net Price: ${formatPrice(invoice.net_price, invoice.currency)}`;
     }
 
     if (invoice?.tax_price) {
-      markdown += `\n\n- Vat Price: ${formatPrice(invoice.tax_price)}`;
+      markdown += `\n\n- Vat Price: ${formatPrice(invoice.tax_price, invoice.currency)}`;
     }
 
     if (invoice?.gross_price) {
-      markdown += `\n\n- Gross Price: ${formatPrice(invoice.gross_price)}`;
+      markdown += `\n\n- Gross Price: ${formatPrice(invoice.gross_price, invoice.currency)}`;
     }
   }
 
   return (
     <Detail
+      isLoading={isLoading}
       markdown={markdown}
-      navigationTitle={invoice?.number ?? "No Invoice Number"}
-      actions={<ActionsInvoice invoice={invoice} mutateInvoices={mutateInvoices} />}
+      navigationTitle={navigationTitle}
+      actions={<ActionsInvoice invoice={invoice} mutateInvoices={mutate} />}
       metadata={
         <Detail.Metadata>
           {invoice?.invoice_date ? (
@@ -99,6 +128,8 @@ ${invoice?.client_company_name || `${invoice?.client_first_name} ${invoice?.clie
               <Detail.Metadata.TagList.Item text={invoice.currency} />
             </Detail.Metadata.TagList>
           ) : null}
+
+          {ksef ? <Detail.Metadata.Label title="KSeF" icon={Icon.Building} text={ksefSummary(ksef)} /> : null}
 
           <Detail.Metadata.Separator />
 
