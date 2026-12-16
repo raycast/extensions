@@ -38,7 +38,9 @@ If you'd just like help maintaining your extension, consider asking for contribu
    git checkout -b deprecate-my-extension
    ```
 
-4. Replace each command's UI with a deprecation notice. Use your extension's name in place of `My Extension`.
+4. Check each command's `mode` in `package.json` and replace its usual behavior with a deprecation notice. Keep the mode unchanged and use your extension's name in place of `My Extension`.
+
+   For a `view` command, show the notice in a `List.EmptyView`.
 
    ```tsx
    import { Icon, List } from "@raycast/api";
@@ -52,6 +54,22 @@ If you'd just like help maintaining your extension, consider asking for contribu
            description="My Extension is deprecated and is being removed from the Raycast Store. You can uninstall this extension in Raycast Settings."
          />
        </List>
+     );
+   }
+   ```
+
+   For a `menu-bar` command, return a [`MenuBarExtra`](../api-reference/menu-bar-commands.md) with a warning icon and show the notice in its menu.
+
+   ```tsx
+   import { Icon, MenuBarExtra } from "@raycast/api";
+
+   export default function Command() {
+     return (
+       <MenuBarExtra icon={Icon.Warning} tooltip="My Extension Is Deprecated">
+         <MenuBarExtra.Item title="My Extension Is Deprecated" />
+         <MenuBarExtra.Item title="My Extension is being removed from the Raycast Store." />
+         <MenuBarExtra.Item title="You can uninstall it in Raycast Settings." />
+       </MenuBarExtra>
      );
    }
    ```
@@ -82,7 +100,7 @@ In the pull request description, tell us why you're unpublishing the extension, 
 
 ## What happens next
 
-A maintainer reviews and merges your pull request. People who have the extension installed receive the update and see the notice the next time they run a command.
+A maintainer reviews and merges your pull request. People who have the extension installed receive the update and see the notice when they run a command or open its menu in the menu bar.
 
 Maintainers remove the extension from the repository and the Raycast Store later. You don't need to open a second pull request. Leave `.github/CODEOWNERS` and `.github/extensionName2Folder.json` unchanged. Our bot updates both files after removal.
 
