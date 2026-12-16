@@ -1,6 +1,6 @@
 # Video Downloader Changelog
 
-## [Setup Checks] - {PR_MERGE_DATE}
+## [Setup Checks] - 2026-12-16
 
 - When an outdated yt-dlp can't read a YouTube video, the error now says "yt-dlp Needs an Update" and leads with Update Libraries (⌘⇧U on macOS, Ctrl+Shift+U on Windows), instead of the misleading "Requested format is not available"
 - A yt-dlp more than 30 days old now shows a note under the URL field, before it fails
