@@ -79,7 +79,10 @@ export function DestinationSubmenu({ mode, source, onMutated }: Props) {
         <Action title="Couldn’t Load All Folders" icon={Icon.ExclamationMark} />
       ) : null}
       {loaded && !isLoading && sections.length === 0 && !incomplete ? (
-        <Action title={search.trim() ? "No Matching Folders" : "No Folders Available"} />
+        <Action
+          title={search.trim() ? "No Matching Folders" : "No Folders Available"}
+          icon={search.trim() ? Icon.MagnifyingGlass : Icon.Folder}
+        />
       ) : null}
     </ActionPanel.Submenu>
   );

@@ -1,7 +1,6 @@
-import { execFile, spawn } from "node:child_process";
+import { spawn } from "node:child_process";
 import { constants } from "node:fs";
 import { open } from "node:fs/promises";
-import { promisify } from "node:util";
 import type { FileSelection } from "./operations.ts";
 
 export type FinderInfo = { tags: string[]; comment: string };
@@ -51,14 +50,10 @@ const editContextScript = `
 /** Finder's kind for the item and its sidebar tags. Display only, so a failed read leaves them empty. */
 export async function editContext(path: string): Promise<{ kind: string; sidebarTags: string[] }> {
   try {
-    const { stdout } = await promisify(execFile)("/usr/bin/osascript", [
-      "-l",
-      "JavaScript",
-      "-e",
-      editContextScript,
-      path,
-    ]);
-    const { kind, sidebarTags } = JSON.parse(stdout);
+    // Only the display lookup needs the Raycast runtime, not file operations in Node.
+    const { runAppleScript } = await import("@raycast/utils");
+    const output = await runAppleScript(editContextScript, [path], { language: "JavaScript" });
+    const { kind, sidebarTags } = JSON.parse(output);
     return {
       kind: typeof kind === "string" ? kind : "",
       sidebarTags: Array.isArray(sidebarTags)

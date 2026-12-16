@@ -1,4 +1,5 @@
 import { Action, Clipboard, Icon, showToast, Toast } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { useEffect, useState } from "react";
 import { readableFile, type FileSelection } from "$lib/voyager/operations";
 
@@ -33,12 +34,13 @@ export function FileClipboardActions({ file }: { file: FileSelection }) {
         await Clipboard.copy({ file: path });
         await showToast({ style: Toast.Style.Success, title: "Copied File" });
       }
-    } catch {
-      await showToast({
-        style: Toast.Style.Failure,
-        title: paste ? "Couldn’t Paste File" : "Couldn’t Copy File",
-        message: paste ? "Use Copy File, then paste in the other app." : "Check access to the file and try again.",
-      });
+    } catch (error) {
+      const code = error instanceof Error && "code" in error ? error.code : undefined;
+      const title = paste ? "Couldn’t Paste File" : "Couldn’t Copy File";
+      let message = paste ? "Use Copy File, then paste in the other app." : "Try copying the file again.";
+      if (code === "ENOENT") message = "The file is no longer available. Select it again.";
+      if (code === "EACCES" || code === "EPERM") message = "Check Raycast’s access to the file and try again.";
+      await showFailureToast(error, { title, message });
     }
   }
 

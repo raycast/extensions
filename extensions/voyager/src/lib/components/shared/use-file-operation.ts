@@ -12,7 +12,7 @@ const titles = {
   create: ["Creating Folder…", "Created Folder", "Couldn’t Create Folder"],
 } as const;
 
-export function useFileOperation(onMutated: (destination?: string) => void, onFinish?: () => void) {
+export function useFileOperation(onMutated: (destination?: string) => void, onSuccess?: () => void) {
   const busy = useRef(false);
   const mounted = useRef(true);
   useEffect(() => {
@@ -22,7 +22,7 @@ export function useFileOperation(onMutated: (destination?: string) => void, onFi
     };
   }, []);
   return async (kind: keyof typeof titles, run: () => Promise<OperationOutcome>, destination?: string) => {
-    if (busy.current) return;
+    if (busy.current) return false;
     busy.current = true;
     try {
       const [running, done, failed] = titles[kind];
@@ -40,9 +40,10 @@ export function useFileOperation(onMutated: (destination?: string) => void, onFi
         outcome === "recovery_required"
       ) {
         onMutated(destination);
-        // Esc can dismiss the form or picker before the file operation finishes.
-        if (mounted.current) onFinish?.();
       }
+      // Esc can dismiss the form while the operation is still running.
+      if (outcome === "done" && mounted.current) onSuccess?.();
+      return outcome === "done";
     } finally {
       busy.current = false;
     }

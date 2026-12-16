@@ -311,6 +311,35 @@ async function trashSelection(
   }
 }
 
+// Renaming and writing Finder attributes can change ctime without changing the file contents.
+async function observeEditedItem(source: FileSelection, path: string) {
+  const current = await observeSelection(path);
+  if (
+    current &&
+    sameItem(source.stat, current.stat) &&
+    current.stat.mtimeNs === source.stat.mtimeNs &&
+    current.stat.size === source.stat.size
+  )
+    return current;
+}
+
+// Finder writes tags first. Only resume from the original, tags-only or fully saved values.
+export async function readEditRetry(
+  source: FileSelection,
+  { name, before, after }: { name: string; before: FinderInfo; after: FinderInfo },
+) {
+  if (!validItemName(name)) return;
+  const current = await observeEditedItem(source, join(dirname(source.path), name));
+  if (!current) return;
+  const info = await finderInfo(current).catch(() => undefined);
+  if (!info) return;
+  const tags = JSON.stringify(info.tags);
+  const original = tags === JSON.stringify(before.tags) && info.comment === before.comment;
+  const savedTags =
+    tags === JSON.stringify(after.tags) && (info.comment === before.comment || info.comment === after.comment);
+  if (original || savedTags) return { source: current, before: info };
+}
+
 async function editInPlace(
   source: FileSelection,
   operation: Extract<EntryOperation, { kind: "duplicate" | "rename" | "edit" }>,
@@ -337,14 +366,8 @@ async function editInPlace(
     const code = await renameExclusively(source, path, directory);
     if (code === undefined) return "unconfirmed";
     if (code !== 0) return renameFailure(code);
-    const renamed = await observeSelection(path);
-    if (
-      !renamed ||
-      !sameItem(source.stat, renamed.stat) ||
-      source.stat.mtimeNs !== renamed.stat.mtimeNs ||
-      source.stat.size !== renamed.stat.size
-    )
-      return "unconfirmed";
+    const renamed = await observeEditedItem(source, path);
+    if (!renamed) return "unconfirmed";
     selected = renamed;
   }
   if (operation.kind === "rename") return "done";
