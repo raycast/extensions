@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add Furnace MCP Server] - {PR_MERGE_DATE}
+
+- Add Furnace to the official registry: manage outbound email campaigns, leads, replies and mailboxes in Furnace from your AI assistant. Hosted Streamable HTTP server at https://mcp.getfurnace.io/mcp with OAuth 2.1 sign-in (PKCE and dynamic client registration), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
 ## [Add MemoryRouter MCP Server] - 2026-12-16
 
 - Add MemoryRouter to the official registry: one memory for every AI, with tools to search and save decisions, preferences and project context in your own vault. Hosted Streamable HTTP server at https://mcp.memoryrouter.ai/mcp with OAuth 2.1 sign-in (dynamic client registration), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
