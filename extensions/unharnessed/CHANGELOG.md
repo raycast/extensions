@@ -1,6 +1,6 @@
 # Unharnessed Changelog
 
-## [Runs Outside Raycast in the Menu Bar] - {PR_MERGE_DATE}
+## [Runs Outside Raycast in the Menu Bar] - 2026-12-16
 
 - The menu bar lists the runs started outside Raycast under Running Elsewhere and counts them in its title, with a Runs Outside Raycast preference to hide them
 - A session a finished Raycast run left behind and you resumed in a terminal shows as running outside Raycast again, in the list, the widgets and the menu bar
