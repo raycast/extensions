@@ -1,4 +1,5 @@
-import { Action, ActionPanel, Icon, LaunchType, Toast, Widget, launchCommand, showToast } from "@raycast/api";
+import { Action, ActionPanel, Icon, LaunchType, Widget, launchCommand } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { signInWidget } from "../auth";
 import { activityIcon, useLoad } from "../components";
 import { loadDayWidget, loadWeekWidget } from "../lib/activity-runtime";
@@ -12,12 +13,13 @@ import {
   topBuckets,
   type ActivityViews,
 } from "../lib/activity-views";
+import { activityActionError } from "../lib/http";
 
 async function open(view: WidgetView) {
   try {
     await launchCommand({ name: "activity-widgets", type: LaunchType.UserInitiated, context: { view } });
-  } catch {
-    await showToast({ style: Toast.Style.Failure, title: "Enable the Daily Karte Activity Widgets command" });
+  } catch (error) {
+    await showFailureToast(activityActionError(error, "open"), { title: "Could Not Open Activity Widgets" });
   }
 }
 function mosaicRows(data: ActivityViews) {
@@ -100,8 +102,8 @@ export function ActivityWidget({ view }: { view: WidgetView }) {
         try {
           await signInWidget();
           refresh();
-        } catch {
-          await showToast({ style: Toast.Style.Failure, title: "Could Not Sign In to Daily Karte" });
+        } catch (error) {
+          await showFailureToast(activityActionError(error, "sign-in"), { title: "Could Not Sign In to Daily Karte" });
         }
       }}
     />
@@ -109,7 +111,7 @@ export function ActivityWidget({ view }: { view: WidgetView }) {
   return (
     <Widget.List
       layout={Widget.List.Layout.Rows}
-      isLoading={loading && value === undefined}
+      isLoading={loading}
       actions={
         <ActionPanel>
           {value && !error ? openAction : null}

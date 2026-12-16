@@ -1,20 +1,12 @@
-import {
-  Action,
-  ActionPanel,
-  Detail,
-  Icon,
-  Keyboard,
-  Toast,
-  environment,
-  showToast,
-  type LaunchProps,
-} from "@raycast/api";
+import { Action, ActionPanel, Detail, Icon, Keyboard, environment, type LaunchProps } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { useState } from "react";
 import { signInWidget } from "./auth";
 import { useLoad } from "./components";
 import { loadLiveWeek } from "./lib/activity-runtime";
 import { activitySVG, widgetNames, type ChartView, type WidgetView } from "./lib/activity-svg";
 import { chartDate, miniDuration, share, shortDay, type ActivityViews } from "./lib/activity-views";
+import { activityActionError } from "./lib/http";
 import { markdownText } from "./lib/presentation";
 
 const variants = ["mosaic", "week"] as const;
@@ -124,14 +116,13 @@ function View({ data, controls, refresh }: { data: ActivityViews; controls: Cont
           "# Week Stack",
           body(data, "week", false),
         ].join("\n\n");
-  return <Detail navigationTitle={widgetNames[view]} markdown={markdown} actions={actions(controls, refresh)} />;
+  return <Detail markdown={markdown} actions={actions(controls, refresh)} />;
 }
 function Live({ controls }: { controls: Controls }) {
   const { value, error, loading, refresh } = useLoad(loadLiveWeek);
   if (error)
     return (
       <Detail
-        navigationTitle={widgetNames[controls.view]}
         markdown="# Couldn’t Load Activities\n\nCheck your connection and try again."
         actions={
           <ActionPanel>
@@ -140,11 +131,10 @@ function Live({ controls }: { controls: Controls }) {
         }
       />
     );
-  if (loading && value === undefined) return <Detail isLoading navigationTitle={widgetNames[controls.view]} />;
+  if (loading && value === undefined) return <Detail isLoading />;
   if (!value)
     return (
       <Detail
-        navigationTitle={widgetNames[controls.view]}
         markdown="# Signed Out\n\nSign in with the same Google account you use for Daily Karte."
         actions={
           <ActionPanel>
@@ -155,8 +145,10 @@ function Live({ controls }: { controls: Controls }) {
                 try {
                   await signInWidget();
                   refresh();
-                } catch {
-                  await showToast({ style: Toast.Style.Failure, title: "Could Not Sign In to Daily Karte" });
+                } catch (error) {
+                  await showFailureToast(activityActionError(error, "sign-in"), {
+                    title: "Could Not Sign In to Daily Karte",
+                  });
                 }
               }}
             />
