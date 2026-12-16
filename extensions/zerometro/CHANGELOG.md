@@ -1,6 +1,6 @@
 # Zerômetro Changelog
 
-## [Fix sign-in] - {PR_MERGE_DATE}
+## [Fix sign-in] - 2026-12-16
 
 - Signing in with your profile no longer gets stuck after you approve in the browser: the browser now hands the sign-in back to the extension directly.
 
