@@ -103,7 +103,8 @@
       "description": "Client ID",
       "type": "textfield",
       "required": true,
-      "title": "OAuth Client ID"
+      "title": "OAuth Client ID",
+      "placeholder": "1234567890-abc.apps.googleusercontent.com"
     }
   ],
   "dependencies": {
@@ -127,7 +128,8 @@
     "dev": "ray develop",
     "fix-lint": "ray lint --fix",
     "lint": "ray lint",
-    "publish": "npx @raycast/api@latest publish"
+    "publish": "npx @raycast/api@latest publish",
+    "test": "node --test tests/*.test.mjs"
   },
   "platforms": [
     "macOS",
