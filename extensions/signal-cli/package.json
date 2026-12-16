@@ -1,0 +1,170 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "signal-cli",
+  "title": "Signal CLI",
+  "description": "Read, send and react to Signal messages, using signal-cli as a linked device.",
+  "icon": "extension-icon.png",
+  "author": "quorploop",
+  "categories": [
+    "Communication"
+  ],
+  "license": "MIT",
+  "platforms": [
+    "macOS"
+  ],
+  "commands": [
+    {
+      "name": "setup",
+      "title": "Set up Signal",
+      "subtitle": "Signal",
+      "description": "Check that signal-cli is installed and link this Mac to your Signal account by scanning a QR code.",
+      "mode": "view"
+    },
+    {
+      "name": "conversations",
+      "title": "Conversations",
+      "subtitle": "Signal",
+      "description": "Recent Signal chats with unread counts; read, reply and react.",
+      "mode": "view"
+    },
+    {
+      "name": "send-message",
+      "title": "Send Message",
+      "subtitle": "Signal",
+      "description": "Send a Signal message, optionally with the files selected in Finder.",
+      "mode": "view",
+      "arguments": [
+        {
+          "name": "to",
+          "type": "text",
+          "placeholder": "To",
+          "required": false
+        },
+        {
+          "name": "message",
+          "type": "text",
+          "placeholder": "Message",
+          "required": false
+        }
+      ]
+    },
+    {
+      "name": "unread-menu-bar",
+      "title": "Unread Messages in Menu Bar",
+      "subtitle": "Signal",
+      "description": "Shows the number of unread Signal messages in the menu bar and pulls new messages once a minute.",
+      "mode": "menu-bar",
+      "interval": "1m"
+    },
+    {
+      "name": "show-unread",
+      "title": "Show Unread Messages",
+      "subtitle": "Signal",
+      "description": "All unread Signal messages in one list; type in the search bar to reply to the selected message.",
+      "mode": "view"
+    },
+    {
+      "name": "open-chat",
+      "title": "Open in Signal Desktop",
+      "subtitle": "Signal",
+      "description": "Search your Signal contacts and groups and open the chat in Signal Desktop.",
+      "mode": "view"
+    },
+    {
+      "name": "settings",
+      "title": "Manage Account",
+      "subtitle": "Signal",
+      "description": "Account, linked devices, signal-cli version and sync state. Relink, rename this device or unlink it.",
+      "mode": "view"
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.17.1",
+    "@raycast/utils": "^2.3.3",
+    "qrcode": "^1.5.4"
+  },
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "lint": "ray lint",
+    "fix-lint": "ray lint --fix",
+    "publish": "npx @raycast/api@latest publish"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "^26.6.5",
+    "@types/qrcode": "^1.5.6",
+    "@types/react": "^19.3.0",
+    "eslint": "^9.39.5",
+    "prettier": "^3.10.3",
+    "typescript": "^5.9.3"
+  },
+  "preferences": [
+    {
+      "name": "markReadOnOpen",
+      "type": "checkbox",
+      "required": false,
+      "default": true,
+      "title": "Reading",
+      "label": "Mark chats read when opened",
+      "description": "Opening a chat sends read receipts and marks it read on your other devices."
+    },
+    {
+      "name": "sendReadReceipts",
+      "type": "checkbox",
+      "required": false,
+      "default": true,
+      "title": "Read Receipts",
+      "label": "Send read receipts",
+      "description": "When off, marking a chat read only clears it here: senders see no read receipt and your phone keeps it unread."
+    },
+    {
+      "name": "downloadAttachments",
+      "type": "checkbox",
+      "required": false,
+      "default": true,
+      "title": "Attachments",
+      "label": "Download attachments",
+      "description": "When off, received photos and files are listed by name but not downloaded."
+    },
+    {
+      "name": "keepMessages",
+      "type": "dropdown",
+      "required": false,
+      "default": "0",
+      "title": "Keep Messages",
+      "description": "Messages older than this are deleted from this Mac's message store after each sync. Your phone keeps them.",
+      "data": [
+        {
+          "title": "Forever",
+          "value": "0"
+        },
+        {
+          "title": "1 Year",
+          "value": "365"
+        },
+        {
+          "title": "90 Days",
+          "value": "90"
+        },
+        {
+          "title": "30 Days",
+          "value": "30"
+        },
+        {
+          "title": "7 Days",
+          "value": "7"
+        }
+      ]
+    },
+    {
+      "name": "hideMenuBarWhenRead",
+      "type": "checkbox",
+      "required": false,
+      "default": false,
+      "title": "Menu Bar",
+      "label": "Hide the menu bar icon when nothing is unread",
+      "description": "The menu bar command keeps fetching messages in the background either way."
+    }
+  ]
+}

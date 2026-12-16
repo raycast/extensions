@@ -45,7 +45,7 @@
   ],
   "dependencies": {
     "@raycast/api": "^1.100.2",
-    "@raycast/utils": "^1.17.0",
+    "@raycast/utils": "^2.3.3",
     "psn-api": "^2.14.0"
   },
   "devDependencies": {

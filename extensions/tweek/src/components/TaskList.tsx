@@ -86,6 +86,8 @@ export interface TaskListProps {
   onOpenMonthView?: () => void;
   /** Pre-selected date (YYYY-MM-DD) for tasks created from this list (e.g. a day view). */
   defaultDate?: string;
+  /** Optional task ID to select initially when opening the list (e.g. from a widget). */
+  initialSelectedTaskId?: string;
 }
 
 export function TaskList({
@@ -116,6 +118,7 @@ export function TaskList({
   onBulkDelete,
   onOpenMonthView,
   defaultDate,
+  initialSelectedTaskId,
 }: TaskListProps) {
   const { push } = useNavigation();
   const prefs = getPreferenceValues<Preferences>();
@@ -301,10 +304,18 @@ export function TaskList({
     return accessories;
   };
 
+  const selectedItemId = useMemo(() => {
+    if (!initialSelectedTaskId) return undefined;
+    return filteredTasks.some((t) => t.id === initialSelectedTaskId)
+      ? initialSelectedTaskId
+      : undefined;
+  }, [filteredTasks, initialSelectedTaskId]);
+
   return (
     <List
       isLoading={isLoading}
       isShowingDetail={isShowingDetail}
+      selectedItemId={selectedItemId}
       navigationTitle={
         navigationTitle
           ? isOffline

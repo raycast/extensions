@@ -22,7 +22,7 @@
   ],
   "dependencies": {
     "@raycast/api": "^1.103.0",
-    "@raycast/utils": "^1.17.0"
+    "@raycast/utils": "^2.3.3"
   },
   "devDependencies": {
     "@raycast/eslint-config": "^2.1.1",
@@ -31,7 +31,7 @@
     "eslint": "^9.39.4",
     "prettier": "^3.8.3",
     "typescript": "^5.4.5",
-    "vitest": "^4.1.0"
+    "vitest": "^4.1.12"
   },
   "scripts": {
     "build": "ray build",

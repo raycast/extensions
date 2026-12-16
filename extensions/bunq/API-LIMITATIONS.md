@@ -8,14 +8,14 @@
 
 Raycast extensions operate within a sandboxed environment with specific limitations:
 
-| Constraint | Impact |
-|:-----------|:-------|
-| 🚫 **No incoming HTTP** | Can manage webhooks, but cannot receive callbacks |
-| 💾 **No file system write** | Cannot save files programmatically (browser downloads work) |
-| ⏸️ **No background execution** | Cannot run servers or long-polling |
-| 🔄 **Ephemeral execution** | Each command invocation starts fresh |
-| 🌐 **No browser redirect flow** | Cannot implement OAuth authorization code flow |
-| 🔐 **No native biometrics** | Cannot use Touch ID/Face ID for transaction approval |
+| Constraint                      | Impact                                                      |
+| :------------------------------ | :---------------------------------------------------------- |
+| 🚫 **No incoming HTTP**         | Can manage webhooks, but cannot receive callbacks           |
+| 💾 **No file system write**     | Cannot save files programmatically (browser downloads work) |
+| ⏸️ **No background execution**  | Cannot run servers or long-polling                          |
+| 🔄 **Ephemeral execution**      | Each command invocation starts fresh                        |
+| 🌐 **No browser redirect flow** | Cannot implement OAuth authorization code flow              |
+| 🔐 **No native biometrics**     | Cannot use Touch ID/Face ID for transaction approval        |
 
 ---
 
@@ -29,7 +29,7 @@ The following bunq API features are limited by Raycast's sandboxed environment:
 **bunq Endpoints:** Notification callbacks sent TO a URL you provide
 
 **Why it can't work:**
-Raycast extensions cannot listen for incoming HTTP requests. While we can *manage* webhook subscriptions (create/delete notification filters), we cannot actually receive the webhook payloads.
+Raycast extensions cannot listen for incoming HTTP requests. While we can _manage_ webhook subscriptions (create/delete notification filters), we cannot actually receive the webhook payloads.
 
 **Workaround:** Use the bunq app or another service to receive real-time notifications.
 
@@ -39,11 +39,13 @@ Raycast extensions cannot listen for incoming HTTP requests. While we can *manag
 <summary><strong>🔑 OAuth Authorization Flow</strong></summary>
 
 **bunq Endpoints:**
+
 - `POST /oauth-client`
 - OAuth authorize/token endpoints
 
 **Why it can't work:**
 OAuth requires redirecting the user to bunq's authorization page in a browser, then receiving a callback at a registered URL. Raycast cannot:
+
 1. Register a callback URL that it can receive requests at
 2. Intercept browser redirects
 
@@ -55,6 +57,7 @@ OAuth requires redirecting the user to bunq's authorization page in a browser, t
 <summary><strong>📥 Programmatic File System Writes</strong></summary>
 
 **bunq Endpoints:**
+
 - `GET /user/{userID}/monetary-account/{accountID}/customer-statement/{statementID}/content`
 - `GET /user/{userID}/monetary-account/{accountID}/export-annual-overview/{id}/content`
 
@@ -79,6 +82,7 @@ Raycast commands run on-demand and cannot maintain persistent connections (WebSo
 <summary><strong>📱 QR Code Payment Flow</strong></summary>
 
 **bunq Endpoints:**
+
 - `POST /user/{userID}/token-qr-request-ideal`
 - `POST /user/{userID}/token-qr-request-sofort`
 
@@ -94,6 +98,7 @@ QR codes for payments are designed to be scanned by mobile devices. Displaying a
 
 **Why it doesn't apply:**
 These APIs are for **third-party financial service providers** building banking integrations, not for end-user applications. They require:
+
 - PSD2 licensing
 - Regulatory compliance
 - Server-side infrastructure
@@ -106,6 +111,7 @@ This extension is a consumer client, not a financial service provider.
 <summary><strong>🏪 Merchant/POS Features</strong></summary>
 
 **bunq Endpoints:**
+
 - `POST /user/{userID}/monetary-account/{accountID}/cash-register`
 - `POST /user/{userID}/monetary-account/{accountID}/cash-register/{id}/tab`
 - iDEAL/Sofort merchant transactions
@@ -119,6 +125,7 @@ These endpoints are for merchants accepting payments via physical point-of-sale 
 <summary><strong>🧪 Sandbox User Creation</strong></summary>
 
 **bunq Endpoints:**
+
 - `POST /sandbox-user-person`
 - `POST /sandbox-user-company`
 
@@ -131,8 +138,8 @@ This is a developer/testing feature, not an end-user feature. Developers needing
 
 ## 🔮 Potential Future Features
 
-| Feature | Endpoints | Notes |
-|:--------|:----------|:------|
+| Feature          | Endpoints                               | Notes                           |
+| :--------------- | :-------------------------------------- | :------------------------------ |
 | 🖼️ Avatar Upload | `POST /attachment-public` + `PUT /user` | Requires binary upload handling |
 
 ---
@@ -144,6 +151,7 @@ This is a developer/testing feature, not an end-user feature. Developers needing
 bunq sessions expire (typically after 1 week). Currently handled reactively (refresh on 401 error).
 
 **Current limitation:**
+
 - Session expiry time not tracked
 - Cannot run background refresh tasks
 
@@ -154,10 +162,10 @@ Store and check `session_timeout` from session response, warn users when session
 
 ## 📚 API Reference
 
-| Resource | Link |
-|:---------|:-----|
-| 📖 bunq Documentation | [doc.bunq.com](https://doc.bunq.com) |
-| 📋 OpenAPI Spec | [GitHub](https://github.com/bunq/doc/blob/develop/swagger.json) |
+| Resource              | Link                                                            |
+| :-------------------- | :-------------------------------------------------------------- |
+| 📖 bunq Documentation | [doc.bunq.com](https://doc.bunq.com)                            |
+| 📋 OpenAPI Spec       | [GitHub](https://github.com/bunq/doc/blob/develop/swagger.json) |
 
 ---
 

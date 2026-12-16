@@ -30,6 +30,13 @@ A full-featured Raycast extension for [Tweek Calendar & Task Management](https:/
 - Real-time keyword filtering across task titles, Markdown notes, and checklist items.
 - Filter by Date Preset (`Today`, `This Week`, `Overdue`, `Someday`), Calendar, and Color Badge.
 
+### 5. Raycast Root Search Widgets
+Glanceable, interactive widgets pinned directly to the top of Raycast Root Search:
+- **Today & Upcoming Tasks (`today-tasks`)**: View and complete overdue, today's, or this week's tasks directly from Root Search (`Rows` or `Tiles` layout), reschedule to Today/Tomorrow, or open directly in `Tweek Dashboard`.
+- **Task Progress & Stats (`task-overview`)**: Completion rings for **Today** and **This Week**, plus **Overdue** and **Someday** task counters with one-click deep-linking.
+- **Someday Tasks (`someday-tasks`)**: Browse Someday list items (optionally filtered to a specific list) and complete or schedule them for Today/Tomorrow in one click.
+- **Activity Trend (`activity-trend`)**: 14-day completed tasks sparkline (with configurable daily goal line), next 7 days workload, and daily completion rate (%).
+
 ---
 
 ## Setup & Installation
