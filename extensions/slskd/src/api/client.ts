@@ -10,6 +10,7 @@ import type {
   Search,
   SearchResponse,
   TokenResponse,
+  UserDirectory,
   UserTransfers,
 } from "./types";
 
@@ -55,7 +56,8 @@ export function webUiUrl(path = ""): string {
 
 function getCredentials(): Credentials {
   const { username, secret } = getPreferenceValues<Preferences>();
-  return { baseUrl: getBaseUrl(), username: username.trim(), secret: secret.trim() };
+  // The secret is sent as entered: a password may start or end with spaces.
+  return { baseUrl: getBaseUrl(), username: username.trim(), secret };
 }
 
 function fingerprint({ baseUrl, username, secret }: Credentials): string {
@@ -371,3 +373,29 @@ export async function startSearch(id: string, searchText: string): Promise<Searc
 export const stopSearch = (id: string) => request(`/searches/${encodeURIComponent(id)}`, { method: "PUT" });
 
 export const deleteSearch = (id: string) => request(`/searches/${encodeURIComponent(id)}`, { method: "DELETE" });
+
+// ---------------------------------------------------------------------------
+// Users
+// ---------------------------------------------------------------------------
+
+/**
+ * Asks a peer for every file in one of its folders, since search results only list the files that matched.
+ * Returns the files with full paths, like in search results.
+ */
+export async function getDirectoryContents(username: string, directory: string): Promise<UserDirectory> {
+  const { data } = await request<UserDirectory[]>(`/users/${encodeURIComponent(username)}/directory`, {
+    method: "POST",
+    body: { directory },
+  });
+  // Some clients also send the subfolders; the requested folder always comes first.
+  const root = Array.isArray(data) ? data[0] : undefined;
+  if (!root) throw new SlskdError(`${username} didn't send the contents of ${directory}`, 404);
+  const separator = directory.includes("/") && !directory.includes("\\") ? "/" : "\\";
+  // slskd returns bare file names, so prefix the folder.
+  const files = (root.files ?? []).map((file) =>
+    file.filename.startsWith(directory + separator)
+      ? file
+      : { ...file, filename: `${directory}${separator}${file.filename}` },
+  );
+  return { ...root, files };
+}

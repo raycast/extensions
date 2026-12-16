@@ -175,3 +175,13 @@ export interface SearchResponse {
   /** bytes per second */
   uploadSpeed: number;
 }
+
+// ---------------------------------------------------------------------------
+// Users
+// ---------------------------------------------------------------------------
+
+export interface UserDirectory {
+  name: string;
+  fileCount: number;
+  files: SearchFile[];
+}

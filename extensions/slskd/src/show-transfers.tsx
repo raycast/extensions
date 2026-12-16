@@ -23,6 +23,7 @@ import {
   webUiUrl,
 } from "./api/client";
 import type { Transfer } from "./api/types";
+import { ErrorView } from "./components/error-view";
 import { basename, dirname, formatBytes, formatSeconds, formatSpeed, parseTimeSpan } from "./lib/format";
 import { CATEGORY_ORDER, TransferCategory, categorize, flattenTransfers, stateLabel } from "./lib/transfers";
 
@@ -98,14 +99,28 @@ export default function Command(props: LaunchProps<{ launchContext?: TransfersLa
         </List.Dropdown>
       }
     >
-      {data && (
-        <List.EmptyView
-          icon={kind === "downloads" ? Icon.ArrowDownCircle : Icon.ArrowUpCircle}
-          title={`No ${noun}`}
-          description={
-            kind === "downloads" ? "Search Soulseek to queue something." : "Nobody is downloading from you right now."
-          }
-        />
+      {error && !data ? (
+        <ErrorView title="Couldn't Load Transfers" error={error} onRetry={revalidate} />
+      ) : (
+        data && (
+          <List.EmptyView
+            icon={kind === "downloads" ? Icon.ArrowDownCircle : Icon.ArrowUpCircle}
+            title={`No ${noun}`}
+            description={
+              kind === "downloads" ? "Search Soulseek to queue something." : "Nobody is downloading from you right now."
+            }
+            actions={
+              <ActionPanel>
+                <Action
+                  title="Refresh"
+                  icon={Icon.ArrowClockwise}
+                  shortcut={Keyboard.Shortcut.Common.Refresh}
+                  onAction={revalidate}
+                />
+              </ActionPanel>
+            }
+          />
+        )
       )}
       {CATEGORY_ORDER.map(({ id, title }) => {
         const items = grouped.get(id) ?? [];
@@ -139,6 +154,14 @@ function TransferItem(props: {
   const folder = basename(dirname(transfer.filename));
 
   const cancel = async (remove: boolean) => {
+    if (remove) {
+      const confirmed = await confirmAlert({
+        title: "Remove from List?",
+        message: `Removes ${basename(transfer.filename)} from slskd's transfer list. The file on disk is not touched.`,
+        primaryAction: { title: "Remove", style: Alert.ActionStyle.Destructive },
+      });
+      if (!confirmed) return;
+    }
     const verb = remove ? "Removing" : "Canceling";
     const toast = await showToast({ style: Toast.Style.Animated, title: `${verb} ${basename(transfer.filename)}` });
     try {
@@ -189,6 +212,27 @@ function TransferItem(props: {
           <ActionPanel.Section>
             {retryAction}
             {openInSlskd}
+          </ActionPanel.Section>
+          <ActionPanel.Section>
+            <Action.CopyToClipboard
+              title="Copy File Path"
+              content={transfer.filename}
+              shortcut={Keyboard.Shortcut.Common.Copy}
+            />
+            <Action.CopyToClipboard
+              title="Copy Username"
+              content={transfer.username}
+              shortcut={{ modifiers: ["cmd", "shift"], key: "u" }}
+            />
+            <Action
+              title="Refresh"
+              icon={Icon.ArrowClockwise}
+              shortcut={Keyboard.Shortcut.Common.Refresh}
+              onAction={onChange}
+            />
+          </ActionPanel.Section>
+          {/* Mutating actions come last so the secondary action (⌘↵) never cancels or removes anything. */}
+          <ActionPanel.Section>
             {category === "active" || category === "queued" ? (
               <Action
                 title="Cancel Transfer"
@@ -212,24 +256,6 @@ function TransferItem(props: {
               style={Action.Style.Destructive}
               shortcut={{ modifiers: ["ctrl", "shift"], key: "x" }}
               onAction={onClearCompleted}
-            />
-          </ActionPanel.Section>
-          <ActionPanel.Section>
-            <Action.CopyToClipboard
-              title="Copy File Path"
-              content={transfer.filename}
-              shortcut={Keyboard.Shortcut.Common.Copy}
-            />
-            <Action.CopyToClipboard
-              title="Copy Username"
-              content={transfer.username}
-              shortcut={{ modifiers: ["cmd", "shift"], key: "u" }}
-            />
-            <Action
-              title="Refresh"
-              icon={Icon.ArrowClockwise}
-              shortcut={Keyboard.Shortcut.Common.Refresh}
-              onAction={onChange}
             />
           </ActionPanel.Section>
         </ActionPanel>

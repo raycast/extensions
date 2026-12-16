@@ -1,22 +1,25 @@
 import {
   Action,
   ActionPanel,
+  Alert,
   Color,
   Icon,
   Keyboard,
   LaunchType,
   List,
   Toast,
+  confirmAlert,
   launchCommand,
   showToast,
   useNavigation,
 } from "@raycast/api";
-import { useCachedPromise } from "@raycast/utils";
+import { useCachedPromise, usePromise } from "@raycast/utils";
 import { randomUUID } from "node:crypto";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   deleteSearch,
   enqueueDownloads,
+  getDirectoryContents,
   getSearch,
   getSearchResponses,
   listSearches,
@@ -25,6 +28,7 @@ import {
   stopSearch,
 } from "./api/client";
 import type { Search, SearchFile, SearchResponse } from "./api/types";
+import { ErrorView } from "./components/error-view";
 import { basename, dirname, formatBytes, formatSpeed } from "./lib/format";
 
 const POLL_INTERVAL_MS = 1000;
@@ -35,7 +39,7 @@ const AUDIO = new Set([...LOSSLESS, "mp3", "m4a", "aac", "ogg", "opus", "wma"]);
 export default function Command() {
   const [searchText, setSearchText] = useState("");
   const { push } = useNavigation();
-  const { data, isLoading, revalidate } = useCachedPromise(listSearches, [], {
+  const { data, isLoading, error, revalidate } = useCachedPromise(listSearches, [], {
     onError: (error) => showError(error, "Couldn't load searches"),
   });
 
@@ -48,6 +52,12 @@ export default function Command() {
   }, [data, query]);
 
   const remove = async (search: Search) => {
+    const confirmed = await confirmAlert({
+      title: "Delete Search?",
+      message: `Removes “${search.searchText}” and its results from slskd.`,
+      primaryAction: { title: "Delete", style: Alert.ActionStyle.Destructive },
+    });
+    if (!confirmed) return;
     try {
       await deleteSearch(search.id);
       await showToast({ style: Toast.Style.Success, title: "Search deleted" });
@@ -80,6 +90,8 @@ export default function Command() {
             }
           />
         </List.Section>
+      ) : error && !data ? (
+        <ErrorView title="Couldn't Load Searches" error={error} onRetry={revalidate} />
       ) : (
         !isLoading &&
         recent.length === 0 && (
@@ -148,60 +160,51 @@ interface FolderGroup {
 function SearchResults(props: { query: string; searchId?: string; onDone: () => void }) {
   const { query, onDone } = props;
   const [id] = useState(() => props.searchId ?? randomUUID());
-  const [status, setStatus] = useState<Search>();
-  const [responses, setResponses] = useState<SearchResponse[]>();
-  const [failed, setFailed] = useState(false);
   const [filter, setFilter] = useState<ResultFilter>("all");
+  // Whether slskd knows this search; a retry after a failed start starts it again.
+  const started = useRef(Boolean(props.searchId));
 
+  const {
+    data: status,
+    error: statusError,
+    revalidate: refreshStatus,
+  } = usePromise(
+    async (searchId: string) => {
+      if (!started.current) {
+        await startSearch(searchId, query);
+        started.current = true;
+        onDone();
+      }
+      return getSearch(searchId);
+    },
+    [id],
+    { onError: (error) => showError(error, "Search failed") },
+  );
+
+  // slskd only exposes responses once a search has completed.
+  const {
+    data: responses,
+    error: responsesError,
+    revalidate: refreshResponses,
+  } = usePromise(getSearchResponses, [id], {
+    execute: status?.isComplete === true,
+    onData: () => onDone(),
+    onError: (error) => showError(error, "Couldn't load results"),
+  });
+
+  // Poll the search state until it completes; stop on errors and when the view closes.
   useEffect(() => {
-    let cancelled = false;
-    let timer: NodeJS.Timeout | undefined;
+    if (!status || status.isComplete || statusError) return;
+    const timer = setTimeout(refreshStatus, POLL_INTERVAL_MS);
+    return () => clearTimeout(timer);
+  }, [status, statusError, refreshStatus]);
 
-    const fail = async (error: unknown) => {
-      if (cancelled) return;
-      setFailed(true);
-      await showError(error, "Search failed");
-    };
-
-    // slskd only exposes responses once a search has completed, so poll its state until then.
-    const poll = async () => {
-      try {
-        const search = await getSearch(id);
-        if (cancelled) return;
-        setStatus(search);
-        if (search.isComplete) {
-          const results = await getSearchResponses(id);
-          if (!cancelled) setResponses(results);
-          onDone();
-        } else {
-          timer = setTimeout(poll, POLL_INTERVAL_MS);
-        }
-      } catch (error) {
-        await fail(error);
-      }
-    };
-
-    (async () => {
-      try {
-        if (!props.searchId) {
-          await startSearch(id, query);
-          onDone();
-        }
-        await poll();
-      } catch (error) {
-        await fail(error);
-      }
-    })();
-
-    return () => {
-      cancelled = true;
-      clearTimeout(timer);
-    };
-  }, [id]);
+  const error = statusError ?? responsesError;
+  const retry = statusError ? refreshStatus : refreshResponses;
 
   const groups = useMemo(() => groupResults(responses ?? [], filter), [responses, filter]);
   const visibleGroups = groups.slice(0, MAX_SECTIONS);
-  const searching = !responses && !failed;
+  const searching = !responses && !error;
 
   const stop = async () => {
     try {
@@ -238,11 +241,30 @@ function SearchResults(props: { query: string; searchId?: string; onDone: () => 
     }
   };
 
+  const downloadFolder = async (group: FolderGroup) => {
+    const folder = basename(group.directory) || group.directory;
+    const toast = await showToast({ style: Toast.Style.Animated, title: `Loading contents of ${folder}` });
+    let files: SearchFile[];
+    try {
+      // The section only lists the files that matched the search and filter; queue the whole folder.
+      files = (await getDirectoryContents(group.response.username, group.directory)).files;
+    } catch (error) {
+      toast.hide();
+      await showError(error, "Couldn't load folder");
+      return;
+    }
+    if (files.length === 0) {
+      toast.style = Toast.Style.Failure;
+      toast.title = `${folder} is empty`;
+      return;
+    }
+    toast.hide();
+    await download(group.response, files, `${files.length} ${files.length === 1 ? "file" : "files"} from ${folder}`);
+  };
+
   const emptyTitle = searching
     ? `Searching… ${status?.responseCount ?? 0} responses · ${status?.fileCount ?? 0} files`
-    : failed
-      ? "Search Failed"
-      : "No Results";
+    : "No Results";
 
   return (
     <List
@@ -257,18 +279,24 @@ function SearchResults(props: { query: string; searchId?: string; onDone: () => 
         </List.Dropdown>
       }
     >
-      <List.EmptyView
-        icon={searching ? Icon.MagnifyingGlass : Icon.XMarkCircle}
-        title={emptyTitle}
-        description={searching ? "slskd shows results once the search completes." : "Try a different search or filter."}
-        actions={
-          searching ? (
-            <ActionPanel>
-              <Action title="Stop Search" icon={Icon.Stop} onAction={stop} />
-            </ActionPanel>
-          ) : undefined
-        }
-      />
+      {error ? (
+        <ErrorView title="Search Failed" error={error} onRetry={retry} />
+      ) : (
+        <List.EmptyView
+          icon={searching ? Icon.MagnifyingGlass : Icon.XMarkCircle}
+          title={emptyTitle}
+          description={
+            searching ? "slskd shows results once the search completes." : "Try a different search or filter."
+          }
+          actions={
+            searching ? (
+              <ActionPanel>
+                <Action title="Stop Search" icon={Icon.Stop} onAction={stop} />
+              </ActionPanel>
+            ) : undefined
+          }
+        />
+      )}
       {visibleGroups.map((group) => (
         <List.Section key={group.key} title={sectionTitle(group)} subtitle={sectionSubtitle(group)}>
           {group.files.map((file) => (
@@ -286,19 +314,14 @@ function SearchResults(props: { query: string; searchId?: string; onDone: () => 
                       icon={Icon.Download}
                       onAction={() => download(group.response, [file], basename(file.filename))}
                     />
+                    {/* Read-only second, so the secondary action (⌘↵) never queues a whole folder. */}
+                    <Action title="Show Transfers" icon={Icon.ArrowDownCircle} onAction={openTransfers} />
                     <Action
                       title="Download Folder"
                       icon={Icon.Folder}
                       shortcut={{ modifiers: ["cmd"], key: "d" }}
-                      onAction={() =>
-                        download(
-                          group.response,
-                          group.files,
-                          `${group.files.length} files from ${basename(group.directory)}`,
-                        )
-                      }
+                      onAction={() => downloadFolder(group)}
                     />
-                    <Action title="Show Transfers" icon={Icon.ArrowDownCircle} onAction={openTransfers} />
                   </ActionPanel.Section>
                   <ActionPanel.Section>
                     <Action.CopyToClipboard
@@ -322,8 +345,12 @@ function SearchResults(props: { query: string; searchId?: string; onDone: () => 
   );
 }
 
-function openTransfers() {
-  return launchCommand({ name: "show-transfers", type: LaunchType.UserInitiated, context: { kind: "downloads" } });
+async function openTransfers() {
+  try {
+    await launchCommand({ name: "show-transfers", type: LaunchType.UserInitiated, context: { kind: "downloads" } });
+  } catch (error) {
+    await showError(error, "Couldn't open transfers");
+  }
 }
 
 function extensionOf(file: SearchFile): string {
