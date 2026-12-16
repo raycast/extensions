@@ -1,5 +1,6 @@
 import { Action, ActionPanel, Color, Icon, Image, Widget } from "@raycast/api";
 import { joinCallWithFeedback, joinRoomWithFeedback } from "../lib/call-actions";
+import { andOthers } from "../lib/calls";
 import { useTupleJson } from "../lib/hooks";
 import { OngoingCall } from "../lib/types";
 import { errorCard, launch, useAvatars, useRefreshWhileVisible } from "../lib/widget";
@@ -47,11 +48,14 @@ function CallRow({
 }) {
   const people = callLabel(call);
   const roomName = call.room?.name.trim();
+  const headcount = call.participants.length + call.unknown_participants;
+  // Your own call says who else is on it; other rooms say how many are inside.
   const status = call.current
-    ? { value: "You", color: Color.Green }
+    ? { value: andOthers("You", headcount - 1), color: Color.Green }
     : call.joinable
       ? { value: "Join", color: Color.Orange }
       : { value: "Full", color: Color.SecondaryText };
+  const subtitle = roomName && !call.current ? `${headcount} ${headcount === 1 ? "person" : "people"}` : undefined;
   const firstPerson = call.participants[0];
   const everyone = [...call.participants.map((person) => person.full_name)];
   if (call.unknown_participants > 0) everyone.push(`${call.unknown_participants} more`);
@@ -61,10 +65,9 @@ function CallRow({
     <Widget.List.Item
       id={call.id}
       title={people}
+      subtitle={subtitle}
       icon={{ value: avatar(firstPerson?.email), tooltip: everyone.join(", ") }}
-      accessories={[
-        { text: status, tooltip: `${call.participants.length + call.unknown_participants} of ${call.capacity}` },
-      ]}
+      accessories={[{ text: status, tooltip: `${headcount} of ${call.capacity}` }]}
       actions={
         canJoin ? (
           <ActionPanel>
@@ -90,12 +93,12 @@ function CallRow({
   );
 }
 
-/** A room's name, which people recognize, or the first names of who's on the call. */
+/** A room's name, which people recognize, or who's on the call: "Jordan + 3 others". */
 function callLabel(call: OngoingCall): string {
   // Personal rooms have no name, so they fall through to who's in them.
   if (call.room?.name.trim()) return call.room.name.trim();
-  const names = call.participants.map((person) => person.full_name.split(" ")[0] || person.email);
-  if (call.unknown_participants > 0) names.push(`+${call.unknown_participants}`);
-  if (names.length === 0) return call.anonymous ? "Private call" : "Call";
-  return names.join(", ");
+  const [first] = call.participants;
+  if (!first) return call.anonymous ? "Private call" : "Call";
+  const others = call.participants.length - 1 + call.unknown_participants;
+  return andOthers(first.full_name.trim() || first.email, others);
 }
