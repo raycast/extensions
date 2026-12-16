@@ -4,7 +4,6 @@
 
 - Mention `@x-search` and describe the posts you want. X Search writes the search query and its search link, then opens it on x.com, opens Advanced Search filled in so you can edit it, or gives only the link. Raycast may ask before it opens x.com. It does not read posts. If the preferred browser or Advanced Search doesn't open, Raycast AI names which one failed and gives the search link and the search query. If you don't say which posts you want, Raycast AI asks instead of guessing.
 - Copy Query is now Copy Search Query, and Minimum likes matches the other minimum fields. A minimum count too large for X to read now asks for a whole number.
-- Advanced Search from the AI tool reports a date before 2006-01-01 or after today.
 
 ## [Past Dates Only] - 2026-12-09
 
