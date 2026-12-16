@@ -91,14 +91,18 @@ function describeReservedV4(ip: string): string | undefined {
 }
 
 /**
- * The leading hextets as numbers. Only the first two matter here, and `::` compression
- * always elides a run starting right after the left-hand groups — so any index past them
- * reads as 0, which is what the elided groups hold.
+ * The first three hextets as numbers. `::` compression elides a run starting right after
+ * the left-hand groups, so the first index past them reads as 0, which is what it holds.
+ * The third is only meaningful when the second is spelled out, as it is where it is used.
  */
-function leadingHextets(ip: string): [number, number] {
+function leadingHextets(ip: string): [number, number, number] {
   const left = ip.split("::")[0];
   const groups = left === "" ? [] : left.split(":");
-  return [0, 1].map((index) => (groups[index] === undefined ? 0 : parseInt(groups[index], 16))) as [number, number];
+  return [0, 1, 2].map((index) => (groups[index] === undefined ? 0 : parseInt(groups[index], 16))) as [
+    number,
+    number,
+    number,
+  ];
 }
 
 /**
@@ -109,11 +113,13 @@ function leadingHextets(ip: string): [number, number] {
  */
 function describeReservedV6(ip: string): string | undefined {
   const address = ip.toLowerCase();
-  const [h0, h1] = leadingHextets(address);
+  const [h0, h1, h2] = leadingHextets(address);
 
   if (h0 >= 0x2000 && h0 <= 0x3fff) {
     if (h0 === 0x2001 && h1 === 0x0000) return "Teredo (RFC 4380)";
     if (h0 === 0x2001 && h1 >= 0x0020 && h1 <= 0x002f) return "ORCHIDv2 (RFC 7343)";
+    // Public services inside 2001::/23: AMT (RFC 7450) and AS112 (RFC 7535).
+    if (h0 === 0x2001 && (h1 === 0x0003 || (h1 === 0x0004 && h2 === 0x0112))) return undefined;
     // The rest of 2001::/23, such as the benchmarking range some VPN interfaces use.
     if (h0 === 0x2001 && h1 <= 0x01ff) return "IETF protocol assignments (RFC 2928)";
     if (h0 === 0x2001 && h1 === 0x0db8) return "Documentation (RFC 3849)";

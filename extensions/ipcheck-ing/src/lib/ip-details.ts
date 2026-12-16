@@ -141,8 +141,9 @@ function optionalNumber(value: unknown): number | undefined {
   return typeof value === "number" && Number.isFinite(value) ? value : undefined;
 }
 
+/** `v2`: entries written before 2.0 may hold blank records, so they are never read. */
 function detailsKey(ip: string): string {
-  return `details:${ip}`;
+  return `details-v2:${ip}`;
 }
 
 /** Both services report the UTC offset in seconds; show it the way people write it. */
