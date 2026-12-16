@@ -1,5 +1,12 @@
 # Soaring Symbols Changelog
 
+## [In-Flight Entertainment] - 2026-12-11
+
+- Added the **Airline of the Day** widget: a new airline every day in Root Search, with its symbol in a ring of its brand color, its codes and its country.
+- Added the **Whose Symbol Is This?** widget: guess the airline from its symbol's silhouette, with its alliance or country as a hint, then reveal it or skip to the next one.
+- Airline Information opens on the airline you pick from a widget.
+- Airlines that fly more than one tail design show each one in the assets grid, in a section named after it, with its name on each tile and its color, monochrome and dark background files to copy or download.
+
 ## [Red-Eye] - 2026-11-20
 
 - In dark mode, logos and icons switch to their version for dark backgrounds, so navy and black lettering stays readable: the airline's own where it has one (Air Canada, Vietnam Airlines), else the mark in white.

@@ -1,13 +1,18 @@
 import type { AppGroup, RunningAppMetadata, Window } from "./windows";
 import { groupApplicationsBySpace } from "./app-space-groups";
-import { getAppBrowser, type AppWindowData } from "./app-window-evidence";
+import { getAppBrowser, type AppWindowData, type AppWindowEvidenceMap } from "./app-window-evidence";
 
 export type AppListOrder = "recent" | "name" | "type" | "space";
 
-export function arrangeApplications(apps: AppGroup[], order: AppListOrder, data: AppWindowData) {
+export function arrangeApplications(
+  apps: AppGroup[],
+  order: AppListOrder,
+  data: AppWindowData,
+  evidenceByAppId?: AppWindowEvidenceMap,
+) {
   switch (order) {
     case "space":
-      return groupApplicationsBySpace(apps, data);
+      return groupApplicationsBySpace(apps, data, evidenceByAppId);
     case "name":
       return [
         {
@@ -73,6 +78,7 @@ export function groupApplications(
       groups.set(id, group);
     }
     if (!group.pids.includes(application.pid)) group.pids.push(application.pid);
+    (group.instances ??= []).push(application);
     group.isHidden = group.isHidden === undefined ? application.isHidden : group.isHidden && application.isHidden;
   }
 

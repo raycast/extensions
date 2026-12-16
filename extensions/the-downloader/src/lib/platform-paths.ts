@@ -134,3 +134,6 @@ export const HOMEBREW_DEFAULT_PATH = "/opt/homebrew/bin/brew";
  * assuming env.LOCALAPPDATA is always set.
  */
 export const WINDOWS_ENV_VARS_MISSING_IN_RAYCAST = ["LOCALAPPDATA", "USERPROFILE"] as const;
+export function safeDeviceName(name: string): string {
+  return /^(?:con|prn|aux|nul|com[0-9¹²³]|lpt[0-9¹²³]) *(?:\.|$)/i.test(name) ? `_${name}` : name;
+}

@@ -1,5 +1,35 @@
 # QuickForce Changelog
 
+## [Widgets and Raycast AI] - 2026-12-15
+
+### Added
+
+- **Org Health widget** - Rings for failed Apex jobs (batch, queueable, future and scheduled) from the last 24 hours, daily API calls, Setup changes made today (hover for the latest three), and data and file storage. When Salesforce reports an incident or maintenance for your org's instance within the next 48 hours, an alert appears at the top. Trust status comes from Salesforce's public status API and doesn't count against your org's API limits.
+- **My Day widget** - Your overdue and due-today tasks and today's events in one card, with **Mark Complete** for tasks.
+- **Pinned Report widget** - The totals and top groups of any report you choose, such as pipeline or open cases.
+- **Pending Approvals widget** - Approval requests waiting on you or your queues, with Approve and Reject on the card.
+- **My Cases widget** - Your open cases, with breached and escalated ones first and time left on the next milestone. Close a case from the card.
+- **My Deals widget** - Your open opportunities closing this month, past-due ones first, with their amounts. Push a close date out a week from the card.
+- **Ask Raycast AI** - Type `@quickforce` in Raycast AI to ask about your orgs in plain language: run read-only SOQL, describe objects and fields, search and fetch records, look up users and login history, and check limits, failed Apex jobs, Setup changes and Salesforce Trust status. It can also create and update records, freeze or unfreeze users, reset passwords and open pages in Salesforce, with a confirmation that Raycast shows according to your AI permission settings. Changes to production orgs are off unless you turn on **Allow AI to Change Production Orgs**.
+- **Pending Approvals command** - Approve or reject with an optional comment. The widget's "with Comment" actions open it.
+- Each widget has an **Org** setting to watch a specific org instead of the sf CLI default, by alias, username or QuickForce label.
+
+### Changed
+
+- Updated to Raycast API 2.16, which adds widget support.
+
+### Fixed
+
+- **Windows:** adding an org, logging out, setting the default org and the installed packages list now work. They couldn't start the Salesforce CLI, so Add Org said the CLI wasn't installed even when it was.
+- **Reset Password** in Manage Users now works. It failed for every user because it set a field Salesforce doesn't have. It now resets the password the way Setup does, and Salesforce emails the user a link to set a new one.
+- The default org is now found when the sf CLI's `target-org` is set to an alias, so dropdowns, the menu bar and widgets pick the right org. Finding it no longer starts the CLI, so lists and widgets load faster.
+- **Set as Default Org** in Manage Orgs now uses `⌘ ⇧ D`, as documented, instead of sharing a shortcut with Logout.
+- Scratch org expiry tags now show for every scratch org created from a Dev Hub, not only those in the "Scratch Orgs" section.
+- Editing an org no longer drops saved settings that aren't on the edit form.
+- Org Details now shows Developer Edition orgs as "Developer Edition" instead of "Production".
+- Adding an org without the Salesforce CLI installed now says so, with a link to download it.
+- **Open in Salesforce** in Search Records and Create Record's recent records now signs you in, so it works without an existing browser session.
+
 ## [Store Release] - 2026-08-12
 
 ### Changed

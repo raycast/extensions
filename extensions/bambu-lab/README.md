@@ -47,7 +47,7 @@ In Raycast 2.16 or later, open **Manage Widgets** to add a printer card.
 - **Bambu Lab Printer Status** shows up to 12 printers in one card. Select a printer to open its controls.
 - **Bambu Lab Single Printer 1** through **Bambu Lab Single Printer 4** each monitor one printer. After adding a card, open its action menu and use **Choose Printer** to pick from your configured printers. Each card remembers its own selection. Raycast has four widget slots in total.
 
-Use **Configure Widget** on a card to choose whether to show print progress, time remaining, and temperatures. Each single-printer card can also show the current job, layer count, and AMS filament colors while the printer is idle. Up to four colors appear as separate dots. Larger sets use compact palettes. Hover over the colors to see their slots and materials.
+Use **Configure Widget** on a card to choose whether to show print progress, time remaining, and temperatures. Each single-printer card can also show the current job, layer count, and AMS filament colors while the printer is idle. Each 2×2 palette shows up to four slots. Hover over a palette to see the slot numbers and materials.
 
 Widgets check printer status every 30 seconds while visible and every minute in the background. Use **Refresh Printer Status** in the action menu to check immediately.
 
