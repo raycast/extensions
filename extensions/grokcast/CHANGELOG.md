@@ -1,4 +1,4 @@
-## [Use @grok/sdk] - {PR_MERGE_DATE}
+## [Use @grok/sdk] - 2026-12-16
 
 - Switch from `@xai-official/sdk` to `@grok/sdk` 0.2.15. The SDK was renamed to `@grok/sdk`, and `@xai-official/sdk` is deprecated. Nothing else changes.
 
