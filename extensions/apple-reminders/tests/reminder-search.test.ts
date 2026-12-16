@@ -11,7 +11,7 @@ import useViewReminders from "../src/hooks/useViewReminders";
 // @ts-expect-error Mock module.
 import { clearMockCache } from "./mocks/raycast-api.mjs";
 // @ts-expect-error Mock module.
-import { reminderQueries, resetMockState, setQueryHandler } from "./mocks/swift-reminders.mjs";
+import { completedReminderQueries, reminderQueries, resetMockState, setQueryHandler } from "./mocks/swift-reminders.mjs";
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -223,6 +223,83 @@ describe("Reminder search loading", () => {
     assert.deepEqual(
       viewState.sortedReminders.map((r) => r.id),
       ["today-item"],
+    );
+  });
+
+  it("searches completed reminders across all lists when searchScope is all, then restores the view when cleared", async (t) => {
+    t.mock.timers.enable({ apis: ["setTimeout"] });
+    const otherList = { id: "testlist", title: "TESTLIST", color: "green", isDefault: false };
+    const todayIso = new Date().toISOString().slice(0, 10);
+    const todayCompleted = {
+      id: "today-completed",
+      title: "Done today",
+      notes: "",
+      dueDate: todayIso,
+      isCompleted: true,
+      priority: null,
+      completionDate: "2026-01-02T10:00:00Z",
+      isRecurring: "",
+      recurrenceRule: "",
+      openUrl: "",
+      list: lists[0],
+    };
+    const otherCompleted = {
+      id: "other-completed",
+      title: "TEST completed",
+      notes: "",
+      dueDate: null,
+      isCompleted: true,
+      priority: null,
+      completionDate: "2026-01-03T10:00:00Z",
+      isRecurring: "",
+      recurrenceRule: "",
+      openUrl: "",
+      list: otherList,
+    };
+
+    setQueryHandler(async ({ listId, searchText, completed }: { listId: string; searchText: string; completed: boolean }) => {
+      if (completed) {
+        if (listId === "all" && searchText === "TEST") {
+          return [otherCompleted];
+        }
+        if (listId === "today") {
+          return [todayCompleted];
+        }
+        return [];
+      }
+      return { lists: [lists[0], otherList], reminders: [] };
+    });
+
+    await act(() => {
+      root = create(createElement(Search, { text: "", listId: "today", searchScope: "all" }));
+    });
+    await act(() => {
+      viewState.viewProps.completed.toggle();
+    });
+    assert.deepEqual(completedReminderQueries.at(-1), { listId: "today", searchText: "" });
+    assert.deepEqual(
+      viewState.sections.find((s) => s.title === "Completed")?.reminders.map((r) => r.id),
+      ["today-completed"],
+    );
+
+    await act(() => root.update(createElement(Search, { text: "TEST", listId: "today", searchScope: "all" })));
+    await act(() => {
+      t.mock.timers.tick(300);
+    });
+    assert.deepEqual(completedReminderQueries.at(-1), { listId: "all", searchText: "TEST" });
+    assert.deepEqual(
+      viewState.sections.find((s) => s.title === "Completed")?.reminders.map((r) => r.id),
+      ["other-completed"],
+    );
+
+    await act(() => root.update(createElement(Search, { text: "", listId: "today", searchScope: "all" })));
+    await act(() => {
+      t.mock.timers.tick(300);
+    });
+    assert.deepEqual(completedReminderQueries.at(-1), { listId: "today", searchText: "" });
+    assert.deepEqual(
+      viewState.sections.find((s) => s.title === "Completed")?.reminders.map((r) => r.id),
+      ["today-completed"],
     );
   });
 });
