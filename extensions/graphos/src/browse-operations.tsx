@@ -1,5 +1,6 @@
-import { Action, ActionPanel, Icon, List } from "@raycast/api";
+import { Action, ActionPanel, Icon, Keyboard, List } from "@raycast/api";
 import { queryPlatformApi } from "./platform-api";
+import { RunOperationForm, SavedOperationForm, type RunTarget } from "./run-operation";
 import { usePlatformList } from "./use-platform-list";
 
 const OPERATION_COLLECTIONS = /* GraphQL */ `
@@ -13,6 +14,7 @@ const OPERATION_COLLECTIONS = /* GraphQL */ `
         message
       }
       ... on GraphVariant {
+        url
         operationCollections {
           id
           name
@@ -59,7 +61,7 @@ type OperationCollection = {
 type SavedOperation = { id: string; name: string };
 
 type VariantResult =
-  | { __typename: "GraphVariant"; operationCollections: OperationCollection[] }
+  | { __typename: "GraphVariant"; url: string | null; operationCollections: OperationCollection[] }
   | { __typename: "InvalidRefFormat"; message: string }
   | null;
 
@@ -68,7 +70,7 @@ type OperationCollectionResult =
   | { __typename: "PermissionError" }
   | { __typename: "NotFoundError" | "ValidationError"; message: string };
 
-async function fetchOperationCollections(graphRef: string): Promise<OperationCollection[]> {
+async function fetchOperationCollections(graphRef: string) {
   const { variant } = await queryPlatformApi<{ variant: VariantResult }>(OPERATION_COLLECTIONS, { graphRef });
   if (!variant) {
     throw new Error(`Can't find or access ${graphRef}.`);
@@ -76,7 +78,7 @@ async function fetchOperationCollections(graphRef: string): Promise<OperationCol
   if (variant.__typename === "InvalidRefFormat") {
     throw new Error(variant.message);
   }
-  return variant.operationCollections;
+  return variant;
 }
 
 async function fetchSavedOperations(collection: OperationCollection): Promise<SavedOperation[] | null> {
@@ -98,7 +100,18 @@ async function fetchSavedOperations(collection: OperationCollection): Promise<Sa
   }
 }
 
-export function BrowseOperations({ graphRef }: { graphRef: string }) {
+function NewOperationAction({ target }: { target: RunTarget }) {
+  return (
+    <Action.Push
+      title="New Operation"
+      icon={Icon.Plus}
+      shortcut={Keyboard.Shortcut.Common.New}
+      target={<RunOperationForm target={target} />}
+    />
+  );
+}
+
+export function BrowseOperations({ graphRef, explorerUrl }: { graphRef: string; explorerUrl: string }) {
   const { data, isLoading, errorView } = usePlatformList(
     fetchOperationCollections,
     [graphRef],
@@ -108,20 +121,31 @@ export function BrowseOperations({ graphRef }: { graphRef: string }) {
     return errorView;
   }
 
+  if (isLoading || !data) {
+    return <List navigationTitle={graphRef} isLoading />;
+  }
+
+  const target = { endpoint: data.url ?? "", explorerUrl };
+  const collections = data.operationCollections;
   return (
-    <List navigationTitle={graphRef} isLoading={isLoading} searchBarPlaceholder="Search operation collections">
+    <List navigationTitle={graphRef} searchBarPlaceholder="Search operation collections">
       <List.EmptyView
         icon={Icon.Folder}
-        title={data?.length ? "No matching operation collections" : "No operation collections"}
+        title={collections.length ? "No matching operation collections" : "No operation collections"}
+        actions={
+          <ActionPanel>
+            <NewOperationAction target={target} />
+          </ActionPanel>
+        }
       />
       {[false, true].map((isShared) => {
         const title = isShared ? "Shared" : "Personal";
         return (
           <List.Section key={title} title={title}>
-            {data
-              ?.filter((collection) => collection.isShared === isShared)
+            {collections
+              .filter((collection) => collection.isShared === isShared)
               .map((collection) => (
-                <OperationCollectionItem key={collection.id} collection={collection} />
+                <OperationCollectionItem key={collection.id} collection={collection} target={target} />
               ))}
           </List.Section>
         );
@@ -130,7 +154,9 @@ export function BrowseOperations({ graphRef }: { graphRef: string }) {
   );
 }
 
-function OperationCollectionItem({ collection }: { collection: OperationCollection }) {
+type CollectionProps = { collection: OperationCollection; target: RunTarget };
+
+function OperationCollectionItem({ collection, target }: CollectionProps) {
   return (
     <List.Item
       title={collection.name}
@@ -140,15 +166,16 @@ function OperationCollectionItem({ collection }: { collection: OperationCollecti
           <Action.Push
             title="View Saved Operations"
             icon={Icon.List}
-            target={<SavedOperations collection={collection} />}
+            target={<SavedOperations collection={collection} target={target} />}
           />
+          <NewOperationAction target={target} />
         </ActionPanel>
       }
     />
   );
 }
 
-function SavedOperations({ collection }: { collection: OperationCollection }) {
+function SavedOperations({ collection, target }: CollectionProps) {
   const { data, isLoading, errorView } = usePlatformList(
     fetchSavedOperations,
     [collection],
@@ -170,10 +197,29 @@ function SavedOperations({ collection }: { collection: OperationCollection }) {
         <List.EmptyView
           icon={Icon.Code}
           title={data?.length ? "No matching saved operations" : "No saved operations"}
+          actions={
+            <ActionPanel>
+              <NewOperationAction target={target} />
+            </ActionPanel>
+          }
         />
       )}
       {data?.map((operation) => (
-        <List.Item key={operation.id} title={operation.name} icon={Icon.Code} />
+        <List.Item
+          key={operation.id}
+          title={operation.name}
+          icon={Icon.Code}
+          actions={
+            <ActionPanel>
+              <Action.Push
+                title="Open Saved Operation"
+                icon={Icon.Code}
+                target={<SavedOperationForm target={target} collectionId={collection.id} operationId={operation.id} />}
+              />
+              <NewOperationAction target={target} />
+            </ActionPanel>
+          }
+        />
       ))}
     </List>
   );

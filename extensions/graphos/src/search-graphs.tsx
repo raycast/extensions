@@ -62,6 +62,7 @@ export default function SearchGraphs() {
           {organization.graphs.flatMap((graph) =>
             graph.variants.map((variant) => {
               const graphRef = `${graph.id}@${variant.name}`;
+              const explorerUrl = studioUrl(graph.id, variant.name, "explorer");
               return (
                 <List.Item
                   key={graphRef}
@@ -73,11 +74,7 @@ export default function SearchGraphs() {
                   actions={
                     <ActionPanel>
                       <Action.OpenInBrowser title="Open in Studio" url={studioUrl(graph.id, variant.name, "home")} />
-                      <Action.OpenInBrowser
-                        title="Open in Explorer"
-                        icon={Icon.Terminal}
-                        url={studioUrl(graph.id, variant.name, "explorer")}
-                      />
+                      <Action.OpenInBrowser title="Open in Explorer" icon={Icon.Terminal} url={explorerUrl} />
                       <Action.CopyToClipboard
                         title="Copy Graph Ref"
                         content={graphRef}
@@ -86,7 +83,7 @@ export default function SearchGraphs() {
                       <Action.Push
                         title="Browse Operations"
                         icon={Icon.Folder}
-                        target={<BrowseOperations graphRef={graphRef} />}
+                        target={<BrowseOperations graphRef={graphRef} explorerUrl={explorerUrl} />}
                       />
                     </ActionPanel>
                   }
