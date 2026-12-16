@@ -114,6 +114,8 @@ function describeReservedV6(ip: string): string | undefined {
   if (h0 >= 0x2000 && h0 <= 0x3fff) {
     if (h0 === 0x2001 && h1 === 0x0000) return "Teredo (RFC 4380)";
     if (h0 === 0x2001 && h1 >= 0x0020 && h1 <= 0x002f) return "ORCHIDv2 (RFC 7343)";
+    // The rest of 2001::/23, such as the benchmarking range some VPN interfaces use.
+    if (h0 === 0x2001 && h1 <= 0x01ff) return "IETF protocol assignments (RFC 2928)";
     if (h0 === 0x2001 && h1 === 0x0db8) return "Documentation (RFC 3849)";
     if (h0 === 0x2002) return "6to4 (RFC 3056)";
     if (h0 === 0x3fff && h1 <= 0x0fff) return "Documentation (RFC 9637)";
