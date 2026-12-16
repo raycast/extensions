@@ -1,6 +1,6 @@
 # Cloudflare Changelog
 
-## [Widgets] - {PR_MERGE_DATE}
+## [Widgets] - 2026-12-16
 
 - Added a Zone Traffic widget charting requests, visitors, bandwidth, and threats for one zone or all zones combined over the last 24 hours, 7 days, or 30 days.
 - Added a Recent Deployments widget with the latest deployment of each Pages project and Worker and its status, optionally limited to Pages or Workers.
