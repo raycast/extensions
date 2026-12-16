@@ -82,10 +82,12 @@ function Command(props: LaunchProps<{ launchContext: Context }>) {
         const sender = match.email.from[0];
         return (
           <List.Item
-            key={match.email.id}
+            key={`${match.email.id}-${match.code}`}
             icon={Icon.Key}
             title={match.code}
-            subtitle={match.email.subject}
+            // A code from the body shows the text around it, to tell it from
+            // a ZIP code or an order number; the subject is then the tooltip.
+            subtitle={match.context ? { value: match.context, tooltip: match.email.subject } : match.email.subject}
             keywords={[match.email.subject ?? "", ...match.email.from.map((a) => a.email)]}
             accessories={[
               { text: sender ? displayName(sender) : undefined, tooltip: sender && formatAddress(sender) },

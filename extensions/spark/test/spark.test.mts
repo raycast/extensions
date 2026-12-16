@@ -666,8 +666,8 @@ test("windows cli: the user PATH from the registry, then the process PATH", asyn
   assert.deepEqual(windowsSearchDirs(undefined, undefined), []);
 });
 
-test("codes: verification subjects, code from the subject or else the body, newest first", async () => {
-  const { codeInBody, codeInSubject, isCodeSubject, recentCodes } = await import("../src/lib/codes.ts");
+test("codes: verification subjects, code from the subject or else every number in the body, newest first", async () => {
+  const { codesInBody, codeInSubject, isCodeSubject, recentCodes } = await import("../src/lib/codes.ts");
   assert.equal(codeInSubject("Your code is 482913"), "482913");
   assert.equal(codeInSubject("G-123456 is your verification code"), "123456");
   assert.equal(codeInSubject("Your code is 1234"), undefined);
@@ -686,14 +686,32 @@ test("codes: verification subjects, code from the subject or else the body, newe
   assert.ok(!isCodeSubject("Shopping list"));
   assert.ok(!isCodeSubject(undefined));
 
-  // After the keyword wins over earlier numbers; links and addresses are skipped.
-  assert.equal(codeInBody("Hi,\n\nYour verification code is 774411.\n\n© 2026 Example"), "774411");
-  assert.equal(codeInBody("Ticket 2026 — enter this code: 51500 to continue"), "51500");
-  assert.equal(codeInBody("Open https://example.com/v?id=12345678 or use 90900"), "90900");
-  assert.equal(codeInBody("Write to user1234@example.com, then type 43210"), "43210");
-  assert.equal(codeInBody("No digits here"), undefined);
-  assert.equal(codeInBody("Your code was requested on Dec 16, 2026 at 1430"), undefined);
-  assert.equal(codeInBody(undefined), undefined);
+  const codesOf = (body: string | undefined) => codesInBody(body).map(({ code }) => code);
+  // Every number is offered, closest to a keyword first; links and addresses are skipped.
+  assert.deepEqual(codesOf("Hi,\n\nYour verification code is 774411.\n\n© 2026 Example"), ["774411"]);
+  assert.deepEqual(codesOf("Ticket 20261 — enter this code: 51500 to continue"), ["51500", "20261"]);
+  assert.deepEqual(codesOf("Open https://example.com/v?id=12345678 or use 90900"), ["90900"]);
+  assert.deepEqual(codesOf("Write to user12345@example.com, then type 43210"), ["43210"]);
+  // A code above the keyword comes before a ZIP code below it.
+  assert.deepEqual(codesOf("774411\nUse this code to sign in.\nExample Inc., San Francisco, CA 94107"), [
+    "774411",
+    "94107",
+  ]);
+  // Equally close on both sides: the number after the keyword comes first.
+  assert.deepEqual(codesOf("11111 code 22222"), ["22222", "11111"]);
+  // No keyword: in order of appearance. A repeated code is listed once.
+  assert.deepEqual(codesOf("Use 12345 or 67890"), ["12345", "67890"]);
+  assert.deepEqual(codesOf("Your code is 12345. Again: 12345"), ["12345"]);
+  assert.deepEqual(codesOf("No digits here"), []);
+  assert.deepEqual(codesOf("Your code was requested on Dec 16, 2026 at 1430"), []);
+  assert.deepEqual(codesOf(undefined), []);
+
+  // Each code carries the text around it on one line, cut with an ellipsis.
+  const footer = "Example Inc., 1 Market Street, Suite 400, San Francisco, CA 94107";
+  assert.deepEqual(codesInBody(`774411\n\nUse this code to sign in.\n\n${footer}`), [
+    { code: "774411", context: "774411 Use this code to sign in. Example Inc.,…" },
+    { code: "94107", context: "…Street, Suite 400, San Francisco, CA 94107" },
+  ]);
 
   const now = new Date("2026-12-08T12:00:00Z");
   const email = (id: number, minutesAgo: number, subject: string, isComment = false) => ({
@@ -705,7 +723,7 @@ test("codes: verification subjects, code from the subject or else the body, newe
     flags: [] as never[],
   });
   const bodies: Record<number, string> = {
-    6: "Use 606060 to sign in.",
+    6: "Use 606060 to sign in.\nExample Inc., CA 94107",
     7: "Thanks for signing up!",
   };
   const asked: number[] = [];
@@ -732,6 +750,7 @@ test("codes: verification subjects, code from the subject or else the body, newe
     [
       [3, "333333"],
       [6, "606060"],
+      [6, "94107"],
       [1, "11111"],
     ],
   );

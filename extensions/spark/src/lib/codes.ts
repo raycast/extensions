@@ -23,9 +23,20 @@ const KEYWORD_PATTERN = /code|verif|one[- ]time|\b(?:otp|pin|2fa|mfa|totp)\b|aut
 /// Links and addresses carry long numbers that are never the code.
 const NOISE_PATTERN = /\bhttps?:\/\/\S+|\bwww\.\S+|\S+@\S+\.\S+/gi;
 
+/// How much of the body either side of a code is kept to show where it was.
+const CONTEXT_CHARS = 40;
+
 export interface CodeMatch {
   code: string;
   email: EmailSummary;
+  /// For a code from the body, the text around it on one line, so that a
+  /// code can be told from a ZIP code or an order number.
+  context?: string;
+}
+
+export interface BodyCode {
+  code: string;
+  context: string;
 }
 
 /// Whether the subject reads like a verification email.
@@ -38,21 +49,57 @@ export function codeInSubject(subject: string | undefined): string | undefined {
   return subject?.match(CODE_PATTERN)?.[0];
 }
 
-/// The code in a message body: the first 5 to 8 digit number after the first
-/// keyword, or failing that the first one anywhere. Links and addresses are
-/// skipped.
-export function codeInBody(body: string | undefined): string | undefined {
-  if (!body) return undefined;
-  const text = body.replace(NOISE_PATTERN, " ");
-  const keyword = text.search(KEYWORD_PATTERN);
-  const afterKeyword = keyword >= 0 ? text.slice(keyword).match(CODE_PATTERN)?.[0] : undefined;
-  return afterKeyword ?? text.match(CODE_PATTERN)?.[0];
+/// Every 5 to 8 digit number in a message body, the likeliest code first: the
+/// closest to a keyword, before or after it, comes first, and on a tie the one
+/// after the keyword. With no keyword in the body they keep their order.
+/// Links and addresses are skipped, and a number seen twice is listed once,
+/// with the context of its likeliest place. Several are all offered, so that
+/// a footer number never stands in for the code unseen; each carries the text
+/// around it to tell them apart.
+export function codesInBody(body: string | undefined): BodyCode[] {
+  if (!body) return [];
+  // Collapsed first, so that the context reads as one line.
+  const text = body.replace(NOISE_PATTERN, " ").replace(/\s+/g, " ").trim();
+  const keywords = [...text.matchAll(new RegExp(KEYWORD_PATTERN, "gi"))];
+  const ranked = [...text.matchAll(new RegExp(CODE_PATTERN, "g"))].map((number, order) => {
+    const start = number.index;
+    const end = start + number[0].length;
+    // Before the keyword counts one more, so that after wins a tie.
+    const distances = keywords.map((keyword) => {
+      const keywordEnd = keyword.index + keyword[0].length;
+      return start >= keywordEnd ? start - keywordEnd : keyword.index - end + 1;
+    });
+    return {
+      code: number[0],
+      context: contextAround(text, start, end),
+      distance: Math.min(Infinity, ...distances),
+      order,
+    };
+  });
+  ranked.sort((a, b) => a.distance - b.distance || a.order - b.order);
+  const seen = new Set<string>();
+  return ranked.flatMap(({ code, context }) => (seen.has(code) ? [] : (seen.add(code), [{ code, context }])));
+}
+
+/// Up to `CONTEXT_CHARS` either side of `text[start..<end]` in whole words,
+/// with an ellipsis where the text goes on.
+function contextAround(text: string, start: number, end: number): string {
+  let before = text.slice(Math.max(0, start - CONTEXT_CHARS), start);
+  let after = text.slice(end, end + CONTEXT_CHARS);
+  const cutBefore = start - before.length > 0;
+  const cutAfter = end + after.length < text.length;
+  // A word cut in half at the edge is dropped.
+  if (cutBefore && !/\s/.test(text[start - before.length - 1])) before = before.replace(/^\S*/, "");
+  if (cutAfter && !/\s/.test(text[end + after.length])) after = after.replace(/\S*$/, "");
+  return `${cutBefore ? "…" : ""}${before.trimStart()}${text.slice(start, end)}${after.trimEnd()}${cutAfter ? "…" : ""}`;
 }
 
 /// Emails received within the window whose subject reads like a verification
-/// email and that carry a code, newest first. `bodyOf` is asked only for
-/// emails whose subject has no code; a body it can't give is skipped. Team
-/// comments are left out: their "subject" is the comment text.
+/// email, one match per code they carry, newest email first. A code in the
+/// subject is the only one taken from that email; otherwise every number in
+/// the body is, likeliest first. `bodyOf` is asked only for emails whose
+/// subject has no code; a body it can't give is skipped. Team comments are
+/// left out: their "subject" is the comment text.
 export async function recentCodes(
   emails: EmailSummary[],
   bodyOf: (email: EmailSummary) => Promise<string | undefined>,
@@ -67,12 +114,17 @@ export async function recentCodes(
   });
   const found = await Promise.all(
     candidates.map(async ({ email, time }) => {
-      const code = codeInSubject(email.subject) ?? codeInBody(await bodyOf(email).catch(() => undefined));
-      return code ? [{ code, email, time }] : [];
+      const inSubject = codeInSubject(email.subject);
+      const codes: { code: string; context?: string }[] = inSubject
+        ? [{ code: inSubject }]
+        : codesInBody(await bodyOf(email).catch(() => undefined));
+      return { email, time, codes };
     }),
   );
+  // A stable sort keeps each email's codes in their ranked order.
   return found
-    .flat()
     .sort((a, b) => b.time - a.time)
-    .map(({ code, email }) => ({ code, email }));
+    .flatMap(({ email, codes }) =>
+      codes.map(({ code, context }) => (context ? { code, email, context } : { code, email })),
+    );
 }

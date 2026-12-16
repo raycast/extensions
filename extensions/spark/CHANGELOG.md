@@ -2,7 +2,8 @@
 
 ## [1.4.6] - {PR_MERGE_DATE}
 
-- Find Verification Code finds codes in the email body when the subject has none
+- Find Verification Code finds codes in the email body when the subject has none, and lets you pick when the body holds more than one number
+- Pick Verification Code shows the text around a code found in the body, so you can tell it from a ZIP code or an order number
 - Only emails whose subject mentions a code, verification, a one-time password, 2FA, or authentication count, so order numbers and sign-in alerts are no longer taken for codes
 - Codes are 5 to 8 digits long
 
