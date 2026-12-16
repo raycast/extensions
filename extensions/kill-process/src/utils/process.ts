@@ -4,8 +4,10 @@ import { access } from "fs/promises";
 import { win32 } from "path";
 import { Process } from "../types";
 import { killElevatedOnWindows, killOnWindows, KillResult, KillTarget } from "./kill";
+import type { MacProcessMetric } from "./mac-metrics";
 import type { CommandSpec } from "./platform";
 import {
+  isMac,
   isWindows,
   getKillAllCommand,
   getKillCommand,
@@ -142,6 +144,35 @@ export function toProcesses(
   });
 }
 
+export function applyMacMetrics(processes: Process[], metricsByPid: Map<number, MacProcessMetric>): Process[] {
+  if (metricsByPid.size === 0) {
+    return processes;
+  }
+
+  return processes.map((process) => {
+    const metric = metricsByPid.get(process.id);
+    if (!metric) {
+      return process;
+    }
+
+    const updated: Process = {
+      ...process,
+      mem:
+        typeof metric.memKiB === "number" && Number.isFinite(metric.memKiB) && metric.memKiB > 0
+          ? metric.memKiB
+          : process.mem,
+    };
+    if (
+      typeof metric.responsiblePid === "number" &&
+      Number.isInteger(metric.responsiblePid) &&
+      metric.responsiblePid > 1
+    ) {
+      updated.responsiblePid = metric.responsiblePid;
+    }
+    return updated;
+  });
+}
+
 /**
  * Fetch all running processes.
  */
@@ -163,7 +194,7 @@ export async function fetchRunningProcesses(): Promise<Process[]> {
   const stdout = await executeCommandWithOutput(getProcessListCommandSpec());
   const parsed = stdout.split("\n").map(parseProcessLine).filter(Boolean) as Partial<Process>[];
 
-  return parsed
+  const processes = parsed
     .filter((p) => p?.processName)
     .map((p) => {
       const path = p.path || "";
@@ -182,6 +213,14 @@ export async function fetchRunningProcesses(): Promise<Process[]> {
       } as Process;
     })
     .filter((p) => p.processName !== "");
+
+  if (isMac && processes.length > 0) {
+    const { fetchMacProcessMetrics } = await import("./mac-metrics");
+    const metricsByPid = await fetchMacProcessMetrics(processes.map((item) => item.id));
+    return applyMacMetrics(processes, metricsByPid);
+  }
+
+  return processes;
 }
 
 export async function terminateProcess(processId: number, force = false): Promise<void> {

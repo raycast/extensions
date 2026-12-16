@@ -130,7 +130,11 @@ export function getRestartCommand(process: Process): string | null {
   }
 
   if (isMac) {
-    if (process.type === "app" || process.type === "aggregatedApp" || process.type === "prefPane") {
+    if (
+      process.type === "app" ||
+      process.type === "prefPane" ||
+      (process.type === "aggregatedApp" && (launchPath.endsWith(".app") || launchPath.endsWith(".prefPane")))
+    ) {
       return `open ${quotePosixShellArgument(launchPath)}`;
     }
 
@@ -229,7 +233,7 @@ export function getFileIcon(process: Process): Image.ImageLike {
     if (process.type === "prefPane") {
       return { fileIcon: process.path?.replace(/(.+\.prefPane)(.+)/, "$1") ?? "" };
     }
-    if (process.type === "app" || process.type === "aggregatedApp") {
+    if (process.type === "app" || (process.type === "aggregatedApp" && process.path.includes(".app"))) {
       return { fileIcon: process.path?.replace(/(.+\.app)(.+)/, "$1") ?? "" };
     }
     return "/System/Library/CoreServices/CoreTypes.bundle/Contents/Resources/ExecutableBinaryIcon.icns";

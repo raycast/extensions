@@ -1,6 +1,6 @@
 import * as assert from "node:assert/strict";
 import { test } from "node:test";
-import { getKillTargets, toProcesses } from "../src/utils/process";
+import { applyMacMetrics, getKillTargets, toProcesses } from "../src/utils/process";
 import { Process } from "../src/types";
 import { WindowsSnapshot } from "../src/utils/windows-snapshot";
 
@@ -80,4 +80,24 @@ test("targets every process of a grouped app, each with its own creation time", 
       { id: 13, startedAt: "" },
     ],
   );
+});
+
+test("applies macOS physical footprint and responsiblePid, falling back to ps rss when footprint is unavailable", () => {
+  const input: Process[] = [
+    row({ id: 10, mem: 1000, processName: "QEMU" }),
+    row({ id: 11, mem: 2500, processName: "WindowServer" }),
+  ];
+
+  const enriched = applyMacMetrics(
+    input,
+    new Map([
+      [10, { pid: 10, memKiB: 7_769_948, responsiblePid: 10 }],
+      [11, { pid: 11 }],
+    ]),
+  );
+
+  assert.equal(enriched[0].mem, 7_769_948);
+  assert.equal(enriched[0].responsiblePid, 10);
+  assert.equal(enriched[1].mem, 2500);
+  assert.equal("responsiblePid" in enriched[1], false);
 });

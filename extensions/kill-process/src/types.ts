@@ -18,4 +18,6 @@ export type Process = {
   isNotResponding?: boolean;
   /** Windows only: GPU usage in percent. Unset when the system has no GPU counters. */
   gpu?: number;
+  /** macOS only: responsible owner process ID from responsibility_get_pid_responsible_for_pid. */
+  responsiblePid?: number;
 };
