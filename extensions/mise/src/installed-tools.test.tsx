@@ -217,6 +217,53 @@ describe("Installed Tools", () => {
     expect(useCachedPromiseFixtures.revalidateOf(listRemote)).toHaveBeenCalledTimes(1);
   });
 
+  it.each([true, false])(
+    "offers to remove only the obsolete request when github already exists (accepted %s)",
+    async (accepted) => {
+      setup();
+      vi.spyOn(version, "readVersion").mockResolvedValue({ version: "2026.12.5" });
+      const path = "/Users/me/.config/mise/config.toml";
+      useCachedPromiseFixtures.set(listConfigFiles, [{ path, tools: ["ubi:owner/tool", "github:owner/tool"] }]);
+      mocks.confirmAlert.mockResolvedValue(accepted);
+      const run = vi.spyOn(exec, "runMise").mockResolvedValue({
+        code: 0,
+        stdout: '"ubi:owner/tool" = "14"\n"github:owner/tool" = {version="15",exe="app"}',
+        stderr: "",
+      });
+      const { root } = await render(<Command {...launch} />);
+      const row = root.findAllByType(List.Item).find((n) => n.props.title === "ubi:owner/tool");
+      const panel = await render(row?.props.actions);
+      await flush(() => panel.root.findAllByType(Action)[0].props.onAction());
+      expect(mocks.confirmAlert).toHaveBeenCalledWith(
+        expect.objectContaining({
+          message: expect.stringContaining("github:owner/tool"),
+          primaryAction: expect.objectContaining({ title: "Remove Old Request" }),
+        }),
+      );
+      expect(run.mock.calls.map((call) => call[1]).filter((args) => args[0] !== "config")).toEqual(
+        accepted ? [["unuse", "--no-prune", "--path", path, "ubi:owner/tool"]] : [],
+      );
+    },
+  );
+
+  it("stops if the github request appeared during confirmation", async () => {
+    setup();
+    vi.spyOn(version, "readVersion").mockResolvedValue({ version: "2026.12.5" });
+    useCachedPromiseFixtures.set(listConfigFiles, [
+      { path: "/Users/me/.config/mise/config.toml", tools: ["ubi:owner/tool"] },
+    ]);
+    mocks.confirmAlert.mockResolvedValue(true);
+    const run = vi
+      .spyOn(exec, "runMise")
+      .mockResolvedValueOnce({ code: 0, stdout: '"ubi:owner/tool" = "14"', stderr: "" })
+      .mockResolvedValueOnce({ code: 0, stdout: '"ubi:owner/tool" = "14"\n"github:owner/tool" = "15"', stderr: "" });
+    const { root } = await render(<Command {...launch} />);
+    const row = root.findAllByType(List.Item).find((n) => n.props.title === "ubi:owner/tool");
+    const panel = await render(row?.props.actions);
+    await flush(() => panel.root.findAllByType(Action)[0].props.onAction());
+    expect(run.mock.calls.map((call) => call[1][0])).toEqual(["config", "config"]);
+  });
+
   it("lists ubi: tools under Needs Attention on mise 2026.11.15+ and switches one to github: at the same version", async () => {
     setup();
     vi.spyOn(version, "readVersion").mockResolvedValue({ version: "2026.12.5" });
@@ -224,7 +271,9 @@ describe("Installed Tools", () => {
       { path: "/Users/me/.config/mise/config.toml", tools: ["jq", "ubi:BurntSushi/ripgrep"] },
     ]);
     mocks.confirmAlert.mockResolvedValue(true);
-    const runMise = vi.spyOn(exec, "runMise").mockResolvedValue({ code: 0, stdout: "14\n", stderr: "" });
+    const runMise = vi
+      .spyOn(exec, "runMise")
+      .mockResolvedValue({ code: 0, stdout: '"ubi:BurntSushi/ripgrep" = "14"', stderr: "" });
     const { root } = await render(<Command {...launch} />);
     const [attention] = root.findAllByType(List.Section);
     expect(attention.props).toMatchObject({ title: "Needs Attention", subtitle: "1" });
@@ -243,7 +292,8 @@ describe("Installed Tools", () => {
       }),
     );
     expect(runMise.mock.calls.map((call) => call[1])).toEqual([
-      ["config", "get", "--file", "/Users/me/.config/mise/config.toml", 'tools."ubi:BurntSushi/ripgrep"'],
+      ["config", "get", "--file", "/Users/me/.config/mise/config.toml", "tools"],
+      ["config", "get", "--file", "/Users/me/.config/mise/config.toml", "tools"],
       ["use", "--path", "/Users/me/.config/mise/config.toml", "github:BurntSushi/ripgrep@14"],
       ["unuse", "--path", "/Users/me/.config/mise/config.toml", "ubi:BurntSushi/ripgrep"],
     ]);
@@ -257,7 +307,7 @@ describe("Installed Tools", () => {
     ]);
     const runMise = vi
       .spyOn(exec, "runMise")
-      .mockResolvedValue({ code: 0, stdout: 'version = "14"\nexe = "rg"\n', stderr: "" });
+      .mockResolvedValue({ code: 0, stdout: '"ubi:BurntSushi/ripgrep" = { version = "14", exe = "rg" }', stderr: "" });
     const { root } = await render(<Command {...launch} />);
     const item = root.findAllByType(List.Item).find((n) => n.props.title === "ubi:BurntSushi/ripgrep");
     const panel = await render(item?.props.actions);

@@ -216,9 +216,8 @@ describe("Show Outdated Tools scope", () => {
       ["upgrade", "--inactive", "--", "jq"],
     ]);
     await flush(() => action("Upgrade All in Terminal")?.props.onAction());
-    expect(runAppleScript.mock.lastCall?.[0]).toContain(
-      "/bin/sh upgrade --global --bump && /bin/sh upgrade --inactive -- jq ||",
-    );
+    expect(runAppleScript.mock.lastCall?.[0]).toContain("/bin/sh upgrade --global --bump");
+    expect(runAppleScript.mock.lastCall?.[0]).toContain("/bin/sh upgrade --inactive -- jq");
     await flush(() => action("Upgrade")?.props.onAction());
     expect(run).toHaveBeenLastCalledWith(expect.anything(), ["upgrade", "--inactive", "jq"], expect.anything());
   });

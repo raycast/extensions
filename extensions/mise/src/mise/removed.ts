@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
+import { parse } from "smol-toml";
 import type { ConfigFile } from "./config";
 import { runMise } from "./exec";
 import type { MiseLocation } from "./locate";
@@ -26,25 +27,33 @@ export function removedBackendTools(files: ConfigFile[]): RemovedBackendTool[] {
   );
 }
 
-// The entry as the config file writes it. `mise config get` prints a plain version bare (14, latest)
-// and a table with options as TOML lines (version = "14" / exe = "rg"). ubi's options don't map
-// one to one onto github's, so only a bare version is switched for the user.
-export type ToolRequest = { version: string } | { options: string };
+// Read both keys from one fresh snapshot, including requests with backend-specific options.
+export type ToolRequest = { version: string } | { existing: true } | { options: true };
 
 export async function readToolRequest(location: MiseLocation, tool: RemovedBackendTool): Promise<ToolRequest> {
-  const key = `tools.${JSON.stringify(tool.name)}`;
-  const result = await runMise(location, ["config", "get", "--file", tool.configFile, key]);
+  const result = await runMise(location, ["config", "get", "--file", tool.configFile, "tools"]);
   if (result.code !== 0) throw new Error(result.stderr.trim() || `mise config get exited with ${result.code}`);
-  return parseToolRequest(result.stdout);
+  const tools = parse(result.stdout);
+  if (!Object.hasOwn(tools, tool.name)) throw new Error(`${tool.name} is no longer configured. Refresh the list.`);
+  if (Object.hasOwn(tools, tool.replacement)) return { existing: true };
+  const version = tools[tool.name];
+  return typeof version === "string" && /^[^\s="'[{]+$/.test(version) ? { version } : { options: true };
 }
 
-export function parseToolRequest(stdout: string): ToolRequest {
-  const value = stdout.trim();
-  return /^[^\s="'[{]+$/.test(value) ? { version: value } : { options: value };
-}
-
-// `use` comes first so a failed install leaves the ubi: entry where it was.
-export function switchToGithub(tool: RemovedBackendTool, version: string): MiseOperation {
+// A partial migration must never overwrite the replacement or prune installed versions.
+export function switchToGithub(
+  tool: RemovedBackendTool,
+  request: Exclude<ToolRequest, { options: true }>,
+): MiseOperation {
+  if ("existing" in request)
+    return {
+      args: ["unuse", "--no-prune", "--path", tool.configFile, tool.name],
+      title: `Removing ${tool.name}…`,
+      successTitle: `${tool.name} removed from config`,
+      failureTitle: `Removing ${tool.name} failed`,
+    };
+  // Install first so a failed install leaves the ubi: entry where it was.
+  const { version } = request;
   return {
     args: ["use", "--path", tool.configFile, `${tool.replacement}@${version}`],
     andThen: [["unuse", "--path", tool.configFile, tool.name]],

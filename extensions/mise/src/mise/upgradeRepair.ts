@@ -5,7 +5,7 @@ import { basename, dirname, join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import { parse, stringify } from "smol-toml";
 import { miseCommandLine } from "../terminal/script";
-import { isRecord, isStringArray, miseJson, runMise } from "./exec";
+import { isRecord, isStringArray, miseJson, MiseOutputError, runMise } from "./exec";
 import type { MiseLocation } from "./locate";
 import { failureMessage, type MiseOperation } from "./operations";
 
@@ -19,16 +19,23 @@ export type Repair = {
 
 export async function missingInstalls(location: MiseLocation, global = true) {
   return miseJson(location, ["ls", ...(global ? ["--global"] : []), "--offline", "--missing"], (raw) => {
-    if (!isRecord(raw)) return [];
-    return Object.entries(raw).flatMap(([name, entries]) =>
-      Array.isArray(entries)
-        ? entries.flatMap((entry) =>
-            isRecord(entry) && entry.installed === false && typeof entry.version === "string"
-              ? [{ name, version: entry.version, source: isRecord(entry.source) ? entry.source.path : undefined }]
-              : [],
-          )
-        : [],
-    );
+    if (!isRecord(raw))
+      throw new MiseOutputError("mise ls --missing: expected an object keyed by tool", JSON.stringify(raw));
+    return Object.entries(raw).flatMap(([name, entries]) => {
+      if (!name.trim() || !Array.isArray(entries) || !entries.length)
+        throw new MiseOutputError(`mise ls --missing: expected versions for ${name}`, JSON.stringify(entries));
+      return entries.map((entry) => {
+        if (!isRecord(entry) || entry.installed !== false || typeof entry.version !== "string" || !entry.version.trim())
+          throw new MiseOutputError(`mise ls --missing: malformed version for ${name}`, JSON.stringify(entry));
+        const source = entry.source;
+        if (
+          source !== undefined &&
+          (!isRecord(source) || (source.path !== undefined && (typeof source.path !== "string" || !source.path.trim())))
+        )
+          throw new MiseOutputError(`mise ls --missing: malformed source for ${name}`, JSON.stringify(source));
+        return { name, version: entry.version, source: source?.path };
+      });
+    });
   });
 }
 

@@ -1,6 +1,6 @@
 import type { OutdatedResult } from "./outdated";
 
-// `andThen` holds further mise command lines run in order after `args`; the first non-zero exit stops the run.
+// `andThen` holds further mise command lines run in order after `args`; only a recognized partial failure of the first step can continue.
 export type MiseOperation = {
   args: string[];
   andThen?: string[][];
@@ -95,7 +95,15 @@ function upgradeFlags(options: UpgradeOptions): string[] {
 // It upgrades every tool first and only then fails on a skill, exiting 1 with:
 //   mise ERROR could not upgrade skills: review, deploy
 // Naming a tool leaves skills alone.
-const SKILLS_FAILED = /^mise ERROR could not upgrade skills: (.+)$/m;
+// Also used by the Terminal runner. Keep the expressions compatible with awk.
+export const SKILLS_FAILED = /^mise ERROR could not upgrade skills: (.+)$/;
+export const ERROR_FOOTER = /^mise ERROR (Version:|Run with --verbose)/;
+
+function skillsFailure(stderr: string, message: string): Caveat | undefined {
+  const errors = stderr.split("\n").filter((line) => line.startsWith("mise ERROR ") && !ERROR_FOOTER.test(line));
+  const skills = errors.length === 1 && SKILLS_FAILED.exec(errors[0])?.[1].trim();
+  return skills ? { title: `Skills not upgraded: ${skills}`, message } : undefined;
+}
 
 // Only the unqualified upgrade updates skills. Keep it separate from the named
 // inactive installs so --inactive cannot pick up older copies of configured tools.
@@ -105,6 +113,7 @@ export function upgradeAll(options: UpgradeOptions, updates?: OutdatedResult): M
   if (updates.unchecked.length) {
     const names = updates.unchecked.map((tool) => tool.name).join(", ");
     configured.successTitle = `Upgrade finished. Couldn't check ${names}`;
+    configured.partialFailure = (stderr) => skillsFailure(stderr, configured.successTitle);
   }
   const inactive = updates.tools.filter((tool) => tool.inactive).map((tool) => tool.name);
   if (!inactive.length) return configured;
@@ -112,7 +121,6 @@ export function upgradeAll(options: UpgradeOptions, updates?: OutdatedResult): M
   return {
     ...configured,
     andThen: [["upgrade", ...flags, "--", ...inactive]],
-    partialFailure: undefined,
   };
 }
 
@@ -126,10 +134,7 @@ export function upgrade(tool?: string, options: UpgradeOptions = {}): MiseOperat
   if (tool) return op;
   return {
     ...op,
-    partialFailure: (stderr) => {
-      const skills = SKILLS_FAILED.exec(stderr)?.[1].trim();
-      return skills ? { title: `Skills not upgraded: ${skills}`, message: "All tools were upgraded" } : undefined;
-    },
+    partialFailure: (stderr) => skillsFailure(stderr, "All tools were upgraded"),
   };
 }
 

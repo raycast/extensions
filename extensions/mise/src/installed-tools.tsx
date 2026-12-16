@@ -16,6 +16,7 @@ import {
 } from "@raycast/api";
 import { showFailureToast, useCachedPromise } from "@raycast/utils";
 import { basename } from "node:path";
+import { isDeepStrictEqual } from "node:util";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { listConfigFiles } from "./mise/config";
 import { listInstalled, type InstalledTool, type InstalledVersion } from "./mise/installed";
@@ -153,12 +154,24 @@ function RemovedBackendItem({
       });
       return;
     }
+    const existing = "existing" in request;
     const confirmed = await confirmAlert({
-      title: `Switch ${tool.name} to ${tool.replacement}?`,
-      message: `Installs ${tool.replacement}@${request.version} and removes ${tool.name} from ${basename(tool.configFile)}.`,
-      primaryAction: { title: "Switch", style: Alert.ActionStyle.Destructive },
+      title: existing ? `Keep the existing ${tool.replacement}?` : `Switch ${tool.name} to ${tool.replacement}?`,
+      message:
+        "existing" in request
+          ? `Remove only ${tool.name} from ${tool.configFile}. Keep ${tool.replacement}, its settings and all installed versions unchanged.`
+          : `Installs ${tool.replacement}@${request.version} and removes ${tool.name} from ${basename(tool.configFile)}.`,
+      primaryAction: { title: existing ? "Remove Old Request" : "Switch", style: Alert.ActionStyle.Destructive },
     });
-    if (confirmed) await runOperation(location, switchToGithub(tool, request.version), onSwitched);
+    if (!confirmed) return;
+    try {
+      if (!isDeepStrictEqual(request, await readToolRequest(location, tool)))
+        throw new Error("The configured tools changed. Review the switch again.");
+    } catch (error) {
+      await showFailureToast(error, { title: `Rechecking ${tool.name} failed` });
+      return;
+    }
+    await runOperation(location, switchToGithub(tool, request), onSwitched);
   };
   return (
     <List.Item
@@ -173,7 +186,7 @@ function RemovedBackendItem({
             "",
             `mise ${UBI_REMOVED_IN} removed the ubi backend, so mise no longer lists, installs or upgrades this tool.`,
             "",
-            `**Switch to GitHub** adds \`${tool.replacement}\` with the same version to \`${tool.configFile}\` and removes \`${tool.name}\`.`,
+            `If ${tool.replacement} already exists, you can keep it and remove just the obsolete request. Otherwise, **Switch to GitHub** adds \`${tool.replacement}\` with the same version to \`${tool.configFile}\` and removes \`${tool.name}\`.`,
           ].join("\n")}
         />
       }

@@ -5,7 +5,6 @@ import * as exec from "./exec";
 import type { MiseLocation } from "./locate";
 import {
   parseRemovedConfigError,
-  parseToolRequest,
   readToolRequest,
   removedBackendTools,
   removedConfigSummary,
@@ -46,30 +45,17 @@ describe("removedBackendTools", () => {
   });
 });
 
-describe("parseToolRequest", () => {
-  // Both read from `mise config get` 2026.12.5.
-  it("reads a bare version", () => {
-    expect(parseToolRequest("latest\n")).toEqual({ version: "latest" });
-    expect(parseToolRequest("14\n")).toEqual({ version: "14" });
-  });
-
-  it("treats a table with options as something to move by hand", () => {
-    expect(parseToolRequest('version = "14"\nexe = "rg"\n\n')).toEqual({ options: 'version = "14"\nexe = "rg"' });
-    expect(parseToolRequest('["14", "15"]\n')).toEqual({ options: '["14", "15"]' });
-  });
-});
-
 describe("readToolRequest", () => {
-  it("reads the entry from the file that declares it, quoting the key", async () => {
-    const runMise = vi.spyOn(exec, "runMise").mockResolvedValue({ code: 0, stdout: "14\n", stderr: "" });
-    expect(await readToolRequest(location, ripgrep)).toEqual({ version: "14" });
-    expect(runMise).toHaveBeenCalledWith(location, [
-      "config",
-      "get",
-      "--file",
-      ripgrep.configFile,
-      'tools."ubi:BurntSushi/ripgrep"',
-    ]);
+  it.each([
+    ['"ubi:BurntSushi/ripgrep" = "14"', { version: "14" }],
+    ['"ubi:BurntSushi/ripgrep" = "latest"', { version: "latest" }],
+    ['"ubi:BurntSushi/ripgrep" = {version = "14", exe = "rg"}', { options: true }],
+    ['"ubi:BurntSushi/ripgrep" = ["14", "15"]', { options: true }],
+    ['"ubi:BurntSushi/ripgrep" = "14"\n"github:BurntSushi/ripgrep" = "15"', { existing: true }],
+  ])("checks both keys in the same file: %s", async (stdout, expected) => {
+    const runMise = vi.spyOn(exec, "runMise").mockResolvedValue({ code: 0, stdout, stderr: "" });
+    expect(await readToolRequest(location, ripgrep)).toEqual(expected);
+    expect(runMise).toHaveBeenCalledWith(location, ["config", "get", "--file", ripgrep.configFile, "tools"]);
   });
 
   it("fails with mise's error", async () => {
@@ -80,7 +66,7 @@ describe("readToolRequest", () => {
 
 describe("switchToGithub", () => {
   it("adds the github: tool at the same version before removing the ubi: one from the same file", () => {
-    expect(switchToGithub(ripgrep, "14")).toMatchObject({
+    expect(switchToGithub(ripgrep, { version: "14" })).toMatchObject({
       args: ["use", "--path", ripgrep.configFile, "github:BurntSushi/ripgrep@14"],
       andThen: [["unuse", "--path", ripgrep.configFile, "ubi:BurntSushi/ripgrep"]],
     });

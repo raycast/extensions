@@ -389,9 +389,22 @@ describe("ubi: tools on a mise without the ubi backend, in an isolated config", 
       expect(tools.map((t) => t.name)).toEqual(["ubi:BurntSushi/ripgrep", "ubi:sharkdp/fd"]);
       expect(await readToolRequest(isolated, tools[0])).toEqual({ version: "14" });
       expect(await readToolRequest(isolated, tools[1])).toHaveProperty("options");
-      const op = switchToGithub(tools[0], "14");
+      const op = switchToGithub(tools[0], { version: "14" });
       const result = await runMise(isolated, [...op.args, "--dry-run"]);
       expect(result.code, result.stderr).toBe(0);
+      await writeFile(
+        config,
+        '[tools]\n"ubi:BurntSushi/ripgrep" = "14"\n"github:BurntSushi/ripgrep" = { version = "15", exe = "rg" }\n',
+      );
+      const conflict = await readToolRequest(isolated, tools[0]);
+      if (!("existing" in conflict)) throw new Error("Expected an existing github request");
+      const cleanup = await runMise(isolated, switchToGithub(tools[0], conflict).args);
+      expect(cleanup.code, cleanup.stderr).toBe(0);
+      const remaining = await runMise(isolated, ["config", "get", "--file", config, "tools"]);
+      expect(remaining.stdout).not.toContain("ubi:");
+      expect(remaining.stdout).toContain("github:BurntSushi/ripgrep");
+      expect(remaining.stdout).toContain('version = "15"');
+      expect(remaining.stdout).toContain('exe = "rg"');
     } finally {
       await rm(root, { recursive: true, force: true });
     }

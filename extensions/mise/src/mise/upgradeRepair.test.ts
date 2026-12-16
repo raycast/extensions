@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as exec from "./exec";
 import { upgrade } from "./operations";
-import { reviewUpgrade } from "./upgradeRepair";
+import { missingInstalls, reviewUpgrade } from "./upgradeRepair";
 
 const project = "github.com/aubepkg/aube";
 const workflow = `https://${project}/.github/workflows/`;
@@ -32,6 +32,39 @@ ${entry("2.2.16", previous)}
 version = "2"
 `;
 const generated = "lockfile_version = 3\n" + entry("2.12.0", proposed);
+
+describe("missingInstalls", () => {
+  const loc = { path: "mise", env: { PATH: "/bin", MISE_YES: "1", NO_COLOR: "1" } } as const;
+  const read = (raw: unknown) => {
+    vi.spyOn(exec, "miseJson").mockImplementation(async (_loc, _args, parse) => parse(raw, ""));
+    return missingInstalls(loc);
+  };
+  it("accepts an empty report", async () => {
+    await expect(read({})).resolves.toEqual([]);
+  });
+  it.each(
+    [
+      null,
+      [],
+      { jq: {} },
+      { jq: [] },
+      { jq: [null] },
+      { jq: [{ version: "1" }] },
+      { jq: [{ installed: false, version: 1 }] },
+      {
+        jq: [
+          { installed: false, version: "1" },
+          { installed: false, version: "" },
+        ],
+      },
+      { jq: [{ installed: true, version: "1" }] },
+      { jq: [{ installed: false, version: "1", source: { path: "  " } }] },
+      { jq: [{ installed: false, version: "1", source: 12 }] },
+    ].map((raw) => ({ raw })),
+  )("rejects malformed report $raw", async ({ raw }) => {
+    await expect(read(raw)).rejects.toBeInstanceOf(exec.MiseOutputError);
+  });
+});
 
 describe("Packslip upgrade repair", () => {
   let dir: string;

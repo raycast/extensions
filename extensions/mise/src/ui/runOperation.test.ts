@@ -1,11 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
-import { defaultPreferences, mocks } from "../../test/raycast-api";
+import { defaultPreferences, environment, mocks } from "../../test/raycast-api";
 import * as exec from "../mise/exec";
 import * as repairs from "../mise/upgradeRepair";
 import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { addGlobally, remove, upgrade, upgradeVulnerable } from "../mise/operations";
+import { addGlobally, remove, upgrade, upgradeAll, upgradeVulnerable } from "../mise/operations";
 import { runOperation } from "./runOperation";
 
 const location = { path: "/bin/sh", env: { PATH: "/bin", MISE_YES: "1", NO_COLOR: "1" } } as const;
@@ -248,7 +248,101 @@ describe("runOperation", () => {
     await vi.waitFor(() => expect(onSuccess).toHaveBeenCalledTimes(2));
   });
 
+  it.each(["skills", "verification"])(
+    "keeps a no-view %s warning visible after a successful last step",
+    async (kind) => {
+      vi.useFakeTimers();
+      environment.entryPointMode = "no-view";
+      try {
+        vi.spyOn(exec, "runMise")
+          .mockResolvedValueOnce({
+            code: kind === "skills" ? 1 : 0,
+            stdout: "",
+            stderr: kind === "skills" ? "mise ERROR could not upgrade skills: review" : "",
+          })
+          .mockResolvedValueOnce({ code: 0, stdout: "", stderr: "" });
+        vi.spyOn(exec, "miseJson").mockImplementation(async (_loc, _args, parse) =>
+          parse(kind === "skills" ? {} : [], ""),
+        );
+        const op = upgradeAll(
+          { global: true },
+          {
+            tools: [{ name: "jq", inactive: true, malformed: true }],
+            unchecked: [{ name: "asdf:offline", version: "1" }],
+          },
+        );
+        const done = vi.fn();
+        const run = runOperation(location, op).then(done);
+        await vi.advanceTimersByTimeAsync(2999);
+        expect(done).not.toHaveBeenCalled();
+        expect(mocks.showToast.mock.lastCall?.[0]).toMatchObject(
+          kind === "skills"
+            ? { title: "Skills not upgraded: review", message: expect.stringContaining("asdf:offline") }
+            : { title: "Upgrade finished but verification failed" },
+        );
+        await vi.advanceTimersByTimeAsync(1);
+        await run;
+        expect(done).toHaveBeenCalledOnce();
+      } finally {
+        environment.entryPointMode = "view";
+        vi.useRealTimers();
+      }
+    },
+  );
+
+  it.each([0, 2])("continues past a skill warning and preserves the inactive result (exit %i)", async (code) => {
+    const stderr = "mise ERROR could not upgrade skills: review\nmise ERROR Version: 2026.12.5";
+    const run = vi
+      .spyOn(exec, "runMise")
+      .mockResolvedValueOnce({ code: 1, stdout: "", stderr })
+      .mockResolvedValueOnce({ code, stdout: "", stderr: code ? "mise ERROR download failed" : "" });
+    const op = upgradeAll(
+      { global: true },
+      { tools: [{ name: "jq", malformed: true, inactive: true }], unchecked: [] },
+    );
+    vi.spyOn(repairs, "missingInstalls").mockResolvedValue([]);
+    await runOperation(location, op);
+    expect(run.mock.calls.map((call) => call[1])).toEqual([
+      ["upgrade", "--global"],
+      ["upgrade", "--inactive", "--", "jq"],
+    ]);
+    const toast = mocks.showToast.mock.lastCall?.[0] as { primaryAction: { onAction: () => Promise<void> } };
+    expect(toast).toMatchObject(
+      code
+        ? { style: "failure", message: expect.stringContaining("download failed") }
+        : { style: "success", title: "Skills not upgraded: review", message: "All tools were upgraded" },
+    );
+    await toast.primaryAction.onAction();
+    expect(mocks.copy).toHaveBeenCalledWith(expect.stringContaining(stderr));
+  });
+
+  it("stops on a tool failure even if a skills error also appears", async () => {
+    const run = vi.spyOn(exec, "runMise").mockResolvedValue({
+      code: 1,
+      stdout: "",
+      stderr: "mise ERROR download failed\nmise ERROR could not upgrade skills: review",
+    });
+    await runOperation(
+      location,
+      upgradeAll({}, { tools: [{ name: "jq", malformed: true, inactive: true }], unchecked: [] }),
+    );
+    expect(run).toHaveBeenCalledOnce();
+    expect(mocks.showToast.mock.lastCall?.[0]).toMatchObject({ style: "failure" });
+  });
+
+  it("reports unreadable missing-install JSON as a verification failure", async () => {
+    vi.spyOn(exec, "runMise").mockResolvedValue({ code: 0, stdout: "", stderr: "" });
+    vi.spyOn(exec, "miseJson").mockImplementation(async (_loc, _args, parse) => parse({ jq: [null] }, ""));
+    await runOperation(location, upgrade("jq", { global: true }));
+    expect(mocks.showToast.mock.lastCall?.[0]).toMatchObject({
+      style: "failure",
+      title: "Upgrade finished but verification failed",
+      primaryAction: { title: "Copy Logs" },
+    });
+  });
+
   it("reports an upgrade of everything that failed only on skills as done, naming the skills, and refreshes", async () => {
+    vi.spyOn(repairs, "missingInstalls").mockResolvedValue([]);
     const stderr = "mise ERROR could not upgrade skills: review\nmise ERROR Version: 2026.12.5 macos-arm64";
     vi.spyOn(exec, "runMise").mockResolvedValue({ code: 1, stdout: "", stderr });
     const onSuccess = vi.fn();

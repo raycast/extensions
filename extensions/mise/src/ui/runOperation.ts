@@ -1,5 +1,14 @@
-import { Alert, confirmAlert, Clipboard, closeMainWindow, open, showHUD, showToast, Toast } from "@raycast/api";
-import { setTimeout } from "node:timers/promises";
+import {
+  Alert,
+  confirmAlert,
+  Clipboard,
+  closeMainWindow,
+  environment,
+  open,
+  showHUD,
+  showToast,
+  Toast,
+} from "@raycast/api";
 import { runMise, type RunResult } from "../mise/exec";
 import type { MiseLocation } from "../mise/locate";
 import {
@@ -72,17 +81,24 @@ export async function runOperation(
   try {
     result = await runStep(op.args);
     const configured = result;
+    const warning = configured.code === 1 ? partialFailure(op, configured.stderr) : undefined;
+    let failed = configured.code !== 0 && !warning;
     for (const args of op.andThen ?? []) {
-      if (controller.signal.aborted || result.code !== 0) break;
+      if (controller.signal.aborted || failed) break;
       result = await runStep(args);
+      failed = result.code !== 0;
     }
     if (controller.signal.aborted) outcome = { style: Toast.Style.Failure, title: "Cancelled", message: op.title };
-    else if (result.code === 0) {
-      outcome = success(op, result.stderr, summary);
-      if (op.args[0] === "upgrade" && op.args.includes("--global") && !outcome.logs) {
+    else if (!failed) {
+      outcome = warning ?? success(op, result.stderr, summary);
+      if (op.args[0] === "upgrade" && op.args.includes("--global") && (!outcome.logs || warning)) {
         outcome = await verifyUpgrade(location, configured, outcome);
       }
-    } else outcome = partialFailure(op, result.stderr) ?? failure(op, result.stderr);
+    } else outcome = failure(op, result.stderr);
+    if (warning && outcome !== warning && !controller.signal.aborted) {
+      outcome.message = [outcome.message, warning.title].filter(Boolean).join(" · ");
+      outcome.logs = [warning.logs, outcome.logs].join("\n");
+    }
   } catch (error) {
     outcome = failure(op, error instanceof Error ? error.message : String(error));
   } finally {
@@ -106,6 +122,15 @@ export async function runOperation(
   }
   // An upgrade can install tools before a later lockfile write fails.
   if (outcome.style === Toast.Style.Success || (op.args[0] === "upgrade" && result)) onChange?.();
+  // A no-view command takes its toast with it on exit. A successful last step can
+  // still leave a skills warning or a verification failure with logs to copy.
+  if (
+    !closeAfterAction &&
+    environment.entryPointMode === "no-view" &&
+    (outcome.style === Toast.Style.Failure || outcome.logs !== undefined)
+  ) {
+    await new Promise<void>((resolve) => setTimeout(resolve, 3000));
+  }
   return result;
 }
 
@@ -237,8 +262,6 @@ function copyLogs(logs: string | undefined): Toast.ActionOptions | undefined {
   return logs === undefined ? undefined : { title: "Copy Logs", onAction: () => Clipboard.copy(logs) };
 }
 
-// A no-view command exits as soon as this returns, taking its toast with it; the Brew extension's
-// clean-up holds a failure toast for 3s so its Copy Logs action can be used, and so does this.
 // `op` is built from the resolved location, since flags such as --global depend on the mise version.
 export async function runOperationWithoutView(
   op: (location: MiseLocation) => MiseOperation | Promise<MiseOperation>,
@@ -256,6 +279,5 @@ export async function runOperationWithoutView(
     await showHUD(error instanceof Error ? error.message : String(error));
     return;
   }
-  const result = await runOperation(mise, operation, onChange);
-  if (result?.code !== 0) await setTimeout(3000);
+  await runOperation(mise, operation, onChange);
 }
