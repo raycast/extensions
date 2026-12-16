@@ -1,7 +1,7 @@
 import { Action, ActionPanel, Icon, Keyboard, List } from "@raycast/api";
-import { showFailureToast, usePromise } from "@raycast/utils";
-import { SignInCancelledError } from "./auth";
+import { BrowseOperations } from "./browse-operations";
 import { GRAPH_API_KEY_ERROR, queryPlatformApi } from "./platform-api";
+import { usePlatformList } from "./use-platform-list";
 
 const SEARCH_GRAPHS = /* GraphQL */ `
   query SearchGraphs {
@@ -49,30 +49,9 @@ function studioUrl(graphId: string, variant: string, page: "home" | "explorer"):
 }
 
 export default function SearchGraphs() {
-  const { data, error, isLoading, revalidate } = usePromise(fetchOrganizations, [], {
-    async onError(error) {
-      if (!(error instanceof SignInCancelledError)) {
-        await showFailureToast(error, { title: "Couldn't load graphs" });
-      }
-    },
-  });
-
-  if (error && !isLoading) {
-    const cancelled = error instanceof SignInCancelledError;
-    return (
-      <List>
-        <List.EmptyView
-          icon={cancelled ? Icon.Key : Icon.ExclamationMark}
-          title={cancelled ? error.message : "Couldn't load graphs"}
-          description={cancelled ? undefined : error.message}
-          actions={
-            <ActionPanel>
-              <Action title={cancelled ? "Sign in with GraphOS" : "Retry"} onAction={() => revalidate()} />
-            </ActionPanel>
-          }
-        />
-      </List>
-    );
+  const { data, isLoading, errorView } = usePlatformList(fetchOrganizations, [], "Couldn't load graphs");
+  if (errorView) {
+    return errorView;
   }
 
   return (
@@ -103,6 +82,11 @@ export default function SearchGraphs() {
                         title="Copy Graph Ref"
                         content={graphRef}
                         shortcut={Keyboard.Shortcut.Common.Copy}
+                      />
+                      <Action.Push
+                        title="Browse Operations"
+                        icon={Icon.Folder}
+                        target={<BrowseOperations graphRef={graphRef} />}
                       />
                     </ActionPanel>
                   }
