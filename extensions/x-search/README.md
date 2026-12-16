@@ -22,25 +22,16 @@ To open another results tab (Top, Latest, People, Media, or Lists), choose it un
 
 ## Ask Raycast AI
 
-In AI Chat or Quick AI, mention `@x-search` and describe the posts you want. Raycast AI fills in the search conditions, and X Search's Build X Search Link AI tool writes the search query and its search link, then opens it on x.com in your preferred browser. For example:
+Mention `@x-search` and describe the posts or accounts you want to search. X Search writes the search query for you and opens it in your browser.
 
-- `@x-search posts from raycast about AI extensions`
-- `@x-search latest posts with #buildinpublic, no replies`
-- `@x-search posts mentioning @vercel with at least 100 likes since December 1`
-
-To edit the search before you open it, ask for Advanced Search. It opens with every field filled in, and nothing opens on x.com until you search. For example:
-
+- `@x-search posts from Raycast about AI extensions`
+- `@x-search latest posts with #photography, no replies`
+- `@x-search posts mentioning @NASA with at least 100 likes since December 1`
 - `@x-search set up an advanced search for posts from raycast about AI extensions`
 
-In Quick AI, Advanced Search replaces Quick AI; reopen Quick AI to see the reply. The fields stay as a draft.
+Ask for Advanced Search when you want to edit the fields before opening the results, and the form will come up filled in the Advanced Search command. Keep in mind that in Quick AI this will replace the chat window with the Advanced Search form.
 
-To get the search link without opening anything, ask for the link inline. Raycast AI gives the search link and the search query in its reply. For example:
-
-- `@x-search posts from raycast about AI extensions, give me the link inline`
-
-Before it opens a search on x.com, depending on your Raycast tool permissions, Raycast may ask first and show the search query and results tab. Allow opens the search. If you deny it, the search doesn't open and Raycast AI gives no search link. To be asked again after choosing Always allow, remove the tool in Settings → AI → Tools → See Allow List.
-
-When the AI tool builds a search, Raycast AI replies with the search link and the search query. If the preferred browser or Advanced Search doesn't open, the reply names which one failed. The AI tool does not read posts. It needs Raycast AI.
+To get the search link without opening anything, add "give me the link inline".
 
 ## Preferences
 
