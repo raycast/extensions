@@ -13,7 +13,7 @@ export class MissingOAuthClientIdError extends Error {
 }
 
 export function OAuthClientId(): string {
-  const prefs = getPreferenceValues<{ clientid?: string }>();
+  const prefs = getPreferenceValues<Preferences>();
   return typeof prefs.clientid === "string" ? prefs.clientid.trim() : "";
 }
 

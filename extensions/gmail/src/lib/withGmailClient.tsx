@@ -8,52 +8,40 @@ import {
   MenuBarExtra,
   openExtensionPreferences,
 } from "@raycast/api";
-import { useEffect, useState, ReactElement } from "react";
+import { ReactElement } from "react";
 import { getAuthorizedGmailClient } from "./gmail";
 import { gmail_v1 } from "@googleapis/gmail";
-import { showFailureToast } from "@raycast/utils";
+import { showFailureToast, usePromise } from "@raycast/utils";
 import { MissingOAuthClientIdError } from "./oauth";
 import { getErrorMessage } from "./utils";
 
 let gmail: gmail_v1.Gmail | null = null;
 
 export function withGmailClient(component: ReactElement) {
-  const [authState, setAuthState] = useState<{ ready: boolean; error?: unknown }>({ ready: Boolean(gmail) });
-
-  useEffect(() => {
-    if (gmail) {
-      return;
-    }
-
-    let cancelled = false;
-
-    (async function () {
-      try {
+  const { error } = usePromise(
+    async () => {
+      if (!gmail) {
         gmail = await getAuthorizedGmailClient();
-        if (!cancelled) {
-          setAuthState({ ready: true });
-        }
-      } catch (error) {
-        if (environment.launchType === LaunchType.Background) {
-          console.error(error);
-        } else if (!(error instanceof MissingOAuthClientIdError)) {
-          showFailureToast(error);
-        }
-        if (!cancelled) {
-          setAuthState({ ready: false, error });
-        }
       }
-    })();
+      return gmail;
+    },
+    [],
+    {
+      execute: !gmail,
+      onError: (err) => {
+        if (environment.launchType === LaunchType.Background) {
+          console.error(err);
+        } else if (!(err instanceof MissingOAuthClientIdError)) {
+          showFailureToast(err);
+        }
+      },
+    },
+  );
 
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  if (!gmail || !authState.ready) {
-    if (authState.error) {
-      const isMissingClientId = authState.error instanceof MissingOAuthClientIdError;
-      const errorMessage = getErrorMessage(authState.error);
+  if (!gmail) {
+    if (error) {
+      const isMissingClientId = error instanceof MissingOAuthClientIdError;
+      const errorMessage = getErrorMessage(error);
 
       if (environment.commandMode === "view") {
         const markdown = isMissingClientId

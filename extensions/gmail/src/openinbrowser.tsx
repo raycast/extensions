@@ -16,10 +16,8 @@ export default async function OpenInBrowserMain() {
     showHUD("Open in Browser");
   } catch (error) {
     if (error instanceof MissingOAuthClientIdError) {
-      await showToast({
-        style: Toast.Style.Failure,
+      await showFailureToast(error, {
         title: "OAuth Client ID Required",
-        message: error.message,
         primaryAction: {
           title: "Open Extension Preferences",
           onAction: () => openExtensionPreferences(),
