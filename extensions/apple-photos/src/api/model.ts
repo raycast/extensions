@@ -329,7 +329,7 @@ const DATE_STYLES = {
 } satisfies Record<string, Intl.DateTimeFormatOptions>;
 
 const dateFormats = new Map<string, Intl.DateTimeFormat>();
-const dayFormats = new Map<string, Intl.RelativeTimeFormat>();
+const relativeFormats = new Map<string, Intl.RelativeTimeFormat>();
 
 /**
  * A date in the user's language, with one formatter per locale and style: making a formatter
@@ -348,16 +348,25 @@ function formatWith(date: Date, locale: string | undefined, style: keyof typeof 
 /** Taken within the last seven days, today included: named by its weekday, or Today and Yesterday. */
 const withinWeek = (days: number) => days >= 0 && days < 7;
 
+/** "Yesterday" and "last year" rather than "1 day ago", one formatter per locale. */
+function relativeFormat(locale?: string): Intl.RelativeTimeFormat {
+  let format = relativeFormats.get(locale ?? "");
+  if (!format) {
+    format = new Intl.RelativeTimeFormat(locale, { numeric: "auto" });
+    relativeFormats.set(locale ?? "", format);
+  }
+  return format;
+}
+
 /** "Today" or "Yesterday" in the user's language, capitalised; undefined for any other day. */
 function relativeDay(days: number, locale?: string): string | undefined {
   if (days !== 0 && days !== 1) return undefined;
-  let format = dayFormats.get(locale ?? "");
-  if (!format) {
-    format = new Intl.RelativeTimeFormat(locale, { numeric: "auto" });
-    dayFormats.set(locale ?? "", format);
-  }
-  return capitalize(format.format(-days, "day"), locale);
+  return capitalize(relativeFormat(locale).format(-days, "day"), locale);
 }
+
+/** How many years ago, in the user's language, capitalised: "Last year", "3 years ago". */
+export const formatYearsAgo = (years: number, locale?: string) =>
+  capitalize(relativeFormat(locale).format(-years, "year"), locale);
 
 /** When an item was taken, in the user's language: "Oggi, 14:32", "martedì", "3 dic", "3 dic 2024". */
 export function formatDate(date: Date, locale?: string, now = new Date()): string {
@@ -428,12 +437,21 @@ export function likeContains(text: string): string {
 /** A span of time: from `start`, before `end`. */
 export type DateSpan = { start: Date; end: Date };
 
+/** A calendar year in local time: from New Year's midnight where the user is, to the next. */
+export const yearSpan = (year: number): DateSpan => ({ start: new Date(year, 0, 1), end: new Date(year + 1, 0, 1) });
+
+/** The day `years` years before `now`'s, from local midnight, widened by `days` either side. */
+export const dayYearsAgo = (now: Date, years: number, days = 0): DateSpan => ({
+  start: new Date(now.getFullYear() - years, now.getMonth(), now.getDate() - days),
+  end: new Date(now.getFullYear() - years, now.getMonth(), now.getDate() + days + 1),
+});
+
 /** The span a typed `YYYY`, `YYYY-MM` or `YYYY-MM-DD` names, in local time; undefined for anything else. */
 export function parseDateQuery(text: string): DateSpan | undefined {
   const match = /^([1-9][0-9]{3})(?:-([0-9]{1,2})(?:-([0-9]{1,2}))?)?$/.exec(text.trim());
   if (!match) return undefined;
   const year = Number(match[1]);
-  if (match[2] === undefined) return { start: new Date(year, 0, 1), end: new Date(year + 1, 0, 1) };
+  if (match[2] === undefined) return yearSpan(year);
   const month = Number(match[2]) - 1;
   if (month < 0 || month > 11) return undefined;
   if (match[3] === undefined) return { start: new Date(year, month, 1), end: new Date(year, month + 1, 1) };

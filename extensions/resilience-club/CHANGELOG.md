@@ -1,5 +1,9 @@
 # Resilience Club Changelog
 
+## [Task Lists by Name] - 2026-12-16
+
+- Task lists are shown by name only, without an emoji.
+
 ## [Menu Bar, Quick Actions and AI Tools] - 2026-12-15
 
 - Add the Menu Bar Today command: what is left for today, in the menu bar.

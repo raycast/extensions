@@ -1,17 +1,19 @@
-import { getPreferenceValues } from "@raycast/api";
+import { environment, getPreferenceValues } from "@raycast/api";
 
-export const ApiBaseUrl = "https://api.infakt.pl/api/v3";
+// `npm run dev` works on a sandbox account, so that trying things out never changes real invoices.
+export const ApiBaseUrl = environment.isDevelopment
+  ? "https://api.sandbox-infakt.pl/api/v3"
+  : "https://api.infakt.pl/api/v3";
 
-export const ApiUrls = {
-  invoices: `${ApiBaseUrl}/invoices.json`,
-  clients: `${ApiBaseUrl}/clients.json`,
-  products: `${ApiBaseUrl}/products.json`,
-  vat_rates: `${ApiBaseUrl}/vat_rates.json`,
-  bank_accounts: `${ApiBaseUrl}/bank_accounts.json`,
-};
-
-type Preferences = {
-  xApiKey: string;
+export const ApiPaths = {
+  invoices: "/invoices.json",
+  clients: "/clients.json",
+  countries: "/countries.json",
+  products: "/products.json",
+  vat_rates: "/vat_rates.json",
+  bank_accounts: "/bank_accounts.json",
+  vat_exemptions: "/vat_exemptions.json",
+  vat_exemptions_selected: "/vat_exemptions/selected.json",
 };
 
 const { xApiKey } = getPreferenceValues<Preferences>();

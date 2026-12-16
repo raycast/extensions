@@ -8,6 +8,230 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "revyl",
+    title: "Revyl",
+    description:
+      "Cloud iOS and Android devices, cloud browsers and cloud Macs for your coding agent, official server run by Revyl. Start a device session, install a build, drive it by screenshot, tap, type and swipe, read its logs and network requests, run and write end-to-end tests, and browse Atlas maps of an app's screens and flows. Hosted Streamable HTTP server at https://backend.revyl.ai/api/v1/mcp with OAuth 2.1 sign-in (dynamic client registration and PKCE), or a Revyl API key as a Bearer header; a Revyl account is required. Raycast connects directly over HTTP; other clients use the local mcp-remote proxy, which requires Node.js.",
+    icon: "https://github.com/RevylAI.png",
+    homepage: "https://docs.revyl.com/agents/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://backend.revyl.ai/api/v1/mcp"],
+    },
+    remoteUrl: "https://backend.revyl.ai/api/v1/mcp",
+  },
+  {
+    name: "memoryrouter",
+    title: "MemoryRouter",
+    description:
+      "One memory for every AI. Switch AIs without starting over: MemoryRouter gives Raycast AI, ChatGPT, Claude and every other AI one memory that belongs to you. Search and save decisions, preferences and project context in your own vault, then recall them from any connected AI. Official server run by MemoryRouter. Hosted Streamable HTTP server at https://mcp.memoryrouter.ai/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in (PKCE, dynamic client registration), no API key to paste. Requires a MemoryRouter account: $20 a month after a 14-day trial, card required to start the trial.",
+    icon: "https://memoryrouter.ai/logo-512.png",
+    homepage: "https://memoryrouter.ai/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.memoryrouter.ai/mcp"],
+    },
+    remoteUrl: "https://mcp.memoryrouter.ai/mcp",
+  },
+  {
+    name: "flowstate-hosted",
+    title: "FlowState Hosted",
+    description:
+      "Hosted memory server for AI coding agents: projects, decisions, to-dos and a review queue. The plan you and your agents agree on, a checklist of where you are, and a record of what is done, shared across every AI app you connect. Official server run by DialectForge LLC. Hosted Streamable HTTP server at https://hosted.flowstatemcp.com/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth sign-in, no API key. A FlowState Hosted account is required ($12 a month).",
+    icon: "https://flowstatemcp.com/icon-512.png",
+    homepage: "https://flowstatemcp.com/hosted",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://hosted.flowstatemcp.com/mcp"],
+    },
+    remoteUrl: "https://hosted.flowstatemcp.com/mcp",
+  },
+  {
+    name: "podhoc",
+    title: "Podhoc",
+    description:
+      "Make a personalized podcast from source material. Choose the language, duration and narrator, get a credit quote, then create a private episode and retrieve its audio. Requires a scoped API key from an active or trialing Podhoc Pro account. Generation uses credits.",
+    icon: getFavicon("https://podhoc.com"),
+    homepage: "https://podhoc.com/integrations/ai-agents/",
+    apiKeyUrl: "https://app.podhoc.com/account/api-access",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://api-ext.podhoc.com/v1/mcp", "--header", "X-Api-Key:${PODHOC_API_KEY}"],
+      env: { PODHOC_API_KEY: "YOUR_PODHOC_API_KEY" },
+    },
+    remoteUrl: "https://api-ext.podhoc.com/v1/mcp",
+    headers: { "X-Api-Key": "YOUR_PODHOC_API_KEY" },
+  },
+  {
+    name: "lotsagent",
+    title: "LotsAgent",
+    description:
+      "Put a real AI agent to work today, built from your knowledge, your skills and your tools. Create, test and publish agents and manage their knowledge, skills, workspaces and team. Official server run by LotsTech. Hosted Streamable HTTP server at https://api.lotsagent.com/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in (PKCE and dynamic client registration), no API key to paste. A LotsAgent account is required; you can create one in the sign-in window.",
+    icon: "https://lotsagent.com/apple-touch-icon.png",
+    homepage: "https://lotsagent.com/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://api.lotsagent.com/mcp"],
+    },
+    remoteUrl: "https://api.lotsagent.com/mcp",
+  },
+  {
+    name: "lotsmail",
+    title: "LotsMail",
+    description:
+      "Business email on your own domain that your AI agent can read, search and draft in. Mailboxes, team access, search, drafts for review and sending with the owner's approval. Official server run by LotsTech. Hosted Streamable HTTP server at https://api.lotsmail.to/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in (PKCE and dynamic client registration), no API key to paste. A Lots account is required; you can create one in the sign-in window.",
+    icon: "https://lotsmail.to/apple-touch-icon.png",
+    homepage: "https://lotsmail.to/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://api.lotsmail.to/mcp"],
+    },
+    remoteUrl: "https://api.lotsmail.to/mcp",
+  },
+  {
+    name: "lotsblog",
+    title: "LotsBlog",
+    description:
+      "Publish and run a blog on your own domain from any AI agent, with hosting and technical SEO. Create, schedule and publish articles, upload images, manage topics and read analytics. Official server run by LotsTech. Hosted Streamable HTTP server at https://api.lots.blog/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in (PKCE and dynamic client registration), no API key to paste. A Lots account is required; you can create one in the sign-in window.",
+    icon: "https://lots.blog/apple-touch-icon.png",
+    homepage: "https://lots.blog/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://api.lots.blog/mcp"],
+    },
+    remoteUrl: "https://api.lots.blog/mcp",
+  },
+  {
+    name: "lotsinvoice",
+    title: "LotsInvoice",
+    description:
+      "Professional invoicing: exact invoices and estimates, a client portal and reminders, from any agent. Credit notes, customers, recorded payments and invoicing reports. Official server run by LotsTech. Hosted Streamable HTTP server at https://api.lotsinvoice.com/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in (PKCE and dynamic client registration), no API key to paste. A Lots account is required; you can create one in the sign-in window.",
+    icon: "https://lotsinvoice.com/apple-touch-icon.png",
+    homepage: "https://lotsinvoice.com/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://api.lotsinvoice.com/mcp"],
+    },
+    remoteUrl: "https://api.lotsinvoice.com/mcp",
+  },
+  {
+    name: "lotsnotes",
+    title: "LotsNotes",
+    description:
+      "Business context every AI agent reads: positioning, customers, decisions and rules in shared notes. Workspaces, folders and an AGENTS.md that agents read before they work and update when asked. Official server run by LotsTech. Hosted Streamable HTTP server at https://api.lotsnotes.com/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in (PKCE and dynamic client registration), no API key to paste. A Lots account is required; you can create one in the sign-in window.",
+    icon: "https://lotsnotes.com/apple-touch-icon.png",
+    homepage: "https://lotsnotes.com/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://api.lotsnotes.com/mcp"],
+    },
+    remoteUrl: "https://api.lotsnotes.com/mcp",
+  },
+  {
+    name: "lotscrm",
+    title: "LotsCRM",
+    description:
+      "The CRM that stays up to date: contacts, companies, deals, pipelines and follow-ups. Log conversations, move deals through pipelines, plan follow-ups and report on the pipeline. Official server run by LotsTech. Hosted Streamable HTTP server at https://api.lotscrm.com/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in (PKCE and dynamic client registration), no API key to paste. A Lots account is required; you can create one in the sign-in window.",
+    icon: "https://lotscrm.com/apple-touch-icon.png",
+    homepage: "https://lotscrm.com/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://api.lotscrm.com/mcp"],
+    },
+    remoteUrl: "https://api.lotscrm.com/mcp",
+  },
+  {
+    name: "lotslink",
+    title: "LotsLink",
+    description:
+      "Free, unlimited short links, QR codes and click analytics your AI agent can create and track. Group links into campaign projects and use your own domains. Official server run by LotsTech. Hosted Streamable HTTP server at https://api.lots.link/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in (PKCE and dynamic client registration), no API key to paste. A Lots account is required; you can create one in the sign-in window.",
+    icon: "https://lots.link/apple-touch-icon.png",
+    homepage: "https://lots.link/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://api.lots.link/mcp"],
+    },
+    remoteUrl: "https://api.lots.link/mcp",
+  },
+  {
+    name: "lotsbusiness",
+    title: "LotsBusiness",
+    description:
+      "Get your business online and found: website, Google Business Profile, business email and listings. Build and publish a website with AI, post to the Google profile, manage directory listings and website messages, for owners and agencies. Official server run by LotsTech. Hosted Streamable HTTP server at https://api.lots.business/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in (PKCE and dynamic client registration), no API key to paste. A Lots account is required; you can create one in the sign-in window.",
+    icon: "https://lots.business/apple-touch-icon.png",
+    homepage: "https://lots.business/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://api.lots.business/mcp"],
+    },
+    remoteUrl: "https://api.lots.business/mcp",
+  },
+  {
+    name: "lotsstore",
+    title: "LotsStore",
+    description:
+      "Your online store: products, stock, orders, customers and payments into your own account. Discounts, refunds, domains and sales reports. Official server run by LotsTech. Hosted Streamable HTTP server at https://api.lotsstore.app/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in (PKCE and dynamic client registration), no API key to paste. A Lots account is required; you can create one in the sign-in window.",
+    icon: "https://lotsstore.app/apple-touch-icon.png",
+    homepage: "https://lotsstore.app/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://api.lotsstore.app/mcp"],
+    },
+    remoteUrl: "https://api.lotsstore.app/mcp",
+  },
+  {
+    name: "lotsdirectory",
+    title: "LotsDirectory",
+    description:
+      "Launch once, get found everywhere: a product page built for search and AI, run from your AI agent. A public product page with images and a badge, weekly launches, directory submissions and answers to visitors' questions. Official server run by LotsTech. Hosted Streamable HTTP server at https://api.lots.directory/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in (PKCE and dynamic client registration), no API key to paste. A Lots account is required; you can create one in the sign-in window.",
+    icon: "https://lots.directory/apple-touch-icon.png",
+    homepage: "https://lots.directory/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://api.lots.directory/mcp"],
+    },
+    remoteUrl: "https://api.lots.directory/mcp",
+  },
+  {
+    name: "lotsteam",
+    title: "LotsTeam",
+    description:
+      "Turn user requests and support messages into tasks and tell users what shipped, from any AI agent. User requests, tasks, support cases and changelog updates in one workspace. Official server run by LotsTech. Hosted Streamable HTTP server at https://api.lots.team/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in (PKCE and dynamic client registration), no API key to paste. A Lots account is required; you can create one in the sign-in window.",
+    icon: "https://lots.team/apple-touch-icon.png",
+    homepage: "https://lots.team/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://api.lots.team/mcp"],
+    },
+    remoteUrl: "https://api.lots.team/mcp",
+  },
+  {
+    name: "lotssocial",
+    title: "LotsSocial",
+    description:
+      "Schedule, publish and track social posts on 11 networks from any AI agent, with a full dashboard. Connect accounts, check each post against the network's rules before it goes out, manage media and read analytics. Official server run by LotsTech. Hosted Streamable HTTP server at https://api.lots.social/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in (PKCE and dynamic client registration), no API key to paste. A Lots account is required; you can create one in the sign-in window.",
+    icon: "https://lots.social/apple-touch-icon.png",
+    homepage: "https://lots.social/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://api.lots.social/mcp"],
+    },
+    remoteUrl: "https://api.lots.social/mcp",
+  },
+  {
+    name: "peeve",
+    title: "Peeve",
+    description:
+      "Official MCP server for Peeve. Peeve is an AI customer support agent that replaces your help desk, or syncs with Zendesk, Freshdesk or Intercom. Work in Peeve from your AI assistant, as you, with your role: answer hand-offs, look up customers, work leads, check connectors and manage your team and settings. 116 tools. Hosted Streamable HTTP server at https://mcp.peeve.ai/mcp with OAuth 2.1 sign-in (PKCE and dynamic client registration), no API key to paste. A Peeve account is required; free to start. Raycast connects directly over HTTP; other clients use the local mcp-remote proxy, which requires Node.js. Docs: https://docs.peeve.ai/mcp/overview",
+    icon: "https://docs.peeve.ai/mintlify-assets/_mintlify/favicons/peeve/PzZapDWxUvuHImV2/_generated/favicon/android-chrome-192x192.png",
+    homepage: "https://docs.peeve.ai/mcp/overview",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.peeve.ai/mcp"],
+    },
+    remoteUrl: "https://mcp.peeve.ai/mcp",
+  },
+  {
     name: "videoaime",
     title: "VIDEO AI ME",
     description:
@@ -8220,9 +8444,34 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     },
     remoteUrl: "https://weeny.cloud/mcp",
   },
+  {
+    name: "pulsepost",
+    title: "PulsePost",
+    description:
+      "Social media scheduler for AI assistants. List your connected channels, read each network's posting rules, create drafts, schedule or publish posts, manage your queued posts and upload media from a URL. Networks include X, YouTube, Bluesky, Mastodon and Telegram. Hosted Streamable HTTP server at https://nindzia.com/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in with dynamic client registration, or an API key sent as a Bearer token.",
+    icon: "https://nindzia.com/icons/icon-512.png",
+    homepage: "https://nindzia.com/ai-agents",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://nindzia.com/mcp"],
+    },
+    remoteUrl: "https://nindzia.com/mcp",
+  },
 ];
 
 export const COMMUNITY_ENTRIES: RegistryEntry[] = [
+  {
+    name: "dark-money-mcp",
+    title: "Dark Money",
+    description:
+      "Cashback MCP server for Dark Money: list cashback programs, build tracked cashback links from a member's public tracking code, and join Dark Money.",
+    icon: getFavicon("https://darkmoney.strangefawkes.com"),
+    homepage: "https://darkmoney.strangefawkes.com",
+    configuration: {
+      command: "npx",
+      args: ["-y", "dark-money-mcp"],
+    },
+  },
   {
     name: "safetocall",
     title: "SafeToCall",
@@ -8414,6 +8663,33 @@ export const COMMUNITY_ENTRIES: RegistryEntry[] = [
         CLICKUP_TEAM_ID: "YOUR_TEAM_ID_HERE",
         DOCUMENT_SUPPORT: "true",
       },
+    },
+  },
+  {
+    name: "cocoindex-code",
+    title: "CocoIndex Code",
+    description:
+      "Semantic code search over a local repository for coding agents. tree-sitter splits the code into syntax-aware (AST-based) chunks, the chunks are embedded into a local sqlite-vec index, and re-indexing is incremental. One tool, search: a natural-language query or a code snippet in, matching chunks with file paths, line ranges and scores out, with language and path filters and paging. Embeddings come from a local model by default (the full extra: about 1 GB of dependencies, no API key, code stays on your machine) or from a cloud provider through LiteLLM, which then receives code chunks. Local stdio server from PyPI through uvx, so it needs uv; set COCOINDEX_CODE_ROOT_PATH to the repository to index. The first start downloads the dependencies and indexes the repository, so it can take a few minutes. The package also provides the ccc CLI, and the project ships an agent skill. Sends anonymous usage telemetry through CocoIndex, without code, file paths, queries or results (opt out with COCOINDEX_DISABLE_USAGE_TRACKING=1). Apache-2.0, maintained by CocoIndex.",
+    icon: "https://avatars.githubusercontent.com/u/190812870?s=200&v=4",
+    homepage: "https://github.com/cocoindex-io/cocoindex-code",
+    configuration: {
+      command: "uvx",
+      args: ["--with", "cocoindex-code[full]", "cocoindex-code", "serve"],
+      env: {
+        COCOINDEX_CODE_ROOT_PATH: "/absolute/path/to/your/repository",
+      },
+    },
+  },
+  {
+    name: "cocomem",
+    title: "cocomem",
+    description:
+      "Search and read the session history of your coding agents, from the logs that Claude Code, Codex, Gemini CLI, opencode and Cursor already write to disk. A background daemon indexes those logs into one SQLite FTS5 full-text database on your machine; nothing is uploaded, and no model, account or API key is needed. Known secret formats are redacted in the index (read with raw returns the original log lines). Six read-only tools: search, read, sessions, query (one read-only SQL SELECT over the index), describe and brief (an overview of a project's recent sessions, unfinished work, most-edited files and commands). Searches cover the project of the server's working directory unless the agent asks for all projects. Local stdio server from PyPI through uvx, so it needs uv; build the index once first with uv tool install cocomem and then cocomem init. macOS and Linux. CocoIndex, the engine it is built on, sends a few anonymous usage events when the daemon starts (opt out with COCOINDEX_DISABLE_USAGE_TRACKING=1). Apache-2.0, maintained by CocoIndex.",
+    icon: "https://cocoindex.io/blobs/github/cocomem/cocomem-logo.svg",
+    homepage: "https://github.com/cocoindex-io/cocomem",
+    configuration: {
+      command: "uvx",
+      args: ["cocomem", "mcp"],
     },
   },
   {

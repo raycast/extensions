@@ -4,7 +4,7 @@ import { IPDetailView } from "./components/ip-detail";
 import { QueryIPView } from "./query-ip";
 import { collectIPs, geoLookupTargets } from "./lib/collect";
 import { IPCHECK_URL } from "./lib/constants";
-import { countryCodeToFlagEmoji, countryName, fetchGeo } from "./lib/geo";
+import { countryCodeToFlagEmoji, countryName, fetchGeo, trustedGeo } from "./lib/geo";
 import { GeoMap, IPEntry, SourceFailure } from "./lib/types";
 import { isUsablePublicIP } from "./lib/valid-ip";
 
@@ -149,23 +149,9 @@ function IPListItem({
   );
 }
 
-/**
- * City-level labels come from the HTTPS lookup. If the source already reported a country
- * over TLS (the Cloudflare / IPCheck.ing trace), a mismatched lookup is ignored — that is
- * the last line of defense against a forged location sitting in the cache.
- */
+/** City-level labels come from the HTTPS lookup. */
 function locationLabel(entry: IPEntry, geo: GeoMap | undefined): string {
-  const info = geo?.[entry.ip];
-  if (info?.label && countriesAgree(entry.countryCode, info.countryCode)) {
-    return info.label;
-  }
-
-  return fallbackLocation(entry);
-}
-
-function countriesAgree(traceCode: string | undefined, lookupCode: string | undefined): boolean {
-  if (!traceCode || !lookupCode) return true;
-  return traceCode.toUpperCase() === lookupCode.toUpperCase();
+  return trustedGeo(entry, geo)?.label || fallbackLocation(entry);
 }
 
 /**
