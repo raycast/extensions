@@ -1,0 +1,185 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "gcp-voice-dictate",
+  "title": "GCP Voice Dictate",
+  "description": "Dictate speech to text on macOS with a floating glass live-caption overlay, automatic filler-word removal, and clean transcript history.",
+  "icon": "extension-icon.png",
+  "author": "abrar_fahim",
+  "license": "MIT",
+  "categories": [
+    "Productivity",
+    "Developer Tools"
+  ],
+  "platforms": [
+    "macOS"
+  ],
+  "commands": [
+    {
+      "name": "toggle-dictate",
+      "title": "Toggle Dictate",
+      "subtitle": "GCP Voice Dictate",
+      "description": "Start or stop live voice dictation in the floating glass overlay and auto-paste the clean version.",
+      "mode": "no-view"
+    },
+    {
+      "name": "find-clean-dictations",
+      "title": "Find Clean Dictations",
+      "subtitle": "GCP Voice Dictate",
+      "description": "Search, compare, copy, paste, or re-polish your clean and raw voice dictations.",
+      "mode": "view"
+    },
+    {
+      "name": "paste-last-clean",
+      "title": "Paste Last Clean Dictation",
+      "subtitle": "GCP Voice Dictate",
+      "description": "Immediately paste your most recent cleaned dictation at the active cursor.",
+      "mode": "no-view"
+    },
+    {
+      "name": "restart-helper",
+      "title": "Restart Glass Overlay Helper",
+      "subtitle": "GCP Voice Dictate",
+      "description": "Rebuild and restart the background native translucent glass overlay helper.",
+      "mode": "no-view"
+    }
+  ],
+  "preferences": [
+    {
+      "name": "geminiApiKey",
+      "title": "Gemini API Key (GCP)",
+      "description": "Your Gemini API key used for low-latency gemini-transcribe-live-1 streaming.",
+      "type": "password",
+      "required": true,
+      "placeholder": "AIza..."
+    },
+    {
+      "name": "finishBehavior",
+      "title": "When Stopping Dictation",
+      "description": "Auto-paste the cleaned transcript immediately at your cursor, or review it inside the glass overlay first.",
+      "type": "dropdown",
+      "required": false,
+      "default": "auto_paste",
+      "data": [
+        {
+          "title": "Auto-Paste Clean Version Immediately",
+          "value": "auto_paste"
+        },
+        {
+          "title": "Review in Glass Overlay First (Enter to Paste)",
+          "value": "review_first"
+        }
+      ]
+    },
+    {
+      "name": "cleanupStyle",
+      "title": "Cleanup Mode",
+      "description": "Choose how filler words and spoken thoughts are cleaned when you finish speaking.",
+      "type": "dropdown",
+      "required": false,
+      "default": "smart",
+      "data": [
+        {
+          "title": "Smart Clean (Removes filler words & self-corrections)",
+          "value": "smart"
+        },
+        {
+          "title": "Smart + AI Agent Prompt Polish (Structures for coding agents)",
+          "value": "agent_prompt"
+        },
+        {
+          "title": "Verbatim (Exact spoken words)",
+          "value": "verbatim"
+        }
+      ]
+    },
+    {
+      "name": "languageCode",
+      "title": "Language",
+      "description": "Choose Auto-Detect (supports 88 languages & code-switching) or bias toward a specific language.",
+      "type": "dropdown",
+      "required": false,
+      "default": "auto",
+      "data": [
+        {
+          "title": "Auto-Detect (Multilingual)",
+          "value": "auto"
+        },
+        {
+          "title": "English (US)",
+          "value": "en-US"
+        },
+        {
+          "title": "English (UK)",
+          "value": "en-GB"
+        },
+        {
+          "title": "Bengali (Bangladesh)",
+          "value": "bn-BD"
+        },
+        {
+          "title": "Spanish",
+          "value": "es-US"
+        },
+        {
+          "title": "French",
+          "value": "fr-FR"
+        },
+        {
+          "title": "German",
+          "value": "de-DE"
+        },
+        {
+          "title": "Japanese",
+          "value": "ja-JP"
+        }
+      ]
+    },
+    {
+      "name": "customVocabulary",
+      "title": "Custom Vocabulary",
+      "description": "Comma-separated technical terms, project names, or jargon to always recognize accurately.",
+      "type": "textfield",
+      "required": false,
+      "default": "Raycast, OpenCode, GCP, Vertex AI, Cloud Run, TypeScript, Next.js, Kubernetes",
+      "placeholder": "Raycast, OpenCode, GCP, TypeScript..."
+    },
+    {
+      "name": "keepInClipboard",
+      "title": "Also Keep Clean Text in Clipboard",
+      "description": "Keep the cleaned transcript copied in your clipboard after pasting so you can Cmd+V it again.",
+      "type": "checkbox",
+      "required": false,
+      "default": true,
+      "label": "Copy clean text to clipboard as well"
+    },
+    {
+      "name": "appendTrailingSpace",
+      "title": "Trailing Space on Auto-Paste",
+      "description": "Adds a trailing space after auto-pasting so consecutive dictations don't join without a space.",
+      "type": "checkbox",
+      "required": false,
+      "default": true,
+      "label": "Add trailing space after pasted sentence"
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.17.1",
+    "@raycast/utils": "^2.3.3"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "26.6.5",
+    "@types/react": "19.3.0",
+    "eslint": "^9.22.0",
+    "prettier": "^3.5.3",
+    "typescript": "^5.8.2"
+  },
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "prepublishOnly": "echo \"\\n\\nIt seems like you are trying to publish the Raycast extension to npm.\\n\\nIf you did intend to publish it to npm, remove the \\`prepublishOnly\\` script and rerun \\`npm publish\\` again.\\nIf you wanted to publish it to the Raycast Store instead, use \\`npm run publish\\` instead.\\n\\n\" && exit 1",
+    "publish": "npx @raycast/api@latest publish"
+  }
+}

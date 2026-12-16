@@ -1,0 +1,491 @@
+import AppKit
+import ApplicationServices
+import Carbon.HIToolbox
+import Foundation
+
+final class SessionController {
+    let viewModel = OverlayViewModel()
+    private lazy var overlayWindow = GlassOverlayWindowController(viewModel: viewModel)
+    private let audioRecorder = AudioRecorder()
+    private let hotKeys = HotKeyManager()
+
+    private var geminiClient: GeminiLiveClient?
+    private var activeConfig: SessionConfig = .placeholder
+    private var sessionStartTime = Date()
+    private var durationTimer: Timer?
+    private var autoHideWorkItem: DispatchWorkItem?
+
+    init() {
+        wireCallbacks()
+    }
+
+    private func wireCallbacks() {
+        viewModel.onFinishRequested = { [weak self] in
+            self?.stopSession(performPasteInHelper: true, completion: nil)
+        }
+        viewModel.onCancelRequested = { [weak self] in
+            self?.cancelSession()
+        }
+        viewModel.onReviewPasteRequested = { [weak self] in
+            self?.acceptReviewAndPaste()
+        }
+        viewModel.onReviewCopyRequested = { [weak self] in
+            self?.copyReviewAndDismiss()
+        }
+        viewModel.onReviewToggleRawRequested = { [weak self] in
+            guard let self = self else { return }
+            self.viewModel.showingRawInReview.toggle()
+        }
+
+        hotKeys.onEscapePressed = { [weak self] in
+            self?.cancelSession()
+        }
+        hotKeys.onFinishPressed = { [weak self] in
+            self?.stopSession(performPasteInHelper: true, completion: nil)
+        }
+        hotKeys.onReviewPastePressed = { [weak self] in
+            self?.acceptReviewAndPaste()
+        }
+        hotKeys.onReviewCopyPressed = { [weak self] in
+            self?.copyReviewAndDismiss()
+        }
+        hotKeys.onReviewToggleRawPressed = { [weak self] in
+            guard let self = self else { return }
+            self.viewModel.showingRawInReview.toggle()
+        }
+    }
+
+    func handleIPC(_ command: IPCCommand, reply: @escaping (IPCResult) -> Void) {
+        DispatchQueue.main.async { [weak self] in
+            guard let self = self else { return }
+            let pid = ProcessInfo.processInfo.processIdentifier
+
+            switch command.cmd {
+            case "ping", "status":
+                reply(IPCResult(
+                    ok: true,
+                    action: command.cmd == "ping" ? "pong" : "status",
+                    state: self.viewModel.phase.stateName,
+                    pid: pid
+                ))
+
+            case "toggle":
+                switch self.viewModel.phase {
+                case .listening:
+                    let pasteHere = command.performPasteInHelper ?? false
+                    self.stopSession(performPasteInHelper: pasteHere, completion: reply)
+                case .cleaning:
+                    reply(IPCResult(ok: true, action: "noop", state: "cleaning", pid: pid))
+                case .review:
+                    let textToPaste = self.viewModel.showingRawInReview
+                        ? self.viewModel.rawTranscript
+                        : self.viewModel.cleanTranscript
+                    let raw = self.viewModel.rawTranscript
+                    self.dismissOverlayImmediately()
+                    reply(IPCResult(
+                        ok: true,
+                        action: "stopped",
+                        state: "completed",
+                        cleanText: textToPaste,
+                        rawText: raw,
+                        durationMs: 0,
+                        finishBehavior: "auto_paste",
+                        keepInClipboard: self.activeConfig.keepInClipboard,
+                        pid: pid
+                    ))
+                case .hidden, .completed, .error:
+                    let cfg = command.config ?? self.activeConfig
+                    self.startSession(config: cfg, completion: reply)
+                }
+
+            case "start":
+                let cfg = command.config ?? self.activeConfig
+                self.startSession(config: cfg, completion: reply)
+
+            case "stop":
+                if self.viewModel.phase == .listening {
+                    let pasteHere = command.performPasteInHelper ?? false
+                    self.stopSession(performPasteInHelper: pasteHere, completion: reply)
+                } else {
+                    reply(IPCResult(ok: true, action: "noop", state: self.viewModel.phase.stateName, pid: pid))
+                }
+
+            case "cancel":
+                self.cancelSession()
+                reply(IPCResult(ok: true, action: "cancelled", state: "idle", pid: pid))
+
+            case "reset_position":
+                self.overlayWindow.resetSavedPosition()
+                reply(IPCResult(ok: true, action: "reset_position", state: self.viewModel.phase.stateName, pid: pid))
+
+            case "demo":
+                self.runVisualDemo(text: command.demoText)
+                reply(IPCResult(ok: true, action: "started", state: "listening", pid: pid))
+
+            case "quit":
+                self.cancelSession()
+                reply(IPCResult(ok: true, action: "quitting", state: "idle", pid: pid))
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
+                    NSApplication.shared.terminate(nil)
+                }
+
+            default:
+                reply(IPCResult(
+                    ok: false,
+                    action: "error",
+                    state: self.viewModel.phase.stateName,
+                    error: "Unknown command: \(command.cmd)",
+                    pid: pid
+                ))
+            }
+        }
+    }
+
+    private func startSession(config: SessionConfig, completion: @escaping (IPCResult) -> Void) {
+        cancelAutoHide()
+        let pid = ProcessInfo.processInfo.processIdentifier
+        let trimmedKey = config.apiKey.trimmingCharacters(in: .whitespacesAndNewlines)
+
+        guard !trimmedKey.isEmpty else {
+            showErrorOverlay("Add your Gemini API Key in Raycast Preferences (⌘,)")
+            completion(IPCResult(
+                ok: false,
+                action: "error",
+                state: "error",
+                error: "Missing Gemini API Key in Raycast Preferences.",
+                pid: pid
+            ))
+            return
+        }
+
+        AudioRecorder.ensureMicrophonePermission { [weak self] granted in
+            guard let self = self else { return }
+            guard granted else {
+                self.showErrorOverlay("Grant Microphone access to GCPVoiceOverlay in System Settings → Privacy & Security → Microphone.")
+                completion(IPCResult(
+                    ok: false,
+                    action: "error",
+                    state: "error",
+                    error: "Microphone access denied. Enable it in System Settings → Privacy & Security → Microphone.",
+                    pid: pid
+                ))
+                return
+            }
+
+            self.beginAuthorizedRecording(config: config, completion: completion)
+        }
+    }
+
+    private func beginAuthorizedRecording(config: SessionConfig, completion: @escaping (IPCResult) -> Void) {
+        let pid = ProcessInfo.processInfo.processIdentifier
+        self.activeConfig = config
+        self.sessionStartTime = Date()
+
+        geminiClient?.cancel()
+        audioRecorder.stop()
+        durationTimer?.invalidate()
+
+        viewModel.resetForListening()
+        overlayWindow.show()
+        hotKeys.setMode(.listening)
+
+        let client = GeminiLiveClient(config: config)
+        client.onConnectionStateChange = { [weak self] connected in
+            self?.viewModel.streamConnected = connected
+        }
+        client.onStreamFallbackActivated = { [weak self] in
+            self?.viewModel.streamFallbackMode = true
+        }
+        client.onFatalAuthOrConfigError = { [weak self] reason in
+            guard let self = self, self.viewModel.phase == .listening else { return }
+            self.durationTimer?.invalidate()
+            self.durationTimer = nil
+            self.hotKeys.setMode(.inactive)
+            self.audioRecorder.stop()
+            self.geminiClient = nil
+            self.showErrorOverlay(reason)
+        }
+        client.onLiveTranscriptUpdate = { [weak self] liveText in
+            self?.viewModel.liveTranscript = liveText
+        }
+        self.geminiClient = client
+        client.connect()
+
+        audioRecorder.onWaveformUpdate = { [weak self] bars in
+            self?.viewModel.waveformBars = bars
+        }
+        audioRecorder.onPCMChunk = { [weak client] chunk in
+            client?.sendPCMChunk(chunk)
+        }
+
+        do {
+            try audioRecorder.start()
+        } catch {
+            logHelper("AudioRecorder failed to start: \(error.localizedDescription)")
+            client.cancel()
+            geminiClient = nil
+            hotKeys.setMode(.inactive)
+            showErrorOverlay("Microphone error: \(error.localizedDescription)")
+            completion(IPCResult(
+                ok: false,
+                action: "error",
+                state: "error",
+                error: error.localizedDescription,
+                pid: pid
+            ))
+            return
+        }
+
+        durationTimer = Timer.scheduledTimer(withTimeInterval: 1.0, repeats: true) { [weak self] _ in
+            guard let self = self else { return }
+            self.viewModel.elapsedSeconds += 1
+            // 15-minute safety cutoff
+            if self.viewModel.elapsedSeconds >= 900 {
+                self.stopSession(performPasteInHelper: true, completion: nil)
+            }
+        }
+
+        logHelper("Session started (style=\(config.cleanupStyle), finish=\(config.finishBehavior))")
+        completion(IPCResult(ok: true, action: "started", state: "listening", pid: pid))
+    }
+
+    private func stopSession(performPasteInHelper: Bool, completion: ((IPCResult) -> Void)?) {
+        let pid = ProcessInfo.processInfo.processIdentifier
+        durationTimer?.invalidate()
+        durationTimer = nil
+        hotKeys.setMode(.inactive)
+
+        let fullPCM = audioRecorder.stop()
+        let durationMs = Int(Date().timeIntervalSince(sessionStartTime) * 1000)
+
+        guard let client = geminiClient else {
+            dismissOverlayImmediately()
+            completion?(IPCResult(ok: true, action: "stopped", state: "idle", cleanText: "", rawText: "", durationMs: durationMs, pid: pid))
+            return
+        }
+        geminiClient = nil
+
+        viewModel.phase = .cleaning
+
+        client.finishSession(fullPCM: fullPCM) { [weak self] result in
+            DispatchQueue.main.async {
+                guard let self = self else { return }
+                switch result {
+                case .success(let output):
+                    let clean = output.cleanText.trimmingCharacters(in: .whitespacesAndNewlines)
+                    let raw = output.rawText.trimmingCharacters(in: .whitespacesAndNewlines)
+
+                    guard !clean.isEmpty else {
+                        self.viewModel.cleanTranscript = ""
+                        self.viewModel.phase = .completed(message: "No speech detected")
+                        self.scheduleAutoHide(after: 0.85)
+                        completion?(IPCResult(
+                            ok: true,
+                            action: "stopped",
+                            state: "idle",
+                            cleanText: "",
+                            rawText: "",
+                            durationMs: durationMs,
+                            finishBehavior: self.activeConfig.finishBehavior,
+                            keepInClipboard: self.activeConfig.keepInClipboard,
+                            pid: pid
+                        ))
+                        return
+                    }
+
+                    _ = HistoryStore.append(
+                        cleanText: clean,
+                        rawText: raw,
+                        durationMs: durationMs,
+                        cleanupStyle: self.activeConfig.cleanupStyle,
+                        languageCode: self.activeConfig.languageCode
+                    )
+
+                    self.viewModel.cleanTranscript = clean
+                    self.viewModel.rawTranscript = raw.isEmpty ? clean : raw
+
+                    if self.activeConfig.finishBehavior == "review_first" {
+                        if self.activeConfig.keepInClipboard {
+                            Self.copyToPasteboard(clean)
+                        }
+                        self.viewModel.showingRawInReview = false
+                        self.viewModel.phase = .review
+                        self.hotKeys.setMode(.review)
+
+                        completion?(IPCResult(
+                            ok: true,
+                            action: "stopped",
+                            state: "review",
+                            cleanText: clean,
+                            rawText: self.viewModel.rawTranscript,
+                            durationMs: durationMs,
+                            finishBehavior: "review_first",
+                            keepInClipboard: self.activeConfig.keepInClipboard,
+                            pid: pid
+                        ))
+                    } else {
+                        if performPasteInHelper {
+                            let toPaste = (self.activeConfig.appendTrailingSpace ?? true) ? "\(clean) " : clean
+                            Self.pasteIntoActiveApplication(
+                                text: toPaste,
+                                cleanForClipboard: clean,
+                                keepInClipboard: self.activeConfig.keepInClipboard,
+                                pasteDeeplink: self.activeConfig.pasteDeeplink
+                            )
+                        }
+
+                        self.viewModel.phase = .completed(message: "Clean text pasted")
+                        self.scheduleAutoHide(after: 1.15)
+
+                        completion?(IPCResult(
+                            ok: true,
+                            action: "stopped",
+                            state: "completed",
+                            cleanText: clean,
+                            rawText: self.viewModel.rawTranscript,
+                            durationMs: durationMs,
+                            finishBehavior: "auto_paste",
+                            keepInClipboard: self.activeConfig.keepInClipboard,
+                            pid: pid
+                        ))
+                    }
+
+                case .failure(let error):
+                    logHelper("Session finalization error: \(error.localizedDescription)")
+                    self.showErrorOverlay(error.localizedDescription)
+                    completion?(IPCResult(
+                        ok: false,
+                        action: "error",
+                        state: "error",
+                        error: error.localizedDescription,
+                        pid: pid
+                    ))
+                }
+            }
+        }
+    }
+
+    func cancelSession() {
+        cancelAutoHide()
+        durationTimer?.invalidate()
+        durationTimer = nil
+        hotKeys.setMode(.inactive)
+        audioRecorder.stop()
+        geminiClient?.cancel()
+        geminiClient = nil
+        dismissOverlayImmediately()
+    }
+
+    private func acceptReviewAndPaste() {
+        let baseText = viewModel.showingRawInReview ? viewModel.rawTranscript : viewModel.cleanTranscript
+        let toPaste = (activeConfig.appendTrailingSpace ?? true) ? "\(baseText) " : baseText
+        hotKeys.setMode(.inactive)
+        Self.pasteIntoActiveApplication(
+            text: toPaste,
+            cleanForClipboard: baseText,
+            keepInClipboard: activeConfig.keepInClipboard,
+            pasteDeeplink: activeConfig.pasteDeeplink
+        )
+        viewModel.phase = .completed(message: "Pasted")
+        scheduleAutoHide(after: 0.75)
+    }
+
+    private func copyReviewAndDismiss() {
+        let text = viewModel.showingRawInReview ? viewModel.rawTranscript : viewModel.cleanTranscript
+        hotKeys.setMode(.inactive)
+        Self.copyToPasteboard(text)
+        viewModel.phase = .completed(message: "Copied to clipboard")
+        scheduleAutoHide(after: 0.75)
+    }
+
+    private func showErrorOverlay(_ message: String) {
+        cancelAutoHide()
+        hotKeys.setMode(.inactive)
+        viewModel.phase = .error(message: message)
+        overlayWindow.show()
+        scheduleAutoHide(after: 3.6)
+    }
+
+    private func dismissOverlayImmediately() {
+        cancelAutoHide()
+        hotKeys.setMode(.inactive)
+        viewModel.phase = .hidden
+        overlayWindow.hide()
+    }
+
+    private func scheduleAutoHide(after seconds: TimeInterval) {
+        cancelAutoHide()
+        let item = DispatchWorkItem { [weak self] in
+            self?.dismissOverlayImmediately()
+        }
+        autoHideWorkItem = item
+        DispatchQueue.main.asyncAfter(deadline: .now() + seconds, execute: item)
+    }
+
+    private func cancelAutoHide() {
+        autoHideWorkItem?.cancel()
+        autoHideWorkItem = nil
+    }
+
+    private func runVisualDemo(text: String?) {
+        cancelAutoHide()
+        viewModel.resetForListening()
+        viewModel.streamConnected = true
+        viewModel.liveTranscript = text ?? "Um, can you refactor the authentication middleware, wait no, session handler to stream responses cleanly?"
+        viewModel.waveformBars = [0.22, 0.45, 0.78, 0.62, 0.92, 0.54, 0.36, 0.84, 0.70, 0.40, 0.66, 0.88, 0.52, 0.30, 0.48, 0.25]
+        viewModel.elapsedSeconds = 4
+        overlayWindow.show()
+    }
+
+    // MARK: - Paste & Clipboard Helpers
+
+    private static func copyToPasteboard(_ text: String) {
+        let pb = NSPasteboard.general
+        pb.clearContents()
+        pb.setString(text, forType: .string)
+    }
+
+    private static func pasteIntoActiveApplication(
+        text: String,
+        cleanForClipboard: String,
+        keepInClipboard: Bool,
+        pasteDeeplink: String?
+    ) {
+        guard !text.isEmpty else { return }
+
+        let previousString = NSPasteboard.general.string(forType: .string)
+        copyToPasteboard(text)
+
+        if AXIsProcessTrusted() {
+            postCommandVKeystroke()
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.22) {
+                if keepInClipboard {
+                    copyToPasteboard(cleanForClipboard)
+                } else if let prev = previousString {
+                    copyToPasteboard(prev)
+                }
+            }
+        } else {
+            // Delegate paste to Raycast's no-view command using Raycast's Accessibility permission
+            let link = pasteDeeplink ?? "raycast://extensions/abrar_fahim/gcp-voice-dictate/paste-last-clean"
+            if let raycastURL = URL(string: link) {
+                let config = NSWorkspace.OpenConfiguration()
+                config.activates = false
+                NSWorkspace.shared.open(raycastURL, configuration: config, completionHandler: nil)
+            }
+        }
+    }
+
+    private static func postCommandVKeystroke() {
+        guard let source = CGEventSource(stateID: .hidSystemState),
+              let keyDown = CGEvent(keyboardEventSource: source, virtualKey: CGKeyCode(kVK_ANSI_V), keyDown: true),
+              let keyUp = CGEvent(keyboardEventSource: source, virtualKey: CGKeyCode(kVK_ANSI_V), keyDown: false)
+        else {
+            return
+        }
+        keyDown.flags = .maskCommand
+        keyUp.flags = .maskCommand
+        keyDown.post(tap: .cghidEventTap)
+        keyUp.post(tap: .cghidEventTap)
+    }
+}
