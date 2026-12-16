@@ -29,6 +29,7 @@ import {
   hasApp,
   insertAfter,
   insertSeparator,
+  moveBy,
   moveTo,
   remove,
   renameSeparator,
@@ -170,8 +171,10 @@ export default function Command() {
   /** Makes a change that takes something away, and offers to undo it. */
   async function removeWithUndo(title: string, change: (lists: Lists) => Lists) {
     const before = snapshot();
-    if (!(await updateLists(change))) return;
+    const saving = updateLists(change);
+    // Taken before the save finishes: a change made while it is pending must also block the undo.
     const after = snapshot();
+    if (!(await saving)) return;
     await showToast({
       style: Toast.Style.Success,
       title,
@@ -215,7 +218,12 @@ export default function Command() {
         await showToast({ style: Toast.Style.Success, title: "Already up to date with the Dock" });
         return;
       }
-      if (!(await updateLists((current) => ({ ...current, all: [...current.all, ...missing] })))) return;
+      const saved = await updateLists((current) => ({
+        ...current,
+        // Checked again on the latest list: an earlier press may have added them already.
+        all: [...current.all, ...missing.filter((item) => !hasApp(current.all, item))],
+      }));
+      if (!saved) return;
       await showToast({
         style: Toast.Style.Success,
         title: `Added ${missing.length} ${missing.length === 1 ? "app" : "apps"} from the Dock`,
@@ -258,10 +266,13 @@ export default function Command() {
             onAdd={(app) => {
               const added = appItem(app.name, app.path, app.bundleId);
               return updateLists((current) =>
-                showAll
-                  ? { ...current, all: insertAfter(current.all, afterId, [added]) }
-                  : // An app added while looking at the favorites becomes one, or it would not show up.
-                    { all: [...current.all, added], favorites: insertAfter(current.favorites, afterId, [added]) },
+                // Already added by an earlier press that is still saving.
+                hasApp(current.all, added)
+                  ? current
+                  : showAll
+                    ? { ...current, all: insertAfter(current.all, afterId, [added]) }
+                    : // An app added while looking at the favorites becomes one, or it would not show up.
+                      { all: [...current.all, added], favorites: insertAfter(current.favorites, afterId, [added]) },
               );
             }}
           />
@@ -429,7 +440,7 @@ export default function Command() {
                             title="Move up"
                             icon={Icon.ArrowUp}
                             shortcut={shortcuts.moveUp}
-                            onAction={() => update((current) => moveTo(current, app.id, previous.id, "above"))}
+                            onAction={() => update((current) => moveBy(current, app.id, -1))}
                           />
                         )}
                         {next && (
@@ -437,7 +448,7 @@ export default function Command() {
                             title="Move Down"
                             icon={Icon.ArrowDown}
                             shortcut={shortcuts.moveDown}
-                            onAction={() => update((current) => moveTo(current, app.id, next.id, "below"))}
+                            onAction={() => update((current) => moveBy(current, app.id, 1))}
                           />
                         )}
                         <Action
@@ -448,7 +459,11 @@ export default function Command() {
                             // A new favorite goes to the end of the favorites; its place there is its own.
                             updateLists((current) => ({
                               ...current,
-                              favorites: isFavorite ? remove(current.favorites, app.id) : [...current.favorites, app],
+                              // Decided on the latest lists, not on the row as drawn: an earlier press may
+                              // still be saving.
+                              favorites: current.favorites.some((item) => item.id === app.id)
+                                ? remove(current.favorites, app.id)
+                                : [...current.favorites, app],
                             }))
                           }
                         />

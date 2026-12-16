@@ -53,6 +53,17 @@ export function moveTo(items: DockItem[], id: string, targetId: string, where: "
   return next;
 }
 
+/**
+ * Moves the item one place up (-1) or down (1), past whatever is next to it now. Moving past a separator
+ * takes the item into the neighboring group.
+ */
+export function moveBy(items: DockItem[], id: string, step: -1 | 1): DockItem[] {
+  const index = items.findIndex((candidate) => candidate.id === id);
+  const neighbor = items[index + step];
+  if (index < 0 || !neighbor) return items;
+  return moveTo(items, id, neighbor.id, step < 0 ? "above" : "below");
+}
+
 export function remove(items: DockItem[], id: string): DockItem[] {
   return items.filter((item) => item.id !== id);
 }
