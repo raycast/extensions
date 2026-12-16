@@ -49,7 +49,7 @@
       "required": false,
       "title": "SSH Terminal",
       "default": "default",
-      "description": "The terminal app to open SSH connections in",
+      "description": "The terminal app to open SSH connections and ping commands in",
       "data": [
         {
           "title": "System Default (ssh:// Handler)",
