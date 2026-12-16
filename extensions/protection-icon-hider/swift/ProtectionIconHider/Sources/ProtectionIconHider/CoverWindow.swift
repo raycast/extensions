@@ -158,10 +158,15 @@ final class CoverWindow: NSWindow {
     private func closeGap(_ icon: IconFinder.Icon, slot: CGRect, rowStart: CGFloat) -> Bool {
         guard let primary = NSScreen.screens.first, let root = contentView?.layer else { return false }
         let screen = NSScreen.screens.first { $0.frame.minX...$0.frame.maxX ~= slot.midX }
-        // The empty bar copied into the start of the row has to be on screen, and not in the camera housing.
-        let edge = max((screen?.frame.minX ?? 0) + 40, screen?.auxiliaryTopRightArea.map { $0.minX + 8 } ?? 0)
         let pad: CGFloat = 4
-        guard rowStart - pad >= edge || (screen?.auxiliaryTopRightArea == nil && rowStart - pad >= (screen?.frame.minX ?? 0)) else { return false }
+        var rowStart = rowStart
+        // A Live Activity next to the camera housing has a slot that reaches into it, where nothing is drawn: start the
+        // row where the bar does, so the empty bar copied into its start is right of the housing.
+        if let housing = screen?.auxiliaryTopRightArea, rowStart - pad < housing.minX + 1 {
+            rowStart = housing.minX + 1 + pad
+        }
+        // The empty bar copied into the start of the row has to be on screen, and the row can't be empty.
+        guard rowStart - pad >= (screen?.frame.minX ?? 0), rowStart < slot.minX - 1 else { return false }
         let width = slot.width
         let area = CGRect(x: rowStart - pad, y: slot.minY, width: slot.maxX - rowStart + pad, height: slot.height)
         func cocoa(_ r: CGRect) -> NSRect { NSRect(x: r.minX, y: primary.frame.height - r.maxY, width: r.width, height: r.height) }
