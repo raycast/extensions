@@ -13,7 +13,12 @@ type Props = {
 };
 
 function plainText(text: string) {
-  return text.replace(/\s+/g, " ").replace(/([\\`*_[\]<>~|$])/g, "\\$1");
+  // Raycast renders \[...\] as LaTeX, so brackets become entities instead of escapes
+  return text
+    .replace(/\s+/g, " ")
+    .replace(/([\\`*_<>~|$])/g, "\\$1")
+    .replaceAll("[", "&#91;")
+    .replaceAll("]", "&#93;");
 }
 
 export function WishPreview({ wishlist, item, localFile, error, onAdd }: Props) {
