@@ -16,11 +16,22 @@ function matchesTabUrl(companionUrl: string, axUrl: string): boolean {
   }
 }
 
+// Zen can show just the host, or an uncommitted address on a blank tab.
+// These displays are useful only after independently identifying the window.
+function matchesZenAddressDisplay(url: string, address: string): boolean {
+  if (url === "about:blank") return true;
+  if (!/^https?:\/\//i.test(url) || !URL.canParse(url)) return false;
+  const host = new URL(url).host;
+  return address === host || `www.${address}` === host;
+}
+
 /** Preserve WebExtension focus IDs. Only attach a sidebar Space to an identifiable tab. */
-export function reconcileZenTabs(
-  companion: BrowserTab[],
+function reconcileZenTabs(
+  window: BrowserWindow,
   sidebar: BrowserTab[],
+  matchedByFocus: boolean,
 ): Pick<BrowserWindow, "tabs" | "urlSearchTabs"> {
+  const companion = window.tabs;
   const groups = new Map<string, { extensions: BrowserTab[]; native: BrowserTab[] }>();
   for (const [source, tabs] of [
     ["extensions", companion],
@@ -45,6 +56,22 @@ export function reconcileZenTabs(
       unpaired.delete(row);
     }
 
+    // Only the selected AX row carries the address field. Trust the companion's
+    // full URL when both sources identify the same uniquely titled active tab.
+    if (
+      matchedByFocus &&
+      window.activeTabUrl &&
+      window.title &&
+      extensions.length === 1 &&
+      native.length === 1 &&
+      extensions[0].title === window.title &&
+      extensions[0].url === window.activeTabUrl &&
+      native[0].url &&
+      matchesZenAddressDisplay(window.activeTabUrl, native[0].url)
+    ) {
+      pair(extensions[0], native[0]);
+      continue;
+    }
     const sameUrl = (tab: BrowserTab, row: BrowserTab) => !!tab.url && !!row.url && matchesTabUrl(tab.url, row.url);
     for (const row of native) {
       if (!row.url) continue;
@@ -145,6 +172,13 @@ export function reconcileFirefoxWindows(
   native: BrowserWindow[],
   nativeWindowCount: number,
   browserId: GeckoBrowserId = "firefox",
+  {
+    verifiedFocus,
+    spaceTabs,
+  }: {
+    verifiedFocus?: ReadonlySet<string>;
+    spaceTabs?: ReadonlyMap<string, BrowserTab[]>;
+  } = {},
 ): BrowserWindow[] {
   const singleWindow = nativeWindowCount === 1 && native.length === 1 && companion.length === 1;
   const candidates = companion.map((window) => {
@@ -164,10 +198,10 @@ export function reconcileFirefoxWindows(
       covered.add(match.id);
     });
   }
-  // The adapter verifies focus across the native scan before it can outrank content evidence.
+  // Only focus verified across this native scan can outrank content evidence.
   matchUniqueWindows(
     companion.map((window) =>
-      window.focusVerified && window.isLastFocused
+      verifiedFocus?.has(window.id) && window.isLastFocused
         ? native.filter(
             (candidate) =>
               candidate.isLastFocused && sameBrowserProcess(window.browserProcess, candidate.browserProcess),
@@ -175,6 +209,9 @@ export function reconcileFirefoxWindows(
         : [],
     ),
   );
+  // A later content match cannot establish that the active AX row belongs to
+  // the companion's focused window, even if its own focus revision was stable.
+  const matchedByFocus = new Set([...matches.keys()].map((index) => companion[index].id));
   // Positive tab/URL evidence takes precedence over an unreadable window's title-only possibility.
   matchUniqueWindows(
     candidates.map((list, index) =>
@@ -184,9 +221,7 @@ export function reconcileFirefoxWindows(
     ),
   );
   // Strong matches claim their native windows first, narrowing the remaining title-only possibilities.
-  matchUniqueWindows(
-    candidates.map((list, index) => (matches.has(index) ? [] : list.filter((window) => !covered.has(window.id)))),
-  );
+  matchUniqueWindows(candidates);
   // Once all other windows are accounted for, the two inventories may contain the same set of empty Zen windows.
   if (
     browserId === "zen" &&
@@ -215,5 +250,12 @@ export function reconcileFirefoxWindows(
       );
       return possibleDuplicateOf.length ? { ...window, possibleDuplicateOf } : window;
     });
-  return [...reconciled, ...unmatched];
+  const windows = [...reconciled, ...unmatched];
+  if (!spaceTabs?.size) return windows;
+  return windows.map((window) => {
+    const tabs = spaceTabs.get(window.nativeWindowId ?? window.id);
+    if (!tabs || window.tabs.some((tab) => tab.workspace)) return window;
+    if (!window.nativeWindowId) return { ...window, tabs, tabListUnavailable: false };
+    return { ...window, ...reconcileZenTabs(window, tabs, matchedByFocus.has(window.id)), tabListUnavailable: false };
+  });
 }

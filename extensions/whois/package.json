@@ -69,7 +69,7 @@
     "eslint": "^9.39.2",
     "prettier": "^3.7.4",
     "typescript": "~5.9.3",
-    "vitest": "^4.1.6"
+    "vitest": "^4.1.12"
   },
   "scripts": {
     "build": "ray build -e dist",

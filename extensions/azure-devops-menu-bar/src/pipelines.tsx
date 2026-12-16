@@ -1,6 +1,8 @@
 import { Action, ActionPanel, Icon, List } from "@raycast/api";
 import { useState } from "react";
-import { actionStates, activePipeline, matchesPipelineVisibility, pipelineMenuRows } from "./azure/pipelines.ts";
+import { actionStates, activePipeline, matchesPipelineVisibility, pipelineMenuRows } from "./pipeline-state.ts";
+import { useMonitor } from "./hooks/use-monitor.ts";
+import { usePipelineVisibility } from "./hooks/use-visibility.ts";
 import {
   ageFacet,
   branchName,
@@ -11,8 +13,6 @@ import {
   matchesSearch,
   statusIcon,
   useFilters,
-  useMonitor,
-  usePipelineVisibility,
 } from "./ui.tsx";
 
 export default function Pipelines() {

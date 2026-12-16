@@ -1,5 +1,10 @@
 # TrackTimer Changelog
 
+## [Recent Timers] - 2026-12-13
+
+- Show the five most recent timers you can restart, skipping the running timer and archived work.
+- Load up to five more distinct timers at a time.
+
 ## [Search and Branding Update] - 2026-10-21
 
 - Filter recent timers by partial project names, client names, and descriptions.

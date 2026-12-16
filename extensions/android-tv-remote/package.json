@@ -22,6 +22,13 @@
       "mode": "view"
     },
     {
+      "name": "media-remote",
+      "title": "Android TV Media Remote",
+      "subtitle": "Android TV",
+      "description": "Dedicated media playback remote with Now Playing telemetry, seek controls, volume presets, captions, and audio track switching.",
+      "mode": "view"
+    },
+    {
       "name": "apps",
       "title": "Launch TV App",
       "subtitle": "Android TV",
@@ -69,7 +76,7 @@
       "name": "type-text",
       "title": "Type or Paste Text on TV",
       "subtitle": "Android TV",
-      "description": "Send text into focused TV search/login fields or paste passwords from your Mac clipboard.",
+      "description": "Send text into focused TV search/login fields with live IME keyboard sync, recent text history, or masked password paste.",
       "mode": "view"
     },
     {
@@ -276,6 +283,15 @@
       "title": "Custom ADB Binary Path (Optional)",
       "placeholder": "~/Library/Android/sdk/platform-tools/adb",
       "description": "Optional override for scanning installed TV apps via Wireless Debugging (auto-detected from Android SDK & Homebrew by default)."
+    },
+    {
+      "name": "autoKeyboardMode",
+      "type": "checkbox",
+      "required": false,
+      "default": false,
+      "label": "Auto-open Typing Mode when TV keyboard opens",
+      "title": "Auto Keyboard Mode",
+      "description": "Automatically switch the Remote view into Typing Mode when the on-screen TV keyboard opens (also toggleable inside the Remote view)."
     }
   ],
   "dependencies": {

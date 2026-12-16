@@ -1,5 +1,9 @@
 # Is Agentic Changelog
 
+## [Add Widget] - {PR_MERGE_DATE}
+
+- Add a **Readiness Scores** widget that lists the scores of recently checked websites above Raycast's root search.
+
 ## [Fix Website Search] - 2026-10-13
 
 - Debounce URL edits and cancel replaced requests so only the current website report is shown and saved to history.

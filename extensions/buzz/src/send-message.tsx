@@ -3,13 +3,19 @@ import { List, ActionPanel, Action, Icon, showToast, Toast, useNavigation } from
 import { usePromise } from "@raycast/utils";
 import { getClient } from "./lib/preferences";
 import { searchPeople } from "./lib/directory";
+import { matchingByName } from "./lib/text-match";
 import { errorMessage } from "./lib/errors";
 import { ErrorView } from "./components/error-view";
 import { ComposeMessage } from "./components/compose-message";
 import { INCOMPLETE_EMPTY_DESCRIPTION, INCOMPLETE_SUBTITLE, incompleteToast } from "./lib/incomplete";
 import type { DirectMessage, Listing, Person } from "./lib/types";
 
-export default function Command() {
+/**
+ * `launchContext` is how a widget opens this command on one channel. It holds
+ * only the id: the name comes from the relay, so that a link made by somebody
+ * else cannot label a channel as a different one.
+ */
+export default function Command({ launchContext }: { launchContext?: { channelId?: string } }) {
   const [query, setQuery] = useState("");
   const { push } = useNavigation();
   // Which people already have a conversation being opened. openDirectMessage is
@@ -74,7 +80,8 @@ export default function Command() {
   const people = usePromise(
     async (q: string) => {
       try {
-        return await searchPeople(getClient(), q.trim());
+        // searchPeople trims its query itself, so q is passed through as-is.
+        return await searchPeople(getClient(), q);
       } catch (e) {
         await showToast({ style: Toast.Style.Failure, title: "People search failed", message: errorMessage(e) });
         return [] as Person[];
@@ -88,19 +95,29 @@ export default function Command() {
     return <ErrorView error={error} />;
   }
 
+  if (launchContext?.channelId) {
+    if (!data) return <List isLoading />;
+    const channel = data.channels.find(({ id }) => id === launchContext.channelId);
+    const conversation = data.conversations.find(({ channelId }) => channelId === launchContext.channelId);
+    const destination = conversation?.name ?? (channel && (channel.name || channel.id));
+    // One that is gone, or archived since, leaves the list to choose from.
+    if (destination) {
+      return <ComposeMessage client={data.client} channelId={launchContext.channelId} destination={destination} />;
+    }
+  }
+
   return (
     <List
       isLoading={isLoading || people.isLoading}
       throttle
       onSearchTextChange={setQuery}
       searchBarPlaceholder="Search channels, conversations and people"
-      // Supplying onSearchTextChange implicitly turns Raycast's own filtering off
-      // (see the same rule in src/components/status-form.tsx), which would leave
-      // every channel and conversation on screen while typing. Restoring it here,
-      // with keepSectionOrder so Channels/Direct Messages/People stay in that
-      // order rather than being re-ranked by match quality.
-      filtering={{ keepSectionOrder: true }}
     >
+      {/* Supplying onSearchTextChange turns Raycast's own filtering off, and it
+          stays off: that filter also reads the subtitle, so a channel could come
+          first because of its description and Enter would write to the wrong
+          place. Channels and conversations are matched by name below, and People
+          are what the relay matched. */}
       {/* Two different states reach the same empty view: a relay with nothing on
           it, and a search that matched nothing. This command already tracks the
           query, so it can tell them apart and must, rather than telling someone
@@ -127,7 +144,7 @@ export default function Command() {
 
       {data && (
         <List.Section title="Channels" subtitle={data.channelsComplete ? undefined : INCOMPLETE_SUBTITLE}>
-          {data.channels.map((channel) => (
+          {matchingByName(data.channels, (channel) => channel.name || channel.id, query).map((channel) => (
             <List.Item
               key={channel.id}
               title={channel.name || channel.id}
@@ -143,6 +160,7 @@ export default function Command() {
                         client={data.client}
                         channelId={channel.id}
                         destination={channel.name || channel.id}
+                        navigationTitle={`Message ${channel.name || channel.id}`}
                       />
                     }
                   />
@@ -156,7 +174,7 @@ export default function Command() {
 
       {data && (
         <List.Section title="Direct Messages" subtitle={data.conversationsComplete ? undefined : INCOMPLETE_SUBTITLE}>
-          {data.conversations.map((conversation) => (
+          {matchingByName(data.conversations, (conversation) => conversation.name, query).map((conversation) => (
             <List.Item
               key={conversation.channelId}
               title={conversation.name}
@@ -171,6 +189,7 @@ export default function Command() {
                         client={data.client}
                         channelId={conversation.channelId}
                         destination={conversation.name}
+                        navigationTitle={`Message ${conversation.name}`}
                       />
                     }
                   />
@@ -190,13 +209,6 @@ export default function Command() {
               title={person.name}
               subtitle={person.pubkey.slice(0, 8)}
               icon={Icon.PersonCircle}
-              // The relay already matched this person against the current query
-              // (possibly on a profile field other than their displayed name), so
-              // native filtering re-matching only the title could hide a row Raycast
-              // itself is responsible for surfacing. Forcing a match via keywords is
-              // correct here, not a workaround: it restates a result the search
-              // already returned.
-              keywords={[query]}
               actions={
                 <ActionPanel>
                   <Action
@@ -208,7 +220,14 @@ export default function Command() {
                       try {
                         // Idempotent: an existing conversation comes back rather than a new one.
                         const channelId = await data.client.openDirectMessage(person.pubkey);
-                        push(<ComposeMessage client={data.client} channelId={channelId} destination={person.name} />);
+                        push(
+                          <ComposeMessage
+                            client={data.client}
+                            channelId={channelId}
+                            destination={person.name}
+                            navigationTitle={`Message ${person.name}`}
+                          />,
+                        );
                       } catch (e) {
                         await showToast({
                           style: Toast.Style.Failure,
