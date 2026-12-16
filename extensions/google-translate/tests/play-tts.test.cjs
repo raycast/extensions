@@ -23,6 +23,7 @@ function createHarness({
   statusCode = 200,
   chunks = [Buffer.from([0xff, 0xf3, 0x84, 0xc4])],
   requestError = null,
+  responseError = null,
   deferDownload = false,
   onSpawn = null,
 } = {}) {
@@ -89,6 +90,10 @@ function createHarness({
                 res.resumed = true;
               };
               callback(res);
+              if (responseError) {
+                res.emit("error", responseError);
+                return;
+              }
               if (statusCode >= 200 && statusCode < 300) {
                 for (const chunk of chunks) {
                   res.emit("data", chunk);
@@ -227,6 +232,18 @@ test("rejects on non-2xx HTTP status without writing or spawning", async () => {
   });
 
   await assert.rejects(() => harness.playTTS("Hello", "en"), /HTTP 429/);
+  assert.equal(harness.spawns.length, 0);
+  assert.equal(harness.files.size, 0);
+});
+
+test("handles response stream errors while draining a non-2xx response", async () => {
+  const harness = createHarness({
+    platform: "win32",
+    statusCode: 502,
+    responseError: new Error("aborted"),
+  });
+
+  await assert.rejects(() => harness.playTTS("Hello", "en"), /HTTP 502/);
   assert.equal(harness.spawns.length, 0);
   assert.equal(harness.files.size, 0);
 });

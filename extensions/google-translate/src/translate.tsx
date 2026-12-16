@@ -1,6 +1,6 @@
 import React, { ReactElement, useState } from "react";
 import { List, showToast, Toast, Action, Icon, ActionPanel, Keyboard } from "@raycast/api";
-import { usePromise } from "@raycast/utils";
+import { showFailureToast, usePromise } from "@raycast/utils";
 import {
   TRANSLATE_DEBOUNCE_MS,
   useAllLanguageSets,
@@ -18,11 +18,7 @@ import { LanguageCodeSet } from "./types";
 
 function handlePlayTTS(text: string, langTo: string, proxy?: string) {
   playTTS(text, langTo, proxy).catch((error) => {
-    showToast({
-      style: Toast.Style.Failure,
-      title: "Could not play text-to-speech",
-      message: error instanceof Error ? error.message : String(error),
-    });
+    showFailureToast(error, { title: "Could not play text-to-speech" });
   });
 }
 

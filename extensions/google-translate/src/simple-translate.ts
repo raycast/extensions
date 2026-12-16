@@ -237,6 +237,8 @@ function removeTempFile(filePath: string) {
 function downloadAudio(audioUrl: string, requestOptions: https.RequestOptions): Promise<Buffer> {
   return new Promise((resolve, reject) => {
     const request = https.get(audioUrl, requestOptions, (response) => {
+      response.on("error", reject);
+
       const statusCode = response.statusCode ?? 0;
       if (statusCode < 200 || statusCode >= 300) {
         response.resume();
@@ -256,7 +258,6 @@ function downloadAudio(audioUrl: string, requestOptions: https.RequestOptions): 
         }
         resolve(audioData);
       });
-      response.on("error", reject);
     });
 
     request.on("error", reject);
