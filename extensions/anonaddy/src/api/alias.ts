@@ -36,8 +36,11 @@ async function forget(id: string): Promise<void> {
   return fetch(`aliases/${id}/forget`, { method: "DELETE" });
 }
 
+// Includes deleted aliases (filter[deleted]=with) so the list can show them in a separate section.
 async function getAll(page = 1): Promise<Alias[]> {
-  const response = await fetch<Paginated<Alias>>(`aliases?page[number]=${page}&page[size]=${100}&with=recipients`);
+  const response = await fetch<Paginated<Alias>>(
+    `aliases?page[number]=${page}&page[size]=${100}&with=recipients&filter[deleted]=with`,
+  );
 
   return response.meta.current_page < response.meta.last_page
     ? [...response.data, ...(await getAll(page + 1))]
