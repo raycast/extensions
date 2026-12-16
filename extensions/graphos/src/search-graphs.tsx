@@ -1,7 +1,7 @@
 import { Action, ActionPanel, Icon, Keyboard, List } from "@raycast/api";
-import { useCachedPromise, withAccessToken } from "@raycast/utils";
-import { authorize, client, personalApiKey } from "./auth";
-import { queryPlatformApi } from "./platform-api";
+import { showFailureToast, usePromise } from "@raycast/utils";
+import { SignInCancelledError } from "./auth";
+import { GRAPH_API_KEY_ERROR, queryPlatformApi } from "./platform-api";
 
 const SEARCH_GRAPHS = /* GraphQL */ `
   query SearchGraphs {
@@ -33,16 +33,13 @@ type Organization = {
 };
 
 type SearchGraphsData = {
-  me: { __typename: "User"; memberships: { account: Organization }[] } | { __typename: string } | null;
+  me: { __typename: "User"; memberships: { account: Organization }[] } | { __typename: string };
 };
 
 async function fetchOrganizations(): Promise<Organization[]> {
   const { me } = await queryPlatformApi<SearchGraphsData>(SEARCH_GRAPHS);
-  if (!me) {
-    throw new Error("GraphOS didn't accept your credentials.");
-  }
   if (!("memberships" in me)) {
-    throw new Error(`Sign in as a user, not a ${me.__typename}. Graph API keys aren't supported.`);
+    throw new Error(GRAPH_API_KEY_ERROR);
   }
   return me.memberships.map(({ account }) => account);
 }
@@ -51,10 +48,32 @@ function studioUrl(graphId: string, variant: string, page: "home" | "explorer"):
   return `https://studio.apollographql.com/graph/${encodeURIComponent(graphId)}/variant/${encodeURIComponent(variant)}/${page}`;
 }
 
-function SearchGraphs() {
-  const { data, isLoading } = useCachedPromise(fetchOrganizations, [], {
-    failureToastOptions: { title: "Couldn't load graphs" },
+export default function SearchGraphs() {
+  const { data, error, isLoading, revalidate } = usePromise(fetchOrganizations, [], {
+    async onError(error) {
+      if (!(error instanceof SignInCancelledError)) {
+        await showFailureToast(error, { title: "Couldn't load graphs" });
+      }
+    },
   });
+
+  if (error && !isLoading) {
+    const cancelled = error instanceof SignInCancelledError;
+    return (
+      <List>
+        <List.EmptyView
+          icon={cancelled ? Icon.Key : Icon.ExclamationMark}
+          title={cancelled ? error.message : "Couldn't load graphs"}
+          description={cancelled ? undefined : error.message}
+          actions={
+            <ActionPanel>
+              <Action title={cancelled ? "Sign in with GraphOS" : "Retry"} onAction={() => revalidate()} />
+            </ActionPanel>
+          }
+        />
+      </List>
+    );
+  }
 
   return (
     <List isLoading={isLoading} searchBarPlaceholder="Search graphs and variants">
@@ -96,5 +115,3 @@ function SearchGraphs() {
     </List>
   );
 }
-
-export default withAccessToken({ authorize, client, personalAccessToken: personalApiKey })(SearchGraphs);

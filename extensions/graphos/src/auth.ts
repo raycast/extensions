@@ -36,7 +36,7 @@ async function getClientId(): Promise<string> {
     }),
   });
   if (!response.ok) {
-    throw new Error(`GraphOS sign-in refused to register Raycast (${response.status}): ${await response.text()}`);
+    throw new Error(`GraphOS couldn't register Raycast (${response.status}).`);
   }
 
   const { client_id } = (await response.json()) as { client_id: string };
@@ -44,10 +44,15 @@ async function getClientId(): Promise<string> {
   return client_id;
 }
 
+class TokenRejectedError extends Error {}
+
 async function requestTokens(params: Record<string, string>): Promise<OAuth.TokenResponse> {
   const response = await fetch(`${AUTH_SERVER}/token`, { method: "POST", body: new URLSearchParams(params) });
   if (!response.ok) {
-    throw new Error(`GraphOS sign-in failed (${response.status}): ${await response.text()}`);
+    if (response.status === 400 || response.status === 401) {
+      throw new TokenRejectedError("GraphOS rejected the sign-in. Please try again.");
+    }
+    throw new Error(`GraphOS sign-in failed (${response.status}).`);
   }
   return (await response.json()) as OAuth.TokenResponse;
 }
@@ -61,12 +66,16 @@ async function refresh(refreshToken: string, clientId: string): Promise<string |
     });
     await client.setTokens({ ...response, refresh_token: response.refresh_token ?? refreshToken });
     return response.access_token;
-  } catch {
-    // An expired or revoked refresh token means signing in again.
+  } catch (error) {
+    if (!(error instanceof TokenRejectedError)) {
+      throw error;
+    }
     await client.removeTokens();
     return undefined;
   }
 }
+
+export class SignInCancelledError extends Error {}
 
 export async function authorize(): Promise<string> {
   const tokens = await client.getTokens();
@@ -83,7 +92,12 @@ export async function authorize(): Promise<string> {
   }
 
   const request = await client.authorizationRequest({ endpoint: `${AUTH_SERVER}/authorize`, clientId, scope: SCOPE });
-  const { authorizationCode } = await client.authorize(request);
+  const { authorizationCode } = await client.authorize(request).catch((error: unknown) => {
+    if (error instanceof Error && (error.name === "AbortError" || /cancel|access_denied/i.test(error.message))) {
+      throw new SignInCancelledError("Sign-in cancelled");
+    }
+    throw error;
+  });
   const response = await requestTokens({
     grant_type: "authorization_code",
     code: authorizationCode,
