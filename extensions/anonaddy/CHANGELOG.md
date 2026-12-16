@@ -1,5 +1,11 @@
 # Addy Changelog
 
+## [Fix recipients on create] - 2026-12-16
+
+### Fixed
+
+- Recipients selected in Create Alias are now saved with the alias.
+
 ## [Search Sender by Description] - 2026-12-16
 
 ### Improved
