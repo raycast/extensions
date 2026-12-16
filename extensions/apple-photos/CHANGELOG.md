@@ -1,6 +1,6 @@
 # Apple Photos Changelog
 
-## [Widgets] - {PR_MERGE_DATE}
+## [Widgets] - 2026-12-16
 
 - Latest Photos widget: your newest photos and videos in Root Search, with the thumbnails Photos keeps; click one to see it in Photos
 - On This Day widget: photos and videos you took on this day in earlier years, or that week when there are none; click one to see it in Photos
