@@ -8,6 +8,18 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "darwin-income",
+    title: "DARWIN Income MCP",
+    description: "Pay-per-call x402 MCP server (17 tools): scam and drainer fingerprint scans, EVM address risk digests, bug-bounty scope intel, exchange API-shape digests and weekly-refreshed fingerprint packs. Hosted Streamable HTTP at https://darwin-omega-wealth-swarm-grj8.onrender.com/income/mcp with HTTP402 billing in USDC on Base; no API key, anonymous calls work. Official registry io.github.ryder777777/darwin-income-mcp.",
+    icon: "https://darwin-omega-wealth-swarm-grj8.onrender.com/logo.png",
+    homepage: "https://darwin-omega-wealth-swarm-grj8.onrender.com",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://darwin-omega-wealth-swarm-grj8.onrender.com/income/mcp"],
+    },
+    remoteUrl: "https://darwin-omega-wealth-swarm-grj8.onrender.com/income/mcp",
+  },
+  {
     name: "revyl",
     title: "Revyl",
     description:

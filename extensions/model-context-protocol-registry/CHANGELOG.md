@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add DARWIN Income MCP] - 2026-12-16
+
+- Add DARWIN Income MCP to the official registry: pay-per-call x402 server (17 tools) with scam and drainer fingerprint scans, EVM risk digests and bug-bounty scope intel; hosted Streamable HTTP at https://darwin-omega-wealth-swarm-grj8.onrender.com/income/mcp, billed per call in USDC on Base, no API key required. Official registry io.github.ryder777777/darwin-income-mcp.
+
 ## [Add Dark Money MCP Server] - 2026-12-16
 
 - Add Dark Money to the community registry. List cashback programs, build cashback links using a member’s public tracking code, or join Dark Money. Runs locally via `npx -y dark-money-mcp`.
