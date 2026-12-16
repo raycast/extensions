@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add AlphaOSINT Jobs MCP Server] - {PR_MERGE_DATE}
+
+- Add AlphaOSINT Jobs to the community registry: live job postings from LinkedIn, Google Jobs, Wellfound, Ashby, SAP SuccessFactors and isolved/ApplicantPro through six Apify Actors. Hosted Streamable HTTP server at mcp.apify.com with Apify OAuth sign-in or an API token, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
 ## [Add 500Toolbox MCP Server] - 2026-12-16
 
 - Add 500Toolbox to the community registry: 30 MCP tools for PDF, image, video, file conversion and developer tasks. Hosted server at https://api.500toolbox.com/api/v1/mcp with Bearer API key auth, plus the local npm package `@500toolbox/mcp`. Free tier: 100 credits a month plus 200 welcome credits, then pay per successful call, with no subscription.

@@ -8512,6 +8512,24 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
 
 export const COMMUNITY_ENTRIES: RegistryEntry[] = [
   {
+    name: "alphaosint-jobs",
+    title: "AlphaOSINT Jobs",
+    description:
+      "Live job postings for agents: search LinkedIn, Google Jobs and Wellfound, and pull open roles straight from Ashby, SAP SuccessFactors and isolved/ApplicantPro career boards. Six tools, one row per job with title, company, location, salary when posted and the apply link. Collected from public listings by Apify Actors. Hosted Streamable HTTP server at mcp.apify.com with Apify OAuth sign-in or an Apify API token as a Bearer token; runs are paid per result on your own Apify account, and the free plan includes $5 of monthly credit.",
+    icon: "https://raw.githubusercontent.com/johnisanerd/alphaosint-jobs-mcp/main/assets/logo.png",
+    homepage: "https://github.com/johnisanerd/alphaosint-jobs-mcp",
+    remoteUrl:
+      "https://mcp.apify.com/?tools=johnvc/linkedin-jobs-api,johnvc/Google-Jobs-Scraper,johnvc/wellfound-jobs-api,johnvc/ashby-job-board-scraper,johnvc/sap-successfactors-jobs-api,johnvc/isolved-jobs-api",
+    configuration: {
+      command: "npx",
+      args: [
+        "-y",
+        "mcp-remote",
+        "https://mcp.apify.com/?tools=johnvc/linkedin-jobs-api,johnvc/Google-Jobs-Scraper,johnvc/wellfound-jobs-api,johnvc/ashby-job-board-scraper,johnvc/sap-successfactors-jobs-api,johnvc/isolved-jobs-api",
+      ],
+    },
+  },
+  {
     name: "500toolbox",
     title: "500Toolbox",
     description:
