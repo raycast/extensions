@@ -5,9 +5,17 @@ import test from "node:test";
 import vm from "node:vm";
 import ts from "typescript";
 
+function areDepsEqual(prevDeps: readonly unknown[] | undefined, nextDeps: readonly unknown[] | undefined): boolean {
+  if (!prevDeps || !nextDeps || prevDeps.length !== nextDeps.length) {
+    return false;
+  }
+  return nextDeps.every((dep, index) => Object.is(dep, prevDeps[index]));
+}
+
 function runHookWithMockReact() {
   let stateValue: unknown;
   let initialized = false;
+  let prevDeps: readonly unknown[] | undefined;
   let pendingEffect: (() => void | (() => void)) | undefined;
   let cleanup: void | (() => void);
   const emitted: unknown[] = [];
@@ -24,8 +32,11 @@ function runHookWithMockReact() {
       };
       return [stateValue, setState];
     },
-    useEffect: (effect: () => void | (() => void)) => {
-      pendingEffect = effect;
+    useEffect: (effect: () => void | (() => void), deps?: readonly unknown[]) => {
+      if (deps === undefined || !areDepsEqual(prevDeps, deps)) {
+        pendingEffect = effect;
+        prevDeps = deps ? [...deps] : undefined;
+      }
     },
   };
 
@@ -71,6 +82,23 @@ test("useDebouncedValue coalesces rapid IME empty-string and committed-text upda
 
     await new Promise((r) => setTimeout(r, 70));
     assert.deepEqual(emitted, ["微信"]);
+  } finally {
+    cleanup();
+  }
+});
+
+test("useDebouncedValue skips re-scheduling effect when dependencies are unchanged", async () => {
+  const { render, emitted, cleanup } = runHookWithMockReact();
+  try {
+    assert.equal(render("alpha", 40), "alpha");
+    await new Promise((r) => setTimeout(r, 25));
+    render("alpha", 40);
+    await new Promise((r) => setTimeout(r, 25));
+    assert.deepEqual(emitted, ["alpha"]);
+
+    render("beta", 40);
+    await new Promise((r) => setTimeout(r, 60));
+    assert.deepEqual(emitted, ["alpha", "beta"]);
   } finally {
     cleanup();
   }
