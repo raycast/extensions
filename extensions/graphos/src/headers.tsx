@@ -30,6 +30,7 @@ export function useHeaderRows(initial: OperationHeader[], concealed = false) {
       <ValueField
         id={`headerValue-${index}`}
         title="Value"
+        placeholder="Value"
         value={header.value}
         onChange={(value) => update(index, { value })}
         onFocus={() => setActiveRow(index)}
@@ -95,7 +96,7 @@ function VariantHeadersForm({ graphRef, onSave, initial }: VariantHeadersProps &
       navigationTitle="Variant Headers"
       actions={
         <ActionPanel>
-          <Action.SubmitForm title="Save Variant Headers" onSubmit={save} />
+          <Action.SubmitForm title="Save Variant Headers" icon={Icon.Checkmark} onSubmit={save} />
           {actions}
         </ActionPanel>
       }

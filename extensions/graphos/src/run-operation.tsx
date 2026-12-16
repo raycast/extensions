@@ -198,7 +198,14 @@ function RunForm({
         defaultValue={target.endpoint}
         placeholder="https://example.com/graphql"
       />
-      <Form.TextArea id="query" title="Operation" value={query} onChange={setQuery} autoFocus />
+      <Form.TextArea
+        id="query"
+        title="Operation"
+        placeholder="query RootType { __typename }"
+        value={query}
+        onChange={setQuery}
+        autoFocus
+      />
       {names.length > 1 && (
         <Form.Dropdown
           id="operationName"
@@ -223,6 +230,7 @@ function RunForm({
               key={name}
               id={`placeholder-${name}`}
               title={name}
+              placeholder={`Value for {{${name}}}`}
               value={Object.hasOwn(values, name) ? values[name] : ""}
               onChange={(value) => setValues((current) => ({ ...current, [name]: value }))}
             />
