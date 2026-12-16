@@ -1,6 +1,6 @@
 # Keysi Changelog
 
-## [Initial Version] - {PR_MERGE_DATE}
+## [Initial Version] - 2026-12-16
 
 - **Search Cheat Sheets** searches every sheet Keysi knows about — the bundled Vim, tmux, Figma, Slack, Notion, Obsidian, Ghostty and more, plus anything you wrote yourself — and returns the keys as the row's accessory rather than burying them in a detail pane. Reads the sheet JSON off disk, so it works whether or not Keysi is running
 - **Show Shortcuts** opens Keysi's panel for the app you were in before Raycast. Keysi excludes Raycast, Alfred and LaunchBar when it works out which app you meant, so this targets the app you were actually using rather than the launcher
