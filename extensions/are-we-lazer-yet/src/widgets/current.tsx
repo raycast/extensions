@@ -1,14 +1,16 @@
-import { Action, ActionPanel, Widget } from "@raycast/api";
+import { Action, ActionPanel, Widget, Icon } from "@raycast/api";
 import { useFetch } from "@raycast/utils";
 import { ChiffaResponse } from "./types";
 
 export default function TopStories() {
-  const { data, isLoading, error } = useFetch<ChiffaResponse>("https://athena.chiffa.moe/api/changelogs/current");
+  const { data, isLoading, error, revalidate } = useFetch<ChiffaResponse>(
+    "https://athena.chiffa.moe/api/changelogs/current",
+  );
 
   if (!data) {
     return (
       <Widget.Stats isLoading={isLoading}>
-        <Widget.Stats.Item title={error ? "Error" : "Loading"} value={error ? error.message : "…"} />
+        <Widget.EmptyState title={error ? "Error" : "Loading"} />
       </Widget.Stats>
     );
   }
@@ -19,6 +21,7 @@ export default function TopStories() {
       actions={
         <ActionPanel>
           <Action.OpenInBrowser title="Open in Browser" url="https://arewelazeryet.chiffa.moe" />
+          <Action title="Reload" icon={Icon.ArrowClockwise} onAction={revalidate} />
         </ActionPanel>
       }
     >
