@@ -1,6 +1,6 @@
 # SomaFM for Raycast Changelog
 
-## [SomaFM Widgets] - {PR_MERGE_DATE}
+## [SomaFM Widgets] - 2026-12-16
 
 - Play recent or favorite stations from Root Search.
 - Choose stations by number in the Favorites widget. A red Stop icon marks the station playing in background VLC.
