@@ -1,5 +1,9 @@
 # IPCheck Changelog
 
+## [Custom Menu Bar Mappings] - 2026-12-16
+
+- Add an `IP to Text Mappings` preference to **IP in Menu Bar** so known IP addresses or CIDR ranges can display custom text or emoji in the menu bar
+
 ## [Version 2.0] - 2026-12-16
 
 - Add a My IP widget for Root Search: your IP in large type or several in a list, with the flag and city of each, a choice of which source comes first, and an option to hide the addresses

@@ -1,5 +1,11 @@
 # Cloudflare Changelog
 
+## [Fix Zone Analytics] - 2026-12-16
+
+- Fixed the Zone Traffic, Top Zones, and Cache Hit Ratio widgets, the View Zone Analytics command, and the Get Zone Analytics AI tool by moving from Cloudflare's discontinued Zone Analytics API to the GraphQL Analytics API.
+- Fixed the Certificate Expiry widget reporting zones as expired because of unused backup certificates.
+- Fixed widgets showing "Not signed in" after signing in when a request failed for another reason.
+
 ## [Widgets] - 2026-12-16
 
 - Added a Zone Traffic widget charting requests, visitors, bandwidth, and threats for one zone or all zones combined over the last 24 hours, 7 days, or 30 days.
