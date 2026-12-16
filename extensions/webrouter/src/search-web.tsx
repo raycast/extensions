@@ -72,7 +72,6 @@ export default function Command(props: LaunchProps<{ arguments: Arguments.Search
     <List
       isLoading={isLoading}
       isShowingDetail={results.length > 0}
-      navigationTitle={domainFilter ? `Search Web — ${domainFilter}` : undefined}
       searchText={query}
       onSearchTextChange={setQuery}
       throttle
@@ -94,11 +93,27 @@ export default function Command(props: LaunchProps<{ arguments: Arguments.Search
           }
         />
       ) : query.trim() ? (
-        <List.Section title="Results" subtitle={sectionSubtitle || undefined}>
-          {results.map((result) => (
-            <ResultItem key={result.url} result={result} onClearDomain={clearDomain} />
-          ))}
-        </List.Section>
+        !isLoading && results.length === 0 ? (
+          <List.EmptyView
+            icon={Icon.MagnifyingGlass}
+            title="No results found"
+            description={domainFilter ? `No results found on ${domainFilter}.` : "Try a different search query."}
+            actions={
+              <ActionPanel>
+                {clearDomain ? (
+                  <Action title="Clear Domain Filter" icon={Icon.XMarkCircle} onAction={clearDomain} />
+                ) : null}
+                <Action title="Retry" icon={Icon.ArrowClockwise} onAction={revalidate} />
+              </ActionPanel>
+            }
+          />
+        ) : (
+          <List.Section title="Results" subtitle={sectionSubtitle || undefined}>
+            {results.map((result) => (
+              <ResultItem key={result.url} result={result} onClearDomain={clearDomain} />
+            ))}
+          </List.Section>
+        )
       ) : (
         <List.EmptyView
           icon={Icon.MagnifyingGlass}
