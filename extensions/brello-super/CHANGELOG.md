@@ -1,6 +1,6 @@
 # Brello Super Changelog
 
-## [Initial Version] - {PR_MERGE_DATE}
+## [Initial Version] - 2026-12-16
 
 - Search Brello Super Tools: find any of Brello Super's file tools and run it on the files selected in Finder or files you pick.
 - Quick forms for Compress Video, Remove Background, Merge PDFs, Compress PDF, Convert Images, Video to GIF and Translate.
