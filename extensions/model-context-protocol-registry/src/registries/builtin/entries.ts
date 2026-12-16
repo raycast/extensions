@@ -8536,7 +8536,7 @@ export const COMMUNITY_ENTRIES: RegistryEntry[] = [
   },
   {
     name: "mambalabs-company-identity-resolver",
-    title: "Company Identity Resolver (B3) MCP",
+    title: "Company Identity Resolver MCP",
     description:
       "Resolve any combination of company name, domain, or LinkedIn URL into one canonical identity tuple with per-field and overall confidence scores, returned as flat Clay-ready JSON. Local stdio server from npm; needs your own Apify API token (APIFY_TOKEN). MIT, by Mamba Labs.",
     icon: "https://avatars.githubusercontent.com/u/289610954?s=200&v=4",
@@ -8584,7 +8584,7 @@ export const COMMUNITY_ENTRIES: RegistryEntry[] = [
   },
   {
     name: "mambalabs-domain-deliverability-checker",
-    title: "Domain Deliverability Checker (B1) MCP",
+    title: "Domain Deliverability Checker MCP",
     description:
       "Audit a domain's email deliverability: SPF, DKIM, DMARC, MX, mail provider, catch-all, blacklist, domain age, and a 0 to 100 health score. Clay-ready output. Local stdio server from npm; needs your own Apify API token (APIFY_TOKEN). MIT, by Mamba Labs.",
     icon: "https://avatars.githubusercontent.com/u/289610954?s=200&v=4",

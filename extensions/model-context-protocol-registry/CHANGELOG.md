@@ -2,7 +2,7 @@
 
 ## [Add 20 Mamba Labs servers] - {PR_MERGE_DATE}
 
-- Add 20 Mamba Labs MCP servers to the community registry: AI Tooling Detector MCP, Amazon Top Reviews Scraper MCP, Clay to Instantly Smartlead Push MCP, Company Identity Resolver (B3) MCP, Contact Classifier MCP, Cookie Consent Audit MCP, Domain Deliverability Checker (B1) MCP, Event Presence Index MCP, Form 5500 Benefit Plans MCP, Foundit Jobs Search MCP, Google Sheets Import Export MCP, Google Trends Scraper MCP, Government Contract Award Monitor MCP, GTM Signals Aggregator MCP, ICP Fit Scorer MCP, India Mca Company Data MCP, Influencer Change Monitor MCP, Influencer Finder MCP, Influencer Talent Agency Lookup MCP, Instagram Facebook Brand Presence Mapper MCP. Each is a local stdio server via `npx` with your own Apify API token.
+- Add 20 Mamba Labs MCP servers to the community registry: AI Tooling Detector MCP, Amazon Top Reviews Scraper MCP, Clay to Instantly Smartlead Push MCP, Company Identity Resolver MCP, Contact Classifier MCP, Cookie Consent Audit MCP, Domain Deliverability Checker MCP, Event Presence Index MCP, Form 5500 Benefit Plans MCP, Foundit Jobs Search MCP, Google Sheets Import Export MCP, Google Trends Scraper MCP, Government Contract Award Monitor MCP, GTM Signals Aggregator MCP, ICP Fit Scorer MCP, India Mca Company Data MCP, Influencer Change Monitor MCP, Influencer Finder MCP, Influencer Talent Agency Lookup MCP, Instagram Facebook Brand Presence Mapper MCP. Each is a local stdio server via `npx` with your own Apify API token.
 
 ## [Add Domandata MCP Server] - 2026-12-16
 
