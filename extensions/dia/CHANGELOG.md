@@ -1,5 +1,9 @@
 # Dia Changelog
 
+## [Fix New Tab on macOS] - {PR_MERGE_DATE}
+
+- Fixed **New Tab** on macOS opening an invalid `chrome://new-tab-page/` URL by creating tabs through Dia's AppleScript API instead (#35216).
+
 ## [Search Tabs Across Spaces on Windows] - 2026-11-30
 
 - Search Tabs visits each space and restores the original space after searching. Selecting a result opens its space.
