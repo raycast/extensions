@@ -2,6 +2,8 @@
 
 Search and paste from your [Pocketry](https://pocketry.app) clipboard history without leaving Raycast, and send text to Pocketry as a suggestion.
 
+**Pocketry is a paid Mac app:** free for 14 days, then a one-time purchase (currently $19, no subscription). After the trial ends, this extension can no longer read your history until you buy Pocketry. See pricing: https://pocketry.app/#pricing
+
 It talks only to the Pocketry app on your Mac, through the `pocketry-cli` tool inside the app. Pocketry decides what is shared: text entries only, never hidden secrets, pictures or files, and only after you approve "Raycast" in Pocketry.
 
 ## Setup
