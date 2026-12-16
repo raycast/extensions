@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add ListMitten MCP Server] - {PR_MERGE_DATE}
+
+- Add ListMitten to the official registry: the hosted MCP server at https://listmitten.com/mcp.
+
 ## [Add 500Toolbox MCP Server] - 2026-12-16
 
 - Add 500Toolbox to the community registry: 30 MCP tools for PDF, image, video, file conversion and developer tasks. Hosted server at https://api.500toolbox.com/api/v1/mcp with Bearer API key auth, plus the local npm package `@500toolbox/mcp`. Free tier: 100 credits a month plus 200 welcome credits, then pay per successful call, with no subscription.
