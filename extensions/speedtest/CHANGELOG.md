@@ -1,6 +1,6 @@
 # Speedtest Changelog
 
-## [Add Speed Test History] - {PR_MERGE_DATE}
+## [Add Speed Test History] - 2026-12-16
 
 - Added the **Speed Test History** command. Every finished test is saved on this computer and can be searched, copied, opened on speedtest.net or removed.
 - Added a **History Size** preference (off, 10, 50 or 100 tests, 50 by default). The limit can also be set to a custom count.
