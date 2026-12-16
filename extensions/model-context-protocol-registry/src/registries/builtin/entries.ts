@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "klint",
+    title: "Klint",
+    description:
+      "Social media context and intelligence for agents: spot trends, find influencers, see what's working on TikTok, Instagram, YouTube, X, Reddit and LinkedIn. Hand a question to Klint's research agent, which reads real posts for a few minutes and reports back, or search posts and accounts and read comments and transcripts yourself. Public data only: it never posts or signs in to a social account. Official server run by Klint. Hosted Streamable HTTP server at https://mcp.tryklint.ai/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in (dynamic client registration and PKCE), no API key to paste. Free sign-up includes 3,000 credits.",
+    icon: "https://tryklint.ai/icon-512.png",
+    homepage: "https://tryklint.ai/docs/agent-setup/raycast",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.tryklint.ai/mcp"],
+    },
+    remoteUrl: "https://mcp.tryklint.ai/mcp",
+  },
+  {
     name: "domandata",
     title: "Domandata",
     description:
