@@ -72,10 +72,16 @@ export default function Command() {
       onSearchTextChange={setSearchText}
       searchBarPlaceholder="Search all apps and processes by name or PID"
     >
-      {error && <List.EmptyView icon={Icon.Warning} title="Couldn't load the processes" description={error.message} />}
       {!isSearching && <List.Item title="System Stats" detail={<List.Item.Detail markdown={markdown} />} />}
 
       <List.Section title={isSearching ? "Results" : "Top Apps and Processes"}>
+        {error && (
+          <List.Item
+            icon={Icon.Warning}
+            title="Couldn't load the processes"
+            detail={<List.Item.Detail markdown={`\`\`\`\n${error.message}\n\`\`\``} />}
+          />
+        )}
         {visibleApps?.map((app) => (
           <List.Item
             key={app.pid}
