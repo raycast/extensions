@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "american-spend",
+    title: "American Spend",
+    description:
+      "Daily US consumer card spending by merchant, brand, category and place, plus CPI benchmarks. Official server run by American Spend. Hosted Streamable HTTP server at https://platform.americanspend.com/mcp with a direct HTTP connection in Raycast and an mcp-remote fallback for other clients. Sign in with OAuth, or send an American Spend API key as a Bearer token.",
+    icon: "https://platform.americanspend.com/favicon-512x512.png",
+    homepage: "https://docs.americanspend.com/products/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://platform.americanspend.com/mcp"],
+    },
+    remoteUrl: "https://platform.americanspend.com/mcp",
+  },
+  {
     name: "domandata",
     title: "Domandata",
     description:
