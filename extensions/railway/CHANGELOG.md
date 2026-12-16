@@ -1,6 +1,6 @@
 # Railway Changelog
 
-## [Add Railway Overview Widget] - {PR_MERGE_DATE}
+## [Add Railway Overview Widget] - 2026-12-16
 
 - Add Railway Overview to Root Search through Manage Widgets in Raycast 2.16 or later
 - See current usage and the estimated bill for your first available workspace with an account or workspace token
