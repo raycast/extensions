@@ -1,6 +1,5 @@
 import * as React from "react";
 import * as Types from "@ui/types";
-import * as LocalStorageKey from "@ui/localstorage";
 import { GetProblemDuration } from "@ui/components/accessory";
 import { ActionOpenHistoryGraph } from "@ui/components/menu";
 import { GetSeverityMeta } from "@ui/components/severity";
@@ -14,15 +13,16 @@ import {
   Widget,
   launchCommand,
 } from "@raycast/api";
-import { useLocalStorage } from "@raycast/utils";
-import { useProblemsData } from "./useProblemsData";
+import { useProblemsData, WidgetCardMaxItems } from "./useProblemsData";
 import { UpdateWarningItem } from "./update-warning";
 
-/* Max items a Widget.List shows */
-const MaxItems = 12;
-
-/* Fallback LocalStorage Key used by the Problems command when no server is selected */
-const ShowAckKeyFallback = "05b41769-525a-42c1-a8d9-6c247a56cace";
+/* Open Problems Command */
+const OpenProblems = async (): Promise<void> => {
+  await launchCommand({
+    name: "problems",
+    type: LaunchType.UserInitiated,
+  });
+};
 
 /* Widget.List.Item for a single problem */
 function ProblemWidgetItem({
@@ -102,12 +102,7 @@ function ProblemWidgetItem({
           <Action
             title="Open Problems"
             icon={Icon.AppWindowList}
-            onAction={() =>
-              launchCommand({
-                name: "problems",
-                type: LaunchType.UserInitiated,
-              })
-            }
+            onAction={OpenProblems}
           />
           <Action.CopyToClipboard
             title="Copy Host Name"
@@ -138,7 +133,7 @@ function ProblemWidgetItem({
 }
 
 export default function ProblemsWidget(): React.JSX.Element {
-  /* Hook: Problems Data */
+  /* Hook: Problems Data (filtered and trimmed like the card shows them) */
   const {
     ZabbixServer,
     SelectedZabbixServer,
@@ -148,32 +143,10 @@ export default function ProblemsWidget(): React.JSX.Element {
     ReloadData,
   } = useProblemsData("list");
 
-  /* useLocalStorage: Show Acknowledge Problems (same key as the Problems command) */
-  const ShowAckKey = React.useMemo(() => {
-    if (!SelectedZabbixServer) return ShowAckKeyFallback;
-    return LocalStorageKey.KeyProblemsShowAck(SelectedZabbixServer);
-  }, [SelectedZabbixServer]);
-  const { value: ShowAck, isLoading: IsLoadingShowAck } =
-    useLocalStorage<boolean>(ShowAckKey, true);
-
-  /* IsLoading All */
-  const IsLoadingAll = React.useMemo(() => {
-    return IsLoading || IsLoadingShowAck;
-  }, [IsLoading, IsLoadingShowAck]);
-
-  /* Filter Data like the Problems command */
-  const Items = React.useMemo(() => {
-    /* Return unfiltered Data */
-    if (!Data || ShowAck) return Data;
-
-    /* Remove Acknowledged Problems */
-    return Data.filter((v) => v.lastEvent?.acknowledged === "0");
-  }, [Data, ShowAck]);
-
   /* Show Warning when some Servers failed but problems are retained */
   const ShowWarning = React.useMemo(() => {
-    return !!Errors?.length && !!Items?.length;
-  }, [Errors, Items]);
+    return !!Errors?.length && !!Data?.length;
+  }, [Errors, Data]);
 
   /* Empty State text */
   const EmptyState = React.useMemo(() => {
@@ -188,7 +161,7 @@ export default function ProblemsWidget(): React.JSX.Element {
         title: "No Server Selected",
         subtitle: "Select a Zabbix Server in the Problems command",
       };
-    if (Errors?.length && !Items?.length)
+    if (Errors?.length && !Data?.length)
       return {
         title: "Couldn't Load Problems",
         subtitle: `${Errors[0]!.name}: ${Errors[0]!.reason}`,
@@ -197,23 +170,18 @@ export default function ProblemsWidget(): React.JSX.Element {
       title: "Current Problems: 0",
       subtitle: "Enjoy the peace and quiet while it lasts! 🤫",
     };
-  }, [ZabbixServer, SelectedZabbixServer, Errors, Items]);
+  }, [ZabbixServer, SelectedZabbixServer, Errors, Data]);
 
   return (
     <Widget.List
-      isLoading={IsLoadingAll}
+      isLoading={IsLoading}
       layout={Widget.List.Layout.Tiles}
       actions={
         <ActionPanel>
           <Action
             title="Open Problems"
             icon={Icon.AppWindowList}
-            onAction={() =>
-              launchCommand({
-                name: "problems",
-                type: LaunchType.UserInitiated,
-              })
-            }
+            onAction={OpenProblems}
           />
           <Action
             title="Refresh"
@@ -230,7 +198,10 @@ export default function ProblemsWidget(): React.JSX.Element {
       {ShowWarning && Errors !== undefined && (
         <UpdateWarningItem errors={Errors} />
       )}
-      {Items?.slice(0, ShowWarning ? MaxItems - 1 : MaxItems).map((item) => (
+      {Data?.slice(
+        0,
+        ShowWarning ? WidgetCardMaxItems - 1 : WidgetCardMaxItems,
+      ).map((item) => (
         <ProblemWidgetItem
           key={`${item.server_uuid}:${item.triggerid}`}
           item={item}
