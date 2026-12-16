@@ -12,6 +12,7 @@
 - Songs without Spotify artwork, such as local files, show a placeholder. The widget no longer looks up their artwork in the iTunes catalog.
 - While the card is on screen, the widget checks Spotify every 10 seconds instead of every 2, so a change made elsewhere can take up to 10 seconds to show. While Raycast is hidden, it refreshes every 5 minutes instead of every minute.
 - Liking or unliking a song no longer shows the old heart for up to 30 seconds when a check of it was already under way.
+- **Skip 15 Seconds**, **Back 15 Seconds** and the menu bar's 15-second skips count from where playback is now, instead of from a position read earlier. When a skip fails, the commands show the actual error instead of "Nothing is currently playing".
 
 ## [Fix Widget Flicker] - 2026-12-16
 

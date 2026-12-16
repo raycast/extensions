@@ -1804,6 +1804,60 @@ widgetTest("skipping 15 seconds counts from where Spotify is now", async (t) => 
   assert.deepEqual(sent, ["seek 215000", "seek 200000"]);
 });
 
+for (const [command, seeked, hud] of [
+  ["skip15", "seek 115000", "Skipped ahead 15 seconds"],
+  ["back15", "seek 85000", "Skipped back 15 seconds"],
+]) {
+  test(`${command} counts from where Spotify is now, not from a cached read`, async (t) => {
+    resetStats();
+    const state = { playing: true, track: "A", progress: 30_000 };
+    const sent = widgetSpotify(fixture(), state);
+    const showHUD = t.mock.method(api, "showHUD", async () => {});
+    await loadSource("../api/getCurrentlyPlaying.ts").getCurrentlyPlaying();
+    state.progress = 100_000;
+    const run = loadSource(`../${command}.ts`).default;
+    await run();
+    state.track = undefined;
+    await run();
+    assert.deepEqual(sent, [seeked]);
+    assert.deepEqual(
+      showHUD.mock.calls.map((call) => call.arguments[0]),
+      [hud, "Nothing is currently playing"],
+    );
+  });
+}
+
+test("the menu bar's 15-second skips count from where Spotify is now", async () => {
+  resetStats();
+  const episode = {
+    id: "E",
+    uri: "spotify:episode:E",
+    name: "Episode E",
+    type: "episode",
+    duration_ms: 1_800_000,
+    show: { name: "Fixture Show", images: [] },
+  };
+  const state = { playing: false, item: episode, progress: 30_000 };
+  const sent = widgetSpotify(fixture(), state);
+  host.spotifyAppData = async () => undefined;
+  const Command = loadSource("../nowPlayingMenuBar.tsx").default;
+  const renderer = await mount(React.createElement(Command, { launchType: api.LaunchType.UserInitiated }));
+  const choose = async (title) => {
+    const item = renderer.root.findAllByType("MenuBarExtra.Item").find(({ props }) => props.title === title);
+    await act(() => item.props.onAction());
+    await settle();
+  };
+  try {
+    state.progress = 100_000;
+    await choose("Skip 15 seconds");
+    state.progress = 200_000;
+    await choose("Back 15 seconds");
+    assert.deepEqual(sent, ["seek 115000", "seek 185000"]);
+  } finally {
+    await unmount(renderer);
+  }
+});
+
 widgetTest("skipping 15 seconds does nothing once the song on the card has changed", async (t) => {
   const state = { playing: true, track: "A", progress: 30_000 };
   const sent = widgetSpotify(fixture(), state);

@@ -6,8 +6,8 @@ import { containsMySavedTracks } from "../api/containsMySavedTrack";
 import { removeFromMySavedTracks } from "../api/removeFromMySavedTracks";
 import { getCurrentlyPlayingUncached } from "../api/getCurrentlyPlaying";
 import { oauthClient } from "../api/oauth";
-import { getPlayerState, setPlayerPaused } from "../api/playerState";
-import { seek } from "../api/seek";
+import { setPlayerPaused } from "../api/playerState";
+import { seekBy } from "../api/seek";
 import { skipToNext } from "../api/skipToNext";
 import { skipToPrevious } from "../api/skipToPrevious";
 import { delay } from "../helpers/delay";
@@ -141,15 +141,6 @@ export default function SpotifyPlayerWidget() {
     }
   }
 
-  // counts from where spotify is now: the card's sample can be a poll old, or show a song that has since changed
-  function skipBy(seconds: number) {
-    return send(async () => {
-      const now = await getPlayerState();
-      if (!item || !now || now.uri !== item.uri || now.progressMs === undefined) return;
-      await seek(Math.max(now.progressMs / 1000 + seconds, 0), item.duration_ms);
-    });
-  }
-
   const media =
     card.kind === "playing" && item
       ? {
@@ -201,8 +192,16 @@ export default function SpotifyPlayerWidget() {
         />
         {item && (
           <>
-            <Action title="Skip Forward 15 Seconds" icon={Icon.Forward} onAction={() => skipBy(15)} />
-            <Action title="Skip Back 15 Seconds" icon={Icon.Rewind} onAction={() => skipBy(-15)} />
+            <Action
+              title="Skip Forward 15 Seconds"
+              icon={Icon.Forward}
+              onAction={() => send(() => seekBy(15, item.uri))}
+            />
+            <Action
+              title="Skip Back 15 Seconds"
+              icon={Icon.Rewind}
+              onAction={() => send(() => seekBy(-15, item.uri))}
+            />
           </>
         )}
         {likeId &&
