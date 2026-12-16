@@ -20,6 +20,12 @@ async function flush() {
 test("widget keeps empty state steady during quick playback polls and shows loading only if a refresh stalls", async (t) => {
   const prevInstalled = host.spotifyInstalled;
   const prevRunAppleScript = host.runAppleScript;
+  const prevPlatformDescriptor = Object.getOwnPropertyDescriptor(process, "platform");
+  const prevFetch = globalThis.fetch;
+  Object.defineProperty(process, "platform", { value: "darwin", configurable: true });
+  globalThis.fetch = async (url) => {
+    throw new Error(`Unexpected network fetch during widget test: ${url}`);
+  };
   host.spotifyInstalled = true;
 
   let nextResponse = () => Promise.resolve("null");
@@ -50,6 +56,8 @@ test("widget keeps empty state steady during quick playback polls and shows load
   t.after(async () => {
     globalThis.setInterval = originalSetInterval;
     globalThis.clearInterval = originalClearInterval;
+    globalThis.fetch = prevFetch;
+    if (prevPlatformDescriptor) Object.defineProperty(process, "platform", prevPlatformDescriptor);
     host.spotifyInstalled = prevInstalled;
     host.runAppleScript = prevRunAppleScript;
     if (renderer) await act(async () => renderer.unmount());
@@ -148,6 +156,7 @@ test("widget keeps empty state steady during quick playback polls and shows load
       duration: 180,
       elapsedTime: 12,
       playing: true,
+      artworkUrl: "https://i.scdn.co/image/test-artwork",
     });
 
   await act(async () => {
