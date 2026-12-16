@@ -1,110 +1,73 @@
-import { List, Icon, ActionPanel, Action, Color } from "@raycast/api";
-import { useEffect, useState } from "react";
-import { getErrorDetails, ErrorDetails, getNetcheck, getDerpMap, NetcheckResponse, Derp } from "./shared";
+import { Action, ActionPanel, Color, Icon, List } from "@raycast/api";
+import { useCliPromise } from "./hooks/useCliPromise";
+import { buildDerps, getDerpMap, getNetcheck } from "./lib/tailscale";
+import type { Derp } from "./lib/types";
 
-const getDerps = (netcheck: NetcheckResponse, setPreferredDERP: (derp: Derp) => void) => {
-  // the netcheck json response contains a map of region IDs to latencies, so we need to map them to the actual region data
-  // the pretty printed command does that behind the scenes
-  const _derpMap = getDerpMap();
-  return Object.keys(netcheck.RegionLatency)
-    .map((key) => {
-      const _key = parseInt(key);
-      const derp = {
-        id: key,
-        code: _derpMap[_key].RegionCode,
-        name: _derpMap[_key].RegionName,
-        latency: netcheck.RegionLatency[key] ? (netcheck.RegionLatency[key] / 1000000).toFixed(1) : undefined,
-        latencies: {
-          v4: netcheck.RegionV4Latency[key] ? (netcheck.RegionV4Latency[key] / 1000000).toFixed(1) : undefined,
-          v6: netcheck.RegionV6Latency[key] ? (netcheck.RegionV6Latency[key] / 1000000).toFixed(1) : undefined,
-        },
-        nodes: _derpMap[_key].Nodes,
-      };
-      if (netcheck.PreferredDERP === _key) setPreferredDERP(derp);
-      return derp;
-    })
-    .sort((a, b) => {
-      if (a.latency && b.latency) return parseFloat(a.latency) - parseFloat(b.latency);
-      if (a.latency) return 1;
-      if (b.latency) return -1;
-      return 0;
-    });
-};
+async function loadNetcheck() {
+  const [netcheck, derpMap] = await Promise.all([getNetcheck(), getDerpMap()]);
+  const derps = buildDerps(netcheck, derpMap);
+  return {
+    netcheck,
+    derps,
+    preferredDERP: derps.find((derp) => derp.id === String(netcheck.PreferredDERP)),
+    portMappings: (["UPnP", "PMP", "PCP"] as const).filter((mapping) => netcheck[mapping]),
+  };
+}
 
-export default function MyDeviceList() {
-  const [netcheck, setNetcheck] = useState<NetcheckResponse>();
-  const [portMappings, setPortMappings] = useState<string[]>([]);
-  const [derps, setDerps] = useState<Derp[]>([]);
-  const [preferredDERP, setPreferredDERP] = useState<Derp>();
-  const [error, setError] = useState<ErrorDetails>();
-
-  useEffect(() => {
-    async function fetch() {
-      try {
-        const _netcheck = getNetcheck();
-        setDerps(getDerps(_netcheck, setPreferredDERP));
-        setNetcheck(_netcheck);
-        setPortMappings(
-          ["UPnP", "PMP", "PCP"].reduce((acc, mapping) => {
-            if (_netcheck[mapping]) acc.push(mapping);
-            return acc;
-          }, [] as string[]),
-        );
-      } catch (error) {
-        setError(getErrorDetails(error, "Couldn’t load netcheck."));
-      }
-    }
-    fetch();
-  }, []);
+export default function Netcheck() {
+  const { data, isLoading, errorView } = useCliPromise(loadNetcheck);
+  const netcheck = data?.netcheck;
+  const failure = errorView("Couldn’t run netcheck");
+  if (failure) return <List isLoading={isLoading}>{failure}</List>;
 
   return (
-    <List isLoading={!netcheck && !portMappings && !error}>
-      {error ? (
-        <List.EmptyView icon={Icon.Warning} title={error.title} description={error.description} />
-      ) : (
+    <List isLoading={isLoading}>
+      {data && netcheck && (
         <>
-          <List.Item title="UDP" subtitle={String(netcheck?.UDP)} />
+          <List.Item title="UDP" subtitle={String(netcheck.UDP)} />
           <List.Item
             title="IPv4"
-            subtitle={`${netcheck?.IPv4 ? `yes, ${netcheck?.GlobalV4}` : "no"}`}
+            subtitle={netcheck.IPv4 ? `yes, ${netcheck.GlobalV4}` : "no"}
             actions={
-              <ActionPanel>
-                {netcheck?.IPv4 && <Action.CopyToClipboard title="Copy IPv4" content={netcheck?.GlobalV4} />}
-                {netcheck?.IPv4 && <Action.Paste title="Paste IPv4" content={netcheck?.GlobalV4} />}
-              </ActionPanel>
+              netcheck.IPv4 && (
+                <ActionPanel>
+                  <Action.CopyToClipboard title="Copy IPv4" content={netcheck.GlobalV4} />
+                  <Action.Paste title="Paste IPv4" content={netcheck.GlobalV4} />
+                </ActionPanel>
+              )
             }
           />
           <List.Item
             title="IPv6"
-            subtitle={`${netcheck?.IPv6 ? `yes, ${netcheck?.GlobalV6}` : "no"}`}
+            subtitle={netcheck.IPv6 ? `yes, ${netcheck.GlobalV6}` : "no"}
             actions={
-              <ActionPanel>
-                {netcheck?.IPv6 && <Action.CopyToClipboard title="Copy IPv6" content={netcheck?.GlobalV6} />}
-                {netcheck?.IPv6 && <Action.Paste title="Paste IPv6" content={netcheck?.GlobalV6} />}
-              </ActionPanel>
+              netcheck.IPv6 && (
+                <ActionPanel>
+                  <Action.CopyToClipboard title="Copy IPv6" content={netcheck.GlobalV6} />
+                  <Action.Paste title="Paste IPv6" content={netcheck.GlobalV6} />
+                </ActionPanel>
+              )
             }
           />
-          <List.Item title="Mapping Varies by Destination IP" subtitle={String(netcheck?.MappingVariesByDestIP)} />
-          <List.Item title="Port Mapping" subtitle={portMappings.join(", ")} />
-          <List.Item title="Nearest DERP" subtitle={preferredDERP?.name} />
+          <List.Item title="Mapping Varies by Destination IP" subtitle={String(netcheck.MappingVariesByDestIP)} />
+          <List.Item title="Port Mapping" subtitle={data.portMappings.join(", ") || "none"} />
+          <List.Item title="Nearest DERP" subtitle={data.preferredDERP?.name} />
           <List.Section title="DERP Regions">
-            {derps.map((derp) => (
+            {data.derps.map((derp) => (
               <List.Item
+                key={derp.id}
                 title={derp.code}
                 subtitle={`${derp.name} · ${derp.nodes?.length} node${derp.nodes?.length === 1 ? "" : "s"}`}
                 accessories={[
-                  ...(derp.id === String(netcheck?.PreferredDERP)
+                  ...(derp.id === data.preferredDERP?.id
                     ? [{ icon: { source: Icon.Star, tintColor: Color.Yellow } }]
                     : []),
-                  {
-                    text: `${derp.latency} ms`,
-                  },
+                  { text: derp.latency ? `${derp.latency} ms` : "—" },
                 ]}
                 keywords={[derp.id, derp.name]}
-                key={derp.id}
                 actions={
                   <ActionPanel>
-                    <Action.Push title="Open Details" target={derpDetails(derp)} />
+                    <Action.Push title="Open Details" target={<DerpDetails derp={derp} />} />
                     <Action.CopyToClipboard title="Copy Name" content={derp.name} />
                     <Action.CopyToClipboard title="Copy Code" content={derp.code} />
                     {derp.latency && <Action.CopyToClipboard title="Copy Latency" content={derp.latency} />}
@@ -119,7 +82,7 @@ export default function MyDeviceList() {
   );
 }
 
-export function derpDetails(derp: Derp) {
+function DerpDetails({ derp }: { derp: Derp }) {
   return (
     <List navigationTitle={`${derp.code} (${derp.name})`}>
       <List.Item title="Code" subtitle={derp.code} />
@@ -132,10 +95,10 @@ export function derpDetails(derp: Derp) {
       <List.Section title="Servers">
         {derp.nodes?.map((node) => (
           <List.Item
+            key={node.Name}
             title={node.Name}
             subtitle={node.HostName}
-            keywords={[node.HostName, node.IPv4, node.IPv6]}
-            key={node.Name}
+            keywords={[node.HostName, node.IPv4, node.IPv6].filter(Boolean)}
             actions={
               <ActionPanel>
                 <Action.CopyToClipboard title="Copy Hostname" content={node.HostName} />

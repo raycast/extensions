@@ -12,7 +12,7 @@ export type PlistValue =
   null | boolean | number | string | Date | Buffer | Uid | PlistValue[] | { [key: string]: PlistValue };
 
 /** Seconds from 1970 to 2001-01-01, the epoch of a plist date. */
-const APPLE_EPOCH = 978307200;
+export const APPLE_EPOCH = 978307200;
 
 export function parseBinaryPlist(data: Buffer): PlistValue {
   if (data.length < 40 || data.toString("latin1", 0, 8) !== "bplist00") throw new Error("Not a binary plist");

@@ -512,6 +512,39 @@ export class Bitwarden {
     }
   }
 
+  /** Applies `applyEdits` to the latest stored version of the item, so fields the caller doesn't touch are kept */
+  async editItem(id: string, applyEdits: (current: Item) => Item): Promise<MaybeError<Item>> {
+    try {
+      const { result: current, error: getError } = await this.getItem(id);
+      if (getError) throw getError;
+
+      const { result: encodedItem, error: encodeError } = await this.encode(JSON.stringify(applyEdits(current)));
+      if (encodeError) throw encodeError;
+
+      // passed through stdin so the item never shows up in the command line of a captured error
+      const { stdout } = await this.exec(["edit", "item", id], { input: encodedItem, resetVaultTimeout: true });
+      return { result: JSON.parse<Item>(stdout) };
+    } catch (execError) {
+      captureException("Failed to edit item", execError);
+      const { error } = await this.handleCommonErrors(execError);
+      if (!error) throw execError;
+      return { error };
+    }
+  }
+
+  /** Moves the item to the trash, where it can still be restored from Bitwarden */
+  async deleteItem(id: string): Promise<MaybeError> {
+    try {
+      await this.exec(["delete", "item", id], { resetVaultTimeout: true });
+      return { result: undefined };
+    } catch (execError) {
+      captureException("Failed to delete item", execError);
+      const { error } = await this.handleCommonErrors(execError);
+      if (!error) throw execError;
+      return { error };
+    }
+  }
+
   async listFolders(): Promise<MaybeError<Folder[]>> {
     try {
       const { stdout } = await this.exec(["list", "folders"], { resetVaultTimeout: true });

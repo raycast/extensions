@@ -1,5 +1,37 @@
 # Apple Photos Changelog
 
+## [Widgets] - 2026-12-16
+
+- Latest Photos widget: your newest photos and videos in Root Search, with the thumbnails Photos keeps; click one to see it in Photos
+- On This Day widget: photos and videos you took on this day in earlier years, or that week when there are none; click one to see it in Photos
+- Library Stats widget: the photos, videos and screenshots you took this year, and everything in your library
+- A busy library, or an item Photos no longer has, is now said plainly in every command and to Ray
+
+## [AI Tools] - 2026-12-14
+
+- Ask Ray with `@apple-photos`: it searches your library as Photos does, by media type, album, person and dates, and counts what matches
+- Ray reads an item's details, copies it, or pastes it into the app you're in
+- Ray adds items to Favorites or to an album, or makes a new album with them, after asking you
+
+## [Actions] - 2026-12-14
+
+- Add to Favorites and Remove from Favorites (⌘⇧F): the heart in the grid and in Show Details changes at once
+- Add to Album (⌘⇧A): one of your albums, or a new one
+- Export (⌘⇧E) and Export Unmodified Original (⌘⌥⇧E), into Downloads or the folder of the new Export Folder preference
+- Open with (⌘⇧O): a copy of the item in another app, such as Preview or an editor
+- Set as Desktop Picture (⌘⇧D)
+- New command: Paste Recent Screenshot
+- New command: Import to Photos, from the Finder selection or the clipboard, optionally into an album
+
+## [Browse] - 2026-12-14
+
+- Items grouped by date as in Photos: Today, Yesterday, the days of the past week, then months
+- Scroll for more: your latest items go back through your whole library, and search results come a page at a time
+- More filters: Live Photos, Portraits, Selfies, Panoramas, Slo-mo and Time-lapse, your albums and the people you named
+- Filenames and dates typed as `2024`, `2024-05` or `2024-05-17` match at once, while Photos searches
+- Larger and Smaller Thumbnails (⌘+ and ⌘−), remembered between launches
+- A List layout with each item's details beside it (preference Layout)
+
 ## [Preview and Details] - 2026-12-13
 
 - Show Details (⌘I): the item larger, with its date, camera, lens and exposure, dimensions and size, place, people, albums, title and caption

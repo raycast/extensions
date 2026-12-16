@@ -1,12 +1,11 @@
 import { getPreferenceValues, updateCommandMetadata } from "@raycast/api";
-import { getDevices, getErrorDetails, getStatus } from "./shared";
+import { getErrorDetails } from "./lib/errors";
+import { getDevices, getStatus } from "./lib/tailscale";
 
 export default async function Status() {
   let subtitle: string;
   try {
-    const data = getStatus();
-
-    // tailscale is guaranteed to be online because getStatus throws if it isn't
+    const data = await getStatus();
 
     const prefs = getPreferenceValues<Preferences.Status>();
 
@@ -23,7 +22,7 @@ export default async function Status() {
     if (activeExitNode) subtitle += ` via ${activeExitNode.name}`;
     if (prefs.showTailnetName) subtitle += ` on ${tailnetName}`;
   } catch (err) {
-    subtitle = "❌ " + getErrorDetails(err, "").title;
+    subtitle = "❌ " + getErrorDetails(err).title;
   }
   await updateCommandMetadata({ subtitle });
 }

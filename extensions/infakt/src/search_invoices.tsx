@@ -1,5 +1,9 @@
-import { SearchInvoices } from "@/components/invoices/SearchInvoices";
+import { LaunchProps } from "@raycast/api";
 
-export default function Command() {
-  return <SearchInvoices />;
+import { SearchInvoices } from "@/components/invoices/SearchInvoices";
+import { ShowInvoice } from "@/components/invoices/ShowInvoice";
+import { InvoiceLaunchContext } from "@/types/widget";
+
+export default function Command({ launchContext }: LaunchProps<{ launchContext?: InvoiceLaunchContext }>) {
+  return launchContext?.invoice ? <ShowInvoice {...launchContext.invoice} /> : <SearchInvoices />;
 }
