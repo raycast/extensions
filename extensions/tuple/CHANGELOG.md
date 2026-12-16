@@ -1,6 +1,6 @@
 # Tuple Changelog
 
-## [Send Feedback to Tuple] - {PR_MERGE_DATE}
+## [Send Feedback to Tuple] - 2026-12-16
 
 - Share ideas, bug reports, and suggestions with the Tuple team from a dedicated feedback form. Requires Tuple 3.4.3 or later.
 
