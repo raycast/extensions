@@ -4,6 +4,11 @@
 
 - Open a built-in unsigned JWT from View Decoded JWT and save a Quick Link that contains only the sample ID.
 
+## [JWT Quicklinks] - 2026-12-15
+
+- Create a quicklink that opens the read-only viewer for a test token saved locally on the same device.
+- Fixed tokens with Unicode characters in their claims showing garbled text in **View Decoded JWT**.
+
 ## [JWT Debugger] - 2026-07-28
 
 - Added a **JWT Debugger** command: a token.dev-style workbench to decode, encode, edit, re-sign, and verify JSON Web Tokens locally

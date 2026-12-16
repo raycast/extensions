@@ -2,11 +2,26 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "ipcheck-ing",
   "title": "IPCheck",
-  "description": "Show your local and public IP addresses, look up the location, ISP and network of any IP, and keep your current IP in the menu bar.",
+  "description": "Show your local and public IP addresses, look up the location, ISP and network of any IP, and keep your current IP in the menu bar or a widget.",
   "icon": "ipchecking.png",
   "author": "jason5ng32",
+  "contributors": [
+    "radouane-tamouss"
+  ],
   "categories": [
     "Developer Tools"
+  ],
+  "keywords": [
+    "ip address",
+    "my ip",
+    "public ip",
+    "local ip",
+    "ipv4",
+    "ipv6",
+    "geolocation",
+    "asn",
+    "isp",
+    "network"
   ],
   "license": "MIT",
   "platforms": [
@@ -215,14 +230,103 @@
       ]
     }
   ],
+  "widgets": [
+    {
+      "name": "my-ip",
+      "title": "My IP",
+      "description": "Your current IP addresses, with the flag and city of each",
+      "interval": "10m",
+      "preferences": [
+        {
+          "type": "dropdown",
+          "name": "firstSource",
+          "title": "First IP",
+          "description": "Which service's answer comes first. The narrowest card shows only this one until you page through the rest",
+          "default": "getIPFromIPCheck4",
+          "required": false,
+          "data": [
+            {
+              "title": "IPCheck.ing IPv4",
+              "value": "getIPFromIPCheck4"
+            },
+            {
+              "title": "IPCheck.ing IPv6",
+              "value": "getIPFromIPCheck6"
+            },
+            {
+              "title": "IPCheck.ing DualStack",
+              "value": "getIPFromIPCheck64"
+            },
+            {
+              "title": "Cloudflare IPv4",
+              "value": "getIPFromCloudflare_V4"
+            },
+            {
+              "title": "Cloudflare IPv6",
+              "value": "getIPFromCloudflare_V6"
+            }
+          ]
+        },
+        {
+          "type": "dropdown",
+          "name": "alsoShow",
+          "title": "Also Show",
+          "description": "What follows the first IP. External IPs come from the sources turned on in the extension settings",
+          "default": "external",
+          "required": false,
+          "data": [
+            {
+              "title": "Other External IPs",
+              "value": "external"
+            },
+            {
+              "title": "Other External and Local IPs",
+              "value": "all"
+            },
+            {
+              "title": "Nothing Else",
+              "value": "none"
+            }
+          ]
+        },
+        {
+          "type": "dropdown",
+          "name": "cardStyle",
+          "title": "Style",
+          "description": "Large shows one to four IPs, depending on the card's width. List shows three to nine",
+          "default": "large",
+          "required": false,
+          "data": [
+            {
+              "title": "Large",
+              "value": "large"
+            },
+            {
+              "title": "List",
+              "value": "list"
+            }
+          ]
+        },
+        {
+          "type": "checkbox",
+          "name": "hideIPs",
+          "title": "Privacy",
+          "description": "Show the city instead of the address. Copying still gives the full IP",
+          "label": "Hide IP addresses",
+          "default": false,
+          "required": false
+        }
+      ]
+    }
+  ],
   "dependencies": {
-    "@raycast/api": "^1.104.19",
-    "@raycast/utils": "^2.2.5"
+    "@raycast/api": "^2.17.1",
+    "@raycast/utils": "^2.3.3"
   },
   "devDependencies": {
     "@raycast/eslint-config": "^2.1.1",
-    "@types/node": "25.9.1",
-    "@types/react": "19.2.15",
+    "@types/node": "26.6.5",
+    "@types/react": "19.3.0",
     "eslint": "^10.4.1",
     "prettier": "^3.8.3",
     "typescript": "^6.0.3"

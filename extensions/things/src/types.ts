@@ -22,7 +22,7 @@ export type AiItem = {
   deadline?: string;
   /** true when the deadline is in the past and the item is still open. */
   overdue?: boolean;
-  /** Schedule of a repeating item, for example "every week on Monday". Omitted for non-repeating items. */
+  /** Schedule of a repeating item, for example "Repeat every week on Monday". Omitted for non-repeating items. */
   repeats?: string;
   /** Date (YYYY-MM-DD) the item was completed or canceled. */
   completedAt?: string;

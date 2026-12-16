@@ -503,17 +503,32 @@ interface ZoneAnalytics {
   pageViews: number;
   uniqueVisitors: number;
   threats: number;
+  timeseries: ZoneAnalyticsPoint[];
+}
+
+interface ZoneAnalyticsPoint {
+  since: string;
+  until: string;
+  requests: number;
+  bandwidth: number;
+  uniqueVisitors: number;
+  threats: number;
+}
+
+interface ZoneAnalyticsTotals {
+  since?: string;
+  until?: string;
+  requests?: { all?: number; cached?: number };
+  bandwidth?: { all?: number; cached?: number };
+  pageviews?: { all?: number };
+  uniques?: { all?: number };
+  threats?: { all?: number };
 }
 
 interface ZoneAnalyticsResponse {
   result: {
-    totals?: {
-      requests?: { all?: number; cached?: number };
-      bandwidth?: { all?: number; cached?: number };
-      pageviews?: { all?: number };
-      uniques?: { all?: number };
-      threats?: { all?: number };
-    };
+    totals?: ZoneAnalyticsTotals;
+    timeseries?: ZoneAnalyticsTotals[];
   };
   query?: {
     since?: string;
@@ -686,6 +701,18 @@ class Service {
       pageViews: totals?.pageviews?.all ?? 0,
       uniqueVisitors: totals?.uniques?.all ?? 0,
       threats: totals?.threats?.all ?? 0,
+      timeseries: (response.data.result.timeseries ?? [])
+        .filter((point): point is ZoneAnalyticsTotals & { since: string } =>
+          Boolean(point.since),
+        )
+        .map((point) => ({
+          since: point.since,
+          until: point.until ?? point.since,
+          requests: point.requests?.all ?? 0,
+          bandwidth: point.bandwidth?.all ?? 0,
+          uniqueVisitors: point.uniques?.all ?? 0,
+          threats: point.threats?.all ?? 0,
+        })),
     };
   }
 
@@ -1380,6 +1407,7 @@ export type {
   WorkerVersionDetail,
   Zone,
   ZoneAnalytics,
+  ZoneAnalyticsPoint,
   ZoneSetting,
   ZoneSettingValue,
   ZoneStatus,

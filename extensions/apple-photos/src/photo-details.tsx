@@ -1,16 +1,19 @@
 import { Color, Detail, Icon, type Image, List } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
-import { useRef } from "react";
+import { useMemo, useRef } from "react";
 import { pathToFileURL } from "url";
 
 import { exportThumbnail } from "./api/export";
 import { type LibraryFiles, assetDetails } from "./api/library";
 import {
   type Asset,
+  type AssetKind,
   type Details,
   type Exposure,
+  assetKind,
   exposureParts,
   formatBytes,
+  formatCoordinates,
   formatDimensions,
   formatDuration,
   formatDateTime,
@@ -18,23 +21,25 @@ import {
   mapsUrl,
 } from "./api/model";
 import { AssetActions } from "./asset-actions";
+import { useEdit, withEdit } from "./edits";
 
 type Props = { asset: Asset; files: LibraryFiles; previousApp?: string; locale?: string };
 
 type Tag = { text: string; icon: Image.ImageLike; color: Color };
 
+/** Each kind's icon and colour, as its tag shows them. */
+const KIND_STYLE: Record<AssetKind, Omit<Tag, "text">> = {
+  Video: { icon: Icon.FilmStrip, color: Color.Purple },
+  Screenshot: { icon: Icon.Desktop, color: Color.Magenta },
+  "Live Photo": { icon: Icon.BullsEye, color: Color.Yellow },
+  Photo: { icon: Icon.Image, color: Color.Blue },
+};
+
 /** What the item is, as tags: its kind, then edited and favorite. */
 function kindTags(asset: Asset): Tag[] {
-  const kind: Tag =
-    asset.kind === "video"
-      ? { text: "Video", icon: Icon.FilmStrip, color: Color.Purple }
-      : asset.screenshot
-        ? { text: "Screenshot", icon: Icon.Desktop, color: Color.Magenta }
-        : asset.live
-          ? { text: "Live Photo", icon: Icon.BullsEye, color: Color.Yellow }
-          : { text: "Photo", icon: Icon.Image, color: Color.Blue };
+  const kind = assetKind(asset);
   return [
-    kind,
+    { text: kind, ...KIND_STYLE[kind] },
     ...(asset.edited ? [{ text: "Edited", icon: Icon.Wand, color: Color.Orange }] : []),
     ...(asset.favorite ? [{ text: "Favorite", icon: Icon.Heart, color: Color.Red }] : []),
   ];
@@ -114,7 +119,7 @@ function AssetMetadata({ Metadata, asset, details: data, error, locale }: Metada
         <Metadata.Label
           title="Place"
           icon={{ source: Icon.Pin, tintColor: Color.Red }}
-          text={place ?? `${asset.location.latitude.toFixed(4)}, ${asset.location.longitude.toFixed(4)}`}
+          text={place ?? formatCoordinates(asset.location)}
         />
       ) : null}
       {asset.location ? (
@@ -148,15 +153,36 @@ function AssetMetadata({ Metadata, asset, details: data, error, locale }: Metada
   );
 }
 
+/**
+ * An item's details, read once per item and stopped when the view moves on, with the item and its
+ * albums as changed from Raycast since: a favorite set here reads nothing again.
+ */
+function useAssetDetails(item: Asset) {
+  const edit = useEdit(item.uuid);
+  const abortable = useRef<AbortController | null>(null);
+  const { data, isLoading, error } = usePromise(
+    (uuid: string) => assetDetails(uuid, abortable.current?.signal),
+    [item.uuid],
+    { abortable, onError: ignore },
+  );
+  const asset = useMemo(() => withEdit(item, edit), [item, edit]);
+  const details = useMemo(() => {
+    if (!data || !edit.albums) return data;
+    const albums = [...new Set([...data.albums, ...edit.albums.map((album) => album.title)])];
+    return albums.length === data.albums.length ? data : { ...data, albums };
+  }, [data, edit.albums]);
+  return { asset, details, isLoading, error };
+}
+
 /** An item with what Photos' Info shows: date, camera, size, place, people, albums. */
-export function PhotoDetails({ asset, files, previousApp, locale }: Props) {
-  const { data, isLoading, error } = usePromise(assetDetails, [asset]);
+export function PhotoDetails({ asset: pushed, files, previousApp, locale }: Props) {
+  const { asset, details, isLoading, error } = useAssetDetails(pushed);
   // A photo the library keeps no preview of gets the thumbnail the grid exports, cached on disk.
   const needsExport = !files.preview && !files.thumbnail && asset.kind === "photo";
   const abortable = useRef<AbortController | null>(null);
   const { data: exported, isLoading: exportRunning } = usePromise(
     (item: Asset) => exportThumbnail(item, abortable.current?.signal),
-    [asset],
+    [pushed],
     { abortable, execute: needsExport, onError: ignore },
   );
   const exporting = needsExport && exportRunning;
@@ -165,8 +191,10 @@ export function PhotoDetails({ asset, files, previousApp, locale }: Props) {
       navigationTitle={asset.filename}
       isLoading={isLoading || exporting}
       markdown={previewMarkdown(asset, files.preview ?? files.thumbnail ?? exported, 350, exporting)}
-      metadata={<AssetMetadata Metadata={Detail.Metadata} asset={asset} details={data} error={error} locale={locale} />}
-      actions={<AssetActions asset={asset} previousApp={previousApp} place={data?.place} />}
+      metadata={
+        <AssetMetadata Metadata={Detail.Metadata} asset={asset} details={details} error={error} locale={locale} />
+      }
+      actions={<AssetActions asset={asset} previousApp={previousApp} place={details?.place} />}
     />
   );
 }
@@ -182,13 +210,8 @@ export function ListItemDetail({ asset, files, locale, selected }: Omit<Props, "
 }
 
 /** The selected item's pane, its details read while it stays selected: moving on stops a read still running. */
-function SelectedItemDetail({ asset, locale, markdown }: { asset: Asset; locale?: string; markdown: string }) {
-  const abortable = useRef<AbortController | null>(null);
-  const { data, isLoading, error } = usePromise(
-    (item: Asset) => assetDetails(item, abortable.current?.signal),
-    [asset],
-    { abortable, onError: ignore },
-  );
+function SelectedItemDetail({ asset: item, locale, markdown }: { asset: Asset; locale?: string; markdown: string }) {
+  const { asset, details, isLoading, error } = useAssetDetails(item);
   return (
     <List.Item.Detail
       isLoading={isLoading}
@@ -197,7 +220,7 @@ function SelectedItemDetail({ asset, locale, markdown }: { asset: Asset; locale?
         <AssetMetadata
           Metadata={List.Item.Detail.Metadata}
           asset={asset}
-          details={data}
+          details={details}
           error={error}
           locale={locale}
         />

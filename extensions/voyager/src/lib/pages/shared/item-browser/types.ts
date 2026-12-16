@@ -11,6 +11,7 @@ export type ItemBrowserPresenterProps = {
   sections: ItemBrowserSectionInput[];
   isLoading: boolean;
   navigationTitle?: string;
+  selectedItemId?: string;
   searchBarPlaceholder: string;
   filtering?: boolean;
   onSearchTextChange?: (text: string) => void;
@@ -21,7 +22,7 @@ export type ItemBrowserPresenterProps = {
   onOpenInVoyager: (entry: EntryRowData) => void;
   /** Builds the detail view. Without a path there is no detail. */
   createDetailTarget?: (entry: EntryRowData) => ReactNode | undefined;
-  /** Destinations and reload callback for copy, move, and trash operations. */
+  /** The displayed folder and the callback to refresh after a file operation. */
   mutation?: import("../../../components/shared/action-panel").MutationTarget;
   viewMode?: EntryViewMode;
   onViewModeChange?: (view: EntryViewMode) => void;

@@ -14,10 +14,10 @@ export type DecodedJwtState = EmptyDecodedJwt | ErrorDecodedJwt | ReadyDecodedJw
 
 export default function useDecodedJwt(): DecodedJwtState {
   const { ready, clipboard } = useClipboard();
-  return useDecodedJwtFromText(clipboard, ready);
+  return useDecodedJwtValue(ready, clipboard);
 }
 
-export function useDecodedJwtFromText(clipboard: string | undefined, ready: boolean): DecodedJwtState {
+export function useDecodedJwtValue(ready: boolean, clipboard: string | undefined): DecodedJwtState {
   const claims = useClaims();
 
   if (ready === false || clipboard === undefined || clipboard.length === 0) {

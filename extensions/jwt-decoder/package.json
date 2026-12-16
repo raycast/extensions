@@ -35,6 +35,12 @@
       "mode": "view"
     },
     {
+      "name": "create-jwt-quicklink",
+      "title": "Create JWT Quicklink",
+      "description": "Save a local test token and create a quicklink to view its decoded contents.",
+      "mode": "view"
+    },
+    {
       "name": "debug",
       "title": "JWT Debugger",
       "description": "Decode, encode, edit, re-sign, and verify a JSON Web Token",
