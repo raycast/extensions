@@ -1,0 +1,96 @@
+name: merge-upstream
+
+# Resolve the raycast/extensions merge conflict atomically: fetch upstream,
+# merge, rebuild conflicted files as "upstream + DARWIN block" (our PR is pure
+# append — entries.ts object, README table row, CHANGELOG heading), push.
+# Hand-merges via the Contents API race with raycast's very active main.
+
+on:
+  workflow_dispatch: {}
+
+jobs:
+  merge:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: merge upstream + resolve
+        run: |
+          set -euo pipefail
+          git remote add upstream https://github.com/raycast/extensions.git
+          git fetch upstream main
+          git config user.name "ryder777777"
+          git config user.email "sahilridder@gmail.com"
+          python3 - <<'PY'
+          import subprocess, sys, pathlib
+          BASE = "extensions/model-context-protocol-registry"
+          FILES = {
+              f"{BASE}/CHANGELOG.md": "changelog",
+              f"{BASE}/README.md": "readme",
+              f"{BASE}/src/registries/builtin/entries.ts": "entries",
+          }
+          def sh(*a): return subprocess.check_output(a, text=True)
+          # 1) extract DARWIN blocks from current fork HEAD (pre-merge)
+          blocks = {}
+          head_cl = sh("git", "show", f"HEAD:{BASE}/CHANGELOG.md").splitlines(keepends=True)
+          for i, l in enumerate(head_cl):
+              if l.startswith("## ") and "DARWIN Income MCP" in l:
+                  j = i + 1
+                  while j < len(head_cl) and not head_cl[j].startswith("## "):
+                      j += 1
+                  blocks["changelog"] = "".join(head_cl[i:j]).rstrip("\n") + "\n"
+                  break
+          head_rd = sh("git", "show", f"HEAD:{BASE}/README.md").splitlines(keepends=True)
+          blocks["readme"] = next(l for l in head_rd if l.startswith("|") and "DARWIN Income MCP" in l)
+          head_ts = sh("git", "show", f"HEAD:{BASE}/src/registries/builtin/entries.ts").splitlines(keepends=True)
+          s = next(i for i, l in enumerate(head_ts) if 'name: "darwin-income"' in l)
+          k = s - 1
+          while head_ts[k].strip() != "{":
+              k -= 1
+          e = s
+          while head_ts[e].rstrip("\n") != "  },":
+              e += 1
+          blocks["entries"] = "".join(head_ts[k:e + 1])
+          # 2) merge
+          rc = subprocess.call(["git", "merge", "upstream/main", "--no-edit"])
+          if rc == 0:
+              print("merge clean — nothing to resolve")
+              sys.exit(0)
+          conflicted = sh("git", "diff", "--name-only", "--diff-filter=U").splitlines()
+          print("conflicted:", conflicted)
+          for path in conflicted:
+              kind = FILES.get(path)
+              if kind is None:
+                  # not ours: take upstream as-is
+                  pathlib.Path(path).parent.mkdir(parents=True, exist_ok=True)
+                  pathlib.Path(path).write_text(sh("git", "show", f"upstream/main:{path}"))
+                  continue
+              up = sh("git", "show", f"upstream/main:{path}")
+              if kind == "changelog":
+                  lines = up.splitlines(keepends=True)
+                  ins = 1
+                  while ins < len(lines) and lines[ins].strip() == "":
+                      ins += 1
+                  out = "".join(lines[:ins]) + "\n" + blocks["changelog"] + "\n" + "".join(lines[ins:])
+              elif kind == "readme":
+                  lines = up.splitlines(keepends=True)
+                  # find "### Official MCP Servers" section separator
+                  sec = next(i for i, l in enumerate(lines) if l.startswith("###") and "Official MCP Servers" in l)
+                  sep = next(i for i in range(sec, len(lines)) if lines[i].startswith("|") and "---" in lines[i])
+                  out = "".join(lines[:sep + 1]) + blocks["readme"] + "".join(lines[sep + 1:])
+              else:  # entries
+                  decl = "export const OFFICIAL_ENTRIES: RegistryEntry[] = [\n"
+                  assert decl in up, "decl not found"
+                  out = up.replace(decl, decl + blocks["entries"].rstrip("\n") + "\n", 1)
+              pathlib.Path(path).parent.mkdir(parents=True, exist_ok=True)
+              pathlib.Path(path).write_text(out)
+              print("resolved:", path)
+          PY
+          git add -A
+          if ! git diff --cached --quiet; then
+            git commit -m "merge: upstream/main resolved — DARWIN blocks re-applied on latest base"
+          fi
+          git push origin main
+          echo "pushed: $(git rev-parse --short HEAD)"
