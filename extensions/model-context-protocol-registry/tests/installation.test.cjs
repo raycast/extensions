@@ -51,6 +51,19 @@ test("Kilobat uses the installed local executable and explains its prerequisites
   assert.match(setup, /change settings/);
 });
 
+test("Fission uses the installed fission_cli and explains how to install it", () => {
+  const fission = OFFICIAL_ENTRIES.find((entry) => entry.name === "fission");
+  assert.ok(fission);
+  const server = getRaycastServer(fission);
+  assert.equal(server.transport, "stdio");
+  assert.equal(server.command, "fission_cli");
+  assert.deepEqual(server.args, ["mcp"]);
+  const setup = getSetupMarkdown(fission);
+  assert.match(setup, /separately installed/);
+  assert.match(setup, /brew install fission-systems\/tap\/fission-cli/);
+  assert.match(setup, /command -v fission_cli/);
+});
+
 test("Linear installs directly in Raycast without npx or npm dependencies", () => {
   const server = getRaycastServer(linear);
   assert.equal(server.transport, "sse");
