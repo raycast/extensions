@@ -160,3 +160,92 @@ export function formatShiftTime(dateString: string, now: number) {
   if (days > 0 && days < 7) return `${date.toLocaleDateString(undefined, { weekday: "short" })} ${time}`;
   return `${date.toLocaleDateString(undefined, { month: "short", day: "numeric" })}, ${time}`;
 }
+
+export interface OnCallRow {
+  id: string;
+  schedule: OnCallScheduleItem;
+  // Missing when nobody is on call for the schedule right now
+  shift?: OnCallShift;
+  isCurrent: boolean;
+  // "next" is the shift that follows the current one on its schedule, and "later" is everything after that
+  state: "current" | "next" | "later";
+}
+
+// The rows of the On Call Now widget, like a calendar: who's on call now for each schedule, then the shifts coming up, soonest first
+function getScheduleRows(schedules: OnCallScheduleItem[], now: number) {
+  const current = schedules.map<OnCallRow>((schedule) => ({
+    id: `${schedule.id}-now`,
+    schedule,
+    shift: getCurrentShift(schedule, now),
+    isCurrent: true,
+    state: "current",
+  }));
+  const upcoming = schedules
+    .flatMap((schedule) =>
+      getUpcomingShifts(schedule, now).map<OnCallRow>((shift, index) => ({
+        id: `${schedule.id}-${shift.starts_at}`,
+        schedule,
+        shift,
+        isCurrent: false,
+        state: index === 0 ? "next" : "later",
+      })),
+    )
+    .sort((a, b) => new Date(a.shift?.starts_at ?? 0).getTime() - new Date(b.shift?.starts_at ?? 0).getTime());
+
+  return [...current, ...upcoming];
+}
+
+// Rows are grouped by team, so that the shifts of different teams aren't interleaved. Within a team it's who is on
+// call now, then the upcoming shifts, soonest first, up to `perTeam` rows. The overall limit is shared out evenly,
+// so one team can't push the others off the card.
+export function getOnCallRows(schedules: OnCallScheduleItem[], now: number, limit: number, perTeam = Infinity) {
+  const teams = new Map<string, OnCallScheduleItem[]>();
+  for (const schedule of schedules) {
+    const key = schedule.attributes.team_id ?? schedule.attributes.team_name ?? "";
+    teams.set(key, [...(teams.get(key) ?? []), schedule]);
+  }
+
+  const groups = [...teams.values()]
+    .sort((a, b) => (a[0].attributes.team_name ?? "").localeCompare(b[0].attributes.team_name ?? ""))
+    .map((teamSchedules) => getScheduleRows(teamSchedules, now).slice(0, Math.max(0, perTeam)));
+
+  // Hand out the rows one team at a time until the card is full
+  const counts = groups.map(() => 0);
+  let remaining = Math.max(0, limit);
+  while (remaining > 0 && groups.some((rows, index) => counts[index] < rows.length)) {
+    for (let index = 0; index < groups.length && remaining > 0; index++) {
+      if (counts[index] < groups[index].length) {
+        counts[index]++;
+        remaining--;
+      }
+    }
+  }
+
+  return groups.flatMap((rows, index) => rows.slice(0, counts[index]));
+}
+
+// What the calendar icon at the end of a row says when it's hovered
+export function describeOnCallRow(row: OnCallRow, now: number) {
+  if (!row.shift) return "Nobody is on call right now";
+
+  const range = row.isCurrent
+    ? `Until ${formatShiftTime(row.shift.ends_at, now)}`
+    : `From ${formatShiftTime(row.shift.starts_at, now)} until ${formatShiftTime(row.shift.ends_at, now)}`;
+
+  return row.shift.override ? `${range}, covering instead of the rotation` : range;
+}
+
+// A shorthand label for when the next person takes over: "5pm" later today, "Mon 8am" within a week, "Dec 24" after that
+export function formatHandover(dateString: string, now: number) {
+  const date = new Date(dateString);
+  const days = (date.getTime() - now) / 86400000;
+
+  if (days >= 7) return date.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+
+  const hours = date.getHours();
+  const minutes = date.getMinutes();
+  const time = `${hours % 12 || 12}${minutes > 0 ? `:${String(minutes).padStart(2, "0")}` : ""}${hours < 12 ? "am" : "pm"}`;
+
+  if (date.toDateString() === new Date(now).toDateString()) return time;
+  return `${date.toLocaleDateString("en-US", { weekday: "short" })} ${time}`;
+}

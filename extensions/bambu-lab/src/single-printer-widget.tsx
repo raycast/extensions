@@ -1,9 +1,15 @@
 import { Action, ActionPanel, environment, getPreferenceValues, Icon, LocalStorage, Widget } from "@raycast/api";
-import { getAMSPreviewRows, getAMSTintColor, type AMSPreviewRow } from "./utils/ams";
+import { getAMSPreviewRows } from "./utils/ams";
 import { getAMSPaletteAccessory } from "./utils/ams-palette";
-import { getPrinterState, getTemperatures, hasActiveJob } from "./utils/printer-status";
+import { hasActiveJob } from "./utils/printer-status";
 import { readAndCachePrinterStatus } from "./utils/printer-status-cache";
-import { getProgress, openManagePrinter, usePrinterWidget } from "./utils/printer-widget";
+import {
+  getPrinterStatusProps,
+  getProgress,
+  getWidgetTemperatures,
+  openManagePrinter,
+  usePrinterWidget,
+} from "./utils/printer-widget";
 import { getPrinters } from "./utils/printers";
 
 type SinglePrinterPreferences =
@@ -14,19 +20,6 @@ type SinglePrinterPreferences =
 
 const SELECTION_KEY = `widget-printer:${environment.entryPointName}`;
 const MAX_WIDGET_ROWS = 12;
-const ROWS_PER_WIDGET_COLUMN = 3;
-const MAX_INLINE_AMS_COLORS = 4;
-const BED_TEMPERATURE_SYMBOL = "▱";
-
-function getAMSAccessories(row: AMSPreviewRow, usePalette: boolean): Widget.Accessory[] {
-  if (!row.slots.length) return [{ text: "Empty" }];
-  if (usePalette) return [getAMSPaletteAccessory(row)];
-
-  return row.slots.map(({ color, tooltip }) => ({
-    icon: color ? { source: Icon.CircleFilled, tintColor: getAMSTintColor(color) } : Icon.Circle,
-    tooltip,
-  }));
-}
 
 async function loadPrinter() {
   const [printers, selectedId] = await Promise.all([getPrinters(), LocalStorage.getItem<string>(SELECTION_KEY)]);
@@ -47,30 +40,15 @@ export default function SinglePrinterWidget() {
   const printer = data?.printer;
   const choices = data?.choices ?? [];
   const status = printer?.status;
-  const { label, color } = getPrinterState(status);
   const activeJob = hasActiveJob(status);
   const job = prefs.showJob && activeJob ? status?.subtask_name : undefined;
   const progress = getProgress(status, prefs);
-  const temperatures = prefs.showTemperatures ? getTemperatures(status) : [];
-  const [firstTemperature, secondTemperature] = temperatures;
+  const temperatures = prefs.showTemperatures ? getWidgetTemperatures(status) : [];
   const amsRows = prefs.showAms && !activeJob ? getAMSPreviewRows(status?.ams) : [];
-  const usePalette = amsRows.flatMap(({ slots }) => slots).filter(({ color }) => color).length > MAX_INLINE_AMS_COLORS;
   const swatchRows = amsRows.filter(({ slots }) => slots.length > 0);
   const emptyAMSRows = amsRows.filter(({ slots }) => slots.length === 0);
-  const summaryRowCount = firstTemperature ? 2 : 1;
-  const rowsInLastColumn = (summaryRowCount + swatchRows.length) % ROWS_PER_WIDGET_COLUMN;
-  // An Empty label shares column widths with the swatches above it. Keep it in the next column if needed.
-  const spacerCount =
-    !usePalette &&
-    emptyAMSRows.length > 0 &&
-    rowsInLastColumn > 0 &&
-    swatchRows.slice(-rowsInLastColumn).some(({ slots }) => slots.length > 1)
-      ? ROWS_PER_WIDGET_COLUMN - rowsInLastColumn
-      : 0;
-  const amsItems = [...swatchRows, ...Array<null>(spacerCount).fill(null), ...emptyAMSRows].slice(
-    0,
-    MAX_WIDGET_ROWS - summaryRowCount,
-  );
+  const summaryRowCount = temperatures.length ? 2 : 1;
+  const amsItems = [...swatchRows, ...emptyAMSRows].slice(0, MAX_WIDGET_ROWS - summaryRowCount);
   const layer = status?.layer_num;
   const totalLayers = status?.total_layer_num;
   const layers =
@@ -123,13 +101,7 @@ export default function SinglePrinterWidget() {
       }
     >
       <Widget.EmptyState title={emptyTitle} subtitle={emptySubtitle} />
-      {printer && (
-        <Widget.List.Item
-          title={printer.name}
-          icon={{ source: Icon.Print, tintColor: color }}
-          subtitle={{ value: label, color }}
-        />
-      )}
+      {printer && <Widget.List.Item title={printer.name} {...getPrinterStatusProps(status)} />}
       {job && <Widget.List.Item title="Print Job" subtitle={job} icon={Icon.Document} />}
       {progress.length > 0 && (
         <Widget.List.Item
@@ -139,23 +111,14 @@ export default function SinglePrinterWidget() {
         />
       )}
       {layers && <Widget.List.Item title="Layers" icon={Icon.Layers} accessories={[{ text: layers }]} />}
-      {firstTemperature && (
+      {temperatures.length > 0 && <Widget.List.Item title="Temp" accessories={temperatures} />}
+      {amsItems.map((row) => (
         <Widget.List.Item
-          icon={{
-            value: firstTemperature.icon,
-            tooltip: temperatures.map(({ tooltip, text }) => `${tooltip} · ${text}`).join("\n"),
-          }}
-          title={firstTemperature.text}
-          subtitle={secondTemperature && `${BED_TEMPERATURE_SYMBOL} ${secondTemperature.text}`}
+          key={row.id}
+          title={row.title}
+          accessories={[row.slots.length ? getAMSPaletteAccessory(row) : { text: "Empty" }]}
         />
-      )}
-      {amsItems.map((row, index) =>
-        row ? (
-          <Widget.List.Item key={row.id} title={row.title} accessories={getAMSAccessories(row, usePalette)} />
-        ) : (
-          <Widget.List.Item key={`spacer-${index}`} title="" />
-        ),
-      )}
+      ))}
     </Widget.List>
   );
 }

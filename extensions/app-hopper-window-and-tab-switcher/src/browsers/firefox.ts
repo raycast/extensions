@@ -1,8 +1,6 @@
 import { lstat, readdir, unlink } from "node:fs/promises";
-import { createConnection } from "node:net";
 import path from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
-import type { BrowserSummary } from "./types";
 import type { BrowserConfig, BrowserTab, BrowserWindow } from "./types";
 import { runBrowserHelper } from "../helpers/browser-helper";
 import { assertNativeTabTarget } from "../helpers/browser-tab-id";
@@ -14,15 +12,14 @@ import {
   queryWindows,
   Window,
 } from "../windows";
+import { bridgeRequest } from "./bridge-request";
 import { geckoConfig, type GeckoBrowserId } from "./gecko-config";
 import { FIREFOX_DIRECTORY, ZEN_DIRECTORY } from "./firefox-integration";
-import { reconcileFirefoxWindows, reconcileZenTabs } from "./firefox-reconciliation";
-import { summarizeBrowserWindows } from "./snapshot";
-import { parseBrowserProcess, sameBrowserProcess } from "./browser-process";
+import { observeFirefoxWindows, type FirefoxAXSnapshot } from "./firefox-observation";
+import { parseBrowserProcess } from "./browser-process";
 
 const ZEN_SPACE_PREFIX = "zen-space:";
 const DIRECTORY = FIREFOX_DIRECTORY;
-const MAX_BYTES = 1024 * 1024;
 
 function request(
   session: string,
@@ -30,50 +27,7 @@ function request(
   browserId: GeckoBrowserId = "firefox",
   signal?: AbortSignal,
 ): Promise<unknown> {
-  if (!/^[a-f0-9]{16}$/.test(session)) throw new Error("Invalid Firefox session");
-  signal?.throwIfAborted();
-  return new Promise((resolve, reject) => {
-    const socket = createConnection(path.join(browserId === "zen" ? ZEN_DIRECTORY : DIRECTORY, `${session}.sock`));
-    const chunks: Buffer[] = [];
-    let size = 0;
-    let complete = false;
-    function finish(error?: Error, data?: unknown) {
-      if (complete) return;
-      complete = true;
-      signal?.removeEventListener("abort", cancel);
-      socket.destroy();
-      if (error) reject(error);
-      else resolve(data);
-    }
-    const cancel = () => finish(signal!.reason);
-    socket.setTimeout(5000, () => finish(new Error("Firefox bridge timed out")));
-    socket.on("error", (error) => finish(error));
-    socket.on("connect", () => socket.write(JSON.stringify(command) + "\n"));
-    socket.on("data", (chunk: Buffer) => {
-      size += chunk.length;
-      if (size > MAX_BYTES) return finish(new Error("Firefox bridge response is too large"));
-      chunks.push(chunk);
-      if (!chunk.includes(10)) return;
-      try {
-        const result = JSON.parse(Buffer.concat(chunks).toString("utf8"));
-        if (result.error) finish(new Error(String(result.error)));
-        else {
-          const browserProcess = parseBrowserProcess(result.browserProcess);
-          let data = result.data;
-          if (Array.isArray(data)) data = data.map((window) => ({ ...window, browserProcess }));
-          else if (data && typeof data === "object") data = { ...data, browserProcess };
-          finish(undefined, data);
-        }
-      } catch {
-        finish(new Error("Invalid Firefox bridge response"));
-      }
-    });
-    socket.on("end", () => {
-      if (!complete) finish(new Error("Firefox bridge disconnected"));
-    });
-    signal?.addEventListener("abort", cancel, { once: true });
-    if (signal?.aborted) cancel();
-  });
+  return bridgeRequest(browserId === "zen" ? ZEN_DIRECTORY : DIRECTORY, "Firefox", session, command, signal);
 }
 
 function parseBridgeWindows(value: unknown, session: string, browserId: GeckoBrowserId): BrowserWindow[] {
@@ -113,10 +67,11 @@ function parseBridgeWindows(value: unknown, session: string, browserId: GeckoBro
   });
 }
 
-function parseAXWindows(raw: string, spaceTabs: Map<string, BrowserTab[]>): BrowserWindow[] {
+function parseAXWindows(raw: string): FirefoxAXSnapshot {
+  const spaceTabs = new Map<string, BrowserTab[]>();
   const value: unknown = JSON.parse(raw);
   if (!Array.isArray(value)) throw new Error("Invalid Firefox window list");
-  return value.map((window) => {
+  const windows = value.map((window) => {
     if (!window || typeof window !== "object" || typeof window.id !== "string" || !Array.isArray(window.tabs)) {
       throw new Error("Invalid Firefox window");
     }
@@ -158,13 +113,15 @@ function parseAXWindows(raw: string, spaceTabs: Map<string, BrowserTab[]>): Brow
       }),
     };
   });
+  return { windows, spaceTabs };
 }
 
-function filterFirefoxNativeWindows(windows: Window[], appName: string): Window[] {
+function filterFirefoxNativeWindows(windows: Window[], appName: string, appPath?: string): Window[] {
   const matching = windows.filter(
     (win) =>
       win &&
       win.app === appName &&
+      (!appPath || !win.bundlePath || appPath === win.bundlePath) &&
       Number.isSafeInteger(win.id) &&
       win.id > 0 &&
       (!win.subrole || win.subrole === "AXStandardWindow"),
@@ -178,7 +135,7 @@ async function getFirefoxNativeWindows(
 ): Promise<Window[]> {
   try {
     const allWindows = await queryWindows(signal, application);
-    return filterFirefoxNativeWindows(allWindows, application.appName);
+    return filterFirefoxNativeWindows(allWindows, application.appName, application.appPath);
   } catch {
     signal?.throwIfAborted();
     return [];
@@ -222,21 +179,6 @@ export async function getFirefoxCompanionVersions(browserId: GeckoBrowserId = "f
     const value = result.value as { version?: unknown } | null;
     return typeof value?.version === "string" ? [value.version] : [];
   });
-}
-
-export async function disconnectFirefoxBridges(browserId: GeckoBrowserId = "firefox"): Promise<void> {
-  const files = await readdir(browserId === "zen" ? ZEN_DIRECTORY : DIRECTORY).catch(() => []);
-  const sessions = files.filter((file) => /^[a-f0-9]{16}\.sock$/.test(file)).map((file) => file.slice(0, -5));
-  const results = await Promise.allSettled(
-    sessions.map((session) => request(session, { command: "shutdown" }, browserId)),
-  );
-  for (const result of results) {
-    if (result.status === "fulfilled") continue;
-    const code = (result.reason as NodeJS.ErrnoException)?.code;
-    if (code !== "ENOENT" && code !== "ECONNREFUSED") {
-      throw new Error("Could not stop a Firefox helper. Restart Firefox and remove the local integration again.");
-    }
-  }
 }
 
 async function socketInfo(file: string) {
@@ -308,6 +250,38 @@ export async function removeCompanionSessions(browserId: GeckoBrowserId) {
   };
 }
 
+/** All profiles use the same socket directory, even for separate installations. */
+async function scopedBridgeWindows(
+  windows: BrowserWindow[] | null,
+  browser: BrowserConfig | undefined,
+  nativeWindows: Window[],
+  signal?: AbortSignal,
+) {
+  if (!windows || !browser?.appPath) return windows;
+  const nativePids = new Set(nativeWindows.map((window) => window.pid));
+  if (windows.every((window) => window.browserProcess && nativePids.has(window.browserProcess.pid))) return windows;
+
+  // A companion may see a window omitted by AX. Check its owner without
+  // another AX scan. Older hosts without a PID need a unique installation.
+  const apps = await getRunningApplications(signal).catch(() => []);
+  signal?.throwIfAborted();
+  const owners = apps.filter((app) => app.bundlePath === browser.appPath);
+  const competingInstall = apps.some(
+    (app) =>
+      app.bundlePath !== browser.appPath &&
+      (app.localizedName === browser.appName || path.basename(app.bundlePath ?? "", ".app") === browser.appName),
+  );
+  return windows.filter(({ browserProcess }) => {
+    if (!browserProcess) return !competingInstall && owners.length > 0;
+    if (nativePids.has(browserProcess.pid)) return true;
+    return owners.some(
+      (app) =>
+        app.pid === browserProcess.pid &&
+        (app.launchTimeMs === undefined || app.launchTimeMs === Math.trunc(browserProcess.launchedAt * 1000)),
+    );
+  });
+}
+
 export async function getFirefoxWindows(
   browser?: BrowserConfig,
   preloadedNativeWindows?: Window[],
@@ -316,103 +290,25 @@ export async function getFirefoxWindows(
   signal?.throwIfAborted();
   const appName = browser?.appName ?? "Firefox";
   const browserId = appName === "Zen" ? "zen" : "firefox";
-  const bridgeWindows = await getConnectedBridgeWindows(browserId, signal);
-  const nativeWindows = preloadedNativeWindows
-    ? filterFirefoxNativeWindows(preloadedNativeWindows, appName)
-    : await getFirefoxNativeWindows({ appName, appPath: browser?.appPath }, signal);
-  signal?.throwIfAborted();
-  if (bridgeWindows && nativeWindows.length === 0) return bridgeWindows;
-  const payload = JSON.stringify(
-    nativeWindows.map((win) => ({
-      id: win.id,
-      pid: win.pid,
-      space: win.space,
-      title: win.title,
-    })),
-  );
-  const spaceTabs = new Map<string, BrowserTab[]>();
-  let axWindows: BrowserWindow[];
-  try {
-    const stdout = await runBrowserHelper(
-      "firefox-ax",
-      ["list", appName, payload, ...(browserId === "zen" ? ["zen-spaces"] : [])],
-      signal,
-    );
-    signal?.throwIfAborted();
-    axWindows = parseAXWindows(stdout, spaceTabs);
-  } catch (error) {
-    signal?.throwIfAborted();
-    if (!bridgeWindows) throw error;
-    spaceTabs.clear();
-    axWindows = nativeWindows.map((window) => ({
-      id: String(window.id),
-      title: window.title,
-      tabs: [],
-      space: window.space,
-      tabListUnavailable: true,
-    }));
-  }
-  let windows = axWindows;
-  if (bridgeWindows) {
-    const verified = await verifyFocusIdentity(bridgeWindows, browserId, signal);
-    windows = reconcileFirefoxWindows(verified, axWindows, nativeWindows.length, browserId);
-  }
-  if (!spaceTabs.size) return windows;
-  return windows.map((window) => {
-    const tabs = spaceTabs.get(window.nativeWindowId ?? window.id);
-    if (!tabs || window.tabs.some((tab) => tab.workspace)) return window;
-    if (!window.nativeWindowId) return { ...window, tabs, tabListUnavailable: false };
-    return { ...window, ...reconcileZenTabs(window.tabs, tabs), tabListUnavailable: false };
+  return observeFirefoxWindows({
+    browserId,
+    signal,
+    profiles: getConnectedBridgeWindows(browserId, signal),
+    nativeWindows: preloadedNativeWindows
+      ? filterFirefoxNativeWindows(preloadedNativeWindows, appName, browser?.appPath)
+      : getFirefoxNativeWindows({ appName, appPath: browser?.appPath }, signal),
+    scopeProfiles: (profiles, native) => scopedBridgeWindows(profiles, browser, native, signal),
+    readStatus: (session) => request(session, { command: "status" }, browserId, signal),
+    async readAX(native) {
+      const payload = JSON.stringify(native.map(({ id, pid, space, title }) => ({ id, pid, space, title })));
+      const stdout = await runBrowserHelper(
+        "firefox-ax",
+        ["list", appName, payload, ...(browserId === "zen" ? ["zen-spaces"] : [])],
+        signal,
+      );
+      return parseAXWindows(stdout);
+    },
   });
-}
-
-async function verifyFocusIdentity(windows: BrowserWindow[], browserId: GeckoBrowserId, signal?: AbortSignal) {
-  const sessions = new Set(
-    windows.filter((window) => window.isLastFocused && window.browserProcess).map((window) => window.id.split(":")[0]),
-  );
-  const verifiedIds = new Set<string>();
-  await Promise.all(
-    [...sessions].map(async (session) => {
-      try {
-        const state = (await request(session, { command: "status" }, browserId, signal)) as {
-          lastFocusedWindowId?: number;
-          focusRevision?: number;
-          browserProcess?: BrowserWindow["browserProcess"];
-        };
-        const id = `${session}:${state.lastFocusedWindowId}`;
-        const window = windows.find((candidate) => candidate.id === id && candidate.isLastFocused);
-        if (
-          window &&
-          window.focusRevision !== undefined &&
-          window.focusRevision === state.focusRevision &&
-          sameBrowserProcess(window.browserProcess, parseBrowserProcess(state.browserProcess))
-        )
-          verifiedIds.add(id);
-      } catch {
-        signal?.throwIfAborted();
-      }
-    }),
-  );
-  return windows.map((window) => (verifiedIds.has(window.id) ? { ...window, focusVerified: true } : window));
-}
-
-export async function getFirefoxSummary(
-  browser?: BrowserConfig,
-  preloadedNativeWindows?: Window[],
-  signal?: AbortSignal,
-): Promise<BrowserSummary> {
-  signal?.throwIfAborted();
-  if (
-    preloadedNativeWindows &&
-    preloadedNativeWindows.length > 1 &&
-    preloadedNativeWindows.every((win) => win["has-ax-reference"] !== false)
-  ) {
-    const bridgeWindows = await getConnectedBridgeWindows(browser?.appName === "Zen" ? "zen" : "firefox", signal);
-    if (!bridgeWindows) return { windows: preloadedNativeWindows.length, tabs: undefined };
-  }
-
-  const windows = await getFirefoxWindows(browser, preloadedNativeWindows, signal);
-  return summarizeBrowserWindows(windows);
 }
 
 export async function focusFirefoxTab(

@@ -1,17 +1,10 @@
-import { APIError, type Collection } from "@nohead/sdk"
+import { APIError } from "@nohead/sdk"
 import { showFailureToast, useCachedPromise } from "@raycast/utils"
-import { nohead } from "./nohead"
+import { listCollections } from "./nohead"
 
 /** A project's collections, with their fields. */
 export function useCollections(projectId: string) {
-  return useCachedPromise(
-    async (id: string) => {
-      const collections: Collection[] = []
-      for await (const collection of nohead(id).collections.list()) collections.push(collection)
-      return collections
-    },
-    [projectId]
-  )
+  return useCachedPromise(listCollections, [projectId])
 }
 
 /** What went wrong, in the API's own words when it said something. */

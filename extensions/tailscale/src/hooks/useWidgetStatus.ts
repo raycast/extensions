@@ -1,14 +1,16 @@
 import { useEffect, useState } from "react";
-import { type ErrorDetails, type StatusResponse, NotConnectedError, getErrorDetails, getStatus } from "../shared";
+import { NotConnectedError } from "../lib/cli-errors";
+import { type ErrorDetails, getErrorDetails } from "../lib/errors";
+import { getStatusSync } from "../lib/tailscale";
+import type { StatusResponse } from "../lib/types";
 
 export type WidgetStatus<T> =
-  | { data: T; error?: undefined }
-  | { data?: undefined; error: ErrorDetails; offline: boolean };
+  { data: T; error?: undefined } | { data?: undefined; error: ErrorDetails; offline: boolean };
 
 function read<T>(select: (status: StatusResponse) => T): WidgetStatus<T> {
   try {
     // a hung tailscaled would block the card until the widget's 30 s run limit
-    return { data: select(getStatus(true, 5_000)) };
+    return { data: select(getStatusSync(5_000)) };
   } catch (err) {
     return {
       error: getErrorDetails(err, "Couldn't read Tailscale status."),

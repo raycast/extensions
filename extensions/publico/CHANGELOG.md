@@ -1,5 +1,44 @@
 # Público Changelog
 
+## [Read Articles and Follow a Topic] - 2026-12-13
+
+### Changed
+
+- **`Enter` now opens articles inside Raycast.** It used to open them in your browser, which is now `Cmd Enter`. To swap the two back, set `Open Articles In` to `Browser` in the extension's preferences. Widgets still open your browser.
+- **`Browse Topic` is now `Search News`.** It still finds Público's topics, not words inside articles. Typing `browse topic` still brings it up, and your aliases and hotkeys keep working.
+- **`Browse Latest News` follows `Max Articles`.** It always showed 10 articles; now it shows 25 or 50 if you choose them.
+- **Article details show the photo beside the summary.** The keyword tags are now grey.
+- **Widget ages are clearer for older articles.** A date from another year now includes the year, and hovering over any age shows the full date and time.
+
+### Added
+
+- **`Read Article` shows an article inside Raycast.** You see what Público shows a visitor who isn't signed in: free articles in full, and the opening of those for subscribers, with a link to continue on publico.pt.
+- **`Público Topic`, a second widget, follows one topic.** Add it from Manage Widgets, then type a topic such as `Cinema` under Configure Widget.
+
+### Fixed
+
+- **The `Público` widget stopped at 10 headlines on `Latest`.** It now shows up to 12, as it does for the other feeds.
+- **The notes for the `Público` widget were wrong.** Its menu can't copy a headline's link or title. Choose `Open Browse <Feed>` in the menu and copy them from the list.
+
+## [Público Widget and Fixes] - 2026-12-13
+
+### Added
+
+- **A Público widget for the top of Raycast.** Add it from Manage Widgets to see up to 12 headlines, each with its picture and how long ago it was published. It shows the latest news by default; choose Popular or any of the 33 sections under Configure Widget. Click a headline to open it, or use its menu to copy the link or title, or to open the matching Browse command.
+
+### Changed
+
+- **`Browse People` shows current news again.** It was reading a feed that Público has all but stopped updating, and now reads the one it uses today. If you had an alias or hotkey on it, please set it again.
+
+### Removed
+
+- **`Browse Ecosfera`.** Público has published nothing there since December 2023. `Browse Environment` and `Browse Azul` cover the same ground, and typing `ecosfera` now finds `Browse Environment`.
+
+### Fixed
+
+- **`Max Articles` never did anything.** All three settings showed the same 10 articles, because the request never asked Público for more. It now does, so 25 and 50 return 25 and 50. `Browse Latest News` still shows 10, which is all that feed returns. New installs start at 10; if you had chosen a larger value, it now takes effect.
+- **Some headlines showed codes such as `&#129323;`** instead of the character they stand for, usually an emoji. They are now decoded.
+
 ## [Sections, Topics, and a Lot of Fixes] - 2026-08-07
 
 ### Added

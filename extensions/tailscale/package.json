@@ -16,7 +16,8 @@
     "itsmatteomanf",
     "MatteoGauthier",
     "McKeev",
-    "csharp"
+    "csharp",
+    "chrismessina"
   ],
   "pastContributors": [
     "j3lte"
@@ -153,10 +154,17 @@
       "mode": "view"
     },
     {
+      "name": "doctor",
+      "title": "Run Doctor",
+      "subtitle": "Tailscale",
+      "description": "Find or install the Tailscale CLI and check that Tailscale is running and connected",
+      "mode": "view"
+    },
+    {
       "name": "menubar",
       "title": "Menu Bar Tailscale",
       "subtitle": "Tailscale",
-      "description": "Shows Tailscale connection status in the menu bar when connected",
+      "description": "Show Tailscale's status in the menu bar, with your devices, exit nodes, and accounts",
       "mode": "menu-bar",
       "interval": "10s",
       "preferences": [
@@ -188,14 +196,27 @@
         {
           "name": "iconStyle",
           "title": "Menu Bar Icon",
-          "description": "Choose the icon to show in the menu bar when connected",
+          "description": "Choose the icon to show in the menu bar",
           "type": "dropdown",
           "required": false,
-          "default": "command_icon",
+          "default": "menubar_logo",
           "data": [
-            { "title": "Tailscale Icon", "value": "command_icon" },
-            { "title": "Green Status Dot", "value": "connected" },
-            { "title": "Link Emoji", "value": "link_emoji" }
+            {
+              "title": "Tailscale Menu Bar Icon",
+              "value": "menubar_logo"
+            },
+            {
+              "title": "Tailscale App Icon",
+              "value": "command_icon"
+            },
+            {
+              "title": "Green Status Dot",
+              "value": "connected"
+            },
+            {
+              "title": "Link Emoji",
+              "value": "link_emoji"
+            }
           ]
         }
       ]
@@ -272,7 +293,8 @@
       "type": "textfield",
       "required": false,
       "title": "Tailscale CLI Path",
-      "description": "Location to the Tailscale CLI (Defaults to `/Applications/Tailscale.app/Contents/MacOS/Tailscale`)"
+      "description": "Path to the Tailscale CLI. Leave empty to find it automatically.",
+      "placeholder": "/Applications/Tailscale.app/Contents/MacOS/Tailscale"
     },
     {
       "name": "tailscaleExecMaxBuffersMB",
@@ -280,20 +302,29 @@
       "required": false,
       "title": "Buffer size for parsing CLI output (in megabytes)",
       "description": "Max buffer size (in megabytes, defaults to 10)"
+    },
+    {
+      "name": "verboseLogging",
+      "title": "Debug Logging",
+      "label": "Enable extra diagnostics in the console",
+      "description": "Show detailed logs in the console for debugging.",
+      "type": "checkbox",
+      "required": false,
+      "default": false
     }
   ],
   "dependencies": {
+    "@chrismessina/raycast-logger": "^1.5.0",
     "@raycast/api": "^2.16.1",
-    "@raycast/utils": "^1.17.0",
-    "country-emoji": "^1.5.6"
+    "@raycast/utils": "^2.3.3"
   },
   "devDependencies": {
-    "@raycast/eslint-config": "^2.0.4",
-    "@types/node": "22.13.10",
-    "@types/react": "^19.3.3",
-    "eslint": "^9.22.0",
-    "prettier": "^3.5.3",
-    "typescript": "^5.8.2"
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "26.6.5",
+    "@types/react": "19.3.0",
+    "eslint": "^9.39.5",
+    "prettier": "^3.10.2",
+    "typescript": "^5.9.3"
   },
   "scripts": {
     "build": "ray build",

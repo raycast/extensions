@@ -85,6 +85,29 @@ export function mergeLinks(
   return sortNewestFirst([...byId.values()]);
 }
 
+/** The newest links of the merged list, for surfaces that show only a few (the widget). */
+export function recentLinks(
+  archive: HyperduckLink[],
+  current: HyperduckLink[],
+  hidden: Iterable<string> = [],
+  limit = 12,
+): HyperduckLink[] {
+  return mergeLinks(archive, current, hidden).slice(0, Math.max(0, limit));
+}
+
+/** Short age of a link: "now", "5m", "3h", "2d", "4w" or "1y". A date in the future counts as "now". */
+export function relativeAge(dateMs: number, nowMs: number = Date.now()): string {
+  const minutes = Math.floor((nowMs - dateMs) / 60000);
+  if (!(minutes >= 1)) return "now";
+  if (minutes < 60) return `${minutes}m`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours}h`;
+  const days = Math.floor(hours / 24);
+  if (days < 7) return `${days}d`;
+  if (days < 365) return `${Math.floor(days / 7)}w`;
+  return `${Math.floor(days / 365)}y`;
+}
+
 /** Display title: host plus path, without the scheme, "www." and a trailing slash. */
 export function displayTitle(url: string, maxLength = 80): string {
   let title = url;
