@@ -1,6 +1,6 @@
 # Reader Mode Changelog
 
-## [Read Aloud and Article Cleanup] - {PR_MERGE_DATE}
+## [Read Aloud and Article Cleanup] - 2026-12-16
 
 ### Fixed
 
