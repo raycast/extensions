@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add American Spend MCP Server] - 2026-12-16
+## [Add American Spend MCP Server] - {PR_MERGE_DATE}
 
 - Add American Spend to the official registry: daily US consumer card spending by merchant, brand, category and place, plus CPI benchmarks. Hosted Streamable HTTP server at https://platform.americanspend.com/mcp with OAuth sign-in or a Bearer API key, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
 
