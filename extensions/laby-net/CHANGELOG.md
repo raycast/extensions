@@ -1,6 +1,6 @@
 # Laby.net Changelog
 
-## [Widgets] - {PR_MERGE_DATE}
+## [Widgets] - 2026-12-16
 
 - **Server Players**: New widget charting the player counts of featured or chosen Minecraft servers over the last 24 hours
 - **Name Drop**: New widget counting down until a Minecraft name becomes available
