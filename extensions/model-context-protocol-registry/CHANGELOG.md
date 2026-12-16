@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add YoodaAI MCP Server] - 2026-12-16
+
+- Add YoodaAI to the official registry: interview prep with your YoodaAI account, including mock interview reports, an interview question bank by role and resume tailoring. 11 tools and 3 prompts. Hosted Streamable HTTP server at https://app.yoodaai.pro/api/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth sign-in, and a free account works.
+
 ## [Add 500Toolbox MCP Server] - 2026-12-16
 
 - Add 500Toolbox to the community registry: 30 MCP tools for PDF, image, video, file conversion and developer tasks. Hosted server at https://api.500toolbox.com/api/v1/mcp with Bearer API key auth, plus the local npm package `@500toolbox/mcp`. Free tier: 100 credits a month plus 200 welcome credits, then pay per successful call, with no subscription.

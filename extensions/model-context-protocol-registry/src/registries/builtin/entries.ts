@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "yoodaai",
+    title: "YoodaAI",
+    description:
+      "Interview prep from your AI assistant with your YoodaAI account: open your mock interviews and practice rounds with their transcripts and reports, search the interview question bank by role for likely questions with answer outlines, and tailor your resume to a job description without inventing anything. 11 tools and 3 prompts (prepare for an interview, review my last mock interview, tailor my resume); tools that save to your resume or profile are marked destructive and confirmed with you first. Official server run by YoodaAI. Hosted Streamable HTTP server at https://app.yoodaai.pro/api/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth sign-in with your YoodaAI account, no API key. A free account works and no tool spends credits.",
+    icon: "https://www.yoodaai.pro/images/yoodaai-logo.png",
+    homepage: "https://www.yoodaai.pro/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://app.yoodaai.pro/api/mcp"],
+    },
+    remoteUrl: "https://app.yoodaai.pro/api/mcp",
+  },
+  {
     name: "domandata",
     title: "Domandata",
     description:
