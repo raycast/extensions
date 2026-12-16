@@ -39,7 +39,8 @@
     "KamilDev",
     "muhammadrizo",
     "Tambouil",
-    "alexi.build"
+    "alexi.build",
+    "geraldaddey"
   ],
   "pastContributors": [
     "erics118"
@@ -102,6 +103,14 @@
       "title": "Open Agents Window",
       "description": "Open the Agents Window",
       "mode": "no-view"
+    }
+  ],
+  "widgets": [
+    {
+      "name": "recent-projects",
+      "title": "Recent Projects",
+      "description": "Shows your pinned and recent projects for the selected build and opens them from Root Search.",
+      "interval": "15m"
     }
   ],
   "tools": [
@@ -305,7 +314,7 @@
     }
   ],
   "dependencies": {
-    "@raycast/api": "^2.15.1",
+    "@raycast/api": "^2.17.1",
     "@raycast/utils": "^2.3.3",
     "cache-func": "^1.1.1",
     "tildify": "^3.0.0"
