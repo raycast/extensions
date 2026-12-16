@@ -1,3 +1,5 @@
+import { notifyWidgets } from "../composables/WidgetChanges";
+import { recordActivity } from "../composables/ActivityHistory";
 import { LocalStorage, Tool } from "@raycast/api";
 import { createTask } from "../composables/CreateTask";
 import { buildCreateTaskToolValues, parseTaskToolAssigneeIds, validateParentTask } from "../composables/CreateTaskTool";
@@ -82,6 +84,8 @@ export default async (input: Input) => {
   }
 
   const result = await createTask(tokens.accessToken, values);
+  await recordActivity({ kind: "task", id: result.task.id });
+  await notifyWidgets("tasks");
   const workspaceUrl = await LocalStorage.getItem<string>("URL");
   const url = workspaceUrl
     ? `${workspaceUrl.replace(/\/$/, "")}/tasks/${result.task.taskIdentifier ?? result.task.id}`
