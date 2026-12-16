@@ -1,7 +1,17 @@
 import { Action, ActionPanel, Detail, Icon, open, openExtensionPreferences } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
 import { useEffect, useRef, useState } from "react";
-import { checkPairing, MAC_DOWNLOAD, saveKey, startPairing, typedKey, type Pairing } from "./api";
+import {
+  checkPairing,
+  clearPendingPairing,
+  loadPendingPairing,
+  MAC_DOWNLOAD,
+  saveKey,
+  savePendingPairing,
+  startPairing,
+  typedKey,
+  type Pairing,
+} from "./api";
 
 type Step =
   | { name: "start" }
@@ -60,6 +70,18 @@ export function Connect(props: { onConnected: () => void }) {
   }
 
   useEffect(() => {
+    let cancelled = false;
+    void loadPendingPairing().then((pending) => {
+      if (cancelled || !pending) return;
+      activeSecretRef.current = pending.secret;
+      setStep((current) => (current.name === "start" ? { name: "waiting", pairing: pending } : current));
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
     activeSecretRef.current = waitingSecret;
     return () => {
       activeSecretRef.current = null;
@@ -72,7 +94,9 @@ export function Connect(props: { onConnected: () => void }) {
     clearPollTimer();
     setStep({ name: "starting" });
     try {
+      await clearPendingPairing();
       const pairing = await startPairing();
+      await savePendingPairing(pairing);
       activeSecretRef.current = pairing.secret;
       setStep({ name: "waiting", pairing });
       await open(pairing.url);
@@ -94,10 +118,12 @@ export function Connect(props: { onConnected: () => void }) {
         if (result.state === "ready") {
           clearPollTimer();
           await saveKey(result.key);
+          await clearPendingPairing();
           if (activeSecretRef.current !== secret) return;
           props.onConnected();
         } else if (result.state === "ended") {
           clearPollTimer();
+          await clearPendingPairing();
           setStep({ name: "ended" });
         } else {
           clearPollTimer();
