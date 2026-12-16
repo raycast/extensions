@@ -1,7 +1,7 @@
 import { Action, ActionPanel, Icon, Keyboard, List } from "@raycast/api";
 import { BrowseOperations } from "./browse-operations";
 import { VariantHeadersAction } from "./headers";
-import { GRAPH_API_KEY_ERROR, queryPlatformApi } from "./platform-api";
+import { GRAPH_API_KEY_ERROR, PreferenceError, queryPlatformApi } from "./platform-api";
 import { usePlatformList } from "./use-platform-list";
 
 const SEARCH_GRAPHS = /* GraphQL */ `
@@ -40,7 +40,7 @@ type SearchGraphsData = {
 async function fetchOrganizations(): Promise<Organization[]> {
   const { me } = await queryPlatformApi<SearchGraphsData>(SEARCH_GRAPHS);
   if (!("memberships" in me)) {
-    throw new Error(GRAPH_API_KEY_ERROR);
+    throw new PreferenceError(GRAPH_API_KEY_ERROR);
   }
   return me.memberships.map(({ account }) => account);
 }

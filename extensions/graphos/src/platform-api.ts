@@ -13,6 +13,9 @@ type GraphQLResponse<T> = {
   errors?: { message: string; extensions?: { code?: string } }[];
 };
 
+// An error the user fixes in extension preferences, such as a malformed Personal API key.
+export class PreferenceError extends Error {}
+
 export const GRAPH_API_KEY_ERROR = "Graph API keys aren't supported. Use a Personal API key or sign in with GraphOS.";
 
 const AUTH_ERRORS = new Set(["AUTH_ERROR", "UNAUTHENTICATED", "INVALID_API_KEY", "API_KEY_MISSING_OR_INVALID"]);
@@ -53,12 +56,12 @@ async function request<T>(body: string): Promise<T | undefined> {
 
 export async function queryPlatformApi<T>(query: string, variables?: Record<string, unknown>): Promise<T> {
   if (personalApiKey?.startsWith("service:")) {
-    throw new Error(GRAPH_API_KEY_ERROR);
+    throw new PreferenceError(GRAPH_API_KEY_ERROR);
   }
 
   // Reject pasted text before fetch can include the key in a header validation error.
   if (personalApiKey && /[^\x21-\x7e]/.test(personalApiKey)) {
-    throw new Error("In extension preferences, paste only your Personal API key.");
+    throw new PreferenceError("In extension preferences, paste only your Personal API key.");
   }
 
   const body = JSON.stringify({ query, variables });
@@ -67,7 +70,7 @@ export async function queryPlatformApi<T>(query: string, variables?: Record<stri
     return data;
   }
   if (personalApiKey) {
-    throw new Error("GraphOS rejected your Personal API key. Check it in extension preferences.");
+    throw new PreferenceError("GraphOS rejected your Personal API key. Check it in extension preferences.");
   }
 
   await client.removeTokens();
