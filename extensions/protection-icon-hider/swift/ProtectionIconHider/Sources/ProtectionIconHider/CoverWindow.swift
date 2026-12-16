@@ -113,7 +113,7 @@ final class CoverWindow: NSWindow {
         var stretch: CGRect?
         if icon.form == .pill, let start = icon.itemsStart {
             let source = CGRect(x: start - 4 - hidden.width, y: hidden.minY, width: hidden.width, height: hidden.height)
-            if source.maxX <= hidden.minX, source.minX > (NSScreen.screens.first { $0.frame.minX...$0.frame.maxX ~= hidden.midX }?.frame.minX ?? 0) + 200 {
+            if source.maxX <= hidden.minX, source.minX > (Self.screen(containing: CGPoint(x: hidden.midX, y: hidden.midY))?.frame.minX ?? 0) + 200 {
                 stretch = source
                 window = window.union(source)
             }
@@ -157,7 +157,7 @@ final class CoverWindow: NSWindow {
     /// the row started, so the menu bar looks as if the symbol had never been there.
     private func closeGap(_ icon: IconFinder.Icon, slot: CGRect, rowStart: CGFloat) -> Bool {
         guard let primary = NSScreen.screens.first, let root = contentView?.layer else { return false }
-        let screen = NSScreen.screens.first { $0.frame.minX...$0.frame.maxX ~= slot.midX }
+        let screen = Self.screen(containing: CGPoint(x: slot.midX, y: slot.midY))
         let pad: CGFloat = 4
         var rowStart = rowStart
         // A Live Activity next to the camera housing has a slot that reaches into it, where nothing is drawn: start the
@@ -198,6 +198,16 @@ final class CoverWindow: NSWindow {
         shiftedFrom = rowStart + width
         gapWidth = width
         return true
+    }
+
+    /// The screen showing `point`, given in global coordinates with a top-left origin. Checking only X would pick the
+    /// wrong one when displays are stacked.
+    private static func screen(containing point: CGPoint) -> NSScreen? {
+        guard let primary = NSScreen.screens.first else { return nil }
+        return NSScreen.screens.first { screen in
+            let frame = screen.frame
+            return CGRect(x: frame.minX, y: primary.frame.height - frame.maxY, width: frame.width, height: frame.height).contains(point)
+        }
     }
 
     /// Fills `spot` with copies of `patch`, which touches it on the left (`rightward`) or on the right.
