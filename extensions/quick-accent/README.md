@@ -47,7 +47,10 @@ Quick Accent is a Raycast extension for inserting accented characters easily (su
 | Copy Unicode | <kbd>⌘</kbd><kbd>⌥</kbd><kbd>C</kbd> | <kbd>Ctrl</kbd><kbd>Alt</kbd><kbd>C</kbd> | Copy unicode to clipboard |
 | Pin/Unpin Character | <kbd>⌘</kbd><kbd>.</kbd> | <kbd>Ctrl</kbd><kbd>.</kbd> | Pin character to the top or unpin |
 | Save as Snippet | <kbd>⌘</kbd><kbd>S</kbd> | <kbd>Ctrl</kbd><kbd>S</kbd> | Save character as a Raycast Snippet |
-| Reset Ranking | <kbd>⌘</kbd><kbd>R</kbd> | <kbd>Ctrl</kbd><kbd>R</kbd> | Reset usage frequency ranking for a character |
+| Reset Ranking | N/A | N/A | Reset usage frequency ranking for a character |
+| Actual Size | <kbd>⌘</kbd> <kbd>0</kbd> | <kbd>Ctrl</kbd> <kbd>0</kbd> | Reset zoom to the default value |
+| Zoom In | <kbd>⌘</kbd><kbd>=</kbd> | <kbd>Ctrl</kbd><kbd>=</kbd> | Zoom in to show larger characters |
+| Zoom Out | <kbd>⌘</kbd><kbd>-</kbd> | <kbd>Ctrl</kbd><kbd>-</kbd> | Zoom out to show smaller characters |
 
 1. Use the `Primary Action` preference in the `Insert Accented Character` command preferences to swap the `Paste` and `Copy to Clipboard` actions and their <kbd>↵</kbd> or <kbd>⌘</kbd><kbd>↵</kbd>/<kbd>Ctrl</kbd><kbd>↵</kbd> shortcuts
 
