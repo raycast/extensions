@@ -1,6 +1,6 @@
 # Video Downloader Changelog
 
-## [Background Downloads] - {PR_MERGE_DATE}
+## [Background Downloads] - 2026-12-17
 
 - Downloads now keep going after you close Raycast. A new **Download History** command lists active and finished downloads, with actions to cancel one, open the file or its folder, copy its path, and clear finished downloads
 - On macOS, a notification says when a download finishes or fails. Canceling a download sends none
