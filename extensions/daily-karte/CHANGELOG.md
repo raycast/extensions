@@ -1,6 +1,6 @@
 # Daily Karte Changelog
 
-## [Day Mosaic and Activity Overview] - {PR_MERGE_DATE}
+## [Day Mosaic and Activity Overview] - 2026-12-17
 
 - Add Day Mosaic to Root Search for color-coded activity icons by time of day.
 - Add Activity Overview to Root Search for today’s largest activity shares and the last three days’ durations. Open it for the full week and today’s activity mix.
