@@ -304,6 +304,7 @@
 /extensions/bintools                                                @Frostplexx @bestemic
 /extensions/biome                                                   @degouville
 /extensions/bird                                                    @mrmartineau
+/extensions/birdcom                                                 @michsk
 /extensions/bit-parser                                              @TwoMental
 /extensions/bitaxe                                                  @marksull
 /extensions/bitbucket                                               @Lp-Francois @esarmstrong @itsrifat @skuio @arpitdalal @LitoMore @AaronMoat @0xdhrv @Siuhinnn @baukeposthuma
@@ -359,6 +360,7 @@
 /extensions/brewpage                                                @kochetkov-ma
 /extensions/bricks-builder                                          @matejmohar
 /extensions/brightness-control                                      @CaliCastle @pavzagor @fisaogullari @0xdhrv @muhammadrizo-y
+/extensions/brim                                                    @tapariapurv
 /extensions/bring                                                   @amuelli @maximilianzuern @xilopaint
 /extensions/brix-signage                                            @BenLoveitt
 /extensions/browser-ai                                              @aeither
@@ -1337,6 +1339,7 @@
 /extensions/groundhog-day                                           @xmok
 /extensions/growthbook                                              @farisaziz12
 /extensions/grpcui                                                  @loqa-s
+/extensions/guangna-pen-match                                       @Decryptu
 /extensions/guerrilla-mail                                          @krsntn
 /extensions/guestvine                                               @preans
 /extensions/guitar-chords                                           @GastroGeek
@@ -2080,6 +2083,7 @@
 /extensions/my-daily-log                                            @frugoman
 /extensions/my-idlers                                               @xmok
 /extensions/myanimelist-search                                      @luknl @TakenMC
+/extensions/myday                                                   @Ghaith-Ayadi
 /extensions/myip                                                    @kkange @iwyvi @HsuQ @pernielsentikaer @ViGeng @sebdanielsson @greiner-petter @zeze-data
 /extensions/mymind                                                  @arian81 @yannglt @peduarte @gersonsebastianx
 /extensions/mynaui-icons                                            @praveenjuge
@@ -3208,7 +3212,7 @@
 /extensions/subspace                                                @tarikkavaz
 /extensions/substack                                                @j3lte @alexi-build
 /extensions/subwatch                                                @nirgn975
-/extensions/summarize-youtube-video-with-ai                         @iKasch @bl1nk @mateusbadalotti
+/extensions/summarize-youtube-video-with-ai                         @iKasch @mateusbadalotti
 /extensions/summation                                               @supermamon
 /extensions/summy                                                   @patbarlow
 /extensions/sun-moon-times                                          @DannySeidel
