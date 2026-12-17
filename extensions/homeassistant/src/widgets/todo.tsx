@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { EntityPickerSubmenu, useWidgetSelection } from "@components/widget/selection";
 import { TODO_FEATURE_UPDATE_ITEM, TodoItem, useTodoItems } from "@components/widget/todo";
 import { OpenInHomeAssistantAction, useWidgetDomainStates, WidgetEmptyState } from "@components/widget/utils";
@@ -29,7 +30,11 @@ export default function TodoWidget() {
   const { items, error: itemsError, isLoading: isLoadingItems } = useTodoItems(list?.entity_id);
   const error = statesError ?? itemsError;
   const canUpdate = !!(list?.attributes.supported_features & TODO_FEATURE_UPDATE_ITEM);
-  const openItems = error ? [] : (items?.filter((i) => i.status === "needs_action") ?? []);
+  // completed items disappear right away, the update from Home Assistant can take a moment
+  const [completed, setCompleted] = useState<string[]>([]);
+  const openItems = error
+    ? []
+    : (items?.filter((i) => i.status === "needs_action" && !completed.includes(i.uid)) ?? []);
   const path = list ? `todo?entity_id=${list.entity_id}` : "todo";
   return (
     <Widget.List
@@ -67,11 +72,16 @@ export default function TodoWidget() {
                   title="Complete"
                   icon={Icon.CheckCircle}
                   onAction={async () => {
-                    await ha.callService("todo", "update_item", {
+                    setCompleted((uids) => [...uids, item.uid]);
+                    const response = await ha.callService("todo", "update_item", {
                       entity_id: list?.entity_id,
                       item: item.uid,
                       status: "completed",
                     });
+                    // a failed call has already shown its error
+                    if (!response) {
+                      setCompleted((uids) => uids.filter((uid) => uid !== item.uid));
+                    }
                   }}
                 />
               )}
