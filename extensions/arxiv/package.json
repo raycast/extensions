@@ -94,6 +94,9 @@
     "fast-uri": "3.1.9",
     "minimatch@>=9 <11": "^11.0.13",
     "flat-cache@3": "4.0.1",
-    "glob@>=10 <14": "^14.0.6"
+    "glob": "^14.0.6",
+    "test-exclude": {
+      "minimatch": "^11.0.13"
+    }
   }
 }
