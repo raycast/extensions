@@ -15,6 +15,12 @@ export type Task = {
   tags?: string[];
   // Tasks mise runs before (depends) and after (depends_post) this one.
   depends?: string[];
+  // Set when a run step is a table rather than a script: { task = "x" }, { tasks = [...] }, or from
+  // mise 2026.12.0 { parallel = [...] } (jdx/mise#16279). `run` shows each as one line, which the
+  // one-command edit field can't write back.
+  structuredRun?: true;
+  // From `tasks ls --json` on mise 2026.11.7 and later (see TASK_LS_HISTORY_SINCE).
+  history?: TaskRunSummary;
 };
 
 export function parseTasks(raw: unknown): Task[] {
@@ -36,8 +42,12 @@ export function parseTasks(raw: unknown): Task[] {
       aliases: entry.aliases,
       source: entry.source,
       dir: entry.dir,
-      run: isStringArray(entry.run) ? entry.run : [],
+      run: Array.isArray(entry.run) ? entry.run.flatMap(describeRunStep) : [],
     };
+    if (Array.isArray(entry.run) && entry.run.some((step) => typeof step !== "string")) task.structuredRun = true;
+    // History only adds to the row, so a summary this extension can't read is left off.
+    const history = isRecord(entry.history) ? readRunSummary(entry.history) : undefined;
+    if (history) task.history = history;
     if (typeof entry.file === "string") task.file = entry.file;
     if (isStringArray(entry.tags) && entry.tags.length > 0) task.tags = entry.tags;
     const depends = [entry.depends, entry.depends_post].flatMap((list) =>
@@ -46,6 +56,15 @@ export function parseTasks(raw: unknown): Task[] {
     if (depends.length > 0) task.depends = depends;
     return task;
   });
+}
+
+function describeRunStep(step: unknown): string[] {
+  if (typeof step === "string") return [step];
+  if (!isRecord(step)) return [];
+  if (isStringArray(step.parallel)) return [`in parallel: ${step.parallel.join(" · ")}`];
+  if (isStringArray(step.tasks)) return [`tasks in parallel: ${step.tasks.join(" · ")}`];
+  if (typeof step.task === "string") return [`task: ${step.task}`];
+  return [JSON.stringify(step)];
 }
 
 // mise reports a dependency as a name ("lint"), a name with arguments (["build", "--release"]), or,
@@ -81,33 +100,43 @@ export function parseTaskHistory(raw: unknown): TaskHistory {
   if (!Array.isArray(raw)) throw new MiseOutputError("mise tasks history: expected an array", JSON.stringify(raw));
   return Object.fromEntries(
     raw.map((entry) => {
-      if (
-        !isRecord(entry) ||
-        typeof entry.task !== "string" ||
-        typeof entry.runs !== "number" ||
-        typeof entry.failures !== "number" ||
-        typeof entry.last_ms !== "number" ||
-        typeof entry.last_status !== "string" ||
-        typeof entry.last_started_at !== "string"
-      ) {
+      const summary = isRecord(entry) ? readRunSummary(entry) : undefined;
+      if (!summary || !isRecord(entry) || typeof entry.task !== "string") {
         throw new MiseOutputError("mise tasks history: summary is malformed", JSON.stringify(entry));
       }
-      const summary: TaskRunSummary = {
-        runs: entry.runs,
-        failures: entry.failures,
-        lastMs: entry.last_ms,
-        lastStatus: entry.last_status,
-        lastStartedAt: entry.last_started_at,
-      };
-      if (typeof entry.median_ms === "number") summary.medianMs = entry.median_ms;
       return [entry.task, summary] as const;
     }),
   );
 }
 
+function readRunSummary(entry: Record<string, unknown>): TaskRunSummary | undefined {
+  if (
+    typeof entry.runs !== "number" ||
+    typeof entry.failures !== "number" ||
+    typeof entry.last_ms !== "number" ||
+    typeof entry.last_status !== "string" ||
+    typeof entry.last_started_at !== "string"
+  ) {
+    return undefined;
+  }
+  const summary: TaskRunSummary = {
+    runs: entry.runs,
+    failures: entry.failures,
+    lastMs: entry.last_ms,
+    lastStatus: entry.last_status,
+    lastStartedAt: entry.last_started_at,
+  };
+  if (typeof entry.median_ms === "number") summary.medianMs = entry.median_ms;
+  return summary;
+}
+
 // mise records task runs from this release, per directory. Every command here runs from ~, so this
 // is the history of the runs started from Raycast or from a shell in the home directory.
 export const TASK_HISTORY_SINCE = "2026.11.3";
+
+// From this release `tasks ls --json` carries each task's history summary (jdx/mise#15522), so the
+// separate `tasks history --summary` call is needed only from TASK_HISTORY_SINCE up to here.
+export const TASK_LS_HISTORY_SINCE = "2026.11.7";
 
 export function listTaskHistory(location: MiseLocation): Promise<TaskHistory> {
   return miseJson(location, ["tasks", "history", "--summary"], parseTaskHistory);

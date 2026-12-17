@@ -183,3 +183,19 @@ export const Clipboard = {
     __raycast.clipboard.push(String(content));
   },
 };
+
+/** In-memory `Cache`: instances with the same namespace share their entries. */
+const cacheStores = new Map<string, Map<string, string>>();
+
+export class Cache {
+  private store: Map<string, string>;
+  constructor(options?: { namespace?: string }) {
+    const namespace = options?.namespace ?? "";
+    this.store = cacheStores.get(namespace) ?? new Map();
+    cacheStores.set(namespace, this.store);
+  }
+  get = (key: string) => this.store.get(key);
+  has = (key: string) => this.store.has(key);
+  set = (key: string, value: string) => void this.store.set(key, value);
+  remove = (key: string) => this.store.delete(key);
+}

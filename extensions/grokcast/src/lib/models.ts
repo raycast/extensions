@@ -1,7 +1,7 @@
 // The Grok models the signed-in user can use, and token counts, with the xAI SDK.
 // No Raycast imports, so tests run it under plain Node with a fake `fetch`.
 
-import type { ImageGenerationModel, LanguageModel, VideoGenerationModel } from "@xai-official/sdk"
+import type { ImageGenerationModel, LanguageModel, VideoGenerationModel } from "@grok/sdk"
 import * as Arr from "effect/Array"
 import * as Context from "effect/Context"
 import * as Duration from "effect/Duration"

@@ -1,7 +1,6 @@
 import { getPreferenceValues, showToast, Toast } from "@raycast/api";
 import { showFailureToast, useFetch } from "@raycast/utils";
 import { DateTime } from "luxon";
-import fetch from "node-fetch";
 import { useMemo } from "react";
 import { AccessLogItem } from "../types/AccessLogItem";
 import { ExivoComponent, ExivoComponentMode } from "../types/ExivoComponent";
