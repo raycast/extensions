@@ -74,7 +74,7 @@
     {
       "type": "checkbox",
       "name": "getIPFromIPCheck64",
-      "description": "Fetch IP from IPCheck.ing DualStack — shows which protocol your network prefers",
+      "description": "Fetch IP from IPCheck.ing DualStack \u2014 shows which protocol your network prefers",
       "label": "IPCheck.ing DualStack",
       "default": true,
       "required": false
@@ -195,6 +195,15 @@
           "description": "When the label shows an IPv6 address, display only its first two segments to save menu bar space",
           "label": "Shorten IPv6 addresses in the menu bar",
           "default": false,
+          "required": false
+        },
+        {
+          "type": "textfield",
+          "name": "ipMappings",
+          "title": "IP to Text Mappings",
+          "description": "Optional menu bar overrides in the format: IP=Text, IP=Text (supports exact IPv4/IPv6 and CIDR ranges)",
+          "placeholder": "1.2.3.4=\ud83c\udfe0, 5.6.7.8=\ud83c\udfe2 Work",
+          "default": "",
           "required": false
         },
         {

@@ -19,7 +19,7 @@
   ],
   "dependencies": {
     "@raycast/api": "^1.94.3",
-    "@raycast/utils": "^1.17.0",
+    "@raycast/utils": "^2.3.3",
     "node-csfd-api": "^5.7.0"
   },
   "devDependencies": {
@@ -909,7 +909,7 @@
     "brace-expansion@1": "1.1.21",
     "brace-expansion@2": "2.1.7",
     "brace-expansion@5": "5.0.12",
-    "fast-uri": "3.1.8",
-    "ip-address": "10.5.0"
+    "fast-uri": "3.1.9",
+    "ip-address": "10.7.7"
   }
 }

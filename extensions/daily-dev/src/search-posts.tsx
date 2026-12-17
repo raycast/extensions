@@ -3,6 +3,7 @@ import { useCachedState } from "@raycast/utils";
 import { useState } from "react";
 import { PostList } from "./components/PostList";
 import { usePosts } from "./lib/usePosts";
+import { withDailyDevAuth } from "./lib/auth";
 
 const TIME_RANGES = [
   { title: "Any time", value: "" },
@@ -12,7 +13,7 @@ const TIME_RANGES = [
   { title: "Past year", value: "year" },
 ];
 
-export default function Command() {
+function Command() {
   const [query, setQuery] = useState("");
   const [time, setTime] = useCachedState("search-time", "");
   const trimmed = query.trim();
@@ -45,3 +46,5 @@ export default function Command() {
     />
   );
 }
+
+export default withDailyDevAuth(Command);
