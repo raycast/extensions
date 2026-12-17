@@ -1,6 +1,6 @@
 # Frame Crop Changelog
 
-## [Popular Art Widget] - {PR_MERGE_DATE}
+## [Popular Art Widget] - 2026-12-17
 
 - Add a "Popular Art" slideshow widget for Root Search
 - Show popular art in widescreen tiles, with source and quality filters
