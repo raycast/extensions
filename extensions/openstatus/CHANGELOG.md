@@ -1,6 +1,6 @@
 # OpenStatus Changelog
 
-## [Migrate to the v2 API] - {PR_MERGE_DATE}
+## [Migrate to the v2 API] - 2026-12-17
 
 - Use the OpenStatus v2 API. Your existing API key keeps working
 - "Show Incidents" lists incidents with their title, severity and status. _Mitigate_ replaces _Acknowledge_
