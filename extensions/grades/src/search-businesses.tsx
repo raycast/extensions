@@ -1,4 +1,5 @@
 import { Action, ActionPanel, Icon, List, Toast, launchCommand, LaunchType, showToast } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { useBusinesses } from "./lib/business";
 import { businessCity, businessLabel, safeUrl } from "./lib/format";
 import { PreferencesAction } from "./components/BusinessActions";
@@ -14,7 +15,11 @@ export default function Command() {
 
   async function open(uuid: string, command: string) {
     await setBusiness(uuid);
-    await launchCommand({ name: command, type: LaunchType.UserInitiated });
+    try {
+      await launchCommand({ name: command, type: LaunchType.UserInitiated });
+    } catch (error) {
+      await showFailureToast(error, { title: "Could not open the command" });
+    }
   }
 
   return (

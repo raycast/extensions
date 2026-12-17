@@ -1,5 +1,5 @@
 import { Action, ActionPanel, Detail, Form, Icon, Keyboard, useNavigation } from "@raycast/api";
-import { showFailureToast, usePromise } from "@raycast/utils";
+import { usePromise } from "@raycast/utils";
 import { Business, Review, Tone } from "../lib/api";
 import { client } from "../lib/business";
 import { authorName, businessLabel, escapeMarkdown, ratingLabel, siteName } from "../lib/format";
@@ -16,11 +16,7 @@ export function DraftReplyView(props: { business: Business; review: Review; inst
     (company: string, reviewId: string, wish?: string, voice?: Tone) =>
       client().draftReply(company, reviewId, { instructions: wish, tone: voice }),
     [business.uuid, review.uuid, instructions, tone],
-    {
-      onError: async (err) => {
-        await showFailureToast(err, { title: "Could not draft a reply" });
-      },
-    },
+    { failureToastOptions: { title: "Could not draft a reply" } },
   );
 
   const reviewText = (review.text ?? "").trim();

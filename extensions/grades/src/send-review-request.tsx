@@ -70,12 +70,12 @@ export default function Command() {
     },
   });
 
-  // Preselect the business chosen last, once the list is loaded.
+  // Preselect the business chosen last, once both the list and the remembered choice are loaded.
   useEffect(() => {
-    if (business && values.business === "") {
+    if (!isLoading && business && values.business === "") {
       setValue("business", business.uuid);
     }
-  }, [business?.uuid]);
+  }, [business?.uuid, isLoading]);
 
   return (
     <Form

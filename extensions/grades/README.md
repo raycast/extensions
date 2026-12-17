@@ -2,6 +2,8 @@
 
 Search your Google reviews and the reviews from other review sites in [Grades.com](https://www.grades.com), the review management platform for businesses, right from Raycast: draft AI replies to copy, see review summaries and send review requests.
 
+Requires a Grades.com account and a Grades.com API key (see Setup).
+
 ## Commands
 
 | Command | What it does |

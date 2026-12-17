@@ -43,11 +43,16 @@ export function ReviewList(props: { initialFilter?: FilterId; primary?: "detail"
   const reviews = useCachedPromise(
     (company: string, filterId: FilterId, text: string) => async (options: { cursor?: string }) => {
       const page = await client().searchReviews(company, { ...toFilters(filterId, text), cursor: options.cursor });
-      return { data: page.reviews, hasMore: page.nextCursor !== null, cursor: page.nextCursor ?? undefined };
+      // Each row keeps the business it was fetched for.
+      const data = page.reviews.map((review) => ({ company, review }));
+      return { data, hasMore: page.nextCursor !== null, cursor: page.nextCursor ?? undefined };
     },
     [business?.uuid ?? "", filter, search],
     { execute: Boolean(business), keepPreviousData: true },
   );
+
+  // Results stay visible while the search text changes, but never under another business.
+  const rows = (reviews.data ?? []).filter((row) => row.company === business?.uuid).map((row) => row.review);
 
   const reviewsError: Error | undefined = reviews.error;
   const reviewsLoading = reviews.isLoading;
@@ -90,7 +95,7 @@ export function ReviewList(props: { initialFilter?: FilterId; primary?: "detail"
         <NoBusinessEmptyView />
       ) : reviewsError && !reviewsLoading ? (
         <ErrorEmptyView error={reviewsError} onRetry={reload} />
-      ) : !loading && (reviews.data ?? []).length === 0 ? (
+      ) : !loading && rows.length === 0 ? (
         <List.EmptyView
           icon={filter === "needs-reply" ? Icon.CheckCircle : Icon.MagnifyingGlass}
           title={filter === "needs-reply" && search === "" ? "All Caught Up" : "No Reviews Found"}
@@ -103,7 +108,7 @@ export function ReviewList(props: { initialFilter?: FilterId; primary?: "detail"
         />
       ) : (
         <List.Section title={business ? businessLabel(business) : undefined}>
-          {(reviews.data ?? []).map((review) =>
+          {rows.map((review) =>
             business ? (
               <ReviewItem
                 key={review.uuid}

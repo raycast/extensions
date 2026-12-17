@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "grades",
   "title": "Grades.com",
-  "description": "Search Google reviews in Grades.com review management, draft AI replies to copy, see review summaries and send review requests.",
+  "description": "Search and summarize reviews, draft AI replies and email review requests with your Grades.com account.",
   "icon": "icon.png",
   "author": "gradescom",
   "platforms": [
@@ -87,15 +87,13 @@
     "@types/react": "19.3.0",
     "eslint": "^9.39.5",
     "prettier": "^3.10.1",
-    "typescript": "^5.9.3",
-    "vitest": "^5.1.2"
+    "typescript": "^5.9.3"
   },
   "scripts": {
     "build": "ray build",
     "dev": "ray develop",
     "lint": "ray lint",
     "fix-lint": "ray lint --fix",
-    "test": "vitest run",
     "publish": "npx @raycast/api@latest publish"
   }
 }

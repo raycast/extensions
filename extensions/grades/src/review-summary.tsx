@@ -11,18 +11,21 @@ export default function Command() {
   const [period, setPeriod] = useState<PeriodId>("30d");
 
   const {
-    data,
+    data: result,
     isLoading,
     error: summaryError,
     revalidate: reload,
   } = useCachedPromise(
-    (company: string, id: PeriodId) => {
+    async (company: string, id: PeriodId) => {
       const range = periodRange(id);
-      return client().reviewSummary(company, range.from, range.to);
+      return { company, summary: await client().reviewSummary(company, range.from, range.to) };
     },
     [business?.uuid ?? "", period],
     { execute: Boolean(business), keepPreviousData: true },
   );
+
+  // Never show one business's counts under another business's name while the new summary loads.
+  const data = result && result.company === business?.uuid ? result.summary : undefined;
 
   const actions = (copy?: string) => (
     <ActionPanel>
