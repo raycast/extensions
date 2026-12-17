@@ -1,6 +1,6 @@
 # Summarize YouTube Video Changelog
 
-## [Chore] - {PR_MERGE_DATE}
+## [Chore] - 2026-12-17
 
 - Move `bl1nk` to past contributors.
 
