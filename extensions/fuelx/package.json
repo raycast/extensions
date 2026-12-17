@@ -41,7 +41,7 @@
     "vite": "^6.4.3",
     "brace-expansion": "5.0.13",
     "js-yaml@4": "4.3.2",
-    "toml": "4.3.0",
+    "toml": "5.0.1",
     "minimatch@>=9 <11": "^11.0.13",
     "flat-cache@3": "4.0.1",
     "glob@>=10 <14": "^14.0.6",
@@ -51,7 +51,8 @@
     "bn.js@5": "^5.2.3",
     "fflate@0.8": "^0.8.3",
     "handlebars": "^4.7.10",
-    "langsmith": "^0.5.19"
+    "langsmith": "^0.6.0",
+    "zod": "^4.6.7"
   },
   "preferences": [
     {
