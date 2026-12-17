@@ -1,7 +1,7 @@
 import { environment } from "@raycast/api";
 
 /** Keep in sync with the latest released version in CHANGELOG.md. */
-export const EXTENSION_VERSION = "1.2";
+export const EXTENSION_VERSION = "2.0";
 
 export const IPCHECK_URL = "https://ipcheck.ing";
 

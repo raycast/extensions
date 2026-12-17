@@ -534,6 +534,41 @@
           "required": false
         }
       ]
+    },
+    {
+      "name": "remove-alpha",
+      "title": "Remove Alpha Channel",
+      "description": "Remove the alpha channel from images and save as RGB PNG",
+      "icon": "tool-icon.png",
+      "mode": "no-view",
+      "keywords": [
+        "alpha",
+        "transparency",
+        "transparent",
+        "png",
+        "flatten",
+        "rgb",
+        "app store"
+      ],
+      "arguments": [
+        {
+          "name": "bgcolor",
+          "placeholder": "Background Color",
+          "type": "text",
+          "required": false
+        }
+      ],
+      "preferences": [
+        {
+          "name": "defaultBgColor",
+          "title": "Default Background Color",
+          "description": "The default color to flatten transparent areas against. Specify colors in hex format (e.g. #FFFFFF or FFFFFF) or by HTML name (e.g. white). Defaults to white (#FFFFFF).",
+          "type": "textfield",
+          "default": "#FFFFFF",
+          "required": false,
+          "placeholder": "#FFFFFF"
+        }
+      ]
     }
   ],
   "tools": [
@@ -572,6 +607,12 @@
       "title": "Pad Images",
       "description": "Add a border to selected images",
       "icon": "pad-icon.png"
+    },
+    {
+      "name": "remove-alpha",
+      "title": "Remove Alpha Channel",
+      "description": "Remove the alpha channel from selected images and save as RGB PNG",
+      "icon": "tool-icon.png"
     },
     {
       "name": "remove-bg",
@@ -982,6 +1023,22 @@
           ]
         },
         "input": "@sips remove the background, then scale up 3x"
+      },
+      {
+        "mocks": {
+          "remove-alpha": [
+            "/Users/exampleUser/Desktop/screenshot.png"
+          ]
+        },
+        "expected": [
+          {
+            "callsTool": {
+              "name": "remove-alpha",
+              "arguments": {}
+            }
+          }
+        ],
+        "input": "@sips Remove the alpha channel from these PNGs"
       }
     ]
   },
@@ -1073,7 +1130,7 @@
     "@raycast/utils": "^2.2.2",
     "mathjs": "^15.2.0",
     "svgo": "^3.3.2",
-    "tar": "^7.5.22"
+    "tar": "^8.1.9"
   },
   "devDependencies": {
     "@raycast/eslint-config": "^2.1.1",
@@ -1098,6 +1155,7 @@
     "brace-expansion@1": "1.1.21",
     "brace-expansion@2": "2.1.7",
     "js-yaml@4": "4.3.2",
-    "tar": "^7.5.22"
+    "minimatch@>=9 <11": "^11.0.13",
+    "css-what": "^8.1.0"
   }
 }

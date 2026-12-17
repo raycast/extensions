@@ -159,7 +159,7 @@ export function DeviceList({ ioType, deviceId: rawDeviceId, deviceName }: Device
               key={d.uid}
               title={d.name}
               subtitle={getTransportTypeLabel(d)}
-              icon={getIcon(d, isCurrent)}
+              icon={getIcon(d, isCurrent, ioType)}
               actions={
                 <ActionPanel>
                   <DeviceActions

@@ -1,7 +1,7 @@
 import api from '../utils/api';
 
 type Input = {
-  /* The netlify domain ID to get dns records for. If there is no zone ID specified, get it from get-domains tool. */
+  /** The domain's DNS zone ID: the `id` that get-domains returns for the domain. Call get-domains first when you only know the domain name. */
   zoneId: string;
 };
 

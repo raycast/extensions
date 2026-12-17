@@ -5,6 +5,7 @@ import { fetchAllPages } from "./api";
 import { endpoints } from "./constants";
 import { getDashboardListUrl } from "./format";
 import { OnCallScheduleItem, OnCallShift } from "./interface";
+import { getTeamId, hasSeveralTeams } from "./team";
 import { getErrorMessage } from "./utils";
 import {
   formatShiftTime,
@@ -13,30 +14,22 @@ import {
   getUpcomingShifts,
   getUserLabel,
   getUserName,
-  hasSeveralTeams,
   sortSchedules,
 } from "./widget-data";
 
 // How far ahead to show shifts. The API allows up to 31 days.
 const DAYS_AHEAD = 14;
 
-async function loadSchedules() {
+async function loadSchedules(teamId: string) {
   const from = new Date();
   const to = new Date(from.getTime() + DAYS_AHEAD * 24 * 60 * 60 * 1000);
   const range = `from=${encodeURIComponent(from.toISOString())}&to=${encodeURIComponent(to.toISOString())}`;
 
-  return sortSchedules(await fetchAllPages<OnCallScheduleItem>(`${endpoints.onCallSchedules}?${range}`));
+  return sortSchedules(await fetchAllPages<OnCallScheduleItem>(`${endpoints.onCallSchedules}?${range}`, teamId));
 }
 
 export default function OnCallScheduleCommand() {
-  const {
-    data: schedules = [],
-    error,
-    isLoading,
-    revalidate,
-  } = useCachedPromise(loadSchedules, [], {
-    keepPreviousData: true,
-  });
+  const { data: schedules = [], error, isLoading, revalidate } = useCachedPromise(loadSchedules, [getTeamId()]);
   const [scheduleId, setScheduleId] = useState("all");
 
   const now = Date.now();

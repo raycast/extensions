@@ -1,113 +1,73 @@
 # Rex Mission Control
 
-Rex Mission Control is a Raycast extension for Superlogical's Rex terminal/multiplexer.
-Skip the scenic route through windows and menus and get in the traffic controller seat with _quick access to_ **Rex Sessions**.
-Enjoy the birdseye overview of all the activity across your windows/panes so you can jump to and pilot all your agents and running processes with **Rex Activity**.
+A Raycast extension for [Rex](https://www.superlogical.com/rex), Superlogical's terminal and multiplexer. See every session and tab with what its program is doing, jump to the one that needs you, and open projects in their sessions, on this Mac and on your other Rex hosts.
 
 ## Requirements
 
-- [Rex](https://www.superlogical.com/) installed. On macOS, the extension can launch Rex automatically when you jump to a pane from Activity; on Windows, Rex must already be running for that action.
-- If Raycast cannot find the `rex` CLI automatically, set the optional **Rex CLI Path** extension preference to the full path of the executable. Raycast does not load shell profiles, so a `REX_CLI` variable exported from `.zshrc`, `.bashrc`/`.bash_profile`, or `config.fish` will not reach the extension.
+- [Rex](https://www.superlogical.com/rex) for Mac, installed and running. The extension never starts a Rex server by itself; when Rex isn't running it says so.
+- The extension finds the `rex` command that Rex installs. If yours lives elsewhere, set **Rex CLI Path** in the extension preferences.
 
-## Features
+## Rex Sessions
 
-### Rex Sessions (Find and manage sessions)
+Lists your sessions the way Rex's sidebar does: one section per session, its tabs beneath (which can be toggled off), this Mac first. Each tab shows the icon of its program and the status the program reports to Rex: **Needs you**, **Working** (with progress when the program reports it), **Done**, **Error** (with the program's message and how long it has been that way) or **Idle** (with the time since last activity). Programs such as Claude Code report their status through Rex's [program status protocol](https://www.superlogical.com/rex/docs/build/program-status).
 
-> NOTE: Highly recommended to assign a hotkey. For instance HYPER+P (for Projects).
+The list is live. It follows Rex's events and changes as tabs open, close, finish or start waiting for you.
 
-Lists sessions on the local Rex host and any configured remote hosts so you can directly select or search and filter by name, then take one of the following actions:
+Filter by status or host from the dropdown. Search matches the names of sessions, tabs, hosts, programs and folders.
 
-- Open session: Open the selected session in Rex.
-- Rename session: Give the existing session a more useful name.
-- Close session: This destroys the session, closes its terminal blocks, and terminates programs running in them. Rex means business.
-- New session: Enter a name and create a new session with a shell window.
-- Refresh Sessions: Reload local and remote sessions.
+On a tab: **Go to Tab** (↵), **Send Reply** (⇧⌘R), **New Tab** beside it, **New Shell Tab** (⌘T, when a command is set), **Rename Tab** (⌘E) and **Close Tab**. In a split tab whose status comes from one pane, Go to Tab focuses that pane.
 
-Each session row displays the hostname Rex advertises (for example, `mac-studio`) instead of a generic “This Mac” label. Remote rows show their configured Rex host label/IP address. If remote hosts cannot be reached, a compact warning is displayed, cleared by a successful refresh.
+On its session: **Go to Session** (↵), **Rename Session**, **New Session** on any host (⇧⌘N) and **Close Session**.
 
-Use **Toggle Tabs** to show each session’s tabs beneath it. Tab titles use the focused pane’s process name, with the window label as a fallback; the dimmed subtitle shows its working directory with the home directory abbreviated. The focused process icon appears on the left, tinted with the theme's green. Turn on **Default View: Toggle Tabs** in the Rex Sessions preferences to show tabs whenever the command opens. Search matches session and host names, window labels, processes, and paths. Select a tab to open that exact window.
+**Send Reply** types an answer into the tab without switching to Rex, and presses Return after it unless you turn that off. **Press Return**, **Press Escape** and **Press Control-C** send a single key. Replies and keys go to the pane the tab's status comes from, or else the pane the tab has focused, on whichever host the session is on.
 
-Copy a session name, tab display name, full working-directory path, or process name from the Copy actions; their shortcuts are listed below.
+Also: copy the tab name, folder or session name, **Refresh**, **Hide/Show Tabs** (⇧⌘T) and **Show Details** (⇧⌘I) for the full status message and up to the last 40 lines of the pane's output, captured again each time the program reports. The other shortcuts are Raycast's standard ones, shown next to each action in the action panel (⌘K).
 
-### Rex Activity (See activity across panes)
+A new tab opens in the selected tab's folder. Set **New Tab Command** in the preferences, such as `claude` or `nvim`, to have it typed into each new tab.
 
-Rex Activity takes an initial snapshot, applies live `rex events` updates while the view is open, and refreshes from a snapshot as a fallback: every 60 seconds while live updates are connected, or every 10 seconds while they are not. If the event connection is interrupted, it resyncs when it reconnects.
+## Rex Projects
 
-Run Rex Activity to browse pane statuses and foreground processes, with details for the selected pane. Press Enter on an activity to go to that pane in Rex. Before opening the pane, the extension checks for a connected Rex app: on macOS it launches Rex if needed, then opens and focuses the pane; on Windows it shows an error if no Rex app is connected.
+Lists the git repos in your projects folders. Choosing one opens a new tab in the project's Rex session, and creates the session first if there isn't one. Projects that already have a session are listed first.
 
-Session tab process icons use a wide range of brand logos from Simple Icons. The [Simple Icons](https://simpleicons.org/) package is CC0, but individual icon licenses may differ; brand names and logos remain trademarks of their respective owners.
+- **New Tab** (↵) opens a tab in the project and types your command into it.
+- **Go to Session** (⌘↵) switches to the session without a new tab.
+- **New Shell Tab** (⌘T) opens a plain shell, when a command is set.
 
-#### Views
+Projects are folders with a `.git` directory directly inside your projects folders; git worktrees are left out. With no folders set, it uses whichever of `~/Code`, `~/Projects`, `~/Developer`, `~/dev`, `~/src`, `~/repos`, `~/git`, `~/GitHub`, `~/Documents/GitHub` and `~/workspace` exist. A project's session is the session named after the project, or else a session whose terminals are all inside the project's folder.
 
-- **Active/Idle** shows sessions with an Active or Idle status and their recognized activity. (This is the default view but can be toggled from the Actions menu).
-- **All Sessions** shows all sessions, including those with other or unrecognized statuses.
-- Either view can be filtered by All Hosts (default), Online Hosts, or individual servers. Selecting Online Hosts runs a reachability check so it is not constantly polling.
+## New Session and New Tab
 
-- Activity is grouped by Status Priority by default. Toggle **Group by Session** instead; the action then becomes **Group by Status**.
-- Search to filter list by block, session, process, or state.
-- **Refresh Activity** to force a refresh of the list. It uses the same shortcut as Refresh Sessions.
-- The info panel is hidden by default; toggle it with **Toggle Info Panel**. It shows status text and pane, process, and exit metadata.
-- Status icons distinguish Idle (brown mug), Working (green repeat), Done (blue check), Blocked (magenta disabled circle), and Error (red bug). The process icon appears on the left, with the status icon and status text on the right. Use the **Status** preferences in Rex Activity to show the icon, the text, or both.
+A session is a group of tabs, listed in Rex's sidebar; a tab is a terminal inside it. **New Session** opens the New Session form from Raycast's root search: name the session, or leave the name empty and Rex picks one, and choose this Mac or another host. **New Tab** opens a tab in the session you choose, on any host, with your New Tab Command typed into it.
 
-## Shortcuts
+## Change Theme
 
-Shortcuts are shown for macOS and Windows.
+Shows Rex's built-in themes as previews in their own colors. Choose whether you're picking the Light Theme or the Dark Theme, then press Enter to switch Rex to it. It starts on the appearance Rex shows now. Rex must be open on this Mac with **Remote Control** turned on in Rex › Settings › General.
 
-| Action                             | Shortcut           | Rex Sessions | Rex Activity |
-| ---------------------------------- | ------------------ | ------------ | ------------ |
-| Open session / go to pane          | Enter / Return     | ✓            | ✓            |
-| Rename session                     | ⇧⌘E / Ctrl+Shift+E | ✓            | —            |
-| Close session                      | ⌃X / Ctrl+X        | ✓            | —            |
-| New session                        | ⇧⌘N / Ctrl+Shift+N | ✓            | —            |
-| Refresh                            | ⌘R / Ctrl+R        | ✓            | ✓            |
-| Toggle Tabs                        | ⇧⌘T / Ctrl+Shift+T | ✓            | —            |
-| Copy session name                  | ⌥⌘C / Alt+Ctrl+C   | ✓            | —            |
-| Copy tab name                      | ⌥⌘C / Alt+Ctrl+C   | ✓            | —            |
-| Copy path                          | ⌃⌘C / Ctrl+C       | ✓            | —            |
-| Copy process                       | ⇧⌘C / Ctrl+Shift+C | ✓            | ✓            |
-| Toggle Info Panel                  | ⇧⌘I / Ctrl+Shift+I | —            | ✓            |
-| Toggle grouping (Session / Status) | ⇧⌘G / Ctrl+Shift+G | —            | ✓            |
+## Add Remote Host
 
-## Screenshots
+Adds another computer's Rex server as a host. Enter a name and one or more addresses, such as a hostname, a Tailscale name (`studio.tailnet.ts.net`) or `address:port`; Rex tries each address in turn. Or paste a `rex://pair` link from the other computer's Rex, and Rex opens it to pair: check that the six-digit code matches on both. Pairing links need Rex's experimental Use Superlogical Networking setting, under Settings › Developer. After adding the host, the command checks whether Rex answers there and says so. Rex must be running on the other computer. The host is saved to your Rex home, so every device that follows the same home sees it, and Rex Sessions lists it while open.
 
-![Rex Sessions list, showing a name search and the session actions](media/screenshot-1.avif)
-_Rex Sessions list, showing a name search and the session actions._
+## Rex Doctor
 
-![Rex Sessions with Toggle Tabs expanded](media/screenshot-2.avif)
-_Rex Sessions with Toggle Tabs expanded, showing process labels and abbreviated paths._
+Run Rex Doctor when Rex Sessions can't list your sessions. It checks, in order, that the Rex app is installed, that the extension can find and run the Rex CLI, that the Rex server is running, that this Mac's Rex app is connected to it, and whether each remote host answers. Each check is a row, with a green, orange or red status icon, or gray when an earlier check failed and it was skipped. Select a row that failed and press Enter to apply its fix, when it has one: Download Rex, Copy Brew Install Command, Open in App Store, Open Rex or Set Rex CLI Path. Copy Report copies the results as plain text for a bug report.
 
-![Rex Sessions list, showing the copy actions](media/screenshot-3.avif)
-_Rex Sessions list, showing the copy name, path and process actions._
+## Other hosts
 
-![New Session form with the session name field](media/screenshot-4.avif)
-_New Session form with the session name field._
+Sessions and projects on the hosts in `rex hosts` are listed too, and open in this Mac's Rex app. A host that can't be reached is listed as not connected and tried again, less often the longer it stays away. Hosts you add or remove in Rex appear and disappear while the list is open. Turn **Other Hosts** off in the preferences to list this Mac only.
 
-![Rex Activity list grouped by status-priority](media/screenshot-5.avif)
-_Rex Activity list grouped by status-priority._
+## Icons
 
-![Rex Activity list with Views menu showing Active/Idle, All Sessions, host scopes, and server toggles](media/screenshot-6.avif)
-_Rex Activity list with Views menu showing Active/Idle, All Sessions, host scopes, and server toggles._
+Program icons come from [Simple Icons](https://simpleicons.org/). The package is CC0, but individual icon licenses may differ; brand names and logos remain trademarks of their owners.
 
-![Rex Activity list showing All Sessions](media/screenshot-7.avif)
-_Rex Activity list showing All Sessions._
+## Disclaimer
 
-![Rex Activity list showing All Sessions, Grouped by Session](media/screenshot-8.avif)
-_Rex Activity list showing All Sessions, Grouped by Session._
-
-![Rex Activity list with expanded pane's details](media/screenshot-9.avif)
-_Rex Activity list with expanded pane's details._
-
-## Beta disclaimer
-
-Rex by Superlogical is currently in public beta(Mac), alpha(Windows), server-only(Linux). This independent extension is not affiliated with or endorsed by Superlogical. Installing it does not grant access to Rex or private beta rights. You must already have Rex installed. [Sign up by joining the Superlogical mailing list](https://www.superlogical.com/updates/public-testing-beginning).
+This independent extension is not affiliated with or endorsed by Superlogical.
 
 ## Roadmap
 
-> As Rex itself is in beta, it's own roadmap is subject to change. This extension will continue to evolve as the app does but maintaining a discrete goal of not replicating what could be done quicker and richer by necessity within Rex itself.
-
-- Windows support (experimental due to alpha state)
-- make available as a Raycast AI tool.
+- Raycast Widget for activity requiring attention.
+- Windows support. Rex is currently in early access alpha (Windows).
+- Raycast AI tool.
 - Add an Activity Status menubar command (unless Rex adds one itself beforehand)
-- Add more quick routes to Rex’s built-in and community actions and information.
-- Interact more directly with running agents.
-- Suggestions are welcome. The roadmap is more useful with your ideas in it!
+- Interact with different block types besides terminals as they become available.
+- Suggestions welcome!

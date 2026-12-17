@@ -1,11 +1,12 @@
 import { Action, ActionPanel, Color, Icon, Widget } from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
-import { fetchAllPages } from "../api";
+import { fetchAllPages, fetchTeamLogos } from "../api";
 import { endpoints } from "../constants";
 import { getDashboardListUrl } from "../format";
 import { OnCallScheduleItem } from "../interface";
+import { getTeamIcon, hasSeveralTeams } from "../team";
 import { getErrorMessage } from "../utils";
-import { ActionOpenCommand, ActionRefresh, useRefreshWhileVisible } from "../widget-actions";
+import { ActionOpenCommand, ActionRefresh, useRefreshWhileVisible, useTeamId } from "../widget-actions";
 import {
   describeOnCallRow,
   formatHandover,
@@ -13,40 +14,46 @@ import {
   getScheduleName,
   getUserLabel,
   getUserName,
-  hasSeveralTeams,
   sortSchedules,
 } from "../widget-data";
 
 // A widget shows up to twelve items. The On-Call Schedule command lists everything.
 const WIDGET_ITEM_LIMIT = 12;
+// A column of the card holds three rows, so each team gets one column: who is on call now, next and after that
+const ROWS_PER_TEAM = 3;
 // How far ahead to look for the shifts that come after the current one
 const DAYS_AHEAD = 14;
 
-async function loadSchedules() {
+async function loadSchedules(teamId: string) {
   const from = new Date();
   const to = new Date(from.getTime() + DAYS_AHEAD * 24 * 60 * 60 * 1000);
   const range = `from=${encodeURIComponent(from.toISOString())}&to=${encodeURIComponent(to.toISOString())}`;
 
-  return sortSchedules(await fetchAllPages<OnCallScheduleItem>(`${endpoints.onCallSchedules}?${range}`));
+  const schedules = sortSchedules(
+    await fetchAllPages<OnCallScheduleItem>(`${endpoints.onCallSchedules}?${range}`, teamId),
+  );
+  // Team logos are only shown, and so only loaded, when the schedules belong to different teams
+  const teamLogos = hasSeveralTeams(schedules) ? await fetchTeamLogos() : {};
+
+  return { schedules, teamLogos };
 }
 
 export default function OnCallNowWidget() {
-  const {
-    data: schedules,
-    error,
-    isLoading,
-    revalidate,
-  } = useCachedPromise(
+  const teamId = useTeamId();
+  const { data, error, isLoading, revalidate } = useCachedPromise(
     loadSchedules,
-    [],
-    // Widgets can't show toasts while they load, so the error goes on the card
-    { keepPreviousData: true, onError: () => {} },
+    [teamId],
+    // Widgets can't show toasts while they load, so the error goes on the card.
+    // Previous data isn't kept when the team changes, so the card never shows another team's content.
+    { onError: () => {} },
   );
 
   useRefreshWhileVisible(revalidate, 300);
 
+  const schedules = data?.schedules;
+
   const now = Date.now();
-  const rows = getOnCallRows(schedules ?? [], now, WIDGET_ITEM_LIMIT);
+  const rows = getOnCallRows(schedules ?? [], now, WIDGET_ITEM_LIMIT, ROWS_PER_TEAM);
   const hasSeveralSchedules = (schedules ?? []).length > 1;
   const showTeam = hasSeveralTeams(schedules ?? []);
 
@@ -80,7 +87,8 @@ export default function OnCallNowWidget() {
         const when = {
           current: {
             tooltip: "Now",
-            source: users.length > 1 ? Icon.TwoPeople : Icon.Person,
+            // Always a single person, since two people stands for a team at the end of the row
+            source: Icon.Person,
             tintColor: users.length === 0 ? Color.Red : isEveryoneOnHoliday ? Color.Orange : Color.Green,
           },
           next: { tooltip: "Up next", source: Icon.ArrowRightCircle, tintColor: Color.Blue },
@@ -99,8 +107,6 @@ export default function OnCallNowWidget() {
               ...(row.state === "next" && row.shift
                 ? [{ text: formatHandover(row.shift.starts_at, now), tooltip: "When they take over" }]
                 : []),
-              // The team sits at the end of the row, and only when the schedules belong to different teams
-              ...(showTeam && row.schedule.attributes.team_name ? [{ text: row.schedule.attributes.team_name }] : []),
               ...(row.shift?.override
                 ? [
                     {
@@ -116,6 +122,15 @@ export default function OnCallNowWidget() {
                   ? `${getScheduleName(row.schedule)}: ${describeOnCallRow(row, now)}`
                   : describeOnCallRow(row, now),
               },
+              // Last on the row, and only when the schedules belong to different teams: the team's logo, or a generic icon, that names the team when it's hovered
+              ...(showTeam && row.schedule.attributes.team_name
+                ? [
+                    {
+                      icon: getTeamIcon(data?.teamLogos[row.schedule.attributes.team_id ?? ""]),
+                      tooltip: row.schedule.attributes.team_name,
+                    },
+                  ]
+                : []),
             ]}
             actions={
               <ActionPanel>

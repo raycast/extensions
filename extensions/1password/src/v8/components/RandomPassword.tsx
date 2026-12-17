@@ -1,5 +1,5 @@
 import { Action, ActionPanel, Clipboard, Form, Icon, Keyboard, showToast, Toast } from "@raycast/api";
-import { useForm } from "@raycast/utils";
+import { useCachedState, useForm } from "@raycast/utils";
 import { useEffect, useState } from "react";
 
 import { Item } from "../types";
@@ -8,20 +8,29 @@ import { isWindows, op } from "../utils";
 import Shortcut = Keyboard.Shortcut;
 import Style = Toast.Style;
 
-type RandomPasswordProps = {
+type PasswordSettings = {
   length: string;
   numbers: boolean;
   symbols: boolean;
 };
 
+type RandomPasswordProps = PasswordSettings & {
+  useAsDefault: boolean;
+};
+
+const DEFAULT_SETTINGS: PasswordSettings = { length: "12", numbers: true, symbols: true };
+
 export function RandomPassword() {
   const [isLoading, setIsLoading] = useState(false);
   const [generatedPassword, setGeneratedPassword] = useState<null | string>(null);
+  const [savedSettings, setSavedSettings] = useCachedState<PasswordSettings | null>(
+    "password_generator_settings",
+    null,
+  );
   const { handleSubmit, itemProps, values } = useForm<RandomPasswordProps>({
     initialValues: {
-      length: "12",
-      numbers: true,
-      symbols: true,
+      ...(savedSettings ?? DEFAULT_SETTINGS),
+      useAsDefault: savedSettings !== null,
     },
     onSubmit: async (values) => {
       setIsLoading(true);
@@ -100,6 +109,19 @@ export function RandomPassword() {
     handleSubmit(values);
   }, []);
 
+  useEffect(() => {
+    const length = Number(values.length);
+    const isValidLength = /^\d+$/.test(values.length) && length >= 4 && length <= 64;
+
+    if (values.useAsDefault) {
+      if (isValidLength) {
+        setSavedSettings({ length: values.length, numbers: values.numbers, symbols: values.symbols });
+      }
+    } else {
+      setSavedSettings(null);
+    }
+  }, [values.useAsDefault, values.length, values.numbers, values.symbols]);
+
   return (
     <Form
       actions={
@@ -129,6 +151,11 @@ export function RandomPassword() {
       <Form.TextField title="Characters" {...itemProps.length} />
       <Form.Checkbox label={"0123456789"} title="Numbers" {...itemProps.numbers} />
       <Form.Checkbox label={"!@.-_*"} title="Symbols" {...itemProps.symbols} />
+      <Form.Checkbox
+        info="Remember these settings the next time you generate a password"
+        label={"Use as default"}
+        {...itemProps.useAsDefault}
+      />
     </Form>
   );
 }
