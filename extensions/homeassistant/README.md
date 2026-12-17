@@ -66,7 +66,7 @@ With Raycast 2.16 or newer the extension provides widgets for Root Search. Run *
 | Entities          | Values of the entities you choose                | Toggle lights, switches, fans and helpers |
 | Media Player      | What is playing                                  | Play, pause, next and previous            |
 | Batteries         | Lowest battery levels                            | Open the history                          |
-| Lights and Covers | Lights and covers, the active ones first         | Toggle                                    |
+| Lights and Covers | State of lights and covers                       | Toggle                                    |
 | Weather           | Condition, temperature, humidity, wind, pressure | Open the forecast                         |
 | Calendar          | Events of the next seven days                    | Open the calendar                         |
 

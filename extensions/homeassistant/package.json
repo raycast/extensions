@@ -704,7 +704,7 @@
     {
       "name": "lights-covers",
       "title": "Lights and Covers",
-      "description": "Lights and covers, the active ones first",
+      "description": "State of lights and covers",
       "interval": "5m",
       "preferences": [
         {

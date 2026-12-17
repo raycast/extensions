@@ -3,7 +3,7 @@ import { filterViaPreferencePatterns } from "@components/state/utils";
 import { getHAWSConnection, ha } from "@lib/common";
 import { filterHiddenEntities, useEntityOverrides } from "@lib/entity-overrides";
 import { State } from "@lib/haapi";
-import { getErrorMessage } from "@lib/utils";
+import { getErrorMessage, getFriendlyName } from "@lib/utils";
 import { Action, Icon, launchCommand, LaunchType, Widget } from "@raycast/api";
 import { subscribeEntities } from "home-assistant-js-websocket";
 import { useEffect, useState } from "react";
@@ -39,7 +39,10 @@ export function useWidgetStates(key: string, isRelevant: (state: State) => boole
           if (all.length === 0) {
             return;
           }
-          const relevant = all.filter((s) => registry.isUserVisible(s.entity_id) && isRelevant(s));
+          // sorted by name, so that items keep their place when their state changes
+          const relevant = all
+            .filter((s) => registry.isUserVisible(s.entity_id) && isRelevant(s))
+            .sort((a, b) => getFriendlyName(a).localeCompare(getFriendlyName(b)));
           const signature = relevant.map((s) => `${s.entity_id}@${s.last_updated}`).join();
           if (signature !== lastSignature) {
             lastSignature = signature;

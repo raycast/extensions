@@ -13,7 +13,6 @@ import { State } from "@lib/haapi";
 import { capitalizeFirstLetter, getFriendlyName } from "@lib/utils";
 import { Action, ActionPanel, Alert, confirmAlert, Icon, Widget } from "@raycast/api";
 
-const ACTIVE_STATES = ["on", "open", "opening", "closing"];
 // CoverEntityFeature.OPEN | CoverEntityFeature.CLOSE
 const COVER_FEATURE_OPEN_CLOSE = 3;
 // covers which give access to a building, a click on the card must not move them right away
@@ -57,11 +56,8 @@ function stateText(state: State): string {
 
 export default function LightsCoversWidget() {
   const { states, error, isLoading } = useWidgetDomainStates("light", "cover");
-  // lights which are on and open covers first, narrow cards show only a few items
   const [selected, setSelected] = useWidgetSelection("lights-covers");
-  const entities = pickStates(states, ["light.*", "cover.*"], selected).sort(
-    (a, b) => Number(ACTIVE_STATES.includes(b.state)) - Number(ACTIVE_STATES.includes(a.state)),
-  );
+  const entities = pickStates(states, ["light.*", "cover.*"], selected);
   return (
     <Widget.List
       isLoading={isLoading}
