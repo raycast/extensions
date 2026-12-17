@@ -187,7 +187,9 @@ export interface DeviceRoute {
 
 export function normalizeRoutes(advertised?: string[], enabled?: string[]): DeviceRoute[] {
   const set = new Set([...(advertised ?? []), ...(enabled ?? [])]);
-  return [...set].map((prefix) => ({ prefix, enabled: (enabled ?? []).includes(prefix) })).sort((a, b) => a.prefix.localeCompare(b.prefix));
+  return [...set]
+    .map((prefix) => ({ prefix, enabled: (enabled ?? []).includes(prefix) }))
+    .sort((a, b) => a.prefix.localeCompare(b.prefix));
 }
 
 export interface DnsConfiguration {
@@ -281,16 +283,15 @@ export function normalizeService(raw: any): Service {
     for (const detail of detailsRaw) {
       const hostsRaw = pick<any[]>(detail, "hosts", "Hosts") ?? [];
       for (const h of hostsRaw) {
-        const attrs: Record<string, unknown> = (pick<Record<string, unknown>>(h, "attrs", "attributes", "Attributes") ?? {}) as Record<
-          string,
-          unknown
-        >;
+        const attrs: Record<string, unknown> = (pick<Record<string, unknown>>(h, "attrs", "attributes", "Attributes") ??
+          {}) as Record<string, unknown>;
         hosts.push({
           nodeId: pick<string>(h, "nodeId", "nodeID", "NodeID") ?? pick<string>(h, "id", "ID"),
           addresses: asStringArray(pick(h, "addresses", "Addresses")),
           ports: Array.isArray(pick(h, "ports", "Ports")) ? (pick<number[]>(h, "ports", "Ports") as number[]) : [],
           webHostname: pick<string>(attrs, "tailscale:web:hostname"),
-          webPort: typeof attrs["tailscale:web:port"] === "number" ? (attrs["tailscale:web:port"] as number) : undefined,
+          webPort:
+            typeof attrs["tailscale:web:port"] === "number" ? (attrs["tailscale:web:port"] as number) : undefined,
           webTls: attrs["tailscale:web:tls"] === true,
         });
       }
@@ -319,14 +320,17 @@ export function normalizeDnsConfiguration(raw: any): DnsConfiguration {
   // Verified shape (tscli 0.12.0): { "preferences": { "magicDNS": true } }
   const prefsObj = pick<Record<string, unknown>>(raw, "preferences", "Preferences") ?? {};
   const magic =
-    pick<Record<string, unknown>>(raw, "magicDNS", "MagicDNS") ?? pick<Record<string, unknown>>(prefsObj, "magicDNS", "MagicDNS") ?? {};
+    pick<Record<string, unknown>>(raw, "magicDNS", "MagicDNS") ??
+    pick<Record<string, unknown>>(prefsObj, "magicDNS", "MagicDNS") ??
+    {};
   const splitRaw = pick<Record<string, unknown>>(raw, "splitDNS", "SplitDNS") ?? {};
   const splitDNS: Record<string, string[]> = {};
   for (const [domain, servers] of Object.entries(splitRaw)) {
     splitDNS[domain] = asStringArray(servers);
   }
   return {
-    magicDNSEnabled: pick<boolean>(magic, "enabled", "Enabled") ?? pick<boolean>(raw, "magicDNSEnabled", "MagicDNSEnabled"),
+    magicDNSEnabled:
+      pick<boolean>(magic, "enabled", "Enabled") ?? pick<boolean>(raw, "magicDNSEnabled", "MagicDNSEnabled"),
     magicDNSRoot: pick<string>(magic, "dnsRoot", "DNSRoot") ?? pick<string>(raw, "magicDNSRoot", "MagicDNSRoot"),
     nameservers: asStringArray(pick(raw, "nameservers", "Nameservers")),
     searchPaths: asStringArray(pick(raw, "searchPaths", "SearchPaths")),
@@ -399,9 +403,13 @@ export function normalizeSurgeDataplane(raw: any): SurgeDataplane {
       derpRegionCode: pick<string>(p, "derpRegionCode", "DerpRegionCode"),
       handshakeCompleted: pick<boolean>(p, "handshakeCompleted", "HandshakeCompleted"),
       latencyMs:
-        typeof pick<number>(p, "latencyMs", "LatencyMs") === "number" ? (pick<number>(p, "latencyMs", "LatencyMs") as number) : undefined,
+        typeof pick<number>(p, "latencyMs", "LatencyMs") === "number"
+          ? (pick<number>(p, "latencyMs", "LatencyMs") as number)
+          : undefined,
       candidateEndpoints:
-        typeof pick<number>(p, "candidateEndpoints") === "number" ? (pick<number>(p, "candidateEndpoints") as number) : undefined,
+        typeof pick<number>(p, "candidateEndpoints") === "number"
+          ? (pick<number>(p, "candidateEndpoints") as number)
+          : undefined,
     }))
     .filter((p) => p.stableId || p.fqdn);
   const derpConns = pick<any[]>(t, "derpConnections", "DerpConnections") ?? [];
@@ -420,7 +428,9 @@ export function normalizeSurgeDataplane(raw: any): SurgeDataplane {
     derpConnected: derpConns.length,
     peers,
     netcheckLastSuccessAgo:
-      typeof pick<number>(netcheck, "lastSuccessAgo") === "number" ? (pick<number>(netcheck, "lastSuccessAgo") as number) : undefined,
+      typeof pick<number>(netcheck, "lastSuccessAgo") === "number"
+        ? (pick<number>(netcheck, "lastSuccessAgo") as number)
+        : undefined,
     capturedAt: Date.now(),
   };
 }
@@ -453,27 +463,5 @@ export function dataplaneBadge(peer: SurgePeer | undefined): string | undefined 
 // Preferences
 // ---------------------------------------------------------------------------
 
-export interface GlobalPreferences {
-  tscliPath?: string;
-  tailnetOverride?: string;
-  /** background API refresh target: "10s"|"30s"|"1m"|"5m"|"10m"|"30m"|"1h" (default "1m") */
-  refreshInterval?: string;
-  /** explicit self-device mapping (CLAUDE.md Ground truth: Surge hides CGNAT IPs, names may not match) */
-  selfDeviceName?: string;
-  debugLogging?: boolean;
-  adminConsoleURL?: string;
-  // Surge local data-plane channel (FR-B9 / ADR-0007) — explicit opt-in, default off
-  surgeDataplaneEnabled?: boolean;
-  surgeCliPath?: string;
-  /** FR-C5 Write Protection default (true = block write API calls); the toggle command overrides persistently */
-  writeProtection?: boolean;
-  // status (command-level, visible in that command's getPreferenceValues)
-  statusShowHostname?: boolean;
-  statusShowIP?: boolean;
-  statusShowTailnetName?: boolean;
-  // menubar (command-level)
-  menubarShowHostname?: boolean;
-  menubarShowIP?: boolean;
-  menubarShowTailnetName?: boolean;
-  menubarIconStyle?: "tscli_logo" | "status_dot";
-}
+// Preference types are GENERATED from package.json into raycast-env.d.ts
+// (`Preferences`, `Preferences.<Command>`); never hand-write them here.

@@ -39,14 +39,21 @@ async function runChecks(): Promise<Check[]> {
     ok: true,
     warn: !wp.on,
     detail: `Effective state: ${wp.on ? "writes blocked in the adapter before any spawn" : "writes pass the guard"} · source: ${wp.source === "override" ? "runtime toggle (persisted)" : "preference default"}`,
-    hint: wp.on ? undefined : "Turn Write Protection back on from the Toggle Write Protection command when you are done writing.",
+    hint: wp.on
+      ? undefined
+      : "Turn Write Protection back on from the Toggle Write Protection command when you are done writing.",
   });
 
   // 1) binary + version
   let version: string | undefined;
   try {
     version = await tscliVersion();
-    checks.push({ id: "binary", title: "tscli binary found and runnable", ok: true, detail: `version probe ok · ${version}` });
+    checks.push({
+      id: "binary",
+      title: "tscli binary found and runnable",
+      ok: true,
+      detail: `version probe ok · ${version}`,
+    });
     if (compareSemver(version, MIN_TSCLI_VERSION) >= 0) {
       checks.push({
         id: "version",
@@ -81,7 +88,9 @@ async function runChecks(): Promise<Check[]> {
     const r = await apiReachability();
     checks.push({
       id: "api",
-      title: r.scoped ? "API reachable (tailnet-scoped credential)" : `API reachable · ${r.tailnets.length} tailnet(s) visible to key`,
+      title: r.scoped
+        ? "API reachable (tailnet-scoped credential)"
+        : `API reachable · ${r.tailnets.length} tailnet(s) visible to key`,
       ok: r.tailnets.length > 0,
       warn: r.tailnets.length === 0,
       detail: r.scoped
@@ -126,7 +135,13 @@ async function runChecks(): Promise<Check[]> {
       });
     }
   } catch (e: any) {
-    checks.push({ id: "self", title: "Self-device check errored", ok: false, warn: true, detail: String(e?.message ?? e) });
+    checks.push({
+      id: "self",
+      title: "Self-device check errored",
+      ok: false,
+      warn: true,
+      detail: String(e?.message ?? e),
+    });
   }
 
   checks.push(contextCheck(active));
@@ -155,7 +170,9 @@ async function surgeCheck(): Promise<Check> {
       ok: true,
       warn: dp.derpOnly,
       detail: `Home DERP: ${dp.homeDerpRegionCode ?? dp.homeDerpRegionID ?? "—"} · connected relays: ${dp.derpConnected} · peers: ${dp.peers.length} (${direct}/${online.length} direct)${dp.derpOnly ? " · DERP-ONLY: no P2P established yet" : ""} · netcheck age: ${dp.netcheckLastSuccessAgo ?? "?"}s`,
-      hint: dp.derpOnly ? "No direct paths yet — try re-running netcheck from Surge or check NAT/UDP on the network." : undefined,
+      hint: dp.derpOnly
+        ? "No direct paths yet — try re-running netcheck from Surge or check NAT/UDP on the network."
+        : undefined,
     };
   } catch (e: any) {
     const kind = e instanceof SurgeError ? e.kind : "unknown";
@@ -165,7 +182,9 @@ async function surgeCheck(): Promise<Check> {
       ok: false,
       warn: true,
       detail: String(e?.message ?? e),
-      hint: e?.hint ?? "Ensure Surge for macOS is running with CLI/external control enabled; set surgeCliPath if it is not on PATH.",
+      hint:
+        e?.hint ??
+        "Ensure Surge for macOS is running with CLI/external control enabled; set surgeCliPath if it is not on PATH.",
     };
   }
 }
@@ -216,7 +235,10 @@ export default function Doctor() {
   const diagnostics = () =>
     [
       `tscli-raycast doctor · ${new Date().toISOString()}`,
-      ...checks.map((c) => `[${c.ok ? (c.warn ? "WARN" : "OK") : "FAIL"}] ${c.title}\n  ${c.detail}${c.hint ? `\n  hint: ${c.hint}` : ""}`),
+      ...checks.map(
+        (c) =>
+          `[${c.ok ? (c.warn ? "WARN" : "OK") : "FAIL"}] ${c.title}\n  ${c.detail}${c.hint ? `\n  hint: ${c.hint}` : ""}`,
+      ),
     ].join("\n");
 
   return (
@@ -251,7 +273,11 @@ export default function Doctor() {
                 />
                 <Action title="Run Doctor Again" icon={Icon.ArrowClockwise} onAction={() => void revalidate()} />
                 {c.id === "binary" && (
-                  <Action.OpenInBrowser title="Tscli Releases" url="https://github.com/jaxxstorm/tscli/releases" icon={Icon.Globe} />
+                  <Action.OpenInBrowser
+                    title="Tscli Releases"
+                    url="https://github.com/jaxxstorm/tscli/releases"
+                    icon={Icon.Globe}
+                  />
                 )}
                 <Action.OpenInBrowser
                   title="Open Admin Console"

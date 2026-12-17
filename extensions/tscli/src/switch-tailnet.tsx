@@ -1,6 +1,12 @@
 import { Action, ActionPanel, Icon, Image, List, showHUD } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
-import { getStoredActiveTailnet, invalidateCache, listProfiles, listTailnets, setStoredActiveTailnet } from "./api/tscli";
+import {
+  getStoredActiveTailnet,
+  invalidateCache,
+  listProfiles,
+  listTailnets,
+  setStoredActiveTailnet,
+} from "./api/tscli";
 
 /**
  * COMPARISON #4 — Switch Tailnet (🔁 replaces official Switch Account).
@@ -14,7 +20,9 @@ export default function SwitchTailnet() {
       listTailnets().catch(() => []),
       getStoredActiveTailnet(),
     ]);
-    const names = [...new Set([...profiles.map((p) => p.tailnet || p.name), ...tailnets, ...profiles.map((p) => p.name)])].filter(Boolean);
+    const names = [
+      ...new Set([...profiles.map((p) => p.tailnet || p.name), ...tailnets, ...profiles.map((p) => p.name)]),
+    ].filter(Boolean);
     return { profiles, names, active };
   }, []);
 
@@ -39,13 +47,17 @@ export default function SwitchTailnet() {
       <List.Section title="Tailnet scope for this extension">
         <SwitchItem
           title="Use tscli default (no override)"
-          subtitle={active ? `Currently overriding with "${active}"` : "Already following your tscli config / TAILSCALE_TAILNET"}
+          subtitle={
+            active ? `Currently overriding with "${active}"` : "Already following your tscli config / TAILSCALE_TAILNET"
+          }
           icon={Icon.Gear}
           selected={!active}
           onPick={async () => {
             const ok = await setStoredActiveTailnet(null);
             invalidateCache();
-            await showHUD(ok ? "Tailnet override cleared" : "Storage unavailable — use the tailnetOverride preference instead");
+            await showHUD(
+              ok ? "Tailnet override cleared" : "Storage unavailable — use the tailnetOverride preference instead",
+            );
             void revalidate();
           }}
         />
@@ -61,7 +73,11 @@ export default function SwitchTailnet() {
             onPick={async () => {
               const ok = await setStoredActiveTailnet(name);
               invalidateCache();
-              await showHUD(ok ? `Extension now scoped to ${name}` : "Storage unavailable — set the tailnetOverride preference instead");
+              await showHUD(
+                ok
+                  ? `Extension now scoped to ${name}`
+                  : "Storage unavailable — set the tailnetOverride preference instead",
+              );
               void revalidate();
             }}
           />
@@ -71,7 +87,10 @@ export default function SwitchTailnet() {
   );
 }
 
-function profileHint(profiles: { name: string; tailnet?: string; active?: boolean; authType?: string }[], name: string): string {
+function profileHint(
+  profiles: { name: string; tailnet?: string; active?: boolean; authType?: string }[],
+  name: string,
+): string {
   const p = profiles.find((x) => x.name === name || x.tailnet === name);
   const bits: string[] = [];
   if (p?.active) bits.push("tscli default");
@@ -79,7 +98,13 @@ function profileHint(profiles: { name: string; tailnet?: string; active?: boolea
   return bits.join(" · ") || "tscli profile";
 }
 
-function SwitchItem(props: { title: string; subtitle: string; icon: Image.ImageLike; selected: boolean; onPick: () => void }) {
+function SwitchItem(props: {
+  title: string;
+  subtitle: string;
+  icon: Image.ImageLike;
+  selected: boolean;
+  onPick: () => void;
+}) {
   const { title, subtitle, icon, selected, onPick } = props;
   return (
     <List.Item

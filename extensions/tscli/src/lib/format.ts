@@ -6,7 +6,9 @@ import { ApiRecord, Device, Service, ServiceHost, isIPv4 } from "../types";
  * ring — same visual language across widgets, lists and the menu bar.
  */
 export function statusIcon(online: boolean): Image.ImageLike {
-  return online ? { source: Icon.CircleFilled, tintColor: Color.Green } : { source: Icon.Circle, tintColor: Color.SecondaryText };
+  return online
+    ? { source: Icon.CircleFilled, tintColor: Color.Green }
+    : { source: Icon.Circle, tintColor: Color.SecondaryText };
 }
 
 /** "5m ago" style relative time; returns undefined for missing/future dates. */
@@ -79,7 +81,12 @@ export function magicDnsName(d: Device, dnsRoot?: string, tailnetFallback?: stri
   const host = d.hostname || d.name;
   if (!host) return undefined;
   const root =
-    dnsRoot ?? (tailnetFallback ? (tailnetFallback.includes(".ts.net") ? tailnetFallback : `${tailnetFallback}.ts.net`) : undefined);
+    dnsRoot ??
+    (tailnetFallback
+      ? tailnetFallback.includes(".ts.net")
+        ? tailnetFallback
+        : `${tailnetFallback}.ts.net`
+      : undefined);
   return root ? `${host}.${root}` : undefined;
 }
 

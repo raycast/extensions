@@ -54,7 +54,7 @@ export class SurgeError extends Error {
 }
 
 function debugLog(...parts: unknown[]): void {
-  if (raycastApi.getPreferenceValues<{ debugLogging?: boolean }>()?.debugLogging) {
+  if (raycastApi.getPreferenceValues<Preferences>().debugLogging) {
     console.log("[surge-adapter]", ...parts);
   }
 }
@@ -62,7 +62,7 @@ function debugLog(...parts: unknown[]): void {
 /** The single gate: everything below is unreachable when this is false. */
 export function dataplaneEnabled(): boolean {
   try {
-    return raycastApi.getPreferenceValues<{ surgeDataplaneEnabled?: boolean }>()?.surgeDataplaneEnabled === true;
+    return raycastApi.getPreferenceValues<Preferences>().surgeDataplaneEnabled === true;
   } catch {
     return false;
   }
@@ -75,7 +75,7 @@ export function dataplaneEnabled(): boolean {
 let cachedBin: string | undefined;
 
 async function discoverSurgeCli(): Promise<string> {
-  const fromPref = expandHome(raycastApi.getPreferenceValues<{ surgeCliPath?: string }>().surgeCliPath);
+  const fromPref = expandHome(raycastApi.getPreferenceValues<Preferences>().surgeCliPath);
   if (fromPref) {
     if (existsSync(fromPref)) return fromPref;
     throw new SurgeError(
@@ -227,11 +227,18 @@ export function invalidateSurgeCache(): void {
 
 /** ADR-0007: correlate an API device with its local data-plane peer by nodeId,
  * then by MagicDNS FQDN, then by any shared CGNAT IP. Never by display name. */
-export function peerForDevice(dp: SurgeDataplane | null, id: string, name: string, ips: string[]): SurgePeer | undefined {
+export function peerForDevice(
+  dp: SurgeDataplane | null,
+  id: string,
+  name: string,
+  ips: string[],
+): SurgePeer | undefined {
   if (!dp) return undefined;
   const byId = dp.peers.find((p) => p.stableId && p.stableId === id);
   if (byId) return byId;
-  const byName = dp.peers.find((p) => p.fqdn && name && p.fqdn.replace(/\.$/, "").toLowerCase() === name.replace(/\.$/, "").toLowerCase());
+  const byName = dp.peers.find(
+    (p) => p.fqdn && name && p.fqdn.replace(/\.$/, "").toLowerCase() === name.replace(/\.$/, "").toLowerCase(),
+  );
   if (byName) return byName;
   return dp.peers.find((p) => p.addresses?.some((a) => ips.includes(a)));
 }

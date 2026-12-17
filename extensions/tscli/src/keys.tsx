@@ -1,21 +1,8 @@
-import {
-  Action,
-  ActionPanel,
-  Detail,
-  Form,
-  Icon,
-  LaunchType,
-  List,
-  Toast,
-  launchCommand,
-  popToRoot,
-  showToast,
-  showHUD,
-} from "@raycast/api";
+import { Action, ActionPanel, Detail, Form, Icon, List, Toast, popToRoot, showToast, showHUD } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
 import { useState } from "react";
 import { createAccessKey, listAccessKeys, revokeAccessKey, writeProtectionStatus } from "./api/tscli";
-import { ErrorList } from "./components/ErrorList";
+import { ErrorList, launchRecoveryCommand } from "./components/ErrorList";
 import { relTime } from "./lib/format";
 import { AccessKey } from "./types";
 
@@ -54,7 +41,8 @@ function CreateKeyForm({ onCreated }: { onCreated: (secret?: string) => void }) 
                   await showToast({
                     style: Toast.Style.Failure,
                     title: "Tags required for tag-owned keys",
-                    message: "Set at least one tag (must be allowed on the OAuth client), e.g. tag:ci — or switch Owner to user-owned.",
+                    message:
+                      "Set at least one tag (must be allowed on the OAuth client), e.g. tag:ci — or switch Owner to user-owned.",
                   });
                   return;
                 }
@@ -81,11 +69,19 @@ function CreateKeyForm({ onCreated }: { onCreated: (secret?: string) => void }) 
       }
     >
       <Form.Description text="The secret is shown once. Prefer ephemeral keys for one-shot device joins." />
-      <Form.TextField id="description" title="Description" info="Short label, ≤50 chars" defaultValue="raycast ephemeral" />
+      <Form.TextField
+        id="description"
+        title="Description"
+        info="Short label, ≤50 chars"
+        defaultValue="raycast ephemeral"
+      />
       <Form.TextField id="expiry" title="Expiry" info="Duration like 24h / 720h (default 720h)" defaultValue="720h" />
       <Form.Dropdown id="ownerMode" title="Owner">
         <Form.Dropdown.Item value="tag" title="Tag-owned (tailnet) — requires tags" />
-        <Form.Dropdown.Item value="user" title="User-owned (no tags) — needs a full-access API key credential (trust credentials can't)" />
+        <Form.Dropdown.Item
+          value="user"
+          title="User-owned (no tags) — needs a full-access API key credential (trust credentials can't)"
+        />
       </Form.Dropdown>
       <Form.Checkbox id="ephemeral" label="Ephemeral (device removed on logout)" defaultValue={true} />
       <Form.Checkbox id="reusable" label="Reusable" defaultValue={false} />
@@ -151,7 +147,7 @@ export default function Keys() {
                 <Action
                   title="Open Write Protection"
                   icon={Icon.LockUnlocked}
-                  onAction={() => launchCommand({ name: "write-protection", type: LaunchType.UserInitiated })}
+                  onAction={() => launchRecoveryCommand("write-protection", "Could not open Write Protection")}
                 />
               </ActionPanel>
             }
@@ -167,7 +163,7 @@ export default function Keys() {
             accessories={[{ text: justCreated.slice(0, 18) + "…" }]}
             actions={
               <ActionPanel>
-                <Action.CopyToClipboard title="Copy Key" content={justCreated} />
+                <Action.CopyToClipboard title="Copy Key" content={justCreated} concealed />
                 <Action title="Dismiss" icon={Icon.Xmark} onAction={() => setJustCreated(undefined)} />
               </ActionPanel>
             }
@@ -179,7 +175,11 @@ export default function Keys() {
           <KeyRow key={k.id} k={k} onRevoke={() => void revalidate()} />
         ))}
         {keys.length === 0 && !justCreated && (
-          <List.Item title="No auth keys" subtitle="Create an ephemeral key for a one-shot device join." icon={Icon.Info} />
+          <List.Item
+            title="No auth keys"
+            subtitle="Create an ephemeral key for a one-shot device join."
+            icon={Icon.Info}
+          />
         )}
         <List.Item
           title="Create auth key…"
@@ -192,12 +192,22 @@ export default function Keys() {
                 icon={Icon.Plus}
                 target={
                   <CreateKeyForm
-                    onCreated={(secret) => {
+                    onCreated={async (secret) => {
                       if (secret) {
                         setJustCreated(secret);
-                        void showHUD("Auth key created — copy it now");
+                        // showToast (not showHUD): HUD hides Raycast, which would
+                        // dismiss the window before the one-time secret row can be used
+                        await showToast({
+                          style: Toast.Style.Success,
+                          title: "Auth key created",
+                          message: "Copy the secret now — it is shown only once.",
+                        });
                       } else {
-                        void showHUD("Created (secret not surfaced — check admin console)");
+                        await showToast({
+                          style: Toast.Style.Success,
+                          title: "Auth key created",
+                          message: "Secret not surfaced — check the admin console.",
+                        });
                       }
                       void revalidate();
                     }}
@@ -243,9 +253,15 @@ function KeyRow({ k, onRevoke }: { k: AccessKey; onRevoke: () => void }) {
       actions={
         <ActionPanel>
           <Action.Push title="Key Detail" icon={Icon.Eye} target={<Detail markdown={md} />} />
-          {k.keyPrefix && <Action.CopyToClipboard title="Copy Key Prefix" content={k.keyPrefix} icon={Icon.Clipboard} />}
+          {k.keyPrefix && (
+            <Action.CopyToClipboard title="Copy Key Prefix" content={k.keyPrefix} icon={Icon.Clipboard} />
+          )}
           <Action.Push title="Revoke Key" icon={Icon.Trash} target={<RevokeKeyForm k={k} onRevoked={onRevoke} />} />
-          <Action.OpenInBrowser title="Open in Admin Console" url="https://login.tailscale.com/admin/settings/keys" icon={Icon.Globe} />
+          <Action.OpenInBrowser
+            title="Open in Admin Console"
+            url="https://login.tailscale.com/admin/settings/keys"
+            icon={Icon.Globe}
+          />
         </ActionPanel>
       }
     />

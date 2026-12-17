@@ -23,7 +23,6 @@ import {
   Device,
   DeviceRoute,
   DnsConfiguration,
-  GlobalPreferences,
   Service,
   Tailnet,
   TailnetContacts,
@@ -47,7 +46,16 @@ const EXEC_TIMEOUT_MS = 25_000;
 const MAX_BUFFER_BYTES = 32 * 1024 * 1024;
 
 export type TscliErrorKind =
-  "binary-missing" | "auth" | "bad-request" | "not-found" | "rate-limit" | "network" | "parse" | "version" | "write-blocked" | "unknown";
+  | "binary-missing"
+  | "auth"
+  | "bad-request"
+  | "not-found"
+  | "rate-limit"
+  | "network"
+  | "parse"
+  | "version"
+  | "write-blocked"
+  | "unknown";
 
 export class TscliError extends Error {
   readonly kind: TscliErrorKind;
@@ -82,11 +90,13 @@ export class TscliError extends Error {
 // Preferences & storage
 // ---------------------------------------------------------------------------
 
-export function prefs(): GlobalPreferences {
+/** Extension-wide preferences; types generated from package.json (raycast-env.d.ts). */
+export function prefs(): Preferences {
   try {
-    return raycastApi.getPreferenceValues<GlobalPreferences>();
+    return raycastApi.getPreferenceValues<Preferences>();
   } catch {
-    return {};
+    // Outside Raycast (adapter smoke tests): callers guard every field with defaults.
+    return {} as Preferences;
   }
 }
 
@@ -194,7 +204,12 @@ async function discoverTscli(): Promise<string> {
     );
   }
   if (cachedBinPath && existsSync(cachedBinPath)) return cachedBinPath;
-  const candidates = ["/opt/homebrew/bin/tscli", "/usr/local/bin/tscli", `${homedir()}/.local/bin/tscli`, `${homedir()}/go/bin/tscli`];
+  const candidates = [
+    "/opt/homebrew/bin/tscli",
+    "/usr/local/bin/tscli",
+    `${homedir()}/.local/bin/tscli`,
+    `${homedir()}/go/bin/tscli`,
+  ];
   try {
     const { stdout } = await execFileAsync("/usr/bin/which", ["tscli"], { timeout: 5_000 });
     const p = stdout.trim();
@@ -246,7 +261,9 @@ function classifyExit(args: string[], code: number | null, stderr: string, stdou
       "Fix the inputs — e.g. tailnet-owned auth keys must carry at least one tag allowed on the OAuth client (docs/API-SCOPES.md).",
     );
   }
-  if (/(401|unauthorized|invalid.?api.?key|missing api key|not authenticated|authentication failed|auth failure)/.test(s)) {
+  if (
+    /(401|unauthorized|invalid.?api.?key|missing api key|not authenticated|authentication failed|auth failure)/.test(s)
+  ) {
     return new TscliError(
       "auth",
       `tscli reported an authentication problem (exit ${code})`,
@@ -296,7 +313,11 @@ async function runRaw(args: string[], wantJson: boolean): Promise<string> {
   if (tailnet && !argv.includes("-n") && !argv.includes("--tailnet")) argv.push("-n", tailnet);
   debugLog("exec", bin, argv.join(" "));
   try {
-    const { stdout } = await execFileAsync(bin, argv, { timeout: EXEC_TIMEOUT_MS, maxBuffer: MAX_BUFFER_BYTES, env: process.env });
+    const { stdout } = await execFileAsync(bin, argv, {
+      timeout: EXEC_TIMEOUT_MS,
+      maxBuffer: MAX_BUFFER_BYTES,
+      env: process.env,
+    });
     return stdout;
   } catch (e: any) {
     if (e?.code === "ENOENT") {
@@ -343,23 +364,40 @@ export async function runText(args: string[]): Promise<string> {
 
 const cache = new Map<string, { at: number; value: unknown }>();
 const inflight = new Map<string, Promise<unknown>>();
+// Bumped on invalidate so reads started before a write cannot refill the new cache.
+let cacheGeneration = 0;
+// Keys whose last read was served from stale cache (NFR-1); callers label staleness.
+const staleServed = new Set<string>();
+
+function cacheKey(tailnet: string, args: string[]): string {
+  return `${tailnet}|${args.join("\0")}`;
+}
 
 async function cachedJson<T>(args: string[], ttlMs?: number, force?: boolean): Promise<T> {
   const tailnet = (await resolveActiveTailnet()) ?? "default";
-  const key = `${tailnet}|${args.join("\0")}`;
+  const key = cacheKey(tailnet, args);
+  const gen = cacheGeneration;
   const hit = cache.get(key);
-  if (!force && ttlMs && hit && Date.now() - hit.at < ttlMs) return hit.value as T;
+  if (!force && ttlMs && hit && Date.now() - hit.at < ttlMs) {
+    staleServed.delete(key);
+    return hit.value as T;
+  }
   const existing = inflight.get(key);
   if (existing) return (await existing) as T;
   const p = runJson<T>(args)
     .then(
       (v) => {
-        if (ttlMs) cache.set(key, { at: Date.now(), value: v });
+        // Discard results of reads that predate a write (invalidateCache).
+        if (ttlMs && gen === cacheGeneration) {
+          cache.set(key, { at: Date.now(), value: v });
+          staleServed.delete(key);
+        }
         return v;
       },
       (e) => {
-        if (ttlMs && hit) {
+        if (ttlMs && hit && gen === cacheGeneration) {
           // serve stale on transient failure so the menu bar keeps something (NFR-2)
+          staleServed.add(key);
           debugLog("serving stale cache for", key, e);
           return hit.value as T;
         }
@@ -372,7 +410,16 @@ async function cachedJson<T>(args: string[], ttlMs?: number, force?: boolean): P
 }
 
 export function invalidateCache(): void {
+  cacheGeneration++;
   cache.clear();
+  inflight.clear();
+  staleServed.clear();
+}
+
+/** True when the last read for these args was served stale (offline fallback), not fresh. */
+export async function readWasStale(args: string[]): Promise<boolean> {
+  const tailnet = (await resolveActiveTailnet()) ?? "default";
+  return staleServed.has(cacheKey(tailnet, args));
 }
 
 // ---------------------------------------------------------------------------
@@ -437,7 +484,9 @@ export async function listProfiles(opts: { force?: boolean } = {}): Promise<Tail
 export async function listTailnets(opts: { force?: boolean } = {}): Promise<string[]> {
   const raw = await cachedJson<any>(["list", "tailnets"], 10 * 60_000, opts.force);
   const arr = Array.isArray(raw) ? raw : (raw?.tailnets ?? raw?.Tailnets ?? []);
-  return arr.map((t: any) => (typeof t === "string" ? t : (t?.name ?? t?.Name ?? t?.displayName ?? t?.DisplayName ?? ""))).filter(Boolean);
+  return arr
+    .map((t: any) => (typeof t === "string" ? t : (t?.name ?? t?.Name ?? t?.displayName ?? t?.DisplayName ?? "")))
+    .filter(Boolean);
 }
 
 export async function getDnsConfiguration(opts: { force?: boolean } = {}): Promise<DnsConfiguration> {
@@ -517,7 +566,10 @@ async function localNameCandidates(): Promise<string[]> {
 /** Local CGNAT (100.64.0.0/10) IPv4s on this machine — the strongest API-side self signal. */
 function localTailscaleIPs(): string[] {
   const out: string[] = [];
-  const ifaces = networkInterfaces() as unknown as Record<string, Array<{ family: string | number; address: string }> | undefined>;
+  const ifaces = networkInterfaces() as unknown as Record<
+    string,
+    Array<{ family: string | number; address: string }> | undefined
+  >;
   for (const addrs of Object.values(ifaces)) {
     for (const a of addrs ?? []) {
       if ((a.family === "IPv4" || a.family === 4) && a.address.startsWith("100.")) out.push(a.address);
@@ -569,7 +621,10 @@ export async function resolveSelfDevice(opts: { ttlMs?: number } = {}): Promise<
   const boundId = await getStoredSelfDevice();
   if (boundId) {
     const hit = devices.find(
-      (d) => d.id === boundId || normName(d.name) === normName(boundId) || nameLabels(d).some((l) => normName(l) === normName(boundId)),
+      (d) =>
+        d.id === boundId ||
+        normName(d.name) === normName(boundId) ||
+        nameLabels(d).some((l) => normName(l) === normName(boundId)),
     );
     if (hit) return { device: hit, candidates, source: "binding" };
   }
@@ -610,7 +665,11 @@ export async function resolveSelfDevice(opts: { ttlMs?: number } = {}): Promise<
   if (top >= 2) {
     const winners = scored.filter((s) => s.base === top);
     const sole =
-      winners.length === 1 ? winners[0] : winners.filter((w) => w.osOk).length === 1 ? winners.filter((w) => w.osOk)[0] : undefined;
+      winners.length === 1
+        ? winners[0]
+        : winners.filter((w) => w.osOk).length === 1
+          ? winners.filter((w) => w.osOk)[0]
+          : undefined;
     if (sole) return { device: sole.d, candidates, source: "fuzzy" };
   }
   return { device: undefined, candidates, source: "none" };
@@ -651,7 +710,8 @@ export async function apiReachability(): Promise<{ tailnets: string[]; raw: any[
 export async function tscliVersion(): Promise<string> {
   const out = await runText(["version"]);
   const m = out.match(/(\d+\.\d+\.\d+)/);
-  if (!m) throw new TscliError("version", `unrecognized tscli version output: ${out.trim().slice(0, 120)}`, ["version"]);
+  if (!m)
+    throw new TscliError("version", `unrecognized tscli version output: ${out.trim().slice(0, 120)}`, ["version"]);
   return m[1];
 }
 
@@ -754,7 +814,8 @@ export async function getDnsDetails(opts: { force?: boolean } = {}): Promise<Dns
     cachedJson<any>(["get", "dns", "split-dns"], 60_000, opts.force),
   ]);
   const splitMap: Record<string, string[]> = {};
-  for (const [domain, servers] of Object.entries((split ?? {}) as Record<string, unknown>)) splitMap[domain] = asStringArr(servers);
+  for (const [domain, servers] of Object.entries((split ?? {}) as Record<string, unknown>))
+    splitMap[domain] = asStringArr(servers);
   return {
     magicDNS: pick<boolean>(prefs, "magicDNS", "MagicDNS"),
     nameservers: asStringArr(pick(ns, "dns", "nameservers", "Nameservers")),
@@ -998,7 +1059,11 @@ export async function getOAuthApp(id: string): Promise<ApiRecord | undefined> {
  * intentionally NOT exposed.
  */
 export async function listDeviceInvites(nodeId: string, opts: { force?: boolean } = {}): Promise<ApiRecord[]> {
-  const raw = await cachedJson<any>(["list", "invites", "device", "--device", nodeId, "--state", "all"], 60_000, opts.force);
+  const raw = await cachedJson<any>(
+    ["list", "invites", "device", "--device", nodeId, "--state", "all"],
+    60_000,
+    opts.force,
+  );
   const arr = Array.isArray(raw) ? raw : (raw?.invites ?? raw?.deviceInvites ?? []);
   return (arr ?? []).map(normalizeRecord);
 }
@@ -1138,7 +1203,8 @@ export async function setSettings(o: SettingsInput): Promise<string> {
   if (o.devicesKeyDurationDays !== undefined) args.push("--devices-key-duration", String(o.devicesKeyDurationDays));
   if (o.usersApproval !== undefined) args.push(`--users-approval=${o.usersApproval}`);
   if (o.usersRoleAllowedToJoin) args.push("--users-role-join", o.usersRoleAllowedToJoin);
-  if (o.postureIdentityCollection !== undefined) args.push(`--posture-identity-collection=${o.postureIdentityCollection}`);
+  if (o.postureIdentityCollection !== undefined)
+    args.push(`--posture-identity-collection=${o.postureIdentityCollection}`);
   if (o.regionalRouting !== undefined) args.push(`--regional-routing=${o.regionalRouting}`);
   if (o.routeSelection) args.push("--route-selection", o.routeSelection);
   if (o.adminConsoleSessionTimeoutMinutes !== undefined)
@@ -1155,21 +1221,24 @@ export async function setSettings(o: SettingsInput): Promise<string> {
 
 const POLICY_BACKUP_KEY = "policyBackup";
 
+/**
+ * Archive the pre-edit policy text, scoped to the resolved tailnet so a backup
+ * from tailnet A can never be whole-file-replaced into tailnet B.
+ * Throws on storage failure: callers MUST abort the replace (no silent loss of
+ * the promised rollback path).
+ */
 export async function savePolicyBackup(text: string): Promise<void> {
-  try {
-    await raycastApi.LocalStorage.setItem(POLICY_BACKUP_KEY, JSON.stringify({ at: Date.now(), text }));
-  } catch (e) {
-    debugLog("policy backup save failed", e);
-  }
+  const tailnet = (await resolveActiveTailnet()) ?? "default";
+  await raycastApi.LocalStorage.setItem(POLICY_BACKUP_KEY, JSON.stringify({ at: Date.now(), text, tailnet }));
 }
 
-export async function loadPolicyBackup(): Promise<{ text: string; at: number } | null> {
+export async function loadPolicyBackup(): Promise<{ text: string; at: number; tailnet: string | null } | null> {
   try {
     const raw = await raycastApi.LocalStorage.getItem<string>(POLICY_BACKUP_KEY);
     if (!raw) return null;
-    const parsed = JSON.parse(raw) as { at?: number; text?: string };
+    const parsed = JSON.parse(raw) as { at?: number; text?: string; tailnet?: string };
     if (typeof parsed?.text !== "string" || typeof parsed.at !== "number") return null;
-    return { text: parsed.text, at: parsed.at };
+    return { text: parsed.text, at: parsed.at, tailnet: typeof parsed.tailnet === "string" ? parsed.tailnet : null };
   } catch {
     return null;
   }

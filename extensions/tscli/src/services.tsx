@@ -48,7 +48,8 @@ function ServiceRow({ svc }: { svc: Service }) {
       `- Visibility: ${svc.visibility ?? "—"}`,
       `- Hosts:`,
       ...svc.hosts.map(
-        (h) => `  - \`${h.nodeId ?? "?"}\` → ${(h.addresses || []).join(", ")}${h.ports?.length ? ` :${h.ports.join("/")}` : ""}`,
+        (h) =>
+          `  - \`${h.nodeId ?? "?"}\` → ${(h.addresses || []).join(", ")}${h.ports?.length ? ` :${h.ports.join("/")}` : ""}`,
       ),
     ].join("\n");
 

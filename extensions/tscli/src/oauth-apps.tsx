@@ -53,7 +53,15 @@ export default function OAuthApps() {
                   <Action.Push
                     title="OAuth App Detail"
                     icon={Icon.Eye}
-                    target={<RecordDetail title="OAuth App" id={a.id} fallback={a} fetcher={getOAuthApp} adminUrl={ADMIN_OAUTH} />}
+                    target={
+                      <RecordDetail
+                        title="OAuth App"
+                        id={a.id}
+                        fallback={a}
+                        fetcher={getOAuthApp}
+                        adminUrl={ADMIN_OAUTH}
+                      />
+                    }
                   />
                 )}
                 {a.id && (
@@ -63,7 +71,11 @@ export default function OAuthApps() {
                     target={<OAuthAppEditForm id={a.id} current={a} onSaved={reload} />}
                   />
                 )}
-                <Action.Push title="Create OAuth App" icon={Icon.Plus} target={<OAuthAppCreateForm onSaved={reload} />} />
+                <Action.Push
+                  title="Create OAuth App"
+                  icon={Icon.Plus}
+                  target={<OAuthAppCreateForm onSaved={reload} />}
+                />
                 {a.id && (
                   <Action
                     title="Delete OAuth App"
@@ -84,7 +96,11 @@ export default function OAuthApps() {
             icon={Icon.Info}
             actions={
               <ActionPanel>
-                <Action.Push title="Create OAuth App" icon={Icon.Plus} target={<OAuthAppCreateForm onSaved={reload} />} />
+                <Action.Push
+                  title="Create OAuth App"
+                  icon={Icon.Plus}
+                  target={<OAuthAppCreateForm onSaved={reload} />}
+                />
                 <Action.OpenInBrowser title="Open in Admin Console" url={ADMIN_OAUTH} icon={Icon.Globe} />
               </ActionPanel>
             }

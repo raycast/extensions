@@ -1,5 +1,4 @@
-import { Action, ActionPanel, Form, Icon, List, Toast, popToRoot, showToast } from "@raycast/api";
-import { useState } from "react";
+import { Action, ActionPanel, Form, Icon, List, Toast, popToRoot, showToast, useNavigation } from "@raycast/api";
 import { CleanupFilters, applyDeviceCleanup, previewDeviceCleanup } from "./api/tscli";
 import { failureText } from "./components/DeviceForms";
 
@@ -14,20 +13,28 @@ import { failureText } from "./components/DeviceForms";
  *      the failure toast points at the toggle.
  * NOTE: single-device delete is NOT available in tscli 0.12 (`delete device`
  * is only a group: invite/posture/routes) — recorded ❌ in COMPARISON N3.
+ * Navigation: the filter Form is the root view (Raycast shows the command
+ * title there — no root navigationTitle); the dry-run preview is PUSHED onto
+ * the stack, so Esc returns to the filters, and the confirm form is pushed
+ * from the preview. Each pushed view carries its label in a section heading /
+ * its own non-root navigation title instead.
  */
 export default function DeviceCleanup() {
-  const [preview, setPreview] = useState<{ filters: CleanupFilters; text: string } | null>(null);
+  return <FilterForm />;
+}
 
-  if (!preview) return <FilterForm onPreview={setPreview} />;
-
-  const lines = preview.text
+function CleanupPreview(props: { filters: CleanupFilters; text: string }) {
+  const { pop } = useNavigation();
+  const lines = props.text
     .split("\n")
     .map((l) => l.trim())
     .filter(Boolean);
 
   return (
-    <List navigationTitle="Cleanup Preview" searchBarPlaceholder="Inspect candidates…">
-      <List.Section title={`tscli dry-run output · ${lines.length} line${lines.length === 1 ? "" : "s"}`}>
+    <List searchBarPlaceholder="Inspect candidates…">
+      <List.Section
+        title={`Cleanup Preview · tscli dry-run output · ${lines.length} line${lines.length === 1 ? "" : "s"}`}
+      >
         {lines.length === 0 && (
           <List.Item
             title="Nothing matched"
@@ -47,7 +54,7 @@ export default function DeviceCleanup() {
               <Action.Push
                 title="Type DELETE to Confirm"
                 icon={Icon.Trash}
-                target={<ConfirmForm filters={preview.filters} candidateLines={lines.length} />}
+                target={<ConfirmForm filters={props.filters} candidateLines={lines.length} />}
               />
             </ActionPanel>
           }
@@ -58,7 +65,7 @@ export default function DeviceCleanup() {
           icon={Icon.ArrowLeft}
           actions={
             <ActionPanel>
-              <Action title="Edit Filters & Re-Preview" icon={Icon.ArrowLeft} onAction={() => setPreview(null)} />
+              <Action title="Back to Filters" icon={Icon.ArrowLeft} onAction={pop} />
             </ActionPanel>
           }
         />
@@ -81,10 +88,10 @@ function filtersFrom(v: { lastSeen: string; ephemeral: boolean; include: string;
   };
 }
 
-function FilterForm(props: { onPreview: (p: { filters: CleanupFilters; text: string }) => void }) {
+function FilterForm() {
+  const { push } = useNavigation();
   return (
     <Form
-      navigationTitle="Cleanup Filters"
       actions={
         <ActionPanel>
           <Action.SubmitForm
@@ -93,7 +100,7 @@ function FilterForm(props: { onPreview: (p: { filters: CleanupFilters; text: str
               const filters = filtersFrom(v);
               try {
                 const text = await previewDeviceCleanup(filters);
-                props.onPreview({ filters, text });
+                push(<CleanupPreview filters={filters} text={text} />);
               } catch (e) {
                 await showToast({ style: Toast.Style.Failure, title: "Preview failed", message: failureText(e) });
               }
@@ -102,11 +109,20 @@ function FilterForm(props: { onPreview: (p: { filters: CleanupFilters; text: str
         </ActionPanel>
       }
     >
-      <Form.Description text="Selects devices whose *last seen* is older than the window (tscli `delete devices`, dry run first — nothing is deleted on this screen)." />
-      <Form.TextField id="lastSeen" title="Disconnected longer than" placeholder="24h (accepts 15m / 24h / 7d forms)" defaultValue="24h" />
+      <Form.Description text="**Cleanup Filters** — selects devices whose *last seen* is older than the window (tscli `delete devices`, dry run first — nothing is deleted on this screen)." />
+      <Form.TextField
+        id="lastSeen"
+        title="Disconnected longer than"
+        placeholder="24h (accepts 15m / 24h / 7d forms)"
+        defaultValue="24h"
+      />
       <Form.Checkbox id="ephemeral" label="Only ephemeral devices" defaultValue={false} />
       <Form.Description text="Include/exclude match by PARTIAL device name (repeat with commas). Narrow filters first, preview, then confirm." />
-      <Form.TextField id="include" title="Include name fragments" placeholder="e.g. tv, old-laptop (empty = all matching the window)" />
+      <Form.TextField
+        id="include"
+        title="Include name fragments"
+        placeholder="e.g. tv, old-laptop (empty = all matching the window)"
+      />
       <Form.TextField id="exclude" title="Exclude name fragments" placeholder="e.g. nas, router" />
     </Form>
   );
@@ -133,7 +149,11 @@ function ConfirmForm(props: { filters: CleanupFilters; candidateLines: number })
             title="Delete Devices"
             onSubmit={async (v: { typed: string }) => {
               if (v.typed.trim().toUpperCase() !== "DELETE") {
-                await showToast({ style: Toast.Style.Failure, title: "Confirmation mismatch", message: "Type DELETE exactly to proceed." });
+                await showToast({
+                  style: Toast.Style.Failure,
+                  title: "Confirmation mismatch",
+                  message: "Type DELETE exactly to proceed.",
+                });
                 return;
               }
               try {

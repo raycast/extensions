@@ -53,7 +53,15 @@ export default function Webhooks() {
                   <Action.Push
                     title="Webhook Detail"
                     icon={Icon.Eye}
-                    target={<RecordDetail title="Webhook" id={w.id} fallback={w} fetcher={getWebhook} adminUrl={ADMIN_WEBHOOKS} />}
+                    target={
+                      <RecordDetail
+                        title="Webhook"
+                        id={w.id}
+                        fallback={w}
+                        fetcher={getWebhook}
+                        adminUrl={ADMIN_WEBHOOKS}
+                      />
+                    }
                   />
                 )}
                 {w.id && (

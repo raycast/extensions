@@ -1,6 +1,6 @@
-import { Action, ActionPanel, Clipboard, Detail, Icon, launchCommand, LaunchType, showHUD } from "@raycast/api";
+import { Action, ActionPanel, Clipboard, Detail, Icon, showHUD } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
-import { ErrorList } from "./components/ErrorList";
+import { ErrorList, launchRecoveryCommand } from "./components/ErrorList";
 import {
   BUG_TEMPLATE_URL,
   FEATURE_TEMPLATE_URL,
@@ -61,7 +61,7 @@ export default function ReportIssue() {
             <Action
               title="Run Doctor"
               icon={Icon.Wrench}
-              onAction={() => launchCommand({ name: "doctor", type: LaunchType.UserInitiated })}
+              onAction={() => launchRecoveryCommand("doctor", "Could not open Doctor")}
             />
             {data.hasError && (
               <Action

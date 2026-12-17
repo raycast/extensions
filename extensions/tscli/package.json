@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "tscli",
   "title": "Tailscale (tscli)",
-  "description": "Manage Tailscale from the API side via tscli: list tailnet devices and copy IPs, browse services and exit nodes, switch tailnets, run doctor. Works when the local tailscale CLI is unavailable (e.g. Surge-managed connections).",
+  "description": "Manage Tailscale devices, DNS, access keys and policies with the tscli CLI, with optional local connection status from Surge.",
   "icon": "command-icon.png",
   "author": "skyjia",
   "access": "public",
@@ -68,8 +68,8 @@
       "type": "checkbox",
       "required": false,
       "title": "Debug Logging",
-      "label": "Enable tscli --debug diagnostics",
-      "description": "Dump tscli HTTP requests/responses and adapter diagnostics to the extension console.",
+      "label": "Enable adapter debug logging",
+      "description": "Log tscli command arguments and adapter cache/diagnostic events to the extension console. Never logs credentials or HTTP bodies.",
       "default": false
     },
     {
@@ -131,7 +131,7 @@
       "name": "exit-nodes",
       "title": "Exit Nodes",
       "subtitle": "Tailscale (tscli)",
-      "description": "View exit nodes advertised in your tailnet (read-only; enabling happens in your client/Surge)",
+      "description": "View exit nodes (read-only). tscli currently omits the exit-node flag so the list may be empty; enabling happens in your client/Surge",
       "mode": "view"
     },
     {
@@ -216,42 +216,42 @@
       "name": "policy-view",
       "title": "Policy / ACL",
       "subtitle": "Tailscale (tscli)",
-      "description": "View the tailnet policy (ACL) file as HuJSON (read-only)",
+      "description": "View and edit the tailnet policy (ACL) HuJSON file, with pre-edit archival and rollback",
       "mode": "view"
     },
     {
       "name": "tailnet-info",
       "title": "Tailnet Info",
       "subtitle": "Tailscale (tscli)",
-      "description": "Show org tailnets and current tailnet settings (read-only)",
+      "description": "Show org tailnets and current tailnet settings, and edit tailnet settings",
       "mode": "view"
     },
     {
       "name": "contacts-view",
       "title": "Tailnet Contacts",
       "subtitle": "Tailscale (tscli)",
-      "description": "Show account/security/support contacts of the active tailnet (read-only)",
+      "description": "Show and edit account/security/support contacts of the active tailnet",
       "mode": "view"
     },
     {
       "name": "users",
       "title": "Tailnet Users",
       "subtitle": "Tailscale (tscli)",
-      "description": "List tailnet users and view user detail (read-only)",
+      "description": "List tailnet users, view user detail and remove users",
       "mode": "view"
     },
     {
       "name": "webhooks",
       "title": "Webhooks",
       "subtitle": "Tailscale (tscli)",
-      "description": "List tailnet webhooks and view detail (read-only)",
+      "description": "List, create, edit and delete tailnet webhooks",
       "mode": "view"
     },
     {
       "name": "oauth-apps",
       "title": "OAuth Apps",
       "subtitle": "Tailscale (tscli)",
-      "description": "List tailnet OAuth apps and view detail (read-only)",
+      "description": "List, create, edit and delete tailnet OAuth apps",
       "mode": "view"
     },
     {
@@ -354,7 +354,6 @@
     "dev": "ray develop",
     "fix-lint": "ray lint --fix",
     "lint": "ray lint",
-    "icons": "node scripts/make-icons.mjs",
     "publish": "npx @raycast/api@latest publish"
   }
 }

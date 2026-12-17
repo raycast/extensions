@@ -1,5 +1,6 @@
-import { Action, ActionPanel, Icon, LaunchType, Widget, launchCommand } from "@raycast/api";
-import { usePromise } from "@raycast/utils";
+import { Action, ActionPanel, Icon, LocalStorage, Widget } from "@raycast/api";
+import { useCachedPromise } from "@raycast/utils";
+import { launchRecoveryCommand } from "../components/ErrorList";
 import { dataplaneEnabled, dataplaneSummary, getDataplane } from "../api/surge";
 import { backgroundTtlMs, getStoredActiveTailnet, resolveSelfDevice } from "../api/tscli";
 import { deviceLabel, deviceStateLabel, primaryIp, relTime, statusIcon } from "../lib/format";
@@ -9,8 +10,16 @@ interface StatusData {
   subtitle: string;
   online: boolean;
 }
+interface StatusSnapshot extends StatusData {
+  /** epoch ms of the underlying fetch — cadence gate across widget runs (see `load`) */
+  at: number;
+  /** true when resolution failed; failed snapshots are never persisted */
+  errored: boolean;
+}
 
-async function load(): Promise<StatusData> {
+const SNAPSHOT_KEY = "widget-status-snapshot";
+
+async function fetchStatus(): Promise<StatusSnapshot> {
   try {
     const [{ device }, tailnet, dp] = await Promise.all([
       resolveSelfDevice({ ttlMs: backgroundTtlMs() }),
@@ -23,12 +32,27 @@ async function load(): Promise<StatusData> {
       const online = device.online;
       const ip = primaryIp(device);
       const bits = [deviceStateLabel(device), ip, tailnet ?? "default", localBit].filter(Boolean);
-      const subtitle = bits.join(" · ") + (device.online ? "" : device.lastSeen ? ` · seen ${relTime(device.lastSeen)}` : "");
-      return { title: `${deviceLabel(device)}${online ? "" : " · offline"}`, subtitle, online };
+      const subtitle =
+        bits.join(" · ") + (device.online ? "" : device.lastSeen ? ` · seen ${relTime(device.lastSeen)}` : "");
+      return {
+        at: Date.now(),
+        errored: false,
+        title: `${deviceLabel(device)}${online ? "" : " · offline"}`,
+        subtitle,
+        online,
+      };
     }
-    return { title: "Tailscale · not bound", subtitle: "Open My Devices and pick this machine", online: false };
+    return {
+      at: Date.now(),
+      errored: false,
+      title: "Tailscale · not bound",
+      subtitle: "Open My Devices and pick this machine",
+      online: false,
+    };
   } catch (e: any) {
     return {
+      at: Date.now(),
+      errored: true,
       title: "Tailscale (tscli)",
       subtitle: `⚠️ ${String(e?.message ?? e)
         .split("\n")[0]
@@ -38,15 +62,44 @@ async function load(): Promise<StatusData> {
   }
 }
 
+function parseSnapshot(raw?: string): StatusSnapshot | undefined {
+  if (!raw) return undefined;
+  try {
+    const v = JSON.parse(raw) as StatusSnapshot;
+    return typeof v?.at === "number" && typeof v?.title === "string" && typeof v?.subtitle === "string" ? v : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Cadence gate (NFR-1 / refreshInterval): each widget refresh runs in a fresh
+ * process, so the adapter's in-memory TTL cache cannot survive platform ticks.
+ * The last successful snapshot is persisted to LocalStorage (JSON string, per
+ * the `menuSnapshot` convention — `LocalStorage.Value` is primitives only); a
+ * wake-up inside the TTL window is served from storage without spawning
+ * tscli/surge-cli. A failed fetch is never persisted, so the next tick retries.
+ */
+async function load(): Promise<StatusSnapshot> {
+  const cached = parseSnapshot(await LocalStorage.getItem<string>(SNAPSHOT_KEY));
+  if (cached && Date.now() - cached.at < backgroundTtlMs()) return cached;
+  const fresh = await fetchStatus();
+  if (!fresh.errored) await LocalStorage.setItem(SNAPSHOT_KEY, JSON.stringify(fresh));
+  return fresh;
+}
+
 /**
  * W1 — Tailscale Status widget (🟡, COMPARISON §2): API-side view of this
  * machine. No local-daemon truth (Surge-managed), so it always labels the
- * source and shows LastSeen freshness for honesty (NFR-3).
+ * source and shows LastSeen freshness for honesty (NFR-3). Card actions give
+ * the way out of failures (My Devices binding, Doctor).
  * NOTE: must be a sync client component (async widgets trigger the
- * "async Client Component" warning in `ray develop`).
+ * "async Client Component" warning in `ray develop`); useCachedPromise
+ * persists the last snapshot across runs. Widget.Status takes no
+ * Widget.EmptyState (by API design).
  */
 export default function StatusWidget() {
-  const { data, isLoading } = usePromise(load, []);
+  const { data, isLoading } = useCachedPromise(load, []);
   const s: StatusData = data ?? { title: "Tailscale", subtitle: "resolving…", online: false };
 
   return (
@@ -59,12 +112,12 @@ export default function StatusWidget() {
           <Action
             title={s.online ? "Online (API)" : "Offline / Last Seen"}
             icon={statusIcon(s.online)}
-            onAction={() => launchCommand({ name: "my-devices", type: LaunchType.UserInitiated })}
+            onAction={() => launchRecoveryCommand("my-devices", "Could not open My Devices")}
           />
           <Action
             title="Run Doctor"
             icon={Icon.Wrench}
-            onAction={() => launchCommand({ name: "doctor", type: LaunchType.UserInitiated })}
+            onAction={() => launchRecoveryCommand("doctor", "Could not run Doctor")}
           />
         </ActionPanel>
       }

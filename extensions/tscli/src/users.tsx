@@ -51,7 +51,12 @@ export default function Users() {
               <ActionPanel>
                 <Action.Push title="User Detail" icon={Icon.Eye} target={<UserDetail userId={u.id} fallback={u} />} />
                 {u.loginName && <Action.CopyToClipboard title="Copy Login Name" content={u.loginName} />}
-                <Action title="Delete User" icon={Icon.Trash} style={Action.Style.Destructive} onAction={() => removeUser(u, reload)} />
+                <Action
+                  title="Delete User"
+                  icon={Icon.Trash}
+                  style={Action.Style.Destructive}
+                  onAction={() => removeUser(u, reload)}
+                />
                 <Action.OpenInBrowser title="Open in Admin Console" url={ADMIN_USERS} icon={Icon.Globe} />
               </ActionPanel>
             }

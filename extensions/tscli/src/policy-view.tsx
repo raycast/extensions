@@ -1,6 +1,6 @@
 import { Action, ActionPanel, Alert, confirmAlert, Detail, Icon, List, Toast, showToast } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
-import { getPolicyText, loadPolicyBackup, prefs, savePolicyBackup, setPolicy } from "./api/tscli";
+import { getPolicyText, loadPolicyBackup, prefs, resolveActiveTailnet, savePolicyBackup, setPolicy } from "./api/tscli";
 import { PolicyEditForm } from "./components/AdminForms";
 import { failureText } from "./components/DeviceForms";
 
@@ -71,6 +71,15 @@ export default function PolicyView() {
                   style: Toast.Style.Failure,
                   title: "No policy backup",
                   message: "Edit the policy once to create an archive",
+                });
+                return;
+              }
+              const current = (await resolveActiveTailnet()) ?? "default";
+              if (backup.tailnet !== current) {
+                await showToast({
+                  style: Toast.Style.Failure,
+                  title: "Backup belongs to another tailnet",
+                  message: `Archived for ${backup.tailnet ?? "an unknown tailnet"}; active is ${current}. Edit here to create a scoped archive.`,
                 });
                 return;
               }

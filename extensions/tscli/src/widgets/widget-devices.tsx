@@ -1,5 +1,6 @@
-import { Action, ActionPanel, Clipboard, Icon, Widget, showHUD } from "@raycast/api";
-import { usePromise } from "@raycast/utils";
+import { Action, ActionPanel, Clipboard, Icon, LocalStorage, Widget, showHUD } from "@raycast/api";
+import { useCachedPromise } from "@raycast/utils";
+import { launchRecoveryCommand } from "../components/ErrorList";
 import { dataplaneEnabled, getDataplane, peerForDevice } from "../api/surge";
 import { backgroundTtlMs, listDevices } from "../api/tscli";
 import { deviceLabel, primaryIp, sortDevices, statusIcon } from "../lib/format";
@@ -13,12 +14,16 @@ interface Row {
   /** FR-B9: local (Surge) path badge, only when opt-in is on and peer is live */
   badge?: string;
 }
-interface DevicesData {
+interface DevicesSnapshot {
+  /** epoch ms of the underlying fetch — cadence gate across widget runs (see `load`) */
+  at: number;
   errored: boolean;
   items: Row[];
 }
 
-async function load(): Promise<DevicesData> {
+const SNAPSHOT_KEY = "widget-devices-snapshot";
+
+async function fetchRows(): Promise<{ errored: boolean; items: Row[] }> {
   try {
     const [devices, dp] = await Promise.all([
       listDevices({ ttlMs: backgroundTtlMs() }),
@@ -40,50 +45,103 @@ async function load(): Promise<DevicesData> {
   }
 }
 
+function parseSnapshot(raw?: string): DevicesSnapshot | undefined {
+  if (!raw) return undefined;
+  try {
+    const v = JSON.parse(raw) as DevicesSnapshot;
+    return typeof v?.at === "number" && Array.isArray(v?.items) ? v : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Cadence gate (NFR-1 / refreshInterval): each widget refresh runs in a fresh
+ * process, so the adapter's in-memory TTL cache cannot survive platform ticks.
+ * The last successful snapshot is persisted to LocalStorage (JSON string, per
+ * the `menuSnapshot` convention — `LocalStorage.Value` is primitives only); a
+ * wake-up inside the TTL window is served from storage without spawning tscli.
+ * A failed fetch is never persisted, so the next tick retries on its own.
+ */
+async function load(): Promise<DevicesSnapshot> {
+  const cached = parseSnapshot(await LocalStorage.getItem<string>(SNAPSHOT_KEY));
+  if (cached && Date.now() - cached.at < backgroundTtlMs()) return cached;
+  const fresh: DevicesSnapshot = { at: Date.now(), ...(await fetchRows()) };
+  if (!fresh.errored) await LocalStorage.setItem(SNAPSHOT_KEY, JSON.stringify(fresh));
+  return fresh;
+}
+
 /**
  * W2 — Tailscale Devices widget (✅, COMPARISON §2): tailnet devices online-first
  * with IPs, up to the widget item cap. Copy IP as the per-item action.
  * FR-B9: with the opt-in on, live peers also show their local path badge
  * (P2P · Nms / relay · DERP xx) — "this machine ↔ device" semantics only.
+ * Recovery (widget rule): the empty state is always present (shown whenever
+ * the card has no items — error, empty, or first load), and card-level
+ * "Retry Now" / "Open Doctor" actions provide a way out of failures.
  * NOTE: must be a sync client component (async widgets trigger the
- * "async Client Component" warning in `ray develop`).
+ * "async Client Component" warning in `ray develop`); useCachedPromise
+ * persists the last snapshot across runs.
  */
 export default function DevicesWidget() {
-  const { data, isLoading } = usePromise(load, []);
-  const { errored, items } = data ?? { errored: false, items: [] };
+  const { data, isLoading, revalidate } = useCachedPromise(load, []);
+  const { errored, items } = data ?? { errored: false, items: [] as Row[] };
+
+  const emptyState = errored
+    ? { title: "Tailscale", subtitle: "Could not load devices (tscli/API) — Retry or open Doctor" }
+    : data
+      ? { title: "Tailscale devices", subtitle: "No devices visible to this credential" }
+      : { title: "Tailscale devices", subtitle: "loading…" };
 
   return (
-    <Widget.List isLoading={isLoading} layout="rows">
-      {errored ? (
-        <Widget.EmptyState title="Tailscale" subtitle="Could not load devices (tscli/API)" />
-      ) : items.length === 0 ? (
-        <Widget.EmptyState title="Tailscale devices" subtitle={isLoading ? "loading…" : "No devices visible to this credential"} />
-      ) : (
-        items.map((it) => (
-          <Widget.List.Item
-            key={it.label}
-            id={it.label}
-            title={it.label}
-            subtitle={it.online ? (it.badge ? `online · ${it.badge}` : "online") : "offline"}
-            accessories={it.ip ? [{ text: it.ip }] : []}
-            icon={statusIcon(it.online)}
-            actions={
-              <ActionPanel>
-                {it.full && (
-                  <Action
-                    title="Copy IP"
-                    icon={Icon.Clipboard}
-                    onAction={async () => {
-                      await Clipboard.copy(it.ip ?? it.full);
-                      await showHUD(`Copied ${it.ip ?? it.full}`);
-                    }}
-                  />
-                )}
-              </ActionPanel>
-            }
+    <Widget.List
+      isLoading={isLoading}
+      layout="rows"
+      actions={
+        <ActionPanel>
+          <Action
+            title="Retry Now"
+            icon={Icon.ArrowClockwise}
+            onAction={async () => {
+              await LocalStorage.removeItem(SNAPSHOT_KEY);
+              revalidate();
+            }}
           />
-        ))
-      )}
+          <Action
+            title="Open Doctor"
+            icon={Icon.Wrench}
+            onAction={() => launchRecoveryCommand("doctor", "Could not run Doctor")}
+          />
+        </ActionPanel>
+      }
+    >
+      {/* Always-present child (widget empty-state rule): rendered only when the
+          card has nothing else to show; items take precedence automatically. */}
+      <Widget.EmptyState title={emptyState.title} subtitle={emptyState.subtitle} />
+      {items.map((it) => (
+        <Widget.List.Item
+          key={it.label}
+          id={it.label}
+          title={it.label}
+          subtitle={it.online ? (it.badge ? `online · ${it.badge}` : "online") : "offline"}
+          accessories={it.ip ? [{ text: it.ip }] : []}
+          icon={statusIcon(it.online)}
+          actions={
+            <ActionPanel>
+              {it.full && (
+                <Action
+                  title="Copy IP"
+                  icon={Icon.Clipboard}
+                  onAction={async () => {
+                    await Clipboard.copy(it.ip ?? it.full);
+                    await showHUD(`Copied ${it.ip ?? it.full}`);
+                  }}
+                />
+              )}
+            </ActionPanel>
+          }
+        />
+      ))}
     </Widget.List>
   );
 }

@@ -12,5 +12,13 @@ export default function Devices() {
   if (error) return <ErrorList error={error} onRetry={() => void revalidate()} originalTitle="All Devices" />;
 
   const devices = sortDevices((data ?? []).filter((d) => !isMullvad(d)));
-  return <DeviceListView title="All Devices" devices={devices} loading={isLoading} showOwner reload={() => void revalidate()} />;
+  return (
+    <DeviceListView
+      title="All Devices"
+      devices={devices}
+      loading={isLoading}
+      showOwner
+      reload={() => void revalidate()}
+    />
+  );
 }

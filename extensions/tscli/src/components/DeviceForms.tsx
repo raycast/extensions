@@ -1,6 +1,14 @@
 import { Action, ActionPanel, Form, Toast, popToRoot, showToast } from "@raycast/api";
-import { usePromise } from "@raycast/utils";
-import { enableDeviceRoutes, listDevices, listRoutesForDevice, setDeviceIPv4, setDeviceName, setDeviceTags } from "../api/tscli";
+import { useForm, usePromise } from "@raycast/utils";
+import { useState } from "react";
+import {
+  enableDeviceRoutes,
+  listDevices,
+  listRoutesForDevice,
+  setDeviceIPv4,
+  setDeviceName,
+  setDeviceTags,
+} from "../api/tscli";
 import { deviceLabel } from "../lib/format";
 import { Device } from "../types";
 
@@ -16,11 +24,23 @@ async function ok(title: string, detail?: string): Promise<void> {
 async function fail(e: unknown): Promise<void> {
   await showToast({ style: Toast.Style.Failure, title: "Write failed", message: failureText(e) });
 }
+/**
+ * Stop a submit with the reason visible: failure toast, and the returned `false` keeps the form
+ * open (Raycast only closes it on a truthy/void result). Pair with `setValidationError` so the
+ * offending field shows the same text instead of the failure surfacing only after navigation.
+ */
+export async function abortSubmit(title: string, message: string): Promise<false> {
+  await showToast({ style: Toast.Style.Failure, title, message });
+  return false;
+}
+
+type DeviceTextValues = { value: string };
 
 /**
  * FR-B6 (N2) text-entry device writes: rename / tags-replace / IPv4 change.
  * Pushed via Action.Push (onAction-returned JSX renders nothing — Raycast gotcha).
- * Write Protection is enforced in the adapter (assertWritable), never here.
+ * Write Protection is enforced in the adapter (assertWritable), never here. Input rules run as
+ * `useForm` validators, so they surface on the field while editing — before any write is spawned.
  */
 export function DeviceTextForm(props: { d: Device; kind: "name" | "tags" | "ip"; reload?: () => void }) {
   const { d, kind, reload } = props;
@@ -45,60 +65,78 @@ export function DeviceTextForm(props: { d: Device; kind: "name" | "tags" | "ip";
     },
   }[kind];
 
+  const validateValue = (raw: string | undefined): string | undefined => {
+    const value = (raw ?? "").trim();
+    if (kind === "name") {
+      if (!value) return "hostname must not be empty";
+      if (/[\s.]/.test(value)) return "hostname should be a single label (no spaces/dots)";
+      return undefined;
+    }
+    if (kind === "tags") {
+      for (const t of value.split(/[,\s]+/).filter(Boolean)) {
+        if (!/^tag:[a-z0-9][a-z0-9-]*$/.test(t)) return `invalid tag "${t}" — expected tag:name form`;
+      }
+      return undefined;
+    }
+    if (!/^(\d{1,3}\.){3}\d{1,3}$/.test(value)) return "not a valid IPv4 address";
+    const octets = value.split(".").map(Number);
+    if (octets.some((o) => o > 255)) return "not a valid IPv4 address";
+    if (octets[0] !== 100 || (octets[1] & 0xc0) !== 0x40) return "IPv4 must be inside 100.64.0.0/10 (Tailscale CGNAT)";
+    return undefined;
+  };
+
+  const { handleSubmit, itemProps, setValidationError } = useForm<DeviceTextValues>({
+    initialValues: { value: kind === "tags" ? d.tags.join(", ") : "" },
+    validation: { value: validateValue },
+    onSubmit: async (v) => {
+      const value = (v.value ?? "").trim();
+      try {
+        if (kind === "ip") {
+          // Uniqueness needs a live device list, so it cannot run in the sync validator — check it
+          // here, before spawning the write, and report it on the field.
+          const devices = await listDevices({ force: true });
+          if (devices.some((x) => x.id !== d.id && x.ips.includes(value))) {
+            const message = `${value} is already assigned to another device`;
+            setValidationError("value", message);
+            return await abortSubmit("IPv4 in use", message);
+          }
+        }
+        if (kind === "name") {
+          await setDeviceName(d.id, value);
+          await ok("Device renamed", `${deviceLabel(d)} → ${value}`);
+        } else if (kind === "tags") {
+          const tags = value.split(/[,\s]+/).filter(Boolean);
+          await setDeviceTags(d.id, tags);
+          await ok(tags.length ? "Tags replaced" : "Tags cleared", tags.join(", ") || "(none)");
+        } else {
+          await setDeviceIPv4(d.id, value);
+          await ok("Device IPv4 changed", value);
+        }
+        popToRoot();
+        reload?.();
+      } catch (e) {
+        await fail(e);
+        return false; // adapter/plan/scope failure: keep the form open with the toast visible
+      }
+    },
+  });
+
   return (
     <Form
       navigationTitle={meta.nav}
       actions={
         <ActionPanel>
-          <Action.SubmitForm
-            title="Apply"
-            onSubmit={async (v: { value: string }) => {
-              const value = (v.value ?? "").trim();
-              try {
-                if (kind === "name") {
-                  if (!value) throw new Error("hostname must not be empty");
-                  if (/[\s.]/.test(value)) throw new Error("hostname should be a single label (no spaces/dots)");
-                  await setDeviceName(d.id, value);
-                  await ok("Device renamed", `${deviceLabel(d)} → ${value}`);
-                } else if (kind === "tags") {
-                  const tags = value ? value.split(/[,\s]+/).filter(Boolean) : [];
-                  for (const t of tags) {
-                    if (!/^tag:[a-z0-9][a-z0-9-]*$/.test(t)) throw new Error(`invalid tag "${t}" — expected tag:name form`);
-                  }
-                  await setDeviceTags(d.id, tags);
-                  await ok(tags.length ? "Tags replaced" : "Tags cleared", tags.join(", ") || "(none)");
-                } else {
-                  if (!/^(\d{1,3}\.){3}\d{1,3}$/.test(value)) throw new Error("not a valid IPv4 address");
-                  const octets = value.split(".").map(Number);
-                  if (octets.some((o) => o > 255)) throw new Error("not a valid IPv4 address");
-                  if (octets[0] !== 100 || (octets[1] & 0xc0) !== 0x40)
-                    throw new Error("IPv4 must be inside 100.64.0.0/10 (Tailscale CGNAT)");
-                  const devices = await listDevices({ force: true });
-                  if (devices.some((x) => x.id !== d.id && x.ips.includes(value)))
-                    throw new Error(`${value} is already assigned to another device`);
-                  await setDeviceIPv4(d.id, value);
-                  await ok("Device IPv4 changed", value);
-                }
-                popToRoot();
-                reload?.();
-              } catch (e) {
-                await fail(e);
-              }
-            }}
-          />
+          <Action.SubmitForm title="Apply" onSubmit={handleSubmit} />
         </ActionPanel>
       }
     >
       <Form.Description text={`**${deviceLabel(d)}** · ${meta.nav}\n\n${meta.help}`} />
-      <Form.TextField
-        id="value"
-        title={meta.label}
-        placeholder={meta.placeholder}
-        defaultValue={kind === "tags" ? d.tags.join(", ") : undefined}
-      />
+      <Form.TextField title={meta.label} placeholder={meta.placeholder} {...itemProps.value} />
     </Form>
   );
 }
+
+type RoutesValues = { routes: string[] };
 
 /**
  * FR-B6 (N2) route approval: multi-select the device's advertised-but-not-yet-enabled
@@ -111,25 +149,38 @@ export function RoutesEnableForm(props: { d: Device; reload?: () => void }) {
   const routes = data ?? [];
   const pending = routes.filter((r) => !r.enabled);
 
+  // Raycast unloads a pushed view once its submit promise settles, so the write would lose its host
+  // screen mid-flight; keeping the Form `isLoading` until the adapter call settles holds the view open
+  // (cleared in `finally`, including on failure, so the form never sticks on the loading state).
+  const [submitting, setSubmitting] = useState(false);
+
+  const { handleSubmit, itemProps } = useForm<RoutesValues>({
+    initialValues: { routes: [] },
+    validation: { routes: (value) => (value?.length ? undefined : "select at least one route") },
+    onSubmit: async (v) => {
+      const selected = v.routes ?? [];
+      setSubmitting(true);
+      try {
+        await enableDeviceRoutes(d.id, selected);
+        await ok("Routes enabled", selected.join(", "));
+        popToRoot();
+        reload?.();
+      } catch (e) {
+        await fail(e);
+        return false; // keep the form open with the toast visible
+      } finally {
+        setSubmitting(false);
+      }
+    },
+  });
+
   return (
     <Form
+      isLoading={submitting}
       navigationTitle="Enable Routes"
       actions={
         <ActionPanel>
-          <Action.SubmitForm
-            title="Enable Selected Routes"
-            onSubmit={async (v: { routes: string[] }) => {
-              try {
-                if (!v.routes?.length) throw new Error("select at least one route");
-                await enableDeviceRoutes(d.id, v.routes);
-                await ok("Routes enabled", v.routes.join(", "));
-                popToRoot();
-                reload?.();
-              } catch (e) {
-                await fail(e);
-              }
-            }}
-          />
+          <Action.SubmitForm title="Enable Selected Routes" onSubmit={handleSubmit} />
         </ActionPanel>
       }
     >
@@ -141,7 +192,7 @@ export function RoutesEnableForm(props: { d: Device; reload?: () => void }) {
         }
       />
       {pending.length > 0 && (
-        <Form.TagPicker id="routes" title="Advertised routes pending approval">
+        <Form.TagPicker title="Advertised routes pending approval" {...itemProps.routes}>
           {pending.map((r) => (
             <Form.TagPicker.Item key={r.prefix} value={r.prefix} title={r.prefix} />
           ))}

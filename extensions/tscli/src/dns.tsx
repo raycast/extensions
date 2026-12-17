@@ -1,4 +1,4 @@
-import { Action, ActionPanel, Form, Icon, LaunchType, List, Toast, launchCommand, popToRoot, showToast, showHUD } from "@raycast/api";
+import { Action, ActionPanel, Form, Icon, List, Toast, popToRoot, showToast, showHUD } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
 import {
   DnsDetails,
@@ -9,7 +9,7 @@ import {
   setMagicDns,
   writeProtectionStatus,
 } from "./api/tscli";
-import { ErrorList } from "./components/ErrorList";
+import { ErrorList, launchRecoveryCommand } from "./components/ErrorList";
 
 /**
  * N7 — DNS (tailnet-level). Read overview + MagicDNS toggle + edit nameservers /
@@ -82,7 +82,12 @@ function SearchPathsForm({ current, onSaved }: { current: string[]; onSaved: () 
         </ActionPanel>
       }
     >
-      <Form.TextArea id="paths" title="Search Paths" info="One per line. Leave empty to clear." defaultValue={current.join("\n")} />
+      <Form.TextArea
+        id="paths"
+        title="Search Paths"
+        info="One per line. Leave empty to clear."
+        defaultValue={current.join("\n")}
+      />
     </Form>
   );
 }
@@ -161,7 +166,7 @@ export default function Dns() {
                 <Action
                   title="Open Write Protection"
                   icon={Icon.LockUnlocked}
-                  onAction={() => launchCommand({ name: "write-protection", type: LaunchType.UserInitiated })}
+                  onAction={() => launchRecoveryCommand("write-protection", "Could not open Write Protection")}
                 />
               </ActionPanel>
             }
@@ -252,7 +257,11 @@ export default function Dns() {
           keywords={["edit", "save", "domain", "resolver"]}
           actions={
             <ActionPanel>
-              <Action.Push title="Edit Split DNS" icon={Icon.Pencil} target={<SplitDnsForm current={d.splitDNS} onSaved={refresh} />} />
+              <Action.Push
+                title="Edit Split DNS"
+                icon={Icon.Pencil}
+                target={<SplitDnsForm current={d.splitDNS} onSaved={refresh} />}
+              />
             </ActionPanel>
           }
         />

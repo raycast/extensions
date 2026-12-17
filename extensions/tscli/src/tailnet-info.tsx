@@ -48,7 +48,11 @@ export default function TailnetInfo() {
             actions={
               <ActionPanel>
                 {t.id && <Action.CopyToClipboard title="Copy Tailnet ID" content={t.id} />}
-                <Action.OpenInBrowser title="Open in Admin Console" url="https://login.tailscale.com/admin/machines" icon={Icon.Globe} />
+                <Action.OpenInBrowser
+                  title="Open in Admin Console"
+                  url="https://login.tailscale.com/admin/machines"
+                  icon={Icon.Globe}
+                />
               </ActionPanel>
             }
           />
@@ -76,7 +80,11 @@ export default function TailnetInfo() {
           />
         ))}
         {settingEntries.length === 0 && (
-          <List.Item title="No settings visible" subtitle="get settings returned empty for this credential scope" icon={Icon.Info} />
+          <List.Item
+            title="No settings visible"
+            subtitle="get settings returned empty for this credential scope"
+            icon={Icon.Info}
+          />
         )}
         <List.Item
           title="Edit settings…"

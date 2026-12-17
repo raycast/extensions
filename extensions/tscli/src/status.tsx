@@ -1,13 +1,7 @@
-import { updateCommandMetadata } from "@raycast/api";
+import { getPreferenceValues, updateCommandMetadata } from "@raycast/api";
 import { getDataplane, dataplaneSummary } from "./api/surge";
-import { backgroundTtlMs, getStoredActiveTailnet, prefs, resolveSelfDevice } from "./api/tscli";
+import { backgroundTtlMs, getStoredActiveTailnet, resolveSelfDevice } from "./api/tscli";
 import { deviceLabel, deviceStateLabel, primaryIp, relTime } from "./lib/format";
-
-interface StatusPrefs {
-  statusShowHostname?: boolean;
-  statusShowIP?: boolean;
-  statusShowTailnetName?: boolean;
-}
 
 /**
  * COMPARISON #7 — Status (🟡 API-side online state with LastSeen honesty, no
@@ -15,7 +9,7 @@ interface StatusPrefs {
  * when the `refreshInterval` preference TTL has expired.
  */
 export default async function StatusCommand() {
-  const p = prefs() as StatusPrefs;
+  const p = getPreferenceValues<Preferences.Status>();
   try {
     // manifest re-runs every 1m (platform tick); the pref-driven TTL decides whether
     // this tick actually calls the API (cache hit otherwise) — docs/REQUIREMENTS.md NFR-1
@@ -25,7 +19,11 @@ export default async function StatusCommand() {
       getDataplane(), // FR-B9: null unless opted in (zero probe when off) / degraded
     ]);
     const parts: string[] = [];
-    const local = dp ? (dp.state === "ready" ? (dataplaneSummary(dp) ?? "local: ready") : `local: ${dp.state}`) : undefined;
+    const local = dp
+      ? dp.state === "ready"
+        ? (dataplaneSummary(dp) ?? "local: ready")
+        : `local: ${dp.state}`
+      : undefined;
     if (local) parts.push(local);
     if (device) {
       parts.push(deviceStateLabel(device));

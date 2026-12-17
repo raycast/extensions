@@ -39,7 +39,11 @@ export default function ContactsView() {
           icon={Icon.Network}
           actions={
             <ActionPanel>
-              <Action.Push title="Edit Contact" icon={Icon.Pencil} target={<ContactEditForm onSaved={() => void revalidate()} />} />
+              <Action.Push
+                title="Edit Contact"
+                icon={Icon.Pencil}
+                target={<ContactEditForm onSaved={() => void revalidate()} />}
+              />
               <Action.OpenInBrowser
                 title="Open in Admin Console"
                 url={prefs().adminConsoleURL?.trim() || "https://login.tailscale.com/admin/machines"}

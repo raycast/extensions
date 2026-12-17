@@ -1,5 +1,5 @@
 {
-  "printWidth": 140,
+  "printWidth": 120,
   "singleQuote": false,
   "trailingComma": "all",
   "arrowParens": "always"

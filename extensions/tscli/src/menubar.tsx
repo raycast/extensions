@@ -1,4 +1,17 @@
-import { Clipboard, Color, Icon, Image, LaunchType, MenuBarExtra, launchCommand, open, showHUD } from "@raycast/api";
+import {
+  Clipboard,
+  Color,
+  Icon,
+  Image,
+  LaunchType,
+  MenuBarExtra,
+  Toast,
+  getPreferenceValues,
+  launchCommand,
+  open,
+  showHUD,
+  showToast,
+} from "@raycast/api";
 import { useEffect, useState } from "react";
 import { dataplaneSummary, getDataplane, peerForDevice } from "./api/surge";
 import {
@@ -6,7 +19,7 @@ import {
   getStoredActiveTailnet,
   listDevices,
   loadMenuSnapshot,
-  prefs,
+  readWasStale,
   resolveSelfDevice,
   saveMenuSnapshot,
   writeProtectionStatus,
@@ -42,6 +55,8 @@ interface MenuState {
   /** UX: rendered from persisted snapshot while the live refresh is in flight */
   fromSnapshot?: boolean;
   snapshotAt?: number;
+  /** NFR-1: the live read fell back to stale cache (offline); age is NOT renewed */
+  stale?: boolean;
 }
 
 async function loadMenuState(): Promise<MenuState> {
@@ -54,6 +69,7 @@ async function loadMenuState(): Promise<MenuState> {
       getDataplane(),
       writeProtectionStatus(),
     ]);
+    const stale = await readWasStale(["list", "devices", "--all"]);
     const onlinePeers = dp?.peers.filter((p) => p.online && p.handshakeCompleted) ?? [];
     const dataplane = dp
       ? {
@@ -68,7 +84,9 @@ async function loadMenuState(): Promise<MenuState> {
     const visible = devices.filter((d) => !isMullvad(d));
     const mullvadCount = devices.length - visible.length;
     const selfDevice = self.device;
-    const mine = selfDevice?.user ? visible.filter((d) => d.user === selfDevice.user) : visible.filter((d) => d.id === selfDevice?.id);
+    const mine = selfDevice?.user
+      ? visible.filter((d) => d.user === selfDevice.user)
+      : visible.filter((d) => d.id === selfDevice?.id);
     const others = visible.filter((d) => !mine.includes(d));
     const rows = (xs: typeof visible): MenuRow[] =>
       sortDevices(xs)
@@ -92,6 +110,7 @@ async function loadMenuState(): Promise<MenuState> {
       lastSeen: selfDevice?.lastSeen,
       dataplane,
       wpOn: wp.on,
+      stale,
     };
   } catch (e: any) {
     return {
@@ -108,7 +127,7 @@ async function loadMenuState(): Promise<MenuState> {
 }
 
 function menuIcons(online: boolean): Image.ImageLike {
-  const style = prefs().menubarIconStyle ?? "tscli_logo";
+  const style = getPreferenceValues<Preferences.Menubar>().menubarIconStyle ?? "tscli_logo";
   if (style === "status_dot") return online ? "menubar-connected.png" : "menubar-offline.png";
   return "menubar.png";
 }
@@ -122,7 +141,8 @@ function menuIcons(online: boolean): Image.ImageLike {
  */
 export default function MenuBar() {
   const [state, setState] = useState<MenuState | null>(null);
-  const p = prefs();
+  const [initialLoading, setInitialLoading] = useState(true);
+  const p = getPreferenceValues<Preferences.Menubar>();
 
   useEffect(() => {
     let alive = true;
@@ -130,15 +150,24 @@ export default function MenuBar() {
     const refresh = async () => {
       const m = await loadMenuState();
       if (!alive) return;
+      if (m.stale) {
+        // Offline fallback: keep the previous apparent age, never renew it.
+        const snap = await loadMenuSnapshot<MenuState>();
+        m.snapshotAt = snap?.at;
+      }
       setState(m);
-      if (!m.error) void saveMenuSnapshot(m);
+      if (!m.error && !m.stale) void saveMenuSnapshot(m);
     };
     void (async () => {
       const snap = await loadMenuSnapshot<MenuState>();
       if (alive && snap) {
         setState({ ...snap.state, fromSnapshot: true, snapshotAt: snap.at });
       }
-      await refresh();
+      try {
+        await refresh();
+      } finally {
+        if (alive) setInitialLoading(false);
+      }
       // Self-poll at the refreshInterval cadence; the 1m manifest tick stays as
       // a watchdog for process recycling (NFR-1).
       timer = setInterval(() => void refresh(), Math.max(5_000, backgroundTtlMs()));
@@ -181,6 +210,14 @@ export default function MenuBar() {
     }
   };
 
+  const launch = (name: string) => async () => {
+    try {
+      await launchCommand({ name, type: LaunchType.UserInitiated });
+    } catch (e) {
+      await showToast({ style: Toast.Style.Failure, title: "Could not open command", message: String(e) });
+    }
+  };
+
   const deviceRows = (list: MenuRow[], section: string) => (
     <MenuBarExtra.Section title={section}>
       {list.length === 0 && <MenuBarExtra.Item title="none" />}
@@ -201,15 +238,34 @@ export default function MenuBar() {
   );
 
   return (
-    <MenuBarExtra icon={menuIcons(s.online)} title={titleParts.join(" · ")} tooltip={`Tailscale via tscli · ${s.tailnet}`}>
+    <MenuBarExtra
+      icon={menuIcons(s.online)}
+      title={titleParts.join(" · ")}
+      tooltip={`Tailscale via tscli · ${s.tailnet}`}
+      isLoading={initialLoading}
+    >
       <MenuBarExtra.Section title="Status">
         <MenuBarExtra.Item
-          title={s.error ? "API error" : s.selfFound ? (s.online ? "Online (API)" : "Offline / last seen") : "Self device not resolved"}
+          title={
+            s.error
+              ? "API error"
+              : s.selfFound
+                ? s.online
+                  ? "Online (API)"
+                  : "Offline / last seen"
+                : "Self device not resolved"
+          }
           subtitle={
-            (s.error ?? (s.online ? "connected per API" : s.lastSeen ? `last seen ${relTime(s.lastSeen)}` : "no API record match")) +
+            (s.error ??
+              (s.online
+                ? "connected per API"
+                : s.lastSeen
+                  ? `last seen ${relTime(s.lastSeen)}`
+                  : "no API record match")) +
             (s.fromSnapshot
               ? ` · ${s.snapshotAt ? `cached ${relTime(new Date(s.snapshotAt).toISOString()) ?? "earlier"}` : "loading…"}`
-              : "")
+              : "") +
+            (s.stale ? " · stale (offline fallback)" : "")
           }
           icon={{
             source: s.error ? Icon.ExclamationMark : s.online ? Icon.CircleFilled : Icon.Circle,
@@ -220,7 +276,7 @@ export default function MenuBar() {
         <MenuBarExtra.Item
           title={s.wpOn === false ? "Write Protection: OFF (writes allowed)" : "Write Protection: ON"}
           icon={s.wpOn === false ? Icon.LockUnlocked : Icon.Lock}
-          onAction={() => launchCommand({ name: "write-protection", type: LaunchType.UserInitiated })}
+          onAction={launch("write-protection")}
           tooltip="Open the Write Protection control"
         />
       </MenuBarExtra.Section>
@@ -235,7 +291,10 @@ export default function MenuBar() {
               tintColor: s.dataplane.state === "ready" ? Color.Green : Color.SecondaryText,
             }}
           />
-          <MenuBarExtra.Item title={`Paths: ${s.dataplane.direct} direct · ${s.dataplane.relay} relay`} icon={Icon.ArrowLeftRight} />
+          <MenuBarExtra.Item
+            title={`Paths: ${s.dataplane.direct} direct · ${s.dataplane.relay} relay`}
+            icon={Icon.ArrowLeftRight}
+          />
           <MenuBarExtra.Item
             title={s.dataplane.derpOnly ? "DERP-only (no P2P possible yet)" : `Home DERP: ${s.dataplane.home ?? "—"}`}
             icon={s.dataplane.derpOnly ? Icon.ExclamationMark : Icon.Globe}
@@ -244,20 +303,15 @@ export default function MenuBar() {
       )}
 
       {deviceRows(s.myDevices, `My Devices · ${s.myDevices.length}`)}
-      {deviceRows(s.otherDevices, `Other Devices · ${s.otherDevices.length}${s.mullvadCount ? ` (mullvad ${s.mullvadCount} hidden)` : ""}`)}
+      {deviceRows(
+        s.otherDevices,
+        `Other Devices · ${s.otherDevices.length}${s.mullvadCount ? ` (mullvad ${s.mullvadCount} hidden)` : ""}`,
+      )}
       {deviceRows(s.exitNodes, "Exit Nodes (view only)")}
 
       <MenuBarExtra.Section title="Actions">
-        <MenuBarExtra.Item
-          title="Switch Tailnet…"
-          icon={Icon.ArrowLeftRight}
-          onAction={() => launchCommand({ name: "switch-tailnet", type: LaunchType.UserInitiated })}
-        />
-        <MenuBarExtra.Item
-          title="Run Doctor"
-          icon={Icon.Wrench}
-          onAction={() => launchCommand({ name: "doctor", type: LaunchType.UserInitiated })}
-        />
+        <MenuBarExtra.Item title="Switch Tailnet…" icon={Icon.ArrowLeftRight} onAction={launch("switch-tailnet")} />
+        <MenuBarExtra.Item title="Run Doctor" icon={Icon.Wrench} onAction={launch("doctor")} />
         <MenuBarExtra.Item
           title="Open Admin Console"
           icon={Icon.Globe}
