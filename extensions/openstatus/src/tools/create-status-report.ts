@@ -4,20 +4,20 @@ import { createStatusReport } from "../api/client";
 import { describeImpacts, parseDate } from "../utils";
 
 type Input = {
-  /* The ID of the Status Page. Fetch from show-status-pages */
+  /** The ID of the Status Page. Fetch from show-status-pages */
   pageId: string;
   title: string;
   message: string;
-  /* The status of the update. Based on user entry, set this as one of the following: investigating, identified, monitoring, resolved */
+  /** The status of the update. Based on user entry, set this as one of the following: investigating, identified, monitoring, resolved */
   status: "investigating" | "identified" | "monitoring" | "resolved";
-  /* The start date of the incident. The date CANNOT be in the past. Parse it as a date. */
+  /** The start date of the incident. The date CANNOT be in the past. Parse it as a date. */
   date?: string;
-  /* The impact on each affected component of the Status Page. Fetch the component IDs from show-page-components. Only set if the user mentions affected components or services. If the impact is not obvious, use 'degraded_performance'. */
+  /** The impact on each affected component of the Status Page. Fetch the component IDs from show-page-components. Only set if the user mentions affected components or services. If the impact is not obvious, use 'degraded_performance'. */
   componentImpacts?: {
     pageComponentId: string;
     impact: "operational" | "degraded_performance" | "partial_outage" | "major_outage";
   }[];
-  /* Whether to email the subscribers of the status page. Defaults to true. Set to false only if the user asks not to notify. */
+  /** Whether to email the subscribers of the status page. Defaults to true. Set to false only if the user asks not to notify. */
   notify?: boolean;
 };
 

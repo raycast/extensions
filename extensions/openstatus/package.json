@@ -204,6 +204,73 @@
             }
           }
         ]
+      },
+      {
+        "input": "@openstatus create a status report for the raycast page titled \"API outage\" with the message \"We are investigating an outage of the API\". The API component has a major outage and we are investigating.",
+        "mocks": {
+          "show-status-pages": [
+            {
+              "customDomain": "",
+              "id": "1",
+              "published": true,
+              "slug": "raycast",
+              "title": "Raycast"
+            }
+          ],
+          "show-page-components": [
+            {
+              "description": "",
+              "id": "7",
+              "name": "API"
+            },
+            {
+              "description": "",
+              "id": "8",
+              "name": "Website"
+            }
+          ],
+          "create-status-report": {
+            "createdAt": "2026-01-05T09:00:00.000Z",
+            "id": "1",
+            "pageComponentIds": [
+              "7"
+            ],
+            "status": "investigating",
+            "title": "API outage",
+            "updatedAt": "2026-01-05T09:00:00.000Z"
+          }
+        },
+        "expected": [
+          {
+            "callsTool": {
+              "arguments": {},
+              "name": "show-status-pages"
+            }
+          },
+          {
+            "callsTool": {
+              "arguments": {
+                "pageId": "1"
+              },
+              "name": "show-page-components"
+            }
+          },
+          {
+            "callsTool": {
+              "arguments": {
+                "componentImpacts": [
+                  {
+                    "impact": "major_outage",
+                    "pageComponentId": "7"
+                  }
+                ],
+                "pageId": "1",
+                "status": "investigating"
+              },
+              "name": "create-status-report"
+            }
+          }
+        ]
       }
     ]
   },

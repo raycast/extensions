@@ -85,7 +85,15 @@ export default function CreateStatusReportUpdate() {
       </Form.Dropdown>
       <Form.TextArea title="Message" placeholder="We are encountering..." {...itemProps.message} />
       <Form.DatePicker title="Start Date" {...itemProps.date} />
-      <Form.Dropdown title="Status Report" {...itemProps.statusReportId} value={report?.id}>
+      <Form.Dropdown
+        title="Status Report"
+        {...itemProps.statusReportId}
+        value={report?.id}
+        onChange={(id) => {
+          if (id !== report?.id) setImpacts({});
+          itemProps.statusReportId.onChange?.(id);
+        }}
+      >
         {data.map((report) => (
           <Form.Dropdown.Item value={report.id} title={report.title} key={report.id} />
         ))}

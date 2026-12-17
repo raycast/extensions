@@ -4,19 +4,19 @@ import { addStatusReportUpdate } from "../api/client";
 import { describeImpacts, parseDate } from "../utils";
 
 type Input = {
-  /* The ID of the Status Report. Fetch from show-status-reports. Filter such that status is NOT 'resolved' */
+  /** The ID of the Status Report. Fetch from show-status-reports. Filter such that status is NOT 'resolved' */
   statusReportId: string;
   message: string;
-  /* The status of the update. Based on user entry, set this as one of the following EXACTLY: 'investigating' or 'identified' or 'monitoring' or 'resolved'. If status is not obvious, prompt user to re-enter. */
+  /** The status of the update. Based on user entry, set this as one of the following EXACTLY: 'investigating' or 'identified' or 'monitoring' or 'resolved'. If status is not obvious, prompt user to re-enter. */
   status: "investigating" | "identified" | "monitoring" | "resolved";
-  /* The start date of the update. The date CANNOT be in the past. Parse it as a date. If no date given, use current. */
+  /** The start date of the update. The date CANNOT be in the past. Parse it as a date. If no date given, use current. */
   date?: string;
-  /* The new impact on each component. Only set if the user says the impact changed: components left out keep their impact, and resolving the report sets all of them back to operational. Use the 'pageComponentIds' of the Status Report, and show-page-components to match them to names. */
+  /** The new impact on each component. Only set if the user says the impact changed: components left out keep their impact, and resolving the report sets all of them back to operational. Use the 'pageComponentIds' of the Status Report, and show-page-components to match them to names. */
   componentImpacts?: {
     pageComponentId: string;
     impact: "operational" | "degraded_performance" | "partial_outage" | "major_outage";
   }[];
-  /* Whether to email the subscribers of the status page. Defaults to true. Set to false only if the user asks not to notify. */
+  /** Whether to email the subscribers of the status page. Defaults to true. Set to false only if the user asks not to notify. */
   notify?: boolean;
 };
 

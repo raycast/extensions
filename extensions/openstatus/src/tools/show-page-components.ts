@@ -1,7 +1,7 @@
 import { listPageComponents } from "../api/client";
 
 type Input = {
-  /* The ID of the Status Page. Fetch from show-status-pages */
+  /** The ID of the Status Page. Fetch from show-status-pages */
   pageId: string;
 };
 
