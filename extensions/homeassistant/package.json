@@ -610,15 +610,23 @@
           "description": "Keys which raise and lower the target temperature",
           "type": "dropdown",
           "required": false,
-          "default": "modifier",
+          "default": "cmdVertical",
           "data": [
             {
-              "title": "Command (Ctrl on Windows) + Arrow Keys",
-              "value": "modifier"
+              "title": "⌘ ↑ / ↓ (Ctrl on Windows)",
+              "value": "cmdVertical"
             },
             {
-              "title": "Arrow Keys Only",
-              "value": "arrows"
+              "title": "⌘ ← / → (Ctrl on Windows)",
+              "value": "cmdHorizontal"
+            },
+            {
+              "title": "↑ / ↓",
+              "value": "vertical"
+            },
+            {
+              "title": "← / →",
+              "value": "horizontal"
             }
           ]
         }

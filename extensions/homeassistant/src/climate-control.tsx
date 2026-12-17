@@ -8,12 +8,21 @@ import { getErrorMessage, getFriendlyName } from "@lib/utils";
 import { Action, ActionPanel, Detail, getPreferenceValues, Icon, Keyboard, LaunchProps, List } from "@raycast/api";
 import { useEffect, useState } from "react";
 
-function usesPlainArrows() {
-  return getPreferenceValues<Preferences.ClimateControl>().temperatureKeys === "arrows";
+const TEMPERATURE_KEYS = {
+  vertical: { modifier: false, raise: "arrowUp", lower: "arrowDown", hint: "↑ / ↓" },
+  horizontal: { modifier: false, raise: "arrowRight", lower: "arrowLeft", hint: "← / →" },
+  cmdVertical: { modifier: true, raise: "arrowUp", lower: "arrowDown", hint: "⌘ ↑ / ↓" },
+  cmdHorizontal: { modifier: true, raise: "arrowRight", lower: "arrowLeft", hint: "⌘ ← / →" },
+} as const;
+
+/** An action has a single shortcut, so the preference picks one pair of keys */
+function temperatureKeys() {
+  const { temperatureKeys } = getPreferenceValues<Preferences.ClimateControl>();
+  return TEMPERATURE_KEYS[temperatureKeys] ?? TEMPERATURE_KEYS.cmdVertical;
 }
 
 function shortcut(key: Keyboard.KeyEquivalent): Keyboard.Shortcut {
-  if (usesPlainArrows()) {
+  if (!temperatureKeys().modifier) {
     return { modifiers: [], key };
   }
   return { macOS: { modifiers: ["cmd"], key }, Windows: { modifiers: ["ctrl"], key } };
@@ -67,9 +76,7 @@ function ClimateDialog({ state, isLoading }: { state: State; isLoading: boolean 
   const note = isChanged
     ? "Press ↵ to set"
     : temperatures.length > 0
-      ? usesPlainArrows()
-        ? "Arrow keys to adjust"
-        : "⌘ + arrow keys to adjust"
+      ? `${temperatureKeys().hint} to adjust`
       : undefined;
 
   return (
@@ -107,26 +114,22 @@ function ClimateDialog({ state, isLoading }: { state: State; isLoading: boolean 
                   }
                 }}
               />
-              {higher !== undefined &&
-                (["arrowUp", "arrowRight"] as const).map((key) => (
-                  <Action
-                    key={key}
-                    title="Increase Temperature"
-                    icon={Icon.Plus}
-                    shortcut={shortcut(key)}
-                    onAction={() => setDraft(higher)}
-                  />
-                ))}
-              {lower !== undefined &&
-                (["arrowDown", "arrowLeft"] as const).map((key) => (
-                  <Action
-                    key={key}
-                    title="Decrease Temperature"
-                    icon={Icon.Minus}
-                    shortcut={shortcut(key)}
-                    onAction={() => setDraft(lower)}
-                  />
-                ))}
+              {higher !== undefined && (
+                <Action
+                  title="Increase Temperature"
+                  icon={Icon.Plus}
+                  shortcut={shortcut(temperatureKeys().raise)}
+                  onAction={() => setDraft(higher)}
+                />
+              )}
+              {lower !== undefined && (
+                <Action
+                  title="Decrease Temperature"
+                  icon={Icon.Minus}
+                  shortcut={shortcut(temperatureKeys().lower)}
+                  onAction={() => setDraft(lower)}
+                />
+              )}
             </ActionPanel.Section>
           )}
           <OptionsSubmenu
