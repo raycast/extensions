@@ -33,7 +33,29 @@ export async function installQalc(archive: Uint8Array, supportPath: string) {
       await mkdir(path.dirname(dest), { recursive: true });
       await writeFile(dest, data, { flag: "wx" });
     }
-    await rename(staging, path.join(supportPath, "qalc"));
+    const destination = path.join(supportPath, "qalc");
+    const previous = staging + "-previous";
+    // Windows cannot rename a directory over a partial installation.
+    let movedPrevious = false;
+    try {
+      await rename(destination, previous);
+      movedPrevious = true;
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+    }
+
+    try {
+      await rename(staging, destination);
+    } catch (error) {
+      if (movedPrevious) await rename(previous, destination);
+      throw error;
+    }
+
+    if (movedPrevious) {
+      await rm(previous, { recursive: true, force: true }).catch((error) => {
+        console.warn("Could not remove the previous qalc installation", error);
+      });
+    }
   } catch (error) {
     await rm(staging, { force: true, recursive: true });
     throw error;
