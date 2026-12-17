@@ -1,9 +1,13 @@
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { addGlobally, upgrade } from "../mise/operations";
-import { miseCommandLine, shellCommandFor, shellQuote, terminalLaunches } from "./script";
+import { addGlobally, upgrade, upgradeAll } from "../mise/operations";
+import { miseCommandLine, shellCommandFor, shellQuote, terminalLaunches, upgradeInTerminal } from "./script";
 
 const ZSH = "/bin/zsh";
-const LOCATION = { path: "/Users/lachlan/.local/bin/mise" };
+const LOCATION = { path: "/Users/me/.local/bin/mise" };
 
 describe("shellQuote", () => {
   it("leaves bare words alone and single-quotes everything else", () => {
@@ -21,17 +25,61 @@ describe("shellQuote", () => {
 
 describe("miseCommandLine", () => {
   it("joins the mise path and the operation's args, quoting only what needs it", () => {
-    expect(miseCommandLine(LOCATION, addGlobally("jq"))).toBe("/Users/lachlan/.local/bin/mise use -g jq@latest");
-    expect(miseCommandLine(LOCATION, upgrade("jq", { jobs: 4 }))).toBe(
-      "/Users/lachlan/.local/bin/mise upgrade -j 4 jq",
-    );
+    expect(miseCommandLine(LOCATION, addGlobally("jq"))).toBe("/Users/me/.local/bin/mise use -g jq@latest");
+    expect(miseCommandLine(LOCATION, upgrade("jq", { jobs: 4 }))).toBe("/Users/me/.local/bin/mise upgrade -j 4 jq");
     expect(miseCommandLine(LOCATION, upgrade(undefined, { global: true, bump: true }))).toBe(
-      "/Users/lachlan/.local/bin/mise upgrade --global --bump",
+      "/Users/me/.local/bin/mise upgrade --global --bump",
     );
     expect(miseCommandLine({ path: "/Users/me/my mise/mise" }, addGlobally("jq"))).toBe(
       "'/Users/me/my mise/mise' use -g jq@latest",
     );
   });
+});
+
+describe("Upgrade All in Terminal", () => {
+  const skills = "mise ERROR could not upgrade skills: review";
+  it.each([
+    [0, "", 0, true, 0],
+    [1, skills + "\nmise ERROR Version: 2026.12.5\nmise ERROR Run with --verbose", 0, true, 1],
+    [1, skills, 7, true, 7],
+    [1, skills + "\nmise ERROR download failed", 0, false, 1],
+    [1, "mise ERROR lockfile generation failed", 0, false, 1],
+    [130, skills, 0, false, 130],
+  ] as const)(
+    "handles configured exit %i, %s, inactive exit %i",
+    (configured, message, inactive, continued, expected) => {
+      const dir = mkdtempSync(join(tmpdir(), "mise-terminal-"));
+      try {
+        const path = join(dir, "fake mise");
+        writeFileSync(
+          path,
+          `#!/bin/sh
+if [ "$2" = "--inactive" ]; then
+  echo "$@"
+  exit "$INACTIVE"
+fi
+echo "$DIAGNOSTIC" >&2
+exit "$CONFIGURED"
+`,
+          { mode: 0o700 },
+        );
+        const op = upgradeAll(
+          { global: true },
+          { tools: [{ name: "jq", malformed: true, inactive: true }], unchecked: [] },
+        );
+        const cmd = upgradeInTerminal({ path, env: { PATH: "/bin", MISE_YES: "1", NO_COLOR: "1" } }, op);
+        const result = spawnSync("/bin/sh", ["-c", cmd], {
+          encoding: "utf8",
+          env: { CONFIGURED: String(configured), INACTIVE: String(inactive), DIAGNOSTIC: message },
+        });
+        expect(result.stderr).toContain(message);
+        expect(result.stdout.includes("upgrade --inactive -- jq")).toBe(continued);
+        expect(result.status).toBe(expected);
+      } finally {
+        rmSync(dir, { recursive: true, force: true });
+      }
+    },
+  );
 });
 
 describe("shellCommandFor", () => {
@@ -45,7 +93,7 @@ describe("shellCommandFor", () => {
 });
 
 describe("terminalLaunches", () => {
-  const command = "/Users/lachlan/.local/bin/mise use -g jq@latest";
+  const command = "/Users/me/.local/bin/mise use -g jq@latest";
 
   it("opens a Ghostty window through AppleScript, with open -na as the fallback", () => {
     expect(terminalLaunches("com.mitchellh.ghostty", command, ZSH)).toEqual([
