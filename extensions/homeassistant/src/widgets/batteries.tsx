@@ -4,7 +4,7 @@ import {
   historyPath,
   OpenCommandAction,
   OpenInHomeAssistantAction,
-  useWidgetStates,
+  useWidgetDomainStates,
   WidgetEmptyState,
 } from "@components/widget/utils";
 import { getFriendlyName, getStateTooltip } from "@lib/utils";
@@ -18,7 +18,7 @@ function levelColor(level: number) {
 }
 
 export default function BatteriesWidget() {
-  const { states, error, isLoading } = useWidgetStates();
+  const { states, error, isLoading } = useWidgetDomainStates("sensor");
   const [selected, setSelected] = useWidgetSelection("batteries");
   const batteries = filterBatteries(pickStates(states, ["sensor.*"], selected))?.filter(
     (s) => !Number.isNaN(parseFloat(s.state)),

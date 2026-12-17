@@ -23,9 +23,12 @@ function entityValue(state: State): string {
 
 export default function EntitiesWidget() {
   const [selected] = useWidgetSelection("entities");
-  const isConfigured =
-    selected.length > 0 || !!getPreferenceValues<Preferences.Widgets.Entities>().includedEntities?.trim();
-  const { states, error, isLoading } = useWidgetStates();
+  const patterns = getPreferenceValues<Preferences.Widgets.Entities>().includedEntities?.trim();
+  const isConfigured = selected.length > 0 || !!patterns;
+  const { states, error, isLoading } = useWidgetStates(
+    selected.join(),
+    (s) => isConfigured && pickStates([s], ["*"], selected).length > 0,
+  );
   const entities = isConfigured ? pickStates(states, ["*"], selected) : [];
   return (
     <Widget.Stats

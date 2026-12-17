@@ -4,7 +4,7 @@ import { useCalendarEvents, WidgetCalendarEvent } from "@components/widget/calen
 import {
   OpenCommandAction,
   OpenInHomeAssistantAction,
-  useWidgetStates,
+  useWidgetDomainStates,
   WidgetEmptyState,
 } from "@components/widget/utils";
 import { getFriendlyName } from "@lib/utils";
@@ -35,7 +35,7 @@ function startText(event: WidgetCalendarEvent): string {
 }
 
 export default function CalendarWidget() {
-  const { states, error: statesError, isLoading: isLoadingStates } = useWidgetStates();
+  const { states, error: statesError, isLoading: isLoadingStates } = useWidgetDomainStates("calendar");
   const [selected, setSelected] = useWidgetSelection("calendar");
   const calendars = pickStates(states, ["calendar.*"], selected);
   const { events, error: eventsError, isLoading: isLoadingEvents } = useCalendarEvents(calendars, DAYS_AHEAD);

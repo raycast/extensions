@@ -5,7 +5,7 @@ import {
   historyPath,
   OpenCommandAction,
   OpenInHomeAssistantAction,
-  useWidgetStates,
+  useWidgetDomainStates,
   WidgetEmptyState,
 } from "@components/widget/utils";
 import { ha } from "@lib/common";
@@ -56,7 +56,7 @@ function stateText(state: State): string {
 }
 
 export default function LightsCoversWidget() {
-  const { states, error, isLoading } = useWidgetStates();
+  const { states, error, isLoading } = useWidgetDomainStates("light", "cover");
   // lights which are on and open covers first, narrow cards show only a few items
   const [selected, setSelected] = useWidgetSelection("lights-covers");
   const entities = pickStates(states, ["light.*", "cover.*"], selected).sort(

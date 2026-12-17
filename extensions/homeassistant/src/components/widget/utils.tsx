@@ -1,17 +1,67 @@
-import { useVisibleHAStates } from "@components/hooks";
+import { EntityRegistry, getEntityRegistryEntries } from "@components/hooks";
 import { filterViaPreferencePatterns } from "@components/state/utils";
-import { ha } from "@lib/common";
+import { getHAWSConnection, ha } from "@lib/common";
+import { filterHiddenEntities, useEntityOverrides } from "@lib/entity-overrides";
 import { State } from "@lib/haapi";
 import { getErrorMessage } from "@lib/utils";
 import { Action, Icon, launchCommand, LaunchType, Widget } from "@raycast/api";
+import { subscribeEntities } from "home-assistant-js-websocket";
+import { useEffect, useState } from "react";
 
 /**
- * Entity states for widgets. After a connection error no states are returned,
- * so that a card never presents cached values as current ones.
+ * Live states of the entities a widget is interested in.
+ *
+ * Unlike `useHAStates` nothing is written to the cache: all widgets would share that entry and
+ * overwrite each other. The widget also renders only when one of its own entities changes,
+ * not on every state change of the instance.
+ *
+ * @param key has to change whenever `isRelevant` selects different entities
  */
-export function useWidgetStates() {
-  const { states, error, isLoading } = useVisibleHAStates();
-  return { states: error ? undefined : states, error, isLoading };
+export function useWidgetStates(key: string, isRelevant: (state: State) => boolean) {
+  const [states, setStates] = useState<State[]>();
+  const [error, setError] = useState<unknown>();
+  const { hiddenEntityIds } = useEntityOverrides();
+
+  useEffect(() => {
+    let isCancelled = false;
+    let unsubscribe: (() => void) | undefined;
+    let lastSignature: string | undefined;
+    async function subscribe() {
+      try {
+        const con = await getHAWSConnection();
+        const registry = new EntityRegistry(await getEntityRegistryEntries(con));
+        if (isCancelled) {
+          return;
+        }
+        unsubscribe = subscribeEntities(con, (entities) => {
+          const all = Object.values(entities) as unknown as State[];
+          // the first message of a connection can be empty
+          if (all.length === 0) {
+            return;
+          }
+          const relevant = all.filter((s) => registry.isUserVisible(s.entity_id) && isRelevant(s));
+          const signature = relevant.map((s) => `${s.entity_id}@${s.last_updated}`).join();
+          if (signature !== lastSignature) {
+            lastSignature = signature;
+            setStates(relevant);
+          }
+        });
+      } catch (e) {
+        setError(e);
+      }
+    }
+    subscribe();
+    return () => {
+      isCancelled = true;
+      unsubscribe?.();
+    };
+  }, [key]);
+
+  return { states: filterHiddenEntities(states, hiddenEntityIds), error, isLoading: !states && !error };
+}
+
+export function useWidgetDomainStates(...domains: string[]) {
+  return useWidgetStates(domains.join(), (s) => domains.includes(s.entity_id.split(".")[0]));
 }
 
 /**

@@ -5,7 +5,7 @@ import {
   historyPath,
   OpenCommandAction,
   OpenInHomeAssistantAction,
-  useWidgetStates,
+  useWidgetDomainStates,
   WidgetEmptyState,
 } from "@components/widget/utils";
 import { ha } from "@lib/common";
@@ -87,7 +87,7 @@ function ClimateItemActions({ state }: { state: State }) {
 }
 
 export default function ClimateWidget() {
-  const { states, error, isLoading } = useWidgetStates();
+  const { states, error, isLoading } = useWidgetDomainStates("climate");
   const [selected, setSelected] = useWidgetSelection("climate");
   const climates = pickStates(states, ["climate.*"], selected);
   return (

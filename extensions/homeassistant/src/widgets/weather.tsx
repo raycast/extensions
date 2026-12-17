@@ -7,14 +7,14 @@ import {
   weatherConditionToIcon,
   weatherConditionToText,
 } from "@components/weather/utils";
-import { OpenCommandAction, useWidgetStates, WidgetEmptyState } from "@components/widget/utils";
+import { OpenCommandAction, useWidgetDomainStates, WidgetEmptyState } from "@components/widget/utils";
 import { getStateTooltip } from "@lib/utils";
 import { ActionPanel, getPreferenceValues, Widget } from "@raycast/api";
 
 export default function WeatherWidget() {
   const [selected, setSelected] = useWidgetSelection("weather");
   const configured = selected[0] ?? getPreferenceValues<Preferences.Widgets.Weather>().entity?.trim();
-  const { states, error, isLoading } = useWidgetStates();
+  const { states, error, isLoading } = useWidgetDomainStates("weather");
   const weather = states?.find((s) => (configured ? s.entity_id === configured : s.entity_id.startsWith("weather.")));
   const temperature = getTemperatureFromState(weather);
   const tooltip = weather && getStateTooltip(weather);
