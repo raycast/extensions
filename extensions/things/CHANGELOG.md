@@ -1,5 +1,23 @@
 # Things Changelog
 
+## [Repeat Descriptions] - 2026-12-14
+
+- Repeating to-dos and projects now say how they repeat in the same words Things uses, for example "Repeat every week on Tuesday and Thursday" or "Repeat 1 day after the previous to-do has been completed".
+- Fixed repeating to-dos showing a plain "repeating" and relative deadlines being missed when reading from the Things database.
+
+## [Smarter AI Tools] - 2026-12-14
+
+- Merged the 18 AI tools into 8 so Raycast AI picks the right one more often. Search, details, overview, add, update and delete each have one tool now, and the old tool names are gone. `get-todos` also searches and filters by tag, deadline and completion date.
+- Every to-do the AI gets back now says which list it is in (Inbox, Today, Upcoming, ...), whether it is overdue, how it repeats (for example "every week on Monday"), and its tags, project, heading, area and checklist progress. Before, the AI had to guess this or make extra calls.
+- The AI used to see a repeating to-do twice, once as the template and once as the next occurrence, and took them for duplicates. It now sees it once.
+- Fixed the deadline of a repeating to-do that starts days before it's due (for example a bill that starts 5 days early). Reading from the Things database counted the days in the wrong direction.
+- To-dos under a project heading now show their project and appear in that project's to-dos when reading from the Things database. Before, they had no project.
+- Adding or updating to-dos and projects through AI now asks for confirmation, like deleting already did.
+- If the auth token is missing, the AI now gets an error it can explain, instead of nothing happening.
+- AI instructions and evals now live in `ai.yaml`. The instructions explain how Things is organized (areas, projects, headings, to-dos) and the difference between `when` and `deadline`.
+- Raycast AI is much faster without the database preference: it reads each property for all to-dos at once instead of one to-do at a time (about 20x faster with 136 open to-dos in testing).
+- The Move to menu and the project and area pickers no longer load every open to-do, so they have less to read.
+
 ## [Things Today Widget Titles] - 2026-12-11
 
 - The Things Today widget shows full to-do titles. Hover a to-do's icon to see the first line of its notes.

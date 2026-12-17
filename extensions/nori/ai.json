@@ -1,0 +1,264 @@
+{
+  "evals": [
+    {
+      "input": "@nori Pause playback",
+      "mocks": {
+        "transport": true
+      },
+      "expected": [
+        {
+          "callsTool": {
+            "name": "transport",
+            "arguments": {
+              "action": "pause"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "input": "@nori Replace my queue and play Far Away by Casiopea",
+      "mocks": {
+        "find-music": [
+          {
+            "id": "s1",
+            "kind": "song",
+            "title": "Far Away",
+            "artist": "Casiopea",
+            "album": "CASIOPEA",
+            "duration": 231,
+            "favorite": false
+          }
+        ],
+        "play-music": true
+      },
+      "expected": [
+        {
+          "callsTool": {
+            "name": "find-music",
+            "arguments": {
+              "query": {
+                "includes": "Far Away"
+              }
+            }
+          }
+        },
+        {
+          "callsTool": {
+            "name": "play-music",
+            "arguments": {
+              "id": "s1",
+              "title": "Far Away",
+              "mode": "play"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "input": "@nori Play next: Far Away by Casiopea",
+      "mocks": {
+        "find-music": [
+          {
+            "id": "s1",
+            "kind": "song",
+            "title": "Far Away",
+            "artist": "Casiopea",
+            "album": "CASIOPEA",
+            "duration": 231,
+            "favorite": false
+          }
+        ],
+        "play-music": true
+      },
+      "expected": [
+        {
+          "callsTool": {
+            "name": "find-music",
+            "arguments": {
+              "query": {
+                "includes": "Far Away"
+              }
+            }
+          }
+        },
+        {
+          "callsTool": {
+            "name": "play-music",
+            "arguments": {
+              "id": "s1",
+              "title": "Far Away",
+              "mode": "next"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "input": "@nori Append to the end of my queue: Far Away by Casiopea",
+      "mocks": {
+        "find-music": [
+          {
+            "id": "s1",
+            "kind": "song",
+            "title": "Far Away",
+            "artist": "Casiopea",
+            "album": "CASIOPEA",
+            "duration": 231,
+            "favorite": false
+          }
+        ],
+        "play-music": true
+      },
+      "expected": [
+        {
+          "callsTool": {
+            "name": "find-music",
+            "arguments": {
+              "query": {
+                "includes": "Far Away"
+              }
+            }
+          }
+        },
+        {
+          "callsTool": {
+            "name": "play-music",
+            "arguments": {
+              "id": "s1",
+              "title": "Far Away",
+              "mode": "enqueue"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "input": "@nori Favorite the current song",
+      "mocks": {
+        "player": {
+          "song": {
+            "id": "s1",
+            "kind": "song",
+            "title": "Far Away",
+            "artist": "Casiopea",
+            "album": "CASIOPEA",
+            "duration": 231,
+            "favorite": false
+          },
+          "playing": true,
+          "positionMs": 12000,
+          "device": "This Mac"
+        },
+        "set-favorite": true
+      },
+      "expected": [
+        {
+          "callsTool": {
+            "name": "player",
+            "arguments": {
+              "view": "now"
+            }
+          }
+        },
+        {
+          "callsTool": {
+            "name": "set-favorite",
+            "arguments": {
+              "id": "s1",
+              "title": "Far Away",
+              "on": true
+            }
+          }
+        }
+      ]
+    },
+    {
+      "input": "@nori Move playback to Studio",
+      "mocks": {
+        "player": [
+          {
+            "id": "d1",
+            "title": "Studio",
+            "active": false
+          }
+        ],
+        "pick-output": true
+      },
+      "expected": [
+        {
+          "callsTool": {
+            "name": "player",
+            "arguments": {
+              "view": "devices"
+            }
+          }
+        },
+        {
+          "callsTool": {
+            "name": "pick-output",
+            "arguments": {
+              "id": "d1"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "input": "@nori Add Far Away by Casiopea to my Night Drive playlist",
+      "mocks": {
+        "find-music": [
+          {
+            "id": "s1",
+            "kind": "song",
+            "title": "Far Away",
+            "artist": "Casiopea",
+            "album": "CASIOPEA",
+            "duration": 231,
+            "favorite": false
+          }
+        ],
+        "player": [
+          {
+            "id": "p1",
+            "kind": "playlist",
+            "title": "Night Drive",
+            "count": 8,
+            "pinned": false
+          }
+        ],
+        "add-song": true
+      },
+      "expected": [
+        {
+          "callsTool": {
+            "name": "find-music",
+            "arguments": {
+              "query": {
+                "includes": "Far Away"
+              }
+            }
+          }
+        },
+        {
+          "callsTool": {
+            "name": "player",
+            "arguments": {
+              "view": "playlists"
+            }
+          }
+        },
+        {
+          "callsTool": {
+            "name": "add-song",
+            "arguments": {
+              "id": "s1",
+              "title": "Far Away",
+              "playlist": "p1"
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

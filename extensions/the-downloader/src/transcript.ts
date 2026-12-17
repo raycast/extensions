@@ -4,7 +4,8 @@ import path from "path";
 import crypto from "node:crypto";
 import { environment } from "@raycast/api";
 import { forceIpv4, getDenoPath, getffmpegPath, getIdleTimeoutMs, getytdlPath, sanitizeVideoTitle } from "./utils.js";
-import { LiveStreamError, fetchVideoInfo, isLiveStream, outputTemplateIn } from "./lib/ytdlp.js";
+import { runtimeFor } from "./lib/tool-setup.js";
+import { LiveStreamError, fetchVideoInfo, isLiveStream, outputTemplateIn, ytDlpEncoding } from "./lib/ytdlp.js";
 import { runWithWatchdog } from "./lib/run.js";
 import { ytdlpTarget } from "./lib/url.js";
 import SRTParser from "srt-parser-2";
@@ -142,7 +143,7 @@ export function pickSubtitleTrack(
   { anyLanguage = false }: { anyLanguage?: boolean } = {},
 ): string | undefined {
   const uploaded = Object.keys(video.subtitles ?? {}).filter((l) => l !== "live_chat");
-  const automatic = Object.keys(video.automatic_captions ?? {});
+  const automatic = Object.keys(video.automatic_captions ?? {}).filter((code) => code !== "live_chat");
   for (const lang of languages) {
     const track =
       uploaded.find((l) => l === lang) ??
@@ -152,7 +153,7 @@ export function pickSubtitleTrack(
       automatic.find((l) => l.startsWith(`${lang}-`));
     if (track) return track;
   }
-  return anyLanguage ? (uploaded[0] ?? automatic.find((l) => l.endsWith("-orig"))) : undefined;
+  return anyLanguage ? (uploaded[0] ?? automatic.find((code) => code.endsWith("-orig")) ?? automatic[0]) : undefined;
 }
 
 /** The language code in a `<id>.<lang>.srt` file name. */
@@ -167,6 +168,7 @@ function languageOf(file: string): string {
  */
 export function buildTranscriptArgs(o: {
   url: string;
+  playlistIndex?: number | null;
   languages: string[];
   track?: string;
   ffmpegPath: string;
@@ -177,12 +179,13 @@ export function buildTranscriptArgs(o: {
   cookiesFromBrowser?: string;
 }): string[] {
   return [
+    ...ytDlpEncoding(),
     "--write-sub", // Uploaded captions
     "--write-auto-sub", // Automatic captions
     "--skip-download", // Captions only, no media
     "--no-playlist", // A watch?v=…&list=… URL must not fetch the whole playlist's subs
-    "--playlist-items", // …and a playlist or channel link reads its first video, like the metadata fetch
-    "1",
+    "--playlist-items",
+    String(o.playlistIndex && Number.isSafeInteger(o.playlistIndex) && o.playlistIndex > 0 ? o.playlistIndex : 1),
     // yt-dlp otherwise raises on the first caption track that fails (e.g. HTTP
     // 429 on an automatic variant) and never tries the others.
     "--ignore-errors",
@@ -216,17 +219,16 @@ export async function fetchSubtitles(
 
   // Validate yt-dlp exists
   if (!fs.existsSync(ytdlPath)) {
-    throw new Error("yt-dlp is not installed");
+    throw new Error("yt-dlp is not installed. Open The Downloader → Check Tools → yt-dlp.");
   }
   if (!fs.existsSync(ffmpegPath)) {
-    throw new Error("ffmpeg is not installed");
+    throw new Error("ffmpeg is not installed. Open The Downloader → Check Tools → ffmpeg.");
   }
 
   // yt-dlp needs the Deno JS runtime for YouTube extraction; pass it to BOTH
   // the metadata fetch and the subtitle download (the form's video path does
   // the same). Without it, transcript extraction silently fails on YouTube.
-  const denoPath = getDenoPath();
-  const deno = fs.existsSync(denoPath) ? denoPath : undefined;
+  const deno = runtimeFor(url, getDenoPath());
 
   // Metadata via the shared fetchVideoInfo: resilient JSON parsing (yt-dlp can
   // print [debug]/[warning] lines before the JSON), --no-warnings/--quiet/
@@ -267,6 +269,7 @@ export async function fetchSubtitles(
     // abortable via `signal`).
     const args = buildTranscriptArgs({
       url,
+      playlistIndex: video.playlist_index,
       languages: wanted,
       track,
       ffmpegPath,

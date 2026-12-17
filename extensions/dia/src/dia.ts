@@ -249,7 +249,13 @@ function fixUnescapedQuotesInJson(jsonStr: string): string {
 }
 
 export async function getTabs(options: TabsOptions = {}): Promise<Tab[]> {
-  if (isWindows) return runWindowsAutomation<Tab[]>("tabs", { allSpaces: options.allSpaces ?? false });
+  if (isWindows) {
+    if (!options.allSpaces) return runWindowsAutomation<Tab[]>("tabs");
+    const { tabs, skipped } = await runWindowsAutomation<{ tabs: Tab[]; skipped: number }>("search-tabs");
+    // An unreadable window can hide another match for a destructive action.
+    if (skipped) throw new Error("Could not search every Dia window. Check the sidebars and retry.");
+    return tabs;
+  }
   // Bulk AppleScript (`properties of every tab`, one Apple Event per window or space) is about twice
   // as fast as JXA on Dia 1.56, where JXA has to read each tab's properties separately.
   // JXA stays as a fallback when the AppleScript output can't be parsed.

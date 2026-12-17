@@ -155,6 +155,13 @@ export interface Session {
 export interface Snapshot {
   session: Session; messages: Message[]; interactions: Interaction[];
   cursor: number; hasMore: boolean;
+  // Only returned for view=live. Without "from", messages replace the current page.
+  // A delta carries changed requests only. The ordered ID list also detects expiry
+  // without requiring a new event or a synchronized wall clock on the client.
+  sync?: { version: 1; epoch: string; from?: number; historyCount: number; activeIds?: string[] };
+}
+export interface InteractionPage {
+  generation: string; interactions: Interaction[]; next?: number;
 }
 export interface BridgeEvent { cursor: number; bindingId: string; type: string; createdAt: number }
 

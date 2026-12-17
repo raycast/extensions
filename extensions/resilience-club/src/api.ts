@@ -1,3 +1,4 @@
+import { environment } from "@raycast/api";
 import { getAccessToken } from "@raycast/utils";
 import { oauthService, removeLocalTokens } from "./oauth";
 import { apiUrl } from "./urls";
@@ -5,8 +6,14 @@ import { apiUrl } from "./urls";
 let reconnection: Promise<string> | undefined;
 let reconnectedToken: string | undefined;
 
+let backgroundToken: string | undefined;
+
+export function setBackgroundToken(token: string) {
+  backgroundToken = token;
+}
+
 function getCurrentToken() {
-  return reconnectedToken ?? getAccessToken().token;
+  return reconnectedToken ?? backgroundToken ?? getAccessToken().token;
 }
 
 async function request<ResponseBody>(
@@ -14,7 +21,7 @@ async function request<ResponseBody>(
   options?: {
     body?: object;
     isRetry?: boolean;
-    method?: "GET" | "PATCH" | "POST";
+    method?: "DELETE" | "GET" | "PATCH" | "POST";
     query?: TasksQuery;
   },
 ): Promise<ResponseBody> {
@@ -37,7 +44,7 @@ async function request<ResponseBody>(
   });
 
   if (response.status === 401) {
-    if (options?.isRetry) {
+    if (options?.isRetry || environment.entryPointMode === "menu-bar") {
       throw new Error("Your Resilience Club connection has ended. Open the command again to reconnect.");
     }
 
@@ -114,5 +121,12 @@ export async function createTask(body: TaskCreation) {
   return await request<Task>("/tasks", {
     body,
     method: "POST",
+  });
+}
+
+export async function removeTask(taskId: number) {
+  return await request<Task>(`/tasks/${taskId}`, {
+    body: { action: "remove" },
+    method: "DELETE",
   });
 }

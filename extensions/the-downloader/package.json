@@ -373,11 +373,35 @@
       ]
     }
   ],
+  "widgets": [
+    {
+      "name": "download-limits",
+      "title": "Download Limits",
+      "description": "What is left of the hourly YouTube limit, and the per-run limits in force",
+      "interval": "5m"
+    },
+    {
+      "name": "download-stats",
+      "title": "Download Stats",
+      "description": "How many files you downloaded today, in the last 7 days and in your history",
+      "interval": "15m"
+    }
+  ],
   "tools": [
     {
       "name": "download-video",
       "title": "Download Video",
       "description": "Downloads a video from a given URL, or only its audio as MP3, M4A, Opus, FLAC or WAV"
+    },
+    {
+      "name": "save-webpage",
+      "title": "Save Webpage",
+      "description": "Saves a web page or article as a Markdown note with its text, links and images. For HTML, use the manual Download command. Use it only when asked to save, keep, archive or download a page; to read or summarize one, use read-link"
+    },
+    {
+      "name": "download-images",
+      "title": "Download Images",
+      "description": "Downloads the images of a social post or an image gallery (Instagram, Reddit, Imgur, Pinterest, Flickr and more) to the computer. Use it only when asked to download or save pictures; to read a post, use read-link"
     },
     {
       "name": "read-link",
@@ -388,14 +412,6 @@
       "name": "get-link-info",
       "title": "Get Link Info",
       "description": "Gets only a link's details and statistics, without its text: title, author or channel, site, date, views, likes, comments, engagement rates, chapters, tags, description and a video's caption languages. Use it only for questions about how a link is doing or what it is, not for summaries or its content (use read-link for those)"
-    },
-    {
-      "name": "recent-links",
-      "title": "Recent Links",
-      "description": "The links you downloaded or chatted about, to mention with @ in Raycast AI Chat. Picking one attaches what it says: a video's transcript, a post's caption or an article",
-      "functionalities": [
-        "AI mention search"
-      ]
     }
   ],
   "preferences": [
@@ -573,7 +589,7 @@
       "name": "videoCookies",
       "title": "Video: Browser Cookies",
       "label": "Use Cookies from Browser for Videos",
-      "description": "Give yt-dlp the browser chosen under Cookies from Browser too, for videos that need your login. Off by default: a site can limit an account that downloads a lot.",
+      "description": "Give yt-dlp the browser chosen under Cookies from Browser too, for videos that need your login. Off by default: a site can limit an account that downloads a lot. A video on an image gallery site (an Instagram reel, a Reddit video) uses that browser without it.",
       "type": "checkbox",
       "default": false,
       "required": false
@@ -719,10 +735,55 @@
       "required": false
     },
     {
+      "name": "limitYouTubeGuestPerHour",
+      "title": "Limits: YouTube Videos per Hour (Guest)",
+      "description": "Most YouTube videos per rolling hour without a signed-in browser. Default 30; 0 = no limit. At your own risk: you're responsible for any consequences (IP or account blocks, breaking a site's terms). Mass downloading isn't recommended.",
+      "placeholder": "30",
+      "type": "textfield",
+      "default": "30",
+      "required": false
+    },
+    {
+      "name": "limitYouTubeSignedInPerHour",
+      "title": "Limits: YouTube Videos per Hour (Signed In)",
+      "description": "Most YouTube videos per rolling hour when Browser Cookies carry a signed-in YouTube account (also Premium). Default 60; 0 = no limit. At your own risk: you're responsible for any consequences (IP or account blocks, breaking a site's terms). Mass downloading isn't recommended.",
+      "placeholder": "60",
+      "type": "textfield",
+      "default": "60",
+      "required": false
+    },
+    {
+      "name": "limitPlaylistVideos",
+      "title": "Limits: Playlist Videos per Run",
+      "description": "Most videos one playlist download saves. Default 20; 0 = no limit. At your own risk: you're responsible for any consequences (IP or account blocks, breaking a site's terms). Mass downloading isn't recommended.",
+      "placeholder": "20",
+      "type": "textfield",
+      "default": "20",
+      "required": false
+    },
+    {
+      "name": "limitPlaylistAudio",
+      "title": "Limits: Playlist Audio Tracks per Run",
+      "description": "Most audio tracks one playlist download saves. Default 10; 0 = no limit. At your own risk: you're responsible for any consequences (IP or account blocks, breaking a site's terms). Mass downloading isn't recommended.",
+      "placeholder": "10",
+      "type": "textfield",
+      "default": "10",
+      "required": false
+    },
+    {
+      "name": "limitGalleryFiles",
+      "title": "Limits: Gallery Files per Run",
+      "description": "Most files one image gallery download saves. Default 60; 0 = no limit. At your own risk: you're responsible for any consequences (IP or account blocks, breaking a site's terms). Mass downloading isn't recommended.",
+      "placeholder": "60",
+      "type": "textfield",
+      "default": "60",
+      "required": false
+    },
+    {
       "name": "disableDownloadLimits",
       "title": "Advanced: Disable Download Limits",
       "label": "Turn off built-in rate limits and caps (not recommended)",
-      "description": "Use at your own risk — not recommended. Turns off the hourly YouTube safety limit (15/hr guest, 30/hr signed in), protective cooldowns, playlist and gallery caps, channel restrictions, and polite delays. Turning this on can trigger IP rate limits or temporary YouTube account blocks across all your devices.",
+      "description": "Use at your own risk — not recommended. Turns off every limit above, the protective cooldowns after a YouTube block, polite delays and the refusal to download a whole channel. You're responsible for any consequences: IP rate limits, temporary YouTube account blocks across all your devices, or breaking a site's terms. Mass downloading isn't recommended.",
       "type": "checkbox",
       "default": false,
       "required": false
@@ -788,9 +849,8 @@
       "required": false
     }
   ],
-  "resourceProvider": "read-mention",
   "ai": {
-    "instructions": "Match the language of the user's message, not of the tool output: an English message gets an English reply, a German one German, a Czech one Czech. After downloading a video or its audio, always link the file with [<video title>](<download path>), so the user can easily open it. To summarize a link or answer anything about what it says, call read-link once — it returns the details too, so don't also call get-link-info. Call get-link-info only for how a link is doing (views, likes, comments) or basic facts about it. When answering from a video's transcript, show when things are said: the timestamp itself is the link text, like [4:05](https://www.youtube.com/watch?v=ID&t=245s), using the link format the tool output shows — never hide the link behind other words — and every point of a video summary gets its timestamp. For posts and articles there are no timestamps — name the source instead (\"the post's caption\", \"the article\"). Only state what the tool output supports.",
+    "instructions": "Match the language of the user's message, not of the tool output: an English message gets an English reply, a German one German, a Czech one Czech. When the user gives a link as a source — to answer from, summarize, quote, compare or check — read it with read-link before answering, and answer from what it returns rather than from memory. After downloading a video or its audio, always link the file with [<video title>](<download path>), so the user can easily open it. To save a page or article as Markdown, call save-webpage and link the saved file with [<file name>](<saved path>). For HTML, do not call save-webpage. Tell the user to open Download and choose Complete or Lightweight. To download the pictures of a social post or a gallery call download-images, and link the folder it returns. Reading a link saves nothing: call save-webpage, download-images or download-video only when the user asked to save or download. To summarize a link or answer anything about what it says, call read-link once — it returns the details too, so don't also call get-link-info. Call get-link-info only for how a link is doing (views, likes, comments) or basic facts about it. When answering from a video's transcript, show when things are said: the timestamp itself is the link text, like [4:05](https://www.youtube.com/watch?v=ID&t=245s), using the link format the tool output shows — never hide the link behind other words — and every point of a video summary gets its timestamp. For posts and articles there are no timestamps — name the source instead (\"the post's caption\", \"the article\"). Only state what the tool output supports.",
     "skills": [
       {
         "name": "summarize-link",
@@ -978,12 +1038,88 @@
             "matches": "\\b(the|The|is|and)\\b"
           }
         ]
+      },
+      {
+        "input": "@the-downloader save this article as markdown https://www.nasa.gov/news-release/nasa-awards-orbital-safety-analysis-support-services-contract/",
+        "mocks": {
+          "save-webpage": {
+            "savedPath": "/Users/path/to/NASA Awards Orbital Safety Analysis Support Services Contract.md",
+            "fileName": "NASA Awards Orbital Safety Analysis Support Services Contract.md",
+            "title": "NASA Awards Orbital Safety Analysis Support Services Contract",
+            "format": "Markdown"
+          }
+        },
+        "expected": [
+          {
+            "callsTool": {
+              "arguments": {
+                "url": "https://www.nasa.gov/news-release/nasa-awards-orbital-safety-analysis-support-services-contract/"
+              },
+              "name": "save-webpage"
+            }
+          },
+          {
+            "includes": "/Users/path/to/NASA Awards Orbital Safety Analysis Support Services Contract.md"
+          },
+          {
+            "not": {
+              "callsTool": "download-video"
+            }
+          }
+        ]
+      },
+      {
+        "input": "@the-downloader download the pictures from https://www.instagram.com/p/DdHyaYAifb6/",
+        "mocks": {
+          "download-images": {
+            "folder": "/Users/path/to/Downloads",
+            "files": 4
+          }
+        },
+        "expected": [
+          {
+            "callsTool": {
+              "arguments": {
+                "url": "https://www.instagram.com/p/DdHyaYAifb6/"
+              },
+              "name": "download-images"
+            }
+          },
+          {
+            "includes": "/Users/path/to/Downloads"
+          },
+          {
+            "not": {
+              "callsTool": "save-webpage"
+            }
+          }
+        ]
+      },
+      {
+        "input": "@the-downloader using https://www.nasa.gov/news-release/nasa-awards-orbital-safety-analysis-support-services-contract/ as the source, who won the contract?",
+        "usedAsExample": false,
+        "mocks": {
+          "read-link": "# NASA Awards Orbital Safety Analysis Support Services Contract\n\n## Facts\n- Author: Rob Garner\n- URL: https://www.nasa.gov/news-release/nasa-awards-orbital-safety-analysis-support-services-contract/\n- Site: NASA\n\n## Article text\nNASA has awarded a contract to Omitron Inc. for the acquisition of orbital safety analysis services."
+        },
+        "expected": [
+          {
+            "callsTool": "read-link"
+          },
+          {
+            "includes": "Omitron"
+          },
+          {
+            "not": {
+              "callsTool": "save-webpage"
+            }
+          }
+        ]
       }
     ]
   },
   "dependencies": {
     "@mozilla/readability": "^0.6.0",
-    "@raycast/api": "^2.14.0",
+    "@raycast/api": "^2.16.2",
     "@raycast/utils": "^2.3.3",
     "execa": "^10.2.1",
     "linkedom": "^0.18.15",
