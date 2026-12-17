@@ -1,6 +1,6 @@
 # WishApp Changelog
 
-## [Wish Categories and Previews] - {PR_MERGE_DATE}
+## [Wish Categories and Previews] - 2026-12-17
 
 - Preview the product photo and wish details after fetching a link, then add the wish or go back to edit it
 - Add to Wishlist: pick one of the wishlist's categories for the new item, when the wishlist has any
