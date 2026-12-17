@@ -200,6 +200,141 @@
       "mode": "view"
     }
   ],
+  "widgets": [
+    {
+      "name": "today-tasks",
+      "title": "Today & Upcoming Tasks",
+      "description": "View and complete your overdue, today's, and upcoming Tweek tasks from Root Search.",
+      "interval": "5m",
+      "preferences": [
+        {
+          "name": "widgetCalendar",
+          "type": "textfield",
+          "required": false,
+          "title": "Calendar Name or ID",
+          "description": "Override the default calendar for this widget.",
+          "placeholder": "Personal",
+          "default": ""
+        },
+        {
+          "name": "scope",
+          "type": "dropdown",
+          "required": false,
+          "title": "Task Scope",
+          "description": "Which dated tasks to show in the widget.",
+          "default": "today_and_overdue",
+          "data": [
+            { "title": "Today & Overdue", "value": "today_and_overdue" },
+            { "title": "Today Only", "value": "today_only" },
+            { "title": "This Week (with Overdue)", "value": "this_week" },
+            { "title": "Next 7 Days (with Overdue)", "value": "upcoming_7_days" }
+          ]
+        },
+        {
+          "name": "layout",
+          "type": "dropdown",
+          "required": false,
+          "title": "Layout",
+          "description": "Display tasks as compact rows or cards.",
+          "default": "rows",
+          "data": [
+            { "title": "Rows", "value": "rows" },
+            { "title": "Tiles", "value": "tiles" }
+          ]
+        },
+        {
+          "name": "showCompleted",
+          "type": "checkbox",
+          "required": false,
+          "title": "Completed Tasks",
+          "label": "Show completed tasks",
+          "description": "Include completed tasks in the widget list.",
+          "default": false
+        }
+      ]
+    },
+    {
+      "name": "task-overview",
+      "title": "Task Progress & Stats",
+      "description": "Completion rings and counters for Today, This Week, Overdue, and Someday lists.",
+      "interval": "5m",
+      "preferences": [
+        {
+          "name": "widgetCalendar",
+          "type": "textfield",
+          "required": false,
+          "title": "Calendar Name or ID",
+          "description": "Override the default calendar for this widget.",
+          "placeholder": "Personal",
+          "default": ""
+        }
+      ]
+    },
+    {
+      "name": "someday-tasks",
+      "title": "Someday Tasks",
+      "description": "Browse Tweek Someday list tasks and complete or schedule them for Today in one click.",
+      "interval": "10m",
+      "preferences": [
+        {
+          "name": "widgetCalendar",
+          "type": "textfield",
+          "required": false,
+          "title": "Calendar Name or ID",
+          "description": "Override the default calendar for this widget.",
+          "placeholder": "Personal",
+          "default": ""
+        },
+        {
+          "name": "somedayList",
+          "type": "textfield",
+          "required": false,
+          "title": "Someday List Name or ID",
+          "description": "Optional specific Someday list name or ID. Leave empty to include all visible lists.",
+          "placeholder": "Reading",
+          "default": ""
+        },
+        {
+          "name": "layout",
+          "type": "dropdown",
+          "required": false,
+          "title": "Layout",
+          "description": "Display Someday tasks as tiles or rows.",
+          "default": "tiles",
+          "data": [
+            { "title": "Tiles", "value": "tiles" },
+            { "title": "Rows", "value": "rows" }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "activity-trend",
+      "title": "Activity Trend",
+      "description": "14-day completed tasks trend, upcoming 7-day workload, and daily completion rate charts.",
+      "interval": "15m",
+      "preferences": [
+        {
+          "name": "widgetCalendar",
+          "type": "textfield",
+          "required": false,
+          "title": "Calendar Name or ID",
+          "description": "Override the default calendar for this widget.",
+          "placeholder": "Personal",
+          "default": ""
+        },
+        {
+          "name": "dailyGoal",
+          "type": "textfield",
+          "required": false,
+          "title": "Daily Goal",
+          "description": "Target completed tasks per day (drawn as a dashed reference line; 0 to hide).",
+          "placeholder": "5",
+          "default": "5"
+        }
+      ]
+    }
+  ],
   "preferences": [
     {
       "name": "apiKey",
@@ -292,14 +427,15 @@
     }
   ],
   "dependencies": {
-    "@raycast/api": "^1.104.25"
+    "@raycast/api": "^2.17.1",
+    "@raycast/utils": "^2.3.3"
   },
   "devDependencies": {
     "@raycast/eslint-config": "^1.0.11",
-    "@types/node": "22.19.17",
-    "@types/react": "19.0.10",
+    "@types/node": "^22.10.0",
+    "@types/react": "^19.3.0",
     "typescript": "^5.5.4",
-    "vitest": "^4.1.12"
+    "vitest": "^2.1.1"
   },
   "scripts": {
     "build": "ray build -e dist",

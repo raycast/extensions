@@ -46,6 +46,26 @@
       "mode": "view"
     }
   ],
+  "widgets": [
+    {
+      "name": "latest-photos",
+      "title": "Latest Photos",
+      "description": "Your newest photos and videos with their thumbnails, each shown in Photos with a click",
+      "interval": "15m"
+    },
+    {
+      "name": "on-this-day",
+      "title": "On This Day",
+      "description": "Photos and videos you took on this day in earlier years, each shown in Photos with a click",
+      "interval": "1h"
+    },
+    {
+      "name": "library-stats",
+      "title": "Library Stats",
+      "description": "The photos, videos and screenshots you took this year, and everything in your library",
+      "interval": "1h"
+    }
+  ],
   "preferences": [
     {
       "name": "photoCount",

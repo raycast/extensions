@@ -4,6 +4,13 @@
 
 - Fixed **New Tab** on macOS opening an invalid `chrome://new-tab-page/` URL by creating tabs through Dia's AppleScript API instead (#35216).
 
+## [Windows Tab Search and Actions] - 2026-12-16
+
+- Fixed collapsed-sidebar detection on Dia 1.10, reused the Windows helper for faster tab switching, and revealed the selected tab’s close button when needed.
+- New Window can target a named space. Open Extension tries a matching Extensions menu item before opening a URL.
+- Search Dia now offers Open Tabs (All Spaces) on Windows. Search Tabs also matches URLs exposed by Dia's tab tooltips.
+- Get Tabs can filter by space. Select Tab, Close Tab and Get Tab Contents can target tabs in other spaces on Windows.
+
 ## [Search Tabs Across Spaces on Windows] - 2026-11-30
 
 - Search Tabs visits each space and restores the original space after searching. Selecting a result opens its space.

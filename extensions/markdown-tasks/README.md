@@ -28,7 +28,17 @@ The folder can start empty: the inbox note and project notes are created as you 
 
 ## Commands
 
-Capture Task, Ramble Tasks (AI), View Tasks, Search Tasks, Convert Task Dates, Show Today, Show Upcoming, Show Anytime, Show Waiting For, Show Inbox, Tasks in Menu Bar.
+Capture Task, View Tasks, Search Tasks, Convert Task Dates, Show Today, Show Upcoming, Show Anytime, Show Waiting For, Show Inbox, Tasks in Menu Bar.
+
+## AI Chat
+
+Mention `@markdown-tasks` in Raycast AI Chat or Quick AI to read and change tasks in plain language:
+
+- "What's on my plate today?" / "What's due this week in SES?" / "What did I finish yesterday?"
+- "Fix the PDU template in configurator tomorrow, and email Dan the report by Friday"
+- "Mark the NetSuite report done" / "Move the Dan email to Inbox" / "Push the PDU task to Monday"
+
+Combine it with another extension to turn its content into tasks, e.g. `@granola @markdown-tasks create tasks from my last meeting`. Raycast asks you to confirm every add, edit and delete.
 
 ## Widgets
 

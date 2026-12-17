@@ -65,6 +65,34 @@ export function getCloudflareService(): Service {
   return service;
 }
 
+/**
+ * Returns the service when stored credentials can be reused without user
+ * interaction, as required for automatic widget refreshes.
+ */
+export async function getStoredCloudflareService(): Promise<
+  Service | undefined
+> {
+  if (service) return service;
+  if (personalAccessToken) {
+    return initializeCloudflareService(personalAccessToken);
+  }
+
+  const tokens = await client.getTokens();
+  if (!tokens?.accessToken) return undefined;
+  if (tokens.isExpired() && !tokens.refreshToken) return undefined;
+
+  return initializeCloudflareService(await cloudflare.authorize());
+}
+
+export const usesPersonalAccessToken = personalAccessToken !== undefined;
+
+/** Drops the stored OAuth tokens and signs in again to grant all scopes. */
+export async function reconnectCloudflare(): Promise<void> {
+  await client.removeTokens();
+  service = undefined;
+  await cloudflare.authorize();
+}
+
 export async function getAuthenticatedCloudflareService(): Promise<Service> {
   return ensureServiceInitialized({
     currentService: service,
