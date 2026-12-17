@@ -14,7 +14,10 @@ function pmsetOutput(power) {
   return `Now drawing from '${source}'\n -InternalBattery-0 (id=7733347)\t${power.percent}%; ${state}; 3:10 remaining present: true\n`;
 }
 
-/** A harness whose pmset reports `h.power`: { percent, onPower }, or a string as raw output. */
+/**
+ * A harness whose pmset reports `h.power`: { percent, onPower }, or a string as raw output.
+ * `h.duringPmset` can do something before pmset answers.
+ */
 function powerHarness(power, preferences = {}) {
   const h = createHarness({ preferences: { batteryLimit: "50", ...preferences } });
   h.power = power;
@@ -22,7 +25,7 @@ function powerHarness(power, preferences = {}) {
     if (executable !== "/usr/bin/pmset") return h.ps(executable, args, options, callback);
     assert.deepEqual(Array.from(args), ["-g", "batt"]);
     const output = typeof h.power === "string" ? h.power : pmsetOutput(h.power);
-    queueMicrotask(() => callback(null, output, ""));
+    void Promise.resolve(h.duringPmset?.()).then(() => callback(null, output, ""));
   });
   h.pmsetCalls = () =>
     h.processes.execFile.mock.calls.filter(({ arguments: [executable] }) => executable === "/usr/bin/pmset").length;
@@ -358,6 +361,35 @@ test("two checks at once start one session for one connection", async () => {
   assert.equal(h.spawns(), 1);
 });
 
+test("connecting the power adapter keeps a session started while it checks", async () => {
+  const h = powerHarness(onBattery(80), { startOnPowerConnected: true });
+  const status = h.load("status.ts");
+  await status.checkPowerConnected(false);
+  h.power = onPower(80);
+  let reads = 0;
+  // The first read sees the power adapter. The second belongs to the start, after the check that Coffee is off.
+  h.duringPmset = () => {
+    if (++reads === 2) return h.load("utils.ts").startCaffeinate(quiet, undefined, "-t 3600");
+  };
+  assert.equal(await status.checkPowerConnected(false), true);
+  assert.equal(h.spawns(), 1);
+  assert.equal((await h.state()).totalSeconds, 3600);
+  assert.deepEqual(h.huds(), []);
+});
+
+test("the start with Raycast keeps a session started while it checks", async () => {
+  const h = powerHarness(onBattery(80), { startCaffeinateOnLaunch: true });
+  let reads = 0;
+  // The first read belongs to the start, after the check that Coffee is off.
+  h.duringPmset = () => {
+    if (++reads === 1) return h.load("utils.ts").startCaffeinate(quiet, undefined, "-t 3600");
+  };
+  assert.equal(await h.load("status.ts").maybeAutoCaffeinate(false), true);
+  assert.equal(h.spawns(), 1);
+  assert.equal((await h.state()).totalSeconds, 3600);
+  assert.deepEqual(h.huds(), []);
+});
+
 test("with the setting off, connecting the power adapter starts nothing and reads no battery state", async () => {
   const h = powerHarness(onBattery(80), { startOnPowerConnected: false });
   h.storage.set(powerKey, JSON.stringify({ source: "battery", raycast: "pid:99" }));
@@ -549,6 +581,25 @@ test("the menu bar reads the state again after it starts Coffee on power, so the
     await menu.runEffects();
     assert.equal(h.spawns(), starts ? 1 : 0, label);
     assert.equal(menu.revalidations(), starts ? 1 : 0, label);
+  }
+});
+
+test("the menu bar reads the state again when another command started Coffee during its own start", async () => {
+  for (const [label, preferences, startRead] of [
+    ["on power", { startOnPowerConnected: true }, 2],
+    ["with Raycast", { startCaffeinateOnLaunch: true }, 1],
+  ]) {
+    const h = powerHarness(onPower(80), preferences);
+    h.storage.set(powerKey, JSON.stringify({ source: "battery", raycast: "pid:99" }));
+    const menu = await renderMenu(h);
+    let reads = 0;
+    h.duringPmset = () => {
+      if (++reads === startRead) return h.load("utils.ts").startCaffeinate(quiet, undefined, "-t 3600");
+    };
+    await menu.runEffects();
+    assert.equal(h.spawns(), 1, label);
+    assert.equal((await h.state()).totalSeconds, 3600, label);
+    assert.equal(menu.revalidations(), 1, label);
   }
 });
 

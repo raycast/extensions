@@ -145,13 +145,15 @@ export type StartResult = Pick<CaffeinationState, "sessionId" | "prevention"> & 
  *
  * Starts nothing while the Battery Limit applies. A start the user asked for then also ends the
  * session still running and says so; an automatic one changes nothing.
+ *
+ * `onlyIfStopped` only applies on macOS.
  */
 export async function startCaffeinate(
   updates: Updates,
   hudMessage?: string,
   additionalArgs?: string,
   reason?: CaffeinationReason,
-  options?: { automatic?: boolean },
+  options?: { automatic?: boolean; onlyIfStopped?: boolean },
 ): Promise<StartResult> {
   const limit = await getBatteryBlock();
   if (limit !== undefined) {
@@ -173,10 +175,12 @@ export async function startCaffeinate(
     session = started;
   } else {
     const { preventDisplay, allowScreenSaver } = getPreferenceValues<Preferences>();
-    const { sessionId, prevention } = await startMacCaffeinate(generateArgs(timeout !== null, extraArgs), reason, {
+    const started = await startMacCaffeinate(generateArgs(timeout !== null, extraArgs), reason, {
       allowScreenSaver: preventDisplay && allowScreenSaver,
+      onlyIfStopped: options?.onlyIfStopped,
     });
-    session = { sessionId, prevention };
+    if (!started) return { sessionId: null };
+    session = { sessionId: started.sessionId, prevention: started.prevention };
   }
 
   // showHUD closes the window and Raycast 2 unloads view commands, so spawn

@@ -192,7 +192,7 @@ export async function checkSchedule() {
  * Starts caffeination (indefinitely) once per Raycast session when the
  * "Start caffeination when Raycast starts" preference is enabled and the
  * Coffee has no active session and is not covered by a schedule. Returns true when
- * caffeination was started.
+ * caffeination was started, here or by another command since the check.
  *
  * Session detection is keyed off the Raycast launch time stored in
  * LocalStorage. The session ID changes only when Raycast actually relaunches, so
@@ -223,7 +223,7 @@ export async function maybeAutoCaffeinate(isScheduled?: boolean): Promise<boolea
     `Auto-caffeinating your ${deviceName()}`,
     undefined,
     undefined,
-    { automatic: true },
+    { automatic: true, onlyIfStopped: true },
   );
   // A start refused below the Battery Limit isn't retried until Raycast relaunches.
   return !batteryRefusal;
@@ -241,7 +241,8 @@ export async function checkBatteryLimit(updates: Updates): Promise<void> {
 /**
  * Starts caffeination (indefinitely) when the power adapter was connected since the last check, the
  * "Start caffeination when power adapter is connected" preference is enabled, and Coffee has no
- * active session and is not covered by a schedule. Returns true when caffeination was started.
+ * active session and is not covered by a schedule. Returns true when caffeination was started, here
+ * or by another command since the check.
  */
 export async function checkPowerConnected(isScheduled?: boolean): Promise<boolean> {
   if (process.platform === "win32") return false;
@@ -257,6 +258,9 @@ export async function checkPowerConnected(isScheduled?: boolean): Promise<boolea
   const { batteryRefusal } = await startCaffeinate(
     { menubar: true, status: true },
     "Coffee started: power adapter connected",
+    undefined,
+    undefined,
+    { onlyIfStopped: true },
   );
   return !batteryRefusal;
 }

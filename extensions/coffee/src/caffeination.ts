@@ -536,14 +536,19 @@ export function stopMacCaffeinateIfMatches(expectedSessionId: string): Promise<C
   );
 }
 
+/** Returns undefined if `onlyIfStopped` is set and Coffee already has a session. */
 export async function startMacCaffeinate(
   args: string[],
   reason?: CaffeinationReason,
-  options?: { allowScreenSaver?: boolean },
-): Promise<CaffeinationState> {
+  options?: { allowScreenSaver?: boolean; onlyIfStopped?: boolean },
+): Promise<CaffeinationState | undefined> {
   const timeout = parseCaffeinateTimeout(args);
   const end = timeout === null ? undefined : calendarEnd(reason);
   return withSessionLock(async () => {
+    if (options?.onlyIfStopped) {
+      const running = await readSession();
+      if (running && !hasEnded(running)) return undefined;
+    }
     await stopSession();
     const startedAt = Date.now();
     let launchArgs = args;
