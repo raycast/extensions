@@ -1,6 +1,6 @@
 # Clocky - Time Tracker Changelog
 
-## [Automatic Tracking, Overtime and Reports] - {PR_MERGE_DATE}
+## [Automatic Tracking, Overtime and Reports] - 2026-12-17
 
 - Run **Enable Automatic Tracking** once to track work and breaks from local Mac activity without a menu bar item. Manage tracking in **Today**.
 - Make **Status** optional and show just an icon by default. Choose time worked or overtime in **Menu Bar Display**.
