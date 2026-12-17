@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Update Search Fragments Description] - 2026-12-17
+
+- Search Fragments' entry now leads with the verdict engine: a sourced answer, leads to follow, or not reachable. It keeps "Built to decline rather than guess" and the note that it also checks specific factual claims.
+
 ## [Add Sinapsi.wiki MCP Server] - 2026-12-17
 
 - Add Sinapsi.wiki to the official registry: verified public wikis with cited sections. Hosted Streamable HTTP server at https://sinapsi.wiki/mcp/hub/, no sign-in to connect.
