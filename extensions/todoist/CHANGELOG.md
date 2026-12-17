@@ -1,5 +1,11 @@
 # Todoist Changelog
 
+## [Today for Todoist Improvements] - 2026-12-16
+
+- Filter tasks by schedule, priority, or project. Show project names and choose a primary action for the card.
+- Complete tasks, copy titles, and start new tasks from Root Search.
+- Refresh expired Todoist sessions in the background without opening sign-in.
+
 ## [Today for Todoist Widget] - 2026-12-16
 
 - Add **Today for Todoist** to Manage Widgets on macOS and Windows. See today's and overdue tasks in Root Search, open individual tasks, or jump to the full Today list.

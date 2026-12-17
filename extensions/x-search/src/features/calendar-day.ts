@@ -17,7 +17,9 @@ export function parseCalendarDay(value: string): Date | null {
 
 const FIRST_PICKABLE_YEAR = 2006;
 
-export function pickableDateRange(): { min: Date; max: Date } {
+export type PickableDateRange = { min: Date; max: Date };
+
+export function buildPickableDateRange(): PickableDateRange {
   const today = new Date();
   return {
     min: new Date(FIRST_PICKABLE_YEAR, 0, 1),
@@ -25,7 +27,7 @@ export function pickableDateRange(): { min: Date; max: Date } {
   };
 }
 
-export function nextCalendarDay(date: Date): Date {
+export function addOneCalendarDay(date: Date): Date {
   return new Date(date.getFullYear(), date.getMonth(), date.getDate() + 1);
 }
 
@@ -33,4 +35,13 @@ export function formatCalendarDay(value: Date): string {
   const month = String(value.getMonth() + 1).padStart(2, "0");
   const day = String(value.getDate()).padStart(2, "0");
   return `${value.getFullYear()}-${month}-${day}`;
+}
+
+function computeCalendarDayStartMilliseconds(date: Date): number {
+  return new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
+}
+
+/** Compares calendar days only, so a later time on the same day is not after it. */
+export function isCalendarDayAfter(day: Date, otherDay: Date): boolean {
+  return computeCalendarDayStartMilliseconds(day) > computeCalendarDayStartMilliseconds(otherDay);
 }

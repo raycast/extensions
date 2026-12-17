@@ -246,7 +246,7 @@
   },
   "dependencies": {
     "@raycast/api": "^1.83.1",
-    "@raycast/utils": "^1.17.0",
+    "@raycast/utils": "^2.3.3",
     "run-applescript": "^6.1.0"
   },
   "devDependencies": {
@@ -272,6 +272,6 @@
     "brace-expansion@2": "2.1.7",
     "brace-expansion@5": "5.0.12",
     "js-yaml@3": "3.15.2",
-    "fast-uri": "3.1.8"
+    "fast-uri": "3.1.9"
   }
 }

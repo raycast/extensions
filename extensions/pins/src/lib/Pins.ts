@@ -13,7 +13,6 @@ import {
   Alert,
   Application,
   Clipboard,
-  Keyboard,
   LaunchType,
   Toast,
   confirmAlert,
@@ -24,7 +23,7 @@ import {
   showToast,
 } from "@raycast/api";
 import { useEffect, useState } from "react";
-import { SORT_FN, StorageKey, SORT_STRATEGY, Visibility, PinAction } from "./constants";
+import { SORT_FN, StorageKey, SORT_STRATEGY, Visibility, PinAction, PinShortcut } from "./constants";
 import {
   encodeURIOnce,
   hasURLScheme,
@@ -94,7 +93,7 @@ export type Pin = {
   /**
    * The keyboard shortcut to open/execute the pin.
    */
-  shortcut?: Keyboard.Shortcut;
+  shortcut?: PinShortcut;
 
   /**
    * The date that the pin was last opened.
