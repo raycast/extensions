@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add Mario Radar MCP Server] - {PR_MERGE_DATE}
+
+- Add Mario Radar to the official registry: breach and serious-flaw alerts on the services and packages a project depends on. Hosted Streamable HTTP server at https://marioradar.com/mcp with an API key as a Bearer header, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
 ## [Add Sinapsi.wiki MCP Server] - 2026-12-17
 
 - Add Sinapsi.wiki to the official registry: verified public wikis with cited sections. Hosted Streamable HTTP server at https://sinapsi.wiki/mcp/hub/, no sign-in to connect.

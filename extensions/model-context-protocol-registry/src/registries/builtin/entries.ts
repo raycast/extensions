@@ -8,6 +8,25 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "mario-radar",
+    title: "Mario Radar",
+    description:
+      "Breach and serious-flaw alerts on the services and packages your projects depend on. Seven tools: read the open alerts, record what was done about one, check whether a service or package is watched, manage alert channels (mail, Slack, Discord, Telegram, webhook) and the project badge. Connecting a project is done once with the Mario command or plugin; only names are sent, never a value or a line of code. Official server run by Simplibot. Hosted Streamable HTTP server at https://marioradar.com/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. A Mario Radar API key is required (free beta).",
+    icon: "https://marioradar.com/logos/mario.svg",
+    homepage: "https://marioradar.com/docs",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://marioradar.com/mcp", "--header", "Authorization:${MARIO_AUTH_HEADER}"],
+      env: {
+        MARIO_AUTH_HEADER: "Bearer YOUR_MARIO_API_KEY",
+      },
+    },
+    remoteUrl: "https://marioradar.com/mcp",
+    headers: {
+      Authorization: "Bearer YOUR_MARIO_API_KEY",
+    },
+  },
+  {
     name: "zebracat",
     title: "Zebracat",
     description:
