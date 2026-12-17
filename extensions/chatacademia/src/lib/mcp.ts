@@ -1,4 +1,4 @@
-import { authorize, signOut } from "./auth";
+import { authorize, getStoredAccessToken, signOut } from "./auth";
 import { CLIENT_NAME, CLIENT_VERSION, MCP_URL } from "./config";
 import {
   ChatAcademiaError,
@@ -49,18 +49,23 @@ async function ensureInitialized(token: string) {
   initializedToken = token;
 }
 
-export async function callTool<T>(name: string, input: Record<string, unknown> = {}): Promise<T> {
-  let token = await authorize();
+export async function callTool<T>(
+  name: string,
+  input: Record<string, unknown> = {},
+  { interactive = true }: { interactive?: boolean } = {},
+): Promise<T> {
+  const token = interactive ? await authorize() : await getStoredAccessToken();
+  if (!token) throw new ChatAcademiaError("Sign in to ChatAcademia first.", "auth");
   try {
     await ensureInitialized(token);
     return unwrapToolResult<T>(await post(token, "tools/call", { name, arguments: compactArguments(input) }));
   } catch (error) {
     // A revoked or expired session: sign in again once.
-    if (error instanceof ChatAcademiaError && error.kind === "auth") {
+    if (interactive && error instanceof ChatAcademiaError && error.kind === "auth") {
       await signOut();
-      token = await authorize();
-      await ensureInitialized(token);
-      return unwrapToolResult<T>(await post(token, "tools/call", { name, arguments: compactArguments(input) }));
+      const renewedToken = await authorize();
+      await ensureInitialized(renewedToken);
+      return unwrapToolResult<T>(await post(renewedToken, "tools/call", { name, arguments: compactArguments(input) }));
     }
     throw error;
   }

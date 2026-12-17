@@ -13,7 +13,7 @@ import {
   useNavigation,
   Keyboard,
 } from "@raycast/api";
-import { useCachedPromise, withAccessToken } from "@raycast/utils";
+import { usePromise, withAccessToken } from "@raycast/utils";
 import { useState } from "react";
 import {
   getCreditBalance,
@@ -78,18 +78,14 @@ function RememberForm(props: { onSaved: () => void }) {
 }
 
 function Account() {
-  const account = useCachedPromise(
-    async () => {
-      const [user, plan, credits] = await Promise.all([getUserInfo(), getCurrentPlan(), getCreditBalance()]);
-      return { user, plan, credits };
-    },
-    [],
-    { keepPreviousData: true },
-  );
-  const usage = useCachedPromise(() => getUsageSummary(), [], { keepPreviousData: true });
-  const calls = useCachedPromise(() => listToolCalls({ pageSize: 20 }), [], { keepPreviousData: true });
-  const memory = useCachedPromise(getMyMemory, [], { keepPreviousData: true });
-  const costs = useCachedPromise(getToolCreditCosts, [], { keepPreviousData: true, execute: true });
+  const account = usePromise(async () => {
+    const [user, plan, credits] = await Promise.all([getUserInfo(), getCurrentPlan(), getCreditBalance()]);
+    return { user, plan, credits };
+  }, []);
+  const usage = usePromise(() => getUsageSummary(), []);
+  const calls = usePromise(() => listToolCalls({ pageSize: 20 }), []);
+  const memory = usePromise(getMyMemory, []);
+  const costs = usePromise(getToolCreditCosts, []);
 
   const reload = () => {
     account.revalidate();

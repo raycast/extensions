@@ -52,23 +52,32 @@ async function postToken(params: Record<string, string>): Promise<TokenResponse>
 
 let pending: Promise<string> | undefined;
 
-async function authorizeOnce(): Promise<string> {
+let storedTokenPending: Promise<string | undefined> | undefined;
+
+async function readStoredAccessToken(): Promise<string | undefined> {
   const tokens = await oauthClient.getTokens();
-  if (tokens?.accessToken) {
-    if (!tokens.isExpired()) return tokens.accessToken;
-    if (tokens.refreshToken) {
-      try {
-        const refreshed = await postToken({ grant_type: "refresh_token", refresh_token: tokens.refreshToken });
-        // ChatAcademia rotates refresh tokens: keep the new one.
-        await oauthClient.setTokens({ ...refreshed, refresh_token: refreshed.refresh_token ?? tokens.refreshToken });
-        return refreshed.access_token;
-      } catch (error) {
-        // Keep the sign-in through outages: a dropped connection or a server
-        // error does not mean the refresh token is invalid.
-        if (!(error instanceof TokenRejectedError)) throw error;
-        await oauthClient.removeTokens();
-      }
-    }
+  if (tokens?.accessToken && !tokens.isExpired()) return tokens.accessToken;
+  if (!tokens?.refreshToken) return undefined;
+
+  const refreshed = await postToken({ grant_type: "refresh_token", refresh_token: tokens.refreshToken });
+  await oauthClient.setTokens({ ...refreshed, refresh_token: refreshed.refresh_token ?? tokens.refreshToken });
+  return refreshed.access_token;
+}
+
+export function getStoredAccessToken(): Promise<string | undefined> {
+  storedTokenPending ??= readStoredAccessToken().finally(() => {
+    storedTokenPending = undefined;
+  });
+  return storedTokenPending;
+}
+
+async function authorizeOnce(): Promise<string> {
+  try {
+    const token = await getStoredAccessToken();
+    if (token) return token;
+  } catch (error) {
+    if (!(error instanceof TokenRejectedError)) throw error;
+    await oauthClient.removeTokens();
   }
   const request = await oauthClient.authorizationRequest({
     endpoint: AUTHORIZE_URL,
@@ -94,11 +103,6 @@ export async function authorize(): Promise<string> {
     pending = undefined;
   });
   return pending;
-}
-
-export async function isSignedIn(): Promise<boolean> {
-  const tokens = await oauthClient.getTokens();
-  return Boolean(tokens?.refreshToken || (tokens?.accessToken && !tokens.isExpired()));
 }
 
 export async function signOut(): Promise<void> {

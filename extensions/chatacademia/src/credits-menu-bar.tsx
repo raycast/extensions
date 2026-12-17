@@ -1,7 +1,7 @@
 import { Clipboard, Icon, LaunchType, MenuBarExtra, launchCommand, open, openExtensionPreferences } from "@raycast/api";
-import { useCachedPromise } from "@raycast/utils";
+import { usePromise } from "@raycast/utils";
 import { getCreditBalance } from "./lib/api";
-import { isSignedIn } from "./lib/auth";
+import { ChatAcademiaError } from "./lib/mcp-protocol";
 import { formatCitation } from "./lib/citation";
 import { APP_ORIGIN } from "./lib/config";
 import { getRecentSearches, getSavedPapers } from "./lib/storage";
@@ -32,18 +32,23 @@ async function run(title: string, action: () => Promise<unknown>) {
 }
 
 export default function CreditsMenuBar() {
-  const { data, isLoading } = useCachedPromise(
+  const { data, isLoading } = usePromise(
     async () => {
-      const signedIn = await isSignedIn();
       const [recent, saved] = await Promise.all([getRecentSearches(), getSavedPapers()]);
-      // Never start a sign-in from the menu bar: only read credits when a
-      // session already exists.
-      const credits = signedIn ? await getCreditBalance().catch(() => undefined) : undefined;
-      return { signedIn, credits, recent: recent.slice(0, 5), saved: saved.slice(0, 5) };
+      const items = { recent: recent.slice(0, 5), saved: saved.slice(0, 5) };
+      try {
+        const credits = await getCreditBalance({ interactive: false });
+        return { needsSignIn: false, credits, ...items };
+      } catch (error) {
+        return {
+          needsSignIn: error instanceof ChatAcademiaError && error.kind === "auth",
+          credits: undefined,
+          ...items,
+        };
+      }
     },
     [],
     {
-      keepPreviousData: true,
       // The hook's default failure toast throws in a menu bar command.
       onError: (error) => showFailure(error, { title: "Could not load ChatAcademia" }),
     },
@@ -59,7 +64,7 @@ export default function CreditsMenuBar() {
       title={available !== undefined ? available.toLocaleString("en-US") : undefined}
       tooltip="ChatAcademia credits"
     >
-      {data && !data.signedIn ? (
+      {data?.needsSignIn ? (
         <MenuBarExtra.Item
           title="Sign In to ChatAcademia…"
           icon={Icon.Person}

@@ -109,7 +109,8 @@ export function runAnalysisTool(name: string, args: Record<string, unknown>) {
 
 export const getUserInfo = () => callTool<UserInfo>("get_user_info");
 export const getCurrentPlan = () => callTool<CurrentPlan>("get_current_plan");
-export const getCreditBalance = () => callTool<CreditBalance>("get_credit_balance");
+export const getCreditBalance = (options?: { interactive?: boolean }) =>
+  callTool<CreditBalance>("get_credit_balance", {}, options);
 export const getToolCreditCosts = () => callTool<{ tools: ToolCreditCost[] }>("get_tool_credit_costs");
 export const getMyMemory = () => callTool<Memory>("get_my_memory");
 export const rememberAboutMe = (fact: string) => callTool<{ saved: boolean }>("remember_about_me", { fact });
