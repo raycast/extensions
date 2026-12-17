@@ -38,6 +38,7 @@
     ]
   },
   "include": [
+    "raycast-env.d.ts",
     "src"
   ]
 }

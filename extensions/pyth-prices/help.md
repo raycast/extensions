@@ -4,4 +4,4 @@ Sign in to [Pyth Terminal](https://app.pyth.com/) and open **API Keys**. Create 
 
 Pyth Prices needs a Premium, Elite, Starter or Pro plan. On Free or Plus, upgrade to see prices. [Compare plans](https://app.pyth.com/products).
 
-Open **Manage Pyth Watchlists** to select feeds available to your key. To replace the key, run **Open Pyth Settings**.
+Open **Manage Pyth Watchlists** to select feeds available to your key. To replace the key, press ⌘ K in the widget or **View Live Prices** and choose **Edit API Key**.

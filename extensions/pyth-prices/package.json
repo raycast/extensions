@@ -17,12 +17,6 @@
       "mode": "view",
       "name": "watchlists",
       "title": "Manage Pyth Watchlists"
-    },
-    {
-      "description": "Open the Pyth Prices settings to change your API key.",
-      "mode": "no-view",
-      "name": "settings",
-      "title": "Open Pyth Settings"
     }
   ],
   "dependencies": {
@@ -33,7 +27,7 @@
     "react": "19.3.1",
     "zod": "4.6.7"
   },
-  "description": "Watch live Pyth prices in Raycast and switch between your watchlists. Needs a Pyth Premium plan or higher.",
+  "description": "Watch live Pyth prices, search feeds and manage watchlists with a Pyth Premium plan or higher.",
   "devDependencies": {
     "@raycast/eslint-config": "2.2.0",
     "@types/node": "26.6.11",
@@ -53,6 +47,7 @@
     {
       "description": "Paste your API key from Pyth Terminal. Needs a Premium, Elite, Starter or Pro plan.",
       "name": "apiKey",
+      "placeholder": "Paste your Pyth Pro API key",
       "required": true,
       "title": "Pyth Pro API Key",
       "type": "password"
@@ -65,7 +60,6 @@
     "lint": "ray lint --exit-on-error"
   },
   "title": "Pyth Prices",
-  "version": "0.1.0",
   "widgets": [
     {
       "description": "Follow live prices and price movements across four timeframes for your active watchlist.",

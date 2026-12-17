@@ -8,7 +8,7 @@ export class PythHttpError extends Error {
 }
 
 export function apiKey() {
-  return getPreferenceValues<{ apiKey: string }>().apiKey.trim();
+  return getPreferenceValues<Preferences>().apiKey.trim();
 }
 
 // Keep credentials and upstream error bodies out of Raycast's error reports.

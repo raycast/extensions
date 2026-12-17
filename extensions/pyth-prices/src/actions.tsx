@@ -5,6 +5,7 @@ import {
   launchCommand,
   openExtensionPreferences,
 } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 
 export function EditApiKey() {
   return (
@@ -18,13 +19,18 @@ export function EditApiKey() {
 
 export function UpgradePlan({ title = "Upgrade Plan" }) {
   return (
-    <Action.OpenInBrowser title={title} url="https://app.pyth.com/products" />
+    <Action.OpenInBrowser
+      icon={Icon.ArrowUp}
+      title={title}
+      url="https://app.pyth.com/products"
+    />
   );
 }
 
 export function OpenInTerminal({ symbol }: { symbol: string }) {
   return (
     <Action.OpenInBrowser
+      icon={Icon.Globe}
       title="Open in Pyth Terminal"
       url={`https://app.pyth.com/explore/${encodeURIComponent(symbol)}`}
     />
@@ -44,9 +50,13 @@ export function OpenCommand({
   return (
     <Action
       icon={icon}
-      onAction={() =>
-        launchCommand({ ...command, type: LaunchType.UserInitiated })
-      }
+      onAction={async () => {
+        try {
+          await launchCommand({ ...command, type: LaunchType.UserInitiated });
+        } catch (failure) {
+          await showFailureToast(failure, { title: `Couldn’t open ${title}` });
+        }
+      }}
       title={title}
     />
   );
