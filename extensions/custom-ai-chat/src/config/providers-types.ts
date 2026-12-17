@@ -2,8 +2,11 @@ export interface AddModelInput {
   baseUrl: string;
   apiKey?: string;
   modelId: string;
+  displayName?: string;
   clearApiKey?: boolean;
   sourceAlias?: string;
+  /** Provider the sourceAlias belongs to; needed when several providers share a Base URL. */
+  sourceProviderId?: string;
   applyToAll?: boolean;
 }
 

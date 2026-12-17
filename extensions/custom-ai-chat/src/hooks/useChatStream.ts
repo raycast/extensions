@@ -4,7 +4,9 @@ import { useCallback, useEffect, useRef } from "react";
 import { isAbortError, streamChatCompletion } from "../lib/chat-completions";
 import { createMessage, findLastTurn, titleFromPrompt, toChatMessages } from "../lib/conversation";
 import { getErrorMessage } from "../lib/guards";
-import type { ChatMessage, Conversation, ModelRef } from "../types";
+import { markTested } from "../storage/connection-tests";
+import { addTokens, markUsage } from "../storage/model-usage";
+import type { ChatMessage, Conversation, MessageStatus, ModelRef } from "../types";
 
 interface UseChatStreamParams {
   setIsSending: (value: boolean) => void;
@@ -17,7 +19,7 @@ interface UseChatStreamParams {
     conversationId: string,
     messageId: string,
     content: string | null,
-    status: "streaming" | "done" | "error" | "cancelled" | "interrupted",
+    status: MessageStatus,
     tokens?: number,
   ) => void;
   persistNow: () => Promise<void>;
@@ -36,28 +38,20 @@ async function resolveReadyModel(params: {
   modelKey: string | null;
 }): Promise<ModelRef | undefined> {
   if (params.loadFailed) {
-    await showToast({
-      style: Toast.Style.Failure,
-      title: "Conversation history could not be loaded",
-      message: "Restart the extension before starting a new conversation.",
-    });
+    await showToast({ style: Toast.Style.Failure, title: "Failed to load conversation history" });
     return undefined;
   }
   if (params.sending || params.isLoadingConversations) {
-    await showToast({ style: Toast.Style.Animated, title: "A request is already in progress" });
+    await showToast({ style: Toast.Style.Failure, title: "A request is already in progress" });
     return undefined;
   }
   if (!params.isModelReady) {
-    await showToast({ style: Toast.Style.Animated, title: "Models are still loading" });
+    await showToast({ style: Toast.Style.Failure, title: "Models are still loading" });
     return undefined;
   }
   const model = params.models.find((candidate) => candidate.key === params.modelKey);
   if (!model) {
-    await showToast({
-      style: Toast.Style.Failure,
-      title: "No model available",
-      message: "Add a model first",
-    });
+    await showToast({ style: Toast.Style.Failure, title: "No model available" });
     return undefined;
   }
   return model;
@@ -103,37 +97,49 @@ export function useChatStream({
       abortRef.current = controller;
       sendingRef.current = true;
       setIsSending(true);
-      void showToast({
-        style: Toast.Style.Animated,
-        title: "Generating…",
-        message: "Closing the window stops generation",
-      });
+      void showToast({ style: Toast.Style.Animated, title: "Generating…" });
 
       let received = "";
       let usedTokens: number | undefined;
+      let startedGenerating = false;
 
       try {
         await persistNow();
+        void markUsage(model.key);
         await streamChatCompletion({
           modelRef: model,
           messages: requestMessages,
           signal: controller.signal,
           onDelta: (delta) => {
+            if (!startedGenerating) {
+              startedGenerating = true;
+              setMessageResult(conversationId, targetMessageId, null, "Generating");
+            }
             received += delta;
             appendToMessage(conversationId, targetMessageId, delta);
           },
           onUsage: (tokens) => {
+            // A provider may emit cumulative usage on every chunk; keep the last
+            // value and record it once in finally to avoid counting it N times.
             usedTokens = tokens;
           },
         });
 
         if (received.length === 0) {
-          setMessageResult(conversationId, targetMessageId, "_The model returned no content._", "error", usedTokens);
+          setMessageResult(
+            conversationId,
+            targetMessageId,
+            "_The model returned no content._",
+            "No Content",
+            usedTokens,
+          );
           await showToast({ style: Toast.Style.Failure, title: "No content returned" });
           return;
         }
 
-        setMessageResult(conversationId, targetMessageId, null, "done", usedTokens);
+        setMessageResult(conversationId, targetMessageId, null, "Done", usedTokens);
+        // A successful chat response also proves the connection works — refresh its test cache.
+        void markTested(model.key, true);
         await showToast({ style: Toast.Style.Success, title: successTitle });
       } catch (error) {
         if (isAbortError(error) || controller.signal.aborted) {
@@ -141,7 +147,7 @@ export function useChatStream({
             conversationId,
             targetMessageId,
             received.length === 0 ? "_Cancelled._" : null,
-            "cancelled",
+            "Cancelled",
             usedTokens,
           );
           await showToast({ style: Toast.Style.Success, title: "Generation cancelled" });
@@ -153,7 +159,7 @@ export function useChatStream({
           conversationId,
           targetMessageId,
           received.length === 0 ? `> **Request failed**\n>\n> ${message}` : null,
-          "error",
+          "Request Error",
           usedTokens,
         );
         await showFailureToast(error, { title: "Failed to generate response", message });
@@ -162,6 +168,12 @@ export function useChatStream({
         setIsSending(false);
         if (abortRef.current === controller) {
           abortRef.current = null;
+        }
+
+        // Record the final usage once, after all chunks (which may carry
+        // cumulative totals) have been processed.
+        if (usedTokens !== undefined) {
+          void addTokens(model.key, usedTokens);
         }
 
         try {
@@ -179,7 +191,7 @@ export function useChatStream({
       const text = prompt.trim();
 
       if (!text) {
-        await showToast({ style: Toast.Style.Failure, title: "Enter a question first" });
+        await showToast({ style: Toast.Style.Failure, title: "Question is required" });
         return;
       }
 
@@ -198,7 +210,7 @@ export function useChatStream({
       onSearchTextClear();
 
       const userMessage = createMessage("user", text);
-      const assistantMessage = createMessage("assistant", "", model.modelName, "streaming");
+      const assistantMessage = createMessage("assistant", "", model.modelName, "Sending");
       const requestMessages: ChatMessage[] = [
         ...toChatMessages(conversation.messages),
         { role: "user", content: text },
@@ -232,13 +244,8 @@ export function useChatStream({
     ],
   );
 
-  const cancel = useCallback(async () => {
-    if (!abortRef.current) {
-      await showToast({ style: Toast.Style.Failure, title: "No request in progress" });
-      return;
-    }
-
-    abortRef.current.abort();
+  const cancel = useCallback(() => {
+    abortRef.current?.abort();
   }, []);
 
   const regenerate = useCallback(
@@ -257,7 +264,6 @@ export function useChatStream({
 
       const turn = findLastTurn(conversation.messages);
       if (!turn) {
-        await showToast({ style: Toast.Style.Failure, title: "No response to regenerate" });
         return;
       }
 
@@ -271,7 +277,7 @@ export function useChatStream({
         updatedAt: Date.now(),
         messages: current.messages.map((message) =>
           message.id === target.id
-            ? { ...message, content: "", tokens: undefined, modelName: model.modelName, status: "streaming" as const }
+            ? { ...message, content: "", tokens: undefined, modelName: model.modelName, status: "Sending" as const }
             : message,
         ),
       }));
