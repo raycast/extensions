@@ -355,6 +355,15 @@
       ]
     }
   ],
+  "widgets": [
+    {
+      "name": "open-work",
+      "title": "Open Work",
+      "description": "Show your open GitLab work",
+      "icon": "gitlab.png",
+      "interval": "10m"
+    }
+  ],
   "preferences": [
     {
       "name": "instance",
