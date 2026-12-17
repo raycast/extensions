@@ -10,13 +10,14 @@ import {
   findTaskById,
   queryTasks,
   removeTask,
-  taskId,
   toDrafts,
+  TASK_CHANGED,
   toolContext,
+  unchanged,
   updateTask,
 } from "../api/aiTools.service";
 import { Project } from "../api/captureTask.service";
-import { parseTasks } from "../api/tasks.service";
+import { editTaskBlock, parseTasks } from "../api/tasks.service";
 
 vi.mock("@raycast/api");
 
@@ -182,7 +183,88 @@ describe("tools against a folder", () => {
     await createTasks(ctx, [{ title: "New top task", project: "SES" }]);
     const found = await findTaskById(ctx, tasks[0].id);
     expect(found.title).toBe("Finish NetSuite report");
-    expect(taskId(found)).toBe(tasks[0].id);
+    expect(found.line).toBeGreaterThan(tasks.length); // it moved down
+    const { tasks: again } = await queryTasks(ctx, { search: "netsuite" });
+    expect(again[0].id).toBe(tasks[0].id);
+  });
+
+  it("tells identical lines apart by notes, numbers exact duplicates, and rejects ambiguous ids", async () => {
+    await fs.writeFile(
+      path.join(root, "Inbox.md"),
+      [
+        "## Tasks",
+        "",
+        "- [ ] Call Dan",
+        "\t- about A",
+        "- [ ] Call Dan",
+        "\t- about B",
+        "- [ ] Ping",
+        "- [ ] Ping",
+        "",
+      ].join("\n")
+    );
+    const ctx = await toolContext();
+    const { tasks } = await queryTasks(ctx, { project: "Inbox" });
+    const ids = tasks.map((t) => t.id);
+    expect(new Set(ids).size).toBe(4);
+    const dans = tasks.filter((t) => t.title === "Call Dan");
+    const b = dans.find((t) => t.notes === "about B") as { id: string };
+    await updateTask(ctx, { id: b.id, status: "completed" });
+    const inbox = await fs.readFile(path.join(root, "Inbox.md"), "utf8");
+    expect(inbox).toMatch(/- \[ \] Call Dan\n\t- about A\n- \[x\] Call Dan ✅ \S+\n\t- about B/u);
+
+    const pings = tasks.filter((t) => t.title === "Ping").map((t) => t.id);
+    expect(pings[1]).toMatch(/~2$/);
+    await removeTask(ctx, pings[1]);
+    expect((await fs.readFile(path.join(root, "Inbox.md"), "utf8")).match(/- \[ \] Ping/g)).toHaveLength(1);
+
+    // Re-add a second copy: the bare id is now ambiguous.
+    await fs.appendFile(path.join(root, "Inbox.md"), "- [ ] Ping\n");
+    await expect(findTaskById(ctx, pings[0])).rejects.toThrow("identical tasks");
+  });
+
+  it("returns the exact task written for each draft, even with repeated titles", async () => {
+    vi.mocked(getPreferenceValues).mockReturnValue({
+      tasksFolder: root,
+      excludedFolders: "",
+      waitingFollowUp: "none",
+      taskPosition: "append",
+    });
+    await fs.writeFile(path.join(root, "Inbox.md"), "## Tasks\n\n- [ ] Water plants ⏳ 2026-12-01\n");
+    const ctx = await toolContext();
+    const { created } = await createTasks(ctx, [
+      { title: "Water plants", when: "2026-12-18" },
+      { title: "Water plants", when: "2026-12-25", notes: "back porch" },
+    ]);
+    expect(created.map((c) => (c as { when?: string }).when)).toEqual(["2026-12-18", "2026-12-25"]);
+    expect(new Set(created.map((c) => (c as { id: string }).id)).size).toBe(2);
+
+    vi.mocked(getPreferenceValues).mockReturnValue({ tasksFolder: root, excludedFolders: "", waitingFollowUp: "none" });
+    const ctx2 = await toolContext();
+    const { created: top } = await createTasks(ctx2, [
+      { title: "Sweep", when: "2026-12-19" },
+      { title: "Sweep", when: "2026-12-20" },
+    ]);
+    expect(top.map((c) => (c as { when?: string }).when)).toEqual(["2026-12-19", "2026-12-20"]);
+  });
+
+  it("refuses to overwrite notes added after the task was read", async () => {
+    const ctx = await toolContext();
+    const { tasks } = await queryTasks(ctx, { search: "netsuite" });
+    const stale = await findTaskById(ctx, tasks[0].id);
+    const file = path.join(root, "Projects/SES.md");
+    await fs.writeFile(
+      file,
+      (await fs.readFile(file, "utf8")).replace("📅 2026-12-16\n", "📅 2026-12-16\n\t- new note\n")
+    );
+    const block = [stale.raw, ...stale.children];
+    const edited = editBlock(block, { id: "x", due: "2026-12-30" });
+    await expect(editTaskBlock(root, stale, (fresh) => unchanged(fresh, block) && edited)).rejects.toThrow(
+      TASK_CHANGED
+    );
+    expect(await fs.readFile(file, "utf8")).toContain("📅 2026-12-16\n\t- new note");
+    // The old id no longer matches either, since the notes are part of it.
+    await expect(updateTask(ctx, { id: tasks[0].id, due: "2026-12-30" })).rejects.toThrow("not found");
   });
 
   it("writes dates in the Date Format preference (inline fields)", async () => {

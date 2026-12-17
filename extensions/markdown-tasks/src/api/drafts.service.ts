@@ -106,6 +106,8 @@ export interface SaveTarget {
 
 export interface SaveResult {
   savedIds: string[];
+  /** Where each saved draft's task line is now, by draft id (0-based line in its note) */
+  lines: Record<string, { note: string; line: number }>;
   error?: { draft: DraftTask; message: string };
 }
 
@@ -115,19 +117,21 @@ export interface SaveResult {
  */
 export async function saveDrafts(drafts: DraftTask[], target: SaveTarget): Promise<SaveResult> {
   const savedIds: string[] = [];
+  const lines: SaveResult["lines"] = {};
   if (drafts.some((d) => !d.projectPath)) {
     try {
       await ensureNote(target.rootPath, target.inboxNotePath);
     } catch (error) {
       const draft = drafts.find((d) => !d.projectPath) as DraftTask;
-      return { savedIds, error: { draft, message: error instanceof Error ? error.message : String(error) } };
+      return { savedIds, lines, error: { draft, message: error instanceof Error ? error.message : String(error) } };
     }
   }
   for (const draft of saveOrder(drafts, target.position)) {
+    const note = draft.projectPath ?? target.inboxNotePath;
     try {
-      await captureTask(
+      const where = await captureTask(
         target.rootPath,
-        draft.projectPath ?? target.inboxNotePath,
+        note,
         {
           title: draft.title,
           notes: draft.notes,
@@ -138,10 +142,15 @@ export async function saveDrafts(drafts: DraftTask[], target: SaveTarget): Promi
         target.heading,
         target.position
       );
+      // Lines added above tasks written earlier to the same note push them down.
+      for (const prev of Object.values(lines)) {
+        if (prev.note === note && prev.line >= where.start) prev.line += where.added;
+      }
+      lines[draft.id] = { note, line: where.line };
       savedIds.push(draft.id);
     } catch (error) {
-      return { savedIds, error: { draft, message: error instanceof Error ? error.message : String(error) } };
+      return { savedIds, lines, error: { draft, message: error instanceof Error ? error.message : String(error) } };
     }
   }
-  return { savedIds };
+  return { savedIds, lines };
 }

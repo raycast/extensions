@@ -18,7 +18,6 @@ import { withTaskTag } from "./taskTag";
 import { getTaskRoot, getTaskSettings, loadProjects, loadTasks, TaskSettings } from "./taskSettings";
 import {
   childNotes,
-  deleteTask,
   editTaskBlock,
   followUpDate,
   groupOf,
@@ -52,22 +51,40 @@ export async function toolContext(): Promise<ToolContext> {
 
 /* ---------- ids ---------- */
 
-function hashLine(raw: string): string {
-  return createHash("sha1").update(raw).digest("hex").slice(0, 10);
+function hashBlock(task: Pick<MarkdownTask, "raw" | "children">): string {
+  return createHash("sha1")
+    .update([task.raw, ...task.children].join("\n"))
+    .digest("hex")
+    .slice(0, 10);
 }
 
 /**
- * A task id the AI can pass back: note path plus a hash of the exact line.
- * Survives other tasks being added above it; changes when the task line itself is edited.
+ * Task ids the AI can pass back: note path plus a hash of the task line and its notes.
+ * They survive tasks being added above, and change when the task itself is edited.
+ * Tasks that are identical down to their notes get a `~2`, `~3` suffix in file order.
  */
-export function taskId(task: Pick<MarkdownTask, "relativePath" | "raw">): string {
-  return `${task.relativePath}::${hashLine(task.raw)}`;
+export function assignIds(tasks: MarkdownTask[]): Map<MarkdownTask, string> {
+  const seen = new Map<string, number>();
+  const ids = new Map<MarkdownTask, string>();
+  for (const t of [...tasks].sort((a, b) => a.relativePath.localeCompare(b.relativePath) || a.line - b.line)) {
+    const base = `${t.relativePath}::${hashBlock(t)}`;
+    const n = (seen.get(base) ?? 0) + 1;
+    seen.set(base, n);
+    ids.set(t, n === 1 ? base : `${base}~${n}`);
+  }
+  return ids;
 }
 
-function parseId(id: string): { relativePath: string; hash: string } {
+/** The id of one task, given every task in its note (needed to number duplicates). */
+export function taskId(task: MarkdownTask, noteTasks: MarkdownTask[]): string {
+  return assignIds(noteTasks).get(task) ?? `${task.relativePath}::${hashBlock(task)}`;
+}
+
+function parseId(id: string): { relativePath: string; hash: string; nth?: number } {
   const at = id.lastIndexOf("::");
   if (at <= 0) throw new Error(`Invalid task id "${id}". Get ids from get-tasks.`);
-  return { relativePath: id.slice(0, at), hash: id.slice(at + 2) };
+  const [hash, nth] = id.slice(at + 2).split("~");
+  return { relativePath: id.slice(0, at), hash, nth: nth ? Number(nth) : undefined };
 }
 
 async function readNoteTasks(ctx: ToolContext, relativePath: string): Promise<MarkdownTask[]> {
@@ -84,8 +101,23 @@ export async function findTaskById(ctx: ToolContext, id: string): Promise<Markdo
   const tasks = await readNoteTasks(ctx, relativePath).catch(() => {
     throw new Error(`Note not found for task id "${id}".`);
   });
-  const task = tasks.find((t) => hashLine(t.raw) === hash);
-  if (!task) throw new Error(`Task "${id}" not found. It may have been edited; call get-tasks for fresh ids.`);
+  const { nth } = parseId(id.trim());
+  const matches = tasks.filter((t) => hashBlock(t) === hash);
+  // A bare id must match exactly one task; a numbered one must still have that many copies.
+  const task = nth
+    ? matches.length >= nth
+      ? matches[nth - 1]
+      : undefined
+    : matches.length === 1
+    ? matches[0]
+    : undefined;
+  if (!task) {
+    throw new Error(
+      matches.length > 1
+        ? `Task id "${id}" matches ${matches.length} identical tasks; call get-tasks for fresh ids.`
+        : `Task "${id}" not found. It may have been edited; call get-tasks for fresh ids.`
+    );
+  }
   return task;
 }
 
@@ -111,13 +143,13 @@ export interface ToolTask {
   openUrl: string;
 }
 
-export function toToolTask(task: MarkdownTask, ctx: ToolContext, now = today()): ToolTask {
+export function toToolTask(task: MarkdownTask, id: string, ctx: ToolContext, now = today()): ToolTask {
   const isInbox = path.normalize(task.relativePath) === path.normalize(ctx.settings.inboxNotePath);
   const notes = childNotes(task).join("\n");
   const file = path.join(ctx.root.path, task.relativePath);
   const target = openTarget(ctx.settings.openWith, file, task.line + 1);
   return {
-    id: taskId(task),
+    id,
     title: withoutWaitingTag(task.title),
     status: task.status,
     project: isInbox ? "Inbox" : task.note,
@@ -225,6 +257,7 @@ export async function queryTasks(ctx: ToolContext, q: TaskQuery) {
     loadProjects(ctx.root, ctx.settings),
   ]);
   const now = today();
+  const ids = assignIds(tasks);
   const result = filterTasks(
     tasks,
     { ...q, from: q.from || undefined, to: q.to || undefined },
@@ -236,7 +269,7 @@ export async function queryTasks(ctx: ToolContext, q: TaskQuery) {
     today: now,
     total: result.total,
     returned: result.tasks.length,
-    tasks: result.tasks.map((t) => toToolTask(t, ctx, now)),
+    tasks: result.tasks.map((t) => toToolTask(t, ids.get(t) ?? "", ctx, now)),
   };
 }
 
@@ -355,20 +388,23 @@ export async function createTasks(ctx: ToolContext, inputs: NewTaskInput[]) {
     creationDate: s.creationDate,
   });
 
-  // Read back the notes written to, so the AI gets ids it can edit straight away.
+  // Read back each task from the exact line it was written to, so the AI gets the right id straight away.
   const saved = drafts.filter((d) => result.savedIds.includes(d.id));
   const notes = [...new Set(saved.map((d) => d.projectPath ?? s.inboxNotePath))];
   const byNote = new Map<string, MarkdownTask[]>();
   await Promise.all(notes.map(async (n) => byNote.set(n, await readNoteTasks(ctx, n).catch(() => []))));
   const now = today();
   const created = saved.map((d) => {
-    const note = d.projectPath ?? s.inboxNotePath;
-    const task = byNote
-      .get(note)
-      ?.find((t) => t.status === "open" && (t.title === d.title || t.title === withTaskTag(d.title)));
+    const where = result.lines[d.id];
+    const noteTasks = (where && byNote.get(where.note)) || [];
+    // Another app could have edited the note meanwhile: only trust the line if it still holds this task.
+    const task = noteTasks.find(
+      (t) => t.line === where?.line && (t.title === d.title || t.title === withTaskTag(d.title))
+    );
+    const warnings = d.warnings.length ? d.warnings : undefined;
     return task
-      ? { ...toToolTask(task, ctx, now), warnings: d.warnings.length ? d.warnings : undefined }
-      : { title: d.title, project: d.projectTitle ?? "Inbox", warnings: d.warnings.length ? d.warnings : undefined };
+      ? { ...toToolTask(task, taskId(task, noteTasks), ctx, now), warnings }
+      : { title: d.title, project: d.projectTitle ?? "Inbox", warnings };
   });
   return {
     created,
@@ -378,6 +414,17 @@ export async function createTasks(ctx: ToolContext, inputs: NewTaskInput[]) {
 }
 
 /* ---------- update ---------- */
+
+export const TASK_CHANGED = "Task changed on disk since it was read; call get-tasks for fresh ids.";
+
+/**
+ * Guard for writes: the block found under the note's lock must be the one the tool read.
+ * Otherwise notes added meanwhile would be overwritten, or a duplicate line edited instead.
+ */
+export function unchanged(fresh: string[], expected: string[]): true {
+  if (fresh.length !== expected.length || fresh.some((l, i) => l !== expected[i])) throw new Error(TASK_CHANGED);
+  return true;
+}
 
 export interface TaskUpdate {
   id: string;
@@ -461,7 +508,7 @@ export async function updateTask(ctx: ToolContext, u: TaskUpdate) {
   const block = [task.raw, ...task.children];
   const edited = editBlock(block, u, defaultFollowUp(s));
   const changed = edited.length !== block.length || edited.some((l, i) => l !== block[i]);
-  if (changed) await editTaskBlock(ctx.root.path, task, () => edited);
+  if (changed) await editTaskBlock(ctx.root.path, task, (fresh) => unchanged(fresh, block) && edited);
 
   let finalPath = task.relativePath;
   if (target) {
@@ -476,12 +523,13 @@ export async function updateTask(ctx: ToolContext, u: TaskUpdate) {
   const after =
     (finalPath === task.relativePath ? tasks.find((t) => t.line === task.line && t.raw === edited[0]) : undefined) ??
     tasks.find((t) => t.raw.trimStart() === wanted);
-  return after ? toToolTask(after, ctx) : { updated: true, path: finalPath };
+  return after ? toToolTask(after, taskId(after, tasks), ctx) : { updated: true, path: finalPath };
 }
 
 export async function removeTask(ctx: ToolContext, id: string) {
   const task = await findTaskById(ctx, id);
-  await deleteTask(ctx.root.path, task);
+  const block = [task.raw, ...task.children];
+  await editTaskBlock(ctx.root.path, task, (fresh) => unchanged(fresh, block) && []);
   return { deleted: withoutWaitingTag(task.title), project: task.note };
 }
 

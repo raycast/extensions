@@ -697,6 +697,11 @@
           },
           {
             "meetsCriteria": "Both tasks are created in one create-tasks call: the PDU task in Configurator with when 2026-12-18, the email task in SES with due 2026-12-18."
+          },
+          {
+            "not": {
+              "callsTool": "create-project"
+            }
           }
         ]
       },
@@ -780,6 +785,122 @@
           },
           {
             "meetsCriteria": "Creates one task with waiting true, titled as the signed contract from Alex, with when 2026-12-21."
+          }
+        ]
+      },
+      {
+        "input": "@markdown-tasks delete the call mom task",
+        "mocks": {
+          "get-tasks": {
+            "today": "2026-12-17",
+            "total": 1,
+            "returned": 1,
+            "tasks": [
+              {
+                "id": "Inbox.md::f6a7b8c9d0",
+                "title": "Call mom",
+                "status": "open",
+                "project": "Inbox",
+                "path": "Inbox.md",
+                "waiting": false,
+                "overdue": false,
+                "openUrl": "file:///Tasks/Inbox.md"
+              }
+            ]
+          },
+          "delete-task": {
+            "deleted": "Call mom",
+            "project": "Inbox"
+          }
+        },
+        "expected": [
+          {
+            "callsTool": "get-tasks"
+          },
+          {
+            "callsTool": {
+              "name": "delete-task",
+              "arguments": {
+                "id": "Inbox.md::f6a7b8c9d0"
+              }
+            }
+          },
+          {
+            "not": {
+              "callsTool": "update-task"
+            }
+          }
+        ]
+      },
+      {
+        "input": "@markdown-tasks create a project called Kitchen Renovation for the remodel",
+        "mocks": {
+          "create-project": {
+            "title": "Kitchen Renovation",
+            "path": "Projects/Kitchen Renovation.md"
+          }
+        },
+        "expected": [
+          {
+            "callsTool": {
+              "name": "create-project",
+              "arguments": {
+                "name": {
+                  "includes": "Kitchen Renovation"
+                }
+              }
+            }
+          },
+          {
+            "not": {
+              "callsTool": "create-tasks"
+            }
+          }
+        ]
+      },
+      {
+        "input": "@markdown-tasks buy tiles for the bathroom remodel",
+        "usedAsExample": false,
+        "mocks": {
+          "get-projects": {
+            "today": "2026-12-17",
+            "inbox": "Inbox.md",
+            "projects": [
+              {
+                "title": "Configurator",
+                "path": "Projects/Configurator.md",
+                "openTasks": 4
+              },
+              {
+                "title": "SES",
+                "path": "Projects/SES.md",
+                "description": "NetSuite and reporting",
+                "openTasks": 2
+              }
+            ]
+          },
+          "create-tasks": {
+            "created": [
+              {
+                "id": "Inbox.md::4444444444",
+                "title": "Buy tiles for the bathroom remodel",
+                "project": "Inbox",
+                "openUrl": "file:///Tasks/Inbox.md"
+              }
+            ]
+          }
+        },
+        "expected": [
+          {
+            "callsTool": "create-tasks"
+          },
+          {
+            "not": {
+              "callsTool": "create-project"
+            }
+          },
+          {
+            "meetsCriteria": "The task goes to the Inbox, since no existing project covers the bathroom remodel, and no project is created."
           }
         ]
       }
