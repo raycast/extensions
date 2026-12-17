@@ -357,7 +357,7 @@
   ],
   "widgets": [
     {
-      "name": "open-work",
+      "name": "open_work",
       "title": "Open Work",
       "description": "Show your open GitLab work",
       "icon": "gitlab.png",

@@ -1,22 +1,9 @@
 import { Action, ActionPanel, Color, Icon, LaunchType, Widget, launchCommand } from "@raycast/api";
-import { useEffect, useMemo } from "react";
-import { useCachedState } from "@raycast/utils";
-import { useTodos } from "../components/todo/utils";
-import { IssueScope, IssueState } from "../components/issues";
-import { useMyIssues } from "../components/issues_my";
-import { useMyMergeRequests } from "../components/mr_my";
-import { MRScope, MRState } from "../components/mr";
+import { MRScope } from "../components/mr";
 import { gitlab } from "../common";
 import { formatDate } from "../utils";
 import { GitLabIcons } from "../icons";
-import { Issue, MergeRequest, Todo } from "../gitlabapi";
-
-interface WidgetSnapshot {
-  todos: Todo[];
-  issues: Issue[];
-  mergeRequests: MergeRequest[];
-  fetchedAt: string;
-}
+import { useOpenWorkData } from "./use-open-work-data";
 
 function getGaugeTooltip(latestUpdatedAt: string | undefined, fetchedAt: string | undefined): string {
   return [
@@ -25,16 +12,6 @@ function getGaugeTooltip(latestUpdatedAt: string | undefined, fetchedAt: string 
   ]
     .filter(Boolean)
     .join("\n");
-}
-
-function getLatestUpdatedAt(items: Array<{ updated_at?: string }>): string | undefined {
-  return items.reduce(
-    (latestUpdatedAt, item) =>
-      item.updated_at && (!latestUpdatedAt || new Date(item.updated_at) > new Date(latestUpdatedAt))
-        ? item.updated_at
-        : latestUpdatedAt,
-    undefined as string | undefined,
-  );
 }
 
 function TodosGaugeItem(props: { todoCount: number; latestUpdatedAt?: string; fetchedAt?: string; isStale?: boolean }) {
@@ -120,65 +97,26 @@ function CreatedMergeRequestsGaugeItem(props: {
 }
 
 export default function OpenWorkWidget() {
-  const { todos, error, isLoading, performRefetch: refresh } = useTodos();
   const {
-    issues,
-    error: issuesError,
-    isLoading: issuesLoading,
-    performRefetch: refreshIssues,
-  } = useMyIssues(IssueScope.assigned_to_me, IssueState.opened);
-  const {
-    mrs,
-    error: mergeRequestsError,
-    isLoading: mergeRequestsLoading,
-    performRefetch: refreshMergeRequests,
-  } = useMyMergeRequests(MRScope.created_by_me, MRState.opened, undefined);
-  const [cachedSnapshot, setCachedSnapshot] = useCachedState<WidgetSnapshot | undefined>(
-    "open-todos-widget-snapshot",
-    undefined,
-  );
-  const hasTodoError = Boolean(error);
-  const hasIssueError = Boolean(issuesError);
-  const hasMergeRequestsError = Boolean(mergeRequestsError);
-  const displayedTodos = hasTodoError && cachedSnapshot ? cachedSnapshot.todos : todos;
-  const displayedIssues = hasIssueError && cachedSnapshot ? cachedSnapshot.issues : issues;
-  const displayedMergeRequests = hasMergeRequestsError && cachedSnapshot ? cachedSnapshot.mergeRequests : mrs;
-  const fetchedAt = cachedSnapshot?.fetchedAt;
-
-  useEffect(() => {
-    if (
-      isLoading === false &&
-      !issuesLoading &&
-      !mergeRequestsLoading &&
-      !error &&
-      !issuesError &&
-      !mergeRequestsError
-    ) {
-      setCachedSnapshot({ todos, issues, mergeRequests: mrs, fetchedAt: new Date().toISOString() });
-    }
-  }, [
-    error,
-    isLoading,
-    issues,
-    issuesError,
-    issuesLoading,
-    mergeRequestsError,
-    mergeRequestsLoading,
-    mrs,
-    setCachedSnapshot,
     todos,
-  ]);
-
-  const latestTodoUpdatedAt = useMemo(() => getLatestUpdatedAt(displayedTodos), [displayedTodos]);
-  const latestIssueUpdatedAt = useMemo(() => getLatestUpdatedAt(displayedIssues), [displayedIssues]);
-  const latestMergeRequestUpdatedAt = useMemo(
-    () => getLatestUpdatedAt(displayedMergeRequests),
-    [displayedMergeRequests],
-  );
+    issues,
+    mergeRequests,
+    latestTodoUpdatedAt,
+    latestIssueUpdatedAt,
+    latestMergeRequestUpdatedAt,
+    fetchedAt,
+    isLoading,
+    error,
+    hasTodoError,
+    hasIssueError,
+    hasMergeRequestsError,
+    hasCachedSnapshot,
+    refresh,
+  } = useOpenWorkData();
 
   return (
     <Widget.Gauges
-      isLoading={isLoading === undefined || isLoading || issuesLoading || mergeRequestsLoading}
+      isLoading={isLoading}
       actions={
         <ActionPanel>
           <Action.OpenInBrowser url={gitlab.joinUrl("dashboard/todos")} title="Open Todos in Gitlab" />
@@ -187,31 +125,29 @@ export default function OpenWorkWidget() {
             icon={Icon.ArrowClockwise}
             onAction={() => {
               refresh();
-              refreshIssues();
-              refreshMergeRequests();
             }}
           />
         </ActionPanel>
       }
     >
-      {(hasTodoError || hasIssueError || hasMergeRequestsError) && !cachedSnapshot ? (
-        <Widget.EmptyState title="Could not load data" subtitle={error || issuesError || mergeRequestsError} />
+      {(hasTodoError || hasIssueError || hasMergeRequestsError) && !hasCachedSnapshot ? (
+        <Widget.EmptyState title="Could not load data" subtitle={error} />
       ) : (
         <>
           <TodosGaugeItem
-            todoCount={displayedTodos.length}
+            todoCount={todos.length}
             latestUpdatedAt={latestTodoUpdatedAt}
             fetchedAt={fetchedAt}
             isStale={hasTodoError}
           />
           <CreatedMergeRequestsGaugeItem
-            mergeRequestCount={displayedMergeRequests.length}
+            mergeRequestCount={mergeRequests.length}
             latestUpdatedAt={latestMergeRequestUpdatedAt}
             fetchedAt={fetchedAt}
             isStale={hasMergeRequestsError}
           />
           <AssignedIssuesGaugeItem
-            issueCount={displayedIssues.length}
+            issueCount={issues.length}
             latestUpdatedAt={latestIssueUpdatedAt}
             fetchedAt={fetchedAt}
             isStale={hasIssueError}
