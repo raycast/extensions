@@ -1,4 +1,5 @@
 import { LocalStorage } from "@raycast/api";
+import { POPULAR_CRYPTOS } from "./currencies";
 import {
   CryptoProviderId,
   FiatProviderId,
@@ -66,7 +67,15 @@ export async function loadWatchlist(): Promise<WatchlistAsset[]> {
   try {
     const parsed: unknown = JSON.parse(raw);
     if (!Array.isArray(parsed)) return DEFAULT_WATCHLIST;
-    return parsed.filter(isValidAsset).slice(0, MAX_WATCHLIST_ITEMS);
+    return parsed
+      .filter(isValidAsset)
+      .slice(0, MAX_WATCHLIST_ITEMS)
+      .map((asset) => {
+        // Retain the stored ID and order when Toncoin (TON) is rebranded to Gram (GRAM).
+        if (asset.kind !== "crypto" || asset.coinId !== "the-open-network") return asset;
+        const gram = POPULAR_CRYPTOS.find((coin) => coin.coinId === asset.coinId);
+        return gram ? { ...asset, symbol: gram.symbol, name: gram.name } : asset;
+      });
   } catch {
     return DEFAULT_WATCHLIST;
   }
