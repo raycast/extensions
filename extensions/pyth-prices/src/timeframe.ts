@@ -8,5 +8,5 @@ export const windows = {
   "1h": { span: 60 * minute, step: minute },
   "1m": { span: minute, step: 1000 },
   "5m": { span: 5 * minute, step: 5000 },
-  "24h": { span: 1440 * minute, step: 5 * minute },
+  "24h": { span: 1440 * minute, step: 15 * minute },
 };

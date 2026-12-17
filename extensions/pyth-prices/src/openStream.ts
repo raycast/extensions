@@ -7,6 +7,7 @@ import {
   latestPrices,
   POLL_MS,
   PricesSchema,
+  priceProperties,
   scalePrice,
 } from "./latestPrices";
 import { PriceSeries } from "./priceSeries";
@@ -24,6 +25,7 @@ const channels: Channel[] = [
 const QuoteSchema = z.object({
   exponent: z.int(),
   feedUpdateTimestamp: z.int().nonnegative().optional(),
+  marketSession: z.string().optional(),
   price: z.string().regex(/^-?\d+$/),
   priceFeedId: z.int(),
 });
@@ -67,7 +69,7 @@ export function openStream(
   >();
   const accepted = new Map<
     number,
-    { channel: Rate; subscriptionId?: number }
+    { channel: Rate; closed?: boolean; subscriptionId?: number }
   >();
   const issues = new Map<number, string>();
   const unseeded = new Map<Rate, number[]>();
@@ -110,7 +112,7 @@ export function openStream(
       ignoreInvalidFeeds: true,
       parsed: true,
       priceFeedIds: [feedId],
-      properties: ["price", "exponent", "feedUpdateTimestamp"],
+      properties: priceProperties,
       subscriptionId: lastSubscriptionId,
       type: "subscribe",
     });
@@ -244,8 +246,15 @@ export function openStream(
       const quote = QuoteSchema.safeParse(entry);
       const source = quote.success && accepted.get(quote.data.priceFeedId);
       if (quote.success && source && source.subscriptionId === subscriptionId) {
-        const { priceFeedId, price, exponent, feedUpdateTimestamp } =
-          quote.data;
+        const {
+          priceFeedId,
+          price,
+          exponent,
+          feedUpdateTimestamp,
+          marketSession,
+        } = quote.data;
+        // A closed market keeps sending its last price with the time it was set.
+        source.closed = marketSession === "closed";
         const value = scalePrice(price, exponent);
         if (Number.isFinite(value)) {
           series
@@ -350,6 +359,7 @@ export function openStream(
         ? []
         : Array.from(series, ([id, history]) => ({
             channel: accepted.get(id)?.channel,
+            closed: accepted.get(id)?.closed,
             id,
             issue: waiting.get(id) === false ? "Timed out" : issues.get(id),
             pending: waiting.get(id) ?? false,

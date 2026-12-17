@@ -1,4 +1,8 @@
-import type { Channel, LatestPriceRequest } from "@pythnetwork/pyth-lazer-sdk";
+import type {
+  Channel,
+  LatestPriceRequest,
+  PriceFeedProperty,
+} from "@pythnetwork/pyth-lazer-sdk";
 import { DEFAULT_PRICE_SERVICE_URL } from "@pythnetwork/pyth-lazer-sdk";
 import { z } from "zod";
 import { pythFetch } from "./pythFetch";
@@ -8,6 +12,13 @@ export type Rate = Channel | "polled";
 
 // Premium allows 60 requests a minute, shared by everything that uses the key.
 export const POLL_MS = 3000;
+
+export const priceProperties: PriceFeedProperty[] = [
+  "price",
+  "exponent",
+  "feedUpdateTimestamp",
+  "marketSession",
+];
 
 export const PricesSchema = z.object({
   priceFeeds: z.array(z.unknown()),
@@ -38,7 +49,7 @@ export async function latestPrices(ids: number[], signal: AbortSignal) {
       ignoreInvalidFeeds: true,
       parsed: true,
       priceFeedIds: ids,
-      properties: ["price", "exponent", "feedUpdateTimestamp"],
+      properties: priceProperties,
     } satisfies LatestPriceRequest,
   );
   return {

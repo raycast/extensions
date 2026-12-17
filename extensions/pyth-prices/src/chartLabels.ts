@@ -10,6 +10,7 @@ import type { Timeframe } from "./timeframe";
 type Quote = {
   channel: Rate | undefined;
   pending: boolean;
+  closed?: boolean | undefined;
   issue?: string | undefined;
 } & Partial<ReturnType<PriceSeries["chart"]>>;
 export const channelLabel: Record<Rate, string> = {
@@ -25,7 +26,7 @@ export const formatPrice = new Intl.NumberFormat("en-US", {
 
 export function chartLabels(
   symbol: string,
-  { channel, pending, price, change, stale, issue, partial }: Quote,
+  { channel, closed, pending, price, change, stale, issue, partial }: Quote,
   timeframe?: Timeframe,
 ) {
   const title = displaySymbol(symbol).replace(/\/USD$/, "");
@@ -46,7 +47,12 @@ export function chartLabels(
           ? `${symbol} · ${channelLabel[channel]}. ${streamingHint}`
           : `${symbol} · ${channelLabel[channel]}`,
     });
-    if (stale) {
+    if (stale && closed) {
+      accessories.push({
+        text: "Closed",
+        tooltip: "The market is closed. This is its last price",
+      });
+    } else if (stale) {
       accessories.push({
         text: { color: Color.Orange, value: "Stale" },
         tooltip: "Last price is over 5 seconds old",
