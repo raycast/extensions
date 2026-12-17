@@ -2,12 +2,17 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "dazzi",
   "title": "Dazzi",
-  "description": "Requires the Dazzi macOS app. Search its index and ask Dazzi's AI Search from anywhere.",
+  "description": "Search Dazzi's index, ask AI Search about selected files, and open folders in Dazzi (requires the Dazzi macOS app).",
   "icon": "extension-icon.png",
   "author": "vkehfdl1",
-  "categories": ["Productivity", "Documentation"],
+  "categories": [
+    "Productivity",
+    "Documentation"
+  ],
   "license": "MIT",
-  "platforms": ["macOS"],
+  "platforms": [
+    "macOS"
+  ],
   "commands": [
     {
       "name": "search",
@@ -78,9 +83,18 @@
       "title": "Results",
       "description": "How many results Search Dazzi shows.",
       "data": [
-        { "title": "10", "value": "10" },
-        { "title": "20", "value": "20" },
-        { "title": "30", "value": "30" }
+        {
+          "title": "10",
+          "value": "10"
+        },
+        {
+          "title": "20",
+          "value": "20"
+        },
+        {
+          "title": "30",
+          "value": "30"
+        }
       ]
     }
   ],
@@ -94,8 +108,7 @@
     "@types/react": "19.3.0",
     "eslint": "^9.39.5",
     "prettier": "^3.9.10",
-    "typescript": "~6.0.3",
-    "vitest": "^5.1.0"
+    "typescript": "~6.0.3"
   },
   "scripts": {
     "build": "ray build",
@@ -103,7 +116,6 @@
     "fix-lint": "ray lint --fix",
     "lint": "ray lint",
     "publish": "npx @raycast/api@latest publish",
-    "test": "vitest run",
     "typecheck": "tsc --noEmit"
   }
 }
