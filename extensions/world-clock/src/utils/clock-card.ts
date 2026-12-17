@@ -21,7 +21,7 @@ export const buildClockCard = (timezone: Timezone, style: "Digital" | "Analog") 
       : `<text x="400" y="328" text-anchor="middle" fill="${primary}" font-family="${FONT}" font-size="128" font-weight="680" letter-spacing="-6">${timezone.date_time}</text>`;
 
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="800" height="600" viewBox="0 0 800 600">
-  <rect width="800" height="600" rx="48" fill="${background}" />
+  <rect width="800" height="600" fill="${background}" />
   ${clock}
   <text x="400" y="512" text-anchor="middle" fill="${secondary}" font-family="${FONT}" font-size="32" font-weight="500">${format(date, "EEE, MMM d")}</text>
 </svg>`;
