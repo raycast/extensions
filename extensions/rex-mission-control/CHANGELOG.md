@@ -1,6 +1,6 @@
 # Rex Mission Control Changelog
 
-## [Send Reply, Rex Doctor, and New Commands] - {PR_MERGE_DATE}
+## [Send Reply, Rex Doctor, and New Commands] - 2026-12-17
 
 - Add Send Reply to tabs in Rex Sessions, to answer a program without switching to Rex.
 - Add Press Return, Press Escape and Press Control-C, which send one key to a tab.
