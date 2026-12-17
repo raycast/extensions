@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add Agent Native (anc.dev) MCP Server] - {PR_MERGE_DATE}
+
+- Add Agent Native (anc.dev) to the official registry. Scores websites and CLI tools against the agent-native standard and serves its principles, spec text and leaderboards over MCP. auth: none; no account or API key.
+
 ## [Add Sinapsi.wiki MCP Server] - 2026-12-17
 
 - Add Sinapsi.wiki to the official registry: verified public wikis with cited sections. Hosted Streamable HTTP server at https://sinapsi.wiki/mcp/hub/, no sign-in to connect.
