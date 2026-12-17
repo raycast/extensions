@@ -67,7 +67,7 @@ export default async function tool(input: Input) {
   const formats = getFormats(video);
   const bestFormat = formats["Video"][0]; // First format in Video category is best quality
   if (bestFormat) {
-    const formatValue = getFormatValue(bestFormat);
+    const formatValue = getFormatValue(bestFormat, video.formats);
     const [downloadFormat, recodeFormat] = formatValue.split("#");
     const hasWebmAudio = video.formats.some((f) => f.acodec?.includes("opus") || f.acodec?.includes("vorbis"));
     const canRemux = fastRemux && (recodeFormat !== "webm" || hasWebmAudio);

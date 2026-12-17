@@ -4,33 +4,34 @@ function pad(value: number): string {
   return String(value).padStart(2, "0");
 }
 
+/** Compact number for display: 42, 12.5K, 1.2M. */
+export function formatCompact(value: number): string {
+  if (value < 1000) {
+    return String(value);
+  }
+  if (value < 1_000_000) {
+    return `${(value / 1000).toFixed(1).replace(/\.0$/, "")}K`;
+  }
+  return `${(value / 1_000_000).toFixed(1).replace(/\.0$/, "")}M`;
+}
+
 export function formatTime(timestamp: number): string {
   const date = new Date(timestamp);
   return `${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
-function stripMarkdown(value: string): string {
-  return value
-    .replace(/```[\s\S]*?```/g, " ")
-    .replace(/[#>*_`~]/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
-}
-
-export function getPreview(conversation: Conversation): string {
-  if (conversation.messages.length === 0) {
-    return "Empty conversation";
+export function getConversationTitle(conversation: Conversation): string {
+  for (let i = conversation.messages.length - 1; i >= 0; i--) {
+    const message = conversation.messages[i];
+    if (message.role === "user") {
+      return message.content.replace(/\s+/g, " ").trim() || "New Conversation";
+    }
   }
-
-  const last = conversation.messages[conversation.messages.length - 1];
-  return stripMarkdown(last.content).slice(0, 48) || "Empty conversation";
+  return conversation.title;
 }
 
 function toBlockquote(content: string): string {
-  return content
-    .split("\n")
-    .map((line) => `> ${line}`)
-    .join("\n");
+  return content;
 }
 
 function renderMessage(message: Message, modelName?: string): string {
@@ -41,29 +42,15 @@ function renderMessage(message: Message, modelName?: string): string {
     return `${meta}\n\n${toBlockquote(message.content)}`;
   }
 
-  const statusLabel = getStatusLabel(message.status);
-  const meta = ["**AI**", message.tokens ? `\`${message.tokens} tokens\`` : "", statusLabel ? `\`${statusLabel}\`` : ""]
+  const meta = [
+    "**AI**",
+    message.tokens ? `\`${message.tokens} tokens\`` : "",
+    message.status ? `\`${message.status}\`` : "",
+  ]
     .filter(Boolean)
     .join(" · ");
 
   return `${meta}\n\n${toBlockquote(message.content)}`;
-}
-
-function getStatusLabel(status: Message["status"]): string {
-  switch (status) {
-    case "streaming":
-      return "Generating…";
-    case "done":
-      return "Done";
-    case "cancelled":
-      return "Cancelled";
-    case "error":
-      return "Generation failed";
-    case "interrupted":
-      return "Interrupted";
-    default:
-      return "";
-  }
 }
 
 function groupIntoTurns(messages: Message[]): Message[][] {

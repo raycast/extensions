@@ -1073,7 +1073,7 @@
     "@raycast/utils": "^2.2.2",
     "mathjs": "^15.2.0",
     "svgo": "^3.3.2",
-    "tar": "^7.5.22"
+    "tar": "^8.1.9"
   },
   "devDependencies": {
     "@raycast/eslint-config": "^2.1.1",
@@ -1098,6 +1098,7 @@
     "brace-expansion@1": "1.1.21",
     "brace-expansion@2": "2.1.7",
     "js-yaml@4": "4.3.2",
-    "tar": "^7.5.22"
+    "minimatch@>=9 <11": "^11.0.13",
+    "css-what": "^8.1.0"
   }
 }

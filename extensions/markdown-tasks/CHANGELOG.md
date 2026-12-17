@@ -1,5 +1,11 @@
 # Markdown Tasks Changelog
 
+## [Raycast AI Support] - 2026-12-17
+
+- New: mention `@markdown-tasks` in Raycast AI Chat or Quick AI to manage tasks in plain language. Ask what's due today or this week, add tasks (one or many, with projects, When and due dates, notes and #waiting), edit, complete, cancel, move or delete them, and create projects. Raycast asks you to confirm every change
+- Combine it with other AI extensions, e.g. `@granola @markdown-tasks create tasks from my last meeting`
+- Deprecated: the Ramble Tasks command has been removed, along with its Review Before Saving and AI Model preferences. Type or dictate the same text to `@markdown-tasks` in AI Chat instead: it picks projects and dates, and you can correct it in the chat. Remove any hotkey or alias you set for Ramble Tasks
+
 ## [Task Tag] - 2026-12-15
 
 - Optional Task Tag: only checkboxes with the tag count as tasks, and it can be hidden in titles

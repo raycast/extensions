@@ -31,7 +31,7 @@
     "@raycast/api": "^1.104.25",
     "@raycast/utils": "^2.3.3",
     "change-case": "^5.4.4",
-    "zod": "^3.24.2"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@raycast/eslint-config": "1.0.11",
@@ -40,7 +40,6 @@
     "@typescript-eslint/eslint-plugin": "^8.8.1",
     "eslint": "^8.51.0",
     "prettier": "^3.3.3",
-    "tsm": "^2.3.0",
     "typescript": "^5.6.3"
   },
   "scripts": {
@@ -53,6 +52,8 @@
   },
   "overrides": {
     "brace-expansion": "5.0.13",
-    "js-yaml@4": "4.3.2"
+    "js-yaml@4": "4.3.2",
+    "minimatch@>=9 <11": "^11.0.13",
+    "flat-cache@3": "4.0.1"
   }
 }

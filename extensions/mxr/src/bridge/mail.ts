@@ -181,6 +181,8 @@ export async function getFreshCodes(): Promise<OneTimeCode[]> {
     throw new BridgeError(
       `Could not refresh mail: ${error instanceof Error ? error.message : String(error)}`,
       error instanceof BridgeError ? error.status : undefined,
+      error instanceof BridgeError ? error.code : undefined,
+      error instanceof BridgeError ? error.remote : false,
     );
   }
 }
