@@ -1,6 +1,6 @@
 # ChatAcademia Changelog
 
-## [Initial Version] - {PR_MERGE_DATE}
+## [Initial Version] - 2026-12-17
 
 - Search papers across PubMed, OpenAlex, Crossref, arXiv, Semantic Scholar, Europe PMC, ERIC and Google Scholar, with citations in eight styles
 - Verify citations against Crossref, OpenAlex, Semantic Scholar and arXiv
