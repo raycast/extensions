@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "snaplog",
   "title": "Snaplog Search",
-  "description": "Find screenshots by the words in them, the app you used, or the website you were on. Requires Snaplog to be installed and running.",
+  "description": "Find screenshots by the words in them, the app you used, or the website you were on (requires Snaplog to be installed and running).",
   "icon": "snaplog.png",
   "author": "kchristidis",
   "license": "MIT",
