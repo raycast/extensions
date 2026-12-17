@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add NomadPoint MCP Servers] - {PR_MERGE_DATE}
+## [Add NomadPoint MCP Servers] - 2026-12-17
 
 - Add NomadPoint (read and edit your own trips, visas and Schengen day counts, OAuth 2.1 sign-in) and NomadPoint Travel Facts (visa rules and Schengen 90/180 counts, no sign-in) to the official registry. Both are hosted Streamable HTTP servers with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
 
