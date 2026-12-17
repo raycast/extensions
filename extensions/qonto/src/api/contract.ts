@@ -1,6 +1,5 @@
-import { initContract } from "@ts-rest/core";
-import { any, z } from "zod";
-import { getRouteResponses } from "../helpers/get-route-response";
+import { ClientInferResponses, initContract } from "@ts-rest/core";
+import { z } from "zod";
 import { ErrorDetailSchema, ErrorMessageSchema } from "../types/error";
 import { MembershipSchema } from "../types/membership";
 import { OrganizationSchema } from "../types/organization";
@@ -37,7 +36,7 @@ export const contract = c.router({
       }),
       400: ErrorMessageSchema,
       401: ErrorDetailSchema,
-      404: any, // doc is ambiguous
+      404: z.unknown(), // doc is ambiguous
       422: ErrorDetailSchema,
     },
   },
@@ -55,5 +54,4 @@ export const contract = c.router({
   },
 });
 
-export const contractResponses = getRouteResponses(contract);
-export type ContractResponses = typeof contractResponses;
+export type ContractResponses = ClientInferResponses<typeof contract>;
