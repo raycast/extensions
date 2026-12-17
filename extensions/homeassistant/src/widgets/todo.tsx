@@ -36,23 +36,22 @@ export default function TodoWidget() {
     ? []
     : (items?.filter((i) => i.status === "needs_action" && !completed.includes(i.uid)) ?? []);
   const path = list ? `todo?entity_id=${list.entity_id}` : "todo";
+  const addItem = (
+    <Action
+      title="Add Item"
+      icon={Icon.Plus}
+      onAction={() =>
+        launchCommand({ name: "add-todo-item", type: LaunchType.UserInitiated, context: { entityId: list?.entity_id } })
+      }
+    />
+  );
   return (
     <Widget.List
       isLoading={isLoadingStates || isLoadingItems}
       layout={Widget.List.Layout.Rows}
       actions={
         <ActionPanel>
-          <Action
-            title="Add Item"
-            icon={Icon.Plus}
-            onAction={() =>
-              launchCommand({
-                name: "add-todo-item",
-                type: LaunchType.UserInitiated,
-                context: { entityId: list?.entity_id },
-              })
-            }
-          />
+          {addItem}
           <OpenInHomeAssistantAction path={path} title={list ? `Open ${getFriendlyName(list)}` : undefined} />
           <EntityPickerSubmenu
             title="Choose To-Do List"
@@ -96,6 +95,7 @@ export default function TodoWidget() {
                   }}
                 />
               )}
+              {addItem}
               <OpenInHomeAssistantAction path={path} />
               <Action.CopyToClipboard title="Copy Title" content={item.summary} />
             </ActionPanel>
