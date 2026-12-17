@@ -14,7 +14,7 @@ import {
   Keyboard,
 } from "@raycast/api";
 import { usePromise, withAccessToken } from "@raycast/utils";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { PaperActions } from "./components/paper-actions";
 import { verifyCitations } from "./lib/api";
 import { authorize, oauthClient } from "./lib/auth";
@@ -152,13 +152,16 @@ function VerifyCitations(
   ).trim();
   const { push } = useNavigation();
   const [references, setReferences] = useState("");
+  const referencesEdited = useRef(false);
   const [error, setError] = useState<string | undefined>();
 
   useEffect(() => {
     if (direct) return;
     (async () => {
       const selected = await getSelectedText().catch(() => "");
-      if (selected.trim()) setReferences(selected.trim());
+      if (selected.trim() && !referencesEdited.current) {
+        setReferences((current) => current || selected.trim());
+      }
     })();
   }, []);
 
@@ -183,7 +186,10 @@ function VerifyCitations(
             title="Paste from Clipboard"
             icon={Icon.Clipboard}
             shortcut={{ modifiers: ["cmd", "shift"], key: "v" }}
-            onAction={async () => setReferences((await Clipboard.readText())?.trim() ?? "")}
+            onAction={async () => {
+              referencesEdited.current = true;
+              setReferences((await Clipboard.readText())?.trim() ?? "");
+            }}
           />
         </ActionPanel>
       }
@@ -198,6 +204,7 @@ function VerifyCitations(
         value={references}
         error={error}
         onChange={(value) => {
+          referencesEdited.current = true;
           setReferences(value);
           setError(undefined);
         }}
