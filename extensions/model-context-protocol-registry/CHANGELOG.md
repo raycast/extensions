@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add ShareOut MCP Server] - {PR_MERGE_DATE}
+## [Add ShareOut MCP Server] - 2026-12-17
 
 - Add ShareOut to the official registry: publish, update and share pages (HTML apps, dashboards, forms, reports, CSV, Markdown or JSON) from your AI assistant, with saved data, live data, schedules and sharing. Hosted Streamable HTTP server at https://shareout.site/mcp with OAuth 2.1 sign-in (dynamic client registration and PKCE), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
 
