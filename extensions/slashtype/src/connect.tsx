@@ -69,17 +69,16 @@ export function Connect(props: { onConnected: () => void }) {
     }
   }
 
-  useEffect(() => {
-    let cancelled = false;
-    void loadPendingPairing().then((pending) => {
-      if (cancelled || !pending) return;
+  const { isLoading: isRestoring } = usePromise(loadPendingPairing, [], {
+    onData: (pending) => {
+      if (!pending) return;
       activeSecretRef.current = pending.secret;
       setStep((current) => (current.name === "start" ? { name: "waiting", pairing: pending } : current));
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+    },
+    onError: () => {
+      // Ignore storage read failures so the user can still start a fresh pairing code.
+    },
+  });
 
   useEffect(() => {
     activeSecretRef.current = waitingSecret;
@@ -147,7 +146,7 @@ export function Connect(props: { onConnected: () => void }) {
   const waiting = step.name === "waiting";
   return (
     <Detail
-      isLoading={step.name === "starting"}
+      isLoading={isRestoring || step.name === "starting"}
       markdown={markdown(step)}
       actions={
         <ActionPanel>
