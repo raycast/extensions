@@ -1,5 +1,8 @@
 # Model Context Protocol Registry Changelog
 
+## [Add Flowboost MCP Server] - 2026-12-17
+
+- Add Flowboost to the official registry: a hosted MCP server for analyzing and managing Google Ads (Wolfy analysis, automations, reports and Shopping product labels). Streamable HTTP at https://app.flowboost.com/mcp with OAuth 2.1 sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
 ## [Update Chime Scheduler entry] - 2026-12-17
 
 - Update the Chime Scheduler entry: it now posts to 15 networks, and first comments are no longer offered.
