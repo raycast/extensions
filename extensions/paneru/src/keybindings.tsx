@@ -6,47 +6,45 @@ import {
   getPreferenceValues,
   openExtensionPreferences,
 } from "@raycast/api";
-import { useEffect, useState } from "react";
+import { showFailureToast, usePromise } from "@raycast/utils";
 import { parse } from "smol-toml";
 import { discoverConfig, loadConfig } from "./lib/config-file";
 import { standaloneActions } from "./lib/actions";
+
+async function loadBindings() {
+  const { configPath } = getPreferenceValues<Preferences>();
+  const snapshot = await loadConfig(await discoverConfig(configPath));
+  const bindings = parse(snapshot.text).bindings;
+  return Object.entries(
+    bindings && typeof bindings === "object" ? bindings : {},
+  ).flatMap(([binding, value]) => {
+    const match = standaloneActions.find(
+      (a) => a.binding === binding || a.args.join(" ") === binding,
+    );
+    return (Array.isArray(value) ? value : [value]).map((chord) => ({
+      binding,
+      chord: String(chord),
+      title:
+        match?.title ??
+        "No exact standalone command; use the targeted control if applicable",
+    }));
+  });
+}
+
 export default function Keybindings() {
-  const [rows, setRows] =
-    useState<{ binding: string; chord: string; title: string }[]>();
-  const [error, setError] = useState<string>();
-  useEffect(() => {
-    void (async () => {
-      try {
-        const s = await loadConfig(
-          await discoverConfig(
-            getPreferenceValues<{ configPath?: string }>().configPath,
-          ),
-        );
-        const bindings = parse(s.text).bindings;
-        setRows(
-          Object.entries(
-            bindings && typeof bindings === "object" ? bindings : {},
-          ).flatMap(([binding, value]) => {
-            const match = standaloneActions.find(
-              (a) => a.binding === binding || a.args.join(" ") === binding,
-            );
-            return (Array.isArray(value) ? value : [value]).map((chord) => ({
-              binding,
-              chord: String(chord),
-              title:
-                match?.title ??
-                "No exact standalone command; use the targeted control if applicable",
-            }));
-          }),
-        );
-      } catch (e) {
-        setError(String(e));
-      }
-    })();
-  }, []);
+  const {
+    data: rows,
+    error,
+    isLoading,
+    revalidate,
+  } = usePromise(loadBindings, [], {
+    onError: async (error) => {
+      await showFailureToast(error, { title: "Cannot Read Bindings" });
+    },
+  });
   return (
     <List
-      isLoading={!rows && !error}
+      isLoading={isLoading}
       searchBarPlaceholder="Search existing Paneru key assignments…"
     >
       <List.Item
@@ -59,13 +57,19 @@ export default function Keybindings() {
               target={<MigrateKeybindings />}
             />
             <Action
+              title="Reload Keybindings"
+              onAction={() => void revalidate()}
+            />
+            <Action
               title="Open Extension Preferences"
               onAction={openExtensionPreferences}
             />
           </ActionPanel>
         }
       />
-      {error && <List.Item title="Cannot Read Bindings" subtitle={error} />}
+      {error && (
+        <List.Item title="Cannot Read Bindings" subtitle={error.message} />
+      )}
       {rows?.map((row, i) => (
         <List.Item
           key={i}

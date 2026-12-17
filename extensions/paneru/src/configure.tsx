@@ -10,7 +10,8 @@ import {
   useNavigation,
   confirmAlert,
 } from "@raycast/api";
-import { useEffect, useState } from "react";
+import { showFailureToast, usePromise } from "@raycast/utils";
+import { useState } from "react";
 import {
   discoverConfig,
   loadConfig,
@@ -112,6 +113,7 @@ function Edit({
           <Form.TextArea
             id="value"
             title={`Value (${field.type})`}
+            placeholder={`Enter a TOML ${field.type} for ${field.key}`}
             value={value}
             onChange={(v) => {
               setValue(v);
@@ -172,42 +174,40 @@ function AddRule({
         </ActionPanel>
       }
     >
-      <Form.TextField id="name" title="Rule Name" />
+      <Form.TextField id="name" title="Rule Name" placeholder="browser" />
       <Form.TextField
         id="title"
         title="Title Regex"
+        placeholder="^Firefox.*"
         info="Paneru uses Rust regex syntax."
       />
       {error && <Form.Description text={error} />}
     </Form>
   );
 }
+
+async function loadSnapshot() {
+  const { configPath } = getPreferenceValues<Preferences>();
+  return loadConfig(await discoverConfig(configPath));
+}
+
 export default function Configure() {
   const [snapshot, setSnapshot] = useState<Snapshot>();
-  const [error, setError] = useState<string>();
-  async function reload() {
-    try {
-      setError(undefined);
-      setSnapshot(
-        await loadConfig(
-          await discoverConfig(
-            getPreferenceValues<{ configPath?: string }>().configPath,
-          ),
-        ),
-      );
-    } catch (e) {
-      setError(String(e));
-    }
+  const { error, isLoading, revalidate } = usePromise(loadSnapshot, [], {
+    onData: setSnapshot,
+    onError: async (error) => {
+      await showFailureToast(error, { title: "Cannot Load Configuration" });
+    },
+  });
+  function reload() {
+    void revalidate();
   }
-  useEffect(() => {
-    void reload();
-  }, []);
   if (!snapshot)
     return (
-      <List isLoading={!error}>
+      <List isLoading={isLoading}>
         <List.EmptyView
           title={error ? "Cannot Load Configuration" : "Loading"}
-          description={error}
+          description={error?.message}
           actions={
             <ActionPanel>
               <Action
@@ -240,10 +240,10 @@ export default function Configure() {
   );
   return (
     <List
-      navigationTitle="Configure Paneru"
+      isLoading={isLoading}
       searchBarPlaceholder="Search configuration settings…"
     >
-      {error && <List.Item title="Reload Error" subtitle={error} />}
+      {error && <List.Item title="Reload Error" subtitle={error.message} />}
       <List.Item
         title="Add Window Rule"
         subtitle={snapshot.path}
@@ -304,10 +304,8 @@ export default function Configure() {
                                 ),
                               );
                             } catch (e) {
-                              await showToast({
-                                style: Toast.Style.Failure,
+                              await showFailureToast(e, {
                                 title: "Could Not Delete Rule",
-                                message: String(e),
                               });
                             }
                           }

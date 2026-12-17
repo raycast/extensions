@@ -131,7 +131,7 @@
     "section": "options",
     "key": "reap_empty_workspaces",
     "group": "1. Global Options (`[options]`)",
-    "type": "String",
+    "type": "Boolean",
     "default": "`false`",
     "description": "If enabled, a virtual workspace without any windows will be removed."
   },

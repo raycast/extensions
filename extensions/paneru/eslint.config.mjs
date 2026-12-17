@@ -1,15 +1,4 @@
-import tsParser from "@typescript-eslint/parser";
+import raycastConfig from "@raycast/eslint-config";
+import { defineConfig } from "eslint/config";
 
-export default [
-  {
-    files: ["src/**/*.ts", "src/**/*.tsx"],
-    languageOptions: {
-      parser: tsParser,
-      parserOptions: {
-        ecmaVersion: "latest",
-        sourceType: "module",
-        ecmaFeatures: { jsx: true },
-      },
-    },
-  },
-];
+export default defineConfig([...raycastConfig]);

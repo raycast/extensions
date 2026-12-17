@@ -3,8 +3,17 @@ import schema from "./settings-schema.json";
 export const settings = schema;
 export type Setting = (typeof schema)[number];
 export function validateValue(field: Setting, raw: string) {
-  const value = parse(`value = ${raw}`).value;
+  const parsed = parse(`value = ${raw}`);
+  if (Object.keys(parsed).length !== 1)
+    throw new Error("Enter a single TOML value.");
+  const value = parsed.value;
   const type = field.type.toLowerCase();
+  if (
+    type === "number/string" &&
+    !(typeof value === "number" && Number.isFinite(value)) &&
+    !(typeof value === "string" && value.toLowerCase() === "auto")
+  )
+    throw new Error('Enter a finite radius or "auto".');
   if (
     (type.includes("boolean") || type === "bool") &&
     typeof value !== "boolean"
@@ -28,6 +37,8 @@ export function validateValue(field: Setting, raw: string) {
     typeof value !== "string"
   )
     throw new Error('Enter a quoted string, e.g. "value".');
+  if (type === "char" && typeof value === "string" && [...value].length !== 1)
+    throw new Error("Enter exactly one Unicode character.");
   if (type.includes("array") || type === "[string]") {
     if (!Array.isArray(value)) throw new Error("Enter an array.");
     if (
@@ -39,14 +50,24 @@ export function validateValue(field: Setting, raw: string) {
       throw new Error("Enter an array of strings.");
   }
   if (typeof value === "number") {
+    if (type.startsWith("positive") && value <= 0)
+      throw new Error("Enter a positive number.");
+    const range = type.match(/^float \((-?[\d.]+)(?:–| to )([\d.]+)\)$/);
+    if (range && (value < Number(range[1]) || value > Number(range[2])))
+      throw new Error(`Enter a number between ${range[1]} and ${range[2]}.`);
+    if (field.key === "horizontal_mouse_warp" && Math.abs(value) !== 1)
+      throw new Error("Enter -1 or 1.");
     if (
-      /opacity/.test(field.key) &&
-      (value < (field.section === "decorations.inactive.dim" ? -1 : 0) ||
-        value > 1)
+      type === "integer (px)" &&
+      field.key !== "horizontal_mouse_warp_offset" &&
+      (value < 0 || value > 65535)
     )
-      throw new Error("Opacity is outside its supported range.");
+      throw new Error("Enter a pixel count between 0 and 65535.");
     if (
       [
+        "radius",
+        "fingers_count",
+        "overview_fingers",
         "width",
         "height",
         "startup_grace_ms",

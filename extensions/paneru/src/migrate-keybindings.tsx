@@ -10,7 +10,8 @@ import {
   Toast,
   useNavigation,
 } from "@raycast/api";
-import { useEffect, useRef, useState } from "react";
+import { showFailureToast, usePromise } from "@raycast/utils";
+import { useRef, useState } from "react";
 import {
   createPlan,
   migrationPrompt,
@@ -28,19 +29,43 @@ import {
 const storageKey = "paneru-keybinding-migration-v1";
 interface Session {
   plan: MigrationPlan;
+  pending?: Snapshot;
   cleaned?: Snapshot;
 }
-async function activePath() {
-  return discoverConfig(
-    getPreferenceValues<{ configPath?: string }>().configPath,
+async function persist(session: Session) {
+  await LocalStorage.setItem(storageKey, JSON.stringify(session));
+}
+async function fresh() {
+  const plan = createPlan(await loadConfig(await activePath()));
+  await persist({ plan });
+  return { plan };
+}
+async function loadSession(): Promise<Session> {
+  const saved = await LocalStorage.getItem<string>(storageKey);
+  if (!saved) return fresh();
+  const { plan, pending, cleaned }: Session = JSON.parse(saved);
+  const expected = pending ?? cleaned;
+  if (!expected) return { plan };
+
+  // Either write may have finished before its storage update failed.
+  const current = await loadConfig(await activePath());
+  if (current.path !== plan.snapshot.path || current.path !== expected.path)
+    throw new Error("Active configuration path changed.");
+  if (current.text === plan.snapshot.text) return { plan };
+  if (current.text === expected.text) return { plan, cleaned: expected };
+  throw new Error(
+    "Configuration changed. Check the TOML and its backup before creating a fresh plan.",
   );
+}
+async function activePath() {
+  return discoverConfig(getPreferenceValues<Preferences>().configPath);
 }
 function ReportForm({
   session,
   onDone,
 }: {
   session: Session;
-  onDone: (s: Session) => Promise<void>;
+  onDone: () => void;
 }) {
   const [raw, setRaw] = useState("");
   const [error, setError] = useState<string>();
@@ -73,6 +98,7 @@ function ReportForm({
       <Form.TextArea
         id="report"
         title="Readback Report"
+        placeholder="Paste the JSON readback report from Raycast AI here"
         value={raw}
         onChange={(v) => {
           setRaw(v);
@@ -90,7 +116,7 @@ function Review({
 }: {
   session: Session;
   results: VerifiedRow[];
-  onDone: (s: Session) => Promise<void>;
+  onDone: () => void;
 }) {
   const [confirmed, setConfirmed] = useState(false);
   const busy = useRef(false);
@@ -104,8 +130,7 @@ function Review({
             onSubmit={async () => {
               if (busy.current) return;
               if (!confirmed) {
-                await showToast({
-                  style: Toast.Style.Failure,
+                await showFailureToast(undefined, {
                   title: "Confirm Actual Settings Readback First",
                 });
                 return;
@@ -116,24 +141,29 @@ function Review({
                   throw new Error(
                     "Active configuration path changed. Create a new migration plan.",
                   );
-                const cleaned = await saveConfig(
-                  session.plan.snapshot,
-                  cleanupText(session.plan, results),
-                );
-                await onDone({ ...session, cleaned });
+                const { plan } = session;
+                const text = cleanupText(plan, results);
+                await persist({
+                  plan,
+                  pending: { path: plan.snapshot.path, text },
+                });
+                try {
+                  const cleaned = await saveConfig(plan.snapshot, text);
+                  await persist({ plan, cleaned });
+                } finally {
+                  onDone();
+                  pop();
+                  pop();
+                }
                 await showToast({
                   style: Toast.Style.Success,
                   title: "Confirmed bindings disabled",
                   message:
                     "Backup saved beside TOML. Test the shortcuts now; Restore is available.",
                 });
-                pop();
-                pop();
               } catch (e) {
-                await showToast({
-                  style: Toast.Style.Failure,
-                  title: "Migration Not Completed",
-                  message: String(e),
+                await showFailureToast(e, {
+                  title: "Check Migration Status Before Retrying",
                 });
               } finally {
                 busy.current = false;
@@ -163,36 +193,16 @@ function Review({
   );
 }
 export default function MigrateKeybindings() {
-  const [session, setSession] = useState<Session>();
-  const [error, setError] = useState<string>();
+  const { data, error, isLoading, revalidate } = usePromise(loadSession);
+  const session = isLoading || error ? undefined : data;
   const busy = useRef(false);
-  async function persist(s: Session) {
-    await LocalStorage.setItem(storageKey, JSON.stringify(s));
-    setSession(s);
-  }
-  async function fresh() {
-    const plan = createPlan(await loadConfig(await activePath()));
-    await persist({ plan });
-    setError(undefined);
-  }
-  useEffect(() => {
-    void (async () => {
-      try {
-        const saved = await LocalStorage.getItem<string>(storageKey);
-        if (saved) setSession(JSON.parse(saved));
-        else await fresh();
-      } catch (e) {
-        setError(String(e));
-      }
-    })();
-  }, []);
   const prompt = session ? migrationPrompt(session.plan) : "";
   const markdown = session
     ? `# Migrate Paneru Keybindings\n\n${session.cleaned ? "**Cleanup completed. Test your shortcuts now. Restore is available below.**" : "1. Copy the migration prompt into Raycast AI Chat and mention @raycast-settings.\n2. Have AI inspect capabilities, assign supported hotkeys, and read them back.\n3. Import its JSON report and review the exact assignments before disabling Paneru bindings."}\n\nThe session is saved locally so you can leave Raycast and return. Only binding mappings are exported, not the rest of your configuration.\n\nConfiguration: ${session.plan.snapshot.path}\n\n${session.plan.rows.map((r) => `- **${r.title}**: \`${r.chord}\`${r.reason ? ` — skipped: ${r.reason}` : ""}`).join("\n")}\n\nNo verified hotkey tools? Leave Paneru bindings intact and use manual assignment.\n\n${error ?? ""}`
     : `# Cannot Prepare Migration\n\n${error ?? "Loading…"}`;
   return (
     <Detail
-      isLoading={!session && !error}
+      isLoading={isLoading}
       markdown={markdown}
       actions={
         <ActionPanel>
@@ -205,7 +215,7 @@ export default function MigrateKeybindings() {
           {session && !session.cleaned && (
             <Action.Push
               title="Import Readback Report"
-              target={<ReportForm session={session} onDone={persist} />}
+              target={<ReportForm session={session} onDone={revalidate} />}
             />
           )}
           {session?.cleaned && (
@@ -227,8 +237,9 @@ export default function MigrateKeybindings() {
                     message: "Disable duplicate Raycast hotkeys if needed.",
                   });
                 } catch (e) {
-                  setError(String(e));
+                  await showFailureToast(e, { title: "Check Restore Status" });
                 } finally {
+                  revalidate();
                   busy.current = false;
                 }
               }}
@@ -237,9 +248,9 @@ export default function MigrateKeybindings() {
           <Action
             title="Create Fresh Migration Plan"
             onAction={async () => {
-              if (busy.current) return;
+              if (busy.current || isLoading) return;
               if (
-                session &&
+                (session || error) &&
                 !(await confirmAlert({
                   title: "Replace saved migration session?",
                   message:
@@ -250,8 +261,9 @@ export default function MigrateKeybindings() {
               busy.current = true;
               try {
                 await fresh();
+                revalidate();
               } catch (e) {
-                setError(String(e));
+                await showFailureToast(e, { title: "Cannot Create Plan" });
               } finally {
                 busy.current = false;
               }

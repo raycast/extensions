@@ -6,7 +6,7 @@ import { resolveBinary, sendCommand } from "./client";
 export async function executeAction(args: readonly string[]) {
   try {
     const binary = await resolveBinary(
-      getPreferenceValues<{ binaryPath?: string }>().binaryPath,
+      getPreferenceValues<Preferences>().binaryPath,
     );
     await closeMainWindow();
     // Allow macOS to restore the previously focused app before manipulating it.
