@@ -1,6 +1,6 @@
 # Musou Changelog
 
-## [Live Dashboard, Per-Display Toggles & Follow the Mouse] - {PR_MERGE_DATE}
+## [Live Dashboard, Per-Display Toggles & Follow the Mouse] - 2026-12-17
 
 - Added **Follow the Mouse** top-level quick command (`musou://follow-mouse`) so Raycast root search stays uncluttered while giving instant access to click/hover window spotlighting.
 - Upgraded **Control Musou** into a live-state dashboard powered by fast local `oledctl status --json` (`<15ms`, with automatic fallback for older Musou versions):
