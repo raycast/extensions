@@ -1,6 +1,6 @@
 # Resilience Club Changelog
 
-## [Last List Kept and Uppercase Names] - {PR_MERGE_DATE}
+## [Last List Kept and Uppercase Names] - 2026-12-17
 
 - Create Task opens on the list used last, instead of the first one.
 - Habit and task names are shown in uppercase in Today and the menu bar, as in the app.
