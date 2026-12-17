@@ -3,7 +3,6 @@ import { showFailureToast, useCachedPromise } from "@raycast/utils";
 import { setHabitCompleted, setBackgroundToken, updateTask } from "./api";
 import { formatDayKey, formatTime } from "./dates";
 import { withEmoji } from "./emojis";
-import { toDisplayName } from "./names";
 import { getStoredToken } from "./oauth";
 import { fetchToday, getRemainingSummary, isDueTask } from "./today-data";
 import { getWebUrl } from "./urls";
@@ -86,7 +85,7 @@ export default function MenuBar() {
     ...(data?.isResting ? [] : pendingHabits).map((habit) => ({
       id: `habit-${habit.id}`,
       subtitle: habit.timeActive && habit.time ? formatTime(habit.time) : undefined,
-      title: toDisplayName(withEmoji(habit)),
+      title: withEmoji(habit).toLocaleUpperCase(),
     })),
     ...pendingTasks.map((task) => ({
       hint: taskLists.get(task.taskListId),
@@ -94,7 +93,7 @@ export default function MenuBar() {
       subtitle:
         (task.deadline < dayKey ? formatDayKey(task.deadline) : task.deadlineTime && formatTime(task.deadlineTime)) ||
         undefined,
-      title: toDisplayName(task.name),
+      title: task.name.toLocaleUpperCase(),
     })),
   ]);
 
@@ -121,7 +120,7 @@ export default function MenuBar() {
         key={task.id}
         onAction={() => onCompleteTask(task)}
         subtitle={subtitles.get(`task-${task.id}`)}
-        title={toDisplayName(task.name)}
+        title={task.name.toLocaleUpperCase()}
         tooltip="Complete this task"
       />
     );
@@ -152,7 +151,7 @@ export default function MenuBar() {
               key={habit.id}
               onAction={() => onCompleteHabit(habit)}
               subtitle={subtitles.get(`habit-${habit.id}`)}
-              title={toDisplayName(withEmoji(habit))}
+              title={withEmoji(habit).toLocaleUpperCase()}
               tooltip="Complete this habit"
             />
           ))}
