@@ -57,6 +57,38 @@ async function resolveReadyModel(params: {
   return model;
 }
 
+async function showSaveRetry(error: unknown, persistNow: () => Promise<void>) {
+  let saving = false;
+  const title = "Response Generated, but Not Saved";
+  await showToast({
+    style: Toast.Style.Failure,
+    title,
+    message: getErrorMessage(error),
+    primaryAction: {
+      title: "Retry Save",
+      onAction: async (toast) => {
+        if (saving) return;
+        saving = true;
+        toast.style = Toast.Style.Animated;
+        toast.title = "Saving Conversation…";
+        toast.message = undefined;
+        try {
+          await persistNow();
+          toast.primaryAction = undefined;
+          toast.style = Toast.Style.Success;
+          toast.title = "Conversation Saved";
+        } catch (error) {
+          toast.style = Toast.Style.Failure;
+          toast.title = title;
+          toast.message = getErrorMessage(error);
+        } finally {
+          saving = false;
+        }
+      },
+    },
+  });
+}
+
 interface GenerationParams {
   conversationId: string;
   targetMessageId: string;
@@ -102,7 +134,8 @@ export function useChatStream({
       let received = "";
       let usedTokens: number | undefined;
       let startedGenerating = false;
-      let succeeded = false;
+      let responseCompleted = false;
+      let saved = false;
 
       try {
         await persistNow();
@@ -141,7 +174,7 @@ export function useChatStream({
         setMessageResult(conversationId, targetMessageId, null, "Done", usedTokens);
         // A successful chat response also proves the connection works — refresh its test cache.
         void markTested(model.key, true);
-        succeeded = true;
+        responseCompleted = true;
       } catch (error) {
         if (isAbortError(error) || controller.signal.aborted) {
           setMessageResult(
@@ -179,15 +212,19 @@ export function useChatStream({
 
         try {
           await persistNow();
+          saved = true;
         } catch (error) {
-          succeeded = false;
-          await showFailureToast(error, { title: "Failed to save conversation" });
+          if (!responseCompleted) {
+            await showFailureToast(error, { title: "Failed to save conversation" });
+          } else {
+            await showSaveRetry(error, persistNow);
+          }
         }
       }
-      if (succeeded) {
+      if (responseCompleted && saved) {
         await showToast({ style: Toast.Style.Success, title: successTitle });
       }
-      return succeeded;
+      return responseCompleted;
     },
     [appendToMessage, persistNow, setMessageResult],
   );
