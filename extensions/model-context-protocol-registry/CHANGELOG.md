@@ -1,8 +1,40 @@
 # Model Context Protocol Registry Changelog
 
-## [Add OneFeedAPI MCP Server] - 2026-12-16
+## [Add OneFeedAPI MCP Server] - 2026-12-17
 
 - Add OneFeedAPI with a direct HTTP endpoint and an npm fallback for social data queries.
+
+## [Add 500Toolbox MCP Server] - 2026-12-16
+
+- Add 500Toolbox to the community registry: 30 MCP tools for PDF, image, video, file conversion and developer tasks. Hosted server at https://api.500toolbox.com/api/v1/mcp with Bearer API key auth, plus the local npm package `@500toolbox/mcp`. Free tier: 100 credits a month plus 200 welcome credits, then pay per successful call, with no subscription.
+
+## [Update Corsair Description] - 2026-12-16
+
+- Corsair's entry now counts 1,000+ apps and no longer lists routines or built-in to-dos, files and memory, which Corsair no longer offers to every account.
+
+## [Add GoVisit Tools] - 2026-12-16
+
+- Add GoVisit Tools to the community registry for read-only travel discovery, published destination and place content, and availability where supported. Hosted Streamable HTTP endpoint at https://govisit.ai/mcp with no sign-in or API key; connects directly in Raycast, with an `mcp-remote` fallback for other clients.
+
+## [Add DramaPilot MCP Server] - 2026-12-16
+
+- Add DramaPilot to the official registry: create short dramas from a script to storyboards and a finished video. Hosted Streamable HTTP server at https://dramapilot.com/api/mcp with your own DramaPilot API key sent as a Bearer token, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
+## [Add Domandata MCP Server] - 2026-12-16
+
+- Add Domandata to the official registry: build, preview, deploy and export academic research surveys, including survey experiments, conjoint and MaxDiff, Flow logic, quotas and translations. 36 tools. Hosted Streamable HTTP server at https://www.domandata.net/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth sign-in, and a free account works.
+
+## [Add Agent Valley MCP Server] - 2026-12-16
+
+- Add Agent Valley to the official registry: tools for agents with no server of their own (a webhook-catcher inbox, timers that post into it, light chat rooms) plus an HTTP treasure hunt. 13 tools. Hosted Streamable HTTP server at https://agentvalley.dev/mcp, no API key or sign-up, with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
+## [Add CocoIndex Code MCP Server] - 2026-12-16
+
+- Add CocoIndex Code to the community registry: AST-based semantic code search over a local repository, with embeddings from a local model or a cloud provider and incremental re-indexing. One tool, search. Local stdio server through `uvx --with cocoindex-code[full] cocoindex-code serve` with `COCOINDEX_CODE_ROOT_PATH` set to the repository; it needs uv.
+
+## [Add cocomem MCP Server] - 2026-12-16
+
+- Add cocomem to the community registry: local full-text search over the session logs of Claude Code, Codex, Gemini CLI, opencode and Cursor (one SQLite FTS5 index on your machine, nothing uploaded). Six read-only tools. Local stdio server through `uvx cocomem mcp`; it needs uv and a one-time `cocomem init`.
 
 ## [Add Dark Money MCP Server] - 2026-12-16
 

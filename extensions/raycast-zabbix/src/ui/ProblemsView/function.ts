@@ -255,6 +255,88 @@ async function LoadEvent(
   });
 }
 
+/**
+ * Load Event Details only for the given problems and attach them.
+ *
+ * Requests acknowledges only (tags are never shown), grouped by Zabbix Server so each server gets one event.get.
+ */
+export async function AttachProblemEvents(
+  Input: Types.DataProblemsView[],
+  ZabbixServer: Types.LocalStorageZabbixServer[],
+): Promise<LoadProblemsResult> {
+  /* Exit on empty */
+  if (!Input.length) return { data: Input, errors: [] };
+
+  const errors: LoadProblemsError[] = [];
+
+  /* Group Items by Server uuid */
+  const groups = new Map<string, Types.DataProblemsView[]>();
+  for (const item of Input) {
+    const group = groups.get(item.server_uuid);
+    if (group) group.push(item);
+    else groups.set(item.server_uuid, [item]);
+  }
+
+  /* Event Data per Server uuid and eventid */
+  const eventsByKey = new Map<
+    string,
+    Map<string, ZabbixResponseEventGetResult>
+  >();
+
+  /* Load Events (parallel per server) */
+  await Promise.all(
+    [...groups.entries()].map(async ([uuid, items]) => {
+      /* Find Config */
+      const config = ZabbixServer.find((v) => v.uuid === uuid);
+      if (!config?.url || !config.key) return;
+
+      /* Unique Event Ids */
+      const eventIds: string[] = [];
+      for (const item of items) {
+        const id = item.lastEvent?.eventid;
+        if (id && !eventIds.includes(id)) eventIds.push(id);
+      }
+      if (!eventIds.length) return;
+
+      try {
+        const events = await new ZabbixClient({
+          url: config.url,
+          key: config.key,
+        }).MethodEventGet({
+          eventids: eventIds,
+          selectAcknowledges: "extend",
+        });
+
+        const byEventId = new Map<string, ZabbixResponseEventGetResult>();
+        for (const e of events.result) byEventId.set(e.eventid, e);
+        eventsByKey.set(uuid, byEventId);
+      } catch (error) {
+        console.warn(`Zabbix Server "${config.name}"`, error);
+        errors.push({
+          kind: "event",
+          name: config.name,
+          reason: error instanceof Error ? error.message : String(error),
+        });
+      }
+    }),
+  );
+
+  /* Attach Event Data */
+  const data = Input.map((item) => {
+    const eventid = item.lastEvent?.eventid;
+    const event = eventid
+      ? eventsByKey.get(item.server_uuid)?.get(eventid)
+      : undefined;
+
+    return <Types.DataProblemsView>{
+      ...item,
+      event_get_result: event ?? item.event_get_result,
+    };
+  });
+
+  return { data, errors };
+}
+
 /* Load Problems Data for the Problems command. Shows toasts on errors */
 export async function LoadData(
   ZabbixServer: Types.LocalStorageZabbixServer[],

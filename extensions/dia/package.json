@@ -148,7 +148,7 @@
       "name": "new-window",
       "title": "New Window",
       "subtitle": "Dia",
-      "description": "Create a new window. The optional profile argument is supported on macOS only.",
+      "description": "Create a window in an optional Dia space (profile).",
       "mode": "no-view",
       "arguments": [
         {
@@ -213,7 +213,7 @@
     {
       "name": "get-tabs",
       "title": "Get Tabs",
-      "description": "Return open tabs across Dia windows. Windows supports active spaces only; macOS includes all spaces."
+      "description": "Return open tabs across Dia windows and spaces."
     },
     {
       "name": "get-focused-tab",

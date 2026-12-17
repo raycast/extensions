@@ -10,15 +10,15 @@ import {
   UninstallExtensionByIDAction,
 } from "./extension-actions";
 
-function OpenExtensionInKiroAction(props: { extension: Extension }): JSX.Element {
+function OpenExtensionInKiroAction(props: { extension: Extension }): React.JSX.Element {
   return <OpenExtensionByIDInKiroAction extensionID={props.extension.id} />;
 }
 
-function OpenExtensionInBrowserAction(props: { extension: Extension }): JSX.Element {
+function OpenExtensionInBrowserAction(props: { extension: Extension }): React.JSX.Element {
   return <OpenExtensionByIDInBrowserAction extensionID={props.extension.id} />;
 }
 
-function ExtensionListItem(props: { extension: Extension; reloadExtension: () => void }): JSX.Element {
+function ExtensionListItem(props: { extension: Extension; reloadExtension: () => void }): React.JSX.Element {
   const e = props.extension;
   return (
     <List.Item
@@ -68,7 +68,7 @@ function ExtensionListItem(props: { extension: Extension; reloadExtension: () =>
   );
 }
 
-export default function ExtensionsRootCommand(): JSX.Element {
+export default function ExtensionsRootCommand(): React.JSX.Element {
   const { extensions, isLoading, error, refresh } = useLocalExtensions();
   if (error) {
     showFailureToast(error, { title: "Error" });
