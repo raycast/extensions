@@ -25,7 +25,10 @@ type Filter = "all" | "active" | "inactive" | "deleted";
 
 type AliasSection = {
   aliases: Alias[];
-  filter: Exclude<Filter, "all">;
+  /**
+   * Dropdown filter that shows this section. Omitted for sections that only appear in the "all" view.
+   */
+  filter?: Exclude<Filter, "all">;
   title: string;
 };
 
@@ -34,11 +37,15 @@ const MyAliases = () => {
   const navigation = useNavigation();
   const [filter, setFilter] = useState<Filter>("all");
 
-  const activeAliases = list.filter((alias) => !alias.deleted_at && alias.active);
-  const inactiveAliases = list.filter((alias) => !alias.deleted_at && !alias.active);
+  // In the "all" view pinned aliases move into their own section; under a specific filter they stay listed with their peers.
+  const inAllView = filter === "all";
+  const pinnedAliases = list.filter((alias) => !alias.deleted_at && alias.pinned);
+  const activeAliases = list.filter((alias) => !alias.deleted_at && alias.active && !(inAllView && alias.pinned));
+  const inactiveAliases = list.filter((alias) => !alias.deleted_at && !alias.active && !(inAllView && alias.pinned));
   const deletedAliases = list.filter((alias) => Boolean(alias.deleted_at));
 
   const sections: AliasSection[] = [
+    { aliases: pinnedAliases, title: "Pinned" },
     { aliases: activeAliases, filter: "active", title: "Active" },
     { aliases: inactiveAliases, filter: "inactive", title: "Inactive" },
     { aliases: deletedAliases, filter: "deleted", title: "Deleted" },
@@ -60,7 +67,7 @@ const MyAliases = () => {
       searchBarPlaceholder="Search emails and descriptions..."
     >
       {visibleSections.map((section) => (
-        <List.Section key={section.filter} title={section.title}>
+        <List.Section key={section.title} title={section.title}>
           {section.aliases.map((alias) => {
             const isDeleted = Boolean(alias.deleted_at);
             const description = alias.description || "";
@@ -70,6 +77,7 @@ const MyAliases = () => {
               <List.Item
                 key={alias.id}
                 accessories={[
+                  ...(alias.pinned ? [{ icon: Icon.Pin, tooltip: "Pinned" }] : []),
                   {
                     icon: Icon.Envelope,
                     text: `${alias.emails_forwarded} | ${alias.emails_blocked}`,
@@ -100,7 +108,7 @@ const MyAliases = () => {
                         onAction={async () => {
                           const toast = await showToast({
                             style: Toast.Style.Animated,
-                            title: `${alias.active ? "Deactivating" : "Activing"} alias...`,
+                            title: `${alias.active ? "Deactivating" : "Activating"} alias...`,
                           });
 
                           try {
@@ -112,6 +120,34 @@ const MyAliases = () => {
                             revalidate();
                           } catch (error) {
                             const formattedError = formatAPIError(error, "Error toggling alias");
+
+                            toast.style = Toast.Style.Failure;
+                            toast.title = formattedError.title;
+                            toast.message = formattedError.message;
+                          }
+                        }}
+                      />
+                    )}
+                    {!isDeleted && (
+                      <Action
+                        icon={Icon.Pin}
+                        title={alias.pinned ? "Unpin Alias" : "Pin Alias"}
+                        onAction={async () => {
+                          const toast = await showToast({
+                            style: Toast.Style.Animated,
+                            title: `${alias.pinned ? "Unpinning" : "Pinning"} alias...`,
+                          });
+
+                          try {
+                            await (alias.pinned ? api.alias.unpin(alias.id) : api.alias.pin(alias.id));
+
+                            toast.style = Toast.Style.Success;
+                            toast.title = `Alias ${alias.pinned ? "unpinned" : "pinned"}`;
+
+                            revalidate();
+                          } catch (error) {
+                            const errorTitle = alias.pinned ? "Error unpinning alias" : "Error pinning alias";
+                            const formattedError = formatAPIError(error, errorTitle);
 
                             toast.style = Toast.Style.Failure;
                             toast.title = formattedError.title;

@@ -1,5 +1,11 @@
 # Addy Changelog
 
+## [Pin and unpin aliases] - {PR_MERGE_DATE}
+
+### Added
+- Pin and unpin aliases from the list
+- Pinned aliases appear in their own section at the top
+
 ## [Deleted Aliases & Filter Sections] - 2026-12-16
 
 ### Added
