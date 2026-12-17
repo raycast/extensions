@@ -609,7 +609,7 @@
         {
           "name": "includedEntities",
           "title": "Included Entities",
-          "description": "Comma-separated list of climate entities to show, with wildcard support. The order is kept",
+          "description": "Comma-separated list of climate entities to show, with wildcard support. The order is kept. To choose from a list, pick from the card actions (⌘K) in Root Search",
           "type": "textfield",
           "required": false,
           "placeholder": "climate.*"
@@ -632,7 +632,7 @@
         {
           "name": "entity",
           "title": "To-Do List",
-          "description": "Entity ID of the to-do list. Leave empty to use the first one",
+          "description": "Entity ID of the to-do list. Leave empty to use the first one. To choose from a list, pick from the card actions (⌘K) in Root Search",
           "type": "textfield",
           "required": false,
           "placeholder": "todo.shopping_list"
@@ -648,7 +648,7 @@
         {
           "name": "includedEntities",
           "title": "Entities",
-          "description": "Comma-separated list of entity IDs to show, with wildcard support. The order is kept",
+          "description": "Comma-separated list of entity IDs to show, with wildcard support. The order is kept. To choose from a list, use the command Choose Widget Entities",
           "type": "textfield",
           "required": false,
           "placeholder": "sensor.outside_temperature,switch.coffee_machine"
@@ -664,7 +664,7 @@
         {
           "name": "includedEntities",
           "title": "Included Entities",
-          "description": "Comma-separated list of media players to show, with wildcard support. The order is kept",
+          "description": "Comma-separated list of media players to show, with wildcard support. The order is kept. To choose from a list, pick from the card actions (⌘K) in Root Search",
           "type": "textfield",
           "required": false,
           "placeholder": "media_player.*"
@@ -687,7 +687,7 @@
         {
           "name": "includedEntities",
           "title": "Included Entities",
-          "description": "Comma-separated list of battery sensors to show, with wildcard support. The order is kept",
+          "description": "Comma-separated list of battery sensors to show, with wildcard support. The order is kept. To choose from a list, pick from the card actions (⌘K) in Root Search",
           "type": "textfield",
           "required": false,
           "placeholder": "sensor.*"
@@ -710,7 +710,7 @@
         {
           "name": "includedEntities",
           "title": "Included Entities",
-          "description": "Comma-separated list of lights and covers to show, with wildcard support. The order is kept",
+          "description": "Comma-separated list of lights and covers to show, with wildcard support. The order is kept. To choose from a list, pick from the card actions (⌘K) in Root Search",
           "type": "textfield",
           "required": false,
           "placeholder": "light.*,cover.*"
@@ -733,7 +733,7 @@
         {
           "name": "entity",
           "title": "Weather Entity",
-          "description": "Entity ID of the weather entity. Leave empty to use the first one",
+          "description": "Entity ID of the weather entity. Leave empty to use the first one. To choose from a list, pick from the card actions (⌘K) in Root Search",
           "type": "textfield",
           "required": false,
           "placeholder": "weather.home"
@@ -749,7 +749,7 @@
         {
           "name": "includedEntities",
           "title": "Included Entities",
-          "description": "Comma-separated list of calendars to show, with wildcard support. The order is kept",
+          "description": "Comma-separated list of calendars to show, with wildcard support. The order is kept. To choose from a list, pick from the card actions (⌘K) in Root Search",
           "type": "textfield",
           "required": false,
           "placeholder": "calendar.*"
