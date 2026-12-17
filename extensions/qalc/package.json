@@ -42,7 +42,7 @@
   ],
   "dependencies": {
     "@raycast/api": "^2.3.0",
-    "extract-zip": "^2.0.1"
+    "fflate": "^0.8.3"
   },
   "devDependencies": {
     "@raycast/eslint-config": "^2.2.0",
