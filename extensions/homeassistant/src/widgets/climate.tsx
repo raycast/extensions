@@ -26,18 +26,81 @@ function temperatureSummary(state: State): string {
   return parts.join(" → ");
 }
 
+/** A submenu which marks the current value, like the dropdowns of the Home Assistant climate dialog */
+function OptionsSubmenu(props: {
+  title: string;
+  icon: Icon;
+  options: string[];
+  current: string | undefined;
+  label?: (option: string) => string;
+  onSelect: (option: string) => Promise<unknown>;
+}) {
+  if (props.options.length === 0) {
+    return null;
+  }
+  return (
+    <ActionPanel.Submenu title={props.title} icon={props.icon}>
+      {props.options.map((option) => (
+        <Action
+          key={option}
+          title={(props.label ?? climateLabel)(option)}
+          icon={option === props.current ? Icon.CheckCircle : Icon.Circle}
+          onAction={async () => {
+            await props.onSelect(option);
+          }}
+        />
+      ))}
+    </ActionPanel.Submenu>
+  );
+}
+
 function ClimateItemActions({ state }: { state: State }) {
   const entityID = state.entity_id;
-  const target: number | undefined = state.attributes.temperature;
+  const { attributes } = state;
+  const target: number | undefined = attributes.temperature;
   // a device which is turned off keeps its target temperature, but changing it has no effect
   const temperatures = state.state === "off" ? [] : climateTemperatures(state);
   const higher = target === undefined ? undefined : temperatures.find((t) => t > target);
   const lower = target === undefined ? undefined : temperatures.findLast((t) => t < target);
-  const modes = climateOptions(state.attributes.hvac_modes);
-  const presets = climateOptions(state.attributes.preset_modes);
+  // a click on the item opens the first submenu, so the temperature comes first
   return (
     <ActionPanel>
-      <OpenInHomeAssistantAction path={historyPath(state)} />
+      <OptionsSubmenu
+        title="Set Temperature"
+        icon={Icon.Temperature}
+        options={temperatures.map(String)}
+        current={String(target)}
+        label={(t) => climateTemperature(state, Number(t))}
+        onSelect={(t) => ha.setClimateTemperature(entityID, Number(t))}
+      />
+      <OptionsSubmenu
+        title="Set Operation Mode"
+        icon={Icon.Gear}
+        options={climateOptions(attributes.hvac_modes)}
+        current={state.state}
+        onSelect={(mode) => ha.setClimateOperationMode(entityID, mode)}
+      />
+      <OptionsSubmenu
+        title="Set Preset"
+        icon={Icon.List}
+        options={climateOptions(attributes.preset_modes)}
+        current={attributes.preset_mode}
+        onSelect={(preset) => ha.setClimatePreset(entityID, preset)}
+      />
+      <OptionsSubmenu
+        title="Set Fan Mode"
+        icon={Icon.Wind}
+        options={climateOptions(attributes.fan_modes)}
+        current={attributes.fan_mode}
+        onSelect={(mode) => ha.setClimateFanMode(entityID, mode)}
+      />
+      <OptionsSubmenu
+        title="Set Swing Mode"
+        icon={Icon.ArrowsExpand}
+        options={climateOptions(attributes.swing_modes)}
+        current={attributes.swing_mode}
+        onSelect={(mode) => ha.setClimateSwingMode(entityID, mode)}
+      />
       {higher !== undefined && (
         <Action
           title={`Increase to ${climateTemperature(state, higher)}`}
@@ -56,32 +119,7 @@ function ClimateItemActions({ state }: { state: State }) {
           }}
         />
       )}
-      {modes.length > 0 && (
-        <ActionPanel.Submenu title="Set Operation Mode" icon={Icon.Gear}>
-          {modes.map((mode) => (
-            <Action
-              key={mode}
-              title={climateLabel(mode)}
-              onAction={async () => {
-                await ha.setClimateOperationMode(entityID, mode);
-              }}
-            />
-          ))}
-        </ActionPanel.Submenu>
-      )}
-      {presets.length > 0 && (
-        <ActionPanel.Submenu title="Set Preset" icon={Icon.List}>
-          {presets.map((preset) => (
-            <Action
-              key={preset}
-              title={climateLabel(preset)}
-              onAction={async () => {
-                await ha.setClimatePreset(entityID, preset);
-              }}
-            />
-          ))}
-        </ActionPanel.Submenu>
-      )}
+      <OpenInHomeAssistantAction path={historyPath(state)} />
     </ActionPanel>
   );
 }
