@@ -1,6 +1,6 @@
 # Kaori Changelog
 
-## [Longer Result Lists] - {PR_MERGE_DATE}
+## [Longer Result Lists] - 2026-12-17
 
 - Keep scrolling to load more faces for each search and in the opening list.
 
