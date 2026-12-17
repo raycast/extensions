@@ -79,13 +79,11 @@ enum IconFinder {
             return Icon(form: .pill, frame: frame, spaceBefore: before.map { frame.minX - $0 } ?? .infinity,
                         spaceAfter: after.map { $0 - frame.maxX } ?? 0, itemsStart: slots.map(\.minX).min(), level: level(at: frame))
         }
-        let symbols = statusItems(of: agentID).filter {
-            let labels = labels($0)
-            return labels.isEmpty || labels.contains(where: { isLabel($0) })
-        }.compactMap { frame($0) }.filter { isInBar($0) }.map { frame in
+        let barWindows = windowsOfAgent.filter { !isIsland($0) }
+        func symbol(at frame: CGRect) -> Icon {
             // Status items touch each other: the empty bar is in the gaps between their slots and in their own margins.
             // Only this menu bar's slots: with several displays, the others can be at the same X.
-            let slots = barSlots(windowsOfAgent.filter { !isIsland($0) }).filter { $0.minY <= frame.midY && $0.maxY >= frame.midY }
+            let slots = barSlots(barWindows).filter { $0.minY <= frame.midY && $0.maxY >= frame.midY }
             let before = slots.map(\.maxX).filter { $0 <= frame.minX + 1 }.max()
             let after = slots.map(\.minX).filter { $0 >= frame.maxX - 1 }.min()
             var icon = Icon(form: .symbol, frame: frame, spaceBefore: before.map { max(0, frame.minX - $0) } ?? 0,
@@ -102,12 +100,37 @@ enum IconFinder {
             }
             return icon
         }
+        // The agent's status item only reports where it is in the active menu bar.
+        var symbols = statusItems(of: agentID).filter {
+            let labels = labels($0)
+            return labels.isEmpty || labels.contains(where: { isLabel($0) })
+        }.compactMap { frame($0) }.filter { isInBar($0) }.map(symbol(at:))
+        // Every display has a menu bar of its own, with a copy of each item: find the agent's slot in the others.
+        if !symbols.isEmpty {
+            let agentPIDs = Set(NSRunningApplication.runningApplications(withBundleIdentifier: agentID).map(\.processIdentifier))
+            var seen = symbols.map(\.frame)
+            for slot in barWindows.flatMap({ children($0) }) {
+                guard let box = frame(slot), box.width < 60, isInBar(box),
+                      children(slot).contains(where: { agentPIDs.contains(pid(of: $0)) }),
+                      !seen.contains(where: { $0.intersects(box) }) else { continue }
+                // The glyph is centred in its slot, about as wide, and 24 points tall at most.
+                let height = min(24, max(16, box.height - 6))
+                let glyph = CGRect(x: box.minX - 1, y: box.midY - height / 2, width: box.width + 1.5, height: height)
+                seen.append(glyph)
+                symbols.append(symbol(at: glyph))
+            }
+        }
         return pills + symbols + island.map { Icon(form: .island, frame: $0, level: level(at: $0)) }
     }
 
     static func debugRect(_ key: String) -> CGRect? {
         guard let n = ProcessInfo.processInfo.environment[key]?.split(separator: " ").compactMap({ Double($0) }), n.count == 4 else { return nil }
         return CGRect(x: n[0], y: n[1], width: n[2], height: n[3])
+    }
+
+    private static func pid(of element: AXUIElement) -> pid_t {
+        var pid: pid_t = 0
+        return AXUIElementGetPid(element, &pid) == .success ? pid : 0
     }
 
     /// The slot of every item in the menu bar, once each.
