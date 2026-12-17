@@ -102,7 +102,7 @@ function BandDetail({ result, genre }: { result: BandResult; genre: Genre }) {
   }
 
   if (result.related) {
-    sections.push(`---\n\nAlso [${result.related.line}](${result.related.url})`);
+    sections.push(`---\n\n[${result.related.line}](${result.related.url})`);
   }
 
   const status = getStatusTag(result.status, genre);
@@ -132,7 +132,7 @@ function RelatedListItem({ related }: { related: RelatedVerdict }) {
       subtitle={`Also on ${host}`}
       detail={
         <List.Item.Detail
-          markdown={`# ${related.line}\n\nThis band also shows up as **${related.genre}** on [${host}](${related.url}).`}
+          markdown={`# ${related.line}\n\nThis band shows up as **${related.genre}** on [${host}](${related.url}).`}
           metadata={
             <List.Item.Detail.Metadata>
               <List.Item.Detail.Metadata.TagList title="Genre">
