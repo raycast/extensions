@@ -27,6 +27,11 @@ test("service catalog preserves the supported service order and endpoints", () =
         name: "Perplexity",
         url: "https://www.perplexity.ai/search",
       },
+      {
+        id: "gemini",
+        name: "Gemini",
+        url: "https://gemini.google.com/app",
+      },
     ],
   );
 });
@@ -39,6 +44,8 @@ test("builds each provider URL with the prompt in the q parameter", () => {
       "https://claude.ai/new?q=hello+world",
       "https://grok.com/?q=hello+world",
       "https://www.perplexity.ai/search?q=hello+world",
+      // Gemini ignores URL prompts, so its URL never carries the prompt.
+      "https://gemini.google.com/app",
     ],
   );
 });
@@ -46,7 +53,7 @@ test("builds each provider URL with the prompt in the q parameter", () => {
 test("encodes reserved characters, unicode, and line breaks without truncation", () => {
   const prompt = "  A&B #1\nOlá 👋\t";
 
-  for (const service of AI_SERVICES) {
+  for (const service of AI_SERVICES.filter(({ id }) => id !== "gemini")) {
     const url = new URL(buildPromptUrl(service, prompt));
     assert.equal(url.searchParams.get("q"), prompt);
   }
@@ -140,6 +147,7 @@ test("opens requests sequentially, continues after failure, and aggregates resul
     ["https://grok.com/?q=compare", "com.google.Chrome"],
   ]);
   assert.deepEqual(result, {
+    opened: [requests[0], requests[2]],
     total: 3,
     succeeded: 2,
     failed: 1,
@@ -159,13 +167,27 @@ test("omits the application argument when using the system browser", async () =>
     },
   );
 
-  assert.deepEqual(calls, [
-    ["https://www.perplexity.ai/search?q=compare"],
-  ]);
+  assert.deepEqual(calls, [["https://www.perplexity.ai/search?q=compare"]]);
   assert.deepEqual(result, {
+    opened: requests,
     total: 1,
     succeeded: 1,
     failed: 0,
     errors: [],
   });
+});
+
+test("adds ChatGPT model and temporary chat only to ChatGPT URLs", () => {
+  const options = { model: "gpt-6-2-thinking", temporaryChat: true };
+  const [chatgpt, claude] = AI_SERVICES.map(
+    (service) => new URL(buildPromptUrl(service, "hi", options)),
+  );
+  assert.equal(chatgpt.searchParams.get("model"), "gpt-6-2-thinking");
+  assert.equal(chatgpt.searchParams.get("temporary-chat"), "true");
+  assert.equal(chatgpt.searchParams.get("q"), "hi");
+  assert.equal(claude.search, "?q=hi");
+  assert.equal(
+    buildPromptUrl(AI_SERVICES[0], "hi"),
+    "https://chatgpt.com/?q=hi",
+  );
 });
