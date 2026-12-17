@@ -7,17 +7,19 @@ import { formatLocalTime, formatLocation, getCityDisplayName, getFlagEmoji, load
 
 const MAX_WIDGET_ITEMS = 12;
 
-function useMinuteTick() {
+function useMinuteTick(onTick?: () => void) {
   const [, setTick] = useState(0);
 
   useEffect(() => {
     let intervalId: ReturnType<typeof setInterval> | undefined;
+    const fire = () => {
+      setTick((tick) => tick + 1);
+      onTick?.();
+    };
     const delay = 60_000 - (Date.now() % 60_000);
     const timeoutId = setTimeout(() => {
-      setTick((tick) => tick + 1);
-      intervalId = setInterval(() => {
-        setTick((tick) => tick + 1);
-      }, 60_000);
+      fire();
+      intervalId = setInterval(fire, 60_000);
     }, delay);
 
     return () => {
@@ -26,7 +28,7 @@ function useMinuteTick() {
         clearInterval(intervalId);
       }
     };
-  }, []);
+  }, [onTick]);
 }
 
 function openManageTimeZones() {
@@ -57,8 +59,6 @@ function CityItem({ city }: { city: TimeEntry }) {
 }
 
 export default function TeamTimeWidget() {
-  useMinuteTick();
-
   const {
     data: cities = [],
     error,
@@ -67,6 +67,8 @@ export default function TeamTimeWidget() {
   } = useCachedPromise(loadSavedCities, [], {
     onError: () => undefined,
   });
+
+  useMinuteTick(revalidate);
 
   return (
     <Widget.List

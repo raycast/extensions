@@ -70,6 +70,10 @@ export default function EditTeamTimeFlags() {
   }, []);
 
   const handleSubmit = useCallback(async () => {
+    if (loading) {
+      return;
+    }
+
     try {
       const updatedCities = cities.map((city) => {
         const nickname = nicknames[city.id]?.trim();
@@ -93,9 +97,13 @@ export default function EditTeamTimeFlags() {
       console.error("Error saving data:", error);
       await showToast(Toast.Style.Failure, "Failed to save labels");
     }
-  }, [cities, customMapping, nicknames, refreshTeamTime]);
+  }, [cities, customMapping, loading, nicknames, refreshTeamTime]);
 
   const handleResetToDefault = useCallback(async () => {
+    if (loading) {
+      return;
+    }
+
     try {
       const resetCities = cities.map((city) => {
         const rest = { ...city };
@@ -116,7 +124,7 @@ export default function EditTeamTimeFlags() {
       console.error("Error resetting data:", error);
       await showToast(Toast.Style.Failure, "Failed to reset labels");
     }
-  }, [cities, refreshTeamTime]);
+  }, [cities, loading, refreshTeamTime]);
 
   if (!loading && cities.length === 0) {
     return (
@@ -130,10 +138,12 @@ export default function EditTeamTimeFlags() {
     <Form
       isLoading={loading}
       actions={
-        <ActionPanel>
-          <Action.SubmitForm onSubmit={handleSubmit} title="Save Labels" />
-          <Action title="Reset to Default" onAction={handleResetToDefault} />
-        </ActionPanel>
+        loading ? undefined : (
+          <ActionPanel>
+            <Action.SubmitForm onSubmit={handleSubmit} title="Save Labels" />
+            <Action title="Reset to Default" onAction={handleResetToDefault} />
+          </ActionPanel>
+        )
       }
     >
       <Form.Description title="City Nicknames" text="Short names appear in the widget, menu bar, and labels." />
