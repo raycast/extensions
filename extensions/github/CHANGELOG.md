@@ -1,5 +1,13 @@
 # GitHub Changelog
 
+## [My Pull Requests Widget Repository Filter] - 2026-12-15
+
+- The My Pull Requests widget respects Repository Filter Mode and Repository List, the same preferences the My Pull Requests command and menu bar already use.
+
+## [SSH Pull Request Checkouts] - 2026-12-13
+
+- Check Out Pull Request with Git uses SSH for a folder that was cloned over SSH, so SSH-only access works even when the Repository Clone Protocol preference is HTTPS.
+
 ## [Shorter Unread Notifications Menu] - 2026-12-11
 
 - The Unread Notifications menu bar shows at most 10 notifications by default, with a "more" item that opens Notifications. Set the number with the new Max Notifications preference.

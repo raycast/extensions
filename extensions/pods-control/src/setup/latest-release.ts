@@ -18,10 +18,6 @@ function failedRelease(): LatestRelease {
   return { version: null, source: null, liveCheckFailed: true };
 }
 
-/**
- * Fetch the latest GitHub release tag. Any network, HTTP, or parse failure
- * leaves the latest version unknown. Never throws.
- */
 export async function fetchLatestGithubRelease(): Promise<LatestRelease> {
   const fallback = failedRelease();
   const controller = new AbortController();

@@ -18,7 +18,7 @@ import { readClineCredentials } from "../clinepass/auth.ts";
 import { fetchClinePassUsage } from "../clinepass/fetcher.ts";
 import { clearClineLocalCredential, loadClineLocalCredential, saveClineLocalCredential } from "../clinepass/storage.ts";
 import type { ClinePassError, ClinePassUsage } from "../clinepass/types.ts";
-import { buildCodexAccountCandidates } from "../codex/accounts.ts";
+import { buildCodexAccountCandidates, codexAccountKey } from "../codex/accounts.ts";
 import { listCodexOAuthAccounts } from "../codex/auth.ts";
 import { parseAdditionalHomes } from "./home-dirs.ts";
 import { fetchCodexUsage } from "../codex/fetcher.ts";
@@ -61,6 +61,7 @@ import type { SyntheticError, SyntheticUsage } from "../synthetic/types.ts";
 import { resolveZaiAuthTokens } from "../zai/auth.ts";
 import { fetchZaiUsage, ZAI_OPENCODE_KEY } from "../zai/fetcher.ts";
 import type { ZaiError, ZaiUsage } from "../zai/types.ts";
+import { claudeAccountKey, clinePassAccountKey } from "./account-keys.ts";
 import { createAccountsHook, createUsageHook } from "./hooks.ts";
 import { readOpencodeAuthToken } from "./opencode-auth.ts";
 
@@ -138,6 +139,7 @@ export const useClaudeAccounts = createAccountsHook<
   ReturnType<typeof listClaudeOAuthAccounts>[number]
 >({
   agentId: "claude",
+  resolveAccountKey: claudeAccountKey,
   getAccounts: async () => {
     const defaultAccounts = listClaudeOAuthAccounts();
     const additionalAccounts = parseAdditionalHomes(prefValue("additionalClaudeHomes")).flatMap(
@@ -366,6 +368,7 @@ export const useCodexAccounts = createAccountsHook<
   ReturnType<typeof buildCodexAccountCandidates>[number]
 >({
   agentId: "codex",
+  resolveAccountKey: codexAccountKey,
   getAccounts: async () => {
     const defaultAccounts = listCodexOAuthAccounts();
     const additionalAccounts = parseAdditionalHomes(prefValue("additionalCodexHomes")).flatMap((codexHome, homeIndex) =>
@@ -404,6 +407,7 @@ export const useClinePassAccounts = createAccountsHook<
   ReturnType<typeof buildClinePassAccountCandidates>[number]
 >({
   agentId: "clinepass",
+  resolveAccountKey: clinePassAccountKey,
   getAccounts: async () => {
     const localCredential = await loadClineLocalCredential();
     const fileCredential = readClineCredentials({ clineHome: localCredential?.clineHome })[0] ?? null;

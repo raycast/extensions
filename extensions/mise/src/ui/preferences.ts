@@ -16,13 +16,18 @@ export function parseJobs(raw: string | undefined): number | undefined {
   return Number.isInteger(jobs) && jobs > 0 ? jobs : undefined;
 }
 
-export function upgradeOptions(prefs: MisePreferences, location: MiseLocation): UpgradeOptions {
-  return { ...outdatedOptions(prefs, location), jobs: prefs.jobs };
+export function upgradeOptions(prefs: MisePreferences, location: MiseLocation, inactive = false): UpgradeOptions {
+  return {
+    global: !inactive && atLeast(location.version, GLOBAL_FLAG_SINCE),
+    bump: !inactive && prefs.upgradeBump,
+    inactive,
+    jobs: prefs.jobs,
+  };
 }
 
 export function outdatedOptions(prefs: MisePreferences, location: MiseLocation): OutdatedOptions {
   return {
-    global: !prefs.includeInactive && atLeast(location.version, GLOBAL_FLAG_SINCE),
+    global: atLeast(location.version, GLOBAL_FLAG_SINCE),
     bump: prefs.upgradeBump,
     inactive: prefs.includeInactive,
   };

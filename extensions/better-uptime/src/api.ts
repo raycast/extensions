@@ -57,12 +57,13 @@ export async function apiFetch<T = unknown>(path: string, { method = "GET", body
   return (text ? JSON.parse(text) : undefined) as T;
 }
 
-export async function fetchAllPages<T>(path: string, teamId = getTeamId()) {
+// `pageSize` is for the resources that accept fewer than 250 results per page, like incidents with 50
+export async function fetchAllPages<T>(path: string, teamId = getTeamId(), pageSize = PAGE_SIZE) {
   const items: T[] = [];
   const separator = path.includes("?") ? "&" : "?";
 
   for (let page = 1; page <= MAX_PAGES; page++) {
-    const result = await apiFetch<Page<T>>(`${path}${separator}per_page=${PAGE_SIZE}&page=${page}`, { teamId });
+    const result = await apiFetch<Page<T>>(`${path}${separator}per_page=${pageSize}&page=${page}`, { teamId });
     items.push(...result.data);
 
     if (!result.pagination?.next) break;

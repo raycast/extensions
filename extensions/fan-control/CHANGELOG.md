@@ -1,5 +1,11 @@
 # Fan Control Changelog
 
+## [Add Fans widget] - 2026-12-16
+
+- New **Fans** widget (Raycast 2.16): one gauge per fan with its actual RPM as a share of its maximum, and its control mode (auto or manual)
+- Click the card to open Control Fans; a second action switches all fans between auto and the widget's Manual Profile preference (Full Speed by default, or Quiet), as Toggle Fan Speed does
+- Update `@raycast/api` to 2.16.2
+
 ## [Toggle Fan Speed and % of Max] - 2026-11-06
 
 - New **Toggle Fan Speed** command: switches all fans between macOS control and full speed (or the quiet profile, set in the command preferences)

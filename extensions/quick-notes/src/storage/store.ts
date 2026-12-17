@@ -30,6 +30,10 @@ const TAGS_FILE = "tags.json";
 const PRE_UPGRADE = "pre-upgrade";
 const DAILY_BACKUPS_KEPT = 7;
 const LABELLED_BACKUPS_KEPT = 5;
+// The copy taken before a restore or `Delete All Notes` is what undoes it, so none is thinned
+// out in its first week, however many more are taken: looking through the backups by restoring
+// one after another must not cost the notes that were there before the first.
+const LABELLED_KEPT_MS = 7 * 24 * 60 * 60 * 1000;
 const PRE_UPGRADE_KEPT_MS = 60 * 24 * 60 * 60 * 1000;
 
 /** Thrown instead of writing when the notes file exists but cannot be understood. */
@@ -269,13 +273,22 @@ const hasBackup = (paths: StorePaths, name: string): boolean =>
   [NOTES_FILE, TAGS_FILE].some((file) => fs.existsSync(path.join(paths.backups, name, file)));
 
 const DAILY = /^\d{4}-\d{2}-\d{2}$/;
-const LABELLED = /^\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}/;
+const LABELLED = /^(\d{4})-(\d{2})-(\d{2})T(\d{2})-(\d{2})-(\d{2})/;
+
+// When a labelled backup was taken, as its name says (`timeStamp` wrote it, in local time)
+const labelledAt = (name: string): number => {
+  const [year, month, day, hours, minutes, seconds] = (name.match(LABELLED) ?? []).slice(1).map(Number);
+  return new Date(year, month - 1, day, hours, minutes, seconds).getTime();
+};
 
 const pruneBackups = (paths: StorePaths, now: Date): void => {
   const names = fs.readdirSync(paths.backups).sort();
   const expired = [
     ...names.filter((name) => DAILY.test(name)).slice(0, -DAILY_BACKUPS_KEPT),
-    ...names.filter((name) => LABELLED.test(name)).slice(0, -LABELLED_BACKUPS_KEPT),
+    ...names
+      .filter((name) => LABELLED.test(name))
+      .slice(0, -LABELLED_BACKUPS_KEPT)
+      .filter((name) => now.getTime() - labelledAt(name) > LABELLED_KEPT_MS),
   ];
   if (names.includes(PRE_UPGRADE)) {
     const age = now.getTime() - fs.statSync(path.join(paths.backups, PRE_UPGRADE)).mtimeMs;
