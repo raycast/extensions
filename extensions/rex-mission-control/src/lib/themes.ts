@@ -41,15 +41,24 @@ function previewSvg({ background, foreground, cursor, ansi = [] }: Source) {
   ].join("");
 }
 
-async function currentTheme(appearance: Appearance) {
+// A value Rex or macOS hasn't saved reads as undefined: the default applies
+async function readDefault(domain: string, key: string) {
   try {
-    const key = appearance === "light" ? "Workspace.lightThemeID" : "Workspace.darkThemeID";
-    const { stdout } = await promisify(execFile)("/usr/bin/defaults", ["read", REX_BUNDLE_ID, key]);
+    const { stdout } = await promisify(execFile)("/usr/bin/defaults", ["read", domain, key]);
     return stdout.trim() || undefined;
   } catch {
-    // Rex hasn't saved a choice yet, so it uses its default
     return undefined;
   }
+}
+
+const currentTheme = (appearance: Appearance) =>
+  readDefault(REX_BUNDLE_ID, appearance === "light" ? "Workspace.lightThemeID" : "Workspace.darkThemeID");
+
+// The appearance Rex shows now: its own Color Scheme setting, or else the system's
+export async function currentMode(): Promise<Appearance> {
+  const scheme = (await readDefault(REX_BUNDLE_ID, "Workspace.appearance"))?.toLowerCase();
+  if (scheme === "light" || scheme === "dark") return scheme;
+  return (await readDefault("-g", "AppleInterfaceStyle")) === "Dark" ? "dark" : "light";
 }
 
 /** Rex's built-in themes with a preview of each, and the ones in use */

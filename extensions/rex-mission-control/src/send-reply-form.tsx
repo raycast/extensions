@@ -1,8 +1,8 @@
 import { Action, ActionPanel, Form, Icon, showToast, Toast, useNavigation } from "@raycast/api";
-import { showFailureToast, useForm } from "@raycast/utils";
+import { useForm } from "@raycast/utils";
 import { useRef, useState } from "react";
 import { Session, Tab } from "./lib/model";
-import { copyError } from "./lib/setup";
+import { showError } from "./lib/setup";
 import { send } from "./lib/rex";
 
 type Props = { session: Session; tab: Tab; block: string; onSent?: () => void };
@@ -28,7 +28,7 @@ export function SendReplyForm({ session, tab, block, onSent }: Props) {
         pop();
       } catch (error) {
         await toast.hide();
-        await showFailureToast(error, { title: "Couldn't Send the Reply", primaryAction: copyError(error) });
+        await showError(error, "Couldn't Send the Reply");
       } finally {
         busy.current = false;
         setLoading(false);

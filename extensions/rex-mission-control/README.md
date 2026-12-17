@@ -41,7 +41,7 @@ A session is a group of tabs, listed in Rex's sidebar; a tab is a terminal insid
 
 ## Change Theme
 
-Shows Rex's built-in themes as previews in their own colors. Choose whether you're picking the Light Theme or the Dark Theme, then press Enter to switch Rex to it. Rex must be open on this Mac.
+Shows Rex's built-in themes as previews in their own colors. Choose whether you're picking the Light Theme or the Dark Theme, then press Enter to switch Rex to it. It starts on the appearance Rex shows now. Rex must be open on this Mac with **Remote Control** turned on in Rex › Settings › General.
 
 ## Add Remote Host
 

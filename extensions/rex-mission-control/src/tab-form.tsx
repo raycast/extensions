@@ -1,8 +1,8 @@
 import { Action, ActionPanel, Form, Icon, useNavigation } from "@raycast/api";
-import { showFailureToast, useForm } from "@raycast/utils";
+import { useForm } from "@raycast/utils";
 import { useRef, useState } from "react";
 import { Session, Tab } from "./lib/model";
-import { copyError } from "./lib/setup";
+import { showError } from "./lib/setup";
 import { rex } from "./lib/rex";
 
 // Rex refuses a longer label
@@ -32,7 +32,7 @@ export function TabForm({ session, tab }: { session: Session; tab: Tab }) {
       } catch (error) {
         busy.current = false;
         setLoading(false);
-        await showFailureToast(error, { title: "Couldn't Rename the Tab", primaryAction: copyError(error) });
+        await showError(error, "Couldn't Rename the Tab");
       }
     },
   });

@@ -19,7 +19,7 @@ import { Session, State, STATES, Status, statusTitle, Tab, tilde } from "./lib/m
 import { reveal } from "./lib/open";
 import { call, capture, openRexApp, pressKey } from "./lib/rex";
 import { useSessions } from "./lib/sessions";
-import { RunRexDoctorAction, copyError } from "./lib/setup";
+import { RunRexDoctorAction, showError } from "./lib/setup";
 import { SendReplyForm } from "./send-reply-form";
 import { SessionForm } from "./session-form";
 import { TabForm } from "./tab-form";
@@ -111,9 +111,15 @@ export default function Command() {
     async (host: string, session: string, block: string, reported: string) => {
       const pane = `${host}:${block}`;
       try {
-        return { pane, reported, text: await capture(host, session, block, OUTPUT_LINES) };
+        return { pane, reported, ...(await capture(host, session, block, OUTPUT_LINES)) };
       } catch (error) {
-        return { pane, reported, text: "", error: error instanceof Error ? error.message : String(error) };
+        return {
+          pane,
+          reported,
+          text: "",
+          label: undefined,
+          error: error instanceof Error ? error.message : String(error),
+        };
       }
     },
     [selected?.session.host ?? "", selected?.session.id ?? "", selectedPane ?? "", selected?.tab.status?.updated ?? ""],
@@ -129,7 +135,7 @@ export default function Command() {
       recapture();
     } catch (error) {
       await toast.hide();
-      await showFailureToast(error, { title: `Couldn't ${key.title}`, primaryAction: copyError(error) });
+      await showError(error, `Couldn't ${key.title}`);
     }
   };
   const remote = hosts.filter((h) => h.host && !h.error).map((h) => h.host);
@@ -374,7 +380,16 @@ export default function Command() {
                   </List.Item.Detail.Metadata.TagList>
                 )}
                 {folder && <List.Item.Detail.Metadata.Label title="Folder" text={folder} />}
-                {tab.panes > 1 && <List.Item.Detail.Metadata.Label title="Panes" text={String(tab.panes)} />}
+                {tab.panes > 1 && (
+                  <List.Item.Detail.Metadata.Label
+                    title="Panes"
+                    text={
+                      output?.pane === `${session.host}:${paneOf(tab)}` && output.label
+                        ? `${tab.panes}, showing ${output.label}`
+                        : String(tab.panes)
+                    }
+                  />
+                )}
               </List.Item.Detail.Metadata>
             }
           />

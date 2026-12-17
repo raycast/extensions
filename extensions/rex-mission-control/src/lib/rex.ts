@@ -128,16 +128,44 @@ async function thisMacsAppClient() {
 export async function appAction(action: string, args: Record<string, string>) {
   const app = await thisMacsAppClient();
   if (!app) throw new Error("Rex isn't open on this Mac. Open Rex and try again.");
-  await rex("", ["-C", app.client_id, "do", action, ...Object.entries(args).map(([key, value]) => `${key}=${value}`)]);
+  try {
+    await rex("", [
+      "-C",
+      app.client_id,
+      "do",
+      action,
+      ...Object.entries(args).map(([key, value]) => `${key}=${value}`),
+    ]);
+  } catch (error) {
+    // The server answered a moment ago, so it is the app that didn't
+    if (error instanceof Error && error.message.startsWith("Rex isn't running"))
+      throw new Error("Rex didn't answer. Check that Remote Control is on in Rex › Settings › General.");
+    throw error;
+  }
 }
 
 // A capture holds the whole scrollback, which Rex caps at about 64 MiB
 const CAPTURE_MAX_BUFFER = 80 * 1024 * 1024;
 
 /** The last lines a pane shows, without the wrapping the terminal adds */
+// The pane's name, to say which one the output is from when the tab has several. Without it the
+// output still shows, so a failure here leaves it out.
+async function paneLabel(host: string, session: string, block: string) {
+  try {
+    const list = await rex(host, ["block", "ls", "-s", session, "--json"]);
+    const { blocks } = JSON.parse(list) as { blocks?: { block_id: string; label?: string }[] };
+    return blocks?.find((b) => b.block_id === block)?.label;
+  } catch {
+    return undefined;
+  }
+}
+
 export async function capture(host: string, session: string, block: string, lines: number) {
-  const output = await rex(host, ["capture", "-s", session, "-b", block, "--trim", "--unwrap"], CAPTURE_MAX_BUFFER);
-  return output.split("\n").slice(-lines).join("\n");
+  const [output, label] = await Promise.all([
+    rex(host, ["capture", "-s", session, "-b", block, "--trim", "--unwrap"], CAPTURE_MAX_BUFFER),
+    paneLabel(host, session, block),
+  ]);
+  return { text: output.split("\n").slice(-lines).join("\n"), label };
 }
 
 /** Presses a key in a pane, such as enter, escape or ctrl+c */

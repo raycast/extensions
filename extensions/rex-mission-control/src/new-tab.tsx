@@ -1,10 +1,10 @@
 import { Action, ActionPanel, Form, getPreferenceValues, Icon, List } from "@raycast/api";
-import { showFailureToast, useForm } from "@raycast/utils";
+import { useForm } from "@raycast/utils";
 import { useEffect, useRef, useState } from "react";
 import { SESSION_ICON, TAB_ICON } from "./lib/icons";
 import { reveal } from "./lib/open";
 import { useSessions } from "./lib/sessions";
-import { copyError, openCommand, RunRexDoctorAction } from "./lib/setup";
+import { openCommand, RunRexDoctorAction, showError } from "./lib/setup";
 
 // A session's value in the dropdown: its host and its ID
 const key = (host: string, id: string) => JSON.stringify([host, id]);
@@ -25,7 +25,7 @@ export default function Command() {
       if (busy.current) return;
       if (!session) {
         const gone = new Error("It closed or its host stopped answering. Choose another session.");
-        await showFailureToast(gone, { title: "Couldn't Find That Session", primaryAction: copyError(gone) });
+        await showError(gone, "Couldn't Find That Session");
         return false;
       }
       busy.current = true;

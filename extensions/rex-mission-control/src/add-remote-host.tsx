@@ -1,7 +1,7 @@
 import { Action, ActionPanel, Form, Icon, open, popToRoot, showToast, Toast } from "@raycast/api";
-import { showFailureToast, useForm } from "@raycast/utils";
+import { useForm } from "@raycast/utils";
 import { useRef, useState } from "react";
-import { copyError } from "./lib/setup";
+import { copyError, showError } from "./lib/setup";
 import { addHost, checkHost, REX_BUNDLE_ID } from "./lib/rex";
 
 type AddHostValues = {
@@ -46,7 +46,7 @@ export default function AddRemoteHost() {
           });
           await popToRoot();
         } catch (error) {
-          await showFailureToast(error, { title: "Couldn't Open the Pairing Link", primaryAction: copyError(error) });
+          await showError(error, "Couldn't Open the Pairing Link");
           submitting.current = false;
           setIsSubmitting(false);
         }
@@ -59,7 +59,7 @@ export default function AddRemoteHost() {
         await addHost(name, parseEndpoints(endpoints));
       } catch (addError) {
         await toast.hide();
-        await showFailureToast(addError, { title: "Could Not Add Host", primaryAction: copyError(addError) });
+        await showError(addError, "Could Not Add Host");
         submitting.current = false;
         setIsSubmitting(false);
         return false;
