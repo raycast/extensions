@@ -1,5 +1,5 @@
 import { Action, ActionPanel, Icon, Widget, getPreferenceValues } from "@raycast/api";
-import { usePromise } from "@raycast/utils";
+import { showFailureToast, usePromise } from "@raycast/utils";
 import { useState } from "react";
 import { loadModelCatalogSync } from "../config/providers";
 import { formatCompact } from "../lib/format";
@@ -139,6 +139,9 @@ export default function ModelStats() {
     try {
       await testAllConnections();
       await revalidate();
+    } catch (error) {
+      // Don't silently swallow a failed save — surface it to the user.
+      await showFailureToast(error, { title: "Failed to refresh connection status" });
     } finally {
       setIsTesting(false);
     }
@@ -149,7 +152,17 @@ export default function ModelStats() {
   // Always offer a way out of an error state, regardless of the click preference.
   const actions = error ? (
     <ActionPanel>
-      <Action title="Retry" icon={Icon.ArrowClockwise} onAction={() => void revalidate()} />
+      <Action
+        title="Retry"
+        icon={Icon.ArrowClockwise}
+        onAction={async () => {
+          try {
+            await revalidate();
+          } catch (error) {
+            await showFailureToast(error, { title: "Failed to retry" });
+          }
+        }}
+      />
     </ActionPanel>
   ) : primaryAction ? (
     <ActionPanel>{primaryAction}</ActionPanel>
