@@ -1,3 +1,4 @@
+import { KsefDocument } from "@/types/ksef";
 import {
   BusinessActivityKind,
   Currency,
@@ -17,7 +18,7 @@ export interface InvoiceObject {
   currency?: Currency | null;
   paid_price?: number | null;
   notes?: string | null;
-  kind?: "proforma" | "vat" | null;
+  kind?: "proforma" | "vat" | "correction" | "vat_correction" | "advance" | "final" | "margin" | null;
   payment_method?: PaymentMethod | null;
   split_payment?: boolean | null;
   split_payment_type?: "required" | "optional" | null;
@@ -62,6 +63,8 @@ export interface InvoiceObject {
   receipt_number?: string | null;
   not_income?: boolean | null;
   vat_exchange_date_kind?: VatExchangeDateKind | null;
+  ksef_number?: string | null;
+  ksef_data?: KsefDocument | null;
 }
 
 export interface Service {
@@ -100,26 +103,56 @@ export interface Shares {
   valid_until?: string | null;
 }
 
-export type CreateInvoiceFormValues = {
+export type ShareLink = {
+  share_link: string;
+  expiration_date?: string | null;
+};
+
+/** The fields of the invoice form, without its lines. */
+export type InvoiceFormValues = {
+  kind: string;
+  client_id: string;
+  invoice_date: Date | null;
+  sale_date: Date | null;
+  payment_date: Date | null;
+  currency: string;
+  vat_exchange_date_kind: string;
+  sale_type: string;
   payment_method: string;
   bank_account: string;
-  client_id: string;
+  vat_exemption_reason: string;
+  notes: string;
 };
+
+export type InvoiceServicePayload = Pick<Service, "name"> & Partial<Omit<Service, "id" | "name">>;
+
+export type InvoicePayload = Pick<InvoiceFormValues, "client_id" | "payment_method" | "bank_account"> &
+  Partial<Pick<InvoiceFormValues, "kind" | "currency" | "vat_exchange_date_kind" | "sale_type" | "notes">> &
+  Partial<
+    Pick<
+      InvoiceObject,
+      | "split_payment"
+      | "split_payment_type"
+      | "invoice_date_kind"
+      | "transaction_kind_id"
+      | "document_markings_ids"
+      | "seller_signature"
+    >
+  > & {
+    /** Dates are sent as yyyy-MM-dd. */
+    invoice_date?: string;
+    sale_date?: string;
+    payment_date?: string;
+    vat_exemption_reason?: number | null;
+    services: InvoiceServicePayload[];
+  };
 
 export type CreateInvoicePayload = {
-  invoice: Omit<CreateInvoiceFormValues, "services"> & {
-    services: Partial<Service>[];
-  };
+  invoice: InvoicePayload;
 };
-
-export type UpdateInvoiceFormValues = Partial<CreateInvoiceFormValues>;
 
 export type UpdateInvoicePayload = {
   invoice: Partial<CreateInvoicePayload["invoice"]>;
-};
-
-export type SetAsPaidInvoicePayload = {
-  paid_date: string;
 };
 
 export type SendViaMailPayload = {

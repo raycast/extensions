@@ -14,7 +14,14 @@ export interface Drawing {
   sections: string;
 }
 
-export type CardRef = { kind: "profile"; login: string } | { kind: "repo"; full: string };
+export type CardRef =
+  | {
+      kind: "profile";
+      login: string;
+      /** The year in review, drawn by the profile's step (`year: true`): wanted or not; absent, as the step has it. */
+      year?: boolean;
+    }
+  | { kind: "repo"; full: string };
 
 export interface Patched {
   text: string;
@@ -22,6 +29,16 @@ export interface Patched {
   changes: string[];
   /** The step's `out-dir`, for the embed's paths. */
   outDir: string;
+  /** For the profile card: whether its own step draws the year in review once patched. */
+  year?: boolean;
+  /** For the profile card: the line of its own step's `uses:`, the one pin the year may have to move. */
+  profileUses?: number;
+}
+
+/** A card placed: the index of the step that draws it now, and of the step it left when that step is still there. */
+interface Placed extends Patched {
+  at: number;
+  left: number | null;
 }
 
 interface Entry {
@@ -189,6 +206,26 @@ const holds = (s: Step, card: CardRef) =>
 
 const name = (card: CardRef) => (card.kind === "profile" ? "the profile card" : card.full);
 
+/** Whether a step draws the profile's year in review: the Action reads `year` as a boolean. */
+const hasYear = (s: Step) => /^true$/i.test(get(s, "year")?.value ?? "");
+
+/**
+ * `lines` with the step's `year: true` right under its `profile:` line, as glancecard's README writes
+ * it, or without a `year` line. The Action refuses `year` in a step without `profile`, so it goes
+ * wherever the profile card goes.
+ */
+function setYear(lines: string[], s: Step, on: boolean): string[] {
+  if (!on) return hasYear(s) ? setInput(lines, s, "year", null) : lines;
+  if (hasYear(s)) return lines;
+  const e = get(s, "year");
+  const profile = get(s, "profile");
+  if (e || !profile) return setInput(lines, s, "year", "true");
+  return [...lines.slice(0, profile.end), `${" ".repeat(s.keyIndent)}year: true`, ...lines.slice(profile.end)];
+}
+
+const yearChange = (on: boolean) =>
+  on ? "Added the year in review beside the profile card" : "Took the year in review out of the profile card's step";
+
 /** `lines` with the step's `key` set to `value` (one line), or removed when `value` is null. */
 function setInput(lines: string[], s: Step, key: string, value: string | null): string[] {
   const e = get(s, key);
@@ -263,30 +300,40 @@ function newStep(lines: string[], last: Step, card: CardRef, want: Drawing, shar
   return out;
 }
 
+/** The workflow's glancecard steps, when every one of them is a step this edits safely. */
+function editableSteps(lines: string[]): Step[] {
+  const all = parseSteps(lines);
+  if (!all.length) throw new Error("No glancecard step was found in the workflow");
+  // A step written `with: { … }` on one line, or without `with:`, is not one this edits safely.
+  if (all.some((s) => s.withLine < 0))
+    throw new Error(
+      "A glancecard step's inputs are not a `with:` block of their own lines: edit the workflow by hand, or start over",
+    );
+  return all;
+}
+
 /**
  * The workflow with `card` drawn the way `want` says. A card already drawn that way leaves the
  * text as it is; otherwise it leaves its step (the step goes when it draws nothing else) and
  * joins a step that draws that way, or a new one after the last.
  */
-export function placeCard(text: string, card: CardRef, want: Drawing): Patched {
-  // A step written `with: { … }` on one line, or without `with:`, is not one this edits safely.
-  const unsafe = parseSteps(text.split(/\r?\n/)).find((s) => s.withLine < 0);
-  if (unsafe)
-    throw new Error(
-      "A glancecard step's inputs are not a `with:` block of their own lines: edit the workflow by hand, or start over",
-    );
+function place(text: string, card: CardRef, want: Drawing): Placed {
   // A file saved with CRLF keeps them.
   const eol = text.includes("\r\n") ? "\r\n" : "\n";
   let lines = text.split(/\r?\n/);
   const changes: string[] = [];
-  let all = parseSteps(lines);
-  if (!all.length) throw new Error("No glancecard step was found in the workflow");
-  // The folder the card is written to: its own step's, once it is placed.
-  const outDirOf = (t: string) =>
-    get(parseSteps(t.split(/\r?\n/)).find((s) => holds(s, card)) ?? all[0], "out-dir")?.value || "glancecard";
+  let all = editableSteps(lines);
+  // The result, with the folder the card is written to: its own step's, once it is placed.
+  const placed = (at: number, left: number | null = null): Placed => ({
+    text: lines.join(eol),
+    changes,
+    outDir: get(parseSteps(lines)[at], "out-dir")?.value || "glancecard",
+    at,
+    left,
+  });
 
   const current = all.find((s) => holds(s, card));
-  if (current && draws(current, want, card.kind)) return { text, changes, outDir: outDirOf(text) };
+  if (current && draws(current, want, card.kind)) return placed(all.indexOf(current));
 
   // A card moves only within its job, and never into a step that runs on a condition of its own.
   const reference = current ?? all[0];
@@ -315,7 +362,7 @@ export function placeCard(text: string, card: CardRef, want: Drawing): Patched {
     if (card.kind === "repo") inputs.push(["sections", sectionsKey(want.sections) === "all" ? null : want.sections]);
     for (const [key, value] of inputs) lines = setInput(lines, parseSteps(lines)[index], key, value);
     changes.push(`Redrew the step that draws only ${name(card)}: ${want.theme}`);
-    return { text: lines.join(eol), changes, outDir: outDirOf(lines.join(eol)) };
+    return placed(index);
   }
 
   // Out of a conditional step, the card would run without its condition, or with another's.
@@ -325,6 +372,8 @@ export function placeCard(text: string, card: CardRef, want: Drawing): Patched {
     );
   }
 
+  // The step the card leaves keeps its place among the steps unless it goes: nothing before it moves.
+  let left: number | null = null;
   if (current) {
     const others =
       card.kind === "repo" ? listOf(current, "repos").filter((r) => !same(r, card.full)) : listOf(current, "repos");
@@ -336,6 +385,7 @@ export function placeCard(text: string, card: CardRef, want: Drawing): Patched {
       lines =
         card.kind === "profile" ? setInput(lines, current, "profile", null) : removeRepo(lines, current, card.full);
       changes.push(`Took ${name(card)} out of the step drawing ${drawingOf(current).theme}`);
+      left = all.indexOf(current);
     }
     all = parseSteps(lines);
   }
@@ -345,15 +395,68 @@ export function placeCard(text: string, card: CardRef, want: Drawing): Patched {
     lines =
       card.kind === "profile" ? setInput(lines, target, "profile", card.login) : addRepo(lines, target, card.full);
     changes.push(`Added ${name(card)} to the step drawing ${drawingOf(target).theme}`);
-  } else {
-    // After the last glancecard step of the card's job, its shared inputs (out-dir, time-zone…) from the card's step.
-    const ofJob = all.filter((s) => s.job === reference.job);
-    const last = ofJob[ofJob.length - 1] ?? all[all.length - 1];
-    lines = [...lines.slice(0, last.end), ...newStep(lines, last, card, want, shared), ...lines.slice(last.end)];
-    changes.push(`Added a step drawing ${name(card)} in ${want.theme}`);
+    return placed(all.indexOf(target), left);
   }
-  return { text: lines.join(eol), changes, outDir: outDirOf(lines.join(eol)) };
+  // After the last glancecard step of the card's job, its shared inputs (out-dir, time-zone…) from the card's step.
+  const ofJob = all.filter((s) => s.job === reference.job);
+  const last = ofJob[ofJob.length - 1] ?? all[all.length - 1];
+  lines = [...lines.slice(0, last.end), ...newStep(lines, last, card, want, shared), ...lines.slice(last.end)];
+  changes.push(`Added a step drawing ${name(card)} in ${want.theme}`);
+  return placed(all.indexOf(last) + 1, left);
 }
+
+/**
+ * The workflow with `card` drawn the way `want` says (see `place`), and for the profile card its year in
+ * review where the profile is: as asked, or as its own step had it; any other step, another profile's
+ * included, stays as it is. The Action stops at a `year` without a `profile`, so the step the profile
+ * left loses its `year` line, and the step it is in gets it under `profile:`.
+ */
+export function placeCard(text: string, card: CardRef, want: Drawing): Patched {
+  const { at, left, ...placed } = place(text, card, want);
+  if (card.kind !== "profile") return placed;
+  const own = parseSteps(text.split(/\r?\n/)).find((s) => holds(s, card));
+  const had = Boolean(own && hasYear(own));
+  const on = card.year ?? had;
+  // setYear moves lines within a step, never steps: the indices hold.
+  let lines = placed.text.split(/\r?\n/);
+  if (left !== null) lines = setYear(lines, parseSteps(lines)[left], false);
+  lines = setYear(lines, parseSteps(lines)[at], on);
+  const out = lines.join(text.includes("\r\n") ? "\r\n" : "\n");
+  const changes = on === had ? placed.changes : [...placed.changes, yearChange(on)];
+  return { ...placed, text: out, changes, year: on, profileUses: parseSteps(lines)[at].usesLine };
+}
+
+/**
+ * The profile's year in review turned on or off as `card.year` says, in the step that draws the profile: the
+ * one line under `profile:`, the profile's look and step as they are, conditional or sharing its step with
+ * repositories drawn their own way. Null when no step draws the profile, which `placeCard` then adds.
+ */
+export function yearInPlace(text: string, card: Extract<CardRef, { kind: "profile" }>): Patched | null {
+  const lines = text.split(/\r?\n/);
+  const all = editableSteps(lines);
+  const own = all.find((s) => holds(s, card));
+  if (!own) return null;
+  const had = hasYear(own);
+  const on = card.year ?? had;
+  const out = setYear(lines, own, on);
+  return {
+    text: out.join(text.includes("\r\n") ? "\r\n" : "\n"),
+    changes: on === had ? [] : [yearChange(on)],
+    outDir: get(own, "out-dir")?.value || "glancecard",
+    year: on,
+    profileUses: parseSteps(out)[all.indexOf(own)].usesLine,
+  };
+}
+
+/** How the step that draws `card` draws it, or the first glancecard step when none does; null without a step. */
+export function drawingFor(text: string, card: CardRef): Drawing | null {
+  const all = parseSteps(text.split(/\r?\n/));
+  const step = all.find((s) => holds(s, card)) ?? all[0];
+  return step ? drawingOf(step) : null;
+}
+
+/** Whether the workflow draws the profile's year in review: a step with the profile and `year: true`. */
+export const drawsYear = (text: string) => parseSteps(text.split(/\r?\n/)).some((s) => get(s, "profile") && hasYear(s));
 
 /** The repositories of the step that draws `card`, which name its files; empty when no step does. */
 export function reposBeside(text: string, card: CardRef): string[] {

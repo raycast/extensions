@@ -1,7 +1,6 @@
 import {
   Action,
   ActionPanel,
-  Color,
   Grid,
   Icon,
   Keyboard,
@@ -44,6 +43,7 @@ import {
   whole,
 } from "./api/model";
 import { AssetActions } from "./asset-actions";
+import { badge, marks, thumbnailIcon } from "./asset-marks";
 import { forgetEdits, useEdits, withEdit } from "./edits";
 import { type EmptyViewComponent, ErrorView } from "./error-view";
 import { explainFailure } from "./failure";
@@ -435,7 +435,7 @@ const AssetItem = memo(function AssetItem(props: AssetItemProps) {
   const { asset, files, locale, previousApp, selected, viewActions, onRefresh } = props;
   const quickLookPath = files.movie ?? files.preview;
   const quickLook = quickLookPath ? { path: quickLookPath, name: asset.filename } : undefined;
-  const thumbnail = files.thumbnail ?? (asset.kind === "video" ? Icon.Video : Icon.Image);
+  const thumbnail = thumbnailIcon(asset, files);
   const title = formatDate(asset.date, locale);
   const actions = (
     <AssetActions
@@ -453,7 +453,7 @@ const AssetItem = memo(function AssetItem(props: AssetItemProps) {
         id={asset.uuid}
         icon={thumbnail}
         title={title}
-        accessories={listAccessories(asset)}
+        accessories={marks(asset)}
         quickLook={quickLook}
         detail={<ListItemDetail asset={asset} files={files} locale={locale} selected={selected} />}
         actions={actions}
@@ -471,29 +471,6 @@ const AssetItem = memo(function AssetItem(props: AssetItemProps) {
     />
   );
 });
-
-const FAVORITE = { icon: { source: Icon.Heart, tintColor: Color.Red }, tooltip: "Favorite" };
-const VIDEO = { icon: Icon.Video, tooltip: "Video" };
-const SCREENSHOT = { icon: Icon.Desktop, tooltip: "Screenshot" };
-
-/**
- * A grid item's one mark: the heart first, as in Photos. A favorite video keeps its length as the
- * subtitle, which says it is a video.
- */
-function badge(asset: Asset): Grid.Item.Accessory | undefined {
-  if (asset.favorite) return FAVORITE;
-  if (asset.kind === "video") return VIDEO;
-  if (asset.screenshot) return SCREENSHOT;
-  return undefined;
-}
-
-/** A list item's marks, each that applies: the heart, then a video with its length (the list has no subtitle) or a screenshot. */
-function listAccessories(asset: Asset): List.Item.Accessory[] {
-  const marks: List.Item.Accessory[] = asset.favorite ? [FAVORITE] : [];
-  if (asset.kind === "video") marks.push({ ...VIDEO, text: formatDuration(asset.duration) });
-  else if (asset.screenshot) marks.push(SCREENSHOT);
-  return marks;
-}
 
 function FilterDropdown({
   Dropdown,

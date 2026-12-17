@@ -39,6 +39,13 @@
       "subtitle": "Daily Karte",
       "description": "View this week's activity calendar.",
       "mode": "view"
+    },
+    {
+      "name": "activity-widgets",
+      "title": "Activity Widgets",
+      "subtitle": "Daily Karte",
+      "description": "Inspect the Day Mosaic or the Activity Overview with daily shares and weekly stacks.",
+      "mode": "view"
     }
   ],
   "widgets": [
@@ -46,6 +53,18 @@
       "name": "daily-summary",
       "title": "Daily Karte Today",
       "description": "See today's record count, estimated time, and recent activities in Root Search.",
+      "interval": "15m"
+    },
+    {
+      "name": "day-mosaic",
+      "title": "Daily Karte Day Mosaic",
+      "description": "See activity icons in local time, ordered by four-hour bands. Open for an hourly mosaic.",
+      "interval": "15m"
+    },
+    {
+      "name": "week-stack",
+      "title": "Daily Karte Activity Overview",
+      "description": "See today’s biggest activity shares alongside the last three days. Open the full week and mix for details.",
       "interval": "15m"
     }
   ],

@@ -3,9 +3,16 @@ import { usePromise } from "@raycast/utils";
 import { type ReactNode, useState } from "react";
 
 import { type Asset, mapsUrl } from "./api/model";
-import { revealInPhotos } from "./api/photos-app";
 import { AlbumPicker } from "./add-to-album";
-import { copyItem, exportItem, openWithApps, pasteItem, setAsDesktopPicture, toggleFavorite } from "./asset-flows";
+import {
+  copyItem,
+  exportItem,
+  openInPhotos,
+  openWithApps,
+  pasteItem,
+  setAsDesktopPicture,
+  toggleFavorite,
+} from "./asset-flows";
 import { showActionFailure } from "./failure";
 
 export type AssetActionsProps = {
@@ -54,7 +61,7 @@ export function AssetActions({
           title="Open in Photos"
           icon={Icon.AppWindow}
           shortcut={Keyboard.Shortcut.Common.Open}
-          onAction={() => revealInPhotos(asset.id).catch((e) => showActionFailure(e, "Couldn't open Photos"))}
+          onAction={() => openInPhotos(asset)}
         />
         {asset.location ? (
           <Action.OpenInBrowser
