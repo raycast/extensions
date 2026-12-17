@@ -3,17 +3,19 @@ import type { SummaryUsageReport } from "../types/usage-types";
 import type { BrimAgent } from "./brim-agents";
 import { formatResetTime } from "./usage-limits-formatter";
 
-/** One percentage limit, with the agent it belongs to. */
-export type WidgetLimit = {
+type WidgetReading = {
   id: string;
   kind: string;
   agent: string;
   label: string;
-  percent: number;
+  percent: number | null;
+  value: string | null;
   resetsAt: string | null;
   windowHours: number | null;
   stale: boolean;
 };
+
+export type WidgetLimit = WidgetReading & { percent: number };
 
 /** Agents Brim has an icon for. */
 const AGENT_ICONS = new Set([
@@ -42,28 +44,26 @@ const shortNames = (agents: BrimAgent[]): string[] => {
   });
 };
 
-/** Every percentage limit, in the order the agents and their limits arrive. */
-export const widgetLimits = (agents: BrimAgent[]): WidgetLimit[] => {
+/** Every reading, including values without a percentage, in the saved agent order. */
+export const widgetReadings = (agents: BrimAgent[]): WidgetReading[] => {
   const names = shortNames(agents);
   return agents.flatMap((agent, index) =>
-    agent.limits.flatMap((limit) =>
-      limit.utilization === null
-        ? []
-        : [
-            {
-              id: `${agent.id}:${limit.key}`,
-              kind: agent.id === "claude-code" ? "claude" : agent.id.split("@")[0],
-              agent: names[index],
-              label: limit.label,
-              percent: limit.utilization,
-              resetsAt: limit.resetsAt,
-              windowHours: limit.windowHours,
-              stale: agent.stale,
-            },
-          ],
-    ),
+    agent.limits.map((limit) => ({
+      id: `${agent.id}:${limit.key}`,
+      kind: agent.id === "claude-code" ? "claude" : agent.id.split("@")[0],
+      agent: names[index],
+      label: limit.label,
+      percent: limit.utilization,
+      value: limit.value,
+      resetsAt: limit.resetsAt,
+      windowHours: limit.windowHours,
+      stale: agent.stale,
+    })),
   );
 };
+
+export const widgetLimits = (agents: BrimAgent[]): WidgetLimit[] =>
+  widgetReadings(agents).filter((reading): reading is WidgetLimit => reading.percent !== null);
 
 const highest = (limits: WidgetLimit[]) => limits.reduce((top, limit) => (limit.percent > top.percent ? limit : top));
 
@@ -89,9 +89,13 @@ export const nextReset = (limits: WidgetLimit[], now = Date.now()) =>
 export const limitStatus = (limits: WidgetLimit[], now = new Date()): { title: string; subtitle: string } => {
   const top = highest(limits);
   const name = `${top.agent} ${top.label}`;
-  const stale = top.stale ? " · May be stale" : "";
+  const hasStaleReadings = limits.some((limit) => limit.stale);
+  const stale = hasStaleReadings ? " · Some readings may be stale" : "";
   if (top.percent < 70) {
-    return { title: "All Limits Healthy", subtitle: `Highest is ${name} at ${Math.round(top.percent)}%${stale}` };
+    return {
+      title: hasStaleReadings ? "Limits May Be Stale" : "All Limits Healthy",
+      subtitle: `Highest is ${name} at ${Math.round(top.percent)}%${stale}`,
+    };
   }
   const others = limits.filter((limit) => limit !== top && limit.percent >= 70).length;
   const details = [

@@ -7,6 +7,8 @@ export default function NextReset() {
   const { agents, isLoading, empty, actions } = useLimitsWidget();
   const limits = widgetLimits(agents);
   const next = nextReset(limits);
+  const hasReadings = agents.some((agent) => agent.limits.length > 0);
+  const unused = limits.length > 0 && limits.every((limit) => limit.percent === 0);
   return (
     <Widget.Timer
       isLoading={isLoading}
@@ -18,7 +20,11 @@ export default function NextReset() {
       color={next && levelColor(next.percent)}
     >
       <Widget.EmptyState
-        {...(limits.length > 0 ? { title: "Nothing to Reset", subtitle: "No limits in use right now" } : empty)}
+        {...(unused
+          ? { title: "Nothing to Reset", subtitle: "No limits in use right now" }
+          : hasReadings
+            ? { title: "No Upcoming Reset", subtitle: "No upcoming reset time available" }
+            : empty)}
       />
     </Widget.Timer>
   );
