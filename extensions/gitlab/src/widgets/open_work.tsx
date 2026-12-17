@@ -119,7 +119,7 @@ export default function OpenWorkWidget() {
       isLoading={isLoading}
       actions={
         <ActionPanel>
-          <Action.OpenInBrowser url={gitlab.joinUrl("dashboard/todos")} title="Open Todos in Gitlab" />
+          <Action.OpenInBrowser url={gitlab.joinUrl("dashboard/todos")} title="Open Todos in GitLab" />
           <Action
             title="Refresh"
             icon={Icon.ArrowClockwise}
