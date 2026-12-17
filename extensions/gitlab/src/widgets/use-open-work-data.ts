@@ -1,5 +1,5 @@
 import { useCachedState } from "@raycast/utils";
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { IssueScope, IssueState } from "../components/issues";
 import { useMyIssues } from "../components/issues_my";
 import { MRScope, MRState } from "../components/mr";
@@ -37,6 +37,7 @@ export function useOpenWorkData() {
     error: mergeRequestsError,
     isLoading: mergeRequestsLoading,
     performRefetch: refreshMergeRequests,
+    pagination: mergeRequestsPagination,
   } = useMyMergeRequests(MRScope.created_by_me, MRState.opened, undefined);
   const [cachedSnapshot, setCachedSnapshot] = useCachedState<WidgetSnapshot | undefined>(
     "open-todos-widget-snapshot",
@@ -45,33 +46,25 @@ export function useOpenWorkData() {
   const hasTodoError = Boolean(error);
   const hasIssueError = Boolean(issuesError);
   const hasMergeRequestsError = Boolean(mergeRequestsError);
-  const displayedTodos = hasTodoError && cachedSnapshot ? cachedSnapshot.todos : todos;
-  const displayedIssues = hasIssueError && cachedSnapshot ? cachedSnapshot.issues : issues;
-  const displayedMergeRequests = hasMergeRequestsError && cachedSnapshot ? cachedSnapshot.mergeRequests : mrs;
+  const displayedTodos = hasTodoError && cachedSnapshot ? cachedSnapshot.todos ?? [] : todos;
+  const displayedIssues = hasIssueError && cachedSnapshot ? cachedSnapshot.issues ?? [] : issues;
+  const displayedMergeRequests = hasMergeRequestsError && cachedSnapshot ? cachedSnapshot.mergeRequests ?? [] : mrs;
+  const hasMoreMergeRequests = Boolean(mergeRequestsPagination?.hasMore);
+  const isDataLoading = isLoading === undefined || isLoading || issuesLoading || mergeRequestsLoading || hasMoreMergeRequests;
+  const wasLoading = useRef(true);
 
   useEffect(() => {
-    if (
-      isLoading === false &&
-      !issuesLoading &&
-      !mergeRequestsLoading &&
-      !error &&
-      !issuesError &&
-      !mergeRequestsError
-    ) {
+    if (!mergeRequestsLoading && hasMoreMergeRequests) {
+      mergeRequestsPagination?.onLoadMore();
+    }
+  }, [hasMoreMergeRequests, mergeRequestsLoading, mergeRequestsPagination?.onLoadMore]);
+
+  useEffect(() => {
+    if (!isDataLoading && !error && !issuesError && !mergeRequestsError && wasLoading.current) {
       setCachedSnapshot({ todos, issues, mergeRequests: mrs, fetchedAt: new Date().toISOString() });
     }
-  }, [
-    error,
-    isLoading,
-    issues,
-    issuesError,
-    issuesLoading,
-    mergeRequestsError,
-    mergeRequestsLoading,
-    mrs,
-    setCachedSnapshot,
-    todos,
-  ]);
+    wasLoading.current = isDataLoading;
+  }, [error, isDataLoading, issuesError, mergeRequestsError, setCachedSnapshot, issues, mrs, todos]);
 
   const refresh = () => {
     refreshTodos();
@@ -87,7 +80,7 @@ export function useOpenWorkData() {
     latestIssueUpdatedAt: useMemo(() => getLatestUpdatedAt(displayedIssues), [displayedIssues]),
     latestMergeRequestUpdatedAt: useMemo(() => getLatestUpdatedAt(displayedMergeRequests), [displayedMergeRequests]),
     fetchedAt: cachedSnapshot?.fetchedAt,
-    isLoading: isLoading === undefined || isLoading || issuesLoading || mergeRequestsLoading,
+    isLoading: isDataLoading,
     error: error || issuesError || mergeRequestsError,
     hasTodoError,
     hasIssueError,
