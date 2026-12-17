@@ -24,21 +24,21 @@ function getLatestUpdatedAt(items: Array<{ updated_at?: string }>): string | und
   );
 }
 
-export function useOpenWorkData() {
-  const { todos, error, isLoading, performRefetch: refreshTodos } = useTodos();
+export function useOpenWorkData(enabled = true) {
+  const { todos, error, isLoading, performRefetch: refreshTodos } = useTodos(undefined, undefined, enabled);
   const {
     issues,
     error: issuesError,
     isLoading: issuesLoading,
     performRefetch: refreshIssues,
-  } = useMyIssues(IssueScope.assigned_to_me, IssueState.opened);
+  } = useMyIssues(IssueScope.assigned_to_me, IssueState.opened, undefined, enabled);
   const {
     mrs,
     error: mergeRequestsError,
     isLoading: mergeRequestsLoading,
     performRefetch: refreshMergeRequests,
     pagination: mergeRequestsPagination,
-  } = useMyMergeRequests(MRScope.created_by_me, MRState.opened, undefined);
+  } = useMyMergeRequests(MRScope.created_by_me, MRState.opened, undefined, undefined, false, enabled);
   const [cachedSnapshot, setCachedSnapshot] = useCachedState<WidgetSnapshot | undefined>(
     "open-todos-widget-snapshot",
     undefined,
@@ -46,11 +46,12 @@ export function useOpenWorkData() {
   const hasTodoError = Boolean(error);
   const hasIssueError = Boolean(issuesError);
   const hasMergeRequestsError = Boolean(mergeRequestsError);
-  const displayedTodos = hasTodoError && cachedSnapshot ? cachedSnapshot.todos ?? [] : todos;
-  const displayedIssues = hasIssueError && cachedSnapshot ? cachedSnapshot.issues ?? [] : issues;
-  const displayedMergeRequests = hasMergeRequestsError && cachedSnapshot ? cachedSnapshot.mergeRequests ?? [] : mrs;
+  const displayedTodos = hasTodoError && cachedSnapshot ? (cachedSnapshot.todos ?? []) : todos;
+  const displayedIssues = hasIssueError && cachedSnapshot ? (cachedSnapshot.issues ?? []) : issues;
+  const displayedMergeRequests = hasMergeRequestsError && cachedSnapshot ? (cachedSnapshot.mergeRequests ?? []) : mrs;
   const hasMoreMergeRequests = Boolean(mergeRequestsPagination?.hasMore);
-  const isDataLoading = isLoading === undefined || isLoading || issuesLoading || mergeRequestsLoading || hasMoreMergeRequests;
+  const isDataLoading =
+    isLoading === undefined || isLoading || issuesLoading || mergeRequestsLoading || hasMoreMergeRequests;
   const wasLoading = useRef(true);
 
   useEffect(() => {

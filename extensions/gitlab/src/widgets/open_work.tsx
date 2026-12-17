@@ -1,6 +1,8 @@
 import { Action, ActionPanel, Color, Icon, LaunchType, Widget, launchCommand } from "@raycast/api";
+import { showFailureToast, usePromise } from "@raycast/utils";
 import { MRScope } from "../components/mr";
-import { gitlab } from "../common";
+import { gitlab, hasStoredCredential } from "../common";
+import { authorize } from "../oauth";
 import { formatDate } from "../utils";
 import { GitLabIcons } from "../icons";
 import { useOpenWorkData } from "./use-open-work-data";
@@ -98,6 +100,11 @@ function CreatedMergeRequestsGaugeItem(props: {
 
 export default function OpenWorkWidget() {
   const {
+    data: hasCredential,
+    isLoading: credentialLoading,
+    revalidate: recheckCredential,
+  } = usePromise(hasStoredCredential);
+  const {
     todos,
     issues,
     mergeRequests,
@@ -112,14 +119,26 @@ export default function OpenWorkWidget() {
     hasMergeRequestsError,
     hasCachedSnapshot,
     refresh,
-  } = useOpenWorkData();
+  } = useOpenWorkData(hasCredential === true);
+
+  async function connectGitLab() {
+    try {
+      await authorize();
+      recheckCredential();
+    } catch (error) {
+      await showFailureToast(error, { title: "Could not connect to GitLab" });
+    }
+  }
+  const showAuthenticationState = hasCredential === false && !hasCachedSnapshot;
+  const showErrorState = (hasTodoError || hasIssueError || hasMergeRequestsError) && !hasCachedSnapshot;
 
   return (
     <Widget.Gauges
-      isLoading={isLoading}
+      isLoading={credentialLoading || (hasCredential === true && isLoading)}
       actions={
         <ActionPanel>
-          <Action.OpenInBrowser url={gitlab.joinUrl("dashboard/todos")} title="Open Todos in GitLab" />
+          {hasCredential === false ? <Action title="Connect Gitlab" onAction={connectGitLab} /> : null}
+          <Action.OpenInBrowser url={gitlab.joinUrl("dashboard/todos")} title="Open Todos in Gitlab" />
           <Action
             title="Refresh"
             icon={Icon.ArrowClockwise}
@@ -130,7 +149,9 @@ export default function OpenWorkWidget() {
         </ActionPanel>
       }
     >
-      {(hasTodoError || hasIssueError || hasMergeRequestsError) && !hasCachedSnapshot ? (
+      {showAuthenticationState ? (
+        <Widget.EmptyState title="Connect GitLab to load open work" />
+      ) : showErrorState ? (
         <Widget.EmptyState title="Could not load data" subtitle={error} />
       ) : (
         <>
