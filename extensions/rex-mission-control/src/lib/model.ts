@@ -23,6 +23,8 @@ export type Tab = {
   idle?: { updated?: string };
   /** How the terminal's own command ended, once it has; a command typed into a shell leaves none */
   exit?: number;
+  /** The pane the tab last had focused, or its first terminal */
+  focused?: string;
   /** The working directory of every terminal in the tab */
   cwds: string[];
   panes: number;
@@ -96,7 +98,8 @@ function tab(window: Window, blocks: Record<string, Terminal>): Tab {
     list<{ block_id: string }>(layer.blocks).map((b) => b.block_id),
   );
   const terminals = ids.flatMap((id) => (blocks[id] ? { id, ...blocks[id] } : []));
-  const focused = blocks[window.focused_block_id ?? ""] ?? terminals[0];
+  const focusedId = blocks[window.focused_block_id ?? ""] ? window.focused_block_id : terminals[0]?.id;
+  const focused = blocks[focusedId ?? ""];
   const foreground = focused?.process?.foreground ?? {};
   const program = programName(foreground);
 
@@ -128,6 +131,7 @@ function tab(window: Window, blocks: Record<string, Terminal>): Tab {
     },
     idle: record ? undefined : idleSince(records.find((r) => r.state === "idle")),
     exit: focused?.process?.last_exit?.exit_code,
+    focused: focusedId,
     cwds: terminals.flatMap((t) => t.process?.foreground?.cwd ?? []),
     panes: ids.length,
   };

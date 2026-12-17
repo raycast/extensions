@@ -132,7 +132,7 @@ const getIcon = (entry: string) => (isDirectory(entry) ? Icon.Folder : Icon.Key)
 
 const getTarget = (entry: string) => (isDirectory(entry) ? <Main prefix={entry} /> : <Details entry={entry} />);
 
-export default function Main({ prefix = "" }): JSX.Element {
+export default function Main({ prefix = "" }): React.JSX.Element {
   const [entries, setEntries] = useState<string[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [searchText, setSearchText] = useState("");
