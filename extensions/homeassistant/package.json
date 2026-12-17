@@ -603,6 +603,12 @@
       "title": "Control Climate Device",
       "description": "Temperature, mode, preset, fan and swing of a climate device",
       "mode": "view"
+    },
+    {
+      "name": "add-todo-item",
+      "title": "Add To-Do Item",
+      "description": "Add an item to a to-do list",
+      "mode": "view"
     }
   ],
   "widgets": [

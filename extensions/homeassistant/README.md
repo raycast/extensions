@@ -62,7 +62,7 @@ With Raycast 2.16 or newer the extension provides widgets for Root Search. Run *
 | Widget            | Shows                                            | Actions                                   |
 | ----------------- | ------------------------------------------------ | ----------------------------------------- |
 | Climate           | Current and target temperature, operation mode   | Set temperature, mode, preset, fan, swing |
-| To-Do List        | Open items of a to-do list                       | Complete an item                          |
+| To-Do List        | Open items of a to-do list                       | Add and complete items                    |
 | Entities          | Values of the entities you choose                | Toggle lights, switches, fans and helpers |
 | Media Player      | What is playing                                  | Play, pause, next and previous            |
 | Batteries         | Lowest battery levels                            | Open the history                          |

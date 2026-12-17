@@ -6,6 +6,7 @@
 - Set the target temperature, operation, preset, fan and swing mode of climate devices, complete to-do items, control playback and toggle lights and covers from the widgets. Door, garage and gate covers ask for confirmation first
 - Choose the entities of a widget from its actions, or with the Choose Widget Entities command for the Entities widget
 - Add the Control Climate Device command, which the climate widget opens for a device
+- Add the Add To-Do Item command, also available as an action of the to-do widget
 - Widgets require Raycast 2.16 or newer
 
 ## [Fix fan speed control with fractional speed steps] - 2026-12-17

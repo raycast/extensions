@@ -4,7 +4,7 @@ import { TODO_FEATURE_UPDATE_ITEM, TodoItem, useTodoItems } from "@components/wi
 import { OpenInHomeAssistantAction, useWidgetDomainStates, WidgetEmptyState } from "@components/widget/utils";
 import { ha } from "@lib/common";
 import { getFriendlyName } from "@lib/utils";
-import { Action, ActionPanel, Color, getPreferenceValues, Icon, Widget } from "@raycast/api";
+import { Action, ActionPanel, Color, getPreferenceValues, Icon, launchCommand, LaunchType, Widget } from "@raycast/api";
 
 function dueDate(due: string): Date {
   // a date without time means local midnight, not UTC midnight
@@ -42,6 +42,17 @@ export default function TodoWidget() {
       layout={Widget.List.Layout.Rows}
       actions={
         <ActionPanel>
+          <Action
+            title="Add Item"
+            icon={Icon.Plus}
+            onAction={() =>
+              launchCommand({
+                name: "add-todo-item",
+                type: LaunchType.UserInitiated,
+                context: { entityId: list?.entity_id },
+              })
+            }
+          />
           <OpenInHomeAssistantAction path={path} title={list ? `Open ${getFriendlyName(list)}` : undefined} />
           <EntityPickerSubmenu
             title="Choose To-Do List"
