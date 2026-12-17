@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add Lead Scorer MCP Server] - 2026-12-17
+
+- Add the hosted Lead Scorer MCP server for market monitoring, LinkedIn scheduling, prospect scoring and sales opportunities. Connect with OAuth over Streamable HTTP, with an `mcp-remote` fallback for other clients.
+
 ## [Add Sinapsi.wiki MCP Server] - 2026-12-17
 
 - Add Sinapsi.wiki to the official registry: verified public wikis with cited sections. Hosted Streamable HTTP server at https://sinapsi.wiki/mcp/hub/, no sign-in to connect.
