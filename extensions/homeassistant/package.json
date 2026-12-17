@@ -602,7 +602,27 @@
       "name": "climate-control",
       "title": "Control Climate Device",
       "description": "Temperature, mode, preset, fan and swing of a climate device",
-      "mode": "view"
+      "mode": "view",
+      "preferences": [
+        {
+          "name": "temperatureKeys",
+          "title": "Temperature Keys",
+          "description": "Keys which raise and lower the target temperature",
+          "type": "dropdown",
+          "required": false,
+          "default": "modifier",
+          "data": [
+            {
+              "title": "Command (Ctrl on Windows) + Arrow Keys",
+              "value": "modifier"
+            },
+            {
+              "title": "Arrow Keys Only",
+              "value": "arrows"
+            }
+          ]
+        }
+      ]
     },
     {
       "name": "add-todo-item",

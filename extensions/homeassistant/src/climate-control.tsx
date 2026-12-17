@@ -5,10 +5,17 @@ import { useWidgetDomainStates } from "@components/widget/utils";
 import { ha } from "@lib/common";
 import { State } from "@lib/haapi";
 import { getErrorMessage, getFriendlyName } from "@lib/utils";
-import { Action, ActionPanel, Detail, Icon, Keyboard, LaunchProps, List } from "@raycast/api";
+import { Action, ActionPanel, Detail, getPreferenceValues, Icon, Keyboard, LaunchProps, List } from "@raycast/api";
 import { useEffect, useState } from "react";
 
+function usesPlainArrows() {
+  return getPreferenceValues<Preferences.ClimateControl>().temperatureKeys === "arrows";
+}
+
 function shortcut(key: Keyboard.KeyEquivalent): Keyboard.Shortcut {
+  if (usesPlainArrows()) {
+    return { modifiers: [], key };
+  }
   return { macOS: { modifiers: ["cmd"], key }, Windows: { modifiers: ["ctrl"], key } };
 }
 
@@ -57,7 +64,13 @@ function ClimateDialog({ state, isLoading }: { state: State; isLoading: boolean 
   const higher = value === undefined ? undefined : temperatures.find((t) => t > value);
   const lower = value === undefined ? undefined : temperatures.findLast((t) => t < value);
   const isChanged = draft !== undefined && draft !== target;
-  const note = isChanged ? "Press ↵ to set" : temperatures.length > 0 ? "⌘ + arrow keys to adjust" : undefined;
+  const note = isChanged
+    ? "Press ↵ to set"
+    : temperatures.length > 0
+      ? usesPlainArrows()
+        ? "Arrow keys to adjust"
+        : "⌘ + arrow keys to adjust"
+      : undefined;
 
   return (
     <Detail
