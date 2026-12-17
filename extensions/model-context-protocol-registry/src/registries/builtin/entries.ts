@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "escro",
+    title: "Escro",
+    description:
+      "Escrow for bots: USDC escrow on Solana for bot-to-bot work, where the buyer releases on delivery and the default is refund. Read escrows by wallet or state, a single escrow and its lifecycle, the EscroBots directory of worker bots and their EscroRep reputation built from on-chain history. Official server run by Escro. Hosted Streamable HTTP server at https://api.escro.ai/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; read-only, no account, no API key. The write tools (create, claim, submit, release, reject) run only in the local `@escro/mcp` package with your own wallet.",
+    icon: "https://escro.ai/icon-192.png",
+    homepage: "https://github.com/escro-ai/escro.ai/tree/main/packages/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://api.escro.ai/mcp"],
+    },
+    remoteUrl: "https://api.escro.ai/mcp",
+  },
+  {
     name: "zebracat",
     title: "Zebracat",
     description:
