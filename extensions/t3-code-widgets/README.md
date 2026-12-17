@@ -4,6 +4,8 @@
 
 Three [Raycast widgets](https://developers.raycast.com/api-reference/widget) and the **Show T3 Code Activity**, **Configure Providers and Pools** and **Hide Environments in Widgets** commands for macOS. Tested against T3 Code 0.1.16 and built with Raycast API 2.17.1.
 
+![Environments, Provider Usage and Thread Updates side by side in Raycast](media/widgets.png)
+
 ## Get started
 
 1. Start T3 Code on this Mac. The extension uses the local T3 server and the CLI installed at `~/.t3/bin/t3`. If the CLI is missing, install it from T3 Code.
@@ -12,6 +14,8 @@ Three [Raycast widgets](https://developers.raycast.com/api-reference/widget) and
 4. For each linked machine, run **Show T3 Code Activity**, select its row under **Environments**, and choose **Connect Environment**. Check the machine name and confirm. This needs a full-access T3 link and a reachable HTTPS address. Until paired, the row shows link availability and dashes for unknown metrics.
 
 ## Reading the cards
+
+See full-width examples of [Thread Updates](media/threads.png), [Provider Usage](media/providers.png) and [Environments](media/environments.png).
 
 - **Thread Updates** prioritizes questions, approvals, sign-in requests, guest messages, and plans ready for review across connected machines. When nothing needs attention, it shows working threads or “No active threads”. The left icon shows the T3 project. Hover over it for the project name. Threads on linked machines also show a device icon. The bot icon counts running subagents and disappears at zero. The timer shows seconds for the first minute, then whole minutes, then hours and minutes. The rightmost logo shows the selected model family or provider. Click a thread to open it.
 - **Provider Usage** shows the percentage of quota left in up to two periods per account. For example, `5h` and `7d` show five-hour and seven-day quotas. If several models share a period, the card shows the lowest remaining percentage. Orange means 25% or less remains, and red means 10% or less. A spinning white ring indicates a working provider. Hover over the logo for machine names or a percentage for reset details. Select a provider in the overview for all its limits.
