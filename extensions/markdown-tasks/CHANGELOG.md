@@ -1,6 +1,6 @@
 # Markdown Tasks Changelog
 
-## [Raycast AI Support] - {PR_MERGE_DATE}
+## [Raycast AI Support] - 2026-12-17
 
 - New: mention `@markdown-tasks` in Raycast AI Chat or Quick AI to manage tasks in plain language. Ask what's due today or this week, add tasks (one or many, with projects, When and due dates, notes and #waiting), edit, complete, cancel, move or delete them, and create projects. Raycast asks you to confirm every change
 - Combine it with other AI extensions, e.g. `@granola @markdown-tasks create tasks from my last meeting`
