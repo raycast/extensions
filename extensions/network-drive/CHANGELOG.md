@@ -1,6 +1,6 @@
 # Network Drive Changelog
 
-## [Add Network Drives widget] - {PR_MERGE_DATE}
+## [Add Network Drives widget] - 2026-12-17
 
 - Add a Network Drives widget that lists the shares mounted from your server and where each is mounted. It reads the local mount table and does not contact the server.
 - Card actions: open a share in Finder, unmount it (without force), or open List Network Drive.
