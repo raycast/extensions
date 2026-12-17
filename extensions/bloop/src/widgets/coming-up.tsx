@@ -3,7 +3,7 @@ import { useCachedPromise } from "@raycast/utils";
 import * as bloop from "../lib/bloop";
 import { parseAddress, shortWhen } from "../lib/format";
 import type { Email, OutboxEmail } from "../lib/types";
-import { fromOpenBloop, launch, problemActions, problemState, Widget } from "../lib/widget";
+import { fromOpenBloop, launch, openBloopAction, problemActions, problemState, staleRow, Widget } from "../lib/widget";
 
 /** One row: an email waiting to go, or a snoozed email coming back. */
 type Row = { kind: "outbox"; at: number; email: OutboxEmail } | { kind: "snoozed"; at: number; email: Email };
@@ -39,6 +39,9 @@ const state: Record<OutboxEmail["state"], { text: string; color: Color; icon: Im
 export default function ComingUp() {
   const { data, isLoading, error, revalidate } = useCachedPromise(comingUp, [], { keepPreviousData: true });
   const problem = !data ? problemState(error) : undefined;
+  const openOutbox = () => launch("outbox");
+  // Snoozed mail from every account, as the card shows, whichever account Browse Mailbox was last on.
+  const openSnoozed = () => launch("browse-mailbox", { mailbox: "snoozed", account: "" });
 
   async function act(work: () => Promise<unknown>, failure: string) {
     try {
@@ -52,18 +55,14 @@ export default function ComingUp() {
   return (
     <Widget.List
       layout="rows"
-      isLoading={isLoading && !data && !error}
+      isLoading={isLoading}
       actions={
         problem ? (
           problemActions
         ) : (
           <ActionPanel>
-            <Action title="Open Scheduled & Outbox" icon={Icon.Airplane} onAction={() => launch("outbox")} />
-            <Action
-              title="Open Snoozed"
-              icon={Icon.Clock}
-              onAction={() => launch("browse-mailbox", { mailbox: "snoozed" })}
-            />
+            <Action title="Open Scheduled & Outbox" icon={Icon.Airplane} onAction={openOutbox} />
+            <Action title="Open Snoozed" icon={Icon.Clock} onAction={openSnoozed} />
           </ActionPanel>
         )
       }
@@ -73,7 +72,8 @@ export default function ComingUp() {
       ) : (
         <Widget.EmptyState title="Nothing coming up" subtitle="No scheduled or snoozed emails" />
       )}
-      {(data ?? []).slice(0, 12).map((row) =>
+      {data && error && staleRow(error, revalidate)}
+      {(data ?? []).slice(0, error ? 11 : 12).map((row) =>
         row.kind === "outbox" ? (
           <Widget.List.Item
             key={row.email.outbox_id}
@@ -94,13 +94,16 @@ export default function ComingUp() {
             ]}
             actions={
               <ActionPanel>
-                <Action title="Open Scheduled & Outbox" icon={Icon.Airplane} onAction={() => launch("outbox")} />
+                <Action title="Open Scheduled & Outbox" icon={Icon.Airplane} onAction={openOutbox} />
+                {openBloopAction}
                 {row.email.state !== "sending" && (
-                  <Action
-                    title={row.email.state === "failed" ? "Try Again" : "Send Now"}
-                    icon={Icon.Airplane}
-                    onAction={() => act(() => bloop.sendNow(row.email.outbox_id), "Couldn't send it")}
-                  />
+                  <ActionPanel.Section>
+                    <Action
+                      title={row.email.state === "failed" ? "Try Again" : "Send Now"}
+                      icon={Icon.Airplane}
+                      onAction={() => act(() => bloop.sendNow(row.email.outbox_id), "Couldn't send it")}
+                    />
+                  </ActionPanel.Section>
                 )}
               </ActionPanel>
             }
@@ -122,11 +125,14 @@ export default function ComingUp() {
                   icon={Icon.AppWindow}
                   onAction={() => act(() => bloop.openInBloop(row.email.id), "Couldn't open it")}
                 />
-                <Action
-                  title="Unsnooze"
-                  icon={Icon.Tray}
-                  onAction={() => act(() => bloop.unsnooze([row.email.id]), "Couldn't unsnooze it")}
-                />
+                <Action title="Open Snoozed" icon={Icon.Clock} onAction={openSnoozed} />
+                <ActionPanel.Section>
+                  <Action
+                    title="Unsnooze"
+                    icon={Icon.Tray}
+                    onAction={() => act(() => bloop.unsnooze([row.email.id]), "Couldn't unsnooze it")}
+                  />
+                </ActionPanel.Section>
               </ActionPanel>
             }
           />

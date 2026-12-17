@@ -36,13 +36,17 @@ export default function InboxZero() {
 
   return (
     <Widget.Gauges
-      isLoading={isLoading && !data && !error}
+      isLoading={isLoading}
       actions={
         problem ? (
           problemActions
         ) : (
           <ActionPanel>
-            <Action title="Open Unread" icon={Icon.Tray} onAction={() => launch("inbox", { unreadOnly: true })} />
+            <Action
+              title="Open Unread"
+              icon={Icon.Tray}
+              onAction={() => launch("inbox", { account: "", unreadOnly: true })}
+            />
           </ActionPanel>
         )
       }
@@ -50,20 +54,21 @@ export default function InboxZero() {
       {problem ? (
         <Widget.EmptyState title={problem.title} subtitle={problem.subtitle} />
       ) : (
-        data && (
-          <Widget.Gauges.Item
-            id="today"
-            title={data.left === 0 ? "Inbox zero" : `${data.left} unread left`}
-            subtitle={data.pile ? `${cleared} of ${data.pile} cleared today` : "Nothing unread today"}
-            // The ring already shows the share cleared, so its middle says what's left to do.
-            value={data.left === 0 ? "Done" : `${data.left} left`}
-            fraction={fraction}
-            icon={{ source: data.left === 0 ? Icon.CheckCircle : Icon.Tray, tintColor: Color.Green }}
-            color={Color.Green}
-            isStale={!!error}
-            tooltip={error ? `Not updated: ${error.message}` : undefined}
-          />
-        )
+        <Widget.EmptyState title="Inbox zero" subtitle="Nothing unread" />
+      )}
+      {!problem && data && (
+        <Widget.Gauges.Item
+          id="today"
+          title={data.left === 0 ? "Inbox zero" : `${data.left} unread left`}
+          subtitle={data.pile ? `${cleared} of ${data.pile} cleared today` : "Nothing unread today"}
+          // The ring already shows the share cleared, so its middle says what's left to do.
+          value={data.left === 0 ? "Done" : `${data.left} left`}
+          fraction={fraction}
+          icon={{ source: data.left === 0 ? Icon.CheckCircle : Icon.Tray, tintColor: Color.Green }}
+          color={Color.Green}
+          isStale={!!error}
+          tooltip={error ? `Not updated: ${error.message}` : undefined}
+        />
       )}
     </Widget.Gauges>
   );

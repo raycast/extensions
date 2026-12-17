@@ -1,7 +1,7 @@
-import { Action, ActionPanel, Icon, LocalStorage } from "@raycast/api";
-import { useCachedPromise } from "@raycast/utils";
+import { Action, ActionPanel, Icon } from "@raycast/api";
+import { useCachedPromise, withCache } from "@raycast/utils";
 import * as bloop from "../lib/bloop";
-import { fromOpenBloop, launch, problemActions, problemState, Widget } from "../lib/widget";
+import { fromOpenBloop, launch, openBloopAction, problemState, Widget } from "../lib/widget";
 
 // Short enough for the widget's one bold line: who the email is from and what it's about.
 const question =
@@ -13,8 +13,12 @@ const fullQuestion = "What are my latest unread emails about, and which of them 
 /** How long the AI's line is kept: Raycast refreshes the counts far more often than it's worth asking the AI. */
 const keepFor = 55 * 60 * 1000;
 
-/** Kept with its question, so a new question isn't answered with the old one's answer. */
-const storageKey = `brief: ${question}`;
+/**
+ * How long the widget waits for the AI: Raycast gives a widget's refresh 30 seconds, and the counts
+ * shouldn't be lost to a slow answer. Without one in time, the card shows the counts, and the next
+ * refresh asks again.
+ */
+const aiDeadline = 20_000;
 
 /** "68 unread · 2 waiting · 1 failed": the numbers straight from Bloop, the parts that are zero left out. */
 async function counts(): Promise<string> {
@@ -39,42 +43,49 @@ async function counts(): Promise<string> {
   });
 }
 
-/** Bloop's AI's line, from the last hour's if there is one. */
-async function brief(): Promise<string> {
-  const kept = await LocalStorage.getItem<string>(storageKey);
-  if (kept) {
-    const { at, text } = JSON.parse(kept) as { at: number; text: string };
-    if (Date.now() - at < keepFor) return text;
-  }
-  const answer = await fromOpenBloop(() => bloop.askAI(question));
-  // Only the answer: no citation markers or the list of sources Bloop adds under it.
-  const text = answer
-    .split("\n\n")[0]
-    .replace(/\s?\[\d+\](?:\s?[–-]\s?\[\d+\])?/g, "")
-    .replace(/[*_`]/g, "")
-    .replace(/\.$/, "")
-    .trim();
-  await LocalStorage.setItem(storageKey, JSON.stringify({ at: Date.now(), text }));
-  return text;
-}
+/** Bloop's AI's line, from the last hour's if there is one. Kept by its question, so a new question isn't answered with the old one's answer. */
+const brief = withCache(
+  async (question: string): Promise<string> => {
+    const answer = await fromOpenBloop(() => bloop.askAI(question, undefined, aiDeadline));
+    // Only the answer: no citation markers or the list of sources Bloop adds under it.
+    return answer
+      .split("\n\n")[0]
+      .replace(/\s?\[\d+\](?:\s?[–-]\s?\[\d+\])?/g, "")
+      .replace(/[*_`]/g, "")
+      .replace(/\.$/, "")
+      .trim();
+  },
+  { maxAge: keepFor, validate: (text) => text.length > 0 },
+);
 
 /** Your mail in one glance: the counts that matter, and the one email Bloop's AI says matters most. */
 export default function DailyBrief() {
   const numbers = useCachedPromise(counts, [], { keepPreviousData: true });
-  const ai = useCachedPromise(brief, [], { keepPreviousData: true });
-  const problem = !numbers.data ? problemState(numbers.error) : undefined;
+  const ai = useCachedPromise(brief, [question], { keepPreviousData: true });
+  // A failed refresh says so, rather than leaving the last counts to pass for current.
+  const problem = problemState(numbers.error);
 
   if (problem) {
     return (
-      <Widget.Status isLoading={false} title={problem.title} subtitle={problem.subtitle} actions={problemActions} />
+      <Widget.Status
+        isLoading={numbers.isLoading}
+        title={problem.title}
+        subtitle={problem.subtitle}
+        actions={
+          <ActionPanel>
+            {openBloopAction}
+            <Action title="Try Again" icon={Icon.ArrowClockwise} onAction={numbers.revalidate} />
+          </ActionPanel>
+        }
+      />
     );
   }
   return (
     <Widget.Status
-      isLoading={(numbers.isLoading && !numbers.data) || (ai.isLoading && !ai.data && !ai.error)}
+      isLoading={numbers.isLoading || ai.isLoading}
       title={numbers.data ?? "Bloop"}
       // When the AI can't answer, as when it's off in Bloop, the counts still stand on their own.
-      subtitle={ai.data || (ai.error ? "Bloop AI isn't answering" : "Reading your inbox…")}
+      subtitle={ai.data || (ai.error ? "Bloop AI didn't answer in time" : "Reading your inbox…")}
       actions={
         <ActionPanel>
           <Action
@@ -82,14 +93,18 @@ export default function DailyBrief() {
             icon={Icon.Stars}
             onAction={() => launch("ask-bloop-ai", undefined, { question: fullQuestion })}
           />
-          <Action title="Open Inbox" icon={Icon.Tray} onAction={() => launch("inbox", { unreadOnly: true })} />
+          <Action
+            title="Open Inbox"
+            icon={Icon.Tray}
+            onAction={() => launch("inbox", { account: "", unreadOnly: true })}
+          />
           <Action title="Open Follow-Ups" icon={Icon.Clock} onAction={() => launch("follow-ups")} />
           <Action title="Ask Bloop AI" icon={Icon.QuestionMark} onAction={() => launch("ask-bloop-ai")} />
           <Action
             title="Ask Again"
             icon={Icon.ArrowClockwise}
-            onAction={async () => {
-              await LocalStorage.removeItem(storageKey);
+            onAction={() => {
+              brief.clearCache();
               numbers.revalidate();
               ai.revalidate();
             }}

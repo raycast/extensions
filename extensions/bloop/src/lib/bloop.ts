@@ -309,8 +309,8 @@ export const forward = (id: string, message: Message) => run(["forward", id, ...
 const aiTimeout = 130_000;
 
 /** Ask AI's answer to a question about the person's mail, about one email when `id` is given. */
-export const askAI = (question: string, id?: string) =>
-  run(["call", "ask_ai", JSON.stringify(id ? { question, id } : { question })], aiTimeout);
+export const askAI = (question: string, id?: string, timeout = aiTimeout) =>
+  run(["call", "ask_ai", JSON.stringify(id ? { question, id } : { question })], timeout);
 
 /** A short summary of an email, or of its whole conversation. Bloop keeps an email's, so asking again is instant. */
 export const summarize = (id: string, conversation = false) =>

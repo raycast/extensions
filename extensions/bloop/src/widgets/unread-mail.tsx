@@ -14,12 +14,18 @@ export default function UnreadMail() {
   const accounts = data ?? [];
   const total = accounts.reduce((sum, account) => sum + account.unread_in_inbox, 0);
   const most = Math.max(1, ...accounts.map((account) => account.unread_in_inbox));
+  // A card holds 12: with All Inboxes first, 11 accounts, and All Inboxes says where the rest are.
+  const shown = accounts.slice(0, accounts.length > 1 ? 11 : 12);
+  const hidden = accounts.length - shown.length;
 
   return (
-    <Widget.Stats isLoading={isLoading && !data && !error} actions={problem ? problemActions : undefined}>
+    <Widget.Stats isLoading={isLoading} actions={problem ? problemActions : undefined}>
       {problem ? (
         <Widget.EmptyState title={problem.title} subtitle={problem.subtitle} />
       ) : (
+        <Widget.EmptyState title="No accounts yet" subtitle="Add one in Bloop.email to see it here" />
+      )}
+      {!problem &&
         [
           accounts.length > 1 && (
             <Widget.Stats.Item
@@ -28,7 +34,13 @@ export default function UnreadMail() {
               title="All Inboxes"
               value={String(total)}
               isStale={!!error}
-              tooltip={error ? `Not updated: ${error.message}` : undefined}
+              tooltip={
+                error
+                  ? `Not updated: ${error.message}`
+                  : hidden
+                    ? `${hidden} more ${hidden === 1 ? "account" : "accounts"} in Inbox`
+                    : undefined
+              }
               actions={
                 <ActionPanel>
                   <Action
@@ -40,7 +52,7 @@ export default function UnreadMail() {
               }
             />
           ),
-          ...accounts.map((account, index) => (
+          ...shown.map((account, index) => (
             <Widget.Stats.Item
               key={account.email}
               id={account.email}
@@ -54,7 +66,7 @@ export default function UnreadMail() {
               fraction={account.unread_in_inbox / most}
               color={colors[index % colors.length]}
               isStale={!!error}
-              tooltip={account.email}
+              tooltip={error ? `Not updated: ${error.message}` : account.email}
               actions={
                 <ActionPanel>
                   <Action
@@ -66,8 +78,7 @@ export default function UnreadMail() {
               }
             />
           )),
-        ].filter(Boolean)
-      )}
+        ].filter(Boolean)}
     </Widget.Stats>
   );
 }

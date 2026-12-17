@@ -22,14 +22,15 @@ const mailboxes: { value: string; title: string; icon: Image.ImageLike; empty: s
 ];
 
 /** Flagged, Snoozed, Sent, Drafts, Archive, Spam or All Mail, from every account or one. */
-export default function BrowseMailbox(props: LaunchProps<{ launchContext?: { mailbox?: string } }>) {
+export default function BrowseMailbox(props: LaunchProps<{ launchContext?: { mailbox?: string; account?: string } }>) {
   const { showPreview } = getPreferenceValues<Preferences>();
   const [mailbox, setMailbox] = useCachedState("browse-mailbox", props.launchContext?.mailbox ?? "flagged");
-  // Opened from a widget, it starts on that widget's mailbox, whichever was shown last.
+  const [account, setAccount] = useCachedState("browse-account", "");
+  // Opened from a widget, it starts on what that widget shows, whichever mailbox and account were shown last.
   useEffect(() => {
     if (props.launchContext?.mailbox) setMailbox(props.launchContext.mailbox);
+    if (props.launchContext?.account !== undefined) setAccount(props.launchContext.account);
   }, []);
-  const [account, setAccount] = useCachedState("browse-account", "");
   const [filter, setFilter] = useState("");
 
   const { data: accounts } = useCachedPromise(bloop.listAccounts, [], { onError: () => undefined });

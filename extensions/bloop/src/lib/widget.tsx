@@ -1,4 +1,4 @@
-import { Action, ActionPanel, Icon, launchCommand, LaunchType, showHUD, Widget } from "@raycast/api";
+import { Action, ActionPanel, Color, Icon, launchCommand, LaunchType, showHUD, Widget } from "@raycast/api";
 import * as bloop from "./bloop";
 
 /**
@@ -49,5 +49,30 @@ export function problemState(error: Error | undefined): { title: string; subtitl
 
 /** The actions on a widget that has a problem: open Bloop, the one thing that fixes most of them. */
 export const problemActions = <ActionPanel>{openBloopAction}</ActionPanel>;
+
+/**
+ * The top row of a list whose last refresh failed. The rows under it are the ones loaded before,
+ * so it says they're out of date and how to fix it, rather than letting them pass for current.
+ */
+export function staleRow(error: Error, retry: () => void) {
+  const problem = problemState(error) ?? { title: "Couldn't refresh", subtitle: error.message };
+  return (
+    <Widget.List.Item
+      key="stale"
+      id="stale"
+      icon={{
+        value: { source: Icon.Warning, tintColor: Color.Orange },
+        tooltip: `${problem.subtitle}. Below is what it showed last.`,
+      }}
+      title={problem.title}
+      actions={
+        <ActionPanel>
+          {openBloopAction}
+          <Action title="Try Again" icon={Icon.ArrowClockwise} onAction={retry} />
+        </ActionPanel>
+      }
+    />
+  );
+}
 
 export { Widget };

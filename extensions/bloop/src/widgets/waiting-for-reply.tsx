@@ -2,7 +2,7 @@ import { Action, ActionPanel, Color, Icon, showHUD } from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
 import * as bloop from "../lib/bloop";
 import { parseAddress } from "../lib/format";
-import { fromOpenBloop, launch, problemActions, problemState, Widget } from "../lib/widget";
+import { fromOpenBloop, launch, problemActions, problemState, staleRow, Widget } from "../lib/widget";
 
 /** "4 days": how long an email has gone unanswered. */
 function waited(since: string): string {
@@ -13,9 +13,13 @@ function waited(since: string): string {
 
 /** Emails you sent that nobody has answered, longest waiting first. */
 export default function WaitingForReply() {
-  const { data, isLoading, error } = useCachedPromise(() => fromOpenBloop(() => bloop.listFollowUps()), [], {
-    keepPreviousData: true,
-  });
+  const { data, isLoading, error, revalidate } = useCachedPromise(
+    () => fromOpenBloop(() => bloop.listFollowUps()),
+    [],
+    {
+      keepPreviousData: true,
+    },
+  );
   const problem = !data ? problemState(error) : undefined;
   const off = data && "off" in data ? data.off : undefined;
   const emails =
@@ -24,7 +28,7 @@ export default function WaitingForReply() {
   return (
     <Widget.List
       layout="rows"
-      isLoading={isLoading && !data && !error}
+      isLoading={isLoading}
       actions={
         problem ? (
           problemActions
@@ -42,7 +46,8 @@ export default function WaitingForReply() {
       ) : (
         <Widget.EmptyState title="Nobody owes you a reply" subtitle="Every sent email answered" />
       )}
-      {emails.slice(0, 12).map((email) => {
+      {data && error && staleRow(error, revalidate)}
+      {emails.slice(0, data && error ? 11 : 12).map((email) => {
         const days = (Date.now() - new Date(email.waiting_since).getTime()) / 86_400_000;
         return (
           <Widget.List.Item

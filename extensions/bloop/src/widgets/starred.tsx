@@ -2,7 +2,7 @@ import { Action, ActionPanel, Color, Icon, showHUD } from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
 import * as bloop from "../lib/bloop";
 import { parseAddress, shortWhen } from "../lib/format";
-import { fromOpenBloop, launch, problemActions, problemState, Widget } from "../lib/widget";
+import { fromOpenBloop, launch, problemActions, problemState, staleRow, Widget } from "../lib/widget";
 
 /** Your starred emails, newest first: what you marked as mattering. Clicking one opens it in Bloop. */
 export default function Starred() {
@@ -12,21 +12,19 @@ export default function Starred() {
     { keepPreviousData: true },
   );
   const problem = !data ? problemState(error) : undefined;
+  // Starred mail from every account, as the card shows, whichever account Browse Mailbox was last on.
+  const openStarred = () => launch("browse-mailbox", { mailbox: "flagged", account: "" });
 
   return (
     <Widget.List
       layout="rows"
-      isLoading={isLoading && !data && !error}
+      isLoading={isLoading}
       actions={
         problem ? (
           problemActions
         ) : (
           <ActionPanel>
-            <Action
-              title="Open Starred"
-              icon={Icon.Star}
-              onAction={() => launch("browse-mailbox", { mailbox: "flagged" })}
-            />
+            <Action title="Open Starred" icon={Icon.Star} onAction={openStarred} />
           </ActionPanel>
         )
       }
@@ -36,7 +34,8 @@ export default function Starred() {
       ) : (
         <Widget.EmptyState title="Nothing starred" subtitle="Star an email in Bloop to keep it here" />
       )}
-      {(data ?? []).map((email) => (
+      {data && error && staleRow(error, revalidate)}
+      {(data ?? []).slice(0, error ? 11 : 12).map((email) => (
         <Widget.List.Item
           key={email.id}
           id={email.id}
@@ -51,18 +50,21 @@ export default function Starred() {
                 icon={Icon.AppWindow}
                 onAction={() => bloop.openInBloop(email.id).catch((e) => showHUD(`Couldn't open it: ${e.message}`))}
               />
-              <Action
-                title="Unstar"
-                icon={Icon.StarDisabled}
-                onAction={async () => {
-                  try {
-                    await bloop.mark("unflagged", [email.id]);
-                    revalidate();
-                  } catch (e) {
-                    await showHUD(`Couldn't unstar it: ${e instanceof Error ? e.message : e}`);
-                  }
-                }}
-              />
+              <Action title="Open Starred" icon={Icon.Star} onAction={openStarred} />
+              <ActionPanel.Section>
+                <Action
+                  title="Unstar"
+                  icon={Icon.StarDisabled}
+                  onAction={async () => {
+                    try {
+                      await bloop.mark("unflagged", [email.id]);
+                      revalidate();
+                    } catch (e) {
+                      await showHUD(`Couldn't unstar it: ${e instanceof Error ? e.message : e}`);
+                    }
+                  }}
+                />
+              </ActionPanel.Section>
             </ActionPanel>
           }
         />
