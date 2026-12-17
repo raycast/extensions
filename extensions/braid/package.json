@@ -31,7 +31,7 @@
     "@raycast/api": "^1.104.25",
     "@raycast/utils": "^2.3.3",
     "change-case": "^5.4.4",
-    "zod": "^3.24.2"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@raycast/eslint-config": "1.0.11",
