@@ -1,4 +1,4 @@
-import { useVisibleHAStates } from "@components/hooks";
+import { useWidgetDomainStates } from "@components/widget/utils";
 import { ha } from "@lib/common";
 import { getFriendlyName } from "@lib/utils";
 import { Action, ActionPanel, Form, Icon, LaunchProps, popToRoot, showToast, Toast } from "@raycast/api";
@@ -8,7 +8,7 @@ import { useState } from "react";
 const FEATURE_CREATE_ITEM = 1;
 
 export default function AddTodoItemCommand(props: LaunchProps<{ launchContext?: { entityId?: string } }>) {
-  const { states, isLoading } = useVisibleHAStates();
+  const { states, isLoading } = useWidgetDomainStates("todo");
   const lists = states
     ?.filter((s) => s.entity_id.startsWith("todo.") && s.attributes.supported_features & FEATURE_CREATE_ITEM)
     .sort((a, b) => getFriendlyName(a).localeCompare(getFriendlyName(b)));

@@ -1,52 +1,48 @@
+import { climateDial } from "@components/climate/dial";
 import { climateLabel, climateOptions, climateTemperature, climateTemperatures } from "@components/climate/utils";
-import { useVisibleHAStates } from "@components/hooks";
 import { getIcon } from "@components/state/utils";
+import { useWidgetDomainStates } from "@components/widget/utils";
 import { ha } from "@lib/common";
 import { State } from "@lib/haapi";
-import { getFriendlyName } from "@lib/utils";
-import { Action, ActionPanel, Icon, LaunchProps, List } from "@raycast/api";
+import { getErrorMessage, getFriendlyName } from "@lib/utils";
+import { Action, ActionPanel, Detail, Icon, Keyboard, LaunchProps, List } from "@raycast/api";
 import { useEffect, useState } from "react";
 
-function OptionsSection(props: {
+function OptionsSubmenu(props: {
   title: string;
+  icon: Icon;
+  shortcut: Keyboard.Shortcut;
   options: string[];
   current: string | undefined;
   onSelect: (option: string) => Promise<unknown>;
 }) {
+  if (props.options.length === 0) {
+    return null;
+  }
   return (
-    <List.Section title={props.title}>
-      {props.options.map((option) => {
-        const title = climateLabel(option);
-        return (
-          <List.Item
-            key={option}
-            title={title}
-            keywords={[props.title]}
-            icon={option === props.current ? Icon.CheckCircle : Icon.Circle}
-            actions={
-              <ActionPanel>
-                <Action
-                  title={`${props.title}: ${title}`}
-                  icon={Icon.Check}
-                  onAction={async () => {
-                    await props.onSelect(option);
-                  }}
-                />
-              </ActionPanel>
-            }
-          />
-        );
-      })}
-    </List.Section>
+    <ActionPanel.Submenu title={props.title} icon={props.icon} shortcut={props.shortcut}>
+      {props.options.map((option) => (
+        <Action
+          key={option}
+          title={climateLabel(option)}
+          icon={option === props.current ? Icon.CheckCircle : Icon.Circle}
+          onAction={async () => {
+            await props.onSelect(option);
+          }}
+        />
+      ))}
+    </ActionPanel.Submenu>
   );
 }
 
 /**
- * Target temperature like the dial of the Home Assistant climate dialog: step up and down,
- * nothing is sent to the device before it is confirmed.
+ * The Home Assistant climate dialog for one device. The target temperature is adjusted with the
+ * keyboard and nothing is sent to the device before it is confirmed.
  */
-function TemperatureSection({ state }: { state: State }) {
-  const target: number | undefined = state.attributes.temperature;
+function ClimateDialog({ state, isLoading }: { state: State; isLoading: boolean }) {
+  const entityID = state.entity_id;
+  const { attributes } = state;
+  const target: number | undefined = attributes.temperature;
   const [draft, setDraft] = useState<number>();
   // a new target from Home Assistant, confirmed here or set elsewhere, replaces the draft
   useEffect(() => setDraft(undefined), [target]);
@@ -57,156 +53,132 @@ function TemperatureSection({ state }: { state: State }) {
   const higher = value === undefined ? undefined : temperatures.find((t) => t > value);
   const lower = value === undefined ? undefined : temperatures.findLast((t) => t < value);
   const isChanged = draft !== undefined && draft !== target;
-  const adjustable = value !== undefined && temperatures.length > 0;
+  const note = isChanged ? "Press ↵ to set" : temperatures.length > 0 ? "⌘↑ / ⌘↓ to adjust" : undefined;
 
-  const increase = higher !== undefined && (
-    <Action title="Increase Temperature" icon={Icon.Plus} onAction={() => setDraft(higher)} />
-  );
-  const decrease = lower !== undefined && (
-    <Action title="Decrease Temperature" icon={Icon.Minus} onAction={() => setDraft(lower)} />
-  );
-  const confirm = isChanged && (
-    <Action
-      title={`Set ${climateTemperature(state, draft)}`}
-      icon={Icon.Check}
-      onAction={async () => {
-        await ha.setClimateTemperature(state.entity_id, draft);
-      }}
+  return (
+    <Detail
+      isLoading={isLoading}
+      navigationTitle={getFriendlyName(state)}
+      markdown={climateDial(state, value, note)}
+      metadata={
+        <Detail.Metadata>
+          <Detail.Metadata.Label title="Device" text={getFriendlyName(state)} />
+          <Detail.Metadata.Label title="Operation Mode" text={climateLabel(state.state)} />
+          {attributes.preset_mode && (
+            <Detail.Metadata.Label title="Preset" text={climateLabel(attributes.preset_mode)} />
+          )}
+          {attributes.fan_mode && <Detail.Metadata.Label title="Fan Mode" text={climateLabel(attributes.fan_mode)} />}
+          {attributes.swing_mode && (
+            <Detail.Metadata.Label title="Swing Mode" text={climateLabel(attributes.swing_mode)} />
+          )}
+          {attributes.current_humidity !== undefined && (
+            <Detail.Metadata.Label title="Humidity" text={`${attributes.current_humidity}%`} />
+          )}
+        </Detail.Metadata>
+      }
+      actions={
+        <ActionPanel>
+          {temperatures.length > 0 && (
+            <ActionPanel.Section>
+              {/* always first, so that ↵ never changes the temperature by accident */}
+              <Action
+                title={isChanged ? `Set ${climateTemperature(state, draft)}` : "Set Temperature"}
+                icon={Icon.Check}
+                onAction={async () => {
+                  if (isChanged) {
+                    await ha.setClimateTemperature(entityID, draft);
+                  }
+                }}
+              />
+              {higher !== undefined && (
+                <Action
+                  title="Increase Temperature"
+                  icon={Icon.Plus}
+                  shortcut={{ modifiers: ["cmd"], key: "arrowUp" }}
+                  onAction={() => setDraft(higher)}
+                />
+              )}
+              {lower !== undefined && (
+                <Action
+                  title="Decrease Temperature"
+                  icon={Icon.Minus}
+                  shortcut={{ modifiers: ["cmd"], key: "arrowDown" }}
+                  onAction={() => setDraft(lower)}
+                />
+              )}
+            </ActionPanel.Section>
+          )}
+          <OptionsSubmenu
+            title="Set Operation Mode"
+            icon={Icon.Gear}
+            shortcut={{ modifiers: ["cmd"], key: "m" }}
+            options={climateOptions(attributes.hvac_modes)}
+            current={state.state}
+            onSelect={(mode) => ha.setClimateOperationMode(entityID, mode)}
+          />
+          <OptionsSubmenu
+            title="Set Preset"
+            icon={Icon.List}
+            shortcut={{ modifiers: ["cmd"], key: "p" }}
+            options={climateOptions(attributes.preset_modes)}
+            current={attributes.preset_mode}
+            onSelect={(preset) => ha.setClimatePreset(entityID, preset)}
+          />
+          <OptionsSubmenu
+            title="Set Fan Mode"
+            icon={Icon.Wind}
+            shortcut={{ modifiers: ["cmd", "shift"], key: "f" }}
+            options={climateOptions(attributes.fan_modes)}
+            current={attributes.fan_mode}
+            onSelect={(mode) => ha.setClimateFanMode(entityID, mode)}
+          />
+          <OptionsSubmenu
+            title="Set Swing Mode"
+            icon={Icon.ArrowsExpand}
+            shortcut={{ modifiers: ["cmd"], key: "s" }}
+            options={climateOptions(attributes.swing_modes)}
+            current={attributes.swing_mode}
+            onSelect={(mode) => ha.setClimateSwingMode(entityID, mode)}
+          />
+          <Action.OpenInBrowser
+            title="Open in Home Assistant"
+            url={ha.navigateUrl(`?more-info-entity-id=${entityID}`)}
+          />
+        </ActionPanel>
+      }
     />
-  );
-
-  return (
-    <List.Section title={getFriendlyName(state)}>
-      <List.Item
-        id="current"
-        title={`Current ${climateTemperature(state, state.attributes.current_temperature)}`}
-        subtitle={
-          value === undefined
-            ? undefined
-            : `Target ${climateTemperature(state, value)}${isChanged ? " (not set yet)" : ""}`
-        }
-        icon={getIcon(state)}
-        accessories={[{ text: climateLabel(state.state) }]}
-        actions={
-          <ActionPanel>
-            {confirm}
-            {increase}
-            {decrease}
-          </ActionPanel>
-        }
-      />
-      {adjustable && (
-        <>
-          <List.Item
-            id="increase"
-            title="Increase"
-            icon={Icon.Plus}
-            actions={
-              <ActionPanel>
-                {increase}
-                {confirm}
-                {decrease}
-              </ActionPanel>
-            }
-          />
-          <List.Item
-            id="decrease"
-            title="Decrease"
-            icon={Icon.Minus}
-            actions={
-              <ActionPanel>
-                {decrease}
-                {confirm}
-                {increase}
-              </ActionPanel>
-            }
-          />
-          <List.Item
-            id="confirm"
-            title={isChanged ? `Confirm ${climateTemperature(state, draft)}` : "Confirm"}
-            subtitle={isChanged ? undefined : "Nothing changed"}
-            icon={Icon.CheckCircle}
-            actions={
-              <ActionPanel>
-                {confirm}
-                {increase}
-                {decrease}
-              </ActionPanel>
-            }
-          />
-        </>
-      )}
-    </List.Section>
-  );
-}
-
-/** The controls of the Home Assistant climate dialog for one device */
-function ClimateControls({ state }: { state: State }) {
-  const entityID = state.entity_id;
-  const { attributes } = state;
-
-  return (
-    <>
-      <TemperatureSection key={entityID} state={state} />
-      <OptionsSection
-        title="Operation Mode"
-        options={climateOptions(attributes.hvac_modes)}
-        current={state.state}
-        onSelect={(mode) => ha.setClimateOperationMode(entityID, mode)}
-      />
-      <OptionsSection
-        title="Preset"
-        options={climateOptions(attributes.preset_modes)}
-        current={attributes.preset_mode}
-        onSelect={(preset) => ha.setClimatePreset(entityID, preset)}
-      />
-      <OptionsSection
-        title="Fan Mode"
-        options={climateOptions(attributes.fan_modes)}
-        current={attributes.fan_mode}
-        onSelect={(mode) => ha.setClimateFanMode(entityID, mode)}
-      />
-      <OptionsSection
-        title="Swing Mode"
-        options={climateOptions(attributes.swing_modes)}
-        current={attributes.swing_mode}
-        onSelect={(mode) => ha.setClimateSwingMode(entityID, mode)}
-      />
-    </>
-  );
-}
-
-export default function ClimateControlCommand(props: LaunchProps<{ launchContext?: { entityId?: string } }>) {
-  const entityId = props.launchContext?.entityId;
-  const { states, error, isLoading } = useVisibleHAStates();
-  const climates = states?.filter((s) => s.entity_id.startsWith("climate."));
-  const selected = climates?.find((s) => s.entity_id === entityId);
-  return (
-    <List isLoading={isLoading}>
-      {error && <List.EmptyView title="Can't reach Home Assistant" description={error.message} />}
-      {selected ? (
-        <ClimateControls state={selected} />
-      ) : (
-        climates?.map((s) => (
-          <List.Item
-            key={s.entity_id}
-            title={getFriendlyName(s)}
-            icon={getIcon(s)}
-            accessories={[{ text: climateLabel(s.state) }]}
-            actions={
-              <ActionPanel>
-                <Action.Push title="Show Controls" icon={Icon.Gear} target={<ClimateDevice entityId={s.entity_id} />} />
-              </ActionPanel>
-            }
-          />
-        ))
-      )}
-    </List>
   );
 }
 
 function ClimateDevice({ entityId }: { entityId: string }) {
-  const { states, isLoading } = useVisibleHAStates();
+  const { states, isLoading } = useWidgetDomainStates("climate");
   const state = states?.find((s) => s.entity_id === entityId);
-  return <List isLoading={isLoading}>{state && <ClimateControls state={state} />}</List>;
+  return state ? <ClimateDialog state={state} isLoading={isLoading} /> : <Detail isLoading={isLoading} />;
+}
+
+export default function ClimateControlCommand(props: LaunchProps<{ launchContext?: { entityId?: string } }>) {
+  const entityId = props.launchContext?.entityId;
+  const { states: climates, error, isLoading } = useWidgetDomainStates("climate");
+  if (entityId && !error) {
+    const selected = climates?.find((s) => s.entity_id === entityId);
+    return selected ? <ClimateDialog state={selected} isLoading={isLoading} /> : <Detail isLoading={isLoading} />;
+  }
+  return (
+    <List isLoading={isLoading}>
+      {error ? <List.EmptyView title="Can't reach Home Assistant" description={getErrorMessage(error)} /> : null}
+      {climates?.map((s) => (
+        <List.Item
+          key={s.entity_id}
+          title={getFriendlyName(s)}
+          icon={getIcon(s)}
+          accessories={[{ text: climateLabel(s.state) }]}
+          actions={
+            <ActionPanel>
+              <Action.Push title="Show Controls" icon={Icon.Gear} target={<ClimateDevice entityId={s.entity_id} />} />
+            </ActionPanel>
+          }
+        />
+      ))}
+    </List>
+  );
 }
