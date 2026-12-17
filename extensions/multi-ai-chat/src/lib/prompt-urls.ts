@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import type { ChatGPTReasoningEffort } from "./presets.js";
 
 export const AI_SERVICES = [
@@ -71,7 +72,10 @@ export function buildPromptUrl(
   chatgpt: ChatGPTOptions = {},
 ): string {
   // Gemini ignores URL prompts; gemini-automation.ts types the prompt instead.
-  if (service.id === "gemini") return service.url;
+  // The unique fragment lets that automation claim only the tabs it opened.
+  if (service.id === "gemini") {
+    return `${service.url}#multi-ai-chat-${randomUUID()}`;
+  }
   const url = new URL(service.url);
   url.searchParams.set("q", prompt);
   if (service.id === "chatgpt") {

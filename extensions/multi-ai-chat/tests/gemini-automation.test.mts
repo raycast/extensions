@@ -99,11 +99,11 @@ test("sends only in Gemini tabs opened after the snapshot", async () => {
   const pageScript = calls[1].pageScript;
   assert.ok(pageScript.includes(JSON.stringify(prompt)));
   assert.ok(pageScript.includes("if (true)"));
-  assert.ok(
-    pageScript.includes(
-      JSON.stringify(Array(2).fill("https://gemini.google.com/app")),
-    ),
-  );
+  const geminiUrls = requests
+    .filter(({ service }) => service.id === "gemini")
+    .map(({ url }) => url);
+  assert.equal(new Set(geminiUrls).size, 2);
+  assert.ok(pageScript.includes(JSON.stringify(geminiUrls)));
 });
 
 test("warns when Deep research can't be turned on or tabs stay unsent", async () => {

@@ -37,17 +37,22 @@ test("service catalog preserves the supported service order and endpoints", () =
 });
 
 test("builds each provider URL with the prompt in the q parameter", () => {
-  assert.deepEqual(
-    AI_SERVICES.map((service) => buildPromptUrl(service, "hello world")),
-    [
-      "https://chatgpt.com/?q=hello+world",
-      "https://claude.ai/new?q=hello+world",
-      "https://grok.com/?q=hello+world",
-      "https://www.perplexity.ai/search?q=hello+world",
-      // Gemini ignores URL prompts, so its URL never carries the prompt.
-      "https://gemini.google.com/app",
-    ],
+  const urls = AI_SERVICES.map((service) =>
+    buildPromptUrl(service, "hello world"),
   );
+  assert.deepEqual(urls.slice(0, 4), [
+    "https://chatgpt.com/?q=hello+world",
+    "https://claude.ai/new?q=hello+world",
+    "https://grok.com/?q=hello+world",
+    "https://www.perplexity.ai/search?q=hello+world",
+  ]);
+  // Gemini ignores URL prompts, so its URL never carries the prompt; each tab
+  // gets a unique fragment instead.
+  assert.match(
+    urls[4],
+    /^https:\/\/gemini\.google\.com\/app#multi-ai-chat-[\da-f-]{36}$/,
+  );
+  assert.notEqual(urls[4], buildPromptUrl(AI_SERVICES[4], "hello world"));
 });
 
 test("encodes reserved characters, unicode, and line breaks without truncation", () => {

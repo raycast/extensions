@@ -147,12 +147,13 @@ export function buildGeminiPageScript(
   const runId = ${JSON.stringify(runId)};
   if (runs[runId]) return runs[runId];
   if (Object.keys(runs).length > 0) return "";
-  // Gemini rewrites the address, but the navigation entry keeps the opened URL.
+  // Gemini rewrites the address, but the navigation entry keeps the opened URL,
+  // including the fragment that is unique to each tab this extension opens.
   const urlKey = (value) => {
     try {
       const url = new URL(value);
       url.searchParams.sort();
-      return url.origin + url.pathname + "?" + url.searchParams;
+      return url.origin + url.pathname + "?" + url.searchParams + url.hash;
     } catch {
       return "";
     }
