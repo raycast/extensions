@@ -57,7 +57,7 @@ and all in real time 🚀
 
 ## Widgets
 
-With Raycast 2.16 or newer the extension provides widgets for Root Search. Run **Manage Widgets** to add them, and use the widget settings to choose which entities they show.
+With Raycast 2.16 or newer the extension provides widgets for Root Search. Run **Manage Widgets** to add them, and choose their entities with the actions of the card (⌘K). The **Entities** widget uses the command **Choose Widget Entities** instead. The text fields in the widget settings accept wildcards and apply as long as nothing is chosen.
 
 | Widget            | Shows                                            | Actions                                   |
 | ----------------- | ------------------------------------------------ | ----------------------------------------- |

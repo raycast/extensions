@@ -1,10 +1,10 @@
+import { EntityPickerSubmenu, pickStates, useWidgetSelection } from "@components/widget/selection";
 import { getLightCurrentBrightnessPercentage } from "@components/light/utils";
 import { getIcon } from "@components/state/utils";
 import {
   historyPath,
   OpenCommandAction,
   OpenInHomeAssistantAction,
-  selectStates,
   useWidgetStates,
   WidgetEmptyState,
 } from "@components/widget/utils";
@@ -58,7 +58,8 @@ function stateText(state: State): string {
 export default function LightsCoversWidget() {
   const { states, error, isLoading } = useWidgetStates();
   // lights which are on and open covers first, narrow cards show only a few items
-  const entities = selectStates(states, ["light.*", "cover.*"]).sort(
+  const [selected, setSelected] = useWidgetSelection("lights-covers");
+  const entities = pickStates(states, ["light.*", "cover.*"], selected).sort(
     (a, b) => Number(ACTIVE_STATES.includes(b.state)) - Number(ACTIVE_STATES.includes(a.state)),
   );
   return (
@@ -69,6 +70,13 @@ export default function LightsCoversWidget() {
         <ActionPanel>
           <OpenCommandAction name="lights" title="Show All Lights" />
           <OpenCommandAction name="covers" title="Show All Covers" />
+          <EntityPickerSubmenu
+            multiple
+            title="Choose Lights and Covers"
+            candidates={states?.filter((s) => s.entity_id.startsWith("light.") || s.entity_id.startsWith("cover."))}
+            selected={selected}
+            onChange={setSelected}
+          />
         </ActionPanel>
       }
     >

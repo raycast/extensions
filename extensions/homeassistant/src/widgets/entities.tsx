@@ -1,14 +1,15 @@
+import { pickStates, useWidgetSelection } from "@components/widget/selection";
 import {
   historyPath,
+  OpenCommandAction,
   OpenInHomeAssistantAction,
-  selectStates,
   useWidgetStates,
   WidgetEmptyState,
 } from "@components/widget/utils";
 import { ha } from "@lib/common";
 import { State } from "@lib/haapi";
 import { capitalizeFirstLetter, getFriendlyName, getStateTooltip } from "@lib/utils";
-import { Action, ActionPanel, getPreferenceValues, Icon, openCommandPreferences, Widget } from "@raycast/api";
+import { Action, ActionPanel, getPreferenceValues, Icon, Widget } from "@raycast/api";
 
 const TOGGLE_DOMAINS = ["fan", "input_boolean", "light", "switch"];
 
@@ -21,23 +22,25 @@ function entityValue(state: State): string {
 }
 
 export default function EntitiesWidget() {
-  const isConfigured = !!getPreferenceValues<Preferences.Widgets.Entities>().includedEntities?.trim();
+  const [selected] = useWidgetSelection("entities");
+  const isConfigured =
+    selected.length > 0 || !!getPreferenceValues<Preferences.Widgets.Entities>().includedEntities?.trim();
   const { states, error, isLoading } = useWidgetStates();
-  const entities = isConfigured ? selectStates(states, ["*"]) : [];
+  const entities = isConfigured ? pickStates(states, ["*"], selected) : [];
   return (
     <Widget.Stats
       isLoading={isLoading}
       actions={
         <ActionPanel>
+          <OpenCommandAction name="widget-entities" title="Choose Entities" />
           <OpenInHomeAssistantAction path="" />
-          <Action title="Choose Entities" icon={Icon.Gear} onAction={openCommandPreferences} />
         </ActionPanel>
       }
     >
       <WidgetEmptyState
         error={error}
         title={isConfigured ? "No matching entities" : "No entities chosen"}
-        subtitle="Set the entity IDs in the widget settings"
+        subtitle="Press Enter to choose entities"
       />
       {entities.map((s) => (
         <Widget.Stats.Item

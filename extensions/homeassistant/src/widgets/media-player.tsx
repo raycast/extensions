@@ -1,4 +1,5 @@
-import { OpenCommandAction, selectStates, useWidgetStates, WidgetEmptyState } from "@components/widget/utils";
+import { EntityPickerSubmenu, pickStates, useWidgetSelection } from "@components/widget/selection";
+import { OpenCommandAction, useWidgetStates, WidgetEmptyState } from "@components/widget/utils";
 import { ha } from "@lib/common";
 import { State } from "@lib/haapi";
 import { getFriendlyName } from "@lib/utils";
@@ -27,7 +28,8 @@ function media(state: State) {
 
 export default function MediaPlayerWidget() {
   const { states, error, isLoading } = useWidgetStates();
-  const players = selectStates(states, ["media_player.*"]).filter((s) => s.attributes.media_title);
+  const [selected, setSelected] = useWidgetSelection("media-player");
+  const players = pickStates(states, ["media_player.*"], selected).filter((s) => s.attributes.media_title);
   const player = players.find((s) => s.state === "playing") ?? players.find((s) => s.state === "paused");
   const features: number = player?.attributes.supported_features ?? 0;
   return (
@@ -58,6 +60,13 @@ export default function MediaPlayerWidget() {
       actions={
         <ActionPanel>
           <OpenCommandAction name="mediaplayers" title="Show All Media Players" />
+          <EntityPickerSubmenu
+            multiple
+            title="Choose Media Players"
+            candidates={states?.filter((s) => s.entity_id.startsWith("media_player."))}
+            selected={selected}
+            onChange={setSelected}
+          />
         </ActionPanel>
       }
     >

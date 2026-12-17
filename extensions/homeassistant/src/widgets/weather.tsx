@@ -1,3 +1,4 @@
+import { EntityPickerSubmenu, useWidgetSelection } from "@components/widget/selection";
 import {
   getHumidityFromState,
   getPressureFromState,
@@ -11,7 +12,8 @@ import { getStateTooltip } from "@lib/utils";
 import { ActionPanel, getPreferenceValues, Widget } from "@raycast/api";
 
 export default function WeatherWidget() {
-  const configured = getPreferenceValues<Preferences.Widgets.Weather>().entity?.trim();
+  const [selected, setSelected] = useWidgetSelection("weather");
+  const configured = selected[0] ?? getPreferenceValues<Preferences.Widgets.Weather>().entity?.trim();
   const { states, error, isLoading } = useWidgetStates();
   const weather = states?.find((s) => (configured ? s.entity_id === configured : s.entity_id.startsWith("weather.")));
   const temperature = getTemperatureFromState(weather);
@@ -31,6 +33,13 @@ export default function WeatherWidget() {
       actions={
         <ActionPanel>
           <OpenCommandAction name="weather" title="Show Forecast" />
+          <EntityPickerSubmenu
+            title="Choose Weather Entity"
+            candidates={states?.filter((s) => s.entity_id.startsWith("weather."))}
+            selected={selected}
+            current={weather?.entity_id}
+            onChange={setSelected}
+          />
         </ActionPanel>
       }
     >

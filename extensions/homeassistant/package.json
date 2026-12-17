@@ -591,6 +591,12 @@
           ]
         }
       ]
+    },
+    {
+      "name": "widget-entities",
+      "title": "Choose Widget Entities",
+      "description": "Choose the entities of the Entities widget",
+      "mode": "view"
     }
   ],
   "widgets": [

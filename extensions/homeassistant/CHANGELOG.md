@@ -4,6 +4,7 @@
 
 - Add Root Search widgets for climate devices, to-do lists, chosen entities, the media player, batteries, lights and covers, weather and calendar
 - Change the target temperature, operation mode and preset of climate devices, complete to-do items, control playback and toggle lights and covers from the widgets. Door, garage and gate covers ask for confirmation first
+- Choose the entities of a widget from its actions, or with the Choose Widget Entities command for the Entities widget
 - Widgets require Raycast 2.16 or newer
 
 ## [Fix fan speed control with fractional speed steps] - 2026-12-17

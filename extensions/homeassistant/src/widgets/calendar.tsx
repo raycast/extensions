@@ -1,9 +1,9 @@
+import { EntityPickerSubmenu, pickStates, useWidgetSelection } from "@components/widget/selection";
 import { addDays, getCalendarColorByIndex } from "@components/calendar/utils";
 import { useCalendarEvents, WidgetCalendarEvent } from "@components/widget/calendar";
 import {
   OpenCommandAction,
   OpenInHomeAssistantAction,
-  selectStates,
   useWidgetStates,
   WidgetEmptyState,
 } from "@components/widget/utils";
@@ -36,7 +36,8 @@ function startText(event: WidgetCalendarEvent): string {
 
 export default function CalendarWidget() {
   const { states, error: statesError, isLoading: isLoadingStates } = useWidgetStates();
-  const calendars = selectStates(states, ["calendar.*"]);
+  const [selected, setSelected] = useWidgetSelection("calendar");
+  const calendars = pickStates(states, ["calendar.*"], selected);
   const { events, error: eventsError, isLoading: isLoadingEvents } = useCalendarEvents(calendars, DAYS_AHEAD);
   const error = statesError ?? eventsError;
   // same order as the calendar command, so that a calendar has the same color in both places
@@ -54,6 +55,13 @@ export default function CalendarWidget() {
       actions={
         <ActionPanel>
           <OpenCommandAction name="calendar" title="Show Calendar" />
+          <EntityPickerSubmenu
+            multiple
+            title="Choose Calendars"
+            candidates={states?.filter((s) => s.entity_id.startsWith("calendar."))}
+            selected={selected}
+            onChange={setSelected}
+          />
         </ActionPanel>
       }
     >

@@ -1,10 +1,10 @@
+import { EntityPickerSubmenu, pickStates, useWidgetSelection } from "@components/widget/selection";
 import { climateLabel, climateOptions, climateTemperature, climateTemperatures } from "@components/climate/utils";
 import { getIcon } from "@components/state/utils";
 import {
   historyPath,
   OpenCommandAction,
   OpenInHomeAssistantAction,
-  selectStates,
   useWidgetStates,
   WidgetEmptyState,
 } from "@components/widget/utils";
@@ -88,7 +88,8 @@ function ClimateItemActions({ state }: { state: State }) {
 
 export default function ClimateWidget() {
   const { states, error, isLoading } = useWidgetStates();
-  const climates = selectStates(states, ["climate.*"]);
+  const [selected, setSelected] = useWidgetSelection("climate");
+  const climates = pickStates(states, ["climate.*"], selected);
   return (
     <Widget.List
       isLoading={isLoading}
@@ -96,6 +97,13 @@ export default function ClimateWidget() {
       actions={
         <ActionPanel>
           <OpenCommandAction name="climate" title="Show All Climate Devices" />
+          <EntityPickerSubmenu
+            multiple
+            title="Choose Climate Devices"
+            candidates={states?.filter((s) => s.entity_id.startsWith("climate."))}
+            selected={selected}
+            onChange={setSelected}
+          />
         </ActionPanel>
       }
     >

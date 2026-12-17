@@ -1,9 +1,9 @@
+import { EntityPickerSubmenu, pickStates, useWidgetSelection } from "@components/widget/selection";
 import { filterBatteries, getBatteryIconFromState, sortBatteries } from "@components/battery/utils";
 import {
   historyPath,
   OpenCommandAction,
   OpenInHomeAssistantAction,
-  selectStates,
   useWidgetStates,
   WidgetEmptyState,
 } from "@components/widget/utils";
@@ -19,7 +19,8 @@ function levelColor(level: number) {
 
 export default function BatteriesWidget() {
   const { states, error, isLoading } = useWidgetStates();
-  const batteries = filterBatteries(selectStates(states, ["sensor.*"]))?.filter(
+  const [selected, setSelected] = useWidgetSelection("batteries");
+  const batteries = filterBatteries(pickStates(states, ["sensor.*"], selected))?.filter(
     (s) => !Number.isNaN(parseFloat(s.state)),
   );
   return (
@@ -28,6 +29,13 @@ export default function BatteriesWidget() {
       actions={
         <ActionPanel>
           <OpenCommandAction name="batteries" title="Show All Batteries" />
+          <EntityPickerSubmenu
+            multiple
+            title="Choose Batteries"
+            candidates={filterBatteries(states?.filter((s) => s.entity_id.startsWith("sensor.")))}
+            selected={selected}
+            onChange={setSelected}
+          />
         </ActionPanel>
       }
     >

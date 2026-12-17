@@ -1,3 +1,4 @@
+import { EntityPickerSubmenu, useWidgetSelection } from "@components/widget/selection";
 import { TODO_FEATURE_UPDATE_ITEM, TodoItem, useTodoItems } from "@components/widget/todo";
 import { OpenInHomeAssistantAction, useWidgetStates, WidgetEmptyState } from "@components/widget/utils";
 import { ha } from "@lib/common";
@@ -21,7 +22,8 @@ function dueAccessories(item: TodoItem) {
 }
 
 export default function TodoWidget() {
-  const configured = getPreferenceValues<Preferences.Widgets.Todo>().entity?.trim();
+  const [selected, setSelected] = useWidgetSelection("todo");
+  const configured = selected[0] ?? getPreferenceValues<Preferences.Widgets.Todo>().entity?.trim();
   const { states, error: statesError, isLoading: isLoadingStates } = useWidgetStates();
   const list = states?.find((s) => (configured ? s.entity_id === configured : s.entity_id.startsWith("todo.")));
   const { items, error: itemsError, isLoading: isLoadingItems } = useTodoItems(list?.entity_id);
@@ -36,6 +38,13 @@ export default function TodoWidget() {
       actions={
         <ActionPanel>
           <OpenInHomeAssistantAction path={path} title={list ? `Open ${getFriendlyName(list)}` : undefined} />
+          <EntityPickerSubmenu
+            title="Choose To-Do List"
+            candidates={states?.filter((s) => s.entity_id.startsWith("todo."))}
+            selected={selected}
+            current={list?.entity_id}
+            onChange={setSelected}
+          />
         </ActionPanel>
       }
     >
