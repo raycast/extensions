@@ -1,6 +1,6 @@
 # Custom AI Chat Changelog
 
-## [Widgets, Connection Tests and Usage Tracking] - {PR_MERGE_DATE}
+## [Widgets, Connection Tests and Usage Tracking] - 2026-12-17
 
 - Added two Root Search widgets: Model Availability (availability ring + usage) and Usage by Provider (per-provider health), both configurable with click actions
 - Added connection testing with a configurable validity window (Connection Test Validity); results are cached and shared between Manage Models, Ask AI, and the widgets
