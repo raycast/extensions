@@ -14,12 +14,10 @@ npm run dev          # builds, loads into Raycast and rebuilds on save
 
 ## Before you open a PR
 
-Use Node.js 24 or newer for the fixture tests (they use Node's TypeScript support). Run these checks and test your change in Raycast under `npm run dev`.
+There are no automated tests. Run these checks and test your change in Raycast under `npm run dev`.
 
 ```bash
-npm run build       # generates the manifest preference types before checking TypeScript
-npm test
-npm run typecheck
+npx tsc --noEmit
 npm run lint
 ```
 

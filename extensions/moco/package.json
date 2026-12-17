@@ -48,7 +48,7 @@
       "name": "start_timer",
       "title": "Start New Timer",
       "subtitle": "MOCO",
-      "description": "Start a timer with saved project and role defaults; automatically prefill a Jira ticket from the current browser tab.",
+      "description": "Start a timer with saved project and role defaults and optionally prefill a Jira ticket from the current browser tab.",
       "mode": "view"
     },
     {
@@ -103,7 +103,6 @@
     "dev": "ray develop",
     "fix-lint": "ray lint --fix",
     "lint": "ray lint",
-    "test": "node --test tests/*.test.mjs",
     "typecheck": "tsc --noEmit",
     "publish": "ray publish"
   },

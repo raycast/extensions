@@ -5,7 +5,8 @@
 - Added default projects/services and Jira project rules in MOCO Settings by @lenda-arcs.
 - Added opt-in Jira ticket detection from Safari and Chromium browsers to Start New Timer by @lenda-arcs.
 - Added native Jira links and previous recorded ticket time, with a compact timer form and refresh action by @lenda-arcs.
-- Added secondary copy actions for Jira ticket links and plain-timer descriptions, keeping custom shortcuts visible by @lenda-arcs.
+- Added actions to copy a Jira ticket link or description without closing the timer form by @lenda-arcs.
+- Added a Retry action and access to connection preferences when MOCO Settings fails to load by @lenda-arcs.
 - Fixed a failed activity refresh keeping a successfully saved timer form open by @lenda-arcs.
 - Updated the Raycast SDK and supporting dependencies by @lenda-arcs.
 

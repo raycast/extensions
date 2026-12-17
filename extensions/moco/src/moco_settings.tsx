@@ -234,7 +234,28 @@ async function loadSettings() {
 }
 
 export default function Command() {
-  const { data, isLoading, revalidate } = useCachedPromise(loadSettings);
+  const { data, isLoading, error, revalidate } = useCachedPromise(loadSettings, [], {
+    onError: () => {
+      // Show recovery actions below without exposing request details in a toast.
+    },
+  });
+  if (error) {
+    return (
+      <List isLoading={isLoading}>
+        <List.EmptyView
+          icon={Icon.ExclamationMark}
+          title="Could Not Load MOCO Settings"
+          description="Check your MOCO connection and try loading your projects and saved defaults again."
+          actions={
+            <ActionPanel>
+              <Action title="Retry" icon={Icon.ArrowClockwise} onAction={revalidate} />
+              <Action title="Open Connection Preferences" icon={Icon.Gear} onAction={openExtensionPreferences} />
+            </ActionPanel>
+          }
+        />
+      </List>
+    );
+  }
   const add = data ? (
     <Action.Push
       title="Add Jira Project Defaults"

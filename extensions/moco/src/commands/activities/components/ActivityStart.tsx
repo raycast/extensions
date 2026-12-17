@@ -1,4 +1,4 @@
-import { ActionPanel, Action, Form, useNavigation, Icon, showToast, Toast } from "@raycast/api";
+import { ActionPanel, Action, Clipboard, Form, useNavigation, Icon, showToast, Toast } from "@raycast/api";
 import { FormValidation, showFailureToast, useCachedPromise, useForm, usePromise } from "@raycast/utils";
 import { useEffect, useRef, useState } from "react";
 import { Task } from "../../tasks/types";
@@ -176,10 +176,28 @@ export const ActivityStart: React.FC<ActivityStartProps> = ({
             title={startTimer ? "Start Timer" : "Log Work"}
             onSubmit={handleSubmit}
           />
-          {jiraIssue ? (
-            <Action.CopyToClipboard title="Copy Jira Ticket Link" content={jiraIssue.url} />
-          ) : onSaveDefaults ? (
-            <Action.CopyToClipboard title="Copy Description" content={values.description} />
+          {jiraIssue || onSaveDefaults ? (
+            <Action
+              title={jiraIssue ? "Copy Jira Ticket Link" : "Copy Description"}
+              icon={Icon.Clipboard}
+              onAction={async () => {
+                const text = jiraIssue?.url ?? values.description;
+                if (!text.trim()) {
+                  await showToast({ style: Toast.Style.Failure, title: "Enter a description to copy" });
+                  return;
+                }
+                try {
+                  await Clipboard.copy(text);
+                } catch {
+                  await showToast({ style: Toast.Style.Failure, title: "Could not copy to clipboard" });
+                  return;
+                }
+                await showToast({
+                  style: Toast.Style.Success,
+                  title: jiraIssue ? "Jira ticket link copied" : "Description copied",
+                });
+              }}
+            />
           ) : null}
           {jiraIssue ? (
             <Action.OpenInBrowser
