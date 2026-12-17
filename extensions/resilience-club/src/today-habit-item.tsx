@@ -3,6 +3,7 @@ import { ReactNode } from "react";
 import { formatTime } from "./dates";
 import { getDetailMarkdown } from "./details";
 import { withEmoji } from "./emojis";
+import { toDisplayName } from "./names";
 import { getWebUrl } from "./urls";
 
 export default function TodayHabitItem(props: {
@@ -52,7 +53,7 @@ export default function TodayHabitItem(props: {
         />
       }
       icon={completed ? { source: Icon.CheckCircle, tintColor: Color.Green } : Icon.Circle}
-      title={withEmoji(habit)}
+      title={toDisplayName(withEmoji(habit))}
     />
   );
 }

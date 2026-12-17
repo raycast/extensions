@@ -3,6 +3,7 @@ import { ReactNode } from "react";
 import { formatDayKey, formatTime } from "./dates";
 import { getTomorrow } from "./deadlines";
 import { getDetailMarkdown } from "./details";
+import { toDisplayName } from "./names";
 import { moveShortcut, postponeShortcut, setDeadlineShortcut } from "./shortcuts";
 import { getWebUrl } from "./urls";
 
@@ -111,7 +112,7 @@ export default function TodayTaskItem(props: {
         />
       }
       icon={completed ? { source: Icon.CheckCircle, tintColor: Color.Green } : Icon.Circle}
-      title={task.name}
+      title={toDisplayName(task.name)}
     />
   );
 }
