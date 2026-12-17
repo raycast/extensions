@@ -1,4 +1,5 @@
-import { mkdir, open, readdir, readFile, stat, writeFile } from "fs/promises";
+import { randomUUID } from "crypto";
+import { mkdir, open, readdir, readFile, rename, stat, writeFile } from "fs/promises";
 import { homedir } from "os";
 import { basename, dirname, join } from "path";
 import { format, startOfWeek } from "date-fns";
@@ -239,7 +240,7 @@ export async function loadPrices(home: string, now: number): Promise<Record<stri
     // No saved table yet.
   }
   try {
-    const response = await fetch(PRICES_URL, { signal: AbortSignal.timeout(30_000) });
+    const response = await fetch(PRICES_URL, { signal: AbortSignal.timeout(10_000) });
     const fresh = response.ok ? parsePrices(await response.json()) : {};
     if (Object.keys(fresh).length === 0) return saved ?? FALLBACK_PRICES;
     await mkdir(dirname(path), { recursive: true, mode: 0o700 });
@@ -420,7 +421,10 @@ export function readLocalUsage(indexPath: string, home = homedir()): Promise<Loc
     const [changed, prices] = await Promise.all([updateIndex(index, logRoots(home)), loadPrices(home, now)]);
     if (changed) {
       await mkdir(dirname(indexPath), { recursive: true });
-      await writeFile(indexPath, JSON.stringify(index));
+      // Several widgets can refresh at once, each in its own process, so none may read a half-written index.
+      const draft = `${indexPath}.${randomUUID()}`;
+      await writeFile(draft, JSON.stringify(index));
+      await rename(draft, indexPath);
     }
     return summarize(index, prices, now);
   })().finally(() => {
