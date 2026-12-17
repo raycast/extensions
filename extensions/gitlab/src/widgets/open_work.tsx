@@ -7,16 +7,11 @@ import { formatDate } from "../utils";
 import { GitLabIcons } from "../icons";
 import { useOpenWorkData } from "./use-open-work-data";
 
-function getGaugeTooltip(latestUpdatedAt: string | undefined, fetchedAt: string | undefined): string {
-  return [
-    latestUpdatedAt ? `Last updated ${formatDate(latestUpdatedAt)}` : "No recorded changes",
-    fetchedAt ? `Last fetched ${formatDate(fetchedAt)}` : undefined,
-  ]
-    .filter(Boolean)
-    .join("\n");
+function getGaugeTooltip(fetchedAt: string | undefined): string {
+  return fetchedAt ? `Last fetched ${formatDate(fetchedAt)}` : "No recorded fetch";
 }
 
-function TodosGaugeItem(props: { todoCount: number; latestUpdatedAt?: string; fetchedAt?: string; isStale?: boolean }) {
+function TodosGaugeItem(props: { todoCount: number; fetchedAt?: string; isStale?: boolean }) {
   return (
     <Widget.Gauges.Item
       id="todos"
@@ -25,7 +20,7 @@ function TodosGaugeItem(props: { todoCount: number; latestUpdatedAt?: string; fe
       subtitle="Todo"
       icon={{ source: GitLabIcons.todo, tintColor: Color.PrimaryText }}
       isStale={props.isStale}
-      tooltip={getGaugeTooltip(props.latestUpdatedAt, props.fetchedAt)}
+      tooltip={getGaugeTooltip(props.fetchedAt)}
       actions={
         <ActionPanel>
           <Action
@@ -38,12 +33,7 @@ function TodosGaugeItem(props: { todoCount: number; latestUpdatedAt?: string; fe
   );
 }
 
-function AssignedIssuesGaugeItem(props: {
-  issueCount: number;
-  latestUpdatedAt?: string;
-  fetchedAt?: string;
-  isStale?: boolean;
-}) {
+function AssignedIssuesGaugeItem(props: { issueCount: number; fetchedAt?: string; isStale?: boolean }) {
   return (
     <Widget.Gauges.Item
       id="assigned-issues"
@@ -52,7 +42,7 @@ function AssignedIssuesGaugeItem(props: {
       value={`${props.issueCount}`}
       icon={{ source: GitLabIcons.issue, tintColor: Color.PrimaryText }}
       isStale={props.isStale}
-      tooltip={getGaugeTooltip(props.latestUpdatedAt, props.fetchedAt)}
+      tooltip={getGaugeTooltip(props.fetchedAt)}
       actions={
         <ActionPanel>
           <Action
@@ -65,12 +55,7 @@ function AssignedIssuesGaugeItem(props: {
   );
 }
 
-function CreatedMergeRequestsGaugeItem(props: {
-  mergeRequestCount: number;
-  latestUpdatedAt?: string;
-  fetchedAt?: string;
-  isStale?: boolean;
-}) {
+function CreatedMergeRequestsGaugeItem(props: { mergeRequestCount: number; fetchedAt?: string; isStale?: boolean }) {
   return (
     <Widget.Gauges.Item
       id="created-merge-requests"
@@ -79,7 +64,7 @@ function CreatedMergeRequestsGaugeItem(props: {
       value={`${props.mergeRequestCount}`}
       icon={{ source: GitLabIcons.merge_request, tintColor: Color.PrimaryText }}
       isStale={props.isStale}
-      tooltip={getGaugeTooltip(props.latestUpdatedAt, props.fetchedAt)}
+      tooltip={getGaugeTooltip(props.fetchedAt)}
       actions={
         <ActionPanel>
           <Action
@@ -104,22 +89,7 @@ export default function OpenWorkWidget() {
     isLoading: credentialLoading,
     revalidate: recheckCredential,
   } = usePromise(hasStoredCredential);
-  const {
-    todos,
-    issues,
-    mergeRequests,
-    latestTodoUpdatedAt,
-    latestIssueUpdatedAt,
-    latestMergeRequestUpdatedAt,
-    fetchedAt,
-    isLoading,
-    error,
-    hasTodoError,
-    hasIssueError,
-    hasMergeRequestsError,
-    hasCachedSnapshot,
-    refresh,
-  } = useOpenWorkData(hasCredential === true);
+  const { counts, fetchedAt, isLoading, error, hasCachedSnapshot, refresh } = useOpenWorkData(hasCredential === true);
 
   async function connectGitLab() {
     try {
@@ -130,7 +100,7 @@ export default function OpenWorkWidget() {
     }
   }
   const showAuthenticationState = hasCredential === false && !hasCachedSnapshot;
-  const showErrorState = (hasTodoError || hasIssueError || hasMergeRequestsError) && !hasCachedSnapshot;
+  const showErrorState = Boolean(error) && !hasCachedSnapshot;
 
   return (
     <Widget.Gauges
@@ -155,24 +125,13 @@ export default function OpenWorkWidget() {
         <Widget.EmptyState title="Could not load data" subtitle={error} />
       ) : (
         <>
-          <TodosGaugeItem
-            todoCount={todos.length}
-            latestUpdatedAt={latestTodoUpdatedAt}
-            fetchedAt={fetchedAt}
-            isStale={hasTodoError}
-          />
+          <TodosGaugeItem todoCount={counts?.todos ?? 0} fetchedAt={fetchedAt} isStale={Boolean(error)} />
           <CreatedMergeRequestsGaugeItem
-            mergeRequestCount={mergeRequests.length}
-            latestUpdatedAt={latestMergeRequestUpdatedAt}
+            mergeRequestCount={counts?.mergeRequests ?? 0}
             fetchedAt={fetchedAt}
-            isStale={hasMergeRequestsError}
+            isStale={Boolean(error)}
           />
-          <AssignedIssuesGaugeItem
-            issueCount={issues.length}
-            latestUpdatedAt={latestIssueUpdatedAt}
-            fetchedAt={fetchedAt}
-            isStale={hasIssueError}
-          />
+          <AssignedIssuesGaugeItem issueCount={counts?.issues ?? 0} fetchedAt={fetchedAt} isStale={Boolean(error)} />
         </>
       )}
     </Widget.Gauges>
