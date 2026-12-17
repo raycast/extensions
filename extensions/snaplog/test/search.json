@@ -1,0 +1,31 @@
+{
+  "totalMatches": 27,
+  "captures": [
+    {
+      "htmlPath": "/Screenshots/June trip/Boarding pass.html",
+      "pngPath": "/Screenshots/June trip/Boarding pass.png",
+      "capturedAt": "2026-06-21T17:03:00Z",
+      "windowTitle": "Booking confirmation",
+      "app": "Safari",
+      "url": "https://example.org/travel",
+      "text": "Thank you for choosing our airline…",
+      "excerpt": "…a refund will appear on your statement."
+    },
+    {
+      "htmlPath": "/Screenshots/June trip/Café 'Αθήνα'.html",
+      "pngPath": "/Screenshots/June trip/Café 'Αθήνα'.png",
+      "capturedAt": "2026-06-20T08:42:00Z",
+      "windowTitle": "Refund for Café 'Αθήνα'",
+      "app": "Mail",
+      "text": ""
+    },
+    {
+      "htmlPath": "/Screenshots/June trip/Receipt & fare.html",
+      "pngPath": "/Screenshots/June trip/Receipt & fare.png",
+      "capturedAt": "2026-06-19T18:22:00Z",
+      "text": "Ticket reference 417",
+      "note": "Check refund before Friday",
+      "tags": ["travel", "receipts"]
+    }
+  ]
+}
