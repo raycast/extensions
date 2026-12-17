@@ -1,7 +1,8 @@
 import { showToast, Toast } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { testAllModels, testModelConnection, type ConnectionResult } from "../lib/test-connection";
-import { getTestTTL, isStale, loadTestCache, recordTestResults } from "../storage/connection-tests";
+import { deleteTestResults, getTestTTL, isStale, loadTestCache, recordTestResults } from "../storage/connection-tests";
 import type { ModelRef } from "../types";
 
 /**
@@ -10,13 +11,40 @@ import type { ModelRef } from "../types";
  */
 export function useModelTesting(models: ModelRef[]) {
   const [testResults, setTestResults] = useState<Record<string, ConnectionResult>>({});
-  const initializedRef = useRef(false);
+  const epochs = useRef(new Map<string, number>());
+
+  const invalidate = useCallback(async (keys: string[]) => {
+    for (const key of keys) {
+      epochs.current.set(key, (epochs.current.get(key) ?? 0) + 1);
+    }
+    setTestResults((prev) => {
+      const next = { ...prev };
+      for (const key of keys) delete next[key];
+      return next;
+    });
+    await deleteTestResults(keys);
+  }, []);
 
   const testModel = useCallback(async (model: ModelRef) => {
+    const epoch = epochs.current.get(model.key);
     const toast = await showToast({ style: Toast.Style.Animated, title: `Testing ${model.modelName}…` });
     const result = await testModelConnection(model);
+    if (epoch !== epochs.current.get(model.key)) {
+      await toast.hide();
+      return;
+    }
+    try {
+      await recordTestResults([{ key: model.key, ok: result.ok }]);
+    } catch (error) {
+      await toast.hide();
+      await showFailureToast(error, { title: "Could Not Save Connection Result" });
+      return;
+    }
+    if (epoch !== epochs.current.get(model.key)) {
+      await toast.hide();
+      return;
+    }
     setTestResults((prev) => ({ ...prev, [model.key]: result }));
-    await recordTestResults([{ key: model.key, ok: result.ok }]);
     toast.style = result.ok ? Toast.Style.Success : Toast.Style.Failure;
     toast.title = result.ok ? `${model.modelName}: OK` : `${model.modelName}: Failed`;
     toast.message = result.message;
@@ -26,14 +54,28 @@ export function useModelTesting(models: ModelRef[]) {
     if (models.length === 0) {
       return;
     }
+    const started = new Map(epochs.current);
     const toast = await showToast({ style: Toast.Style.Animated, title: `Testing 0/${models.length} models…` });
     let done = 0;
-    const results = await testAllModels(models, ({ key, ok, result }) => {
+    const results = await testAllModels(models, ({ key, result }) => {
       done += 1;
-      setTestResults((prev) => ({ ...prev, [key]: result }));
-      void recordTestResults([{ key, ok }]);
+      if (started.get(key) === epochs.current.get(key)) {
+        setTestResults((prev) => ({ ...prev, [key]: result }));
+      }
       toast.title = `Testing ${done}/${models.length} models…`;
     });
+    const current = results.filter(({ key }) => started.get(key) === epochs.current.get(key));
+    try {
+      if (current.length > 0) await recordTestResults(current);
+    } catch (error) {
+      await toast.hide();
+      await showFailureToast(error, { title: "Could Not Save Connection Results" });
+      return;
+    }
+    if (current.length !== results.length) {
+      await toast.hide();
+      return;
+    }
     const okCount = results.filter((r) => r.ok).length;
     toast.style = okCount === models.length ? Toast.Style.Success : Toast.Style.Failure;
     toast.title = okCount === models.length ? "All connections OK" : `${okCount}/${models.length} OK`;
@@ -42,22 +84,21 @@ export function useModelTesting(models: ModelRef[]) {
   // On entry: show cached results, auto-test only models whose cache is older
   // than the TTL. Manual test actions stay available.
   useEffect(() => {
-    if (models.length === 0 || initializedRef.current) {
+    if (models.length === 0) {
       return;
     }
     let cancelled = false;
+    const started = new Map(epochs.current);
+    const isCurrent = (key: string) => !cancelled && started.get(key) === epochs.current.get(key);
     void (async () => {
       const cache = await loadTestCache();
       if (cancelled) {
         return;
       }
-      // Mark initialized only after a successful load. If this effect was torn
-      // down because the async catalog replaced the sync snapshot, keep the
-      // guard clear so the re-run actually performs the tests.
-      initializedRef.current = true;
       const restored: Record<string, ConnectionResult> = {};
       const staleModels: ModelRef[] = [];
       for (const model of models) {
+        if (!isCurrent(model.key)) continue;
         const entry = cache[model.key];
         if (!isStale(entry, getTestTTL()) && entry) {
           restored[model.key] = {
@@ -68,24 +109,24 @@ export function useModelTesting(models: ModelRef[]) {
           staleModels.push(model);
         }
       }
-      if (Object.keys(restored).length > 0) {
-        setTestResults(restored);
-      }
+      setTestResults(restored);
       await Promise.all(
         staleModels.map(async (model) => {
           const result = await testModelConnection(model);
-          if (cancelled) {
+          if (!isCurrent(model.key)) {
             return;
           }
           setTestResults((prev) => ({ ...prev, [model.key]: result }));
           await recordTestResults([{ key: model.key, ok: result.ok }]);
         }),
       );
-    })();
+    })().catch((error: unknown) => {
+      if (!cancelled) void showFailureToast(error, { title: "Could Not Save Connection Results" });
+    });
     return () => {
       cancelled = true;
     };
   }, [models]);
 
-  return { testResults, testModel, testAll };
+  return { testResults, testModel, testAll, invalidate };
 }

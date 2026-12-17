@@ -86,10 +86,10 @@ async function mutateCache(mutate: (cache: TestCache) => void): Promise<void> {
   await task;
 }
 
-/** Remove a single model's cached test result (e.g. after the model is deleted). */
-export async function deleteTestResult(key: string): Promise<void> {
+export async function deleteTestResults(keys: string[]): Promise<void> {
+  if (keys.length === 0) return;
   await mutateCache((cache) => {
-    delete cache[key];
+    for (const key of keys) delete cache[key];
   });
 }
 

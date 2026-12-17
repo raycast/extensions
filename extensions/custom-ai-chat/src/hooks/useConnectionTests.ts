@@ -1,5 +1,5 @@
 import { Toast, showToast } from "@raycast/api";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { testAllModels, testModelConnection } from "../lib/test-connection";
 import { getTestTTL, isStale, loadTestCache, recordTestResults, type TestCache } from "../storage/connection-tests";
 import type { ModelRef } from "../types";
@@ -39,15 +39,9 @@ function sameResults(a: Record<string, boolean>, b: Record<string, boolean>): bo
  */
 export function useConnectionTests(models: ModelRef[], focusKey?: string | null): ConnectionTests {
   const [results, setResults] = useState<Record<string, boolean>>({});
-  const autoTestedRef = useRef<string | null>(null);
 
   useEffect(() => {
     if (models.length === 0) {
-      return;
-    }
-    // Only auto-test once per focus key. Prevent re-runs (e.g. after a chat
-    // message updates state) from re-testing and re-setting results in a loop.
-    if (autoTestedRef.current === focusKey) {
       return;
     }
     let cancelled = false;
@@ -59,11 +53,6 @@ export function useConnectionTests(models: ModelRef[], focusKey?: string | null)
       }
       const cachedResults = toResults(models, cache);
       setResults((prev) => (sameResults(prev, cachedResults) ? prev : cachedResults));
-      // Mark done only after a successful load. If the effect was torn down
-      // (e.g. models ref changed when the async catalog arrives) before this
-      // point, the guard stays clear so the re-run can actually load the cache.
-      autoTestedRef.current = focusKey ?? "__none__";
-
       // Auto-test only the focused model (last used), using the shared TTL.
       const stale = focusKey
         ? models.filter((model) => model.key === focusKey && isStale(cache[model.key], getTestTTL()))
@@ -80,6 +69,7 @@ export function useConnectionTests(models: ModelRef[], focusKey?: string | null)
       }
 
       const updated = await recordTestResults(fresh);
+      if (cancelled) return;
       const next = toResults(models, updated);
       setResults((prev) => (sameResults(prev, next) ? prev : next));
     })();

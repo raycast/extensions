@@ -19,7 +19,6 @@ import { deleteModelFromProvidersYaml, resetProvidersConfig } from "../config/pr
 import { loadModelCatalog, loadModelCatalogSync } from "../config/providers";
 import { useModelTesting } from "../hooks/use-model-testing";
 import { groupModelsByProvider } from "../lib/model";
-import { deleteTestResult } from "../storage/connection-tests";
 import { loadUsage } from "../storage/model-usage";
 import type { CatalogResult, ModelRef } from "../types";
 import { AddModelForm } from "./AddModelForm";
@@ -28,6 +27,8 @@ import { RenameGroupsForm } from "./RenameGroupsForm";
 import { ModelActions } from "./ModelActions";
 import { ModelDetail } from "./ModelDetail";
 import { SetupView } from "./SetupView";
+
+const NO_MODELS: ModelRef[] = [];
 
 export function ModelManager({
   fromAskAI = false,
@@ -44,8 +45,9 @@ export function ModelManager({
   const { data: asyncCatalog, isLoading, revalidate } = usePromise(loadModelCatalog, []);
   const { data: usage } = usePromise(loadUsage, [], { onError: () => {} });
   const catalog: CatalogResult = asyncCatalog ?? syncCatalog;
-  const models = catalog.status === "ready" ? catalog.models : [];
-  const { testResults, testModel, testAll } = useModelTesting(models);
+  const models = catalog.status === "ready" ? catalog.models : NO_MODELS;
+  const testModels = asyncCatalog?.status === "ready" ? asyncCatalog.models : NO_MODELS;
+  const { testResults, testModel, testAll, invalidate } = useModelTesting(testModels);
 
   const groups = useMemo(() => groupModelsByProvider(models), [models]);
 
@@ -81,7 +83,7 @@ export function ModelManager({
       try {
         await deleteModelFromProvidersYaml({ providerId: model.providerId, modelId: model.modelId });
         try {
-          await deleteTestResult(model.key);
+          await invalidate([model.key]);
         } catch {
           // Cache cleanup is best-effort; the model is already deleted from config.
         }
@@ -93,7 +95,7 @@ export function ModelManager({
         return false;
       }
     },
-    [handleSaved],
+    [handleSaved, invalidate],
   );
 
   const openAskAI = useCallback(async () => {
@@ -113,10 +115,18 @@ export function ModelManager({
       push(
         <EditModelForm
           model={model}
-          onSaved={() => {
-            // The connection settings (key/base URL) may have changed under the
-            // same cache key; drop the stale result so it isn't shown as valid.
-            void deleteTestResult(model.key).catch(() => undefined);
+          onSaved={async () => {
+            const updated = loadModelCatalogSync();
+            const next = new Map(updated.status === "ready" ? updated.models.map((item) => [item.key, item]) : []);
+            const affected = models.filter((item) => {
+              const current = next.get(item.key);
+              return !current || current.apiKey !== item.apiKey || current.baseUrl !== item.baseUrl;
+            });
+            try {
+              await invalidate(affected.map((item) => item.key));
+            } catch (error) {
+              await showFailureToast(error, { title: "Model Saved, but Connection Status Could Not Be Cleared" });
+            }
             handleSaved();
           }}
           onDelete={async () => {
@@ -129,7 +139,7 @@ export function ModelManager({
         />,
       );
     },
-    [push, pop, handleSaved, deleteModel],
+    [push, pop, handleSaved, deleteModel, invalidate, models],
   );
 
   const startOver = useCallback(async () => {
