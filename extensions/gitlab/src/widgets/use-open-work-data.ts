@@ -12,14 +12,22 @@ export function useOpenWorkData(enabled = true) {
     undefined,
   );
   const isDataLoading = enabled && (isLoading ?? true);
-  const wasLoading = useRef(true);
+  const hasStartedRequest = useRef(false);
 
   useEffect(() => {
-    if (enabled && !isDataLoading && !error && data && wasLoading.current) {
-      setCachedCounts(data);
+    if (!enabled) {
+      return;
     }
-    wasLoading.current = isDataLoading;
-  }, [data, enabled, error, isDataLoading, setCachedCounts]);
+
+    if (isLoading) {
+      hasStartedRequest.current = true;
+    }
+
+    if (hasStartedRequest.current && !isDataLoading && !error && data) {
+      setCachedCounts(data);
+      hasStartedRequest.current = false;
+    }
+  }, [data, enabled, error, isDataLoading, isLoading, setCachedCounts]);
 
   const counts = error && cachedCounts ? cachedCounts : (data ?? cachedCounts);
 
