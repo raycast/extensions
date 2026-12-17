@@ -66,6 +66,11 @@
       "description": "View all your status pages from your OpenStatus account"
     },
     {
+      "name": "show-page-components",
+      "title": "Show Page Components",
+      "description": "View the components of a status page"
+    },
+    {
       "name": "create-status-report",
       "title": "Create Status Report",
       "description": "Create a new status report for your status page"
@@ -89,12 +94,15 @@
           "show-monitors": [
             {
               "active": true,
+              "description": "",
+              "id": "1",
               "jobType": "http",
-              "name": "",
-              "public": false,
+              "name": "OpenStatus",
+              "periodicity": "5m",
               "regions": [
                 "ams"
-              ]
+              ],
+              "url": "https://www.openstatus.dev"
             }
           ]
         },
@@ -112,10 +120,11 @@
         "mocks": {
           "show-status-pages": [
             {
-              "description": "Description",
-              "id": 1457,
+              "customDomain": "",
+              "id": "1457",
+              "published": true,
               "slug": "prickly-wolf",
-              "title": ""
+              "title": "Prickly Wolf"
             }
           ]
         },
@@ -133,7 +142,9 @@
         "mocks": {
           "show-status-pages": [
             {
-              "description": "Description",
+              "customDomain": "",
+              "id": "1",
+              "published": true,
               "slug": "slug",
               "title": "Title"
             }
@@ -153,20 +164,27 @@
         "mocks": {
           "show-status-pages": [
             {
-              "description": "Description",
-              "id": 0,
+              "customDomain": "",
+              "id": "1",
+              "published": true,
               "slug": "raycast",
               "title": "Raycast"
             }
           ],
+          "show-page-components": [
+            {
+              "description": "",
+              "id": "1",
+              "name": "API"
+            }
+          ],
           "create-status-report": {
-            "id": 0,
-            "pageId": 0,
+            "createdAt": "2026-01-05T09:00:00.000Z",
+            "id": "1",
+            "pageComponentIds": [],
             "status": "investigating",
-            "statusReportUpdateIds": [
-              2
-            ],
-            "title": "Investigation Ongoing"
+            "title": "Investigation Ongoing",
+            "updatedAt": "2026-01-05T09:00:00.000Z"
           }
         },
         "expected": [
@@ -179,7 +197,7 @@
           {
             "callsTool": {
               "arguments": {
-                "pageId": "0",
+                "pageId": "1",
                 "status": "investigating"
               },
               "name": "create-status-report"
