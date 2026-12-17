@@ -21,7 +21,7 @@
   "dependencies": {
     "@raycast/api": "^1.104.25",
     "@raycast/utils": "^2.3.3",
-    "extract-zip": "^2.0.1",
+    "fflate": "^0.8.3",
     "node-fetch": "^3.3.2"
   },
   "devDependencies": {
