@@ -1,4 +1,11 @@
-import { getPreferenceValues, launchCommand, LaunchType, LocalStorage, updateCommandMetadata } from "@raycast/api";
+import {
+  getPreferenceValues,
+  launchCommand,
+  LaunchType,
+  LocalStorage,
+  showHUD,
+  updateCommandMetadata,
+} from "@raycast/api";
 import { execFileSync } from "node:child_process";
 import {
   Schedule,
@@ -11,11 +18,16 @@ import {
   getCaffeinationState,
   formatDuration,
   deviceName,
+  stopCaffeinateForBatteryLimit,
+  Updates,
 } from "./utils";
+import { batteryStoppedMessage, getBatteryBlock, readPowerStatus } from "./battery";
+import { withMacSessionLock } from "./caffeination";
 
 const AUTO_CAFFEINATE_PID_KEY = "autoCaffeinateRaycastPid";
 const SCHEDULE_MONITOR_LAST_RUN_KEY = "scheduleMonitorLastRun";
 const SCHEDULE_MONITOR_STALE_AFTER_MS = 2 * 60 * 1000;
+const POWER_SOURCE_KEY = "powerSource";
 
 /** Opens the status command once so Raycast activates its recurring background refresh. */
 export async function activateScheduleMonitor(returnToSchedule = false): Promise<boolean> {
@@ -140,13 +152,15 @@ async function handleScheduledCaffeinate(schedule: Schedule): Promise<boolean> {
 
     // Reading the state can take seconds; don't replace a session for a schedule changed or deleted meanwhile.
     if (!(await isStillStored(schedule))) return false;
-    const { sessionId } = await startCaffeinate({ menubar: true, status: true }, undefined, `-t ${remainingSeconds}`, {
-      kind: "schedule",
-      day: schedule.day,
-      from: schedule.from,
-      to: schedule.to,
-      endsAt: endTime.toISOString(),
-    });
+    const { sessionId, batteryRefusal } = await startCaffeinate(
+      { menubar: true, status: true },
+      undefined,
+      `-t ${remainingSeconds}`,
+      { kind: "schedule", day: schedule.day, from: schedule.from, to: schedule.to, endsAt: endTime.toISOString() },
+      { automatic: true },
+    );
+    // Below the Battery Limit the schedule waits, and a later check starts it.
+    if (batteryRefusal) return false;
     // A delete or edit made during the start didn't see this session running, so it didn't stop it.
     if (!(await isStillStored(schedule))) {
       if (sessionId) await stopCaffeinateIfMatches({ menubar: true, status: true }, sessionId);
@@ -204,8 +218,79 @@ export async function maybeAutoCaffeinate(isScheduled?: boolean): Promise<boolea
   // Sleep/wake does not change the session ID, so it cannot trigger a false positive.
   if (currentSessionId === storedSessionId) return false;
 
-  await startCaffeinate({ menubar: true, status: true }, `Auto-caffeinating your ${deviceName()}`);
-  return true;
+  const { batteryRefusal } = await startCaffeinate(
+    { menubar: true, status: true },
+    `Auto-caffeinating your ${deviceName()}`,
+    undefined,
+    undefined,
+    { automatic: true },
+  );
+  // A start refused below the Battery Limit isn't retried until Raycast relaunches.
+  return !batteryRefusal;
+}
+
+/** Ends Coffee's session while the Battery Limit applies. */
+export async function checkBatteryLimit(updates: Updates): Promise<void> {
+  const limit = await getBatteryBlock();
+  if (limit === undefined) return;
+  const state = await getCaffeinationState();
+  // Only the command that stopped the session says so, when two check at once.
+  if (await stopCaffeinateForBatteryLimit(updates, state)) await showHUD(batteryStoppedMessage(limit));
+}
+
+/**
+ * Starts caffeination (indefinitely) when the power adapter was connected since the last check, the
+ * "Start caffeination when power adapter is connected" preference is enabled, and Coffee has no
+ * active session and is not covered by a schedule. Returns true when caffeination was started.
+ */
+export async function checkPowerConnected(isScheduled?: boolean): Promise<boolean> {
+  if (process.platform === "win32") return false;
+  if (!getPreferenceValues<Preferences>().startOnPowerConnected) {
+    // A source kept while this is off could look like a change once it's turned on again.
+    if ((await LocalStorage.getItem(POWER_SOURCE_KEY)) !== undefined) await LocalStorage.removeItem(POWER_SOURCE_KEY);
+    return false;
+  }
+  if (!(await claimPowerConnected())) return false;
+  if (await isCoffeeRunning()) return false;
+  const scheduled = isScheduled ?? (await checkSchedule());
+  if (scheduled) return false;
+  const { batteryRefusal } = await startCaffeinate(
+    { menubar: true, status: true },
+    "Coffee started: power adapter connected",
+  );
+  return !batteryRefusal;
+}
+
+/**
+ * Whether the power adapter was connected since the last check. The power source is stored under the
+ * session lock, so only one command claims each change, and with the Raycast session, so the first
+ * check after Raycast starts never counts as one.
+ */
+async function claimPowerConnected(): Promise<boolean> {
+  let onPower: boolean;
+  try {
+    onPower = (await readPowerStatus()).onPower;
+  } catch (error) {
+    console.error("Cannot read the power source:", error);
+    return false;
+  }
+  const current = { source: onPower ? "power" : "battery", raycast: getRaycastSessionId() };
+  return withMacSessionLock(async () => {
+    const previous = parseStoredPowerSource(await LocalStorage.getItem(POWER_SOURCE_KEY));
+    await LocalStorage.setItem(POWER_SOURCE_KEY, JSON.stringify(current));
+    return previous?.raycast === current.raycast && previous.source === "battery" && current.source === "power";
+  });
+}
+
+function parseStoredPowerSource(value: unknown): { source: string; raycast: string } | undefined {
+  if (typeof value !== "string") return undefined;
+  try {
+    const parsed = JSON.parse(value) as Record<string, unknown>;
+    if (typeof parsed.source !== "string" || typeof parsed.raycast !== "string") return undefined;
+    return { source: parsed.source, raycast: parsed.raycast };
+  } catch {
+    return undefined;
+  }
 }
 
 export default async function Command(props: {
@@ -217,8 +302,14 @@ export default async function Command(props: {
 
   let subtitle = "✖ Coffee inactive";
   try {
+    await checkBatteryLimit({ menubar: true, status: false }).catch((error) =>
+      console.error("Cannot apply the Battery Limit:", error),
+    );
     const isScheduled = await checkSchedule();
     await maybeAutoCaffeinate(isScheduled);
+    await checkPowerConnected(isScheduled).catch((error) =>
+      console.error("Cannot start caffeination on power:", error),
+    );
     const state = await getCaffeinationState();
     if (state.isManaged) {
       subtitle = "✓ Caffeinated by Coffee";

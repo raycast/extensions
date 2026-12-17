@@ -516,6 +516,17 @@ export function stopMacLegacyCaffeinate(expected: LegacySession): Promise<Caffei
   });
 }
 
+/** Stop Coffee's session only if it is still the one with this ID, whatever started it. */
+export function stopMacCaffeinateSession(expectedSessionId: string): Promise<ConditionalStopResult> {
+  return withSessionLock(async () =>
+    conditionalStopResult(await stopSession((session) => sessionId(session) === expectedSessionId), readState),
+  );
+}
+
+export function withMacSessionLock<T>(operation: () => Promise<T>): Promise<T> {
+  return withSessionLock(operation);
+}
+
 export function stopMacCaffeinateIfMatches(expectedSessionId: string): Promise<ConditionalStopResult> {
   return withSessionLock(async () =>
     conditionalStopResult(

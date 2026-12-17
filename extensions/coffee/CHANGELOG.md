@@ -1,5 +1,11 @@
 # Coffee Changelog
 
+## [Battery Limit and start on power adapter] - {PR_MERGE_DATE}
+
+- Add the **Battery Limit** preference (macOS). Coffee stops its session when the battery falls below the chosen level and doesn't start one below it ([#16504](https://github.com/raycast/extensions/issues/16504)).
+- Add **Ignore Battery Limit on power adapter**, so the limit doesn't apply while the power adapter is connected.
+- Add **Start caffeination when power adapter is connected**, which starts an indefinite session when you plug in your Mac and Coffee is off.
+
 ## [Show Sleep Blockers and Caffeination Status widget] - 2026-12-14
 
 - Added a **Show Sleep Blockers** command for macOS. It lists every process that keeps your Mac or its display awake, with the reason, how long it lasts and, for `caffeinate`, what started it. You can stop a `caffeinate` process or quit the app from the list. The menu bar's **External caffeination** row and the Caffeination Status widget's action panel open it.

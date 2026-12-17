@@ -8,6 +8,7 @@ import {
 } from "./windowsApi";
 import { parseCaffeinateTimeout } from "./duration";
 import { getUserStopDecision } from "./userStopPolicy";
+import { batteryRefusedMessage, batteryStoppedMessage, getBatteryBlock } from "./battery";
 import {
   CaffeinationReason,
   CaffeinationState,
@@ -23,12 +24,13 @@ import {
   stateAfter,
   stopMacCaffeinate,
   stopMacCaffeinateIfMatches,
+  stopMacCaffeinateSession,
   stopMacLegacyCaffeinate,
 } from "./caffeination";
 
 export type { Schedule, CaffeinationReason, CaffeinationState, LegacySession, SessionPrevention };
 
-type Updates = {
+export type Updates = {
   menubar: boolean;
   status: boolean;
 };
@@ -133,13 +135,35 @@ export function stoppedCaffeinationMessage(state: CaffeinationState, schedulePau
   return state.externalCount ? `${message}; external caffeination remains active` : message;
 }
 
-/** Returns the new session ID and what it prevents, if the session is still running. */
+export type StartResult = Pick<CaffeinationState, "sessionId" | "prevention"> & {
+  /** The message for the user when the Battery Limit refused the start. */
+  batteryRefusal?: string;
+};
+
+/**
+ * Returns the new session ID and what it prevents, if the session is still running.
+ *
+ * Starts nothing while the Battery Limit applies. A start the user asked for then also ends the
+ * session still running and says so; an automatic one changes nothing.
+ */
 export async function startCaffeinate(
   updates: Updates,
   hudMessage?: string,
   additionalArgs?: string,
   reason?: CaffeinationReason,
-): Promise<Pick<CaffeinationState, "sessionId" | "prevention">> {
+  options?: { automatic?: boolean },
+): Promise<StartResult> {
+  const limit = await getBatteryBlock();
+  if (limit !== undefined) {
+    if (options?.automatic) return { sessionId: null, batteryRefusal: batteryRefusedMessage(limit) };
+    // A session still running would end on the next check anyway.
+    const stopped = await stopForBatteryLimit(await getCaffeinationState());
+    const batteryRefusal = stopped ? batteryStoppedMessage(limit) : batteryRefusedMessage(limit);
+    const refresh = update(updates);
+    if (hudMessage) await showHUD(batteryRefusal);
+    await refresh;
+    return { sessionId: null, batteryRefusal };
+  }
   const extraArgs = additionalArgs?.split(/\s+/).filter(Boolean) ?? [];
   const timeout = parseCaffeinateTimeout(extraArgs);
   let session: Pick<CaffeinationState, "sessionId" | "prevention">;
@@ -225,6 +249,28 @@ export async function stopLegacyCaffeinate(
   }
   await update(updates);
   return state;
+}
+
+export async function stopCaffeinateForBatteryLimit(updates: Updates, state: CaffeinationState): Promise<boolean> {
+  const stopped = await stopForBatteryLimit(state);
+  if (stopped) await update(updates);
+  return stopped;
+}
+
+/** Stops the session in `state` only if it is still the current one. macOS only, like the Battery Limit. */
+async function stopForBatteryLimit(state: CaffeinationState): Promise<boolean> {
+  if (!state.isManaged || !state.sessionId) return false;
+  const { stopped } = await stopMacCaffeinateSession(state.sessionId);
+  // Still marked as running, the schedule would block Decaffeinate or be paused by it.
+  if (stopped && state.reason?.kind === "schedule") await markScheduleStopped(state.reason.day);
+  return stopped;
+}
+
+async function markScheduleStopped(day: string) {
+  const schedule = parseSchedule(await LocalStorage.getItem(day));
+  if (!schedule?.IsRunning) return;
+  schedule.IsRunning = false;
+  await LocalStorage.setItem(day, JSON.stringify(schedule));
 }
 
 /** Schedule expiry must not stop a session that replaced the one it observed. */
