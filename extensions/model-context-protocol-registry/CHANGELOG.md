@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add ListMitten MCP Server] - {PR_MERGE_DATE}
+
+- Add ListMitten to the official registry: the hosted MCP server at https://listmitten.com/mcp.
+
 ## [Add Lead Scorer MCP Server] - 2026-12-17
 
 - Add the hosted Lead Scorer MCP server for market monitoring, LinkedIn scheduling, prospect scoring and sales opportunities. Connect with OAuth over Streamable HTTP, with an `mcp-remote` fallback for other clients.

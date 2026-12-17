@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "listmitten",
+    title: "ListMitten",
+    description:
+      "Lists your AI agent keeps for you: packing lists, groceries, reading lists and checklists. Official server run by ListMitten. Hosted Streamable HTTP server at https://listmitten.com/mcp with OAuth sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.",
+    icon: "https://listmitten.com/logo.svg",
+    homepage: "https://listmitten.com",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://listmitten.com/mcp"],
+    },
+    remoteUrl: "https://listmitten.com/mcp",
+  },
+  {
     name: "lead-scorer",
     title: "Lead Scorer",
     description:
