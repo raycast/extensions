@@ -1,6 +1,6 @@
 # Brim Changelog
 
-## [Widgets] - {PR_MERGE_DATE}
+## [Widgets] - 2026-12-17
 
 - Add seven Root Search widgets: Agent Limits, All Limits, Limit Status, Next Reset, Claude Code Cost, Claude Code Trend and Claude Code Session.
 
