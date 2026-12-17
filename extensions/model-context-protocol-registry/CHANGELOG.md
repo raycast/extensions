@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add nophi.sh MCP Server] - {PR_MERGE_DATE}
+
+- Add nophi.sh to the official registry: phishing simulations and security awareness training for small and mid-sized companies (security score, campaign results, simulation drafts and launch, courses, reported emails), plus email domain and header checks that need no account. 29 tools. Hosted Streamable HTTP server at https://app.nophi.sh/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth sign-in, 14-day free trial with no card.
+
 ## [Add Sinapsi.wiki MCP Server] - 2026-12-17
 
 - Add Sinapsi.wiki to the official registry: verified public wikis with cited sections. Hosted Streamable HTTP server at https://sinapsi.wiki/mcp/hub/, no sign-in to connect.
