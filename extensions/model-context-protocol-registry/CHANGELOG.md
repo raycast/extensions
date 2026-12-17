@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add ListMitten MCP Server] - {PR_MERGE_DATE}
+
+- Add ListMitten to the official registry: the hosted MCP server at https://listmitten.com/mcp.
+
 ## [Update Chime Scheduler entry] - 2026-12-17
 
 - Update the Chime Scheduler entry: it now posts to 15 networks, and first comments are no longer offered.
