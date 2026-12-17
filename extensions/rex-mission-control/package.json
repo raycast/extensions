@@ -94,7 +94,7 @@
     {
       "name": "needs-you",
       "title": "Rex Needs You",
-      "description": "The tabs on every host that need you, waiting for permission or done, with a click to go to each.",
+      "description": "The tabs on every host that need you, failed or are done, with a click to go to each.",
       "interval": "1m"
     }
   ],

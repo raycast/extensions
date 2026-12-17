@@ -12,6 +12,8 @@ const SHOWN: State[] = ["blocked", "error", "done"];
 const KIND_ICONS: Record<string, Icon> = { question: Icon.QuestionMarkCircle, auth: Icon.Key };
 // Asks again while the card shows, rather than following Rex's events, so no rex process outlives the widget
 const VISIBLE_REFRESH_MS = 15000;
+// Raycast leaves out any more than this
+const MAX_ITEMS = 12;
 
 async function openSessions() {
   try {
@@ -42,7 +44,8 @@ export default function NeedsYou() {
       (a, b) =>
         SHOWN.indexOf(a.status.state) - SHOWN.indexOf(b.status.state) ||
         (b.status.updated ?? "").localeCompare(a.status.updated ?? ""),
-    );
+    )
+    .slice(0, MAX_ITEMS);
   // Name the host only when the card mixes hosts; otherwise it repeats on every row
   const mixedHosts = new Set(waiting.map(({ session }) => session.host)).size > 1;
   const working = tabs.filter(({ status }) => status.state === "working").length;

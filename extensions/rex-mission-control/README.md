@@ -34,6 +34,12 @@ Lists the git repos in your projects folders. Choosing one opens a new tab in th
 
 Projects are folders with a `.git` directory directly inside your projects folders; git worktrees are left out. With no folders set, it uses whichever of `~/Code`, `~/Projects`, `~/Developer`, `~/dev`, `~/src`, `~/repos`, `~/git`, `~/GitHub`, `~/Documents/GitHub` and `~/workspace` exist. A project's session is the session named after the project, or else a session whose terminals are all inside the project's folder.
 
+## Rex Needs You widget
+
+Add it to Root Search to see the tabs that need you, failed or are done, on this Mac and your other hosts, the most pressing first. Click one to go to it. When nothing needs you, it shows how many tabs are working.
+
+It refreshes every 15 seconds while it's showing, and every minute otherwise. A host that can't be reached is left out.
+
 ## Other hosts
 
 Sessions and projects on the hosts in `rex hosts` are listed too, and open in this Mac's Rex app. A host that can't be reached is listed as not connected and tried again, less often the longer it stays away. Hosts you add or remove in Rex appear and disappear while the list is open. Turn **Other Hosts** off in the preferences to list this Mac only.
@@ -48,7 +54,6 @@ This independent extension is not affiliated with or endorsed by Superlogical.
 
 ## Roadmap
 
-- Raycast Widget for activity requiring attention.
 - Windows support. Rex is currently in early access alpha (Windows).
 - Raycast AI tool.
 - Add an Activity Status menubar command (unless Rex adds one itself beforehand)
