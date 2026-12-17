@@ -4,7 +4,7 @@ Find what you said with [Dictate](https://bidlo.ai/dictate), the voice-to-text a
 
 - Your newest words are on top. Press Enter to paste, or Cmd+Enter (Ctrl+Enter on Windows) to copy.
 - Type to search everything in your history.
-- Remove a line you don't want to keep. Its recording goes too.
+- Remove a line you don't want to keep. Its recording goes to the Trash.
 
 ## Setup
 

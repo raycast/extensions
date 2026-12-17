@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs";
 import { useState } from "react";
-import { Action, ActionPanel, Alert, confirmAlert, getApplications, Icon, Keyboard, List } from "@raycast/api";
+import { Action, ActionPanel, Alert, confirmAlert, getApplications, Icon, Keyboard, List, trash } from "@raycast/api";
 import { executeSQL, showFailureToast, usePromise } from "@raycast/utils";
 import { dayTitle, type Dictation, historyPath, historyQuery, length, removeEntry } from "./history";
 
@@ -35,9 +35,10 @@ function History() {
         <List.EmptyView
           icon={Icon.Warning}
           title="Couldn’t read Dictate’s history"
-          description="Update Dictate, then try again"
+          description={error.message}
           actions={
             <ActionPanel>
+              <Action title="Try Again" icon={Icon.ArrowClockwise} onAction={revalidate} />
               <Action.OpenInBrowser title="Get the Latest Dictate" url={website} />
             </ActionPanel>
           }
@@ -65,13 +66,13 @@ async function remove(entry: Dictation, onRemove: () => void) {
   const sure = await confirmAlert({
     icon: Icon.Trash,
     title: "Remove from history?",
-    message: "Dictate forgets these words and their recording. This can’t be undone.",
+    message: "Dictate forgets these words for good. Their recording goes to the Trash.",
     primaryAction: { title: "Remove", style: Alert.ActionStyle.Destructive },
     rememberUserChoice: true,
   });
   if (!sure) return;
   try {
-    removeEntry(entry.id);
+    await removeEntry(entry.id, trash);
     onRemove();
   } catch (error) {
     await showFailureToast(error, { title: "Couldn’t remove that" });
@@ -128,10 +129,34 @@ function Entry({ entry, onRemove }: { entry: Dictation; onRemove: () => void }) 
 
 /** No history file: Dictate is not here, or has not been used. */
 function NoHistory() {
-  const { data: dictate, isLoading } = usePromise(async () =>
-    (await getApplications()).find((app) => app.bundleId === "ai.bidlo.dictate" || app.name === "Dictate"),
+  const {
+    data: dictate,
+    error,
+    isLoading,
+    revalidate,
+  } = usePromise(
+    async () => (await getApplications()).find((app) => app.bundleId === "ai.bidlo.dictate" || app.name === "Dictate"),
+    [],
+    { onError: () => {} }, // Shown in the list instead of a toast.
   );
   if (isLoading) return <List isLoading />;
+  if (error) {
+    return (
+      <List>
+        <List.EmptyView
+          icon={Icon.Warning}
+          title="Couldn’t look for Dictate"
+          description={error.message}
+          actions={
+            <ActionPanel>
+              <Action title="Try Again" icon={Icon.ArrowClockwise} onAction={revalidate} />
+              <Action.OpenInBrowser title="Get Dictate" url={website} />
+            </ActionPanel>
+          }
+        />
+      </List>
+    );
+  }
   return (
     <List searchBarPlaceholder="Search what you said…">
       <List.EmptyView

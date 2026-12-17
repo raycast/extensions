@@ -1,4 +1,4 @@
-import { rmSync } from "node:fs";
+import { existsSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -41,16 +41,17 @@ export function historyQuery(search: string, limit = 200): string {
     LIMIT ${limit}`;
 }
 
-/** Removes one entry and its recording for good, as Dictate does. */
-export function removeEntry(id: number, path = historyPath) {
+/** Removes one entry. Its recording goes first, so a failure leaves the entry there to try again. */
+export async function removeEntry(id: number, trash: (file: string) => Promise<void>, path = historyPath) {
   const db = new DatabaseSync(path, { timeout: 1000 });
   try {
-    const row = db.prepare("DELETE FROM transcription_history WHERE id = ? RETURNING file_name").get(id);
-    const name = row?.file_name;
+    const name = db.prepare("SELECT file_name FROM transcription_history WHERE id = ?").get(id)?.file_name;
     // Only ever a file in Dictate's recordings folder. Often it is long gone.
     if (typeof name === "string" && name && name !== ".." && name === basename(name)) {
-      rmSync(join(dirname(path), "recordings", name), { force: true });
+      const recording = join(dirname(path), "recordings", name);
+      if (existsSync(recording)) await trash(recording);
     }
+    db.prepare("DELETE FROM transcription_history WHERE id = ?").run(id);
   } finally {
     db.close();
   }
