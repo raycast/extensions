@@ -134,7 +134,7 @@
     "@bufbuild/protobuf": "^1.2.0",
     "@graphql-codegen/cli": "^7.0.0",
     "@graphql-codegen/typescript": "^6.0.1",
-    "@graphql-codegen/typescript-graphql-request": "^7.0.1",
+    "@graphql-codegen/typescript-graphql-request": "^8.0.2",
     "@graphql-codegen/typescript-operations": "^6.0.2",
     "@raycast/api": "^1.57.1",
     "@raycast/utils": "^1.9.1",
