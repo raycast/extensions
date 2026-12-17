@@ -1,5 +1,11 @@
 # Chinese Lunar Calendar Changelog
 
+## [Widget Redesign] - {PR_MERGE_DATE}
+
+- Redesign today's widget around a single focal value: the lunar date (e.g. 冬月初九) is now the largest text on the card
+- Collapse secondary info into one line below it — weekday on normal days, festival / solar term, or 休 / 班 status on holidays
+- Keep caching, the load deadline, cross-day refresh, and Show Today / copy actions unchanged
+
 ## [Changed] - 2026-12-15
 
 - Show every festival from the lunar calendar library instead of a hardcoded whitelist (e.g. Valentine's Day, Longtaitou, Mother's Day, Christmas)
