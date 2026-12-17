@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add 20 Mamba Labs servers] - {PR_MERGE_DATE}
+
+- Add 20 Mamba Labs MCP servers to the community registry: Account Hiring Watch MCP, ATS Jobs Feed MCP, Career Change Signal Engine MCP, Company Change-Event Feed MCP, Company Firmographic Enricher MCP, Eventbrite Events Scraper MCP, Funding Investor Record MCP, GTM Hiring Signal Scraper MCP, GTM Tech Stack Signal Enrichment MCP, Influencer Lead List Builder MCP, Internshala Jobs Internships MCP, Job Board Keyword Signal Scanner MCP, Job Change Tracker MCP, Job Posting Liveness Checker MCP, Job Posting Monitor MCP, Legal Entity Resolver MCP, Mobile Phone Waterfall Orchestrator MCP, Open Tender Rfp Finder MCP, Outbound Infrastructure Fingerprint MCP, Prospect Engine MCP. Each is a local stdio server via `npx` with your own Apify API token.
+
 ## [Add Sinapsi.wiki MCP Server] - 2026-12-17
 
 - Add Sinapsi.wiki to the official registry: verified public wikis with cited sections. Hosted Streamable HTTP server at https://sinapsi.wiki/mcp/hub/, no sign-in to connect.
