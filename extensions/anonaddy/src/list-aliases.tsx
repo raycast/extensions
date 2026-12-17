@@ -51,7 +51,9 @@ const MyAliases = () => {
     { aliases: deletedAliases, filter: "deleted", title: "Deleted" },
   ];
 
-  const visibleSections = filter === "all" ? sections : sections.filter((section) => section.filter === filter);
+  const visibleSections = (
+    filter === "all" ? sections : sections.filter((section) => section.filter === filter)
+  ).filter((section) => section.aliases.length > 0);
 
   return (
     <List
@@ -77,7 +79,7 @@ const MyAliases = () => {
               <List.Item
                 key={alias.id}
                 accessories={[
-                  ...(alias.pinned ? [{ icon: Icon.Pin, tooltip: "Pinned" }] : []),
+                  ...(!alias.deleted_at && alias.pinned ? [{ icon: Icon.Pin, tooltip: "Pinned" }] : []),
                   {
                     icon: Icon.Envelope,
                     text: `${alias.emails_forwarded} | ${alias.emails_blocked}`,
