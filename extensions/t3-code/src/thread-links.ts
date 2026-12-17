@@ -40,13 +40,16 @@ export function threadDeepLink(
   threadId: string,
   desktopVersion: string | undefined,
 ): string | null {
-  if (
-    !environmentId?.trim() ||
-    !threadId.trim() ||
-    !supportsThreadLinks(desktopVersion)
-  ) {
-    return null;
-  }
+  if (!supportsThreadLinks(desktopVersion)) return null;
+  return registeredThreadLink(environmentId, threadId);
+}
+
+/** A thread URL for a desktop with a registered handler. */
+export function registeredThreadLink(
+  environmentId: string | undefined,
+  threadId: string,
+): string | null {
+  if (!environmentId?.trim() || !threadId.trim()) return null;
   // URL parsers normalize dot-only segments instead of treating them as IDs.
   if ([environmentId, threadId].some((id) => id === "." || id === "..")) {
     return null;

@@ -1,5 +1,17 @@
 # IPCheck Changelog
 
+## [Custom Menu Bar Mappings] - 2026-12-16
+
+- Add an `IP to Text Mappings` preference to **IP in Menu Bar** so known IP addresses or CIDR ranges can display custom text or emoji in the menu bar
+
+## [Version 2.0] - 2026-12-16
+
+- Add a My IP widget for Root Search: your IP in large type or several in a list, with the flag and city of each, a choice of which source comes first, and an option to hide the addresses
+- Fall back to an HTTPS lookup in the IP details view when the ip-api.com request fails, for example where plain HTTP is blocked
+- Recognize the reserved IPv6 range 2001::/23, which some VPN interfaces use, instead of leaving its location unresolved
+- Say so when there is no record of an address, instead of showing a map of 0, 0
+- Hold the map's place while it loads, so the IP details view no longer jumps
+
 ## [Version 1.2] - 2026-08-17
 
 - Add Windows support

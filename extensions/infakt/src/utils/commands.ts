@@ -1,0 +1,33 @@
+import { LaunchType, launchCommand, popToRoot } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
+
+const COMMANDS = {
+  search_invoices: "Search Invoices",
+  create_invoice: "Create Invoice",
+  search_clients: "Search Clients",
+  create_client: "Create Client",
+  search_products: "Search Products",
+  create_product: "Create Product",
+};
+
+type CommandName = keyof typeof COMMANDS;
+
+/** Opens another command, which fails when the user has disabled it. */
+export async function openCommand(name: CommandName) {
+  try {
+    await launchCommand({ name, type: LaunchType.UserInitiated });
+  } catch (error) {
+    await showFailureToast(error, { title: `Could not open ${COMMANDS[name]}` });
+  }
+}
+
+/** Leaves a form after its record was saved. `saved` says so when the list cannot be opened. */
+export async function openListAfterSaving(name: CommandName, saved: string) {
+  try {
+    await launchCommand({ name, type: LaunchType.UserInitiated });
+  } catch (error) {
+    // The form must not stay open, as submitting it again would create a duplicate.
+    await popToRoot();
+    await showFailureToast(error, { title: `${saved}, but ${COMMANDS[name]} could not be opened` });
+  }
+}

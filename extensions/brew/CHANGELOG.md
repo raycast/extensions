@@ -1,5 +1,9 @@
 # Brew Changelog
 
+## [Add Homebrew widget] - {PR_MERGE_DATE}
+
+- New: a Homebrew widget shows how many packages are outdated, split into formulae and casks, and how many Homebrew services are running. It reads what Homebrew already knows: it never runs `brew update` and sends no Homebrew analytics. Its actions open Show Upgrades and Manage Services, and refresh the counts
+
 ## [Rex terminal] - 2026-12-11
 
 - New: Rex is a choice for the Terminal Application preference. Run in Terminal opens a new tab in the local Rex session that Rex shows. When Rex shows a session on a remote host, or no session, the command runs in a new session on this Mac
