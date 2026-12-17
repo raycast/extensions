@@ -1,6 +1,6 @@
 # Coffee Changelog
 
-## [Sleep options in the menu bar] - {PR_MERGE_DATE}
+## [Sleep options in the menu bar] - 2026-12-17
 
 - Choose whether future Coffee sessions prevent display, system, or disk sleep or allow the screen saver directly from the menu bar.
 
