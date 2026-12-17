@@ -1,0 +1,10 @@
+mise::config::parse_error
+
+  × Invalid TOML in config file
+   ╭─[~/.config/mise/config.toml:1:1]
+ 1 │ [env]
+   · ──┬──
+   ·   ╰── Environment variable 'mise' has no value. Either provide a value or set required=true to indicate it must be defined elsewhere.
+ 2 │ mise.file = "a.env"
+   ╰────
+

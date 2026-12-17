@@ -1,5 +1,9 @@
 # Home Assistant Changelog
 
+## [Fix fan speed control with fractional speed steps] - 2026-12-17
+
+- Fix Speed, Speed Up and Speed Down failing for fans whose `percentage_step` is not a whole number (e.g. fans with 3, 6 or 7 speeds), by sending the percentage as a number instead of a string
+
 ## [Fix camera grid freeze and refresh] - 2026-12-07
 
 - Fix Raycast freezing when opening the Cameras command by passing snapshot file paths instead of base64 data URIs to the grid

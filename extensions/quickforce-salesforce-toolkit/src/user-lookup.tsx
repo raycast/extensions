@@ -15,7 +15,7 @@ import {
   Keyboard,
 } from "@raycast/api";
 import { useState } from "react";
-import { useCachedPromise } from "@raycast/utils";
+import { showFailureToast, useCachedPromise } from "@raycast/utils";
 import {
   openOrgToPage,
   searchUsers,
@@ -52,7 +52,7 @@ async function openUserInSalesforce(userId: string, orgAlias: string) {
     await openOrgToPage(orgAlias, "custom", userSetupPath(userId));
     await closeMainWindow({ popToRootType: PopToRootType.Suspended });
   } catch (error) {
-    await showToast({ style: Toast.Style.Failure, title: "Failed to open user", message: String(error) });
+    await showFailureToast(error, { title: "Failed to open user" });
   }
 }
 
@@ -77,7 +77,7 @@ async function loginAsUser(user: SalesforceUser, orgAlias: string, orgId: string
     await openOrgToPage(orgAlias, "custom", loginAsPath(orgId, user.Id));
     await closeMainWindow({ popToRootType: PopToRootType.Suspended });
   } catch (error) {
-    await showToast({ style: Toast.Style.Failure, title: "Failed to log in as user", message: String(error) });
+    await showFailureToast(error, { title: "Failed to log in as user" });
   }
 }
 
@@ -129,7 +129,7 @@ ${
   async function handleResetPassword() {
     const confirmed = await confirmAlert({
       title: "Reset Password",
-      message: `Force ${user.Name} to reset password on next login?\n\nEmail: ${user.Email}`,
+      message: `Reset ${user.Name}'s password? Salesforce emails them a link to set a new one, and their current password stops working.\n\nEmail: ${user.Email}`,
       primaryAction: {
         title: "Reset Password",
         style: Alert.ActionStyle.Destructive,
@@ -143,14 +143,10 @@ ${
         await showToast({
           style: Toast.Style.Success,
           title: "Password Reset",
-          message: `${user.Name} will be prompted to reset password on next login`,
+          message: `Salesforce emailed ${user.Name} a link to set a new password`,
         });
       } catch (error) {
-        await showToast({
-          style: Toast.Style.Failure,
-          title: "Failed to Reset Password",
-          message: String(error),
-        });
+        await showFailureToast(error, { title: "Failed to Reset Password" });
       }
     }
   }
@@ -181,11 +177,7 @@ ${
           message: `${user.Name} ${isActivating ? "activated" : "deactivated"} successfully`,
         });
       } catch (error) {
-        await showToast({
-          style: Toast.Style.Failure,
-          title: `Failed to ${action.toLowerCase()} user`,
-          message: String(error),
-        });
+        await showFailureToast(error, { title: `Failed to ${action.toLowerCase()} user` });
       }
     }
   }
@@ -213,11 +205,7 @@ ${
           message: `${user.Name} ${isFreezing ? "frozen" : "unfrozen"} successfully`,
         });
       } catch (error) {
-        await showToast({
-          style: Toast.Style.Failure,
-          title: `Failed to ${action.toLowerCase()} user`,
-          message: String(error),
-        });
+        await showFailureToast(error, { title: `Failed to ${action.toLowerCase()} user` });
       }
     }
   }
@@ -298,7 +286,7 @@ export default function Command(props: LaunchProps<{ arguments: Arguments.UserLo
   async function handleResetPassword(user: SalesforceUser) {
     const confirmed = await confirmAlert({
       title: "Reset Password",
-      message: `Force ${user.Name} to reset password on next login?\n\nEmail: ${user.Email}`,
+      message: `Reset ${user.Name}'s password? Salesforce emails them a link to set a new one, and their current password stops working.\n\nEmail: ${user.Email}`,
       primaryAction: {
         title: "Reset Password",
         style: Alert.ActionStyle.Destructive,
@@ -312,15 +300,11 @@ export default function Command(props: LaunchProps<{ arguments: Arguments.UserLo
         await showToast({
           style: Toast.Style.Success,
           title: "Password Reset",
-          message: `${user.Name} will be prompted to reset password on next login`,
+          message: `Salesforce emailed ${user.Name} a link to set a new password`,
         });
         revalidate();
       } catch (error) {
-        await showToast({
-          style: Toast.Style.Failure,
-          title: "Failed to Reset Password",
-          message: String(error),
-        });
+        await showFailureToast(error, { title: "Failed to Reset Password" });
       }
     }
   }
@@ -351,11 +335,7 @@ export default function Command(props: LaunchProps<{ arguments: Arguments.UserLo
         });
         revalidate();
       } catch (error) {
-        await showToast({
-          style: Toast.Style.Failure,
-          title: `Failed to ${action.toLowerCase()} user`,
-          message: String(error),
-        });
+        await showFailureToast(error, { title: `Failed to ${action.toLowerCase()} user` });
       }
     }
   }
@@ -384,11 +364,7 @@ export default function Command(props: LaunchProps<{ arguments: Arguments.UserLo
         });
         revalidate();
       } catch (error) {
-        await showToast({
-          style: Toast.Style.Failure,
-          title: `Failed to ${action.toLowerCase()} user`,
-          message: String(error),
-        });
+        await showFailureToast(error, { title: `Failed to ${action.toLowerCase()} user` });
       }
     }
   }
