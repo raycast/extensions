@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "zopdev",
+    title: "zopdev",
+    description:
+      "Provision infrastructure, deploy services, cut cloud cost and control AI spend across AWS, GCP, Azure and Kubernetes from your AI assistant: spend by account, team, tag and cluster, savings recommendations with their evidence, idle and oversized resources, start and stop schedules, budgets and anomaly alerts, deploys and rollbacks, and AI model spend through the zopdev AI Gateway. Three tools: zop_search finds the right tool for a task, zop_read runs a read tool and zop_write runs a write tool; read-only by default, and writes need the organisation's write setting, your role and your consent. Official server run by zopdev. Hosted Streamable HTTP server at https://api.zop.dev/mcp-server with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in (PKCE and dynamic client registration), no API key to paste. A zopdev account is required, and an organisation admin turns on MCP under Settings > Organisation > MCP Server.",
+    icon: "https://raw.githubusercontent.com/zopdev/mcp/main/assets/logo.png",
+    homepage: "https://zop.dev/developer-docs/integrations/mcp-server/overview",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://api.zop.dev/mcp-server"],
+    },
+    remoteUrl: "https://api.zop.dev/mcp-server",
+  },
+  {
     name: "zebracat",
     title: "Zebracat",
     description:
