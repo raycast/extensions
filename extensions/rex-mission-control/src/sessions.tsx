@@ -63,6 +63,20 @@ function fenced(output: string) {
   return `${fence}text\n${output}\n${fence}`;
 }
 
+/** The empty view's title, worded for the filter that left the list empty */
+function emptyTitle(filter: string): string {
+  if (filter === IDLE) return "No Idle Tabs";
+  if (filter === "host:") return "No Sessions on This Mac";
+  if (filter.startsWith("host:")) return `No Sessions on ${filter.slice(5)}`;
+  const titles: Record<string, string> = {
+    "state:blocked": "Nothing Needs You Right Now",
+    "state:error": "No Errors",
+    "state:working": "Nothing Is Working Right Now",
+    "state:done": "Nothing Is Done Yet",
+  };
+  return titles[filter] ?? "No Sessions";
+}
+
 function matches(filter: string, session: Session, tab?: Tab) {
   if (filter === IDLE) return !!tab?.idle;
   if (filter.startsWith("state:")) return tab?.status?.state === filter.slice(6);
@@ -489,7 +503,7 @@ export default function Command() {
       {!searchText.trim() && (
         <List.EmptyView
           icon={filter === "all" ? Icon.Terminal : Icon.ExclamationMark}
-          title={isLoading ? "Looking for Sessions…" : filter === "all" ? "No Sessions" : "Nothing Matches This Filter"}
+          title={isLoading ? "Looking for Sessions…" : emptyTitle(filter)}
           actions={actions()}
         />
       )}

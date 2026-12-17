@@ -85,7 +85,6 @@ export default function AddRemoteHost() {
 
   return (
     <Form
-      navigationTitle="Add Remote Host"
       isLoading={isSubmitting}
       actions={
         <ActionPanel>
@@ -97,10 +96,10 @@ export default function AddRemoteHost() {
       <Form.TextField
         title="Address"
         placeholder="e.g. studio.tailnet.ts.net or a rex://pair link"
-        info="A hostname, Tailscale name or address:port, separated by commas when there are several; Rex tries each in turn. Or paste a rex://pair link from the other Mac's Rex, which Rex opens to pair with it."
+        info="The other computer's hostname, Tailscale name or address:port. Separate several with commas, and Rex tries them in order. You can also paste a rex://pair link copied from Rex on the other computer."
         {...itemProps.endpoints}
       />
-      <Form.Description text="Rex must be running on the host. The host is saved to your Rex home, so every device that follows it sees the host too. Pairing links need Use Superlogical Networking, in Rex's Developer settings." />
+      <Form.Description text="Rex must be running on the other computer. Every device that follows your Rex home sees the new host too. Pairing links need Use Superlogical Networking, under Rex › Settings › Developer." />
     </Form>
   );
 }

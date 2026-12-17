@@ -5,13 +5,13 @@ import { Session } from "./lib/model";
 import { reveal } from "./lib/open";
 import { call } from "./lib/rex";
 
-type Props = { session?: Session; host?: string; hosts: string[]; atRoot?: boolean };
+type Props = { session?: Session; host?: string; hosts: string[]; atRoot?: boolean; loadingHosts?: boolean };
 
 // Rex refuses a longer label, and names a session itself when given none
 const MAX = 128;
 
 /** Renames the session, or without one creates a session on the chosen host and opens it */
-export function SessionForm({ session, host = "", hosts, atRoot }: Props) {
+export function SessionForm({ session, host = "", hosts, atRoot, loadingHosts }: Props) {
   const { pop } = useNavigation();
   const busy = useRef(false);
   const [isLoading, setLoading] = useState(false);
@@ -53,8 +53,9 @@ export function SessionForm({ session, host = "", hosts, atRoot }: Props) {
 
   return (
     <Form
-      isLoading={isLoading}
-      navigationTitle={session ? `Rename ${session.label}` : "New Session"}
+      isLoading={isLoading || loadingHosts}
+      // At the root Raycast shows the command's own title
+      navigationTitle={atRoot ? undefined : session ? `Rename ${session.label}` : "New Session"}
       actions={
         <ActionPanel>
           <Action.SubmitForm

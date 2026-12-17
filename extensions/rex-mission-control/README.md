@@ -21,7 +21,7 @@ On its session: **Go to Session** (↵), **Rename Session**, **New Session** on 
 
 **Send Reply** types an answer into the tab without switching to Rex, and presses Return after it unless you turn that off. **Press Return**, **Press Escape** and **Press Control-C** send a single key. Replies and keys go to the pane the tab's status comes from, or else the pane the tab has focused, on whichever host the session is on.
 
-Also: copy the tab name, folder or session name, **Refresh**, **Hide/Show Tabs** (⇧⌘T) and **Show Details** (⇧⌘I) for the full status message and the last 40 lines of the pane's output, captured again each time the program reports. The other shortcuts are Raycast's standard ones, shown next to each action in the action panel (⌘K).
+Also: copy the tab name, folder or session name, **Refresh**, **Hide/Show Tabs** (⇧⌘T) and **Show Details** (⇧⌘I) for the full status message and up to the last 40 lines of the pane's output, captured again each time the program reports. The other shortcuts are Raycast's standard ones, shown next to each action in the action panel (⌘K).
 
 A new tab opens in the selected tab's folder. Set **New Tab Command** in the preferences, such as `claude` or `nvim`, to have it typed into each new tab.
 

@@ -13,7 +13,7 @@ const SLOTS: Record<Appearance, { title: string; section: string; icon: Icon }> 
 /** Rex's themes as previews, to choose the one Rex uses in light or dark appearance */
 export default function Command() {
   const [chosen, setChosen] = useState<Appearance>();
-  const { data, isLoading, mutate, revalidate } = useCachedPromise(loadThemes, [], {
+  const { data, error, isLoading, mutate, revalidate } = useCachedPromise(loadThemes, [], {
     keepPreviousData: true,
     onError: (error) => showError(error, "Couldn't Load Rex's Themes", retry),
   });
@@ -59,7 +59,20 @@ export default function Command() {
         </Grid.Dropdown>
       }
     >
-      <Grid.EmptyView icon={Icon.Brush} title="No Matching Themes" />
+      {error && !data ? (
+        <Grid.EmptyView
+          icon={Icon.Warning}
+          title="Couldn't Load Rex's Themes"
+          description={error.message}
+          actions={
+            <ActionPanel>
+              <Action title="Try Again" icon={Icon.ArrowClockwise} onAction={retry} />
+            </ActionPanel>
+          }
+        />
+      ) : (
+        <Grid.EmptyView icon={Icon.Brush} title="No Matching Themes" />
+      )}
       {slot &&
         order.map((mode) => (
           <Grid.Section key={mode} title={SLOTS[mode].section}>

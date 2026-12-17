@@ -89,7 +89,7 @@ export default function Doctor() {
   );
 
   return (
-    <List isLoading={isLoading} navigationTitle="Rex Doctor" searchBarPlaceholder="Search checks...">
+    <List isLoading={isLoading} searchBarPlaceholder="Search checks...">
       {data &&
         SECTIONS.map((section) => (
           <List.Section key={section} title={section}>

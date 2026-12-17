@@ -60,12 +60,9 @@ function failure(host: string, code: unknown, stderr: string, fallback: string) 
 }
 
 /** Runs rex against this Mac's server, or the host's when one is given */
-export async function rex(host: string, args: string[], maxBuffer?: number) {
+export async function rex(host: string, args: string[]) {
   try {
-    const { stdout } = await promisify(execFile)(rexPath(), [...flags(host), ...args], {
-      timeout: 20000,
-      ...(maxBuffer && { maxBuffer }),
-    });
+    const { stdout } = await promisify(execFile)(rexPath(), [...flags(host), ...args], { timeout: 20000 });
     return stdout;
   } catch (error) {
     const { code, stderr, message } = error as { code?: unknown; stderr?: string; message: string };
@@ -144,10 +141,12 @@ export async function appAction(action: string, args: Record<string, string>) {
   }
 }
 
-// A capture holds the whole scrollback, which Rex caps at about 64 MiB
-const CAPTURE_MAX_BUFFER = 80 * 1024 * 1024;
+// How much of the end of a pane's output to read: enough for the lines shown, without fetching
+// the whole scrollback, which can be 64 MiB
+const TAIL_BYTES = 32 * 1024;
+// blob_read's own limit, counted after JSON escaping, so the whole tail always fits in one read
+const READ_LIMIT = 983040;
 
-/** The last lines a pane shows, without the wrapping the terminal adds */
 // The pane's name, to say which one the output is from when the tab has several. Without it the
 // output still shows, so a failure here leaves it out.
 async function paneLabel(host: string, session: string, block: string) {
@@ -160,12 +159,28 @@ async function paneLabel(host: string, session: string, block: string) {
   }
 }
 
+/** The last lines a pane shows, without the wrapping the terminal adds */
 export async function capture(host: string, session: string, block: string, lines: number) {
-  const [output, label] = await Promise.all([
-    rex(host, ["capture", "-s", session, "-b", block, "--trim", "--unwrap"], CAPTURE_MAX_BUFFER),
-    paneLabel(host, session, block),
-  ]);
-  return { text: output.split("\n").slice(-lines).join("\n"), label };
+  const [output, label] = await Promise.all([tail(host, session, block), paneLabel(host, session, block)]);
+  return { text: output.trimEnd().split("\n").slice(-lines).join("\n"), label };
+}
+
+// The end of a pane's output. format renders it on the server and returns only its first byte and
+// the whole size; blob_read then returns that result from TAIL_BYTES before its end.
+async function tail(host: string, session: string, block: string) {
+  const terminal = (action: string, args: string[]) =>
+    rex(host, ["do", `com.superlogical.terminal.${action}`, "-s", session, "-b", block, ...args, "--json"]);
+  const { id, total, content } = JSON.parse(
+    await terminal("format", ["format=text", "trim=true", "unwrap=true", "max_bytes=1"]),
+  ) as { id: number; total: number; content: string };
+  if (total <= content.length) return content;
+  const offset = Math.max(0, total - TAIL_BYTES);
+  const { data } = JSON.parse(
+    await terminal("blob_read", [`id=${id}`, `offset=${offset}`, `max_bytes=${READ_LIMIT}`]),
+  ) as { data: string };
+  // Reading from the middle starts partway through a line, so that line is left out, unless the
+  // whole tail is one line. Lines longer than the tail leave fewer than the lines asked for.
+  return offset > 0 ? data.slice(data.indexOf("\n") + 1) : data;
 }
 
 /** Presses a key in a pane, such as enter, escape or ctrl+c */
