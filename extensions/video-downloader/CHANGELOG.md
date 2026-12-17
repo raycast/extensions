@@ -5,7 +5,7 @@
 - Downloads now keep going after you close Raycast. A new **Download History** command lists active and finished downloads, with actions to cancel one, open the file or its folder, copy its path, and clear finished downloads
 - On macOS, a notification says when a download finishes or fails. Canceling a download sends none
 - Progress now shows the item number in a playlist, the speed and the time left, and a Packaging step while yt-dlp merges the file
-- Each downloaded file gets its own entry in the list, and a download yt-dlp skips because the file is already there says "Already Downloaded"
+- When a playlist finishes, the toast says how many items were downloaded and how many were already in your download folder
 - Pressing Download again for a download that's still running says "Download Already Running" instead of starting a second copy
 - Links to an M4A or MP4 file, and sites such as Newgrounds, now list their formats in the Format dropdown
 - A video with no sound downloads as is, and Vimeo's audio streams now appear under Audio Only
