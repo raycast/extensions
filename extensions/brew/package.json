@@ -25,6 +25,7 @@
     "alexi.build",
     "beru",
     "raulg",
+    "0xAdriaTorralba",
     "radouane-tamouss"
   ],
   "pastContributors": [
@@ -184,6 +185,14 @@
       "disabledByDefault": true
     }
   ],
+  "widgets": [
+    {
+      "name": "homebrew",
+      "title": "Homebrew",
+      "description": "Counts outdated formulae and casks, and running services",
+      "interval": "1h"
+    }
+  ],
   "preferences": [
     {
       "name": "customBrewPath",
@@ -302,7 +311,7 @@
   ],
   "dependencies": {
     "@chrismessina/raycast-logger": "^1.4.0",
-    "@raycast/api": "^2.12.1",
+    "@raycast/api": "^2.16.2",
     "@raycast/utils": "^2.3.0",
     "stream-chain": "^4.2.5",
     "stream-json": "^3.9.0"

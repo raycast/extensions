@@ -5,22 +5,24 @@ import { endpoints } from "../constants";
 import { getDashboardListUrl } from "../format";
 import { HeartbeatItem, MonitorItem } from "../interface";
 import { getErrorMessage } from "../utils";
-import { ActionOpenCommand, ActionRefresh, useRefreshWhileVisible } from "../widget-actions";
+import { ActionOpenCommand, ActionRefresh, useRefreshWhileVisible, useTeamId } from "../widget-actions";
 import { getStatusSummary } from "../widget-data";
 
 export default function StatusWidget() {
+  const teamId = useTeamId();
   const { data, error, isLoading, revalidate } = useCachedPromise(
-    async () => {
+    async (team: string) => {
       const [monitors, heartbeats] = await Promise.all([
-        fetchAllPages<MonitorItem>(endpoints.monitors),
-        fetchAllPages<HeartbeatItem>(endpoints.heartbeats),
+        fetchAllPages<MonitorItem>(endpoints.monitors, team),
+        fetchAllPages<HeartbeatItem>(endpoints.heartbeats, team),
       ]);
 
       return { monitors, heartbeats };
     },
-    [],
-    // Widgets can't show toasts while they load, so the error goes on the card
-    { keepPreviousData: true, onError: () => {} },
+    [teamId],
+    // Widgets can't show toasts while they load, so the error goes on the card.
+    // Previous data isn't kept when the team changes, so the card never shows another team's content.
+    { onError: () => {} },
   );
 
   useRefreshWhileVisible(revalidate, 60);

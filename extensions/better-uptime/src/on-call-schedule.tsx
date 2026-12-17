@@ -5,6 +5,7 @@ import { fetchAllPages } from "./api";
 import { endpoints } from "./constants";
 import { getDashboardListUrl } from "./format";
 import { OnCallScheduleItem, OnCallShift } from "./interface";
+import { getTeamId, hasSeveralTeams } from "./team";
 import { getErrorMessage } from "./utils";
 import {
   formatShiftTime,
@@ -19,23 +20,16 @@ import {
 // How far ahead to show shifts. The API allows up to 31 days.
 const DAYS_AHEAD = 14;
 
-async function loadSchedules() {
+async function loadSchedules(teamId: string) {
   const from = new Date();
   const to = new Date(from.getTime() + DAYS_AHEAD * 24 * 60 * 60 * 1000);
   const range = `from=${encodeURIComponent(from.toISOString())}&to=${encodeURIComponent(to.toISOString())}`;
 
-  return sortSchedules(await fetchAllPages<OnCallScheduleItem>(`${endpoints.onCallSchedules}?${range}`));
+  return sortSchedules(await fetchAllPages<OnCallScheduleItem>(`${endpoints.onCallSchedules}?${range}`, teamId));
 }
 
 export default function OnCallScheduleCommand() {
-  const {
-    data: schedules = [],
-    error,
-    isLoading,
-    revalidate,
-  } = useCachedPromise(loadSchedules, [], {
-    keepPreviousData: true,
-  });
+  const { data: schedules = [], error, isLoading, revalidate } = useCachedPromise(loadSchedules, [getTeamId()]);
   const [scheduleId, setScheduleId] = useState("all");
 
   const now = Date.now();
@@ -55,7 +49,15 @@ export default function OnCallScheduleCommand() {
             <List.Dropdown.Item title="All Schedules" value="all" />
             <List.Dropdown.Section>
               {schedules.map((schedule) => (
-                <List.Dropdown.Item key={schedule.id} title={getScheduleName(schedule)} value={schedule.id} />
+                <List.Dropdown.Item
+                  key={schedule.id}
+                  title={
+                    hasSeveralTeams(schedules) && schedule.attributes.team_name
+                      ? `${getScheduleName(schedule)} (${schedule.attributes.team_name})`
+                      : getScheduleName(schedule)
+                  }
+                  value={schedule.id}
+                />
               ))}
             </List.Dropdown.Section>
           </List.Dropdown>
@@ -95,6 +97,7 @@ export default function OnCallScheduleCommand() {
             now={now}
             isCurrent
             showSchedule={visibleSchedules.length > 1}
+            showTeam={hasSeveralTeams(schedules)}
             onRefresh={revalidate}
           />
         ))}
@@ -107,6 +110,7 @@ export default function OnCallScheduleCommand() {
             shift={shift}
             now={now}
             showSchedule={visibleSchedules.length > 1}
+            showTeam={hasSeveralTeams(schedules)}
             onRefresh={revalidate}
           />
         ))}
@@ -121,6 +125,7 @@ function Shift({
   now,
   isCurrent,
   showSchedule,
+  showTeam,
   onRefresh,
 }: {
   schedule: OnCallScheduleItem;
@@ -128,6 +133,7 @@ function Shift({
   now: number;
   isCurrent?: boolean;
   showSchedule: boolean;
+  showTeam: boolean;
   onRefresh: () => void;
 }) {
   const users = shift?.users ?? [];
@@ -141,7 +147,11 @@ function Shift({
         tintColor: !isCurrent ? Color.SecondaryText : users.length === 0 ? Color.Red : Color.Green,
       }}
       title={names.length > 0 ? names.join(", ") : "No One on Call"}
-      subtitle={showSchedule ? getScheduleName(schedule) : undefined}
+      subtitle={
+        showSchedule
+          ? [getScheduleName(schedule), showTeam && schedule.attributes.team_name].filter(Boolean).join(" · ")
+          : undefined
+      }
       keywords={[
         getScheduleName(schedule),
         ...users.map((user) => user.email),

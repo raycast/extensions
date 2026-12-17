@@ -1,8 +1,10 @@
 import { open, LocalStorage } from "@raycast/api";
-import { AuthInfo, Connection, Org, StateAggregator } from "@salesforce/core";
+import { AuthInfo, ConfigAggregator, Connection, Org, StateAggregator } from "@salesforce/core";
 import { execFile } from "child_process";
 import { promisify } from "util";
 import path from "path";
+import os from "node:os";
+import { existsSync } from "node:fs";
 import crypto from "node:crypto";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
@@ -11,8 +13,7 @@ process.env["SF_DISABLE_LOG_FILE"] = "true";
 
 const execFilePromise = promisify(execFile);
 
-// `exec` runs through a shell, so PATH is inherited from the user's shell profile.
-// `execFile` does not use a shell, so `sf` must be resolved to an absolute path -
+// `execFile` does not use a shell, so `sf` must be resolved to an absolute path:
 // Raycast's own process PATH may not include the user's shell customizations.
 const SF_CANDIDATE_PATHS = [
   "sf",
@@ -20,31 +21,156 @@ const SF_CANDIDATE_PATHS = [
   "/opt/homebrew/bin/sf",
   path.join(process.env.HOME ?? "", ".local/share/npm/bin/sf"),
 ];
-let resolvedSfPath: string | undefined;
 
-async function resolveSfPath(): Promise<string> {
-  if (resolvedSfPath) return resolvedSfPath;
+/** How to start the CLI: `command` with `prefixArgs` before the CLI's own arguments. */
+interface SfCommand {
+  command: string;
+  prefixArgs: string[];
+}
+let resolvedSf: SfCommand | undefined;
 
+export const SALESFORCE_CLI_INSTALL_URL = "https://developer.salesforce.com/tools/salesforcecli";
+
+// Thrown when the `sf` CLI can't be found, so callers can tell the user to install it.
+export class SfCliNotFoundError extends Error {
+  constructor() {
+    super("Could not find the `sf` CLI. Make sure the Salesforce CLI is installed.");
+    this.name = "SfCliNotFoundError";
+  }
+}
+
+async function resolveUnixSf(): Promise<SfCommand | undefined> {
   for (const candidate of SF_CANDIDATE_PATHS) {
     try {
       await execFilePromise(candidate, ["--version"]);
-      resolvedSfPath = candidate;
-      return candidate;
+      return { command: candidate, prefixArgs: [] };
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== "ENOENT") {
         // Binary exists but errored (e.g. bad args) - still usable.
-        resolvedSfPath = candidate;
-        return candidate;
+        return { command: candidate, prefixArgs: [] };
       }
     }
   }
+  return undefined;
+}
 
-  throw new Error("Could not find the `sf` CLI. Make sure the Salesforce CLI is installed.");
+/** Runs `where.exe <name>` (fixed arguments, no user input) and returns the paths it prints. */
+async function whereWindows(name: string): Promise<string[]> {
+  try {
+    const { stdout } = await execFilePromise("where.exe", [name], { windowsHide: true });
+    return stdout
+      .split(/\r?\n/)
+      .map((line) => line.trim())
+      .filter(Boolean);
+  } catch {
+    return [];
+  }
+}
+
+function firstExisting(paths: string[]): string | undefined {
+  return paths.find((candidate) => existsSync(candidate));
+}
+
+/** The CLI's script (`run.js`, or `run` in older versions) in a `bin` folder. */
+function runScriptIn(binDir: string): string | undefined {
+  return firstExisting([path.join(binDir, "run.js"), path.join(binDir, "run")]);
+}
+
+/**
+ * On Windows every install puts `sf.cmd` on PATH, and Node refuses to run a `.cmd` without a shell
+ * (CVE-2024-27980). A shell can't safely take user input such as aliases, so instead find the
+ * CLI's own script and run it with Node directly, the same way `sf.cmd` does.
+ */
+/**
+ * Raycast for Windows starts extensions with only a few environment variables (no `ProgramFiles`,
+ * `APPDATA`, `USERPROFILE` or `SystemRoot`, and a short PATH), so fall back to the standard folders.
+ */
+function windowsFolders() {
+  const env = process.env;
+  const home = env.USERPROFILE || os.homedir();
+  const drive = env.SystemDrive || path.parse(home).root.replace(/\\$/, "") || "C:";
+  return {
+    home,
+    drive,
+    SystemRoot: env.SystemRoot || env.windir || path.join(drive + path.sep, "Windows"),
+    LOCALAPPDATA: env.LOCALAPPDATA || path.join(home, "AppData", "Local"),
+    APPDATA: env.APPDATA || path.join(home, "AppData", "Roaming"),
+    ProgramFiles: env.ProgramW6432 || env.ProgramFiles || path.join(drive + path.sep, "Program Files"),
+    ProgramFilesX86: env["ProgramFiles(x86)"] || path.join(drive + path.sep, "Program Files (x86)"),
+  };
+}
+
+/** The CLI's environment on Windows: Raycast's, plus the basics Node and the CLI need. */
+function windowsCliEnv(): NodeJS.ProcessEnv {
+  const folders = windowsFolders();
+  const env = process.env;
+  return {
+    ...env,
+    SystemRoot: folders.SystemRoot,
+    windir: env.windir || folders.SystemRoot,
+    SystemDrive: folders.drive,
+    USERPROFILE: folders.home,
+    APPDATA: folders.APPDATA,
+    LOCALAPPDATA: folders.LOCALAPPDATA,
+    ProgramFiles: folders.ProgramFiles,
+    ComSpec: env.ComSpec || path.join(folders.SystemRoot, "System32", "cmd.exe"),
+  };
+}
+
+async function resolveWindowsSf(): Promise<SfCommand | undefined> {
+  const { LOCALAPPDATA, APPDATA, ProgramFiles, ProgramFilesX86 } = windowsFolders();
+  const onPathNode = async () =>
+    firstExisting([...(await whereWindows("node")), path.join(ProgramFiles, "nodejs", "node.exe")]);
+  const candidates: SfCommand[] = [];
+
+  // A client that downloaded its own client folder (`sf update`). sf.cmd prefers it when present.
+  const updatedBin = path.join(LOCALAPPDATA, "sf", "client", "bin");
+  const launchers = [
+    path.join(updatedBin, "sf.cmd"),
+    ...(await whereWindows("sf")).filter((found) => found.toLowerCase().endsWith(".cmd")),
+    path.join(ProgramFiles, "sf", "bin", "sf.cmd"),
+    path.join(ProgramFilesX86, "sf", "bin", "sf.cmd"),
+    path.join(APPDATA, "npm", "sf.cmd"),
+  ];
+
+  for (const launcher of launchers) {
+    if (!existsSync(launcher)) continue;
+    const dir = path.dirname(launcher);
+    // Installer layout: <root>\bin\sf.cmd and <root>\client\bin\{node.exe,run.js}.
+    // The updated client folder is <...>\client\bin itself.
+    for (const binDir of [path.join(dir, "..", "client", "bin"), dir]) {
+      const script = runScriptIn(binDir);
+      if (!script) continue;
+      const node = firstExisting([path.join(binDir, "node.exe")]) ?? (await onPathNode());
+      if (node) candidates.push({ command: node, prefixArgs: ["--no-deprecation", script] });
+    }
+    // npm layout: <prefix>\sf.cmd and <prefix>\node_modules\@salesforce\cli\bin\run.js.
+    const npmScript = runScriptIn(path.join(dir, "node_modules", "@salesforce", "cli", "bin"));
+    if (npmScript) {
+      const node = firstExisting([path.join(dir, "node.exe")]) ?? (await onPathNode());
+      if (node) candidates.push({ command: node, prefixArgs: ["--no-deprecation", npmScript] });
+    }
+    if (candidates.length) return candidates[0];
+  }
+  return undefined;
+}
+
+async function resolveSf(): Promise<SfCommand> {
+  if (resolvedSf) return resolvedSf;
+  const found = process.platform === "win32" ? await resolveWindowsSf() : await resolveUnixSf();
+  if (!found) throw new SfCliNotFoundError();
+  resolvedSf = found;
+  return found;
 }
 
 async function sfCli(args: string[], opts: { maxBuffer?: number } = {}): Promise<string> {
-  const sfPath = await resolveSfPath();
-  const { stdout } = await execFilePromise(sfPath, args, { maxBuffer: opts.maxBuffer ?? 1024 * 1024 * 10 });
+  const { command, prefixArgs } = await resolveSf();
+  // Never `shell: true`: arguments include user input (aliases, login URLs).
+  const { stdout } = await execFilePromise(command, [...prefixArgs, ...args], {
+    maxBuffer: opts.maxBuffer ?? 1024 * 1024 * 10,
+    windowsHide: true,
+    env: process.platform === "win32" ? windowsCliEnv() : process.env,
+  });
   return stdout;
 }
 
@@ -53,7 +179,7 @@ async function sfCli(args: string[], opts: { maxBuffer?: number } = {}): Promise
 // processes are short-lived, so staleness is not a concern.
 const connectionCache = new Map<string, Connection>();
 
-async function getConnection(usernameOrAlias: string): Promise<Connection> {
+export async function getConnection(usernameOrAlias: string): Promise<Connection> {
   const cached = connectionCache.get(usernameOrAlias);
   if (cached) return cached;
   const org = await Org.create({ aliasOrUsername: usernameOrAlias });
@@ -93,6 +219,11 @@ export interface SalesforceOrg {
   orgId: string;
   instanceUrl: string;
   isDefaultUsername: boolean;
+  // Every alias of the org (alias above is the first one).
+  aliases?: string[];
+  // From the local auth file (true when it was created from a Dev Hub on this
+  // machine). Undefined when the auth file couldn't be read.
+  isScratchOrg?: boolean;
 }
 
 export interface OrgLimit {
@@ -126,7 +257,7 @@ export interface EnhancedOrgDetails {
   alias?: string;
 
   // New fields
-  orgType?: string; // "Production", "Sandbox", "Scratch"
+  orgType?: string; // "Production", "Sandbox", "Scratch Org", "Developer Edition"
   edition?: string; // "Developer Edition", "Enterprise Edition", etc.
   isSandbox?: boolean;
   namespace?: string;
@@ -176,21 +307,39 @@ export interface UserDetailInfo extends SalesforceUser {
 const RECENT_ORGS_KEY = "recent-orgs";
 const MAX_RECENT_ORGS = 5;
 
-// List Org: AuthInfo + single CLI call for default org
+// Reads the `target-org` config value the same way `sf config get target-org`
+// does (env var, then local project config, then global config), without
+// starting a CLI process. The aggregator is cached per process, so clear it
+// first to pick up changes such as "Set as Default Org".
+async function getTargetOrgConfigValue(): Promise<string | undefined> {
+  try {
+    await ConfigAggregator.clearInstance();
+    const config = await ConfigAggregator.create();
+    const value = config.getPropertyValue("target-org");
+    return typeof value === "string" && value ? value : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+// `target-org` may hold a username or an alias. Returns the matching username.
+function findDefaultUsername(
+  targetOrg: string | undefined,
+  orgs: { username: string; aliases?: string[] | null }[],
+): string | undefined {
+  if (!targetOrg) return undefined;
+  if (orgs.some((org) => org.username === targetOrg)) return targetOrg;
+  return orgs.find((org) => org.aliases?.includes(targetOrg))?.username;
+}
+
+// List orgs from the local auth files. No CLI process is started.
 export async function listOrgs(): Promise<SalesforceOrg[]> {
   try {
-    // Fast: Get all orgs from AuthInfo
+    // Read the config first: it refreshes the cached aggregator that
+    // listAllAuthorizations also uses.
+    const targetOrg = await getTargetOrgConfigValue();
     const authInfos = await AuthInfo.listAllAuthorizations();
-
-    // Single CLI call to get default org (fast)
-    let defaultUsername: string | undefined;
-    try {
-      const stdout = await sfCli(["config", "get", "target-org", "--json"]);
-      const result = JSON.parse(stdout);
-      defaultUsername = result.result?.[0]?.value;
-    } catch {
-      // No default org set
-    }
+    const defaultUsername = findDefaultUsername(targetOrg, authInfos);
 
     return authInfos.map((auth) => ({
       alias: auth.aliases && auth.aliases.length > 0 ? auth.aliases[0] : auth.username,
@@ -198,6 +347,8 @@ export async function listOrgs(): Promise<SalesforceOrg[]> {
       orgId: auth.orgId || "",
       instanceUrl: auth.instanceUrl || "",
       isDefaultUsername: auth.username === defaultUsername,
+      aliases: auth.aliases ?? [],
+      isScratchOrg: auth.isScratchOrg,
     }));
   } catch (error) {
     throw new Error(`Failed to list orgs: ${error instanceof Error ? error.message : String(error)}`);
@@ -208,22 +359,22 @@ function escapeHtml(value: string): string {
   return value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 }
 
-function escapeSoqlString(value: string): string {
+export function escapeSoqlString(value: string): string {
   return value.replace(/\\/g, "\\\\").replace(/'/g, "\\'");
 }
 
-function escapeSoqlLike(value: string): string {
+export function escapeSoqlLike(value: string): string {
   return escapeSoqlString(value).replace(/([%_])/g, "\\$1");
 }
 
-function escapeSoslSearchTerm(value: string): string {
+export function escapeSoslSearchTerm(value: string): string {
   return value
     .trim()
     .replace(/\\/g, "\\\\")
     .replace(/([?&|!{}[\]()^~*:"'+-])/g, "\\$1");
 }
 
-function isSalesforceId(value: string): boolean {
+export function isSalesforceId(value: string): boolean {
   return /^[a-zA-Z0-9]{15,18}$/.test(value);
 }
 
@@ -371,6 +522,15 @@ export async function openOrgToPage(
   }
 }
 
+// Opens a record's Lightning page through the frontdoor bridge, so the user is
+// signed in even without an existing browser session.
+export async function openRecordInOrg(usernameOrAlias: string, objectType: string, recordId: string): Promise<void> {
+  if (!/^[A-Za-z][A-Za-z0-9_]*$/.test(objectType) || !isSalesforceId(recordId)) {
+    throw new Error("Invalid record link");
+  }
+  await openOrgToPage(usernameOrAlias, "custom", `/lightning/r/${objectType}/${recordId}/view`);
+}
+
 // Logout from org
 export async function logoutOrg(usernameOrAlias: string): Promise<void> {
   try {
@@ -471,6 +631,8 @@ export async function getEnhancedOrgDetails(usernameOrAlias: string): Promise<En
       orgType = "Sandbox";
     } else if (baseDetails.instanceUrl && baseDetails.instanceUrl.includes(".scratch.")) {
       orgType = "Scratch Org";
+    } else if (orgRecord.OrganizationType === "Developer Edition") {
+      orgType = "Developer Edition";
     }
 
     return {
@@ -636,17 +798,31 @@ async function getUserLoginForFreeze(
   };
 }
 
-// Reset user password
+// Reset a user's password the way Setup's "Reset Password" button does: Salesforce emails the user a link to set
+// a new one. Apex System.resetPassword(userId, true) is the documented way. The REST alternative
+// (DELETE /sobjects/User/{id}/password) returns the new password to the caller instead, which QuickForce must
+// never handle. The result (which holds the temporary password) is discarded inside Apex and never logged.
+// Needs the "Author Apex" permission (to run anonymous Apex) and "Reset User Passwords".
 export async function resetUserPassword(userId: string, usernameOrAlias: string): Promise<void> {
+  if (!isSalesforceId(userId) || !userId.startsWith("005")) {
+    throw new Error("Invalid user ID");
+  }
   try {
-    // Note: This requires admin permissions
     const conn = await getConnection(usernameOrAlias);
-    const result = await conn.sobject("User").update({ Id: userId, UserPreferencesResetPasswordOnLogin: true });
+    // userId is checked above (letters and digits only), so it's safe inside the Apex string.
+    const result = await conn.tooling.executeAnonymous(`System.resetPassword('${userId}', true);`);
+    if (!result.compiled) {
+      throw new Error(result.compileProblem || "Salesforce couldn't run the reset");
+    }
     if (!result.success) {
-      throw new Error(result.errors.map((e) => e.message).join(", ") || "Failed to reset password");
+      throw new Error(result.exceptionMessage || "Salesforce refused the reset");
     }
   } catch (error) {
-    throw new Error(`Failed to reset password: ${error instanceof Error ? error.message : String(error)}`);
+    const message = error instanceof Error ? error.message : String(error);
+    const hint = /INSUFFICIENT_ACCESS|not authorized|Author Apex|insufficient privileges/i.test(message)
+      ? " Resetting passwords from QuickForce needs the Author Apex and Reset User Passwords permissions."
+      : "";
+    throw new Error(`Failed to reset password: ${message}.${hint}`.replace("..", "."));
   }
 }
 

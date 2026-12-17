@@ -2,7 +2,7 @@
   <h1 align="center">LaLiga</h1>
 </p>
 
-A comprehensive extension for tracking La Liga matches, standings, and club information.
+Follow LaLiga standings, fixtures and results, club squads and players, plus Champions League and Europa League results.
 
 ![Example](./metadata/laliga-1.png)
 

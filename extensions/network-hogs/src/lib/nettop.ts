@@ -68,7 +68,7 @@ export class NettopDecoder {
         bytesIn: Number(values[0]),
         bytesOut: Number(values[1]),
       };
-      if (!Number.isSafeInteger(row.pid) || row.pid < 1) throw new Error("nettop returned an invalid PID.");
+      if (!Number.isSafeInteger(row.pid) || row.pid < 0) throw new Error("nettop returned an invalid PID.");
       this.sample.rows.push(row);
     }
   }

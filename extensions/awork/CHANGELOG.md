@@ -1,5 +1,10 @@
 # awork Changelog
 
+## [Widgets] - 2026-12-16
+
+- Added **Tracked Time Today**, **Task Count**, and **Recent Projects and Tasks** to Raycast’s Root Search. Add them from **Manage Widgets** and configure each card in the awork extension settings.
+- Open **New Tasks**, **My Tasks**, and **Private Tasks** directly in Raycast as commands, filters in **Search Tasks**, or actions on **Task Count**. The widget also offers browser actions for each view.
+
 ## [Private tasks in search and time tracking] - 2026-12-02
 
 - **Search Tasks** now finds your private tasks by name. Use the dropdown next to the search field to search only **Private Tasks**.

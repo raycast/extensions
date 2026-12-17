@@ -10,6 +10,15 @@ func watermark(filePath: String, text: String, transparency: Double, rotation: I
   let watermarkedDocument = PDFDocument()
 
   let finalFontSize = fontSize ?? 72
+  let attributes: [NSAttributedString.Key: Any] = [
+    .font: NSFont.boldSystemFont(ofSize: CGFloat(finalFontSize)),
+    .foregroundColor: NSColor.black.withAlphaComponent(transparency)
+  ]
+  let lines = text.components(separatedBy: "\n").map { line in
+    NSAttributedString(string: line, attributes: attributes)
+  }
+  let lineHeight = NSAttributedString(string: " ", attributes: attributes).size().height
+  let blockHeight = lineHeight * CGFloat(lines.count)
 
   for pageIndex in 0 ..< pdfDocument.pageCount {
     guard let page = pdfDocument.page(at: pageIndex) else { continue }
@@ -24,26 +33,16 @@ func watermark(filePath: String, text: String, transparency: Double, rotation: I
       // Draw the original page content
       page.draw(with: .mediaBox, to: context)
 
-      // Set up the watermark text attributes
-      let attributes: [NSAttributedString.Key: Any] = [
-        .font: NSFont.boldSystemFont(ofSize: CGFloat(finalFontSize)),
-        .foregroundColor: NSColor.black.withAlphaComponent(transparency)
-      ]
-
-      let attributedString = NSAttributedString(string: text, attributes: attributes)
-      let textSize = attributedString.size()
-
-      // Calculate the position to center the watermark
-      let watermarkX = (pageBounds.width - textSize.width) / 2
-      let watermarkY = (pageBounds.height - textSize.height) / 2
-
-      // Rotate and draw the watermark
+      // Center and rotate the text block so both lines share the same rotation.
       context.saveGState()
-      context.translateBy(x: watermarkX + textSize.width / 2, y: watermarkY + textSize.height / 2)
+      context.translateBy(x: pageBounds.width / 2, y: pageBounds.height / 2)
       context.rotate(by: CGFloat(rotation) * .pi / 180)
-      context.translateBy(x: -textSize.width / 2, y: -textSize.height / 2)
 
-      attributedString.draw(at: NSPoint.zero)
+      for (index, line) in lines.enumerated() {
+        let x = -line.size().width / 2
+        let y = blockHeight / 2 - CGFloat(index + 1) * lineHeight
+        line.draw(at: NSPoint(x: x, y: y))
+      }
 
       context.restoreGState()
     }

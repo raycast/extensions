@@ -1,5 +1,15 @@
 # Ethereum Gas Tracker Changelog
 
+## [Add Gas Price widget] - 2026-12-16
+
+- Added a Gas Price widget that shows the average, low and high Ethereum gas price from the Etherscan API V2
+- Updated to Raycast API 2.16
+
+## [Fix Gas Price With Etherscan API V2] - 2026-12-16
+
+- Switched the gas oracle request to the Etherscan API V2 endpoint, because Etherscan now rejects the V1 endpoint as deprecated
+- Gas prices now show up to three significant digits (for example 0.208 or 15.7 Gwei) instead of a truncated integer
+
 ## [API Change] - 2024-12-06
 
 - Extension now uses the Etherscan API
