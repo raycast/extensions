@@ -1,6 +1,6 @@
 # Fetch Youtube Transcript Changelog
 
-## [Set the yt-dlp path] - {PR_MERGE_DATE}
+## [Set the yt-dlp path] - 2026-12-17
 
 ### Added
 
