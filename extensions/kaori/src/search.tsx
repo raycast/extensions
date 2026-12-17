@@ -83,8 +83,17 @@ export default function SearchKaomojiCommand() {
         } catch (err) {
           // usePromise drops every loaded page on an error. Keep them and end the list here instead.
           if (!cursor || signal?.aborted) throw err;
-          void showFailureToast(err, { title: "Could not load more kaomoji" });
-          return { data: [], hasMore: false };
+          void showFailureToast(err, {
+            title: "Could not load more kaomoji",
+            primaryAction: {
+              title: "Retry",
+              onAction: (toast) => {
+                void toast.hide();
+                pagination?.onLoadMore();
+              },
+            },
+          });
+          return { data: [], hasMore: false, cursor };
         }
       },
     [searchText, baseUrl, lang],
