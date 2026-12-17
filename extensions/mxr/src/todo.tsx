@@ -25,7 +25,9 @@ function TodoCommand() {
     if (search.searching) search.revalidate();
   });
   const shown = (todos: Todo[] | undefined) =>
-    (todos ?? []).filter((todo) => search.keep(todo.title, todo.counterparty, todo.when_label));
+    (todos ?? [])
+      .filter((todo) => search.keep(todo.title, todo.counterparty, todo.when_label))
+      .sort((a, b) => Number(Boolean(b.overdue)) - Number(Boolean(a.overdue)));
 
   const item = (todo: Todo) => {
     const resolution = todo.resolution;
@@ -46,7 +48,9 @@ function TodoCommand() {
         }
         accessories={[
           ...badge(todo.account_id),
-          { text: todo.when_label ?? undefined, tooltip: todo.why ?? undefined },
+          todo.overdue && todo.when_label
+            ? { tag: { value: todo.when_label, color: Color.Red }, tooltip: todo.why ?? undefined }
+            : { text: todo.when_label ?? undefined, tooltip: todo.why ?? undefined },
           ...(todo.source_date ? [arrival(todo.source_date, "Received")] : []),
         ]}
         actions={

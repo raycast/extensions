@@ -130,8 +130,9 @@ function Now({ launchContext }: LaunchProps<{ launchContext: { itemId: string } 
           ))}
       </List.Section>
       <List.Section title="Due Soon" subtitle={now?.due_soon.more_line ?? undefined}>
-        {now?.due_soon.todos
+        {(now?.due_soon.todos ?? [])
           .filter(({ todo }) => keep(todo.title, todo.person_label, todo.counterparty, todo.when_label))
+          .sort((a, b) => Number(Boolean(b.todo.overdue)) - Number(Boolean(a.todo.overdue)))
           .map(({ todo, why }) => (
             <List.Item
               key={`todo-${todo.id}`}
@@ -139,7 +140,10 @@ function Now({ launchContext }: LaunchProps<{ launchContext: { itemId: string } 
               icon={todo.overdue ? { source: Icon.Alarm, tintColor: Color.Red } : Icon.Circle}
               title={todo.title}
               subtitle={todo.person_label ?? todo.counterparty ?? undefined}
-              accessories={[...badge(todo.account_id), { text: why }]}
+              accessories={[
+                ...badge(todo.account_id),
+                todo.overdue ? { tag: { value: why, color: Color.Red } } : { text: why },
+              ]}
               actions={
                 <ActionPanel>
                   {open(web.todo(todo.id))}
