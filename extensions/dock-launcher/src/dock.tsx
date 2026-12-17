@@ -218,15 +218,20 @@ export default function Command() {
         await showToast({ style: Toast.Style.Success, title: "Already up to date with the Dock" });
         return;
       }
-      const saved = await updateLists((current) => ({
-        ...current,
+      let added = 0;
+      const saved = await updateLists((current) => {
         // Checked again on the latest list: an earlier press may have added them already.
-        all: [...current.all, ...missing.filter((item) => !hasApp(current.all, item))],
-      }));
+        const fresh = missing.filter((item) => !hasApp(current.all, item));
+        added = fresh.length;
+        return fresh.length === 0 ? current : { ...current, all: [...current.all, ...fresh] };
+      });
       if (!saved) return;
       await showToast({
         style: Toast.Style.Success,
-        title: `Added ${missing.length} ${missing.length === 1 ? "app" : "apps"} from the Dock`,
+        title:
+          added === 0
+            ? "Already up to date with the Dock"
+            : `Added ${added} ${added === 1 ? "app" : "apps"} from the Dock`,
       });
     } catch (error) {
       await showFailureToast(error, { title: "Could not read the Dock" });
