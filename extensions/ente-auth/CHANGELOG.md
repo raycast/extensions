@@ -1,5 +1,9 @@
 # Ente Auth Changelog
 
+## [Fix startup crash] - {PR_MERGE_DATE}
+
+- Fixed Get TOTP and Sign in to Ente failing on startup with `globalThis.crypto.getRandomValues is not available`.
+
 ## [Cloud sign-in and automatic sync] - 2026-12-15
 
 - Added Ente password sign-in without CLI exports.
