@@ -928,8 +928,7 @@ The AI model to use to answer to the prompt. Defaults to `AI.Model["OpenAI_GPT-6
 | OpenAI_GPT-5.5_Instant | OpenAI's fast, capable model for everyday work with improved info-seeking, how-tos, and technical writing. |
 | OpenAI_GPT-5.6_Terra | OpenAI's balanced GPT-5.6 model for everyday work across writing, analysis, and coding. |
 | OpenAI_GPT-5.6_Luna | OpenAI's fastest GPT-5.6 model for responsive everyday tasks. |
-| OpenAI_GPT-6_Astra | OpenAI's frontier GPT-6 model for the hardest end-to-end reasoning, coding, and agentic work. |
-| OpenAI_GPT-6.2_Astra | OpenAI's frontier GPT-6.2 model for the hardest end-to-end reasoning, coding, and agentic work. |
+| OpenAI_GPT-6.3_Astra | OpenAI's frontier GPT-6.3 model for the hardest end-to-end reasoning, coding, and agentic work. |
 | OpenAI_GPT-6_Sol | OpenAI's GPT-6 model for complex coding and agentic workflows. |
 | OpenAI_GPT-6.1_Sol | OpenAI's GPT-6.1 model for complex coding and agentic workflows. |
 | OpenAI_GPT-6.2_Sol | OpenAI's GPT-6.2 model for complex coding and agentic workflows. |
@@ -948,7 +947,7 @@ The AI model to use to answer to the prompt. Defaults to `AI.Model["OpenAI_GPT-6
 | Perplexity_Sonar_Pro | Advanced Perplexity model for complex queries with search integration. |
 | Vercel_Muse_Spark_1.3 | Meta's flagship agentic reasoning model with multimodal understanding and zero-shot tool/MCP use. |
 | Vercel_Muse_Wonder_1.0 | Meta's frontier model for complex coding and long-running agentic work, with multimodal understanding and reliable tool use. |
-| Vercel_Muse_Ember | Meta's fast, low-cost multimodal reasoning model for conversational and agentic work with reliable tool use. |
+| Vercel_Muse_Ember_1.1 | Meta's fast, low-cost multimodal reasoning model for conversational and agentic work with reliable tool use. |
 | Mistral_Large | Top-tier reasoning model with strong multilingual support. |
 | Mistral_Medium | A powerful, cost-effective, frontier-class multimodal model. |
 | Mistral_Small | Latest enterprise-grade small model with improved reasoning. |
@@ -1962,7 +1961,12 @@ A HUD will automatically hide the main window and show a compact message at the 
 ```typescript
 async function showHUD(
   title: string,
-  options?: { clearRootSearch?: boolean; popToRootType?: PopToRootType }
+  options?: {
+    clearRootSearch?: boolean;
+    popToRootType?: PopToRootType;
+    primaryAction?: HUDAction;
+    secondaryAction?: HUDAction;
+  }
 ): Promise<void>;
 ```
 
@@ -1986,18 +1990,48 @@ export default async function Command() {
 }
 ```
 
+A single action appears as a button. With two actions, the HUD shows a menu instead. Selecting an action dismisses the HUD. The promise returned by `showHUD` resolves when the HUD appears, without waiting for a selection.
+
+Tools and no-view commands launched in the background can show a plain HUD, but passing an action rejects the promise because the worker exits when the entry point returns.
+
+```typescript
+import { Clipboard, showHUD } from "@raycast/api";
+
+export default async function Command() {
+  await showHUD("Link ready", {
+    primaryAction: { title: "Copy Link", onAction: () => Clipboard.copy("https://raycast.com") },
+    secondaryAction: { title: "Copy Title", onAction: () => Clipboard.copy("Raycast") },
+  });
+}
+```
+
 #### Parameters
 
 | Name | Description | Type |
 | :--- | :--- | :--- |
 | title<mark style="color:red;">*</mark> | The title that will be displayed in the HUD. | <code>string</code> |
-| options | Can be used to control the behaviour after closing the main window. | <code>Object</code> |
+| options | The actions to show and how to close the main window. | <code>Object</code> |
 | options.clearRootSearch | Clears the text in the root search bar and scrolls to the top | <code>boolean</code> |
 | options.popToRootType | Defines the pop to root behavior (PopToRootType); the default is to to respect the user's "Pop to Root Search" preference in Raycast | <code>PopToRootType</code> |
+| options.primaryAction | The main action on the HUD. Selecting it dismisses the HUD. | <code>HUDAction</code> |
+| options.secondaryAction | An additional action, shown alongside the primary action in the HUD menu. | <code>HUDAction</code> |
 
 #### Return
 
 A Promise that resolves when the HUD is shown.
+
+## Types
+
+### HUDAction
+
+An action the user can select on a HUD.
+
+#### Properties
+
+| Property | Description | Type |
+| :--- | :--- | :--- |
+| onAction<mark style="color:red;">*</mark> | Called when the user selects the action. | <code>() => void</code> |
+| title<mark style="color:red;">*</mark> | The label of the action. | <code>string</code> |
 
 
 # Toast
@@ -10839,117 +10873,6 @@ npm install && npm run dev
 ```
 
 4. That's it, the extension should now be attached in Raycast
-
-
-# Unpublish an Extension
-
-To remove your extension from the [Raycast Store](https://raycast.com/store), open a pull request in [`raycast/extensions`](https://github.com/raycast/extensions) to deprecate it. This gives people who have the extension installed a chance to see a notice before a maintainer removes it from the Store.
-
-{% hint style="info" %}
-To bring your extension back to the Store, you'll need to publish it again and go through another review.
-{% endhint %}
-
-## Before you unpublish
-
-Unpublishing is a good fit when:
-
-- the service or API your extension depends on has shut down,
-- the extension no longer works and won't be maintained, or
-- its functionality has moved into another extension.
-
-If you'd just like help maintaining your extension, consider asking for contributors in [our community](https://raycast.com/community) first. Other developers can contribute to your extension and keep it alive.
-
-## Deprecate your extension
-
-1. [Fork our repository](https://docs.github.com/en/get-started/quickstart/fork-a-repo) or sync your existing fork with the `main` branch of `raycast/extensions` on GitHub.
-2. Clone your fork and open its directory. Replace `YOUR-USERNAME` with your GitHub username. If you've already cloned your fork, open its directory and skip to step 3.
-
-   ```bash
-   git clone https://github.com/YOUR-USERNAME/extensions.git
-   cd extensions
-   ```
-
-3. Update your local `main` branch and create a branch for the deprecation. In the commands below, replace `my-extension` with your extension's folder name.
-
-   ```bash
-   git checkout main
-   git pull --ff-only origin main
-   git checkout -b deprecate-my-extension
-   ```
-
-4. Check each command's `mode` in `package.json` and replace its usual behavior with a deprecation notice. Keep the mode unchanged and use your extension's name in place of `My Extension`.
-
-   For a `view` command, show the notice in a `List.EmptyView`.
-
-   ```tsx
-   import { Icon, List } from "@raycast/api";
-
-   export default function Command() {
-     return (
-       <List>
-         <List.EmptyView
-           icon={Icon.Warning}
-           title="My Extension Is Deprecated"
-           description="My Extension is deprecated and is being removed from the Raycast Store. You can uninstall this extension in Raycast Settings."
-         />
-       </List>
-     );
-   }
-   ```
-
-   For a `menu-bar` command, return a `MenuBarExtra` with a warning icon and show the notice in its menu.
-
-   ```tsx
-   import { Icon, MenuBarExtra } from "@raycast/api";
-
-   export default function Command() {
-     return (
-       <MenuBarExtra icon={Icon.Warning} tooltip="My Extension Is Deprecated">
-         <MenuBarExtra.Item title="My Extension Is Deprecated" />
-         <MenuBarExtra.Item title="My Extension is being removed from the Raycast Store." />
-         <MenuBarExtra.Item title="You can uninstall it in Raycast Settings." />
-       </MenuBarExtra>
-     );
-   }
-   ```
-
-   For a `no-view` command, replace its usual action with a call to `showHUD` to display the same message when someone runs it.
-
-5. Add an entry at the top of your extension's `CHANGELOG.md`, below the main heading. Leave `{PR_MERGE_DATE}` in place. It will be replaced with the merge date automatically.
-
-   ```md
-   ## [Deprecated] - {PR_MERGE_DATE}
-
-   - Replace the extension's commands with a deprecation notice ahead of its removal from the Raycast Store.
-   ```
-
-6. Commit your changes and push the branch to your fork.
-
-   ```bash
-   git add extensions/my-extension
-   git commit -m "chore: deprecate My Extension"
-   git push origin deprecate-my-extension
-   ```
-
-7. [Open a pull request](https://docs.github.com/en/github/collaborating-with-pull-requests/proposing-changes-to-your-work-with-pull-requests/creating-a-pull-request-from-a-fork) into our `main` branch, with a title such as `Deprecate My Extension`.
-
-## Explain why
-
-In the pull request description, tell us why you're unpublishing the extension, for example "The service has shut down" or "I can no longer maintain this extension." If you're not the extension's author, link to the discussion or issue that shows why it should be removed. Your explanation helps maintainers decide whether a deprecation period is needed.
-
-## What happens next
-
-A maintainer reviews and merges your pull request. People who have the extension installed receive the update and see the notice when they run a command or open its menu in the menu bar.
-
-Maintainers remove the extension from the repository and the Raycast Store later. You don't need to open a second pull request. Leave `.github/CODEOWNERS` and `.github/extensionName2Folder.json` unchanged. Our bot updates both files after removal.
-
-{% hint style="info" %}
-If your extension needs to come down right away, explain why in the pull request description. Maintainers may remove it without a deprecation period if the service it depends on has shut down or if there are legal or security concerns.
-{% endhint %}
-
-{% hint style="info" %}
-If something is unclear, ask us in [our community](https://raycast.com/community).
-{% endhint %}
 
 
 # Doppler Share Secrets

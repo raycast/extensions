@@ -240,8 +240,7 @@ The AI model to use to answer to the prompt. Defaults to `AI.Model["OpenAI_GPT-6
 | OpenAI_GPT-5.5_Instant | OpenAI's fast, capable model for everyday work with improved info-seeking, how-tos, and technical writing. |
 | OpenAI_GPT-5.6_Terra | OpenAI's balanced GPT-5.6 model for everyday work across writing, analysis, and coding. |
 | OpenAI_GPT-5.6_Luna | OpenAI's fastest GPT-5.6 model for responsive everyday tasks. |
-| OpenAI_GPT-6_Astra | OpenAI's frontier GPT-6 model for the hardest end-to-end reasoning, coding, and agentic work. |
-| OpenAI_GPT-6.2_Astra | OpenAI's frontier GPT-6.2 model for the hardest end-to-end reasoning, coding, and agentic work. |
+| OpenAI_GPT-6.3_Astra | OpenAI's frontier GPT-6.3 model for the hardest end-to-end reasoning, coding, and agentic work. |
 | OpenAI_GPT-6_Sol | OpenAI's GPT-6 model for complex coding and agentic workflows. |
 | OpenAI_GPT-6.1_Sol | OpenAI's GPT-6.1 model for complex coding and agentic workflows. |
 | OpenAI_GPT-6.2_Sol | OpenAI's GPT-6.2 model for complex coding and agentic workflows. |
@@ -260,7 +259,7 @@ The AI model to use to answer to the prompt. Defaults to `AI.Model["OpenAI_GPT-6
 | Perplexity_Sonar_Pro | Advanced Perplexity model for complex queries with search integration. |
 | Vercel_Muse_Spark_1.3 | Meta's flagship agentic reasoning model with multimodal understanding and zero-shot tool/MCP use. |
 | Vercel_Muse_Wonder_1.0 | Meta's frontier model for complex coding and long-running agentic work, with multimodal understanding and reliable tool use. |
-| Vercel_Muse_Ember | Meta's fast, low-cost multimodal reasoning model for conversational and agentic work with reliable tool use. |
+| Vercel_Muse_Ember_1.1 | Meta's fast, low-cost multimodal reasoning model for conversational and agentic work with reliable tool use. |
 | Mistral_Large | Top-tier reasoning model with strong multilingual support. |
 | Mistral_Medium | A powerful, cost-effective, frontier-class multimodal model. |
 | Mistral_Small | Latest enterprise-grade small model with improved reasoning. |
@@ -1274,7 +1273,12 @@ A HUD will automatically hide the main window and show a compact message at the 
 ```typescript
 async function showHUD(
   title: string,
-  options?: { clearRootSearch?: boolean; popToRootType?: PopToRootType }
+  options?: {
+    clearRootSearch?: boolean;
+    popToRootType?: PopToRootType;
+    primaryAction?: HUDAction;
+    secondaryAction?: HUDAction;
+  }
 ): Promise<void>;
 ```
 
@@ -1298,18 +1302,48 @@ export default async function Command() {
 }
 ```
 
+A single action appears as a button. With two actions, the HUD shows a menu instead. Selecting an action dismisses the HUD. The promise returned by `showHUD` resolves when the HUD appears, without waiting for a selection.
+
+Tools and no-view commands launched in the background can show a plain HUD, but passing an action rejects the promise because the worker exits when the entry point returns.
+
+```typescript
+import { Clipboard, showHUD } from "@raycast/api";
+
+export default async function Command() {
+  await showHUD("Link ready", {
+    primaryAction: { title: "Copy Link", onAction: () => Clipboard.copy("https://raycast.com") },
+    secondaryAction: { title: "Copy Title", onAction: () => Clipboard.copy("Raycast") },
+  });
+}
+```
+
 #### Parameters
 
 | Name | Description | Type |
 | :--- | :--- | :--- |
 | title<mark style="color:red;">*</mark> | The title that will be displayed in the HUD. | <code>string</code> |
-| options | Can be used to control the behaviour after closing the main window. | <code>Object</code> |
+| options | The actions to show and how to close the main window. | <code>Object</code> |
 | options.clearRootSearch | Clears the text in the root search bar and scrolls to the top | <code>boolean</code> |
 | options.popToRootType | Defines the pop to root behavior (PopToRootType); the default is to to respect the user's "Pop to Root Search" preference in Raycast | <code>PopToRootType</code> |
+| options.primaryAction | The main action on the HUD. Selecting it dismisses the HUD. | <code>HUDAction</code> |
+| options.secondaryAction | An additional action, shown alongside the primary action in the HUD menu. | <code>HUDAction</code> |
 
 #### Return
 
 A Promise that resolves when the HUD is shown.
+
+## Types
+
+### HUDAction
+
+An action the user can select on a HUD.
+
+#### Properties
+
+| Property | Description | Type |
+| :--- | :--- | :--- |
+| onAction<mark style="color:red;">*</mark> | Called when the user selects the action. | <code>() => void</code> |
+| title<mark style="color:red;">*</mark> | The label of the action. | <code>string</code> |
 
 
 # Toast
