@@ -129,6 +129,11 @@ function ClimateDialog({ state, isLoading }: { state: State; isLoading: boolean 
                 ))}
             </ActionPanel.Section>
           )}
+          <Action.OpenInBrowser
+            title="Open in Home Assistant"
+            shortcut={{ macOS: { modifiers: ["cmd"], key: "o" }, Windows: { modifiers: ["ctrl"], key: "o" } }}
+            url={ha.navigateUrl(`?more-info-entity-id=${entityID}`)}
+          />
           <OptionsSubmenu
             title="Set Operation Mode"
             icon={Icon.Gear}
@@ -160,10 +165,6 @@ function ClimateDialog({ state, isLoading }: { state: State; isLoading: boolean 
             options={climateOptions(attributes.swing_modes)}
             current={attributes.swing_mode}
             onSelect={(mode) => ha.setClimateSwingMode(entityID, mode)}
-          />
-          <Action.OpenInBrowser
-            title="Open in Home Assistant"
-            url={ha.navigateUrl(`?more-info-entity-id=${entityID}`)}
           />
         </ActionPanel>
       }
