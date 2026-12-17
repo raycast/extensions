@@ -1,6 +1,6 @@
 # Chinese Lunar Calendar Changelog
 
-## [Widget Redesign] - {PR_MERGE_DATE}
+## [Widget Redesign] - 2026-12-17
 
 - Redesign today's widget around a single focal value: the lunar date (e.g. 冬月初九) is now the largest text on the card
 - Collapse secondary info into one line below it — weekday on normal days, festival / solar term, or 休 / 班 status on holidays
