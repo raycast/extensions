@@ -107,7 +107,7 @@ export default function OpenWorkWidget() {
       isLoading={credentialLoading || (hasCredential === true && isLoading)}
       actions={
         <ActionPanel>
-          {hasCredential === false ? <Action title="Connect Gitlab" onAction={connectGitLab} /> : null}
+          {hasCredential === false ? <Action title="Connect Gitlab" icon={Icon.Link} onAction={connectGitLab} /> : null}
           <Action.OpenInBrowser url={gitlab.joinUrl("dashboard/todos")} title="Open Todos in Gitlab" />
           <Action
             title="Refresh"
