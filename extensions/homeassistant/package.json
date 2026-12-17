@@ -597,6 +597,12 @@
       "title": "Choose Widget Entities",
       "description": "Choose the entities of the Entities widget",
       "mode": "view"
+    },
+    {
+      "name": "climate-control",
+      "title": "Control Climate Device",
+      "description": "Temperature, mode, preset, fan and swing of a climate device",
+      "mode": "view"
     }
   ],
   "widgets": [

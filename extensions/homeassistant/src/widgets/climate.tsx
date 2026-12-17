@@ -11,7 +11,7 @@ import {
 import { ha } from "@lib/common";
 import { State } from "@lib/haapi";
 import { getFriendlyName } from "@lib/utils";
-import { Action, ActionPanel, Icon, Widget } from "@raycast/api";
+import { Action, ActionPanel, Icon, launchCommand, LaunchType, Widget } from "@raycast/api";
 
 function temperatureSummary(state: State): string {
   const current = state.attributes.current_temperature;
@@ -62,9 +62,15 @@ function ClimateItemActions({ state }: { state: State }) {
   const temperatures = state.state === "off" ? [] : climateTemperatures(state);
   const higher = target === undefined ? undefined : temperatures.find((t) => t > target);
   const lower = target === undefined ? undefined : temperatures.findLast((t) => t < target);
-  // a click on the item opens the first submenu, so the temperature comes first
   return (
     <ActionPanel>
+      <Action
+        title="Show Controls"
+        icon={Icon.Gear}
+        onAction={() =>
+          launchCommand({ name: "climate-control", type: LaunchType.UserInitiated, context: { entityId: entityID } })
+        }
+      />
       <OptionsSubmenu
         title="Set Temperature"
         icon={Icon.Temperature}
