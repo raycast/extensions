@@ -1,5 +1,6 @@
 import { Action, ActionPanel, Color, Icon, Keyboard, List } from "@raycast/api";
-import { useCallback, useEffect, useState } from "react";
+import { usePromise } from "@raycast/utils";
+import { useEffect, useState } from "react";
 import type { LensStatus } from "../assets/lens.mts";
 import { executeLens, run } from "./command";
 
@@ -29,49 +30,48 @@ function AutoShowDuration({ saved }: { saved: number }) {
   );
 }
 
-export default function Command() {
-  const [status, setStatus] = useState<LensStatus>();
-  const [error, setError] = useState("");
-  const [now, setNow] = useState(Date.now);
-  const refresh = useCallback(async () => {
-    try {
-      setStatus(JSON.parse(await executeLens("status")));
-      setNow(Date.now());
-      setError("");
-    } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "Check the Layer Lens settings in Bazecor.");
-    }
-  }, []);
+async function readStatus(): Promise<LensStatus> {
+  return JSON.parse(await executeLens("status"));
+}
 
-  useEffect(() => {
-    void refresh();
-  }, [refresh]);
+export default function Command() {
+  const [now, setNow] = useState(Date.now);
+  const {
+    data: status,
+    error,
+    isLoading,
+    revalidate,
+  } = usePromise(readStatus, [], {
+    onData: () => setNow(Date.now()),
+    failureToastOptions: { title: "Could Not Read Layer Lens Status" },
+  });
+
   const until = status?.until;
   useEffect(() => {
     if (!until) return;
     const interval = setInterval(() => setNow(Date.now()), 1000);
-    const timeout = setTimeout(refresh, Math.max(1000, until - Date.now() + 800));
+    const timeout = setTimeout(revalidate, Math.max(1000, until - Date.now() + 800));
     return () => {
       clearInterval(interval);
       clearTimeout(timeout);
     };
-  }, [until, refresh]);
+  }, [until, revalidate]);
 
   const reload = (
     <Action
       title="Refresh Status"
       icon={Icon.ArrowClockwise}
       shortcut={Keyboard.Shortcut.Common.Refresh}
-      onAction={refresh}
+      onAction={revalidate}
     />
   );
   if (!status || error) {
     return (
-      <List isLoading={!error} searchBarPlaceholder="Search Layer Lens…">
+      <List isLoading={isLoading} searchBarPlaceholder="Search Layer Lens…">
         {error && (
           <List.EmptyView
             title="Layer Lens Unavailable"
-            description={error}
+            description={error.message}
             icon="icon.png"
             actions={<ActionPanel>{reload}</ActionPanel>}
           />
@@ -96,7 +96,7 @@ export default function Command() {
   const previews = [5, 10, 30, 60];
 
   return (
-    <List searchBarPlaceholder="Search Layer Lens controls…">
+    <List isLoading={isLoading} searchBarPlaceholder="Search Layer Lens controls…">
       <List.Section title="Current Layer">
         <List.Item
           title="Keyboard Overlay"

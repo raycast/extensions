@@ -36,8 +36,4 @@ The extension calls [Bazecor’s command-line interface](https://github.com/Dygm
 
 All processing stays on your Mac. The extension reads Bazecor’s local settings, stores temporary preview information in Raycast’s support directory, and sends changes through Bazecor. It never writes to the keyboard map or directly edits Bazecor’s configuration.
 
-## Development
-
-Use Node.js 26 and npm. Run `npm ci`, then `npm run dev` to import the development extension into Raycast. Run `npm test` for the controller tests, which use simulated state. Run `npm run build` to generate the Raycast types and test the distribution build, then `npm run check` and `npm run lint`.
-
 This is an independent community extension.

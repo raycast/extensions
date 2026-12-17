@@ -1,4 +1,5 @@
-import { environment, showHUD, showToast, Toast } from "@raycast/api";
+import { environment, showHUD } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { execFile } from "node:child_process";
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
@@ -28,10 +29,6 @@ export async function run(action: Exclude<Action, "status">, seconds = "") {
   try {
     await showHUD(await executeLens(action, seconds), { clearRootSearch: true });
   } catch (error) {
-    await showToast({
-      style: Toast.Style.Failure,
-      title: "Layer Lens",
-      message: error instanceof Error ? error.message : "Could not run the command.",
-    });
+    await showFailureToast(error, { title: "Layer Lens" });
   }
 }

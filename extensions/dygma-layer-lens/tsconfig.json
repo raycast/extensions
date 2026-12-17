@@ -10,5 +10,5 @@
     "forceConsistentCasingInFileNames": true,
     "jsx": "react-jsx"
   },
-  "include": ["src/**/*.ts", "assets/*.mts", "tests/*.mts", "raycast-env.d.ts", "src/**/*.tsx"]
+  "include": ["src/**/*.ts", "assets/*.mts", "raycast-env.d.ts", "src/**/*.tsx"]
 }

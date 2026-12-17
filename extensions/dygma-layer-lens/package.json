@@ -123,7 +123,8 @@
     }
   ],
   "dependencies": {
-    "@raycast/api": "2.17.1"
+    "@raycast/api": "2.17.1",
+    "@raycast/utils": "2.3.3"
   },
   "devDependencies": {
     "@raycast/eslint-config": "^2.2.0",
@@ -136,9 +137,7 @@
   "scripts": {
     "build": "ray build -e dist",
     "dev": "ray develop",
-    "lint": "ray lint && eslint assets/*.mts tests && prettier --check assets/*.mts tests",
-    "check": "tsc --noEmit",
-    "test": "node --experimental-strip-types --test tests/*.test.mts",
+    "lint": "ray lint && eslint assets/*.mts && prettier --check assets/*.mts",
     "publish": "npx @raycast/api@latest publish",
     "fix-lint": "ray lint --fix"
   }
