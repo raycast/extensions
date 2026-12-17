@@ -1,5 +1,6 @@
 import { Action, ActionPanel, Application, Icon, LaunchType, Widget, launchCommand } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
+import { useCallback, useEffect, useState } from "react";
 import { basename, dirname } from "path";
 import tildify from "tildify";
 import { fileURLToPath } from "url";
@@ -23,6 +24,8 @@ import { getEditorApplication, openUrlInEditor } from "../utils/editor";
 
 // A card shows at most 12 items.
 const MAX_ITEMS = 12;
+// How often the visible card reloads pinned and recent projects.
+const VISIBLE_REFRESH_MS = 60_000;
 
 type WidgetProject = {
   id: string;
@@ -95,13 +98,23 @@ function toWidgetProject(entry: EntryLike, pinned: boolean): WidgetProject | und
 
   return {
     id: localUri,
-    title: decodeURIComponent(basename(localUri)),
+    title: decodeBasename(localUri),
     subtitle: dirname(tildify(path)),
     icon: { fileIcon: path },
     pinned,
     path,
     open: (editorApp) => openLocalProject(localUri, editorApp, closeOtherWindows),
   };
+}
+
+function decodeBasename(uri: string) {
+  const name = basename(uri);
+  try {
+    return decodeURIComponent(name);
+  } catch {
+    // A literal "%" in a folder name isn't valid percent-encoding; show the name as stored.
+    return name;
+  }
 }
 
 function getRemoteDisplay(uri: string, label: string | undefined) {
@@ -136,25 +149,42 @@ function openRecentProjects() {
 }
 
 export default function RecentProjectsWidget() {
-  const { data, isLoading, error, revalidate } = usePromise(loadProjects);
+  const [state, setState] = useState<{ projects: WidgetProject[]; failed: boolean }>();
   const { data: editorApp } = usePromise(() => getEditorApplication(build));
+
+  const refresh = useCallback(async () => {
+    try {
+      const projects = await loadProjects();
+      setState({ projects, failed: false });
+    } catch {
+      // Keep showing the last projects if a later refresh fails.
+      setState((previous) => ({ projects: previous?.projects ?? [], failed: true }));
+    }
+  }, []);
+
+  useEffect(() => {
+    refresh();
+    // Widgets keep running while their card is visible, so poll for changes made in the editor.
+    const timer = setInterval(refresh, VISIBLE_REFRESH_MS);
+    return () => clearInterval(timer);
+  }, [refresh]);
 
   return (
     <Widget.List
-      isLoading={isLoading}
+      isLoading={!state}
       layout={Widget.List.Layout.Rows}
       actions={
         <ActionPanel>
           <Action title="Search Recent Projects" icon={Icon.MagnifyingGlass} onAction={openRecentProjects} />
-          <Action title="Refresh" icon={Icon.ArrowClockwise} onAction={revalidate} />
+          <Action title="Refresh" icon={Icon.ArrowClockwise} onAction={refresh} />
         </ActionPanel>
       }
     >
       <Widget.EmptyState
-        title={error ? "Couldn't Load Recent Projects" : "No Recent Projects"}
-        subtitle={error ? `Check that ${build} is installed and its Build preference is correct` : undefined}
+        title={state?.failed ? "Couldn't Load Recent Projects" : "No Recent Projects"}
+        subtitle={state?.failed ? `Check that ${build} is installed and its Build preference is correct` : undefined}
       />
-      {data?.map((project) => (
+      {state?.projects.map((project) => (
         <Widget.List.Item
           key={project.id}
           id={project.id}
