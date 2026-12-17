@@ -192,7 +192,7 @@ export async function checkSchedule() {
  * Starts caffeination (indefinitely) once per Raycast session when the
  * "Start caffeination when Raycast starts" preference is enabled and the
  * Coffee has no active session and is not covered by a schedule. Returns true when
- * caffeination was started, here or by another command since the check.
+ * caffeination was started.
  *
  * Session detection is keyed off the Raycast launch time stored in
  * LocalStorage. The session ID changes only when Raycast actually relaunches, so
@@ -218,7 +218,7 @@ export async function maybeAutoCaffeinate(isScheduled?: boolean): Promise<boolea
   // Sleep/wake does not change the session ID, so it cannot trigger a false positive.
   if (currentSessionId === storedSessionId) return false;
 
-  const { batteryRefusal } = await startCaffeinate(
+  const { sessionId } = await startCaffeinate(
     { menubar: true, status: true },
     `Auto-caffeinating your ${deviceName()}`,
     undefined,
@@ -226,7 +226,7 @@ export async function maybeAutoCaffeinate(isScheduled?: boolean): Promise<boolea
     { automatic: true, onlyIfStopped: true },
   );
   // A start refused below the Battery Limit isn't retried until Raycast relaunches.
-  return !batteryRefusal;
+  return sessionId !== null;
 }
 
 /** Ends Coffee's session while the Battery Limit applies. */
@@ -241,8 +241,7 @@ export async function checkBatteryLimit(updates: Updates): Promise<void> {
 /**
  * Starts caffeination (indefinitely) when the power adapter was connected since the last check, the
  * "Start caffeination when power adapter is connected" preference is enabled, and Coffee has no
- * active session and is not covered by a schedule. Returns true when caffeination was started, here
- * or by another command since the check.
+ * active session and is not covered by a schedule. Returns true when caffeination was started.
  */
 export async function checkPowerConnected(isScheduled?: boolean): Promise<boolean> {
   if (process.platform === "win32") return false;
@@ -255,14 +254,14 @@ export async function checkPowerConnected(isScheduled?: boolean): Promise<boolea
   if (await isCoffeeRunning()) return false;
   const scheduled = isScheduled ?? (await checkSchedule());
   if (scheduled) return false;
-  const { batteryRefusal } = await startCaffeinate(
+  const { sessionId } = await startCaffeinate(
     { menubar: true, status: true },
     "Coffee started: power adapter connected",
     undefined,
     undefined,
     { onlyIfStopped: true },
   );
-  return !batteryRefusal;
+  return sessionId !== null;
 }
 
 /**

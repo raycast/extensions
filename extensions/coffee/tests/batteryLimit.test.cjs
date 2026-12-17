@@ -371,7 +371,7 @@ test("connecting the power adapter keeps a session started while it checks", asy
   h.duringPmset = () => {
     if (++reads === 2) return h.load("utils.ts").startCaffeinate(quiet, undefined, "-t 3600");
   };
-  assert.equal(await status.checkPowerConnected(false), true);
+  assert.equal(await status.checkPowerConnected(false), false);
   assert.equal(h.spawns(), 1);
   assert.equal((await h.state()).totalSeconds, 3600);
   assert.deepEqual(h.huds(), []);
@@ -384,7 +384,7 @@ test("the start with Raycast keeps a session started while it checks", async () 
   h.duringPmset = () => {
     if (++reads === 1) return h.load("utils.ts").startCaffeinate(quiet, undefined, "-t 3600");
   };
-  assert.equal(await h.load("status.ts").maybeAutoCaffeinate(false), true);
+  assert.equal(await h.load("status.ts").maybeAutoCaffeinate(false), false);
   assert.equal(h.spawns(), 1);
   assert.equal((await h.state()).totalSeconds, 3600);
   assert.deepEqual(h.huds(), []);
@@ -427,14 +427,13 @@ test("the AI tools answer with the refusal below the limit", async () => {
   assert.deepEqual(h.huds(), []);
 });
 
-/** Renders the menu bar command. Its effects only run through `runEffects`. */
+/** Renders the menu bar command. `load` runs its loading step, which Raycast waits for. */
 async function renderMenu(h) {
   const data = await h.state();
   const sleepOptions = await h.load("sleepOptions.ts").getSleepOptions();
   const cached = [];
   const optimistic = [];
-  const effects = [];
-  let revalidations = 0;
+  let loader;
   function MenuBarExtra() {}
   MenuBarExtra.Item = "MenuBarExtra.Item";
   MenuBarExtra.Section = "MenuBarExtra.Section";
@@ -442,7 +441,7 @@ async function renderMenu(h) {
   const react = {
     createElement: (type, props, ...children) => ({ type, props: props || {}, children }),
     useState: (initial) => [typeof initial === "function" ? initial() : initial, () => {}],
-    useEffect: (effect) => effects.push(effect),
+    useEffect: () => {},
   };
   const Component = h.load("index.tsx", {
     react,
@@ -450,17 +449,18 @@ async function renderMenu(h) {
     "@raycast/utils": {
       usePromise: () => ({ data: sleepOptions, isLoading: false, revalidate: async () => {} }),
       useCachedState: () => [false, (value) => cached.push(value)],
-      useCachedPromise: () => ({
-        data,
-        isLoading: false,
-        revalidate: async () => {
-          revalidations++;
-        },
-        mutate: async (operation, config) => {
-          if (config?.optimisticUpdate) optimistic.push(config.optimisticUpdate(data));
-          await operation;
-        },
-      }),
+      useCachedPromise: (load) => {
+        loader = load;
+        return {
+          data,
+          isLoading: false,
+          revalidate: async () => {},
+          mutate: async (operation, config) => {
+            if (config?.optimisticUpdate) optimistic.push(config.optimisticUpdate(data));
+            await operation;
+          },
+        };
+      },
     },
   }).default;
   const items = (tree) => {
@@ -469,14 +469,7 @@ async function renderMenu(h) {
     return [...(tree.type === MenuBarExtra.Item ? [tree.props] : []), ...tree.children.flatMap(items)];
   };
   const rendered = items(Component({ launchType: "background" }));
-  const runEffects = async () => {
-    const cleanups = effects.map((effect) => effect());
-    // Effects don't return their promises, so a menu that doesn't read the state again runs into the deadline.
-    const deadline = Date.now() + 1000;
-    while (revalidations === 0 && Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, 10));
-    for (const cleanup of cleanups) if (typeof cleanup === "function") cleanup();
-  };
-  return { items: rendered, cached, optimistic, runEffects, revalidations: () => revalidations };
+  return { items: rendered, cached, optimistic, load: () => loader() };
 }
 
 test("the menu bar icon doesn't show a refused start as running", async () => {
@@ -571,7 +564,7 @@ test("a widget start below the limit that ends a running session says so", async
   assert.deepEqual(h.huds(), []);
 });
 
-test("the menu bar reads the state again after it starts Coffee on power, so the icon switches", async () => {
+test("the menu bar starts Coffee on power before it stops loading, so the icon switches", async () => {
   for (const [label, stored, starts] of [
     ["after a change from battery", "battery", true],
     ["while the adapter stays connected", "power", false],
@@ -580,36 +573,15 @@ test("the menu bar reads the state again after it starts Coffee on power, so the
     h.storage.set(powerKey, JSON.stringify({ source: stored, raycast: "pid:99" }));
     // Not a Raycast launch, so the start with Raycast stays out of it.
     h.storage.set("autoCaffeinateRaycastPid", "pid:99");
-    const menu = await renderMenu(h);
-    await menu.runEffects();
+    const state = await (await renderMenu(h)).load();
     assert.equal(h.spawns(), starts ? 1 : 0, label);
-    assert.equal(menu.revalidations(), starts ? 1 : 0, label);
+    assert.equal(state.isManaged, starts, label);
   }
 });
 
-test("the menu bar reads the state again when another command started Coffee during its own start", async () => {
-  for (const [label, preferences, startRead] of [
-    ["on power", { startOnPowerConnected: true }, 2],
-    ["with Raycast", { startCaffeinateOnLaunch: true }, 1],
-  ]) {
-    const h = powerHarness(onPower(80), preferences);
-    h.storage.set(powerKey, JSON.stringify({ source: "battery", raycast: "pid:99" }));
-    const menu = await renderMenu(h);
-    let reads = 0;
-    h.duringPmset = () => {
-      if (++reads === startRead) return h.load("utils.ts").startCaffeinate(quiet, undefined, "-t 3600");
-    };
-    await menu.runEffects();
-    assert.equal(h.spawns(), 1, label);
-    assert.equal((await h.state()).totalSeconds, 3600, label);
-    assert.equal(menu.revalidations(), 1, label);
-  }
-});
-
-test("the menu bar reads the state again after it starts Coffee with Raycast", async () => {
+test("the menu bar starts Coffee with Raycast before it stops loading, so the icon switches", async () => {
   const h = powerHarness(onBattery(80), { startCaffeinateOnLaunch: true });
-  const menu = await renderMenu(h);
-  await menu.runEffects();
+  const state = await (await renderMenu(h)).load();
   assert.equal(h.spawns(), 1);
-  assert.equal(menu.revalidations(), 1);
+  assert.equal(state.isManaged, true);
 });

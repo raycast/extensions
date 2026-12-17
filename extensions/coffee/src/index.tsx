@@ -40,11 +40,14 @@ const menuSleepOptions = (
   ] satisfies { key: SleepOption; title: string; macOnly?: boolean }[]
 ).filter((option) => !option.macOnly || process.platform !== "win32");
 
-// Apply the Battery Limit first, so the menu doesn't show a session it is about to end.
+// Apply the Battery Limit first, so the menu doesn't show a session it is about to end. The automatic starts run
+// here too, because Raycast can unload a background menu bar command as soon as it stops loading.
 async function loadMenuState(): Promise<CaffeinationState> {
   await checkBatteryLimit({ menubar: false, status: true }).catch((error) =>
     console.error("Cannot apply the Battery Limit:", error),
   );
+  await maybeAutoCaffeinate().catch((error) => console.error("Cannot start caffeination on launch:", error));
+  await checkPowerConnected().catch((error) => console.error("Cannot start caffeination on power:", error));
   return getCaffeinationState();
 }
 
@@ -68,7 +71,7 @@ function withUntouched(stopped: CaffeinationState, untouched: number | null): Ca
 
 export default function Command(props: LaunchProps) {
   const [cachedCaffeinated, setCachedCaffeinated] = useCachedState<boolean>("caffeinateStatus");
-  const { isLoading, data: state, mutate, error, revalidate } = useCaffeinateInfo();
+  const { isLoading, data: state, mutate, error } = useCaffeinateInfo();
   const sleepOptions = usePromise(getSleepOptions, [], { onError: (error) => console.error(error) });
   const data = state ?? EMPTY_STATE;
   // While loading, `state` may be the snapshot saved by an earlier launch. Rows can
@@ -94,16 +97,6 @@ export default function Command(props: LaunchProps) {
     isLoading,
     hasError: Boolean(error),
   });
-
-  useEffect(() => {
-    if (isLoading || error) return;
-    void (async () => {
-      const autoStarted = await maybeAutoCaffeinate();
-      const powerStarted = await checkPowerConnected();
-      // A start from here doesn't relaunch this command, so read the state again for the icon and rows.
-      if (autoStarted || powerStarted) await revalidate();
-    })().catch(console.error);
-  }, [isLoading, error, revalidate]);
 
   useEffect(() => {
     if (!data.isManaged || data.totalSeconds === null || data.startTime === null) return;
