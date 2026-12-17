@@ -1,6 +1,6 @@
 # Timeout - Screen Breaks Changelog
 
-## [Initial Version] - {PR_MERGE_DATE}
+## [Initial Version] - 2026-12-17
 
 - Multiple configurable timeouts with interval, break length, message, snooze, skip and active hours
 - Fullscreen break screen with countdown on all displays
