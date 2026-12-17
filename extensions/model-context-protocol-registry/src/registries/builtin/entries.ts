@@ -8,6 +8,26 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "okdata",
+    title: "okdata",
+    description:
+      "Public social and content data for your AI assistant: posts, comments, profiles, search results and trending lists from TikTok, YouTube, Instagram, Reddit, X, RedNote (Xiaohongshu), Douyin, WeChat and other platforms, plus app, product and company reviews, ad libraries and video transcripts. Endpoints and prices can be looked up without a key; data calls are paid per call with an API key.",
+    icon: "https://okdata.online/apple-touch-icon.png",
+    homepage: "https://okdata.online/mcp/",
+    apiKeyUrl: "https://okdata.online/console/",
+    configuration: {
+      command: "npx",
+      args: ["-y", "@okdata/mcp"],
+      env: {
+        OKDATA_API_KEY: "YOUR_OKDATA_API_KEY",
+      },
+    },
+    remoteUrl: "https://api.okdata.online/mcp",
+    headers: {
+      Authorization: "Bearer YOUR_OKDATA_API_KEY",
+    },
+  },
+  {
     name: "muslimsalat",
     title: "MuslimSalat Prayer Times",
     description:
