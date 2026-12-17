@@ -55,10 +55,16 @@ test("runs a request once and only with a valid ID", async (t) => {
 
 test("writes no response after the agent stops waiting", async (t) => {
   const { directory, id } = await bridge(t, '{"action":"list"}');
-  await assert.rejects(
-    handleAgentRequest(directory, id, async () => {
-      await rm(join(directory, `${id}.running.json`));
-    }),
-  );
+  await handleAgentRequest(directory, id, async () => {
+    await rm(join(directory, `${id}.running.json`));
+  });
   assert.deepEqual(await readdir(directory), []);
+});
+
+test("explains a request that was already handled", async (t) => {
+  const { directory, id } = await bridge(t, '{"action":"list"}');
+  await handleAgentRequest(directory, id, async () => true);
+  await assert.rejects(handleAgentRequest(directory, id, async () => true), {
+    message: "This Agent Bridge request was already handled or removed",
+  });
 });

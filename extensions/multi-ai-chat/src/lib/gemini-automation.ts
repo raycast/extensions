@@ -141,11 +141,12 @@ export function buildGeminiPageScript(
   deadline: number,
 ): string {
   return `(() => {
-  // Keyed by run so a tab handled by an earlier run isn't counted again.
+  // Keyed by run: a tab belongs to the first run that claims it, so an
+  // overlapping run can't send a second prompt in the same conversation.
   const runs = (window.__multiAiChatGemini ??= {});
   const runId = ${JSON.stringify(runId)};
   if (runs[runId]) return runs[runId];
-  if (Object.values(runs).includes("pending")) return "";
+  if (Object.keys(runs).length > 0) return "";
   // Gemini rewrites the address, but the navigation entry keeps the opened URL.
   const urlKey = (value) => {
     try {
@@ -202,8 +203,10 @@ export function buildGeminiPageScript(
     }
     typePrompt();
     const send = await waitFor('button[jslog^="173899;"]:not([disabled]):not([aria-disabled="true"])');
-    // Send only before Raycast gives up waiting.
+    // Send only before Raycast gives up waiting, and only the requested prompt.
     if (!beforeDeadline()) throw new Error("deadline passed");
+    const collapse = (text) => text.replace(/\\s+/g, " ").trim();
+    if (collapse(editor.innerText) !== collapse(${JSON.stringify(prompt)})) throw new Error("draft changed");
     send.click();
     runs[runId] = "sent";
   })().catch(() => {

@@ -57,6 +57,7 @@ async function runCachedPreset(
       popToRoot: async () => {},
       getPreferenceValues: () => ({ autoSendGrok: false }),
     },
+    "@raycast/utils": { getFavicon: () => undefined },
     "./lib/prompt-urls.js": promptUrls,
     "./lib/open-prompt.js": { openPrompt },
     "./lib/browser-url.js": {},

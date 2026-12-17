@@ -5,6 +5,7 @@ import {
   type LaunchProps,
   open,
 } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { randomUUID } from "node:crypto";
 import { join } from "node:path";
 import { type AgentRequest, handleAgentRequest } from "./lib/agent-bridge.js";
@@ -27,6 +28,10 @@ import {
   upsertPreset,
 } from "./lib/preset-storage.js";
 import {
+  PRESET_STORAGE_LOCK_DIRECTORY,
+  withPresetStorageLock,
+} from "./lib/preset-storage-lock.js";
+import {
   BROWSERS,
   buildPresetDeeplink,
   CHATGPT_REASONING_EFFORTS,
@@ -43,11 +48,15 @@ import {
 export default async function AgentBridgeCommand(
   props: LaunchProps<{ launchContext: { requestId?: string } }>,
 ) {
-  await handleAgentRequest(
-    join(environment.supportPath, "agent-bridge"),
-    props.launchContext?.requestId,
-    runAgentRequest,
-  );
+  try {
+    await handleAgentRequest(
+      join(environment.supportPath, "agent-bridge"),
+      props.launchContext?.requestId,
+      runAgentRequest,
+    );
+  } catch (error) {
+    await showFailureToast(error, { title: "Agent Bridge request failed" });
+  }
 }
 
 async function runAgentRequest({ action, input }: AgentRequest) {
@@ -92,8 +101,11 @@ async function runAction(
       );
     case "update": {
       const { id, ...changes } = parseInput(input, ["id", ...PROMPT_FIELDS]);
-      const before = await findPrompt(id);
-      return save(buildPrompt(before.id, before, changes), before);
+      // One lock for the read and the save, so a concurrent edit isn't lost.
+      return withPresetStorageLock(PRESET_STORAGE_LOCK_DIRECTORY, async () => {
+        const before = await findPrompt(id);
+        return save(buildPrompt(before.id, before, changes), before);
+      });
     }
     case "duplicate": {
       const { id, ...changes } = parseInput(input, ["id", ...PROMPT_FIELDS]);

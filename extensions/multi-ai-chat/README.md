@@ -78,7 +78,31 @@ You can also create a Raycast Quicklink for a saved prompt. Saved prompts withou
 
 Lets AI agents on your Mac, such as Claude Code or Codex, list, create, edit, duplicate, delete, and run saved prompts, or open a one-off prompt. It runs in the background and isn't meant to be opened by hand.
 
-An agent writes a request file to the extension's support directory and opens the command's deeplink with `launchType=background` and the request ID. The command writes the result next to the request, and the agent deletes both files. Raycast asks for confirmation the first time; always allowing it lets any app on your Mac that can write to that directory use the command. A link alone can't run anything, because the request itself is never in the URL.
+An agent writes a request file to the extension's support directory and opens the command's deeplink with `launchType=background` and the request ID. The command writes the result next to the request, and the agent deletes the files. Raycast asks for confirmation the first time; always allowing it lets any app on your Mac that can write to that directory use the command. A link alone can't run anything, because the request itself is never in the URL.
+
+To send a request:
+
+1. Pick a new lowercase UUID as the request ID, such as `0b6f3c2e-8d1a-4e47-9a51-2f6c1d9e7b30`.
+2. Write the request to `~/Library/Application Support/com.raycast.macos/extensions/multi-ai-chat/agent-bridge/<id>.request.json`, creating the folder if needed:
+
+   ```json
+   { "action": "run", "input": { "id": "<saved prompt ID>", "arguments": { "topic": "solar power" } } }
+   ```
+
+3. Open `raycast://extensions/matheuscoelho3006/multi-ai-chat/agent-bridge?launchType=background&context=<context>`, where `<context>` is the URL-encoded JSON `{"requestId":"<id>"}`.
+4. Wait for `<id>.response.json` in the same folder. It holds `{"ok": true, "result": ...}` or `{"ok": false, "error": "..."}`. Then delete `<id>.request.json`, `<id>.running.json`, and `<id>.response.json` if they remain.
+
+Send one request at a time: a new background launch ends a request that is still running.
+
+| Action | Input |
+| --- | --- |
+| `list` | None. Returns every saved prompt with its `deeplink`, plus the supported services, browsers, and ChatGPT options |
+| `create` | `name`, `template`, and optionally `serviceCounts`, `chatgpt`, `gemini`, `browser`, `hotkey` |
+| `update` | `id` and the fields to change |
+| `duplicate` | `id` and any fields to change in the copy |
+| `delete` | `id` |
+| `run` | `id`, `arguments` with a value for each placeholder, and optionally `browser` for this run |
+| `open` | `prompt`, `serviceCounts` such as `{"chatgpt": 1, "gemini": 1}`, and optionally `browser` |
 
 ## Browser Preference
 

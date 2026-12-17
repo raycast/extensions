@@ -25,7 +25,12 @@ export async function handleAgentRequest(
 
   const claimed = join(directory, `${requestId}.running.json`);
   // Claiming the request first keeps a repeated link from running it twice.
-  await rename(join(directory, `${requestId}.request.json`), claimed);
+  try {
+    await rename(join(directory, `${requestId}.request.json`), claimed);
+  } catch (error) {
+    if (!isFileNotFoundError(error)) throw error;
+    throw new Error("This Agent Bridge request was already handled or removed");
+  }
 
   let response: { ok: true; result: unknown } | { ok: false; error: string };
   try {
@@ -40,7 +45,12 @@ export async function handleAgentRequest(
   }
 
   // A missing claim means the agent stopped waiting and cleaned up.
-  await access(claimed);
+  try {
+    await access(claimed);
+  } catch (error) {
+    if (isFileNotFoundError(error)) return;
+    throw error;
+  }
   const temporary = join(directory, `${requestId}.response.tmp`);
   try {
     await writeFile(temporary, JSON.stringify(response), { mode: 0o600 });
@@ -56,5 +66,13 @@ function isAgentRequest(value: unknown): value is AgentRequest {
     value !== null &&
     "action" in value &&
     typeof value.action === "string"
+  );
+}
+
+function isFileNotFoundError(error: unknown): boolean {
+  return (
+    error instanceof Error &&
+    "code" in error &&
+    (error as NodeJS.ErrnoException).code === "ENOENT"
   );
 }

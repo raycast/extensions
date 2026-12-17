@@ -18,6 +18,7 @@ import {
   showToast,
   Toast,
 } from "@raycast/api";
+import { getFavicon } from "@raycast/utils";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AI_SERVICES, CHATGPT_MODELS } from "./lib/prompt-urls.js";
 import { openPrompt } from "./lib/open-prompt.js";
@@ -259,7 +260,7 @@ function PresetDetail({ preset }: { preset: PromptPreset }) {
                 <List.Item.Detail.Metadata.TagList.Item
                   key={service.id}
                   text={`${service.name} · ${count} tab${count === 1 ? "" : "s"}`}
-                  icon={`https://www.google.com/s2/favicons?sz=64&domain=${new URL(service.url).hostname}`}
+                  icon={getFavicon(service.url)}
                 />
               );
             })}

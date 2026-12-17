@@ -1,8 +1,3 @@
-import { execFile } from "node:child_process";
-import { promisify } from "node:util";
-
-const execFileAsync = promisify(execFile);
-
 const TIMEOUT_MS = 20_000;
 
 // Lists every tab id and, given a page script, runs it in tabs on the given
@@ -75,12 +70,12 @@ export async function runTabAutomation(
   pageScript: string,
   selection: TabSelection,
 ): ReturnType<AutomationRunner> {
+  // Loaded lazily so tests can import this module without Raycast.
+  const { runAppleScript } = await import("@raycast/utils");
   try {
-    const { stdout } = await execFileAsync(
-      "/usr/bin/osascript",
+    const stdout = await runAppleScript(
+      automationScript(browserBundleId),
       [
-        "-e",
-        automationScript(browserBundleId),
         pageScript,
         selection.origin,
         selection.skip.join("\n"),
@@ -97,7 +92,7 @@ export async function runTabAutomation(
       ),
     };
   } catch (error) {
-    // execFile's message repeats the command line, which holds the prompt.
+    // Report only the script's own error, never the arguments, which hold the prompt.
     const stderr = (error as { stderr?: string }).stderr?.trim();
     throw new Error(stderr || "browser automation did not respond");
   }

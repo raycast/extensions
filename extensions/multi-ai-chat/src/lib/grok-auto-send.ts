@@ -2,6 +2,7 @@ import { execFile } from "node:child_process";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
+import { type AutomationRunner, runTabAutomation } from "./tab-automation.js";
 
 const execFileAsync = promisify(execFile);
 
@@ -13,23 +14,9 @@ const SUPPORTED_BROWSERS = new Set([
   "com.microsoft.edgemac",
 ]);
 
+const ORIGIN = "https://grok.com";
 const TIMEOUT_MS = 20_000;
 const POLL_INTERVAL_MS = 750;
-
-// Runs pageScript in every grok.com tab and returns how many tabs clicked Send.
-const AUTOMATION_SCRIPT = `
-function run(argv) {
-  const app = Application(argv[0]);
-  let sent = 0;
-  for (const win of app.windows()) {
-    for (const tab of win.tabs()) {
-      if (!/^https:\\/\\/grok\\.com\\//.test(tab.url())) continue;
-      if (tab.execute({ javascript: argv[1] }) === "sent") sent++;
-    }
-  }
-  return String(sent);
-}
-`;
 
 interface GrokRequest {
   service: { id: string };
@@ -38,10 +25,11 @@ interface GrokRequest {
 
 type BrowserResolver = () => Promise<string>;
 
-type ScriptRunner = (
-  browserBundleId: string,
-  pageScript: string,
-) => Promise<number>;
+type GrokSender = (
+  openedRequests: GrokRequest[],
+) => Promise<string | undefined>;
+
+const isGrok = (request: GrokRequest) => request.service.id === "grok";
 
 export function findSupportedBrowser(
   browserBundleId: string,
@@ -53,48 +41,86 @@ export function findSupportedBrowser(
 }
 
 /**
- * Clicks Send in Grok's "Send this message?" link confirmation, only in dialogs
- * that show exactly the prompt this extension opened. Returns a warning when
+ * Call before opening tabs: records the tabs that already exist so the
+ * returned sender only touches Grok tabs opened afterwards. The sender clicks
+ * Send in Grok's "Send this message?" link confirmation, only in dialogs that
+ * show exactly the prompt this extension opened, and returns a warning when
  * some opened Grok tabs could not be confirmed.
  */
-export async function autoSendGrokPrompts(
+export async function startGrokAutoSend(
   requests: GrokRequest[],
   browserBundleId: string,
-  runScript: ScriptRunner = runAutomationScript,
+  runScript: AutomationRunner = runTabAutomation,
   timeoutMs = TIMEOUT_MS,
   resolveDefaultBrowser: BrowserResolver = readDefaultBrowser,
-): Promise<string | undefined> {
-  const grokRequests = requests.filter(
-    (request) => request.service.id === "grok",
-  );
-  if (grokRequests.length === 0) return undefined;
+): Promise<GrokSender> {
+  if (!requests.some(isGrok)) return async () => undefined;
   // An empty preference means the system default browser.
   const browser = findSupportedBrowser(
     browserBundleId || (await resolveDefaultBrowser().catch(() => "")),
   );
+  // Warnings only matter if a Grok tab actually opened.
+  const warnIfOpened =
+    (warning: string): GrokSender =>
+    async (opened) =>
+      opened.some(isGrok) ? warning : undefined;
   if (!browser) {
-    return "Grok auto-send needs Chrome, Vivaldi, Brave, or Edge as the browser.";
+    return warnIfOpened(
+      "Grok auto-send needs Chrome, Vivaldi, Brave, or Edge as the browser.",
+    );
   }
 
-  const prompt = new URL(grokRequests[0].url).searchParams.get("q") ?? "";
-  const pageScript = buildPageScript(prompt);
-  const deadline = Date.now() + timeoutMs;
-  let sent = 0;
-
+  let existingTabIds: string[];
   try {
-    while (sent < grokRequests.length) {
-      sent += await runScript(browser, pageScript);
-      if (sent >= grokRequests.length || Date.now() >= deadline) break;
-      await new Promise((resolve) => setTimeout(resolve, POLL_INTERVAL_MS));
-    }
+    existingTabIds = (
+      await runScript(browser, "", {
+        origin: ORIGIN,
+        skip: [],
+        claimed: [],
+        claimsLeft: 0,
+      })
+    ).tabIds;
   } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
-    return `Grok auto-send failed: ${message}`;
+    return warnIfOpened(automationFailure(error));
   }
 
-  return sent >= grokRequests.length
-    ? undefined
-    : `Grok auto-send confirmed ${sent}/${grokRequests.length} tabs; send the rest manually.`;
+  return async (openedRequests) => {
+    const grokRequests = openedRequests.filter(isGrok);
+    if (grokRequests.length === 0) return undefined;
+    const prompt = new URL(grokRequests[0].url).searchParams.get("q") ?? "";
+    const pageScript = buildPageScript(prompt);
+    const deadline = Date.now() + timeoutMs;
+    // A tab counts once it confirms, so each opened tab is sent at most once.
+    const sentTabs = new Set<string>();
+
+    try {
+      for (;;) {
+        const { statuses } = await runScript(browser, pageScript, {
+          origin: ORIGIN,
+          skip: existingTabIds,
+          claimed: [...sentTabs],
+          claimsLeft: grokRequests.length - sentTabs.size,
+        });
+        for (const [tabId, status] of Object.entries(statuses)) {
+          if (status === "sent") sentTabs.add(tabId);
+        }
+        if (sentTabs.size >= grokRequests.length) break;
+        if (Date.now() >= deadline) break;
+        await new Promise((resolve) => setTimeout(resolve, POLL_INTERVAL_MS));
+      }
+    } catch (error) {
+      return automationFailure(error);
+    }
+
+    return sentTabs.size >= grokRequests.length
+      ? undefined
+      : `Grok auto-send confirmed ${sentTabs.size}/${grokRequests.length} tabs; send the rest manually.`;
+  };
+}
+
+function automationFailure(error: unknown): string {
+  const message = error instanceof Error ? error.message : String(error);
+  return `Grok auto-send failed: ${message}`;
 }
 
 export function buildPageScript(prompt: string): string {
@@ -135,16 +161,4 @@ export async function readDefaultBrowser(): Promise<string> {
     handlers.find((handler) => handler.LSHandlerURLScheme === "https")
       ?.LSHandlerRoleAll ?? ""
   );
-}
-
-async function runAutomationScript(
-  browserBundleId: string,
-  pageScript: string,
-): Promise<number> {
-  const { stdout } = await execFileAsync(
-    "/usr/bin/osascript",
-    ["-l", "JavaScript", "-e", AUTOMATION_SCRIPT, browserBundleId, pageScript],
-    { timeout: TIMEOUT_MS },
-  );
-  return Number.parseInt(stdout.trim(), 10) || 0;
 }
