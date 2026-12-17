@@ -1,0 +1,19 @@
+# Node / Raycast extension（M1 起生效）
+node_modules/
+dist/
+build/
+*.tsbuildinfo
+.raycast/
+npm-debug.log*
+yarn-error.log*
+
+# 环境与本地
+.env
+.env.*
+*.local
+.DS_Store
+
+# 编辑器
+.idea/
+.vscode/
+*.swp
