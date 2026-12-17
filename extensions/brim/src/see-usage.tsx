@@ -22,7 +22,7 @@ const sections = {
   "usage-limits": UsageLimits,
 };
 
-export default function CCUsage() {
+export default function SeeUsage() {
   const configuration = getUsageCommandConfiguration();
   const visible = new Set<string>(configuration.sections.map(({ view }) => view));
   const summary = useCCUsageReport("summary", getSummaryReport, configuration.summarySections.length > 0);

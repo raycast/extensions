@@ -1,7 +1,7 @@
 import type { KnipConfig } from "knip";
 
 const config: KnipConfig = {
-  entry: ["src/ccusage.tsx", "src/menubar-ccusage.tsx"],
+  entry: ["src/see-usage.tsx", "src/menubar-ccusage.tsx"],
   project: ["src/**/*.{ts,tsx}"],
 };
 

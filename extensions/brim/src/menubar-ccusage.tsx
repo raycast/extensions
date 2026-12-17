@@ -60,9 +60,9 @@ const MOCK_LIMITS_DATA = {
 
 const openUsage = async () => {
   try {
-    await launchCommand({ name: "ccusage", type: LaunchType.UserInitiated });
+    await launchCommand({ name: "see-usage", type: LaunchType.UserInitiated });
   } catch (error) {
-    await showFailureToast(error, { title: "Could Not Open Claude Usage Limits" });
+    await showFailureToast(error, { title: "Could Not Open Usage" });
   }
 };
 

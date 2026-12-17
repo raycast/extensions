@@ -1,18 +1,32 @@
 {
   "$schema": "https://www.raycast.com/schemas/extension.json",
-  "name": "claude-usage-limits",
-  "title": "Claude Usage Limits",
-  "description": "See AI agent limits through Brim or Claude Code's live feed, plus local Claude Code token counts and estimated costs.",
+  "name": "brim",
+  "title": "Brim",
+  "description": "See usage limits for Claude Code, Codex, Cursor and more through Brim or Claude Code's live feed, plus Claude Code tokens and costs.",
   "categories": [
     "Developer Tools"
+  ],
+  "keywords": [
+    "agent usage",
+    "agent monitor",
+    "claude code usage",
+    "ai usage",
+    "usage limits",
+    "rate limit",
+    "tokens",
+    "claude",
+    "codex",
+    "cursor",
+    "copilot",
+    "chatgpt"
   ],
   "icon": "extension-icon.png",
   "author": "purv_taparia",
   "license": "MIT",
   "commands": [
     {
-      "name": "ccusage",
-      "title": "Claude Code Usage",
+      "name": "see-usage",
+      "title": "See Usage",
       "subtitle": "Brim",
       "description": "Usage limits for every agent connected to Brim, plus tokens and cost",
       "mode": "view",
@@ -76,17 +90,17 @@
       ],
       "keywords": [
         "cc",
-        "ccusage",
-        "claude",
-        "claude code",
-        "codex",
-        "usage",
-        "limits",
+        "agent usage",
+        "agent monitor",
+        "claude code usage",
+        "ai usage",
+        "usage limits",
         "rate limit",
-        "session limit",
         "tokens",
         "cost",
-        "brim"
+        "codex",
+        "cursor",
+        "chatgpt"
       ]
     },
     {
@@ -433,7 +447,7 @@
     "instructions": "Analyze Claude Code usage statistics and costs. All cost values are in USD ($). When displaying costs, include the $ symbol. You can convert USD amounts to other currencies when requested (JPY, EUR, etc.).",
     "evals": [
       {
-        "input": "@claude-usage-limits What's my total cost?",
+        "input": "@brim What's my total cost?",
         "mocks": {
           "get-total-usage": {
             "totalCost": 2.45,
@@ -460,7 +474,7 @@
         ]
       },
       {
-        "input": "@claude-usage-limits Show me today's usage",
+        "input": "@brim Show me today's usage",
         "mocks": {
           "get-daily-usage": {
             "cost": 0.65,
@@ -477,7 +491,7 @@
         ]
       },
       {
-        "input": "@claude-usage-limits Show me this month's breakdown",
+        "input": "@brim Show me this month's breakdown",
         "mocks": {
           "get-monthly-usage": {
             "month": "2024-01",
@@ -505,7 +519,7 @@
         ]
       },
       {
-        "input": "@claude-usage-limits Show me my recent sessions",
+        "input": "@brim Show me my recent sessions",
         "mocks": {
           "get-session-usage": {
             "sessions": [
@@ -531,7 +545,7 @@
         ]
       },
       {
-        "input": "@claude-usage-limits Which model costs me the most?",
+        "input": "@brim Which model costs me the most?",
         "mocks": {
           "get-total-usage": {
             "totalCost": 2.45,
@@ -565,7 +579,7 @@
         ]
       },
       {
-        "input": "@claude-usage-limits Convert my total cost to yen",
+        "input": "@brim Convert my total cost to yen",
         "mocks": {
           "get-total-usage": {
             "totalCost": 2.45,
@@ -584,7 +598,7 @@
         ]
       },
       {
-        "input": "@claude-usage-limits What are my usage limits?",
+        "input": "@brim What are my usage limits?",
         "mocks": {
           "get-usage-limits": {
             "fiveHour": {

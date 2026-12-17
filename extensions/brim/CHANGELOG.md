@@ -1,4 +1,4 @@
-# Claude Usage Limits Changelog
+# Brim Changelog
 
 ## [Initial Version] - {PR_MERGE_DATE}
 

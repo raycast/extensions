@@ -9,7 +9,7 @@ const menuBarPreferences = getPreferenceValues<Preferences.MenubarCcusage>();
 
 // Command preferences are scoped by Raycast. Other commands do not receive
 // these keys and keep their existing summary sections through the defaults.
-export const getUsageCommandConfiguration = () => getCommandConfiguration(getPreferenceValues<Preferences.Ccusage>());
+export const getUsageCommandConfiguration = () => getCommandConfiguration(getPreferenceValues<Preferences.SeeUsage>());
 
 export const showRemainingUsage = (): boolean => (preferences.showRemainingUsage as string) === "remaining";
 

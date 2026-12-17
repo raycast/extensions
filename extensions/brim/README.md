@@ -1,4 +1,4 @@
-# Claude Usage Limits
+# Brim
 
 See the usage limits of every AI agent you've connected to Brim, plus tokens and cost, in Raycast. Type `cc` to open it.
 
@@ -6,7 +6,7 @@ Usage Limits comes first. Each agent gets its own subheading with its limits, re
 
 ## Commands
 
-- **Claude Code Usage** shows limits, then tokens and cost for today, this week and this month, recent sessions, total cost and models. Choose which sections appear in its preferences.
+- **See Usage** shows limits, then tokens and cost for today, this week and this month, recent sessions, total cost and models. Choose which sections appear in its preferences.
 - **Claude Usage in Menu Bar** keeps Claude's limits and usage in the menu bar. Its preferences set the title, icon and sections.
 - **Claude Code Stats** puts your usage in its own subtitle in Raycast's root search, updated every 5 minutes once you've run it. Set the text with the Subtitle Template preference, such as `Today: {dailyCost}`. You can use `{dailyCost}`, `{dailyTokens}`, `{dailyInputTokens}`, `{dailyOutputTokens}`, `{dailyRatio}`, `{monthlyCost}`, `{monthlyTokens}`, `{monthlyRatio}` and `{usageLimit}`.
 
