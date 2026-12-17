@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add Lead Scorer MCP Server] - {PR_MERGE_DATE}
+## [Add Lead Scorer MCP Server] - 2026-12-17
 
 - Add the hosted Lead Scorer MCP server for market monitoring, LinkedIn scheduling, prospect scoring and sales opportunities. Connect with OAuth over Streamable HTTP, with an `mcp-remote` fallback for other clients.
 
