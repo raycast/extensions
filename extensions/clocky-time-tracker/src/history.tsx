@@ -4,6 +4,7 @@ import {
   Alert,
   Form,
   Icon,
+  Keyboard,
   List,
   confirmAlert,
   showToast,
@@ -50,8 +51,42 @@ async function loadHistory() {
   });
 }
 
+function HistoryLoadState({
+  records,
+  isLoading,
+  retry,
+}: {
+  records: "sessions" | "pauses";
+  isLoading: boolean;
+  retry: () => Promise<unknown>;
+}) {
+  return (
+    <List isLoading={isLoading} searchBarPlaceholder={`Filter ${records}`}>
+      <List.EmptyView
+        title={isLoading ? `Loading ${records}…` : `Could not load ${records}`}
+        icon={isLoading ? Icon.Clock : Icon.ExclamationMark}
+        description={isLoading ? undefined : "Clocky could not read your local records. Try loading them again."}
+        actions={
+          isLoading ? undefined : (
+            <ActionPanel>
+              <Action
+                title="Retry"
+                icon={Icon.ArrowClockwise}
+                shortcut={Keyboard.Shortcut.Common.Refresh}
+                onAction={async () => {
+                  await retry();
+                }}
+              />
+            </ActionPanel>
+          )
+        }
+      />
+    </List>
+  );
+}
+
 export default function Command() {
-  const { data, isLoading, revalidate } = usePromise(loadHistory);
+  const { data, error, isLoading, revalidate } = usePromise(loadHistory);
   const refresh = async () => {
     await revalidate();
   };
@@ -79,6 +114,8 @@ export default function Command() {
     list.sort((a, b) => b.date.getTime() - a.date.getTime());
     return list;
   }, [data]);
+
+  if (error || !data) return <HistoryLoadState records="sessions" isLoading={isLoading} retry={revalidate} />;
 
   const addSession = async (values: SessionFormValues): Promise<boolean> => {
     const saved = await saveEdit(async ({ saveSessions }) => {
@@ -340,9 +377,10 @@ function SessionForm({
 }
 
 function PauseList({ sessionId, onRefresh }: { sessionId: string; onRefresh: () => Promise<void> }) {
-  const { data: sessions, isLoading, revalidate } = usePromise(getSessions);
-  const session = sessions?.find((item) => item.id === sessionId);
+  const { data: sessions, error, isLoading, revalidate } = usePromise(getSessions);
   const now = useNow();
+  if (error || !sessions) return <HistoryLoadState records="pauses" isLoading={isLoading} retry={revalidate} />;
+  const session = sessions.find((item) => item.id === sessionId);
 
   // Every edit is checked and applied against freshly loaded data, so a Pause started or ended
   // elsewhere (Toggle Pause, Status) or a Session changed meanwhile is never overwritten.
