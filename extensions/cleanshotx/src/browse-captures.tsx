@@ -4,8 +4,10 @@ import {
   Clipboard,
   closeMainWindow,
   Form,
+  getPreferenceValues,
   Grid,
   Icon,
+  Keyboard,
   open,
   showHUD,
   showToast,
@@ -22,6 +24,17 @@ import { copyFilesToClipboard, getErrorMessage } from "./utils";
 
 type TimeRange = "all" | "hour" | "today" | "week";
 
+/**
+ * The choices for the "Paste Shortcut" preference. None of them is ⌘↵, which Raycast always gives
+ * to the second action in the panel, and none is used by another action of this command.
+ */
+const PASTE_SHORTCUTS: Record<string, Keyboard.Shortcut | undefined> = {
+  "cmd+shift+enter": { modifiers: ["cmd", "shift"], key: "enter" },
+  "cmd+shift+v": { modifiers: ["cmd", "shift"], key: "v" },
+  "opt+enter": { modifiers: ["opt"], key: "enter" },
+  none: undefined,
+};
+
 const TIME_RANGES: { id: TimeRange; title: string }[] = [
   { id: "all", title: "All Captures" },
   { id: "hour", title: "Last Hour" },
@@ -31,6 +44,7 @@ const TIME_RANGES: { id: TimeRange; title: string }[] = [
 
 export default function Command() {
   const { data: captures = [], isLoading, error, revalidate } = useCachedPromise(getCaptures);
+  const { pasteShortcut } = getPreferenceValues<Preferences.BrowseCaptures>();
   const [range, setRange] = useState<TimeRange>("all");
   const [searchText, setSearchText] = useState("");
   const [selectedPaths, setSelectedPaths] = useState<string[]>([]);
@@ -142,7 +156,7 @@ export default function Command() {
                   <Action
                     title="Paste to Frontmost App"
                     icon={Icon.Text}
-                    shortcut={{ modifiers: ["cmd"], key: "enter" }}
+                    shortcut={PASTE_SHORTCUTS[pasteShortcut]}
                     onAction={() => pasteImage(capture)}
                   />
                   <Action

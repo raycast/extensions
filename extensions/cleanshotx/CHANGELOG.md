@@ -6,6 +6,7 @@
 - Select a range of captures in the grid to copy or save them together
 - Add new command to copy the most recent capture to the clipboard
 - Add new command to open the folder where CleanShot X saves captures
+- Add a preference to choose the shortcut that pastes a capture from the grid
 
 ## [New screenshots] - 2026-09-11
 

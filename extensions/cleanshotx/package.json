@@ -32,7 +32,35 @@
       "subtitle": "CleanShot X",
       "description": "Browse recent captures in a grid and copy, paste, annotate, or save them",
       "icon": "open-history.png",
-      "mode": "view"
+      "mode": "view",
+      "preferences": [
+        {
+          "name": "pasteShortcut",
+          "title": "Paste Shortcut",
+          "description": "Keyboard shortcut for \"Paste to Frontmost App\" in the grid",
+          "type": "dropdown",
+          "required": false,
+          "default": "cmd+shift+enter",
+          "data": [
+            {
+              "title": "⌘ ⇧ ↵",
+              "value": "cmd+shift+enter"
+            },
+            {
+              "title": "⌘ ⇧ V",
+              "value": "cmd+shift+v"
+            },
+            {
+              "title": "⌥ ↵",
+              "value": "opt+enter"
+            },
+            {
+              "title": "No Shortcut",
+              "value": "none"
+            }
+          ]
+        }
+      ]
     },
     {
       "name": "copy-last-capture",
