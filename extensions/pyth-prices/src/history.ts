@@ -1,6 +1,7 @@
 import { DEFAULT_METADATA_SERVICE_URL } from "@pythnetwork/pyth-lazer-sdk";
 import { z } from "zod";
 import { scalePrice } from "./latestPrices";
+import type { Quote } from "./priceSeries";
 import { pythFetch } from "./pythFetch";
 import type { Timeframe } from "./timeframe";
 import { minute, windows } from "./timeframe";
@@ -36,7 +37,7 @@ export async function loadHistory(
     z.object({ data: z.array(z.unknown()) }),
     AbortSignal.any([signal, AbortSignal.timeout(4000)]),
   );
-  const ticks = [];
+  const ticks: (Quote & { id: number })[] = [];
   for (const row of page?.data ?? []) {
     const result = RowSchema.safeParse(row);
     if (result.success) {
@@ -148,6 +149,7 @@ export function chartHistory(
                     ? [open, low, high, close]
                     : [open, high, low, close];
                 return path.map((value, index) => ({
+                  candle: start,
                   id,
                   time: start + index * quarter,
                   value,

@@ -1,7 +1,8 @@
 import type { Timeframe } from "./timeframe";
 import { windows } from "./timeframe";
 
-type Quote = { time: number; value: number };
+/** `candle` is when the candle a price was read from started. */
+export type Quote = { time: number; value: number; candle?: number };
 type Bucket = { first: Quote; low: Quote; high: Quote; last: Quote };
 
 const changeFormat = new Intl.NumberFormat("en-US", {
@@ -62,12 +63,13 @@ export class PriceSeries {
         ) {
           points.push({ time: previous.time + 1, value: null });
         }
-        points.push(tick);
+        points.push({ time: tick.time, value: tick.value });
       }
     }
     const firstLive = this.buckets[0]?.first.time ?? Number.POSITIVE_INFINITY;
     for (const tick of this.history) {
-      if (tick.time < firstLive) {
+      // A candle's prices have guessed times, so they leave the window together.
+      if (tick.time < firstLive && (tick.candle ?? tick.time) >= now - span) {
         append(tick);
       }
     }
