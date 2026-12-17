@@ -1,6 +1,6 @@
 # Display Modes Changelog
 
-## [Add Displays widget] - {PR_MERGE_DATE}
+## [Add Displays widget] - 2026-12-17
 
 - Add a Displays widget that shows each connected display with its current resolution, scale and refresh rate
 
