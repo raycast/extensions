@@ -29,8 +29,18 @@ const cache = new Cache({ namespace: "printer-status", capacity: 128 * 1024 });
 
 function getKey(printer: PrinterConnection) {
   return createHash("sha256")
-    .update(JSON.stringify([printer.ipAddress, printer.serialNumber]))
+    .update(
+      JSON.stringify(
+        printer.connection === "cloud"
+          ? [printer.ipAddress, printer.serialNumber, printer.cloudUsername]
+          : [printer.ipAddress, printer.serialNumber],
+      ),
+    )
     .digest("hex");
+}
+
+export function removeCachedPrinterPreview(printer: PrinterConnection) {
+  cache.remove(getKey(printer));
 }
 
 export function getCachedPrinterPreview(printer: PrinterConnection): CachedPrinterPreview | undefined {

@@ -17,10 +17,10 @@ import { basename, join } from "path";
 
 import { exportDesktopPicture, exportForClipboard, exportForOpening, exportToFolder } from "./api/export";
 import { type Asset, counted } from "./api/model";
-import { setFavorite } from "./api/photos-app";
+import { revealInPhotos, setFavorite } from "./api/photos-app";
 import { setDesktopPicture } from "./api/system";
 import { recordFavorite } from "./edits";
-import { runWithToast } from "./failure";
+import { runWithToast, showActionFailure } from "./failure";
 
 /** When an export's toast says it is still running, and why. */
 const SLOW_EXPORT_MS = 8000;
@@ -61,6 +61,10 @@ export const pasteItem = (asset: Asset) =>
     await closeMainWindow();
     await Clipboard.paste({ file });
   });
+
+/** Shows the item in Photos, brought to the front; a failure says what to do about it. */
+export const openInPhotos = (asset: Pick<Asset, "id">) =>
+  revealInPhotos(asset.id).catch((error) => showActionFailure(error, "Couldn't open Photos"));
 
 /** Adds the item to Favorites or removes it, then every view of it shows the change. */
 export function toggleFavorite(asset: Asset) {

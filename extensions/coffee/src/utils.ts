@@ -7,6 +7,7 @@ import {
   windowsStopCaffeinateIfMatches,
 } from "./windowsApi";
 import { parseCaffeinateTimeout } from "./duration";
+import { getSleepOptions, SleepOptions } from "./sleepOptions";
 import { getUserStopDecision } from "./userStopPolicy";
 import { batteryRefusedMessage, batteryStoppedMessage, getBatteryBlock } from "./battery";
 import {
@@ -174,9 +175,9 @@ export async function startCaffeinate(
     await setWindowsSessionInfo(started.sessionId, { reason, prevention: started.prevention });
     session = started;
   } else {
-    const { preventDisplay, allowScreenSaver } = getPreferenceValues<Preferences>();
-    const started = await startMacCaffeinate(generateArgs(timeout !== null, extraArgs), reason, {
-      allowScreenSaver: preventDisplay && allowScreenSaver,
+    const sleepOptions = await getSleepOptions();
+    const started = await startMacCaffeinate(generateArgs(sleepOptions, timeout !== null, extraArgs), reason, {
+      allowScreenSaver: sleepOptions.preventDisplay && sleepOptions.allowScreenSaver,
       onlyIfStopped: options?.onlyIfStopped,
     });
     if (!started) return { sessionId: null };
@@ -317,8 +318,7 @@ async function tryLaunchCommand(commandName: string, context: { skipScheduleMoni
   }
 }
 
-function generateArgs(timed: boolean, extraArgs: string[]) {
-  const preferences = getPreferenceValues<Preferences>();
+function generateArgs(preferences: SleepOptions, timed: boolean, extraArgs: string[]) {
   const flags = [];
 
   if (preferences.preventDisplay) flags.push("d");

@@ -11,7 +11,7 @@ import {
   launchCommand,
   Toast,
 } from "@raycast/api";
-import { useCachedPromise, useCachedState } from "@raycast/utils";
+import { useCachedPromise, useCachedState, usePromise } from "@raycast/utils";
 import { useEffect, useState } from "react";
 import {
   formatDuration,
@@ -29,6 +29,16 @@ import {
 import { checkBatteryLimit, checkPowerConnected, maybeAutoCaffeinate } from "./status";
 import { getBatteryBlock } from "./battery";
 import { useMenuVisibility } from "./hooks/useMenuVisibility";
+import { getSleepOptions, setSleepOption, SleepOption } from "./sleepOptions";
+
+const menuSleepOptions = (
+  [
+    { key: "preventDisplay", title: "Prevent Display Sleep" },
+    { key: "allowScreenSaver", title: "Allow Screen Saver", macOnly: true },
+    { key: "preventSystem", title: "Prevent System Sleep" },
+    { key: "preventDisk", title: "Prevent Disk Sleep", macOnly: true },
+  ] satisfies { key: SleepOption; title: string; macOnly?: boolean }[]
+).filter((option) => !option.macOnly || process.platform !== "win32");
 
 // Apply the Battery Limit first, so the menu doesn't show a session it is about to end.
 async function loadMenuState(): Promise<CaffeinationState> {
@@ -59,6 +69,7 @@ function withUntouched(stopped: CaffeinationState, untouched: number | null): Ca
 export default function Command(props: LaunchProps) {
   const [cachedCaffeinated, setCachedCaffeinated] = useCachedState<boolean>("caffeinateStatus");
   const { isLoading, data: state, mutate, error, revalidate } = useCaffeinateInfo();
+  const sleepOptions = usePromise(getSleepOptions, [], { onError: (error) => console.error(error) });
   const data = state ?? EMPTY_STATE;
   // While loading, `state` may be the snapshot saved by an earlier launch. Rows can
   // show it, but the icon and caffeinateStatus follow only this launch's own scan,
@@ -251,6 +262,15 @@ export default function Command(props: LaunchProps) {
     }
   };
 
+  const changeSleepOption = async (key: SleepOption, enabled: boolean) => {
+    try {
+      await setSleepOption(key, enabled);
+      await sleepOptions.revalidate();
+    } catch (error) {
+      await showFailure({ style: Toast.Style.Failure, title: "Couldn't change sleep option", message: String(error) });
+    }
+  };
+
   if (!isVisible) {
     return null;
   }
@@ -258,7 +278,7 @@ export default function Command(props: LaunchProps) {
   return (
     <MenuBarExtra
       // Keep Raycast from unloading the command before its own scan has landed.
-      isLoading={isLoading}
+      isLoading={isLoading || sleepOptions.isLoading}
       icon={
         displayCaffeinateStatus
           ? { source: `${preferences.icon}-filled.svg`, tintColor: Color.PrimaryText }
@@ -287,10 +307,26 @@ export default function Command(props: LaunchProps) {
                 onAction={handleShowBlockers}
               />
             ))}
-          <MenuBarExtra.Item
-            title="Stop Coffee Caffeination"
-            onAction={data.isManaged ? handleDeactivate : undefined}
-          />
+          <MenuBarExtra.Submenu
+            title={sleepOptions.error ? "Sleep Options Unavailable" : "Options for Future Sessions"}
+          >
+            {menuSleepOptions.map(({ key, title }) => {
+              const options = sleepOptions.error ? undefined : sleepOptions.data;
+              if (!options) return <MenuBarExtra.Item key={key} title={title} />;
+              const needsDisplay = key === "allowScreenSaver" && !options.preventDisplay;
+              const enabled = !needsDisplay && options[key];
+              return (
+                <MenuBarExtra.Item
+                  key={key}
+                  title={title}
+                  icon={enabled ? "switch-on.svg" : "switch-off.svg"}
+                  tooltip={needsDisplay ? undefined : `Turn ${title} ${enabled ? "Off" : "On"}`}
+                  subtitle={needsDisplay ? "Requires Prevent Display Sleep" : undefined}
+                  onAction={needsDisplay ? undefined : () => changeSleepOption(key, !enabled)}
+                />
+              );
+            })}
+          </MenuBarExtra.Submenu>
           <MenuBarExtra.Section title="Caffeinate">
             <MenuBarExtra.Item
               title="Indefinitely"
@@ -320,6 +356,10 @@ export default function Command(props: LaunchProps) {
                   ? handleDeactivate
                   : () => launchCommand({ name: "caffeinateUntil", type: LaunchType.UserInitiated })
               }
+            />
+            <MenuBarExtra.Item
+              title="Stop Coffee Caffeination"
+              onAction={data.isManaged ? handleDeactivate : undefined}
             />
           </MenuBarExtra.Section>
         </>

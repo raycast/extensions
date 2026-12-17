@@ -430,6 +430,7 @@ test("the AI tools answer with the refusal below the limit", async () => {
 /** Renders the menu bar command. Its effects only run through `runEffects`. */
 async function renderMenu(h) {
   const data = await h.state();
+  const sleepOptions = await h.load("sleepOptions.ts").getSleepOptions();
   const cached = [];
   const optimistic = [];
   const effects = [];
@@ -437,6 +438,7 @@ async function renderMenu(h) {
   function MenuBarExtra() {}
   MenuBarExtra.Item = "MenuBarExtra.Item";
   MenuBarExtra.Section = "MenuBarExtra.Section";
+  MenuBarExtra.Submenu = "MenuBarExtra.Submenu";
   const react = {
     createElement: (type, props, ...children) => ({ type, props: props || {}, children }),
     useState: (initial) => [typeof initial === "function" ? initial() : initial, () => {}],
@@ -446,6 +448,7 @@ async function renderMenu(h) {
     react,
     "@raycast/api": { ...h.api, MenuBarExtra, Color: { PrimaryText: "primary" }, Icon: { Checkmark: "check" } },
     "@raycast/utils": {
+      usePromise: () => ({ data: sleepOptions, isLoading: false, revalidate: async () => {} }),
       useCachedState: () => [false, (value) => cached.push(value)],
       useCachedPromise: () => ({
         data,

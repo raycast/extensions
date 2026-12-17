@@ -1,3 +1,5 @@
+import { notifyWidgets } from "./composables/WidgetChanges";
+import { recordActivity } from "./composables/ActivityHistory";
 import {
   Action,
   ActionPanel,
@@ -89,6 +91,8 @@ export const logTime = async (token: string, values: FormValues, tasks: task[] |
       showFailureToast(new Error(`${message}${hint}`), { title: "Couldn't log time" });
       return false;
     } else {
+      await recordActivity(task ? { kind: "task", id: task.id } : { kind: "project", id: values.projectId });
+      await notifyWidgets("time");
       await showHUD("Successfully logged time");
       return true;
     }
