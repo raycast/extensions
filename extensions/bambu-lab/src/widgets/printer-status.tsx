@@ -1,7 +1,12 @@
 import { Action, ActionPanel, getPreferenceValues, Icon, Widget } from "@raycast/api";
-import { getPrinterState, getTemperatures } from "../utils/printer-status";
 import { readAndCachePrinterStatus } from "../utils/printer-status-cache";
-import { getProgress, openManagePrinter, usePrinterWidget } from "../utils/printer-widget";
+import {
+  getPrinterStatusProps,
+  getProgress,
+  getWidgetTemperatures,
+  openManagePrinter,
+  usePrinterWidget,
+} from "../utils/printer-widget";
 import { getPrinters } from "../utils/printers";
 
 const MAX_WIDGET_ITEMS = 12;
@@ -36,26 +41,24 @@ export default function PrinterStatusWidget() {
         title={error ? "Could Not Load Printers" : "No Printers Configured"}
         subtitle={error ? "Try refreshing printer status" : "Add a printer in Manage Printer"}
       />
-      {data?.map(({ id, name, status }) => {
-        const { label, color } = getPrinterState(status);
-
-        return (
-          <Widget.List.Item
-            key={id}
-            id={id}
-            title={name}
-            subtitle={label}
-            icon={{ source: Icon.Print, tintColor: color }}
-            accessories={[...getProgress(status, prefs), ...(prefs.showTemperatures ? getTemperatures(status) : [])]}
-            actions={
-              <ActionPanel>
-                <Action title="Manage Printer" icon={Icon.Print} onAction={() => openManagePrinter(id)} />
-                <Action title="Refresh Printer Status" icon={Icon.ArrowClockwise} onAction={revalidate} />
-              </ActionPanel>
-            }
-          />
-        );
-      })}
+      {data?.map(({ id, name, status }) => (
+        <Widget.List.Item
+          key={id}
+          id={id}
+          title={name}
+          {...getPrinterStatusProps(status)}
+          accessories={[
+            ...getProgress(status, prefs),
+            ...(prefs.showTemperatures ? getWidgetTemperatures(status) : []),
+          ]}
+          actions={
+            <ActionPanel>
+              <Action title="Manage Printer" icon={Icon.Print} onAction={() => openManagePrinter(id)} />
+              <Action title="Refresh Printer Status" icon={Icon.ArrowClockwise} onAction={revalidate} />
+            </ActionPanel>
+          }
+        />
+      ))}
     </Widget.List>
   );
 }

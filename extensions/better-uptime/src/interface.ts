@@ -22,6 +22,7 @@ export interface MonitorItemAttributes {
   http_method: string | null;
   regions: string[] | null;
   team_id?: string;
+  team_name?: string;
   port?: string | null;
   required_keyword?: string | null;
   expected_status_codes?: number[] | null;
@@ -73,6 +74,20 @@ export interface IncidentItemAttributes {
   push: boolean;
 }
 
+// What happened to an incident: comments, payloads from integrations, escalations, and state changes
+export interface IncidentTimelineItem {
+  id: string;
+  attributes: {
+    item_type: string;
+    at: string;
+    data?: {
+      title?: string | null;
+      // A comment's content is an object, and other items have text or something that isn't meant to be read
+      content?: string | { text?: string; user?: { name?: string | null } | null } | null;
+    } | null;
+  };
+}
+
 export interface IncidentsState {
   data: IncidentItem[];
 }
@@ -105,6 +120,7 @@ export interface HeartbeatItemAttributes {
   paused_at?: string | null;
   heartbeat_group_id: string | number | null;
   team_id?: string;
+  team_name?: string;
 }
 
 export interface HeartbeatsState {
@@ -148,3 +164,44 @@ export interface HeartbeatGroupsState {
 }
 
 export type GroupItem = MonitorGroupItem | HeartbeatGroupItem;
+
+export interface OnCallUser {
+  id: string;
+  first_name: string | null;
+  last_name: string | null;
+  email: string;
+  phone_numbers?: string[];
+  // Whether the person is on holiday during part of the shift
+  on_holiday?: boolean;
+}
+
+export interface OnCallShift {
+  starts_at: string;
+  ends_at: string;
+  // Whether an override puts these people on call instead of the rotation
+  override: boolean;
+  users: OnCallUser[];
+}
+
+export interface OnCallScheduleItem {
+  id: string;
+  type: string;
+  attributes: {
+    // Missing only on a primary schedule without a name of its own
+    name: string | null;
+    default_schedule: boolean;
+    // Without a time range, only the shift running now
+    shifts?: OnCallShift[];
+    team_id?: string;
+    team_name?: string;
+  };
+}
+
+export interface ResponseTimesResponse {
+  data: {
+    id: string;
+    attributes: {
+      regions: { region: string; response_times: { at: string; response_time: number }[] }[];
+    };
+  };
+}

@@ -1,4 +1,7 @@
 import { toGregorian, toHijri } from "hijri-converter";
+import { firstMonth, monthStarts } from "./diyanet";
+
+export type Calendar = "ummalqura" | "diyanet";
 
 // Hijri month names
 export const HIJRI_MONTHS = [
@@ -47,11 +50,7 @@ export interface GregorianDate {
   day: number;
 }
 
-const ISLAMIC_EPOCH = 1948439; // Julian day number for 1 Muharram 1 AH
-
-function isSafeInteger(value: number): boolean {
-  return Number.isInteger(value) && Number.isSafeInteger(value);
-}
+const ISLAMIC_EPOCH = 1948440; // Julian day number for 1 Muharram 1 AH
 
 function isGregorianLeapYear(year: number): boolean {
   return year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
@@ -62,7 +61,7 @@ export function getGregorianDaysInMonth(year: number, month: number): number {
   return [4, 6, 9, 11].includes(month) ? 30 : 31;
 }
 
-function gregorianToJdn(gregorian: GregorianDate): number {
+export function gregorianToJdn(gregorian: GregorianDate): number {
   const a = Math.floor((14 - gregorian.month) / 12);
   const y = gregorian.year + 4800 - a;
   const m = gregorian.month + 12 * a - 3;
@@ -77,7 +76,7 @@ function gregorianToJdn(gregorian: GregorianDate): number {
   );
 }
 
-function jdnToGregorian(jdn: number): GregorianDate {
+export function jdnToGregorian(jdn: number): GregorianDate {
   const a = jdn + 32044;
   const b = Math.floor((4 * a + 3) / 146097);
   const c = a - Math.floor((146097 * b) / 4);
@@ -104,40 +103,80 @@ function jdnToHijriCivil(jdn: number): HijriDate {
   return { year, month, day };
 }
 
-function isValidHijriResult(result: { hy: number; hm: number; hd: number }): boolean {
-  return (
-    Number.isFinite(result.hy) &&
-    Number.isFinite(result.hm) &&
-    Number.isFinite(result.hd) &&
-    result.hm >= 1 &&
-    result.hm <= 12 &&
-    result.hd >= 1 &&
-    result.hd <= 30
-  );
-}
-
-function isValidGregorianResult(result: { gy: number; gm: number; gd: number }): boolean {
-  return isValidGregorianDate({ year: result.gy, month: result.gm, day: result.gd });
-}
-
-// Convert Hijri to Gregorian
-export function convertHijriToGregorian(hijri: HijriDate): GregorianDate {
-  const result = toGregorian(hijri.year, hijri.month, hijri.day);
-  if (isValidGregorianResult(result)) {
-    return { year: result.gy, month: result.gm, day: result.gd };
+// First-day differences keep validation, the picker and both conversions in sync.
+// The package covers 1356–1500 AH, plus the first day of 1501 as a sentinel.
+function monthStart(year: number, month: number, calendar: Calendar): number {
+  if (calendar === "diyanet") {
+    const start = monthStarts[year * 12 + month - 1 - firstMonth];
+    if (start !== undefined) return start;
   }
-
-  return jdnToGregorian(hijriToJdnCivil(hijri));
+  if (year >= 1356 && year <= 1500) {
+    const { gy, gm, gd } = toGregorian(year, month, 1);
+    return gregorianToJdn({ year: gy, month: gm, day: gd });
+  }
+  return hijriToJdnCivil({ year, month, day: 1 });
 }
 
-// Convert Gregorian to Hijri
-export function convertGregorianToHijri(gregorian: GregorianDate): HijriDate {
-  const result = toHijri(gregorian.year, gregorian.month, gregorian.day);
-  if (isValidHijriResult(result)) {
-    return { year: result.hy, month: result.hm, day: result.hd };
-  }
+export function calendarLabel(hijri: HijriDate, calendar: Calendar): string {
+  const index = hijri.year * 12 + hijri.month - 1 - firstMonth;
+  if (calendar === "diyanet" && index >= 0 && index < monthStarts.length - 1) return "Diyanet";
+  return hijri.year >= 1356 && hijri.year <= 1500 ? "Umm al-Qura" : "Civil estimate";
+}
 
-  return jdnToHijriCivil(gregorianToJdn(gregorian));
+export function getHijriDaysInMonth(year: number, month: number, calendar: Calendar): number {
+  const next = month === 12 ? monthStart(year + 1, 1, calendar) : monthStart(year, month + 1, calendar);
+  return next - monthStart(year, month, calendar);
+}
+
+export function convertHijriToGregorian(hijri: HijriDate, calendar: Calendar): GregorianDate {
+  const { year, month, day } = hijri;
+  if (
+    !isValidYear(year) ||
+    !isValidMonth(month) ||
+    !Number.isInteger(day) ||
+    day < 1 ||
+    day > getHijriDaysInMonth(year, month, calendar)
+  ) {
+    throw new RangeError("Invalid Hijri date");
+  }
+  return jdnToGregorian(monthStart(year, month, calendar) + day - 1);
+}
+
+export function convertGregorianToHijri(gregorian: GregorianDate, calendar: Calendar): HijriDate {
+  const { year, month, day } = gregorian;
+  if (
+    !isValidYear(year) ||
+    !isValidMonth(month) ||
+    !Number.isInteger(day) ||
+    day < 1 ||
+    day > getGregorianDaysInMonth(year, month)
+  ) {
+    throw new RangeError("Invalid Gregorian date");
+  }
+  const jdn = gregorianToJdn(gregorian);
+  if (jdn < ISLAMIC_EPOCH) throw new RangeError("Choose a date on or after July 19, 622");
+  if (calendar === "diyanet" && jdn >= monthStarts[0] && jdn < monthStarts[monthStarts.length - 1]) {
+    const index = monthStarts.findLastIndex((start) => start <= jdn);
+    const offset = firstMonth + index;
+    return { year: Math.floor(offset / 12), month: (offset % 12) + 1, day: jdn - monthStarts[index] + 1 };
+  }
+  if (jdn < monthStart(1356, 1, calendar) || jdn >= monthStart(1501, 1, calendar)) return jdnToHijriCivil(jdn);
+  const { hy, hm, hd } = toHijri(year, month, day);
+  return { year: hy, month: hm, day: hd };
+}
+
+function isValidMonth(month: number) {
+  return Number.isInteger(month) && month >= 1 && month <= 12;
+}
+
+export function isValidYear(year: number) {
+  // Keep intermediate Julian day calculations within safe integer precision.
+  return Number.isSafeInteger(year) && year >= 1 && Number.isSafeInteger((year + 4800) * 366 * 30);
+}
+
+export function parseYear(value: string) {
+  const digits = value.trim().replace(/[٠-٩۰-۹]/g, (digit) => String(digit.charCodeAt(0) & 15));
+  return /^\d+$/.test(digits) ? Number(digits) : NaN;
 }
 
 // Get formatted Hijri date string
@@ -154,26 +193,6 @@ export function formatGregorianDate(gregorian: GregorianDate, includeWeekday = t
   return `${getDayName(gregorian)}, ${dateLabel}`;
 }
 
-// Get short formatted Gregorian date
-export function formatGregorianDateShort(gregorian: GregorianDate): string {
-  return `${gregorian.year}-${String(gregorian.month).padStart(2, "0")}-${String(gregorian.day).padStart(2, "0")}`;
-}
-
-// Get short formatted Hijri date
-export function formatHijriDateShort(hijri: HijriDate): string {
-  return `${hijri.year}-${String(hijri.month).padStart(2, "0")}-${String(hijri.day).padStart(2, "0")} AH`;
-}
-
-// Get today's Hijri date
-export function getTodayHijri(): HijriDate {
-  const today = new Date();
-  return convertGregorianToHijri({
-    year: today.getFullYear(),
-    month: today.getMonth() + 1,
-    day: today.getDate(),
-  });
-}
-
 // Get today's Gregorian date
 export function getTodayGregorian(): GregorianDate {
   const today = new Date();
@@ -184,44 +203,6 @@ export function getTodayGregorian(): GregorianDate {
   };
 }
 
-// Validation helpers
-export function isValidHijriDay(day: number, month: number): boolean {
-  if (day < 1) return false;
-  // Odd months have 30 days, even months have 29 days (Dhu al-Hijjah can have 30 in leap years)
-  const maxDays = month % 2 === 1 ? 30 : 29;
-  return day <= maxDays || (month === 12 && day === 30);
-}
-
-export function isValidHijriMonth(month: number): boolean {
-  return month >= 1 && month <= 12;
-}
-
-export function isValidHijriYear(year: number): boolean {
-  return isSafeInteger(year) && year >= 1;
-}
-
-export function isValidGregorianDate(gregorian: GregorianDate): boolean {
-  if (!isSafeInteger(gregorian.year) || gregorian.year < 1) return false;
-  if (!isSafeInteger(gregorian.month) || gregorian.month < 1 || gregorian.month > 12) return false;
-  if (!isSafeInteger(gregorian.day) || gregorian.day < 1) return false;
-  return gregorian.day <= getGregorianDaysInMonth(gregorian.year, gregorian.month);
-}
-
-export function validateHijriDate(hijri: HijriDate): string | null {
-  if (!isValidHijriYear(hijri.year)) return "Year must be 1 or later";
-  if (!isValidHijriMonth(hijri.month)) return "Month must be between 1 and 12";
-  if (!isValidHijriDay(hijri.day, hijri.month)) return "Day is out of range for this Hijri month";
-  return null;
-}
-
-export function validateGregorianDate(gregorian: GregorianDate): string | null {
-  if (gregorian.year < 1) return "Year must be 1 or later";
-  if (gregorian.month < 1 || gregorian.month > 12) return "Month must be between 1 and 12";
-  if (gregorian.day < 1) return "Day must be greater than 0";
-  if (!isValidGregorianDate(gregorian)) return "Day is out of range for this month";
-  return null;
-}
-
 // Get day name for a date
 export function getDayName(gregorian: GregorianDate): string {
   const jdn = gregorianToJdn(gregorian);
@@ -229,20 +210,6 @@ export function getDayName(gregorian: GregorianDate): string {
   return DAY_NAMES[dayIndex];
 }
 
-// Get Hijri month name
-export function getHijriMonthName(month: number): string {
-  return HIJRI_MONTHS[month - 1].name;
-}
-
-// Get Hijri date for a specific day offset from today
-export function getHijriDateWithOffset(daysOffset: number): HijriDate {
-  const today = new Date();
-  const targetDate = new Date(today);
-  targetDate.setDate(today.getDate() + daysOffset);
-
-  return convertGregorianToHijri({
-    year: targetDate.getFullYear(),
-    month: targetDate.getMonth() + 1,
-    day: targetDate.getDate(),
-  });
+export function numericDate({ year, month, day }: GregorianDate | HijriDate) {
+  return [String(year).padStart(4, "0"), String(month).padStart(2, "0"), String(day).padStart(2, "0")].join("-");
 }

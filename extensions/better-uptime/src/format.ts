@@ -42,5 +42,24 @@ export function normalizeUrl(value: string) {
 
 // Links to an item in the Better Stack dashboard. Team "0" stands for the team you're signed in to.
 export function getDashboardUrl(resource: "monitors" | "heartbeats" | "incidents", id: string, teamId?: string | null) {
-  return `${dashboardUrl}/team/${encodeURIComponent(teamId || "0")}/${resource}/${encodeURIComponent(id)}`;
+  return `${getDashboardListUrl(resource, teamId)}/${encodeURIComponent(id)}`;
+}
+
+// Links to a whole section of the dashboard, like all monitors or the on-call calendar
+export function getDashboardListUrl(
+  resource: "monitors" | "heartbeats" | "incidents" | "oncalls",
+  teamId?: string | null,
+) {
+  return `${dashboardUrl}/team/${encodeURIComponent(teamId || "0")}/${resource}`;
+}
+
+// 90 → "1m", 5400 → "1h 30m", 200000 → "2d 7h". Short enough for a widget.
+export function formatShortDuration(totalSeconds: number) {
+  const minutes = Math.max(0, Math.floor(totalSeconds / 60));
+  const hours = Math.floor(minutes / 60);
+  const days = Math.floor(hours / 24);
+
+  if (days > 0) return `${days}d ${hours % 24}h`;
+  if (hours > 0) return `${hours}h ${minutes % 60}m`;
+  return `${minutes}m`;
 }

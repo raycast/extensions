@@ -1,55 +1,71 @@
 import { Action, ActionPanel, List } from "@raycast/api";
-import { useCachedPromise, withAccessToken } from "@raycast/utils";
+import { useCachedPromise, useFrecencySorting, withAccessToken } from "@raycast/utils";
 import { fetchTaskLists } from "./api";
 import { oauthService } from "./oauth";
 import SignOutAction from "./sign-out-action";
 import { getWebUrl } from "./urls";
 
-const habitPages = [
-  { path: "/habits", title: "Habits" },
-  { path: "/habits/performance", title: "Habit Performance" },
-  { path: "/habits/trophies", title: "Trophies" },
-];
-
-const taskPages = [
-  { path: "/tasks/logbook", title: "Logbook" },
-  { path: "/tasks/performance", title: "Task Performance" },
-];
-
-function renderPage(page: { path: string; title: string }, keywords?: string[]) {
-  return (
-    <List.Item
-      actions={
-        <ActionPanel>
-          <Action.OpenInBrowser url={getWebUrl(page.path)} />
-          <Action.CopyToClipboard content={getWebUrl(page.path)} title="Copy Link" />
-          <ActionPanel.Section>
-            <SignOutAction />
-          </ActionPanel.Section>
-        </ActionPanel>
-      }
-      key={page.path}
-      keywords={keywords}
-      title={page.title}
-    />
-  );
+interface Page {
+  id: string;
+  keywords?: string[];
+  title: string;
 }
+
+const habitPages: Page[] = [
+  { id: "/habits", title: "Habits" },
+  { id: "/habits/performance", title: "Habit Performance" },
+  { id: "/habits/trophies", title: "Trophies" },
+];
+
+const taskPages: Page[] = [
+  { id: "/tasks/logbook", title: "Logbook" },
+  { id: "/tasks/performance", title: "Task Performance" },
+];
+
+const accountPages: Page[] = [{ id: "/settings", title: "Settings" }];
 
 function OpenResilienceClub() {
   const { data: taskLists, isLoading } = useCachedPromise(fetchTaskLists);
 
+  const taskListPages: Page[] = (taskLists ?? []).map((taskList) => ({
+    id: `/tasks/${taskList.slug}`,
+    keywords: [taskList.name, "tasks"],
+    title: taskList.name,
+  }));
+
+  const { data: sortedHabitPages, visitItem: visitHabitPage } = useFrecencySorting(habitPages);
+  const { data: sortedTaskPages, visitItem: visitTaskPage } = useFrecencySorting([...taskListPages, ...taskPages]);
+
+  function renderPage(page: Page, onOpen?: (page: Page) => void) {
+    const url = getWebUrl(page.id);
+
+    return (
+      <List.Item
+        actions={
+          <ActionPanel>
+            <Action.OpenInBrowser onOpen={() => onOpen?.(page)} url={url} />
+            <Action.CopyToClipboard content={url} title="Copy Link" />
+            <Action.CreateQuicklink
+              quicklink={{ link: url, name: `Resilience Club: ${page.title}` }}
+              title="Create Quicklink"
+            />
+            <ActionPanel.Section>
+              <SignOutAction />
+            </ActionPanel.Section>
+          </ActionPanel>
+        }
+        key={page.id}
+        keywords={page.keywords}
+        title={page.title}
+      />
+    );
+  }
+
   return (
     <List isLoading={isLoading} searchBarPlaceholder="Search pages and task lists">
-      <List.Section title="Habits">{habitPages.map((page) => renderPage(page))}</List.Section>
-
-      <List.Section title="Tasks">
-        {(taskLists ?? []).map((taskList) =>
-          renderPage({ path: `/tasks/${taskList.slug}`, title: taskList.name }, [taskList.name, "tasks"]),
-        )}
-        {taskPages.map((page) => renderPage(page))}
-      </List.Section>
-
-      <List.Section title="Account">{renderPage({ path: "/settings", title: "Settings" })}</List.Section>
+      <List.Section title="Habits">{sortedHabitPages.map((page) => renderPage(page, visitHabitPage))}</List.Section>
+      <List.Section title="Tasks">{sortedTaskPages.map((page) => renderPage(page, visitTaskPage))}</List.Section>
+      <List.Section title="Account">{accountPages.map((page) => renderPage(page))}</List.Section>
     </List>
   );
 }

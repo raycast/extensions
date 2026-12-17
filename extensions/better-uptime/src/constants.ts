@@ -9,6 +9,7 @@ export const endpoints = {
   heartbeats: "/v4/heartbeats",
   heartbeatGroups: "/v3/heartbeat-groups",
   incidents: "/v8/incidents",
+  onCallSchedules: "/v5/on-call-schedules",
 };
 
 export const statusMap = {
@@ -101,3 +102,9 @@ export const regions = [
 ];
 
 export const dashboardUrl = "https://incidents.betterstack.com";
+
+// Teams have their own API, on a different host from monitors and incidents. It only accepts a global API token.
+export const teamsUrl = "https://betterstack.com/api/v3/teams";
+
+// Incidents come at most 50 to a page
+export const INCIDENTS_PAGE_SIZE = 50;

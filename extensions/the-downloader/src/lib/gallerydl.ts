@@ -1,4 +1,5 @@
 import { DEFAULT_IDLE_MS, runWithWatchdog } from "./run.js";
+import { isSiteBlock } from "./site-block.js";
 
 export type GalleryDownloadOptions = {
   url: string;
@@ -34,7 +35,7 @@ export function buildGalleryArgs(o: GalleryDownloadOptions): string[] {
  * preference so gallery-dl uses the user's existing browser session.
  */
 export function isLoginRequiredError(error: unknown): boolean {
-  if (!(error instanceof Error)) return false;
+  if (!(error instanceof Error) || isSiteBlock(error.message)) return false;
   return /redirect to login|login required|authentication required/i.test(error.message);
 }
 
