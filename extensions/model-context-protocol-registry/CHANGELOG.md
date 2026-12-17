@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add Sinapsi.wiki MCP Server] - {PR_MERGE_DATE}
+## [Add Sinapsi.wiki MCP Server] - 2026-12-17
 
 - Add Sinapsi.wiki to the official registry: verified public wikis with cited sections. Hosted Streamable HTTP server at https://sinapsi.wiki/mcp/hub/, no sign-in to connect.
 
