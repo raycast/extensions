@@ -1,5 +1,17 @@
 # Video Downloader Changelog
 
+## [Background Downloads] - 2026-12-17
+
+- Downloads now keep going after you close Raycast. A new **Download History** command lists active and finished downloads, with actions to cancel one, open the file or its folder, copy its path, and clear finished downloads
+- On macOS, a notification says when a download finishes or fails. Canceling a download sends none
+- Progress now shows the item number in a playlist, the speed and the time left, and a Packaging step while yt-dlp merges the file
+- When a playlist finishes, the toast says how many items were downloaded and how many were already in your download folder
+- Pressing Download again for a download that's still running says "Download Already Running" instead of starting a second copy
+- Links to an M4A or MP4 file, and sites such as Newgrounds, now list their formats in the Format dropdown
+- A video with no sound downloads as is, and Vimeo's audio streams now appear under Audio Only
+- A video that needs you signed in, such as on Vimeo, now says "Video Requires Sign-In" and names the browser to sign in with
+- When a link has no video yt-dlp can find, the extension reads at most 5 MB of the page to look for an embedded player, and now gives up early if the link is a media file or a large download
+
 ## [Setup Checks] - 2026-12-16
 
 - When an outdated yt-dlp can't read a YouTube video, the error now says "yt-dlp Needs an Update" and leads with Update Libraries (⌘⇧U on macOS, Ctrl+Shift+U on Windows), instead of the misleading "Requested format is not available"
