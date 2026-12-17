@@ -1,6 +1,6 @@
 # Glancecard Changelog
 
-## [Year in Review on Its Own] - {PR_MERGE_DATE}
+## [Year in Review on Its Own] - 2026-12-17
 
 - **The year in review on its own**: in Set up Glancecard, *Year in review* is a choice of three: off, after your profile card, or on its own, in place of your profile card in your README. *Add Year in Review on Its Own* turns it on that way, and *Use Year in Review on Its Own* or *Use Year in Review After Your Profile Card* moves it from one to the other in your README; the workflow is the same either way.
 - Set up Glancecard reads a workflow edited by hand as the Action does: `theme`, `calendar` and `stars-chart` in any case (`Aurora`, `GRID`, `BARS`), and a list written as a block (`sections: |`). *Add Year in Review* no longer stops at `stars-chart: BARS` or an expression such as `${{ vars.CHART }}`, and keeps that expression, quoted, when the year card moves to a step of its own. A repository card no longer joins a step whose `repos` is an expression such as `${{ vars.REPOS }}`.
