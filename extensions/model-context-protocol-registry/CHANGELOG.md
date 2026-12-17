@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add okdata MCP Server] - {PR_MERGE_DATE}
+
+- Add okdata to the official registry: public posts, comments, profiles, search results and trending lists from TikTok, YouTube, Instagram, Reddit, X, RedNote, Douyin, WeChat and other platforms, plus reviews, ad libraries and video transcripts. Hosted Streamable HTTP server at https://api.okdata.online/mcp with Bearer API key auth, plus the `@okdata/mcp` stdio package for other clients.
+
 ## [Add MuslimSalat Prayer Times and Global Quran MCP Servers] - 2026-12-17
 
 - Add MuslimSalat Prayer Times to the official registry: prayer times from the local mosque's own timetable, the next prayer, Qibla, Ramadan, the Hijri date and calendar feeds with alarms. Hosted Streamable HTTP server at https://mcp.muslimsalat.com/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; read-only, no account or API key.
