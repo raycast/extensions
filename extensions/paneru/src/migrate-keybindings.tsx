@@ -143,18 +143,18 @@ function Review({
                   );
                 const { plan } = session;
                 const text = cleanupText(plan, results);
-                await persist({
-                  plan,
-                  pending: { path: plan.snapshot.path, text },
-                });
                 try {
+                  await persist({
+                    plan,
+                    pending: { path: plan.snapshot.path, text },
+                  });
                   const cleaned = await saveConfig(plan.snapshot, text);
                   await persist({ plan, cleaned });
                 } finally {
                   onDone();
-                  pop();
-                  pop();
                 }
+                pop();
+                pop();
                 await showToast({
                   style: Toast.Style.Success,
                   title: "Confirmed bindings disabled",
