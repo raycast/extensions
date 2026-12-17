@@ -45,15 +45,23 @@ export function useSessions() {
 }
 
 // watch.lua prints the current sessions as it starts, so it can stop listening right after
-async function snapshot(host: string) {
-  const out = await rex(host, ["do", join(environment.assetsPath, "watch.lua"), "--all", "--for", "1ms"]);
-  return parseSnapshot(host, out.split("\n")[0]) ?? { sessions: [], hosts: [] };
+async function snapshot(host: string, deadline: number) {
+  const args = ["do", join(environment.assetsPath, "watch.lua"), "--all", "--for", "1ms"];
+  const out = await rex(host, args, Math.max(deadline - Date.now(), 1));
+  const read = parseSnapshot(host, out.split("\n")[0]);
+  // It prints nothing when it can't read the sessions, which is not the same as there being none
+  if (!read) throw new Error(`${host || "Rex"} didn't list its sessions.`);
+  return read;
 }
 
-/** Every host's sessions as they are now, this Mac's first. Hosts that can't be reached are left out. */
-export async function currentSessions(): Promise<Session[]> {
-  const local = await snapshot("");
+/**
+ * Every host's sessions as they are now, this Mac's first, within the time given. Hosts that can't
+ * be reached, or haven't answered by then, are left out.
+ */
+export async function currentSessions(timeout: number): Promise<Session[]> {
+  const deadline = Date.now() + timeout;
+  const local = await snapshot("", deadline);
   const others = getPreferenceValues<Preferences>().otherHosts ? local.hosts : [];
-  const remote = await Promise.all(others.map((host) => snapshot(host).catch(() => undefined)));
+  const remote = await Promise.all(others.map((host) => snapshot(host, deadline).catch(() => undefined)));
   return [local, ...remote].flatMap((s) => s?.sessions ?? []);
 }

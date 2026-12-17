@@ -38,7 +38,7 @@ Projects are folders with a `.git` directory directly inside your projects folde
 
 Add it to Root Search to see the tabs that need you, failed or are done, on this Mac and your other hosts, the most pressing first. Click one to go to it. When nothing needs you, it shows how many tabs are working.
 
-It refreshes every 15 seconds while it's showing, and every minute otherwise. A host that can't be reached is left out.
+It refreshes every 15 seconds while it's showing, and every minute otherwise. A refresh takes at most 10 seconds: a host that can't be reached, or hasn't answered by then, is left out.
 
 ## Other hosts
 

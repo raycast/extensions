@@ -12,6 +12,8 @@ const SHOWN: State[] = ["blocked", "error", "done"];
 const KIND_ICONS: Record<string, Icon> = { question: Icon.QuestionMarkCircle, auth: Icon.Key };
 // Asks again while the card shows, rather than following Rex's events, so no rex process outlives the widget
 const VISIBLE_REFRESH_MS = 15000;
+// A refresh has to end before the next one replaces it, and before Raycast stops it at 30 seconds
+const REFRESH_TIMEOUT_MS = 10000;
 // Raycast leaves out any more than this
 const MAX_ITEMS = 12;
 
@@ -24,7 +26,7 @@ async function openSessions() {
 }
 
 export default function NeedsYou() {
-  const { data, error, isLoading, revalidate } = useCachedPromise(currentSessions, [], {
+  const { data, error, isLoading, revalidate } = useCachedPromise(currentSessions, [REFRESH_TIMEOUT_MS], {
     keepPreviousData: true,
     onError: () => {},
   });
