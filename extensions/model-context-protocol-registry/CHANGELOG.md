@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add ListMitten MCP Server] - {PR_MERGE_DATE}
+
+- Add ListMitten to the official registry: the hosted MCP server at https://listmitten.com/mcp.
+
 ## [Add Sinapsi.wiki MCP Server] - 2026-12-17
 
 - Add Sinapsi.wiki to the official registry: verified public wikis with cited sections. Hosted Streamable HTTP server at https://sinapsi.wiki/mcp/hub/, no sign-in to connect.
