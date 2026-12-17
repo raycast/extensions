@@ -1,6 +1,6 @@
 # Ente Auth Changelog
 
-## [Fix command startup when Web Crypto is unavailable] - {PR_MERGE_DATE}
+## [Fix command startup when Web Crypto is unavailable] - 2026-12-17
 
 - Use Node.js Web Crypto when loading libsodium so Get TOTP and Sign in to Ente can open.
 
