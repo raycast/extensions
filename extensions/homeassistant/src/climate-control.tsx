@@ -8,24 +8,46 @@ import { getErrorMessage, getFriendlyName } from "@lib/utils";
 import { Action, ActionPanel, Detail, getPreferenceValues, Icon, Keyboard, LaunchProps, List } from "@raycast/api";
 import { useEffect, useState } from "react";
 
-const TEMPERATURE_KEYS = {
-  vertical: { modifier: false, raise: "arrowUp", lower: "arrowDown", hint: "↑ / ↓" },
-  horizontal: { modifier: false, raise: "arrowRight", lower: "arrowLeft", hint: "← / →" },
-  cmdVertical: { modifier: true, raise: "arrowUp", lower: "arrowDown", hint: "⌘ ↑ / ↓" },
-  cmdHorizontal: { modifier: true, raise: "arrowRight", lower: "arrowLeft", hint: "⌘ ← / →" },
-} as const;
-
-/** An action has a single shortcut, so the preference picks one pair of keys */
-function temperatureKeys() {
-  const { temperatureKeys } = getPreferenceValues<Preferences.ClimateControl>();
-  return TEMPERATURE_KEYS[temperatureKeys] ?? TEMPERATURE_KEYS.cmdVertical;
+function usesPlainArrows() {
+  return getPreferenceValues<Preferences.ClimateControl>().temperatureKeys === "arrows";
 }
 
 function shortcut(key: Keyboard.KeyEquivalent): Keyboard.Shortcut {
-  if (!temperatureKeys().modifier) {
+  if (usesPlainArrows()) {
     return { modifiers: [], key };
   }
   return { macOS: { modifiers: ["cmd"], key }, Windows: { modifiers: ["ctrl"], key } };
+}
+
+/** An action has a single shortcut, so each pair of arrow keys needs its own actions */
+function StepActions(props: {
+  higher: number | undefined;
+  lower: number | undefined;
+  raise: Keyboard.KeyEquivalent;
+  lowerKey: Keyboard.KeyEquivalent;
+  onChange: (value: number) => void;
+}) {
+  const { higher, lower } = props;
+  return (
+    <>
+      {higher !== undefined && (
+        <Action
+          title="Increase Temperature"
+          icon={Icon.Plus}
+          shortcut={shortcut(props.raise)}
+          onAction={() => props.onChange(higher)}
+        />
+      )}
+      {lower !== undefined && (
+        <Action
+          title="Decrease Temperature"
+          icon={Icon.Minus}
+          shortcut={shortcut(props.lowerKey)}
+          onAction={() => props.onChange(lower)}
+        />
+      )}
+    </>
+  );
 }
 
 function OptionsSubmenu(props: {
@@ -76,7 +98,7 @@ function ClimateDialog({ state, isLoading }: { state: State; isLoading: boolean 
   const note = isChanged
     ? "Press ↵ to set"
     : temperatures.length > 0
-      ? `${temperatureKeys().hint} to adjust`
+      ? `${usesPlainArrows() ? "" : "⌘ + "}Arrow keys to adjust`
       : undefined;
 
   return (
@@ -114,22 +136,7 @@ function ClimateDialog({ state, isLoading }: { state: State; isLoading: boolean 
                   }
                 }}
               />
-              {higher !== undefined && (
-                <Action
-                  title="Increase Temperature"
-                  icon={Icon.Plus}
-                  shortcut={shortcut(temperatureKeys().raise)}
-                  onAction={() => setDraft(higher)}
-                />
-              )}
-              {lower !== undefined && (
-                <Action
-                  title="Decrease Temperature"
-                  icon={Icon.Minus}
-                  shortcut={shortcut(temperatureKeys().lower)}
-                  onAction={() => setDraft(lower)}
-                />
-              )}
+              <StepActions higher={higher} lower={lower} raise="arrowUp" lowerKey="arrowDown" onChange={setDraft} />
             </ActionPanel.Section>
           )}
           <OptionsSubmenu
@@ -169,6 +176,12 @@ function ClimateDialog({ state, isLoading }: { state: State; isLoading: boolean 
             shortcut={{ macOS: { modifiers: ["cmd"], key: "o" }, Windows: { modifiers: ["ctrl"], key: "o" } }}
             url={ha.navigateUrl(`?more-info-entity-id=${entityID}`)}
           />
+          {/* the second pair of arrow keys comes last, to keep the top of the menu short */}
+          {temperatures.length > 0 && (
+            <ActionPanel.Section>
+              <StepActions higher={higher} lower={lower} raise="arrowRight" lowerKey="arrowLeft" onChange={setDraft} />
+            </ActionPanel.Section>
+          )}
         </ActionPanel>
       }
     />
