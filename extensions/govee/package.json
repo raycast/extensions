@@ -169,8 +169,8 @@
   ],
   "dependencies": {
     "@j3lte/govee-lan-controller": "^1.0.5",
-    "@raycast/api": "^1.79.1",
-    "@raycast/utils": "^1.17.0",
+    "@raycast/api": "^1.104.25",
+    "@raycast/utils": "^2.3.3",
     "colord": "^2.9.3",
     "nanoid": "^5.1.16",
     "p-queue": "^8.0.1"
@@ -178,8 +178,8 @@
   "devDependencies": {
     "@raycast/eslint-config": "^1.0.8",
     "@trivago/prettier-plugin-sort-imports": "^4.3.0",
-    "@types/node": "22.0.0",
-    "@types/react": "18.3.3",
+    "@types/node": "22.19.17",
+    "@types/react": "19.0.10",
     "eslint": "^8.51.0",
     "prettier": "^3.3.3",
     "typescript": "^5.5.4"
@@ -192,7 +192,7 @@
     "publish": "npx @raycast/api@latest publish"
   },
   "overrides": {
-    "brace-expansion": "5.0.9",
+    "brace-expansion": "5.0.13",
     "js-yaml@4": "4.3.2"
   },
   "platforms": [

@@ -119,7 +119,7 @@
   ],
   "dependencies": {
     "@raycast/api": "^1.103.2",
-    "@raycast/utils": "^1.19.1",
+    "@raycast/utils": "^2.3.3",
     "ofetch": "^1.4.1",
     "scule": "^1.3.0"
   },
