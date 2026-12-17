@@ -120,7 +120,7 @@ export default function TaskForm(props: {
         <Form.Description text="This task is shared with you: its owner chooses its list." title="List" />
       ) : (
         <Form.Dropdown title="List" {...itemProps.taskListId}>
-          {(taskLists ?? []).map((taskList) => (
+          {(values.taskListId ? (taskLists ?? []) : []).map((taskList) => (
             <Form.Dropdown.Item key={taskList.id} title={taskList.name} value={String(taskList.id)} />
           ))}
         </Form.Dropdown>

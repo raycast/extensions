@@ -21,6 +21,32 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     remoteUrl: "https://a7s.ai/mcp",
   },
   {
+    name: "shareout",
+    title: "ShareOut",
+    description:
+      "Publish, update and share pages from your AI assistant: HTML apps, dashboards, forms, reports, and CSV, Markdown or JSON files, each at its own link, with saved data, live data, schedules and sharing. Official server run by ShareOut. Hosted Streamable HTTP server at https://shareout.site/mcp with OAuth 2.1 sign-in (dynamic client registration and PKCE), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. A ShareOut account is required; new accounts are by invitation.",
+    icon: "https://shareout.site/_brand/icon-512.png",
+    homepage: "https://docs.shareout.site/everyone/connect-ai-apps/",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://shareout.site/mcp"],
+    },
+    remoteUrl: "https://shareout.site/mcp",
+  },
+  {
+    name: "lead-scorer",
+    title: "Lead Scorer",
+    description:
+      "Monitor posts and comments, schedule approved LinkedIn content, score prospects and track sales opportunities in a Lead Scorer workspace. Connect the hosted MCP server with OAuth.",
+    icon: "https://raw.githubusercontent.com/nymphar-ai/lead-scorer-plugin/main/plugins/lead-scorer-outreach/assets/logo.png",
+    homepage: "https://lead-scorer.com/mcp-server",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.lead-scorer.com/mcp"],
+    },
+    remoteUrl: "https://mcp.lead-scorer.com/mcp",
+  },
+  {
     name: "zebracat",
     title: "Zebracat",
     description:

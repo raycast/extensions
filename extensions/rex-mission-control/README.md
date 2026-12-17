@@ -6,7 +6,6 @@ A Raycast extension for [Rex](https://www.superlogical.com/rex), Superlogical's 
 
 - [Rex](https://www.superlogical.com/rex) for Mac, installed and running. The extension never starts a Rex server by itself; when Rex isn't running it says so.
 - The extension finds the `rex` command that Rex installs. If yours lives elsewhere, set **Rex CLI Path** in the extension preferences.
-- To switch the Rex app to a tab automatically, turn on **Remote Control** in Rex's Settings › General. Without it the tab still opens and Rex comes to the front, with a note on how to turn it on.
 
 ## Rex Sessions
 
@@ -16,11 +15,13 @@ The list is live. It follows Rex's events and changes as tabs open, close, finis
 
 Filter by status or host from the dropdown. Search matches the names of sessions, tabs, hosts, programs and folders.
 
-On a tab: **Go to Tab** (↵), **New Tab** beside it, **New Shell Tab** (⌘T, when a command is set) and **Close Tab**. In a split tab whose status comes from one pane, Go to Tab focuses that pane.
+On a tab: **Go to Tab** (↵), **Send Reply** (⇧⌘R), **New Tab** beside it, **New Shell Tab** (⌘T, when a command is set), **Rename Tab** (⌘E) and **Close Tab**. In a split tab whose status comes from one pane, Go to Tab focuses that pane.
 
 On its session: **Go to Session** (↵), **Rename Session**, **New Session** on any host (⇧⌘N) and **Close Session**.
 
-Also: copy the tab name, folder or session name, **Refresh**, **Hide/Show Tabs** (⇧⌘T) and **Show Details** (⇧⌘I) for the full status message. The other shortcuts are Raycast's standard ones, shown next to each action in the action panel (⌘K).
+**Send Reply** types an answer into the tab without switching to Rex, and presses Return after it unless you turn that off. **Press Return**, **Press Escape** and **Press Control-C** send a single key. Replies and keys go to the pane the tab's status comes from, or else the pane the tab has focused, on whichever host the session is on.
+
+Also: copy the tab name, folder or session name, **Refresh**, **Hide/Show Tabs** (⇧⌘T) and **Show Details** (⇧⌘I) for the full status message and up to the last 40 lines of the pane's output, captured again each time the program reports. The other shortcuts are Raycast's standard ones, shown next to each action in the action panel (⌘K).
 
 A new tab opens in the selected tab's folder. Set **New Tab Command** in the preferences, such as `claude` or `nvim`, to have it typed into each new tab.
 
@@ -33,6 +34,22 @@ Lists the git repos in your projects folders. Choosing one opens a new tab in th
 - **New Shell Tab** (⌘T) opens a plain shell, when a command is set.
 
 Projects are folders with a `.git` directory directly inside your projects folders; git worktrees are left out. With no folders set, it uses whichever of `~/Code`, `~/Projects`, `~/Developer`, `~/dev`, `~/src`, `~/repos`, `~/git`, `~/GitHub`, `~/Documents/GitHub` and `~/workspace` exist. A project's session is the session named after the project, or else a session whose terminals are all inside the project's folder.
+
+## New Session and New Tab
+
+A session is a group of tabs, listed in Rex's sidebar; a tab is a terminal inside it. **New Session** opens the New Session form from Raycast's root search: name the session, or leave the name empty and Rex picks one, and choose this Mac or another host. **New Tab** opens a tab in the session you choose, on any host, with your New Tab Command typed into it.
+
+## Change Theme
+
+Shows Rex's built-in themes as previews in their own colors. Choose whether you're picking the Light Theme or the Dark Theme, then press Enter to switch Rex to it. It starts on the appearance Rex shows now. Rex must be open on this Mac with **Remote Control** turned on in Rex › Settings › General.
+
+## Add Remote Host
+
+Adds another computer's Rex server as a host. Enter a name and one or more addresses, such as a hostname, a Tailscale name (`studio.tailnet.ts.net`) or `address:port`; Rex tries each address in turn. Or paste a `rex://pair` link from the other computer's Rex, and Rex opens it to pair: check that the six-digit code matches on both. Pairing links need Rex's experimental Use Superlogical Networking setting, under Settings › Developer. After adding the host, the command checks whether Rex answers there and says so. Rex must be running on the other computer. The host is saved to your Rex home, so every device that follows the same home sees it, and Rex Sessions lists it while open.
+
+## Rex Doctor
+
+Run Rex Doctor when Rex Sessions can't list your sessions. It checks, in order, that the Rex app is installed, that the extension can find and run the Rex CLI, that the Rex server is running, that this Mac's Rex app is connected to it, and whether each remote host answers. Each check is a row, with a green, orange or red status icon, or gray when an earlier check failed and it was skipped. Select a row that failed and press Enter to apply its fix, when it has one: Download Rex, Copy Brew Install Command, Open in App Store, Open Rex or Set Rex CLI Path. Copy Report copies the results as plain text for a bug report.
 
 ## Other hosts
 
@@ -52,6 +69,5 @@ This independent extension is not affiliated with or endorsed by Superlogical.
 - Windows support. Rex is currently in early access alpha (Windows).
 - Raycast AI tool.
 - Add an Activity Status menubar command (unless Rex adds one itself beforehand)
-- Provide quick response to running processes or agents in need of reply.
 - Interact with different block types besides terminals as they become available.
 - Suggestions welcome!

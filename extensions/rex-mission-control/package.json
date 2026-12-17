@@ -6,7 +6,8 @@
   "icon": "icon.png",
   "author": "jasonshanks",
   "contributors": [
-    "marckohlbrugge"
+    "marckohlbrugge",
+    "chrismessina"
   ],
   "categories": [
     "Developer Tools"
@@ -88,6 +89,41 @@
           "placeholder": "~/Code, ~/Projects"
         }
       ]
+    },
+    {
+      "name": "new-session",
+      "title": "New Session",
+      "description": "Create a Rex session on this Mac or another host, and open it.",
+      "icon": "new-session.png",
+      "mode": "view"
+    },
+    {
+      "name": "new-tab",
+      "title": "New Tab",
+      "description": "Open a tab in one of your Rex sessions, with your New Tab Command typed into it.",
+      "icon": "new-tab.png",
+      "mode": "view"
+    },
+    {
+      "name": "add-remote-host",
+      "title": "Add Remote Host…",
+      "description": "Add another Mac's Rex server as a host, by address or pairing link.",
+      "icon": "add-remote-host.png",
+      "mode": "view"
+    },
+    {
+      "name": "change-theme",
+      "title": "Change Theme",
+      "description": "Preview Rex's themes and choose the ones it uses in light and dark appearance.",
+      "icon": "change-theme.png",
+      "mode": "view"
+    },
+    {
+      "name": "doctor",
+      "title": "Rex Doctor",
+      "description": "Check that Rex is installed and running, and fix what is missing.",
+      "mode": "view",
+      "icon": "doctor.png"
     }
   ],
   "dependencies": {

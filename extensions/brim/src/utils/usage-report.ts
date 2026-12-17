@@ -18,11 +18,13 @@ const cache = new Cache({ namespace: REPORT_CACHE_NAMESPACE });
 const summaryInFlight = new Map<string, Promise<SummaryUsageReport>>();
 let sessionsInFlight: Promise<SessionUsageReport> | undefined;
 
-function readCache<T>(kind: ReportKind, schema: z.ZodType<T, z.ZodTypeDef, unknown>): CachedReport<T> | undefined {
+function readCache<T>(kind: ReportKind, schema: z.ZodType<T>): CachedReport<T> | undefined {
   try {
     const value = cache.get(kind);
     if (!value) return undefined;
-    const envelope = z.object({ data: z.unknown(), updatedAt: z.record(z.number()) }).safeParse(JSON.parse(value));
+    const envelope = z
+      .object({ data: z.unknown(), updatedAt: z.record(z.string(), z.number()) })
+      .safeParse(JSON.parse(value));
     if (!envelope.success) return undefined;
     const parsed = schema.safeParse(envelope.data.data);
     return parsed.success ? { data: parsed.data, updatedAt: envelope.data.updatedAt } : undefined;

@@ -210,5 +210,8 @@
     "eslint": "^9.39.5",
     "prettier": "^3.5.3",
     "typescript": "~5.9.3"
+  },
+  "overrides": {
+    "minimatch@>=9 <11": "^11.0.13"
   }
 }
