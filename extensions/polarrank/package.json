@@ -1,0 +1,77 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "polarrank",
+  "title": "Polar Rank",
+  "description": "Search, write and plan Polar Rank articles, add keywords and save knowledge so your business gets named in Google and ChatGPT.",
+  "icon": "extension-icon.png",
+  "author": "antoinersx",
+  "categories": [
+    "Productivity",
+    "Web"
+  ],
+  "license": "MIT",
+  "platforms": [
+    "macOS",
+    "Windows"
+  ],
+  "preferences": [
+    {
+      "name": "apiKey",
+      "type": "password",
+      "required": true,
+      "title": "API Key",
+      "description": "Your Polar Rank API key (starts with rp_live_). Create one at polarrank.ai/app/settings.",
+      "placeholder": "rp_live_..."
+    }
+  ],
+  "commands": [
+    {
+      "name": "search-articles",
+      "title": "Search Articles",
+      "subtitle": "Polar Rank",
+      "description": "Browse the articles of each Polar Rank site with their status, and open or copy them.",
+      "mode": "view"
+    },
+    {
+      "name": "write-article",
+      "title": "Write Article",
+      "subtitle": "Polar Rank",
+      "description": "Ask Polar Rank to write, fact-check and queue an article for a keyword or buyer question.",
+      "mode": "view"
+    },
+    {
+      "name": "add-keywords",
+      "title": "Add Keywords",
+      "subtitle": "Polar Rank",
+      "description": "Add keywords or buyer questions to a site's Polar Rank plan.",
+      "mode": "view"
+    },
+    {
+      "name": "save-to-knowledge",
+      "title": "Save to Knowledge",
+      "subtitle": "Polar Rank",
+      "description": "Save a URL or text to a site's knowledge so Polar Rank's articles use your facts.",
+      "mode": "view"
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.17.1",
+    "@raycast/utils": "^2.3.3"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "22.13.10",
+    "@types/react": "19.3.3",
+    "eslint": "^9.22.0",
+    "prettier": "^3.5.3",
+    "typescript": "^5.8.2"
+  },
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "prepublishOnly": "echo \"\\n\\nIt seems like you are trying to publish the Raycast extension to npm.\\n\\nIf you did intend to publish it to npm, remove the \\`prepublishOnly\\` script and rerun \\`npm publish\\` again.\\nIf you wanted to publish it to the Raycast Store instead, use \\`npm run publish\\` instead.\\n\\n\" && exit 1",
+    "publish": "npx @raycast/api@latest publish"
+  }
+}
