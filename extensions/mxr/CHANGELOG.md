@@ -1,6 +1,6 @@
 # mxr changelog
 
-## [Remote daemon support] - {PR_MERGE_DATE}
+## [Remote daemon support] - 2026-12-17
 
 - Read the remote daemon selected by `mxr connect` from `client-connection.json` without running a local mxr daemon on your Mac.
 - Verify local workspace identity before taking the own-host local bridge shortcut so an unrelated local daemon cannot override a paired remote mailbox.
