@@ -31,6 +31,7 @@ interface ConversationItemProps {
   onToggleView: ConversationListProps["onToggleView"];
   onRetestConnections: ConversationListProps["onRetestConnections"];
   onTestCurrentModel: ConversationListProps["onTestCurrentModel"];
+  onModelsChanged: ConversationListProps["onModelsChanged"];
 }
 
 // Memoized so streaming updates to one conversation don't recompute markdown
@@ -47,6 +48,7 @@ const ConversationItem = memo(function ConversationItem({
   onToggleView,
   onRetestConnections,
   onTestCurrentModel,
+  onModelsChanged,
 }: ConversationItemProps) {
   return (
     <List.Item
@@ -68,6 +70,7 @@ const ConversationItem = memo(function ConversationItem({
           onToggleView={onToggleView}
           onRetestConnections={onRetestConnections}
           onTestCurrentModel={onTestCurrentModel}
+          onModelsChanged={onModelsChanged}
         />
       }
     />
@@ -94,10 +97,10 @@ export function ConversationList({
   onToggleView,
   onRetestConnections,
   onTestCurrentModel,
+  onModelsChanged,
 }: ConversationListProps) {
   return (
     <List
-      navigationTitle="All Chats"
       isShowingDetail
       isLoading={isLoading}
       filtering={false}
@@ -128,6 +131,7 @@ export function ConversationList({
           onToggleView={onToggleView}
           onRetestConnections={onRetestConnections}
           onTestCurrentModel={onTestCurrentModel}
+          onModelsChanged={onModelsChanged}
         />
       ))}
       <List.EmptyView

@@ -56,3 +56,14 @@ export function shortenAlias(alias: string, maxLength = 28): string {
   const name = alias.replace(/^model-/, "");
   return name.length <= maxLength ? name : `${name.slice(0, maxLength - 1)}…`;
 }
+
+/** Mask a stored key for on-screen display: show only the last 4 characters. */
+export function maskApiKey(key: string): string {
+  if (!key) {
+    return "None";
+  }
+  if (key.length <= 4) {
+    return "••••";
+  }
+  return `••••${key.slice(-4)}`;
+}

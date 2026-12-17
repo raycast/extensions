@@ -4,7 +4,7 @@ import type { Conversation } from "../types";
 
 interface SendMessageFormProps {
   conversation: Conversation;
-  onSend: (conversation: Conversation, prompt: string) => void | Promise<void>;
+  onSend: (conversation: Conversation, prompt: string) => void | Promise<boolean>;
 }
 
 interface SendMessageValues extends Form.Values {
@@ -20,8 +20,13 @@ export function SendMessageForm({ conversation, onSend }: SendMessageFormProps) 
     },
     onSubmit: async (values) => {
       const prompt = values.prompt.trim();
-      await onSend(conversation, prompt);
-      pop();
+      // send() returns false when a readiness check rejects the request; keep
+      // the form and its input open so nothing is silently lost.
+      const sent = await onSend(conversation, prompt);
+      if (sent !== false) {
+        pop();
+      }
+      return sent !== false;
     },
   });
 

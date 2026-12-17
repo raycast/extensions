@@ -45,13 +45,16 @@ export function useModelTesting(models: ModelRef[]) {
     if (models.length === 0 || initializedRef.current) {
       return;
     }
-    initializedRef.current = true;
     let cancelled = false;
     void (async () => {
       const cache = await loadTestCache();
       if (cancelled) {
         return;
       }
+      // Mark initialized only after a successful load. If this effect was torn
+      // down because the async catalog replaced the sync snapshot, keep the
+      // guard clear so the re-run actually performs the tests.
+      initializedRef.current = true;
       const restored: Record<string, ConnectionResult> = {};
       const staleModels: ModelRef[] = [];
       for (const model of models) {

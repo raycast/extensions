@@ -1,4 +1,5 @@
 import { Color, List } from "@raycast/api";
+import { maskApiKey } from "../lib/api-key-options";
 import type { ConnectionResult } from "../lib/test-connection";
 import type { UsageEntry } from "../storage/model-usage";
 import type { ModelRef } from "../types";
@@ -22,7 +23,7 @@ export function ModelDetail({ model, result, usage, configPath }: ModelDetailPro
           <List.Item.Detail.Metadata.Label title="Model ID" text={model.modelId} />
           <List.Item.Detail.Metadata.Label title="Group" text={model.providerName} />
           <List.Item.Detail.Metadata.Label title="Base URL" text={model.baseUrl} />
-          <List.Item.Detail.Metadata.Label title="API Key" text={model.apiKey || "None"} />
+          <List.Item.Detail.Metadata.Label title="API Key" text={model.apiKey ? maskApiKey(model.apiKey) : "None"} />
           <List.Item.Detail.Metadata.Label
             title="Status"
             text={

@@ -24,6 +24,7 @@ export function ChatActions({
   onToggleView,
   onRetestConnections,
   onTestCurrentModel,
+  onModelsChanged,
 }: ChatActionsProps) {
   return (
     <ActionPanel>
@@ -91,7 +92,11 @@ export function ChatActions({
           shortcut={{ modifiers: ["cmd", "shift"], key: "t" }}
           onAction={() => void onRetestConnections()}
         />
-        <Action.Push title="Manage Models" icon={Icon.Gear} target={<ModelManager fromAskAI />} />
+        <Action.Push
+          title="Manage Models"
+          icon={Icon.Gear}
+          target={<ModelManager fromAskAI onModelsChanged={onModelsChanged} navigationTitle="Manage Models" />}
+        />
       </ActionPanel.Section>
     </ActionPanel>
   );

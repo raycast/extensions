@@ -66,7 +66,7 @@ Both widgets have an **On click** preference: test connections, open Ask AI, ope
 | Add model                  | ⌘N           |
 | Delete model               | ⌃X           |
 | Test connection            | ⌘T           |
-| Rename groups              | ⌘R           |
+| Rename groups              | ⌘⇧R          |
 | Open Ask AI (from manager) | ⌥A           |
 | Regenerate response        | Action Panel |
 

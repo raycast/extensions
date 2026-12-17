@@ -12,7 +12,6 @@
 - Fixed: deleting a model no longer pops past Manage Models; empty required fields are rejected on edit; the message form closes only after a successful send
 - Fixed: model ids with surrounding whitespace now match; non-string alias values fall back correctly
 - Fixed: message and conversation ids are now collision-proof (UUID)
-- Internal cleanup: consolidated duplicate logic into shared helpers and reorganized source files for clarity (no behavior changes)
 
 ## [Initial release] - 2026-12-01
 

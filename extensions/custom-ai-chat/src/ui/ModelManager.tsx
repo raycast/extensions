@@ -29,7 +29,15 @@ import { ModelActions } from "./ModelActions";
 import { ModelDetail } from "./ModelDetail";
 import { SetupView } from "./SetupView";
 
-export function ModelManager({ fromAskAI = false }: { fromAskAI?: boolean }) {
+export function ModelManager({
+  fromAskAI = false,
+  onModelsChanged,
+  navigationTitle,
+}: {
+  fromAskAI?: boolean;
+  onModelsChanged?: () => void;
+  navigationTitle?: string;
+}) {
   const { push, pop } = useNavigation();
   const [syncCatalog] = useState(() => loadModelCatalogSync());
   const [selectedGroup, setSelectedGroup] = useState("__all__");
@@ -41,9 +49,12 @@ export function ModelManager({ fromAskAI = false }: { fromAskAI?: boolean }) {
 
   const groups = useMemo(() => groupModelsByProvider(models), [models]);
 
+  // Refresh our own catalog and tell the caller (e.g. Ask AI's MainView) so its
+  // models/keys don't stay stale after a pushed ModelManager changes them.
   const handleSaved = useCallback(() => {
     void revalidate();
-  }, [revalidate]);
+    onModelsChanged?.();
+  }, [revalidate, onModelsChanged]);
 
   const openAdd = useCallback(() => {
     push(<AddModelForm onSaved={handleSaved} navigationTitle="Add Model" />);
@@ -74,7 +85,7 @@ export function ModelManager({ fromAskAI = false }: { fromAskAI?: boolean }) {
         } catch {
           // Cache cleanup is best-effort; the model is already deleted from config.
         }
-        revalidate();
+        handleSaved();
         await showToast({ style: Toast.Style.Success, title: "Model deleted" });
         return true;
       } catch (error) {
@@ -82,14 +93,18 @@ export function ModelManager({ fromAskAI = false }: { fromAskAI?: boolean }) {
         return false;
       }
     },
-    [revalidate],
+    [handleSaved],
   );
 
-  const openAskAI = useCallback(() => {
+  const openAskAI = useCallback(async () => {
     if (fromAskAI) {
       pop();
-    } else {
-      void launchCommand({ name: "ask-ai", type: LaunchType.UserInitiated });
+      return;
+    }
+    try {
+      await launchCommand({ name: "ask-ai", type: LaunchType.UserInitiated });
+    } catch (error) {
+      await showFailureToast(error, { title: "Failed to open Ask AI" });
     }
   }, [fromAskAI, pop]);
 
@@ -98,7 +113,12 @@ export function ModelManager({ fromAskAI = false }: { fromAskAI?: boolean }) {
       push(
         <EditModelForm
           model={model}
-          onSaved={() => void revalidate()}
+          onSaved={() => {
+            // The connection settings (key/base URL) may have changed under the
+            // same cache key; drop the stale result so it isn't shown as valid.
+            void deleteTestResult(model.key).catch(() => undefined);
+            handleSaved();
+          }}
           onDelete={async () => {
             const deleted = await deleteModel(model);
             if (deleted) {
@@ -109,7 +129,7 @@ export function ModelManager({ fromAskAI = false }: { fromAskAI?: boolean }) {
         />,
       );
     },
-    [push, pop, revalidate, deleteModel],
+    [push, pop, handleSaved, deleteModel],
   );
 
   const startOver = useCallback(async () => {
@@ -125,14 +145,14 @@ export function ModelManager({ fromAskAI = false }: { fromAskAI?: boolean }) {
     try {
       await resetProvidersConfig();
       await showToast({ style: Toast.Style.Success, title: "Configuration reset" });
-      void revalidate();
+      handleSaved();
     } catch (error) {
       await showFailureToast(error, { title: "Failed to reset config" });
     }
-  }, [revalidate]);
+  }, [handleSaved]);
 
   if (catalog.status !== "ready" && catalog.status !== "missing" && catalog.status !== "empty") {
-    return <SetupView catalog={catalog} onRetry={() => void revalidate()} onStartOver={startOver} />;
+    return <SetupView catalog={catalog} onRetry={handleSaved} onStartOver={startOver} />;
   }
 
   const activeGroup = groups.has(selectedGroup) ? selectedGroup : "__all__";
@@ -140,7 +160,7 @@ export function ModelManager({ fromAskAI = false }: { fromAskAI?: boolean }) {
 
   return (
     <List
-      navigationTitle="Manage Models"
+      navigationTitle={navigationTitle}
       isLoading={isLoading}
       isShowingDetail
       searchBarPlaceholder="Search models…"

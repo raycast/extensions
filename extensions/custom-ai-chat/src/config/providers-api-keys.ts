@@ -106,7 +106,13 @@ export function getEffectiveAlias(provider: YAMLMap, model: YAMLMap): string | u
     return explicit;
   }
 
-  const firstNonEmpty = apiKeys.items.find((pair) => !isEmptyApiKeyValue(pair.value));
+  // Match parseProviders' firstApiKeyEntry: only a non-empty *string* counts as a
+  // fallback. A non-string value (e.g. 123) must not be treated as usable, or
+  // pruneUnusedDedicatedAliases could delete the key actually in use.
+  const firstNonEmpty = apiKeys.items.find((pair) => {
+    const value = isScalar(pair.value) ? pair.value.value : pair.value;
+    return typeof value === "string" && value.length > 0;
+  });
   return firstNonEmpty ? getAliasFromKey(firstNonEmpty.key) : undefined;
 }
 

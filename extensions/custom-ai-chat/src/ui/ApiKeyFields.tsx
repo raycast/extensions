@@ -1,5 +1,5 @@
 import { Form, Icon } from "@raycast/api";
-import { NO_KEY_VALUE, shortenAlias, type KeyOption } from "../lib/api-key-options";
+import { NO_KEY_VALUE, maskApiKey, shortenAlias, type KeyOption } from "../lib/api-key-options";
 
 interface ApiKeyFieldsProps {
   keyOptions: KeyOption[];
@@ -49,14 +49,14 @@ export function ApiKeyFields({
             <Form.Dropdown.Item
               key={option.value}
               value={option.value}
-              title={`${option.key} · ${shortenAlias(option.alias)}`}
+              title={`${maskApiKey(option.key)} · ${shortenAlias(option.alias)}`}
               keywords={[option.alias]}
               icon={Icon.Key}
             />
           ))}
         </Form.Dropdown>
       ) : (
-        <Form.TextField
+        <Form.PasswordField
           id="apiKey"
           title="API Key"
           value={apiKey}

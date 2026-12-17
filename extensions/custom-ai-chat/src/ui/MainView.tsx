@@ -234,6 +234,7 @@ export function MainView({ prompt, draftValues }: { prompt: string; draftValues?
         onToggleView={toggleView}
         onRetestConnections={retestConnections}
         onTestCurrentModel={testCurrentModel}
+        onModelsChanged={() => void revalidate()}
       />
     );
   }
@@ -259,6 +260,7 @@ export function MainView({ prompt, draftValues }: { prompt: string; draftValues?
       onToggleView={toggleView}
       onRetestConnections={retestConnections}
       onTestCurrentModel={testCurrentModel}
+      onModelsChanged={() => void revalidate()}
     />
   );
 }

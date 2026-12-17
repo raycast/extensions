@@ -15,8 +15,10 @@ export async function renameProvidersInYaml(
       continue;
     }
     const rawId = item.get("id");
-    const id =
+    const rawIdValue =
       typeof rawId === "string" ? rawId : isScalar(rawId) && typeof rawId.value === "string" ? rawId.value : undefined;
+    // Catalog trims provider ids; match that so a stored id like " cloud " still renames.
+    const id = rawIdValue?.trim();
     if (!id || !(id in renames)) {
       continue;
     }

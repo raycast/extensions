@@ -43,7 +43,7 @@ export function ModelActions({ onEdit, onAdd, onDelete, onTest, onTestAll, onRen
         <Action
           title="Rename Groups"
           icon={Icon.Folder}
-          shortcut={Keyboard.Shortcut.Common.Refresh}
+          shortcut={{ modifiers: ["cmd", "shift"], key: "r" }}
           onAction={onRename}
         />
       </ActionPanel.Section>

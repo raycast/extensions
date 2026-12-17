@@ -125,8 +125,11 @@ export function useConversationStore({
         // Here we only handle a plain (no prompt) "new" launch.
         const wantsNew = !isPromptLaunch && launchMode === "new";
         if (wantsNew) {
-          const fresh = createConversation();
-          const nextConversations = [fresh, ...loadedConversations];
+          // When there's no history, loadedConversations already contains a fresh
+          // placeholder — reuse it instead of creating a second empty row.
+          const fresh =
+            loadedConversations.find((conversation) => conversation.messages.length === 0) ?? createConversation();
+          const nextConversations = [fresh, ...loadedConversations.filter((item) => item.id !== fresh.id)];
           if (!cancelled) {
             conversationsRef.current = nextConversations;
             setConversations(nextConversations);
@@ -325,14 +328,19 @@ export function useConversationStore({
         cancelRef.current?.();
       }
 
-      let next = current.filter((candidate) => candidate.id !== conversation.id);
+      // Re-read after the dialog: streaming may have replaced conversation
+      // objects while the confirmation was open. Using the stale `current`
+      // would restore earlier copies and drop text received during that time.
+      const latest = conversationsRef.current;
+      let next = latest.filter((candidate) => candidate.id !== conversation.id);
       if (next.length === 0) {
         next = [createConversation()];
       }
 
       let nextSelectedId = selectedId;
       if (selectedId === conversation.id) {
-        const neighbour = current[index + 1] ?? current[index - 1] ?? next[0];
+        const latestIndex = latest.findIndex((candidate) => candidate.id === conversation.id);
+        const neighbour = latest[latestIndex + 1] ?? latest[latestIndex - 1] ?? next[0];
         nextSelectedId = next.find((candidate) => candidate.id === neighbour.id)?.id ?? next[0].id;
       }
 

@@ -19,11 +19,11 @@ export function ConversationDetail({
   onToggleView,
   onRetestConnections,
   onTestCurrentModel,
+  onModelsChanged,
 }: ConversationDetailProps) {
   return (
     <Detail
       markdown={renderConversation(conversation)}
-      navigationTitle="Single Chat"
       actions={
         <ChatActions
           conversation={conversation}
@@ -38,6 +38,7 @@ export function ConversationDetail({
           onToggleView={onToggleView}
           onRetestConnections={onRetestConnections}
           onTestCurrentModel={onTestCurrentModel}
+          onModelsChanged={onModelsChanged}
         />
       }
     />

@@ -1,6 +1,8 @@
-import { ActionPanel, Widget, getPreferenceValues } from "@raycast/api";
-import { useEffect, useState } from "react";
+import { Action, ActionPanel, Icon, Widget, getPreferenceValues } from "@raycast/api";
+import { usePromise } from "@raycast/utils";
+import { useState } from "react";
 import { loadModelCatalogSync } from "../config/providers";
+import { formatCompact } from "../lib/format";
 import { testAllModels } from "../lib/test-connection";
 import { getTestTTL, isStale, loadTestCache, recordTestResults, type TestCache } from "../storage/connection-tests";
 import { aggregateByProvider, loadUsage, type UsageEntry } from "../storage/model-usage";
@@ -13,19 +15,16 @@ interface Stat {
   total: number;
   ok: number;
   stale: number;
+  requests: number;
+  tokens: number;
   oldestTestAt?: number;
 }
 
 type SortBy = "recent" | "count" | "tokens" | "name" | "config";
 
-interface WidgetPrefs {
-  sortBy?: SortBy;
-  clickAction?: WidgetClickAction;
-}
-
 function getSortBy(): SortBy {
   try {
-    return getPreferenceValues<WidgetPrefs>().sortBy ?? "recent";
+    return getPreferenceValues<Preferences.Widgets.ModelStats>().sortBy ?? "recent";
   } catch {
     return "recent";
   }
@@ -33,7 +32,7 @@ function getSortBy(): SortBy {
 
 function getClickAction(): WidgetClickAction {
   try {
-    return getPreferenceValues<WidgetPrefs>().clickAction ?? "none";
+    return getPreferenceValues<Preferences.Widgets.ModelStats>().clickAction ?? "none";
   } catch {
     return "none";
   }
@@ -44,7 +43,7 @@ function formatTestDate(timestamp: number): string {
   return new Date(timestamp).toLocaleDateString("en-US", { month: "short", day: "numeric" });
 }
 
-function statFor(id: string, name: string, models: ModelRef[], cache: TestCache): Stat {
+function statFor(id: string, name: string, models: ModelRef[], cache: TestCache, usage?: UsageEntry): Stat {
   let ok = 0;
   let stale = 0;
   let oldestTestAt: number | undefined;
@@ -62,7 +61,16 @@ function statFor(id: string, name: string, models: ModelRef[], cache: TestCache)
       oldestTestAt = entry.testedAt;
     }
   }
-  return { id, name, total: models.length, ok, stale, oldestTestAt };
+  return {
+    id,
+    name,
+    total: models.length,
+    ok,
+    stale,
+    requests: usage?.count ?? 0,
+    tokens: usage?.totalTokens ?? 0,
+    oldestTestAt,
+  };
 }
 
 function buildStats(
@@ -98,7 +106,7 @@ function buildStats(
   }
   const items: Stat[] = [];
   for (const [providerId, group] of entries) {
-    items.push(statFor(providerId, group[0].providerName, group, cache));
+    items.push(statFor(providerId, group[0].providerName, group, cache, usageByProvider[providerId]));
   }
   return items;
 }
@@ -112,58 +120,25 @@ async function loadStats(): Promise<Stat[]> {
   return buildStats(catalog.models, cache, aggregateByProvider(usage), getSortBy());
 }
 
-/** Test every model, write fresh results to the cache, and return rebuilt stats. No feedback APIs. */
-async function retestAll(): Promise<Stat[]> {
+/** Test every model and refresh the cache; revalidate() rebuilds the displayed stats. */
+async function testAllConnections(): Promise<void> {
   const catalog = loadModelCatalogSync();
   if (catalog.status !== "ready" || catalog.models.length === 0) {
-    return [];
+    return;
   }
   const tested = await testAllModels(catalog.models);
-  const updatedCache = await recordTestResults(tested.map(({ key, ok }) => ({ key, ok })));
-  const usage = await loadUsage();
-  return buildStats(catalog.models, updatedCache, aggregateByProvider(usage), getSortBy());
+  await recordTestResults(tested.map(({ key, ok }) => ({ key, ok })));
 }
 
 export default function ModelStats() {
-  const [stats, setStats] = useState<Stat[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState(false);
+  const { data: stats, isLoading, error, revalidate } = usePromise(loadStats, []);
   const [isTesting, setIsTesting] = useState(false);
 
-  useEffect(() => {
-    let cancelled = false;
-    void loadStats()
-      .then((data) => {
-        if (!cancelled) {
-          setStats(data);
-          setIsLoading(false);
-        }
-      })
-      .catch(() => {
-        if (!cancelled) {
-          setError(true);
-          setIsLoading(false);
-        }
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  // Runs inside an action — state updates repaint the card while it's visible.
-  // Clearing items shows the EmptyState as a "testing" indicator; isLoading stays
-  // false so Raycast doesn't freeze on the previous card.
   const testConnections = async () => {
-    const previous = stats;
     setIsTesting(true);
-    setStats([]);
     try {
-      const next = await retestAll();
-      setStats(next);
-      setError(false);
-    } catch {
-      setStats(previous);
-      setError(true);
+      await testAllConnections();
+      await revalidate();
     } finally {
       setIsTesting(false);
     }
@@ -171,7 +146,16 @@ export default function ModelStats() {
 
   const clickAction = getClickAction();
   const primaryAction = buildWidgetPrimaryAction(clickAction, () => void testConnections());
-  const actions = primaryAction ? <ActionPanel>{primaryAction}</ActionPanel> : undefined;
+  // Always offer a way out of an error state, regardless of the click preference.
+  const actions = error ? (
+    <ActionPanel>
+      <Action title="Retry" icon={Icon.ArrowClockwise} onAction={() => void revalidate()} />
+    </ActionPanel>
+  ) : primaryAction ? (
+    <ActionPanel>{primaryAction}</ActionPanel>
+  ) : undefined;
+
+  const visible = (stats ?? []).slice(0, 12);
 
   return (
     <Widget.Stats isLoading={isLoading} actions={actions}>
@@ -181,22 +165,24 @@ export default function ModelStats() {
           isTesting ? "Checking all models" : error ? "Check your config and retry" : "Add models in Manage Models"
         }
       />
-      {stats.map((stat) => {
-        const fraction = stat.total > 0 ? stat.ok / stat.total : 0;
-        const date = stat.oldestTestAt === undefined ? "not tested" : formatTestDate(stat.oldestTestAt);
-        const tooltip = `${stat.ok}/${stat.total} healthy · tested ${date}`;
-        return (
-          <Widget.Stats.Item
-            key={stat.id}
-            id={stat.id}
-            title={stat.name}
-            value={`${stat.ok}/${stat.total}`}
-            fraction={fraction}
-            isStale={stat.stale > 0}
-            tooltip={tooltip}
-          />
-        );
-      })}
+      {!isTesting &&
+        visible.map((stat) => {
+          const fraction = stat.total > 0 ? stat.ok / stat.total : 0;
+          const date = stat.oldestTestAt === undefined ? "not tested" : formatTestDate(stat.oldestTestAt);
+          // Show usage too, so the widget matches its "Usage by Provider" name.
+          const tooltip = `${stat.ok}/${stat.total} healthy · tested ${date}\n${formatCompact(stat.requests)} requests · ${formatCompact(stat.tokens)} tokens`;
+          return (
+            <Widget.Stats.Item
+              key={stat.id}
+              id={stat.id}
+              title={stat.name}
+              value={`${stat.ok}/${stat.total}`}
+              fraction={fraction}
+              isStale={stat.stale > 0}
+              tooltip={tooltip}
+            />
+          );
+        })}
     </Widget.Stats>
   );
 }

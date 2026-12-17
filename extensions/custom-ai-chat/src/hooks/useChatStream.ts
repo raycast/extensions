@@ -187,12 +187,12 @@ export function useChatStream({
   );
 
   const send = useCallback(
-    async (conversation: Conversation, prompt: string) => {
+    async (conversation: Conversation, prompt: string): Promise<boolean> => {
       const text = prompt.trim();
 
       if (!text) {
         await showToast({ style: Toast.Style.Failure, title: "Question is required" });
-        return;
+        return false;
       }
 
       const model = await resolveReadyModel({
@@ -204,7 +204,7 @@ export function useChatStream({
         modelKey,
       });
       if (!model) {
-        return;
+        return false;
       }
 
       onSearchTextClear();
@@ -231,6 +231,7 @@ export function useChatStream({
         requestMessages,
         successTitle: "Response generated",
       });
+      return true;
     },
     [
       isLoadingConversations,

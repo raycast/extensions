@@ -9,10 +9,6 @@ export const DEFAULT_TTL_MS = 24 * 60 * 60 * 1000;
 // Serialize read-modify-write within this process and write atomically.
 let writeQueue: Promise<void> = Promise.resolve();
 
-interface TtlPreference {
-  testTTL?: string;
-}
-
 const TTL_VALUES: Record<string, number> = {
   "1h": 60 * 60 * 1000,
   "6h": 6 * 60 * 60 * 1000,
@@ -24,7 +20,7 @@ const TTL_VALUES: Record<string, number> = {
 /** Read the user-configured test validity window, falling back to 24h. */
 export function getTestTTL(): number {
   try {
-    const { testTTL } = getPreferenceValues<TtlPreference>();
+    const { testTTL } = getPreferenceValues<Preferences>();
     return TTL_VALUES[testTTL ?? ""] ?? DEFAULT_TTL_MS;
   } catch {
     return DEFAULT_TTL_MS;

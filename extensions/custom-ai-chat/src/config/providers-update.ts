@@ -119,9 +119,11 @@ export async function updateModelInProvidersYaml(
         continue;
       }
       const effectiveAlias = getEffectiveAlias(destItem, item);
-      // Setting a key: skip models that intentionally have no key.
+      // Setting a key: skip models that intentionally have no key. An explicit
+      // alias whose value is empty still counts as "no key" — don't hand the
+      // group credential to a model deliberately configured without one.
       // Clearing keys: apply to every model in the group.
-      if (keyValue !== "" && !effectiveAlias) {
+      if (keyValue !== "" && (!effectiveAlias || !getApiKeyValue(destItem, effectiveAlias))) {
         continue;
       }
       const rawId = item.get("id");

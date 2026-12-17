@@ -1,4 +1,5 @@
 import { Action, Icon, LaunchType, launchCommand } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 
 export type WidgetClickAction = "test" | "ask" | "manage" | "none";
 
@@ -19,7 +20,11 @@ export function buildWidgetPrimaryAction(
         title="Open Ask AI"
         icon={Icon.ArrowRight}
         onAction={async () => {
-          await launchCommand({ name: "ask-ai", type: LaunchType.UserInitiated });
+          try {
+            await launchCommand({ name: "ask-ai", type: LaunchType.UserInitiated });
+          } catch (error) {
+            await showFailureToast(error, { title: "Failed to open Ask AI" });
+          }
         }}
       />
     );
@@ -30,7 +35,11 @@ export function buildWidgetPrimaryAction(
         title="Open Manage Models"
         icon={Icon.ArrowRight}
         onAction={async () => {
-          await launchCommand({ name: "manage-models", type: LaunchType.UserInitiated });
+          try {
+            await launchCommand({ name: "manage-models", type: LaunchType.UserInitiated });
+          } catch (error) {
+            await showFailureToast(error, { title: "Failed to open Manage Models" });
+          }
         }}
       />
     );

@@ -1,5 +1,6 @@
-import { Color, ActionPanel, Widget, getPreferenceValues } from "@raycast/api";
-import { useEffect, useState } from "react";
+import { Action, Color, ActionPanel, Icon, Widget, getPreferenceValues } from "@raycast/api";
+import { usePromise } from "@raycast/utils";
+import { useState } from "react";
 import { loadModelCatalogSync } from "../config/providers";
 import { testAllModels } from "../lib/test-connection";
 import { getTestTTL, isStale, loadTestCache, recordTestResults, type TestCache } from "../storage/connection-tests";
@@ -16,16 +17,9 @@ interface Availability {
   tokens: number;
 }
 
-type OverviewContent = "all" | "tokens" | "requests" | "none";
-
-interface WidgetPrefs {
-  overviewContent?: OverviewContent;
-  clickAction?: WidgetClickAction;
-}
-
-function getPrefs(): WidgetPrefs {
+function getPrefs(): Partial<Preferences.Widgets.ModelStatus> {
   try {
-    return getPreferenceValues<WidgetPrefs>();
+    return getPreferenceValues<Preferences.Widgets.ModelStatus>();
   } catch {
     return {};
   }
@@ -79,42 +73,14 @@ export default function ModelStatus() {
   const content = prefs.overviewContent ?? "all";
   const clickAction: WidgetClickAction = prefs.clickAction ?? "none";
 
-  const [data, setData] = useState<Availability | undefined>();
-  const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState(false);
+  const { data, isLoading, error, revalidate } = usePromise(loadAvailability, []);
   const [isTesting, setIsTesting] = useState(false);
 
-  useEffect(() => {
-    let cancelled = false;
-    void loadAvailability()
-      .then((result) => {
-        if (!cancelled) {
-          setData(result);
-          setIsLoading(false);
-        }
-      })
-      .catch(() => {
-        if (!cancelled) {
-          setError(true);
-          setIsLoading(false);
-        }
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
   const testConnections = async () => {
-    const previous = data;
     setIsTesting(true);
-    setData(undefined);
     try {
       await testAllConnections();
-      setData(await loadAvailability());
-      setError(false);
-    } catch {
-      setData(previous);
-      setError(true);
+      await revalidate();
     } finally {
       setIsTesting(false);
     }
@@ -152,7 +118,14 @@ export default function ModelStatus() {
   }
 
   const primaryAction = buildWidgetPrimaryAction(clickAction, () => void testConnections());
-  const actions = primaryAction ? <ActionPanel>{primaryAction}</ActionPanel> : undefined;
+  // Always offer a way out of an error state, regardless of the click preference.
+  const actions = error ? (
+    <ActionPanel>
+      <Action title="Retry" icon={Icon.ArrowClockwise} onAction={() => void revalidate()} />
+    </ActionPanel>
+  ) : primaryAction ? (
+    <ActionPanel>{primaryAction}</ActionPanel>
+  ) : undefined;
 
   return (
     <Widget.Gauges isLoading={isLoading} variant="ring" actions={actions}>
