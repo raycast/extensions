@@ -13,9 +13,9 @@ import {
 import { useState } from "react";
 import { durationInput, parseDuration } from "./balance";
 import { planAt, regions, WorkPlan } from "./calendar";
-import { getPlans, savePlans } from "./storage";
+import { getPlans } from "./storage";
 import { WorkCalendar } from "./types";
-import { useClocky } from "./use-clocky";
+import { saveEdit, useClocky } from "./use-clocky";
 import { dayKey, msToClock } from "./utils";
 
 const weekdays = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"] as const;
@@ -30,7 +30,7 @@ export default function Command() {
   const { data, refresh, error } = useClocky();
   if (!data || error)
     return (
-      <List isLoading={!error}>
+      <List searchBarPlaceholder="Filter work schedules" isLoading={!error}>
         <List.EmptyView title={error ?? "Loading…"} />
       </List>
     );
@@ -48,11 +48,15 @@ export default function Command() {
       }))
     )
       return;
-    await savePlans((await getPlans()).filter((item) => item.from !== plan.from));
+    const saved = await saveEdit(async ({ savePlans }) => {
+      await savePlans((await getPlans()).filter((item) => item.from !== plan.from));
+      return true;
+    });
+    if (!saved) return;
     await refresh();
   };
   return (
-    <List>
+    <List searchBarPlaceholder="Filter work schedules">
       <List.Section title="Work schedule" subtitle="Effective from · Weekly target · Public holidays">
         {calendar.plans?.toReversed().map((plan) => (
           <List.Item
@@ -130,12 +134,16 @@ function PlanForm({
         minutes.push(ms / 60_000);
       }
     }
-    const others = (await getPlans()).filter((item) => item.from !== plan?.from);
-    if (others.some((item) => item.from === from)) {
-      await showToast(Toast.Style.Failure, "Edit the schedule already starting on that date");
-      return;
-    }
-    await savePlans([...others, { from, region: values.region, minutes: custom ? minutes : undefined }]);
+    const saved = await saveEdit(async ({ savePlans }) => {
+      const others = (await getPlans()).filter((item) => item.from !== plan?.from);
+      if (others.some((item) => item.from === from)) {
+        await showToast(Toast.Style.Failure, "Edit the schedule already starting on that date");
+        return;
+      }
+      await savePlans([...others, { from, region: values.region, minutes: custom ? minutes : undefined }]);
+      return true;
+    });
+    if (!saved) return;
     await refresh();
     pop();
   };
@@ -172,6 +180,7 @@ function PlanForm({
             key={name}
             id={name}
             title={name}
+            placeholder="7:30 or 0:00 for a day off"
             defaultValue={durationInput(
               (initial?.minutes?.[i] ?? (i < workDaysPerWeek ? targetHours * 60 : 0)) * 60_000,
             )}

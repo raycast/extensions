@@ -1,5 +1,6 @@
-import { useEffect, useState } from "react";
-import { MenuBarExtra, Icon, getPreferenceValues, openExtensionPreferences, showToast, Toast } from "@raycast/api";
+import { useState } from "react";
+import { usePromise, showFailureToast } from "@raycast/utils";
+import { MenuBarExtra, Icon, getPreferenceValues, openExtensionPreferences } from "@raycast/api";
 import { getBalance } from "./balance";
 import { getReminders, saveReminders } from "./storage";
 import { menuAction, loadStatus, menuTitle, trackingActions } from "./tracking";
@@ -16,39 +17,34 @@ import {
 } from "./utils";
 
 export default function Command() {
-  const [data, setData] = useState<Awaited<ReturnType<typeof loadStatus>>>();
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(false);
-
-  const refresh = async () => {
-    try {
-      setData(await loadStatus());
-      setError(false);
-    } catch {
-      setError(true);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    refresh();
-  }, []);
+  const { data, error, isLoading, revalidate } = usePromise(loadStatus, [], {
+    // Surface scheduled refresh failures in the menu without a toast every minute.
+    onError: (reason) => console.error("Could not load Clocky status", reason),
+  });
+  const [updating, setUpdating] = useState(false);
+  const loading = isLoading || updating;
 
   const run = async (action: () => Promise<void>) => {
-    setLoading(true);
+    setUpdating(true);
     try {
       await action();
     } catch (reason) {
-      await showToast(Toast.Style.Failure, reason instanceof Error ? reason.message : "Could not update tracking");
+      await showFailureToast(reason, { title: "Could not update tracking" });
+    } finally {
+      setUpdating(false);
     }
-    await refresh();
+    await revalidate();
   };
 
   if (!data || error)
     return (
       <MenuBarExtra isLoading={loading} icon={Icon.Clock} tooltip={error ? "Could not refresh Clocky" : "Clocky"}>
-        <MenuBarExtra.Item title="Could not refresh Clocky. Retry" onAction={refresh} />
+        <MenuBarExtra.Item
+          title="Could not refresh Clocky. Retry"
+          onAction={async () => {
+            await revalidate();
+          }}
+        />
       </MenuBarExtra>
     );
 

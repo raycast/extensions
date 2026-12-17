@@ -3,10 +3,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { readBackup, restoreBackup, snapshot, validateBackup, writeBackup } from "./backup-data";
-import { getAccount, getSessions, getWorkCalendar, saveAccount, savePlans, saveSessions, setLeave } from "./storage";
+import { getAccount, getSessions, getWorkCalendar, setLeave, withDataLock } from "./storage";
 
-const store = vi.hoisted(() => ({ values: new Map<string, string>(), fail: "", weekly: "40" }));
+const store = vi.hoisted(() => ({ supportPath: "", values: new Map<string, string>(), fail: "", weekly: "40" }));
 vi.mock("@raycast/api", () => ({
+  environment: store,
   getPreferenceValues: () => ({ targetWeeklyHours: store.weekly, workDaysPerWeek: "5" }),
   LocalStorage: {
     getItem: async (key: string) => store.values.get(key),
@@ -31,14 +32,19 @@ describe("Backup and restore", () => {
     store.weekly = "40";
     store.fail = "";
     folder = await mkdtemp(join(tmpdir(), "clocky-test-"));
-    await saveSessions([closed]);
+    store.supportPath = folder;
+    await withDataLock(({ saveSessions }) => saveSessions([closed]));
     await setLeave("2025-05-02", "Vacation");
-    await savePlans([{ from: "2025-04-01", region: "BW", minutes: [480, 480, 480, 480, 360, 0, 0] }]);
-    await saveAccount({
-      start: "2025-05-01",
-      openingMs: 1800000,
-      adjustments: [{ id: "1", date: "2025-05-01", kind: "Payout", amountMs: -1800000, note: "May" }],
-    });
+    await withDataLock(({ savePlans }) =>
+      savePlans([{ from: "2025-04-01", region: "BW", minutes: [480, 480, 480, 480, 360, 0, 0] }]),
+    );
+    await withDataLock(({ saveAccount }) =>
+      saveAccount({
+        start: "2025-05-01",
+        openingMs: 1800000,
+        adjustments: [{ id: "1", date: "2025-05-01", kind: "Payout", amountMs: -1800000, note: "May" }],
+      }),
+    );
   });
   afterEach(async () => {
     await rm(folder, { recursive: true, force: true });
@@ -51,16 +57,16 @@ describe("Backup and restore", () => {
     await expect(writeBackup(folder, backup)).rejects.toThrow();
     const parsed = await readBackup(file);
     expect(parsed).toEqual(backup);
-    await saveSessions([]);
+    await withDataLock(({ saveSessions }) => saveSessions([]));
     await setLeave("2025-05-02");
-    await savePlans([]);
+    await withDataLock(({ savePlans }) => savePlans([]));
     store.weekly = "30";
     const safety = await restoreBackup(parsed, folder);
     expect((await readBackup(safety)).sessions).toEqual([]);
     expect(await getSessions()).toEqual([closed]);
     expect(await getWorkCalendar()).toEqual(backup.calendar);
     expect(await getAccount()).toEqual(backup.account);
-    await saveSessions([]);
+    await withDataLock(({ saveSessions }) => saveSessions([]));
     expect(await getSessions()).toEqual([]);
     store.weekly = "35";
     expect((await getWorkCalendar()).schedule.targetHours).toBe(7);
@@ -68,7 +74,9 @@ describe("Backup and restore", () => {
 
   it("stops an active pause only in the file and blocks a restore over live work", async () => {
     const backup = await snapshot();
-    await saveSessions([{ id: "open", start: closed.start, pauses: [{ start: closed.pauses[0].start }] }]);
+    await withDataLock(({ saveSessions }) =>
+      saveSessions([{ id: "open", start: closed.start, pauses: [{ start: closed.pauses[0].start }] }]),
+    );
     const current = await snapshot();
     expect(current.sessions[0].end).toBe(current.createdAt);
     expect(current.sessions[0].pauses?.[0].end).toBe(current.createdAt);
@@ -78,7 +86,7 @@ describe("Backup and restore", () => {
 
   it("keeps all live records if writing a later key fails", async () => {
     const backup = await snapshot();
-    await saveSessions([]);
+    await withDataLock(({ saveSessions }) => saveSessions([]));
     await setLeave("2025-05-02", "Sick Day");
     store.fail = "alternate.clocky.overtime";
     await expect(restoreBackup(backup, folder)).rejects.toThrow("Write failed");
@@ -96,7 +104,7 @@ describe("Backup and restore", () => {
 
   it("does not switch storage if the recovery file cannot be saved", async () => {
     const backup = await snapshot();
-    await saveSessions([]);
+    await withDataLock(({ saveSessions }) => saveSessions([]));
     await expect(restoreBackup(backup, join(folder, "missing"))).rejects.toThrow();
     expect(await getSessions()).toEqual([]);
   });

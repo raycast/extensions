@@ -10,10 +10,12 @@ import {
   Toast,
   useNavigation,
 } from "@raycast/api";
-import { useEffect, useMemo, useState } from "react";
-import { getSessions, getLeave, saveSessions, setLeave, stopTrackingToday } from "./storage";
+import { useMemo, useState } from "react";
+import { showFailureToast, usePromise } from "@raycast/utils";
+import { saveEdit, useNow } from "./use-clocky";
+import { getSessions, getLeave, withDataLock, setLeave, stopTrackingToday } from "./storage";
 import { LeaveActions } from "./leave-actions";
-import { Pause, Session, WorkCalendar } from "./types";
+import { Pause, Session } from "./types";
 import {
   allPausesWithinSession,
   dayKeyFromIso,
@@ -41,25 +43,22 @@ type PauseFormValues = {
   end?: Date;
 };
 
-export default function Command() {
-  const [sessions, setSessions] = useState<Session[]>([]);
-  const [leave, setLeaveDays] = useState<WorkCalendar["leave"]>({});
-  const [isLoading, setIsLoading] = useState(true);
+async function loadHistory() {
+  return withDataLock(async () => {
+    const [sessions, leave] = await Promise.all([getSessions(), getLeave()]);
+    return { sessions, leave };
+  });
+}
 
+export default function Command() {
+  const { data, isLoading, revalidate } = usePromise(loadHistory);
   const refresh = async () => {
-    setIsLoading(true);
-    const [all, days] = await Promise.all([getSessions(), getLeave()]);
-    all.sort((a, b) => new Date(b.start).getTime() - new Date(a.start).getTime());
-    setSessions(all);
-    setLeaveDays(days);
-    setIsLoading(false);
+    await revalidate();
   };
 
-  useEffect(() => {
-    refresh();
-  }, []);
-
   const groups = useMemo(() => {
+    if (!data) return [];
+    const { sessions, leave } = data;
     const map = new Map<string, { sessions: Session[]; date: Date }>();
     for (const session of sessions) {
       const key = dayKeyFromIso(session.start);
@@ -79,58 +78,82 @@ export default function Command() {
     });
     list.sort((a, b) => b.date.getTime() - a.date.getTime());
     return list;
-  }, [sessions, leave]);
+  }, [data]);
 
   const addSession = async (values: SessionFormValues): Promise<boolean> => {
-    const updated = await getSessions();
-    if (!values.end && hasAnotherOpenSession(updated)) {
-      await showToast(Toast.Style.Failure, "Another session is already open");
-      return false;
+    const saved = await saveEdit(async ({ saveSessions }) => {
+      const updated = await getSessions();
+      if (!values.end && hasAnotherOpenSession(updated)) {
+        await showToast(Toast.Style.Failure, "Another session is already open");
+        return false;
+      }
+      if (hasOverlappingSession(updated, values.start, values.end ?? null)) {
+        await showToast(Toast.Style.Failure, "Session overlaps another session");
+        return false;
+      }
+      updated.push({
+        id: newSessionId(),
+        start: values.start.toISOString(),
+        end: values.end?.toISOString(),
+        pauses: [],
+      });
+      updated.sort((a, b) => new Date(b.start).getTime() - new Date(a.start).getTime());
+      await saveSessions(updated);
+      return true;
+    });
+    if (saved) {
+      await refresh();
+      await showToast(Toast.Style.Success, "Session added");
     }
-    if (hasOverlappingSession(updated, values.start, values.end ?? null)) {
-      await showToast(Toast.Style.Failure, "Session overlaps another session");
-      return false;
-    }
-    updated.push({ id: newSessionId(), start: values.start.toISOString(), end: values.end?.toISOString(), pauses: [] });
-    updated.sort((a, b) => new Date(b.start).getTime() - new Date(a.start).getTime());
-    await saveSessions(updated);
-    setSessions(updated);
-    await showToast(Toast.Style.Success, "Session added");
-    return true;
+    return saved;
   };
 
-  const updateSession = async (id: string, values: SessionFormValues): Promise<boolean> => {
-    const updated = await getSessions();
-    const session = updated.find((s) => s.id === id);
-    if (!session) {
-      await showToast(Toast.Style.Failure, "Session not found");
-      return false;
+  const updateSession = async (original: Session, values: SessionFormValues): Promise<boolean> => {
+    const { id } = original;
+    const saved = await saveEdit(async ({ saveSessions }) => {
+      const updated = await getSessions();
+      const session = updated.find((s) => s.id === id);
+      if (!session) {
+        await showToast(Toast.Style.Failure, "Session not found");
+        return false;
+      }
+      if (session.start !== original.start || session.end !== original.end) {
+        await showToast(Toast.Style.Failure, "Session changed. Reopen it before editing");
+        return false;
+      }
+      if (!values.end && hasAnotherOpenSession(updated, id)) {
+        await showToast(Toast.Style.Failure, "Another session is already open");
+        return false;
+      }
+      if (hasOverlappingSession(updated, values.start, values.end ?? null, id)) {
+        await showToast(Toast.Style.Failure, "Session overlaps another session");
+        return false;
+      }
+      if (!allPausesWithinSession(session.pauses, values.start, values.end ?? null)) {
+        await showToast(
+          Toast.Style.Failure,
+          "Pause would fall outside the session",
+          "Adjust or delete the pause first",
+        );
+        return false;
+      }
+      const wasOpen = !session.end;
+      // Manual edits take ownership of an open Session. Do not trim the user's changes on the next tick.
+      if (!values.end) delete session.automatic;
+      delete session.lastActivity;
+      session.start = values.start.toISOString();
+      session.end = values.end ? values.end.toISOString() : undefined;
+      session.pauses = session.pauses ?? [];
+      updated.sort((a, b) => new Date(b.start).getTime() - new Date(a.start).getTime());
+      await saveSessions(updated);
+      if (wasOpen && values.end) await stopTrackingToday();
+      return true;
+    });
+    if (saved) {
+      await refresh();
+      await showToast(Toast.Style.Success, "Session updated");
     }
-    if (!values.end && hasAnotherOpenSession(updated, id)) {
-      await showToast(Toast.Style.Failure, "Another session is already open");
-      return false;
-    }
-    if (hasOverlappingSession(updated, values.start, values.end ?? null, id)) {
-      await showToast(Toast.Style.Failure, "Session overlaps another session");
-      return false;
-    }
-    if (!allPausesWithinSession(session.pauses, values.start, values.end ?? null)) {
-      await showToast(Toast.Style.Failure, "Pause would fall outside the session", "Adjust or delete the pause first");
-      return false;
-    }
-    const wasOpen = !session.end;
-    // Manual edits take ownership of an open Session. Do not trim the user's changes on the next tick.
-    if (!values.end) delete session.automatic;
-    delete session.lastActivity;
-    session.start = values.start.toISOString();
-    session.end = values.end ? values.end.toISOString() : undefined;
-    session.pauses = session.pauses ?? [];
-    updated.sort((a, b) => new Date(b.start).getTime() - new Date(a.start).getTime());
-    await saveSessions(updated);
-    if (wasOpen && values.end) await stopTrackingToday();
-    setSessions(updated);
-    await showToast(Toast.Style.Success, "Session updated");
-    return true;
+    return saved;
   };
 
   const deleteSession = async (id: string) => {
@@ -140,11 +163,15 @@ export default function Command() {
       primaryAction: { title: "Delete", style: Alert.ActionStyle.Destructive },
     });
     if (!confirmed) return;
-    const all = await getSessions();
-    const updated = all.filter((session) => session.id !== id);
-    if (all.some((session) => session.id === id && !session.end)) await stopTrackingToday();
-    await saveSessions(updated);
-    setSessions(updated);
+    const saved = await saveEdit(async ({ saveSessions }) => {
+      const all = await getSessions();
+      const updated = all.filter((session) => session.id !== id);
+      if (all.some((session) => session.id === id && !session.end)) await stopTrackingToday();
+      await saveSessions(updated);
+      return true;
+    });
+    if (!saved) return;
+    await refresh();
     await showToast(Toast.Style.Success, "Session deleted");
   };
 
@@ -174,7 +201,15 @@ export default function Command() {
                   <Action
                     title="Clear Day Type"
                     icon={Icon.Circle}
-                    onAction={async () => setLeaveDays(await setLeave(group.key))}
+                    onAction={async () => {
+                      try {
+                        await setLeave(group.key);
+                      } catch (error) {
+                        await showFailureToast(error, { title: "Could not clear day type" });
+                        return;
+                      }
+                      await refresh();
+                    }}
                   />
                   <LeaveActions date={group.key} current={group.leave} refresh={refresh} />
                   {addSessionAction}
@@ -202,7 +237,7 @@ export default function Command() {
                         <SessionForm
                           title="Edit Session"
                           initial={session}
-                          onSave={(values) => updateSession(session.id, values)}
+                          onSave={(values) => updateSession(session, values)}
                         />
                       }
                     />
@@ -305,48 +340,36 @@ function SessionForm({
 }
 
 function PauseList({ sessionId, onRefresh }: { sessionId: string; onRefresh: () => Promise<void> }) {
-  const [session, setSession] = useState<Session | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
-  const [now, setNow] = useState(new Date());
-
-  const load = async () => {
-    setIsLoading(true);
-    const sessions = await getSessions();
-    setSession(sessions.find((s) => s.id === sessionId) ?? null);
-    setIsLoading(false);
-  };
-
-  useEffect(() => {
-    load();
-    const tick = setInterval(() => setNow(new Date()), 1000);
-    return () => clearInterval(tick);
-  }, [sessionId]);
+  const { data: sessions, isLoading, revalidate } = usePromise(getSessions);
+  const session = sessions?.find((item) => item.id === sessionId);
+  const now = useNow();
 
   // Every edit is checked and applied against freshly loaded data, so a Pause started or ended
   // elsewhere (Toggle Pause, Status) or a Session changed meanwhile is never overwritten.
   const editPauses = async (edit: (target: Session) => Pause[] | string): Promise<boolean> => {
-    const sessions = await getSessions();
-    const target = sessions.find((s) => s.id === sessionId);
-    if (!target) {
-      await showToast(Toast.Style.Failure, "Session not found");
-      await load();
-      return false;
-    }
-    const result = edit(target);
-    if (typeof result === "string") {
-      await showToast(Toast.Style.Failure, result);
-      await load();
-      return false;
-    }
-    if (!target.end) {
-      delete target.automatic;
-      delete target.lastActivity;
-    }
-    target.pauses = result.sort((a, b) => new Date(a.start).getTime() - new Date(b.start).getTime());
-    await saveSessions(sessions);
-    await onRefresh();
-    await load();
-    return true;
+    const saved = await saveEdit(async ({ saveSessions }) => {
+      const sessions = await getSessions();
+      const target = sessions.find((s) => s.id === sessionId);
+      if (!target) {
+        await showToast(Toast.Style.Failure, "Session not found");
+        return false;
+      }
+      const result = edit(target);
+      if (typeof result === "string") {
+        await showToast(Toast.Style.Failure, result);
+        return false;
+      }
+      if (!target.end) {
+        delete target.automatic;
+        delete target.lastActivity;
+      }
+      target.pauses = result.sort((a, b) => new Date(a.start).getTime() - new Date(b.start).getTime());
+      await saveSessions(sessions);
+      return true;
+    });
+    if (saved) await onRefresh();
+    await revalidate();
+    return saved;
   };
 
   const validatePause = (target: Session, values: PauseFormValues, excludeIndex?: number) => {

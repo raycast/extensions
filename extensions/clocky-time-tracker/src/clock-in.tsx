@@ -1,19 +1,15 @@
 import { Detail, ActionPanel, Action, showToast, Toast } from "@raycast/api";
-import { getSessions, saveSessions } from "./storage";
-import { getActiveSession, isoNow, newSessionId } from "./utils";
+import { showFailureToast } from "@raycast/utils";
+import { menuAction } from "./tracking";
 
 export default function Command() {
   const start = async () => {
-    const sessions = await getSessions();
-    const active = getActiveSession(sessions);
-    if (active) {
-      await showToast(Toast.Style.Failure, "Already clocked in");
-      return;
+    try {
+      await menuAction("start");
+      await showToast(Toast.Style.Success, "Clocked in");
+    } catch (error) {
+      await showFailureToast(error, { title: "Could not clock in" });
     }
-    const session = { id: newSessionId(), start: isoNow(), pauses: [] };
-    sessions.push(session);
-    await saveSessions(sessions);
-    await showToast(Toast.Style.Success, "Clocked in");
   };
 
   return (

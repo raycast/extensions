@@ -1,4 +1,5 @@
 import { Action, ActionPanel, Icon } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { setLeave } from "./storage";
 import { DayType } from "./types";
 
@@ -14,7 +15,12 @@ export function LeaveActions({
   refresh: () => Promise<void>;
 }) {
   const change = async (leave?: DayType) => {
-    await setLeave(date, leave);
+    try {
+      await setLeave(date, leave);
+    } catch (error) {
+      await showFailureToast(error, { title: "Could not save day type" });
+      return;
+    }
     await refresh();
   };
   return (

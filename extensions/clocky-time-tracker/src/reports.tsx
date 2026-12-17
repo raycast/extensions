@@ -10,7 +10,7 @@ export default function Command() {
   const [selected, setSelected] = useState<Date>();
   if (!data || error)
     return (
-      <List isLoading={!error}>
+      <List searchBarPlaceholder="Filter report items" isLoading={!error}>
         <List.EmptyView title={error ?? "Loading…"} />
       </List>
     );
@@ -70,6 +70,7 @@ export default function Command() {
   );
   return (
     <List
+      searchBarPlaceholder="Filter report items"
       searchBarAccessory={
         <List.Dropdown tooltip="Period" value={period} onChange={setPeriod}>
           <List.Dropdown.Item value="month" title="Monthly" />

@@ -13,9 +13,9 @@ import {
 import { useState } from "react";
 import { dailyReport, durationInput, getBalance, parseDuration } from "./balance";
 import { LeaveActions } from "./leave-actions";
-import { getAccount, saveAccount } from "./storage";
+import { getAccount } from "./storage";
 import { Adjustment, OvertimeAccount } from "./types";
-import { useClocky } from "./use-clocky";
+import { saveEdit, useClocky } from "./use-clocky";
 import { dayKey, formatDelta, msToClock, newSessionId } from "./utils";
 
 type Refresh = { refresh: () => Promise<void> };
@@ -25,14 +25,14 @@ export default function Command() {
   const { data, refresh, error } = useClocky();
   if (!data || error)
     return (
-      <List isLoading={!error}>
+      <List searchBarPlaceholder="Filter by date, day type or adjustment" isLoading={!error}>
         <List.EmptyView title={error ?? "Loading…"} />
       </List>
     );
   const { sessions, calendar, account, now } = data;
   if (!account) {
     return (
-      <List>
+      <List searchBarPlaceholder="Filter by date, day type or adjustment">
         <List.EmptyView
           title="Start tracking overtime"
           description="Choose a start date and carry over your existing balance. Earlier sessions stay in your history."
@@ -73,9 +73,13 @@ export default function Command() {
       }))
     )
       return;
-    const latest = await getAccount();
-    if (!latest) return;
-    await saveAccount({ ...latest, adjustments: latest.adjustments.filter((entry) => entry.id !== item.id) });
+    const saved = await saveEdit(async ({ saveAccount }) => {
+      const latest = await getAccount();
+      if (!latest) return;
+      await saveAccount({ ...latest, adjustments: latest.adjustments.filter((entry) => entry.id !== item.id) });
+      return true;
+    });
+    if (!saved) return;
     await refresh();
   };
 
@@ -182,12 +186,16 @@ function AccountForm({ account, refresh }: Refresh & { account?: OvertimeAccount
       await showToast(Toast.Style.Failure, "Enter hours and minutes, e.g. 2:30 or -0:45");
       return;
     }
-    const adjustments = (await getAccount())?.adjustments ?? [];
-    if (adjustments.some((entry) => entry.date < dayKey(start))) {
-      await showToast(Toast.Style.Failure, "Start date must include all payouts and corrections");
-      return;
-    }
-    await saveAccount({ start: dayKey(start), openingMs, adjustments });
+    const saved = await saveEdit(async ({ saveAccount }) => {
+      const adjustments = (await getAccount())?.adjustments ?? [];
+      if (adjustments.some((entry) => entry.date < dayKey(start))) {
+        await showToast(Toast.Style.Failure, "Start date must include all payouts and corrections");
+        return;
+      }
+      await saveAccount({ start: dayKey(start), openingMs, adjustments });
+      return true;
+    });
+    if (!saved) return;
     await refresh();
     pop();
   };
@@ -208,6 +216,7 @@ function AccountForm({ account, refresh }: Refresh & { account?: OvertimeAccount
       <Form.TextField
         id="opening"
         title="Opening Balance"
+        placeholder="12:30 or -0:45"
         defaultValue={durationInput(account?.openingMs ?? 0)}
         info="Balance before the start date. Use hours and minutes, e.g. 4:30 or -1:15."
       />
@@ -219,34 +228,38 @@ function AccountForm({ account, refresh }: Refresh & { account?: OvertimeAccount
 function AdjustmentForm({ date, item, refresh }: Refresh & { date: string; item?: Adjustment }) {
   const { pop } = useNavigation();
   const submit = async (values: { date: Date | null; kind: Adjustment["kind"]; amount: string; note: string }) => {
-    const latest = await getAccount();
-    if (!latest || !values.date || dayKey(values.date) < latest.start || dayKey(values.date) > dayKey()) {
-      await showToast(Toast.Style.Failure, "Choose a date between the account start and today");
-      return;
-    }
-    const amount = parseDuration(values.amount);
-    if (!amount || (values.kind === "Payout" && amount < 0)) {
-      await showToast(
-        Toast.Style.Failure,
-        values.kind === "Payout" ? "Enter a positive payout, e.g. 2:30" : "Enter a nonzero correction, e.g. -0:30",
-      );
-      return;
-    }
-    if (item && !latest.adjustments.some((entry) => entry.id === item.id)) {
-      await showToast(Toast.Style.Failure, "Adjustment no longer exists");
-      return;
-    }
-    const entry: Adjustment = {
-      id: item?.id ?? newSessionId(),
-      date: dayKey(values.date),
-      kind: values.kind,
-      amountMs: values.kind === "Payout" ? -amount : amount,
-      note: values.note.trim(),
-    };
-    await saveAccount({
-      ...latest,
-      adjustments: [...latest.adjustments.filter((existing) => existing.id !== entry.id), entry],
+    const saved = await saveEdit(async ({ saveAccount }) => {
+      const latest = await getAccount();
+      if (!latest || !values.date || dayKey(values.date) < latest.start || dayKey(values.date) > dayKey()) {
+        await showToast(Toast.Style.Failure, "Choose a date between the account start and today");
+        return;
+      }
+      const amount = parseDuration(values.amount);
+      if (!amount || (values.kind === "Payout" && amount < 0)) {
+        await showToast(
+          Toast.Style.Failure,
+          values.kind === "Payout" ? "Enter a positive payout, e.g. 2:30" : "Enter a nonzero correction, e.g. -0:30",
+        );
+        return;
+      }
+      if (item && !latest.adjustments.some((entry) => entry.id === item.id)) {
+        await showToast(Toast.Style.Failure, "Adjustment no longer exists");
+        return;
+      }
+      const entry: Adjustment = {
+        id: item?.id ?? newSessionId(),
+        date: dayKey(values.date),
+        kind: values.kind,
+        amountMs: values.kind === "Payout" ? -amount : amount,
+        note: values.note.trim(),
+      };
+      await saveAccount({
+        ...latest,
+        adjustments: [...latest.adjustments.filter((existing) => existing.id !== entry.id), entry],
+      });
+      return true;
     });
+    if (!saved) return;
     await refresh();
     pop();
   };

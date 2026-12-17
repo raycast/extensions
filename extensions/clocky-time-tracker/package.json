@@ -173,12 +173,15 @@
   ],
   "dependencies": {
     "@raycast/api": "^2.3.1",
+    "@raycast/utils": "2.3.3",
     "feiertagejs": "1.5.1",
+    "proper-lockfile": "4.1.2",
     "zod": "4.6.7"
   },
   "devDependencies": {
     "@raycast/eslint-config": "^2.2.0",
     "@types/node": "22.20.2",
+    "@types/proper-lockfile": "4.1.4",
     "@types/react": "19.3.0",
     "eslint": "^10.10.0",
     "prettier": "^3.9.6",

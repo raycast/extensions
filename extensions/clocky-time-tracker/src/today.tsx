@@ -1,4 +1,5 @@
-import { List, ActionPanel, Action, Icon, showToast, Toast } from "@raycast/api";
+import { List, ActionPanel, Action, Icon } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { useState } from "react";
 import { trackingActions, trackingStatus } from "./tracking";
 import { LeaveActions } from "./leave-actions";
@@ -23,7 +24,7 @@ export default function Command() {
   const [selected, setReferenceDate] = useState<Date>();
   if (!data || error)
     return (
-      <List isLoading={!error}>
+      <List searchBarPlaceholder="Filter sessions by time" isLoading={!error}>
         <List.EmptyView title={error ?? "Loading…"} />
       </List>
     );
@@ -56,6 +57,8 @@ export default function Command() {
   const dayNavigationActions = (
     <>
       <ActionPanel.Section>
+        <Action title="Previous Day" icon={Icon.ArrowLeft} onAction={goToPreviousDay} />
+        <Action title="Next Day" icon={Icon.ArrowRight} onAction={goToNextDay} />
         {isWorkDay ? (
           <LeaveActions
             date={dayKey(referenceDate)}
@@ -63,8 +66,6 @@ export default function Command() {
             refresh={refresh}
           />
         ) : null}
-        <Action title="Previous Day" icon={Icon.ArrowLeft} onAction={goToPreviousDay} />
-        <Action title="Next Day" icon={Icon.ArrowRight} onAction={goToNextDay} />
       </ActionPanel.Section>
       {isToday && (
         <ActionPanel.Section title="Automatic Tracking">
@@ -77,10 +78,7 @@ export default function Command() {
                 try {
                   await action.run();
                 } catch (reason) {
-                  await showToast(
-                    Toast.Style.Failure,
-                    reason instanceof Error ? reason.message : "Could not update tracking",
-                  );
+                  await showFailureToast(reason, { title: "Could not update tracking" });
                 }
                 await refresh();
               }}
@@ -96,7 +94,7 @@ export default function Command() {
     : `${formatDayLabel(referenceDate)} - ${msToClock(totals.net)} net`;
 
   return (
-    <List>
+    <List searchBarPlaceholder="Filter sessions by time">
       <List.Section
         title={sectionTitle}
         subtitle={`Work ${msToClock(totals.work)} | Breaks ${msToClock(totals.breaks)} | ${dayKey(referenceDate) > dayKey(now) ? `Target ${msToClock(targetMs)}` : `Delta ${formatDelta(delta)}`}${

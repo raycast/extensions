@@ -1,4 +1,7 @@
-import { LocalStorage, getPreferenceValues } from "@raycast/api";
+import { mkdir } from "node:fs/promises";
+import { join } from "node:path";
+import { lock } from "proper-lockfile";
+import { environment, LocalStorage, getPreferenceValues } from "@raycast/api";
 import { WorkPlan } from "./calendar";
 import {
   DayType,
@@ -73,7 +76,7 @@ export async function getSessions(): Promise<Session[]> {
   return sessions;
 }
 
-export async function saveSessions(sessions: Session[]) {
+async function saveSessions(sessions: Session[]) {
   await writeData(SESSIONS_KEY, JSON.stringify(sessions));
 }
 
@@ -94,12 +97,14 @@ export async function getLeave(): Promise<WorkCalendar["leave"]> {
   return Object.fromEntries(days.map((day) => [day, "Vacation"]));
 }
 
-export async function setLeave(key: string, value?: DayType) {
-  const leave = await getLeave();
-  if (value) leave[key] = value;
-  else delete leave[key];
-  await writeData(LEAVE_KEY, JSON.stringify(leave));
-  return leave;
+export function setLeave(key: string, value?: DayType) {
+  return withDataLock(async () => {
+    const leave = await getLeave();
+    if (value) leave[key] = value;
+    else delete leave[key];
+    await writeData(LEAVE_KEY, JSON.stringify(leave));
+    return leave;
+  });
 }
 
 export async function getPlans(): Promise<WorkPlan[]> {
@@ -107,12 +112,17 @@ export async function getPlans(): Promise<WorkPlan[]> {
   return raw ? JSON.parse(raw) : [];
 }
 
-export async function savePlans(plans: WorkPlan[]) {
+async function savePlans(plans: WorkPlan[]) {
   const sorted = plans.toSorted((a, b) => a.from.localeCompare(b.from));
   await writeData(PLANS_KEY, JSON.stringify(sorted));
 }
 
-export async function getWorkCalendar(): Promise<WorkCalendar> {
+export function getWorkCalendar() {
+  // Loading preferences can persist a change to the schedule history.
+  return withDataLock(loadCalendar);
+}
+
+async function loadCalendar(): Promise<WorkCalendar> {
   const [raw, leave, plans] = await Promise.all([readData(SCHEDULE_KEY), getLeave(), getPlans()]);
   const history: (ScheduleHistory & { restoredPreferences?: Schedule }) | undefined = raw ? JSON.parse(raw) : undefined;
   const prefs = getTargetConfig();
@@ -131,7 +141,7 @@ export async function getAccount(): Promise<OvertimeAccount | undefined> {
   return raw ? (JSON.parse(raw) ?? undefined) : undefined;
 }
 
-export async function saveAccount(account: OvertimeAccount) {
+async function saveAccount(account: OvertimeAccount) {
   await writeData(OVERTIME_KEY, JSON.stringify(account));
 }
 
@@ -144,11 +154,7 @@ export async function readRawRecords() {
 }
 
 // Stage a complete replacement in the inactive slot. A failed write leaves every live key intact.
-export async function replaceData(data: {
-  sessions: Session[];
-  calendar: WorkCalendar;
-  account: OvertimeAccount | null;
-}) {
+async function replaceData(data: { sessions: Session[]; calendar: WorkCalendar; account: OvertimeAccount | null }) {
   const prefix = (await activePrefix()) ? "" : "alternate.";
   const { schedule, previous, leave, plans } = data.calendar;
   const history = { schedule, previous, restoredPreferences: getTargetConfig() };
@@ -225,4 +231,33 @@ export async function saveTrackingSettings(settings: TrackingSettings) {
 export async function stopTrackingToday(now = new Date()) {
   const settings = await getTrackingSettings();
   if (settings.enabled) await saveTrackingSettings({ enabled: true, stoppedOn: dayKey(now) });
+}
+
+// Raycast runs commands in independent runtimes. Lock before reading, and hold through
+// all writes, including checkpoints and switching the active slot during a restore.
+// Callers inside the lock use loadCalendar to avoid acquiring the same lock twice.
+const lockedData = { saveSessions, saveAccount, savePlans, loadCalendar, replaceData, loadClocky };
+
+async function loadClocky() {
+  const calendar = await loadCalendar();
+  const [sessions, account, settings, tracking] = await Promise.all([
+    getSessions(),
+    getAccount(),
+    getTrackingSettings(),
+    getTrackingState(),
+  ]);
+  return { sessions, calendar, account, settings, tracking, now: new Date() };
+}
+
+export async function withDataLock<T>(operation: (data: typeof lockedData) => Promise<T>): Promise<T> {
+  await mkdir(environment.supportPath, { recursive: true });
+  const release = await lock(join(environment.supportPath, "clocky-data"), {
+    realpath: false,
+    retries: { retries: 40, minTimeout: 25, maxTimeout: 150 },
+  });
+  try {
+    return await operation(lockedData);
+  } finally {
+    await release();
+  }
 }

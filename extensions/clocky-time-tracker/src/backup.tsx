@@ -13,6 +13,7 @@ import {
   Toast,
   useNavigation,
 } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { useState } from "react";
@@ -27,7 +28,7 @@ async function recoveryFolder() {
 
 export default function Command() {
   return (
-    <List>
+    <List searchBarPlaceholder="Search backup and recovery actions">
       <List.Item
         title="Create Backup"
         icon={Icon.Download}
@@ -98,11 +99,7 @@ function BackupForm({ restore }: { restore: boolean }) {
       }
       pop();
     } catch (error) {
-      await showToast(
-        Toast.Style.Failure,
-        restore ? "Restore failed" : "Backup failed",
-        error instanceof Error ? error.message : "Check the selected path.",
-      );
+      await showFailureToast(error, { title: restore ? "Restore failed" : "Backup failed" });
     } finally {
       setBusy(false);
     }

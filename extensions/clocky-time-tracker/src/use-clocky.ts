@@ -1,41 +1,23 @@
-import { useCallback, useEffect, useRef, useState } from "react";
-import { getAccount, getSessions, getTrackingSettings, getTrackingState, getWorkCalendar } from "./storage";
+import { usePromise, showFailureToast } from "@raycast/utils";
+import { useEffect, useState } from "react";
+import { withDataLock } from "./storage";
 
-async function load() {
-  const [sessions, calendar, account, settings, tracking] = await Promise.all([
-    getSessions(),
-    getWorkCalendar(),
-    getAccount(),
-    getTrackingSettings(),
-    getTrackingState(),
-  ]);
-  return { sessions, calendar, account, settings, tracking, now: new Date() };
+function load() {
+  return withDataLock(({ loadClocky }) => loadClocky());
 }
 
 export function useClocky() {
-  const [data, setData] = useState<Awaited<ReturnType<typeof load>>>();
-  const [error, setError] = useState<string>();
-  const revision = useRef(0);
-  const refresh = useCallback(async () => {
-    const current = ++revision.current;
-    try {
-      const updated = await load();
-      if (revision.current !== current) return;
-      setData(updated);
-      setError(undefined);
-    } catch {
-      if (revision.current === current) setError("Could not load Clocky data");
-    }
-  }, []);
+  const { data, error, revalidate } = usePromise(load, [], {
+    failureToastOptions: { title: "Could not load Clocky data" },
+  });
   useEffect(() => {
-    refresh();
-    const timer = setInterval(refresh, 15000);
-    return () => {
-      revision.current++;
-      clearInterval(timer);
-    };
-  }, [refresh]);
-  return { data, refresh, error };
+    const timer = setInterval(revalidate, 15000);
+    return () => clearInterval(timer);
+  }, [revalidate]);
+  const refresh = async () => {
+    await revalidate();
+  };
+  return { data, refresh, error: error?.message };
 }
 
 export function useNow() {
@@ -45,4 +27,14 @@ export function useNow() {
     return () => clearInterval(timer);
   }, []);
   return now;
+}
+
+// A rejected write must leave the form open, including when another command held the lock too long.
+export async function saveEdit(operation: Parameters<typeof withDataLock<boolean | undefined>>[0]) {
+  try {
+    return (await withDataLock(operation)) === true;
+  } catch (error) {
+    await showFailureToast(error, { title: "Could not save Clocky changes" });
+    return false;
+  }
 }

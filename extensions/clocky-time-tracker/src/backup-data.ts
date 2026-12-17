@@ -3,7 +3,8 @@ import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { z } from "zod";
 import { regions } from "./calendar";
-import { getAccount, getSessions, getWorkCalendar, readRawRecords, replaceData } from "./storage";
+import { getAccount, getSessions, readRawRecords, withDataLock } from "./storage";
+import type { WorkCalendar } from "./types";
 import { closeSessionAt, dayKey, sessionEnd } from "./utils";
 
 const date = z.iso.date();
@@ -90,12 +91,17 @@ export function validateBackup(input: unknown): Backup {
 
 class ActiveSessionError extends Error {}
 
-export async function snapshot(forRestore = false) {
+export function snapshot() {
+  return withDataLock(({ loadCalendar }) => readSnapshot(loadCalendar, false));
+}
+
+async function readSnapshot(loadCalendar: () => Promise<WorkCalendar>, forRestore: boolean) {
   const sessions = await getSessions();
   if (forRestore && sessions.some((session) => session?.start && !session.end)) {
     throw new ActiveSessionError("Clock out before restoring a backup.");
   }
-  const [calendar, account] = await Promise.all([getWorkCalendar(), getAccount()]);
+  const calendar = await loadCalendar();
+  const account = await getAccount();
   const createdAt = new Date().toISOString();
   for (const session of sessions) {
     if (session.end) continue;
@@ -122,16 +128,18 @@ export async function readBackup(file: string) {
 
 export async function restoreBackup(data: Backup, safetyDirectory: string) {
   const validated = validateBackup(data);
-  let local: Backup | { raw: Record<string, unknown> };
-  try {
-    local = await snapshot(true);
-  } catch (error) {
-    if (error instanceof ActiveSessionError) throw error;
-    local = { raw: await readRawRecords() };
-  }
-  const kind = "raw" in local ? "damaged" : "recovery";
-  const safetyFile = join(safetyDirectory, `Clocky-${kind}-${dayKey()}-${randomUUID()}.json`);
-  await writeFile(safetyFile, JSON.stringify(local, null, 2), { flag: "wx", mode: 0o600 });
-  await replaceData(validated);
-  return safetyFile;
+  return withDataLock(async ({ loadCalendar, replaceData }) => {
+    let local: Backup | { raw: Record<string, unknown> };
+    try {
+      local = await readSnapshot(loadCalendar, true);
+    } catch (error) {
+      if (error instanceof ActiveSessionError) throw error;
+      local = { raw: await readRawRecords() };
+    }
+    const kind = "raw" in local ? "damaged" : "recovery";
+    const safetyFile = join(safetyDirectory, `Clocky-${kind}-${dayKey()}-${randomUUID()}.json`);
+    await writeFile(safetyFile, JSON.stringify(local, null, 2), { flag: "wx", mode: 0o600 });
+    await replaceData(validated);
+    return safetyFile;
+  });
 }

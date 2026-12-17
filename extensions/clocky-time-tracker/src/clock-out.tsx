@@ -1,7 +1,8 @@
 import { Detail, ActionPanel, Action, showToast, Toast } from "@raycast/api";
-import { useEffect, useState } from "react";
+import { showFailureToast, usePromise } from "@raycast/utils";
+import { useState } from "react";
 import { getBalance } from "./balance";
-import { finishWork } from "./tracking";
+import { clockOut } from "./tracking";
 import { getAccount, getWorkCalendar, getSessions } from "./storage";
 import {
   getDaySummary,
@@ -10,34 +11,27 @@ import {
   formatTime,
   getActiveSession,
   getWorkAndBreak,
-  isoNow,
   msToClock,
 } from "./utils";
-import { Session } from "./types";
 
 export default function Command() {
-  const [active, setActive] = useState<Session | null>(null);
+  const { data: sessions, isLoading, error, revalidate } = usePromise(getSessions);
   const [summary, setSummary] = useState<string>();
-
-  useEffect(() => {
-    (async () => {
-      const sessions = await getSessions();
-      setActive(getActiveSession(sessions) ?? null);
-    })();
-  }, []);
+  const active = !summary && sessions ? getActiveSession(sessions) : undefined;
 
   const endSession = async () => {
-    const sessions = await getSessions();
-    const activeSession = getActiveSession(sessions);
-    if (!activeSession || activeSession.id !== active?.id) {
-      await showToast(Toast.Style.Failure, "Active session changed");
+    if (!active) return;
+    let result: Awaited<ReturnType<typeof clockOut>>;
+    try {
+      result = await clockOut(active.id);
+    } catch (error) {
+      await showFailureToast(error, { title: "Could not clock out" });
+      await revalidate();
       return;
     }
-    const endIso = isoNow();
-    await finishWork(sessions, activeSession, new Date(endIso));
+    const { sessions, activeSession, now } = result;
+    const endIso = now.toISOString();
     const totals = getWorkAndBreak(activeSession, endIso);
-    setActive(null);
-    const now = new Date(endIso);
     const sessionSummary = `## Session\n\nElapsed ${msToClock(totals.totalWork)} · Breaks ${msToClock(totals.breaks)} · Net ${msToClock(totals.net)}`;
     try {
       const [calendar, account] = await Promise.all([getWorkCalendar(), getAccount()]);
@@ -59,10 +53,18 @@ export default function Command() {
   };
 
   const summaryMarkdown =
-    summary ?? (active ? `## Active Session\n\nStarted: ${formatTime(active.start)}` : "No active session.");
+    summary ??
+    (isLoading
+      ? "Loading…"
+      : error
+        ? "Could not load sessions"
+        : active
+          ? `## Active Session\n\nStarted: ${formatTime(active.start)}`
+          : "No active session.");
 
   return (
     <Detail
+      isLoading={isLoading}
       markdown={`# Clock Out
 
 End the active work session and show a summary.\n\n${summaryMarkdown}`}

@@ -1,19 +1,15 @@
 import { Detail, ActionPanel, Action, showToast, Toast } from "@raycast/api";
-import { getSessions, saveSessions } from "./storage";
-import { toggleBreak } from "./tracking";
-import { getActiveSession } from "./utils";
+import { showFailureToast } from "@raycast/utils";
+import { toggleActivePause } from "./tracking";
 
 export default function Command() {
   const toggle = async () => {
-    const sessions = await getSessions();
-    const active = getActiveSession(sessions);
-    if (!active) {
-      await showToast(Toast.Style.Failure, "No active session to pause/resume");
-      return;
+    try {
+      const message = await toggleActivePause();
+      await showToast(Toast.Style.Success, message);
+    } catch (error) {
+      await showFailureToast(error, { title: "Could not change pause" });
     }
-    const message = toggleBreak(active);
-    await saveSessions(sessions);
-    await showToast(Toast.Style.Success, message);
   };
 
   return (

@@ -1,13 +1,17 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
-import { getAccount, getLeave, getSessions, getWorkCalendar, saveAccount, setLeave } from "./storage";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { getAccount, getLeave, getSessions, getWorkCalendar, withDataLock, setLeave } from "./storage";
 import { getDayTarget } from "./utils";
 
 const { values, preferences } = vi.hoisted(() => ({
   values: new Map<string, string>(),
-  preferences: { targetWeeklyHours: "40", workDaysPerWeek: "5" },
+  preferences: { supportPath: "", targetWeeklyHours: "40", workDaysPerWeek: "5" },
 }));
 
 vi.mock("@raycast/api", () => ({
+  environment: preferences,
   getPreferenceValues: () => preferences,
   LocalStorage: {
     getItem: async (key: string) => values.get(key),
@@ -16,11 +20,14 @@ vi.mock("@raycast/api", () => ({
 }));
 
 describe("Clocky storage", () => {
-  beforeEach(() => {
+  beforeEach(async () => {
+    preferences.supportPath = await mkdtemp(join(tmpdir(), "clocky-storage-"));
     values.clear();
     preferences.targetWeeklyHours = "40";
     preferences.workDaysPerWeek = "5";
   });
+
+  afterEach(() => rm(preferences.supportPath, { recursive: true, force: true }));
 
   it("preserves old vacation markers and keeps removed markers from reappearing", async () => {
     values.set("clocky.vacationDays", JSON.stringify(["2026-09-07", "2026-09-08"]));
@@ -41,7 +48,7 @@ describe("Clocky storage", () => {
       openingMs: -3600000,
       adjustments: [{ id: "1", date: "2026-09-07", kind: "Correction" as const, amountMs: 1800000, note: "Carryover" }],
     };
-    await saveAccount(account);
+    await withDataLock(({ saveAccount }) => saveAccount(account));
     expect(await getAccount()).toEqual(account);
     expect(await getSessions()).toEqual(sessions);
   });

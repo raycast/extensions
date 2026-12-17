@@ -10,7 +10,7 @@ export default function Command() {
   const [referenceDate, setReferenceDate] = useState<Date>();
   if (!data || error)
     return (
-      <List isLoading={!error}>
+      <List searchBarPlaceholder="Filter days of the week" isLoading={!error}>
         <List.EmptyView title={error ?? "Loading…"} />
       </List>
     );
@@ -43,7 +43,7 @@ export default function Command() {
     : `Week of ${formatDayLabel(weekStart)} - ${msToClock(weeklyTotals.net)} net`;
 
   return (
-    <List>
+    <List searchBarPlaceholder="Filter days of the week">
       <List.Section
         title={sectionTitle}
         subtitle={`Target ${msToClock(week.targetMs)} | Breaks ${msToClock(weeklyTotals.breaks)} | ${isCurrentWeek ? "So far" : "Delta"} ${formatDelta(weeklyDelta)}`}

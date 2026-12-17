@@ -1,7 +1,10 @@
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import command from "./automatic-tracking";
 import { readIdleTime } from "./activity";
-import { snapshot } from "./backup-data";
+import { restoreBackup, snapshot } from "./backup-data";
 import { getBalance } from "./balance";
 import {
   getSessions,
@@ -10,15 +13,26 @@ import {
   getWorkCalendar,
   saveTrackingSettings,
   setLeave,
+  withDataLock,
 } from "./storage";
-import { menuAction, loadStatus, menuTitle, trackingActions, trackingStatus, configureTracking } from "./tracking";
+import {
+  clockOut,
+  menuAction,
+  loadStatus,
+  menuTitle,
+  trackingActions,
+  trackingStatus,
+  configureTracking,
+} from "./tracking";
 import { getDaySummary } from "./utils";
 
 const values = vi.hoisted(() => new Map<string, string>());
 const api = vi.hoisted(() => ({
-  environment: { launchType: "background" },
+  environment: { launchType: "background", supportPath: "" },
   LaunchType: { Background: "background", UserInitiated: "user" },
   showHUD: vi.fn(),
+  showFailureToast: vi.fn(),
+  beforeWrite: vi.fn<(key: string) => Promise<void>>(),
   launchCommand: vi.fn(),
 }));
 vi.mock("@raycast/api", () => ({
@@ -26,10 +40,22 @@ vi.mock("@raycast/api", () => ({
   getPreferenceValues: () => ({ automaticTrackingWindow: "07:00-19:00" }),
   LocalStorage: {
     getItem: async (key: string) => values.get(key),
-    setItem: async (key: string, value: string) => values.set(key, value),
+    setItem: async (key: string, value: string) => {
+      await api.beforeWrite(key);
+      values.set(key, value);
+    },
   },
 }));
+vi.mock("@raycast/utils", () => ({ showFailureToast: api.showFailureToast }));
 vi.mock("./activity", () => ({ readIdleTime: vi.fn() }));
+
+function deferred() {
+  let resolve!: () => void;
+  const promise = new Promise<void>((done) => {
+    resolve = done;
+  });
+  return { promise, resolve };
+}
 
 const minute = 60_000;
 const at = (t: number, day = 7) => new Date(2026, 8, day, 0, t);
@@ -44,12 +70,15 @@ describe("Automatic Tracking across independent launches", () => {
   beforeEach(async () => {
     values.clear();
     api.environment.launchType = "background";
-    vi.useFakeTimers();
+    api.environment.supportPath = await mkdtemp(join(tmpdir(), "clocky-tracking-"));
+    vi.useFakeTimers({ toFake: ["Date"] });
     vi.clearAllMocks();
     await saveTrackingSettings({ enabled: true });
   });
-  afterEach(() => {
+  afterEach(async () => {
+    api.beforeWrite.mockReset();
     vi.useRealTimers();
+    await rm(api.environment.supportPath, { recursive: true, force: true });
   });
 
   it("tracks a whole day, a lunch break and overtime with no manual actions", async () => {
@@ -217,6 +246,74 @@ describe("Automatic Tracking across independent launches", () => {
     await tick(481);
     expect(await getSessions()).toEqual([]);
     expect((await getTrackingState()).candidateIso).toBeUndefined();
+  });
+
+  it("reports failed activation and failed checks without announcing success", async () => {
+    api.environment.launchType = "user";
+    values.clear();
+    api.beforeWrite.mockRejectedValueOnce(new Error("Cannot save"));
+    await tick(480);
+    expect((await getTrackingSettings()).enabled).toBe(false);
+    expect(api.showFailureToast).toHaveBeenCalledWith(expect.any(Error), {
+      title: "Could not enable automatic tracking",
+    });
+    values.set("clocky.sessions", "[");
+    await command();
+    expect(api.showFailureToast).toHaveBeenLastCalledWith(expect.any(Error), {
+      title: "Tracking is enabled but the activity check failed",
+    });
+    expect(api.showHUD).not.toHaveBeenCalled();
+    api.environment.launchType = "background";
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      await command();
+      expect(log).toHaveBeenCalledOnce();
+      expect(api.showFailureToast).toHaveBeenCalledTimes(2);
+    } finally {
+      log.mockRestore();
+    }
+  });
+
+  it("serializes clock-out with a background save already in progress", async () => {
+    await tick(480);
+    const {
+      sessions: [active],
+    } = await tick(481);
+    const saving = deferred();
+    const resume = deferred();
+    api.beforeWrite.mockImplementationOnce(async (key) => {
+      expect(key).toBe("clocky.sessions");
+      saving.resolve();
+      await resume.promise;
+    });
+    const pause = tick(495, 14);
+    await saving.promise;
+    const finish = clockOut(active.id);
+    // Give the second command a chance to acquire the lock before the worker writes.
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    resume.resolve();
+    await Promise.all([pause, finish]);
+    expect((await getSessions())[0].end).toBe(at(481).toISOString());
+    expect((await getTrackingSettings()).stoppedOn).toBe("2026-09-07");
+  });
+
+  it("checks live work under the same lock as the recovery snapshot and replacement", async () => {
+    vi.setSystemTime(at(480));
+    const backup = await snapshot();
+    const saving = deferred();
+    const resume = deferred();
+    const edit = withDataLock(async ({ saveSessions }) => {
+      saving.resolve();
+      await resume.promise;
+      await saveSessions([{ id: "editing", start: at(480).toISOString() }]);
+    });
+    await saving.promise;
+    const restore = restoreBackup(backup, api.environment.supportPath);
+    const blocked = expect(restore).rejects.toThrow("Clock out");
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    resume.resolve();
+    await Promise.all([edit, blocked]);
+    expect((await getSessions())[0].id).toBe("editing");
   });
 
   it("hides the time by default and only shows the requested figure", () => {
