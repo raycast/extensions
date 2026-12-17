@@ -44,5 +44,7 @@ export function useCalendarEvents(calendars: State[], daysAhead: number) {
     };
   }, [key, daysAhead]);
 
-  return { events: result?.events ?? [], error: result?.error, isLoading: !!key && result?.key !== key };
+  // without any calendar there is nothing to show, not even the events of the previous ones
+  const current = key ? result : undefined;
+  return { events: current?.events ?? [], error: current?.error, isLoading: !!key && result?.key !== key };
 }

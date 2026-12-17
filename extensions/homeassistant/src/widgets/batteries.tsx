@@ -40,26 +40,28 @@ export default function BatteriesWidget() {
       }
     >
       <WidgetEmptyState error={error} title="No batteries" />
-      {sortBatteries(batteries)?.map((s) => {
-        const level = parseFloat(s.state);
-        return (
-          <Widget.Gauges.Item
-            key={s.entity_id}
-            id={s.entity_id}
-            title={getFriendlyName(s)}
-            value={`${Math.round(level)}%`}
-            fraction={level / 100}
-            color={levelColor(level)}
-            icon={getBatteryIconFromState(s)}
-            tooltip={getStateTooltip(s)}
-            actions={
-              <ActionPanel>
-                <OpenInHomeAssistantAction path={historyPath(s)} />
-              </ActionPanel>
-            }
-          />
-        );
-      })}
+      {sortBatteries(batteries)
+        ?.slice(0, 12)
+        .map((s) => {
+          const level = parseFloat(s.state);
+          return (
+            <Widget.Gauges.Item
+              key={s.entity_id}
+              id={s.entity_id}
+              title={getFriendlyName(s)}
+              value={`${Math.round(level)}%`}
+              fraction={level / 100}
+              color={levelColor(level)}
+              icon={getBatteryIconFromState(s)}
+              tooltip={getStateTooltip(s)}
+              actions={
+                <ActionPanel>
+                  <OpenInHomeAssistantAction path={historyPath(s)} />
+                </ActionPanel>
+              }
+            />
+          );
+        })}
     </Widget.Gauges>
   );
 }

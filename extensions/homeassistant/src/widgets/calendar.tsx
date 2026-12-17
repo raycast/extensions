@@ -48,6 +48,14 @@ export default function CalendarWidget() {
   const upcoming = events
     .filter((e) => parseDate(e.end) > new Date())
     .sort((a, b) => parseDate(a.start).getTime() - parseDate(b.start).getTime());
+  // events have no id of their own, identical ones are told apart by their count
+  const seen = new Map<string, number>();
+  const items = upcoming.slice(0, 12).map((event) => {
+    const fields = JSON.stringify([event.entityId, event.start, event.end, event.summary]);
+    const count = seen.get(fields) ?? 0;
+    seen.set(fields, count + 1);
+    return { event, id: `${fields}${count}` };
+  });
   return (
     <Widget.List
       isLoading={isLoadingStates || isLoadingEvents}
@@ -66,9 +74,8 @@ export default function CalendarWidget() {
       }
     >
       <WidgetEmptyState error={error} title="No upcoming events" subtitle={`Next ${DAYS_AHEAD} days`} />
-      {upcoming.map((event, index) => {
+      {items.map(({ event, id }) => {
         const calendar = calendars?.find((c) => c.entity_id === event.entityId);
-        const id = `${event.entityId} ${event.start} ${index}`;
         return (
           <Widget.List.Item
             key={id}

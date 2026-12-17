@@ -77,7 +77,7 @@ export default function LightsCoversWidget() {
       }
     >
       <WidgetEmptyState error={error} title="No lights or covers" />
-      {entities.map((s) => (
+      {entities.slice(0, 12).map((s) => (
         <Widget.List.Item
           key={s.entity_id}
           id={s.entity_id}

@@ -2,6 +2,7 @@ import { useWidgetDomainStates } from "@components/widget/utils";
 import { ha } from "@lib/common";
 import { getFriendlyName } from "@lib/utils";
 import { Action, ActionPanel, Form, Icon, LaunchProps, popToRoot, showToast, Toast } from "@raycast/api";
+import { useForm } from "@raycast/utils";
 
 /** TodoListEntityFeature.CREATE_TODO_ITEM */
 const FEATURE_CREATE_ITEM = 1;
@@ -14,29 +15,34 @@ export default function AddTodoItemCommand(props: LaunchProps<{ launchContext?: 
   const requested = props.launchContext?.entityId;
   const preselected = lists?.some((s) => s.entity_id === requested) ? requested : lists?.[0]?.entity_id;
 
-  async function add({ title, list: entityID }: { title: string; list?: string }) {
-    const item = title.trim();
-    if (!entityID || !item) {
-      await showToast({ style: Toast.Style.Failure, title: entityID ? "Enter a title" : "No to-do list found" });
-      return;
-    }
-    // a failed call shows its error and leaves the form as it is
-    if (await ha.callService("todo", "add_item", { entity_id: entityID, item })) {
-      await showToast({ style: Toast.Style.Success, title: "Item added", message: item });
-      await popToRoot();
-    }
-  }
+  const { handleSubmit, itemProps } = useForm<{ title: string; list?: string }>({
+    validation: {
+      title: (value) => (value?.trim() ? undefined : "Enter a title"),
+    },
+    async onSubmit({ title, list: entityID }) {
+      const item = title.trim();
+      if (!entityID) {
+        await showToast({ style: Toast.Style.Failure, title: "No to-do list found" });
+        return;
+      }
+      // a failed call shows its error and leaves the form as it is
+      if (await ha.callService("todo", "add_item", { entity_id: entityID, item })) {
+        await showToast({ style: Toast.Style.Success, title: "Item added", message: item });
+        await popToRoot();
+      }
+    },
+  });
 
   return (
     <Form
       isLoading={isLoading}
       actions={
         <ActionPanel>
-          <Action.SubmitForm title="Add Item" icon={Icon.Plus} onSubmit={add} />
+          <Action.SubmitForm title="Add Item" icon={Icon.Plus} onSubmit={handleSubmit} />
         </ActionPanel>
       }
     >
-      <Form.TextField id="title" title="Title" autoFocus />
+      <Form.TextField title="Title" placeholder="Buy groceries" autoFocus {...itemProps.title} />
       {/* mounted once the lists are known, an earlier dropdown would replace the preselection with the first list */}
       {preselected && (
         <Form.Dropdown id="list" title="To-Do List" defaultValue={preselected}>

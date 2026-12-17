@@ -12,11 +12,12 @@ function usesPlainArrows() {
   return getPreferenceValues<Preferences.ClimateControl>().temperatureKeys === "arrows";
 }
 
+function commandShortcut(key: Keyboard.KeyEquivalent, ...more: Keyboard.KeyModifier[]): Keyboard.Shortcut {
+  return { macOS: { modifiers: ["cmd", ...more], key }, Windows: { modifiers: ["ctrl", ...more], key } };
+}
+
 function shortcut(key: Keyboard.KeyEquivalent): Keyboard.Shortcut {
-  if (usesPlainArrows()) {
-    return { modifiers: [], key };
-  }
-  return { macOS: { modifiers: ["cmd"], key }, Windows: { modifiers: ["ctrl"], key } };
+  return usesPlainArrows() ? { modifiers: [], key } : commandShortcut(key);
 }
 
 /** An action has a single shortcut, so each pair of arrow keys needs its own actions */
@@ -81,7 +82,8 @@ function OptionsSubmenu(props: {
  * The Home Assistant climate dialog for one device. The target temperature is adjusted with the
  * keyboard and nothing is sent to the device before it is confirmed.
  */
-function ClimateDialog({ state, isLoading }: { state: State; isLoading: boolean }) {
+function ClimateDialog(props: { state: State; isLoading: boolean; navigationTitle?: string }) {
+  const { state, isLoading } = props;
   const entityID = state.entity_id;
   const { attributes } = state;
   const target: number | undefined = attributes.temperature;
@@ -98,13 +100,13 @@ function ClimateDialog({ state, isLoading }: { state: State; isLoading: boolean 
   const note = isChanged
     ? "Press ↵ to set"
     : temperatures.length > 0
-      ? `${usesPlainArrows() ? "" : "⌘ + "}Arrow keys to adjust`
+      ? `${usesPlainArrows() ? "" : process.platform === "win32" ? "Ctrl + " : "⌘ + "}Arrow keys to adjust`
       : undefined;
 
   return (
     <Detail
       isLoading={isLoading}
-      navigationTitle={getFriendlyName(state)}
+      navigationTitle={props.navigationTitle}
       markdown={climateDial(state, value, note)}
       metadata={
         <Detail.Metadata>
@@ -142,7 +144,7 @@ function ClimateDialog({ state, isLoading }: { state: State; isLoading: boolean 
           <OptionsSubmenu
             title="Set Operation Mode"
             icon={Icon.Gear}
-            shortcut={{ modifiers: ["cmd"], key: "m" }}
+            shortcut={commandShortcut("m")}
             options={climateOptions(attributes.hvac_modes)}
             current={state.state}
             onSelect={(mode) => ha.setClimateOperationMode(entityID, mode)}
@@ -150,7 +152,7 @@ function ClimateDialog({ state, isLoading }: { state: State; isLoading: boolean 
           <OptionsSubmenu
             title="Set Preset"
             icon={Icon.List}
-            shortcut={{ modifiers: ["cmd"], key: "p" }}
+            shortcut={commandShortcut("p")}
             options={climateOptions(attributes.preset_modes)}
             current={attributes.preset_mode}
             onSelect={(preset) => ha.setClimatePreset(entityID, preset)}
@@ -158,7 +160,7 @@ function ClimateDialog({ state, isLoading }: { state: State; isLoading: boolean 
           <OptionsSubmenu
             title="Set Fan Mode"
             icon={Icon.Wind}
-            shortcut={{ modifiers: ["cmd", "shift"], key: "f" }}
+            shortcut={commandShortcut("f", "shift")}
             options={climateOptions(attributes.fan_modes)}
             current={attributes.fan_mode}
             onSelect={(mode) => ha.setClimateFanMode(entityID, mode)}
@@ -166,14 +168,14 @@ function ClimateDialog({ state, isLoading }: { state: State; isLoading: boolean 
           <OptionsSubmenu
             title="Set Swing Mode"
             icon={Icon.ArrowsExpand}
-            shortcut={{ modifiers: ["cmd"], key: "s" }}
+            shortcut={commandShortcut("s")}
             options={climateOptions(attributes.swing_modes)}
             current={attributes.swing_mode}
             onSelect={(mode) => ha.setClimateSwingMode(entityID, mode)}
           />
           <Action.OpenInBrowser
             title="Open in Home Assistant"
-            shortcut={{ macOS: { modifiers: ["cmd"], key: "o" }, Windows: { modifiers: ["ctrl"], key: "o" } }}
+            shortcut={commandShortcut("o")}
             url={ha.navigateUrl(`?more-info-entity-id=${entityID}`)}
           />
           {/* the second pair of arrow keys comes last, to keep the top of the menu short */}
@@ -191,7 +193,10 @@ function ClimateDialog({ state, isLoading }: { state: State; isLoading: boolean 
 function ClimateDevice({ entityId }: { entityId: string }) {
   const { states, isLoading } = useWidgetDomainStates("climate");
   const state = states?.find((s) => s.entity_id === entityId);
-  return state ? <ClimateDialog state={state} isLoading={isLoading} /> : <Detail isLoading={isLoading} />;
+  if (!state) {
+    return <Detail isLoading={isLoading} />;
+  }
+  return <ClimateDialog state={state} isLoading={isLoading} navigationTitle={getFriendlyName(state)} />;
 }
 
 export default function ClimateControlCommand(props: LaunchProps<{ launchContext?: { entityId?: string } }>) {
@@ -202,7 +207,7 @@ export default function ClimateControlCommand(props: LaunchProps<{ launchContext
     return selected ? <ClimateDialog state={selected} isLoading={isLoading} /> : <Detail isLoading={isLoading} />;
   }
   return (
-    <List isLoading={isLoading}>
+    <List isLoading={isLoading} searchBarPlaceholder="Search climate devices">
       {error ? <List.EmptyView title="Can't reach Home Assistant" description={getErrorMessage(error)} /> : null}
       {climates?.map((s) => (
         <List.Item

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { EntityPickerSubmenu, useWidgetSelection } from "@components/widget/selection";
 import { TODO_FEATURE_UPDATE_ITEM, TodoItem, useTodoItems } from "@components/widget/todo";
 import { OpenInHomeAssistantAction, useWidgetDomainStates, WidgetEmptyState } from "@components/widget/utils";
@@ -32,6 +32,12 @@ export default function TodoWidget() {
   const canUpdate = !!(list?.attributes.supported_features & TODO_FEATURE_UPDATE_ITEM);
   // completed items disappear right away, the update from Home Assistant can take a moment
   const [completed, setCompleted] = useState<string[]>([]);
+  // forgotten once Home Assistant reports the completion, so that a reopened item shows up again
+  useEffect(() => {
+    if (items) {
+      setCompleted((uids) => uids.filter((uid) => items.some((i) => i.uid === uid && i.status === "needs_action")));
+    }
+  }, [items]);
   const openItems = error
     ? []
     : (items?.filter((i) => i.status === "needs_action" && !completed.includes(i.uid)) ?? []);
@@ -68,7 +74,7 @@ export default function TodoWidget() {
         title={list ? "Nothing to do" : "No to-do list found"}
         subtitle={list ? getFriendlyName(list) : configured}
       />
-      {openItems.map((item) => (
+      {openItems.slice(0, 12).map((item) => (
         <Widget.List.Item
           key={item.uid}
           id={item.uid}

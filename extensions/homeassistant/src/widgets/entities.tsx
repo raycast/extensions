@@ -45,7 +45,7 @@ export default function EntitiesWidget() {
         title={isConfigured ? "No matching entities" : "No entities chosen"}
         subtitle="Press Enter to choose entities"
       />
-      {entities.map((s) => (
+      {entities.slice(0, 12).map((s) => (
         <Widget.Stats.Item
           key={s.entity_id}
           id={s.entity_id}

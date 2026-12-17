@@ -120,7 +120,7 @@ export default function ClimateWidget() {
       }
     >
       <WidgetEmptyState error={error} title="No climate devices" />
-      {climates.map((s) => (
+      {climates.slice(0, 12).map((s) => (
         <Widget.List.Item
           key={s.entity_id}
           id={s.entity_id}
