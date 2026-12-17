@@ -1,0 +1,612 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "t3-code-widgets",
+  "title": "T3 Code",
+  "description": "Track T3 Code threads, provider usage limits, and machine health in widgets and an activity overview.",
+  "icon": "icon.png",
+  "author": "francesco_vega_scarabino",
+  "license": "MIT",
+  "categories": [
+    "Developer Tools",
+    "Productivity"
+  ],
+  "platforms": [
+    "macOS"
+  ],
+  "commands": [
+    {
+      "name": "overview",
+      "title": "Show T3 Code Activity",
+      "description": "View threads, usage windows, and environments or connect a linked machine.",
+      "mode": "view"
+    },
+    {
+      "name": "configure-rings",
+      "title": "Configure Providers and Pools",
+      "description": "Choose which providers Provider Usage widgets show, which accounts share each custom pool, and plan weights.",
+      "mode": "view"
+    },
+    {
+      "name": "hidden-environments",
+      "title": "Hide Environments in Widgets",
+      "description": "Choose which machines the Environments and Thread Updates widgets leave out.",
+      "mode": "view"
+    }
+  ],
+  "widgets": [
+    {
+      "name": "threads",
+      "title": "Thread Updates",
+      "description": "See threads needing input, or working threads when nothing is waiting.",
+      "preferences": [
+        {
+          "name": "showProjectIcon",
+          "title": "Icons",
+          "label": "Project icon",
+          "description": "Show each thread's project icon on the left.",
+          "type": "checkbox",
+          "required": false,
+          "default": true
+        },
+        {
+          "name": "showLocalDevice",
+          "label": "This machine's icon",
+          "description": "Show the device icon on threads running on this Mac.",
+          "type": "checkbox",
+          "required": false,
+          "default": false
+        },
+        {
+          "name": "showRemoteDevices",
+          "label": "Other machines' icons",
+          "description": "Show the device icon on threads running on linked machines.",
+          "type": "checkbox",
+          "required": false,
+          "default": true
+        },
+        {
+          "name": "limit",
+          "title": "Maximum Threads",
+          "description": "Maximum rows to show. Raycast pages through rows that don’t fit on the card.",
+          "type": "dropdown",
+          "required": false,
+          "default": "9",
+          "data": [
+            {
+              "title": "3",
+              "value": "3"
+            },
+            {
+              "title": "6",
+              "value": "6"
+            },
+            {
+              "title": "9",
+              "value": "9"
+            },
+            {
+              "title": "12",
+              "value": "12"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "providers-a",
+      "title": "Provider Usage",
+      "description": "Show quota left per account, provider or custom pool, as percentages, twin rings or nested rings.",
+      "preferences": [
+        {
+          "name": "display",
+          "title": "Display",
+          "description": "How to show quota left. Nested rings put the first period on the outside.",
+          "type": "dropdown",
+          "required": false,
+          "default": "rings",
+          "data": [
+            {
+              "title": "Twin Rings",
+              "value": "rings"
+            },
+            {
+              "title": "Nested Rings",
+              "value": "nested"
+            },
+            {
+              "title": "Percentages Only",
+              "value": "none"
+            }
+          ]
+        },
+        {
+          "name": "limit",
+          "title": "Maximum Providers",
+          "description": "Maximum rows to show. Raycast pages through rows that don’t fit on the card.",
+          "type": "dropdown",
+          "required": false,
+          "default": "9",
+          "data": [
+            {
+              "title": "3",
+              "value": "3"
+            },
+            {
+              "title": "6",
+              "value": "6"
+            },
+            {
+              "title": "9",
+              "value": "9"
+            },
+            {
+              "title": "12",
+              "value": "12"
+            }
+          ]
+        },
+        {
+          "name": "grouping",
+          "title": "Accounts",
+          "description": "Show each account, combine accounts by provider or into one row, or use the pools from Configure Providers and Pools.",
+          "type": "dropdown",
+          "required": false,
+          "default": "separate",
+          "data": [
+            {
+              "title": "One Row per Account",
+              "value": "separate"
+            },
+            {
+              "title": "One Row per Provider",
+              "value": "provider"
+            },
+            {
+              "title": "One Row for All Accounts",
+              "value": "all"
+            },
+            {
+              "title": "Custom Pools",
+              "value": "pools"
+            }
+          ]
+        },
+        {
+          "name": "calculation",
+          "title": "Combined Quota",
+          "description": "How combined rows count quota left. Weighting uses each plan's size, set in Configure Providers and Pools.",
+          "type": "dropdown",
+          "required": false,
+          "default": "weighted",
+          "data": [
+            {
+              "title": "Weight by Subscription",
+              "value": "weighted"
+            },
+            {
+              "title": "Add Percentages",
+              "value": "sum"
+            }
+          ]
+        },
+        {
+          "name": "firstRing",
+          "title": "First Ring",
+          "description": "Color of the first period's ring, or the outer ring when nested.",
+          "type": "dropdown",
+          "required": false,
+          "default": "default",
+          "data": [
+            {
+              "title": "Default (Sky)",
+              "value": "default"
+            },
+            {
+              "title": "Sky",
+              "value": "#7dcafb"
+            },
+            {
+              "title": "Blue",
+              "value": "#618fff"
+            },
+            {
+              "title": "Lavender",
+              "value": "#baa5ff"
+            },
+            {
+              "title": "Purple",
+              "value": "#a274ff"
+            },
+            {
+              "title": "Pink",
+              "value": "#fa8dc5"
+            },
+            {
+              "title": "Coral",
+              "value": "#fc7979"
+            },
+            {
+              "title": "Orange",
+              "value": "#ffa958"
+            },
+            {
+              "title": "Yellow",
+              "value": "#f7d75c"
+            },
+            {
+              "title": "Lime",
+              "value": "#9dde64"
+            },
+            {
+              "title": "Green",
+              "value": "#54d699"
+            },
+            {
+              "title": "Teal",
+              "value": "#4adbd3"
+            },
+            {
+              "title": "Silver",
+              "value": "#acb4c5"
+            }
+          ]
+        },
+        {
+          "name": "secondRing",
+          "title": "Second Ring",
+          "description": "Color of the second period's ring, or the inner ring when nested.",
+          "type": "dropdown",
+          "required": false,
+          "default": "default",
+          "data": [
+            {
+              "title": "Default (Lavender)",
+              "value": "default"
+            },
+            {
+              "title": "Sky",
+              "value": "#7dcafb"
+            },
+            {
+              "title": "Blue",
+              "value": "#618fff"
+            },
+            {
+              "title": "Lavender",
+              "value": "#baa5ff"
+            },
+            {
+              "title": "Purple",
+              "value": "#a274ff"
+            },
+            {
+              "title": "Pink",
+              "value": "#fa8dc5"
+            },
+            {
+              "title": "Coral",
+              "value": "#fc7979"
+            },
+            {
+              "title": "Orange",
+              "value": "#ffa958"
+            },
+            {
+              "title": "Yellow",
+              "value": "#f7d75c"
+            },
+            {
+              "title": "Lime",
+              "value": "#9dde64"
+            },
+            {
+              "title": "Green",
+              "value": "#54d699"
+            },
+            {
+              "title": "Teal",
+              "value": "#4adbd3"
+            },
+            {
+              "title": "Silver",
+              "value": "#acb4c5"
+            }
+          ]
+        },
+        {
+          "name": "firstPercent",
+          "title": "First Percentage",
+          "description": "Color of the first period's percentage. Low quota turns orange at 25% and red at 10%.",
+          "type": "dropdown",
+          "required": false,
+          "default": "default",
+          "data": [
+            {
+              "title": "Default",
+              "value": "default"
+            },
+            {
+              "title": "Sky",
+              "value": "#7dcafb"
+            },
+            {
+              "title": "Blue",
+              "value": "#618fff"
+            },
+            {
+              "title": "Lavender",
+              "value": "#baa5ff"
+            },
+            {
+              "title": "Purple",
+              "value": "#a274ff"
+            },
+            {
+              "title": "Pink",
+              "value": "#fa8dc5"
+            },
+            {
+              "title": "Coral",
+              "value": "#fc7979"
+            },
+            {
+              "title": "Orange",
+              "value": "#ffa958"
+            },
+            {
+              "title": "Yellow",
+              "value": "#f7d75c"
+            },
+            {
+              "title": "Lime",
+              "value": "#9dde64"
+            },
+            {
+              "title": "Green",
+              "value": "#54d699"
+            },
+            {
+              "title": "Teal",
+              "value": "#4adbd3"
+            },
+            {
+              "title": "Silver",
+              "value": "#acb4c5"
+            }
+          ]
+        },
+        {
+          "name": "secondPercent",
+          "title": "Second Percentage",
+          "description": "Color of the second period's percentage. Low quota turns orange at 25% and red at 10%.",
+          "type": "dropdown",
+          "required": false,
+          "default": "default",
+          "data": [
+            {
+              "title": "Default",
+              "value": "default"
+            },
+            {
+              "title": "Sky",
+              "value": "#7dcafb"
+            },
+            {
+              "title": "Blue",
+              "value": "#618fff"
+            },
+            {
+              "title": "Lavender",
+              "value": "#baa5ff"
+            },
+            {
+              "title": "Purple",
+              "value": "#a274ff"
+            },
+            {
+              "title": "Pink",
+              "value": "#fa8dc5"
+            },
+            {
+              "title": "Coral",
+              "value": "#fc7979"
+            },
+            {
+              "title": "Orange",
+              "value": "#ffa958"
+            },
+            {
+              "title": "Yellow",
+              "value": "#f7d75c"
+            },
+            {
+              "title": "Lime",
+              "value": "#9dde64"
+            },
+            {
+              "title": "Green",
+              "value": "#54d699"
+            },
+            {
+              "title": "Teal",
+              "value": "#4adbd3"
+            },
+            {
+              "title": "Silver",
+              "value": "#acb4c5"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "environments",
+      "title": "Environments",
+      "description": "Monitor up to three readings per T3 Code machine: CPU, memory, disk, and active threads.",
+      "preferences": [
+        {
+          "name": "metric1",
+          "title": "Status 1",
+          "description": "Machine reading to show in position 1. Choose None to show fewer.",
+          "type": "dropdown",
+          "required": false,
+          "default": "cpu",
+          "data": [
+            {
+              "title": "None",
+              "value": "none"
+            },
+            {
+              "title": "CPU Usage",
+              "value": "cpu"
+            },
+            {
+              "title": "Memory Usage",
+              "value": "memory"
+            },
+            {
+              "title": "Disk Space",
+              "value": "diskSpace"
+            },
+            {
+              "title": "Disk Usage",
+              "value": "diskUsage"
+            },
+            {
+              "title": "Active Threads",
+              "value": "threads"
+            }
+          ]
+        },
+        {
+          "name": "metric2",
+          "title": "Status 2",
+          "description": "Machine reading to show in position 2. Choose None to show fewer.",
+          "type": "dropdown",
+          "required": false,
+          "default": "memory",
+          "data": [
+            {
+              "title": "None",
+              "value": "none"
+            },
+            {
+              "title": "CPU Usage",
+              "value": "cpu"
+            },
+            {
+              "title": "Memory Usage",
+              "value": "memory"
+            },
+            {
+              "title": "Disk Space",
+              "value": "diskSpace"
+            },
+            {
+              "title": "Disk Usage",
+              "value": "diskUsage"
+            },
+            {
+              "title": "Active Threads",
+              "value": "threads"
+            }
+          ]
+        },
+        {
+          "name": "metric3",
+          "title": "Status 3",
+          "description": "Machine reading to show in position 3. Choose None to show fewer.",
+          "type": "dropdown",
+          "required": false,
+          "default": "threads",
+          "data": [
+            {
+              "title": "None",
+              "value": "none"
+            },
+            {
+              "title": "CPU Usage",
+              "value": "cpu"
+            },
+            {
+              "title": "Memory Usage",
+              "value": "memory"
+            },
+            {
+              "title": "Disk Space",
+              "value": "diskSpace"
+            },
+            {
+              "title": "Disk Usage",
+              "value": "diskUsage"
+            },
+            {
+              "title": "Active Threads",
+              "value": "threads"
+            }
+          ]
+        },
+        {
+          "name": "connectedFirst",
+          "title": "Order",
+          "label": "Connected machines first",
+          "description": "List machines showing readings first, then machines to link, then offline machines. Off keeps T3 Code's order.",
+          "type": "checkbox",
+          "required": false,
+          "default": true
+        },
+        {
+          "name": "limit",
+          "title": "Maximum Environments",
+          "description": "Maximum rows to show. Raycast pages through rows that don’t fit on the card.",
+          "type": "dropdown",
+          "required": false,
+          "default": "9",
+          "data": [
+            {
+              "title": "3",
+              "value": "3"
+            },
+            {
+              "title": "6",
+              "value": "6"
+            },
+            {
+              "title": "9",
+              "value": "9"
+            },
+            {
+              "title": "12",
+              "value": "12"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "lint": "ray lint",
+    "typecheck": "tsc --noEmit",
+    "test": "tsx --test tests/*.test.ts",
+    "bundle": "mkdir -p dist && ray bundle -o dist/t3-code-widgets.rayext",
+    "lint:local": "eslint src tests && prettier --check src tests package.json",
+    "publish": "npx @raycast/api@latest publish"
+  },
+  "dependencies": {
+    "@iconify-json/lucide": "^1.2.98",
+    "@raycast/api": "^2.17.1",
+    "ws": "^8.18.3"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "^26.0.0",
+    "@types/react": "^19.0.0",
+    "@types/ws": "^8.18.1",
+    "eslint": "^10.0.0",
+    "prettier": "^3.5.0",
+    "tsx": "^4.20.0",
+    "typescript": "^5.9.3"
+  }
+}
