@@ -91,7 +91,7 @@ export function useChatStream({
   }, []);
 
   const runGeneration = useCallback(
-    async (params: GenerationParams) => {
+    async (params: GenerationParams): Promise<boolean> => {
       const { conversationId, targetMessageId, model, requestMessages, successTitle } = params;
       const controller = new AbortController();
       abortRef.current = controller;
@@ -102,6 +102,7 @@ export function useChatStream({
       let received = "";
       let usedTokens: number | undefined;
       let startedGenerating = false;
+      let succeeded = false;
 
       try {
         await persistNow();
@@ -134,13 +135,13 @@ export function useChatStream({
             usedTokens,
           );
           await showToast({ style: Toast.Style.Failure, title: "No content returned" });
-          return;
+          return false;
         }
 
         setMessageResult(conversationId, targetMessageId, null, "Done", usedTokens);
         // A successful chat response also proves the connection works — refresh its test cache.
         void markTested(model.key, true);
-        await showToast({ style: Toast.Style.Success, title: successTitle });
+        succeeded = true;
       } catch (error) {
         if (isAbortError(error) || controller.signal.aborted) {
           setMessageResult(
@@ -151,7 +152,7 @@ export function useChatStream({
             usedTokens,
           );
           await showToast({ style: Toast.Style.Success, title: "Generation cancelled" });
-          return;
+          return false;
         }
 
         const message = getErrorMessage(error);
@@ -179,9 +180,14 @@ export function useChatStream({
         try {
           await persistNow();
         } catch (error) {
+          succeeded = false;
           await showFailureToast(error, { title: "Failed to save conversation" });
         }
       }
+      if (succeeded) {
+        await showToast({ style: Toast.Style.Success, title: successTitle });
+      }
+      return succeeded;
     },
     [appendToMessage, persistNow, setMessageResult],
   );
@@ -224,14 +230,13 @@ export function useChatStream({
       }));
       promoteConversation(conversation.id);
 
-      await runGeneration({
+      return runGeneration({
         conversationId: conversation.id,
         targetMessageId: assistantMessage.id,
         model,
         requestMessages,
         successTitle: "Response generated",
       });
-      return true;
     },
     [
       isLoadingConversations,
