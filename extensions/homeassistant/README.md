@@ -55,6 +55,21 @@ Manage your smart home with Raycast 🚀
 
 and all in real time 🚀
 
+## Widgets
+
+With Raycast 2.16 or newer the extension provides widgets for Root Search. Run **Manage Widgets** to add them, and use the widget settings to choose which entities they show.
+
+| Widget            | Shows                                            | Actions                                   |
+| ----------------- | ------------------------------------------------ | ----------------------------------------- |
+| Climate           | Current and target temperature, operation mode   | Change temperature, mode and preset       |
+| To-Do List        | Open items of a to-do list                       | Complete an item                          |
+| Entities          | Values of the entities you choose                | Toggle lights, switches, fans and helpers |
+| Media Player      | What is playing                                  | Play, pause, next and previous            |
+| Batteries         | Lowest battery levels                            | Open the history                          |
+| Lights and Covers | Lights and covers, the active ones first         | Toggle                                    |
+| Weather           | Condition, temperature, humidity, wind, pressure | Open the forecast                         |
+| Calendar          | Events of the next seven days                    | Open the calendar                         |
+
 ## Obtaining the Access Token for Home Assistant
 
 - Go to your Home Assistant instance (e.g. `https://myhomeassistant:8123`)

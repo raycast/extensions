@@ -1,0 +1,77 @@
+import { TODO_FEATURE_UPDATE_ITEM, TodoItem, useTodoItems } from "@components/widget/todo";
+import { OpenInHomeAssistantAction, useWidgetStates, WidgetEmptyState } from "@components/widget/utils";
+import { ha } from "@lib/common";
+import { getFriendlyName } from "@lib/utils";
+import { Action, ActionPanel, Color, getPreferenceValues, Icon, Widget } from "@raycast/api";
+
+function dueDate(due: string): Date {
+  // a date without time means local midnight, not UTC midnight
+  return new Date(due.includes("T") ? due : `${due}T00:00:00`);
+}
+
+function dueAccessories(item: TodoItem) {
+  if (!item.due) {
+    return undefined;
+  }
+  const date = dueDate(item.due);
+  const startOfToday = new Date().setHours(0, 0, 0, 0);
+  const isOverdue = item.due.includes("T") ? date.getTime() < Date.now() : date.getTime() < startOfToday;
+  const value = date.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+  return [{ text: { value, color: isOverdue ? Color.Red : Color.SecondaryText } }];
+}
+
+export default function TodoWidget() {
+  const configured = getPreferenceValues<Preferences.Widgets.Todo>().entity?.trim();
+  const { states, error: statesError, isLoading: isLoadingStates } = useWidgetStates();
+  const list = states?.find((s) => (configured ? s.entity_id === configured : s.entity_id.startsWith("todo.")));
+  const { items, error: itemsError, isLoading: isLoadingItems } = useTodoItems(list?.entity_id);
+  const error = statesError ?? itemsError;
+  const canUpdate = !!(list?.attributes.supported_features & TODO_FEATURE_UPDATE_ITEM);
+  const openItems = error ? [] : (items?.filter((i) => i.status === "needs_action") ?? []);
+  const path = list ? `todo?entity_id=${list.entity_id}` : "todo";
+  return (
+    <Widget.List
+      isLoading={isLoadingStates || isLoadingItems}
+      layout={Widget.List.Layout.Rows}
+      actions={
+        <ActionPanel>
+          <OpenInHomeAssistantAction path={path} title={list ? `Open ${getFriendlyName(list)}` : undefined} />
+        </ActionPanel>
+      }
+    >
+      <WidgetEmptyState
+        error={error}
+        title={list ? "Nothing to do" : "No to-do list found"}
+        subtitle={list ? getFriendlyName(list) : configured}
+      />
+      {openItems.map((item) => (
+        <Widget.List.Item
+          key={item.uid}
+          id={item.uid}
+          title={item.summary}
+          icon={Icon.Circle}
+          accessories={dueAccessories(item)}
+          actions={
+            <ActionPanel>
+              {canUpdate && (
+                <Action
+                  title="Complete"
+                  icon={Icon.CheckCircle}
+                  onAction={async () => {
+                    await ha.callService("todo", "update_item", {
+                      entity_id: list?.entity_id,
+                      item: item.uid,
+                      status: "completed",
+                    });
+                  }}
+                />
+              )}
+              <OpenInHomeAssistantAction path={path} />
+              <Action.CopyToClipboard title="Copy Title" content={item.summary} />
+            </ActionPanel>
+          }
+        />
+      ))}
+    </Widget.List>
+  );
+}

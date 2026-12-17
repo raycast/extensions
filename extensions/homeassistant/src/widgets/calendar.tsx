@@ -1,0 +1,87 @@
+import { addDays, getCalendarColorByIndex } from "@components/calendar/utils";
+import { useCalendarEvents, WidgetCalendarEvent } from "@components/widget/calendar";
+import {
+  OpenCommandAction,
+  OpenInHomeAssistantAction,
+  selectStates,
+  useWidgetStates,
+  WidgetEmptyState,
+} from "@components/widget/utils";
+import { getFriendlyName } from "@lib/utils";
+import { ActionPanel, Icon, Widget } from "@raycast/api";
+
+const DAYS_AHEAD = 7;
+
+function parseDate(value: string): Date {
+  // all-day events come without time and mean local midnight, not UTC midnight
+  return new Date(value.includes("T") ? value : `${value}T00:00:00`);
+}
+
+function startText(event: WidgetCalendarEvent): string {
+  const start = parseDate(event.start);
+  const today = new Date().setHours(0, 0, 0, 0);
+  // an event which started on an earlier day is still running today
+  const day = new Date(Math.max(start.getTime(), today));
+  let text = day.toLocaleDateString(undefined, { weekday: "short", day: "numeric" });
+  if (day.toDateString() === new Date(today).toDateString()) {
+    text = "Today";
+  } else if (day.toDateString() === addDays(new Date(today), 1).toDateString()) {
+    text = "Tomorrow";
+  }
+  if (event.start.includes("T") && start.getTime() >= today) {
+    text += ` ${start.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })}`;
+  }
+  return text;
+}
+
+export default function CalendarWidget() {
+  const { states, error: statesError, isLoading: isLoadingStates } = useWidgetStates();
+  const calendars = selectStates(states, ["calendar.*"]);
+  const { events, error: eventsError, isLoading: isLoadingEvents } = useCalendarEvents(calendars, DAYS_AHEAD);
+  const error = statesError ?? eventsError;
+  // same order as the calendar command, so that a calendar has the same color in both places
+  const colorOrder = states
+    ?.filter((s) => s.entity_id.startsWith("calendar."))
+    .sort((a, b) => getFriendlyName(a).localeCompare(getFriendlyName(b)))
+    .map((s) => s.entity_id);
+  const upcoming = events
+    .filter((e) => parseDate(e.end) > new Date())
+    .sort((a, b) => parseDate(a.start).getTime() - parseDate(b.start).getTime());
+  return (
+    <Widget.List
+      isLoading={isLoadingStates || isLoadingEvents}
+      layout={Widget.List.Layout.Rows}
+      actions={
+        <ActionPanel>
+          <OpenCommandAction name="calendar" title="Show Calendar" />
+        </ActionPanel>
+      }
+    >
+      <WidgetEmptyState error={error} title="No upcoming events" subtitle={`Next ${DAYS_AHEAD} days`} />
+      {upcoming.map((event, index) => {
+        const calendar = calendars?.find((c) => c.entity_id === event.entityId);
+        const id = `${event.entityId} ${event.start} ${index}`;
+        return (
+          <Widget.List.Item
+            key={id}
+            id={id}
+            title={event.summary}
+            icon={{
+              value: {
+                source: Icon.Circle,
+                tintColor: getCalendarColorByIndex(colorOrder?.indexOf(event.entityId) ?? 0),
+              },
+              tooltip: calendar ? getFriendlyName(calendar) : event.entityId,
+            }}
+            accessories={[{ text: startText(event) }]}
+            actions={
+              <ActionPanel>
+                <OpenInHomeAssistantAction path="calendar" />
+              </ActionPanel>
+            }
+          />
+        );
+      })}
+    </Widget.List>
+  );
+}

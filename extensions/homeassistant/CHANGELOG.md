@@ -1,5 +1,11 @@
 # Home Assistant Changelog
 
+## [Root Search Widgets] - {PR_MERGE_DATE}
+
+- Add Root Search widgets for climate devices, to-do lists, chosen entities, the media player, batteries, lights and covers, weather and calendar
+- Change the target temperature, operation mode and preset of climate devices, complete to-do items, control playback and toggle lights and covers from the widgets. Door, garage and gate covers ask for confirmation first
+- Widgets require Raycast 2.16 or newer
+
 ## [Fix fan speed control with fractional speed steps] - 2026-12-17
 
 - Fix Speed, Speed Up and Speed Down failing for fans whose `percentage_step` is not a whole number (e.g. fans with 3, 6 or 7 speeds), by sending the percentage as a number instead of a string
@@ -63,7 +69,7 @@
 ## [Update] - 2026-03-24
 
 - Show entity area/room names as subtitles in entity lists
- 
+
 ## [Fix] - 2026-03-24
 
 - Fix "Show Entity IDs" preference
