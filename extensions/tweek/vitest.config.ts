@@ -6,6 +6,10 @@ export default defineConfig({
     environment: "node",
     alias: {
       "@raycast/api": path.resolve(__dirname, "src/__tests__/raycast-mock.ts"),
+      "@raycast/utils": path.resolve(
+        __dirname,
+        "src/__tests__/raycast-utils-mock.ts",
+      ),
     },
   },
 });

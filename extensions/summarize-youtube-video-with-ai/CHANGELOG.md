@@ -4,6 +4,10 @@
 
 - Move `bl1nk` to past contributors.
 
+## [Fix] - 2026-12-16
+
+- Update default OpenAI model from retired `gpt-5-mini` to `gpt-6.1-terra`
+
 ## [Feature] - 2026-05-19
 
 - Add a Raycast AI tool to answer questions about YouTube videos from their transcript
