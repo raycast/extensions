@@ -1,6 +1,6 @@
 # Single Disk Eject Changelog
 
-## [Add Mounted Disks widget] - {PR_MERGE_DATE}
+## [Add Mounted Disks widget] - 2026-12-17
 
 - Added the Mounted Disks widget: it lists the same volumes as Eject Disk, including the Ignored Volumes preference, with actions to show a volume in Finder (File Explorer on Windows) or eject it
 - Fixed eject on macOS for volume names with quotes, `$` or backticks
