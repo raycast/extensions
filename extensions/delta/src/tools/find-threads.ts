@@ -45,7 +45,9 @@ export default async function findThreads(input: Input) {
 
   // Matched here rather than with Delta's `thread search`, which only finds whole words.
   // Best matches first; filters apply afterwards, so every match is kept until then.
-  const allThreads = await listThreads();
+  // Without activity dates, a period would miss older threads worked on in it and "most recent" would
+  // be wrong, so those fail rather than answer incompletely. A topic search doesn't depend on them.
+  const allThreads = await listThreads({ requireActivity: !!activeAfter || keywords.length === 0 });
   const candidates =
     keywords.length > 0 ? pickThreadsForQuestion(allThreads, keywords, Infinity) : sortThreadsByActivity(allThreads);
 
@@ -62,7 +64,8 @@ export default async function findThreads(input: Input) {
       keywords: thread.keywords,
       projects: thread.repositories,
       createdAt: parseDeltaDate(thread.created_at_utc)?.toISOString(),
-      lastActiveAt: activeAt?.toISOString(),
+      // Left out when unknown or nothing was sent, rather than passing off the creation date as activity.
+      lastActiveAt: thread.last_submitted_at_utc ? activeAt?.toISOString() : undefined,
       archived: thread.archived,
       link: getThreadDeeplink(thread),
     }));

@@ -162,15 +162,22 @@ async function searchLocalThreads(query?: string): Promise<ThreadSearchResult["h
   const args = ["thread", "search", "--local", "--limit", "all", ...(query ? ["--", query] : [])];
   // Reading every conversation takes about a second on a small history, so allow for large ones.
   const result = await runDeltaJson<ThreadSearchResult>(args, { timeout: query ? TIMEOUT.network : TIMEOUT.local });
-  return result.hits ?? [];
+  if (!Array.isArray(result?.hits)) {
+    throw new DeltaError("unexpected-output");
+  }
+  return result.hits;
 }
 
-/** All local threads, with their last activity and repositories. */
-export async function listThreads(): Promise<Thread[]> {
+/**
+ * All local threads, with their last activity and repositories. If those can't be loaded, threads
+ * still list, ordered by when they were created; pass `requireActivity` where that would give a
+ * wrong answer, to fail instead.
+ */
+export async function listThreads({ requireActivity = false } = {}): Promise<Thread[]> {
+  const details = searchLocalThreads();
   const [threads, hits] = await Promise.all([
     runDeltaJson<Thread[]>(["thread", "list"]),
-    // Only adds details: without them threads still list, ordered by when they were created.
-    searchLocalThreads().catch(() => []),
+    requireActivity ? details : details.catch(() => []),
   ]);
   return addSearchDetails(threads, hits);
 }
