@@ -70,6 +70,8 @@ With Raycast 2.16 or newer the extension provides widgets for Root Search. Run *
 | Weather           | Condition, temperature, humidity, wind, pressure | Open the forecast                         |
 | Calendar          | Events of the next seven days                    | Open the calendar                         |
 
+A click on a climate device opens **Control Climate Device** with a temperature dial. Raise or lower the target with ⌘ (Ctrl on Windows) and the arrow keys, or with the arrow keys alone if you choose so in the preferences of the command, and press ↵ to set it. **Add To-Do Item** adds an item to a list.
+
 ## Obtaining the Access Token for Home Assistant
 
 - Go to your Home Assistant instance (e.g. `https://myhomeassistant:8123`)
