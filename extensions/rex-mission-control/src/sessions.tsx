@@ -9,15 +9,20 @@ import {
   confirmAlert,
   getPreferenceValues,
   openExtensionPreferences,
+  showToast,
+  Toast,
 } from "@raycast/api";
-import { showFailureToast, useCachedState } from "@raycast/utils";
+import { showFailureToast, useCachedState, usePromise } from "@raycast/utils";
 import { useState } from "react";
-import { programIcon } from "./lib/icons";
+import { programIcon, REX_ICON, SESSION_ICON, TAB_ICON } from "./lib/icons";
 import { Session, State, STATES, Status, statusTitle, Tab, tilde } from "./lib/model";
 import { reveal } from "./lib/open";
-import { call, openRexApp } from "./lib/rex";
+import { call, capture, openRexApp, pressKey } from "./lib/rex";
 import { useSessions } from "./lib/sessions";
+import { RunRexDoctorAction, copyError } from "./lib/setup";
+import { SendReplyForm } from "./send-reply-form";
 import { SessionForm } from "./session-form";
+import { TabForm } from "./tab-form";
 
 const order = Object.keys(STATES);
 
@@ -30,13 +35,33 @@ const LOOKS: Record<State, { icon: Icon; color: Color }> = {
 
 // A program that was active and has gone quiet; a tab that never reported shows nothing
 const IDLE = "state:idle";
-const SESSION_ICON = "rex-session.svg";
 const IDLE_LOOK = {
   icon: Icon.MugSteam,
   color: Color.SecondaryText,
   title: "Idle",
 };
 type Look = typeof IDLE_LOOK;
+
+// How much of a pane's output Show Details shows
+const OUTPUT_LINES = 40;
+
+const KEYS = [
+  { key: "enter", title: "Press Return", done: "Pressed Return", icon: Icon.Keyboard },
+  { key: "escape", title: "Press Escape", done: "Pressed Escape", icon: Icon.XMarkCircle },
+  { key: "ctrl+c", title: "Press Control-C", done: "Pressed Control-C", icon: Icon.Stop },
+];
+
+const itemId = (session: Session, tab: Tab) => `${session.host}:${session.id}:${tab.id}`;
+
+// The pane a reply or key goes to: the one the status is about, or else the focused one
+const paneOf = (tab: Tab) => tab.status?.block ?? tab.focused;
+
+// A fence longer than any run of backticks in the output, so the output can't end it early
+function fenced(output: string) {
+  const longest = Math.max(0, ...(output.match(/`+/g) ?? []).map((run) => run.length));
+  const fence = "`".repeat(Math.max(3, longest + 1));
+  return `${fence}text\n${output}\n${fence}`;
+}
 
 function matches(filter: string, session: Session, tab?: Tab) {
   if (filter === IDLE) return !!tab?.idle;
@@ -71,10 +96,42 @@ export default function Command() {
   const [chosen, setFilter] = useCachedState("filter", "all");
   const [showDetail, setShowDetail] = useCachedState("detail", false);
   const [searchText, setSearchText] = useState("");
+  const [selectedId, setSelectedId] = useState<string>();
   // With tabs hidden, a search is for the text in a session's name, not Raycast's fuzzy match
   const query = showTabs ? "" : searchText.trim().toLowerCase();
 
   const sessions = hosts.flatMap((h) => h.sessions);
+  const selected = sessions
+    .flatMap((session) => session.tabs.map((tab) => ({ session, tab })))
+    .find(({ session, tab }) => itemId(session, tab) === selectedId);
+  const selectedPane = selected && paneOf(selected.tab);
+  // The status's update time is an argument so that each report captures the output again. A
+  // failure is kept with its pane, so another pane never shows it while its own capture loads.
+  const { data: output, revalidate: recapture } = usePromise(
+    async (host: string, session: string, block: string, reported: string) => {
+      const pane = `${host}:${block}`;
+      try {
+        return { pane, reported, text: await capture(host, session, block, OUTPUT_LINES) };
+      } catch (error) {
+        return { pane, reported, text: "", error: error instanceof Error ? error.message : String(error) };
+      }
+    },
+    [selected?.session.host ?? "", selected?.session.id ?? "", selectedPane ?? "", selected?.tab.status?.updated ?? ""],
+    { execute: showDetail && !!selectedPane },
+  );
+
+  const press = async (session: Session, tab: Tab, block: string, key: (typeof KEYS)[number]) => {
+    const toast = await showToast({ style: Toast.Style.Animated, title: `${key.title} in ${tab.name}` });
+    try {
+      await pressKey(session.host, session.id, block, key.key);
+      toast.style = Toast.Style.Success;
+      toast.title = `${key.done} in ${tab.name}`;
+      recapture();
+    } catch (error) {
+      await toast.hide();
+      await showFailureToast(error, { title: `Couldn't ${key.title}`, primaryAction: copyError(error) });
+    }
+  };
   const remote = hosts.filter((h) => h.host && !h.error).map((h) => h.host);
   // What went wrong last time isn't news until the host says so again
   const down = hosts.filter((h) => h.error && h.live);
@@ -96,12 +153,13 @@ export default function Command() {
 
   const actions = (session?: Session, tab?: Tab) => {
     const where = session?.host ? `${session.label} on ${session.host}` : session?.label;
+    const pane = tab && paneOf(tab);
     // Opens beside the selected tab, in its folder
     const newTab = (title: string, typed?: string, shell = false) =>
       session && (
         <Action
           title={title}
-          icon={shell ? Icon.Terminal : Icon.Plus}
+          icon={shell ? Icon.Terminal : TAB_ICON}
           shortcut={shell ? { modifiers: ["cmd"], key: "t" } : Keyboard.Shortcut.Common.New}
           onAction={() => {
             const before = session.tabs[session.tabs.findIndex((t) => t.id === tab?.id) + 1]?.id;
@@ -119,7 +177,7 @@ export default function Command() {
         {session && tab && (
           <Action
             title="Go to Tab"
-            icon={Icon.AppWindow}
+            icon={TAB_ICON}
             onAction={() =>
               reveal(tab.name, session.host, {
                 session_id: session.id,
@@ -133,7 +191,7 @@ export default function Command() {
         {session && !tab && (
           <Action
             title="Go to Session"
-            icon={Icon.AppWindow}
+            icon={SESSION_ICON}
             onAction={() =>
               reveal(session.label, session.host, {
                 session_id: session.id,
@@ -144,6 +202,22 @@ export default function Command() {
         )}
         {newTab(run ? `New Tab with ${run}` : "New Tab", run)}
         {run && newTab("New Shell Tab", undefined, true)}
+        {session && tab && pane && (
+          <Action.Push
+            title="Send Reply"
+            icon={Icon.Message}
+            shortcut={{ modifiers: ["cmd", "shift"], key: "r" }}
+            target={<SendReplyForm session={session} tab={tab} block={pane} onSent={recapture} />}
+          />
+        )}
+        {session && tab && (
+          <Action.Push
+            title="Rename Tab"
+            icon={Icon.Pencil}
+            shortcut={Keyboard.Shortcut.Common.Edit}
+            target={<TabForm session={session} tab={tab} />}
+          />
+        )}
         {session && tab && (
           <Action
             title="Close Tab"
@@ -157,6 +231,13 @@ export default function Command() {
             }
           />
         )}
+        {session && tab && pane && (
+          <ActionPanel.Section title="Send Key">
+            {KEYS.map((key) => (
+              <Action key={key.key} title={key.title} icon={key.icon} onAction={() => press(session, tab, pane, key)} />
+            ))}
+          </ActionPanel.Section>
+        )}
         <ActionPanel.Section title="Session">
           {session && (
             <Action.Push
@@ -168,7 +249,7 @@ export default function Command() {
           )}
           <Action.Push
             title="New Session"
-            icon={Icon.PlusTopRightSquare}
+            icon={SESSION_ICON}
             shortcut={{ modifiers: ["cmd", "shift"], key: "n" }}
             target={<SessionForm host={session?.host} hosts={remote} />}
           />
@@ -240,6 +321,7 @@ export default function Command() {
     return (
       <List.Item
         key={`${session.host}:${tab.id}`}
+        id={itemId(session, tab)}
         title={tab.name}
         subtitle={showDetail ? undefined : (status?.msg ?? folder)}
         icon={{
@@ -264,6 +346,13 @@ export default function Command() {
         }
         detail={
           <List.Item.Detail
+            markdown={
+              output?.pane !== `${session.host}:${paneOf(tab)}`
+                ? undefined
+                : output.error
+                  ? `_Couldn't capture the output: ${output.error}_`
+                  : output.text.trim() && fenced(output.text)
+            }
             metadata={
               <List.Item.Detail.Metadata>
                 {shown && (
@@ -307,9 +396,10 @@ export default function Command() {
           actions={
             <ActionPanel>
               <Action title="Try Again" icon={Icon.ArrowClockwise} onAction={retry} />
+              <RunRexDoctorAction />
               <Action
                 title="Open Rex"
-                icon={Icon.AppWindow}
+                icon={REX_ICON}
                 onAction={() => openRexApp().catch((error) => showFailureToast(error, { title: "Couldn't Open Rex" }))}
               />
               <Action title="Configure Extension" icon={Icon.Gear} onAction={openExtensionPreferences} />
@@ -324,6 +414,7 @@ export default function Command() {
     <List
       isLoading={isLoading}
       isShowingDetail={showDetail}
+      onSelectionChange={(id) => setSelectedId(id ?? undefined)}
       searchBarPlaceholder={showTabs ? "Search sessions, tabs or file paths…" : "Search sessions…"}
       filtering={showTabs}
       onSearchTextChange={setSearchText}
@@ -336,7 +427,7 @@ export default function Command() {
           <List.Dropdown.Item
             title={showTabs ? "All Sessions & Tabs" : "All Sessions"}
             value="all"
-            icon={{ source: SESSION_ICON, tintColor: Color.PrimaryText }}
+            icon={SESSION_ICON}
           />
           <List.Dropdown.Section title="Status">
             {(Object.keys(STATES) as State[]).map((state) => (
@@ -404,7 +495,7 @@ export default function Command() {
               key={`${session.host}:${session.id}`}
               title={session.label}
               subtitle={showDetail ? undefined : host}
-              icon={{ source: SESSION_ICON, tintColor: Color.PrimaryText }}
+              icon={SESSION_ICON}
               accessories={[...(shown ? badge(shown, showDetail) : []), ...(showDetail ? [] : [{ text: tabCount }])]}
               detail={
                 <List.Item.Detail

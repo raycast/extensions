@@ -7,13 +7,13 @@ import { createInterface } from "node:readline";
 import { promisify } from "node:util";
 
 // The Rex app, under the names its releases have used
-const APPS = ["/Applications", join(homedir(), "Applications")].flatMap((dir) =>
+export const APPS = ["/Applications", join(homedir(), "Applications")].flatMap((dir) =>
   ["Rex.app", "Rex Beta.app"].map((app) => join(dir, app)),
 );
 
 // The CLI: the server Rex installs (also on the PATH of Rex terminals as REX_BIN_DIR), the copy
 // inside the app, or one installed by hand
-const CANDIDATES = [
+export const CANDIDATES = [
   join(
     homedir(),
     "Library/Application Support/com.superlogical.rex/RexServer/Versions/Current/Rex Server.app/Contents/MacOS/rex",
@@ -24,11 +24,13 @@ const CANDIDATES = [
   join(homedir(), ".local/bin/rex"),
 ];
 
+export const REX_BUNDLE_ID = "com.superlogical.rex";
+
 /** Launches Rex, or brings it to the front */
 export async function openRexApp() {
   const app = APPS.find((path) => existsSync(path));
   try {
-    await promisify(execFile)("/usr/bin/open", app ? [app] : ["-b", "com.superlogical.rex"]);
+    await promisify(execFile)("/usr/bin/open", app ? [app] : ["-b", REX_BUNDLE_ID]);
   } catch {
     throw new Error("Couldn't find the Rex app. Is Rex installed?");
   }
@@ -58,9 +60,12 @@ function failure(host: string, code: unknown, stderr: string, fallback: string) 
 }
 
 /** Runs rex against this Mac's server, or the host's when one is given */
-export async function rex(host: string, args: string[]) {
+export async function rex(host: string, args: string[], maxBuffer?: number) {
   try {
-    const { stdout } = await promisify(execFile)(rexPath(), [...flags(host), ...args], { timeout: 20000 });
+    const { stdout } = await promisify(execFile)(rexPath(), [...flags(host), ...args], {
+      timeout: 20000,
+      ...(maxBuffer && { maxBuffer }),
+    });
     return stdout;
   } catch (error) {
     const { code, stderr, message } = error as { code?: unknown; stderr?: string; message: string };
@@ -109,8 +114,69 @@ export function follow(host: string, name: string, onLine: (line: string) => voi
 
 /** This Mac's Rex app as its own server knows it, if it is running. It has the same label on every host. */
 export async function thisMacsApp() {
+  return (await thisMacsAppClient())?.info;
+}
+
+async function thisMacsAppClient() {
   const { clients } = JSON.parse(await rex("", ["client", "ls", "--json"])) as {
-    clients?: { info?: { kind?: string; label?: string }; principal?: { transport?: string } }[];
+    clients?: { client_id: string; info?: { kind?: string; label?: string }; principal?: { transport?: string } }[];
   };
-  return clients?.find((c) => c.info?.kind === "app" && c.principal?.transport === "unix")?.info;
+  return clients?.find((c) => c.info?.kind === "app" && c.principal?.transport === "unix");
+}
+
+/** Runs one of the actions this Mac's Rex app offers, such as a setting */
+export async function appAction(action: string, args: Record<string, string>) {
+  const app = await thisMacsAppClient();
+  if (!app) throw new Error("Rex isn't open on this Mac. Open Rex and try again.");
+  await rex("", ["-C", app.client_id, "do", action, ...Object.entries(args).map(([key, value]) => `${key}=${value}`)]);
+}
+
+// A capture holds the whole scrollback, which Rex caps at about 64 MiB
+const CAPTURE_MAX_BUFFER = 80 * 1024 * 1024;
+
+/** The last lines a pane shows, without the wrapping the terminal adds */
+export async function capture(host: string, session: string, block: string, lines: number) {
+  const output = await rex(host, ["capture", "-s", session, "-b", block, "--trim", "--unwrap"], CAPTURE_MAX_BUFFER);
+  return output.split("\n").slice(-lines).join("\n");
+}
+
+/** Presses a key in a pane, such as enter, escape or ctrl+c */
+export async function pressKey(host: string, session: string, block: string, key: string) {
+  await rex(host, ["send-key", "-s", session, "-b", block, key]);
+}
+
+/** Types text into a pane, and presses Return after it when submit is set */
+export async function send(host: string, session: string, block: string, text: string, submit: boolean) {
+  // After --, text that starts with a dash isn't read as a flag
+  await rex(host, ["send", "-s", session, "-b", block, "--", text]);
+  if (submit) await pressKey(host, session, block, "enter");
+}
+
+/** The labels of the hosts in `rex hosts` */
+export async function hostLabels() {
+  const { hosts } = JSON.parse(await rex("", ["hosts", "list", "--json"])) as {
+    hosts?: { host?: { label?: string } }[];
+  };
+  return (hosts ?? []).flatMap((h) => h.host?.label ?? []);
+}
+
+/** Adds a host to `rex hosts`, which saves it in the Rex home */
+export async function addHost(label: string, endpoints: string[]) {
+  await rex("", ["hosts", "add", label, ...endpoints]);
+}
+
+/** Whether Rex answers at the host now: reachable, or why not */
+export async function checkHost(label: string) {
+  const { hosts } = JSON.parse(await rex("", ["hosts", "check", label, "--json"])) as {
+    hosts?: { label?: string; status?: string; detail?: string }[];
+  };
+  return hosts?.find((h) => h.label?.toLowerCase() === label.toLowerCase());
+}
+
+/** Every host's reachability from here, as `rex hosts check` reports it */
+export async function checkHosts() {
+  const { hosts } = JSON.parse(await rex("", ["hosts", "check", "--json"])) as {
+    hosts?: { label?: string; status?: string; endpoint?: string; detail?: string }[];
+  };
+  return hosts ?? [];
 }

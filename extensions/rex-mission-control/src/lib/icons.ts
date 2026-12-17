@@ -286,3 +286,12 @@ export function programIcon(tab: Tab, local: boolean): Image.ImageLike {
   if (!cache.has(icon.slug)) cache.set(icon.slug, brandIcon(icon));
   return cache.get(icon.slug)!;
 }
+
+/** A session, in every list and action menu: Rex's own session glyph */
+export const SESSION_ICON: Image.ImageLike = { source: "rex-session.svg", tintColor: Color.PrimaryText };
+
+/** A tab, in every action menu */
+export const TAB_ICON = Icon.AppWindow;
+
+/** The Rex app itself */
+export const REX_ICON = "icon.png";
