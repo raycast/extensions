@@ -4,7 +4,7 @@
 
 - Redesign today's widget around a single focal value: the lunar date (e.g. 冬月初九) is now the largest text on the card
 - Collapse secondary info into one line below it — weekday on normal days, festival / solar term, or 休 / 班 status on holidays
-- Keep caching, the load deadline, cross-day refresh, and Show Today / copy actions unchanged
+- Keep caching, the load deadline, cross-day refresh, Show Today, and all copy actions (today's details, solar date, lunar date with Gan-Zhi year, festivals / solar terms) unchanged
 
 ## [Changed] - 2026-12-15
 

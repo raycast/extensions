@@ -43,19 +43,24 @@ function itemActions(info: TodayInfo) {
     <ActionPanel>
       <Action title="Show Today" icon={Icon.Calendar} onAction={openToday} />
       <Action.CopyToClipboard title="复制今日信息" content={info.fullText} />
-      <Action.CopyToClipboard title="复制农历日期" content={`${info.lunarMonth}${info.lunarDay}`} />
+      <Action.CopyToClipboard title="复制公历日期" content={`${info.solarDate} ${info.weekday}`} />
+      <Action.CopyToClipboard title="复制农历日期" content={`${info.lunarYear} ${info.lunarMonth}${info.lunarDay}`} />
+      <Action.CopyToClipboard title="复制节日 / 节气" content={info.festival} />
     </ActionPanel>
   );
 }
 
 /** 副信息行：按设计稿的状态定义切换内容，塞进 Stats.Item 的 title */
 function subline(info: TodayInfo, dateShort: string, weekdayShort: string): string {
-  // 节气 / 节日优先（设计稿的节日示例正是春节）
+  // 调休上班必须最先判断：getTodayInfo 会把法定节日名也塞进 festival（放假/补班都有），
+  // 若先看 festival 就会吞掉「调休上班」警告，让用户误以为不用上班。节日名作为附加信息保留。
+  if (info.isWork) {
+    const festival = info.festival !== "无" ? ` · ${info.festival}` : "";
+    return `农历 · 调休上班${festival} · ${dateShort} · ${weekdayShort}`;
+  }
+  // 节气 / 节日优先于「休假」（设计稿的节日示例正是春节，本身也是法定假日）
   if (info.festival && info.festival !== "无") {
     return `农历 · ${info.festival} · ${dateShort}`;
-  }
-  if (info.isWork) {
-    return `农历 · 调休上班 · ${dateShort} · ${weekdayShort}`;
   }
   if (info.isHoliday) {
     return `农历 · 休假 · ${dateShort} · ${weekdayShort}`;
@@ -89,6 +94,7 @@ export default function TodayLunar() {
 
   return (
     <Widget.Stats isLoading={isLoading} actions={itemActions(info)}>
+      <Widget.EmptyState title="暂无日历数据" subtitle="打开农历月历以加载节假日数据" />
       <Widget.Stats.Item
         id="today-lunar"
         value={lunarValue}
