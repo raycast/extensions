@@ -9,7 +9,7 @@ import { REVIEWED_YEAR } from "../lib/cards";
 import { timeZone } from "../lib/github";
 import { useMyRepositories, useSetupStatus } from "../lib/hooks";
 import { lookTitle } from "../lib/looks";
-import { DEFAULT_SETUP, type Setup, type SetupRequest, type SetupStatus } from "../lib/setup";
+import { DEFAULT_SETUP, askedYear, yearState, type Setup, type SetupRequest, type SetupStatus } from "../lib/setup";
 import { PatchResult, SetupResult } from "./setup-result";
 
 /** The setup to start from: the existing workflow's, or the defaults, with the card's request on top. */
@@ -18,7 +18,7 @@ function startingSetup(status: SetupStatus | undefined, request: SetupRequest | 
   if (!request) return base;
   return {
     profile: base.profile || request.profile,
-    year: base.year || Boolean(request.year),
+    year: askedYear(request.year, base.year),
     repos: request.repo && !base.repos.includes(request.repo) ? [...base.repos, request.repo] : base.repos,
     choice: { ...base.choice, ...request.choice, sections: request.sections ?? base.choice.sections },
   };
@@ -34,7 +34,7 @@ const zonesWith = (zone: string) => (ZONES.includes(zone) ? ZONES : [zone, ...ZO
 
 interface Values {
   profile: boolean;
-  year: boolean;
+  year: string;
   repos: string[];
   mode: string;
   dark: string;
@@ -99,7 +99,7 @@ function SetupFields(props: {
   const { handleSubmit, itemProps, values } = useForm<Values>({
     initialValues: {
       profile: start.profile,
-      year: start.year,
+      year: yearState(start.year),
       repos: start.repos,
       mode: start.choice.mode,
       dark: start.choice.dark,
@@ -121,7 +121,8 @@ function SetupFields(props: {
     onSubmit: (v) =>
       onSubmit({
         profile: v.profile,
-        year: v.profile && v.year,
+        // The dropdown's values are `yearState`'s.
+        year: v.profile && (v.year === "alone" ? "alone" : v.year === "after"),
         repos: v.repos,
         choice: {
           mode: v.mode === "one" ? "one" : "follow",
@@ -154,11 +155,15 @@ function SetupFields(props: {
       />
       <Form.Checkbox label="My profile card" {...itemProps.profile} />
       {values.profile ? (
-        <Form.Checkbox
-          label="My year in review"
-          info={`Drawn beside your profile card, in its looks: ${REVIEWED_YEAR}`}
+        <Form.Dropdown
+          title="Year in review"
+          info={`Drawn in your profile card's looks: ${REVIEWED_YEAR}. On its own, your README shows it in place of the profile card.`}
           {...itemProps.year}
-        />
+        >
+          <Form.Dropdown.Item value="off" title="Off" />
+          <Form.Dropdown.Item value="after" title="After my profile card" />
+          <Form.Dropdown.Item value="alone" title="On its own, in place of my profile card" />
+        </Form.Dropdown>
       ) : null}
       <Form.TagPicker title="Repository cards" {...itemProps.repos}>
         {repositories.map((full) => (

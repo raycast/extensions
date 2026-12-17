@@ -287,6 +287,15 @@ export function programIcon(tab: Tab, local: boolean): Image.ImageLike {
   return cache.get(icon.slug)!;
 }
 
+/** A session, in every list and action menu: Rex's own session glyph */
+export const SESSION_ICON: Image.ImageLike = { source: "rex-session.svg", tintColor: Color.PrimaryText };
+
+/** A tab, in every action menu */
+export const TAB_ICON = Icon.AppWindow;
+
+/** The Rex app itself */
+export const REX_ICON = "icon.png";
+
 export const LOOKS: Record<State, { icon: Icon; color: Color }> = {
   blocked: { icon: Icon.ExclamationMark, color: Color.Orange },
   error: { icon: Icon.XMarkCircle, color: Color.Red },

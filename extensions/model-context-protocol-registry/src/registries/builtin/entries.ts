@@ -8,6 +8,58 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "muslimsalat",
+    title: "MuslimSalat Prayer Times",
+    description:
+      "Islamic prayer times for any city from the local mosque's own timetable, the next prayer and how long to wait, Qibla direction, Ramadan dates with suhoor and iftar times, the Hijri date, and calendar feed links with alarms before each prayer. Official server run by MuslimSalat. Hosted Streamable HTTP server at https://mcp.muslimsalat.com/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; all tools are read-only, free, and need no account or API key.",
+    icon: "https://muslimsalat.com/static/icon-512.png",
+    homepage: "https://mcp.muslimsalat.com/docs",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.muslimsalat.com/mcp"],
+    },
+    remoteUrl: "https://mcp.muslimsalat.com/mcp",
+  },
+  {
+    name: "globalquran",
+    title: "Global Quran",
+    description:
+      "Read the Quran in Arabic and about 95 translations in 41 languages: any ayah, surah, mushaf page or juz in several editions side by side, plus reciters and audio links for any ayah or surah. Official server run by Global Quran. Hosted Streamable HTTP server at https://mcp.globalquran.com/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; all tools are read-only, free, and need no account or API key.",
+    icon: "https://globalquran.com/img/icons/icon-512.png",
+    homepage: "https://docs.globalquran.com/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.globalquran.com/mcp"],
+    },
+    remoteUrl: "https://mcp.globalquran.com/mcp",
+  },
+  {
+    name: "shareout",
+    title: "ShareOut",
+    description:
+      "Publish, update and share pages from your AI assistant: HTML apps, dashboards, forms, reports, and CSV, Markdown or JSON files, each at its own link, with saved data, live data, schedules and sharing. Official server run by ShareOut. Hosted Streamable HTTP server at https://shareout.site/mcp with OAuth 2.1 sign-in (dynamic client registration and PKCE), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. A ShareOut account is required; new accounts are by invitation.",
+    icon: "https://shareout.site/_brand/icon-512.png",
+    homepage: "https://docs.shareout.site/everyone/connect-ai-apps/",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://shareout.site/mcp"],
+    },
+    remoteUrl: "https://shareout.site/mcp",
+  },
+  {
+    name: "lead-scorer",
+    title: "Lead Scorer",
+    description:
+      "Monitor posts and comments, schedule approved LinkedIn content, score prospects and track sales opportunities in a Lead Scorer workspace. Connect the hosted MCP server with OAuth.",
+    icon: "https://raw.githubusercontent.com/nymphar-ai/lead-scorer-plugin/main/plugins/lead-scorer-outreach/assets/logo.png",
+    homepage: "https://lead-scorer.com/mcp-server",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.lead-scorer.com/mcp"],
+    },
+    remoteUrl: "https://mcp.lead-scorer.com/mcp",
+  },
+  {
     name: "zebracat",
     title: "Zebracat",
     description:
@@ -2591,7 +2643,7 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     name: "chime-scheduler",
     title: "Chime Scheduler",
     description:
-      'LinkedIn post scheduler for your AI assistant: write a LinkedIn post in chat, say when it should go out in your own words ("Tuesday at 9am"), and it is published on your personal LinkedIn profile at that time. Schedule posts or save drafts, publish now and get the live post link, add a first comment, attach up to 9 images or one MP4 video through a private upload link, and list, reschedule, edit or cancel posts. Posts go out through LinkedIn\'s official API, only when you ask; it never reads your feed, messages or connections. Hosted Streamable HTTP server at https://schedule.getchime.co/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth sign-in with LinkedIn, no API key to paste. Free.',
+      'Free social media scheduler for your AI assistant: write a post in chat, say when it should go out in your own words ("Tuesday at 9am"), and Chime Scheduler publishes it to LinkedIn, X, YouTube, Pinterest (business accounts), Google Business Profile, Bluesky, Mastodon, WordPress, Hashnode, Dev.to, Slack, Discord, Telegram, Nostr or Lemmy at that time. Schedule one post to several networks, save drafts, publish now, add images or video, and list, reschedule, edit or cancel posts. Posts go out only when you ask; it never reads your feeds, messages or connections. Hosted Streamable HTTP server at https://schedule.getchime.co/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth sign-in, no API key to paste. Free on every network except X (5 cents a post, 75 cents with a link).',
     icon: "https://raw.githubusercontent.com/wednesday-solutions/chime-scheduler/9ec3d18adc67a156a1c2d9f852eceed8514619f5/store-logo.png",
     homepage:
       "https://schedule.getchime.co/?utm_source=raycast_mcp&utm_medium=directory&utm_campaign=scheduler_listings",

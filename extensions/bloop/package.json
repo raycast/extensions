@@ -282,7 +282,7 @@
     }
   ],
   "dependencies": {
-    "@raycast/api": "^2.15.0",
+    "@raycast/api": "^2.16.2",
     "@raycast/utils": "^2.3.3"
   },
   "devDependencies": {
@@ -786,5 +786,49 @@
         ]
       }
     ]
-  }
+  },
+  "widgets": [
+    {
+      "name": "unread-mail",
+      "title": "Unread Mail",
+      "description": "How many emails are unread, in every inbox and in each account.",
+      "interval": "5m"
+    },
+    {
+      "name": "latest-mail",
+      "title": "Latest Mail",
+      "description": "Your newest unread emails. Click one to open it in Bloop.",
+      "interval": "5m"
+    },
+    {
+      "name": "waiting-for-reply",
+      "title": "Waiting for Reply",
+      "description": "Emails you sent that nobody has answered yet, and how long they've waited.",
+      "interval": "30m"
+    },
+    {
+      "name": "daily-brief",
+      "title": "Daily Brief",
+      "description": "Your mail at a glance: how many are unread, waiting for a reply or failed to send, and one line from Bloop's own AI on what matters most.",
+      "interval": "15m"
+    },
+    {
+      "name": "coming-up",
+      "title": "Upcoming",
+      "description": "Emails scheduled to send and snoozed emails coming back, soonest first, and any that failed to send.",
+      "interval": "5m"
+    },
+    {
+      "name": "starred",
+      "title": "Starred",
+      "description": "Your starred emails, newest first. Click one to open it in Bloop.",
+      "interval": "30m"
+    },
+    {
+      "name": "inbox-zero",
+      "title": "Inbox Zero",
+      "description": "How much of today's unread mail you've cleared, as a ring that fills as you go.",
+      "interval": "5m"
+    }
+  ]
 }
