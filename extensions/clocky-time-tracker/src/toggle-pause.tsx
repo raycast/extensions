@@ -1,6 +1,7 @@
 import { Detail, ActionPanel, Action, showToast, Toast } from "@raycast/api";
 import { getSessions, saveSessions } from "./storage";
-import { getActiveSession, isoNow } from "./utils";
+import { toggleBreak } from "./tracking";
+import { getActiveSession } from "./utils";
 
 export default function Command() {
   const toggle = async () => {
@@ -10,16 +11,9 @@ export default function Command() {
       await showToast(Toast.Style.Failure, "No active session to pause/resume");
       return;
     }
-    active.pauses = active.pauses || [];
-    const openPause = active.pauses.find((p) => !p.end);
-    if (openPause) {
-      openPause.end = isoNow();
-      await showToast(Toast.Style.Success, "Resumed session");
-    } else {
-      active.pauses.push({ start: isoNow() });
-      await showToast(Toast.Style.Success, "Paused session");
-    }
+    const message = toggleBreak(active);
     await saveSessions(sessions);
+    await showToast(Toast.Style.Success, message);
   };
 
   return (

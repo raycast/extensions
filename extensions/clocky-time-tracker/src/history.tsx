@@ -11,8 +11,9 @@ import {
   useNavigation,
 } from "@raycast/api";
 import { useEffect, useMemo, useState } from "react";
-import { getSessions, getVacationDays, saveSessions, toggleVacationDay } from "./storage";
-import { Pause, Session } from "./types";
+import { getSessions, getLeave, saveSessions, setLeave, stopTrackingToday } from "./storage";
+import { LeaveActions } from "./leave-actions";
+import { Pause, Session, WorkCalendar } from "./types";
 import {
   allPausesWithinSession,
   dayKeyFromIso,
@@ -42,15 +43,15 @@ type PauseFormValues = {
 
 export default function Command() {
   const [sessions, setSessions] = useState<Session[]>([]);
-  const [vacationDays, setVacationDays] = useState<string[]>([]);
+  const [leave, setLeaveDays] = useState<WorkCalendar["leave"]>({});
   const [isLoading, setIsLoading] = useState(true);
 
   const refresh = async () => {
     setIsLoading(true);
-    const [all, vacations] = await Promise.all([getSessions(), getVacationDays()]);
+    const [all, days] = await Promise.all([getSessions(), getLeave()]);
     all.sort((a, b) => new Date(b.start).getTime() - new Date(a.start).getTime());
     setSessions(all);
-    setVacationDays(vacations);
+    setLeaveDays(days);
     setIsLoading(false);
   };
 
@@ -59,27 +60,26 @@ export default function Command() {
   }, []);
 
   const groups = useMemo(() => {
-    const map = new Map<string, { sessions: Session[]; date: Date; isVacation: boolean }>();
+    const map = new Map<string, { sessions: Session[]; date: Date }>();
     for (const session of sessions) {
       const key = dayKeyFromIso(session.start);
-      const entry = map.get(key) ?? { sessions: [], date: new Date(session.start), isVacation: false };
+      const entry = map.get(key) ?? { sessions: [], date: new Date(session.start) };
       entry.sessions.push(session);
       if (!entry.date) entry.date = new Date(session.start);
       map.set(key, entry);
     }
-    for (const key of vacationDays) {
-      const entry = map.get(key) ?? { sessions: [], date: dayFromKey(key), isVacation: false };
-      entry.isVacation = true;
+    for (const key of Object.keys(leave)) {
+      const entry = map.get(key) ?? { sessions: [], date: dayFromKey(key) };
       map.set(key, entry);
     }
     const list = Array.from(map.entries()).map(([key, entry]) => {
       const sorted = [...entry.sessions].sort((a, b) => new Date(b.start).getTime() - new Date(a.start).getTime());
       const date = sorted[0] ? new Date(sorted[0].start) : entry.date;
-      return { key, date, sessions: sorted, isVacation: entry.isVacation };
+      return { key, date, sessions: sorted, leave: leave[key] };
     });
     list.sort((a, b) => b.date.getTime() - a.date.getTime());
     return list;
-  }, [sessions, vacationDays]);
+  }, [sessions, leave]);
 
   const addSession = async (values: SessionFormValues): Promise<boolean> => {
     const updated = await getSessions();
@@ -118,11 +118,16 @@ export default function Command() {
       await showToast(Toast.Style.Failure, "Pause would fall outside the session", "Adjust or delete the pause first");
       return false;
     }
+    const wasOpen = !session.end;
+    // Manual edits take ownership of an open Session. Do not trim the user's changes on the next tick.
+    if (!values.end) delete session.automatic;
+    delete session.lastActivity;
     session.start = values.start.toISOString();
     session.end = values.end ? values.end.toISOString() : undefined;
     session.pauses = session.pauses ?? [];
     updated.sort((a, b) => new Date(b.start).getTime() - new Date(a.start).getTime());
     await saveSessions(updated);
+    if (wasOpen && values.end) await stopTrackingToday();
     setSessions(updated);
     await showToast(Toast.Style.Success, "Session updated");
     return true;
@@ -135,15 +140,12 @@ export default function Command() {
       primaryAction: { title: "Delete", style: Alert.ActionStyle.Destructive },
     });
     if (!confirmed) return;
-    const updated = (await getSessions()).filter((session) => session.id !== id);
+    const all = await getSessions();
+    const updated = all.filter((session) => session.id !== id);
+    if (all.some((session) => session.id === id && !session.end)) await stopTrackingToday();
     await saveSessions(updated);
     setSessions(updated);
     await showToast(Toast.Style.Success, "Session deleted");
-  };
-
-  const toggleVacation = async (day: Date) => {
-    const updated = await toggleVacationDay(dayKeyFromIso(day.toISOString()));
-    setVacationDays(updated);
   };
 
   const addSessionAction = (
@@ -160,17 +162,21 @@ export default function Command() {
         <List.Section
           key={group.key}
           title={formatDayLabel(group.date)}
-          subtitle={`${group.sessions.length} session(s)${group.isVacation ? " | Vacation" : ""}`}
+          subtitle={`${group.sessions.length} session(s)${group.leave ? " | " + group.leave : ""}`}
         >
-          {group.isVacation ? (
+          {group.leave ? (
             <List.Item
-              key={`${group.key}-vacation`}
+              key={`${group.key}-leave`}
               icon={Icon.Calendar}
-              title="Vacation Day"
-              accessories={[{ text: "Vacation" }]}
+              title={group.leave}
               actions={
                 <ActionPanel>
-                  <Action title="Remove Vacation Day" icon={Icon.Circle} onAction={() => toggleVacation(group.date)} />
+                  <Action
+                    title="Clear Day Type"
+                    icon={Icon.Circle}
+                    onAction={async () => setLeaveDays(await setLeave(group.key))}
+                  />
+                  <LeaveActions date={group.key} current={group.leave} refresh={refresh} />
                   {addSessionAction}
                 </ActionPanel>
               }
@@ -186,7 +192,7 @@ export default function Command() {
                 icon={Icon.Clock}
                 title={title}
                 subtitle={subtitle}
-                accessories={[{ text: msToClock(totals.net) }]}
+                accessories={session.automatic ? [{ text: "Automatic" }] : []}
                 actions={
                   <ActionPanel>
                     <Action.Push
@@ -206,11 +212,7 @@ export default function Command() {
                       target={<PauseList sessionId={session.id} onRefresh={refresh} />}
                     />
                     {addSessionAction}
-                    <Action
-                      title={group.isVacation ? "Remove Vacation Day" : "Mark Vacation Day"}
-                      icon={Icon.Calendar}
-                      onAction={() => toggleVacation(group.date)}
-                    />
+                    <LeaveActions date={group.key} current={group.leave} refresh={refresh} />
                     <Action
                       title="Delete Session"
                       icon={Icon.Trash}
@@ -336,6 +338,10 @@ function PauseList({ sessionId, onRefresh }: { sessionId: string; onRefresh: () 
       await load();
       return false;
     }
+    if (!target.end) {
+      delete target.automatic;
+      delete target.lastActivity;
+    }
     target.pauses = result.sort((a, b) => new Date(a.start).getTime() - new Date(b.start).getTime());
     await saveSessions(sessions);
     await onRefresh();
@@ -410,7 +416,7 @@ function PauseList({ sessionId, onRefresh }: { sessionId: string; onRefresh: () 
           const endIso = pause.end ?? nowIso;
           const duration = msBetween(pause.start, endIso);
           const title = `${formatTime(pause.start)} - ${pause.end ? formatTime(pause.end) : "Open"}`;
-          const subtitle = `Duration ${msToClock(duration)}`;
+          const subtitle = `Duration ${msToClock(duration)}${pause.automatic ? " · Automatic" : ""}`;
           return (
             <List.Item
               key={`${pause.start}-${index}`}
