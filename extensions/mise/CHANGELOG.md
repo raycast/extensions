@@ -1,6 +1,6 @@
 # Mise Changelog
 
-## [mise 2026.12 Support] - {PR_MERGE_DATE}
+## [mise 2026.12 Support] - 2026-12-17
 
 - With **Include inactive tools** enabled, Show Outdated Tools and the menu bar show the configured version even when older installs are still on disk. Upgrade All, including in Terminal, skips redundant upgrades of those older copies.
 - Upgrade progress now shows when mise is verifying downloads or finishing the upgrade. The list refreshes even after a failed upgrade.
