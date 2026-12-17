@@ -1,6 +1,6 @@
 # Image Modification Changelog
 
-## [Add Remove Alpha Channel Command] - {PR_MERGE_DATE}
+## [Add Remove Alpha Channel Command] - 2026-12-17
 
 - Added the **Remove Alpha Channel** command and AI tool to flatten transparency against a configurable background color (white by default) and save images as RGB PNGs without an alpha channel ([#35310](https://github.com/raycast/extensions/issues/35310)).
 
