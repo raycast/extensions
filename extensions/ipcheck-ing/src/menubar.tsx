@@ -15,6 +15,7 @@ import {
 import { useCachedPromise } from "@raycast/utils";
 import { IPCHECK_URL } from "./lib/constants";
 import { countryCodeToFlagEmoji, countryName } from "./lib/geo";
+import { findIpMapping, parseIpMappings } from "./lib/ip-mappings";
 import { findSource, fetchFromSource } from "./lib/sources";
 
 // Options live in Raycast's command preferences. Preference keys get RENAMED, never edited,
@@ -54,12 +55,14 @@ export default function Command() {
   });
 
   const flag = data?.countryCode ? countryCodeToFlagEmoji(data.countryCode) : "";
+  const mappedLabel = data?.ip ? findIpMapping(data.ip, parseIpMappings(preferences.ipMappings)) : undefined;
+  const countryLabel = [flag, countryName(data?.countryCode)].filter(Boolean).join(" ");
 
   return (
     <MenuBarExtra
-      icon={data?.error && !data.ip ? Icon.WifiDisabled : Icon.Globe}
-      title={menuBarTitle(data, flag, preferences)}
-      tooltip="Your external IP"
+      icon={data?.error && !data.ip ? Icon.WifiDisabled : mappedLabel ? undefined : Icon.Globe}
+      title={menuBarTitle(data, flag, preferences, mappedLabel)}
+      tooltip={mappedLabel && data?.ip ? `${mappedLabel} · ${data.ip}` : "Your external IP"}
       isLoading={isLoading}
     >
       <MenuBarExtra.Section title={data?.sourceLabel ?? "IPCheck"}>
@@ -67,7 +70,7 @@ export default function Command() {
           <MenuBarExtra.Item
             icon={Icon.Globe}
             title={data.ip}
-            subtitle={[flag, countryName(data.countryCode)].filter(Boolean).join(" ") || undefined}
+            subtitle={[mappedLabel, countryLabel].filter(Boolean).join(" · ") || undefined}
             tooltip="Copy to clipboard"
             onAction={async () => {
               await Clipboard.copy(data.ip ?? "");
@@ -198,8 +201,10 @@ function menuBarTitle(
   data: CheckResult | undefined,
   flag: string,
   preferences: Preferences.Menubar,
+  mappedLabel?: string,
 ): string | undefined {
   if (!data?.ip) return undefined;
+  if (mappedLabel) return mappedLabel;
 
   // Only the bar label is shortened — the menu item and the copy action keep the full
   // address, since the label is a glance and the menu is where the real value lives.

@@ -71,16 +71,16 @@
     }
   ],
   "dependencies": {
-    "@raycast/api": "^1.77.0",
-    "@raycast/utils": "^1.16.1",
+    "@raycast/api": "^1.104.25",
+    "@raycast/utils": "^2.3.3",
     "axios": "^1.8.4",
     "lodash": "^4.17.21"
   },
   "devDependencies": {
     "@raycast/eslint-config": "^1.0.8",
     "@types/lodash": "^4.14.178",
-    "@types/node": "20.8.10",
-    "@types/react": "18.3.3",
+    "@types/node": "22.19.17",
+    "@types/react": "19.0.10",
     "eslint": "^8.57.0",
     "prettier": "^3.2.5",
     "typescript": "^5.4.5"
@@ -99,7 +99,7 @@
   "overrides": {
     "minimatch": "^10.0.1",
     "picomatch": "^4.0.4",
-    "brace-expansion": "5.0.8",
+    "brace-expansion": "5.0.13",
     "js-yaml@4": "4.3.2"
   }
 }

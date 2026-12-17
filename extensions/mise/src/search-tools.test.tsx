@@ -16,11 +16,11 @@ import Command from "./search-tools";
 
 vi.mock("node:os", async (importOriginal) => ({
   ...(await importOriginal<typeof import("node:os")>()),
-  homedir: () => "/Users/lachlan",
+  homedir: () => "/Users/me",
 }));
 
 const launch: LaunchProps = { arguments: {}, launchType: LaunchType.UserInitiated };
-const TOOLS_TOML = "/Users/lachlan/.config/mise/conf.d/tools.toml";
+const TOOLS_TOML = "/Users/me/.config/mise/conf.d/tools.toml";
 
 function sections(root: ReactTestInstance) {
   return root.findAllByType(List.Section).map((section) => ({

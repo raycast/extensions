@@ -98,13 +98,13 @@
   "dependencies": {
     "@putdotio/api-client": "^8.49.0",
     "@putdotio/utilities": "^1.17.0",
-    "@raycast/api": "^1.83.1",
-    "@raycast/utils": "^1.17.0"
+    "@raycast/api": "^1.104.25",
+    "@raycast/utils": "^2.3.3"
   },
   "devDependencies": {
     "@raycast/eslint-config": "^1.0.11",
-    "@types/node": "20.8.10",
-    "@types/react": "18.3.3",
+    "@types/node": "22.19.17",
+    "@types/react": "19.0.10",
     "eslint": "^8.57.0",
     "prettier": "^3.3.3",
     "typescript": "^5.4.5"
@@ -121,7 +121,7 @@
     "axios": "^1.8.4",
     "minimatch": "^10.0.1",
     "picomatch": "^4.0.4",
-    "brace-expansion": "5.0.8",
+    "brace-expansion": "5.0.13",
     "js-yaml@4": "4.3.2"
   },
   "platforms": [

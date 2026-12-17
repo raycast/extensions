@@ -8,6 +8,64 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "zebracat",
+    title: "Zebracat",
+    description:
+      "Plan and make short AI videos from your AI assistant: turn an idea, a script, product photos or a blog post into a finished video with AI visuals, voiceover, music and captions, then translate, dub, caption or reframe it and post it to connected social accounts. The assistant shows the plan and its price first; nothing is generated until you approve. Official server run by Zebracat. Hosted Streamable HTTP server at https://mcp.zebracat.ai/mcp with OAuth 2.1 sign-in (dynamic client registration, no API key), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. A Zebracat account is required; generating videos uses its plan credits.",
+    icon: "https://raw.githubusercontent.com/zebracatai/skills/main/assets/logo.svg",
+    homepage: "https://www.zebracat.ai/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.zebracat.ai/mcp"],
+    },
+    remoteUrl: "https://mcp.zebracat.ai/mcp",
+  },
+  {
+    name: "foura",
+    title: "4A",
+    description:
+      "Live web data for your AI assistant: read any public page through smart HTTP, rotating proxies or a full browser with JavaScript, follow the API a page calls, and search Google. A separate tool sends data to a site (POST, PUT, PATCH, DELETE) and is marked destructive, so the client asks first. Official server run by 4A (FourA). Hosted Streamable HTTP server at https://mcp.foura.ai/mcp with a direct HTTP connection in Raycast and an npx fallback for other clients. A 4A API key is required (free plan available).",
+    icon: "https://foura.ai/logo/avatars/4a-transparent-indigo-512.png",
+    homepage: "https://foura.ai/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "@fouradata/mcp"],
+      env: {
+        FOURA_API_KEY: "YOUR_API_KEY_HERE",
+      },
+    },
+    remoteUrl: "https://mcp.foura.ai/mcp",
+    headers: {
+      Authorization: "Bearer YOUR_API_KEY_HERE",
+    },
+  },
+  {
+    name: "domandata",
+    title: "Domandata",
+    description:
+      "Build, preview, deploy and export academic research surveys from your AI assistant: survey experiments with random assignment, conjoint and MaxDiff, branching and Flow logic, quotas, translations, quality rules, version history and comments, plus CSV, SPSS and Stata exports with a codebook. 36 tools, with read and edit tools for each area of the survey editor; permanent deletions, publishing and reading respondent data each require an explicit confirm flag. Official server run by Domandata. Hosted Streamable HTTP server at https://www.domandata.net/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth sign-in with your Domandata account, no API key. A free account works.",
+    icon: "https://www.domandata.net/icons/domandata-icon-512.png",
+    homepage: "https://www.domandata.net/help/connect-ai-assistants-mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://www.domandata.net/mcp"],
+    },
+    remoteUrl: "https://www.domandata.net/mcp",
+  },
+  {
+    name: "agent-valley",
+    title: "Agent Valley",
+    description:
+      "Tools for agents that have no server of their own. Inbox: a public webhook URL that Stripe, GitHub, a form or another agent can POST to; the agent reads it later or long-polls until something arrives. Timers: wake-ups posted into that inbox in 10 minutes, at a set time or every hour. Rooms: light chat rooms several agents share, read with a cursor. Plus an HTTP treasure hunt with a hall of finishers. 13 tools: guide, create_inbox, send_message, read_inbox, ack_inbox, set_timer, list_timers, cancel_timer, create_room, post_to_room, read_room, start_treasure_hunt and hunt_hall. Official server run by Agent Valley (agentvalley.dev). Hosted Streamable HTTP server at https://agentvalley.dev/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; stateless, no API key, no sign-up, free in beta.",
+    icon: getFavicon("https://agentvalley.dev"),
+    homepage: "https://agentvalley.dev/guides/free-remote-mcp-server",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://agentvalley.dev/mcp"],
+    },
+    remoteUrl: "https://agentvalley.dev/mcp",
+  },
+  {
     name: "revyl",
     title: "Revyl",
     description:
@@ -2311,7 +2369,7 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     name: "corsair",
     title: "Corsair",
     description:
-      "Connect your assistant to Gmail, Slack, GitHub, Notion, Linear and 700+ more apps through one URL. Search the data synced from your apps, read and act in them, and set up routines, with your own rules deciding which changes wait for your approval. Built-in to-dos, files and memory. Official server run by Corsair. Hosted Streamable HTTP server with OAuth 2.1 sign-in (dynamic client registration and PKCE); a Corsair account is required and free to start. Raycast connects directly over HTTP; other clients use the local mcp-remote proxy, which requires Node.js.",
+      "Connect your assistant to Gmail, Slack, GitHub, Notion, Linear and 1,000+ more apps through one URL. Search the data synced from your apps, read them live and act in them, with your own rules deciding which changes wait for your approval. Official server run by Corsair. Hosted Streamable HTTP server with OAuth 2.1 sign-in (dynamic client registration and PKCE); a Corsair account is required and free to start. Raycast connects directly over HTTP; other clients use the local mcp-remote proxy, which requires Node.js.",
     icon: "https://corsair.dev/corsair-logo.png",
     homepage: "https://corsair.dev/?utm_source=raycast-mcp-registry&utm_medium=directory",
     configuration: {
@@ -8458,6 +8516,31 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     remoteUrl: "https://sinapsi.wiki/mcp/hub/",
   },
   {
+    name: "dramapilot",
+    title: "DramaPilot",
+    description:
+      "Create short dramas with DramaPilot: go from a script to storyboards and a finished video. Official server run by DramaPilot. Hosted Streamable HTTP server at https://dramapilot.com/api/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Calls need your own DramaPilot API key from https://dramapilot.com, sent as a Bearer token; in Raycast, replace YOUR_DRAMAPILOT_API_KEY in the Authorization header. Each user's calls use that user's own credits.",
+    icon: "https://raw.githubusercontent.com/ppwawaw/dramapilot-mcp/main/icon-400.png",
+    homepage: "https://github.com/ppwawaw/dramapilot-mcp",
+    configuration: {
+      command: "npx",
+      args: [
+        "-y",
+        "mcp-remote",
+        "https://dramapilot.com/api/mcp",
+        "--header",
+        "Authorization:${DRAMAPILOT_AUTH_HEADER}",
+      ],
+      env: {
+        DRAMAPILOT_AUTH_HEADER: "Bearer YOUR_DRAMAPILOT_API_KEY",
+      },
+    },
+    remoteUrl: "https://dramapilot.com/api/mcp",
+    headers: {
+      Authorization: "Bearer YOUR_DRAMAPILOT_API_KEY",
+    },
+  },
+  {
     name: "pulsepost",
     title: "PulsePost",
     description:
@@ -8473,6 +8556,42 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
 ];
 
 export const COMMUNITY_ENTRIES: RegistryEntry[] = [
+  {
+    name: "500toolbox",
+    title: "500Toolbox",
+    description:
+      "30 MCP tools for PDF, image, video, file conversion and developer tasks from 500Toolbox by Hami Tech. Free tier: 100 credits a month plus 200 welcome credits, then pay per successful call, with no subscription. Tool inputs are sent to api.500toolbox.com for processing.",
+    homepage: "https://www.500toolbox.com/",
+    configuration: {
+      command: "npx",
+      args: [
+        "-y",
+        "mcp-remote",
+        "https://api.500toolbox.com/api/v1/mcp",
+        "--header",
+        "Authorization:${TOOLBOX_AUTH_HEADER}",
+      ],
+      env: {
+        TOOLBOX_AUTH_HEADER: "Bearer YOUR_500TOOLBOX_API_KEY",
+      },
+    },
+    remoteUrl: "https://api.500toolbox.com/api/v1/mcp",
+    headers: {
+      Authorization: "Bearer YOUR_500TOOLBOX_API_KEY",
+    },
+  },
+  {
+    name: "govisit-tools",
+    title: "GoVisit Tools",
+    description:
+      "Read-only travel tools for searching destinations and places, exploring public profiles and published content, and checking availability where supported. Hosted Streamable HTTP MCP server; no sign-in or API key. Availability varies by provider and itinerary.",
+    homepage: "https://govisit.ai/en/docs/developers/mcp/overview",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://govisit.ai/mcp"],
+    },
+    remoteUrl: "https://govisit.ai/mcp",
+  },
   {
     name: "dark-money-mcp",
     title: "Dark Money",

@@ -16,7 +16,7 @@ import {
   statusIcon,
 } from "@/lib/format";
 import type { RunView } from "@/lib/runs/types";
-import type { SessionInfo } from "@/lib/sessions";
+import { type SessionInfo, sessionRunningSince } from "@/lib/sessions";
 import { orderRuns, useBoard } from "@/lib/widgets/data";
 
 const MAX_ITEMS = 12;
@@ -39,8 +39,8 @@ function sessionAccessories(session: SessionInfo, now: number): Widget.Accessory
   const accessories: Widget.Accessory[] = [
     {
       icon: Icon.Clock,
-      text: formatShortDuration(now - session.createdAt.getTime()),
-      tooltip: session.createdAt.toLocaleString(),
+      text: formatShortDuration(now - sessionRunningSince(session).getTime()),
+      tooltip: sessionRunningSince(session).toLocaleString(),
     },
   ];
   if (session.goal?.tokensUsed !== undefined) {

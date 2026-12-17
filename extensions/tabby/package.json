@@ -41,7 +41,7 @@
   ],
   "dependencies": {
     "@raycast/api": "^1.93.2",
-    "@raycast/utils": "^1.18.1",
+    "@raycast/utils": "^2.3.3",
     "js-yaml": "^4.3.2"
   },
   "devDependencies": {
