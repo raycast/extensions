@@ -1,5 +1,5 @@
 import { EntityPickerSubmenu, pickStates, useWidgetSelection } from "@components/widget/selection";
-import { climateLabel, climateOptions, climateTemperature, climateTemperatures } from "@components/climate/utils";
+import { climateLabel, climateOptions, climateTemperature } from "@components/climate/utils";
 import { getIcon } from "@components/state/utils";
 import {
   historyPath,
@@ -32,7 +32,6 @@ function OptionsSubmenu(props: {
   icon: Icon;
   options: string[];
   current: string | undefined;
-  label?: (option: string) => string;
   onSelect: (option: string) => Promise<unknown>;
 }) {
   if (props.options.length === 0) {
@@ -43,7 +42,7 @@ function OptionsSubmenu(props: {
       {props.options.map((option) => (
         <Action
           key={option}
-          title={(props.label ?? climateLabel)(option)}
+          title={climateLabel(option)}
           icon={option === props.current ? Icon.CheckCircle : Icon.Circle}
           onAction={async () => {
             await props.onSelect(option);
@@ -57,11 +56,6 @@ function OptionsSubmenu(props: {
 function ClimateItemActions({ state }: { state: State }) {
   const entityID = state.entity_id;
   const { attributes } = state;
-  const target: number | undefined = attributes.temperature;
-  // a device which is turned off keeps its target temperature, but changing it has no effect
-  const temperatures = state.state === "off" ? [] : climateTemperatures(state);
-  const higher = target === undefined ? undefined : temperatures.find((t) => t > target);
-  const lower = target === undefined ? undefined : temperatures.findLast((t) => t < target);
   return (
     <ActionPanel>
       <Action
@@ -70,14 +64,6 @@ function ClimateItemActions({ state }: { state: State }) {
         onAction={() =>
           launchCommand({ name: "climate-control", type: LaunchType.UserInitiated, context: { entityId: entityID } })
         }
-      />
-      <OptionsSubmenu
-        title="Set Temperature"
-        icon={Icon.Temperature}
-        options={temperatures.map(String)}
-        current={String(target)}
-        label={(t) => climateTemperature(state, Number(t))}
-        onSelect={(t) => ha.setClimateTemperature(entityID, Number(t))}
       />
       <OptionsSubmenu
         title="Set Operation Mode"
@@ -107,24 +93,6 @@ function ClimateItemActions({ state }: { state: State }) {
         current={attributes.swing_mode}
         onSelect={(mode) => ha.setClimateSwingMode(entityID, mode)}
       />
-      {higher !== undefined && (
-        <Action
-          title={`Increase to ${climateTemperature(state, higher)}`}
-          icon={Icon.Plus}
-          onAction={async () => {
-            await ha.setClimateTemperature(entityID, higher);
-          }}
-        />
-      )}
-      {lower !== undefined && (
-        <Action
-          title={`Decrease to ${climateTemperature(state, lower)}`}
-          icon={Icon.Minus}
-          onAction={async () => {
-            await ha.setClimateTemperature(entityID, lower);
-          }}
-        />
-      )}
       <OpenInHomeAssistantAction path={historyPath(state)} />
     </ActionPanel>
   );

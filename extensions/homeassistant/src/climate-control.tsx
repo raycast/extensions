@@ -5,18 +5,18 @@ import { ha } from "@lib/common";
 import { State } from "@lib/haapi";
 import { getFriendlyName } from "@lib/utils";
 import { Action, ActionPanel, Icon, LaunchProps, List } from "@raycast/api";
+import { useEffect, useState } from "react";
 
 function OptionsSection(props: {
   title: string;
   options: string[];
   current: string | undefined;
-  label?: (option: string) => string;
   onSelect: (option: string) => Promise<unknown>;
 }) {
   return (
     <List.Section title={props.title}>
       {props.options.map((option) => {
-        const title = (props.label ?? climateLabel)(option);
+        const title = climateLabel(option);
         return (
           <List.Item
             key={option}
@@ -41,47 +41,113 @@ function OptionsSection(props: {
   );
 }
 
+/**
+ * Target temperature like the dial of the Home Assistant climate dialog: step up and down,
+ * nothing is sent to the device before it is confirmed.
+ */
+function TemperatureSection({ state }: { state: State }) {
+  const target: number | undefined = state.attributes.temperature;
+  const [draft, setDraft] = useState<number>();
+  // a new target from Home Assistant, confirmed here or set elsewhere, replaces the draft
+  useEffect(() => setDraft(undefined), [target]);
+
+  // a device which is turned off keeps its target temperature, but changing it has no effect
+  const temperatures = state.state === "off" ? [] : climateTemperatures(state);
+  const value = draft ?? target;
+  const higher = value === undefined ? undefined : temperatures.find((t) => t > value);
+  const lower = value === undefined ? undefined : temperatures.findLast((t) => t < value);
+  const isChanged = draft !== undefined && draft !== target;
+  const adjustable = value !== undefined && temperatures.length > 0;
+
+  const increase = higher !== undefined && (
+    <Action title="Increase Temperature" icon={Icon.Plus} onAction={() => setDraft(higher)} />
+  );
+  const decrease = lower !== undefined && (
+    <Action title="Decrease Temperature" icon={Icon.Minus} onAction={() => setDraft(lower)} />
+  );
+  const confirm = isChanged && (
+    <Action
+      title={`Set ${climateTemperature(state, draft)}`}
+      icon={Icon.Check}
+      onAction={async () => {
+        await ha.setClimateTemperature(state.entity_id, draft);
+      }}
+    />
+  );
+
+  return (
+    <List.Section title={getFriendlyName(state)}>
+      <List.Item
+        id="current"
+        title={`Current ${climateTemperature(state, state.attributes.current_temperature)}`}
+        subtitle={
+          value === undefined
+            ? undefined
+            : `Target ${climateTemperature(state, value)}${isChanged ? " (not set yet)" : ""}`
+        }
+        icon={getIcon(state)}
+        accessories={[{ text: climateLabel(state.state) }]}
+        actions={
+          <ActionPanel>
+            {confirm}
+            {increase}
+            {decrease}
+          </ActionPanel>
+        }
+      />
+      {adjustable && (
+        <>
+          <List.Item
+            id="increase"
+            title="Increase"
+            icon={Icon.Plus}
+            actions={
+              <ActionPanel>
+                {increase}
+                {confirm}
+                {decrease}
+              </ActionPanel>
+            }
+          />
+          <List.Item
+            id="decrease"
+            title="Decrease"
+            icon={Icon.Minus}
+            actions={
+              <ActionPanel>
+                {decrease}
+                {confirm}
+                {increase}
+              </ActionPanel>
+            }
+          />
+          <List.Item
+            id="confirm"
+            title={isChanged ? `Confirm ${climateTemperature(state, draft)}` : "Confirm"}
+            subtitle={isChanged ? undefined : "Nothing changed"}
+            icon={Icon.CheckCircle}
+            actions={
+              <ActionPanel>
+                {confirm}
+                {increase}
+                {decrease}
+              </ActionPanel>
+            }
+          />
+        </>
+      )}
+    </List.Section>
+  );
+}
+
 /** The controls of the Home Assistant climate dialog for one device */
 function ClimateControls({ state }: { state: State }) {
   const entityID = state.entity_id;
   const { attributes } = state;
-  const target: number | undefined = attributes.temperature;
-  // a device which is turned off keeps its target temperature, but changing it has no effect
-  const temperatures = state.state === "off" ? [] : climateTemperatures(state);
-  const higher = target === undefined ? undefined : temperatures.find((t) => t > target);
-  const lower = target === undefined ? undefined : temperatures.findLast((t) => t < target);
-
-  const step = (title: string, value: number | undefined, icon: Icon) =>
-    value !== undefined && (
-      <List.Item
-        title={`${title} to ${climateTemperature(state, value)}`}
-        icon={icon}
-        actions={
-          <ActionPanel>
-            <Action
-              title={`${title} Temperature`}
-              icon={icon}
-              onAction={async () => {
-                await ha.setClimateTemperature(entityID, value);
-              }}
-            />
-          </ActionPanel>
-        }
-      />
-    );
 
   return (
     <>
-      <List.Section title={getFriendlyName(state)}>
-        <List.Item
-          title={`Current ${climateTemperature(state, attributes.current_temperature)}`}
-          subtitle={target === undefined ? undefined : `Target ${climateTemperature(state, target)}`}
-          icon={getIcon(state)}
-          accessories={[{ text: climateLabel(state.state) }]}
-        />
-        {step("Increase", higher, Icon.Plus)}
-        {step("Decrease", lower, Icon.Minus)}
-      </List.Section>
+      <TemperatureSection key={entityID} state={state} />
       <OptionsSection
         title="Operation Mode"
         options={climateOptions(attributes.hvac_modes)}
@@ -105,13 +171,6 @@ function ClimateControls({ state }: { state: State }) {
         options={climateOptions(attributes.swing_modes)}
         current={attributes.swing_mode}
         onSelect={(mode) => ha.setClimateSwingMode(entityID, mode)}
-      />
-      <OptionsSection
-        title="Set Temperature"
-        options={temperatures.map(String)}
-        current={String(target)}
-        label={(t) => climateTemperature(state, Number(t))}
-        onSelect={(t) => ha.setClimateTemperature(entityID, Number(t))}
       />
     </>
   );
