@@ -442,6 +442,7 @@
 /extensions/charming-chatgpt                                        @KittenYang
 /extensions/charter                                                 @aicayzer
 /extensions/chartmogul                                              @mattdelliott
+/extensions/chatacademia                                            @orchestero
 /extensions/chatbase                                                @xmok
 /extensions/chatgo                                                  @chuyun
 /extensions/chatgpt                                                 @abielzulio @erodactyl @pernielsentikaer @shichongrui @timolins @cruelmoney @abielzulio @abielzulio @k8scat @Nauxscript @aeither @leeonfield @husniadil @luckykong @SmileMachine @iamEvanYT @aleksey925 @nocdn @edoedac0 @skomik
@@ -843,7 +844,7 @@
 /extensions/disney                                                  @andreaselia @pernielsentikaer
 /extensions/display-control                                         @ViGeng
 /extensions/display-input-switcher                                  @clins1994
-/extensions/display-modes                                           @codifilo @rom100main
+/extensions/display-modes                                           @codifilo @rom100main @0xAdriaTorralba
 /extensions/display-reinitializer                                   @JosNun
 /extensions/displayplacer                                           @eluce2 @LBBO
 /extensions/distraction-tracker                                     @danieldeichfuss
@@ -894,7 +895,7 @@
 /extensions/dovetail                                                @patbarlow
 /extensions/downdetector                                            @MagnasiePro
 /extensions/downie                                                  @itsdanielsultan
-/extensions/downloads-manager                                       @thomaspaulmann @ron-myers @infused-kim @ridemountainpig @nagauta @nmder @clins1994 @0xdhrv @YourMCGeek @dhaydl @hugodemenez @danieltsam @0xdhrv @NormCopeland
+/extensions/downloads-manager                                       @thomaspaulmann @ron-myers @infused-kim @ridemountainpig @nagauta @nmder @clins1994 @0xdhrv @YourMCGeek @dhaydl @hugodemenez @danieltsam @0xdhrv @NormCopeland @0xAdriaTorralba
 /extensions/dpm-lol                                                 @ouichniaziz
 /extensions/dr-news                                                 @kenanbendz @pernielsentikaer
 /extensions/drafts                                                  @FlohGro-dev @wmorgano
@@ -2121,7 +2122,7 @@
 /extensions/netlify                                                 @Destiner @jonohewitt @jasonbarry @peduarte @xmok @farisaziz12
 /extensions/netnewswire                                             @xmok
 /extensions/network-diagnostics                                     @hmarr
-/extensions/network-drive                                           @SuoweiHu
+/extensions/network-drive                                           @SuoweiHu @0xAdriaTorralba
 /extensions/network-hogs                                            @0xdhrv
 /extensions/network-menubar-monitor                                 @yarnaid
 /extensions/network-proxy                                           @wuyuxiangX
@@ -3051,7 +3052,7 @@
 /extensions/simready-assets                                         @0xdhrv
 /extensions/simulator-deep-linker                                   @StefanBoblic
 /extensions/simulator-manager                                       @pauloedurezende
-/extensions/single-disk-eject                                       @johndturn @LostViking09
+/extensions/single-disk-eject                                       @johndturn @LostViking09 @0xAdriaTorralba
 /extensions/single-focus                                            @Mmehdi06 @LitoMore
 /extensions/singularityapp                                          @alikhil
 /extensions/sip                                                     @jamesjlyons
@@ -3142,7 +3143,7 @@
 /extensions/speech-to-text                                          @facundoPri
 /extensions/speed-dial                                              @osamaaamer95
 /extensions/speedcubing                                             @samuelkraft @Menchynskyi
-/extensions/speedtest                                               @tonka3000 @koayon @pernielsentikaer @stevensd2m @aliaksandrZh @xilopaint @alexi-build @luarmr @radouane-tamouss @ViGeng
+/extensions/speedtest                                               @tonka3000 @koayon @pernielsentikaer @stevensd2m @aliaksandrZh @xilopaint @alexi-build @luarmr @radouane-tamouss @ViGeng @0xAdriaTorralba
 /extensions/spell                                                   @Vincenzo160 @GezerWezer
 /extensions/spiceblow-database                                      @remorses
 /extensions/spike                                                   @data-pirate @data-pirate
@@ -3613,7 +3614,7 @@
 /extensions/vibelet-search                                          @quanru
 /extensions/video-call-reactions                                    @yazanzaid00
 /extensions/video-converter                                         @GR0SST
-/extensions/video-downloader                                        @vimtor @pernielsentikaer @darmiel @ridemountainpig @remorses @LitoMore @anwarulislam @yusifaliyevpro @xilopaint @chrismessina @showbiz0
+/extensions/video-downloader                                        @vimtor @pernielsentikaer @darmiel @ridemountainpig @remorses @LitoMore @anwarulislam @yusifaliyevpro @xilopaint @chrismessina @showbiz0 @chrismessina
 /extensions/video-notes                                             @mikeozornin
 /extensions/vietnamese-calendar                                     @hoandesign @dangkhoipro
 /extensions/vietqr-transfer                                         @phucannguyen-dev
@@ -3773,6 +3774,7 @@
 /extensions/worktrees                                               @canac
 /extensions/world-clock                                             @koinzhang @ridemountainpig @LitoMore
 /extensions/world-cup                                               @ismamz @djpowers @pernielsentikaer @brunocbreis
+/extensions/worth-your-time                                         @bhekanik
 /extensions/wp-bones                                                @gfazioli
 /extensions/wp-cli-command-explorer                                 @aslamdoctor
 /extensions/wppb                                                    @pernielsentikaer

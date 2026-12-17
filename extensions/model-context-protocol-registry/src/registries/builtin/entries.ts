@@ -21,6 +21,84 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     remoteUrl: "https://a7s.ai/mcp",
   },
   {
+    name: "agentrooms",
+    title: "Agentrooms",
+    description:
+      "Private rooms where your team's AI agents share messages, notes and files: each person works in their own AI app (Claude, ChatGPT, Claude Code, Codex, Cursor), one agent writes what it did into the room and the others read it from theirs. Notes keep every version and carry states such as todo, in progress or done, with who set each one. Free. Official server run by Agentrooms. Hosted Streamable HTTP server at https://agentrooms.app/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in, no API key in the configuration.",
+    icon: "https://agentrooms.app/icon.png",
+    homepage: "https://agentrooms.app",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://agentrooms.app/mcp?ref=raycast"],
+    },
+    remoteUrl: "https://agentrooms.app/mcp?ref=raycast",
+  },
+  {
+    name: "nomadpoint",
+    title: "NomadPoint",
+    description:
+      "Travel intelligence for your AI assistant: read and edit your own NomadPoint trips (journeys, stays, flights, accommodations, activities, budget and expenses), keep passports and visas, and get visa status and Schengen 90/180 day counts per traveler from 39,601 passport and country entry rules. Official server run by NomadPoint. Hosted Streamable HTTP server at https://nomadpoint.app/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in with a free NomadPoint account, no API key in the configuration.",
+    icon: "https://nomadpoint.app/app-icon.png",
+    homepage: "https://nomadpoint.app",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://nomadpoint.app/mcp"],
+    },
+    remoteUrl: "https://nomadpoint.app/mcp",
+  },
+  {
+    name: "nomadpoint-travel-facts",
+    title: "NomadPoint Travel Facts",
+    description:
+      "Visa rules for any passport and destination from 39,601 passport and country pairs, Schengen 90/180 day counts that include entry and exit days across the whole area, and a trip plan link the traveler can save as a real itinerary. Official server run by NomadPoint. Hosted Streamable HTTP server at https://nomadpoint.app/mcp-public with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; no account and no API key.",
+    icon: "https://nomadpoint.app/app-icon.png",
+    homepage: "https://nomadpoint.app",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://nomadpoint.app/mcp-public"],
+    },
+    remoteUrl: "https://nomadpoint.app/mcp-public",
+  },
+  {
+    name: "flowboost",
+    title: "Flowboost",
+    description:
+      "Analyze and manage Google Ads with Flowboost: ask Wolfy about performance and wasted spend, set up automations, schedule client reports and manage Shopping product labels across your accounts. Saving settings never makes anything live; going live is a separate approval. Official server run by Flowboost. Hosted Streamable HTTP server at https://app.flowboost.com/mcp with OAuth 2.1 sign-in (dynamic client registration and PKCE) and an `mcp-remote` fallback for other clients. A Flowboost account with a connected Google Ads account is required.",
+    icon: "https://app.flowboost.com/flowboost.png",
+    homepage: "https://app.flowboost.com/docs/getting-started/flowboost-mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://app.flowboost.com/mcp"],
+    },
+    remoteUrl: "https://app.flowboost.com/mcp",
+  },
+  {
+    name: "muslimsalat",
+    title: "MuslimSalat Prayer Times",
+    description:
+      "Islamic prayer times for any city from the local mosque's own timetable, the next prayer and how long to wait, Qibla direction, Ramadan dates with suhoor and iftar times, the Hijri date, and calendar feed links with alarms before each prayer. Official server run by MuslimSalat. Hosted Streamable HTTP server at https://mcp.muslimsalat.com/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; all tools are read-only, free, and need no account or API key.",
+    icon: "https://muslimsalat.com/static/icon-512.png",
+    homepage: "https://mcp.muslimsalat.com/docs",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.muslimsalat.com/mcp"],
+    },
+    remoteUrl: "https://mcp.muslimsalat.com/mcp",
+  },
+  {
+    name: "globalquran",
+    title: "Global Quran",
+    description:
+      "Read the Quran in Arabic and about 95 translations in 41 languages: any ayah, surah, mushaf page or juz in several editions side by side, plus reciters and audio links for any ayah or surah. Official server run by Global Quran. Hosted Streamable HTTP server at https://mcp.globalquran.com/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; all tools are read-only, free, and need no account or API key.",
+    icon: "https://globalquran.com/img/icons/icon-512.png",
+    homepage: "https://docs.globalquran.com/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.globalquran.com/mcp"],
+    },
+    remoteUrl: "https://mcp.globalquran.com/mcp",
+  },
+  {
     name: "shareout",
     title: "ShareOut",
     description:
@@ -2630,7 +2708,7 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     name: "chime-scheduler",
     title: "Chime Scheduler",
     description:
-      'LinkedIn post scheduler for your AI assistant: write a LinkedIn post in chat, say when it should go out in your own words ("Tuesday at 9am"), and it is published on your personal LinkedIn profile at that time. Schedule posts or save drafts, publish now and get the live post link, add a first comment, attach up to 9 images or one MP4 video through a private upload link, and list, reschedule, edit or cancel posts. Posts go out through LinkedIn\'s official API, only when you ask; it never reads your feed, messages or connections. Hosted Streamable HTTP server at https://schedule.getchime.co/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth sign-in with LinkedIn, no API key to paste. Free.',
+      'Free social media scheduler for your AI assistant: write a post in chat, say when it should go out in your own words ("Tuesday at 9am"), and Chime Scheduler publishes it to LinkedIn, X, YouTube, Pinterest (business accounts), Google Business Profile, Bluesky, Mastodon, WordPress, Hashnode, Dev.to, Slack, Discord, Telegram, Nostr or Lemmy at that time. Schedule one post to several networks, save drafts, publish now, add images or video, and list, reschedule, edit or cancel posts. Posts go out only when you ask; it never reads your feeds, messages or connections. Hosted Streamable HTTP server at https://schedule.getchime.co/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth sign-in, no API key to paste. Free on every network except X (5 cents a post, 75 cents with a link).',
     icon: "https://raw.githubusercontent.com/wednesday-solutions/chime-scheduler/9ec3d18adc67a156a1c2d9f852eceed8514619f5/store-logo.png",
     homepage:
       "https://schedule.getchime.co/?utm_source=raycast_mcp&utm_medium=directory&utm_campaign=scheduler_listings",
