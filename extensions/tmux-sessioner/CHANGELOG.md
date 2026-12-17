@@ -1,6 +1,6 @@
 # Tmux Sessioner Changelog
 
-## [Startup Command Presets] - {PR_MERGE_DATE}
+## [Startup Command Presets] - 2026-12-17
 
 ### Added
 
