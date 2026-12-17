@@ -1,6 +1,6 @@
 # Changelog
 
-## [Initial Version] - {PR_MERGE_DATE}
+## [Initial Version] - 2026-12-17
 
 - Send email, SMS, WhatsApp and Apple Messages, with an optional default email sender.
 - Search messages, delivery status, templates and Apple conversations, with channel Quicklinks.
