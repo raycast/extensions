@@ -10,7 +10,7 @@ Instantly look up aviation weather (METAR) for any airport with a 4-letter ICAO 
 - **Detailed Weather Breakdown**: View critical information at a glance, including:
   - Flight Category (VFR, MVFR, IFR, LIFR) with color-coded indicators.
   - Wind direction, speed, and gusts.
-  - Visibility in miles.
+  - Visibility in the unit the station reported.
   - Temperature and Dewpoint in °C and °F.
   - Barometric pressure in inHg and hPa.
 - **Raw & Decoded Data**: Access both the original raw METAR string and a clean, decoded JSON format.

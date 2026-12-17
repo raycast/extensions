@@ -1,0 +1,117 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "rex-mission-control",
+  "title": "Rex Mission Control",
+  "description": "See every Rex session and tab with its status, jump to the one that needs you, and open projects in their sessions.",
+  "icon": "icon.png",
+  "author": "jasonshanks",
+  "contributors": [
+    "marckohlbrugge"
+  ],
+  "categories": [
+    "Developer Tools"
+  ],
+  "preferences": [
+    {
+      "name": "cliPath",
+      "title": "Rex CLI Path",
+      "description": "Path to the rex executable. Leave empty to find the one Rex installs.",
+      "type": "file",
+      "required": false
+    },
+    {
+      "name": "command",
+      "title": "New Tab Command",
+      "description": "Typed into each new tab, such as claude or nvim. Leave empty for a plain shell.",
+      "type": "textfield",
+      "required": false,
+      "placeholder": "claude"
+    },
+    {
+      "name": "otherHosts",
+      "title": "Other Hosts",
+      "label": "Include sessions and projects on other Rex hosts",
+      "description": "Also list what is on the other hosts Rex knows, and open it in this Mac's Rex app.",
+      "type": "checkbox",
+      "required": false,
+      "default": true
+    }
+  ],
+  "license": "MIT",
+  "commands": [
+    {
+      "name": "sessions",
+      "title": "Rex Sessions",
+      "description": "See every session and tab with its status, go to the one that needs you, and manage sessions on this Mac and other hosts.",
+      "mode": "view",
+      "preferences": [
+        {
+          "name": "showTabsByDefault",
+          "title": "Default View",
+          "description": "Show each session's tabs when Rex Sessions opens.",
+          "type": "checkbox",
+          "label": "Toggle Tabs",
+          "default": true,
+          "required": false
+        },
+        {
+          "name": "showStatusIcon",
+          "title": "Status",
+          "description": "Show the status icon on each row.",
+          "type": "checkbox",
+          "label": "Icon",
+          "default": true,
+          "required": false
+        },
+        {
+          "name": "showStatusText",
+          "description": "Show the status text on each row.",
+          "type": "checkbox",
+          "label": "Text",
+          "default": true,
+          "required": false
+        }
+      ]
+    },
+    {
+      "name": "projects",
+      "title": "Rex Projects",
+      "description": "Find a project and open a new tab in its Rex session, creating the session if needed.",
+      "mode": "view",
+      "preferences": [
+        {
+          "name": "projectFolders",
+          "title": "Projects Folders",
+          "description": "Comma-separated folders whose git repos are your projects. Leave empty to use whichever of ~/Code, ~/Projects, ~/Developer, ~/dev, ~/src, ~/repos, ~/git, ~/GitHub, ~/Documents/GitHub and ~/workspace exist.",
+          "type": "textfield",
+          "required": false,
+          "placeholder": "~/Code, ~/Projects"
+        }
+      ]
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.14.1",
+    "@raycast/utils": "^2.2.0",
+    "simple-icons": "^16.39.0"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.0.4",
+    "@types/node": "22.13.10",
+    "@types/react": "19.3.0",
+    "eslint": "^9.22.0",
+    "prettier": "^3.5.3",
+    "typescript": "^5.8.2"
+  },
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "prepublishOnly": "echo \"\\n\\nIt seems like you are trying to publish the Raycast extension to npm.\\n\\nIf you did intend to publish it to npm, remove the \\`prepublishOnly\\` script and rerun \\`npm publish\\` again.\\nIf you wanted to publish it to the Raycast Store instead, use \\`npm run publish\\` instead.\\n\\n\" && exit 1",
+    "publish": "npx @raycast/api@latest publish"
+  },
+  "platforms": [
+    "macOS"
+  ]
+}

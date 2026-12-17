@@ -6,13 +6,13 @@ import { parse } from "csv-parse/sync";
 import { useCallback, useState } from "react";
 import { useModel } from "../../hooks/useModel";
 import { ModelField } from "./model-field";
-import { validateTemperature } from "../../utils/model-validation";
+import { preservedTemperature } from "../../utils/model-validation";
 
 export const ModelForm = (props: { model?: Model; name?: string; onSaved?: (model: Model) => void }) => {
   const { model } = props;
   const models = useModel();
   const { pop } = useNavigation();
-  const reasoningEffortOptions: ReasoningEffort[] = ["none", "low", "medium", "high"];
+  const reasoningEffortOptions: ReasoningEffort[] = ["none", "low", "medium", "high", "xhigh", "max"];
 
   const { handleSubmit, itemProps, setValue } = useForm<Model>({
     onSubmit: async (values) => {
@@ -21,6 +21,7 @@ export const ModelForm = (props: { model?: Model; name?: string; onSaved?: (mode
         id: model?.id ?? uuidv4(),
         created_at: model?.created_at ?? new Date().toISOString(),
         updated_at: new Date().toISOString(),
+        temperature: preservedTemperature(model?.temperature),
       };
       try {
         if (model) await models.update(updatedModel);
@@ -34,12 +35,11 @@ export const ModelForm = (props: { model?: Model; name?: string; onSaved?: (mode
     validation: {
       name: FormValidation.Required,
       option: FormValidation.Required,
-      temperature: validateTemperature,
     },
     initialValues: {
       name: model?.name ?? props.name ?? "",
       temperature: model?.temperature.toString() ?? "1",
-      option: model?.option ?? "gpt-5-nano",
+      option: model?.option ?? "gpt-6-luna",
       prompt: model?.prompt ?? "You are a helpful assistant.",
       enableReasoningEffortChange: model?.enableReasoningEffortChange ?? false,
       reasoningEffort: model?.reasoningEffort ?? "medium",
@@ -114,12 +114,7 @@ export const ModelForm = (props: { model?: Model; name?: string; onSaved?: (mode
         title="Prompt"
         placeholder="Describe your prompt"
         {...itemProps.prompt}
-        info="If you encounter issues while using certain models(o1-mini, o1-preview, etc.), you can leave this item blank."
-      />
-      <Form.TextField
-        title="Temperature"
-        placeholder="Set your sampling temperature (0 - 2)"
-        {...itemProps.temperature}
+        info="Instructions for the model."
       />
       <Form.Checkbox
         id="enableReasoningEffortChange"

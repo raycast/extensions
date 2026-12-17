@@ -1,5 +1,23 @@
 # Changelog
 
+## [Fix Live Repository Search] - 2026-12-10
+
+- Enable debouncing in Raycast's Node runtime so typing or changing filters triggers repository searches instead of leaving the command stuck on "Searching GitHub…"
+
+## [Filters, Friendlier Errors and Fresh Icons] - 2026-12-09
+
+- Filter by language, owner, stars and forks from the Actions panel; picks appear as qualifiers in the search bar and are remembered between launches
+- Removed the Include Forks preference: pick Forks → Include Forks from the Actions panel instead, and it stays on
+- Sort results by stars, forks or recent updates from the search bar dropdown
+- Launch with an optional search query argument
+- Show "Searching GitHub…" instead of "No Results" while a search runs
+- Explain failed searches, with actions to retry, search on GitHub, open preferences or copy the error
+- Replace action icons with GitHub Octicons, group actions under headings, and fix the "Open in" favicons; add DeepWiki and drop the defunct Glitch
+- Clear visited repositories from the History section, with a confirmation
+- Copy Repository URL is now ⌘⇧C and Copy Name with Owner ⌘⌥C, matching Raycast's standard copy shortcuts
+- Cache results so repeated searches return instantly, and match visited repositories case-insensitively
+- Update to Raycast API 2, replace Octokit with the built-in `fetch`, and add optional debug logging of searches and their results
+
 ## [Bug fixes and stability] - 2026-03-26
 
 - Fix typo in toast: "visted" → "visited"

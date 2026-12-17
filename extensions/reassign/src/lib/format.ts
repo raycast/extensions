@@ -189,3 +189,10 @@ export function addMinutesHM(hm: string, minutes: number): string {
   const total = (((h * 60 + m + minutes) % (24 * 60)) + 24 * 60) % (24 * 60);
   return `${String(Math.floor(total / 60)).padStart(2, "0")}:${String(total % 60).padStart(2, "0")}`;
 }
+
+/** The first `max` UTF-16 units of a text, with no lone half of a surrogate pair at the end. */
+export function sliceWhole(text: string, max: number): string {
+  const head = text.slice(0, max);
+  const last = head.charCodeAt(head.length - 1);
+  return last >= 0xd800 && last <= 0xdbff ? head.slice(0, -1) : head;
+}

@@ -1,0 +1,81 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "l8db",
+  "title": "l8db",
+  "description": "Search, open and test your saved l8db database connections, or start a new query or window (requires l8db to be installed).",
+  "icon": "icon.png",
+  "author": "goldenrage",
+  "platforms": [
+    "macOS",
+    "Windows"
+  ],
+  "categories": [
+    "Developer Tools",
+    "Data"
+  ],
+  "keywords": [
+    "database",
+    "sql",
+    "oracle",
+    "postgres"
+  ],
+  "license": "MIT",
+  "commands": [
+    {
+      "name": "open-connection",
+      "title": "Open Connection",
+      "subtitle": "l8db",
+      "description": "Search saved connections and open one in l8db.",
+      "mode": "view"
+    },
+    {
+      "name": "new-query",
+      "title": "New Query",
+      "subtitle": "l8db",
+      "description": "Open a new query tab in l8db.",
+      "mode": "no-view"
+    },
+    {
+      "name": "new-window",
+      "title": "New Window",
+      "subtitle": "l8db",
+      "description": "Open a new l8db window.",
+      "mode": "no-view"
+    },
+    {
+      "name": "manage-connections",
+      "title": "Manage Connections",
+      "subtitle": "l8db",
+      "description": "Open the connection manager in l8db.",
+      "mode": "no-view"
+    }
+  ],
+  "preferences": [
+    {
+      "name": "binaryPath",
+      "title": "l8db Binary",
+      "description": "The l8db executable or, on macOS, l8db.app. Leave empty to use the installed app.",
+      "type": "file",
+      "required": false
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.15.0",
+    "@raycast/utils": "^2.3.3"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "^24.0.0",
+    "@types/react": "^19.2.0",
+    "eslint": "^10.0.1",
+    "prettier": "^3.8.1",
+    "typescript": "^5.9.3"
+  },
+  "scripts": {
+    "build": "ray build -e dist",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "publish": "npx @raycast/api@latest publish"
+  }
+}

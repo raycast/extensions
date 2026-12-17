@@ -3,6 +3,7 @@ import {
   ActionPanel,
   getPreferenceValues,
   getSelectedText,
+  Icon,
   Keyboard,
   LaunchProps,
   List,
@@ -11,6 +12,7 @@ import {
 } from "@raycast/api";
 import * as React from "react";
 import { versions as bibleVersions } from "../assets/bible-versions.json";
+import { isLargeTypeSupported, showLargeType } from "./largeType";
 import { FormattingOptions, ReferenceSearchResult } from "./types";
 import { useBibleSearch } from "./useBibleSearch";
 import { DEFAULT_BIBLE_VERSION, useBibleVersion } from "./useBibleVersion";
@@ -22,7 +24,7 @@ export default function Command(props: LaunchProps<{ arguments: Partial<Argument
     getPreferenceValues<Preferences>();
 
   const { ref: initialRef, version: initialVersion } = props.arguments;
-  const parsedVersion = initialVersion ? versionFromAbbrev(initialVersion, bibleVersions) : undefined;
+  const parsedVersion = initialVersion ? versionFromAbbrev(initialVersion) : undefined;
 
   const [ref, setRef] = React.useState(initialRef ?? "");
   const [version, setVersion] = useBibleVersion(parsedVersion?.id);
@@ -54,6 +56,16 @@ export default function Command(props: LaunchProps<{ arguments: Partial<Argument
   }, [initialRef, initialVersion]);
 
   React.useEffect(() => {
+    if (initialVersion && !parsedVersion) {
+      showToast({
+        title: `Unknown version "${initialVersion}"`,
+        message: "Using your last selected version instead",
+        style: Toast.Style.Failure,
+      });
+    }
+  }, [initialVersion]);
+
+  React.useEffect(() => {
     if (error) {
       showToast({ title: "Error", message: error.message, style: Toast.Style.Failure });
     }
@@ -64,7 +76,7 @@ export default function Command(props: LaunchProps<{ arguments: Partial<Argument
       return (
         <List.EmptyView
           title={isLoading ? "Searching..." : ref === "" ? "Start Typing to Search" : "No Results"}
-          icon="../assets/extension-icon-64.png"
+          icon="extension-icon-64.png"
         />
       );
     }
@@ -74,61 +86,15 @@ export default function Command(props: LaunchProps<{ arguments: Partial<Argument
       includeReferences,
       oneVersePerLine,
     };
-    const copyShortcut: Keyboard.Shortcut = {
-      macOS: { modifiers: ["cmd", "shift"], key: "enter" },
-      windows: { modifiers: ["ctrl", "shift"], key: "enter" },
-    };
     if (!separatePassages) {
-      const markdown = createMarkdown(formattingOptions, searchResult);
-      const clipboardText = createClipboardText(formattingOptions, searchResult);
-      return (
-        <List.Item
-          title={searchResult.passages.map((p) => p.reference).join("; ")}
-          detail={<List.Item.Detail markdown={markdown} />}
-          actions={
-            <ActionPanel>
-              <Action.CopyToClipboard content={clipboardText} />
-              <Action.Paste content={clipboardText} shortcut={copyShortcut} />
-              {searchResult.url && (
-                <Action.OpenInBrowser
-                  title={`Open at ${searchResult.url.hostname}`}
-                  url={searchResult.url.toString()}
-                  shortcut={Keyboard.Shortcut.Common.Open}
-                />
-              )}
-            </ActionPanel>
-          }
-        />
-      );
+      return <PassageItem searchResult={searchResult} formattingOptions={formattingOptions} />;
     }
     return searchResult.passages.map((passage) => {
-      // Create a temporary search result with just this passage
-      const passageUrl = searchResult.url ? new URL(searchResult.url) : undefined;
-      passageUrl?.searchParams.set("search", passage.reference);
-      const passageResult = { ...searchResult, passages: [passage], url: passageUrl };
-
-      const markdown = createMarkdown(formattingOptions, passageResult);
-      const clipboardText = createClipboardText(formattingOptions, passageResult);
-      return (
-        <List.Item
-          key={passage.reference}
-          title={passage.reference}
-          detail={<List.Item.Detail markdown={markdown} />}
-          actions={
-            <ActionPanel>
-              <Action.CopyToClipboard content={clipboardText} />
-              <Action.Paste content={clipboardText} shortcut={copyShortcut} />
-              {passageResult.url && (
-                <Action.OpenInBrowser
-                  title={`Open at ${passageResult.url.hostname}`}
-                  url={passageResult.url.toString()}
-                  shortcut={Keyboard.Shortcut.Common.Open}
-                />
-              )}
-            </ActionPanel>
-          }
-        />
-      );
+      // Create a search result with just this passage
+      const passageUrl = new URL(searchResult.url);
+      passageUrl.searchParams.set("search", passage.reference);
+      const passageResult = { ...searchResult, passages: [passage], url: passageUrl.toString() };
+      return <PassageItem key={passage.reference} searchResult={passageResult} formattingOptions={formattingOptions} />;
     });
   }
 
@@ -156,89 +122,87 @@ export default function Command(props: LaunchProps<{ arguments: Partial<Argument
   );
 }
 
-function createMarkdown(prefs: FormattingOptions, searchResult: ReferenceSearchResult) {
-  const { includeCopyright, includeReferences, includeVerseNumbers, oneVersePerLine } = prefs;
+const copyShortcut: Keyboard.Shortcut = {
+  macOS: { modifiers: ["cmd", "shift"], key: "enter" },
+  Windows: { modifiers: ["ctrl", "shift"], key: "enter" },
+};
 
-  const formattedPassages = searchResult.passages
-    .map((passage) => {
-      const verses =
-        typeof passage.verses == "string"
-          ? passage.verses
-          : passage.verses
-              .map((v) => (includeVerseNumbers ? `[${v.verse}] ${v.text}` : v.text))
-              .join(oneVersePerLine ? "  \n" : " ");
-      if (includeReferences) {
-        const reference = `${passage.reference} (${getContentsOfLastParenthesis(searchResult.version)})`;
-        return `${verses}  \n${reference}`;
+function PassageItem(props: { searchResult: ReferenceSearchResult; formattingOptions: FormattingOptions }) {
+  const { searchResult, formattingOptions } = props;
+  const clipboardText = createClipboardText(formattingOptions, searchResult);
+  return (
+    <List.Item
+      title={searchResult.passages.map((p) => p.reference).join("; ")}
+      detail={<List.Item.Detail markdown={createMarkdown(formattingOptions, searchResult)} />}
+      actions={
+        <ActionPanel>
+          <Action.CopyToClipboard content={clipboardText} />
+          <Action.Paste content={clipboardText} shortcut={copyShortcut} />
+          <Action.OpenInBrowser
+            title="Open in BibleGateway"
+            url={searchResult.url}
+            shortcut={Keyboard.Shortcut.Common.Open}
+          />
+          {isLargeTypeSupported && (
+            <Action
+              title="Show in Large Type"
+              icon={Icon.Text}
+              shortcut={{ modifiers: ["cmd"], key: "l" }}
+              onAction={() => showLargeType(clipboardText)}
+            />
+          )}
+        </ActionPanel>
       }
-      return verses;
-    })
-    .join("\n\n");
+    />
+  );
+}
 
-  if (includeCopyright) {
+function createMarkdown(prefs: FormattingOptions, searchResult: ReferenceSearchResult) {
+  // Markdown needs two trailing spaces for a line break
+  const formattedPassages = formatPassages(prefs, searchResult, "  \n");
+  if (prefs.includeCopyright && searchResult.copyright) {
     return `${formattedPassages}\n\n---\n\n*${searchResult.copyright}*`;
   }
-  return formattedPassages.trim();
+  return formattedPassages;
 }
 
 function createClipboardText(prefs: FormattingOptions, searchResult: ReferenceSearchResult) {
-  const { includeReferences, includeVerseNumbers, oneVersePerLine } = prefs;
-
-  const formattedPassages = searchResult.passages
-    .map((p) => {
-      const verses =
-        typeof p.verses == "string"
-          ? p.verses
-          : p.verses
-              .map((v) => (includeVerseNumbers ? `[${v.verse}] ${v.text}` : v.text))
-              .join(oneVersePerLine ? "\n" : " ");
-      if (includeReferences) {
-        const reference = `${p.reference} (${getContentsOfLastParenthesis(searchResult.version)})`;
-        return `${verses}\n${reference}`;
-      }
-      return verses;
-    })
-    .join("\n\n");
-
-  return formattedPassages.trim();
+  return formatPassages(prefs, searchResult, "\n");
 }
 
-/**
- * Returns the string between the last pair of parentheses in a string.
- * Used to get the bible version abbreviation in a string like "New American Bible (Revised Edition) (NABRE)".
- * In that case the function would return "NABRE".
- *
- * Returns the original string if no parentheses are found.
- */
-function getContentsOfLastParenthesis(version: string): string {
-  const lastOpenParenIndex = version.lastIndexOf("(");
-  const lastCloseParenIndex = version.lastIndexOf(")");
-  if (lastOpenParenIndex === -1 || lastCloseParenIndex === -1) {
-    return version; // no parentheses found, return the whole string
-  }
-  return version.slice(lastOpenParenIndex + 1, lastCloseParenIndex);
+function formatPassages(prefs: FormattingOptions, searchResult: ReferenceSearchResult, lineBreak: string) {
+  const { includeReferences, includeVerseNumbers, oneVersePerLine } = prefs;
+  return searchResult.passages
+    .map((passage) => {
+      const verses = passage.verses
+        .map((v) => (includeVerseNumbers ? `[${v.verse}] ${v.text}` : v.text))
+        .join(oneVersePerLine ? lineBreak : " ");
+      return includeReferences ? `${verses}${lineBreak}${passage.reference} (${searchResult.version})` : verses;
+    })
+    .join("\n\n")
+    .trim();
 }
 
 /**
  * Simple parser for bible references.
  *
  * Parses "John 3:16 NIV" into { ref: "John 3:16", version: "NIV" }
- * Parses "John3:16 (NIV)" into { ref: "John 3:16", version: "NIV" }
+ * Parses "John3:16 (NIV)" into { ref: "John3:16", version: "NIV" }
  * Parses "John 3:16" into { ref: "John 3:16", version: undefined }
- * Parses "John3:16 (ZZZZ)" into { ref: "John 3:16 (ZZZZ)", version: undefined }
+ * Parses "John3:16 (ZZZZ)" into { ref: "John3:16 (ZZZZ)", version: undefined }
  */
 function parseReference(reference: string): { ref: string; version: string | undefined } {
-  const trimmedReference = reference.trim();
+  const trimmedReference = reference.trim().replace(/\s+/g, " ");
   const parts = trimmedReference.split(" ");
   const lastWord = parts.pop();
-  const version = lastWord ? versionFromAbbrev(lastWord, bibleVersions) : undefined;
+  const version = lastWord ? versionFromAbbrev(lastWord) : undefined;
   const refWithoutVersion = lastWord && version ? parts.join(" ") : trimmedReference;
   return { ref: refWithoutVersion, version: version?.id };
 }
 
-function versionFromAbbrev(maybeVersionAbbrev: string, validVersions: typeof bibleVersions) {
-  maybeVersionAbbrev = maybeVersionAbbrev
-    .replace(/[()[\]]/gi, "") // remove brackets and parentheses
+function versionFromAbbrev(maybeVersionAbbrev: string) {
+  const abbrev = maybeVersionAbbrev
+    .replace(/[()[\]]/g, "") // remove brackets and parentheses
     .toUpperCase();
-  return validVersions.find(({ abbrev }) => abbrev === maybeVersionAbbrev);
+  return bibleVersions.find((v) => v.abbrev === abbrev);
 }

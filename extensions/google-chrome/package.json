@@ -8,7 +8,6 @@
   "contributors": [
     "bromanko",
     "crisboarna",
-    "andreaselia",
     "rtyke",
     "KarolRe",
     "Aiee",
@@ -20,16 +19,18 @@
     "drewbabel",
     "hayden_barnes",
     "pernielsentikaer",
-    "j3lte",
     "0xdhrv",
     "xmok",
     "hayk_safaryan",
     "alexi.build",
     "oussama_moussaoui",
-    "kirill-markin"
+    "kirill-markin",
+    "drs"
   ],
   "pastContributors": [
-    "jonasengelmann"
+    "jonasengelmann",
+    "andreaselia",
+    "j3lte"
   ],
   "license": "MIT",
   "commands": [

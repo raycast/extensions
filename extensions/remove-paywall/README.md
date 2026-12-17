@@ -6,7 +6,7 @@ Remove paywalls from URLs using multiple methods and services. Works with most p
 
 - **Multiple Input Methods**: Manual URL entry, selected text, clipboard, or active browser tab
 - **Smart Service Selection**: Automatically uses the best service (freedium-mirror.cfd for Medium, selected service for others)
-- **Browser Support**: Works with Safari, Chrome, Firefox, Edge, Arc, Brave, Vivaldi, Orion, Zen and others.
+- **Browser Support**: Works with Safari, Chrome, Firefox, Edge, Arc, Brave, Vivaldi, Orion, Zen, Search Browser and others.
 - **Multiple Services**: archive.is, removepaywall.com, and freedium-mirror.cfd
 
 ## Commands

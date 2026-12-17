@@ -1,19 +1,7 @@
-import {
-  Action,
-  ActionPanel,
-  Detail,
-  Icon,
-  Keyboard,
-  List,
-} from "@raycast/api";
-import {
-  INSTALL_COMMAND,
-  LOGIN_COMMAND,
-  UPDATE_COMMAND,
-  stripAnsi,
-  type VersionGate,
-} from "./yc";
+import { Action, ActionPanel, Detail, Icon, Keyboard, List } from "@raycast/api";
 import { UpdateYcCli } from "../views/updater";
+import { codeBlock } from "./format";
+import { INSTALL_COMMAND, LOGIN_COMMAND, stripAnsi, UPDATE_COMMAND, type VersionGate, type YcFailure } from "./yc";
 
 // Shared title + lead so the List (EmptyView) and Detail variants of the
 // "update required" state read as the same screen across all three commands.
@@ -30,53 +18,28 @@ function gateSummary(gate?: VersionGate): string {
   return parts.join(", ");
 }
 
-function UpdateCliPush({
-  gate,
-  onRetry,
-}: {
-  gate?: VersionGate;
-  onRetry?: () => void;
-}) {
+function UpdateCliPush({ gate, onRetry }: { gate?: VersionGate; onRetry?: () => void }) {
   return (
-    <Action.Push
-      title="Update YC CLI"
-      icon={Icon.Download}
-      target={<UpdateYcCli gate={gate} onRetry={onRetry} />}
-    />
+    <Action.Push title="Update YC CLI" icon={Icon.Download} target={<UpdateYcCli gate={gate} onRetry={onRetry} />} />
   );
 }
 
 function CopyInstall() {
-  return (
-    <Action.CopyToClipboard
-      title="Copy Install Command"
-      content={INSTALL_COMMAND}
-    />
-  );
+  return <Action.CopyToClipboard title="Copy Install Command" content={INSTALL_COMMAND} />;
 }
 
 function CopyLogin() {
-  return (
-    <Action.CopyToClipboard
-      title="Copy Login Command"
-      content={LOGIN_COMMAND}
-    />
-  );
+  return <Action.CopyToClipboard title="Copy Login Command" content={LOGIN_COMMAND} />;
 }
 
 function CopyUpdate() {
-  return (
-    <Action.CopyToClipboard
-      title="Copy Update Command"
-      content={UPDATE_COMMAND}
-    />
-  );
+  return <Action.CopyToClipboard title="Copy Update Command" content={UPDATE_COMMAND} />;
 }
 
 // Auth recovery: Raycast has no window-focus hook, so we can't auto-detect the
-// user returning from a browser login. A clearly-labeled primary "Check Again"
-// re-runs the command's fetch — one keystroke once they've authenticated, with
-// no idle polling against the rate-limited CLI.
+// user returning from a browser login. "Check Again" (⌘R) re-runs the
+// command's fetch — one keystroke once they've authenticated, with no idle
+// polling against the rate-limited CLI.
 function CheckAgainAction({ onRetry }: { onRetry: () => void }) {
   return (
     <Action
@@ -90,12 +53,7 @@ function CheckAgainAction({ onRetry }: { onRetry: () => void }) {
 
 function ReloadAction({ onRetry }: { onRetry: () => void }) {
   return (
-    <Action
-      title="Reload"
-      icon={Icon.ArrowClockwise}
-      shortcut={Keyboard.Shortcut.Common.Refresh}
-      onAction={onRetry}
-    />
+    <Action title="Reload" icon={Icon.ArrowClockwise} shortcut={Keyboard.Shortcut.Common.Refresh} onAction={onRetry} />
   );
 }
 
@@ -122,32 +80,22 @@ export function NotAuthedEmpty({ onRetry }: { onRetry?: () => void }) {
       description={`Run "${LOGIN_COMMAND}" in your terminal, then check again.`}
       actions={
         <ActionPanel>
-          {onRetry ? <CheckAgainAction onRetry={onRetry} /> : null}
           <CopyLogin />
+          {onRetry ? <CheckAgainAction onRetry={onRetry} /> : null}
         </ActionPanel>
       }
     />
   );
 }
 
-export function UpdateRequiredEmpty({
-  gate,
-  onRetry,
-}: {
-  gate?: VersionGate;
-  onRetry?: () => void;
-}) {
+export function UpdateRequiredEmpty({ gate, onRetry }: { gate?: VersionGate; onRetry?: () => void }) {
   // EmptyView gives one description line, so fold the version context inline.
   const summary = gateSummary(gate);
   return (
     <List.EmptyView
       icon={Icon.Download}
       title={UPDATE_REQUIRED_TITLE}
-      description={
-        summary
-          ? `This version of the YC CLI is no longer supported (${summary}).`
-          : UPDATE_REQUIRED_LEAD
-      }
+      description={summary ? `This version of the YC CLI is no longer supported (${summary}).` : UPDATE_REQUIRED_LEAD}
       actions={
         <ActionPanel>
           <UpdateCliPush gate={gate} onRetry={onRetry} />
@@ -158,18 +106,27 @@ export function UpdateRequiredEmpty({
   );
 }
 
-export function ErrorEmpty({ message }: { message: string }) {
-  // Strip at the sink so no caller can leak raw CLI ANSI control bytes
-  // (the `Ø[K` artifact) into the surface.
+export function ErrorEmpty({
+  message,
+  rateLimited,
+  onRetry,
+}: {
+  message: string;
+  rateLimited?: boolean;
+  onRetry?: () => void;
+}) {
+  // Stripped at the sink so no caller can show raw ANSI bytes ("Ø[K").
   const clean = stripAnsi(message);
   return (
     <List.EmptyView
-      icon={Icon.ExclamationMark}
-      title="Search Failed"
+      icon={rateLimited ? Icon.Clock : Icon.ExclamationMark}
+      title={rateLimited ? "Rate Limited" : "Search Failed"}
       description={clean}
       actions={
         <ActionPanel>
+          {rateLimited && onRetry ? <ReloadAction onRetry={onRetry} /> : null}
           <Action.CopyToClipboard title="Copy Error" content={clean} />
+          {!rateLimited && onRetry ? <ReloadAction onRetry={onRetry} /> : null}
         </ActionPanel>
       }
     />
@@ -212,11 +169,12 @@ Run \`${LOGIN_COMMAND}\` in your terminal to authenticate with Bookface, then **
       markdown={markdown}
       actions={
         <ActionPanel>
-          {/* Check Again is primary: the user authenticates elsewhere, returns,
-              and one keystroke re-checks — no window-focus hook exists to do it
-              automatically, and polling would hit the CLI rate limit. */}
-          {onRetry ? <CheckAgainAction onRetry={onRetry} /> : null}
+          {/* Copy Login Command first (Chris, 2026-12-13): logging in starts in
+              a terminal. Check Again (⌘R) re-checks afterwards; no window-focus
+              hook exists to do it automatically, and polling would hit the
+              CLI rate limit. */}
           <CopyLogin />
+          {onRetry ? <CheckAgainAction onRetry={onRetry} /> : null}
         </ActionPanel>
       }
     />
@@ -226,23 +184,50 @@ Run \`${LOGIN_COMMAND}\` in your terminal to authenticate with Bookface, then **
 export function ErrorDetail({
   message,
   onRetry,
+  rateLimited,
 }: {
   message: string;
   onRetry?: () => void;
+  rateLimited?: boolean;
 }) {
-  // Strip at the sink so no caller can leak raw CLI ANSI control bytes
-  // (the `Ø[K` artifact) into the surface.
+  // Stripped at the sink so no caller can show raw ANSI bytes ("Ø[K").
   const clean = stripAnsi(message);
-  const markdown = `# Something went wrong\n\n\`\`\`\n${clean}\n\`\`\``;
+  const markdown = rateLimited
+    ? `# Rate Limited\n\nBookface limits how fast the YC CLI can make requests. ${clean}`
+    : `# Something went wrong\n\n${codeBlock(clean)}`;
   return (
     <Detail
       markdown={markdown}
       actions={
         <ActionPanel>
+          {/* A rate limit is fixed by waiting, so retrying leads there. */}
+          {rateLimited && onRetry ? <ReloadAction onRetry={onRetry} /> : null}
           <Action.CopyToClipboard title="Copy Error" content={clean} />
-          {onRetry ? <ReloadAction onRetry={onRetry} /> : null}
+          {!rateLimited && onRetry ? <ReloadAction onRetry={onRetry} /> : null}
         </ActionPanel>
       }
     />
   );
+}
+
+// The full-screen view for any failed CLI call, by kind.
+export function YcFailureDetail({
+  failure,
+  onRetry,
+  root,
+}: {
+  failure: YcFailure;
+  onRetry: () => void;
+  root?: boolean;
+}) {
+  switch (failure.kind) {
+    case "missing-cli":
+      return <MissingCliDetail onRetry={onRetry} />;
+    case "not-authed":
+      return <NotAuthedDetail onRetry={onRetry} />;
+    case "update-required":
+      return <UpdateYcCli gate={failure.gate} onRetry={onRetry} root={root} />;
+    default:
+      return <ErrorDetail message={failure.message} rateLimited={failure.rateLimited} onRetry={onRetry} />;
+  }
 }

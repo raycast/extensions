@@ -1,5 +1,19 @@
 # GIF Search Changelog
 
+## [Lighter GIPHY Clips Previews] - 2026-12-13
+
+- GIPHY Clips previews use about 5x less memory and download about 5x less data, so long sessions no longer slow Raycast down. Searching a word again fills the grid about twice as fast. Copying and downloading a clip still gives the full-size file.
+
+## [Trending GIFs Widget] - 2026-12-11
+
+- Add a Root Search widget with trending GIF previews from GIPHY or Klipy.
+- Copy GIF links, open source pages, and launch the full search from the widget.
+- Refresh every 15 minutes and keep cached results available when a provider is unreachable.
+
+## [Find GIFs by description] - 2026-11-28
+
+- GIPHY and Klipy GIF searches now understand descriptions like "when the build finally passes" or "monday morning no coffee", not only literal words. Short searches work as before.
+
 ## [Add stickers, clips, memes and All Sources] - 2026-10-31
 
 - Add GIPHY Stickers as a provider, with favorites, recents, and the Ask AI tool support.

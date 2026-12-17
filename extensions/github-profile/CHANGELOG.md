@@ -1,5 +1,13 @@
 # GitHub Profile Changelog
 
+## [Replace Retired OSS Insight Charts] - 2026-12-13
+
+- Replaced retired OSS Insight chart images in **Show Public Activity Charts** with self-rendered SVG monthly and weekday contribution charts plus a recent repository and language breakdown from GitHub's APIs.
+
+## [Consistent GitHub Icon Size] - 2026-11-21
+
+- The extension icon now matches GitHub Gist in light and dark appearances.
+
 ## [Improve Dashboard and Loading Reliability] - 2026-11-14
 
 - The contribution heatmap now appears first with light and dark appearances, recent totals, and streak statistics.

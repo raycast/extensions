@@ -1,13 +1,22 @@
 import { Action, ActionPanel, Form, Toast, showToast, useNavigation } from "@raycast/api";
 import { useState } from "react";
 
-import { getPomodoroConfig, savePomodoroConfigOverrides } from "../lib/preferences";
+import {
+  SNOOZE_HARD_STOP_MINUTES,
+  SNOOZE_MINUTES_DEFAULT,
+  SNOOZE_MINUTES_MAX,
+  SNOOZE_MINUTES_MIN,
+  clampedSnoozeMinutes,
+  getPomodoroConfig,
+  savePomodoroConfigOverrides,
+} from "../lib/preferences";
 
 type FormValues = {
   workMinutes: string;
   shortBreakMinutes: string;
   longBreakMinutes: string;
   longBreakEvery: string;
+  snoozeMinutes: string;
 };
 
 type TimerConfigFormProps = {
@@ -25,6 +34,7 @@ export function TimerConfigForm(props: TimerConfigFormProps) {
     const shortBreakMinutes = Number.parseInt(values.shortBreakMinutes, 10);
     const longBreakMinutes = Number.parseInt(values.longBreakMinutes, 10);
     const longBreakEvery = Number.parseInt(values.longBreakEvery, 10);
+    const snoozeMinutes = Number.parseInt(values.snoozeMinutes, 10);
 
     if (
       !Number.isFinite(workMinutes) ||
@@ -34,12 +44,14 @@ export function TimerConfigForm(props: TimerConfigFormProps) {
       !Number.isFinite(longBreakMinutes) ||
       longBreakMinutes <= 0 ||
       !Number.isFinite(longBreakEvery) ||
-      longBreakEvery <= 0
+      longBreakEvery <= 0 ||
+      !Number.isFinite(snoozeMinutes) ||
+      snoozeMinutes <= 0
     ) {
       await showToast({
         style: Toast.Style.Failure,
         title: "Enter positive integers",
-        message: "Work, break, and long-break interval values must be 1 or greater.",
+        message: "Work, break, long-break interval, and snooze values must be 1 or greater.",
       });
       return;
     }
@@ -52,6 +64,7 @@ export function TimerConfigForm(props: TimerConfigFormProps) {
         shortBreakMinutes,
         longBreakMinutes,
         longBreakEvery,
+        snoozeMinutes: clampedSnoozeMinutes(snoozeMinutes),
       });
 
       const updatedConfig = getPomodoroConfig();
@@ -95,6 +108,13 @@ export function TimerConfigForm(props: TimerConfigFormProps) {
         id="longBreakEvery"
         title="Long Break Every (work sessions)"
         defaultValue={String(currentConfig.longBreakEvery)}
+      />
+      <Form.TextField
+        id="snoozeMinutes"
+        title="Snooze Interval (minutes)"
+        placeholder="15"
+        defaultValue={String(currentConfig.snoozeMinutes)}
+        info={`After planned end, repeat the alarm every N minutes until you finish (${SNOOZE_MINUTES_MIN}–${SNOOZE_MINUTES_MAX}, default ${SNOOZE_MINUTES_DEFAULT}). Hard stop opens the finish UI after ${SNOOZE_HARD_STOP_MINUTES} minutes of overtime.`}
       />
     </Form>
   );

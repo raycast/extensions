@@ -123,7 +123,7 @@ function SubagentListItem({
   onRefresh: () => Promise<unknown>;
 }) {
   const displayTitle = getThreadDisplayTitle(thread);
-  const sourceDescriptor = getCodexSourceDescriptor(thread.source);
+  const sourceDescriptor = getCodexSourceDescriptor(thread);
   const agentLabel = getThreadAgentLabel(thread);
 
   // The source tag only earns its place when the thread has no name of its own.

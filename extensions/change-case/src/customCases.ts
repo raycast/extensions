@@ -61,7 +61,10 @@ export const kebabUpperCase: CaseFunction = (input, options) => {
   return changeCase.kebabCase(input, options).toUpperCase();
 };
 
-export const sentenceCase: CaseFunction = (input) => titleCaseLib(input, { sentenceCase: true });
+export const sentenceCase: CaseFunction = (input) =>
+  // title-case leaves ALL CAPS / Title Case unchanged unless lowercased first.
+  // Sentence case always means normalize, even when "Preserve Casing" is on.
+  titleCaseLib(input.toLowerCase(), { sentenceCase: true });
 
 export const titleCase: CaseFunction = (input) => titleCaseLib(input);
 

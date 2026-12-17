@@ -5,9 +5,14 @@ import addFixture from "./fixtures/tasks-add.json";
 import replacedFixture from "./fixtures/tasks-add-dry-run-replaced.json";
 import fixture from "./fixtures/tasks-ls.json";
 import editingFixture from "./fixtures/tasks-ls-2026.11.0.json";
+import taggedFixture from "./fixtures/tasks-ls-2026.11.5.json";
+import historyFixture from "./fixtures/tasks-history-summary.json";
+import tasks2026125Fixture from "./fixtures/tasks-ls-2026.12.5.json";
 import {
   canEditTask,
+  listTaskHistory,
   listTasks,
+  parseTaskHistory,
   parseTasks,
   parseTaskWrite,
   previewAddTask,
@@ -27,8 +32,8 @@ describe("parseTasks", () => {
       name: "dotfiles:status",
       description: "Show chezmoi and mise-managed dotfile drift",
       aliases: [],
-      source: "/Users/lachlan/.config/mise/conf.d/tasks.toml",
-      dir: "/Users/lachlan",
+      source: "/Users/me/.config/mise/conf.d/tasks.toml",
+      dir: "/Users/me",
       run: ["chezmoi status", "mise bootstrap dotfiles status"],
     });
   });
@@ -171,5 +176,92 @@ describe("previewAddTask", () => {
     const miseJson = vi.spyOn(exec, "miseJson").mockResolvedValue(parseTaskWrite(replacedFixture));
     await expect(previewAddTask(location, "greet")).resolves.toMatchObject({ action: "replaced" });
     expect(miseJson).toHaveBeenCalledWith(location, ["tasks", "add", "--global", "--dry-run", "greet"], parseTaskWrite);
+  });
+});
+
+describe("task tags", () => {
+  it("keeps the tags mise 2026.11.5 reports and leaves them off a task without any", () => {
+    const tasks = parseTasks(taggedFixture);
+    expect(tasks.map((t) => [t.name, t.tags])).toEqual([
+      ["fail", ["demo"]],
+      ["greet", ["demo", "fast"]],
+      ["notes:sync", ["backup"]],
+    ]);
+    expect(parseTasks([{ ...taggedFixture[0], tags: [] }])[0]).not.toHaveProperty("tags");
+    expect(parseTasks(fixture).some((t) => "tags" in t)).toBe(false);
+  });
+});
+
+describe("parseTasks on mise 2026.12.5", () => {
+  const [hi, par] = parseTasks(tasks2026125Fixture);
+
+  it("reads each task's run summary from the task list", () => {
+    expect(hi.history).toEqual({
+      runs: 1,
+      failures: 0,
+      medianMs: 17,
+      lastMs: 17,
+      lastStatus: "ok",
+      lastStartedAt: "2026-12-07T16:41:25.937Z",
+    });
+  });
+
+  it("shows a { parallel = [...] } run step as one line and marks the task", () => {
+    expect(hi.structuredRun).toBeUndefined();
+    expect(par.run).toEqual(["in parallel: echo a · echo b", "echo c"]);
+    expect(par.structuredRun).toBe(true);
+  });
+
+  it("shows { task } and { tasks } run steps the same way", () => {
+    const [task] = parseTasks([{ ...tasks2026125Fixture[0], run: [{ task: "lint" }, { tasks: ["a", "b"] }] }]);
+    expect(task.run).toEqual(["task: lint", "tasks in parallel: a · b"]);
+    expect(task.structuredRun).toBe(true);
+  });
+
+  it("leaves off a history summary it can't read and keeps the task", () => {
+    const [task] = parseTasks([{ ...tasks2026125Fixture[0], history: { runs: "1" } }]);
+    expect(task.name).toBe("hi");
+    expect(task).not.toHaveProperty("history");
+  });
+});
+
+describe("task history", () => {
+  it("keys the summary by task, with no median for a task that has only failed", () => {
+    expect(parseTaskHistory(historyFixture)).toEqual({
+      fail: {
+        runs: 2,
+        failures: 2,
+        lastMs: 6,
+        lastStatus: "failed",
+        lastStartedAt: "2026-11-09T14:46:28.105Z",
+      },
+      greet: {
+        runs: 3,
+        failures: 0,
+        medianMs: 7,
+        lastMs: 3,
+        lastStatus: "cancelled",
+        lastStartedAt: "2026-11-09T14:46:28.109Z",
+      },
+      "notes:sync": {
+        runs: 1,
+        failures: 0,
+        medianMs: 6,
+        lastMs: 6,
+        lastStatus: "ok",
+        lastStartedAt: "2026-11-09T14:46:37.938Z",
+      },
+    });
+  });
+
+  it("rejects output that isn't a summary", () => {
+    expect(() => parseTaskHistory({})).toThrow(MiseOutputError);
+    expect(() => parseTaskHistory([{ task: "greet" }])).toThrow(MiseOutputError);
+  });
+
+  it("asks mise for the summary", async () => {
+    const miseJson = vi.spyOn(exec, "miseJson").mockResolvedValue({});
+    await listTaskHistory(location);
+    expect(miseJson).toHaveBeenCalledWith(location, ["tasks", "history", "--summary"], parseTaskHistory);
   });
 });

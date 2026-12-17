@@ -1,0 +1,61 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "mistral-vibe",
+  "title": "Mistral Vibe",
+  "description": "Chat with Mistral Large, Mistral Medium, GLM and DeepSeek models from your Mistral plan in AI Chat, Quick AI and AI Commands.",
+  "icon": "extension-icon.png",
+  "author": "carneiro",
+  "platforms": [
+    "macOS",
+    "Windows"
+  ],
+  "categories": [
+    "Developer Tools",
+    "Productivity"
+  ],
+  "license": "MIT",
+  "commands": [
+    {
+      "name": "refresh-models",
+      "title": "Refresh Models",
+      "description": "Reload the Mistral Vibe models available to your API key.",
+      "mode": "no-view"
+    }
+  ],
+  "preferences": [
+    {
+      "name": "apiKey",
+      "title": "API Key",
+      "description": "A Mistral API key. Create one in Mistral Vibe under Code › Vibe CLI, or in Mistral AI Studio.",
+      "type": "password",
+      "required": true,
+      "placeholder": "Paste your Mistral API key"
+    }
+  ],
+  "ai": {
+    "modelProvider": "models"
+  },
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "prepublishOnly": "echo \"\\n\\nIt seems like you are trying to publish the Raycast extension to npm.\\n\\nIf you did intend to publish it to npm, remove the \\`prepublishOnly\\` script and rerun \\`npm publish\\` again.\\nIf you wanted to publish it to the Raycast Store instead, use \\`npm run publish\\` instead.\\n\\n\" && exit 1",
+    "publish": "npx @raycast/api@latest publish"
+  },
+  "dependencies": {
+    "@ai-sdk/mistral": "^4.0.95",
+    "@raycast/api": "^2.15.1",
+    "@raycast/utils": "^2.3.3",
+    "ai": "^7.1.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "^22.19.17",
+    "@types/react": "^19.0.10",
+    "eslint": "^10.16.0",
+    "prettier": "^3.10.2",
+    "typescript": "^6.0.3"
+  }
+}

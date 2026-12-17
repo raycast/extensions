@@ -16,7 +16,10 @@ export const useAPM = () => {
   const [{ apm, apmIsLoading }, setState] = useState<State>({ apm: [], apmIsLoading: true });
 
   useEffect(() => {
-    const envs = environments.split(",").map(word => word.trim());
+    const envs = environments
+      .split(",")
+      .map(word => word.trim())
+      .filter(Boolean);
 
     Promise.all(envs.map(env => apiAPM({ env })))
       .then(list => list.flat())

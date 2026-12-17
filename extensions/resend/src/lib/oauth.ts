@@ -33,6 +33,26 @@ export function withResend(Component: WithAccessTokenComponentOrFn) {
   return withAccessToken(provider)(Component);
 }
 
+// Widgets run in the background, where interactive OAuth throws, so they only use stored credentials.
+export async function getWidgetResend(): Promise<Resend | null> {
+  if (api_key) return new Resend(api_key);
+
+  const tokens = await client.getTokens();
+  if (!tokens?.accessToken) return null;
+  if (!tokens.isExpired()) return new Resend(tokens.accessToken);
+  if (!tokens.refreshToken) return null;
+
+  try {
+    return new Resend(await provider.authorize());
+  } catch {
+    return null;
+  }
+}
+
+export async function signInToResend() {
+  await provider.authorize();
+}
+
 export function getResend() {
   if (!resend) {
     throw new Error("No Resend client initialized");

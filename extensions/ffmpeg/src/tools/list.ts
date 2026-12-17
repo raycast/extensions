@@ -41,8 +41,10 @@ type Input = {
 import { executeFFmpegCommandAsync } from "../utils/ffmpeg";
 export default async function ({ list }: Input) {
   let output = "";
-  const listCommand = `-${list} -hide_banner`;
-  const code = await executeFFmpegCommandAsync({ command: listCommand, onContent: (content) => (output += content) });
+  const code = await executeFFmpegCommandAsync({
+    args: [`-${list}`, "-hide_banner"],
+    onContent: (content) => (output += content),
+  });
   if (code === 0) {
     return { output };
   }

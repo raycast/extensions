@@ -9,7 +9,8 @@
     "Ianvs",
     "anirudh_gupta",
     "xmok",
-    "vatsalsanjay"
+    "vatsalsanjay",
+    "Hadi04"
   ],
   "license": "MIT",
   "commands": [
@@ -70,6 +71,13 @@
       "mode": "no-view"
     },
     {
+      "name": "clipboardToRex",
+      "title": "Clipboard → Rex",
+      "subtitle": "Open Path",
+      "description": "Open current Clipboard directory in Rex",
+      "mode": "no-view"
+    },
+    {
       "name": "finderToITerm",
       "title": "Finder → iTerm",
       "subtitle": "Open Path",
@@ -123,6 +131,13 @@
       "title": "Finder → Tern",
       "subtitle": "Open Path",
       "description": "Open current Finder directory in Tern",
+      "mode": "no-view"
+    },
+    {
+      "name": "finderToRex",
+      "title": "Finder → Rex",
+      "subtitle": "Open Path",
+      "description": "Open current Finder directory in Rex",
       "mode": "no-view"
     },
     {
@@ -182,6 +197,13 @@
       "mode": "no-view"
     },
     {
+      "name": "rexToFinder",
+      "title": "Rex → Finder",
+      "subtitle": "Open Path",
+      "description": "Open current Rex directory in Finder",
+      "mode": "no-view"
+    },
+    {
       "name": "index",
       "title": "X → Y",
       "subtitle": "Open Path",
@@ -217,6 +239,10 @@
             {
               "title": "kitty",
               "value": "kitty"
+            },
+            {
+              "title": "Rex",
+              "value": "Rex"
             },
             {
               "title": "Terminal",
@@ -261,6 +287,10 @@
             {
               "title": "kitty",
               "value": "kitty"
+            },
+            {
+              "title": "Rex",
+              "value": "Rex"
             },
             {
               "title": "Terminal",

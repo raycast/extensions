@@ -27,6 +27,7 @@ export interface ImageResultDto {
 export interface ImageSearchResponse {
   results: ImageResultDto[];
   source: ImageSource;
+  searchPrompt?: string | null;
 }
 
 export class ImagesClient {

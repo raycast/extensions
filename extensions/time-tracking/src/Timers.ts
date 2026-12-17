@@ -9,6 +9,7 @@ import {
 } from "@raycast/api";
 import { writeFile } from "fs/promises";
 import { dirname, join } from "path";
+import { formatISOLocal } from "./timeFormat";
 
 export type Timer = {
   id: string;
@@ -164,12 +165,6 @@ export function formatDateLabel(dayKey: string): string {
   if (dateCheck.getTime() === today.getTime()) return "Today";
   if (dateCheck.getTime() === yesterday.getTime()) return "Yesterday";
   return date.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", year: "numeric" });
-}
-
-function formatISOLocal(ms: number): string {
-  const d = new Date(ms);
-  const pad = (n: number) => n.toString().padStart(2, "0");
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
 }
 
 function generateTimerId(): string {

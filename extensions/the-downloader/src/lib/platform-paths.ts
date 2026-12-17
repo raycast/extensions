@@ -128,17 +128,12 @@ export function defaultBinaryFallback(name: string, platform: NodeJS.Platform): 
 export const HOMEBREW_DEFAULT_PATH = "/opt/homebrew/bin/brew";
 
 /**
- * The Rosetta 2 runtime path on macOS. The file's existence is the cheap,
- * no-spawn check the extension uses to decide whether the x86_64-only
- * spotDL prebuilt binary will run on Apple Silicon. Absent on a clean
- * Apple Silicon Mac until `softwareupdate --install-rosetta`.
- */
-export const ROSETTA_RUNTIME_PATH = "/Library/Apple/usr/share/rosetta/rosetta";
-
-/**
  * Filesystem env vars Raycast on Windows is known to drop from its
  * extension process. Documenting them here so callers know to layer
  * fallbacks (os.homedir(), APPDATA's Roaming sibling) rather than
  * assuming env.LOCALAPPDATA is always set.
  */
 export const WINDOWS_ENV_VARS_MISSING_IN_RAYCAST = ["LOCALAPPDATA", "USERPROFILE"] as const;
+export function safeDeviceName(name: string): string {
+  return /^(?:con|prn|aux|nul|com[0-9¹²³]|lpt[0-9¹²³]) *(?:\.|$)/i.test(name) ? `_${name}` : name;
+}

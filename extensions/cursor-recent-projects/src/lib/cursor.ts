@@ -1,8 +1,10 @@
-import { fileExists } from "../utils";
+import { fileExists, resolveCursorAppName } from "../utils";
+import { existsSync } from "fs";
 import * as afs from "fs/promises";
 import * as os from "os";
 import path from "path";
 import * as child_process from "child_process";
+import { isWindows, runCursorCLI } from "../utils/windows";
 
 interface ExtensionMetaRoot {
   identifier: ExtensionIdentifier;
@@ -66,7 +68,18 @@ function getNLSVariable(text: string | undefined): string | undefined {
 }
 
 export function getCursorCLIFilename(): string {
-  return "/Applications/Cursor.app/Contents/Resources/app/bin/cursor";
+  const appName = resolveCursorAppName();
+  const systemPath = `/Applications/${appName}.app/Contents/Resources/app/bin/cursor`;
+  if (existsSync(systemPath)) {
+    return systemPath;
+  }
+  const userPath = process.env.HOME
+    ? `${process.env.HOME}/Applications/${appName}.app/Contents/Resources/app/bin/cursor`
+    : undefined;
+  if (userPath && existsSync(userPath)) {
+    return userPath;
+  }
+  return systemPath;
 }
 
 export class CursorCLI {
@@ -74,11 +87,18 @@ export class CursorCLI {
   constructor(cliFilename: string) {
     this.cliFilename = cliFilename;
   }
-  installExtensionByIDSync(id: string) {
-    child_process.execFileSync(this.cliFilename, ["--install-extension", id, "--force"]);
+  async installExtensionByID(id: string) {
+    await this.run(["--install-extension", id, "--force"]);
   }
-  uninstallExtensionByIDSync(id: string) {
-    child_process.execFileSync(this.cliFilename, ["--uninstall-extension", id, "--force"]);
+  async uninstallExtensionByID(id: string) {
+    await this.run(["--uninstall-extension", id, "--force"]);
+  }
+  private async run(args: string[]) {
+    if (isWindows) {
+      await runCursorCLI(args);
+    } else {
+      child_process.execFileSync(this.cliFilename, args);
+    }
   }
 }
 

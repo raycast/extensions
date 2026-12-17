@@ -26,6 +26,9 @@ right place in Spark.
   pin, or answer an invitation without opening Spark.
 - **Search Mail** — find emails by topic, or narrow down with filters like
   `from:anna`, `is:unread`, or `newer_than:7d`.
+- **Find Verification Code** — pastes the code from an email that arrived in
+  the last 10 minutes into the frontmost app, or copies it, as you choose.
+  No window opens unless there are several codes to pick from.
 - **Show Folders** — every folder, label, and shared inbox, like Spark's
   sidebar.
 - **Show Agenda** — today, tomorrow, or this week. Join a call, RSVP, or email
@@ -78,8 +81,11 @@ assistant`.
 
 ## Good to know
 
-- **Spark Desktop must be running.** The extension works through the Spark app
-  on your computer, so keep Spark open while you use it.
+- **Spark keeps running in the background.** The extension works through the
+  Spark app on your computer. Turning on Spark CLI Setup also turns on **Run
+  Spark in the background** in Spark's General settings: Spark starts with
+  your computer and keeps running after you close it, so the extension can
+  always reach it.
 - **You can undo a send.** Spark holds outgoing mail and calendar changes for
   a minute, so you can undo them in Spark Desktop.
 - **Spark's access levels apply.** Everything the extension does follows the

@@ -1,5 +1,26 @@
 # Dia Changelog
 
+## [Windows Tab Search and Actions] - 2026-12-16
+
+- Fixed collapsed-sidebar detection on Dia 1.10, reused the Windows helper for faster tab switching, and revealed the selected tab’s close button when needed.
+- New Window can target a named space. Open Extension tries a matching Extensions menu item before opening a URL.
+- Search Dia now offers Open Tabs (All Spaces) on Windows. Search Tabs also matches URLs exposed by Dia's tab tooltips.
+- Get Tabs can filter by space. Select Tab, Close Tab and Get Tab Contents can target tabs in other spaces on Windows.
+
+## [Search Tabs Across Spaces on Windows] - 2026-11-30
+
+- Search Tabs visits each space and restores the original space after searching. Selecting a result opens its space.
+- Tab and space commands can temporarily reveal a hidden sidebar and restore it afterward.
+- Close Tab respects custom shortcuts and removes a closed tab from the results without searching every space again.
+
+## [Windows Support] - 2026-11-19
+
+- Added Windows support for searching history, bookmarks, and installed extensions, and opening URLs in Dia.
+- Added experimental Windows tab and space controls: search tabs in each window's active space, focus and close tabs, read page text, and list and switch spaces. Dia must be open with its sidebar visible.
+- Added a New Tab command and Windows support for creating regular and incognito windows.
+- Windows tab search currently supports titles and the selected tab's URL; pinned-state detection, inactive-space tab enumeration, and profile-specific window creation are not supported yet.
+- Fixed overlapping Copy URL and Copy Title shortcuts in bookmark actions.
+
 ## [AI Tools for Spaces and Extensions] - 2026-11-13
 
 - Ask Dia can now see and switch spaces: the new Get Spaces tool lists the spaces in Dia's order and which ones are active, and Switch Space switches a window to another space.

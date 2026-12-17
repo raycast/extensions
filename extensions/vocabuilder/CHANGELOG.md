@@ -1,5 +1,18 @@
 # VocaBuilder Changelog
 
+## [Sharper word meanings, a pronunciation key, and reverse-pair lookups] - 2026-12-06
+
+- A looked-up word now lists only the meanings it really has, instead of filling the list with made-up ones such as English `bread` as an adjective or Spanish `family` translated as `familiar`. Most everyday words show one or two meanings.
+- Each meaning of a looked-up word now shows a single translation instead of several alternatives joined by commas, such as `провісник` for English `bellwether` rather than `провідник, лідер думки`. Alternatives that mean different things appear as separate meanings.
+- Source-language example sentences read more naturally: the model now writes the sentence in the language you looked up first and translates it, instead of translating its own target-language sentence back into stilted phrasing such as `The bread went stiff overnight`.
+- A word or sentence typed in the language you translate into, such as English while Ukrainian → English is selected, now switches the translate screen to the reverse pair and translates it there, instead of returning a garbled result. A toast names the new pair. Words spelled the same in both languages, such as German `Gift`, are still looked up in the source language, and a sentence that mixes in a few target-language words stays in the selected direction.
+- A new optional `Pronunciation API Key` preference takes a Gemini or OpenAI key and uses it only for pronunciation, so words translated with Anthropic or an OpenAI-compatible server can be spoken by Gemini or OpenAI instead of the macOS system voice. That covers Belarusian, which has no macOS voice. The key always goes to the provider's official endpoint, never to `API Server URL`, and `Pronunciation Model` applies to its provider. Leave it empty to keep pronunciation as it was.
+- Preferences are reordered so the settings most people change come first: the default languages, then `API Key` and `Translation Model`, then the three pronunciation settings. `Provider`, `API Server URL` and `Read Clipboard on Open` move to the end. `Pronunciation` is renamed `Pronunciation Voice` and `Text-to-Speech Model` is renamed `Pronunciation Model`; values you already set are kept.
+- History now keeps the newest 1,000 entries per language pair. If a pair already holds more, the next saved translation removes the oldest entries beyond that, along with their flashcard progress; export the history first to keep a full copy. Deleting an entry now also removes its flashcard progress.
+- Export as JSON in History moved from `⌘E` to `⌘⇧J`.
+- Pressing Enter, `1` or `2` again while a flashcard rating is still saving no longer skips the next card or records the rating against it.
+- A meaning that comes back from the provider with an empty translation is left out instead of showing as a blank row you could save; if every meaning is empty, the lookup fails with a retryable error.
+
 ## [More AI providers, clearer word details, and Anki export] - 2026-10-19
 
 - Translation now works with Gemini, Anthropic, OpenAI, or any server that speaks the OpenAI Chat Completions API, such as OpenRouter, Ollama, or LM Studio. With the new `Provider` preference left on Auto-Detect, the provider is recognized from your API key.

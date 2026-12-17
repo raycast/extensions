@@ -9,6 +9,7 @@
 - [Contribute to an Extension](basics/contribute-to-an-extension.md)
 - [Prepare an Extension for Store](basics/prepare-an-extension-for-store.md)
 - [Publish an Extension](basics/publish-an-extension.md)
+- [Unpublish an Extension](basics/unpublish-an-extension.md)
 - [Debug an Extension](basics/debug-an-extension.md)
 - [Install an Extension](basics/install-an-extension.md)
 - [Review an Extension in a Pull Request](basics/review-pullrequest.md)
@@ -21,6 +22,12 @@
 - [Evals](ai/evals.md)
 - [Follow Best Practices for AI Extensions](ai/follow-best-practices-for-ai-extensions.md)
 - [Provide AI Models](ai/provide-ai-models.md)
+
+## Widgets
+
+- [Getting Started](widgets/getting-started.md)
+- [Create Your First Widget](widgets/create-your-first-widget.md)
+- [Lifecycle](widgets/lifecycle.md)
 
 ## Teams
 
@@ -85,6 +92,7 @@
   - [Navigation](api-reference/user-interface/navigation.md)
 - [Raycast Window & Search Bar](api-reference/window-and-search-bar.md)
 - [Tool](api-reference/tool.md)
+- [Widget](api-reference/widget.md)
 - [Window Management](api-reference/window-management.md)
 
 ## Misc

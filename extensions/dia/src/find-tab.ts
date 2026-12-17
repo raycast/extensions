@@ -1,3 +1,4 @@
+import { isWindows } from "./platform";
 import { getFocusedTab, getTabs, type Tab } from "./dia";
 import { filterTabs } from "./utils";
 
@@ -16,8 +17,9 @@ export type TabTarget = {
   query?: string;
 };
 
-export const AUTOMATION_PERMISSION_MESSAGE =
-  "Raycast needs permission to control Dia. Enable Dia under Raycast in System Settings → Privacy & Security → Automation, then try again.";
+export const AUTOMATION_PERMISSION_MESSAGE = isWindows
+  ? "Open Dia with its sidebar visible."
+  : "Raycast needs permission to control Dia. Enable Dia under Raycast in System Settings → Privacy & Security → Automation, then try again.";
 
 /** Replaces a denied Apple Events error (-1743) with instructions to grant Automation access. */
 export function toAutomationError(error: unknown): unknown {
@@ -49,7 +51,9 @@ export async function findTab({ tabId, query }: TabTarget): Promise<Tab> {
   }
 
   if (tabId) {
-    const tab = tabs.find((t) => t.tabId === tabId);
+    const matches = tabs.filter((t) => t.tabId === tabId);
+    if (isWindows && matches.length > 1) throw new Error("Ambiguous Dia tab ID. Refresh the tab list.");
+    const tab = matches[0];
     if (!tab) {
       throw new Error(`No open tab has the ID "${tabId}". It may have been closed.`);
     }

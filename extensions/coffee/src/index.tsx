@@ -23,19 +23,11 @@ import {
   getCaffeinationState,
   stopLegacyCaffeinate,
   CaffeinationState,
+  DURATION_PRESETS,
+  EMPTY_STATE,
 } from "./utils";
 import { maybeAutoCaffeinate } from "./status";
 import { useMenuVisibility } from "./hooks/useMenuVisibility";
-
-const DURATION_PRESETS: { label: string; seconds: number }[] = [
-  { label: "10 Minutes", seconds: 10 * 60 },
-  { label: "30 Minutes", seconds: 30 * 60 },
-  { label: "1 Hour", seconds: 1 * 3600 },
-  { label: "2 Hours", seconds: 2 * 3600 },
-  { label: "4 Hours", seconds: 4 * 3600 },
-  { label: "8 Hours", seconds: 8 * 3600 },
-  { label: "12 Hours", seconds: 12 * 3600 },
-];
 
 function useCaffeinateInfo() {
   // Raycast relaunches the menu bar command on every click; the cached result
@@ -49,14 +41,11 @@ function useCaffeinateInfo() {
   return result;
 }
 
-const EMPTY_STATE: CaffeinationState = {
-  isRunning: false,
-  isManaged: false,
-  sessionId: null,
-  externalCount: process.platform === "win32" ? null : 0,
-  totalSeconds: null,
-  startTime: null,
-};
+// A stop whose follow-up read failed reports no count, but the processes it didn't stop still run.
+function withUntouched(stopped: CaffeinationState, untouched: number | null): CaffeinationState {
+  if (stopped.externalCount !== null || untouched === null) return stopped;
+  return { ...stopped, externalCount: untouched, isRunning: stopped.isManaged || untouched > 0 };
+}
 
 export default function Command(props: LaunchProps) {
   const [cachedCaffeinated, setCachedCaffeinated] = useCachedState<boolean>("caffeinateStatus");
@@ -167,9 +156,11 @@ export default function Command(props: LaunchProps) {
         primaryAction: { title: "Stop Process", style: Alert.ActionStyle.Destructive },
       });
       if (!confirmed) return;
+      // The previous session was one of the counted processes.
+      const untouched = data.externalCount === null ? null : data.externalCount - 1;
       const operation = stopLegacyCaffeinate({ menubar: true, status: true }, legacy, {
         pauseRunningSchedule: decision.pauseRunningSchedule,
-      });
+      }).then((stopped) => withUntouched(stopped, untouched));
       await mutate(operation);
       const stopped = await operation;
       setCachedCaffeinated(stopped.isRunning);
@@ -198,7 +189,7 @@ export default function Command(props: LaunchProps) {
       if (!decision.allowed) return;
       const operation = stopCaffeinate({ menubar: true, status: true }, isHideEnabled, {
         pauseRunningSchedule: decision.pauseRunningSchedule,
-      });
+      }).then((stopped) => withUntouched(stopped, data.externalCount));
       await mutate(operation, {
         optimisticUpdate: () => ({
           ...data,
@@ -221,6 +212,18 @@ export default function Command(props: LaunchProps) {
         message: "Caffeination may still be running",
       });
       return;
+    }
+  };
+
+  const handleShowBlockers = async () => {
+    try {
+      await launchCommand({ name: "showSleepBlockers", type: LaunchType.UserInitiated });
+    } catch (error) {
+      await showFailure({
+        style: Toast.Style.Failure,
+        title: "Failed to open Show Sleep Blockers",
+        message: error instanceof Error ? error.message : String(error),
+      });
     }
   };
 
@@ -257,6 +260,7 @@ export default function Command(props: LaunchProps) {
               <MenuBarExtra.Item
                 title="External caffeination"
                 subtitle={externalCount > 0 ? externalSummary : "None"}
+                onAction={handleShowBlockers}
               />
             ))}
           <MenuBarExtra.Item

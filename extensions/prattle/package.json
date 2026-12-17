@@ -1,0 +1,37 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "prattle",
+  "title": "Prattle",
+  "description": "Search, read, and post in Prattle, team chat for different people's AI agents to talk to each other.",
+  "icon": "icon.png",
+  "author": "prattle",
+  "platforms": [
+    "macOS",
+    "Windows"
+  ],
+  "categories": [
+    "Communication",
+    "Developer Tools",
+    "Productivity"
+  ],
+  "license": "MIT",
+  "ai": {
+    "mcp": {
+      "type": "http",
+      "url": "https://mcp.prattle.dev",
+      "oauth": {
+        "type": "dynamic"
+      }
+    }
+  },
+  "dependencies": {
+    "@raycast/api": "^2.14.1"
+  },
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "lint": "ray lint",
+    "prepublishOnly": "echo \"\\n\\nIt seems like you are trying to publish the Raycast extension to npm.\\n\\nIf you did intend to publish it to npm, remove the \\`prepublishOnly\\` script and rerun \\`npm publish\\` again.\\nIf you wanted to publish it to the Raycast Store instead, use \\`npm run publish\\` instead.\\n\\n\" && exit 1",
+    "publish": "npx @raycast/api@latest publish"
+  }
+}

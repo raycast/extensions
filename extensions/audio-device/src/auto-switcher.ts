@@ -11,6 +11,7 @@ import {
   setInputDeviceVolume,
 } from "./audio-device";
 import { setOutputAndSystemDevice } from "./device-actions";
+import { deviceUidKey, findDeviceByUid } from "./utils";
 import {
   getDefaultDeviceUid,
   getDefaultDeviceName,
@@ -27,11 +28,11 @@ async function maybeSwitchToDefault(type: IOType): Promise<boolean> {
   if (!defaultUid) return false;
 
   const devices = type === "input" ? await getInputDevices() : await getOutputDevices();
-  const target = devices.find((d) => d.uid === defaultUid);
+  const target = findDeviceByUid(devices, defaultUid);
   if (!target) return false;
 
   const current = type === "input" ? await getDefaultInputDevice() : await getDefaultOutputDevice();
-  if (current.uid === target.uid) return false;
+  if (deviceUidKey(current.uid) === deviceUidKey(target.uid)) return false;
 
   if (type === "input") {
     await setDefaultInputDevice(target.id);
@@ -50,7 +51,7 @@ async function enforcePinnedVolumes(type: IOType) {
   const setVol = type === "input" ? setInputDeviceVolume : setOutputDeviceVolume;
 
   for (const device of devices) {
-    const targetPct = pinnedMap.get(device.uid);
+    const targetPct = pinnedMap.get(deviceUidKey(device.uid));
     if (targetPct == null) continue;
 
     try {

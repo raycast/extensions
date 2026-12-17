@@ -1,5 +1,26 @@
 # Tuple Changelog
 
+## [Send Feedback to Tuple] - 2026-12-16
+
+- Share ideas, bug reports, and suggestions with the Tuple team from a dedicated feedback form. Requires Tuple 3.4.3 or later.
+
+## [Call Summaries and Headcounts] - 2026-12-14
+
+- Show each call’s summary in Search Calls, including one set by Tuple or an agent.
+- Show how many people are on each call in Who’s Pairing, such as “You + 8 others”.
+- Shorten unnamed calls in Who’s Pairing and Recent Calls to the first person and a count, so rows no longer cut off.
+
+## [Widgets] - 2026-12-13
+
+- Add four Root Search widgets: Current Call, Recent Calls, Pair Now, and Who’s Pairing.
+- Add Copy Transcript to recorded calls, which copies only what was said.
+- Show “Tuple Isn’t Running” with an Open Tuple action when the Tuple app is quit, instead of a raw socket error.
+- Update to Raycast API 2.
+
+## [Stop Webcam] - 2026-11-25
+
+- Add Stop Webcam, as a hotkey-friendly command and in Active Call, to ask Tuple to stop sharing your webcam.
+
 ## [Send Reactions] - 2026-11-14
 
 - Add Send Reaction to search and send the sound and webcam reactions supported by your installed Tuple CLI.

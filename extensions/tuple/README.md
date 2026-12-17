@@ -24,7 +24,7 @@ extension wraps the local `tuple` command-line tool.
   Idle contacts remain online and callable, with an Idle label beside their name.
   Idle machines can be called directly; a machine already in a call stays visible without an invalid call action.
 - **Active Call** — A menu-bar command showing your current call. Mute/unmute, start or stop
-  Capture, add a person, copy an AI context prompt, or leave the call — without leaving the menu bar.
+  Capture, stop your webcam, add a person, copy an AI context prompt, or leave the call — without leaving the menu bar.
 - **Send Reaction** — Search the sound and webcam reactions offered by your installed Tuple CLI,
   then send one to your active call. Bind the picker to a global hotkey. Choices are loaded when
   you open it and checked again before sending, so CLI additions and removals need no extension
@@ -32,11 +32,24 @@ extension wraps the local `tuple` command-line tool.
   installed CLI offers them; other participants need a supporting Tuple version to see them.
   Discovery does not send a reaction or require an active call. Sending requires an active call
   and may play a sound or animation for participants. These are user actions, not AI tools.
+- **Send Feedback to Tuple** — Share an idea, bug report, or suggestion with the Tuple team.
+  Review your message, then explicitly submit it using your signed-in Tuple account; no active call
+  or Raycast Pro is needed. Requires the Tuple app and selected CLI from **macOS 3.4.3 or later**.
+  The form checks CLI support without sending feedback. Messages are limited to **4,000 UTF-8 bytes**
+  after trimming surrounding whitespace, not 4,000 characters. Submission includes your account
+  identity and normal app/device analytics context; do not include passwords or sensitive call content.
+  Nothing is sent to Raycast AI. Tuple may forward feedback to support. “Feedback Submitted” means
+  Tuple accepted the message, not that the team has received or read it. Failures keep your draft
+  in the open form without automatically retrying. Drafts are not saved when you leave the command.
 - **Toggle Mute** — Mute or unmute your microphone in the active call. Bind it to a global
   hotkey for hands-free control.
+- **Stop Webcam** — Ask Tuple to stop sharing your webcam in the active call, also available from
+  **Active Call**. Bind it to a global hotkey. It only stops; turn your webcam on from Tuple.
+  Raycast confirms that Tuple received the request, not that sharing ended. An open camera picker
+  stays open and keeps previewing. Requires a Tuple version with `tuple webcam stop`.
 - **End Call** — Hang up the active call. Also hotkey-friendly.
-- **Search Calls** — Browse recent calls and full-text-search what was said. From any call
-  you can read the complete Capture, **Summarize with AI**, **Generate Title & Summary…**
+- **Search Calls** — Browse recent calls with their summaries and full-text-search what was said. From any call
+  you can read the complete Capture, copy just the transcript, **Summarize with AI**, **Generate Title & Summary…**
   (drafted from captured context, editable before it’s saved), copy an AI context prompt, export
   it, or delete it.
 - **Voice Notes**, inside **Search Calls**, appears only when your running Tuple CLI advertises
@@ -53,6 +66,24 @@ extension wraps the local `tuple` command-line tool.
   them immediately, with no review step (the in-call **Generate Title & Summary…** action is the
   reviewable version). Bind it to a hotkey, or trigger it from a deeplink (pass a `callId` in the launch
   context to target a specific call). Requires Raycast Pro.
+
+## Widgets
+
+Add these from **Manage Widgets** to see Tuple in Root Search. They refresh every few seconds
+while shown, and in the background while Raycast is hidden.
+
+- **Current Call** — A stopwatch for your call, with who's on it, mute and Capture state. Mute,
+  start or stop Capture, stop your webcam, copy AI context, or leave. When you're not on a call,
+  join your personal room or open Search Contacts.
+- **Recent Calls** — Your latest recorded calls. Click one to open its Capture, or copy its
+  transcript or AI context, export it, or generate a title and summary for a call that has neither.
+- **Pair Now** — Your favorite contacts as avatar rings colored by presence, with whoever you can
+  call first. Click one to call them through Search Contacts, or join the call they're on when it
+  has room.
+- **Who's Pairing** — Ongoing calls across your team, with room names and how full each is. Join
+  a call that has room.
+
+Recent Calls lists only calls recorded with Capture.
 
 ## Raycast AI
 

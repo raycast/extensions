@@ -2,11 +2,12 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "handy",
   "title": "Handy",
-  "description": "Control Handy offline speech-to-text: toggle recording, copy or paste the last transcript, search history, manage the dictionary and switch models.",
+  "description": "Control Handy: record speech, copy or paste transcripts, search history, manage your dictionary, and switch models, languages, or microphones.",
   "icon": "handy.png",
   "author": "mattiacolombomc",
   "contributors": [
-    "kud"
+    "kud",
+    "gondaliya_jenish"
   ],
   "license": "MIT",
   "platforms": [
@@ -76,6 +77,13 @@
       "mode": "view"
     },
     {
+      "name": "select-microphone",
+      "title": "Select Microphone",
+      "subtitle": "Handy",
+      "description": "Switch the audio input device Handy records from",
+      "mode": "view"
+    },
+    {
       "name": "open-recordings-folder",
       "title": "Open Recordings Folder",
       "subtitle": "Handy",
@@ -104,7 +112,7 @@
     "eslint": "^9.39.4",
     "prettier": "^3.3.3",
     "typescript": "^5.4.5",
-    "vitest": "^3.2.6"
+    "vitest": "^4.1.12"
   },
   "scripts": {
     "build": "ray build -e dist",

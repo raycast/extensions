@@ -1,5 +1,6 @@
 import { Action, ActionPanel, Detail, Icon, Keyboard } from "@raycast/api";
 import { useFetch } from "@raycast/utils";
+import type { JSX } from "react";
 import { buildUdemyUrl, courseCouponUrl, courseDetailUrl, parseCourseDetail } from "./api";
 import type { CourseDetail, CourseSummary } from "./types";
 import {
@@ -16,6 +17,7 @@ interface CourseDetailProps {
   isFavorite: boolean;
   onToggleFavorite: (slug: string) => void;
   onBack: () => void;
+  notificationAction: JSX.Element | null;
 }
 
 const backShortcut: Keyboard.Shortcut = {
@@ -24,7 +26,7 @@ const backShortcut: Keyboard.Shortcut = {
   Windows: { modifiers: ["ctrl"], key: "b" },
 };
 
-export function CourseDetail({ course, isFavorite, onToggleFavorite, onBack }: CourseDetailProps) {
+export function CourseDetail({ course, isFavorite, onToggleFavorite, onBack, notificationAction }: CourseDetailProps) {
   const { isLoading, data, error, revalidate } = useFetch<CourseDetail>(courseDetailUrl(course.slug), {
     parseResponse: parseCourseDetail,
     failureToastOptions: {
@@ -97,6 +99,7 @@ This course is available **FREE** with a coupon code! Click the button below to 
           onAction={() => onToggleFavorite(course.slug)}
         />
       </ActionPanel.Section>
+      {notificationAction}
       <ActionPanel.Section>
         <TelegramAction />
       </ActionPanel.Section>

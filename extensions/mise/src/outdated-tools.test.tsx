@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { homedir } from "node:os";
 import { join } from "node:path";
 import type { ReactTestInstance } from "react-test-renderer";
 import { describe, expect, it, vi } from "vitest";
@@ -6,8 +7,11 @@ import { homebrewMise } from "../test/homebrewMise";
 import { defaultPreferences, Icon, MenuBarExtra, mocks } from "../test/raycast-api";
 import { runAppleScript, showFailureToast, useCachedPromiseFixtures } from "../test/raycast-utils";
 import { flush, render } from "../test/render";
+import { listVulnerabilities, parseAudit } from "./mise/audit";
+import { MiseExitError } from "./mise/exec";
 import { listOutdated, parseOutdated } from "./mise/outdated";
 import * as version from "./mise/version";
+import auditFixture from "./mise/fixtures/audit.json";
 import outdatedFixture from "./mise/fixtures/outdated.json";
 import notInstalledFixture from "./mise/fixtures/outdated-not-installed.json";
 import Command from "./outdated-tools";
@@ -81,6 +85,20 @@ describe("Tools Menu Bar", () => {
     expect(failure?.props.subtitle).toBe("GitHub rate limit exceeded");
     await flush(() => failure?.props.onAction());
     expect(useCachedPromiseFixtures.revalidateOf(listOutdated)).toHaveBeenCalled();
+  });
+
+  it("says which config form mise 2026.12 removed and opens the config file and the docs", async () => {
+    const stderr = readFileSync(join(__dirname, "mise/fixtures/config-env-mise-stderr.txt"), "utf8");
+    useCachedPromiseFixtures.fail(listOutdated, new MiseExitError(["outdated"], 1, stderr));
+    const { root } = await render(<Command />);
+    const items = root.findByType(MenuBarExtra).findAllByType(MenuBarExtra.Item);
+    expect(items.map((n) => n.props.title)).not.toContain("Couldn't check outdated tools");
+    const failure = items.find((n) => n.props.title === "mise config uses removed syntax");
+    expect(failure?.props.subtitle).toBe("~/.config/mise/config.toml: replace env.mise.* with env._.*");
+    await flush(() => failure?.props.onAction());
+    expect(mocks.open).toHaveBeenCalledWith(join(homedir(), ".config/mise/config.toml"));
+    await flush(() => items.find((n) => n.props.title === "Open Config Documentation")?.props.onAction());
+    expect(mocks.open).toHaveBeenLastCalledWith("https://mise.jdx.dev/environments/#deprecated-syntax");
   });
 
   it("keeps loading over a cached list from the previous release, without claiming All tools up to date", async () => {
@@ -174,5 +192,53 @@ describe("Tools Menu Bar mise update", () => {
     const { root } = await render(<Command />);
     expect(updateItem(root)).toBeUndefined();
     expect(root.findAllByType(MenuBarExtra.Section).map((n) => n.props.title)).toEqual(["Outdated", undefined]);
+  });
+});
+
+describe("Tools Menu Bar vulnerabilities", () => {
+  it("lists each vulnerable tool version with its severity, keeps the outdated count and opens Show Outdated Tools", async () => {
+    vi.spyOn(version, "readVersion").mockResolvedValue({ version: "2026.11.12" });
+    useCachedPromiseFixtures.set(listOutdated, parseOutdated(outdatedFixture));
+    useCachedPromiseFixtures.set(listVulnerabilities, parseAudit(auditFixture));
+    const { root } = await render(<Command />);
+    const menu = root.findByType(MenuBarExtra);
+    expect(menu.props).toMatchObject({ title: "4", tooltip: "mise: 4 outdated tools, 2 vulnerable" });
+
+    const section = menu.findAllByType(MenuBarExtra.Section).find((n) => n.props.title === "Vulnerable");
+    const items = section?.findAllByType(MenuBarExtra.Item) ?? [];
+    expect(items.map((n) => [n.props.title, n.props.subtitle, n.props.icon])).toEqual([
+      ["npm:lodash", "4.17.15 · high", { source: "Warning", tintColor: "Red" }],
+      ["jq", "1.8.1 · unknown", { source: "Warning", tintColor: "Yellow" }],
+    ]);
+    const titles = menu.findAllByType(MenuBarExtra.Section).map((n) => n.props.title);
+    expect(titles.indexOf("Vulnerable")).toBeLessThan(titles.indexOf("Outdated"));
+    await flush(() => items[0].props.onAction());
+    expect(mocks.launchCommand).toHaveBeenCalledWith({
+      name: "show-outdated",
+      type: "userInitiated",
+      context: undefined,
+    });
+  });
+
+  it("stays loading until the audit finishes, so a background refresh isn't unloaded early", async () => {
+    vi.spyOn(version, "readVersion").mockResolvedValue({ version: "2026.11.12" });
+    useCachedPromiseFixtures.set(listOutdated, parseOutdated(outdatedFixture));
+    useCachedPromiseFixtures.pending(listVulnerabilities);
+    const { root } = await render(<Command />);
+    expect(root.findByType(MenuBarExtra).props.isLoading).toBe(true);
+
+    useCachedPromiseFixtures.set(listVulnerabilities, parseAudit(auditFixture));
+    const done = await render(<Command />);
+    expect(done.root.findByType(MenuBarExtra).props.isLoading).toBe(false);
+  });
+
+  it("shows no vulnerable section on mise before 2026.11.12", async () => {
+    vi.spyOn(version, "readVersion").mockResolvedValue({ version: "2026.11.11" });
+    useCachedPromiseFixtures.set(listOutdated, parseOutdated(outdatedFixture));
+    useCachedPromiseFixtures.set(listVulnerabilities, parseAudit(auditFixture));
+    const { root } = await render(<Command />);
+    const menu = root.findByType(MenuBarExtra);
+    expect(menu.props.tooltip).toBe("mise: 4 outdated tools");
+    expect(menu.findAllByType(MenuBarExtra.Section).map((n) => n.props.title)).not.toContain("Vulnerable");
   });
 });

@@ -3,13 +3,14 @@
   "name": "g-cloud",
   "title": "Google Cloud CLI",
   "subtitle": "Manage your Google Cloud resources without opening a browser",
-  "description": "Manage Google Cloud projects, Compute Engine, Cloud Storage, IAM, Cloud Run, Cloud SQL, secrets and gcloud configurations.",
+  "description": "Manage Google Cloud projects, Compute Engine, Cloud Storage, IAM, Cloud Run, Cloud SQL, Cloud Composer (Airflow), secrets and gcloud configurations.",
   "icon": "icon.png",
   "version": "1.1.0",
   "author": "ojowwalker77",
   "contributors": [
     "ben_selleslagh",
-    "MattAlp"
+    "MattAlp",
+    "gavin-burns-US"
   ],
   "categories": [
     "Developer Tools"
@@ -76,16 +77,16 @@
     }
   ],
   "dependencies": {
-    "@raycast/api": "^1.104.11",
-    "@raycast/utils": "^2.2.3"
+    "@raycast/api": "^2.14.1",
+    "@raycast/utils": "^2.3.3"
   },
   "overrides": {
     "esbuild": "^0.28.1"
   },
   "devDependencies": {
     "@raycast/eslint-config": "^2.1.1",
-    "@types/node": "22.13.10",
-    "@types/react": "19.0.10",
+    "@types/node": "26.6.5",
+    "@types/react": "19.3.0",
     "eslint": "^10.9.1",
     "prettier": "^3.0.2",
     "typescript": "^5.9.3"

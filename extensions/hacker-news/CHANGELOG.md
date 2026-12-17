@@ -1,5 +1,13 @@
 # Hacker News Changelog
 
+## [Widgets] - 2026-12-13
+
+- Add Latest Hacker News, Top Hacker News Root Search widgets.
+
+## [Fix Front Page order] - 2026-11-30
+
+- Front Page stories now match the order on news.ycombinator.com instead of being sorted newest-first
+
 ## [Routine Maintenance] - 2025-03-20
 
 - Migrate to `@raycast/api@1.94.0`

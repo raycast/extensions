@@ -39,15 +39,10 @@ Teak exposes the following tools for [Raycast AI](https://www.raycast.com/ai):
 
 AI tools use the same sign-in as the extension — no extra setup required.
 
-### Using an API key (optional)
-
-Prefer an API key? Open the extension preferences and paste a key from **Teak Settings → Integrations → API keys**. A configured API key takes precedence over browser sign-in.
-
 ## Troubleshooting
 
 - **Connection unavailable**: Check your connection and choose **Retry Connection**. Your saved sign-in stays available, including when a sign-in response cannot be read.
 - **Sign-in issues**: Open **Search Cards**, use **Sign Out** (⌘⇧X), then sign in again. If sign-out fails, your credentials stay saved so you can retry.
-- **Invalid key errors**: Update the API key in extension preferences using **Teak Settings → Integrations → API keys**.
 - **Rate limited errors**: wait briefly and retry.
 - **Network errors**: verify connectivity to `app.teakvault.com` and `teakvault.com/api`.
 

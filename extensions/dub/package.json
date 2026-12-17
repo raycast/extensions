@@ -164,7 +164,7 @@
   },
   "dependencies": {
     "@raycast/api": "^1.94.0",
-    "@raycast/utils": "^1.16.0",
+    "@raycast/utils": "^2.3.3",
     "dub": "^0.61.5",
     "undici": "^6.29.0"
   },

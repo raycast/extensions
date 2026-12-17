@@ -1,0 +1,585 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "glancecard",
+  "title": "Glancecard",
+  "description": "View any GitHub profile, year in review or repository as a glancecard in 25 looks, save the SVG, set up README cards, and ask AI for stats.",
+  "icon": "extension-icon.png",
+  "author": "Undolog",
+  "platforms": [
+    "macOS"
+  ],
+  "categories": [
+    "Developer Tools",
+    "Productivity"
+  ],
+  "license": "MIT",
+  "commands": [
+    {
+      "name": "profile-card",
+      "title": "Profile Card",
+      "subtitle": "Glancecard",
+      "description": "A GitHub profile's card in every look: yours, or anyone's by login",
+      "mode": "view",
+      "arguments": [
+        {
+          "name": "login",
+          "placeholder": "Login (empty: you)",
+          "type": "text",
+          "required": false
+        }
+      ]
+    },
+    {
+      "name": "year-card",
+      "title": "Year in Review",
+      "subtitle": "Glancecard",
+      "description": "A GitHub user's year on one card, in every look: yours, or anyone's by login. From 1 December the year so far, before it the year just ended",
+      "mode": "view",
+      "arguments": [
+        {
+          "name": "login",
+          "placeholder": "Login (empty: you)",
+          "type": "text",
+          "required": false
+        }
+      ]
+    },
+    {
+      "name": "repository-card",
+      "title": "Repository Card",
+      "subtitle": "Glancecard",
+      "description": "A public repository's card in every look: yours, or any repository on GitHub",
+      "mode": "view",
+      "arguments": [
+        {
+          "name": "repository",
+          "placeholder": "owner/name",
+          "type": "text",
+          "required": false
+        }
+      ]
+    },
+    {
+      "name": "set-up-glancecard",
+      "title": "Set up Glancecard",
+      "subtitle": "Glancecard",
+      "description": "Where glancecard stands on your GitHub, and the workflow, README embeds and agent prompt that set it up or change it, or the commits that do it for you",
+      "mode": "view"
+    }
+  ],
+  "keywords": [
+    "github",
+    "readme",
+    "profile readme",
+    "github stats",
+    "svg",
+    "card",
+    "stars",
+    "contributions",
+    "year in review",
+    "github action",
+    "glancecard"
+  ],
+  "preferences": [
+    {
+      "name": "personalAccessToken",
+      "title": "Personal Access Token",
+      "description": "Optional. Leave empty to sign in with GitHub; a token needs no scope to read public data. To commit the setup for you: Contents, Workflows and Actions write on your profile repository (fine-grained), or public_repo and workflow (classic).",
+      "type": "password",
+      "required": false,
+      "placeholder": "ghp_… (optional)"
+    },
+    {
+      "name": "timeZone",
+      "title": "Time Zone",
+      "description": "IANA time zone the calendar and the weekly rhythm are read in, such as Europe/Rome. Empty: this Mac's.",
+      "type": "textfield",
+      "required": false,
+      "placeholder": "Europe/Rome"
+    }
+  ],
+  "tools": [
+    {
+      "name": "get-profile-stats",
+      "title": "Get Profile Stats",
+      "description": "Get the numbers on a GitHub profile's glancecard: followers, stars across public repositories and how many came in the last 30 days and the last year, contributions and commits in the last year, pull requests, issues, the most starred repositories and languages. Leave the login empty for the signed-in user."
+    },
+    {
+      "name": "get-repository-stats",
+      "title": "Get Repository Stats",
+      "description": "Get the numbers on a public GitHub repository's glancecard: stars and how many came in the last 30 days and the last year, commits in the last 30 days and the last year, streaks, busiest weekday and hour, languages, releases and downloads, contributors, issues and pull requests, latest commits."
+    },
+    {
+      "name": "get-year-in-review",
+      "title": "Get Year in Review",
+      "description": "Get the numbers on a GitHub user's year in review: contributions, commits, pull requests, issues, reviews, releases, new repositories, stars earned, active days and the longest streak, the busiest day, month and weekday, month by month, the repositories the commits went to and their languages. From 1 December the running year so far, before it the year just ended. Leave the login empty for the signed-in user."
+    }
+  ],
+  "ai": {
+    "instructions": "- The numbers are glancecard's, read from GitHub's public data; `readAt` says when. Contributions follow GitHub's own calendar for the last year.\n- starHistory counts the stars still given, by the day they were given; it can be a star or two short of the repository's total. Null means GitHub had no history to give.\n- commitsLastYear counts the default branch only; when commitsLastYearIsCapped is true the repository has more than glancecard reads, so say \"at least\".\n- get-year-in-review reads the year the Year in Review card shows: from 1 December the running year, counted through `through` (soFar true: say \"so far\"), otherwise the year just ended. It takes no year: for any other, say the card shows only this one.\n- A year's contributions, commits, pull requests, issues and reviews are what GitHub counts for the signed-in user: on their own login they can include private work; repositories are named only when public. starsEarned counts the stars given in the year to the user's public repositories; null means GitHub had no history to give.\n- These tools only read: to show a card, point to the Profile Card, Repository Card or Year in Review command; to put cards in a README, to Set up Glancecard.",
+    "evals": [
+      {
+        "input": "@glancecard how many stars did gfazioli/glancecard get in the last 30 days?",
+        "mocks": {
+          "get-repository-stats": {
+            "repository": "gfazioli/glancecard",
+            "description": "Your GitHub profile and repositories, at a glance",
+            "stars": 7,
+            "forks": 0,
+            "watchers": 1,
+            "openIssues": 0,
+            "openPullRequests": 0,
+            "mergedPullRequests": 23,
+            "latestTag": "v0.9.0",
+            "totalCommits": 77,
+            "commitsLast30Days": 33,
+            "commitsLastYear": 77,
+            "commitsLastYearIsCapped": false,
+            "activeDaysLastYear": 21,
+            "currentStreakDays": 3,
+            "longestStreakDaysLastYear": 6,
+            "busiestWeekday": "Wednesday",
+            "peakHour": 12,
+            "languages": [
+              {
+                "language": "JavaScript",
+                "share": "78%"
+              },
+              {
+                "language": "HTML",
+                "share": "14%"
+              }
+            ],
+            "releases": 10,
+            "releaseDownloads": 0,
+            "contributors": 1,
+            "starHistory": {
+              "total": 7,
+              "last30Days": 4,
+              "lastYear": 7,
+              "bestWeek": {
+                "weekOf": "2026-10-12",
+                "stars": 3
+              },
+              "firstStar": "2026-10-14"
+            },
+            "readAt": "2026-11-27T12:00:00.000Z",
+            "url": "https://github.com/gfazioli/glancecard"
+          }
+        },
+        "expected": [
+          {
+            "callsTool": {
+              "name": "get-repository-stats",
+              "arguments": {
+                "repository": {
+                  "includes": "gfazioli/glancecard"
+                }
+              }
+            }
+          }
+        ]
+      },
+      {
+        "input": "@glancecard how many followers does octocat have, and which of their repositories has the most stars?",
+        "mocks": {
+          "get-profile-stats": {
+            "login": "octocat",
+            "name": "The Octocat",
+            "followers": 21000,
+            "following": 9,
+            "publicRepositories": 8,
+            "starsAcrossPublicRepositories": 19500,
+            "forksOfPublicRepositories": 160000,
+            "contributionsLastYear": 312,
+            "commitsLastYear": 201,
+            "pullRequests": 30,
+            "mergedPullRequests": 22,
+            "issuesOpened": 14,
+            "mostStarred": [
+              {
+                "name": "Spoon-Knife",
+                "stars": 13000,
+                "language": "HTML"
+              },
+              {
+                "name": "Hello-World",
+                "stars": 3100,
+                "language": null
+              }
+            ],
+            "languagesByRepositories": [
+              {
+                "language": "Ruby",
+                "repositories": 3
+              },
+              {
+                "language": "HTML",
+                "repositories": 2
+              }
+            ],
+            "starHistory": {
+              "total": 19500,
+              "last30Days": 180,
+              "lastYear": 2300,
+              "bestWeek": {
+                "weekOf": "2024-03-10",
+                "stars": 95
+              },
+              "firstStar": "2011-01-26"
+            },
+            "readAt": "2026-11-27T12:00:00.000Z",
+            "url": "https://github.com/octocat"
+          }
+        },
+        "expected": [
+          {
+            "callsTool": {
+              "name": "get-profile-stats",
+              "arguments": {
+                "login": {
+                  "includes": "octocat"
+                }
+              }
+            }
+          }
+        ]
+      },
+      {
+        "input": "@glancecard what is the busiest weekday on gfazioli/glancecard?",
+        "mocks": {
+          "get-repository-stats": {
+            "repository": "gfazioli/glancecard",
+            "description": "Your GitHub profile and repositories, at a glance",
+            "stars": 7,
+            "forks": 0,
+            "watchers": 1,
+            "openIssues": 0,
+            "openPullRequests": 0,
+            "mergedPullRequests": 23,
+            "latestTag": "v0.9.0",
+            "totalCommits": 77,
+            "commitsLast30Days": 33,
+            "commitsLastYear": 77,
+            "commitsLastYearIsCapped": false,
+            "activeDaysLastYear": 21,
+            "currentStreakDays": 3,
+            "longestStreakDaysLastYear": 6,
+            "busiestWeekday": "Wednesday",
+            "peakHour": 12,
+            "languages": [
+              {
+                "language": "JavaScript",
+                "share": "78%"
+              },
+              {
+                "language": "HTML",
+                "share": "14%"
+              }
+            ],
+            "releases": 10,
+            "releaseDownloads": 0,
+            "contributors": 1,
+            "starHistory": {
+              "total": 7,
+              "last30Days": 4,
+              "lastYear": 7,
+              "bestWeek": {
+                "weekOf": "2026-10-12",
+                "stars": 3
+              },
+              "firstStar": "2026-10-14"
+            },
+            "readAt": "2026-11-27T12:00:00.000Z",
+            "url": "https://github.com/gfazioli/glancecard"
+          }
+        },
+        "expected": [
+          {
+            "callsTool": "get-repository-stats"
+          }
+        ]
+      },
+      {
+        "input": "@glancecard how many pull requests did I open this year, and which was my busiest month?",
+        "mocks": {
+          "get-year-in-review": {
+            "login": "octocat",
+            "name": "The Octocat",
+            "year": 2026,
+            "soFar": true,
+            "from": "2026-01-01",
+            "through": "2026-12-15",
+            "days": 349,
+            "contributions": 412,
+            "commits": 268,
+            "repositoriesCommittedTo": 9,
+            "pullRequests": 41,
+            "issues": 17,
+            "reviews": 63,
+            "newRepositories": 3,
+            "releases": 12,
+            "repositoriesWithReleases": 4,
+            "starsEarned": 2361,
+            "activeDays": 188,
+            "longestStreak": {
+              "days": 12,
+              "from": "2026-09-08",
+              "to": "2026-09-19"
+            },
+            "busiestDay": {
+              "on": "2026-09-17",
+              "contributions": 14
+            },
+            "busiestMonth": {
+              "month": "September",
+              "contributions": 52
+            },
+            "busiestWeekday": {
+              "weekday": "Tuesday",
+              "contributions": 81
+            },
+            "months": [
+              {
+                "month": "January",
+                "contributions": 28
+              },
+              {
+                "month": "February",
+                "contributions": 31
+              },
+              {
+                "month": "March",
+                "contributions": 45
+              },
+              {
+                "month": "April",
+                "contributions": 39
+              },
+              {
+                "month": "May",
+                "contributions": 22
+              },
+              {
+                "month": "June",
+                "contributions": 18
+              },
+              {
+                "month": "July",
+                "contributions": 25
+              },
+              {
+                "month": "August",
+                "contributions": 41
+              },
+              {
+                "month": "September",
+                "contributions": 52
+              },
+              {
+                "month": "October",
+                "contributions": 47
+              },
+              {
+                "month": "November",
+                "contributions": 38
+              },
+              {
+                "month": "December",
+                "contributions": 26
+              }
+            ],
+            "topRepositories": [
+              {
+                "repository": "octocat/Hello-World",
+                "commits": 96,
+                "language": null
+              },
+              {
+                "repository": "octocat/Spoon-Knife",
+                "commits": 71,
+                "language": "HTML"
+              },
+              {
+                "repository": "octocat/linguist",
+                "commits": 44,
+                "language": "Ruby"
+              }
+            ],
+            "languagesByCommits": [
+              {
+                "language": "Ruby",
+                "commits": 110
+              },
+              {
+                "language": "HTML",
+                "commits": 71
+              }
+            ],
+            "readAt": "2026-12-15T12:00:00.000Z",
+            "url": "https://github.com/octocat"
+          }
+        },
+        "expected": [
+          {
+            "callsTool": "get-year-in-review"
+          }
+        ]
+      },
+      {
+        "input": "@glancecard what is octocat's longest streak in their year in review?",
+        "mocks": {
+          "get-year-in-review": {
+            "login": "octocat",
+            "name": "The Octocat",
+            "year": 2026,
+            "soFar": true,
+            "from": "2026-01-01",
+            "through": "2026-12-15",
+            "days": 349,
+            "contributions": 412,
+            "commits": 268,
+            "repositoriesCommittedTo": 9,
+            "pullRequests": 41,
+            "issues": 17,
+            "reviews": 63,
+            "newRepositories": 3,
+            "releases": 12,
+            "repositoriesWithReleases": 4,
+            "starsEarned": 2361,
+            "activeDays": 188,
+            "longestStreak": {
+              "days": 12,
+              "from": "2026-09-08",
+              "to": "2026-09-19"
+            },
+            "busiestDay": {
+              "on": "2026-09-17",
+              "contributions": 14
+            },
+            "busiestMonth": {
+              "month": "September",
+              "contributions": 52
+            },
+            "busiestWeekday": {
+              "weekday": "Tuesday",
+              "contributions": 81
+            },
+            "months": [
+              {
+                "month": "January",
+                "contributions": 28
+              },
+              {
+                "month": "February",
+                "contributions": 31
+              },
+              {
+                "month": "March",
+                "contributions": 45
+              },
+              {
+                "month": "April",
+                "contributions": 39
+              },
+              {
+                "month": "May",
+                "contributions": 22
+              },
+              {
+                "month": "June",
+                "contributions": 18
+              },
+              {
+                "month": "July",
+                "contributions": 25
+              },
+              {
+                "month": "August",
+                "contributions": 41
+              },
+              {
+                "month": "September",
+                "contributions": 52
+              },
+              {
+                "month": "October",
+                "contributions": 47
+              },
+              {
+                "month": "November",
+                "contributions": 38
+              },
+              {
+                "month": "December",
+                "contributions": 26
+              }
+            ],
+            "topRepositories": [
+              {
+                "repository": "octocat/Hello-World",
+                "commits": 96,
+                "language": null
+              },
+              {
+                "repository": "octocat/Spoon-Knife",
+                "commits": 71,
+                "language": "HTML"
+              },
+              {
+                "repository": "octocat/linguist",
+                "commits": 44,
+                "language": "Ruby"
+              }
+            ],
+            "languagesByCommits": [
+              {
+                "language": "Ruby",
+                "commits": 110
+              },
+              {
+                "language": "HTML",
+                "commits": 71
+              }
+            ],
+            "readAt": "2026-12-15T12:00:00.000Z",
+            "url": "https://github.com/octocat"
+          }
+        },
+        "expected": [
+          {
+            "callsTool": {
+              "name": "get-year-in-review",
+              "arguments": {
+                "login": {
+                  "includes": "octocat"
+                }
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "dependencies": {
+    "@raycast/api": "^2.1.0",
+    "@raycast/utils": "^2.3.0",
+    "glancecard": "^1.1.1"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.1.1",
+    "@types/node": "^25.6.0",
+    "@types/react": "19.2.14",
+    "eslint": "^10.3.0",
+    "prettier": "^3.8.3",
+    "typescript": "^6.0.3"
+  },
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "prepublishOnly": "echo \"\\n\\nIt seems like you are trying to publish the Raycast extension to npm.\\n\\nIf you did intend to publish it to npm, remove the `prepublishOnly` script and rerun `npm publish` again.\\nIf you wanted to publish it to the Raycast Store instead, use `npm run publish` instead.\\n\\n\" && exit 1",
+    "publish": "npx @raycast/api@latest publish"
+  }
+}
