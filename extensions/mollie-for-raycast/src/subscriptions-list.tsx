@@ -89,7 +89,6 @@ function Command() {
     <List
       isLoading={isLoading}
       pagination={pagination}
-      navigationTitle={data.length ? `Subscriptions · ${formatTotals(mrr)} per month` : undefined}
       searchBarPlaceholder="Search subscriptions"
       searchBarAccessory={
         <List.Dropdown tooltip="Filter by status" value={status} onChange={setStatus}>
@@ -108,80 +107,89 @@ function Command() {
       }
     >
       <List.EmptyView icon={Icon.Calendar} title={data.length ? "No matching subscriptions" : "No subscriptions yet"} />
-      {subscriptions.map((subscription) => {
-        const customer = customers?.[subscription.customerId];
-        const who = customer?.name || customer?.email || subscription.customerId;
-        const s = STATUSES.find((s) => s.value === subscription.status);
-        const accessories: List.Item.Accessory[] = [
-          subscription.status === "active" && subscription.nextPaymentDate
-            ? { text: formatDate(subscription.nextPaymentDate), tooltip: "Next payment" }
-            : { tag: { value: s?.title ?? subscription.status, color: s?.color ?? Color.SecondaryText } },
-          {
-            text: `${formatAmount(subscription.amount)} ${interval(subscription.interval).toLowerCase()}`,
-            tooltip: subscription.timesRemaining ? `${subscription.timesRemaining} payments left` : undefined,
-          },
-        ];
+      <List.Section
+        title="Recurring revenue"
+        subtitle={
+          data.length
+            ? `${formatTotals(mrr)} per month${pagination?.hasMore ? `, from the ${data.length} loaded` : ""}`
+            : undefined
+        }
+      >
+        {subscriptions.map((subscription) => {
+          const customer = customers?.[subscription.customerId];
+          const who = customer?.name || customer?.email || subscription.customerId;
+          const s = STATUSES.find((s) => s.value === subscription.status);
+          const accessories: List.Item.Accessory[] = [
+            subscription.status === "active" && subscription.nextPaymentDate
+              ? { text: formatDate(subscription.nextPaymentDate), tooltip: "Next payment" }
+              : { tag: { value: s?.title ?? subscription.status, color: s?.color ?? Color.SecondaryText } },
+            {
+              text: `${formatAmount(subscription.amount)} ${interval(subscription.interval).toLowerCase()}`,
+              tooltip: subscription.timesRemaining ? `${subscription.timesRemaining} payments left` : undefined,
+            },
+          ];
 
-        return (
-          <List.Item
-            key={subscription.id}
-            icon={methodIcon(subscription.method)}
-            title={subscription.description || "No description"}
-            subtitle={who}
-            keywords={[subscription.id, subscription.customerId, customer?.email ?? ""]}
-            accessories={accessories}
-            actions={
-              <ActionPanel>
-                <Action.OpenInBrowser
-                  title="Open in Mollie Dashboard"
-                  url={`https://my.mollie.com/dashboard/customers/${subscription.customerId}/subscriptions/${subscription.id}`}
-                />
-                <Action.Push
-                  title="View Payments"
-                  icon={Icon.List}
-                  shortcut={{ modifiers: ["cmd", "shift"], key: "p" }}
-                  target={
-                    <PaymentsList
-                      path={`/customers/${subscription.customerId}/subscriptions/${subscription.id}/payments`}
-                      title={subscription.description}
-                    />
-                  }
-                />
-                {(subscription.status === "active" || subscription.status === "pending") && (
-                  <Action
-                    title="Cancel Subscription"
-                    icon={Icon.XMarkCircle}
-                    style={Action.Style.Destructive}
-                    shortcut={{ modifiers: ["ctrl"], key: "x" }}
-                    onAction={() => cancel(subscription)}
+          return (
+            <List.Item
+              key={subscription.id}
+              icon={methodIcon(subscription.method)}
+              title={subscription.description || "No description"}
+              subtitle={who}
+              keywords={[subscription.id, subscription.customerId, customer?.email ?? ""]}
+              accessories={accessories}
+              actions={
+                <ActionPanel>
+                  <Action.OpenInBrowser
+                    title="Open in Mollie Dashboard"
+                    url={`https://my.mollie.com/dashboard/customers/${subscription.customerId}/subscriptions/${subscription.id}`}
                   />
-                )}
-                <ActionPanel.Section>
-                  {customer?.email && (
-                    <Action.CopyToClipboard
-                      title="Copy Customer Email"
-                      content={customer.email}
-                      shortcut={{ modifiers: ["cmd", "shift"], key: "e" }}
+                  <Action.Push
+                    title="View Payments"
+                    icon={Icon.List}
+                    shortcut={{ modifiers: ["cmd", "shift"], key: "p" }}
+                    target={
+                      <PaymentsList
+                        path={`/customers/${subscription.customerId}/subscriptions/${subscription.id}/payments`}
+                        title={subscription.description}
+                      />
+                    }
+                  />
+                  {(subscription.status === "active" || subscription.status === "pending") && (
+                    <Action
+                      title="Cancel Subscription"
+                      icon={Icon.XMarkCircle}
+                      style={Action.Style.Destructive}
+                      shortcut={{ modifiers: ["ctrl"], key: "x" }}
+                      onAction={() => cancel(subscription)}
                     />
                   )}
-                  <Action.CopyToClipboard
-                    title="Copy Subscription ID"
-                    content={subscription.id}
-                    shortcut={Keyboard.Shortcut.Common.Copy}
-                  />
-                  <Action.CopyToClipboard title="Copy Customer ID" content={subscription.customerId} />
-                  <Action
-                    title="Refresh"
-                    icon={Icon.ArrowClockwise}
-                    shortcut={Keyboard.Shortcut.Common.Refresh}
-                    onAction={revalidate}
-                  />
-                </ActionPanel.Section>
-              </ActionPanel>
-            }
-          />
-        );
-      })}
+                  <ActionPanel.Section>
+                    {customer?.email && (
+                      <Action.CopyToClipboard
+                        title="Copy Customer Email"
+                        content={customer.email}
+                        shortcut={{ modifiers: ["cmd", "shift"], key: "e" }}
+                      />
+                    )}
+                    <Action.CopyToClipboard
+                      title="Copy Subscription ID"
+                      content={subscription.id}
+                      shortcut={Keyboard.Shortcut.Common.Copy}
+                    />
+                    <Action.CopyToClipboard title="Copy Customer ID" content={subscription.customerId} />
+                    <Action
+                      title="Refresh"
+                      icon={Icon.ArrowClockwise}
+                      shortcut={Keyboard.Shortcut.Common.Refresh}
+                      onAction={revalidate}
+                    />
+                  </ActionPanel.Section>
+                </ActionPanel>
+              }
+            />
+          );
+        })}
+      </List.Section>
     </List>
   );
 }

@@ -46,10 +46,22 @@ export const paymentRows = (payments: Payment[]): Cell[][] => [
   ]),
 ];
 
+/** Writes to Downloads without replacing a file: `name.csv`, else `name 2.csv` and so on. */
+async function writeNew(name: string, content: string) {
+  for (let n = 1; ; n++) {
+    const path = join(homedir(), "Downloads", `${name}${n > 1 ? ` ${n}` : ""}.csv`);
+    try {
+      await writeFile(path, content, { flag: "wx" });
+      return path;
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
+    }
+  }
+}
+
 /** Writes CSV files to Downloads and reveals the first one. */
 export async function saveCsv(files: { name: string; rows: Cell[][] }[]) {
-  const paths = files.map((file) => join(homedir(), "Downloads", `${file.name.replace(/[^\w.-]+/g, "-")}.csv`));
-  await Promise.all(files.map((file, i) => writeFile(paths[i], csv(file.rows))));
+  const paths = await Promise.all(files.map((file) => writeNew(file.name.replace(/[^\w.-]+/g, "-"), csv(file.rows))));
   await showToast(
     Toast.Style.Success,
     files.length > 1 ? `Saved ${files.length} files to Downloads` : "Saved to Downloads",

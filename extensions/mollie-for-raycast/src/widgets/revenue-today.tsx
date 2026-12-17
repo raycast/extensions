@@ -1,9 +1,7 @@
-import { Action, ActionPanel, Icon, launchCommand, LaunchType, Widget } from "@raycast/api";
+import { Action, ActionPanel, Icon, Widget } from "@raycast/api";
 import { showFailureToast } from "@raycast/utils";
 import { formatAmount } from "../format";
-import { Balance, listPaidSince, mollie, signIn, startOfDay, summary, useWidget } from "../mollie";
-
-const openRevenue = () => launchCommand({ name: "revenue", type: LaunchType.UserInitiated });
+import { Balance, listPaidSince, mollie, signIn, startOfDay, summary, useWidget, launch } from "../mollie";
 
 export default function RevenueToday() {
   const { data, isLoading, error, revalidate } = useWidget("revenue-today", async () => {
@@ -21,6 +19,7 @@ export default function RevenueToday() {
       isLoading={isLoading}
       actions={
         <ActionPanel>
+          {error && !data && <Action title="Try Again" icon={Icon.RotateClockwise} onAction={revalidate} />}
           {data?.signedIn === false ? (
             <Action
               title="Sign in to Mollie"
@@ -28,7 +27,7 @@ export default function RevenueToday() {
               onAction={() => signIn().then(revalidate, (e) => showFailureToast(e, { title: "Couldn't sign in" }))}
             />
           ) : (
-            <Action title="Open Revenue" icon={Icon.BarChart} onAction={openRevenue} />
+            <Action title="Open Revenue" icon={Icon.BarChart} onAction={launch("revenue")} />
           )}
         </ActionPanel>
       }

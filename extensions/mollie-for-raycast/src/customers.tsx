@@ -3,7 +3,8 @@ import { useCachedPromise } from "@raycast/utils";
 import { useState } from "react";
 import { formatAmount, formatDate, formatTotals, methodIcon, methodName } from "./format";
 import { InvoiceForm } from "./invoices";
-import { isTestMode, list, Payment, useList, withMollie } from "./mollie";
+import { LoadError } from "./load-error";
+import { isTestMode, list, listAll, Payment, useList, withFound, withMollie } from "./mollie";
 import { PaymentsList } from "./payments-list";
 import { interval, Subscription } from "./subscriptions-list";
 
@@ -25,11 +26,16 @@ interface Mandate {
 /** Everything about one customer. Loaded for the selected one only. */
 async function loadCustomer(id: string) {
   const [payments, subscriptions, mandates] = await Promise.all([
-    list<Payment>(`/customers/${id}/payments`),
+    listAll<Payment>(`/customers/${id}/payments`, 4),
     list<Subscription>(`/customers/${id}/subscriptions`),
     list<Mandate>(`/customers/${id}/mandates`),
   ]);
-  return { payments: payments.items, subscriptions: subscriptions.items, mandates: mandates.items };
+  return {
+    payments: [...payments],
+    partial: payments.partial,
+    subscriptions: subscriptions.items,
+    mandates: mandates.items,
+  };
 }
 
 function CustomerDetail({
@@ -65,7 +71,7 @@ function CustomerDetail({
           {data && (
             <>
               <Separator />
-              <Label title="Total paid" text={formatTotals(totals)} />
+              <Label title={data?.partial ? "Paid, latest 1,000 payments" : "Total paid"} text={formatTotals(totals)} />
               <Label title="Payments" text={String(paid.length)} />
               {last && <Label title="Last payment" text={formatDate(last, true)} />}
               {active.length > 0 && <Separator />}
@@ -97,9 +103,12 @@ function CustomerDetail({
   );
 }
 
-export function CustomersList({ searchText }: { searchText?: string }) {
-  const { data: customers = [], isLoading, pagination } = useList<Customer>("/customers");
-  const [selected, setSelected] = useState<string | null>(null);
+/** `found`: a customer to select, shown even when older than the loaded pages. `searchText`: eg. an email to filter on. */
+export function CustomersList({ found, searchText }: { found?: Customer; searchText?: string }) {
+  const fetched = useList<Customer>("/customers");
+  const { isLoading, pagination, revalidate, error } = fetched;
+  const customers = withFound(fetched.data ?? [], found);
+  const [selected, setSelected] = useState<string | null>(found?.id ?? null);
   const [text, setText] = useState(searchText ?? "");
   const { data, isLoading: loadingDetail } = useCachedPromise(
     (id: string, testMode: boolean) => {
@@ -119,12 +128,17 @@ export function CustomersList({ searchText }: { searchText?: string }) {
       searchText={text}
       onSearchTextChange={setText}
       filtering
+      selectedItemId={found?.id}
       onSelectionChange={setSelected}
     >
-      <List.EmptyView
-        icon={Icon.PersonCircle}
-        title={customers.length ? "No matching customers" : "No customers yet"}
-      />
+      {error && !customers.length ? (
+        <LoadError error={error} onRetry={revalidate} />
+      ) : (
+        <List.EmptyView
+          icon={Icon.PersonCircle}
+          title={customers.length ? "No matching customers" : "No customers yet"}
+        />
+      )}
       {customers.map((customer) => (
         <List.Item
           key={customer.id}

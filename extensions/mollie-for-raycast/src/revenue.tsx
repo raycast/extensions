@@ -4,6 +4,7 @@ import { useState } from "react";
 import { paymentRows, saveCsv } from "./export";
 import { formatAmount, formatDate, methodIcon, methodName } from "./format";
 import { isTestMode, largest, listPaidSince, Payment, revenue, Revenue, startOfDay, withMollie } from "./mollie";
+import { LoadError } from "./load-error";
 import { PaymentsList } from "./payments-list";
 
 type Range = "days" | "weeks" | "months";
@@ -107,10 +108,15 @@ function PeriodDetail({ period, all, currency }: { period: Period; all: Period[]
 function Command() {
   const [range, setRange] = useState<Range>("days");
   const since = periodStart(range, RANGES[range].count - 1);
-  const { data: payments = [], isLoading } = useCachedPromise(
+  const {
+    data: { payments, partial } = { payments: [], partial: false },
+    isLoading,
+    error,
+    revalidate,
+  } = useCachedPromise(
     (since: number, testMode: boolean) => {
       void testMode; // part of the cache key, so test and live data stay apart
-      return listPaidSince(new Date(since), 40);
+      return listPaidSince(new Date(since), 40).then((paid) => ({ payments: [...paid], partial: paid.partial }));
     },
     [since.getTime(), isTestMode()],
     { keepPreviousData: true },
@@ -130,6 +136,14 @@ function Command() {
     }
   }
 
+  if (error && !payments.length) {
+    return (
+      <List>
+        <LoadError error={error} onRetry={revalidate} />
+      </List>
+    );
+  }
+
   return (
     <List
       isLoading={isLoading}
@@ -143,35 +157,37 @@ function Command() {
         </List.Dropdown>
       }
     >
-      {all.map((period) => (
-        <List.Item
-          key={period.start.toISOString()}
-          title={period.label}
-          accessories={[{ text: formatAmount(period.revenue.totals[currency] ?? 0, currency) }]}
-          detail={<PeriodDetail period={period} all={all} currency={currency} />}
-          actions={
-            <ActionPanel>
-              <Action.Push
-                title="View Payments"
-                icon={Icon.List}
-                target={<PaymentsList items={period.payments} title={period.label} />}
-              />
-              <Action
-                title="Export Payments as Csv"
-                icon={Icon.Download}
-                shortcut={Keyboard.Shortcut.Common.Edit}
-                onAction={() => exportPayments(period)}
-              />
-              <Action
-                title="Export All Payments"
-                icon={Icon.Download}
-                shortcut={{ modifiers: ["cmd", "shift"], key: "e" }}
-                onAction={() => exportPayments()}
-              />
-            </ActionPanel>
-          }
-        />
-      ))}
+      <List.Section title={partial ? "Only the latest 10,000 payments in this range" : undefined}>
+        {all.map((period) => (
+          <List.Item
+            key={period.start.toISOString()}
+            title={period.label}
+            accessories={[{ text: formatAmount(period.revenue.totals[currency] ?? 0, currency) }]}
+            detail={<PeriodDetail period={period} all={all} currency={currency} />}
+            actions={
+              <ActionPanel>
+                <Action.Push
+                  title="View Payments"
+                  icon={Icon.List}
+                  target={<PaymentsList items={period.payments} title={period.label} />}
+                />
+                <Action
+                  title="Export Payments as Csv"
+                  icon={Icon.Download}
+                  shortcut={Keyboard.Shortcut.Common.Edit}
+                  onAction={() => exportPayments(period)}
+                />
+                <Action
+                  title="Export All Payments"
+                  icon={Icon.Download}
+                  shortcut={{ modifiers: ["cmd", "shift"], key: "e" }}
+                  onAction={() => exportPayments()}
+                />
+              </ActionPanel>
+            }
+          />
+        ))}
+      </List.Section>
     </List>
   );
 }

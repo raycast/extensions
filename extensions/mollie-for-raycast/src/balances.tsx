@@ -2,11 +2,12 @@ import { Action, ActionPanel, Color, Icon, List, showToast, Toast, Keyboard } fr
 import { showFailureToast, useCachedPromise } from "@raycast/utils";
 import { paymentRows, saveCsv } from "./export";
 import { formatAmount, formatDate } from "./format";
-import { Amount, Balance, list, listAll, mollie, Payment, useList, withMollie } from "./mollie";
+import { LoadError } from "./load-error";
+import { Amount, Balance, list, listAll, mollie, Payment, useList, withFound, withMollie } from "./mollie";
 import { PaymentsList } from "./payments-list";
 
 type Line = { description: string; count?: number; amountNet?: Amount; amountVat?: Amount | null; amountGross: Amount };
-interface Settlement {
+export interface Settlement {
   id: string;
   reference: string | null;
   status: "open" | "pending" | "processing" | "processing-at-bank" | "paidout" | "failed";
@@ -88,6 +89,7 @@ async function exportSettlement(settlement: Settlement) {
   const toast = await showToast(Toast.Style.Animated, "Exporting payout…");
   try {
     const payments = await listAll<Payment>(`/settlements/${settlement.id}/payments`);
+    if (payments.partial) throw new Error("This payout has more than 10,000 payments, too many to export here");
     const breakdown = [["Month", "Type", "Description", "Count", "Net", "VAT", "Gross", "Currency"]];
     for (const [year, months] of Object.entries(settlement.periods ?? {}))
       for (const [month, period] of Object.entries(months))
@@ -117,25 +119,38 @@ async function exportSettlement(settlement: Settlement) {
   }
 }
 
-export function BalancesList({ selectedId }: { selectedId?: string }) {
-  const { data, isLoading: loadingBalances } = useCachedPromise(async () => {
+/** `found`: a payout to select, shown even when it is older than the loaded pages. */
+export function BalancesList({ found }: { found?: Settlement }) {
+  const {
+    data,
+    isLoading: loadingBalances,
+    error: balancesError,
+    revalidate: reloadBalances,
+  } = useCachedPromise(async () => {
     const [{ items: balances }, open] = await Promise.all([
       list<Balance>("/balances"),
       mollie<Settlement>("/settlements/open").catch(() => undefined), // 404 when nothing is collecting
     ]);
     return { balances, open };
   });
-  const { data: settlements = [], isLoading, pagination } = useList<Settlement>("/settlements");
-  const payouts = settlements.filter((s) => s.status !== "open");
+  const fetched = useList<Settlement>("/settlements");
+  const { isLoading, pagination } = fetched;
+  const payouts = withFound(fetched.data ?? [], found).filter((s) => s.status !== "open");
+  const error = balancesError ?? fetched.error;
+  const retry = () => {
+    reloadBalances();
+    fetched.revalidate();
+  };
 
   return (
     <List
       isLoading={isLoading || loadingBalances}
       pagination={pagination}
       isShowingDetail
-      selectedItemId={selectedId}
+      selectedItemId={found?.id}
       searchBarPlaceholder="Search payouts"
     >
+      {error && !data && !payouts.length && <LoadError error={error} onRetry={retry} />}
       <List.Section title="Balance">
         {data?.balances
           .filter((balance) => balance.status === "active")

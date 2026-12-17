@@ -3,7 +3,7 @@ Stay on top of your Mollie business from Raycast: today's revenue in your menu b
 ## Commands
 
 ### Revenue in Menu Bar
-Today's revenue in your menu bar, refreshed every 5 minutes. Open it to compare with yesterday at the same time, see the last 7 days, your latest payments and your available and pending balance. You get a notification for each new payment. Turn off the amount in the command's preferences to show only an icon while sharing your screen.
+Today's revenue in your menu bar, refreshed every 5 minutes. Open it to compare with yesterday at the same time, see the last 7 days, your latest payments and your available and pending balance. You get a notification when payments come in. Turn off the amount in the command's preferences to show only an icon while sharing your screen.
 
 ### Revenue
 Revenue per day, week or month, as a chart next to the list, with the number of payments, the average and the split per payment method. Export the payments of a period, or all of them, as CSV.
@@ -39,7 +39,7 @@ Add them to Raycast's root search:
 - **Latest Payments**: your latest paid payments.
 
 ## Ask Mollie with Raycast AI
-Mention `@mollie` in Raycast AI to ask things like:
+Mention `@mollie-for-raycast` in Raycast AI to ask things like:
 - "How much did I make this week, and which payment method was used most?"
 - "Find the payment from Jansen last month"
 - "When is my next payout?"

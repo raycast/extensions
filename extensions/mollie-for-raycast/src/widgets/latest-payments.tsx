@@ -1,7 +1,7 @@
-import { Action, ActionPanel, Icon, launchCommand, LaunchType, open, Widget } from "@raycast/api";
+import { Action, ActionPanel, Icon, open, Widget } from "@raycast/api";
 import { showFailureToast } from "@raycast/utils";
 import { formatAmount, formatWhen, methodIcon, methodName } from "../format";
-import { list, Payment, signIn, useWidget } from "../mollie";
+import { list, Payment, signIn, useWidget, launch } from "../mollie";
 
 export default function LatestPayments() {
   const { data, isLoading, error, revalidate } = useWidget(
@@ -21,6 +21,7 @@ export default function LatestPayments() {
       isLoading={isLoading}
       actions={
         <ActionPanel>
+          {error && !data && <Action title="Try Again" icon={Icon.RotateClockwise} onAction={revalidate} />}
           {data?.signedIn === false ? (
             <Action
               title="Sign in to Mollie"
@@ -28,11 +29,7 @@ export default function LatestPayments() {
               onAction={() => signIn().then(revalidate, (e) => showFailureToast(e, { title: "Couldn't sign in" }))}
             />
           ) : (
-            <Action
-              title="Search Payments"
-              icon={Icon.MagnifyingGlass}
-              onAction={() => launchCommand({ name: "payments-list", type: LaunchType.UserInitiated })}
-            />
+            <Action title="Search Payments" icon={Icon.MagnifyingGlass} onAction={launch("payments-list")} />
           )}
         </ActionPanel>
       }

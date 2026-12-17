@@ -1,8 +1,8 @@
-import { getPreferenceValues } from "@raycast/api";
-import { getAccessToken, useCachedPromise, withAccessToken } from "@raycast/utils";
+import { getPreferenceValues, launchCommand, LaunchType } from "@raycast/api";
+import { getAccessToken, showFailureToast, useCachedPromise, withAccessToken } from "@raycast/utils";
 import { authorize, client, signedInToken } from "./oauth";
 
-export const withMollie = withAccessToken({ authorize, client });
+export const withMollie = withAccessToken({ authorize: () => authorize(), client });
 
 // Widgets can't use withMollie, which may open the sign-in flow: they set the token themselves.
 let widgetToken: string | undefined;
@@ -29,7 +29,7 @@ export function useWidget<T>(key: string, load: () => Promise<T>) {
 
 /** For a widget's "Sign in" action; widgets may only sign in when someone clicks. */
 export async function signIn() {
-  widgetToken = await authorize();
+  widgetToken = await authorize(true);
 }
 
 // --- Types (only the fields this extension reads) ---
@@ -152,13 +152,18 @@ export async function listSince<T extends { createdAt: string }>(path: string, s
     if (!next || !items.length || new Date(items[items.length - 1].createdAt) < since) break;
     from = next;
   }
-  return all.filter((item) => new Date(item.createdAt) >= since);
+  const partial = all.length === maxPages * 250 && new Date(all[all.length - 1].createdAt) >= since;
+  return Object.assign(
+    all.filter((item) => new Date(item.createdAt) >= since),
+    { partial }, // true when the page cap cut the list short
+  );
 }
 
 /** Payments paid since `since`. They can be created well before they're paid (bank transfers, direct debit), so this looks back further. */
 export async function listPaidSince(since: Date, maxPages = 10) {
   const payments = await listSince<Payment>("/payments", new Date(since.getTime() - 14 * 86_400_000), maxPages);
-  return payments.filter((p) => p.paidAt && new Date(p.paidAt) >= since);
+  const paid = payments.filter((p) => p.paidAt && new Date(p.paidAt) >= since);
+  return Object.assign(paid, { partial: payments.partial });
 }
 
 /** Every page of a list, eg. all payments in one payout. */
@@ -168,10 +173,15 @@ export async function listAll<T>(path: string, maxPages = 40) {
   for (let i = 0; i < maxPages; i++) {
     const { items, next } = await list<T>(path, {}, from);
     all.push(...items);
-    if (!next) break;
     from = next;
+    if (!next) break;
   }
-  return all;
+  return Object.assign(all, { partial: Boolean(from) }); // true when the page cap cut the list short
+}
+
+/** Puts a record fetched by ID at the top of a list that doesn't hold it, eg. one older than the loaded pages. */
+export function withFound<T extends { id: string }>(items: T[], found?: T) {
+  return found && !items.some((item) => item.id === found.id) ? [found, ...items] : items;
 }
 
 /** Profiles you can create things on. OAuth needs a `profileId` on every create. */
@@ -267,4 +277,15 @@ export interface Balance {
   transferFrequency: string;
   transferThreshold?: Amount;
   transferDestination?: { bankAccount?: string; beneficiaryName?: string } | null;
+}
+
+/** An action that opens another command of this extension, and says so when that fails, eg. when it's disabled. */
+export function launch(name: string) {
+  return async () => {
+    try {
+      await launchCommand({ name, type: LaunchType.UserInitiated });
+    } catch (error) {
+      showFailureToast(error, { title: "Couldn't open the command" });
+    }
+  };
 }

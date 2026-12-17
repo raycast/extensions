@@ -1,17 +1,7 @@
-import {
-  Color,
-  getPreferenceValues,
-  Icon,
-  launchCommand,
-  LaunchType,
-  LocalStorage,
-  MenuBarExtra,
-  open,
-  Keyboard,
-} from "@raycast/api";
+import { Color, getPreferenceValues, Icon, LocalStorage, MenuBarExtra, open, Keyboard } from "@raycast/api";
 import { runAppleScript, useCachedPromise } from "@raycast/utils";
 import { formatAmount, formatTotals, formatWhen, methodIcon } from "./format";
-import { Balance, isTestMode, listPaidSince, mollie, Payment, startOfDay, summary, withMollie } from "./mollie";
+import { Balance, isTestMode, launch, listPaidSince, mollie, Payment, startOfDay, summary, withMollie } from "./mollie";
 
 async function load(testMode: boolean) {
   void testMode; // part of the cache key, so test and live data stay apart
@@ -33,18 +23,23 @@ async function notifyNew(payments: Payment[]) {
   const newest = paid[0]?.paidAt ?? new Date().toISOString();
   if (!seen || newest > seen) await LocalStorage.setItem(key, newest);
   if (!seen) return;
-  for (const payment of paid.filter((p) => p.paidAt! > seen).slice(0, 3)) {
-    // Text goes in as arguments, never into the script itself
-    await runAppleScript("on run argv\n display notification (item 1 of argv) with title (item 2 of argv)\nend run", [
-      payment.description || "New payment",
-      `${formatAmount(payment.amount)} received`,
-    ]);
+  const fresh = paid.filter((p) => p.paidAt! > seen);
+  // Up to three get their own notification; more than that become one, so none go unmentioned.
+  if (fresh.length > 3) {
+    const totals: Record<string, number> = {};
+    for (const p of fresh) totals[p.amount.currency] = (totals[p.amount.currency] ?? 0) + Number(p.amount.value);
+    return notify(`${fresh.length} new payments`, `${formatTotals(totals)} received`);
   }
+  for (const payment of fresh)
+    await notify(payment.description || "New payment", `${formatAmount(payment.amount)} received`);
 }
 
-function launch(name: string) {
-  return () => launchCommand({ name, type: LaunchType.UserInitiated });
-}
+// Text goes in as arguments, never into the script itself
+const notify = (text: string, title: string) =>
+  runAppleScript("on run argv\n display notification (item 1 of argv) with title (item 2 of argv)\nend run", [
+    text,
+    title,
+  ]);
 
 function Command() {
   const { showAmount } = getPreferenceValues<Preferences.TransactionsMenuBar>();

@@ -13,10 +13,11 @@ import {
   useNavigation,
   Keyboard,
 } from "@raycast/api";
-import { showFailureToast } from "@raycast/utils";
+import { showFailureToast, useForm } from "@raycast/utils";
 import { useRef, useState } from "react";
 import { formatAmount, formatDate, parseAmount } from "./format";
-import { Amount, mollie, useList, useProfiles, withMollie } from "./mollie";
+import { LoadError } from "./load-error";
+import { Amount, mollie, useList, useProfiles, withFound, withMollie } from "./mollie";
 
 export interface Invoice {
   id: string;
@@ -118,8 +119,11 @@ function InvoiceDetail({ invoice }: { invoice: Invoice }) {
   );
 }
 
-export function InvoicesList({ selectedId }: { selectedId?: string }) {
-  const { data = [], isLoading, pagination, revalidate } = useList<Invoice>("/sales-invoices");
+/** `found`: an invoice to select, shown even when it is older than the loaded pages. */
+export function InvoicesList({ found }: { found?: Invoice }) {
+  const fetched = useList<Invoice>("/sales-invoices");
+  const { isLoading, pagination, revalidate, error } = fetched;
+  const data = withFound(fetched.data ?? [], found);
 
   async function update(invoice: Invoice, body: object, title: string, done: string) {
     const toast = await showToast(Toast.Style.Animated, title);
@@ -183,11 +187,15 @@ export function InvoicesList({ selectedId }: { selectedId?: string }) {
       isLoading={isLoading}
       pagination={pagination}
       isShowingDetail={data.length > 0}
-      selectedItemId={selectedId}
+      selectedItemId={found?.id}
       searchBarPlaceholder="Search invoices"
       actions={<ActionPanel>{create}</ActionPanel>}
     >
-      <List.EmptyView icon={Icon.Receipt} title="No invoices yet" actions={<ActionPanel>{create}</ActionPanel>} />
+      {error && !data.length ? (
+        <LoadError error={error} onRetry={revalidate} />
+      ) : (
+        <List.EmptyView icon={Icon.Receipt} title="No invoices yet" actions={<ActionPanel>{create}</ActionPanel>} />
+      )}
       {data.map((invoice) => {
         const pdf = invoice._links.pdfLink?.href;
         const payLink = invoice._links.invoicePayment?.href;
@@ -266,15 +274,26 @@ export function InvoiceForm({ name, email, onCreated }: { name?: string; email?:
   const { data: profiles = [], isLoading } = useProfiles();
   const [isBusiness, setIsBusiness] = useState(false);
   const [lines, setLines] = useState(1);
-  const [errors, setErrors] = useState<Record<string, string>>({});
   const submitting = useRef(false);
+  const sending = useRef(false);
+  const required = (value?: string) => (value?.trim() ? undefined : "Required");
+  const { handleSubmit, itemProps, setValidationError } = useForm<Record<string, string>>({
+    initialValues: { name: name ?? "", email: email ?? "" },
+    validation: {
+      name: required,
+      email: (value) =>
+        required(value) ?? (/^\S+@\S+\.\S+$/.test(value!.trim()) ? undefined : "Enter an email address"),
+      street: required,
+      postalCode: required,
+      city: required,
+    },
+    onSubmit: (values) => submit(values, sending.current),
+  });
 
   async function submit(values: Values, send: boolean) {
     if (submitting.current) return;
     const text = (id: string) => String(values[id] ?? "").trim();
     const next: Record<string, string> = {};
-    for (const id of ["name", "email", "street", "postalCode", "city"]) if (!text(id)) next[id] = "Required";
-    if (text("email") && !/^\S+@\S+\.\S+$/.test(text("email"))) next.email = "Enter an email address";
     const items = Array.from({ length: lines }, (_, i) => ({
       description: text(`description${i}`),
       quantity: Number(text(`quantity${i}`) || 1),
@@ -286,7 +305,7 @@ export function InvoiceForm({ name, email, onCreated }: { name?: string; email?:
       if (!(item.price >= 0) || !text(`price${i}`)) next[`price${i}`] = "Enter a price, eg. 100,00";
       if (!(item.quantity > 0) || !Number.isInteger(item.quantity)) next[`quantity${i}`] = "Enter a whole number";
     });
-    setErrors(next);
+    for (const [id, error] of Object.entries(next)) setValidationError(id, error);
     if (Object.keys(next).length) return;
 
     const [given, ...family] = text("name").split(" ");
@@ -356,20 +375,19 @@ export function InvoiceForm({ name, email, onCreated }: { name?: string; email?:
     }
   }
 
-  const clear = (id: string) => () => errors[id] && setErrors({ ...errors, [id]: "" });
-
   return (
     <Form
       navigationTitle="Create Invoice"
       isLoading={isLoading}
       actions={
         <ActionPanel>
-          <Action.SubmitForm title="Save as Draft" icon={Icon.Document} onSubmit={(v: Values) => submit(v, false)} />
           <Action.SubmitForm
-            title="Send Invoice"
-            icon={Icon.Envelope}
-            shortcut={{ modifiers: ["cmd", "shift"], key: "return" }}
-            onSubmit={(v: Values) => submit(v, true)}
+            title="Save as Draft"
+            icon={Icon.Document}
+            onSubmit={(values: Record<string, string>) => {
+              sending.current = false;
+              return handleSubmit(values);
+            }}
           />
           <Action
             title="Add Line"
@@ -385,6 +403,15 @@ export function InvoiceForm({ name, email, onCreated }: { name?: string; email?:
               onAction={() => setLines(lines - 1)}
             />
           )}
+          <Action.SubmitForm
+            title="Send Invoice"
+            icon={Icon.Envelope}
+            shortcut={Keyboard.Shortcut.Common.Duplicate}
+            onSubmit={(values: Record<string, string>) => {
+              sending.current = true;
+              return handleSubmit(values);
+            }}
+          />
         </ActionPanel>
       }
     >
@@ -397,23 +424,15 @@ export function InvoiceForm({ name, email, onCreated }: { name?: string; email?:
       )}
       <Form.Checkbox id="business" label="Send to a business" value={isBusiness} onChange={setIsBusiness} />
       <Form.TextField
-        id="name"
+        {...itemProps.name}
         title={isBusiness ? "Company" : "Name"}
-        defaultValue={name}
-        error={errors.name}
-        onChange={clear("name")}
+        placeholder={isBusiness ? "Studio Jansen B.V." : "Anna Jansen"}
       />
-      {isBusiness && <Form.TextField id="vatNumber" title="VAT Number" placeholder="Optional" />}
-      <Form.TextField id="email" title="Email" defaultValue={email} error={errors.email} onChange={clear("email")} />
-      <Form.TextField
-        id="street"
-        title="Address"
-        placeholder="Street and number"
-        error={errors.street}
-        onChange={clear("street")}
-      />
-      <Form.TextField id="postalCode" title="Postal Code" error={errors.postalCode} onChange={clear("postalCode")} />
-      <Form.TextField id="city" title="City" error={errors.city} onChange={clear("city")} />
+      {isBusiness && <Form.TextField id="vatNumber" title="VAT Number" placeholder="Optional, eg. NL123456789B01" />}
+      <Form.TextField {...itemProps.email} title="Email" placeholder="anna@example.com" />
+      <Form.TextField {...itemProps.street} title="Address" placeholder="Keizersgracht 1" />
+      <Form.TextField {...itemProps.postalCode} title="Postal Code" placeholder="1015 CJ" />
+      <Form.TextField {...itemProps.city} title="City" placeholder="Amsterdam" />
       <Form.Dropdown id="country" title="Country" storeValue>
         {COUNTRIES.map(([code, title]) => (
           <Form.Dropdown.Item key={code} value={code} title={title} />
@@ -423,28 +442,12 @@ export function InvoiceForm({ name, email, onCreated }: { name?: string; email?:
         <Form.Separator key={`sep${i}`} />,
         <Form.TextField
           key={`description${i}`}
-          id={`description${i}`}
+          {...itemProps[`description${i}`]}
           title={lines > 1 ? `Line ${i + 1}` : "Description"}
-          placeholder="What you're invoicing"
-          error={errors[`description${i}`]}
-          onChange={clear(`description${i}`)}
+          placeholder="Website design"
         />,
-        <Form.TextField
-          key={`quantity${i}`}
-          id={`quantity${i}`}
-          title="Quantity"
-          defaultValue="1"
-          error={errors[`quantity${i}`]}
-          onChange={clear(`quantity${i}`)}
-        />,
-        <Form.TextField
-          key={`price${i}`}
-          id={`price${i}`}
-          title="Price (EUR)"
-          placeholder="100,00"
-          error={errors[`price${i}`]}
-          onChange={clear(`price${i}`)}
-        />,
+        <Form.TextField key={`quantity${i}`} {...itemProps[`quantity${i}`]} title="Quantity" placeholder="1" />,
+        <Form.TextField key={`price${i}`} {...itemProps[`price${i}`]} title="Price (EUR)" placeholder="100,00" />,
         <Form.Dropdown key={`vat${i}`} id={`vat${i}`} title="VAT" defaultValue="21.00">
           <Form.Dropdown.Item value="21.00" title="21%" />
           <Form.Dropdown.Item value="9.00" title="9%" />

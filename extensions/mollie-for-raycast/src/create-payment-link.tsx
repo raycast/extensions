@@ -1,5 +1,5 @@
 import { Action, ActionPanel, Clipboard, Form, Icon, LaunchProps, showToast, Toast, useNavigation } from "@raycast/api";
-import { showFailureToast, useCachedPromise } from "@raycast/utils";
+import { showFailureToast, useCachedPromise, useForm } from "@raycast/utils";
 import { useRef, useState } from "react";
 import { parseAmount } from "./format";
 import { Method, mollie, PaymentLink, toAmount, useProfiles, withMollie } from "./mollie";
@@ -23,7 +23,6 @@ function Command({ arguments: args }: LaunchProps<{ arguments: Arguments.CreateP
   const { push } = useNavigation();
   const [isOpenAmount, setIsOpenAmount] = useState(false);
   const [profileId, setProfileId] = useState<string>();
-  const [errors, setErrors] = useState<Partial<Record<keyof Values, string>>>({});
 
   const { data: profiles = [], isLoading: loadingProfiles } = useProfiles();
   const activeProfile = profileId ?? profiles[0]?.id;
@@ -37,16 +36,23 @@ function Command({ arguments: args }: LaunchProps<{ arguments: Arguments.CreateP
 
   const submitting = useRef(false);
 
+  const { handleSubmit, itemProps } = useForm<Values>({
+    initialValues: { amount: args.amount ?? "", description: args.description ?? "" },
+    validation: {
+      description: (value) => (value?.trim() ? undefined : "Add a description, your customer sees it"),
+      amount: (value) => {
+        if (isOpenAmount)
+          return value && !(parseAmount(value) > 0) ? "Enter a valid minimum or leave it empty" : undefined;
+        return parseAmount(value ?? "") > 0 ? undefined : "Enter an amount, eg. 25,00";
+      },
+      redirectUrl: (value) => (value && !/^https?:\/\/\S+\.\S+/.test(value) ? "Enter a full URL" : undefined),
+    },
+    onSubmit: submit,
+  });
+
   async function submit(values: Values) {
     if (submitting.current) return;
     const amount = parseAmount(values.amount);
-    const next: typeof errors = {};
-    if (!values.description.trim()) next.description = "Add a description, your customer sees it";
-    if (!isOpenAmount && !(amount > 0)) next.amount = "Enter an amount, e.g. 25,00";
-    if (isOpenAmount && values.amount && !(amount > 0)) next.amount = "Enter a valid minimum or leave it empty";
-    if (values.redirectUrl && !/^https?:\/\/\S+\.\S+/.test(values.redirectUrl)) next.redirectUrl = "Enter a full URL";
-    setErrors(next);
-    if (Object.keys(next).length) return;
 
     const profile = values.profileId || activeProfile;
     if (!profile) {
@@ -73,7 +79,7 @@ function Command({ arguments: args }: LaunchProps<{ arguments: Arguments.CreateP
       });
       await Clipboard.copy(link._links.paymentLink.href);
       Object.assign(toast, { style: Toast.Style.Success, title: "Link copied to clipboard" });
-      push(<PaymentLinksList selectedId={link.id} />);
+      push(<PaymentLinksList found={link} />);
     } catch (error) {
       showFailureToast(error, { title: "Couldn't create payment link" });
     } finally {
@@ -81,14 +87,12 @@ function Command({ arguments: args }: LaunchProps<{ arguments: Arguments.CreateP
     }
   }
 
-  const clear = (field: keyof Values) => () => errors[field] && setErrors({ ...errors, [field]: undefined });
-
   return (
     <Form
       isLoading={loadingProfiles}
       actions={
         <ActionPanel>
-          <Action.SubmitForm title="Create Payment Link" icon={Icon.Link} onSubmit={submit} />
+          <Action.SubmitForm title="Create Payment Link" icon={Icon.Link} onSubmit={handleSubmit} />
         </ActionPanel>
       }
     >
@@ -100,26 +104,16 @@ function Command({ arguments: args }: LaunchProps<{ arguments: Arguments.CreateP
         </Form.Dropdown>
       )}
       <Form.TextField
-        id="amount"
+        {...itemProps.amount}
         title={isOpenAmount ? "Minimum Amount" : "Amount"}
         placeholder={isOpenAmount ? "Optional" : "25,00"}
-        defaultValue={args.amount}
-        error={errors.amount}
-        onChange={clear("amount")}
       />
       <Form.Dropdown id="currency" title="Currency" storeValue>
         {CURRENCIES.map((currency) => (
           <Form.Dropdown.Item key={currency} value={currency} title={currency} />
         ))}
       </Form.Dropdown>
-      <Form.TextField
-        id="description"
-        title="Description"
-        placeholder="Invoice 2026-041"
-        defaultValue={args.description}
-        error={errors.description}
-        onChange={clear("description")}
-      />
+      <Form.TextField {...itemProps.description} title="Description" placeholder="Invoice 2026-041" />
       <Form.Checkbox
         id="isOpenAmount"
         label="Customer chooses the amount"
@@ -140,12 +134,10 @@ function Command({ arguments: args }: LaunchProps<{ arguments: Arguments.CreateP
       </Form.TagPicker>
       <Form.DatePicker id="expiresAt" title="Expires" />
       <Form.TextField
-        id="redirectUrl"
+        {...itemProps.redirectUrl}
         title="Redirect URL"
         placeholder="https://example.com/thanks"
         info="Where customers land after paying. Leave empty for Mollie's confirmation page."
-        error={errors.redirectUrl}
-        onChange={clear("redirectUrl")}
       />
     </Form>
   );

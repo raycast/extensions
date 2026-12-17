@@ -1,9 +1,7 @@
-import { Action, ActionPanel, Color, Icon, launchCommand, LaunchType, Widget } from "@raycast/api";
+import { Action, ActionPanel, Color, Icon, Widget } from "@raycast/api";
 import { showFailureToast } from "@raycast/utils";
 import { formatAmount } from "../format";
-import { listPaidSince, revenue, signIn, startOfDay, summary, useWidget } from "../mollie";
-
-const openRevenue = () => launchCommand({ name: "revenue", type: LaunchType.UserInitiated });
+import { listPaidSince, revenue, signIn, startOfDay, summary, useWidget, launch } from "../mollie";
 
 export default function RevenueChart() {
   const { data, isLoading, error, revalidate } = useWidget("revenue-chart", () => listPaidSince(startOfDay(30), 20));
@@ -39,6 +37,7 @@ export default function RevenueChart() {
       isLoading={isLoading}
       actions={
         <ActionPanel>
+          {error && !data && <Action title="Try Again" icon={Icon.RotateClockwise} onAction={revalidate} />}
           {data?.signedIn === false ? (
             <Action
               title="Sign in to Mollie"
@@ -46,7 +45,7 @@ export default function RevenueChart() {
               onAction={() => signIn().then(revalidate, (e) => showFailureToast(e, { title: "Couldn't sign in" }))}
             />
           ) : (
-            <Action title="Open Revenue" icon={Icon.BarChart} onAction={openRevenue} />
+            <Action title="Open Revenue" icon={Icon.BarChart} onAction={launch("revenue")} />
           )}
         </ActionPanel>
       }

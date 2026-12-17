@@ -147,10 +147,8 @@ export function payer(payment: Payment) {
 /** Parses a positive amount typed in Dutch or English notation, with an optional currency sign or code. NaN for anything else, like "-25" or "10 or 20". */
 export function parseAmount(input: string): number {
   const clean = input.trim().replace(/^([€$£]|[A-Za-z]{3})\s*|\s*([€$£]|[A-Za-z]{3})$/g, "");
-  if (!/^\d[\d.,]*$/.test(clean)) return NaN;
-  const normalized =
-    /,\d{1,2}$/.test(clean) || /^\d{1,3}(\.\d{3})+$/.test(clean) // "10,95", "1.234,50", "1.234"
-      ? clean.replace(/\./g, "").replace(",", ".")
-      : clean.replace(/,/g, ""); // "10.95", "1,234.50"
-  return /^\d+(\.\d+)?$/.test(normalized) ? Number(normalized) : NaN;
+  // Whole formats only, so a typo like `1,2,3` is rejected rather than read as 123.
+  if (/^(\d{1,3}(\.\d{3})+|\d+)(,\d{1,2})?$/.test(clean)) return Number(clean.replace(/\./g, "").replace(",", ".")); // 1.234,50
+  if (/^(\d{1,3}(,\d{3})+|\d+)(\.\d{1,2})?$/.test(clean)) return Number(clean.replace(/,/g, "")); // 1,234.50
+  return NaN;
 }

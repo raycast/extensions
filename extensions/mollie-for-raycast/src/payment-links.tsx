@@ -3,7 +3,8 @@ import { showFailureToast, usePromise } from "@raycast/utils";
 import { toDataURL } from "qrcode";
 import { useState } from "react";
 import { formatAmount, formatDateTime } from "./format";
-import { mollie, PaymentLink, useList, withMollie } from "./mollie";
+import { LoadError } from "./load-error";
+import { mollie, PaymentLink, useList, withFound, withMollie } from "./mollie";
 import { PaymentsList } from "./payments-list";
 
 function priceLabel(link: PaymentLink) {
@@ -47,10 +48,13 @@ function LinkDetail({ link, qr }: { link: PaymentLink; qr?: string }) {
   );
 }
 
-export function PaymentLinksList({ selectedId }: { selectedId?: string }) {
-  const [filter, setFilter] = useState(selectedId ? "all" : "active");
-  const [selected, setSelected] = useState<string | null>(selectedId ?? null);
-  const { data = [], isLoading, pagination, revalidate } = useList<PaymentLink>("/payment-links");
+/** `found`: a link to select, shown even when it is older than the loaded pages. */
+export function PaymentLinksList({ found }: { found?: PaymentLink }) {
+  const [filter, setFilter] = useState(found ? "all" : "active");
+  const [selected, setSelected] = useState<string | null>(found?.id ?? null);
+  const fetched = useList<PaymentLink>("/payment-links");
+  const { isLoading, pagination, revalidate, error } = fetched;
+  const data = withFound(fetched.data ?? [], found);
   const selectedUrl = data.find((link) => link.id === selected)?._links.paymentLink.href;
   const { data: qr } = usePromise(
     async (url?: string) =>
@@ -95,7 +99,7 @@ export function PaymentLinksList({ selectedId }: { selectedId?: string }) {
       isLoading={isLoading}
       pagination={pagination}
       isShowingDetail={links.length > 0}
-      selectedItemId={selectedId}
+      selectedItemId={found?.id}
       onSelectionChange={setSelected}
       searchBarPlaceholder="Search payment links"
       searchBarAccessory={
@@ -106,7 +110,11 @@ export function PaymentLinksList({ selectedId }: { selectedId?: string }) {
         </List.Dropdown>
       }
     >
-      <List.EmptyView icon={Icon.Link} title={data.length ? "No matching links" : "No payment links yet"} />
+      {error && !data.length ? (
+        <LoadError error={error} onRetry={revalidate} />
+      ) : (
+        <List.EmptyView icon={Icon.Link} title={data.length ? "No matching links" : "No payment links yet"} />
+      )}
       {links.map((link) => {
         const url = link._links.paymentLink.href;
         return (

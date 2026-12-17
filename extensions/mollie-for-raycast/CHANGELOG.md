@@ -2,9 +2,9 @@
 
 ## [Revenue, invoices, customers, widgets and Raycast AI] - {PR_MERGE_DATE}
 
-- **Menu bar**: today's revenue compared to yesterday at the same time, the last 7 days, latest payments and your balance, with amounts lined up. Notifies you of new payments, refreshes every 5 minutes and can show only an icon.
+- **Menu bar**: today's revenue compared to yesterday at the same time, the last 7 days, latest payments and your balance, with amounts lined up. Notifies you when payments come in, refreshes every 5 minutes and can show only an icon.
 - **New: Revenue** per day, week or month as a chart, by payment method, with CSV export.
-- **Search Payments**: split view with details, refunds for part of a payment, cancel open payments, copy checkout links, and older payments load as you scroll. Refunded and charged back payments are marked as such.
+- **Search Payments**: split view with details, refunds for part of a payment, cancel open payments, copy checkout links, and older payments load as you scroll. Refunded and charged back payments are marked as such. ⌘↵ now shows or hides the details, and Refund moved to ⌘⇧R, so a refund is never one keystroke away.
 - **Create Payment Link**: amount and description as arguments, currency, payment methods and amounts like `1.250,00`. Single-use links no longer expire after a few minutes.
 - **New: Search Payment Links** with a QR code next to each link, its payments, archive and delete.
 - **New: Balance and Payouts** with a revenue and cost breakdown per payout, and a CSV export for your accounting.

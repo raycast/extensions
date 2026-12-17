@@ -25,9 +25,10 @@ export const client = new OAuth.PKCEClient({
 });
 
 // --- CORE AUTHENTICATION LOGIC ---
-export async function authorize(): Promise<string> {
+/** `interactive` is false for background refreshes, which may never open the sign-in flow. A widget action passes true. */
+export async function authorize(interactive = environment.launchType !== LaunchType.Background): Promise<string> {
   let tokenSet = await client.getTokens();
-  const background = environment.launchType === LaunchType.Background;
+  const background = !interactive;
 
   // Tokens granted before a scope was added can't reach the new endpoints: ask for consent again,
   // but only when someone opens a command. A background refresh keeps using what still works.
@@ -45,7 +46,7 @@ export async function authorize(): Promise<string> {
       } catch (error) {
         // refreshTokens only clears the tokens when the refresh token is no longer valid
         if (background || (await client.getTokens())) throw error;
-        return authorize();
+        return authorize(interactive);
       }
     }
     return tokenSet.accessToken;

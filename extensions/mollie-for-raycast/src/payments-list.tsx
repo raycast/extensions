@@ -12,7 +12,7 @@ import {
   useNavigation,
   Keyboard,
 } from "@raycast/api";
-import { showFailureToast, useCachedState } from "@raycast/utils";
+import { showFailureToast, useCachedState, useForm } from "@raycast/utils";
 import { useRef, useState } from "react";
 import {
   formatAmount,
@@ -229,15 +229,23 @@ function PaymentActions({
 function RefundForm({ payment, onRefunded }: { payment: Payment; onRefunded: () => void }) {
   const { pop } = useNavigation();
   const remaining = payment.amountRemaining ?? payment.amount;
-  const [amountError, setAmountError] = useState<string>();
   const submitting = useRef(false);
+  const full = Number(remaining.value).toFixed(2).replace(".", ",");
+  const { handleSubmit, itemProps } = useForm<{ amount: string; description: string }>({
+    initialValues: { amount: full, description: "" },
+    validation: {
+      amount: (value) => {
+        const amount = parseAmount(value ?? "");
+        return amount > 0 && amount <= Number(remaining.value)
+          ? undefined
+          : `Enter an amount up to ${formatAmount(remaining)}`;
+      },
+    },
+    onSubmit: submit,
+  });
 
   async function submit(values: { amount: string; description: string }) {
     const value = parseAmount(values.amount);
-    if (!(value > 0) || value > Number(remaining.value)) {
-      setAmountError(`Enter an amount up to ${formatAmount(remaining)}`);
-      return;
-    }
     const amount = toAmount(value, remaining.currency);
     const confirmed = await confirmAlert({
       title: `Refund ${formatAmount(amount)}?`,
@@ -267,20 +275,18 @@ function RefundForm({ payment, onRefunded }: { payment: Payment; onRefunded: () 
       navigationTitle="Refund Payment"
       actions={
         <ActionPanel>
-          <Action.SubmitForm title="Refund" icon={Icon.ArrowCounterClockwise} onSubmit={submit} />
+          <Action.SubmitForm title="Refund" icon={Icon.ArrowCounterClockwise} onSubmit={handleSubmit} />
         </ActionPanel>
       }
     >
       <Form.Description title="Payment" text={`${payment.description} · ${formatAmount(payment.amount)}`} />
       <Form.TextField
-        id="amount"
+        {...itemProps.amount}
         title={`Amount (${remaining.currency})`}
-        defaultValue={Number(remaining.value).toFixed(2).replace(".", ",")}
+        placeholder={full}
         info={`Up to ${formatAmount(remaining)} can still be refunded.`}
-        error={amountError}
-        onChange={() => setAmountError(undefined)}
       />
-      <Form.TextField id="description" title="Note" placeholder="Optional, may be shown to the customer" />
+      <Form.TextField {...itemProps.description} title="Note" placeholder="Optional, may be shown to the customer" />
     </Form>
   );
 }
