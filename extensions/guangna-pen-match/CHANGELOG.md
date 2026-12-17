@@ -1,6 +1,6 @@
 # Guangna Pen Match Changelog
 
-## [Initial Version] - {PR_MERGE_DATE}
+## [Initial Version] - 2026-12-17
 
 - Pick a color on screen and list the closest Guangna marker pens, ranked by CIEDE2000.
 - Search by hex, rgb, pen number or name.
