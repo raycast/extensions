@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Update Chime Scheduler entry] - {PR_MERGE_DATE}
+## [Update Chime Scheduler entry] - 2026-12-17
 
 - Update the Chime Scheduler entry: it now posts to 15 networks, and first comments are no longer offered.
 
