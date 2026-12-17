@@ -1,6 +1,6 @@
 # Slashtype Changelog
 
-## [Resume Browser Pairing] - {PR_MERGE_DATE}
+## [Resume Browser Pairing] - 2026-12-17
 
 - Keep an in-progress browser connection across Raycast dismissals so signing up or signing in on slashtype.co finishes connecting automatically when you reopen Raycast, with no second code needed.
 
