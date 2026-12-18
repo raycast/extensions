@@ -67,7 +67,7 @@ interface PasswordConfig {
   type: string;
 }
 
-export default function ({ inputPassword = undefined }: InputProps): JSX.Element {
+export default function ({ inputPassword = undefined }: InputProps): React.JSX.Element {
   const [isLoading, setLoading] = useState<boolean>(true);
   const [name, setName] = useState<string>("");
   const [originalName, setOriginalName] = useState<string>("");

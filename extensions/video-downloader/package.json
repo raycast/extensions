@@ -16,7 +16,8 @@
     "yusifaliyevpro",
     "xilopaint",
     "chrismessina",
-    "showbiz0"
+    "showbiz0",
+    "RUSRUSHB"
   ],
   "categories": [
     "Applications",
@@ -37,6 +38,13 @@
       "title": "Download Video",
       "subtitle": "Video Downloader",
       "description": "Download video with parameters",
+      "mode": "view"
+    },
+    {
+      "name": "downloads",
+      "title": "Download History",
+      "subtitle": "Video Downloader",
+      "description": "View and manage background downloads",
       "mode": "view"
     }
   ],
@@ -250,6 +258,7 @@
     ]
   },
   "dependencies": {
+    "@chrismessina/raycast-downloader": "^0.4.1",
     "@chrismessina/raycast-logger": "^1.5.0",
     "@raycast/api": "^2.16.2",
     "@raycast/utils": "^2.3.3",
@@ -269,12 +278,14 @@
     "typescript": "~6.0.3"
   },
   "scripts": {
-    "build": "ray build -e dist",
-    "dev": "ray develop",
+    "build": "npm run copy-runner && ray build -e dist",
+    "dev": "npm run copy-runner && ray develop",
     "fix-lint": "ray lint --fix",
     "lint": "ray lint",
     "pull": "ray pull-contributions",
-    "publish": "ray publish"
+    "publish": "ray publish",
+    "copy-runner": "node -e \"const p=require('path'),f=require('fs'),s=p.join('node_modules','@chrismessina','raycast-downloader','dist','runner.bundle.js');if(!f.existsSync(s))throw new Error('Missing '+s+' — run npm install.');f.copyFileSync(s,p.join('assets','raycast-downloader-runner.js'))\"",
+    "verify-runner": "node -e \"const f=require('fs'),p=require('path'),c=require('crypto');const a=p.join('assets','raycast-downloader-runner.js'),b=p.join('node_modules','@chrismessina','raycast-downloader','dist','runner.bundle.js');const h=x=>{if(!f.existsSync(x))throw new Error('Missing '+x+' \\u2014 run npm install, then npm run copy-runner.');return c.createHash('sha256').update(f.readFileSync(x)).digest('hex')};const A=h(a),B=h(b);if(A!==B){console.error('Runner asset is STALE \\u2014 it does not match the installed package.\\\\n  asset : '+A+'\\\\n  bundle: '+B+'\\\\nRun: npm run copy-runner');process.exit(1)}console.log('runner asset matches the installed bundle ('+A.slice(0,12)+')')\""
   },
   "platforms": [
     "macOS",
