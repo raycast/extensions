@@ -25,7 +25,7 @@ describe("parseOutdated", () => {
       current: "2.100.0",
       latest: "2.101.0",
       releaseUrl: "https://github.com/cli/cli/releases/tag/v2.101.0",
-      sourcePath: "/Users/lachlan/.config/mise/config.local.toml",
+      sourcePath: "/Users/me/.config/mise/config.local.toml",
     });
   });
 
@@ -95,6 +95,18 @@ describe("parseOutdated", () => {
   });
 });
 
+describe("parseOutdated skills", () => {
+  it("leaves out the skills mise 2026.12.4 lists next to tools, since upgrade can't take them by name", () => {
+    const skill = { name: "review", requested: "main", current: null, bump: null, latest: "v2", source: {} };
+    const { tools } = parseOutdated({
+      jq: { ...fixture.gh, name: "jq" },
+      "skill:review": skill,
+      "skill:review:global": skill,
+    });
+    expect(tools.map((t) => t.name)).toEqual(["jq"]);
+  });
+});
+
 describe("outdatedVersions", () => {
   it("reads current → latest", () => {
     expect(outdatedVersions(parseOutdated(fixture).tools[0])).toBe("2.100.0 → 2.101.0");
@@ -137,14 +149,52 @@ describe("parseUnchecked", () => {
 describe("listOutdated", () => {
   const location = { path: "/bin/false", env: { PATH: "/bin", MISE_YES: "1", NO_COLOR: "1" } } as const;
 
-  it("runs mise outdated with --bump and --inactive only when asked", async () => {
+  it("checks only configured tools by default", async () => {
     const miseJson = vi.spyOn(exec, "miseJson").mockResolvedValue({ tools: [], unchecked: [] });
     await listOutdated(location);
-    expect(miseJson).toHaveBeenLastCalledWith(location, ["outdated"], parseOutdated);
-    await listOutdated(location, { bump: true, inactive: true });
-    expect(miseJson).toHaveBeenLastCalledWith(location, ["outdated", "--bump", "--inactive"], parseOutdated);
-    await listOutdated(location, { inactive: true });
-    expect(miseJson).toHaveBeenLastCalledWith(location, ["outdated", "--inactive"], parseOutdated);
+    expect(miseJson).toHaveBeenCalledExactlyOnceWith(location, ["outdated"], parseOutdated);
+  });
+
+  it("keeps configured updates, skips installed targets and reads inactive versions from mise ls", async () => {
+    const install = (version: string, active = false, suffix = "") => ({
+      version,
+      active,
+      install_path: `/tools/${version}${suffix}`,
+    });
+    const suffix = "~uv~cc181c8e36d30ecd";
+    const miseJson = vi.spyOn(exec, "miseJson").mockImplementation(async (_loc, args, parse) => {
+      if (args[0] === "ls")
+        return parse(
+          {
+            gh: [install("2.99.0"), install("2.100.0", true), install("2.101.0")],
+            jq: [install("1.8.1"), install("1.8.2")],
+            "pipx:demo": [install("1.4.0", false, suffix)],
+          },
+          "",
+        );
+      if (args.includes("--inactive"))
+        return parse(
+          {
+            ...inactiveFixture,
+            "pipx:demo": {
+              current: `1.4.0${suffix}`,
+              requested: `1.4.0${suffix}`,
+              latest: "1.7.0",
+              source: { type: "unknown" },
+            },
+          },
+          "mise WARN  Could not check 1 tool for updates: asdf:gone@1",
+        );
+      return parse({ gh: fixture.gh }, "");
+    });
+    const result = await listOutdated(location, { global: true, bump: true, inactive: true });
+    expect(miseJson).toHaveBeenCalledWith(location, ["outdated", "--global", "--bump"], parseOutdated);
+    expect(miseJson).toHaveBeenCalledWith(location, ["outdated", "--inactive", "--", "jq", "pipx:demo"], parseOutdated);
+    expect(result.tools).toMatchObject([
+      { name: "gh", current: "2.100.0", latest: "2.101.0", sourcePath: fixture.gh.source.path },
+      { name: "pipx:demo", current: "1.4.0", requested: "1.4.0", latest: "1.7.0", inactive: true },
+    ]);
+    expect(result.unchecked).toEqual([{ name: "asdf:gone", version: "1" }]);
   });
 
   it("adds --global when asked", async () => {

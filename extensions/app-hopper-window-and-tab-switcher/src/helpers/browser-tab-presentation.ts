@@ -1,4 +1,5 @@
 import { Icon, type List } from "@raycast/api";
+import { isSearchBridgeTab } from "../browsers/search-bridge";
 import type { BrowserConfig, BrowserTab, BrowserWindow } from "../browsers/types";
 import { getWindowAccessories } from "./window-presentation";
 
@@ -14,7 +15,7 @@ export function formatTabUrl(rawUrl: string): string {
 }
 
 function requiresManualSelection(browser: BrowserConfig, tab: BrowserTab): boolean {
-  return browser.engine === "search" && (!tab.url || /^search:/i.test(tab.url));
+  return browser.engine === "search" && !isSearchBridgeTab(tab.id) && (!tab.url || /^search:/i.test(tab.url));
 }
 
 export function tabActionTitle(browser: BrowserConfig, tab: BrowserTab): string {

@@ -124,10 +124,17 @@ export async function callBridge<T>(
 
 const HELLO_TIMEOUT_MS = 5_000;
 
-/** Default dependencies bound to the real socket and process launcher. */
-export function defaultDeps(address: VoyagerAddress): BridgeDeps {
+const LISTING_REQUESTS: readonly RequestType[] = ["folder.list", "collection.list_entries"];
+
+/** Default dependencies bound to the real socket and process launcher. Listings follow the extension's hidden-items preference. */
+export function defaultDeps(address: VoyagerAddress, listing: { showHidden: boolean }): BridgeDeps {
   return {
-    send: (type, params) => sendRequest(address.socketPath, type, params),
+    send: (type, params) =>
+      sendRequest(
+        address.socketPath,
+        type,
+        LISTING_REQUESTS.includes(type) ? { ...params, show_hidden: listing.showHidden } : params,
+      ),
     connect: () =>
       connect({
         probe: () => sendRequest(address.socketPath, "hello", {}, { timeoutMs: HELLO_TIMEOUT_MS }),

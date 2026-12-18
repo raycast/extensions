@@ -43,7 +43,7 @@ async function exists(path: string): Promise<boolean> {
   }
 }
 
-/** A file name that is safe on disk, such as `gpt-image-2-123456.png`. */
+/** A file name that is safe on disk, such as `gpt-image-2-6-sunburst-123456.png`. */
 export function safeName(name: string): string {
   const cleaned = name.replace(/[^a-zA-Z0-9._-]+/g, "-").replace(/^-+|-+$/g, "");
   return cleaned || "wiro-output";

@@ -6,6 +6,7 @@ export type ExtensionPreferences = {
   showTags: boolean;
   showSize: boolean;
   showModified: boolean;
+  showHidden: boolean;
 };
 
 /** Reads user preferences once per command mount. */
@@ -18,5 +19,6 @@ export function getExtensionPreferences(): ExtensionPreferences {
     showTags: prefs.showTags !== false,
     showSize: prefs.showSize !== false,
     showModified: prefs.showModified !== false,
+    showHidden: prefs.showHidden === true,
   };
 }

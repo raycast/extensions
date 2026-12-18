@@ -2,18 +2,20 @@ import { execFilePromise, isWindows } from "./utils";
 import { executeSQL } from "@raycast/utils";
 
 // Zed Build types
-export type ZedBuild = "Zed" | "Zed Preview" | "Zed Dev";
+export type ZedBuild = "Zed" | "Zed Preview" | "Zed Dev" | "Zed Nightly";
 
 const ZedBundleIdBuildMapping: Record<ZedBuild, string> = {
   Zed: "dev.zed.Zed",
   "Zed Preview": "dev.zed.Zed-Preview",
   "Zed Dev": "dev.zed.Zed-Dev",
+  "Zed Nightly": "dev.zed.Zed-Nightly",
 };
 
 const ZedDbNameMapping: Record<ZedBuild, string> = {
   Zed: "0-stable",
   "Zed Preview": "0-preview",
   "Zed Dev": "0-dev",
+  "Zed Nightly": "0-nightly",
 };
 
 export function getZedBundleId(build: ZedBuild): string {
