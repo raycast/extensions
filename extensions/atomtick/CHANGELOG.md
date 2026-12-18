@@ -1,6 +1,6 @@
 # AtomTick Changelog
 
-## [GMT Hand] - {PR_MERGE_DATE}
+## [GMT Hand] - 2026-12-18
 
 - Added an optional 24-hour GMT hand and inner 24-hour scale to **Analog Clock**, configurable via preferences (`Show 24-hour GMT hand` and `GMT Hand Timezone`, defaulting to `UTC`).
 - Added GMT hand time and timezone readout to the **Analog Clock** metadata panel, plus a **Configure Clock Preferences** action.
