@@ -20,6 +20,9 @@ export function cityKeywords(city: City) {
   return [searchable(city.name), city.country, searchable(city.timeZone)];
 }
 
+// A short query matches most cities through country and time zone names.
+const MAX_CITY_SUGGESTIONS = 50;
+
 export function searchCities(query: string) {
   const needle = searchable(query.trim());
   if (!needle) {
@@ -27,5 +30,8 @@ export function searchCities(query: string) {
   }
   const matches = cities.filter((city) => cityKeywords(city).some((keyword) => searchable(keyword).includes(needle)));
   const startsWithNeedle = (city: City) => searchable(city.name).startsWith(needle);
-  return [...matches.filter(startsWithNeedle), ...matches.filter((city) => !startsWithNeedle(city))];
+  return [...matches.filter(startsWithNeedle), ...matches.filter((city) => !startsWithNeedle(city))].slice(
+    0,
+    MAX_CITY_SUGGESTIONS,
+  );
 }
