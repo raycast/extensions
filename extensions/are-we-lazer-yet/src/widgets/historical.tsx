@@ -61,6 +61,10 @@ export default function Historical() {
       {usersError || ratioError ? (
         <Widget.EmptyState title="Couldn't load data" subtitle="Check your connection and reload" />
       ) : (
+        <Widget.EmptyState title="No data" />
+      )}
+      {usersData &&
+        ratioData &&
         entries.map((entry) => (
           <Widget.List.Item
             key={entry.id}
@@ -77,8 +81,7 @@ export default function Historical() {
               },
             ]}
           />
-        ))
-      )}
+        ))}
     </Widget.List>
   );
 }

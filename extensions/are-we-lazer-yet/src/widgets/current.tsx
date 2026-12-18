@@ -7,14 +7,6 @@ export default function TopStories() {
     "https://athena.chiffa.moe/api/changelogs/current",
   );
 
-  if (!data) {
-    return (
-      <Widget.Stats isLoading={isLoading}>
-        <Widget.EmptyState title={error ? "Error" : "Loading"} />
-      </Widget.Stats>
-    );
-  }
-
   return (
     <Widget.Stats
       isLoading={isLoading}
@@ -25,9 +17,18 @@ export default function TopStories() {
         </ActionPanel>
       }
     >
-      <Widget.Stats.Item title="Lazer" color="#f6a" value={data.lazer.toString()} fraction={data.ratio} />
-      <Widget.Stats.Item title="Stable" color="#6cf" value={data.stable.toString()} fraction={1 - data.ratio} />
-      <Widget.Stats.Item title="Total" value={data.sum.toString()} />
+      {error ? (
+        <Widget.EmptyState title="An error occured" subtitle="Check your connection and reload" />
+      ) : (
+        <Widget.EmptyState title="No data" />
+      )}
+      {data && (
+        <>
+          <Widget.Stats.Item title="Lazer" color="#f6a" value={data.lazer.toString()} fraction={data.ratio} />
+          <Widget.Stats.Item title="Stable" color="#6cf" value={data.stable.toString()} fraction={1 - data.ratio} />
+          <Widget.Stats.Item title="Total" value={data.sum.toString()} />
+        </>
+      )}
     </Widget.Stats>
   );
 }
