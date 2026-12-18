@@ -55,7 +55,12 @@ export function getKillCommand(pid: number, force = false): string {
   return force ? `zsh -c 'sudo kill -9 ${pid}'` : `kill -9 ${pid}`;
 }
 
-export function getKillTreeCommand(pids: number | number[], force = false): string {
+/**
+ * `descend` ends every descendant of each process first. A grouped macOS row turns it off: it names
+ * the processes that belong to the app, and a descendant outside them, such as a command started
+ * in a terminal, has to stay running.
+ */
+export function getKillTreeCommand(pids: number | number[], force = false, descend = true): string {
   const targetPids = [...new Set((Array.isArray(pids) ? pids : [pids]).filter((id) => Number.isInteger(id) && id > 0))];
 
   if (isWindows) {
@@ -67,6 +72,9 @@ export function getKillTreeCommand(pids: number | number[], force = false): stri
     return "true";
   }
 
+  const descendLines = descend
+    ? ['for child_pid in $(pgrep -P "$target_pid"); do', '    kill_tree "$child_pid"', "  done"].join("\n")
+    : "";
   const signal = force ? "-9" : "-TERM";
   const killCommand = force ? "sudo kill" : "kill";
   const script = `
@@ -78,9 +86,7 @@ kill_tree() {
   fi
   visited[$target_pid]=1
   local child_pid
-  for child_pid in $(pgrep -P "$target_pid"); do
-    kill_tree "$child_pid"
-  done
+  ${descendLines}
   ${killCommand} ${signal} "$target_pid" 2>/dev/null || true
 }
 for root_pid in ${targetPids.join(" ")}; do

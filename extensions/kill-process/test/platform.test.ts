@@ -98,3 +98,14 @@ test("a grouped row led by an app extension asks for no app icon of the wrong pa
 
   assert.notDeepEqual(icon, { fileIcon: "/System/Library/ExtensionKit/Extensions/WebThumbnailExtension.app" });
 });
+
+test("a kill command without descend ends only the named processes", () => {
+  if (process.platform === "win32") {
+    return;
+  }
+
+  const flat = getKillTreeCommand([300, 302], false, false);
+  assert.doesNotMatch(flat, /pgrep/);
+  assert.match(flat, /for root_pid in 300 302; do/);
+  assert.match(getKillTreeCommand([300, 302]), /pgrep -P/);
+});

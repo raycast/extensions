@@ -242,15 +242,14 @@ export async function terminateProcessesByName(processName: string, force = fals
   await executeCommand(getKillAllCommand(processName, force));
 }
 
-export async function terminateProcessTree(processIds: number | number[], force = false): Promise<void> {
-  await executeCommand(getKillTreeCommand(processIds, force));
+export async function terminateProcessTree(
+  processIds: number | number[],
+  force = false,
+  descend = true,
+): Promise<void> {
+  await executeCommand(getKillTreeCommand(processIds, force, descend));
 }
 
-/**
- * Every positive process id a macOS kill or restart action should cover: the main process,
- * any grouped helpers (which may have been launched externally via LaunchServices/XPC), and
- * any already-resolved target ids.
- */
 /**
  * The grouped processes that Kill and Restart end along with a row. A macOS group can hold
  * processes that are only responsible to the app, such as commands started in a terminal;
@@ -263,6 +262,10 @@ export function getEndedChildProcessIds(process: Process): number[] {
   return process.killChildProcessIds ?? process.childProcessIds ?? [];
 }
 
+/**
+ * Every positive process id a macOS kill or restart action should cover: the main process,
+ * the grouped processes that belong to the app, and any already-resolved target ids.
+ */
 export function getMacTargetProcessIds(process: Process, targets: KillTarget[]): number[] {
   const ids = new Set<number>();
   const add = (id: number) => {
@@ -309,7 +312,7 @@ export async function killProcess(process: Process, targets: KillTarget[], force
   }
 
   if (process.type === "aggregatedApp") {
-    await terminateProcessTree(getMacTargetProcessIds(process, targets), force);
+    await terminateProcessTree(getMacTargetProcessIds(process, targets), force, process.type !== "aggregatedApp");
   } else {
     await terminateProcess(process.id, force);
   }
@@ -416,7 +419,7 @@ export async function restartProcess(process: Process, targets: KillTarget[], fo
 
   const targetIds = getMacTargetProcessIds(process, targets);
   try {
-    await terminateProcessTree(targetIds, force);
+    await terminateProcessTree(targetIds, force, process.type !== "aggregatedApp");
   } catch (error) {
     const help = getPlatformSpecificErrorHelp("restart", force);
     const details = error instanceof Error ? error.message : "Unknown error";
