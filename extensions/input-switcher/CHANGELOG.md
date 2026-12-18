@@ -1,6 +1,6 @@
 # Keyboard Layout Switcher Changelog
 
-## [Hide Removed Layouts] - {PR_MERGE_DATE}
+## [Hide Removed Layouts] - 2026-12-18
 
 ### 🐞 Fixes
 
