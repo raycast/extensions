@@ -5,6 +5,7 @@
 - Apple Mail codes are read from Mail's own index and message files instead of through AppleScript: a check takes milliseconds instead of seconds per message in a large mailbox, and Mail no longer has to be scripted every second. The AppleScript path stays as a fallback when the index can't be read
 - Apple Mail codes are found in the inbox of every account. Before, only the first account was read, and nothing was found when its inbox wasn't named `INBOX` (for example Exchange's `Inbox`)
 - Email is checked once a second instead of twice
+- "Ignore already read messages" now also applies to Apple Mail
 - Pressing Enter on a message that holds both a code and a sign-in link pastes the code instead of opening the link
 - German codes after "lautet" or "ist" are found when a code word comes first, such as "Dein Code lautet: 4829"
 

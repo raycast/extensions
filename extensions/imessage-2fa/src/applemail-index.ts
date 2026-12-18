@@ -74,7 +74,8 @@ export function envelopeIndexPath(mailDirectory: string): string {
 export function buildRecentInboxQuery(
   cutoffSeconds: number,
   limit = QUERY_LIMIT,
-  excludeIds: readonly number[] = []
+  excludeIds: readonly number[] = [],
+  unreadOnly = false
 ): string {
   const cutoff = Math.floor(cutoffSeconds);
   const rows = Math.floor(limit);
@@ -97,12 +98,12 @@ export function buildRecentInboxQuery(
       left join addresses a on a.ROWID = m.sender
     where m.date_received >= ${cutoff}
       and m.deleted = 0
-      and lower(mb.url) like '%/inbox'${
-        excluded.length > 0
-          ? `
+      and lower(mb.url) like '%/inbox'${unreadOnly ? " and m.read = 0" : ""}${
+    excluded.length > 0
+      ? `
       and m.ROWID not in (${excluded.join(", ")})`
-          : ""
-      }
+      : ""
+  }
     order by m.date_received desc
     limit ${rows}
   `;
@@ -299,12 +300,12 @@ export async function readRecentInboxMail(
   mailDirectory: string,
   cutoff: Date,
   knownIds: ReadonlySet<string>,
-  now = Date.now()
+  { now = Date.now(), unreadOnly = false }: { now?: number; unreadOnly?: boolean } = {}
 ): Promise<ParsedMail[]> {
   const knownNumericIds = [...knownIds].map(Number).filter((id) => Number.isSafeInteger(id));
   const rows = await queryIndex<IndexedMail>(
     mailDirectory,
-    buildRecentInboxQuery(cutoff.getTime() / 1000, QUERY_LIMIT, knownNumericIds)
+    buildRecentInboxQuery(cutoff.getTime() / 1000, QUERY_LIMIT, knownNumericIds, unreadOnly)
   );
   const refreshed = new Set<string>();
   const parsed: ParsedMail[] = [];

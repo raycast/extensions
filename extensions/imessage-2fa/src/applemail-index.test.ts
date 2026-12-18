@@ -26,6 +26,7 @@ function hasSqliteWithJson(): boolean {
 const describeWithSqlite = hasSqliteWithJson() ? describe : describe.skip;
 
 const ACCOUNT = "4D0C2C1E-1111-4222-8333-944455556666";
+const EXCHANGE_ACCOUNT = "9E8D7C6B-2222-4333-8444-A55566667777";
 const STORE = "A1B2C3D4-0000-4000-8000-000000000001";
 
 function emlx(message: string): string {
@@ -96,8 +97,8 @@ describeWithSqlite("reading a Mail folder", () => {
   let mailDirectory: string;
   const now = Math.floor(Date.now() / 1000);
 
-  function writeMessage(mailbox: string, id: number, content: string, partial = false) {
-    const directory = join(mailDirectory, ACCOUNT, `${mailbox}.mbox`, STORE, messagesSubdirectory(id));
+  function writeMessage(mailbox: string, id: number, content: string, partial = false, account = ACCOUNT) {
+    const directory = join(mailDirectory, account, `${mailbox}.mbox`, STORE, messagesSubdirectory(id));
     mkdirSync(directory, { recursive: true });
     writeFileSync(join(directory, `${id}${partial ? ".partial" : ""}.emlx`), emlx(content));
   }
@@ -112,11 +113,11 @@ describeWithSqlite("reading a Mail folder", () => {
       create table mailboxes (ROWID integer primary key, url text);
       create table subjects (ROWID integer primary key, subject text);
       create table addresses (ROWID integer primary key, address text, comment text);
-      create table messages (ROWID integer primary key, subject integer, sender integer, date_received integer, mailbox integer, deleted integer default 0);
-      insert into mailboxes values (1, 'imap://${ACCOUNT}/INBOX'), (2, 'ews://${ACCOUNT}/Inbox'), (3, 'imap://${ACCOUNT}/Sent');
+      create table messages (ROWID integer primary key, subject integer, sender integer, date_received integer, mailbox integer, deleted integer default 0, read integer default 0);
+      insert into mailboxes values (1, 'imap://${ACCOUNT}/INBOX'), (2, 'ews://${EXCHANGE_ACCOUNT}/Inbox'), (3, 'imap://${ACCOUNT}/Sent');
       insert into subjects values (1, 'Your sign-in code'), (2, 'Ihr Bestätigungscode'), (3, 'Sent code'), (4, 'Old code'), (5, 'Not downloaded');
       insert into addresses values (1, 'no-reply@example.com', 'Example'), (2, 'service@example.de', ''), (3, null, 'No Address');
-      insert into messages values
+      insert into messages (ROWID, subject, sender, date_received, mailbox, deleted) values
         (162111, 1, 1, ${now - 30}, 1, 0),
         (2500, 2, 2, ${now - 60}, 2, 0),
         (162112, 3, 1, ${now - 20}, 3, 0),
@@ -158,7 +159,8 @@ describeWithSqlite("reading a Mail folder", () => {
         "--b--",
         "",
       ].join("\n"),
-      true
+      true,
+      EXCHANGE_ACCOUNT
     );
     writeMessage("Sent", 162112, "Subject: Sent code\n\nYour code is 111111\n");
     writeMessage("INBOX", 162113, "Subject: Old code\n\nYour code is 222222\n");
@@ -174,7 +176,9 @@ describeWithSqlite("reading a Mail folder", () => {
 
   test("finds full and partial message files", async () => {
     expect(await findMessageFile(join(mailDirectory, ACCOUNT, "INBOX.mbox"), 162111)).toMatch(/162111\.emlx$/);
-    expect(await findMessageFile(join(mailDirectory, ACCOUNT, "Inbox.mbox"), 2500)).toMatch(/2500\.partial\.emlx$/);
+    expect(await findMessageFile(join(mailDirectory, EXCHANGE_ACCOUNT, "Inbox.mbox"), 2500)).toMatch(
+      /2500\.partial\.emlx$/
+    );
     expect(await findMessageFile(join(mailDirectory, ACCOUNT, "INBOX.mbox"), 162115)).toBeUndefined();
   });
 
@@ -189,6 +193,20 @@ describeWithSqlite("reading a Mail folder", () => {
     expect(mails[1].html).toContain("<b>4829</b>");
   });
 
+  test("leaves out read mail when asked to", async () => {
+    const index = join(mailDirectory, "MailData", "Envelope Index");
+    execFileSync("sqlite3", [index, "update messages set read = 1 where ROWID = 162111;"]);
+    try {
+      const cutoff = new Date((now - 600) * 1000);
+      const unread = await readRecentInboxMail(mailDirectory, cutoff, new Set(), { unreadOnly: true });
+      expect(unread.map((mail) => mail.id)).toEqual(["2500"]);
+      const all = await readRecentInboxMail(mailDirectory, cutoff, new Set());
+      expect(all.map((mail) => mail.id)).toEqual(["162111", "2500"]);
+    } finally {
+      execFileSync("sqlite3", [index, "update messages set read = 0 where ROWID = 162111;"]);
+    }
+  });
+
   test("skips messages that are already known", async () => {
     const mails = await readRecentInboxMail(mailDirectory, new Date((now - 600) * 1000), new Set(["162111"]));
     expect(mails.map((mail) => mail.id)).toEqual(["2500"]);
@@ -196,10 +214,14 @@ describeWithSqlite("reading a Mail folder", () => {
 
   test("uses only the subject when Mail hasn't written the file after 30 seconds", async () => {
     const known = new Set(["162111", "2500"]);
-    const soon = await readRecentInboxMail(mailDirectory, new Date((now - 600) * 1000), known, (now + 20) * 1000);
+    const soon = await readRecentInboxMail(mailDirectory, new Date((now - 600) * 1000), known, {
+      now: (now + 20) * 1000,
+    });
     expect(soon).toEqual([]);
 
-    const later = await readRecentInboxMail(mailDirectory, new Date((now - 600) * 1000), known, (now + 40) * 1000);
+    const later = await readRecentInboxMail(mailDirectory, new Date((now - 600) * 1000), known, {
+      now: (now + 40) * 1000,
+    });
     expect(later).toEqual([
       expect.objectContaining({ id: "162115", subject: "Not downloaded", html: null, text: null }),
     ]);
@@ -216,13 +238,16 @@ describeWithSqlite("reading a Mail folder", () => {
 
   test("waits 30 seconds from the first sighting for mail that arrived earlier, such as after sleep", async () => {
     const index = join(mailDirectory, "MailData", "Envelope Index");
-    execFileSync("sqlite3", [index, `insert into messages values (162117, 1, 3, ${now - 120}, 1, 0);`]);
+    execFileSync("sqlite3", [
+      index,
+      `insert into messages (ROWID, subject, sender, date_received, mailbox) values (162117, 1, 3, ${now - 120}, 1);`,
+    ]);
     const known = new Set(["162111", "2500", "162115"]);
     const cutoff = new Date((now - 600) * 1000);
 
-    expect(await readRecentInboxMail(mailDirectory, cutoff, known, (now + 100) * 1000)).toEqual([]);
-    expect(await readRecentInboxMail(mailDirectory, cutoff, known, (now + 120) * 1000)).toEqual([]);
-    expect(await readRecentInboxMail(mailDirectory, cutoff, known, (now + 131) * 1000)).toEqual([
+    expect(await readRecentInboxMail(mailDirectory, cutoff, known, { now: (now + 100) * 1000 })).toEqual([]);
+    expect(await readRecentInboxMail(mailDirectory, cutoff, known, { now: (now + 120) * 1000 })).toEqual([]);
+    expect(await readRecentInboxMail(mailDirectory, cutoff, known, { now: (now + 131) * 1000 })).toEqual([
       expect.objectContaining({ id: "162117", sender: "No Address <>", html: null, text: null }),
     ]);
   });

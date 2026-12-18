@@ -49,7 +49,9 @@ async function getAppleMailMessages(
     try {
       // Always look at the whole window: the query is cheap, and known messages are skipped before their files are read
       const cutoff = new Date(Date.now() - lookbackMinutes * 60 * 1000);
-      const mails = await readRecentInboxMail(mailDirectory, cutoff, new Set(knownGuids));
+      const mails = await readRecentInboxMail(mailDirectory, cutoff, new Set(knownGuids), {
+        unreadOnly: prefs.ignoreRead,
+      });
       return mails
         .map((mail) =>
           processGmailContent(mail.id, mail.subject, mail.sender, mail.date, mail.html, mail.text, "", lookbackMinutes)
