@@ -1,4 +1,4 @@
-import { getAppWindowEvidence, type AppWindowData } from "./app-window-evidence";
+import { getAppWindowEvidence, type AppWindowData, type AppWindowEvidenceMap } from "./app-window-evidence";
 import type { AppGroup } from "./windows";
 
 function isKnownSpace(space: number | undefined): space is number {
@@ -6,12 +6,16 @@ function isKnownSpace(space: number | undefined): space is number {
 }
 
 /** Each app appears once; only complete Space data can place it in a single Space. */
-export function groupApplicationsBySpace(apps: AppGroup[], data: AppWindowData) {
+export function groupApplicationsBySpace(
+  apps: AppGroup[],
+  data: AppWindowData,
+  evidenceByAppId?: AppWindowEvidenceMap,
+) {
   const bySpace = new Map<number, AppGroup[]>();
   const multiple: AppGroup[] = [];
   const unknown: AppGroup[] = [];
   for (const app of apps) {
-    const spaces = getAppWindowEvidence(app, data).windowSpaces;
+    const spaces = (evidenceByAppId?.get(app.id) ?? getAppWindowEvidence(app, data)).windowSpaces;
     const knownSpaces = [...new Set(spaces.filter(isKnownSpace))];
     if (knownSpaces.length > 1) {
       multiple.push(app);

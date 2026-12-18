@@ -53,6 +53,14 @@ interface InternetDataResponse {
   company?: { name?: string | null } | null;
 }
 
+interface Ip2LocationIoResponse {
+  country_code?: string | null;
+  country_name?: string | null;
+  city_name?: string | null;
+  asn?: string | number | null;
+  as?: string | null;
+}
+
 interface RdapResponse {
   errorCode?: number;
   title?: string;
@@ -424,6 +432,43 @@ export async function lookupInternetData(ip: string): Promise<ProviderResult> {
   }
 }
 
+export async function lookupIp2LocationIo(ip: string): Promise<ProviderResult> {
+  const url = `https://api.ip2location.io/?ip=${encodeURIComponent(ip)}`;
+  try {
+    const response = await axios.get<Ip2LocationIoResponse>(url, {
+      timeout: 8000,
+      headers: {
+        Accept: "application/json",
+        "User-Agent": "Mozilla/5.0 (compatible; RaycastExtension)",
+      },
+    });
+    const data = response.data;
+    const countryCode = cleanCountryCode(data.country_code);
+    const asn = formatAsn(data.asn);
+    // Private and reserved addresses come back as 200 with every field null
+    if (!countryCode && !asn) {
+      return { provider: "IP2Location.io", url, ok: false, error: "No data returned" };
+    }
+    return {
+      provider: "IP2Location.io",
+      url,
+      ok: true,
+      country: cleanString(data.country_name) || deriveCountryName(countryCode),
+      countryCode,
+      city: cleanString(data.city_name),
+      isp: cleanString(data.as),
+      asn,
+    };
+  } catch (error: unknown) {
+    return {
+      provider: "IP2Location.io",
+      url,
+      ok: false,
+      error: getErrorMessage(error),
+    };
+  }
+}
+
 export async function lookupRdap(ip: string): Promise<ProviderResult> {
   const url = `https://rdap.org/ip/${ip}`;
   try {
@@ -508,6 +553,7 @@ export async function compareProviders(ip: string): Promise<ProviderResult[]> {
     lookupIpapiIs(cleanIp),
     lookupIpinfo(cleanIp),
     lookupInternetData(cleanIp),
+    lookupIp2LocationIo(cleanIp),
     lookupRdap(cleanIp),
   ]);
 }
