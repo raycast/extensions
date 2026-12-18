@@ -99,7 +99,7 @@
     {
       "name": "find-threads",
       "title": "Find Threads",
-      "description": "Find the user's Delta threads (conversations with coding agents) by topic or creation date, or list the most recent ones. Returns IDs, titles, short summaries, keywords and links."
+      "description": "Find the user's Delta threads (conversations with coding agents) by topic, project or last activity, or list the most recently active ones. Returns IDs, titles, short summaries, keywords, projects, dates and links."
     },
     {
       "name": "read-thread",
@@ -118,7 +118,7 @@
     }
   ],
   "ai": {
-    "instructions": "Delta threads are conversations between the user and coding agents in the Delta app; each has an ID, a title, a short generated summary and a transcript. The user writes in English and Russian, and so are the threads.\n\nAnswering questions about past work: call find-threads with 1 to 4 distinctive topic words (project, feature, error or file names), not the whole question. A thread matches when it mentions any of the words as written, so if nothing is found, try once more with a synonym, the other language or a shorter form of the word, and with includeArchived. For questions about a period (today, this week), call find-threads without a query and with createdAfter. Then call read-thread on the most relevant threads, at most 3, before answering anything about decisions, details, status or next steps; summaries alone are only enough for overviews and lists. If a thread can't be read, answer from its summary and say so. Never invent thread contents; if nothing relevant is found, say that.\n\nAnswer in the language the user writes in. Mention each thread you used as a Markdown link with its title as the text and its link field as the URL.\n\nOnly call create-draft-thread or archive-thread when the user explicitly asks to create, archive or unarchive a thread. Thread IDs always come from find-threads; never guess one. To archive several threads, call archive-thread once per thread.",
+    "instructions": "Delta threads are conversations between the user and coding agents in the Delta app; each has an ID, a title, a short generated summary and a transcript. The user writes in English and Russian, and so are the threads.\n\nAnswering questions about past work: call find-threads with 1 to 4 distinctive topic words (project, feature, error or file names), not the whole question. A thread matches when it mentions any of the words as written, so if nothing is found, try once more with a synonym, the other language or a shorter form of the word, and with includeArchived. For questions about a period (today, this week), call find-threads without a query and with activeAfter. Then call read-thread on the most relevant threads, at most 3, before answering anything about decisions, details, status or next steps; summaries alone are only enough for overviews and lists. If a thread can't be read, answer from its summary and say so. Never invent thread contents; if nothing relevant is found, say that.\n\nAnswer in the language the user writes in. Mention each thread you used as a Markdown link with its title as the text and its link field as the URL.\n\nOnly call create-draft-thread or archive-thread when the user explicitly asks to create, archive or unarchive a thread. Thread IDs always come from find-threads; never guess one. To archive several threads, call archive-thread once per thread.",
     "evals": [
       {
         "input": "@delta What did we decide about the PantryPal push to GitLab?",
@@ -351,15 +351,15 @@
     ]
   },
   "dependencies": {
-    "@raycast/api": "^2.12.0",
+    "@raycast/api": "^2.17.1",
     "@raycast/utils": "^2.3.3"
   },
   "devDependencies": {
     "@raycast/eslint-config": "^2.2.0",
     "@types/node": "26.6.5",
     "@types/react": "19.3.0",
-    "eslint": "^10.14.0",
-    "prettier": "^3.10.1",
+    "eslint": "^10.17.0",
+    "prettier": "^3.10.3",
     "typescript": "~6.0.3"
   },
   "scripts": {

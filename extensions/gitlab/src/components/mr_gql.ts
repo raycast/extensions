@@ -510,15 +510,13 @@ export function gqlNodeToMergeRequest(node: GqlMRListNode, currentUsername?: str
     project_full_path: node.project?.fullPath ?? projectFullPathFromWebUrl(node.project?.webUrl ?? ""),
     reference_full: node.reference ?? "",
     labels:
-      node.labels?.nodes.map(
-        (label): Label => ({
-          id: getIdFromGqlId(label.id),
-          name: label.title,
-          color: label.color,
-          textColor: "",
-          description: "",
-        }),
-      ) ?? [],
+      node.labels?.nodes.map((label): Label => ({
+        id: getIdFromGqlId(label.id),
+        name: label.title,
+        color: label.color,
+        textColor: "",
+        description: "",
+      })) ?? [],
     source_branch: node.sourceBranch,
     target_branch: node.targetBranch,
     merge_commit_sha: "",

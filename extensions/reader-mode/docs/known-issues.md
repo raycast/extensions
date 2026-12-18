@@ -49,8 +49,20 @@ A long non-article whose **only** tell is a visible overlay — no gating phrase
 
 ### Embedded gate elements and the 30% guard
 
-Gate containers (`article-gate`, `content-gate`, `regwall`, `piano-*`, `[data-testid*=subscribe]`, …) are stripped before extraction so their gating text can't pollute the article and trip the phrase check (`src/utils/html-cleaner.ts`). One residual: the cleaner protects any element holding more than ~30% of the page's text (so a substring-matched selector can't gut the article). A gate that alone exceeds that share is therefore left in place — but such a page is overwhelmingly a challenge/teaser we want rejected anyway, not a complete article.
+Gate containers (`article-gate`, `content-gate`, `regwall`, `piano-*`, `[data-testid*=subscribe]`, …) are stripped before extraction so their gating text can't pollute the article and trip the phrase check (`src/utils/html-cleaner.ts`). One residual: the cleaner protects any element holding more than ~30% of the page's visible text (so a substring-matched selector can't gut the article; `<script>`, `<style>`, `<noscript>` and `<template>` text is not counted, so a large inline data payload can't shrink the article's share). A gate that alone exceeds that share is therefore left in place — but such a page is overwhelmingly a challenge/teaser we want rejected anyway, not a complete article.
 
 ### `subscriber-only` and `metered` vs other barrier classes
 
 The cleaner strips the detector's barrier selectors before extraction so gate text can't pollute the article — with two carve-outs: `.subscriber-only`, and `meteredContent` / `metered-content` body wrappers (Medium and the NYT put the article in one). Sites mark gated article _content_ with them and may segment it (a class per block), and the per-element 30% protection guard can't save several sibling blocks each under 30%. So both are detected but never deleted. Other `metered` elements (a `meteredMessage` gate) and `meter-` banners are still stripped. The residual: a site that names its body wrapper some other `metered*` class loses segmented blocks below the guard. Every other barrier, including `[class*="premium"][class*="wrapper"]`, is stripped: a "wrapper" is a single container the 30% guard protects when it holds real content, so stripping it removes a gate-text leak without gutting an article. The residual — a premium-wrapper that is both deeply segmented _and_ real content — is possible but far less likely than the subscriber-only case, and is left stripped in favor of closing the leak.
+
+## Read Aloud: Raw HTML in Served Markdown
+
+**Status:** Resolved in [chrismessina/raycast-reader#7](https://github.com/chrismessina/raycast-reader/issues/7). Read Aloud renders the article's Markdown to HTML once and builds speech from that one parsed document (`src/utils/read-aloud.ts`). Prose in raw HTML is spoken, and script, style and code block text never is. The design, and the approaches that failed, are in `docs/solutions/architecture-patterns/read-aloud-cannot-speak-raw-html-one-token-at-a-time.md`.
+
+Accepted residuals:
+
+- A URL written out as text in raw HTML, or a link label that wraps a URL in formatting (`[*https://x*](u)`), is read as written. A link holding only an image is silent.
+- Footnote references inside raw HTML (`<p>Claim.[^1]</p>`) are read as written, since the page shows them literally too. Footnote ids containing `&` or `[` are read aloud.
+- Footnote-shaped text inside a link label or a raw-HTML `<code>` is dropped ([#11](https://github.com/chrismessina/raycast-reader/issues/11)).
+- A table nested inside a table cell runs its cells together ([#13](https://github.com/chrismessina/raycast-reader/issues/13)).
+- Thousands of nested blockquotes overflow the Markdown lexer's stack, and Read Aloud fails to start ([#14](https://github.com/chrismessina/raycast-reader/issues/14)).

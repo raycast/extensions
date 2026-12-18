@@ -38,8 +38,97 @@
       "mode": "view"
     }
   ],
+  "widgets": [
+    {
+      "name": "server-players",
+      "title": "Server Players",
+      "description": "Player counts of Minecraft servers over the last 24 hours",
+      "interval": "10m",
+      "preferences": [
+        {
+          "name": "servers",
+          "type": "textfield",
+          "required": false,
+          "title": "Servers",
+          "description": "Comma-separated server names as used on laby.net, such as hypixel, gommehd. Leave empty to show the featured servers.",
+          "placeholder": "hypixel, gommehd"
+        }
+      ]
+    },
+    {
+      "name": "name-drop",
+      "title": "Name Drop",
+      "description": "Countdown until a Minecraft name becomes available",
+      "interval": "1h",
+      "preferences": [
+        {
+          "name": "name",
+          "type": "textfield",
+          "required": false,
+          "title": "Name",
+          "description": "Minecraft name to watch. Leave empty to follow the most popular name that drops next.",
+          "placeholder": "Notch"
+        }
+      ]
+    },
+    {
+      "name": "upcoming-names",
+      "title": "Upcoming Names",
+      "description": "Minecraft names that become available next",
+      "interval": "10m",
+      "preferences": [
+        {
+          "name": "maxLength",
+          "type": "dropdown",
+          "required": false,
+          "title": "Maximum Length",
+          "description": "Only show names up to this many characters",
+          "default": "any",
+          "data": [
+            {
+              "title": "Any Length",
+              "value": "any"
+            },
+            {
+              "title": "Up to 3 Characters",
+              "value": "3"
+            },
+            {
+              "title": "Up to 4 Characters",
+              "value": "4"
+            },
+            {
+              "title": "Up to 5 Characters",
+              "value": "5"
+            },
+            {
+              "title": "Up to 6 Characters",
+              "value": "6"
+            },
+            {
+              "title": "Up to 8 Characters",
+              "value": "8"
+            },
+            {
+              "title": "Up to 10 Characters",
+              "value": "10"
+            }
+          ]
+        },
+        {
+          "name": "ogOnly",
+          "type": "checkbox",
+          "required": false,
+          "title": "OG Names",
+          "label": "Only show OG names",
+          "description": "Only show names laby.net marks as OG",
+          "default": false
+        }
+      ]
+    }
+  ],
   "dependencies": {
-    "@raycast/api": "^2.10.0",
+    "@raycast/api": "^2.16.2",
     "@raycast/utils": "^2.3.3"
   },
   "devDependencies": {
