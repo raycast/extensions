@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Update Mobilebox MCP Server] - 2026-12-18
+
+- Update Mobilebox entry to 25 tools (adds cloud iOS builds and embeddable live previews) and current pricing ($10/$100 monthly plans, $0.01/min Android, $0.03/min iOS, $0.05/min iOS builds, $2 no-card starter credit plus 15 free iOS simulator minutes).
+
 ## [Add ViceVox MCP Server] - 2026-12-18
 
 - Add ViceVox to the official registry: social media management for AI agents. Your agent posts, replies to comments and DMs, likes and follows from your own accounts on 43 platforms. Hosted Streamable HTTP server at https://mcp.vicevox.com/mcp with OAuth 2.1 sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
