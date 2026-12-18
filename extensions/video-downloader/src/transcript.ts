@@ -4,6 +4,7 @@ import os from "node:os";
 import path from "path";
 import { parseVideoInfo } from "./lib/video-info.js";
 import {
+  getAudioLanguages,
   getffmpegPath,
   getytdlPath,
   getYtdlpEnv,
@@ -93,20 +94,32 @@ export default async function extractTranscript(url: string, language: string = 
       );
     }
 
-    const transcript = await transcribeAudio(voz, ytdlPath, ffmpegPath, tmpDir, url);
+    const original = getAudioLanguages(video)?.original;
+    const transcript = await transcribeAudio(voz, ytdlPath, ffmpegPath, tmpDir, url, original);
     return { transcript, title };
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 }
 
-async function transcribeAudio(voz: string, ytdlPath: string, ffmpegPath: string, tmpDir: string, url: string) {
+async function transcribeAudio(
+  voz: string,
+  ytdlPath: string,
+  ffmpegPath: string,
+  tmpDir: string,
+  url: string,
+  original?: string,
+) {
+  // Never fall back to a dub if the original is only available in a combined stream.
+  const format = original ? `bestaudio[language=${original}]/best[language=${original}]` : "bestaudio/best";
   await execa(
     ytdlPath,
     [
       ...getCommonArgs({ throttle: true }),
       "--no-playlist",
       "--no-progress",
+      "--format",
+      format,
       "--extract-audio",
       "--audio-format",
       "m4a",
