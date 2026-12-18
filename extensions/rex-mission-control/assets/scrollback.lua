@@ -12,16 +12,15 @@ end
 local function text(session_id, block_id)
   local first = read(session_id, block_id, "format", { format = "text", trim = true, unwrap = true, max_bytes = max_bytes })
   if not first then return end
-  -- A reply with an id holds only the oldest part of a long scrollback: read the newest part instead.
-  -- max_bytes counts the JSON-escaped text, up to twice the raw bytes that offset counts.
-  if first.id and first.total and first.total > max_bytes then
-    local tail = read(session_id, block_id, "blob_read", {
-      id = first.id,
-      offset = first.total - math.floor(max_bytes / 2),
-      max_bytes = max_bytes,
-    })
+  -- The reply holds only the oldest part of a long scrollback when it is shorter than the whole:
+  -- read the newest part instead. max_bytes counts the JSON-escaped text, up to twice the raw bytes
+  -- that total and offset count, so the two can't be compared to tell.
+  if first.id and first.total and type(first.content) == "string" and first.total > #first.content then
+    local offset = math.max(0, first.total - math.floor(max_bytes / 2))
+    local tail = read(session_id, block_id, "blob_read", { id = first.id, offset = offset, max_bytes = max_bytes })
     if tail and type(tail.data) == "string" then
-      -- The cut can land in the middle of a line
+      -- A cut can land in the middle of a line
+      if offset == 0 then return tail.data end
       return (tail.data:gsub("^[^\n]*\n", "", 1))
     end
   end
