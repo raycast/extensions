@@ -92,8 +92,9 @@ const DAYS_SHOWN_AS_COUNT = 7;
 
 /**
  * Compact age for tight spaces such as a widget row: "12m", "5h", "3d", then
- * the local date as "dd/MM" from a week on, so a years-old item never reads
- * "1102d". A future timestamp clamps to "0m".
+ * the local date from a week on, so a years-old item never reads "1102d". The
+ * date is "dd/MM", or "dd/MM/yy" when it is from another year. A future
+ * timestamp clamps to "0m".
  */
 export function formatAge(date: Date, now: Date): string {
   const minutes = Math.max(
@@ -108,5 +109,7 @@ export function formatAge(date: Date, now: Date): string {
   if (days < DAYS_SHOWN_AS_COUNT) return `${days}d`;
   const day = String(date.getDate()).padStart(2, "0");
   const month = String(date.getMonth() + 1).padStart(2, "0");
-  return `${day}/${month}`;
+  if (date.getFullYear() === now.getFullYear()) return `${day}/${month}`;
+  const year = String(date.getFullYear() % 100).padStart(2, "0");
+  return `${day}/${month}/${year}`;
 }

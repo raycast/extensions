@@ -12,6 +12,7 @@ import { execBrewWithProgress, ProgressCallback } from "./progress";
 import { brewIdentifier, brewCaskOption, isCask } from "./helpers";
 import { parseBrewDoctor, type DoctorReport } from "./doctor";
 import { ExecError, ExecResult } from "../types";
+import { changingHomebrew } from "./widget-invalidation";
 
 /**
  * Install a package.
@@ -23,7 +24,7 @@ export async function brewInstall(installable: Cask | Formula, cancel?: AbortSig
     identifier,
     type: isCaskType ? "cask" : "formula",
   });
-  await execBrew(`install ${brewCaskOption(installable)} ${identifier}`, { signal: cancel });
+  await changingHomebrew(() => execBrew(`install ${brewCaskOption(installable)} ${identifier}`, { signal: cancel }));
   if (isCaskType) {
     (installable as Cask).installed = (installable as Cask).version;
   } else {
@@ -46,7 +47,9 @@ export async function brewInstallWithProgress(
     identifier,
     type: isCaskType ? "cask" : "formula",
   });
-  await execBrewWithProgress(`install ${brewCaskOption(installable)} ${identifier}`, onProgress, cancel);
+  await changingHomebrew(() =>
+    execBrewWithProgress(`install ${brewCaskOption(installable)} ${identifier}`, onProgress, cancel),
+  );
   if (isCaskType) {
     (installable as Cask).installed = (installable as Cask).version;
   } else {
@@ -177,7 +180,9 @@ export async function brewUninstall(installable: Cask | Nameable, cancel?: Abort
   // (cask/uninstall.rb unpins first, uninstall.rb rm_pins after). Only ever set
   // from an explicit user confirmation.
   const forceOption = force ? " --force" : "";
-  await execBrew(`rm ${brewCaskOption(installable, true)}${forceOption} ${identifier}`, { signal: cancel });
+  await changingHomebrew(() =>
+    execBrew(`rm ${brewCaskOption(installable, true)}${forceOption} ${identifier}`, { signal: cancel }),
+  );
   actionsLogger.log("Package uninstalled successfully", { identifier });
 }
 
@@ -190,7 +195,7 @@ export async function brewUpgrade(upgradable: Cask | Nameable, cancel?: AbortSig
     identifier,
     type: isCask(upgradable) ? "cask" : "formula",
   });
-  await execBrew(`upgrade ${brewCaskOption(upgradable)} ${identifier}`, { signal: cancel });
+  await changingHomebrew(() => execBrew(`upgrade ${brewCaskOption(upgradable)} ${identifier}`, { signal: cancel }));
   actionsLogger.log("Package upgraded successfully", { identifier });
 }
 
@@ -209,7 +214,9 @@ export async function brewUpgradeSingleWithProgress(
   });
   // Returned, not discarded: brew exits 0 after declining to upgrade, and only
   // its warning says so. See upgradeSkipReason.
-  const result = await execBrewWithProgress(`upgrade ${brewCaskOption(upgradable)} ${identifier}`, onProgress, cancel);
+  const result = await changingHomebrew(() =>
+    execBrewWithProgress(`upgrade ${brewCaskOption(upgradable)} ${identifier}`, onProgress, cancel),
+  );
   actionsLogger.log("Package upgrade finished", { identifier });
   return result;
 }
@@ -223,7 +230,7 @@ export async function brewUpgradeAll(greedy: boolean, cancel?: AbortSignal): Pro
   if (greedy) {
     cmd += " --greedy";
   }
-  await execBrew(cmd, { signal: cancel });
+  await changingHomebrew(() => execBrew(cmd, { signal: cancel }));
   actionsLogger.log("All packages upgraded successfully");
 }
 
@@ -252,7 +259,7 @@ export async function brewCleanup(withoutThreshold: boolean, cancel?: AbortSigna
 export async function brewPin(item: Pinnable, kind: PinKind): Promise<boolean> {
   const identifier = brewIdentifier(item);
   actionsLogger.log("Pinning package", { identifier, type: kind });
-  const output = await execBrew(`pin --${kind} ${identifier}`);
+  const output = await changingHomebrew(() => execBrew(`pin --${kind} ${identifier}`));
   item.pinned = true;
   actionsLogger.log("Package pinned successfully", { identifier });
   // A cask with `auto_updates true` is pinned, but Homebrew warns that the app
@@ -268,7 +275,7 @@ export async function brewPin(item: Pinnable, kind: PinKind): Promise<boolean> {
 export async function brewUnpin(item: Pinnable, kind: PinKind): Promise<void> {
   const identifier = brewIdentifier(item);
   actionsLogger.log("Unpinning package", { identifier, type: kind });
-  await execBrew(`unpin --${kind} ${identifier}`);
+  await changingHomebrew(() => execBrew(`unpin --${kind} ${identifier}`));
   item.pinned = false;
   actionsLogger.log("Package unpinned successfully", { identifier });
 }

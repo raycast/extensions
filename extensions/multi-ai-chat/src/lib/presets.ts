@@ -1,9 +1,39 @@
-import type { AIServiceId } from "./prompt-urls.js";
+import type {
+  AIServiceId,
+  ChatGPTOptions,
+  GeminiOptions,
+} from "./prompt-urls.js";
 
 export const PRESETS_STORAGE_KEY = "prompt-presets";
 export const PRESET_STORAGE_PREFIX = "prompt-preset:";
 export const UPDATED_PRESET_STORAGE_PREFIX = "updated-prompt-preset:";
 export const DELETED_PRESET_STORAGE_PREFIX = "deleted-prompt-preset:";
+/** Filled with the focused browser tab's URL at run time instead of asking the user. */
+// Positions on ChatGPT's reasoning slider; titles match the slider's labels.
+export const CHATGPT_REASONING_EFFORTS = [
+  { value: "medium", title: "Medium" },
+  { value: "high", title: "High" },
+  { value: "extra-high", title: "Extra High" },
+] as const;
+
+export type ChatGPTReasoningEffort =
+  (typeof CHATGPT_REASONING_EFFORTS)[number]["value"];
+
+/** Keep in sync with the `browser` preference in package.json. */
+export const BROWSERS = [
+  { value: "com.google.Chrome", title: "Google Chrome" },
+  { value: "com.apple.Safari", title: "Safari" },
+  { value: "com.vivaldi.Vivaldi", title: "Vivaldi" },
+  { value: "company.thebrowser.Browser", title: "Arc" },
+  { value: "com.brave.Browser", title: "Brave" },
+  { value: "com.microsoft.edgemac", title: "Microsoft Edge" },
+  { value: "org.mozilla.firefox", title: "Firefox" },
+  { value: "com.citrolabs.ego.lite", title: "ego lite" },
+] as const;
+
+export type BrowserId = (typeof BROWSERS)[number]["value"];
+
+export const BROWSER_URL_ARGUMENT = "browser-url";
 
 export type PresetServiceCounts = Record<AIServiceId, number>;
 
@@ -12,18 +42,34 @@ export interface PromptPreset {
   name: string;
   template: string;
   serviceCounts: PresetServiceCounts;
+  chatgpt?: ChatGPTOptions;
+  gemini?: GeminiOptions;
+  /** Overrides the extension's browser preference. */
+  browser?: BrowserId;
+  /** Display-only label; extensions cannot read Raycast's Quicklink hotkeys. */
+  hotkey?: string;
 }
 
 const ARGUMENT_PATTERN = /\{([\p{L}_][\p{L}\p{N}_-]*)\}/gu;
-const PRESET_SERVICE_IDS = [
+// Services that existed before saved prompts moved to per-preset storage; the
+// legacy collection is only valid when every one of them has a count.
+const LEGACY_SERVICE_IDS = [
   "chatgpt",
   "claude",
   "grok",
   "perplexity",
 ] as const satisfies readonly AIServiceId[];
+const PRESET_SERVICE_IDS = [
+  ...LEGACY_SERVICE_IDS,
+  "gemini",
+] as const satisfies readonly AIServiceId[];
 
+// Gemini starts off so adding it doesn't open extra tabs by default.
 export const DEFAULT_SERVICE_COUNTS: PresetServiceCounts = Object.fromEntries(
-  PRESET_SERVICE_IDS.map((serviceId) => [serviceId, 1]),
+  PRESET_SERVICE_IDS.map((serviceId) => [
+    serviceId,
+    serviceId === "gemini" ? 0 : 1,
+  ]),
 ) as PresetServiceCounts;
 
 export function extractTemplateArguments(template: string): string[] {
@@ -32,13 +78,17 @@ export function extractTemplateArguments(template: string): string[] {
 
   for (const match of template.matchAll(ARGUMENT_PATTERN)) {
     const argument = match[1];
-    if (!seen.has(argument)) {
+    if (argument !== BROWSER_URL_ARGUMENT && !seen.has(argument)) {
       seen.add(argument);
       argumentsInOrder.push(argument);
     }
   }
 
   return argumentsInOrder;
+}
+
+export function usesBrowserUrl(template: string): boolean {
+  return template.includes(`{${BROWSER_URL_ARGUMENT}}`);
 }
 
 export function canRunPresetImmediately(
@@ -200,19 +250,59 @@ function parsePreset(value: unknown): PromptPreset | undefined {
     }),
   ) as PresetServiceCounts;
 
+  const chatgpt = parseChatGPTOptions(value.chatgpt);
+  const gemini = parseGeminiOptions(value.gemini);
+  const browser = parseBrowser(value.browser);
+  const hotkey = parseHotkeyLabel(value.hotkey);
   return {
     id: value.id.trim(),
     name: value.name.trim(),
     template: value.template,
     serviceCounts,
+    ...(chatgpt ? { chatgpt } : {}),
+    ...(gemini ? { gemini } : {}),
+    ...(browser ? { browser } : {}),
+    ...(hotkey ? { hotkey } : {}),
   };
+}
+
+export function parseBrowser(value: unknown): BrowserId | undefined {
+  return BROWSERS.find((browser) => browser.value === value)?.value;
+}
+
+export function parseHotkeyLabel(value: unknown): string | undefined {
+  if (typeof value !== "string") return undefined;
+  const label = value.trim();
+  return label && label.length <= 40 ? label : undefined;
+}
+
+export function parseChatGPTOptions(
+  value: unknown,
+): ChatGPTOptions | undefined {
+  if (!isRecord(value)) return undefined;
+  const options: ChatGPTOptions = {};
+  if (value.temporaryChat === true) options.temporaryChat = true;
+  if (typeof value.model === "string" && /^[\w.-]+$/.test(value.model)) {
+    options.model = value.model;
+  }
+  const effort = CHATGPT_REASONING_EFFORTS.find(
+    ({ value: effortValue }) => effortValue === value.reasoningEffort,
+  );
+  if (effort) options.reasoningEffort = effort.value;
+  return Object.keys(options).length > 0 ? options : undefined;
+}
+
+export function parseGeminiOptions(value: unknown): GeminiOptions | undefined {
+  return isRecord(value) && value.deepResearch === true
+    ? { deepResearch: true }
+    : undefined;
 }
 
 function hasValidStoredServiceCounts(value: unknown): boolean {
   if (!isRecord(value) || !isRecord(value.serviceCounts)) return false;
   const serviceCounts = value.serviceCounts;
 
-  return PRESET_SERVICE_IDS.every((serviceId) => {
+  return LEGACY_SERVICE_IDS.every((serviceId) => {
     const count = serviceCounts[serviceId];
     return (
       typeof count === "number" &&

@@ -13,7 +13,7 @@ type Form = {
   domain: string;
   format: string;
   local_part?: string;
-  recipients_ids?: string[];
+  recipient_ids?: string[];
 };
 
 const FORMATS = ["custom", "random_characters", "random_words", "uuid"] as const;
@@ -116,7 +116,7 @@ const CreateAlias = () => {
             title="Description"
           />
           <Form.TagPicker
-            {...itemProps.recipients_ids}
+            {...itemProps.recipient_ids}
             info="Optional: Select recipient(s) for the alias."
             placeholder="Select recipient(s)"
             title="Recipients"

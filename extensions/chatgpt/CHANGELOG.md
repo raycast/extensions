@@ -1,5 +1,9 @@
 # Changelog
 
+## [Fix] - 2026-12-11
+
+- Fix: Creating or editing a model no longer stays open without saving. The temperature field is not shown, but submit still required it, so validation failed with no error on screen. A saved model keeps its temperature, and a new model uses `1`.
+
 ## [Fix] - 2026-11-30
 
 - Fix: on Raycast 2, `Ask Question` forgot the last used model and switched back to the first model in the list each time the command or a saved conversation was opened. The model dropdown is now shown while models are loading, which stops Raycast from selecting the first model on its own.

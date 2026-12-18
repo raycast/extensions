@@ -133,6 +133,24 @@
       "title": "Service Status",
       "description": "Check the status of Vercel services, active incidents and scheduled maintenance",
       "mode": "view"
+    },
+    {
+      "name": "search-web-analytics",
+      "title": "View Web Analytics",
+      "description": "View visitors, page views, period comparisons and daily traffic for a project",
+      "mode": "view"
+    },
+    {
+      "name": "search-cron-jobs",
+      "title": "View Cron Jobs",
+      "description": "Inspect project cron definitions and their next scheduled times",
+      "mode": "view"
+    },
+    {
+      "name": "search-speed-insights",
+      "title": "View Speed Insights",
+      "description": "Inspect production p75 Web Vitals for a project",
+      "mode": "view"
     }
   ],
   "tools": [
@@ -467,7 +485,7 @@
                 "status": "Degraded Performance"
               },
               {
-                "name": "Build & Deploy › Builds",
+                "name": "Build & Deploy \u203a Builds",
                 "status": "Degraded Performance"
               }
             ]
@@ -506,6 +524,8 @@
   "dependencies": {
     "@raycast/api": "^2.16.1",
     "@raycast/utils": "^2.2.7",
+    "cron-parser": "^5.10.7",
+    "cronstrue": "^3.68.0",
     "swr": "^2.4.2"
   },
   "devDependencies": {
@@ -541,6 +561,24 @@
       "name": "ai-gateway-usage",
       "title": "AI Gateway Usage",
       "description": "Team AI Gateway requests, tokens and spend from the last 12 hours.",
+      "interval": "15m"
+    },
+    {
+      "name": "web-analytics",
+      "title": "Web Analytics",
+      "description": "View visitors, page views, period comparisons and daily traffic for a project",
+      "interval": "15m"
+    },
+    {
+      "name": "cron-jobs",
+      "title": "Cron Jobs",
+      "description": "Inspect project cron definitions and their next scheduled times",
+      "interval": "5m"
+    },
+    {
+      "name": "speed-insights",
+      "title": "Speed Insights",
+      "description": "Inspect production p75 Web Vitals for a project",
       "interval": "15m"
     }
   ]
