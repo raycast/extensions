@@ -7155,6 +7155,18 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     remoteUrl: "https://mcp.terminal.tax/v1/hosted-mcp",
   },
   {
+    name: "terno",
+    title: "Terno",
+    description:
+      "Search and read email across all accounts in Terno’s default profile. Keep /Applications/Terno.app running with Settings → Agents → Allow agents on. Access is shared across agents. Read only includes drafts and files. Your AI provider may receive mail.",
+    icon: Icon.Envelope,
+    homepage: "https://github.com/luisiacc/terno/blob/main/docs/MCP.md",
+    configuration: {
+      command: "/Applications/Terno.app/Contents/Resources/bin/terno-mcp",
+      args: [],
+    },
+  },
+  {
     name: "the-bridge",
     title: "The Bridge",
     description:

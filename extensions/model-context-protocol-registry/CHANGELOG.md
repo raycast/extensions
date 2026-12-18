@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add Terno MCP Server] - {PR_MERGE_DATE}
+
+- Add Terno to the official registry to search and read email across connected accounts using the local MCP server bundled with Terno for macOS.
+
 ## [Add Navly MCP server] - 2026-12-18
 
 - Add Navly for bookmark and folder management, Markdown notes, account limits, and static Vibe site publishing. The local server requires a Navly account token.
