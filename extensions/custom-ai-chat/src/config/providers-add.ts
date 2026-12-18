@@ -4,8 +4,8 @@ import { createDedicatedAlias, getApiKeyValue } from "./providers-api-keys";
 import { deriveProviderIdentity, slugify } from "./providers-identity";
 import { buildModelData, normalizeInput } from "./providers-input";
 import { loadConfig, writeConfig } from "./providers-io";
-import { findProviderByBaseUrl, uniqueProviderId } from "./providers-lookup";
-import type { AddModelInput, AddModelResult } from "./providers-writer-types";
+import { findProviderByBaseUrl, findProviderNode, uniqueProviderId } from "./providers-lookup";
+import type { AddModelInput, AddModelResult } from "./providers-types";
 
 export async function addModelToProvidersYaml(
   input: AddModelInput,
@@ -36,12 +36,16 @@ export async function addModelToProvidersYaml(
       throw new Error(`Model "${normalized.modelId}" already exists in provider "${providerId}"`);
     }
 
-    // Each new model gets its own dedicated key slot; never overwrite a shared alias.
+    // Read the source key from the provider the alias actually came from, not the
+    // first provider that happens to share this Base URL.
+    const sourceProvider =
+      (normalized.sourceProviderId && findProviderNode(providers, normalized.sourceProviderId)) || provider;
     const keyValue =
-      normalized.apiKey ?? (normalized.sourceAlias ? (getApiKeyValue(provider, normalized.sourceAlias) ?? "") : "");
+      normalized.apiKey ??
+      (normalized.sourceAlias ? (getApiKeyValue(sourceProvider, normalized.sourceAlias) ?? "") : "");
     const dedicatedAlias = createDedicatedAlias(document, provider, normalized.modelId, keyValue);
 
-    models.add(document.createNode(buildModelData(normalized.modelId, dedicatedAlias)));
+    models.add(document.createNode(buildModelData(normalized.modelId, dedicatedAlias, normalized.displayName)));
   } else {
     providerId = uniqueProviderId(providers, identity.id);
 
@@ -52,7 +56,7 @@ export async function addModelToProvidersYaml(
     };
     const dedicatedAlias = `model-${slugify(normalized.modelId, "key")}`;
     providerData.api_keys = { [dedicatedAlias]: normalized.apiKey ?? "" };
-    providerData.models = [buildModelData(normalized.modelId, dedicatedAlias)];
+    providerData.models = [buildModelData(normalized.modelId, dedicatedAlias, normalized.displayName)];
 
     providers.add(document.createNode(providerData));
   }

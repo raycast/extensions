@@ -33,6 +33,7 @@ function context(answers = {}, preferences = {}) {
     "./applescript-utils": {
       getFocusWindowPath: read("windowPath", ""),
       getArcFocusedPageUrl: read("arc", ""),
+      getCrestFocusedPageUrl: read("crest", ""),
       getChromiumBrowserPath: read("chromium", ""),
       getWebkitBrowserPath: read("webkit", ""),
       getFocusWindowTitle: read("windowTitle", ""),
@@ -41,6 +42,7 @@ function context(answers = {}, preferences = {}) {
     },
     "./constants": {
       arcBundleId: "company.thebrowser.Browser",
+      crestBundleId: "com.pauldavis.crest",
       notionBundleId: "notion.id",
       vsCodeBundleIds: ["com.microsoft.VSCode"],
       firefoxBrowsers: ["firefox"],
@@ -185,4 +187,20 @@ test("the command starts the reads before it waits for the loading tip", async (
   });
   await command();
   assert.deepEqual(calls, ["reads:Google Chrome", "loading tip", "picker"]);
+});
+
+test("starts the focused page read for Crest at once, without running Chromium or WebKit scripts when it succeeds", async () => {
+  const crest = { name: "Crest", bundleId: "com.pauldavis.crest", path: "/Applications/Crest.app" };
+  const { utils, started, copies } = context({ crest: TAB });
+  await copyFrom(utils, crest);
+  assert.deepEqual(copies, [TAB]);
+  assert.deepEqual(started, ["crest", "picker", "windowPath"]);
+});
+
+test("falls back to Chromium, WebKit, and window title for Crest when no AXWebArea URL is available", async () => {
+  const crest = { name: "Crest", bundleId: "com.pauldavis.crest", path: "/Applications/Crest.app" };
+  const { utils, started, copies } = context({ crest: "", chromium: "", webkit: "", windowTitle: "Start - Crest" });
+  await copyFrom(utils, crest);
+  assert.deepEqual(copies, ["Start - Crest"]);
+  assert.deepEqual([...started].sort(), ["chromium", "crest", "picker", "webkit", "windowPath", "windowTitle"]);
 });

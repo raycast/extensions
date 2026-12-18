@@ -1,5 +1,9 @@
 # Rex Mission Control Changelog
 
+## [Rex Needs You Widget] - 2026-12-18
+
+- Add the Rex Needs You widget for Root Search: the tabs on every host that need you, failed or are done, with a click to go to each.
+
 ## [Send Reply, Rex Doctor, and New Commands] - 2026-12-17
 
 - Add Send Reply to tabs in Rex Sessions, to answer a program without switching to Rex.
