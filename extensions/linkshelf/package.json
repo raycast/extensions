@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "linkshelf",
   "title": "LinkShelf",
-  "description": "Search your LinkShelf bookmarks, browse collections, and save links from Raycast on Mac and Windows.",
+  "description": "Search your LinkShelf bookmarks, browse collections, and save links on Mac and Windows.",
   "icon": "linkshelf-rounded.png",
   "author": "btwitskaif69",
   "categories": [
