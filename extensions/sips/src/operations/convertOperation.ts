@@ -8,7 +8,7 @@
  */
 
 import { execFileSync } from "child_process";
-import { readdirSync } from "fs";
+import { existsSync, readdirSync } from "fs";
 import os from "os";
 import path from "path";
 
@@ -232,10 +232,15 @@ export default async function convert(
       const { encoderPath } = await getJXLEncPaths();
       if (originalType.toLowerCase() == "pdf") {
         // PDF -> PNG -> JXL
-        const folderPath = path.join(
+        // A new folder for every run, so converting the same PDF again keeps the earlier export.
+        const baseFolderPath = path.join(
           newPath.split("/").slice(0, -1).join("/"),
           path.basename(newPath, ".jxl") + " JXL",
         );
+        let folderPath = baseFolderPath;
+        for (let copy = 2; existsSync(folderPath); copy++) {
+          folderPath = `${baseFolderPath} ${copy}`;
+        }
         execFileSync("mkdir", ["-p", folderPath]);
         await convertPDF("PNG", item, folderPath, true);
 
