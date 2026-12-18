@@ -61,16 +61,13 @@
     "@types/react": "^19.0.0",
     "eslint": "^9.0.0",
     "prettier": "^3.0.0",
-    "typescript": "^5.8.0",
-    "vitest": "^5.1.2"
+    "typescript": "^5.8.0"
   },
   "scripts": {
     "build": "ray build",
     "dev": "ray develop",
     "fix-lint": "ray lint --fix",
     "lint": "ray lint",
-    "test": "vitest run",
-    "generate-cities": "node scripts/generate-cities.mjs",
     "publish": "npx @raycast/api@latest publish"
   }
 }
