@@ -120,7 +120,7 @@ export function SessionForm({ session, host = "", hosts, atRoot, loadingHosts, n
         if (label && preferences.uniqueNames && (await isTaken(values.host, label).catch(() => false))) {
           busy.current = false;
           setLoading(false);
-          setValidationError("name", "A session with this name already exists");
+          setValidationError("name", "Name already taken");
           return;
         }
         try {

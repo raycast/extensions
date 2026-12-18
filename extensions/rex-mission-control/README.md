@@ -23,7 +23,7 @@ On its session: **Go to Session** (↵), **Rename Session**, **New Session** on 
 
 Also: copy the tab name, folder or session name, **Refresh**, **Hide/Show Tabs** (⇧⌘T) and **Show Details** (⇧⌘I) for the full status message and up to the last 40 lines of the pane's output, captured again each time the program reports. The other shortcuts are Raycast's standard ones, shown next to each action in the action panel (⌘K).
 
-A new tab opens in the selected tab's folder. Set **New Tab Commands** in the preferences, such as `claude` or `nvim`, to have it typed into each new tab. With several commands separated by `;;`, such as `claude ;; nvim`, new tabs get the first and the New Session form lets you choose one and edit it for that session.
+A new tab opens in the selected tab's folder. Set **New Tab Commands** in the preferences, such as `claude` or `nvim`, to have it typed into each new tab. With several commands separated by `;;`, such as `claude ;; nvim`, new tabs get the first and the New Session form lets you choose one and edit it for that session. When the command in the form isn't one of yours yet, **Save Command in Preferences** (⌘S) copies your commands with it added and opens the preferences to paste them.
 
 Coming from Tmux Sessioner? Set **Keyboard Shortcuts** to Tmux Sessioner in the preferences: `⌘⌥R` renames a session and `⌘⌥X` closes it.
 
