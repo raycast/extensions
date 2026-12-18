@@ -506,7 +506,7 @@
 /extensions/clean-folders                                           @chomamateusz
 /extensions/clean-keyboard                                          @ike-gg @owain-williams @xilopaint @ridemountainpig @LitoMore @yusifaliyevpro @shivraj-roy @alexi-build @nawwwal
 /extensions/clean-text                                              @MoisesCervera
-/extensions/cleanshotx                                              @Aayush9029 @lukaszmtw @erics118 @mlnchk @pernielsentikaer @0xdhrv
+/extensions/cleanshotx                                              @Aayush9029 @lukaszmtw @erics118 @mlnchk @pernielsentikaer @0xdhrv @05bmckay
 /extensions/cleanshotz                                              @houseofmackee
 /extensions/clear-clipboard                                         @d3caf
 /extensions/cleft-notes                                             @itsdanielsultan
@@ -819,6 +819,7 @@
 /extensions/dice-tiles                                              @Jumitti @pernielsentikaer
 /extensions/dicom                                                   @sedghi
 /extensions/dict-cc                                                 @natterstefan @YourMCGeek
+/extensions/dictate-history                                         @mwolfeio
 /extensions/dictionary                                              @DrChai
 /extensions/dida365                                                 @Maxaccurate
 /extensions/diff-anything                                           @MartinGryner
@@ -861,6 +862,7 @@
 /extensions/dock-badges                                             @mrpunkin
 /extensions/dock-cleanup                                            @alaramartin
 /extensions/dock-dodger                                             @TimBroddin
+/extensions/dock-launcher                                           @amorkovin
 /extensions/dock-tinker                                             @koinzhang @garrucho
 /extensions/docker                                                  @priithaamer @gebeto @BalliAsghar @jfkisafk @noblecloud @SebKranz @xdrakosha @Olivier-OG @Krosnoz @ahetzm @xmok
 /extensions/dockerhub                                               @k8scat @tonka3000 @BalliAsghar @imposibrus
@@ -1329,8 +1331,10 @@
 /extensions/graphcalc                                               @cluzier @luarmr @0xdhrv
 /extensions/graphcdn                                                @mathieudutour @xmok
 /extensions/graphite                                                @michalzuch
+/extensions/graphos                                                 @keito4
 /extensions/greip                                                   @gre-dev @pernielsentikaer
 /extensions/greptile                                                @clins1994
+/extensions/gridpin                                                 @gridpin-reserve
 /extensions/grist                                                   @xmok
 /extensions/grok-ai                                                 @andreiciobotar
 /extensions/grok-bots                                               @stanidesis @EdizKeskin
@@ -2567,6 +2571,7 @@
 /extensions/prompts-chat                                            @f
 /extensions/promptty                                                @michalkos
 /extensions/pronounce-the-word                                      @SandeepBaskaran
+/extensions/protection-icon-hider                                   @JohanDevl
 /extensions/protobuf2typescript                                     @7gugu
 /extensions/proton-authenticator                                    @FareedFarag
 /extensions/proton-drive                                            @bst1n
@@ -3711,7 +3716,7 @@
 /extensions/whoop                                                   @Josha1len
 /extensions/whosampled                                              @ajtruex @pernielsentikaer @anisub710
 /extensions/whost                                                   @AB-programming
-/extensions/wi-fi                                                   @koinzhang @louishuyng
+/extensions/wi-fi                                                   @koinzhang @louishuyng @0xAdriaTorralba
 /extensions/wifi-password-reveal                                    @louishuyng @xmok @0xdhrv
 /extensions/wifi-share                                              @robinsrk
 /extensions/wiggle-text                                             @PineappleRind
@@ -3814,6 +3819,7 @@
 /extensions/yasb                                                    @deviljin112
 /extensions/yatt                                                    @alexbartok
 /extensions/yazio-tracker                                           @Giton22 @pernielsentikaer
+/extensions/year-in-dots                                            @SuperJony
 /extensions/year-in-progress                                        @thomaspaulmann @anothertempore @akshykhade @teemusuvinen @0xdhrv
 /extensions/yerd                                                    @kylekanderson
 /extensions/yield-calculator                                        @Decryptu

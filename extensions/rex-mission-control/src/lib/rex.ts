@@ -59,14 +59,19 @@ function failure(host: string, code: unknown, stderr: string, fallback: string) 
   return message.replace(/^stream response "[^"]*" failed: /, "").replace(/ \(status=\d+ code=\w+\)$/, "");
 }
 
-/** Runs rex against this Mac's server, or the host's when one is given */
-export async function rex(host: string, args: string[]) {
+/** Runs rex against this Mac's server, or the host's when one is given, and stops it after the timeout */
+export async function rex(host: string, args: string[], timeout = 20000) {
   try {
-    const { stdout } = await promisify(execFile)(rexPath(), [...flags(host), ...args], { timeout: 20000 });
+    const { stdout } = await promisify(execFile)(rexPath(), [...flags(host), ...args], { timeout });
     return stdout;
   } catch (error) {
-    const { code, stderr, message } = error as { code?: unknown; stderr?: string; message: string };
-    throw new Error(failure(host, code, stderr ?? "", message));
+    const { code, killed, stderr, message } = error as {
+      code?: unknown;
+      killed?: boolean;
+      stderr?: string;
+      message: string;
+    };
+    throw new Error(killed ? `${host || "Rex"} didn't answer.` : failure(host, code, stderr ?? "", message));
   }
 }
 

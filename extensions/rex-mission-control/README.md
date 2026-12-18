@@ -51,6 +51,12 @@ Adds another computer's Rex server as a host. Enter a name and one or more addre
 
 Run Rex Doctor when Rex Sessions can't list your sessions. It checks, in order, that the Rex app is installed, that the extension can find and run the Rex CLI, that the Rex server is running, that this Mac's Rex app is connected to it, and whether each remote host answers. Each check is a row, with a green, orange or red status icon, or gray when an earlier check failed and it was skipped. Select a row that failed and press Enter to apply its fix, when it has one: Download Rex, Copy Brew Install Command, Open in App Store, Open Rex or Set Rex CLI Path. Copy Report copies the results as plain text for a bug report.
 
+## Rex Needs You widget
+
+Add it to Root Search to see the tabs that need you, failed or are done, on this Mac and your other hosts, the most pressing first. Click one to go to it. When nothing needs you, it shows how many tabs are working.
+
+It refreshes every 15 seconds while it's showing, and every minute otherwise. A refresh takes at most 10 seconds: a host that can't be reached, or hasn't answered by then, is left out.
+
 ## Other hosts
 
 Sessions and projects on the hosts in `rex hosts` are listed too, and open in this Mac's Rex app. A host that can't be reached is listed as not connected and tried again, less often the longer it stays away. Hosts you add or remove in Rex appear and disappear while the list is open. Turn **Other Hosts** off in the preferences to list this Mac only.
@@ -65,7 +71,6 @@ This independent extension is not affiliated with or endorsed by Superlogical.
 
 ## Roadmap
 
-- Raycast Widget for activity requiring attention.
 - Windows support. Rex is currently in early access alpha (Windows).
 - Raycast AI tool.
 - Add an Activity Status menubar command (unless Rex adds one itself beforehand)
