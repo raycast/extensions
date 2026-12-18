@@ -1,6 +1,6 @@
 # Copy Path Changelog
 
-## [Support Crest Browser] - {PR_MERGE_DATE}
+## [Support Crest Browser] - 2026-12-18
 
 - Add support for copying the active tab URL in Crest Browser via the macOS Accessibility API.
 
