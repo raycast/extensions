@@ -2,7 +2,7 @@ import { Action, ActionPanel, Clipboard, Icon, LocalStorage, Widget, showHUD } f
 import { useCachedPromise } from "@raycast/utils";
 import { launchRecoveryCommand } from "../components/ErrorList";
 import { dataplaneEnabled, getDataplane, peerForDevice } from "../api/surge";
-import { backgroundTtlMs, listDevices } from "../api/tscli";
+import { backgroundTtlMs, listDevices, widgetContextKey } from "../api/tscli";
 import { deviceLabel, primaryIp, sortDevices, statusIcon } from "../lib/format";
 import { dataplaneBadge } from "../types";
 
@@ -17,6 +17,8 @@ interface Row {
 interface DevicesSnapshot {
   /** epoch ms of the underlying fetch — cadence gate across widget runs (see `load`) */
   at: number;
+  /** tailnet/self-binding/Surge/cadence fingerprint; a mismatch invalidates the snapshot */
+  ctx: string;
   errored: boolean;
   items: Row[];
 }
@@ -49,7 +51,7 @@ function parseSnapshot(raw?: string): DevicesSnapshot | undefined {
   if (!raw) return undefined;
   try {
     const v = JSON.parse(raw) as DevicesSnapshot;
-    return typeof v?.at === "number" && Array.isArray(v?.items) ? v : undefined;
+    return typeof v?.at === "number" && typeof v?.ctx === "string" && Array.isArray(v?.items) ? v : undefined;
   } catch {
     return undefined;
   }
@@ -61,12 +63,16 @@ function parseSnapshot(raw?: string): DevicesSnapshot | undefined {
  * The last successful snapshot is persisted to LocalStorage (JSON string, per
  * the `menuSnapshot` convention — `LocalStorage.Value` is primitives only); a
  * wake-up inside the TTL window is served from storage without spawning tscli.
+ * The snapshot also carries a context fingerprint (tailnet, self binding, Surge
+ * opt-in, cadence): switching any of them invalidates it immediately, so a long
+ * TTL can never show or copy IPs from the wrong network.
  * A failed fetch is never persisted, so the next tick retries on its own.
  */
 async function load(): Promise<DevicesSnapshot> {
+  const ctx = await widgetContextKey();
   const cached = parseSnapshot(await LocalStorage.getItem<string>(SNAPSHOT_KEY));
-  if (cached && Date.now() - cached.at < backgroundTtlMs()) return cached;
-  const fresh: DevicesSnapshot = { at: Date.now(), ...(await fetchRows()) };
+  if (cached && cached.ctx === ctx && Date.now() - cached.at < backgroundTtlMs()) return cached;
+  const fresh: DevicesSnapshot = { at: Date.now(), ctx, ...(await fetchRows()) };
   if (!fresh.errored) await LocalStorage.setItem(SNAPSHOT_KEY, JSON.stringify(fresh));
   return fresh;
 }

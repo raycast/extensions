@@ -137,6 +137,27 @@ export async function resolveActiveTailnet(): Promise<string | undefined> {
 }
 
 /**
+ * Concrete tailnet identity for cache keys / backup scoping / widget snapshots.
+ * Falls back to the tscli active profile so an implicit ("default") context still
+ * distinguishes real tailnets when the user switches profiles outside the extension.
+ * Reads local config only (no API call); never recurses into cachedJson.
+ */
+export async function resolveTailnetScope(): Promise<string> {
+  const explicit = await resolveActiveTailnet();
+  if (explicit) return explicit;
+  try {
+    const raw = await runJson<any>(["config", "profiles", "list"]);
+    const arr = Array.isArray(raw) ? raw : (raw?.tailnets ?? []);
+    const active = arr.find((p: any) => p?.active) ?? arr[0];
+    const name = active?.tailnet ?? active?.name;
+    if (typeof name === "string" && name) return name;
+  } catch {
+    /* profiles unreadable: fall back to the implicit scope */
+  }
+  return "default";
+}
+
+/**
  * Write Protection (FR-C5): global fail-closed guard against write-type API
  * calls. Live switch lives in LocalStorage (so commands can toggle it —
  * preferences cannot be written from code); the `writeProtection` preference
@@ -374,7 +395,7 @@ function cacheKey(tailnet: string, args: string[]): string {
 }
 
 async function cachedJson<T>(args: string[], ttlMs?: number, force?: boolean): Promise<T> {
-  const tailnet = (await resolveActiveTailnet()) ?? "default";
+  const tailnet = await resolveTailnetScope();
   const key = cacheKey(tailnet, args);
   const gen = cacheGeneration;
   const hit = cache.get(key);
@@ -418,7 +439,7 @@ export function invalidateCache(): void {
 
 /** True when the last read for these args was served stale (offline fallback), not fresh. */
 export async function readWasStale(args: string[]): Promise<boolean> {
-  const tailnet = (await resolveActiveTailnet()) ?? "default";
+  const tailnet = await resolveTailnetScope();
   return staleServed.has(cacheKey(tailnet, args));
 }
 
@@ -443,6 +464,17 @@ const REFRESH_MS: Record<string, number> = {
   "30m": 1_800_000,
   "1h": 3_600_000,
 };
+/**
+ * Context fingerprint for widget snapshots: a saved snapshot is only reusable while
+ * tailnet, self-device binding, Surge opt-in and refresh cadence are unchanged —
+ * otherwise a long TTL would keep showing (and copying IPs from) the wrong network.
+ */
+export async function widgetContextKey(): Promise<string> {
+  const [tailnet, self] = await Promise.all([resolveTailnetScope(), getStoredSelfDevice()]);
+  const p = prefs();
+  return [tailnet, self ?? "", p.surgeDataplaneEnabled === true, p.refreshInterval ?? "1m"].join("|");
+}
+
 export function backgroundTtlMs(): number {
   const v = (prefs().refreshInterval ?? "1m").trim().toLowerCase();
   return REFRESH_MS[v] ?? 60_000;
@@ -1228,7 +1260,7 @@ const POLICY_BACKUP_KEY = "policyBackup";
  * the promised rollback path).
  */
 export async function savePolicyBackup(text: string): Promise<void> {
-  const tailnet = (await resolveActiveTailnet()) ?? "default";
+  const tailnet = await resolveTailnetScope();
   await raycastApi.LocalStorage.setItem(POLICY_BACKUP_KEY, JSON.stringify({ at: Date.now(), text, tailnet }));
 }
 

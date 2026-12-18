@@ -1,6 +1,6 @@
 # Changelog
 
-## [Initial Version] - 2026-12-18
+## [Initial Version] - {PR_MERGE_DATE}
 
 - Device list/search (all or my devices), device detail with subnet routes and posture attributes, copy IP / MagicDNS name.
 - Device writes: enable advertised routes, expire device keys, bulk cleanup of disconnected devices (dry-run preview + typed confirmation).

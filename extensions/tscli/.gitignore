@@ -1,4 +1,4 @@
-# Node / Raycast extension（M1 起生效）
+# Node / Raycast extension
 node_modules/
 dist/
 build/
@@ -7,13 +7,13 @@ build/
 npm-debug.log*
 yarn-error.log*
 
-# 环境与本地
+# Environment / local
 .env
 .env.*
 *.local
 .DS_Store
 
-# 编辑器
+# Editors
 .idea/
 .vscode/
 *.swp

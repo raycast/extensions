@@ -1,5 +1,5 @@
 import { Action, ActionPanel, Form, Toast, popToRoot, showToast } from "@raycast/api";
-import { useForm } from "@raycast/utils";
+import { showFailureToast, useForm } from "@raycast/utils";
 import {
   createOAuthApp,
   createWebhook,
@@ -28,7 +28,8 @@ async function ok(title: string, detail?: string): Promise<void> {
   await showToast({ style: Toast.Style.Success, title, message: detail });
 }
 async function fail(e: unknown): Promise<void> {
-  await showToast({ style: Toast.Style.Failure, title: "Write failed", message: failureText(e) });
+  // Standard failure toast keeps the platform error actions (Copy Error / Report) reachable.
+  await showFailureToast(e, { title: "Write failed" });
 }
 function splitList(s: string): string[] {
   return s

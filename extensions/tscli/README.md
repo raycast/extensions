@@ -41,10 +41,10 @@ Manage your Tailscale tailnet from Raycast through the **Tailscale API**, via th
 
 ## Screenshots
 
-![All Devices](metadata/devices.png)
-![Report Issue / Feedback](metadata/report-issue.png)
-![Widgets](metadata/widgets.png)
-![Preferences](metadata/preferences.png)
+![All Devices](media/devices.png)
+![Report Issue / Feedback](media/report-issue.png)
+![Widgets](media/widgets.png)
+![Preferences](media/preferences.png)
 
 Screenshots use redacted demo data (placeholder device names, IPs, emails).
 

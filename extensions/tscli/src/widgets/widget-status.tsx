@@ -2,7 +2,7 @@ import { Action, ActionPanel, Icon, LocalStorage, Widget } from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
 import { launchRecoveryCommand } from "../components/ErrorList";
 import { dataplaneEnabled, dataplaneSummary, getDataplane } from "../api/surge";
-import { backgroundTtlMs, getStoredActiveTailnet, resolveSelfDevice } from "../api/tscli";
+import { backgroundTtlMs, getStoredActiveTailnet, resolveSelfDevice, widgetContextKey } from "../api/tscli";
 import { deviceLabel, deviceStateLabel, primaryIp, relTime, statusIcon } from "../lib/format";
 
 interface StatusData {
@@ -13,13 +13,15 @@ interface StatusData {
 interface StatusSnapshot extends StatusData {
   /** epoch ms of the underlying fetch — cadence gate across widget runs (see `load`) */
   at: number;
+  /** tailnet/self-binding/Surge/cadence fingerprint; a mismatch invalidates the snapshot */
+  ctx: string;
   /** true when resolution failed; failed snapshots are never persisted */
   errored: boolean;
 }
 
 const SNAPSHOT_KEY = "widget-status-snapshot";
 
-async function fetchStatus(): Promise<StatusSnapshot> {
+async function fetchStatus(): Promise<Omit<StatusSnapshot, "ctx">> {
   try {
     const [{ device }, tailnet, dp] = await Promise.all([
       resolveSelfDevice({ ttlMs: backgroundTtlMs() }),
@@ -66,7 +68,12 @@ function parseSnapshot(raw?: string): StatusSnapshot | undefined {
   if (!raw) return undefined;
   try {
     const v = JSON.parse(raw) as StatusSnapshot;
-    return typeof v?.at === "number" && typeof v?.title === "string" && typeof v?.subtitle === "string" ? v : undefined;
+    return typeof v?.at === "number" &&
+      typeof v?.ctx === "string" &&
+      typeof v?.title === "string" &&
+      typeof v?.subtitle === "string"
+      ? v
+      : undefined;
   } catch {
     return undefined;
   }
@@ -78,12 +85,16 @@ function parseSnapshot(raw?: string): StatusSnapshot | undefined {
  * The last successful snapshot is persisted to LocalStorage (JSON string, per
  * the `menuSnapshot` convention — `LocalStorage.Value` is primitives only); a
  * wake-up inside the TTL window is served from storage without spawning
- * tscli/surge-cli. A failed fetch is never persisted, so the next tick retries.
+ * tscli/surge-cli. The snapshot also carries a context fingerprint (tailnet, self
+ * binding, Surge opt-in, cadence): switching any of them invalidates it immediately,
+ * so a long TTL can never show the wrong network.
+ * A failed fetch is never persisted, so the next tick retries.
  */
 async function load(): Promise<StatusSnapshot> {
+  const ctx = await widgetContextKey();
   const cached = parseSnapshot(await LocalStorage.getItem<string>(SNAPSHOT_KEY));
-  if (cached && Date.now() - cached.at < backgroundTtlMs()) return cached;
-  const fresh = await fetchStatus();
+  if (cached && cached.ctx === ctx && Date.now() - cached.at < backgroundTtlMs()) return cached;
+  const fresh: StatusSnapshot = { ctx, ...(await fetchStatus()) };
   if (!fresh.errored) await LocalStorage.setItem(SNAPSHOT_KEY, JSON.stringify(fresh));
   return fresh;
 }

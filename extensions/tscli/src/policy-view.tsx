@@ -1,6 +1,6 @@
 import { Action, ActionPanel, Alert, confirmAlert, Detail, Icon, List, Toast, showToast } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
-import { getPolicyText, loadPolicyBackup, prefs, resolveActiveTailnet, savePolicyBackup, setPolicy } from "./api/tscli";
+import { getPolicyText, loadPolicyBackup, prefs, resolveTailnetScope, savePolicyBackup, setPolicy } from "./api/tscli";
 import { PolicyEditForm } from "./components/AdminForms";
 import { failureText } from "./components/DeviceForms";
 
@@ -74,7 +74,7 @@ export default function PolicyView() {
                 });
                 return;
               }
-              const current = (await resolveActiveTailnet()) ?? "default";
+              const current = await resolveTailnetScope();
               if (backup.tailnet !== current) {
                 await showToast({
                   style: Toast.Style.Failure,
