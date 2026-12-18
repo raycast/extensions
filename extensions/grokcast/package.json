@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "grokcast",
   "private": true,
-  "description": "Chat, dictate, read text aloud, and create images and videos with Grok. Use its models in AI Chat and Quick AI.",
+  "description": "Chat, dictate, read aloud, create images and videos with Grok, and use its models in AI Chat and Quick AI.",
   "categories": [
     "Media",
     "Productivity"
