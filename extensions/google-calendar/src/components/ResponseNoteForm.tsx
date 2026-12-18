@@ -5,16 +5,16 @@ import { getCalendarClient } from "../lib/google";
 import { getNotificationLevel } from "../lib/events";
 import {
   RESPONSE_STATUSES,
-  ResponseStatus,
   buildNoteResponsePatch,
   formatNoteResponseToast,
+  isResponseStatus,
   normalizeResponseNote,
   resolveFormResponseStatus,
   responseTitle,
 } from "../lib/response";
 
 type FormValues = {
-  response: ResponseStatus;
+  response: string;
   note: string;
 };
 
@@ -43,6 +43,11 @@ export default function ResponseNoteForm({
       }
       if (!selfAttendee?.email) {
         await showFailureToast(new Error("You are not an attendee of this event."), { title: "Failed to respond" });
+        return;
+      }
+
+      if (!isResponseStatus(values.response)) {
+        await showFailureToast(new Error("Choose Yes, Maybe, or No."), { title: "Failed to respond" });
         return;
       }
 
