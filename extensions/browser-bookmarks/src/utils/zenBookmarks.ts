@@ -1,3 +1,4 @@
+import { statSync } from "node:fs";
 import { copyFile, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -40,18 +41,35 @@ const BOOKMARKS_QUERY = `
     AND moz_places.url IS NOT NULL;
 `;
 
+function fileState(path: string) {
+  const file = statSync(path, { bigint: true, throwIfNoEntry: false });
+  return file && `${file.ino}:${file.size}:${file.mtimeNs}`;
+}
+
+async function copySnapshot(dbPath: string, snapshot: string) {
+  const wal = dbPath + "-wal";
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const databaseState = fileState(dbPath);
+    const walState = fileState(wal);
+    await copyFile(dbPath, snapshot);
+    try {
+      await copyFile(wal, snapshot + "-wal");
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+      await rm(snapshot + "-wal", { force: true });
+    }
+
+    if (databaseState === fileState(dbPath) && walState === fileState(wal)) return;
+  }
+  throw new Error("Zen bookmarks changed during all three copy attempts");
+}
+
 export async function readZenBookmarks(dbPath: string) {
   // Zen locks the live database and may still have committed bookmarks in its write-ahead log.
   const directory = await mkdtemp(join(tmpdir(), "zen-bookmarks-"));
   const snapshot = join(directory, "places.sqlite");
   try {
-    await copyFile(dbPath, snapshot);
-    try {
-      await copyFile(dbPath + "-wal", snapshot + "-wal");
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
-    }
-
+    await copySnapshot(dbPath, snapshot);
     const db = new DatabaseSync(snapshot, { readOnly: true });
     try {
       return {

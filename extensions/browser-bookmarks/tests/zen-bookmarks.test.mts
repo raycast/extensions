@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { mkdtemp, rm } from "node:fs/promises";
+import fs, { mkdtemp, rm } from "node:fs/promises";
+import { syncBuiltinESMExports } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -28,6 +29,24 @@ test("reads Zen folders and bookmarks before and after a WAL checkpoint", async 
     assert.equal(folders[0].title, "Work");
     assert.equal(bookmarks[0].parentId, folders[0].id);
     assert.equal(bookmarks[0].urlString, "https://example.org/first");
+
+    await t.test("retries when Zen checkpoints between the database and WAL copies", async (t) => {
+      const { copyFile } = fs;
+      const copy = t.mock.method(fs, "copyFile", async (source, destination) => {
+        await copyFile(source, destination);
+        if (source === path && copy.mock.callCount() === 1) db.exec("PRAGMA wal_checkpoint(TRUNCATE)");
+      });
+      syncBuiltinESMExports();
+      try {
+        const { folders, bookmarks } = await readZenBookmarks(path);
+        assert.equal(folders[0]?.title, "Work");
+        assert.equal(bookmarks[0]?.title, "First");
+        assert.equal(copy.mock.callCount(), 4);
+      } finally {
+        copy.mock.restore();
+        syncBuiltinESMExports();
+      }
+    });
 
     db.exec(`
       PRAGMA wal_checkpoint(TRUNCATE);
