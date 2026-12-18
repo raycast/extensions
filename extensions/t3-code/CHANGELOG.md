@@ -1,5 +1,9 @@
 # T3 Code Changelog
 
+## [Fix opening threads outside macOS] - 2026-12-15
+
+- Open threads through the registered `t3code://` handler on non-macOS clients. On macOS, older T3 Code versions still use command-palette navigation.
+
 ## [Threads from other machines] - 2026-11-23
 
 - Waiting T3 Threads and Search T3 Threads also list threads from the servers in the new `Additional Servers` preference, one `<origin> <token>` pair per entry. Each thread shows its machine, and opening it uses that machine's environment ID.

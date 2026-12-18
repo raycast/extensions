@@ -5,12 +5,32 @@ Daily Karte is an activity-card journal that syncs with the [Daily Karte Web app
 - **Record Activity** lets you record completed activities from a searchable gallery and create or edit your activity cards.
 - **Today** shows your timeline and activity totals, and lets you edit saved records.
 - **This Week** displays the current Monday through Sunday as a full-width activity calendar.
+- **Daily Karte Today** shows today's totals and recent activities in a Root Search widget.
 
 ## Sign in
 
 You need a Google account. Open any command and continue with Google, using the same account as the Web app to access your existing cards and records. You do not need to enter Firebase project IDs or OAuth client IDs.
 
 Raycast manages your Google authorization. You can sign out through Raycast's OAuth settings.
+
+## Add the widget
+
+Open **Manage Widgets** in Raycast and add **Daily Karte Today**. If you're signed out, select the widget and press Return to sign in with Google.
+
+The first row shows today's record count and total estimated time. The next rows show up to 11 recent activities, newest first, with their ending times and any estimated durations. Untimed activities count toward the record total. Notes stay private to the journal.
+
+Press Return to open **Today** or, if you have no records yet, **Record Activity**. Press Command-K to record an activity, review **This Week**, or refresh the widget. Raycast also refreshes it every 15 minutes while hidden.
+
+## Activity widgets
+
+Add **Daily Karte Day Mosaic** or **Daily Karte Activity Overview** in **Manage Widgets**. **Daily Karte Today** is unchanged. The new widgets use the same Google sign-in as the existing extension. Press Enter to open a detailed view, and use ⌘1/⌘2 to switch between Mosaic and Overview.
+
+- **Day Mosaic**: the first card page starts with today's estimated time and the most relevant four-hour bands. Icons show the largest activity in each local clock slot. The expanded view puts every band in time order; unlogged slots, future time, and untimed entries are marked separately.
+- **Activity Overview**: today's largest categories, sorted by share of recorded duration, are on the left. Three horizontal stacked bars on one duration scale are on the right. Every percentage uses today's full logged duration, not only the top categories. Press Enter for the full week and all activity categories. Hover over a daily bar for the duration breakdown; overlapping records are additive and untimed entries do not add minutes.
+
+For Day Mosaic, Raycast fits three list rows per page at quarter width, six at half, and nine from three-quarter width. For any compact card, use ⌘⇧↑/↓ to page through its native items, or open the full chart.
+
+The two visualization widgets read only the fields needed to draw the charts. They do not create or edit activities or fetch notes. Overlapping records contribute to each activity’s estimated duration, but count once for time coverage.
 
 ## Record activities
 
@@ -32,17 +52,17 @@ Both clients use your machine's local timezone. Daily totals count records by th
 
 ## Shortcuts
 
-| Shortcut | Action |
-| --- | --- |
-| Return | You record the selected activity, edit the selected timeline record, or refresh This Week. |
-| Command-N | You create an activity card in Record Activity. |
-| Command-E | You edit the selected activity card in Record Activity. |
-| Command-P | You switch Today's view. |
-| Command-R | You refresh Record Activity or Today. |
+| Shortcut  | Action                                                                                     |
+| --------- | ------------------------------------------------------------------------------------------ |
+| Return    | You record the selected activity, edit the selected timeline record, or refresh This Week. |
+| Command-N | You create an activity card in Record Activity.                                            |
+| Command-E | You edit the selected activity card in Record Activity.                                    |
+| Command-P | You switch Today's view.                                                                   |
+| Command-R | You refresh Record Activity or Today.                                                      |
 
 ## Data and connectivity
 
-The extension reads and writes your account's cards and records through the Daily Karte Firebase service. It requires an internet connection and does not provide offline writes or a persistent activity cache. Raycast retains authorization and the selected Today view, while loaded activity data remains in the running command's memory.
+The extension reads and writes your account's cards and records through the Daily Karte Firebase service. It requires an internet connection and does not provide offline writes. Raycast retains authorization and the selected Today view. Commands keep loaded activity data in memory. Raycast saves the last rendered widget on disk and may show it while refreshing.
 
 Record Activity and Today show empty results only after a successful load. If a request fails, they show a connection error with a retry action.
 

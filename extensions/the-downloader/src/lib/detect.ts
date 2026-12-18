@@ -116,6 +116,32 @@ export function needsJsRuntime(url: string): boolean {
   return isYouTube(url);
 }
 
+/** True for Instagram links (instagram.com and its subdomains). */
+export function isInstagram(url: string): boolean {
+  return matches(hostnameOf(url), ["instagram.com"]);
+}
+
+/**
+ * A reel or IGTV video, also under the account's name (`/<user>/reel/<id>`):
+ * the links yt-dlp's Instagram extractor reads, minus the reels audio page.
+ * Instagram's own sections (`/stories/…`, `/explore/…`) are no account.
+ */
+const INSTAGRAM_VIDEO_PATH =
+  /^\/(?:(?!(?:stories|explore|accounts|direct|p)\/)[^/]+\/)?(?:reels?|tv)\/(?!audio(?:\/|$))[^/]+/;
+
+/**
+ * True for an Instagram link that is always a video. A post (`/p/`) can be
+ * photos, and a profile or story is many items: those stay with gallery-dl.
+ */
+function isInstagramVideo(url: string): boolean {
+  if (!isInstagram(url)) return false;
+  try {
+    return INSTAGRAM_VIDEO_PATH.test(new URL(normalizeUrl(url)).pathname);
+  } catch {
+    return false;
+  }
+}
+
 /**
  * True for a link into Spotify's player (open.spotify.com). The Downloader
  * refuses these: it does not download from Spotify, and it no longer looks a
@@ -145,8 +171,71 @@ export const SPOTIFY_UNSUPPORTED = `${SPOTIFY_REFUSAL.title}. ${SPOTIFY_REFUSAL.
  */
 export function detectSource(url: string): SourceType {
   const host = hostnameOf(url);
+  if (isInstagramVideo(url)) return "video";
   if (isPinterest(host)) return "gallery";
   if (matches(host, GALLERY_DOMAINS)) return "gallery";
   if (matches(host, VIDEO_DOMAINS)) return "video";
   return "webpage";
+}
+
+/**
+ * The gallery sites yt-dlp reads videos from, each with the name its own
+ * extractors there start with (Pinterest's domains are added below).
+ */
+const GALLERY_VIDEO_SITES: { domains: string[]; extractor: string }[] = [
+  { domains: ["reddit.com", "redd.it"], extractor: "reddit" },
+  { domains: ["imgur.com"], extractor: "imgur" },
+  { domains: ["tumblr.com"], extractor: "tumblr" },
+  { domains: ["flickr.com"], extractor: "flickr" },
+  { domains: ["instagram.com"], extractor: "instagram" },
+];
+
+function galleryVideoSite(url: string): string | undefined {
+  const host = hostnameOf(url);
+  if (isPinterest(host)) return "pinterest";
+  return GALLERY_VIDEO_SITES.find((site) => matches(host, site.domains))?.extractor;
+}
+
+/**
+ * The yt-dlp extractors a link on a gallery site may use (`--use-extractors`),
+ * or `undefined` for any other link: the site's own, and the generic one,
+ * which only follows a share link (`/share/reel/…`, `/s/…`) to the post.
+ * yt-dlp has the site's browser login there (see `usesGalleryLogin`), and
+ * Reddit, Tumblr and Pinterest hand a post that only links a video elsewhere
+ * (a Reddit post of a YouTube video) on to that site's extractor — with the
+ * login, and uncounted by that site's limits. Held to these, such a post
+ * fails to read and stays an image post; its video has its own link.
+ */
+export function galleryVideoExtractors(url: string): string | undefined {
+  const site = galleryVideoSite(url);
+  return site ? `${site}.*,generic` : undefined;
+}
+
+/**
+ * True when `extractorKey` (yt-dlp's `extractor_key` for what it read) is the
+ * own extractor of `url`'s gallery site: the video is that site's, not one
+ * the generic extractor found on a page the link led to.
+ */
+export function isGallerySiteVideo(url: string, extractorKey: string | null | undefined): boolean {
+  const site = galleryVideoSite(url);
+  return !!site && !!extractorKey && extractorKey.toLowerCase().startsWith(site);
+}
+
+/**
+ * True for a gallery link that may be a video yt-dlp can download: a Reddit,
+ * Imgur, Tumblr, Flickr or Pinterest video, an Instagram video post. The form
+ * asks yt-dlp about these; the other gallery sites have no yt-dlp extractor.
+ */
+export function galleryMayHaveVideo(url: string): boolean {
+  if (detectSource(url) !== "gallery") return false;
+  return galleryVideoExtractors(url) !== undefined;
+}
+
+/**
+ * True where the Cookies from Browser preference logs gallery-dl in: the
+ * gallery sites, and Instagram, whose reels are videos. yt-dlp gets the same
+ * login there, for the video it downloads instead.
+ */
+export function usesGalleryLogin(url: string): boolean {
+  return isInstagram(url) || detectSource(url) === "gallery";
 }

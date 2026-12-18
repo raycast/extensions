@@ -1,3 +1,4 @@
+import { runWindowsAutomation } from "./windows-automation";
 import { open } from "@raycast/api";
 import { DIA_APPLICATION, isWindows } from "./platform";
 import { runAppleScript } from "@raycast/utils";
@@ -206,7 +207,13 @@ export async function openURLInSpace(url: string, space: string | undefined) {
  * Returns false when no menu item matches.
  */
 export async function clickExtensionMenuItem(extensionName: string, space: string | undefined): Promise<boolean> {
-  if (isWindows) return false;
+  if (isWindows) {
+    if (space) throw new Error("Opening an extension in a specific profile is not supported on Windows.");
+    return runWindowsAutomation<boolean>("open-extension", { name: extensionName }).catch((error: Error) => {
+      if (/No Dia window|menu item .* unavailable|Could not open the Extensions menu/.test(error.message)) return false;
+      throw error;
+    });
+  }
   const result = await runAppleScript(
     `
     on run argv

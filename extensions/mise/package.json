@@ -53,7 +53,7 @@
       "name": "show-outdated",
       "title": "Show Outdated Tools",
       "subtitle": "Mise",
-      "description": "List outdated mise tools and upgrade them",
+      "description": "List outdated mise tools, upgrade them and review repairs for failed upgrades",
       "mode": "view"
     },
     {
@@ -160,7 +160,7 @@
       "required": false,
       "title": "Inactive Tools",
       "label": "Include inactive tools",
-      "description": "Add --inactive to mise outdated and mise upgrade, so installed versions no config activates are checked and upgraded too.",
+      "description": "Also check tools with no active version. Upgrade All updates these separately and skips tools whose latest version is already installed.",
       "default": false
     },
     {
@@ -456,7 +456,8 @@
   },
   "dependencies": {
     "@raycast/api": "^2.5.0",
-    "@raycast/utils": "^2.3.1"
+    "@raycast/utils": "^2.3.1",
+    "smol-toml": "^1.9.1"
   },
   "devDependencies": {
     "@raycast/eslint-config": "^2.2.0",

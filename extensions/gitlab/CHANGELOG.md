@@ -1,5 +1,9 @@
 # GitLab Changelog
 
+## [Widgets] - 2026-12-18
+
+- Add widget `Open Work`
+
 ## [Keep repository names visible in project lists] - 2026-11-17
 
 - Show the repository name first and its parent namespace as a subtitle, with the full project path in a tooltip.
