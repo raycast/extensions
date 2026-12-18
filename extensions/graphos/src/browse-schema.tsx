@@ -1,5 +1,6 @@
 import { Action, ActionPanel, Icon, Keyboard, List } from "@raycast/api";
 import { useMemo, useState } from "react";
+import { FieldSources } from "./variant-overview";
 import { RunOperationForm, type RunTarget } from "./run-operation";
 import { publishedSchema, studioUrl } from "./variant";
 import { indexSchema, searchSchema, type SchemaIndex, type SchemaItem } from "./schema-reference";
@@ -123,6 +124,13 @@ function SchemaRow({
               title="Create Starter Operation"
               icon={Icon.Code}
               target={<RunOperationForm target={runTarget} starter={item.starter} />}
+            />
+          )}
+          {item.kind === "OBJECT_FIELD" && (
+            <Action.Push
+              title="View Contributing Subgraphs"
+              icon={Icon.Layers}
+              target={<FieldSources graphRef={runTarget.graphRef} coordinate={coordinate} />}
             />
           )}
           <Action.CopyToClipboard
