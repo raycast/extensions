@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add Wayfern MCP Server] - 2026-12-18
+
+- Add Wayfern to the official registry: search, scrape, crawl, extract and screenshot pages through hosted anti-detect Chromium, plus Operations that turn a public page into a JSON call. Hosted Streamable HTTP server at https://api.wayfern.com/mcp with OAuth 2.1 sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
 ## [Add Navly MCP server] - 2026-12-18
 
 - Add Navly for bookmark and folder management, Markdown notes, account limits, and static Vibe site publishing. The local server requires a Navly account token.
