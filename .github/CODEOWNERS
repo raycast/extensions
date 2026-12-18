@@ -2584,6 +2584,7 @@
 /extensions/proxmox                                                 @CzBiX @xmok
 /extensions/proxy-manager                                           @chaim-chv
 /extensions/proxyman                                                @NghiaTranUIT @05bmckay
+/extensions/prune                                                   @gh0styx
 /extensions/prusa                                                   @chadrwalters @wesbaker
 /extensions/psn                                                     @kylinwowo
 /extensions/public-bug-bounty-and-vulnerability-disclosure-programs @securibee
