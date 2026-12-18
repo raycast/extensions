@@ -1,6 +1,17 @@
 import { randomUUID } from "node:crypto";
 
-import { Action, ActionPanel, Icon, Keyboard, List, Toast, showToast, useNavigation } from "@raycast/api";
+import {
+  Action,
+  ActionPanel,
+  Alert,
+  Icon,
+  Keyboard,
+  List,
+  Toast,
+  confirmAlert,
+  showToast,
+  useNavigation,
+} from "@raycast/api";
 import { useState } from "react";
 
 import { AddClockForm } from "./components/add-clock-form";
@@ -155,7 +166,17 @@ export default function ManageClocks() {
                     icon={Icon.Trash}
                     style={Action.Style.Destructive}
                     shortcut={Keyboard.Shortcut.Common.Remove}
-                    onAction={() => setClocks(clocks.filter(({ id }) => id !== clock.id))}
+                    onAction={async () => {
+                      if (
+                        await confirmAlert({
+                          title: "Delete Clock?",
+                          message: `This removes ${clock.label}.`,
+                          primaryAction: { title: "Delete Clock", style: Alert.ActionStyle.Destructive },
+                        })
+                      ) {
+                        await setClocks(clocks.filter(({ id }) => id !== clock.id));
+                      }
+                    }}
                   />
                 </ActionPanel.Section>
               </ActionPanel>
