@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add Corveil MCP Server] - {PR_MERGE_DATE}
+
+- Add Corveil to the official registry: your organization's shared memory for people and agents. Hosted Streamable HTTP server at https://corveil.io/mcp with OAuth 2.1 sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
 ## [Add Navly MCP server] - 2026-12-18
 
 - Add Navly for bookmark and folder management, Markdown notes, account limits, and static Vibe site publishing. The local server requires a Navly account token.
