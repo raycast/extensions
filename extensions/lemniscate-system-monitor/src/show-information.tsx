@@ -26,7 +26,14 @@ export default function Command() {
   async function readProcesses(): Promise<Proc[]> {
     if (process.platform !== "win32") {
       const { list } = await si.processes();
-      return list.map(({ pid, parentPid, name, cpu, mem }) => ({ pid, parentPid, started: 0, name, cpu, mem }));
+      return list.map(({ pid, parentPid, name, cpu, mem, started }) => ({
+        pid,
+        parentPid,
+        started: Date.parse(started.replace(" ", "T")) || 0, // "2026-12-18 09:30:00", local time
+        name,
+        cpu,
+        mem,
+      }));
     }
     return readWindowsProcesses();
   }

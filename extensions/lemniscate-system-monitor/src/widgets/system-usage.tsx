@@ -3,7 +3,8 @@ import { getUsage } from "../usage";
 import { usePolling } from "../use-polling";
 
 export default function SystemUsage() {
-  const { data: usage, isLoading } = usePolling(getUsage, 2000);
+  const { data, error, isLoading, revalidate } = usePolling(getUsage, 2000);
+  const usage = error ? undefined : data; // never show old readings as current
   const memory = usage && usage.memUsed / usage.memTotal;
 
   return (
@@ -11,6 +12,7 @@ export default function SystemUsage() {
       isLoading={isLoading}
       actions={
         <ActionPanel>
+          {error && <Action title="Retry" icon={Icon.ArrowClockwise} onAction={revalidate} />}
           <Action
             title="Show System Information"
             icon={Icon.BarChart}
@@ -19,7 +21,11 @@ export default function SystemUsage() {
         </ActionPanel>
       }
     >
-      <Widget.EmptyState title="System usage unavailable" />
+      {error ? (
+        <Widget.EmptyState title="Couldn't read system usage" subtitle={error.message} />
+      ) : (
+        <Widget.EmptyState title="System usage unavailable" />
+      )}
       {usage && memory !== undefined && (
         <>
           <Widget.Gauges.Item title="CPU" fraction={usage.cpu / 100} color={usageColor(usage.cpu / 100)} />
