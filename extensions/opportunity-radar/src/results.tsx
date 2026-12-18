@@ -12,7 +12,6 @@ import { markOpened } from "./picks";
 import { FeedForm } from "./create-feed";
 import { channelTile, sourceIcons } from "./icons";
 import { storyDetail } from "./detail";
-import { dailyUrl } from "./trending";
 import { Feed, related, RelatedPost } from "./matching";
 import {
   channels,
@@ -43,7 +42,10 @@ function Actions({
           <Action.OpenInBrowser title={openTitle(story)} url={story.url} />
         )}
         {story.channel === "repos" && (
-          <Action.OpenInBrowser title="Open GitHub Trending" url={dailyUrl} />
+          <Action.OpenInBrowser
+            title="Open GitHub Trending"
+            url="https://github.com/trending?since=daily"
+          />
         )}
         {relatedPosts.length > 0 && (
           <Action.Push
@@ -143,10 +145,14 @@ export function Results({
     pool,
     label,
     forFeed,
+    refresh,
+    syncError,
     checks,
     loading,
   } = useRadar();
   const scheduled = checks.find((c) => c.id === feed?.id);
+  const unavailable =
+    !comparison && !scheduled && (label === "Offline" || (!!feed && syncError));
   // Use the exact matches counted on the previous screen, even if a refresh runs.
   const results = (
     comparison?.matches ??
@@ -193,7 +199,6 @@ export function Results({
   return (
     <List
       isLoading={loading}
-      navigationTitle="Opportunity Radar"
       isShowingDetail={results.length > 0}
       selectedItemId={focused}
       onSelectionChange={(id) => setFocused(id ?? undefined)}
@@ -226,44 +231,67 @@ export function Results({
         ) : undefined
       }
     >
-      <List.EmptyView
-        icon={Icon.MagnifyingGlass}
-        title={
-          compareOnly
-            ? "No related discussions found"
-            : scheduled
-              ? "No scheduled matches yet"
-              : "No matching posts"
-        }
-        description={
-          compareOnly
-            ? "Clear the search or browse all posts in this update."
-            : scheduled
-              ? "Manage daily updates on the dashboard."
-              : "Try another topic or adjust the source filters."
-        }
-        actions={
-          compareOnly ? (
+      {unavailable && !results.length ? (
+        <List.EmptyView
+          icon={Icon.ExclamationMark}
+          title={
+            feed && syncError
+              ? "Cannot sync this feed"
+              : "Public channels unavailable"
+          }
+          description="Check your connection and try again."
+          actions={
             <ActionPanel>
-              <Action.Push title="Browse All Posts" target={<Results />} />
-            </ActionPanel>
-          ) : seed ? (
-            <ActionPanel>
-              <Action.Push
-                title={trackTitle(seed)}
-                target={<FeedForm seed={seed} />}
+              <Action
+                title="Retry"
+                icon={Icon.ArrowClockwise}
+                onAction={refresh}
               />
             </ActionPanel>
-          ) : feed ? (
-            <ActionPanel>
-              <Action.Push
-                title="Edit Feed"
-                target={<FeedForm feed={feed} />}
-              />
-            </ActionPanel>
-          ) : undefined
-        }
-      />
+          }
+        />
+      ) : (
+        !loading && (
+          <List.EmptyView
+            icon={Icon.MagnifyingGlass}
+            title={
+              compareOnly
+                ? "No related discussions found"
+                : scheduled
+                  ? "No scheduled matches yet"
+                  : "No matching posts"
+            }
+            description={
+              compareOnly
+                ? "Clear the search or browse all posts in this update."
+                : scheduled
+                  ? "Manage daily updates on the dashboard."
+                  : "Try another topic or adjust the source filters."
+            }
+            actions={
+              compareOnly ? (
+                <ActionPanel>
+                  <Action.Push title="Browse All Posts" target={<Results />} />
+                </ActionPanel>
+              ) : seed ? (
+                <ActionPanel>
+                  <Action.Push
+                    title={trackTitle(seed)}
+                    target={<FeedForm seed={seed} />}
+                  />
+                </ActionPanel>
+              ) : feed ? (
+                <ActionPanel>
+                  <Action.Push
+                    title="Edit Feed"
+                    target={<FeedForm feed={feed} />}
+                  />
+                </ActionPanel>
+              ) : undefined
+            }
+          />
+        )
+      )}
       {[...groups].map(([name, entries]) => (
         <List.Section
           key={name}

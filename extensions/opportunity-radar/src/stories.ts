@@ -63,11 +63,9 @@ export function ageOf(published?: string) {
 export function storyBadge(post: Story) {
   if (post.channel === "repos") {
     if (post.rank) return "Rank #" + post.rank;
-    return post.partial ? "Pick" : post.source;
+    return post.source;
   }
   if (post.channel === "launches") {
-    if (post.section === "Yesterday’s Winners" && post.rank)
-      return "Yesterday #" + post.rank;
     if (post.rank) return "Today #" + post.rank;
     if (post.section === "Launching Today") return "Today";
   }

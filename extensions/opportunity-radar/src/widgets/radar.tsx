@@ -34,19 +34,34 @@ function launch(
 export default function Radar() {
   const { library, error } = useLibrary(true);
   const compact =
-    getPreferenceValues<{ layout: "tiles" | "rows" }>().layout === "rows";
+    getPreferenceValues<Preferences.Widgets.Radar>().layout === "rows";
   const active = library?.feeds.find((f) => f.id === library.pin);
-  const { posts: stories, checks, label, loading, forFeed } = useRadar();
+  const {
+    posts: stories,
+    checks,
+    label,
+    loading,
+    forFeed,
+    refresh,
+  } = useRadar();
   const check = checks.find((c) => c.id === active?.id);
   const items = active
     ? forFeed(active)
     : publicPicks(stories, compact ? 3 : 4);
+  const unavailable = !check && label === "Offline";
   return (
     <Widget.List
       layout={compact ? Widget.List.Layout.Rows : Widget.List.Layout.Tiles}
       isLoading={loading || (!library && !error)}
       actions={
         <ActionPanel>
+          {unavailable && (
+            <Action
+              title="Retry"
+              icon={Icon.ArrowClockwise}
+              onAction={refresh}
+            />
+          )}
           {check?.warning && (
             <Action.OpenInBrowser
               title="Add Funds"
@@ -86,30 +101,29 @@ export default function Radar() {
         </ActionPanel>
       }
     >
-      {error || items.length === 0 ? (
-        <Widget.EmptyState
-          title={
-            error
-              ? "Cannot read feeds"
-              : check?.warning === "paused"
-                ? "Daily updates paused"
-                : !active && label === "Offline"
-                  ? "Public channels unavailable"
-                  : "No matches yet"
-          }
-          subtitle={
-            error
-              ? "Reopen Raycast to retry"
-              : check?.warning === "paused"
-                ? "Add funds to resume daily updates"
+      <Widget.EmptyState
+        title={
+          error
+            ? "Cannot read feeds"
+            : check?.warning === "paused"
+              ? "Daily updates paused"
+              : unavailable
+                ? "Public channels unavailable"
+                : "No matches yet"
+        }
+        subtitle={
+          error
+            ? "Reopen Raycast to retry"
+            : check?.warning === "paused"
+              ? "Add funds to resume daily updates"
+              : unavailable
+                ? "Check your connection and try again"
                 : active
                   ? "Edit the pinned feed or browse public channels"
-                  : label === "Offline"
-                    ? "Check your connection and try again"
-                    : "Check back after the next update"
-          }
-        />
-      ) : (
+                  : "Check back after the next update"
+        }
+      />
+      {!error &&
         items.slice(0, 12).map((s, index) => (
           <Widget.List.Item
             key={s.id}
@@ -175,8 +189,7 @@ export default function Radar() {
               </ActionPanel>
             }
           />
-        ))
-      )}
+        ))}
     </Widget.List>
   );
 }

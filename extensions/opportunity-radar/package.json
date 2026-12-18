@@ -5,7 +5,6 @@
   "description": "Discover product ideas from Reddit and X, track feature requests on GitHub, and follow new launches on Product Hunt.",
   "icon": "agentrouter.png",
   "author": "charly_agentrouter",
-  "owner": "AgentRouter",
   "access": "public",
   "license": "MIT",
   "platforms": [
@@ -83,7 +82,7 @@
   ],
   "dependencies": {
     "@raycast/api": "2.17.1",
-    "htmlparser2": "^10.1.0"
+    "@raycast/utils": "^2.3.3"
   },
   "devDependencies": {
     "@raycast/eslint-config": "^2.2.0",

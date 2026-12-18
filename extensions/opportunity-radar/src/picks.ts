@@ -7,7 +7,12 @@ function opened(): Record<string, number> {
   return JSON.parse(history.get(key) ?? "{}");
 }
 export function markOpened(story: Story) {
-  if (!story.sourceChecked || story.channel === "repos") return;
+  if (
+    !story.sourceChecked ||
+    story.channel === "repos" ||
+    story.channel === "launches"
+  )
+    return;
   const previous = opened();
   previous[story.id] = story.sourceChecked;
   const recent = Object.entries(previous)
@@ -19,6 +24,7 @@ export function markOpened(story: Story) {
 export function publicPicks(posts: Story[], pageSize: 3 | 4) {
   const read = opened();
   function priority(p: Story) {
+    if (p.channel === "launches") return 0;
     const seen = read[p.id];
     const rising = (p.change ?? 0) >= 3 || (p.growth ?? 0) >= 15;
     if (!seen || (rising && (p.sourceChecked ?? 0) > seen)) return 0;

@@ -6,6 +6,7 @@ import {
   Form,
   Icon,
   LaunchProps,
+  List,
   popToRoot,
   showToast,
   Toast,
@@ -170,6 +171,11 @@ export function FeedForm({
     : defaults(pool, seed, mode);
   const { push } = useNavigation();
   const [error, setError] = useState<Partial<Record<keyof Draft, string>>>({});
+  function clearError(field: keyof Draft) {
+    setError((errors) =>
+      errors[field] ? { ...errors, [field]: undefined } : errors,
+    );
+  }
   function submit(values: Draft) {
     const draft = {
       id: feed?.id ?? randomUUID(),
@@ -196,7 +202,7 @@ export function FeedForm({
   }
   return (
     <Form
-      navigationTitle={feed ? "Edit feed" : "Create custom feed"}
+      navigationTitle={feed ? "Edit feed" : undefined}
       actions={
         <ActionPanel>
           <Action.SubmitForm
@@ -212,18 +218,21 @@ export function FeedForm({
         title="Feed name"
         placeholder="Time tracking"
         defaultValue={initial.name}
+        onChange={() => clearError("name")}
         error={error.name}
       />
       <Form.TextField
         id="products"
         title="Products"
         defaultValue={initial.products}
+        onChange={() => clearError("terms")}
         placeholder="Clockify, Toggl"
       />
       <Form.TextField
         id="terms"
         title="Include"
         defaultValue={initial.terms}
+        onChange={() => clearError("terms")}
         placeholder="Time tracking, CSV export"
         error={error.terms}
       />
@@ -231,6 +240,7 @@ export function FeedForm({
         id="sources"
         title="Sources"
         defaultValue={initial.sources}
+        onChange={() => clearError("sources")}
         error={error.sources}
       >
         {sources.map((source) => (
@@ -257,12 +267,44 @@ export function FeedForm({
 export default function CreateFeed({
   launchContext,
 }: LaunchProps<{ launchContext: { story?: string } }>) {
-  const { pool, loading } = useRadar();
-  if (
-    loading &&
-    launchContext?.story &&
-    !pool.some((s) => s.id === launchContext.story)
-  )
-    return null;
-  return <FeedForm seed={pool.find((s) => s.id === launchContext?.story)} />;
+  const { pool, loading, label, syncError, refresh } = useRadar();
+  const id = launchContext?.story;
+  const seed = pool.find((story) => story.id === id);
+  if (!id || seed) return <FeedForm seed={seed} />;
+  const offline = label === "Offline" || syncError;
+  return (
+    <List isLoading={loading}>
+      <List.EmptyView
+        icon={Icon.Compass}
+        title={
+          loading
+            ? "Loading post…"
+            : offline
+              ? "Could not load this post"
+              : "This post is no longer available"
+        }
+        description={
+          loading
+            ? undefined
+            : "Try again or create a feed using your own keywords."
+        }
+        actions={
+          loading ? undefined : (
+            <ActionPanel>
+              <Action
+                title="Retry"
+                icon={Icon.ArrowClockwise}
+                onAction={refresh}
+              />
+              <Action.Push
+                title="Create Custom Feed"
+                icon={Icon.Plus}
+                target={<FeedForm />}
+              />
+            </ActionPanel>
+          )
+        }
+      />
+    </List>
+  );
 }

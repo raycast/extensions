@@ -1,10 +1,9 @@
 import { Cache } from "@raycast/api";
-import { isDeepStrictEqual } from "node:util";
-import { useEffect, useMemo, useState } from "react";
+import { usePromise } from "@raycast/utils";
+import { useEffect, useMemo } from "react";
 import { api, readChecks } from "./account";
 import { type Feed, matches } from "./matching";
 import { ageOf, type Story } from "./stories";
-import { loadTrending, repositoryBoard } from "./trending";
 
 type Match = Pick<
   Story,
@@ -24,7 +23,7 @@ type Check = {
 };
 type Snapshot = { balance: string; feeds: Check[] };
 const cache = new Cache({ namespace: "opportunity-public" });
-const key = "daily-v6";
+const key = "public-v7";
 const pacificDay = new Intl.DateTimeFormat("en-US", {
   timeZone: "America/Los_Angeles",
 });
@@ -57,7 +56,13 @@ function issueTitle(text: string) {
 function cached(): { at: number; posts: Story[] } | undefined {
   const value = cache.get(key);
   if (!value) return;
-  const data = JSON.parse(value) as { at: number; posts: Story[] };
+  let data: { at: number; posts: Story[] };
+  try {
+    data = JSON.parse(value);
+    if (!Array.isArray(data?.posts)) return;
+  } catch {
+    return;
+  }
   const today = pacificDay.format(Date.now());
   const posts = data.posts.filter(
     (s) =>
@@ -74,7 +79,7 @@ function cached(): { at: number; posts: Story[] } | undefined {
   );
   return posts.length || !data.posts.length
     ? {
-        at: data.at,
+        at: posts.length === data.posts.length ? data.at : 0,
         posts: posts.map((s) => ({ ...s, age: ageOf(s.published) })),
       }
     : undefined;
@@ -108,8 +113,11 @@ function story(item: Match): Story {
   };
 }
 
-async function loadChannels() {
+async function loadPublic() {
+  const previous = cached();
+  if (previous && Date.now() - previous.at < 300000) return previous.posts;
   const response = await fetch(api + "/v1/raycast/public", {
+    redirect: "error",
     signal: AbortSignal.timeout(9000),
   });
   if (!response.ok) throw Error("No public data");
@@ -122,66 +130,57 @@ async function loadChannels() {
       checked: string;
     }[];
   };
-  return new Map(
-    channels.map(({ shared, matches, partial, stale, checked }) => [
-      shared,
-      matches.map((m) =>
-        story({
+  // Keep each channel in server order while alternating channels in the combined list.
+  const posts = channels
+    .flatMap(({ matches, partial, stale, checked }) =>
+      matches.map((m, index) => ({
+        index,
+        post: story({
           ...m,
-          ...(shared === "repos"
-            ? { rank: undefined, debut: undefined, change: undefined }
-            : {}),
           partial,
           stale,
           sourceChecked: m.sourceChecked ?? Date.parse(checked),
         }),
-      ),
-    ]),
-  );
-}
-
-async function loadPublic() {
-  const previous = cached();
-  if (previous && Date.now() - previous.at < 300000) return previous.posts;
-  const [channels, daily] = await Promise.all([
-    loadChannels().catch(() => undefined),
-    loadTrending().catch(() => undefined),
-  ]);
-  if (!channels && !daily) throw Error("No public data");
-  const old = previous?.posts ?? [];
-  const groups = channels ?? new Map<Story["channel"], Story[]>();
-  if (!channels) {
-    for (const post of old) {
-      if (!groups.has(post.channel)) groups.set(post.channel, []);
-      groups.get(post.channel)!.push({ ...post, stale: true });
-    }
-  }
-  groups.set("repos", repositoryBoard(daily, old, groups.get("repos") ?? []));
-  // Interleave channels so one source does not take over the first page.
-  const all = [...groups.values()]
-    .flatMap((rows) => rows.map((post, index) => ({ post, index })))
-    .sort((a, b) => a.index - b.index);
-  const posts = all.map(({ post }) => post);
+      })),
+    )
+    .sort((a, b) => a.index - b.index)
+    .map(({ post }) => post);
   cache.set(key, JSON.stringify({ at: Date.now(), posts }));
   return posts;
 }
 
-let syncing: Promise<unknown> | undefined;
+// Several commands can share one in-flight OAuth refresh. Private results stay in memory.
+let syncing: Promise<Snapshot | undefined> | undefined;
 function sync() {
-  if (!syncing)
-    syncing = readChecks().finally(() => {
-      syncing = undefined;
-    });
+  syncing ??= (readChecks() as Promise<Snapshot | undefined>).finally(() => {
+    syncing = undefined;
+  });
   return syncing;
 }
 
-// Both the cache and the API return new objects on every poll.
-function updateIfChanged<T>(next: T) {
-  return (current: T) => (isDeepStrictEqual(current, next) ? current : next);
-}
+// Commands and widgets render errors inline, without a toast on every poll.
+const inlineErrors = { onError: () => undefined };
 
 export function useRadar() {
-  const [channelPosts, setPosts] = useState(() => cached()?.posts ?? []);
+  const publicData = usePromise(loadPublic, [], inlineErrors);
+  const personal = usePromise(sync, [], inlineErrors);
+  const { revalidate: reloadPublic } = publicData;
+  const { revalidate: reloadPersonal } = personal;
+  useEffect(() => {
+    const timer = setInterval(() => {
+      void reloadPublic();
+      void reloadPersonal();
+    }, 60000);
+    return () => clearInterval(timer);
+  }, [reloadPublic, reloadPersonal]);
+  function refresh() {
+    void reloadPublic();
+    void reloadPersonal();
+  }
+
+  const offline = !!publicData.error;
+  const channelPosts =
+    offline || !publicData.data ? (cached()?.posts ?? []) : publicData.data;
   // A request for a replacement can also describe an unmet need. Preserve
   // both memberships and collapse duplicate links only in combined views.
   const posts = useMemo(() => {
@@ -192,53 +191,11 @@ export function useRadar() {
       return true;
     });
   }, [channelPosts]);
-  const [snapshot, setSnapshot] = useState<Snapshot>();
-  const [offline, setOffline] = useState(false);
-  const [syncError, setSyncError] = useState(false);
-  const [revision, setRevision] = useState(0);
-  const [loading, setLoading] = useState(true);
-  useEffect(() => {
-    let live = true;
-    async function refresh() {
-      await Promise.all([
-        loadPublic().then(
-          (data) => {
-            if (live) {
-              setPosts(updateIfChanged(data));
-              setOffline(false);
-            }
-          },
-          () => {
-            if (live) {
-              setOffline(true);
-              setPosts(updateIfChanged(cached()?.posts ?? []));
-            }
-          },
-        ),
-        sync().then(
-          (data) => {
-            if (live) {
-              setSnapshot(updateIfChanged(data as Snapshot | undefined));
-              setSyncError(false);
-            }
-          },
-          () => {
-            if (live) {
-              setSnapshot(undefined);
-              setSyncError(true);
-            }
-          },
-        ),
-      ]);
-      if (live) setLoading(false);
-    }
-    void refresh();
-    const timer = setInterval(refresh, 60000);
-    return () => {
-      live = false;
-      clearInterval(timer);
-    };
-  }, [revision]);
+  const syncError = !!personal.error;
+  const snapshot = syncError ? undefined : personal.data;
+  const loading =
+    (publicData.isLoading && !publicData.data) ||
+    (personal.isLoading && !personal.data);
   const checks = snapshot?.feeds ?? [];
   const combined = [...checks.flatMap((c) => c.matches.map(story)), ...posts];
   const pool = [...new Map(combined.map((s) => [s.id, s])).values()];
@@ -248,7 +205,7 @@ export function useRadar() {
     return check ? check.matches.map(story) : matches(feed, posts);
   }
   return {
-    refresh: () => setRevision((i) => i + 1),
+    refresh,
     posts,
     channelPosts,
     checks,

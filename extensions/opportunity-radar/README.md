@@ -4,21 +4,6 @@ See what people wish their tools could do. Find a problem on Reddit or X, compar
 
 **Public channels and local feeds are free.** You can use both without an account. Optional daily searches use [AgentRouter](https://www.agentrouter.to) credits after you approve them on the dashboard.
 
-## Run from source on macOS or Windows
-
-Install [Raycast](https://www.raycast.com/) 2.16 or later, Git and Node.js 22.22.2 or later. Run these commands in Terminal or PowerShell.
-
-```sh
-git clone https://github.com/pageonelab/agentrouter-raycast.git
-cd agentrouter-raycast
-npm ci
-npm run dev
-```
-
-Leave the development command running. Open **Browse Public Channels** in Raycast and add **Opportunity Radar** in **Manage Widgets**. No environment file, provider keys or local server are required. The extension reads public data from `https://api.agentrouter.to` and [GitHub Trending](https://github.com/trending?since=daily).
-
-To [test a distribution build](https://developers.raycast.com/basics/prepare-an-extension-for-store) before submitting a Store PR, let the first development build finish registering the extension, stop it with Ctrl+C, then run `npm run build`. Reopen the command or widget in Raycast. The local installation uses the same live data and runs without a development server. Running `npm run dev` again restores live reloading.
-
 ## Find a problem worth solving
 
 Open **Browse Public Channels** and choose a channel. Select an item and press Enter to open the original Reddit or X post, GitHub repository or issue, or Product Hunt page.
@@ -33,9 +18,9 @@ Open **Browse Public Channels** and choose a channel. Select an item and press E
 
 AgentRouter refreshes its public posts every six hours. Pain Points and Switching each show up to 20 screened posts. Posts from the past 72 hours come first. Older posts can fill open spots for up to seven days after publication. A post can qualify for both channels and appears once in combined views.
 
-Breakout Repos reads the full GitHub daily chart directly and caches it for five minutes. Each rank and star count comes from the same page. If GitHub is unavailable, Raycast shows the last cached chart for up to 24 hours or unranked AgentRouter picks. Choose **Open GitHub Trending** to compare the current chart.
+AgentRouter prepares both daily charts. **Breakout Repos** preserves GitHub Trending order, with ranks and stars from the same snapshot. **New Launches** uses today’s Product Hunt leaderboard in Pacific time. When Product Hunt hides ranks, you see the source order without rank numbers. Neither chart goes through AI screening. The live sites may change between updates.
 
-The public widget starts with one item from each available channel. Discussions favor unread posts. Their badges show time since posting, while feature requests show time since the last issue update. Breakout Repos keeps GitHub’s order even after you read a repository. New Launches shows the launch day and the Product Hunt rank when available. Hover over a badge for details.
+The public widget starts with one item from each available channel. Discussions favor unread posts. Their badges show time since posting, while feature requests show time since the last issue update. Both charts keep their order as you read. Hover over a badge for details.
 
 ## Follow a topic
 
@@ -67,16 +52,10 @@ If your balance is too low, the search is skipped at no charge. Add funds to res
 ## Privacy
 
 - Local matching runs on this device. Raycast caches public results for up to 24 hours and keeps up to 300 story IDs and timestamps to prioritize unread posts.
-- AgentRouter screens public titles and excerpts for spam and relevance with GPT-6 Luna. The extension requests the same public daily chart from GitHub for everyone, without sending feed filters. Repository names and metrics come directly from GitHub. Descriptions appear only when AgentRouter has a matching screened entry.
+- Raycast fetches all five public channels from [AgentRouter](https://api.agentrouter.to/v1/raycast/public). AgentRouter uses GPT-6 Luna to screen public posts and feature requests for spam and relevance. Your local filters stay on this device until you choose to set up daily updates.
 - **Sync Scheduled Feeds** uses read-only OAuth access to retrieve your feeds, matches, and balance. Raycast stores the tokens. When you set up daily updates, your draft filters travel to the dashboard in the URL fragment.
 - **Copy AgentRouter Prompt** copies text to the clipboard.
 
-## Contributing
-
-Run `npm run typecheck`, `npm run lint` and `npm run build` before submitting changes. Raycast may require an organization member to sign in to the Raycast CLI to validate the publisher.
-
-Keep API keys and provider credentials on the server. Before sharing logs, screenshots or bug reports, remove authorization headers, sign-in links, private feed filters and wallet details. Never paste secrets into a public issue or pull request.
-
 ## License
 
-[MIT](LICENSE) · The app icon is the AgentRouter brand mark. See [third-party notices](THIRD-PARTY-NOTICES) for [Lucide](https://lucide.dev/) icons and source marks.
+[MIT](https://github.com/pageonelab/agentrouter-raycast/blob/main/LICENSE) · The app icon is the AgentRouter brand mark. See [third-party notices](THIRD-PARTY-NOTICES) for [Lucide](https://lucide.dev/) icons and source marks.

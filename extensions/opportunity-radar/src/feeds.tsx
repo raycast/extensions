@@ -73,21 +73,33 @@ export default function Feeds({
   return (
     <List
       isLoading={loading || (!library && !error)}
-      navigationTitle={
-        syncError ? "Sync failed · Open the dashboard" : "Manage Feeds"
-      }
       searchBarPlaceholder="Search saved feeds…"
     >
       <List.EmptyView
         icon={Icon.Rss}
-        title={error ? "Cannot read saved feeds" : "No saved feeds"}
+        title={
+          error
+            ? "Cannot read saved feeds"
+            : syncError
+              ? "Cannot sync scheduled feeds"
+              : "No saved feeds"
+        }
         description={
           error
             ? "Try opening this command again."
-            : "Create a feed to personalize the widget."
+            : syncError
+              ? "Try syncing again or open the dashboard."
+              : "Create a feed to personalize the widget."
         }
         actions={
           <ActionPanel>
+            {syncError && (
+              <Action
+                title="Retry"
+                icon={Icon.ArrowClockwise}
+                onAction={refresh}
+              />
+            )}
             {create}
             {accountActions}
           </ActionPanel>

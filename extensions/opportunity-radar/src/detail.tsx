@@ -120,14 +120,7 @@ function chart(post: Story, parts: string[]) {
     parts.find((p) => p.endsWith(" " + name))?.match(/^[\d,]+/)?.[0];
   const cells: [string, string][] = [];
   if (post.rank && Number.isSafeInteger(post.rank))
-    cells.push([
-      repo
-        ? "Trending rank"
-        : post.section === "Yesterday’s Winners"
-          ? "Yesterday’s rank"
-          : "Today’s rank",
-      "#" + post.rank,
-    ]);
+    cells.push([repo ? "Trending rank" : "Today’s rank", "#" + post.rank]);
   if (repo) {
     const stars = count("stars");
     const today = count("stars today");
@@ -136,7 +129,8 @@ function chart(post: Story, parts: string[]) {
   } else {
     const points = count("points");
     const comments = count("comments");
-    if (post.section === "Launching Today") cells.push(["Launch", "Today"]);
+    if (!post.rank && post.section === "Launching Today")
+      cells.push(["Launch", "Today"]);
     if (points) cells.push(["Points", points]);
     if (comments) cells.push(["Comments", comments]);
   }

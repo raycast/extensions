@@ -10,7 +10,7 @@ export default function Browse({
   launchContext,
 }: LaunchProps<{ launchContext: { story?: string } }>) {
   const [source, setSource] = useState<Source>();
-  const { channelPosts: stories, pool, label, loading } = useRadar();
+  const { channelPosts: stories, pool, label, loading, refresh } = useRadar();
   const story = pool.find((s) => s.id === launchContext?.story);
   if (story) return <Results channel={story.channel} selected={story.id} />;
   const visible = (Object.keys(channels) as Channel[]).filter((id) =>
@@ -21,7 +21,6 @@ export default function Browse({
   return (
     <List
       isLoading={loading}
-      navigationTitle="Opportunity Radar"
       searchBarPlaceholder="Browse public channels"
       selectedItemId={visible.includes("switching") ? "switching" : visible[0]}
       searchBarAccessory={
@@ -47,6 +46,17 @@ export default function Browse({
           icon={Icon.Compass}
           title={
             label === "Offline" ? "Public channels unavailable" : "No posts yet"
+          }
+          actions={
+            label === "Offline" ? (
+              <ActionPanel>
+                <Action
+                  title="Retry"
+                  icon={Icon.ArrowClockwise}
+                  onAction={refresh}
+                />
+              </ActionPanel>
+            ) : undefined
           }
           description={
             label === "Offline"
