@@ -2,7 +2,7 @@
 
 ## [Run Upgrades in Terminal from Show Upgrades] - {PR_MERGE_DATE}
 
-- Added: in Show Upgrades, "Run Upgrade All / N Selected in Terminal" (`⌘⌥T`) runs the selected upgrades in your configured terminal app
+- Added: in Show Upgrades, "Run Upgrade All / Selected in Terminal" (`⌘⌥T`) runs the selected upgrades in your configured terminal app
 
 ## [Add Homebrew widget] - {PR_MERGE_DATE}
 
