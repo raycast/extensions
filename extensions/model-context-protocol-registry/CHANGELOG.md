@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add ListMitten MCP Server] - {PR_MERGE_DATE}
+
+- Add ListMitten to the official registry: the hosted MCP server at https://listmitten.com/mcp.
+
 ## [Add ViceVox MCP Server] - 2026-12-18
 
 - Add ViceVox to the official registry: social media management for AI agents. Your agent posts, replies to comments and DMs, likes and follows from your own accounts on 43 platforms. Hosted Streamable HTTP server at https://mcp.vicevox.com/mcp with OAuth 2.1 sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
