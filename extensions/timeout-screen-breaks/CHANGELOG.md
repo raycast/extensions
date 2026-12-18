@@ -1,6 +1,6 @@
 # Timeout - Screen Breaks Changelog
 
-## [Fix Breaks After Sleep] - {PR_MERGE_DATE}
+## [Fix Breaks After Sleep] - 2026-12-18
 
 - Sleep is now read from macOS itself, so a sleep long enough to count as a break resets your timeouts as soon as you wake, in the menu bar and widgets too
 - A break that was about to start when the Mac went to sleep no longer pops up after waking
