@@ -29,7 +29,7 @@ export default function TailnetInfo() {
   const settingEntries = Object.entries(settings);
 
   return (
-    <List isLoading={isLoading}>
+    <List isLoading={isLoading} searchBarPlaceholder="Filter tailnets and settings…">
       <List.Section title="Current scope">
         <List.Item
           title={active ?? "tscli default tailnet"}
@@ -47,7 +47,7 @@ export default function TailnetInfo() {
             keywords={[t.name ?? "", t.orgId ?? ""]}
             actions={
               <ActionPanel>
-                {t.id && <Action.CopyToClipboard title="Copy Tailnet ID" content={t.id} />}
+                {t.id && <Action.CopyToClipboard title="Copy Tailnet ID" content={t.id} icon={Icon.Clipboard} />}
                 <Action.OpenInBrowser
                   title="Open in Admin Console"
                   url="https://login.tailscale.com/admin/machines"

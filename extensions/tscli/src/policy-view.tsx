@@ -15,7 +15,7 @@ export default function PolicyView() {
 
   if (error) {
     return (
-      <List>
+      <List searchBarPlaceholder="Filter policy…">
         <List.Section title="Policy">
           <List.Item
             title="Failed to load policy"
@@ -34,7 +34,7 @@ export default function PolicyView() {
 
   if (isLoading) {
     return (
-      <List>
+      <List searchBarPlaceholder="Filter policy…">
         <List.Section title="Policy">
           <List.Item title="Loading policy file…" icon={Icon.ArrowClockwise} />
         </List.Section>

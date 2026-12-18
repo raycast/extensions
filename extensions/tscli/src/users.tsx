@@ -50,7 +50,9 @@ export default function Users() {
             actions={
               <ActionPanel>
                 <Action.Push title="User Detail" icon={Icon.Eye} target={<UserDetail userId={u.id} fallback={u} />} />
-                {u.loginName && <Action.CopyToClipboard title="Copy Login Name" content={u.loginName} />}
+                {u.loginName && (
+                  <Action.CopyToClipboard title="Copy Login Name" content={u.loginName} icon={Icon.Clipboard} />
+                )}
                 <Action
                   title="Delete User"
                   icon={Icon.Trash}
@@ -91,8 +93,10 @@ function UserDetail({ userId, fallback }: { userId: string; fallback: User }) {
       markdown={isLoading && !data ? `# ${u.id}\n\nLoading…` : md}
       actions={
         <ActionPanel>
-          {u.loginName && <Action.CopyToClipboard title="Copy Login Name" content={u.loginName} />}
-          <Action.CopyToClipboard title="Copy User ID" content={u.id} />
+          {u.loginName && (
+            <Action.CopyToClipboard title="Copy Login Name" content={u.loginName} icon={Icon.Clipboard} />
+          )}
+          <Action.CopyToClipboard title="Copy User ID" content={u.id} icon={Icon.Clipboard} />
           <Action.OpenInBrowser title="Open in Admin Console" url={ADMIN_USERS} icon={Icon.Globe} />
         </ActionPanel>
       }

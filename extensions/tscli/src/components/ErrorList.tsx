@@ -105,7 +105,7 @@ export function ErrorList(props: { error: unknown; onRetry: () => void; original
   const hint = te?.hint ?? (te ? KIND_HINT[te.kind] : undefined);
 
   return (
-    <List>
+    <List searchBarPlaceholder="Filter error details…">
       <List.Section title={originalTitle ? `${originalTitle} — error` : "Error"}>
         <List.Item
           title={message.split("\n")[0].slice(0, 90)}

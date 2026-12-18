@@ -31,7 +31,7 @@ export default function ContactsView() {
   const setCount = ROLES.filter((r) => (contacts[r.key]?.email ?? "").trim()).length;
 
   return (
-    <List isLoading={isLoading}>
+    <List isLoading={isLoading} searchBarPlaceholder="Filter contacts…">
       <List.Section title="Tailnet contacts">
         <List.Item
           title={data?.active ?? "tscli default tailnet"}
@@ -65,7 +65,7 @@ export default function ContactsView() {
               icon={needs ? Icon.ExclamationMark : icon}
               actions={
                 <ActionPanel>
-                  {email && <Action.CopyToClipboard title="Copy Email" content={email} />}
+                  {email && <Action.CopyToClipboard title="Copy Email" content={email} icon={Icon.Clipboard} />}
                   <Action.OpenInBrowser
                     title="Open in Admin Console"
                     url={prefs().adminConsoleURL?.trim() || "https://login.tailscale.com/admin/machines"}

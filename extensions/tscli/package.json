@@ -27,7 +27,8 @@
       "type": "textfield",
       "required": false,
       "title": "Tailnet Override",
-      "description": "Always scope API calls to this tailnet (maps to tscli -n). Leave empty to use the tailnet selected in 'Switch Tailnet', falling back to your tscli config."
+      "description": "Always scope API calls to this tailnet (maps to tscli -n). Leave empty to use the tailnet selected in 'Switch Tailnet', falling back to your tscli config.",
+      "placeholder": "example.ts.net"
     },
     {
       "name": "selfDeviceName",
@@ -117,6 +118,7 @@
     {
       "name": "services",
       "title": "Services",
+      "subtitle": "Tailscale (tscli)",
       "description": "View the services available in your tailnet",
       "mode": "view"
     },
@@ -338,7 +340,7 @@
     }
   ],
   "dependencies": {
-    "@raycast/api": "^2.17.1",
+    "@raycast/api": "^2.18.0",
     "@raycast/utils": "^2.3.3"
   },
   "devDependencies": {

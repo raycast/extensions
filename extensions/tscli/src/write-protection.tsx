@@ -47,7 +47,7 @@ The Surge data-plane channel is read-only by design.
 `;
 
   return (
-    <List isLoading={isLoading}>
+    <List isLoading={isLoading} searchBarPlaceholder="Filter…">
       <List.Section title="Write Protection">
         <List.Item
           title={on ? "Write Protection: ON (read-only)" : "Write Protection: OFF (writes allowed)"}
@@ -57,7 +57,7 @@ The Surge data-plane channel is read-only by design.
           actions={
             <ActionPanel>
               <Action
-                title={on ? "Allow Writes (Turn off)" : "Block Writes (Turn on)"}
+                title={on ? "Allow Writes (Turn Off)" : "Block Writes (Turn On)"}
                 icon={on ? Icon.LockUnlocked : Icon.Lock}
                 onAction={() => void flip(!on)}
               />

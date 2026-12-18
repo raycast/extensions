@@ -30,7 +30,7 @@ export function RecordDetail({
       markdown={isLoading && !data ? `# ${heading}\n\nLoading…` : recordMarkdown(heading, rec)}
       actions={
         <ActionPanel>
-          {rec.id && <Action.CopyToClipboard title="Copy ID" content={String(rec.id)} />}
+          {rec.id && <Action.CopyToClipboard title="Copy ID" content={String(rec.id)} icon={Icon.Clipboard} />}
           <Action.OpenInBrowser title="Open in Admin Console" url={adminUrl} icon={Icon.Globe} />
         </ActionPanel>
       }

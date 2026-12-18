@@ -350,7 +350,7 @@ function DeviceRow({
               })}
             />
             <Action
-              title="Expire Device Key NOW…"
+              title="Expire Device Key Now…"
               icon={Icon.Trash}
               // Irreversible from the API (device must re-authenticate) → destructive
               // action styling + destructive confirmation button (FR-C3).
@@ -369,7 +369,7 @@ function DeviceRow({
               })}
             />
             <Action
-              title="Disable ALL Enabled Routes…"
+              title="Disable All Enabled Routes…"
               icon={Icon.ArrowDown}
               onAction={writeFlow({
                 title: "Disable all enabled routes",

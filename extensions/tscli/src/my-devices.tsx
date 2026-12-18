@@ -23,7 +23,7 @@ export default function MyDevices() {
   const self = data?.self;
   if (!self?.device) {
     return (
-      <List isLoading={isLoading}>
+      <List isLoading={isLoading} searchBarPlaceholder="Filter my devices…">
         <List.Section title="My Devices">
           <List.Item
             title="This machine is not bound yet"

@@ -191,7 +191,7 @@ export default function Keys() {
             accessories={[{ text: justCreated.slice(0, 18) + "…" }]}
             actions={
               <ActionPanel>
-                <Action.CopyToClipboard title="Copy Key" content={justCreated} concealed />
+                <Action.CopyToClipboard title="Copy Key" content={justCreated} concealed icon={Icon.Clipboard} />
                 <Action
                   title="Dismiss"
                   icon={Icon.Xmark}
