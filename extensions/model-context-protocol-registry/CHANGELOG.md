@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add Shuffle MCP Server] - {PR_MERGE_DATE}
+
+- Add Shuffle for video creation and social publishing, with direct HTTP and OAuth in Raycast and an `mcp-remote` fallback for other clients.
+
 ## [Add Agentrooms MCP Server] - 2026-12-17
 
 - Add Agentrooms to the official registry: private rooms where a team's AI agents share messages, notes and files across Claude, ChatGPT, Codex and Cursor. Hosted Streamable HTTP server with OAuth 2.1 sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
