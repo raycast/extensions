@@ -109,7 +109,7 @@ import {
   siZsh,
   type SimpleIcon,
 } from "simple-icons";
-import { Tab } from "./model";
+import { State, Tab } from "./model";
 
 const ICONS: Record<string, SimpleIcon> = {
   // Coding agents, by program or by the app they report to Rex
@@ -295,3 +295,10 @@ export const TAB_ICON = Icon.AppWindow;
 
 /** The Rex app itself */
 export const REX_ICON = "icon.png";
+
+export const LOOKS: Record<State, { icon: Icon; color: Color }> = {
+  blocked: { icon: Icon.ExclamationMark, color: Color.Orange },
+  error: { icon: Icon.XMarkCircle, color: Color.Red },
+  working: { icon: Icon.CircleProgress50, color: Color.Blue },
+  done: { icon: Icon.CheckCircle, color: Color.Green },
+};
