@@ -21,6 +21,45 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     remoteUrl: "https://a7s.ai/mcp",
   },
   {
+    name: "rush",
+    title: "Rush",
+    description:
+      "Hand a task to an agent that works in its own cloud sandbox and get back a pull request with checks, a report, files or an answer, with the record of what it did: review a PR, fix a bug, write tests, run several tasks in parallel, then read, steer or stop each run. Official server run by Phoenix Horizon, Inc. Hosted Streamable HTTP server at https://api.phoenix.so/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in, no API key in the configuration. A Rush account is required (getrush.ai).",
+    icon: "https://raw.githubusercontent.com/phnx-labs/rush-mcp/main/assets/logo-400.png",
+    homepage: "https://getrush.ai/docs/concepts/mcp-server/",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://api.phoenix.so/mcp"],
+    },
+    remoteUrl: "https://api.phoenix.so/mcp",
+  },
+  {
+    name: "atlassian",
+    title: "Atlassian",
+    description:
+      "Connect your AI assistant to Jira, Confluence, Jira Service Management, Bitbucket, Compass and the wider Atlassian platform: search and summarize work, and create and update work items and pages with your existing permissions. Official server run by Atlassian. Hosted Streamable HTTP server at https://mcp.atlassian.com/v2/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in, no API key in the configuration. An Atlassian Cloud site is required.",
+    icon: "https://svgl.app/library/atlassian.svg",
+    homepage: "https://github.com/atlassian/atlassian-mcp-server",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.atlassian.com/v2/mcp"],
+    },
+    remoteUrl: "https://mcp.atlassian.com/v2/mcp",
+  },
+  {
+    name: "sprites",
+    title: "Sprites",
+    description:
+      "Sprites, an AI ads agent: read performance and make approved changes across Google Ads, Meta Ads, LinkedIn Ads, TikTok Ads, Reddit Ads, Microsoft Advertising and Apple Ads, plus GA4, Search Console and Shopify. Every change is proposed as an approval card and only runs after you approve it. Official server run by Sprites. Hosted Streamable HTTP server at https://mcp.sprites.ai/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth sign-in, no API key in the configuration. A Sprites account is required.",
+    icon: "https://mcp.sprites.ai/icon.png",
+    homepage: "https://www.sprites.ai/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.sprites.ai/mcp"],
+    },
+    remoteUrl: "https://mcp.sprites.ai/mcp",
+  },
+  {
     name: "vicevox",
     title: "ViceVox",
     description:
@@ -2928,7 +2967,7 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     name: "mobilebox",
     title: "Mobilebox",
     description:
-      "Cloud Android phones and iOS simulators for your AI agent: create a phone, read the screen as numbered elements, tap, type and swipe, install an APK or a simulator build, take screenshots and watch the phone live. 22 tools. Hosted remote Streamable HTTP server at https://mobilebox.dev/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in with dynamic client registration and PKCE, or a Mobilebox API key as a Bearer token. Billed per phone-minute ($0.01 Android, $0.03 iOS); new workspaces get free credit.",
+      "Cloud Android phones and iOS simulators for your AI agent: create a phone, read the screen as numbered elements, tap, type and swipe, install an APK or a simulator build, build iOS apps from source, take screenshots, embed live previews and watch the phone live. 25 tools. Hosted remote Streamable HTTP server at https://mobilebox.dev/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in with dynamic client registration and PKCE, or a Mobilebox API key as a Bearer token. Billed per phone-minute ($0.01 Android, $0.03 iOS, $0.05 iOS builds) on $10/$100 monthly plans; new workspaces get $2 no-card starter credit plus 15 free iOS simulator minutes.",
     icon: "https://mobilebox.dev/brand/avatar-400.png",
     homepage: "https://mobilebox.dev/?via=raycast",
     configuration: {
@@ -4322,6 +4361,19 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     remoteUrl: "https://app.aggregate.finance/mcp",
   },
   {
+    name: "cerulean-jobs",
+    title: "Cerulean Jobs",
+    description:
+      "The job board for luxury professionals. Search open roles by house, title or city, read a listing in full, and find similar roles. No account or API key required.",
+    icon: "https://ceruleanjobs.com/.well-known/mcp/icon-512.png",
+    homepage: "https://ceruleanjobs.com/about/developers/?utm_source=raycast&utm_medium=referral#the-mcp-server",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://ceruleanjobs.com/api/mcp"],
+    },
+    remoteUrl: "https://ceruleanjobs.com/api/mcp",
+  },
+  {
     name: "getmattered",
     title: "GetMattered",
     description:
@@ -5034,7 +5086,7 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     title: "DC Hub",
     description:
       "DC Hub is the orchestration layer for data center and energy intelligence. Find power. Find land. Find fiber. Find capacity. One read-only server for power and grid conditions, interconnection queues, energy prices, fiber and site selection, including the Data Center Power Index (DCPI); its execute_plan tool chains the right tools into one dated, cited answer. Hosted remote Streamable HTTP server through `mcp-remote`; an API key is optional.",
-    icon: "https://raw.githubusercontent.com/azmartone67/dchub-mcp-server/main/dchub-logo.png",
+    icon: "https://dchub.cloud/icons/icon-512.png",
     homepage: "https://dchub.cloud/connect",
     configuration: {
       command: "npx",
@@ -9594,5 +9646,17 @@ export const COMMUNITY_ENTRIES: RegistryEntry[] = [
       command: "npx",
       args: ["-y", "@cancelyoursaas/x-mcp"],
     },
+  },
+  {
+    name: "myjoyu",
+    title: "myjoyu",
+    description:
+      "Japanese adult video database with price history (18+). Free remote MCP server exposing aggregate statistics from our own database only; it does not return third-party titles, images, or profiles. Adults only (18+).",
+    homepage: "https://myjoyu.com",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://myjoyu.com/mcp"],
+    },
+    remoteUrl: "https://myjoyu.com/mcp",
   },
 ];
