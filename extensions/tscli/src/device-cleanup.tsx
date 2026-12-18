@@ -109,7 +109,7 @@ function FilterForm() {
         </ActionPanel>
       }
     >
-      <Form.Description text="**Cleanup Filters** — selects devices whose *last seen* is older than the window (tscli `delete devices`, dry run first — nothing is deleted on this screen)." />
+      <Form.Description text="Cleanup Filters — selects devices whose last seen is older than the window (tscli delete devices, dry run first — nothing is deleted on this screen)." />
       <Form.TextField
         id="lastSeen"
         title="Disconnected longer than"

@@ -32,7 +32,8 @@ function describeRouteFailure(d: Device, e: unknown): RouteFailure {
  * into an empty list (NFR-3): failures are collected and rendered as their own
  * section, distinct from genuine "no routes" results. Total failure (e.g. the
  * device list itself) still routes through ErrorList.
- * Route approval (`set device routes`, devices:routes write) is deferred to M3.
+ * This view is read-only; route approval (`set device routes`) lives in the
+ * device row's Manage actions (DeviceListView), not here.
  */
 export default function SubnetRoutes() {
   const { data, isLoading, error, revalidate } = usePromise(async () => {
@@ -92,7 +93,7 @@ export default function SubnetRoutes() {
         <List.Section title="Subnet Routes">
           <List.Item
             title="No advertised subnet routes"
-            subtitle="Enable 'Use as subnet router' on a device, then approve the route here in M3."
+            subtitle="Enable 'Use as subnet router' on a device; approve advertised routes from its Manage actions."
             icon={Icon.Info}
           />
         </List.Section>

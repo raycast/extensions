@@ -82,7 +82,7 @@ export function PolicyEditForm({ current, onSaved }: { current: string; onSaved:
         </ActionPanel>
       }
     >
-      <Form.Description text="**Whole-file replace.** The current policy is archived automatically before applying; if the archive fails, nothing is written. A bad ACL can lock devices/users out of the tailnet — review carefully. Write Protection must be OFF." />
+      <Form.Description text="Whole-file replace. The current policy is archived automatically before applying; if the archive fails, nothing is written. A bad ACL can lock devices/users out of the tailnet — review carefully. Write Protection must be OFF." />
       <Form.TextArea title="Policy (HuJSON / JSON)" {...itemProps.body} />
     </Form>
   );

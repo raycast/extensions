@@ -26,8 +26,9 @@ async function fail(e: unknown): Promise<void> {
   await showFailureToast(e, { title: "Write failed" });
 }
 /**
- * Stop a submit with the reason visible: failure toast, and the returned `false` keeps the form
- * open (Raycast only closes it on a truthy/void result). Pair with `setValidationError` so the
+ * Stop a submit with the reason visible: failure toast + `false` sentinel so the caller skips
+ * its success-time pop. Pushed forms stay open until explicitly popped (Raycast does not
+ * auto-close them), so aborting is simply "do not pop". Pair with `setValidationError` so the
  * offending field shows the same text instead of the failure surfacing only after navigation.
  */
 export async function abortSubmit(title: string, message: string): Promise<false> {
@@ -131,7 +132,8 @@ export function DeviceTextForm(props: { d: Device; kind: "name" | "tags" | "ip";
         </ActionPanel>
       }
     >
-      <Form.Description text={`**${deviceLabel(d)}** · ${meta.nav}\n\n${meta.help}`} />
+      {/* Form.Description is plain text (no markdown) — keep it asterisk-free. */}
+      <Form.Description text={`${deviceLabel(d)} — ${meta.help}`} />
       <Form.TextField title={meta.label} placeholder={meta.placeholder} {...itemProps.value} />
     </Form>
   );

@@ -1,4 +1,15 @@
-import { Action, ActionPanel, Detail, Form, Icon, List, Toast, popToRoot, showToast, showHUD } from "@raycast/api";
+import {
+  Action,
+  ActionPanel,
+  Clipboard,
+  Detail,
+  Form,
+  Icon,
+  List,
+  Toast,
+  showToast,
+  useNavigation,
+} from "@raycast/api";
 import { usePromise } from "@raycast/utils";
 import { useState } from "react";
 import { createAccessKey, listAccessKeys, revokeAccessKey, writeProtectionStatus } from "./api/tscli";
@@ -24,6 +35,7 @@ interface CreateKeyValues {
  * silent no-op (Raycast only calls it as a handler).
  */
 function CreateKeyForm({ onCreated }: { onCreated: (secret?: string) => void }) {
+  const { pop } = useNavigation();
   return (
     <Form
       actions={
@@ -44,7 +56,7 @@ function CreateKeyForm({ onCreated }: { onCreated: (secret?: string) => void }) 
                     message:
                       "Set at least one tag (must be allowed on the OAuth client), e.g. tag:ci — or switch Owner to user-owned.",
                   });
-                  return;
+                  return false;
                 }
                 const res = await createAccessKey({
                   description: v.description,
@@ -57,11 +69,14 @@ function CreateKeyForm({ onCreated }: { onCreated: (secret?: string) => void }) 
                   tags: v.ownerMode === "user" ? [] : tags,
                 });
                 onCreated(res.secret);
-                popToRoot();
+                // Pop only this form (not popToRoot, which closes the whole window):
+                // the list's "Newly created — copy now" section must stay reachable.
+                pop();
               } catch (e) {
                 // never fail silently — surface the adapter error and keep the form open
                 const msg = e instanceof Error ? e.message.split("\n")[0] : String(e);
                 await showToast({ style: Toast.Style.Failure, title: "tscli failed", message: msg.slice(0, 200) });
+                return false;
               }
             }}
           />
@@ -97,6 +112,7 @@ function CreateKeyForm({ onCreated }: { onCreated: (secret?: string) => void }) 
 }
 
 function RevokeKeyForm({ k, onRevoked }: { k: AccessKey; onRevoked: () => void }) {
+  const { pop } = useNavigation();
   return (
     <Form
       actions={
@@ -107,12 +123,14 @@ function RevokeKeyForm({ k, onRevoked }: { k: AccessKey; onRevoked: () => void }
             onSubmit={async () => {
               try {
                 await revokeAccessKey(k.id);
-                await showHUD(`Revoked key ${k.id}`);
+                // toast, not HUD (HUD hides Raycast); settling pops back to the list
+                await showToast({ style: Toast.Style.Success, title: "Key revoked", message: k.id });
                 onRevoked();
-                popToRoot();
+                pop();
               } catch (e) {
                 const msg = e instanceof Error ? e.message.split("\n")[0] : String(e);
                 await showToast({ style: Toast.Style.Failure, title: "tscli failed", message: msg.slice(0, 200) });
+                return false;
               }
             }}
           />
@@ -130,15 +148,24 @@ export default function Keys() {
   const { data, isLoading, error, revalidate } = usePromise(() => listAccessKeys(), []);
   const { data: wp } = usePromise(() => writeProtectionStatus(), []);
   const [justCreated, setJustCreated] = useState<string | undefined>();
+  // Controlled selection so returning from the create form lands on the new-key row,
+  // not on the "Create auth key…" row the user submitted from.
+  const [selectedId, setSelectedId] = useState<string | undefined>();
 
   if (error) return <ErrorList error={error} onRetry={() => void revalidate()} originalTitle="Access Keys" />;
 
   const keys = data ?? [];
   return (
-    <List isLoading={isLoading} searchBarPlaceholder="Filter keys…">
+    <List
+      isLoading={isLoading}
+      searchBarPlaceholder="Filter keys…"
+      selectedItemId={selectedId}
+      onSelectionChange={(id) => setSelectedId(id ?? undefined)}
+    >
       {wp?.on && (
         <List.Section title="Write Protection: ON">
           <List.Item
+            id="wp-lock"
             title="Create/revoke are currently blocked (read-only)"
             subtitle="Turn the guard off in the Write Protection command to mutate keys"
             icon={Icon.Lock}
@@ -157,6 +184,7 @@ export default function Keys() {
       {justCreated && (
         <List.Section title="Newly created — copy now, shown once">
           <List.Item
+            id="just-created"
             title="Auth key created"
             subtitle="Copy the secret; it is not retrievable again"
             icon={Icon.Key}
@@ -164,7 +192,14 @@ export default function Keys() {
             actions={
               <ActionPanel>
                 <Action.CopyToClipboard title="Copy Key" content={justCreated} concealed />
-                <Action title="Dismiss" icon={Icon.Xmark} onAction={() => setJustCreated(undefined)} />
+                <Action
+                  title="Dismiss"
+                  icon={Icon.Xmark}
+                  onAction={() => {
+                    setJustCreated(undefined);
+                    setSelectedId(undefined);
+                  }}
+                />
               </ActionPanel>
             }
           />
@@ -176,12 +211,14 @@ export default function Keys() {
         ))}
         {keys.length === 0 && !justCreated && (
           <List.Item
+            id="empty"
             title="No auth keys"
             subtitle="Create an ephemeral key for a one-shot device join."
             icon={Icon.Info}
           />
         )}
         <List.Item
+          id="create"
           title="Create auth key…"
           icon={Icon.Plus}
           keywords={["create", "add", "new"]}
@@ -195,12 +232,21 @@ export default function Keys() {
                     onCreated={async (secret) => {
                       if (secret) {
                         setJustCreated(secret);
+                        setSelectedId("just-created");
                         // showToast (not showHUD): HUD hides Raycast, which would
-                        // dismiss the window before the one-time secret row can be used
+                        // dismiss the window before the one-time secret row can be used.
+                        // The toast carries the copy action so attention and action coincide.
                         await showToast({
                           style: Toast.Style.Success,
                           title: "Auth key created",
                           message: "Copy the secret now — it is shown only once.",
+                          primaryAction: {
+                            title: "Copy Key",
+                            onAction: async (toast) => {
+                              await Clipboard.copy(secret, { concealed: true });
+                              toast.hide();
+                            },
+                          },
                         });
                       } else {
                         await showToast({
@@ -245,6 +291,7 @@ function KeyRow({ k, onRevoke }: { k: AccessKey; onRevoke: () => void }) {
 
   return (
     <List.Item
+      id={k.id}
       title={k.description || k.keyPrefix || k.id}
       subtitle={subtitle}
       icon={k.preauthorized ? Icon.Key : Icon.Lock}

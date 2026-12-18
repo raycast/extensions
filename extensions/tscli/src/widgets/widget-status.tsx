@@ -2,7 +2,7 @@ import { Action, ActionPanel, Icon, LocalStorage, Widget } from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
 import { launchRecoveryCommand } from "../components/ErrorList";
 import { dataplaneEnabled, dataplaneSummary, getDataplane } from "../api/surge";
-import { backgroundTtlMs, getStoredActiveTailnet, resolveSelfDevice, widgetContextKey } from "../api/tscli";
+import { backgroundTtlMs, resolveSelfDevice, resolveTailnetScope, widgetContextKey } from "../api/tscli";
 import { deviceLabel, deviceStateLabel, primaryIp, relTime, statusIcon } from "../lib/format";
 
 interface StatusData {
@@ -25,7 +25,7 @@ async function fetchStatus(): Promise<Omit<StatusSnapshot, "ctx">> {
   try {
     const [{ device }, tailnet, dp] = await Promise.all([
       resolveSelfDevice({ ttlMs: backgroundTtlMs() }),
-      getStoredActiveTailnet(),
+      resolveTailnetScope(),
       dataplaneEnabled() ? getDataplane() : Promise.resolve(null),
     ]);
     // FR-B9: local (Surge) path summary, opt-in only
@@ -33,7 +33,7 @@ async function fetchStatus(): Promise<Omit<StatusSnapshot, "ctx">> {
     if (device) {
       const online = device.online;
       const ip = primaryIp(device);
-      const bits = [deviceStateLabel(device), ip, tailnet ?? "default", localBit].filter(Boolean);
+      const bits = [deviceStateLabel(device), ip, tailnet, localBit].filter(Boolean);
       const subtitle =
         bits.join(" · ") + (device.online ? "" : device.lastSeen ? ` · seen ${relTime(device.lastSeen)}` : "");
       return {
