@@ -1,4 +1,5 @@
-import { Clipboard, getPreferenceValues, showHUD, Toast } from "@raycast/api";
+import { Clipboard, LaunchType, getPreferenceValues, launchCommand, showHUD, Toast } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { formatDuration, intervalToDuration } from "date-fns";
 import validator from "validator";
 import { Format, Video } from "./types.js";
@@ -7,11 +8,28 @@ import { execSync } from "child_process";
 import { homedir } from "os";
 import { delimiter, dirname } from "path";
 import { isOutdatedYtdlpError } from "./lib/doctor.js";
-import { fetchPageHtml, isNoVideoOnPage, parseDumpedPage, type VideoInfoSources } from "./lib/embedded-video.js";
+import {
+  fetchPageHtml,
+  isNoVideoOnPage,
+  MAX_PAGE_BYTES,
+  parseDumpedPage,
+  type VideoInfoSources,
+} from "./lib/embedded-video.js";
 import { execa } from "execa";
 
 export const isWindows = process.platform === "win32";
 export const isMac = process.platform === "darwin";
+
+export async function launchVideoDownloaderCommand(name: "index"): Promise<void> {
+  try {
+    await launchCommand({ name, type: LaunchType.UserInitiated });
+  } catch (error) {
+    await showFailureToast(error, {
+      title: "Could Not Open Command",
+      primaryAction: copyToClipboardAction("Copy Error", error instanceof Error ? error.message : String(error)),
+    });
+  }
+}
 
 // A downloaded file path is reported by yt-dlp's `--print after_move:filepath`
 // on stdout. Detect it cross-platform: an absolute POSIX path on macOS/Linux,
@@ -55,9 +73,31 @@ export type FriendlyError = {
   needsUpdate?: boolean;
 };
 
+// Display names for the "Use Cookies from Browser" values, as the preference lists them.
+const BROWSER_NAMES: Record<string, string> = {
+  safari: "Safari",
+  chrome: "Chrome",
+  brave: "Brave",
+  edge: "Microsoft Edge",
+  firefox: "Firefox",
+  opera: "Opera",
+  vivaldi: "Vivaldi",
+};
+
+function signInMessage(cookieBrowser: string | undefined): string {
+  const browser =
+    cookieBrowser && cookieBrowser !== "none" ? (BROWSER_NAMES[cookieBrowser] ?? cookieBrowser) : undefined;
+  return browser
+    ? `Sign in to this site in ${browser}, which the “Use Cookies from Browser” preference reads, then try again.`
+    : "Sign in to this site in your browser, then choose that browser in the “Use Cookies from Browser” preference.";
+}
+
 // Turn a raw yt-dlp/execa failure into a human-readable title + message and a
 // retryable flag, instead of dumping the full `execa` command line at the user.
-export function describeYtdlpError(error: unknown): FriendlyError {
+export function describeYtdlpError(
+  error: unknown,
+  cookieBrowser: string | undefined = cookiesFromBrowser,
+): FriendlyError {
   const stderr = getYtdlpStderr(error);
   // yt-dlp prints the real cause on a line starting with "ERROR:"; surface that
   // rather than the "Command failed with exit code 1: /opt/homebrew/bin/…" line.
@@ -123,13 +163,11 @@ export function describeYtdlpError(error: unknown): FriendlyError {
     lower.includes("members only") ||
     lower.includes("sign in") ||
     lower.includes("login required") ||
+    // Vimeo: "The web client only works when logged-in."
+    lower.includes("logged-in") ||
     lower.includes("join this channel")
   ) {
-    return {
-      title: "Video Requires Sign-In",
-      message: "This video is private or restricted. Try the “Use Cookies from Browser” preference.",
-      retryable: false,
-    };
+    return { title: "Video Requires Sign-In", message: signInMessage(cookieBrowser), retryable: false };
   }
   if (lower.includes("unavailable") || lower.includes("removed") || lower.includes("deleted")) {
     return { title: "Video Unavailable", message: "This video is no longer available.", retryable: false };
@@ -377,11 +415,46 @@ export function formatFilesize(filesize?: number, filesizeApprox?: number) {
   return `${(size / 1024 ** 3).toFixed(2)} GiB`;
 }
 
+// Whether each stream's codec is named. Unnamed covers both "none" (no such
+// stream) and unknown (yt-dlp couldn't tell); see codecState for the difference.
 const hasCodec = ({ vcodec, acodec }: Format) => {
   return {
-    hasVcodec: Boolean(vcodec) && vcodec !== "none",
-    hasAcodec: Boolean(acodec) && acodec !== "none",
+    hasVcodec: codecState(vcodec) === "named",
+    hasAcodec: codecState(acodec) === "named",
   };
+};
+
+// yt-dlp writes "none" for a stream a format lacks and leaves the codec unset
+// when it can't name it, so unset means unknown, not absent.
+const codecState = (codec?: string | null) => (codec === "none" ? "none" : codec ? "named" : "unknown");
+
+const audioExtensions = new Set(["mp3", "m4a", "aac", "opus", "ogg", "oga", "wav", "flac", "weba", "mka"]);
+
+// Whether a format is video or audio, or undefined for one with neither
+// (storyboards). With both codecs unknown, yt-dlp's DASH parser still notes the
+// stream type; failing that, an audio file extension decides.
+export const formatKind = (format: Format): "video" | "audio" | undefined => {
+  const video = codecState(format.vcodec);
+  const audio = codecState(format.acodec);
+  if (video === "named") return "video";
+  if (video === "none") return audio === "none" ? undefined : "audio";
+  if (audio === "named") return "audio";
+  if (audio === "none") return "video";
+  const dashType = /\bDASH (audio|video)\b/.exec(format.format_note ?? "")?.[1];
+  if (dashType === "audio" || dashType === "video") return dashType;
+  return audioExtensions.has(format.ext) ? "audio" : "video";
+};
+
+// Whether the source has audio of its own, apart from any video format.
+// Cached per format list: the dropdown asks once for every format it lists.
+const audioTrackCache = new WeakMap<Format[], boolean>();
+const hasAudioTrack = (formats: Format[]) => {
+  let hasAudio = audioTrackCache.get(formats);
+  if (hasAudio === undefined) {
+    hasAudio = formats.some((format) => formatKind(format) === "audio");
+    audioTrackCache.set(formats, hasAudio);
+  }
+  return hasAudio;
 };
 
 export const MP3_FORMAT_ID = "bestaudio#mp3";
@@ -419,12 +492,25 @@ export const getFormats = (video?: Video) => {
   const isOtherLanguageCopy = (format: Format) =>
     familiesWithOriginal.has(trackFamily(format)) && format.language !== original;
 
+  // yt-dlp counts an unknown audio codec as audio, so it won't merge a separate
+  // track into such a video and the download comes out silent. With no codecs
+  // known at all, a video is offered only when it's the source's only sound.
+  const hasAudio = hasAudioTrack(video.formats);
+  // A format whose audio codec is unknown duplicates one that names it (YouTube
+  // lists its HLS audio that way), so it's offered only when none does.
+  const hasNamedAudio = video.formats.some((format) => formatKind(format) === "audio" && hasCodec(format).hasAcodec);
+
   for (const format of video.formats.slice().reverse()) {
     if (isOtherLanguageCopy(format)) continue;
-    const { hasAcodec, hasVcodec } = hasCodec(format);
-    if (hasVcodec) videoWithAudio.push(format);
-    else if (hasAcodec && !hasVcodec) audioOnly.push(format);
-    else continue;
+    const kind = formatKind(format);
+    const audioCodec = codecState(format.acodec);
+    if (kind === "video") {
+      if (hasAudio && codecState(format.vcodec) === "unknown" && audioCodec === "unknown") continue;
+      videoWithAudio.push(format);
+    } else if (kind === "audio") {
+      if (hasNamedAudio && audioCodec === "unknown") continue;
+      audioOnly.push(format);
+    }
   }
 
   return { [videoKey]: videoWithAudio, [audioOnlyKey]: audioOnly };
@@ -474,7 +560,7 @@ export function getLanguageFormatSelector(format: Format, video: Video, language
         trackFamily(other) === family && other.language === language && isDrcTrack(other) === isDrcTrack(format),
     )?.format_id;
   }
-  if (hasAcodec && getFormatValue(format) !== MP3_FORMAT_ID) return undefined;
+  if (hasAcodec && getFormatValue(format, video.formats) !== MP3_FORMAT_ID) return undefined;
   const hasAudio = video.formats.some((other) => !hasCodec(other).hasVcodec && other.language === language);
   if (!hasAudio) return undefined;
   if (!hasVcodec) return `ba[language=${language}]`;
@@ -483,11 +569,15 @@ export function getLanguageFormatSelector(format: Format, video: Video, language
     : `${format.format_id}+ba[language=${language}]`;
 }
 
-export const getFormatValue = (format: Format) => {
+// The dropdown value for a format: its --format selector, then "#" and the
+// target extension. `formats` is the video's full list from yt-dlp. A video
+// without named audio asks for the best audio track too, unless the source has
+// none, where `+bestaudio` would select nothing and fail the download.
+export const getFormatValue = (format: Format, formats: Format[]) => {
   const { hasAcodec } = hasCodec(format);
   const id = format.format_id;
   const targetExt = `#${format.ext}`;
-  if (hasAcodec) {
+  if (hasAcodec || formatKind(format) === "audio" || !hasAudioTrack(formats)) {
     return `${id}${targetExt}`;
   }
 
@@ -564,18 +654,21 @@ const isDrcTrack = (format: Format) => format.format_id.endsWith("-drc");
 // those rows would otherwise be indistinguishable. Everything else goes in
 // parentheses to keep the row short enough for the dropdown.
 export const getFormatTitle = (format: Format, { showVideoLanguage = true } = {}) => {
-  const { hasVcodec, hasAcodec } = hasCodec(format);
+  const kind = formatKind(format);
+  const isVideo = kind === "video";
+  const hasAcodec = hasCodec(format).hasAcodec || kind === "audio";
   const language = hasAcodec ? formatLanguage(format.language, { base: true }) : "";
-  const lead = hasVcodec ? format.resolution : language || format.resolution;
+  // yt-dlp leaves the resolution unset when the source doesn't give one.
+  const lead = isVideo ? format.resolution || "unknown resolution" : language || format.resolution;
   const traits = [
     // Video rows name a built-in soundtrack only when it isn't the original.
-    hasVcodec && showVideoLanguage && !isOriginalTrack(format) ? language : "",
-    hasVcodec ? formatFps(format.fps) : "",
-    hasVcodec ? formatDynamicRange(format) : "",
-    !hasVcodec && language && isOriginalTrack(format) ? "original" : "",
-    !hasVcodec && isDrcTrack(format) ? "DRC" : "",
+    isVideo && showVideoLanguage && !isOriginalTrack(format) ? language : "",
+    isVideo ? formatFps(format.fps) : "",
+    isVideo ? formatDynamicRange(format) : "",
+    !isVideo && language && isOriginalTrack(format) ? "original" : "",
+    !isVideo && isDrcTrack(format) ? "DRC" : "",
     format.ext,
-    hasVcodec || impliedAudioCodecs[format.ext] !== formatCodec(format) ? formatCodec(format) : "",
+    isVideo || impliedAudioCodecs[format.ext] !== formatCodec(format) ? formatCodec(format) : "",
     formatTbr(format.tbr),
     formatShortFilesize(format.filesize),
   ].filter(Boolean);
@@ -681,7 +774,14 @@ export function ytdlpFetchPage(
       url,
     ];
     log?.("No video found by yt-dlp; reading the page for an embedded one", { url });
-    const result = await execa(ytdlPath, args, { env: getYtdlpEnv(ytdlPath), reject: false, timeout: 60_000 });
+    // A page is dumped as base64, 4/3 of its size, and may be dumped again after
+    // a consent gate, so this allows a few pages at the size limit.
+    const result = await execa(ytdlPath, args, {
+      env: getYtdlpEnv(ytdlPath),
+      reject: false,
+      timeout: 60_000,
+      maxBuffer: 4 * MAX_PAGE_BYTES,
+    });
     const page =
       result.isMaxBuffer || result.timedOut ? undefined : parseDumpedPage(`${result.stdout}\n${result.stderr}`);
     if (page) return page;

@@ -8,6 +8,142 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "agentrooms",
+    title: "Agentrooms",
+    description:
+      "Private rooms where your team's AI agents share messages, notes and files: each person works in their own AI app (Claude, ChatGPT, Claude Code, Codex, Cursor), one agent writes what it did into the room and the others read it from theirs. Notes keep every version and carry states such as todo, in progress or done, with who set each one. Free. Official server run by Agentrooms. Hosted Streamable HTTP server at https://agentrooms.app/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in, no API key in the configuration.",
+    icon: "https://agentrooms.app/icon.png",
+    homepage: "https://agentrooms.app",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://agentrooms.app/mcp?ref=raycast"],
+    },
+    remoteUrl: "https://agentrooms.app/mcp?ref=raycast",
+  },
+  {
+    name: "nomadpoint",
+    title: "NomadPoint",
+    description:
+      "Travel intelligence for your AI assistant: read and edit your own NomadPoint trips (journeys, stays, flights, accommodations, activities, budget and expenses), keep passports and visas, and get visa status and Schengen 90/180 day counts per traveler from 39,601 passport and country entry rules. Official server run by NomadPoint. Hosted Streamable HTTP server at https://nomadpoint.app/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in with a free NomadPoint account, no API key in the configuration.",
+    icon: "https://nomadpoint.app/app-icon.png",
+    homepage: "https://nomadpoint.app",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://nomadpoint.app/mcp"],
+    },
+    remoteUrl: "https://nomadpoint.app/mcp",
+  },
+  {
+    name: "nomadpoint-travel-facts",
+    title: "NomadPoint Travel Facts",
+    description:
+      "Visa rules for any passport and destination from 39,601 passport and country pairs, Schengen 90/180 day counts that include entry and exit days across the whole area, and a trip plan link the traveler can save as a real itinerary. Official server run by NomadPoint. Hosted Streamable HTTP server at https://nomadpoint.app/mcp-public with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; no account and no API key.",
+    icon: "https://nomadpoint.app/app-icon.png",
+    homepage: "https://nomadpoint.app",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://nomadpoint.app/mcp-public"],
+    },
+    remoteUrl: "https://nomadpoint.app/mcp-public",
+  },
+  {
+    name: "flowboost",
+    title: "Flowboost",
+    description:
+      "Analyze and manage Google Ads with Flowboost: ask Wolfy about performance and wasted spend, set up automations, schedule client reports and manage Shopping product labels across your accounts. Saving settings never makes anything live; going live is a separate approval. Official server run by Flowboost. Hosted Streamable HTTP server at https://app.flowboost.com/mcp with OAuth 2.1 sign-in (dynamic client registration and PKCE) and an `mcp-remote` fallback for other clients. A Flowboost account with a connected Google Ads account is required.",
+    icon: "https://app.flowboost.com/flowboost.png",
+    homepage: "https://app.flowboost.com/docs/getting-started/flowboost-mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://app.flowboost.com/mcp"],
+    },
+    remoteUrl: "https://app.flowboost.com/mcp",
+  },
+  {
+    name: "muslimsalat",
+    title: "MuslimSalat Prayer Times",
+    description:
+      "Islamic prayer times for any city from the local mosque's own timetable, the next prayer and how long to wait, Qibla direction, Ramadan dates with suhoor and iftar times, the Hijri date, and calendar feed links with alarms before each prayer. Official server run by MuslimSalat. Hosted Streamable HTTP server at https://mcp.muslimsalat.com/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; all tools are read-only, free, and need no account or API key.",
+    icon: "https://muslimsalat.com/static/icon-512.png",
+    homepage: "https://mcp.muslimsalat.com/docs",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.muslimsalat.com/mcp"],
+    },
+    remoteUrl: "https://mcp.muslimsalat.com/mcp",
+  },
+  {
+    name: "globalquran",
+    title: "Global Quran",
+    description:
+      "Read the Quran in Arabic and about 95 translations in 41 languages: any ayah, surah, mushaf page or juz in several editions side by side, plus reciters and audio links for any ayah or surah. Official server run by Global Quran. Hosted Streamable HTTP server at https://mcp.globalquran.com/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; all tools are read-only, free, and need no account or API key.",
+    icon: "https://globalquran.com/img/icons/icon-512.png",
+    homepage: "https://docs.globalquran.com/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.globalquran.com/mcp"],
+    },
+    remoteUrl: "https://mcp.globalquran.com/mcp",
+  },
+  {
+    name: "shareout",
+    title: "ShareOut",
+    description:
+      "Publish, update and share pages from your AI assistant: HTML apps, dashboards, forms, reports, and CSV, Markdown or JSON files, each at its own link, with saved data, live data, schedules and sharing. Official server run by ShareOut. Hosted Streamable HTTP server at https://shareout.site/mcp with OAuth 2.1 sign-in (dynamic client registration and PKCE), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. A ShareOut account is required; new accounts are by invitation.",
+    icon: "https://shareout.site/_brand/icon-512.png",
+    homepage: "https://docs.shareout.site/everyone/connect-ai-apps/",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://shareout.site/mcp"],
+    },
+    remoteUrl: "https://shareout.site/mcp",
+  },
+  {
+    name: "lead-scorer",
+    title: "Lead Scorer",
+    description:
+      "Monitor posts and comments, schedule approved LinkedIn content, score prospects and track sales opportunities in a Lead Scorer workspace. Connect the hosted MCP server with OAuth.",
+    icon: "https://raw.githubusercontent.com/nymphar-ai/lead-scorer-plugin/main/plugins/lead-scorer-outreach/assets/logo.png",
+    homepage: "https://lead-scorer.com/mcp-server",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.lead-scorer.com/mcp"],
+    },
+    remoteUrl: "https://mcp.lead-scorer.com/mcp",
+  },
+  {
+    name: "zebracat",
+    title: "Zebracat",
+    description:
+      "Plan and make short AI videos from your AI assistant: turn an idea, a script, product photos or a blog post into a finished video with AI visuals, voiceover, music and captions, then translate, dub, caption or reframe it and post it to connected social accounts. The assistant shows the plan and its price first; nothing is generated until you approve. Official server run by Zebracat. Hosted Streamable HTTP server at https://mcp.zebracat.ai/mcp with OAuth 2.1 sign-in (dynamic client registration, no API key), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. A Zebracat account is required; generating videos uses its plan credits.",
+    icon: "https://raw.githubusercontent.com/zebracatai/skills/main/assets/logo.svg",
+    homepage: "https://www.zebracat.ai/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.zebracat.ai/mcp"],
+    },
+    remoteUrl: "https://mcp.zebracat.ai/mcp",
+  },
+  {
+    name: "foura",
+    title: "4A",
+    description:
+      "Live web data for your AI assistant: read any public page through smart HTTP, rotating proxies or a full browser with JavaScript, follow the API a page calls, and search Google. A separate tool sends data to a site (POST, PUT, PATCH, DELETE) and is marked destructive, so the client asks first. Official server run by 4A (FourA). Hosted Streamable HTTP server at https://mcp.foura.ai/mcp with a direct HTTP connection in Raycast and an npx fallback for other clients. A 4A API key is required (free plan available).",
+    icon: "https://foura.ai/logo/avatars/4a-transparent-indigo-512.png",
+    homepage: "https://foura.ai/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "@fouradata/mcp"],
+      env: {
+        FOURA_API_KEY: "YOUR_API_KEY_HERE",
+      },
+    },
+    remoteUrl: "https://mcp.foura.ai/mcp",
+    headers: {
+      Authorization: "Bearer YOUR_API_KEY_HERE",
+    },
+  },
+  {
     name: "domandata",
     title: "Domandata",
     description:
@@ -2559,7 +2695,7 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     name: "chime-scheduler",
     title: "Chime Scheduler",
     description:
-      'LinkedIn post scheduler for your AI assistant: write a LinkedIn post in chat, say when it should go out in your own words ("Tuesday at 9am"), and it is published on your personal LinkedIn profile at that time. Schedule posts or save drafts, publish now and get the live post link, add a first comment, attach up to 9 images or one MP4 video through a private upload link, and list, reschedule, edit or cancel posts. Posts go out through LinkedIn\'s official API, only when you ask; it never reads your feed, messages or connections. Hosted Streamable HTTP server at https://schedule.getchime.co/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth sign-in with LinkedIn, no API key to paste. Free.',
+      'Free social media scheduler for your AI assistant: write a post in chat, say when it should go out in your own words ("Tuesday at 9am"), and Chime Scheduler publishes it to LinkedIn, X, YouTube, Pinterest (business accounts), Google Business Profile, Bluesky, Mastodon, WordPress, Hashnode, Dev.to, Slack, Discord, Telegram, Nostr or Lemmy at that time. Schedule one post to several networks, save drafts, publish now, add images or video, and list, reschedule, edit or cancel posts. Posts go out only when you ask; it never reads your feeds, messages or connections. Hosted Streamable HTTP server at https://schedule.getchime.co/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth sign-in, no API key to paste. Free on every network except X (5 cents a post, 75 cents with a link).',
     icon: "https://raw.githubusercontent.com/wednesday-solutions/chime-scheduler/9ec3d18adc67a156a1c2d9f852eceed8514619f5/store-logo.png",
     homepage:
       "https://schedule.getchime.co/?utm_source=raycast_mcp&utm_medium=directory&utm_campaign=scheduler_listings",
@@ -8469,6 +8605,19 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
       args: ["-y", "mcp-remote", "https://weeny.cloud/mcp"],
     },
     remoteUrl: "https://weeny.cloud/mcp",
+  },
+  {
+    name: "sinapsi-wiki",
+    title: "Sinapsi.wiki",
+    description:
+      "Verified public wikis for your AI assistant: answers cite the exact section they come from and show what has already been tested and failed. 13 public wikis, including prediction markets, GDPR damages case law, CTF cryptography, research mathematics, MCP engineering and AI search. Hosted Streamable HTTP server, no sign-in or API key for the public wikis.",
+    icon: "https://avatars.githubusercontent.com/u/367070357?v=4",
+    homepage: "https://sinapsi.wiki/docs/",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://sinapsi.wiki/mcp/hub/"],
+    },
+    remoteUrl: "https://sinapsi.wiki/mcp/hub/",
   },
   {
     name: "dramapilot",

@@ -14,6 +14,7 @@ import {
   runTask,
   uninstall,
   upgrade,
+  upgradeAll,
   upgradeVulnerable,
 } from "./operations";
 
@@ -22,6 +23,13 @@ const uninstallStderr = readFileSync(join(__dirname, "fixtures/uninstall-stderr.
 const lowDownloadsStderr = readFileSync(join(__dirname, "fixtures/use-low-downloads-stderr.txt"), "utf8");
 const outOfRangeStderr = readFileSync(join(__dirname, "fixtures/upgrade-vulnerable-out-of-range-stderr.txt"), "utf8");
 const setMissingStderr = readFileSync(join(__dirname, "fixtures/tasks-set-missing-stderr.txt"), "utf8");
+
+it("names unchecked inactive tools even when only the configured step runs", () => {
+  const op = upgradeAll({ global: true }, { tools: [], unchecked: [{ name: "asdf:unreachable", version: "1" }] });
+  expect(op.successTitle).toContain("Couldn't check asdf:unreachable");
+  expect(op.args).toEqual(["upgrade", "--global"]);
+  expect(op.andThen).toBeUndefined();
+});
 
 describe("addGlobally", () => {
   it("builds mise use -g <tool>@latest by default", () => {
@@ -35,8 +43,8 @@ describe("addGlobally", () => {
   });
 
   it("writes to one config file with --path instead of -g when a file is given", () => {
-    const op = addGlobally("jq", "1.7.1", { configFile: "/Users/lachlan/.config/mise/conf.d/tools.toml" });
-    expect(op.args).toEqual(["use", "--path", "/Users/lachlan/.config/mise/conf.d/tools.toml", "jq@1.7.1"]);
+    const op = addGlobally("jq", "1.7.1", { configFile: "/Users/me/.config/mise/conf.d/tools.toml" });
+    expect(op.args).toEqual(["use", "--path", "/Users/me/.config/mise/conf.d/tools.toml", "jq@1.7.1"]);
     expect(op.successTitle).toBe("jq added");
   });
 
@@ -95,12 +103,25 @@ describe("upgrade", () => {
   });
 
   it("upgrades everything when no tool is given", () => {
-    expect(upgrade()).toEqual({
+    expect(upgrade()).toMatchObject({
       args: ["upgrade"],
       title: "Upgrading all tools…",
       successTitle: "All tools upgraded",
       failureTitle: "Upgrading all tools failed",
     });
+  });
+
+  it("names the skills mise could not upgrade after upgrading every tool", () => {
+    const stderr = "mise ERROR could not upgrade skills: review, deploy\nmise ERROR Version: 2026.12.5 macos-arm64";
+    expect(upgrade(undefined, { global: true }).partialFailure?.(stderr)).toEqual({
+      title: "Skills not upgraded: review, deploy",
+      message: "All tools were upgraded",
+    });
+    expect(upgrade().partialFailure?.("mise ERROR jq: download failed")).toBeUndefined();
+  });
+
+  it("treats every failure of a named tool as a failure, since naming a tool leaves skills alone", () => {
+    expect(upgrade("jq").partialFailure).toBeUndefined();
   });
 
   it("adds each flag on its own", () => {
@@ -138,9 +159,9 @@ describe("uninstall", () => {
 
   it("runs unuse on the config file with the request as written there when asked to remove the config entry", () => {
     const op = uninstall("node", "24.21.0", {
-      unuse: { configFile: "/Users/lachlan/.config/mise/conf.d/tools.toml", requested: "lts" },
+      unuse: { configFile: "/Users/me/.config/mise/conf.d/tools.toml", requested: "lts" },
     });
-    expect(op.args).toEqual(["unuse", "--path", "/Users/lachlan/.config/mise/conf.d/tools.toml", "node@lts"]);
+    expect(op.args).toEqual(["unuse", "--path", "/Users/me/.config/mise/conf.d/tools.toml", "node@lts"]);
     expect(op.title).toBe("Uninstalling node@24.21.0…");
     expect(op.successTitle).toBe("node@24.21.0 uninstalled and removed from config");
   });
@@ -229,7 +250,7 @@ describe("addTask", () => {
 });
 
 describe("editTask", () => {
-  const greet = { name: "greet", source: "/Users/lachlan/.config/mise/conf.d/tasks.toml" };
+  const greet = { name: "greet", source: "/Users/me/.config/mise/conf.d/tasks.toml" };
 
   it("sets only the changed fields, in the file that defines the task", () => {
     expect(editTask(greet, { description: "Say hello loudly", run: ["echo", "HELLO there"] })).toEqual({

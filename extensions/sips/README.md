@@ -37,6 +37,8 @@ Apply filters and transformations to various image formats, and convert between 
   - Decrease image file size by reducing complexity.
 - Pad Images [Amount] [Color]
   - Pad images by the specified number of pixels using the provided color (defaults to white).
+- Remove Alpha Channel [Background Color]
+  - Remove the alpha channel from selected images, flattening transparent areas against a background color (defaults to white) and saving as an RGB PNG.
 - Remove Background [Replacement Color] [Crop To Subject]
   - Remove the backgrounds from selected images using Apple's Vision framework.
   - Optionally replace the background with a solid color.

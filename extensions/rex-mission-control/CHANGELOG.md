@@ -1,5 +1,18 @@
 # Rex Mission Control Changelog
 
+## [Send Reply, Rex Doctor, and New Commands] - 2026-12-17
+
+- Add Send Reply to tabs in Rex Sessions, to answer a program without switching to Rex.
+- Add Press Return, Press Escape and Press Control-C, which send one key to a tab.
+- Show the last 40 lines of the tab's output in Show Details.
+- Add Rename Tab.
+- Add Rex Doctor, which checks that the Rex app, CLI and server are set up and offers a fix where it has one: download Rex, copy the Homebrew install command, open Rex or set the Rex CLI Path. Rex Sessions offers it when it can't list sessions.
+- Add New Session, New Tab and Change Theme commands. Change Theme previews Rex's themes and sets the light or dark one, starting on the appearance Rex shows now.
+- Add an Add Remote Host command, which takes an address or a `rex://pair` pairing link.
+- Rex Doctor also checks whether each remote host answers.
+- Go to Tab switches Rex to the tab through a `rex://session` link, so Remote Control no longer needs to be on.
+- Use one icon for sessions and one for tabs in every action menu.
+
 ## [One Live View of Sessions and Tabs] - 2026-12-16
 
 - Rex Sessions now displays tabs within sessions by default (toggle still available in Filter menu and Raycast settings defaults). Rex status now included in right accessories and filter options, replacing the previously separate Rex Activity command.

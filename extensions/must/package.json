@@ -57,6 +57,8 @@
   "overrides": {
     "brace-expansion": "5.0.13",
     "js-yaml@3": "3.15.2",
-    "fast-uri": "3.1.9"
+    "fast-uri": "3.1.9",
+    "minimatch@>=9 <11": "^11.0.13",
+    "flat-cache@3": "4.0.1"
   }
 }
