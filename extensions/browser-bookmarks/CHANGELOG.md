@@ -1,5 +1,9 @@
 # Browser Bookmarks Changelog
 
+## [Fix Missing Zen Bookmarks] - {PR_MERGE_DATE}
+
+- Fixed missing bookmarks when searching while Zen is open
+
 ## [Support for Orion] - 2026-12-11
 
 - Added bookmark and profile support for Orion and Orion RC on macOS
