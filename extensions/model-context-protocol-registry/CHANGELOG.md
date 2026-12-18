@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Update Taplio entry] - {PR_MERGE_DATE}
+
+- Rename the Taplio entry to "Taplio for LinkedIn" and mention lead search in its description, matching the server's current listing in the official MCP registry.
+
 ## [Add Rush MCP Server] - 2026-12-18
 
 - Add Rush to the official registry: hand a task to an agent that works in its own cloud sandbox and get back a pull request, report, files or an answer with the record of what it did. Hosted Streamable HTTP server at https://api.phoenix.so/mcp with OAuth 2.1 sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
