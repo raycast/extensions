@@ -1,4 +1,5 @@
 import { showToast, Toast } from "@raycast/api";
+import { showFailureToast, usePromise } from "@raycast/utils";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { describeError } from "./errors";
 import { addRoute, insertRoute, moveRoute, readFavorites, removeRoute, routeKey, updateFavorites } from "./favorites";
@@ -6,51 +7,49 @@ import { api, cache, favoritesStore, homeStationInput, language } from "./raycas
 import { loadStations, resolveStation } from "./stations";
 import type { FavoriteRoute, Station } from "./types";
 
-interface State<T> {
-  key: string;
-  data?: T;
-  error?: unknown;
-  isLoading: boolean;
+class RequestError extends Error {
+  constructor(
+    readonly key: string,
+    readonly reason: unknown,
+  ) {
+    super("Could not load train data", { cause: reason });
+  }
 }
 
-/** Loads `load()` whenever `key` changes. A failed reload keeps the last data for the same key. */
+/** Keep earlier results for the same query only, including after a failed refresh. */
 export function useRequest<T>(key: string, load: () => Promise<T>) {
-  const [state, setState] = useState<State<T>>({ key, isLoading: true });
-  const [attempt, setAttempt] = useState(0);
-  const loadRef = useRef(load);
-  loadRef.current = load;
+  const previous = useRef<{ key: string; value: T }>(undefined);
+  const request = usePromise(
+    async (requestKey: string) => {
+      try {
+        return { key: requestKey, value: await load() };
+      } catch (error) {
+        throw new RequestError(requestKey, error);
+      }
+    },
+    [key],
+    {
+      onData: (result) => {
+        previous.current = result;
+      },
+      onError: async (error) => {
+        if (error instanceof RequestError && previous.current?.key === error.key) {
+          const { title, description } = describeError(error.reason);
+          await showFailureToast(error.reason, { title: `${title}: showing earlier results`, message: description });
+        }
+      },
+    },
+  );
 
-  useEffect(() => {
-    let active = true;
-    setState((previous) => ({ key, data: previous.key === key ? previous.data : undefined, isLoading: true }));
-    loadRef.current().then(
-      (data) => active && setState({ key, data, isLoading: false }),
-      (error) =>
-        active &&
-        setState((previous) => ({
-          key,
-          data: previous.key === key ? previous.data : undefined,
-          error,
-          isLoading: false,
-        })),
-    );
-    return () => {
-      active = false;
-    };
-  }, [key, attempt]);
-
-  // Right after a key change the state still belongs to the old key; never show it.
-  const current: State<T> = state.key === key ? state : { key, isLoading: true };
-  const reload = useCallback(() => setAttempt((value) => value + 1), []);
-
-  useEffect(() => {
-    if (current.error && current.data !== undefined) {
-      const { title, description } = describeError(current.error);
-      showToast({ style: Toast.Style.Failure, title: `${title}: showing earlier results`, message: description });
-    }
-  }, [current.error]);
-
-  return { ...current, reload };
+  const failure = request.error instanceof RequestError && request.error.key === key ? request.error : undefined;
+  const current = request.data?.key === key ? request.data : undefined;
+  const saved = previous.current?.key === key ? previous.current : undefined;
+  return {
+    data: (current ?? saved)?.value,
+    error: !request.isLoading ? failure?.reason : undefined,
+    isLoading: request.isLoading || (!current && !failure),
+    reload: request.revalidate,
+  };
 }
 
 export function useStations() {
@@ -95,7 +94,7 @@ export function useFavorites() {
       await showToast({ style: Toast.Style.Success, ...toast() });
       return true;
     } catch (reason) {
-      await showToast({ style: Toast.Style.Failure, title: "Could Not Save Favorites", message: String(reason) });
+      await showFailureToast(reason, { title: "Could Not Save Favorites" });
       return false;
     }
   }

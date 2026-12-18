@@ -17,24 +17,28 @@
     {
       "name": "next-trains",
       "title": "Next Trains",
+      "subtitle": "Belgian Trains",
       "description": "Search upcoming connections between two Belgian stations.",
       "mode": "view"
     },
     {
       "name": "liveboard",
       "title": "Show Liveboard",
+      "subtitle": "Belgian Trains",
       "description": "See departures from a Belgian station.",
       "mode": "view"
     },
     {
       "name": "favorite-routes",
       "title": "Show Favorite Routes",
+      "subtitle": "Belgian Trains",
       "description": "Add, open, reorder and remove your saved routes.",
       "mode": "view"
     },
     {
       "name": "next-departure-menu",
       "title": "Show Next Departure in Menu Bar",
+      "subtitle": "Belgian Trains",
       "description": "Show the next train of your top favorite route in the menu bar.",
       "mode": "menu-bar",
       "interval": "1m",
@@ -85,7 +89,8 @@
     "publish": "npx @raycast/api@latest publish"
   },
   "dependencies": {
-    "@raycast/api": "^2.17.1"
+    "@raycast/api": "^2.17.1",
+    "@raycast/utils": "^2.3.3"
   },
   "devDependencies": {
     "@raycast/eslint-config": "^2.2.0",

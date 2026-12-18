@@ -53,11 +53,23 @@ export async function readFavorites(store: AsyncStore): Promise<FavoriteRoute[]>
   return value.filter(isRoute);
 }
 
-export async function updateFavorites(
+// All favorite mutations in this command runtime share one queue.
+let pendingWrite = Promise.resolve();
+
+export function updateFavorites(
   store: AsyncStore,
   change: (routes: FavoriteRoute[]) => FavoriteRoute[],
 ): Promise<FavoriteRoute[]> {
-  const next = change(await readFavorites(store));
-  await store.setItem(FAVORITES_KEY, JSON.stringify(next));
-  return next;
+  const operation = pendingWrite.then(async () => {
+    const current = await readFavorites(store);
+    const next = change(current);
+    if (next !== current) await store.setItem(FAVORITES_KEY, JSON.stringify(next));
+    return next;
+  });
+  // A failed operation must not prevent later mutations from running.
+  pendingWrite = operation.then(
+    () => undefined,
+    () => undefined,
+  );
+  return operation;
 }

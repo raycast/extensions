@@ -1,9 +1,10 @@
-import { environment, Icon, launchCommand, LaunchType, MenuBarExtra, open } from "@raycast/api";
+import { environment, Icon, LaunchType, MenuBarExtra, open } from "@raycast/api";
 import { useEffect, useState } from "react";
 import { describeError } from "./lib/errors";
 import { readFavorites, routeKey } from "./lib/favorites";
 import { formatDay, formatDelay, formatTime, isSameDay, plannerUrl } from "./lib/format";
 import { expectedTime, nextDeparture } from "./lib/journey";
+import { openTrainCommand } from "./lib/launch";
 import { MenuState, REFRESH_MS, shouldFetch } from "./lib/menu";
 import { api, cache, favoritesStore, language } from "./lib/raycast";
 import type { FavoriteRoute } from "./lib/types";
@@ -81,7 +82,7 @@ export default function Command() {
             <MenuBarExtra.Item
               title={`Departs ${formatTime(expectedTime(next.departure))}, platform ${next.departure.platform}${next.departure.platformChanged ? " (changed)" : ""}`}
               subtitle={formatDelay(next.departure.delay)}
-              onAction={() => launchCommand({ name: "favorite-routes", type: LaunchType.UserInitiated })}
+              onAction={() => openTrainCommand("favorite-routes")}
             />
           ) : (
             <MenuBarExtra.Item title="No upcoming departure found" />
@@ -93,10 +94,7 @@ export default function Command() {
         <MenuBarExtra.Item title={problem ?? "No favorite route saved yet"} />
       )}
       <MenuBarExtra.Section>
-        <MenuBarExtra.Item
-          title="Show Favorite Routes"
-          onAction={() => launchCommand({ name: "favorite-routes", type: LaunchType.UserInitiated })}
-        />
+        <MenuBarExtra.Item title="Show Favorite Routes" onAction={() => openTrainCommand("favorite-routes")} />
         <MenuBarExtra.Item title="Open SNCB Planner" onAction={() => open(plannerUrl(language()))} />
       </MenuBarExtra.Section>
     </MenuBarExtra>

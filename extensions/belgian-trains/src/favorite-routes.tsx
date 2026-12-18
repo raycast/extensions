@@ -1,8 +1,9 @@
-import { Action, ActionPanel, Icon, Keyboard, launchCommand, LaunchType, List } from "@raycast/api";
+import { Action, ActionPanel, Icon, Keyboard, List } from "@raycast/api";
 import { PlannerAction } from "./components/common";
 import { ConnectionList } from "./components/connection-list";
 import { AddRoute, confirmRemove, ManageRoutes, useStationNames } from "./components/route-management";
 import { reverseRoute, routeKey } from "./lib/favorites";
+import { openTrainCommand } from "./lib/launch";
 import { useFavorites } from "./lib/hooks";
 
 export default function Command() {
@@ -16,7 +17,7 @@ export default function Command() {
       title="Search Next Trains"
       icon={Icon.MagnifyingGlass}
       shortcut={Keyboard.Shortcut.Common.New}
-      onAction={() => launchCommand({ name: "next-trains", type: LaunchType.UserInitiated })}
+      onAction={() => openTrainCommand("next-trains")}
     />
   );
 
