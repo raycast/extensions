@@ -52,6 +52,7 @@ function NameserversForm({ current, onSaved }: { current: string[]; onSaved: () 
       <Form.TextArea
         id="servers"
         title="Nameservers"
+        placeholder="1.1.1.1, 8.8.8.8"
         info="One per line or comma-separated (IP or DoH https://…). Leave empty to clear the custom list."
         defaultValue={current.join("\n")}
       />
@@ -85,6 +86,7 @@ function SearchPathsForm({ current, onSaved }: { current: string[]; onSaved: () 
       <Form.TextArea
         id="paths"
         title="Search Paths"
+        placeholder="example.com, corp.example.com"
         info="One per line. Leave empty to clear."
         defaultValue={current.join("\n")}
       />
@@ -138,6 +140,7 @@ function SplitDnsForm({ current, onSaved }: { current: Record<string, string[]>;
       <Form.TextArea
         id="mappings"
         title="Split DNS Mappings"
+        placeholder="corp.example.com=10.0.0.53"
         info="One per line: domain=nameserver (IP or DoH https://…). Repeat a domain for multiple nameservers. REPLACES the entire mapping — leave empty to clear all split DNS."
         defaultValue={defaultValue}
       />

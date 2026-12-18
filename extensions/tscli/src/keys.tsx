@@ -87,10 +87,17 @@ function CreateKeyForm({ onCreated }: { onCreated: (secret?: string) => void }) 
       <Form.TextField
         id="description"
         title="Description"
+        placeholder="What this key is for"
         info="Short label, ≤50 chars"
         defaultValue="raycast ephemeral"
       />
-      <Form.TextField id="expiry" title="Expiry" info="Duration like 24h / 720h (default 720h)" defaultValue="720h" />
+      <Form.TextField
+        id="expiry"
+        title="Expiry"
+        info="Duration like 24h / 720h (default 720h)"
+        defaultValue="720h"
+        placeholder="90"
+      />
       <Form.Dropdown id="ownerMode" title="Owner">
         <Form.Dropdown.Item value="tag" title="Tag-owned (tailnet) — requires tags" />
         <Form.Dropdown.Item
@@ -104,6 +111,7 @@ function CreateKeyForm({ onCreated }: { onCreated: (secret?: string) => void }) 
       <Form.TextField
         id="tags"
         title="Tags"
+        placeholder="tag:server, tag:prod"
         info="For tag-owned keys: space/comma separated, e.g. tag:ci (must be preselected on the OAuth client). Ignored for user-owned keys."
         defaultValue=""
       />

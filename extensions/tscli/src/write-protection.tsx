@@ -57,7 +57,7 @@ The Surge data-plane channel is read-only by design.
           actions={
             <ActionPanel>
               <Action
-                title={on ? "Allow Writes (Turn Off)" : "Block Writes (Turn On)"}
+                title={on ? "Allow Writes" : "Block Writes"}
                 icon={on ? Icon.LockUnlocked : Icon.Lock}
                 onAction={() => void flip(!on)}
               />

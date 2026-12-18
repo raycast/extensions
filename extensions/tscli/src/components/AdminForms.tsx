@@ -83,7 +83,7 @@ export function PolicyEditForm({ current, onSaved }: { current: string; onSaved:
       }
     >
       <Form.Description text="Whole-file replace. The current policy is archived automatically before applying; if the archive fails, nothing is written. A bad ACL can lock devices/users out of the tailnet — review carefully. Write Protection must be OFF." />
-      <Form.TextArea title="Policy (HuJSON / JSON)" {...itemProps.body} />
+      <Form.TextArea title="Policy (HuJSON / JSON)" {...itemProps.body} placeholder="{ acls: [ … ] }" />
     </Form>
   );
 }
@@ -147,6 +147,7 @@ export function SettingsForm({ current, onSaved }: { current: Record<string, unk
       <Form.TextField
         id="keyDuration"
         title="Device key expiry (days, 1–180)"
+        placeholder="90"
         defaultValue={current.devicesKeyDurationDays != null ? String(current.devicesKeyDurationDays) : ""}
       />
       <Form.Dropdown
@@ -320,7 +321,11 @@ export function WebhookEditForm({ id, current, onSaved }: { id: string; current:
       }
     >
       <Form.Description text="Update subscriptions and/or rotate the webhook secret. Write Protection must be OFF." />
-      <Form.TextField title="Event subscriptions (comma-separated)" {...itemProps.subscriptions} />
+      <Form.TextField
+        title="Event subscriptions (comma-separated)"
+        {...itemProps.subscriptions}
+        placeholder="nodeApproved, nodeDeleted"
+      />
       <Form.Checkbox
         label="Rotate webhook secret"
         {...itemProps.rotate}
@@ -370,7 +375,7 @@ export function OAuthAppCreateForm({ onSaved }: { onSaved: () => void }) {
     >
       <Form.Description text="Create a tailnet OAuth app. Write Protection must be OFF (oauth_apps write scope)." />
       <Form.TextField title="Name (required)" placeholder="my-app" {...itemProps.name} />
-      <Form.TextField title="Description" {...itemProps.description} />
+      <Form.TextField title="Description" {...itemProps.description} placeholder="What this webhook notifies" />
       <Form.TextField
         title="Scopes (comma-separated)"
         placeholder="devices:core:read, dns:read"
@@ -416,10 +421,25 @@ export function OAuthAppEditForm({ id, current, onSaved }: { id: string; current
       }
     >
       <Form.Description text="Update the OAuth app. Empty scope/URI lists clear them. Write Protection must be OFF." />
-      <Form.TextField id="name" title="Name" defaultValue={str(current.name)} />
-      <Form.TextField id="description" title="Description" defaultValue={str(current.description)} />
-      <Form.TextField id="scopes" title="Scopes (comma-separated)" defaultValue={list("scopes")} />
-      <Form.TextField id="redirectUris" title="Redirect URIs (comma-separated)" defaultValue={list("redirectUris")} />
+      <Form.TextField id="name" title="Name" defaultValue={str(current.name)} placeholder="My Integration" />
+      <Form.TextField
+        id="description"
+        title="Description"
+        defaultValue={str(current.description)}
+        placeholder="What this app is used for"
+      />
+      <Form.TextField
+        id="scopes"
+        title="Scopes (comma-separated)"
+        defaultValue={list("scopes")}
+        placeholder="devices:read, keys:read"
+      />
+      <Form.TextField
+        id="redirectUris"
+        title="Redirect URIs (comma-separated)"
+        defaultValue={list("redirectUris")}
+        placeholder="https://example.com/callback"
+      />
     </Form>
   );
 }
