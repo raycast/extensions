@@ -42,7 +42,7 @@ import { siteName } from "../lib/media-info.js";
 import { markdownImage } from "../lib/svg.js";
 import { uniqueFilePath } from "../lib/unique-path.js";
 import { downloadPath } from "../utils.js";
-import { ChatAboutLinkAction } from "./chat-action.js";
+import { ChatAboutLinkAction, confirmCommandChange } from "./chat-action.js";
 
 const FILTERS: { value: HistoryFilter; title: string; icon: Icon }[] = [
   { value: "all", title: "All Downloads", icon: Icon.Download },
@@ -155,6 +155,7 @@ async function exportHistory(entries: HistoryEntry[], format: "csv" | "json") {
 /** Open the Download command, with a link to download again or empty for a new one. */
 async function openDownload(url?: string) {
   try {
+    if (!(await confirmCommandChange("Download"))) return;
     await launchCommand({ name: "index", type: LaunchType.UserInitiated, context: url ? { url } : undefined });
   } catch (error) {
     await showToast({
@@ -206,10 +207,11 @@ export function DownloadHistory() {
           await Promise.all(
             list.map(async (e): Promise<[string, boolean | undefined]> => [
               e.id,
-              e.filePath
-                ? await fs.promises.access(e.filePath).then(
+              e.filePath || (e.status === "done" && e.folder)
+                ? await fs.promises.access(e.filePath || e.folder).then(
                     () => true,
-                    () => false,
+                    (error: NodeJS.ErrnoException) =>
+                      error.code === "ENOENT" || error.code === "ENOTDIR" ? false : undefined,
                   )
                 : undefined,
             ]),
@@ -390,7 +392,11 @@ export function DownloadHistory() {
                         <List.Item.Detail.Metadata.Label
                           title="Status"
                           text={
-                            e.status === "failed" ? "Failed" : fileExists === false ? "File moved or deleted" : "Saved"
+                            e.status === "failed"
+                              ? "Failed"
+                              : fileExists === false
+                                ? "File or folder missing — download again"
+                                : "Saved"
                           }
                           icon={
                             e.status === "failed"
@@ -438,7 +444,7 @@ export function DownloadHistory() {
                           <Action title="Open File" icon={Icon.Play} onAction={() => open(filePath)} />
                           <Action.ShowInFinder path={filePath} />
                         </>
-                      ) : e.status === "done" && !e.filePath ? (
+                      ) : e.status === "done" && !e.filePath && fileExists ? (
                         <Action title="Open Folder" icon={Icon.Folder} onAction={() => open(e.folder)} />
                       ) : null}
                       <Action

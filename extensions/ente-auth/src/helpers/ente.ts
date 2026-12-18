@@ -1,7 +1,7 @@
 import { getPreferenceValues, trash } from "@raycast/api";
-import { execFileSync } from "child_process";
-import fse from "fs-extra";
-import path from "path";
+import { execFileSync } from "node:child_process";
+import { existsSync, mkdirSync, renameSync, rmSync, statSync } from "node:fs";
+import path from "node:path";
 import { DEFAULT_EXPORT_DIR_PATH, getExportFilePath } from "../constants/ente";
 
 const normalizeConfiguredPath = (configuredPath: string): string => {
@@ -19,7 +19,7 @@ const getCliPath = (): string => {
 	// Tolerate the common mistake of pointing at the containing directory (e.g. "/opt/homebrew/bin")
 	// instead of the binary itself by appending the expected executable name.
 	try {
-		if (fse.existsSync(configuredPath) && fse.statSync(configuredPath).isDirectory()) {
+		if (existsSync(configuredPath) && statSync(configuredPath).isDirectory()) {
 			return path.join(configuredPath, process.platform === "win32" ? "ente.exe" : "ente");
 		}
 	} catch {
@@ -105,7 +105,7 @@ const exportEnteAuthSecretsModern = (exportDirPath: string): boolean => {
 		const authAccount = getAuthAccount();
 
 		// The CLI refuses to overwrite an existing file, so clear any leftover temporary file first.
-		fse.removeSync(tempFilePath);
+		rmSync(tempFilePath, { force: true });
 
 		runEnteCommand(
 			"auth",
@@ -119,10 +119,10 @@ const exportEnteAuthSecretsModern = (exportDirPath: string): boolean => {
 		);
 
 		// Replace the previous export only after the new one has been written successfully.
-		fse.moveSync(tempFilePath, exportFilePath, { overwrite: true });
+		renameSync(tempFilePath, exportFilePath);
 		console.log("Export to", exportFilePath);
 	} catch (error) {
-		fse.removeSync(tempFilePath);
+		rmSync(tempFilePath, { force: true });
 		const reason = error instanceof Error ? error.message : String(error);
 		throw new Error(`Export failed. ${reason}`);
 	}
@@ -234,8 +234,8 @@ const exportEnteAuthSecretsLegacy = (exportDirPath: string): boolean => {
 // ---------------------------------------------------------------------------
 
 export const createEntePath = (path: string): string => {
-	if (!fse.existsSync(path)) {
-		fse.mkdirSync(path, { recursive: true });
+	if (!existsSync(path)) {
+		mkdirSync(path, { recursive: true });
 		console.log("Ente folder created at", path);
 	} else {
 		console.log("Ente folder already exists at", path);

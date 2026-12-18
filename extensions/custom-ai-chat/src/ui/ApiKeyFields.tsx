@@ -1,5 +1,5 @@
 import { Form, Icon } from "@raycast/api";
-import { maskKey, NO_KEY_VALUE, shortenAlias, type KeyOption } from "../lib/api-key-options";
+import { NO_KEY_VALUE, maskApiKey, shortenAlias, type KeyOption } from "../lib/api-key-options";
 
 interface ApiKeyFieldsProps {
   keyOptions: KeyOption[];
@@ -31,7 +31,7 @@ export function ApiKeyFields({
         value={useExistingKey}
         onChange={(value) => {
           onUseExistingKeyChange(value);
-          onSelectedAliasChange(keyOptions[0]?.alias ?? NO_KEY_VALUE);
+          onSelectedAliasChange(keyOptions[0]?.value ?? NO_KEY_VALUE);
         }}
         info="Pick a key already configured"
       />
@@ -47,9 +47,9 @@ export function ApiKeyFields({
           <Form.Dropdown.Item value={NO_KEY_VALUE} title="No API Key" icon={Icon.XMarkCircle} />
           {keyOptions.map((option) => (
             <Form.Dropdown.Item
-              key={option.alias}
-              value={option.alias}
-              title={`${maskKey(option.value)} · ${shortenAlias(option.alias)}`}
+              key={option.value}
+              value={option.value}
+              title={`${maskApiKey(option.key)} · ${shortenAlias(option.alias)}`}
               keywords={[option.alias]}
               icon={Icon.Key}
             />

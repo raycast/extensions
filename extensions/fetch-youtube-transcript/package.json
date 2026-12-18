@@ -135,6 +135,13 @@
   },
   "preferences": [
     {
+      "name": "ytDlpPath",
+      "type": "file",
+      "required": false,
+      "title": "yt-dlp Path",
+      "description": "The yt-dlp executable. Only needed if it is not found automatically."
+    },
+    {
       "name": "defaultDownloadFolder",
       "type": "directory",
       "required": false,

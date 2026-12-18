@@ -1,5 +1,5 @@
 import { Clipboard, openExtensionPreferences, showToast, Toast } from "@raycast/api";
-import { isAuthError } from "./apiError";
+import { isAuthError, redact } from "./apiError";
 import { describeConnectionError, isConnectionError } from "./connection";
 import { getTranslator } from "../i18n/standalone";
 
@@ -8,8 +8,8 @@ export function toErrorMessage(error: unknown): string {
   // the actionable detail lives on `error.cause`. Unwrap it so both the toast
   // and its Copy Error action say something worth reading.
   if (isConnectionError(error)) return describeConnectionError(error);
-  if (error instanceof Error) return error.message;
-  return String(error);
+  if (error instanceof Error) return redact(error.message);
+  return redact(String(error));
 }
 
 /**

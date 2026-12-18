@@ -92,6 +92,10 @@
         {
           "value": "Zed Dev",
           "title": "Zed Dev"
+        },
+        {
+          "value": "Zed Nightly",
+          "title": "Zed Nightly"
         }
       ]
     },
