@@ -229,9 +229,9 @@ const place = (s: Server) => s.city || s.name;
  */
 export async function connect(pick: Server) {
   const where = `${flag(pick.country)} ${countryName(pick.country)}`;
-  // A menu bar launched in the background can't show toasts; its icon shows the progress instead.
+  // The menu bar can't show toasts; its icon shows the progress instead.
   const toast =
-    environment.launchType === LaunchType.Background
+    environment.commandMode === "menu-bar"
       ? undefined
       : await showToast({
           style: Toast.Style.Animated,
