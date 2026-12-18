@@ -1,0 +1,6952 @@
+[
+  {
+    "name": "Aba",
+    "country": "Nigeria",
+    "timeZone": "Africa/Lagos"
+  },
+  {
+    "name": "Abeokuta",
+    "country": "Nigeria",
+    "timeZone": "Africa/Lagos"
+  },
+  {
+    "name": "Abidjan",
+    "country": "Ivory Coast",
+    "timeZone": "Africa/Abidjan"
+  },
+  {
+    "name": "Abobo",
+    "country": "Ivory Coast",
+    "timeZone": "Africa/Abidjan"
+  },
+  {
+    "name": "Abu Dhabi",
+    "country": "United Arab Emirates",
+    "timeZone": "Asia/Dubai"
+  },
+  {
+    "name": "Abū Ghurayb",
+    "country": "Iraq",
+    "timeZone": "Asia/Baghdad"
+  },
+  {
+    "name": "Abuja",
+    "country": "Nigeria",
+    "timeZone": "Africa/Lagos"
+  },
+  {
+    "name": "Acapulco de Juárez",
+    "country": "Mexico",
+    "timeZone": "America/Mexico_City"
+  },
+  {
+    "name": "Accra",
+    "country": "Ghana",
+    "timeZone": "Africa/Accra"
+  },
+  {
+    "name": "Adachi",
+    "country": "Japan",
+    "timeZone": "Asia/Tokyo"
+  },
+  {
+    "name": "Adamstown",
+    "country": "Pitcairn",
+    "timeZone": "Pacific/Pitcairn"
+  },
+  {
+    "name": "Adana",
+    "country": "Turkey",
+    "timeZone": "Europe/Istanbul"
+  },
+  {
+    "name": "Addis Ababa",
+    "country": "Ethiopia",
+    "timeZone": "Africa/Addis_Ababa"
+  },
+  {
+    "name": "Adelaide",
+    "country": "Australia",
+    "timeZone": "Australia/Adelaide"
+  },
+  {
+    "name": "Aden",
+    "country": "Yemen",
+    "timeZone": "Asia/Aden"
+  },
+  {
+    "name": "Agadir",
+    "country": "Morocco",
+    "timeZone": "Africa/Casablanca"
+  },
+  {
+    "name": "Agege",
+    "country": "Nigeria",
+    "timeZone": "Africa/Lagos"
+  },
+  {
+    "name": "Agra",
+    "country": "India",
+    "timeZone": "Asia/Kolkata"
+  },
+  {
+    "name": "Aguascalientes",
+    "country": "Mexico",
+    "timeZone": "America/Mexico_City"
+  },
+  {
+    "name": "Ahmedabad",
+    "country": "India",
+    "timeZone": "Asia/Kolkata"
+  },
+  {
+    "name": "Ahvaz",
+    "country": "Iran",
+    "timeZone": "Asia/Tehran"
+  },
+  {
+    "name": "Aihara",
+    "country": "Japan",
+    "timeZone": "Asia/Tokyo"
+  },
+  {
+    "name": "Ajegunle",
+    "country": "Nigeria",
+    "timeZone": "Africa/Lagos"
+  },
+  {
+    "name": "Ajmer",
+    "country": "India",
+    "timeZone": "Asia/Kolkata"
+  },
+  {
+    "name": "Aktau",
+    "country": "Kazakhstan",
+    "timeZone": "Asia/Aqtau"
+  },
+  {
+    "name": "Aktobe",
+    "country": "Kazakhstan",
+    "timeZone": "Asia/Aqtobe"
+  },
+  {
+    "name": "Akure",
+    "country": "Nigeria",
+    "timeZone": "Africa/Lagos"
+  },
+  {
+    "name": "Al Aḩmadī",
+    "country": "Kuwait",
+    "timeZone": "Asia/Kuwait"
+  },
+  {
+    "name": "Al Ain City",
+    "country": "United Arab Emirates",
+    "timeZone": "Asia/Dubai"
+  },
+  {
+    "name": "Al Fayyum",
+    "country": "Egypt",
+    "timeZone": "Africa/Cairo"
+  },
+  {
+    "name": "Al Ḩudaydah",
+    "country": "Yemen",
+    "timeZone": "Asia/Aden"
+  },
+  {
+    "name": "Al Maḩallah al Kubrá",
+    "country": "Egypt",
+    "timeZone": "Africa/Cairo"
+  },
+  {
+    "name": "Al Mansurah",
+    "country": "Egypt",
+    "timeZone": "Africa/Cairo"
+  },
+  {
+    "name": "Al Mawşil al Jadīdah",
+    "country": "Iraq",
+    "timeZone": "Asia/Baghdad"
+  },
+  {
+    "name": "Al Muharraq",
+    "country": "Bahrain",
+    "timeZone": "Asia/Bahrain"
+  },
+  {
+    "name": "Albuquerque",
+    "country": "United States",
+    "timeZone": "America/Denver"
+  },
+  {
+    "name": "Aleppo",
+    "country": "Syria",
+    "timeZone": "Asia/Damascus"
+  },
+  {
+    "name": "Alexandria",
+    "country": "Egypt",
+    "timeZone": "Africa/Cairo"
+  },
+  {
+    "name": "Algiers",
+    "country": "Algeria",
+    "timeZone": "Africa/Algiers"
+  },
+  {
+    "name": "Alīgarh",
+    "country": "India",
+    "timeZone": "Asia/Kolkata"
+  },
+  {
+    "name": "Almaty",
+    "country": "Kazakhstan",
+    "timeZone": "Asia/Almaty"
+  },
+  {
+    "name": "Alofi",
+    "country": "Niue",
+    "timeZone": "Pacific/Niue"
+  },
+  {
+    "name": "Álvaro Obregón",
+    "country": "Mexico",
+    "timeZone": "America/Mexico_City"
+  },
+  {
+    "name": "Amman",
+    "country": "Jordan",
+    "timeZone": "Asia/Amman"
+  },
+  {
+    "name": "Amravati",
+    "country": "India",
+    "timeZone": "Asia/Kolkata"
+  },
+  {
+    "name": "Amritsar",
+    "country": "India",
+    "timeZone": "Asia/Kolkata"
+  },
+  {
+    "name": "Amsterdam",
+    "country": "The Netherlands",
+    "timeZone": "Europe/Amsterdam"
+  },
+  {
+    "name": "Anadyr",
+    "country": "Russia",
+    "timeZone": "Asia/Anadyr"
+  },
+  {
+    "name": "Ananindeua",
+    "country": "Brazil",
+    "timeZone": "America/Belem"
+  },
+  {
+    "name": "Anchorage",
+    "country": "United States",
+    "timeZone": "America/Anchorage"
+  },
+  {
+    "name": "Andijon",
+    "country": "Uzbekistan",
+    "timeZone": "Asia/Tashkent"
+  },
+  {
+    "name": "Andorra la Vella",
+    "country": "Andorra",
+    "timeZone": "Europe/Andorra"
+  },
+  {
+    "name": "Ankang",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Ankara",
+    "country": "Turkey",
+    "timeZone": "Europe/Istanbul"
+  },
+  {
+    "name": "Anqing",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Ansan-si",
+    "country": "South Korea",
+    "timeZone": "Asia/Seoul"
+  },
+  {
+    "name": "Anshan",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Anshun",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Antalya",
+    "country": "Turkey",
+    "timeZone": "Europe/Istanbul"
+  },
+  {
+    "name": "Antananarivo",
+    "country": "Madagascar",
+    "timeZone": "Indian/Antananarivo"
+  },
+  {
+    "name": "Antipolo",
+    "country": "Philippines",
+    "timeZone": "Asia/Manila"
+  },
+  {
+    "name": "Antwerp",
+    "country": "Belgium",
+    "timeZone": "Europe/Brussels"
+  },
+  {
+    "name": "Anyang",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Anyang-si",
+    "country": "South Korea",
+    "timeZone": "Asia/Seoul"
+  },
+  {
+    "name": "Aparecida de Goiânia",
+    "country": "Brazil",
+    "timeZone": "America/Sao_Paulo"
+  },
+  {
+    "name": "Apia",
+    "country": "Samoa",
+    "timeZone": "Pacific/Apia"
+  },
+  {
+    "name": "Aqsu",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Ar Raqqah",
+    "country": "Syria",
+    "timeZone": "Asia/Damascus"
+  },
+  {
+    "name": "Aracaju",
+    "country": "Brazil",
+    "timeZone": "America/Maceio"
+  },
+  {
+    "name": "Arāk",
+    "country": "Iran",
+    "timeZone": "Asia/Tehran"
+  },
+  {
+    "name": "Arawa",
+    "country": "Papua New Guinea",
+    "timeZone": "Pacific/Bougainville"
+  },
+  {
+    "name": "Arequipa",
+    "country": "Peru",
+    "timeZone": "America/Lima"
+  },
+  {
+    "name": "Arifwala",
+    "country": "Pakistan",
+    "timeZone": "Asia/Karachi"
+  },
+  {
+    "name": "Arusha",
+    "country": "Tanzania",
+    "timeZone": "Africa/Dar_es_Salaam"
+  },
+  {
+    "name": "Āsansol",
+    "country": "India",
+    "timeZone": "Asia/Kolkata"
+  },
+  {
+    "name": "Ashgabat",
+    "country": "Turkmenistan",
+    "timeZone": "Asia/Ashgabat"
+  },
+  {
+    "name": "Asmara",
+    "country": "Eritrea",
+    "timeZone": "Africa/Asmara"
+  },
+  {
+    "name": "Assiut",
+    "country": "Egypt",
+    "timeZone": "Africa/Cairo"
+  },
+  {
+    "name": "Astana",
+    "country": "Kazakhstan",
+    "timeZone": "Asia/Almaty"
+  },
+  {
+    "name": "Astrakhan",
+    "country": "Russia",
+    "timeZone": "Europe/Astrakhan"
+  },
+  {
+    "name": "Asunción",
+    "country": "Paraguay",
+    "timeZone": "America/Asuncion"
+  },
+  {
+    "name": "Athens",
+    "country": "Greece",
+    "timeZone": "Europe/Athens"
+  },
+  {
+    "name": "Atlanta",
+    "country": "United States",
+    "timeZone": "America/New_York"
+  },
+  {
+    "name": "Atyrau",
+    "country": "Kazakhstan",
+    "timeZone": "Asia/Atyrau"
+  },
+  {
+    "name": "Auckland",
+    "country": "New Zealand",
+    "timeZone": "Pacific/Auckland"
+  },
+  {
+    "name": "Aurangabad",
+    "country": "India",
+    "timeZone": "Asia/Kolkata"
+  },
+  {
+    "name": "Austin",
+    "country": "United States",
+    "timeZone": "America/Chicago"
+  },
+  {
+    "name": "Avarua",
+    "country": "Cook Islands",
+    "timeZone": "Pacific/Rarotonga"
+  },
+  {
+    "name": "Bağcılar",
+    "country": "Turkey",
+    "timeZone": "Europe/Istanbul"
+  },
+  {
+    "name": "Baghdad",
+    "country": "Iraq",
+    "timeZone": "Asia/Baghdad"
+  },
+  {
+    "name": "Bahawalpur",
+    "country": "Pakistan",
+    "timeZone": "Asia/Karachi"
+  },
+  {
+    "name": "Bahçelievler",
+    "country": "Turkey",
+    "timeZone": "Europe/Istanbul"
+  },
+  {
+    "name": "Baise",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Baku",
+    "country": "Azerbaijan",
+    "timeZone": "Asia/Baku"
+  },
+  {
+    "name": "Balbala",
+    "country": "Djibouti",
+    "timeZone": "Africa/Djibouti"
+  },
+  {
+    "name": "Balikpapan",
+    "country": "Indonesia",
+    "timeZone": "Asia/Makassar"
+  },
+  {
+    "name": "Baltimore",
+    "country": "United States",
+    "timeZone": "America/New_York"
+  },
+  {
+    "name": "Bamako",
+    "country": "Mali",
+    "timeZone": "Africa/Bamako"
+  },
+  {
+    "name": "Banan",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Bandar Lampung",
+    "country": "Indonesia",
+    "timeZone": "Asia/Jakarta"
+  },
+  {
+    "name": "Bandar Seri Begawan",
+    "country": "Brunei",
+    "timeZone": "Asia/Brunei"
+  },
+  {
+    "name": "Bandung",
+    "country": "Indonesia",
+    "timeZone": "Asia/Jakarta"
+  },
+  {
+    "name": "Bangkok",
+    "country": "Thailand",
+    "timeZone": "Asia/Bangkok"
+  },
+  {
+    "name": "Bangui",
+    "country": "Central African Republic",
+    "timeZone": "Africa/Bangui"
+  },
+  {
+    "name": "Banjarmasin",
+    "country": "Indonesia",
+    "timeZone": "Asia/Makassar"
+  },
+  {
+    "name": "Banjul",
+    "country": "Gambia",
+    "timeZone": "Africa/Banjul"
+  },
+  {
+    "name": "Bannu",
+    "country": "Pakistan",
+    "timeZone": "Asia/Karachi"
+  },
+  {
+    "name": "Banqiao",
+    "country": "Taiwan",
+    "timeZone": "Asia/Taipei"
+  },
+  {
+    "name": "Bao'an",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Baoding",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Baoji",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Baoshan",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Baotou",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Barcelona",
+    "country": "Spain",
+    "timeZone": "Europe/Madrid"
+  },
+  {
+    "name": "Barcelona",
+    "country": "Venezuela",
+    "timeZone": "America/Caracas"
+  },
+  {
+    "name": "Bareilly",
+    "country": "India",
+    "timeZone": "Asia/Kolkata"
+  },
+  {
+    "name": "Barnaul",
+    "country": "Russia",
+    "timeZone": "Asia/Barnaul"
+  },
+  {
+    "name": "Barquisimeto",
+    "country": "Venezuela",
+    "timeZone": "America/Caracas"
+  },
+  {
+    "name": "Barranquilla",
+    "country": "Colombia",
+    "timeZone": "America/Bogota"
+  },
+  {
+    "name": "Basrah",
+    "country": "Iraq",
+    "timeZone": "Asia/Baghdad"
+  },
+  {
+    "name": "Basse-Terre",
+    "country": "Guadeloupe",
+    "timeZone": "America/Guadeloupe"
+  },
+  {
+    "name": "Basseterre",
+    "country": "Saint Kitts and Nevis",
+    "timeZone": "America/St_Kitts"
+  },
+  {
+    "name": "Bata",
+    "country": "Equatorial Guinea",
+    "timeZone": "Africa/Malabo"
+  },
+  {
+    "name": "Batam",
+    "country": "Indonesia",
+    "timeZone": "Asia/Jakarta"
+  },
+  {
+    "name": "Battagram",
+    "country": "Pakistan",
+    "timeZone": "Asia/Karachi"
+  },
+  {
+    "name": "Bauchi",
+    "country": "Nigeria",
+    "timeZone": "Africa/Lagos"
+  },
+  {
+    "name": "Bayan Nur",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Bazhong",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Beihai",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Beijing",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Beira",
+    "country": "Mozambique",
+    "timeZone": "Africa/Maputo"
+  },
+  {
+    "name": "Beirut",
+    "country": "Lebanon",
+    "timeZone": "Asia/Beirut"
+  },
+  {
+    "name": "Bekasi",
+    "country": "Indonesia",
+    "timeZone": "Asia/Jakarta"
+  },
+  {
+    "name": "Belém",
+    "country": "Brazil",
+    "timeZone": "America/Belem"
+  },
+  {
+    "name": "Belford Roxo",
+    "country": "Brazil",
+    "timeZone": "America/Sao_Paulo"
+  },
+  {
+    "name": "Belgrade",
+    "country": "Serbia",
+    "timeZone": "Europe/Belgrade"
+  },
+  {
+    "name": "Belize City",
+    "country": "Belize",
+    "timeZone": "America/Belize"
+  },
+  {
+    "name": "Belmopan",
+    "country": "Belize",
+    "timeZone": "America/Belize"
+  },
+  {
+    "name": "Belo Horizonte",
+    "country": "Brazil",
+    "timeZone": "America/Sao_Paulo"
+  },
+  {
+    "name": "Bengaluru",
+    "country": "India",
+    "timeZone": "Asia/Kolkata"
+  },
+  {
+    "name": "Bengbu",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Benghazi",
+    "country": "Libya",
+    "timeZone": "Africa/Tripoli"
+  },
+  {
+    "name": "Benguela",
+    "country": "Angola",
+    "timeZone": "Africa/Luanda"
+  },
+  {
+    "name": "Benin City",
+    "country": "Nigeria",
+    "timeZone": "Africa/Lagos"
+  },
+  {
+    "name": "Benjamin Constant",
+    "country": "Brazil",
+    "timeZone": "America/Eirunepe"
+  },
+  {
+    "name": "Benoni",
+    "country": "South Africa",
+    "timeZone": "Africa/Johannesburg"
+  },
+  {
+    "name": "Benxi",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Berlin",
+    "country": "Germany",
+    "timeZone": "Europe/Berlin"
+  },
+  {
+    "name": "Bern",
+    "country": "Switzerland",
+    "timeZone": "Europe/Zurich"
+  },
+  {
+    "name": "Bhavnagar",
+    "country": "India",
+    "timeZone": "Asia/Kolkata"
+  },
+  {
+    "name": "Bhayandar",
+    "country": "India",
+    "timeZone": "Asia/Kolkata"
+  },
+  {
+    "name": "Bhilai",
+    "country": "India",
+    "timeZone": "Asia/Kolkata"
+  },
+  {
+    "name": "Bhiwandi",
+    "country": "India",
+    "timeZone": "Asia/Kolkata"
+  },
+  {
+    "name": "Bhopal",
+    "country": "India",
+    "timeZone": "Asia/Kolkata"
+  },
+  {
+    "name": "Bhubaneswar",
+    "country": "India",
+    "timeZone": "Asia/Kolkata"
+  },
+  {
+    "name": "Biên Hòa",
+    "country": "Vietnam",
+    "timeZone": "Asia/Ho_Chi_Minh"
+  },
+  {
+    "name": "Bijie",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Bikaner",
+    "country": "India",
+    "timeZone": "Asia/Kolkata"
+  },
+  {
+    "name": "Bilimora",
+    "country": "India",
+    "timeZone": "Asia/Kolkata"
+  },
+  {
+    "name": "Bình Thạnh",
+    "country": "Vietnam",
+    "timeZone": "Asia/Ho_Chi_Minh"
+  },
+  {
+    "name": "Binzhou",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Birmingham",
+    "country": "United Kingdom",
+    "timeZone": "Europe/London"
+  },
+  {
+    "name": "Bishkek",
+    "country": "Kyrgyzstan",
+    "timeZone": "Asia/Bishkek"
+  },
+  {
+    "name": "Bissau",
+    "country": "Guinea-Bissau",
+    "timeZone": "Africa/Bissau"
+  },
+  {
+    "name": "Blantyre",
+    "country": "Malawi",
+    "timeZone": "Africa/Blantyre"
+  },
+  {
+    "name": "Bloemfontein",
+    "country": "South Africa",
+    "timeZone": "Africa/Johannesburg"
+  },
+  {
+    "name": "Boa Vista",
+    "country": "Brazil",
+    "timeZone": "America/Boa_Vista"
+  },
+  {
+    "name": "Bobo-Dioulasso",
+    "country": "Burkina Faso",
+    "timeZone": "Africa/Ouagadougou"
+  },
+  {
+    "name": "Bogor",
+    "country": "Indonesia",
+    "timeZone": "Asia/Jakarta"
+  },
+  {
+    "name": "Bogotá",
+    "country": "Colombia",
+    "timeZone": "America/Bogota"
+  },
+  {
+    "name": "Boise",
+    "country": "United States",
+    "timeZone": "America/Boise"
+  },
+  {
+    "name": "Bokāro",
+    "country": "India",
+    "timeZone": "Asia/Kolkata"
+  },
+  {
+    "name": "Borama",
+    "country": "Somalia",
+    "timeZone": "Africa/Mogadishu"
+  },
+  {
+    "name": "Borivli",
+    "country": "India",
+    "timeZone": "Asia/Kolkata"
+  },
+  {
+    "name": "Boston",
+    "country": "United States",
+    "timeZone": "America/New_York"
+  },
+  {
+    "name": "Bouaké",
+    "country": "Ivory Coast",
+    "timeZone": "Africa/Abidjan"
+  },
+  {
+    "name": "Bozhou",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Brades",
+    "country": "Montserrat",
+    "timeZone": "America/Montserrat"
+  },
+  {
+    "name": "Brampton",
+    "country": "Canada",
+    "timeZone": "America/Toronto"
+  },
+  {
+    "name": "Brasília",
+    "country": "Brazil",
+    "timeZone": "America/Sao_Paulo"
+  },
+  {
+    "name": "Bratislava",
+    "country": "Slovakia",
+    "timeZone": "Europe/Bratislava"
+  },
+  {
+    "name": "Brazzaville",
+    "country": "Republic of the Congo",
+    "timeZone": "Africa/Brazzaville"
+  },
+  {
+    "name": "Bremen",
+    "country": "Germany",
+    "timeZone": "Europe/Berlin"
+  },
+  {
+    "name": "Bridgetown",
+    "country": "Barbados",
+    "timeZone": "America/Barbados"
+  },
+  {
+    "name": "Brisbane",
+    "country": "Australia",
+    "timeZone": "Australia/Brisbane"
+  },
+  {
+    "name": "Broken Hill",
+    "country": "Australia",
+    "timeZone": "Australia/Broken_Hill"
+  },
+  {
+    "name": "Brooklyn",
+    "country": "United States",
+    "timeZone": "America/New_York"
+  },
+  {
+    "name": "Brussels",
+    "country": "Belgium",
+    "timeZone": "Europe/Brussels"
+  },
+  {
+    "name": "Bucaramanga",
+    "country": "Colombia",
+    "timeZone": "America/Bogota"
+  },
+  {
+    "name": "Bucharest",
+    "country": "Romania",
+    "timeZone": "Europe/Bucharest"
+  },
+  {
+    "name": "Bucheon-si",
+    "country": "South Korea",
+    "timeZone": "Asia/Seoul"
+  },
+  {
+    "name": "Buda",
+    "country": "Hungary",
+    "timeZone": "Europe/Budapest"
+  },
+  {
+    "name": "Budapest",
+    "country": "Hungary",
+    "timeZone": "Europe/Budapest"
+  },
+  {
+    "name": "Budta",
+    "country": "Philippines",
+    "timeZone": "Asia/Manila"
+  },
+  {
+    "name": "Buenos Aires",
+    "country": "Argentina",
+    "timeZone": "America/Argentina/Buenos_Aires"
+  },
+  {
+    "name": "Bujumbura",
+    "country": "Burundi",
+    "timeZone": "Africa/Bujumbura"
+  },
+  {
+    "name": "Bukavu",
+    "country": "Democratic Republic of the Congo",
+    "timeZone": "Africa/Lubumbashi"
+  },
+  {
+    "name": "Bukit Rahman Putra",
+    "country": "Malaysia",
+    "timeZone": "Asia/Kuala_Lumpur"
+  },
+  {
+    "name": "Bulawayo",
+    "country": "Zimbabwe",
+    "timeZone": "Africa/Harare"
+  },
+  {
+    "name": "Buraydah",
+    "country": "Saudi Arabia",
+    "timeZone": "Asia/Riyadh"
+  },
+  {
+    "name": "Bursa",
+    "country": "Turkey",
+    "timeZone": "Europe/Istanbul"
+  },
+  {
+    "name": "Busan",
+    "country": "South Korea",
+    "timeZone": "Asia/Seoul"
+  },
+  {
+    "name": "Cabinda",
+    "country": "Angola",
+    "timeZone": "Africa/Luanda"
+  },
+  {
+    "name": "Cagayan de Oro",
+    "country": "Philippines",
+    "timeZone": "Asia/Manila"
+  },
+  {
+    "name": "Cairo",
+    "country": "Egypt",
+    "timeZone": "Africa/Cairo"
+  },
+  {
+    "name": "Calabar",
+    "country": "Nigeria",
+    "timeZone": "Africa/Lagos"
+  },
+  {
+    "name": "Calamba",
+    "country": "Philippines",
+    "timeZone": "Asia/Manila"
+  },
+  {
+    "name": "Calgary",
+    "country": "Canada",
+    "timeZone": "America/Edmonton"
+  },
+  {
+    "name": "Cali",
+    "country": "Colombia",
+    "timeZone": "America/Bogota"
+  },
+  {
+    "name": "Callao",
+    "country": "Peru",
+    "timeZone": "America/Lima"
+  },
+  {
+    "name": "Caloocan",
+    "country": "Philippines",
+    "timeZone": "Asia/Manila"
+  },
+  {
+    "name": "Calumbo",
+    "country": "Angola",
+    "timeZone": "Africa/Luanda"
+  },
+  {
+    "name": "Camama",
+    "country": "Angola",
+    "timeZone": "Africa/Luanda"
+  },
+  {
+    "name": "Camayenne",
+    "country": "Guinea",
+    "timeZone": "Africa/Conakry"
+  },
+  {
+    "name": "Campinas",
+    "country": "Brazil",
+    "timeZone": "America/Sao_Paulo"
+  },
+  {
+    "name": "Campo Grande",
+    "country": "Brazil",
+    "timeZone": "America/Campo_Grande"
+  },
+  {
+    "name": "Cần Thơ",
+    "country": "Vietnam",
+    "timeZone": "Asia/Ho_Chi_Minh"
+  },
+  {
+    "name": "Canberra",
+    "country": "Australia",
+    "timeZone": "Australia/Sydney"
+  },
+  {
+    "name": "Cancún",
+    "country": "Mexico",
+    "timeZone": "America/Cancun"
+  },
+  {
+    "name": "Cangzhou",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Çankaya",
+    "country": "Turkey",
+    "timeZone": "Europe/Istanbul"
+  },
+  {
+    "name": "Cape Town",
+    "country": "South Africa",
+    "timeZone": "Africa/Johannesburg"
+  },
+  {
+    "name": "Caracas",
+    "country": "Venezuela",
+    "timeZone": "America/Caracas"
+  },
+  {
+    "name": "Carrefour",
+    "country": "Haiti",
+    "timeZone": "America/Port-au-Prince"
+  },
+  {
+    "name": "Cartagena",
+    "country": "Colombia",
+    "timeZone": "America/Bogota"
+  },
+  {
+    "name": "Casablanca",
+    "country": "Morocco",
+    "timeZone": "Africa/Casablanca"
+  },
+  {
+    "name": "Castries",
+    "country": "Saint Lucia",
+    "timeZone": "America/St_Lucia"
+  },
+  {
+    "name": "Catamarca",
+    "country": "Argentina",
+    "timeZone": "America/Argentina/Catamarca"
+  },
+  {
+    "name": "Cayenne",
+    "country": "French Guiana",
+    "timeZone": "America/Cayenne"
+  },
+  {
+    "name": "Cebu City",
+    "country": "Philippines",
+    "timeZone": "Asia/Manila"
+  },
+  {
+    "name": "Chaguanas",
+    "country": "Trinidad and Tobago",
+    "timeZone": "America/Port_of_Spain"
+  },
+  {
+    "name": "Chandigarh",
+    "country": "India",
+    "timeZone": "Asia/Kolkata"
+  },
+  {
+    "name": "Changchun",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Changde",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Changning",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Changsha",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Changshu",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Changwon",
+    "country": "South Korea",
+    "timeZone": "Asia/Seoul"
+  },
+  {
+    "name": "Changzhi",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Changzhou",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Chaozhou",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Charlotte",
+    "country": "United States",
+    "timeZone": "America/New_York"
+  },
+  {
+    "name": "Charlotte Amalie",
+    "country": "U.S. Virgin Islands",
+    "timeZone": "America/St_Thomas"
+  },
+  {
+    "name": "Chattogram",
+    "country": "Bangladesh",
+    "timeZone": "Asia/Dhaka"
+  },
+  {
+    "name": "Chelyabinsk",
+    "country": "Russia",
+    "timeZone": "Asia/Yekaterinburg"
+  },
+  {
+    "name": "Chengde",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Chengdu",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Chengtangcun",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Chennai",
+    "country": "India",
+    "timeZone": "Asia/Kolkata"
+  },
+  {
+    "name": "Chenzhou",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Cheonan",
+    "country": "South Korea",
+    "timeZone": "Asia/Seoul"
+  },
+  {
+    "name": "Cheongju-si",
+    "country": "South Korea",
+    "timeZone": "Asia/Seoul"
+  },
+  {
+    "name": "Chiba",
+    "country": "Japan",
+    "timeZone": "Asia/Tokyo"
+  },
+  {
+    "name": "Chicago",
+    "country": "United States",
+    "timeZone": "America/Chicago"
+  },
+  {
+    "name": "Chiclayo",
+    "country": "Peru",
+    "timeZone": "America/Lima"
+  },
+  {
+    "name": "Chihuahua",
+    "country": "Mexico",
+    "timeZone": "America/Chihuahua"
+  },
+  {
+    "name": "Chisinau",
+    "country": "Moldova",
+    "timeZone": "Europe/Chisinau"
+  },
+  {
+    "name": "Chita",
+    "country": "Russia",
+    "timeZone": "Asia/Chita"
+  },
+  {
+    "name": "Chizhou",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Chợ Lớn",
+    "country": "Vietnam",
+    "timeZone": "Asia/Ho_Chi_Minh"
+  },
+  {
+    "name": "Chongming",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Chongqing",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Chunian",
+    "country": "Pakistan",
+    "timeZone": "Asia/Karachi"
+  },
+  {
+    "name": "Chuxiong",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Chuzhou",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Cimahi",
+    "country": "Indonesia",
+    "timeZone": "Asia/Jakarta"
+  },
+  {
+    "name": "Ciudad de la Paz",
+    "country": "Equatorial Guinea",
+    "timeZone": "Africa/Malabo"
+  },
+  {
+    "name": "Ciudad de Las Heras",
+    "country": "Argentina",
+    "timeZone": "America/Argentina/Mendoza"
+  },
+  {
+    "name": "Ciudad Guayana",
+    "country": "Venezuela",
+    "timeZone": "America/Caracas"
+  },
+  {
+    "name": "Ciudad Juárez",
+    "country": "Mexico",
+    "timeZone": "America/Ciudad_Juarez"
+  },
+  {
+    "name": "Ciudad Nezahualcoyotl",
+    "country": "Mexico",
+    "timeZone": "America/Mexico_City"
+  },
+  {
+    "name": "Cixi",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Cochabamba",
+    "country": "Bolivia",
+    "timeZone": "America/La_Paz"
+  },
+  {
+    "name": "Cockburn Town",
+    "country": "Turks and Caicos Islands",
+    "timeZone": "America/Grand_Turk"
+  },
+  {
+    "name": "Coimbatore",
+    "country": "India",
+    "timeZone": "Asia/Kolkata"
+  },
+  {
+    "name": "Colombo",
+    "country": "Sri Lanka",
+    "timeZone": "Asia/Colombo"
+  },
+  {
+    "name": "Columbus",
+    "country": "United States",
+    "timeZone": "America/New_York"
+  },
+  {
+    "name": "Comilla",
+    "country": "Bangladesh",
+    "timeZone": "Asia/Dhaka"
+  },
+  {
+    "name": "Conakry",
+    "country": "Guinea",
+    "timeZone": "Africa/Conakry"
+  },
+  {
+    "name": "Contagem",
+    "country": "Brazil",
+    "timeZone": "America/Sao_Paulo"
+  },
+  {
+    "name": "Copenhagen",
+    "country": "Denmark",
+    "timeZone": "Europe/Copenhagen"
+  },
+  {
+    "name": "Córdoba",
+    "country": "Argentina",
+    "timeZone": "America/Argentina/Cordoba"
+  },
+  {
+    "name": "Cotonou",
+    "country": "Benin",
+    "timeZone": "Africa/Porto-Novo"
+  },
+  {
+    "name": "Coyhaique",
+    "country": "Chile",
+    "timeZone": "America/Coyhaique"
+  },
+  {
+    "name": "Coyoacán",
+    "country": "Mexico",
+    "timeZone": "America/Mexico_City"
+  },
+  {
+    "name": "Cuauhtémoc",
+    "country": "Mexico",
+    "timeZone": "America/Mexico_City"
+  },
+  {
+    "name": "Cuautitlán Izcalli",
+    "country": "Mexico",
+    "timeZone": "America/Mexico_City"
+  },
+  {
+    "name": "Cúcuta",
+    "country": "Colombia",
+    "timeZone": "America/Bogota"
+  },
+  {
+    "name": "Cuenca",
+    "country": "Ecuador",
+    "timeZone": "America/Guayaquil"
+  },
+  {
+    "name": "Cuiabá",
+    "country": "Brazil",
+    "timeZone": "America/Cuiaba"
+  },
+  {
+    "name": "Culiacán",
+    "country": "Mexico",
+    "timeZone": "America/Mazatlan"
+  },
+  {
+    "name": "Curitiba",
+    "country": "Brazil",
+    "timeZone": "America/Sao_Paulo"
+  },
+  {
+    "name": "Cuttack",
+    "country": "India",
+    "timeZone": "Asia/Kolkata"
+  },
+  {
+    "name": "Da Nang",
+    "country": "Vietnam",
+    "timeZone": "Asia/Ho_Chi_Minh"
+  },
+  {
+    "name": "Daegu",
+    "country": "South Korea",
+    "timeZone": "Asia/Seoul"
+  },
+  {
+    "name": "Daejeon",
+    "country": "South Korea",
+    "timeZone": "Asia/Seoul"
+  },
+  {
+    "name": "Dakar",
+    "country": "Senegal",
+    "timeZone": "Africa/Dakar"
+  },
+  {
+    "name": "Dalian",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Dallas",
+    "country": "United States",
+    "timeZone": "America/Chicago"
+  },
+  {
+    "name": "Damascus",
+    "country": "Syria",
+    "timeZone": "Asia/Damascus"
+  },
+  {
+    "name": "Dammam",
+    "country": "Saudi Arabia",
+    "timeZone": "Asia/Riyadh"
+  },
+  {
+    "name": "Dandong",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Daqing",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Dar es Salaam",
+    "country": "Tanzania",
+    "timeZone": "Africa/Dar_es_Salaam"
+  },
+  {
+    "name": "Darwin",
+    "country": "Australia",
+    "timeZone": "Australia/Darwin"
+  },
+  {
+    "name": "Datong",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Davao",
+    "country": "Philippines",
+    "timeZone": "Asia/Manila"
+  },
+  {
+    "name": "Daxing’anling",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Daye",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Dazhou",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Dededo Village",
+    "country": "Guam",
+    "timeZone": "Pacific/Guam"
+  },
+  {
+    "name": "Dehradun",
+    "country": "India",
+    "timeZone": "Asia/Kolkata"
+  },
+  {
+    "name": "Delhi",
+    "country": "India",
+    "timeZone": "Asia/Kolkata"
+  },
+  {
+    "name": "Denpasar",
+    "country": "Indonesia",
+    "timeZone": "Asia/Makassar"
+  },
+  {
+    "name": "Denver",
+    "country": "United States",
+    "timeZone": "America/Denver"
+  },
+  {
+    "name": "Depok",
+    "country": "Indonesia",
+    "timeZone": "Asia/Jakarta"
+  },
+  {
+    "name": "Dera Ismail Khan",
+    "country": "Pakistan",
+    "timeZone": "Asia/Karachi"
+  },
+  {
+    "name": "Detroit",
+    "country": "United States",
+    "timeZone": "America/Detroit"
+  },
+  {
+    "name": "Deyang",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Dezhou",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Dhaka",
+    "country": "Bangladesh",
+    "timeZone": "Asia/Dhaka"
+  },
+  {
+    "name": "Dhanbad",
+    "country": "India",
+    "timeZone": "Asia/Kolkata"
+  },
+  {
+    "name": "Dhārāvi",
+    "country": "India",
+    "timeZone": "Asia/Kolkata"
+  },
+  {
+    "name": "Dili",
+    "country": "Timor Leste",
+    "timeZone": "Asia/Dili"
+  },
+  {
+    "name": "Diyarbakır",
+    "country": "Turkey",
+    "timeZone": "Europe/Istanbul"
+  },
+  {
+    "name": "Djibouti",
+    "country": "Djibouti",
+    "timeZone": "Africa/Djibouti"
+  },
+  {
+    "name": "Dnipro",
+    "country": "Ukraine",
+    "timeZone": "Europe/Kyiv"
+  },
+  {
+    "name": "Dodoma",
+    "country": "Tanzania",
+    "timeZone": "Africa/Dar_es_Salaam"
+  },
+  {
+    "name": "Doha",
+    "country": "Qatar",
+    "timeZone": "Asia/Qatar"
+  },
+  {
+    "name": "Dombivali",
+    "country": "India",
+    "timeZone": "Asia/Kolkata"
+  },
+  {
+    "name": "Donetsk",
+    "country": "Ukraine",
+    "timeZone": "Europe/Kyiv"
+  },
+  {
+    "name": "Dongcun",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Dongguan",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Dongsheng",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Dongying",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Dortmund",
+    "country": "Germany",
+    "timeZone": "Europe/Berlin"
+  },
+  {
+    "name": "Douala",
+    "country": "Cameroon",
+    "timeZone": "Africa/Douala"
+  },
+  {
+    "name": "Douglas",
+    "country": "Isle of Man",
+    "timeZone": "Europe/Isle_of_Man"
+  },
+  {
+    "name": "Dresden",
+    "country": "Germany",
+    "timeZone": "Europe/Berlin"
+  },
+  {
+    "name": "Dubai",
+    "country": "United Arab Emirates",
+    "timeZone": "Asia/Dubai"
+  },
+  {
+    "name": "Dublin",
+    "country": "Ireland",
+    "timeZone": "Europe/Dublin"
+  },
+  {
+    "name": "Duisburg",
+    "country": "Germany",
+    "timeZone": "Europe/Berlin"
+  },
+  {
+    "name": "Duque de Caxias",
+    "country": "Brazil",
+    "timeZone": "America/Sao_Paulo"
+  },
+  {
+    "name": "Durban",
+    "country": "South Africa",
+    "timeZone": "Africa/Johannesburg"
+  },
+  {
+    "name": "Durgapur",
+    "country": "India",
+    "timeZone": "Asia/Kolkata"
+  },
+  {
+    "name": "Dushanbe",
+    "country": "Tajikistan",
+    "timeZone": "Asia/Dushanbe"
+  },
+  {
+    "name": "Düsseldorf",
+    "country": "Germany",
+    "timeZone": "Europe/Berlin"
+  },
+  {
+    "name": "E’zhou",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "East Jerusalem",
+    "country": "Palestinian Territory",
+    "timeZone": "Asia/Hebron"
+  },
+  {
+    "name": "Ebute Ikorodu",
+    "country": "Nigeria",
+    "timeZone": "Africa/Lagos"
+  },
+  {
+    "name": "Ecatepec de Morelos",
+    "country": "Mexico",
+    "timeZone": "America/Mexico_City"
+  },
+  {
+    "name": "Edinburgh",
+    "country": "United Kingdom",
+    "timeZone": "Europe/London"
+  },
+  {
+    "name": "Edmonton",
+    "country": "Canada",
+    "timeZone": "America/Edmonton"
+  },
+  {
+    "name": "Edogawe",
+    "country": "Japan",
+    "timeZone": "Asia/Tokyo"
+  },
+  {
+    "name": "El Alto",
+    "country": "Bolivia",
+    "timeZone": "America/La_Paz"
+  },
+  {
+    "name": "El Paso",
+    "country": "United States",
+    "timeZone": "America/Denver"
+  },
+  {
+    "name": "Enugu",
+    "country": "Nigeria",
+    "timeZone": "Africa/Lagos"
+  },
+  {
+    "name": "Erbil",
+    "country": "Iraq",
+    "timeZone": "Asia/Baghdad"
+  },
+  {
+    "name": "Erode",
+    "country": "India",
+    "timeZone": "Asia/Kolkata"
+  },
+  {
+    "name": "Erzurum",
+    "country": "Turkey",
+    "timeZone": "Europe/Istanbul"
+  },
+  {
+    "name": "Esenler",
+    "country": "Turkey",
+    "timeZone": "Europe/Istanbul"
+  },
+  {
+    "name": "Esenyurt",
+    "country": "Turkey",
+    "timeZone": "Europe/Istanbul"
+  },
+  {
+    "name": "Eskişehir",
+    "country": "Turkey",
+    "timeZone": "Europe/Istanbul"
+  },
+  {
+    "name": "Essen",
+    "country": "Germany",
+    "timeZone": "Europe/Berlin"
+  },
+  {
+    "name": "Evaton",
+    "country": "South Africa",
+    "timeZone": "Africa/Johannesburg"
+  },
+  {
+    "name": "Faaa",
+    "country": "French Polynesia",
+    "timeZone": "Pacific/Tahiti"
+  },
+  {
+    "name": "Faisalabad",
+    "country": "Pakistan",
+    "timeZone": "Asia/Karachi"
+  },
+  {
+    "name": "Famagusta",
+    "country": "Cyprus",
+    "timeZone": "Asia/Famagusta"
+  },
+  {
+    "name": "Faridabad",
+    "country": "India",
+    "timeZone": "Asia/Kolkata"
+  },
+  {
+    "name": "Feicheng",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Feira de Santana",
+    "country": "Brazil",
+    "timeZone": "America/Bahia"
+  },
+  {
+    "name": "Fengxiang",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Fes",
+    "country": "Morocco",
+    "timeZone": "Africa/Casablanca"
+  },
+  {
+    "name": "Florianópolis",
+    "country": "Brazil",
+    "timeZone": "America/Sao_Paulo"
+  },
+  {
+    "name": "Flying Fish Cove",
+    "country": "Christmas Island",
+    "timeZone": "Indian/Christmas"
+  },
+  {
+    "name": "Fort St. John",
+    "country": "Canada",
+    "timeZone": "America/Dawson_Creek"
+  },
+  {
+    "name": "Fort Worth",
+    "country": "United States",
+    "timeZone": "America/Chicago"
+  },
+  {
+    "name": "Fort-de-France",
+    "country": "Martinique",
+    "timeZone": "America/Martinique"
+  },
+  {
+    "name": "Fortaleza",
+    "country": "Brazil",
+    "timeZone": "America/Fortaleza"
+  },
+  {
+    "name": "Foshan",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Frankfurt am Main",
+    "country": "Germany",
+    "timeZone": "Europe/Berlin"
+  },
+  {
+    "name": "Freetown",
+    "country": "Sierra Leone",
+    "timeZone": "Africa/Freetown"
+  },
+  {
+    "name": "Fresno",
+    "country": "United States",
+    "timeZone": "America/Los_Angeles"
+  },
+  {
+    "name": "Fukuoka",
+    "country": "Japan",
+    "timeZone": "Asia/Tokyo"
+  },
+  {
+    "name": "Funafuti",
+    "country": "Tuvalu",
+    "timeZone": "Pacific/Funafuti"
+  },
+  {
+    "name": "Funchal",
+    "country": "Portugal",
+    "timeZone": "Atlantic/Madeira"
+  },
+  {
+    "name": "Fushun",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Fuxin",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Fuyang",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Fuzhou",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Gaborone",
+    "country": "Botswana",
+    "timeZone": "Africa/Gaborone"
+  },
+  {
+    "name": "Ganzhou",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Gaza",
+    "country": "Palestinian Territory",
+    "timeZone": "Asia/Gaza"
+  },
+  {
+    "name": "Gaziantep",
+    "country": "Turkey",
+    "timeZone": "Europe/Istanbul"
+  },
+  {
+    "name": "Gazipur",
+    "country": "Bangladesh",
+    "timeZone": "Asia/Dhaka"
+  },
+  {
+    "name": "General Santos",
+    "country": "Philippines",
+    "timeZone": "Asia/Manila"
+  },
+  {
+    "name": "Genoa",
+    "country": "Italy",
+    "timeZone": "Europe/Rome"
+  },
+  {
+    "name": "George Town",
+    "country": "Cayman Islands",
+    "timeZone": "America/Cayman"
+  },
+  {
+    "name": "Georgetown",
+    "country": "Guyana",
+    "timeZone": "America/Guyana"
+  },
+  {
+    "name": "Ghāziābād",
+    "country": "India",
+    "timeZone": "Asia/Kolkata"
+  },
+  {
+    "name": "Gibraltar",
+    "country": "Gibraltar",
+    "timeZone": "Europe/Gibraltar"
+  },
+  {
+    "name": "Gitega",
+    "country": "Burundi",
+    "timeZone": "Africa/Bujumbura"
+  },
+  {
+    "name": "Giza",
+    "country": "Egypt",
+    "timeZone": "Africa/Cairo"
+  },
+  {
+    "name": "Glasgow",
+    "country": "United Kingdom",
+    "timeZone": "Europe/London"
+  },
+  {
+    "name": "Goiânia",
+    "country": "Brazil",
+    "timeZone": "America/Sao_Paulo"
+  },
+  {
+    "name": "Gold Coast",
+    "country": "Australia",
+    "timeZone": "Australia/Brisbane"
+  },
+  {
+    "name": "Golfe",
+    "country": "Angola",
+    "timeZone": "Africa/Luanda"
+  },
+  {
+    "name": "Gombe",
+    "country": "Nigeria",
+    "timeZone": "Africa/Lagos"
+  },
+  {
+    "name": "Gorakhpur",
+    "country": "India",
+    "timeZone": "Asia/Kolkata"
+  },
+  {
+    "name": "Gothenburg",
+    "country": "Sweden",
+    "timeZone": "Europe/Stockholm"
+  },
+  {
+    "name": "Goyang-si",
+    "country": "South Korea",
+    "timeZone": "Asia/Seoul"
+  },
+  {
+    "name": "Gqeberha",
+    "country": "South Africa",
+    "timeZone": "Africa/Johannesburg"
+  },
+  {
+    "name": "Gros Islet",
+    "country": "Saint Lucia",
+    "timeZone": "America/St_Lucia"
+  },
+  {
+    "name": "Grytviken",
+    "country": "South Georgia and the South Sandwich Islands",
+    "timeZone": "Atlantic/South_Georgia"
+  },
+  {
+    "name": "Guadalajara",
+    "country": "Mexico",
+    "timeZone": "America/Mexico_City"
+  },
+  {
+    "name": "Guadalupe",
+    "country": "Mexico",
+    "timeZone": "America/Monterrey"
+  },
+  {
+    "name": "Guang’an",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Guangyuan",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Guangzhou",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Guankou",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Guarulhos",
+    "country": "Brazil",
+    "timeZone": "America/Sao_Paulo"
+  },
+  {
+    "name": "Guatemala City",
+    "country": "Guatemala",
+    "timeZone": "America/Guatemala"
+  },
+  {
+    "name": "Guayaquil",
+    "country": "Ecuador",
+    "timeZone": "America/Guayaquil"
+  },
+  {
+    "name": "Guigang",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Guilin",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Guiyang",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Gujranwala",
+    "country": "Pakistan",
+    "timeZone": "Asia/Karachi"
+  },
+  {
+    "name": "Gujrat",
+    "country": "Pakistan",
+    "timeZone": "Asia/Karachi"
+  },
+  {
+    "name": "Guli",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Guntur",
+    "country": "India",
+    "timeZone": "Asia/Kolkata"
+  },
+  {
+    "name": "Gurugram",
+    "country": "India",
+    "timeZone": "Asia/Kolkata"
+  },
+  {
+    "name": "Gustavia",
+    "country": "Saint Barthelemy",
+    "timeZone": "America/St_Barthelemy"
+  },
+  {
+    "name": "Gustavo Adolfo Madero",
+    "country": "Mexico",
+    "timeZone": "America/Mexico_City"
+  },
+  {
+    "name": "Guwahati",
+    "country": "India",
+    "timeZone": "Asia/Kolkata"
+  },
+  {
+    "name": "Gwalior",
+    "country": "India",
+    "timeZone": "Asia/Kolkata"
+  },
+  {
+    "name": "Gwangju",
+    "country": "South Korea",
+    "timeZone": "Asia/Seoul"
+  },
+  {
+    "name": "Ha'il",
+    "country": "Saudi Arabia",
+    "timeZone": "Asia/Riyadh"
+  },
+  {
+    "name": "Hachiōji",
+    "country": "Japan",
+    "timeZone": "Asia/Tokyo"
+  },
+  {
+    "name": "Hagåtña",
+    "country": "Guam",
+    "timeZone": "Pacific/Guam"
+  },
+  {
+    "name": "Haikou",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Haiphong",
+    "country": "Vietnam",
+    "timeZone": "Asia/Bangkok"
+  },
+  {
+    "name": "Halifax",
+    "country": "Canada",
+    "timeZone": "America/Halifax"
+  },
+  {
+    "name": "Hamadān",
+    "country": "Iran",
+    "timeZone": "Asia/Tehran"
+  },
+  {
+    "name": "Hamamatsu",
+    "country": "Japan",
+    "timeZone": "Asia/Tokyo"
+  },
+  {
+    "name": "Hamburg",
+    "country": "Germany",
+    "timeZone": "Europe/Berlin"
+  },
+  {
+    "name": "Hamhŭng",
+    "country": "North Korea",
+    "timeZone": "Asia/Pyongyang"
+  },
+  {
+    "name": "Hamilton",
+    "country": "Bermuda",
+    "timeZone": "Atlantic/Bermuda"
+  },
+  {
+    "name": "Hamilton",
+    "country": "Canada",
+    "timeZone": "America/Toronto"
+  },
+  {
+    "name": "Handan",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Hangzhou",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Hannover",
+    "country": "Germany",
+    "timeZone": "Europe/Berlin"
+  },
+  {
+    "name": "Hanoi",
+    "country": "Vietnam",
+    "timeZone": "Asia/Bangkok"
+  },
+  {
+    "name": "Hanzhong",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Harare",
+    "country": "Zimbabwe",
+    "timeZone": "Africa/Harare"
+  },
+  {
+    "name": "Harbin",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Havana",
+    "country": "Cuba",
+    "timeZone": "America/Havana"
+  },
+  {
+    "name": "Hebi",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Hefei",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Hegang",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Helsinki",
+    "country": "Finland",
+    "timeZone": "Europe/Helsinki"
+  },
+  {
+    "name": "Hengshui",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Hengyang",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Herāt",
+    "country": "Afghanistan",
+    "timeZone": "Asia/Kabul"
+  },
+  {
+    "name": "Hermosillo",
+    "country": "Mexico",
+    "timeZone": "America/Hermosillo"
+  },
+  {
+    "name": "Heroica Matamoros",
+    "country": "Mexico",
+    "timeZone": "America/Matamoros"
+  },
+  {
+    "name": "Heshan",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Heze",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Hezhou",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Himeji",
+    "country": "Japan",
+    "timeZone": "Asia/Tokyo"
+  },
+  {
+    "name": "Hiroshima",
+    "country": "Japan",
+    "timeZone": "Asia/Tokyo"
+  },
+  {
+    "name": "Hlaingthaya",
+    "country": "Myanmar",
+    "timeZone": "Asia/Yangon"
+  },
+  {
+    "name": "Ho Chi Minh City",
+    "country": "Vietnam",
+    "timeZone": "Asia/Ho_Chi_Minh"
+  },
+  {
+    "name": "Hobart",
+    "country": "Australia",
+    "timeZone": "Australia/Hobart"
+  },
+  {
+    "name": "Hohhot",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Hoji ya Henda",
+    "country": "Angola",
+    "timeZone": "Africa/Luanda"
+  },
+  {
+    "name": "Homs",
+    "country": "Syria",
+    "timeZone": "Asia/Damascus"
+  },
+  {
+    "name": "Homyel'",
+    "country": "Belarus",
+    "timeZone": "Europe/Minsk"
+  },
+  {
+    "name": "Honchō",
+    "country": "Japan",
+    "timeZone": "Asia/Tokyo"
+  },
+  {
+    "name": "Hondlon",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Hong Kong",
+    "country": "Hong Kong",
+    "timeZone": "Asia/Hong_Kong"
+  },
+  {
+    "name": "Hong Kong Island",
+    "country": "Hong Kong",
+    "timeZone": "Asia/Hong_Kong"
+  },
+  {
+    "name": "Hongkou",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Honiara",
+    "country": "Solomon Islands",
+    "timeZone": "Pacific/Guadalcanal"
+  },
+  {
+    "name": "Honolulu",
+    "country": "United States",
+    "timeZone": "Pacific/Honolulu"
+  },
+  {
+    "name": "Houston",
+    "country": "United States",
+    "timeZone": "America/Chicago"
+  },
+  {
+    "name": "Howrah",
+    "country": "India",
+    "timeZone": "Asia/Kolkata"
+  },
+  {
+    "name": "Huai'an",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Huaibei",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Huaihua",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Huainan",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Huambo",
+    "country": "Angola",
+    "timeZone": "Africa/Luanda"
+  },
+  {
+    "name": "Huangpu",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Huangshi",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Hubballi",
+    "country": "India",
+    "timeZone": "Asia/Kolkata"
+  },
+  {
+    "name": "Huế",
+    "country": "Vietnam",
+    "timeZone": "Asia/Bangkok"
+  },
+  {
+    "name": "Huizhou",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Huludao",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Huzhou",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Hwaseong-si",
+    "country": "South Korea",
+    "timeZone": "Asia/Seoul"
+  },
+  {
+    "name": "Hyderabad",
+    "country": "India",
+    "timeZone": "Asia/Kolkata"
+  },
+  {
+    "name": "Hyderabad",
+    "country": "Pakistan",
+    "timeZone": "Asia/Karachi"
+  },
+  {
+    "name": "Ibadan",
+    "country": "Nigeria",
+    "timeZone": "Africa/Lagos"
+  },
+  {
+    "name": "Ibagué",
+    "country": "Colombia",
+    "timeZone": "America/Bogota"
+  },
+  {
+    "name": "Ibb",
+    "country": "Yemen",
+    "timeZone": "Asia/Aden"
+  },
+  {
+    "name": "Ile-Ife",
+    "country": "Nigeria",
+    "timeZone": "Africa/Lagos"
+  },
+  {
+    "name": "Ilorin",
+    "country": "Nigeria",
+    "timeZone": "Africa/Lagos"
+  },
+  {
+    "name": "Incheon",
+    "country": "South Korea",
+    "timeZone": "Asia/Seoul"
+  },
+  {
+    "name": "Indianapolis",
+    "country": "United States",
+    "timeZone": "America/Indiana/Indianapolis"
+  },
+  {
+    "name": "Indore",
+    "country": "India",
+    "timeZone": "Asia/Kolkata"
+  },
+  {
+    "name": "Ipoh",
+    "country": "Malaysia",
+    "timeZone": "Asia/Kuala_Lumpur"
+  },
+  {
+    "name": "Irbid",
+    "country": "Jordan",
+    "timeZone": "Asia/Amman"
+  },
+  {
+    "name": "Irkutsk",
+    "country": "Russia",
+    "timeZone": "Asia/Irkutsk"
+  },
+  {
+    "name": "Isfahan",
+    "country": "Iran",
+    "timeZone": "Asia/Tehran"
+  },
+  {
+    "name": "Iskandar Puteri",
+    "country": "Malaysia",
+    "timeZone": "Asia/Kuala_Lumpur"
+  },
+  {
+    "name": "Islamabad",
+    "country": "Pakistan",
+    "timeZone": "Asia/Karachi"
+  },
+  {
+    "name": "Istanbul",
+    "country": "Turkey",
+    "timeZone": "Europe/Istanbul"
+  },
+  {
+    "name": "Itabashi",
+    "country": "Japan",
+    "timeZone": "Asia/Tokyo"
+  },
+  {
+    "name": "Izhevsk",
+    "country": "Russia",
+    "timeZone": "Europe/Samara"
+  },
+  {
+    "name": "İzmir",
+    "country": "Turkey",
+    "timeZone": "Europe/Istanbul"
+  },
+  {
+    "name": "Iztapalapa",
+    "country": "Mexico",
+    "timeZone": "America/Mexico_City"
+  },
+  {
+    "name": "Jabalpur",
+    "country": "India",
+    "timeZone": "Asia/Kolkata"
+  },
+  {
+    "name": "Jaboatão dos Guararapes",
+    "country": "Brazil",
+    "timeZone": "America/Recife"
+  },
+  {
+    "name": "Jacksonville",
+    "country": "United States",
+    "timeZone": "America/New_York"
+  },
+  {
+    "name": "Jaipur",
+    "country": "India",
+    "timeZone": "Asia/Kolkata"
+  },
+  {
+    "name": "Jājmau",
+    "country": "India",
+    "timeZone": "Asia/Kolkata"
+  },
+  {
+    "name": "Jakarta",
+    "country": "Indonesia",
+    "timeZone": "Asia/Jakarta"
+  },
+  {
+    "name": "Jalalpur Pirwala",
+    "country": "Pakistan",
+    "timeZone": "Asia/Karachi"
+  },
+  {
+    "name": "Jalandhar",
+    "country": "India",
+    "timeZone": "Asia/Kolkata"
+  },
+  {
+    "name": "Jambi City",
+    "country": "Indonesia",
+    "timeZone": "Asia/Jakarta"
+  },
+  {
+    "name": "Jamestown",
+    "country": "Saint Helena",
+    "timeZone": "Atlantic/St_Helena"
+  },
+  {
+    "name": "Jammu",
+    "country": "India",
+    "timeZone": "Asia/Kolkata"
+  },
+  {
+    "name": "Jamnagar",
+    "country": "India",
+    "timeZone": "Asia/Kolkata"
+  },
+  {
+    "name": "Jamshedpur",
+    "country": "India",
+    "timeZone": "Asia/Kolkata"
+  },
+  {
+    "name": "Jasper",
+    "country": "United States",
+    "timeZone": "America/Indiana/Vincennes"
+  },
+  {
+    "name": "Jayapura",
+    "country": "Indonesia",
+    "timeZone": "Asia/Jayapura"
+  },
+  {
+    "name": "Jebel Ali",
+    "country": "United Arab Emirates",
+    "timeZone": "Asia/Dubai"
+  },
+  {
+    "name": "Jeddah",
+    "country": "Saudi Arabia",
+    "timeZone": "Asia/Riyadh"
+  },
+  {
+    "name": "Jeonju",
+    "country": "South Korea",
+    "timeZone": "Asia/Seoul"
+  },
+  {
+    "name": "Jepara",
+    "country": "Indonesia",
+    "timeZone": "Asia/Jakarta"
+  },
+  {
+    "name": "Jerusalem",
+    "country": "Israel",
+    "timeZone": "Asia/Jerusalem"
+  },
+  {
+    "name": "Jhang Sadr",
+    "country": "Pakistan",
+    "timeZone": "Asia/Karachi"
+  },
+  {
+    "name": "Ji’an",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Jiading",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Jiamusi",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Jiangmen",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Jiangyin",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Jiaojiang",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Jiaozhou",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Jiaozuo",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Jiaxing",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Jieyang",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Jilin",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Jinan",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Jing’an",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Jingmen",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Jingzhou",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Jinhua",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Jining",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Jinjiang",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Jinshan",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Jinzhong",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Jinzhou",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Jiujiang",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "João Pessoa",
+    "country": "Brazil",
+    "timeZone": "America/Fortaleza"
+  },
+  {
+    "name": "Jodhpur",
+    "country": "India",
+    "timeZone": "Asia/Kolkata"
+  },
+  {
+    "name": "Johannesburg",
+    "country": "South Africa",
+    "timeZone": "Africa/Johannesburg"
+  },
+  {
+    "name": "Johor Bahru",
+    "country": "Malaysia",
+    "timeZone": "Asia/Kuala_Lumpur"
+  },
+  {
+    "name": "Joinville",
+    "country": "Brazil",
+    "timeZone": "America/Sao_Paulo"
+  },
+  {
+    "name": "Jos",
+    "country": "Nigeria",
+    "timeZone": "Africa/Lagos"
+  },
+  {
+    "name": "Juba",
+    "country": "South Sudan",
+    "timeZone": "Africa/Juba"
+  },
+  {
+    "name": "Juiz de Fora",
+    "country": "Brazil",
+    "timeZone": "America/Sao_Paulo"
+  },
+  {
+    "name": "Juneau",
+    "country": "United States",
+    "timeZone": "America/Juneau"
+  },
+  {
+    "name": "Kabul",
+    "country": "Afghanistan",
+    "timeZone": "Asia/Kabul"
+  },
+  {
+    "name": "Kaduna",
+    "country": "Nigeria",
+    "timeZone": "Africa/Lagos"
+  },
+  {
+    "name": "Kagoshima",
+    "country": "Japan",
+    "timeZone": "Asia/Tokyo"
+  },
+  {
+    "name": "Kaifeng",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Kakamega",
+    "country": "Kenya",
+    "timeZone": "Africa/Nairobi"
+  },
+  {
+    "name": "Kalaburagi",
+    "country": "India",
+    "timeZone": "Asia/Kolkata"
+  },
+  {
+    "name": "Kaliningrad",
+    "country": "Russia",
+    "timeZone": "Europe/Kaliningrad"
+  },
+  {
+    "name": "Kalininskiy",
+    "country": "Russia",
+    "timeZone": "Europe/Moscow"
+  },
+  {
+    "name": "Kallakurichi",
+    "country": "India",
+    "timeZone": "Asia/Kolkata"
+  },
+  {
+    "name": "Kalyān",
+    "country": "India",
+    "timeZone": "Asia/Kolkata"
+  },
+  {
+    "name": "Kampala",
+    "country": "Uganda",
+    "timeZone": "Africa/Kampala"
+  },
+  {
+    "name": "Kampung Baru Subang",
+    "country": "Malaysia",
+    "timeZone": "Asia/Kuala_Lumpur"
+  },
+  {
+    "name": "Kampung Larkin Lama",
+    "country": "Malaysia",
+    "timeZone": "Asia/Kuala_Lumpur"
+  },
+  {
+    "name": "Kananga",
+    "country": "Democratic Republic of the Congo",
+    "timeZone": "Africa/Lubumbashi"
+  },
+  {
+    "name": "Kanayannur",
+    "country": "India",
+    "timeZone": "Asia/Kolkata"
+  },
+  {
+    "name": "Kandahār",
+    "country": "Afghanistan",
+    "timeZone": "Asia/Kabul"
+  },
+  {
+    "name": "Kano",
+    "country": "Nigeria",
+    "timeZone": "Africa/Lagos"
+  },
+  {
+    "name": "Kanpur",
+    "country": "India",
+    "timeZone": "Asia/Kolkata"
+  },
+  {
+    "name": "Kaohsiung",
+    "country": "Taiwan",
+    "timeZone": "Asia/Taipei"
+  },
+  {
+    "name": "Karachi",
+    "country": "Pakistan",
+    "timeZone": "Asia/Karachi"
+  },
+  {
+    "name": "Karaj",
+    "country": "Iran",
+    "timeZone": "Asia/Tehran"
+  },
+  {
+    "name": "Karbala",
+    "country": "Iraq",
+    "timeZone": "Asia/Baghdad"
+  },
+  {
+    "name": "Karol Bāgh",
+    "country": "India",
+    "timeZone": "Asia/Kolkata"
+  },
+  {
+    "name": "Kashgar",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Kasur",
+    "country": "Pakistan",
+    "timeZone": "Asia/Karachi"
+  },
+  {
+    "name": "Kathmandu",
+    "country": "Nepal",
+    "timeZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "Katsina",
+    "country": "Nigeria",
+    "timeZone": "Africa/Lagos"
+  },
+  {
+    "name": "Kawaguchi",
+    "country": "Japan",
+    "timeZone": "Asia/Tokyo"
+  },
+  {
+    "name": "Kawasaki",
+    "country": "Japan",
+    "timeZone": "Asia/Tokyo"
+  },
+  {
+    "name": "Kayseri",
+    "country": "Turkey",
+    "timeZone": "Europe/Istanbul"
+  },
+  {
+    "name": "Kazan",
+    "country": "Russia",
+    "timeZone": "Europe/Moscow"
+  },
+  {
+    "name": "Kemerovo",
+    "country": "Russia",
+    "timeZone": "Asia/Novokuznetsk"
+  },
+  {
+    "name": "Kennedy",
+    "country": "Colombia",
+    "timeZone": "America/Bogota"
+  },
+  {
+    "name": "Kerman",
+    "country": "Iran",
+    "timeZone": "Asia/Tehran"
+  },
+  {
+    "name": "Kermanshah",
+    "country": "Iran",
+    "timeZone": "Asia/Tehran"
+  },
+  {
+    "name": "Khabarovsk",
+    "country": "Russia",
+    "timeZone": "Asia/Vladivostok"
+  },
+  {
+    "name": "Kharkiv",
+    "country": "Ukraine",
+    "timeZone": "Europe/Kyiv"
+  },
+  {
+    "name": "Khartoum",
+    "country": "Sudan",
+    "timeZone": "Africa/Khartoum"
+  },
+  {
+    "name": "Khartoum North",
+    "country": "Sudan",
+    "timeZone": "Africa/Khartoum"
+  },
+  {
+    "name": "Khulna",
+    "country": "Bangladesh",
+    "timeZone": "Asia/Dhaka"
+  },
+  {
+    "name": "Kigali",
+    "country": "Rwanda",
+    "timeZone": "Africa/Kigali"
+  },
+  {
+    "name": "Kikolo",
+    "country": "Angola",
+    "timeZone": "Africa/Luanda"
+  },
+  {
+    "name": "Kikwit",
+    "country": "Democratic Republic of the Congo",
+    "timeZone": "Africa/Kinshasa"
+  },
+  {
+    "name": "Kimhae",
+    "country": "South Korea",
+    "timeZone": "Asia/Seoul"
+  },
+  {
+    "name": "Kingston",
+    "country": "Jamaica",
+    "timeZone": "America/Jamaica"
+  },
+  {
+    "name": "Kingston",
+    "country": "Norfolk Island",
+    "timeZone": "Pacific/Norfolk"
+  },
+  {
+    "name": "Kingstown",
+    "country": "Saint Vincent and the Grenadines",
+    "timeZone": "America/St_Vincent"
+  },
+  {
+    "name": "Kinshasa",
+    "country": "Democratic Republic of the Congo",
+    "timeZone": "Africa/Kinshasa"
+  },
+  {
+    "name": "Kirkuk",
+    "country": "Iraq",
+    "timeZone": "Asia/Baghdad"
+  },
+  {
+    "name": "Kirov",
+    "country": "Russia",
+    "timeZone": "Europe/Kirov"
+  },
+  {
+    "name": "Kisangani",
+    "country": "Democratic Republic of the Congo",
+    "timeZone": "Africa/Lubumbashi"
+  },
+  {
+    "name": "Kitakyushu",
+    "country": "Japan",
+    "timeZone": "Asia/Tokyo"
+  },
+  {
+    "name": "Kitwe",
+    "country": "Zambia",
+    "timeZone": "Africa/Lusaka"
+  },
+  {
+    "name": "Kobe",
+    "country": "Japan",
+    "timeZone": "Asia/Tokyo"
+  },
+  {
+    "name": "Kochi",
+    "country": "India",
+    "timeZone": "Asia/Kolkata"
+  },
+  {
+    "name": "Kolhāpur",
+    "country": "India",
+    "timeZone": "Asia/Kolkata"
+  },
+  {
+    "name": "Kolkata",
+    "country": "India",
+    "timeZone": "Asia/Kolkata"
+  },
+  {
+    "name": "Köln",
+    "country": "Germany",
+    "timeZone": "Europe/Berlin"
+  },
+  {
+    "name": "Kolwezi",
+    "country": "Democratic Republic of the Congo",
+    "timeZone": "Africa/Lubumbashi"
+  },
+  {
+    "name": "Konya",
+    "country": "Turkey",
+    "timeZone": "Europe/Istanbul"
+  },
+  {
+    "name": "Korla",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Kostanay",
+    "country": "Kazakhstan",
+    "timeZone": "Asia/Qostanay"
+  },
+  {
+    "name": "Kota",
+    "country": "India",
+    "timeZone": "Asia/Kolkata"
+  },
+  {
+    "name": "Kota Bharu",
+    "country": "Malaysia",
+    "timeZone": "Asia/Kuala_Lumpur"
+  },
+  {
+    "name": "Kota Damansara",
+    "country": "Malaysia",
+    "timeZone": "Asia/Kuala_Lumpur"
+  },
+  {
+    "name": "Kota Kinabalu",
+    "country": "Malaysia",
+    "timeZone": "Asia/Kuching"
+  },
+  {
+    "name": "Kota Kuala Muda",
+    "country": "Malaysia",
+    "timeZone": "Asia/Kuala_Lumpur"
+  },
+  {
+    "name": "Kotō",
+    "country": "Japan",
+    "timeZone": "Asia/Tokyo"
+  },
+  {
+    "name": "Kowloon",
+    "country": "Hong Kong",
+    "timeZone": "Asia/Hong_Kong"
+  },
+  {
+    "name": "Kozhikode",
+    "country": "India",
+    "timeZone": "Asia/Kolkata"
+  },
+  {
+    "name": "Kraków",
+    "country": "Poland",
+    "timeZone": "Europe/Warsaw"
+  },
+  {
+    "name": "Kralendijk",
+    "country": "Bonaire, Saint Eustatius and Saba ",
+    "timeZone": "America/Kralendijk"
+  },
+  {
+    "name": "Krasnodar",
+    "country": "Russia",
+    "timeZone": "Europe/Moscow"
+  },
+  {
+    "name": "Krasnoyarsk",
+    "country": "Russia",
+    "timeZone": "Asia/Krasnoyarsk"
+  },
+  {
+    "name": "Kryvyy Rih",
+    "country": "Ukraine",
+    "timeZone": "Europe/Kyiv"
+  },
+  {
+    "name": "Kuala Lumpur",
+    "country": "Malaysia",
+    "timeZone": "Asia/Kuala_Lumpur"
+  },
+  {
+    "name": "Kuantan",
+    "country": "Malaysia",
+    "timeZone": "Asia/Kuala_Lumpur"
+  },
+  {
+    "name": "Küçükçekmece",
+    "country": "Turkey",
+    "timeZone": "Europe/Istanbul"
+  },
+  {
+    "name": "Kumamoto",
+    "country": "Japan",
+    "timeZone": "Asia/Tokyo"
+  },
+  {
+    "name": "Kumasi",
+    "country": "Ghana",
+    "timeZone": "Africa/Accra"
+  },
+  {
+    "name": "Kunming",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Kunshan",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Kuwait City",
+    "country": "Kuwait",
+    "timeZone": "Asia/Kuwait"
+  },
+  {
+    "name": "Kyiv",
+    "country": "Ukraine",
+    "timeZone": "Europe/Kyiv"
+  },
+  {
+    "name": "Kyoto",
+    "country": "Japan",
+    "timeZone": "Asia/Tokyo"
+  },
+  {
+    "name": "Kyzylorda",
+    "country": "Kazakhstan",
+    "timeZone": "Asia/Qyzylorda"
+  },
+  {
+    "name": "La Paz",
+    "country": "Bolivia",
+    "timeZone": "America/La_Paz"
+  },
+  {
+    "name": "La Rioja",
+    "country": "Argentina",
+    "timeZone": "America/Argentina/La_Rioja"
+  },
+  {
+    "name": "Laayoune",
+    "country": "Western Sahara",
+    "timeZone": "Africa/El_Aaiun"
+  },
+  {
+    "name": "Lagos",
+    "country": "Nigeria",
+    "timeZone": "Africa/Lagos"
+  },
+  {
+    "name": "Lahore",
+    "country": "Pakistan",
+    "timeZone": "Asia/Karachi"
+  },
+  {
+    "name": "Laibin",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Laiwu",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Laiyang",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Langfang",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Lanzhou",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Las Palmas de Gran Canaria",
+    "country": "Spain",
+    "timeZone": "Atlantic/Canary"
+  },
+  {
+    "name": "Las Piñas",
+    "country": "Philippines",
+    "timeZone": "Asia/Manila"
+  },
+  {
+    "name": "Las Vegas",
+    "country": "United States",
+    "timeZone": "America/Los_Angeles"
+  },
+  {
+    "name": "Latakia",
+    "country": "Syria",
+    "timeZone": "Asia/Damascus"
+  },
+  {
+    "name": "Leeds",
+    "country": "United Kingdom",
+    "timeZone": "Europe/London"
+  },
+  {
+    "name": "Leipzig",
+    "country": "Germany",
+    "timeZone": "Europe/Berlin"
+  },
+  {
+    "name": "León de los Aldama",
+    "country": "Mexico",
+    "timeZone": "America/Mexico_City"
+  },
+  {
+    "name": "Les Abymes",
+    "country": "Guadeloupe",
+    "timeZone": "America/Guadeloupe"
+  },
+  {
+    "name": "Leshan",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Lhasa",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Lianjiang",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Lianyungang",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Liaocheng",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Liaoyang",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Libreville",
+    "country": "Gabon",
+    "timeZone": "Africa/Libreville"
+  },
+  {
+    "name": "Likasi",
+    "country": "Democratic Republic of the Congo",
+    "timeZone": "Africa/Lubumbashi"
+  },
+  {
+    "name": "Lilongwe",
+    "country": "Malawi",
+    "timeZone": "Africa/Blantyre"
+  },
+  {
+    "name": "Lima",
+    "country": "Peru",
+    "timeZone": "America/Lima"
+  },
+  {
+    "name": "Linfen",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Lingyuan",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Linyi",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Lipetsk",
+    "country": "Russia",
+    "timeZone": "Europe/Moscow"
+  },
+  {
+    "name": "Lisbon",
+    "country": "Portugal",
+    "timeZone": "Europe/Lisbon"
+  },
+  {
+    "name": "Liupanshui",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Liuzhou",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Ljubljana",
+    "country": "Slovenia",
+    "timeZone": "Europe/Ljubljana"
+  },
+  {
+    "name": "Łódź",
+    "country": "Poland",
+    "timeZone": "Europe/Warsaw"
+  },
+  {
+    "name": "Lomé",
+    "country": "Togo",
+    "timeZone": "Africa/Lome"
+  },
+  {
+    "name": "London",
+    "country": "United Kingdom",
+    "timeZone": "Europe/London"
+  },
+  {
+    "name": "Londrina",
+    "country": "Brazil",
+    "timeZone": "America/Sao_Paulo"
+  },
+  {
+    "name": "Longyan",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Longyearbyen",
+    "country": "Svalbard and Jan Mayen",
+    "timeZone": "Arctic/Longyearbyen"
+  },
+  {
+    "name": "Loni",
+    "country": "India",
+    "timeZone": "Asia/Kolkata"
+  },
+  {
+    "name": "Los Angeles",
+    "country": "United States",
+    "timeZone": "America/Los_Angeles"
+  },
+  {
+    "name": "Louisville",
+    "country": "United States",
+    "timeZone": "America/Kentucky/Louisville"
+  },
+  {
+    "name": "Lu’an",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Luancheng",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Luanda",
+    "country": "Angola",
+    "timeZone": "Africa/Luanda"
+  },
+  {
+    "name": "Lubango",
+    "country": "Angola",
+    "timeZone": "Africa/Luanda"
+  },
+  {
+    "name": "Lubumbashi",
+    "country": "Democratic Republic of the Congo",
+    "timeZone": "Africa/Lubumbashi"
+  },
+  {
+    "name": "Lucknow",
+    "country": "India",
+    "timeZone": "Asia/Kolkata"
+  },
+  {
+    "name": "Ludhiana",
+    "country": "India",
+    "timeZone": "Asia/Kolkata"
+  },
+  {
+    "name": "Lüliang",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Luohe",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Luohu District",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Luoyang",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Lusaka",
+    "country": "Zambia",
+    "timeZone": "Africa/Lusaka"
+  },
+  {
+    "name": "Luxembourg",
+    "country": "Luxembourg",
+    "timeZone": "Europe/Luxembourg"
+  },
+  {
+    "name": "Luzhou",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Lviv",
+    "country": "Ukraine",
+    "timeZone": "Europe/Kyiv"
+  },
+  {
+    "name": "Lyon",
+    "country": "France",
+    "timeZone": "Europe/Paris"
+  },
+  {
+    "name": "Ma’anshan",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Macapá",
+    "country": "Brazil",
+    "timeZone": "America/Belem"
+  },
+  {
+    "name": "Macau",
+    "country": "Macao",
+    "timeZone": "Asia/Macau"
+  },
+  {
+    "name": "Maceió",
+    "country": "Brazil",
+    "timeZone": "America/Maceio"
+  },
+  {
+    "name": "Madinah",
+    "country": "Saudi Arabia",
+    "timeZone": "Asia/Riyadh"
+  },
+  {
+    "name": "Madīnat an Naşr",
+    "country": "Egypt",
+    "timeZone": "Africa/Cairo"
+  },
+  {
+    "name": "Madrid",
+    "country": "Spain",
+    "timeZone": "Europe/Madrid"
+  },
+  {
+    "name": "Madurai",
+    "country": "India",
+    "timeZone": "Asia/Kolkata"
+  },
+  {
+    "name": "Magadan",
+    "country": "Russia",
+    "timeZone": "Asia/Magadan"
+  },
+  {
+    "name": "Maianga",
+    "country": "Angola",
+    "timeZone": "Africa/Luanda"
+  },
+  {
+    "name": "Maiduguri",
+    "country": "Nigeria",
+    "timeZone": "Africa/Lagos"
+  },
+  {
+    "name": "Maipú",
+    "country": "Chile",
+    "timeZone": "America/Santiago"
+  },
+  {
+    "name": "Majuro",
+    "country": "Marshall Islands",
+    "timeZone": "Pacific/Majuro"
+  },
+  {
+    "name": "Makassar",
+    "country": "Indonesia",
+    "timeZone": "Asia/Makassar"
+  },
+  {
+    "name": "Makati City",
+    "country": "Philippines",
+    "timeZone": "Asia/Manila"
+  },
+  {
+    "name": "Makhachkala",
+    "country": "Russia",
+    "timeZone": "Europe/Moscow"
+  },
+  {
+    "name": "Makkah",
+    "country": "Saudi Arabia",
+    "timeZone": "Asia/Riyadh"
+  },
+  {
+    "name": "Malacca",
+    "country": "Malaysia",
+    "timeZone": "Asia/Kuala_Lumpur"
+  },
+  {
+    "name": "Málaga",
+    "country": "Spain",
+    "timeZone": "Europe/Madrid"
+  },
+  {
+    "name": "Malang",
+    "country": "Indonesia",
+    "timeZone": "Asia/Jakarta"
+  },
+  {
+    "name": "Malatya",
+    "country": "Turkey",
+    "timeZone": "Europe/Istanbul"
+  },
+  {
+    "name": "Male",
+    "country": "Maldives",
+    "timeZone": "Indian/Maldives"
+  },
+  {
+    "name": "Malingao",
+    "country": "Philippines",
+    "timeZone": "Asia/Manila"
+  },
+  {
+    "name": "Mamoudzou",
+    "country": "Mayotte",
+    "timeZone": "Indian/Mayotte"
+  },
+  {
+    "name": "Managua",
+    "country": "Nicaragua",
+    "timeZone": "America/Managua"
+  },
+  {
+    "name": "Manama",
+    "country": "Bahrain",
+    "timeZone": "Asia/Bahrain"
+  },
+  {
+    "name": "Manaus",
+    "country": "Brazil",
+    "timeZone": "America/Manaus"
+  },
+  {
+    "name": "Manchester",
+    "country": "United Kingdom",
+    "timeZone": "Europe/London"
+  },
+  {
+    "name": "Mandalay",
+    "country": "Myanmar",
+    "timeZone": "Asia/Yangon"
+  },
+  {
+    "name": "Mandan",
+    "country": "United States",
+    "timeZone": "America/North_Dakota/New_Salem"
+  },
+  {
+    "name": "Manhattan",
+    "country": "United States",
+    "timeZone": "America/New_York"
+  },
+  {
+    "name": "Manila",
+    "country": "Philippines",
+    "timeZone": "Asia/Manila"
+  },
+  {
+    "name": "Manzini",
+    "country": "Eswatini",
+    "timeZone": "Africa/Mbabane"
+  },
+  {
+    "name": "Maoming",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Maputo",
+    "country": "Mozambique",
+    "timeZone": "Africa/Maputo"
+  },
+  {
+    "name": "Mar del Plata",
+    "country": "Argentina",
+    "timeZone": "America/Argentina/Buenos_Aires"
+  },
+  {
+    "name": "Maracaibo",
+    "country": "Venezuela",
+    "timeZone": "America/Caracas"
+  },
+  {
+    "name": "Mariehamn",
+    "country": "Aland Islands",
+    "timeZone": "Europe/Mariehamn"
+  },
+  {
+    "name": "Marigot",
+    "country": "Saint Martin",
+    "timeZone": "America/Marigot"
+  },
+  {
+    "name": "Marrakesh",
+    "country": "Morocco",
+    "timeZone": "Africa/Casablanca"
+  },
+  {
+    "name": "Marseille",
+    "country": "France",
+    "timeZone": "Europe/Paris"
+  },
+  {
+    "name": "Maseru",
+    "country": "Lesotho",
+    "timeZone": "Africa/Maseru"
+  },
+  {
+    "name": "Mashhad",
+    "country": "Iran",
+    "timeZone": "Asia/Tehran"
+  },
+  {
+    "name": "Mata-Utu",
+    "country": "Wallis and Futuna",
+    "timeZone": "Pacific/Wallis"
+  },
+  {
+    "name": "Matola",
+    "country": "Mozambique",
+    "timeZone": "Africa/Maputo"
+  },
+  {
+    "name": "Matsuyama",
+    "country": "Japan",
+    "timeZone": "Asia/Tokyo"
+  },
+  {
+    "name": "Maturín",
+    "country": "Venezuela",
+    "timeZone": "America/Caracas"
+  },
+  {
+    "name": "Mazār-e Sharīf",
+    "country": "Afghanistan",
+    "timeZone": "Asia/Kabul"
+  },
+  {
+    "name": "Mbabane",
+    "country": "Eswatini",
+    "timeZone": "Africa/Mbabane"
+  },
+  {
+    "name": "Mbeya",
+    "country": "Tanzania",
+    "timeZone": "Africa/Dar_es_Salaam"
+  },
+  {
+    "name": "Mbuji-Mayi",
+    "country": "Democratic Republic of the Congo",
+    "timeZone": "Africa/Lubumbashi"
+  },
+  {
+    "name": "Medan",
+    "country": "Indonesia",
+    "timeZone": "Asia/Jakarta"
+  },
+  {
+    "name": "Medellín",
+    "country": "Colombia",
+    "timeZone": "America/Bogota"
+  },
+  {
+    "name": "Meerut",
+    "country": "India",
+    "timeZone": "Asia/Kolkata"
+  },
+  {
+    "name": "Meishan",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Meizhou",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Meknes",
+    "country": "Morocco",
+    "timeZone": "Africa/Casablanca"
+  },
+  {
+    "name": "Melbourne",
+    "country": "Australia",
+    "timeZone": "Australia/Melbourne"
+  },
+  {
+    "name": "Melilla",
+    "country": "Spain",
+    "timeZone": "Africa/Ceuta"
+  },
+  {
+    "name": "Memphis",
+    "country": "United States",
+    "timeZone": "America/Chicago"
+  },
+  {
+    "name": "Mengzi",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Mérida",
+    "country": "Mexico",
+    "timeZone": "America/Merida"
+  },
+  {
+    "name": "Mersin",
+    "country": "Turkey",
+    "timeZone": "Europe/Istanbul"
+  },
+  {
+    "name": "Mexicali",
+    "country": "Mexico",
+    "timeZone": "America/Tijuana"
+  },
+  {
+    "name": "Mexico City",
+    "country": "Mexico",
+    "timeZone": "America/Mexico_City"
+  },
+  {
+    "name": "Mezcales",
+    "country": "Mexico",
+    "timeZone": "America/Bahia_Banderas"
+  },
+  {
+    "name": "Mianyang",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Mianzhu, Deyang, Sichuan",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Milan",
+    "country": "Italy",
+    "timeZone": "Europe/Rome"
+  },
+  {
+    "name": "Milwaukee",
+    "country": "United States",
+    "timeZone": "America/Chicago"
+  },
+  {
+    "name": "Mingguang",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Minhang",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Minsk",
+    "country": "Belarus",
+    "timeZone": "Europe/Minsk"
+  },
+  {
+    "name": "Mirpur Model Thana",
+    "country": "Bangladesh",
+    "timeZone": "Asia/Dhaka"
+  },
+  {
+    "name": "Mississauga",
+    "country": "Canada",
+    "timeZone": "America/Toronto"
+  },
+  {
+    "name": "Mogadishu",
+    "country": "Somalia",
+    "timeZone": "Africa/Mogadishu"
+  },
+  {
+    "name": "Mohammadpur",
+    "country": "Bangladesh",
+    "timeZone": "Asia/Dhaka"
+  },
+  {
+    "name": "Mombasa",
+    "country": "Kenya",
+    "timeZone": "Africa/Nairobi"
+  },
+  {
+    "name": "Monaco",
+    "country": "Monaco",
+    "timeZone": "Europe/Monaco"
+  },
+  {
+    "name": "Moncton",
+    "country": "Canada",
+    "timeZone": "America/Moncton"
+  },
+  {
+    "name": "Monrovia",
+    "country": "Liberia",
+    "timeZone": "Africa/Monrovia"
+  },
+  {
+    "name": "Monterrey",
+    "country": "Mexico",
+    "timeZone": "America/Monterrey"
+  },
+  {
+    "name": "Montevideo",
+    "country": "Uruguay",
+    "timeZone": "America/Montevideo"
+  },
+  {
+    "name": "Montréal",
+    "country": "Canada",
+    "timeZone": "America/Toronto"
+  },
+  {
+    "name": "Morādābād",
+    "country": "India",
+    "timeZone": "Asia/Kolkata"
+  },
+  {
+    "name": "Morelia",
+    "country": "Mexico",
+    "timeZone": "America/Mexico_City"
+  },
+  {
+    "name": "Moroni",
+    "country": "Comoros",
+    "timeZone": "Indian/Comoro"
+  },
+  {
+    "name": "Moscow",
+    "country": "Russia",
+    "timeZone": "Europe/Moscow"
+  },
+  {
+    "name": "Mosul",
+    "country": "Iraq",
+    "timeZone": "Asia/Baghdad"
+  },
+  {
+    "name": "Mudanjiang",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Mukalla",
+    "country": "Yemen",
+    "timeZone": "Asia/Aden"
+  },
+  {
+    "name": "Mukim Pulai",
+    "country": "Malaysia",
+    "timeZone": "Asia/Kuala_Lumpur"
+  },
+  {
+    "name": "Mulenvos",
+    "country": "Angola",
+    "timeZone": "Africa/Luanda"
+  },
+  {
+    "name": "Multan",
+    "country": "Pakistan",
+    "timeZone": "Asia/Karachi"
+  },
+  {
+    "name": "Mumbai",
+    "country": "India",
+    "timeZone": "Asia/Kolkata"
+  },
+  {
+    "name": "Munich",
+    "country": "Germany",
+    "timeZone": "Europe/Berlin"
+  },
+  {
+    "name": "Muntinlupa",
+    "country": "Philippines",
+    "timeZone": "Asia/Manila"
+  },
+  {
+    "name": "Muscat",
+    "country": "Oman",
+    "timeZone": "Asia/Muscat"
+  },
+  {
+    "name": "Muzaffarābād",
+    "country": "Pakistan",
+    "timeZone": "Asia/Karachi"
+  },
+  {
+    "name": "Mwanza",
+    "country": "Tanzania",
+    "timeZone": "Africa/Dar_es_Salaam"
+  },
+  {
+    "name": "Mysuru",
+    "country": "India",
+    "timeZone": "Asia/Kolkata"
+  },
+  {
+    "name": "N'Djamena",
+    "country": "Chad",
+    "timeZone": "Africa/Ndjamena"
+  },
+  {
+    "name": "Naberezhnyye Chelny",
+    "country": "Russia",
+    "timeZone": "Europe/Moscow"
+  },
+  {
+    "name": "Nagoya",
+    "country": "Japan",
+    "timeZone": "Asia/Tokyo"
+  },
+  {
+    "name": "Nagpur",
+    "country": "India",
+    "timeZone": "Asia/Kolkata"
+  },
+  {
+    "name": "Nairobi",
+    "country": "Kenya",
+    "timeZone": "Africa/Nairobi"
+  },
+  {
+    "name": "Najafgarh",
+    "country": "India",
+    "timeZone": "Asia/Kolkata"
+  },
+  {
+    "name": "Najrān",
+    "country": "Saudi Arabia",
+    "timeZone": "Asia/Riyadh"
+  },
+  {
+    "name": "Nakuru",
+    "country": "Kenya",
+    "timeZone": "Africa/Nairobi"
+  },
+  {
+    "name": "Namangan",
+    "country": "Uzbekistan",
+    "timeZone": "Asia/Tashkent"
+  },
+  {
+    "name": "Nampula",
+    "country": "Mozambique",
+    "timeZone": "Africa/Maputo"
+  },
+  {
+    "name": "Nanchang",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Nanchong",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Nanded",
+    "country": "India",
+    "timeZone": "Asia/Kolkata"
+  },
+  {
+    "name": "Nanhai",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Nanjing",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Nanning",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Nansana",
+    "country": "Uganda",
+    "timeZone": "Africa/Kampala"
+  },
+  {
+    "name": "Nantong",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Nanyang",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Naples",
+    "country": "Italy",
+    "timeZone": "Europe/Rome"
+  },
+  {
+    "name": "Narela",
+    "country": "India",
+    "timeZone": "Asia/Kolkata"
+  },
+  {
+    "name": "Nashik",
+    "country": "India",
+    "timeZone": "Asia/Kolkata"
+  },
+  {
+    "name": "Nashville",
+    "country": "United States",
+    "timeZone": "America/Chicago"
+  },
+  {
+    "name": "Nasinu",
+    "country": "Fiji",
+    "timeZone": "Pacific/Fiji"
+  },
+  {
+    "name": "Nasiriyah",
+    "country": "Iraq",
+    "timeZone": "Asia/Baghdad"
+  },
+  {
+    "name": "Nassau",
+    "country": "Bahamas",
+    "timeZone": "America/Nassau"
+  },
+  {
+    "name": "Natal",
+    "country": "Brazil",
+    "timeZone": "America/Fortaleza"
+  },
+  {
+    "name": "Naucalpan de Juárez",
+    "country": "Mexico",
+    "timeZone": "America/Mexico_City"
+  },
+  {
+    "name": "Navi Mumbai",
+    "country": "India",
+    "timeZone": "Asia/Kolkata"
+  },
+  {
+    "name": "Nay Pyi Taw",
+    "country": "Myanmar",
+    "timeZone": "Asia/Yangon"
+  },
+  {
+    "name": "Ndola",
+    "country": "Zambia",
+    "timeZone": "Africa/Lusaka"
+  },
+  {
+    "name": "Neijiang",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Nellore",
+    "country": "India",
+    "timeZone": "Asia/Kolkata"
+  },
+  {
+    "name": "New Delhi",
+    "country": "India",
+    "timeZone": "Asia/Kolkata"
+  },
+  {
+    "name": "New Kingston",
+    "country": "Jamaica",
+    "timeZone": "America/Jamaica"
+  },
+  {
+    "name": "New South Memphis",
+    "country": "United States",
+    "timeZone": "America/Chicago"
+  },
+  {
+    "name": "New Taipei City",
+    "country": "Taiwan",
+    "timeZone": "Asia/Taipei"
+  },
+  {
+    "name": "New Territories",
+    "country": "Hong Kong",
+    "timeZone": "Asia/Hong_Kong"
+  },
+  {
+    "name": "New York City",
+    "country": "United States",
+    "timeZone": "America/New_York"
+  },
+  {
+    "name": "Newcastle",
+    "country": "Australia",
+    "timeZone": "Australia/Sydney"
+  },
+  {
+    "name": "Ngerulmud",
+    "country": "Palau",
+    "timeZone": "Pacific/Palau"
+  },
+  {
+    "name": "Nha Trang",
+    "country": "Vietnam",
+    "timeZone": "Asia/Ho_Chi_Minh"
+  },
+  {
+    "name": "Niamey",
+    "country": "Niger",
+    "timeZone": "Africa/Niamey"
+  },
+  {
+    "name": "Nicosia",
+    "country": "Cyprus",
+    "timeZone": "Asia/Nicosia"
+  },
+  {
+    "name": "Niigata",
+    "country": "Japan",
+    "timeZone": "Asia/Tokyo"
+  },
+  {
+    "name": "Nilüfer",
+    "country": "Turkey",
+    "timeZone": "Europe/Istanbul"
+  },
+  {
+    "name": "Ningbo",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Niterói",
+    "country": "Brazil",
+    "timeZone": "America/Sao_Paulo"
+  },
+  {
+    "name": "Nizhniy Novgorod",
+    "country": "Russia",
+    "timeZone": "Europe/Moscow"
+  },
+  {
+    "name": "Nouakchott",
+    "country": "Mauritania",
+    "timeZone": "Africa/Nouakchott"
+  },
+  {
+    "name": "Nouméa",
+    "country": "New Caledonia",
+    "timeZone": "Pacific/Noumea"
+  },
+  {
+    "name": "Nova Iguaçu",
+    "country": "Brazil",
+    "timeZone": "America/Sao_Paulo"
+  },
+  {
+    "name": "Novokuznetsk",
+    "country": "Russia",
+    "timeZone": "Asia/Novokuznetsk"
+  },
+  {
+    "name": "Novosibirsk",
+    "country": "Russia",
+    "timeZone": "Asia/Novosibirsk"
+  },
+  {
+    "name": "Nowrangapur",
+    "country": "India",
+    "timeZone": "Asia/Kolkata"
+  },
+  {
+    "name": "Nuku‘alofa",
+    "country": "Tonga",
+    "timeZone": "Pacific/Tongatapu"
+  },
+  {
+    "name": "Nuremberg",
+    "country": "Germany",
+    "timeZone": "Europe/Berlin"
+  },
+  {
+    "name": "Nuuk",
+    "country": "Greenland",
+    "timeZone": "America/Nuuk"
+  },
+  {
+    "name": "Nyala",
+    "country": "Sudan",
+    "timeZone": "Africa/Khartoum"
+  },
+  {
+    "name": "Odesa",
+    "country": "Ukraine",
+    "timeZone": "Europe/Kyiv"
+  },
+  {
+    "name": "Ogbia",
+    "country": "Nigeria",
+    "timeZone": "Africa/Lagos"
+  },
+  {
+    "name": "Ojinaga",
+    "country": "Mexico",
+    "timeZone": "America/Ojinaga"
+  },
+  {
+    "name": "Okara",
+    "country": "Pakistan",
+    "timeZone": "Asia/Karachi"
+  },
+  {
+    "name": "Okayama",
+    "country": "Japan",
+    "timeZone": "Asia/Tokyo"
+  },
+  {
+    "name": "Oklahoma City",
+    "country": "United States",
+    "timeZone": "America/Chicago"
+  },
+  {
+    "name": "Omdurman",
+    "country": "Sudan",
+    "timeZone": "Africa/Khartoum"
+  },
+  {
+    "name": "Omsk",
+    "country": "Russia",
+    "timeZone": "Asia/Omsk"
+  },
+  {
+    "name": "Onitsha",
+    "country": "Nigeria",
+    "timeZone": "Africa/Lagos"
+  },
+  {
+    "name": "Oral",
+    "country": "Kazakhstan",
+    "timeZone": "Asia/Oral"
+  },
+  {
+    "name": "Oran",
+    "country": "Algeria",
+    "timeZone": "Africa/Algiers"
+  },
+  {
+    "name": "Oranjestad",
+    "country": "Aruba",
+    "timeZone": "America/Aruba"
+  },
+  {
+    "name": "Ordos",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Orenburg",
+    "country": "Russia",
+    "timeZone": "Asia/Yekaterinburg"
+  },
+  {
+    "name": "Orūmīyeh",
+    "country": "Iran",
+    "timeZone": "Asia/Tehran"
+  },
+  {
+    "name": "Osaka",
+    "country": "Japan",
+    "timeZone": "Asia/Tokyo"
+  },
+  {
+    "name": "Osasco",
+    "country": "Brazil",
+    "timeZone": "America/Sao_Paulo"
+  },
+  {
+    "name": "Oslo",
+    "country": "Norway",
+    "timeZone": "Europe/Oslo"
+  },
+  {
+    "name": "Osogbo",
+    "country": "Nigeria",
+    "timeZone": "Africa/Lagos"
+  },
+  {
+    "name": "Ōta",
+    "country": "Japan",
+    "timeZone": "Asia/Tokyo"
+  },
+  {
+    "name": "Ottawa",
+    "country": "Canada",
+    "timeZone": "America/Toronto"
+  },
+  {
+    "name": "Ouagadougou",
+    "country": "Burkina Faso",
+    "timeZone": "Africa/Ouagadougou"
+  },
+  {
+    "name": "Oujda",
+    "country": "Morocco",
+    "timeZone": "Africa/Casablanca"
+  },
+  {
+    "name": "Owerri",
+    "country": "Nigeria",
+    "timeZone": "Africa/Lagos"
+  },
+  {
+    "name": "Oyo",
+    "country": "Nigeria",
+    "timeZone": "Africa/Lagos"
+  },
+  {
+    "name": "Padang",
+    "country": "Indonesia",
+    "timeZone": "Asia/Jakarta"
+  },
+  {
+    "name": "Pago Pago",
+    "country": "American Samoa",
+    "timeZone": "Pacific/Pago_Pago"
+  },
+  {
+    "name": "Palembang",
+    "country": "Indonesia",
+    "timeZone": "Asia/Jakarta"
+  },
+  {
+    "name": "Palermo",
+    "country": "Italy",
+    "timeZone": "Europe/Rome"
+  },
+  {
+    "name": "Palikir",
+    "country": "Micronesia",
+    "timeZone": "Pacific/Pohnpei"
+  },
+  {
+    "name": "Pallabi",
+    "country": "Bangladesh",
+    "timeZone": "Asia/Dhaka"
+  },
+  {
+    "name": "Palmas",
+    "country": "Brazil",
+    "timeZone": "America/Araguaina"
+  },
+  {
+    "name": "Panama City",
+    "country": "Panama",
+    "timeZone": "America/Panama"
+  },
+  {
+    "name": "Panjin",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Panshan",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Panzhihua",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Papeete",
+    "country": "French Polynesia",
+    "timeZone": "Pacific/Tahiti"
+  },
+  {
+    "name": "Paramaribo",
+    "country": "Suriname",
+    "timeZone": "America/Paramaribo"
+  },
+  {
+    "name": "Paranaque City",
+    "country": "Philippines",
+    "timeZone": "Asia/Manila"
+  },
+  {
+    "name": "Paris",
+    "country": "France",
+    "timeZone": "Europe/Paris"
+  },
+  {
+    "name": "Pasig City",
+    "country": "Philippines",
+    "timeZone": "Asia/Manila"
+  },
+  {
+    "name": "Pasir Gudang",
+    "country": "Malaysia",
+    "timeZone": "Asia/Kuala_Lumpur"
+  },
+  {
+    "name": "Patna",
+    "country": "India",
+    "timeZone": "Asia/Kolkata"
+  },
+  {
+    "name": "Pekanbaru",
+    "country": "Indonesia",
+    "timeZone": "Asia/Jakarta"
+  },
+  {
+    "name": "Pelentong",
+    "country": "Malaysia",
+    "timeZone": "Asia/Kuala_Lumpur"
+  },
+  {
+    "name": "Penza",
+    "country": "Russia",
+    "timeZone": "Europe/Moscow"
+  },
+  {
+    "name": "Perm",
+    "country": "Russia",
+    "timeZone": "Asia/Yekaterinburg"
+  },
+  {
+    "name": "Perth",
+    "country": "Australia",
+    "timeZone": "Australia/Perth"
+  },
+  {
+    "name": "Peshawar",
+    "country": "Pakistan",
+    "timeZone": "Asia/Karachi"
+  },
+  {
+    "name": "Pest",
+    "country": "Hungary",
+    "timeZone": "Europe/Budapest"
+  },
+  {
+    "name": "Petaling Jaya",
+    "country": "Malaysia",
+    "timeZone": "Asia/Kuala_Lumpur"
+  },
+  {
+    "name": "Petropavlovsk-Kamchatsky",
+    "country": "Russia",
+    "timeZone": "Asia/Kamchatka"
+  },
+  {
+    "name": "Philadelphia",
+    "country": "United States",
+    "timeZone": "America/New_York"
+  },
+  {
+    "name": "Philipsburg",
+    "country": "Sint Maarten",
+    "timeZone": "America/Lower_Princes"
+  },
+  {
+    "name": "Phnom Penh",
+    "country": "Cambodia",
+    "timeZone": "Asia/Phnom_Penh"
+  },
+  {
+    "name": "Phoenix",
+    "country": "United States",
+    "timeZone": "America/Phoenix"
+  },
+  {
+    "name": "Pietermaritzburg",
+    "country": "South Africa",
+    "timeZone": "Africa/Johannesburg"
+  },
+  {
+    "name": "Pikine",
+    "country": "Senegal",
+    "timeZone": "Africa/Dakar"
+  },
+  {
+    "name": "Pimpri",
+    "country": "India",
+    "timeZone": "Asia/Kolkata"
+  },
+  {
+    "name": "Pimpri-Chinchwad",
+    "country": "India",
+    "timeZone": "Asia/Kolkata"
+  },
+  {
+    "name": "Pingdingshan",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Pingdu",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Pingliang",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Pingxiang",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Piura",
+    "country": "Peru",
+    "timeZone": "America/Lima"
+  },
+  {
+    "name": "Plymouth",
+    "country": "Montserrat",
+    "timeZone": "America/Montserrat"
+  },
+  {
+    "name": "Podgorica",
+    "country": "Montenegro",
+    "timeZone": "Europe/Podgorica"
+  },
+  {
+    "name": "Pointe-Noire",
+    "country": "Republic of the Congo",
+    "timeZone": "Africa/Brazzaville"
+  },
+  {
+    "name": "Pokhara",
+    "country": "Nepal",
+    "timeZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "Ponta Delgada",
+    "country": "Portugal",
+    "timeZone": "Atlantic/Azores"
+  },
+  {
+    "name": "Pontianak",
+    "country": "Indonesia",
+    "timeZone": "Asia/Pontianak"
+  },
+  {
+    "name": "Port Harcourt",
+    "country": "Nigeria",
+    "timeZone": "Africa/Lagos"
+  },
+  {
+    "name": "Port Louis",
+    "country": "Mauritius",
+    "timeZone": "Indian/Mauritius"
+  },
+  {
+    "name": "Port Moresby",
+    "country": "Papua New Guinea",
+    "timeZone": "Pacific/Port_Moresby"
+  },
+  {
+    "name": "Port of Spain",
+    "country": "Trinidad and Tobago",
+    "timeZone": "America/Port_of_Spain"
+  },
+  {
+    "name": "Port Said",
+    "country": "Egypt",
+    "timeZone": "Africa/Cairo"
+  },
+  {
+    "name": "Port-au-Prince",
+    "country": "Haiti",
+    "timeZone": "America/Port-au-Prince"
+  },
+  {
+    "name": "Port-aux-Français",
+    "country": "French Southern Territories",
+    "timeZone": "Indian/Kerguelen"
+  },
+  {
+    "name": "Port-Vila",
+    "country": "Vanuatu",
+    "timeZone": "Pacific/Efate"
+  },
+  {
+    "name": "Portland",
+    "country": "United States",
+    "timeZone": "America/Los_Angeles"
+  },
+  {
+    "name": "Porto Alegre",
+    "country": "Brazil",
+    "timeZone": "America/Sao_Paulo"
+  },
+  {
+    "name": "Porto Velho",
+    "country": "Brazil",
+    "timeZone": "America/Porto_Velho"
+  },
+  {
+    "name": "Porto-Novo",
+    "country": "Benin",
+    "timeZone": "Africa/Porto-Novo"
+  },
+  {
+    "name": "Poznań",
+    "country": "Poland",
+    "timeZone": "Europe/Warsaw"
+  },
+  {
+    "name": "Prague",
+    "country": "Czechia",
+    "timeZone": "Europe/Prague"
+  },
+  {
+    "name": "Praia",
+    "country": "Cabo Verde",
+    "timeZone": "Atlantic/Cape_Verde"
+  },
+  {
+    "name": "Prayagraj",
+    "country": "India",
+    "timeZone": "Asia/Kolkata"
+  },
+  {
+    "name": "Pretoria",
+    "country": "South Africa",
+    "timeZone": "Africa/Johannesburg"
+  },
+  {
+    "name": "Pristina",
+    "country": "Kosovo",
+    "timeZone": "Europe/Belgrade"
+  },
+  {
+    "name": "Providenciales",
+    "country": "Turks and Caicos Islands",
+    "timeZone": "America/Grand_Turk"
+  },
+  {
+    "name": "Pudong",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Puducherry",
+    "country": "India",
+    "timeZone": "Asia/Kolkata"
+  },
+  {
+    "name": "Puebla",
+    "country": "Mexico",
+    "timeZone": "America/Mexico_City"
+  },
+  {
+    "name": "Puente Alto",
+    "country": "Chile",
+    "timeZone": "America/Santiago"
+  },
+  {
+    "name": "Pune",
+    "country": "India",
+    "timeZone": "Asia/Kolkata"
+  },
+  {
+    "name": "Puning",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Punta Arenas",
+    "country": "Chile",
+    "timeZone": "America/Punta_Arenas"
+  },
+  {
+    "name": "Putian",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Putuo",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Puxi",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Puyang",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Pyongyang",
+    "country": "North Korea",
+    "timeZone": "Asia/Pyongyang"
+  },
+  {
+    "name": "Qingdao",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Qingpu",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Qingshan",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Qingyang",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Qingyuan",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Qinhuangdao",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Qinzhou",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Qionghai",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Qiqihar",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Qom",
+    "country": "Iran",
+    "timeZone": "Asia/Tehran"
+  },
+  {
+    "name": "Quanzhou",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Québec",
+    "country": "Canada",
+    "timeZone": "America/Toronto"
+  },
+  {
+    "name": "Queens",
+    "country": "United States",
+    "timeZone": "America/New_York"
+  },
+  {
+    "name": "Quetta",
+    "country": "Pakistan",
+    "timeZone": "Asia/Karachi"
+  },
+  {
+    "name": "Quezon City",
+    "country": "Philippines",
+    "timeZone": "Asia/Manila"
+  },
+  {
+    "name": "Qui Nhon",
+    "country": "Vietnam",
+    "timeZone": "Asia/Ho_Chi_Minh"
+  },
+  {
+    "name": "Quito",
+    "country": "Ecuador",
+    "timeZone": "America/Guayaquil"
+  },
+  {
+    "name": "Qujing",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Quzhou",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Ra’s Bayrūt",
+    "country": "Lebanon",
+    "timeZone": "Asia/Beirut"
+  },
+  {
+    "name": "Rabat",
+    "country": "Morocco",
+    "timeZone": "Africa/Casablanca"
+  },
+  {
+    "name": "Rahim Yar Khan",
+    "country": "Pakistan",
+    "timeZone": "Asia/Karachi"
+  },
+  {
+    "name": "Raipur",
+    "country": "India",
+    "timeZone": "Asia/Kolkata"
+  },
+  {
+    "name": "Rājkot",
+    "country": "India",
+    "timeZone": "Asia/Kolkata"
+  },
+  {
+    "name": "Rajshahi",
+    "country": "Bangladesh",
+    "timeZone": "Asia/Dhaka"
+  },
+  {
+    "name": "Ranchi",
+    "country": "India",
+    "timeZone": "Asia/Kolkata"
+  },
+  {
+    "name": "Rangpur",
+    "country": "Bangladesh",
+    "timeZone": "Asia/Dhaka"
+  },
+  {
+    "name": "Rasapūdipalem",
+    "country": "India",
+    "timeZone": "Asia/Kolkata"
+  },
+  {
+    "name": "Rasht",
+    "country": "Iran",
+    "timeZone": "Asia/Tehran"
+  },
+  {
+    "name": "Rawalpindi",
+    "country": "Pakistan",
+    "timeZone": "Asia/Karachi"
+  },
+  {
+    "name": "Rawson",
+    "country": "Argentina",
+    "timeZone": "America/Argentina/San_Juan"
+  },
+  {
+    "name": "Recife",
+    "country": "Brazil",
+    "timeZone": "America/Recife"
+  },
+  {
+    "name": "Reykjavík",
+    "country": "Iceland",
+    "timeZone": "Atlantic/Reykjavik"
+  },
+  {
+    "name": "Reynosa",
+    "country": "Mexico",
+    "timeZone": "America/Matamoros"
+  },
+  {
+    "name": "Ribeirão Preto",
+    "country": "Brazil",
+    "timeZone": "America/Sao_Paulo"
+  },
+  {
+    "name": "Riga",
+    "country": "Latvia",
+    "timeZone": "Europe/Riga"
+  },
+  {
+    "name": "Rio Branco",
+    "country": "Brazil",
+    "timeZone": "America/Rio_Branco"
+  },
+  {
+    "name": "Rio de Janeiro",
+    "country": "Brazil",
+    "timeZone": "America/Sao_Paulo"
+  },
+  {
+    "name": "Río Gallegos",
+    "country": "Argentina",
+    "timeZone": "America/Argentina/Rio_Gallegos"
+  },
+  {
+    "name": "Riyadh",
+    "country": "Saudi Arabia",
+    "timeZone": "Asia/Riyadh"
+  },
+  {
+    "name": "Rizhao",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Road Town",
+    "country": "British Virgin Islands",
+    "timeZone": "America/Tortola"
+  },
+  {
+    "name": "Rohini",
+    "country": "India",
+    "timeZone": "Asia/Kolkata"
+  },
+  {
+    "name": "Rome",
+    "country": "Italy",
+    "timeZone": "Europe/Rome"
+  },
+  {
+    "name": "Rosario",
+    "country": "Argentina",
+    "timeZone": "America/Argentina/Cordoba"
+  },
+  {
+    "name": "Roseau",
+    "country": "Dominica",
+    "timeZone": "America/Dominica"
+  },
+  {
+    "name": "Rostov-on-Don",
+    "country": "Russia",
+    "timeZone": "Europe/Moscow"
+  },
+  {
+    "name": "Rotterdam",
+    "country": "The Netherlands",
+    "timeZone": "Europe/Amsterdam"
+  },
+  {
+    "name": "Rui’an",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Ryazan’",
+    "country": "Russia",
+    "timeZone": "Europe/Moscow"
+  },
+  {
+    "name": "Sacramento",
+    "country": "United States",
+    "timeZone": "America/Los_Angeles"
+  },
+  {
+    "name": "Sadr City",
+    "country": "Iraq",
+    "timeZone": "Asia/Baghdad"
+  },
+  {
+    "name": "Sagamihara",
+    "country": "Japan",
+    "timeZone": "Asia/Tokyo"
+  },
+  {
+    "name": "Sahiwal",
+    "country": "Pakistan",
+    "timeZone": "Asia/Karachi"
+  },
+  {
+    "name": "Saint Croix",
+    "country": "U.S. Virgin Islands",
+    "timeZone": "America/St_Thomas"
+  },
+  {
+    "name": "Saint George's",
+    "country": "Grenada",
+    "timeZone": "America/Grenada"
+  },
+  {
+    "name": "Saint Helier",
+    "country": "Jersey",
+    "timeZone": "Europe/Jersey"
+  },
+  {
+    "name": "Saint John’s",
+    "country": "Antigua and Barbuda",
+    "timeZone": "America/Antigua"
+  },
+  {
+    "name": "Saint Peter Port",
+    "country": "Guernsey",
+    "timeZone": "Europe/Guernsey"
+  },
+  {
+    "name": "Saint Petersburg",
+    "country": "Russia",
+    "timeZone": "Europe/Moscow"
+  },
+  {
+    "name": "Saint-Denis",
+    "country": "Reunion",
+    "timeZone": "Indian/Reunion"
+  },
+  {
+    "name": "Saint-Pierre",
+    "country": "Saint Pierre and Miquelon",
+    "timeZone": "America/Miquelon"
+  },
+  {
+    "name": "Saipan",
+    "country": "Northern Mariana Islands",
+    "timeZone": "Pacific/Saipan"
+  },
+  {
+    "name": "Saitama",
+    "country": "Japan",
+    "timeZone": "Asia/Tokyo"
+  },
+  {
+    "name": "Sakai",
+    "country": "Japan",
+    "timeZone": "Asia/Tokyo"
+  },
+  {
+    "name": "Salé",
+    "country": "Morocco",
+    "timeZone": "Africa/Casablanca"
+  },
+  {
+    "name": "Salem",
+    "country": "India",
+    "timeZone": "Asia/Kolkata"
+  },
+  {
+    "name": "Salta",
+    "country": "Argentina",
+    "timeZone": "America/Argentina/Salta"
+  },
+  {
+    "name": "Saltillo",
+    "country": "Mexico",
+    "timeZone": "America/Monterrey"
+  },
+  {
+    "name": "Salvador",
+    "country": "Brazil",
+    "timeZone": "America/Bahia"
+  },
+  {
+    "name": "Samara",
+    "country": "Russia",
+    "timeZone": "Europe/Samara"
+  },
+  {
+    "name": "Samarinda",
+    "country": "Indonesia",
+    "timeZone": "Asia/Makassar"
+  },
+  {
+    "name": "Samarkand",
+    "country": "Uzbekistan",
+    "timeZone": "Asia/Samarkand"
+  },
+  {
+    "name": "San Antonio",
+    "country": "United States",
+    "timeZone": "America/Chicago"
+  },
+  {
+    "name": "San Diego",
+    "country": "United States",
+    "timeZone": "America/Los_Angeles"
+  },
+  {
+    "name": "San Francisco",
+    "country": "United States",
+    "timeZone": "America/Los_Angeles"
+  },
+  {
+    "name": "San Jose",
+    "country": "United States",
+    "timeZone": "America/Los_Angeles"
+  },
+  {
+    "name": "San José",
+    "country": "Costa Rica",
+    "timeZone": "America/Costa_Rica"
+  },
+  {
+    "name": "San Juan",
+    "country": "Puerto Rico",
+    "timeZone": "America/Puerto_Rico"
+  },
+  {
+    "name": "San Luis",
+    "country": "Argentina",
+    "timeZone": "America/Argentina/San_Luis"
+  },
+  {
+    "name": "San Luis Potosí",
+    "country": "Mexico",
+    "timeZone": "America/Monterrey"
+  },
+  {
+    "name": "San Marino",
+    "country": "San Marino",
+    "timeZone": "Europe/San_Marino"
+  },
+  {
+    "name": "San Miguel de Tucumán",
+    "country": "Argentina",
+    "timeZone": "America/Argentina/Tucuman"
+  },
+  {
+    "name": "San Pawl il-Baħar",
+    "country": "Malta",
+    "timeZone": "Europe/Malta"
+  },
+  {
+    "name": "San Pedro Sula",
+    "country": "Honduras",
+    "timeZone": "America/Tegucigalpa"
+  },
+  {
+    "name": "San Salvador",
+    "country": "El Salvador",
+    "timeZone": "America/El_Salvador"
+  },
+  {
+    "name": "San Salvador de Jujuy",
+    "country": "Argentina",
+    "timeZone": "America/Argentina/Jujuy"
+  },
+  {
+    "name": "Sanaa",
+    "country": "Yemen",
+    "timeZone": "Asia/Aden"
+  },
+  {
+    "name": "Sāngli",
+    "country": "India",
+    "timeZone": "Asia/Kolkata"
+  },
+  {
+    "name": "Sanhe",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Sanmenxia",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Sanming",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Santa Cruz de la Sierra",
+    "country": "Bolivia",
+    "timeZone": "America/La_Paz"
+  },
+  {
+    "name": "Santarém",
+    "country": "Brazil",
+    "timeZone": "America/Santarem"
+  },
+  {
+    "name": "Santiago",
+    "country": "Chile",
+    "timeZone": "America/Santiago"
+  },
+  {
+    "name": "Santiago de Cuba",
+    "country": "Cuba",
+    "timeZone": "America/Havana"
+  },
+  {
+    "name": "Santiago de los Caballeros",
+    "country": "Dominican Republic",
+    "timeZone": "America/Santo_Domingo"
+  },
+  {
+    "name": "Santiago de Querétaro",
+    "country": "Mexico",
+    "timeZone": "America/Mexico_City"
+  },
+  {
+    "name": "Santo André",
+    "country": "Brazil",
+    "timeZone": "America/Sao_Paulo"
+  },
+  {
+    "name": "Santo Domingo",
+    "country": "Dominican Republic",
+    "timeZone": "America/Santo_Domingo"
+  },
+  {
+    "name": "Santo Domingo Este",
+    "country": "Dominican Republic",
+    "timeZone": "America/Santo_Domingo"
+  },
+  {
+    "name": "Santo Domingo Oeste",
+    "country": "Dominican Republic",
+    "timeZone": "America/Santo_Domingo"
+  },
+  {
+    "name": "Sanya",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "São Bernardo do Campo",
+    "country": "Brazil",
+    "timeZone": "America/Sao_Paulo"
+  },
+  {
+    "name": "São José dos Campos",
+    "country": "Brazil",
+    "timeZone": "America/Sao_Paulo"
+  },
+  {
+    "name": "São Luís",
+    "country": "Brazil",
+    "timeZone": "America/Fortaleza"
+  },
+  {
+    "name": "São Paulo",
+    "country": "Brazil",
+    "timeZone": "America/Sao_Paulo"
+  },
+  {
+    "name": "São Tomé",
+    "country": "Sao Tome and Principe",
+    "timeZone": "Africa/Sao_Tome"
+  },
+  {
+    "name": "Sapporo",
+    "country": "Japan",
+    "timeZone": "Asia/Tokyo"
+  },
+  {
+    "name": "Sarajevo",
+    "country": "Bosnia and Herzegovina",
+    "timeZone": "Europe/Sarajevo"
+  },
+  {
+    "name": "Saratov",
+    "country": "Russia",
+    "timeZone": "Europe/Saratov"
+  },
+  {
+    "name": "Sargodha",
+    "country": "Pakistan",
+    "timeZone": "Asia/Karachi"
+  },
+  {
+    "name": "Saskatoon",
+    "country": "Canada",
+    "timeZone": "America/Regina"
+  },
+  {
+    "name": "Seattle",
+    "country": "United States",
+    "timeZone": "America/Los_Angeles"
+  },
+  {
+    "name": "Selayang Baru Utara",
+    "country": "Malaysia",
+    "timeZone": "Asia/Kuala_Lumpur"
+  },
+  {
+    "name": "Semarang",
+    "country": "Indonesia",
+    "timeZone": "Asia/Jakarta"
+  },
+  {
+    "name": "Sendai",
+    "country": "Japan",
+    "timeZone": "Asia/Tokyo"
+  },
+  {
+    "name": "Seongnam-si",
+    "country": "South Korea",
+    "timeZone": "Asia/Seoul"
+  },
+  {
+    "name": "Seoul",
+    "country": "South Korea",
+    "timeZone": "Asia/Seoul"
+  },
+  {
+    "name": "Serang",
+    "country": "Indonesia",
+    "timeZone": "Asia/Jakarta"
+  },
+  {
+    "name": "Serekunda",
+    "country": "Gambia",
+    "timeZone": "Africa/Banjul"
+  },
+  {
+    "name": "Serra",
+    "country": "Brazil",
+    "timeZone": "America/Sao_Paulo"
+  },
+  {
+    "name": "Setagaya",
+    "country": "Japan",
+    "timeZone": "Asia/Tokyo"
+  },
+  {
+    "name": "Sevastopol",
+    "country": "Ukraine",
+    "timeZone": "Europe/Simferopol"
+  },
+  {
+    "name": "Sevilla",
+    "country": "Spain",
+    "timeZone": "Europe/Madrid"
+  },
+  {
+    "name": "Shah Alam",
+    "country": "Malaysia",
+    "timeZone": "Asia/Kuala_Lumpur"
+  },
+  {
+    "name": "Shanghai",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Shangluo",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Shangqiu",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Shangrao",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Shangyu",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Shantou",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Shaoguan",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Shaoxing",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Shaoyang",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Sharjah",
+    "country": "United Arab Emirates",
+    "timeZone": "Asia/Dubai"
+  },
+  {
+    "name": "Sheffield",
+    "country": "United Kingdom",
+    "timeZone": "Europe/London"
+  },
+  {
+    "name": "Shekhupura",
+    "country": "Pakistan",
+    "timeZone": "Asia/Karachi"
+  },
+  {
+    "name": "Shenyang",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Shenzhen",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Shihezi",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Shijiazhuang",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Shiraz",
+    "country": "Iran",
+    "timeZone": "Asia/Tehran"
+  },
+  {
+    "name": "Shivaji Nagar",
+    "country": "India",
+    "timeZone": "Asia/Kolkata"
+  },
+  {
+    "name": "Shiyan",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Shizuishan",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Shizuoka",
+    "country": "Japan",
+    "timeZone": "Asia/Tokyo"
+  },
+  {
+    "name": "Sholapur",
+    "country": "India",
+    "timeZone": "Asia/Kolkata"
+  },
+  {
+    "name": "Shuangyashan",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Shubrā al Khaymah",
+    "country": "Egypt",
+    "timeZone": "Africa/Cairo"
+  },
+  {
+    "name": "Shymkent",
+    "country": "Kazakhstan",
+    "timeZone": "Asia/Almaty"
+  },
+  {
+    "name": "Sialkot",
+    "country": "Pakistan",
+    "timeZone": "Asia/Karachi"
+  },
+  {
+    "name": "Siliguri",
+    "country": "India",
+    "timeZone": "Asia/Kolkata"
+  },
+  {
+    "name": "Singapore",
+    "country": "Singapore",
+    "timeZone": "Asia/Singapore"
+  },
+  {
+    "name": "Siping",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Sishui",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Situbondo",
+    "country": "Indonesia",
+    "timeZone": "Asia/Jakarta"
+  },
+  {
+    "name": "Skopje",
+    "country": "North Macedonia",
+    "timeZone": "Europe/Skopje"
+  },
+  {
+    "name": "Soacha",
+    "country": "Colombia",
+    "timeZone": "America/Bogota"
+  },
+  {
+    "name": "Sofia",
+    "country": "Bulgaria",
+    "timeZone": "Europe/Sofia"
+  },
+  {
+    "name": "Sokoto",
+    "country": "Nigeria",
+    "timeZone": "Africa/Lagos"
+  },
+  {
+    "name": "Songjiang",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Sorocaba",
+    "country": "Brazil",
+    "timeZone": "America/Sao_Paulo"
+  },
+  {
+    "name": "Soshanguve",
+    "country": "South Africa",
+    "timeZone": "Africa/Johannesburg"
+  },
+  {
+    "name": "South Boston",
+    "country": "United States",
+    "timeZone": "America/New_York"
+  },
+  {
+    "name": "South Tangerang",
+    "country": "Indonesia",
+    "timeZone": "Asia/Jakarta"
+  },
+  {
+    "name": "Soweto",
+    "country": "South Africa",
+    "timeZone": "Africa/Johannesburg"
+  },
+  {
+    "name": "Srinagar",
+    "country": "India",
+    "timeZone": "Asia/Kolkata"
+  },
+  {
+    "name": "St. John's",
+    "country": "Canada",
+    "timeZone": "America/St_Johns"
+  },
+  {
+    "name": "Stanley",
+    "country": "Falkland Islands",
+    "timeZone": "Atlantic/Stanley"
+  },
+  {
+    "name": "Stockholm",
+    "country": "Sweden",
+    "timeZone": "Europe/Stockholm"
+  },
+  {
+    "name": "Stuttgart",
+    "country": "Germany",
+    "timeZone": "Europe/Berlin"
+  },
+  {
+    "name": "Subang Jaya",
+    "country": "Malaysia",
+    "timeZone": "Asia/Kuala_Lumpur"
+  },
+  {
+    "name": "Sucre",
+    "country": "Bolivia",
+    "timeZone": "America/La_Paz"
+  },
+  {
+    "name": "Suez",
+    "country": "Egypt",
+    "timeZone": "Africa/Cairo"
+  },
+  {
+    "name": "Suginami",
+    "country": "Japan",
+    "timeZone": "Asia/Tokyo"
+  },
+  {
+    "name": "Suining",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Suizhou",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Sukkur",
+    "country": "Pakistan",
+    "timeZone": "Asia/Karachi"
+  },
+  {
+    "name": "Sulaymaniyah",
+    "country": "Iraq",
+    "timeZone": "Asia/Baghdad"
+  },
+  {
+    "name": "Sulţānah",
+    "country": "Saudi Arabia",
+    "timeZone": "Asia/Riyadh"
+  },
+  {
+    "name": "Sungai Petani",
+    "country": "Malaysia",
+    "timeZone": "Asia/Kuala_Lumpur"
+  },
+  {
+    "name": "Suqian",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Surabaya",
+    "country": "Indonesia",
+    "timeZone": "Asia/Jakarta"
+  },
+  {
+    "name": "Surakarta",
+    "country": "Indonesia",
+    "timeZone": "Asia/Jakarta"
+  },
+  {
+    "name": "Surat",
+    "country": "India",
+    "timeZone": "Asia/Kolkata"
+  },
+  {
+    "name": "Surrey",
+    "country": "Canada",
+    "timeZone": "America/Vancouver"
+  },
+  {
+    "name": "Suva",
+    "country": "Fiji",
+    "timeZone": "Pacific/Fiji"
+  },
+  {
+    "name": "Suwon",
+    "country": "South Korea",
+    "timeZone": "Asia/Seoul"
+  },
+  {
+    "name": "Suzhou",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Swift Current",
+    "country": "Canada",
+    "timeZone": "America/Swift_Current"
+  },
+  {
+    "name": "Sydney",
+    "country": "Australia",
+    "timeZone": "Australia/Sydney"
+  },
+  {
+    "name": "Sydney",
+    "country": "Canada",
+    "timeZone": "America/Glace_Bay"
+  },
+  {
+    "name": "Ta’if",
+    "country": "Saudi Arabia",
+    "timeZone": "Asia/Riyadh"
+  },
+  {
+    "name": "Tabriz",
+    "country": "Iran",
+    "timeZone": "Asia/Tehran"
+  },
+  {
+    "name": "Tabuk",
+    "country": "Saudi Arabia",
+    "timeZone": "Asia/Riyadh"
+  },
+  {
+    "name": "Taguig",
+    "country": "Philippines",
+    "timeZone": "Asia/Manila"
+  },
+  {
+    "name": "Tai’an",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Taicang",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Taichung",
+    "country": "Taiwan",
+    "timeZone": "Asia/Taipei"
+  },
+  {
+    "name": "Tainan",
+    "country": "Taiwan",
+    "timeZone": "Asia/Taipei"
+  },
+  {
+    "name": "Taipei",
+    "country": "Taiwan",
+    "timeZone": "Asia/Taipei"
+  },
+  {
+    "name": "Taiyuan",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Taiz",
+    "country": "Yemen",
+    "timeZone": "Asia/Aden"
+  },
+  {
+    "name": "Taizhou",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Takeo",
+    "country": "Cambodia",
+    "timeZone": "Asia/Phnom_Penh"
+  },
+  {
+    "name": "Talatona",
+    "country": "Angola",
+    "timeZone": "Africa/Luanda"
+  },
+  {
+    "name": "Tallinn",
+    "country": "Estonia",
+    "timeZone": "Europe/Tallinn"
+  },
+  {
+    "name": "Tangerang",
+    "country": "Indonesia",
+    "timeZone": "Asia/Jakarta"
+  },
+  {
+    "name": "Tanggu",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Tangier",
+    "country": "Morocco",
+    "timeZone": "Africa/Casablanca"
+  },
+  {
+    "name": "Tangshan",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Tanta",
+    "country": "Egypt",
+    "timeZone": "Africa/Cairo"
+  },
+  {
+    "name": "Tarawa",
+    "country": "Kiribati",
+    "timeZone": "Pacific/Tarawa"
+  },
+  {
+    "name": "Tashkent",
+    "country": "Uzbekistan",
+    "timeZone": "Asia/Tashkent"
+  },
+  {
+    "name": "Tasikmalaya",
+    "country": "Indonesia",
+    "timeZone": "Asia/Jakarta"
+  },
+  {
+    "name": "Tbilisi",
+    "country": "Georgia",
+    "timeZone": "Asia/Tbilisi"
+  },
+  {
+    "name": "Tegucigalpa",
+    "country": "Honduras",
+    "timeZone": "America/Tegucigalpa"
+  },
+  {
+    "name": "Tehran",
+    "country": "Iran",
+    "timeZone": "Asia/Tehran"
+  },
+  {
+    "name": "Teresina",
+    "country": "Brazil",
+    "timeZone": "America/Fortaleza"
+  },
+  {
+    "name": "Thāne",
+    "country": "India",
+    "timeZone": "Asia/Kolkata"
+  },
+  {
+    "name": "Thanh Hóa",
+    "country": "Vietnam",
+    "timeZone": "Asia/Bangkok"
+  },
+  {
+    "name": "The Bronx",
+    "country": "United States",
+    "timeZone": "America/New_York"
+  },
+  {
+    "name": "The Valley",
+    "country": "Anguilla",
+    "timeZone": "America/Anguilla"
+  },
+  {
+    "name": "Thembisa",
+    "country": "South Africa",
+    "timeZone": "Africa/Johannesburg"
+  },
+  {
+    "name": "Thimphu",
+    "country": "Bhutan",
+    "timeZone": "Asia/Thimphu"
+  },
+  {
+    "name": "Thiruvananthapuram",
+    "country": "India",
+    "timeZone": "Asia/Kolkata"
+  },
+  {
+    "name": "Thủ Đức",
+    "country": "Vietnam",
+    "timeZone": "Asia/Ho_Chi_Minh"
+  },
+  {
+    "name": "Thuận An",
+    "country": "Vietnam",
+    "timeZone": "Asia/Ho_Chi_Minh"
+  },
+  {
+    "name": "Tianjin",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Tianshui",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Tijuana",
+    "country": "Mexico",
+    "timeZone": "America/Tijuana"
+  },
+  {
+    "name": "Tirana",
+    "country": "Albania",
+    "timeZone": "Europe/Tirane"
+  },
+  {
+    "name": "Tiruchirappalli",
+    "country": "India",
+    "timeZone": "Asia/Kolkata"
+  },
+  {
+    "name": "Tirunelveli",
+    "country": "India",
+    "timeZone": "Asia/Kolkata"
+  },
+  {
+    "name": "Tiruppur",
+    "country": "India",
+    "timeZone": "Asia/Kolkata"
+  },
+  {
+    "name": "Tlalnepantla",
+    "country": "Mexico",
+    "timeZone": "America/Mexico_City"
+  },
+  {
+    "name": "Tlalpan",
+    "country": "Mexico",
+    "timeZone": "America/Mexico_City"
+  },
+  {
+    "name": "Tlaquepaque",
+    "country": "Mexico",
+    "timeZone": "America/Mexico_City"
+  },
+  {
+    "name": "Tokyo",
+    "country": "Japan",
+    "timeZone": "Asia/Tokyo"
+  },
+  {
+    "name": "Tolyatti",
+    "country": "Russia",
+    "timeZone": "Europe/Samara"
+  },
+  {
+    "name": "Tomsk",
+    "country": "Russia",
+    "timeZone": "Asia/Tomsk"
+  },
+  {
+    "name": "Tonghua",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Toronto",
+    "country": "Canada",
+    "timeZone": "America/Toronto"
+  },
+  {
+    "name": "Torreón",
+    "country": "Mexico",
+    "timeZone": "America/Monterrey"
+  },
+  {
+    "name": "Tórshavn",
+    "country": "Faroe Islands",
+    "timeZone": "Atlantic/Faroe"
+  },
+  {
+    "name": "Touba",
+    "country": "Senegal",
+    "timeZone": "Africa/Dakar"
+  },
+  {
+    "name": "Toulouse",
+    "country": "France",
+    "timeZone": "Europe/Paris"
+  },
+  {
+    "name": "Tripoli",
+    "country": "Libya",
+    "timeZone": "Africa/Tripoli"
+  },
+  {
+    "name": "Trujillo",
+    "country": "Peru",
+    "timeZone": "America/Lima"
+  },
+  {
+    "name": "Tshikapa",
+    "country": "Democratic Republic of the Congo",
+    "timeZone": "Africa/Lubumbashi"
+  },
+  {
+    "name": "Tucson",
+    "country": "United States",
+    "timeZone": "America/Phoenix"
+  },
+  {
+    "name": "Tuen Mun",
+    "country": "Hong Kong",
+    "timeZone": "Asia/Hong_Kong"
+  },
+  {
+    "name": "Tunis",
+    "country": "Tunisia",
+    "timeZone": "Africa/Tunis"
+  },
+  {
+    "name": "Turin",
+    "country": "Italy",
+    "timeZone": "Europe/Rome"
+  },
+  {
+    "name": "Tuxtla",
+    "country": "Mexico",
+    "timeZone": "America/Merida"
+  },
+  {
+    "name": "Tyumen",
+    "country": "Russia",
+    "timeZone": "Asia/Yekaterinburg"
+  },
+  {
+    "name": "Uberlândia",
+    "country": "Brazil",
+    "timeZone": "America/Sao_Paulo"
+  },
+  {
+    "name": "Ufa",
+    "country": "Russia",
+    "timeZone": "Asia/Yekaterinburg"
+  },
+  {
+    "name": "Ujjain",
+    "country": "India",
+    "timeZone": "Asia/Kolkata"
+  },
+  {
+    "name": "Ulaangom",
+    "country": "Mongolia",
+    "timeZone": "Asia/Hovd"
+  },
+  {
+    "name": "Ulan Bator",
+    "country": "Mongolia",
+    "timeZone": "Asia/Ulaanbaatar"
+  },
+  {
+    "name": "Ulanqab",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Ulhasnagar",
+    "country": "India",
+    "timeZone": "Asia/Kolkata"
+  },
+  {
+    "name": "Ulsan",
+    "country": "South Korea",
+    "timeZone": "Asia/Seoul"
+  },
+  {
+    "name": "Ulyanovsk",
+    "country": "Russia",
+    "timeZone": "Europe/Ulyanovsk"
+  },
+  {
+    "name": "Ümraniye",
+    "country": "Turkey",
+    "timeZone": "Europe/Istanbul"
+  },
+  {
+    "name": "Ürümqi",
+    "country": "China",
+    "timeZone": "Asia/Urumqi"
+  },
+  {
+    "name": "Ushuaia",
+    "country": "Argentina",
+    "timeZone": "America/Argentina/Ushuaia"
+  },
+  {
+    "name": "Üsküdar",
+    "country": "Turkey",
+    "timeZone": "Europe/Istanbul"
+  },
+  {
+    "name": "UTC",
+    "country": "",
+    "timeZone": "UTC"
+  },
+  {
+    "name": "Utsunomiya",
+    "country": "Japan",
+    "timeZone": "Asia/Tokyo"
+  },
+  {
+    "name": "Vadodara",
+    "country": "India",
+    "timeZone": "Asia/Kolkata"
+  },
+  {
+    "name": "Vaduz",
+    "country": "Liechtenstein",
+    "timeZone": "Europe/Vaduz"
+  },
+  {
+    "name": "Valencia",
+    "country": "Spain",
+    "timeZone": "Europe/Madrid"
+  },
+  {
+    "name": "Valencia",
+    "country": "Venezuela",
+    "timeZone": "America/Caracas"
+  },
+  {
+    "name": "Valenzuela",
+    "country": "Philippines",
+    "timeZone": "Asia/Manila"
+  },
+  {
+    "name": "Valletta",
+    "country": "Malta",
+    "timeZone": "Europe/Malta"
+  },
+  {
+    "name": "Van",
+    "country": "Turkey",
+    "timeZone": "Europe/Istanbul"
+  },
+  {
+    "name": "Vancouver",
+    "country": "Canada",
+    "timeZone": "America/Vancouver"
+  },
+  {
+    "name": "Varanasi",
+    "country": "India",
+    "timeZone": "Asia/Kolkata"
+  },
+  {
+    "name": "Vatican City",
+    "country": "Vatican",
+    "timeZone": "Europe/Vatican"
+  },
+  {
+    "name": "Viana",
+    "country": "Angola",
+    "timeZone": "Africa/Luanda"
+  },
+  {
+    "name": "Victoria",
+    "country": "Hong Kong",
+    "timeZone": "Asia/Hong_Kong"
+  },
+  {
+    "name": "Victoria",
+    "country": "Seychelles",
+    "timeZone": "Indian/Mahe"
+  },
+  {
+    "name": "Victoria de Durango",
+    "country": "Mexico",
+    "timeZone": "America/Monterrey"
+  },
+  {
+    "name": "Vienna",
+    "country": "Austria",
+    "timeZone": "Europe/Vienna"
+  },
+  {
+    "name": "Vientiane",
+    "country": "Laos",
+    "timeZone": "Asia/Vientiane"
+  },
+  {
+    "name": "Vijayawada",
+    "country": "India",
+    "timeZone": "Asia/Kolkata"
+  },
+  {
+    "name": "Villa Nueva",
+    "country": "Guatemala",
+    "timeZone": "America/Guatemala"
+  },
+  {
+    "name": "Vilnius",
+    "country": "Lithuania",
+    "timeZone": "Europe/Vilnius"
+  },
+  {
+    "name": "Vinh",
+    "country": "Vietnam",
+    "timeZone": "Asia/Bangkok"
+  },
+  {
+    "name": "Virār",
+    "country": "India",
+    "timeZone": "Asia/Kolkata"
+  },
+  {
+    "name": "Visakhapatnam",
+    "country": "India",
+    "timeZone": "Asia/Kolkata"
+  },
+  {
+    "name": "Vladivostok",
+    "country": "Russia",
+    "timeZone": "Asia/Vladivostok"
+  },
+  {
+    "name": "Volgograd",
+    "country": "Russia",
+    "timeZone": "Europe/Volgograd"
+  },
+  {
+    "name": "Voronezh",
+    "country": "Russia",
+    "timeZone": "Europe/Moscow"
+  },
+  {
+    "name": "Wanning",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Wanxian",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Wanzhou",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Warangal",
+    "country": "India",
+    "timeZone": "Asia/Kolkata"
+  },
+  {
+    "name": "Warri",
+    "country": "Nigeria",
+    "timeZone": "Africa/Lagos"
+  },
+  {
+    "name": "Warsaw",
+    "country": "Poland",
+    "timeZone": "Europe/Warsaw"
+  },
+  {
+    "name": "Washington",
+    "country": "United States",
+    "timeZone": "America/New_York"
+  },
+  {
+    "name": "Weifang",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Weihai",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Weinan",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Wellington",
+    "country": "New Zealand",
+    "timeZone": "Pacific/Auckland"
+  },
+  {
+    "name": "Wenchang",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Wenzhou",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "West Island",
+    "country": "Cocos Islands",
+    "timeZone": "Indian/Cocos"
+  },
+  {
+    "name": "Whitehorse",
+    "country": "Canada",
+    "timeZone": "America/Whitehorse"
+  },
+  {
+    "name": "Willemstad",
+    "country": "Curacao",
+    "timeZone": "America/Curacao"
+  },
+  {
+    "name": "Windhoek",
+    "country": "Namibia",
+    "timeZone": "Africa/Windhoek"
+  },
+  {
+    "name": "Winnipeg",
+    "country": "Canada",
+    "timeZone": "America/Winnipeg"
+  },
+  {
+    "name": "Wrocław",
+    "country": "Poland",
+    "timeZone": "Europe/Warsaw"
+  },
+  {
+    "name": "Wuchang",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Wuchuan",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Wuhan",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Wuhu",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Wuwei",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Wuxi",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Wuzhong",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Wuzhou",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Xi’an",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Xiamen",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Xiangtan",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Xiangyang",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Xianning",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Xianyang",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Xiaogan",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Xingtai",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Xining",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Xinmin",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Xinxiang",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Xinyang",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Xinyi",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Xinyu",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Xinzhou",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Xuancheng",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Xuchang",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Xuhui",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Xuzhou",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Ya'an",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Yakutsk",
+    "country": "Russia",
+    "timeZone": "Asia/Yakutsk"
+  },
+  {
+    "name": "Yamoussoukro",
+    "country": "Ivory Coast",
+    "timeZone": "Africa/Abidjan"
+  },
+  {
+    "name": "Yancheng",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Yangjiang",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Yangon",
+    "country": "Myanmar",
+    "timeZone": "Asia/Yangon"
+  },
+  {
+    "name": "Yangpu",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Yangquan",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Yangzhou",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Yantai",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Yaoundé",
+    "country": "Cameroon",
+    "timeZone": "Africa/Douala"
+  },
+  {
+    "name": "Yaren",
+    "country": "Nauru",
+    "timeZone": "Pacific/Nauru"
+  },
+  {
+    "name": "Yaroslavl",
+    "country": "Russia",
+    "timeZone": "Europe/Moscow"
+  },
+  {
+    "name": "Yekaterinburg",
+    "country": "Russia",
+    "timeZone": "Asia/Yekaterinburg"
+  },
+  {
+    "name": "Yerevan",
+    "country": "Armenia",
+    "timeZone": "Asia/Yerevan"
+  },
+  {
+    "name": "Yibin",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Yichang",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Yichun",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Yinchuan",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Yingkou",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Yishui",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Yiwu",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Yixing",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Yokohama",
+    "country": "Japan",
+    "timeZone": "Asia/Tokyo"
+  },
+  {
+    "name": "Yongzhou",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Yuanping",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Yueyang",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Yulin",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Yuncheng",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Yunfu",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Yuzhno-Sakhalinsk",
+    "country": "Russia",
+    "timeZone": "Asia/Sakhalin"
+  },
+  {
+    "name": "Zagreb",
+    "country": "Croatia",
+    "timeZone": "Europe/Zagreb"
+  },
+  {
+    "name": "Zahedan",
+    "country": "Iran",
+    "timeZone": "Asia/Tehran"
+  },
+  {
+    "name": "Zamboanga",
+    "country": "Philippines",
+    "timeZone": "Asia/Manila"
+  },
+  {
+    "name": "Zanzibar",
+    "country": "Tanzania",
+    "timeZone": "Africa/Dar_es_Salaam"
+  },
+  {
+    "name": "Zaozhuang",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Zapopan",
+    "country": "Mexico",
+    "timeZone": "America/Mexico_City"
+  },
+  {
+    "name": "Zaporizhzhya",
+    "country": "Ukraine",
+    "timeZone": "Europe/Kyiv"
+  },
+  {
+    "name": "Zaragoza",
+    "country": "Spain",
+    "timeZone": "Europe/Madrid"
+  },
+  {
+    "name": "Zaria",
+    "country": "Nigeria",
+    "timeZone": "Africa/Lagos"
+  },
+  {
+    "name": "Zarqa",
+    "country": "Jordan",
+    "timeZone": "Asia/Amman"
+  },
+  {
+    "name": "Zhabei",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Zhangjiagang",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Zhangjiakou",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Zhangye",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Zhangzhou",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Zhanjiang",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Zhaoqing",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Zhaotong",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Zhengzhou",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Zhenjiang",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Zhongshan",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Zhongwei",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Zhoukou",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Zhoushan",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Zhu Cheng City",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Zhuanghe",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Zhuhai",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Zhumadian",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Zhuzhou",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Zibo",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Zigong",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Ziyang",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Zoucheng",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Zunyi",
+    "country": "China",
+    "timeZone": "Asia/Shanghai"
+  },
+  {
+    "name": "Zürich",
+    "country": "Switzerland",
+    "timeZone": "Europe/Zurich"
+  }
+]
