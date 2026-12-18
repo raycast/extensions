@@ -1,6 +1,6 @@
 # Hacker News Changelog
 
-## [Show Cached Stories When hnrss.org Is Down] - {PR_MERGE_DATE}
+## [Show Cached Stories When hnrss.org Is Down] - 2026-12-18
 
 - Show the last loaded stories for a topic when loading from hnrss.org fails, instead of an empty list
 
