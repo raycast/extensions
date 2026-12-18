@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "wpengine",
   "title": "WP Engine Sites",
-  "description": "Open WordPress installations hosted on WP Engine.",
+  "description": "Open WordPress installations hosted on WP Engine. Requires a WP Engine account with API access.",
   "icon": "extension-icon.png",
   "author": "dahirwarsame",
   "platforms": [
@@ -28,7 +28,8 @@
       "title": "API Password",
       "description": "Password from the WP Engine API Access page.",
       "type": "password",
-      "required": true
+      "required": true,
+      "placeholder": "WP Engine API password"
     }
   ],
   "commands": [
@@ -39,7 +40,6 @@
       "mode": "view"
     }
   ],
-  "tools": [],
   "dependencies": {
     "@raycast/api": "^2.18.0",
     "@raycast/utils": "^2.3.3"

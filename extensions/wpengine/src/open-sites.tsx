@@ -13,11 +13,6 @@ import { useCachedPromise } from "@raycast/utils";
 const API_BASE_URL = "https://api.wpengineapi.com/v1";
 const PAGE_SIZE = 100;
 
-interface Preferences {
-  apiUsername: string;
-  apiPassword: string;
-}
-
 interface WpEngineAccount {
   id: string;
   name: string;
@@ -116,16 +111,17 @@ function groupByAccount(installs: WpEngineInstall[], accountNames: Record<string
   const sections = new Map<string, WpEngineInstall[]>();
 
   for (const install of installs) {
-    const accountName = accountNames[install.account.id] ?? install.account.id;
-    sections.set(accountName, [...(sections.get(accountName) ?? []), install]);
+    const accountId = install.account.id;
+    sections.set(accountId, [...(sections.get(accountId) ?? []), install]);
   }
 
   return [...sections.entries()]
-    .sort(([a], [b]) => a.localeCompare(b))
-    .map(([accountName, accountInstalls]) => ({
-      accountName,
+    .map(([accountId, accountInstalls]) => ({
+      accountId,
+      accountName: accountNames[accountId] ?? accountId,
       installs: accountInstalls.sort((a, b) => a.name.localeCompare(b.name)),
-    }));
+    }))
+    .sort((a, b) => a.accountName.localeCompare(b.accountName));
 }
 
 function getWpEngineInstallUrl(installName: string) {
@@ -200,11 +196,7 @@ export default function Command() {
         />
       ) : (
         sections.map((section) => (
-          <List.Section
-            key={section.accountName}
-            title={section.accountName}
-            subtitle={String(section.installs.length)}
-          >
+          <List.Section key={section.accountId} title={section.accountName} subtitle={String(section.installs.length)}>
             {section.installs.map((install) => {
               const primaryDomain = install.primary_domain ?? undefined;
               const siteUrl = primaryDomain ? `https://${primaryDomain}` : undefined;
