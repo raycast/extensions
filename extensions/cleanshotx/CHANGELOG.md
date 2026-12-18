@@ -1,6 +1,6 @@
 # Cleanshot X Changelog
 
-## [Browse Captures] - {PR_MERGE_DATE}
+## [Browse Captures] - 2026-12-18
 
 - Add new command to browse recent captures in a grid, with search by source app and window title
 - Select a range of captures in the grid to copy or save them together
