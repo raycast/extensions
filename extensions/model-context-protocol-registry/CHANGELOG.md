@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Update DC Hub Icon URL] - {PR_MERGE_DATE}
+## [Update DC Hub Icon URL] - 2026-12-18
 
 - Load the DC Hub icon from dchub.cloud instead of a GitHub repository that is no longer updated.
 
