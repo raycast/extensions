@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add AlphaOSINT Jobs MCP Server] - {PR_MERGE_DATE}
+
+- Add AlphaOSINT Jobs to the community registry: live job postings from LinkedIn, Google Jobs, Wellfound, Ashby, SAP SuccessFactors and isolved/ApplicantPro through six Apify Actors. Hosted Streamable HTTP server at mcp.apify.com with Apify OAuth sign-in or an API token, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
 ## [Add Rush MCP Server] - 2026-12-18
 
 - Add Rush to the official registry: hand a task to an agent that works in its own cloud sandbox and get back a pull request, report, files or an answer with the record of what it did. Hosted Streamable HTTP server at https://api.phoenix.so/mcp with OAuth 2.1 sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
