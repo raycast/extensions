@@ -27,7 +27,6 @@ import FormatData from "../../format-data";
 import GoToFolder from "../../go-to-folder";
 import ImportExportSettings from "../../import-export-settings";
 import ManageFavoriteFolders from "../../manage-favorite-folders";
-import ManageOrganizeRules from "../../manage-organize-rules";
 import ManageTags from "../../manage-tags";
 import ManageTemplates from "../../manage-templates";
 import ManageWorkflows from "../../manage-workflows";
@@ -45,10 +44,8 @@ import RunAutomations from "../../run-automations";
 import RunWorkflow from "../../run-workflow";
 import SearchInFiles from "../../search-in-files";
 import SelectFiles from "../../select-files";
-import SmartOrganize from "../../smart-organize";
 import TransformText from "../../transform-text";
 import UndoLastOperation from "../../undo-last-operation";
-import BatchRename from "../../batch-rename";
 import type { HubSection, HubTool } from "./ToolkitHub";
 
 const view = (command: string, component: ComponentType<never>): HubTool => ({ command, view: component });
@@ -71,12 +68,7 @@ export const TOOLKITS: Toolkit[] = [
     sections: [
       {
         title: "Organize",
-        tools: [
-          view("smart-organize", SmartOrganize),
-          view("batch-rename", BatchRename),
-          view("manage-organize-rules", ManageOrganizeRules),
-          view("select-files", SelectFiles),
-        ],
+        tools: [view("select-files", SelectFiles)],
       },
       {
         title: "Clean Up",

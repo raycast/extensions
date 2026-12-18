@@ -1,17 +1,14 @@
 import { Action, ActionPanel, Alert, confirmAlert, Icon, Keyboard, List } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
 import { useMemo } from "react";
-import { FolderGate } from "./components/FolderGate";
-import { OrganizeView } from "./components/OrganizeView";
-import { RuleForm } from "./components/RuleForm";
-import { describeFilter } from "./lib/filter/filter";
-import { createRuleStore, PRESET_RULES } from "./lib/organize/rules";
-import type { OrganizeRule } from "./lib/organize/types";
-import { getPrefs } from "./lib/prefs";
-import { raycastStorage } from "./lib/storage/kv";
+import { describeFilter } from "../lib/filter/filter";
+import { createRuleStore, PRESET_RULES } from "../lib/organize/rules";
+import type { OrganizeRule } from "../lib/organize/types";
+import { raycastStorage } from "../lib/storage/kv";
+import { RuleForm } from "./RuleForm";
 
-export default function Command() {
-  const prefs = useMemo(getPrefs, []);
+/** The organize rules that workflows' Organize steps use: your own, then the built-in presets. */
+export function OrganizeRulesList() {
   const store = useMemo(() => createRuleStore(raycastStorage), []);
   const { data, isLoading, mutate, revalidate } = usePromise(() => store.read());
   const mine = data ?? [];
@@ -26,11 +23,6 @@ export default function Command() {
       accessories={[{ text: describeFilter(r.filter) }]}
       actions={
         <ActionPanel>
-          <Action.Push
-            title="Preview on Finder Folder"
-            icon={{ source: "smart-organize.png" }}
-            target={<FolderGate>{(folder) => <OrganizeView root={folder} prefs={prefs} />}</FolderGate>}
-          />
           <Action.Push
             title={r.builtIn ? "Copy as My Rule" : "Edit Rule"}
             icon={Icon.Pencil}
@@ -68,6 +60,7 @@ export default function Command() {
 
   return (
     <List
+      navigationTitle="Organize Rules"
       isLoading={isLoading}
       actions={
         <ActionPanel>

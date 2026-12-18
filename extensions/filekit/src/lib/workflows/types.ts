@@ -1,6 +1,7 @@
 import type { PathFormat } from "../actions/paths";
 import type { FileFilter } from "../filter/filter";
 import type { RenameRules } from "../rename/plan";
+import type { SyncMode } from "../sync/plan";
 
 export type ErrorPolicy = "stop" | "skip" | "retry";
 
@@ -25,6 +26,8 @@ export type WorkflowStep = StepCommon &
     | { type: "copyPaths"; format: PathFormat }
     | { type: "review" }
     | { type: "trash" }
+    | { type: "sync"; destination: string; mode: SyncMode }
+    | { type: "createFile"; name: string; content?: string }
   );
 
 export type StepType = WorkflowStep["type"];

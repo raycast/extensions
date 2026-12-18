@@ -89,6 +89,42 @@ export function workflowPresets(): { description: string; workflow: Workflow }[]
         ],
       }),
     },
+    {
+      description:
+        "Give the selected files one name with a counter, such as “Trip 01”, “Trip 02” (preview first with Dry Run)",
+      workflow: wf("Batch Rename", {
+        removeIntermediates: false,
+        inputs: [{ key: "base", label: "New Name", defaultValue: "File" }],
+        steps: [{ type: "rename", rules: { ...DEFAULT_RULES, template: "{input.base} {n}", pad: 2 } }],
+      }),
+    },
+    {
+      description: "Name photos and videos by the date they were taken and the camera",
+      workflow: wf("Rename Photos by Date Taken", {
+        removeIntermediates: false,
+        inputs: [],
+        steps: [
+          { type: "filter", filter: { kinds: ["Images", "Video"] } },
+          { type: "rename", rules: { ...DEFAULT_RULES, template: "{taken} {camera} {n}", pad: 3 } },
+        ],
+      }),
+    },
+    {
+      description: "Sync the selected folders into ~/Backups. Replaced files are kept, and Undo reverses it",
+      workflow: wf("Back Up Folders", {
+        removeIntermediates: false,
+        inputs: [],
+        steps: [{ type: "sync", destination: "~/Backups", mode: "update" }],
+      }),
+    },
+    {
+      description: "Write a README.md into each selected folder",
+      workflow: wf("Add README", {
+        removeIntermediates: false,
+        inputs: [],
+        steps: [{ type: "createFile", name: "README.md", content: "# {{folder}}\n" }],
+      }),
+    },
   ];
 }
 

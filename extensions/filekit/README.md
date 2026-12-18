@@ -2,29 +2,46 @@
 
 ![FileKit icon](media/filekit-icon.png)
 
-**File work you can preview, chain and undo.**
+**File workflows you can preview, automate and undo.**
 
-FileKit runs file operations on your Finder selection and lets you chain them into workflows: resize → remove location → zip → move, or "organize PDFs older than 30 days into Archive". Every step shows a preview first, nothing is ever overwritten, and one history undoes any of it, whichever tool made the change.
+FileKit chains file operations into workflows you run on your Finder selection: resize → remove location → zip → move, rename photos by the date they were taken, or back up a folder to a drive. Run a workflow by hand, on a schedule, when files land in a folder, or from Raycast AI. Every run shows a preview first, nothing is ever overwritten, and one history undoes any of it, whichever workflow or tool made the change.
 
 Everything runs on your Mac. Core features need no extra installs; ffmpeg and Ghostscript add more formats if you have them.
 
 ## What makes it different
 
-- **One undo for everything.** Creating, renaming, moving, converting, organizing, syncing and editing all go into the same history. Undo checks the files haven't changed since and refuses rather than lose your work.
-- **Workflows.** Any operation can be a step. Run a workflow on the selection, from a deeplink, on a schedule or when files land in a folder, and roll a whole run back.
-- **Plans before changes.** Smart Organize, Batch Rename, Compare & Sync and Ask FileKit show exactly what will happen, item by item, before anything moves.
+- **Workflows.** Chain filter, convert, rename, organize, sync, create, copy, move and zip steps. Run a workflow on the selection, from a deeplink, on a schedule or when files land in a folder, and roll a whole run back.
+- **One undo for everything.** Every step of every workflow, and every other FileKit change, goes into the same history. Undo checks the files haven't changed since and refuses rather than lose your work.
+- **Plans before changes.** Workflow dry runs, Compare & Sync and Ask FileKit show exactly what will happen, item by item, before anything moves.
 - **Never overwrites.** A name that's taken gets a free one (`notes 2.md`); sync moves replaced files aside instead of deleting them.
 - **AI is optional.** Ask FileKit understands plain requests with built-in rules; Raycast AI, Ollama or an OpenAI-compatible service can help, but only to propose a plan you review. Raycast AI can also use FileKit's tools with `@filekit`.
+
+## Workflows
+
+Open **Manage Workflows** and press ⌘N, or start from a template (⌘⇧T): Batch Rename, Rename Photos by Date Taken, Clean Downloads, Back Up Folders, Add README, Optimize Screenshots, Prepare Images for Web and more.
+
+| Step                     | What it does                                                                                                                    |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------- |
+| Keep Only Matching Files | Filter by kind, name, size or age. A selected folder stands for the files in it.                                                |
+| Convert or Process       | Any conversion below, plus resize, optimize and remove metadata.                                                                |
+| Rename                   | Find and replace (or regex), templates with counters, dates, folder names and file metadata, case, prefix and suffix.           |
+| Organize with a Rule     | Move files into folders by a rule: filters plus a destination such as `{kind}` or `Screenshots/{yyyy-mm}`. Edit rules with ⌘⇧R. |
+| Sync Folders             | Sync each selected folder into a destination: Update, Add Only or Mirror. Replaced and removed items go to `.FileKit Versions`. |
+| Create File              | Write a file, such as a README, into each selected folder, with optional starter content.                                       |
+| Copy, Move, Zip          | Copy or move to a folder, or compress to one zip.                                                                               |
+| More                     | Format JSON, YAML and XML; write SHA256SUMS or TREE.md; copy the result paths; move to the Review folder or the Trash.          |
+
+Any step can apply to only some files, and can stop, skip or retry when it fails. Workflows can ask for inputs when they run (`{input.client}`) and use `{date}`, `{year}` and `{month}` in names and folders. A dry run shows what each step would do before anything changes.
 
 ## Start here
 
 Open **FileKit** in Raycast. It's the home for everything below: search any command, workflow or action, see what fits the files you've selected in Finder, pin your favorites, and undo recent work. The first time, it walks you through Finder access and choosing your apps.
 
-To keep Raycast's search tidy, related commands are grouped into toolkits, the way PDF Toolkit groups everything for PDFs. Only these are on at first: FileKit (Home), New File, Quick New File, New Folder, Undo Last FileKit Operation, File Actions, Organize Toolkit, Finder Toolkit, Developer Toolkit, Workflows & Automation, Copy Path, Batch Rename, Convert Files, PDF Toolkit, Media Toolkit, Security & Privacy, Search Files. **Organize Toolkit** has Smart Organize, duplicates, cleanup, Compare & Sync and archives; **Finder Toolkit** has Go to Folder, Quick Look, File Info, tags, dates, Copy to/Move to and the clipboard tools; **Developer Toolkit** has the project and data tools; **Workflows & Automation** has workflows, Ask FileKit, templates, history and settings. Everything is also in Home and File Actions.
+To keep Raycast's search tidy, related commands are grouped into toolkits, the way PDF Toolkit groups everything for PDFs. Only these are on at first: FileKit (Home), New File, Quick New File, New Folder, Undo Last FileKit Operation, File Actions, Organize Toolkit, Finder Toolkit, Developer Toolkit, Workflows & Automation, Copy Path, Convert Files, PDF Toolkit, Media Toolkit, Security & Privacy, Search Files. **Organize Toolkit** has duplicates, cleanup, Compare & Sync and archives; **Finder Toolkit** has Go to Folder, Quick Look, File Info, tags, dates, Copy to/Move to and the clipboard tools; **Developer Toolkit** has the project and data tools; **Workflows & Automation** has workflows, Ask FileKit, templates, history and settings. Everything is also in Home and File Actions.
 
 ### Turn on more commands
 
-Any of the 69 commands can have its own entry in root search and its own hotkey: open Raycast Settings → Extensions → FileKit and tick the commands you want. The [full command list](https://github.com/nadrmandlawe/raycast-filekit/blob/main/docs/commands.md) describes each one.
+Any of the 66 commands can have its own entry in root search and its own hotkey: open Raycast Settings → Extensions → FileKit and tick the commands you want. The [full command list](https://github.com/nadrmandlawe/raycast-filekit/blob/main/docs/commands.md) describes each one.
 
 ## Commands
 
@@ -48,21 +65,20 @@ Give any command a hotkey in Raycast for one-keystroke use.
 
 ### Act on the Finder selection
 
-| Command                                               | What it does                                                                                                                     |
-| ----------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| File Actions                                          | Every action below in one searchable list, plus your workflows.                                                                  |
-| Copy Path / Relative Path / Filename                  | Relative paths start at the git project root.                                                                                    |
-| Copy File Contents                                    | Text files, joined with a header line when there are several.                                                                    |
-| Cut Files, Paste Here                                 | FileKit's own cut list, separate from the system clipboard.                                                                      |
-| Duplicate Files                                       | Finder-style "copy" names.                                                                                                       |
-| Copy to…, Move to…                                    | Favorite, open, recent and standard folders, or type a path.                                                                     |
-| Batch Rename                                          | Find and replace (or regex), templates with counters, dates and folder names, case, prefix and suffix, extensions. Live preview. |
-| Compress to Zip, Extract Archive                      | zip, tar, tar.gz, tgz, tar.bz2, tar.xz.                                                                                          |
-| Convert Files                                         | Images, documents, data, audio and video. See below.                                                                             |
-| Resize Images, Remove Image Metadata, Optimize Images | Image tools that always write new files.                                                                                         |
-| File Info, Calculate Checksum                         | Details, and MD5/SHA-1/SHA-256/SHA-512 compared with a copied checksum.                                                          |
-| Open in Terminal, Open in Editor                      | Uses your Terminal and Editor preferences (Ghostty supported).                                                                   |
-| Run Workflow, Manage Workflows                        | Saved chains such as resize → remove metadata → zip → move.                                                                      |
+| Command                                               | What it does                                                            |
+| ----------------------------------------------------- | ----------------------------------------------------------------------- |
+| File Actions                                          | Every action below in one searchable list, plus your workflows.         |
+| Copy Path / Relative Path / Filename                  | Relative paths start at the git project root.                           |
+| Copy File Contents                                    | Text files, joined with a header line when there are several.           |
+| Cut Files, Paste Here                                 | FileKit's own cut list, separate from the system clipboard.             |
+| Duplicate Files                                       | Finder-style "copy" names.                                              |
+| Copy to…, Move to…                                    | Favorite, open, recent and standard folders, or type a path.            |
+| Compress to Zip, Extract Archive                      | zip, tar, tar.gz, tgz, tar.bz2, tar.xz.                                 |
+| Convert Files                                         | Images, documents, data, audio and video. See below.                    |
+| Resize Images, Remove Image Metadata, Optimize Images | Image tools that always write new files.                                |
+| File Info, Calculate Checksum                         | Details, and MD5/SHA-1/SHA-256/SHA-512 compared with a copied checksum. |
+| Open in Terminal, Open in Editor                      | Uses your Terminal and Editor preferences (Ghostty supported).          |
+| Run Workflow, Manage Workflows                        | Saved chains such as resize → remove metadata → zip → move.             |
 
 ### Documents and PDFs
 
@@ -83,7 +99,7 @@ Every PDF operation writes a new file next to the original (Edit Details changes
 
 Built on ImageIO and AVFoundation, so it needs nothing installed. With ffmpeg (`brew install ffmpeg`) it can also normalize volume, merge clips or audio, change frame rates, edit tags and cover art, and draw waveforms; those items say "Needs ffmpeg" until it's there.
 
-Batch Rename and workflow renames can use the file's own metadata: `{taken}` (date taken), `{width}`, `{height}`, `{camera}`, `{artist}`, `{album}`, `{title}` and `{duration}`, for example `{taken} {camera} {n}`.
+Workflow Rename steps can use the file's own metadata: `{taken}` (date taken), `{width}`, `{height}`, `{camera}`, `{artist}`, `{album}`, `{title}` and `{duration}`, for example `{taken} {camera} {n}`.
 
 ### Compare and sync folders
 
@@ -153,14 +169,14 @@ For a selected folder, File Actions adds **Find Similar Files**: visually simila
 
 ### Organize and clean up
 
-| Command               | What it does                                                                                           |
-| --------------------- | ------------------------------------------------------------------------------------------------------ |
-| Smart Organize        | Sort a folder by type, date or your own rules. Shows every move first; Undo restores it all.           |
-| Manage Organize Rules | Filters plus a destination template such as `{kind}` or `Screenshots/{yyyy-mm}`.                       |
-| Find Duplicates       | Files with identical contents. Keep one, send the extra copies to the Trash or the Review folder.      |
-| Analyze Folder        | What takes up space: contents, kinds, extensions, largest and oldest files. Export as Markdown or CSV. |
-| Storage Cleanup       | Large files, files you haven't touched in months, and empty folders.                                   |
-| Select Files          | Find files by kind, name, size or age, then select them in Finder or run File Actions or a workflow.   |
+| Command         | What it does                                                                                           |
+| --------------- | ------------------------------------------------------------------------------------------------------ |
+| Find Duplicates | Files with identical contents. Keep one, send the extra copies to the Trash or the Review folder.      |
+| Analyze Folder  | What takes up space: contents, kinds, extensions, largest and oldest files. Export as Markdown or CSV. |
+| Storage Cleanup | Large files, files you haven't touched in months, and empty folders.                                   |
+| Select Files    | Find files by kind, name, size or age, then select them in Finder or run File Actions or a workflow.   |
+
+To sort a folder into subfolders by type, date or your own rules, use a workflow with an Organize step, such as the Clean Downloads template.
 
 Folder commands work on the selected folder, or the front Finder window's folder when nothing is selected. Nothing is ever deleted automatically: you choose between the Trash (restore from Finder) and `~/FileKit Review` (restore with Undo).
 

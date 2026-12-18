@@ -12,7 +12,7 @@ type Input = {
   by: string;
 };
 
-/** Shows where each file would go if the folder were organized. Changes nothing; use Smart Organize to apply. */
+/** Shows where each file would go if the folder were organized. Changes nothing; a workflow Organize step applies it. */
 export default async function tool(input: Input) {
   const root = toolFolder(input.folder);
   const by = input.by.toLowerCase();

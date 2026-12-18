@@ -1,8 +1,8 @@
 {
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "filekit",
-  "title": "FileKit",
-  "description": "Chain Finder file actions into workflows you can preview and undo: create, rename, convert, organize, sync, compress and protect files, all on your Mac.",
+  "title": "FileKit Workflows",
+  "description": "Build file workflows you can preview, automate and undo: chain rename, convert, organize, sync and create steps, and run them on the Finder selection, on a schedule, on new files in a folder or from Raycast AI.",
   "icon": "extension-icon.png",
   "author": "nader_mandalawi",
   "platforms": [
@@ -130,7 +130,7 @@
     {
       "name": "organize-toolkit",
       "title": "Organize Toolkit",
-      "description": "Organize, rename, find duplicates, clean up, sync and archive, in one place",
+      "description": "Find duplicates, clean up, sync and archive, in one place",
       "mode": "view",
       "subtitle": "FileKit",
       "icon": "organize-toolkit.png"
@@ -265,14 +265,6 @@
       "disabledByDefault": true,
       "subtitle": "FileKit",
       "icon": "manage-favorite-folders.png"
-    },
-    {
-      "name": "batch-rename",
-      "title": "Batch Rename",
-      "description": "Rename the selected items with find and replace, numbering, case and extension rules",
-      "mode": "view",
-      "subtitle": "FileKit",
-      "icon": "batch-rename.png"
     },
     {
       "name": "compress-files",
@@ -501,15 +493,6 @@
       "icon": "open-in-git-client.png"
     },
     {
-      "name": "smart-organize",
-      "title": "Smart Organize",
-      "description": "Preview and sort a folder by type, date or your own rules, with Undo",
-      "mode": "view",
-      "subtitle": "FileKit",
-      "icon": "smart-organize.png",
-      "disabledByDefault": true
-    },
-    {
       "name": "compare-sync",
       "title": "Compare & Sync",
       "subtitle": "FileKit",
@@ -525,15 +508,6 @@
         "diff"
       ],
       "disabledByDefault": true
-    },
-    {
-      "name": "manage-organize-rules",
-      "title": "Manage Organize Rules",
-      "description": "Create and edit reusable rules for Smart Organize",
-      "mode": "view",
-      "disabledByDefault": true,
-      "subtitle": "FileKit",
-      "icon": "manage-organize-rules.png"
     },
     {
       "name": "find-duplicates",
@@ -1088,7 +1062,7 @@
     }
   ],
   "ai": {
-    "instructions": "FileKit works on the user's files. Prefer the read-only tools to look before suggesting changes. Never claim files were changed unless run-workflow returned a result. Paths may use ~ for the home folder. For changes FileKit's commands do best (organizing, renaming, syncing, PDFs), suggest the matching FileKit command after showing a preview.",
+    "instructions": "FileKit works on the user's files. Prefer the read-only tools to look before suggesting changes. Never claim files were changed unless run-workflow returned a result. Paths may use ~ for the home folder. To organize or rename files, show a preview, then suggest a FileKit workflow with an Organize or Rename step (such as the Clean Downloads or Batch Rename templates) and run it with run-workflow. For syncing folders or PDFs, suggest the matching FileKit command.",
     "evals": [
       {
         "input": "@filekit what's taking up space in ~/Downloads?",

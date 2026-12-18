@@ -5,7 +5,9 @@ import type { Capabilities } from "../convert/types";
 import { dataFormatOf } from "../dev/structured";
 import { candidateName, extensionOf } from "../filesystem/names";
 import { compileFilter } from "../filter/filter";
-import { filesInside, skippedNote } from "./engine";
+import { createFileFolders, filesInside, skippedNote, syncTargetFor } from "./engine";
+import { compareFolders, DEFAULT_IGNORE } from "../sync/compare";
+import { planOneWay, summarizeActions } from "../sync/plan";
 import { expandHome } from "../finder/context";
 import { renderDestination } from "../organize/plan";
 import type { OrganizeRule } from "../organize/types";
@@ -208,6 +210,43 @@ export async function dryRunWorkflow(
         out = [];
         notes.push(`${targets.length} file(s) would go to the Trash`);
         break;
+      case "sync": {
+        const destRoot = expandHome(expandVariables(step.destination, ctx.inputs, now));
+        const folders = targets.filter((t) => t.isDir);
+        const files = targets.length - folders.length;
+        if (files) notes.push(`${files} file(s) skipped: Sync works on folders`);
+        out = targets.filter((t) => !t.isDir);
+        for (const f of folders) {
+          const dest = syncTargetFor(f.path, destRoot);
+          const exists = await lstat(dest).then(
+            () => true,
+            () => false,
+          );
+          if (exists) {
+            const { entries } = await compareFolders(f.path, dest, { ignore: DEFAULT_IGNORE });
+            const s = summarizeActions(planOneWay(entries, { mode: step.mode, conflicts: "skip" }));
+            notes.push(
+              `${name(f)}: ${s.copy} to copy, ${s.replace} to replace, ${s.remove} to remove` +
+                (s.skip ? `, ${s.skip} left alone` : ""),
+            );
+          } else {
+            notes.push(`${name(f)}: everything is copied into a new folder`);
+          }
+          out.push({ ...f, path: dest });
+        }
+        if (step.mode === "mirror")
+          notes.push("Replaced and removed items are kept in “.FileKit Versions”, and Undo restores them");
+        break;
+      }
+      case "createFile": {
+        const n = expandVariables(step.name, ctx.inputs, now).trim();
+        const dirs = createFileFolders(targets);
+        notes.push(
+          dirs.length === 1 ? `Creates “${n}” in ${basename(dirs[0])}` : `Creates “${n}” in ${dirs.length} folders`,
+        );
+        out = targets;
+        break;
+      }
     }
     items = [...out, ...pass];
     const after = items.map((i) => i.path);

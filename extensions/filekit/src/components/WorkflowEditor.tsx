@@ -7,7 +7,8 @@ import { DEFAULT_RULES, type CaseMode } from "../lib/rename/plan";
 import { raycastStorage } from "../lib/storage/kv";
 import { WORKFLOW_CONVERSIONS } from "../lib/workflows/catalog";
 import { checkWorkflow } from "../lib/workflows/check";
-import { createWorkflowStore, describeStep } from "../lib/workflows/engine";
+import { createWorkflowStore, describeStep, isValidCreateName, SYNC_MODE_LABELS } from "../lib/workflows/engine";
+import type { SyncMode } from "../lib/sync/plan";
 import {
   type ErrorPolicy,
   MAX_STEPS,
@@ -36,6 +37,8 @@ const STEP_TYPES: { value: StepType; title: string; icon: Icon }[] = [
   { value: "compress", title: "Compress to Zip", icon: Icon.Box },
   { value: "copy", title: "Copy to Folder", icon: Icon.CopyClipboard },
   { value: "move", title: "Move to Folder", icon: Icon.ArrowRight },
+  { value: "sync", title: "Sync Folders", icon: Icon.Repeat },
+  { value: "createFile", title: "Create File", icon: Icon.NewDocument },
   { value: "formatData", title: "Format JSON, YAML and XML", icon: Icon.CodeBlock },
   { value: "checksum", title: "Write SHA256SUMS", icon: Icon.CheckList },
   { value: "tree", title: "Write TREE.md", icon: Icon.List },
@@ -59,6 +62,9 @@ type StepValues = FilterValues & {
   prefix: string;
   suffix: string;
   destination: string;
+  syncMode: string;
+  fileName: string;
+  fileContent: string;
   archiveName: string;
   ruleId: string;
   format: string;
@@ -138,6 +144,18 @@ export function StepForm({
         if (!dest.startsWith("/") && !dest.startsWith("~"))
           next.destination = "An absolute path, like ~/Pictures/Screenshots";
         step = { ...common, type, destination: dest };
+        break;
+      }
+      case "sync": {
+        const dest = (v.destination ?? "").trim();
+        if (!dest.startsWith("/") && !dest.startsWith("~")) next.destination = "An absolute path, like /Volumes/Backup";
+        step = { ...common, type: "sync", destination: dest, mode: (v.syncMode || "update") as SyncMode };
+        break;
+      }
+      case "createFile": {
+        const fileName = (v.fileName ?? "").trim();
+        if (!isValidCreateName(fileName)) next.fileName = "A file name, like README.md";
+        step = { ...common, type: "createFile", name: fileName, ...(v.fileContent ? { content: v.fileContent } : {}) };
         break;
       }
       case "compress":
@@ -234,6 +252,44 @@ export function StepForm({
           error={errors.destination}
           info="Created if missing. Can use {date}, {year}, {month} and {input.key}."
         />
+      )}
+      {type === "sync" && (
+        <>
+          <Form.TextField
+            id="destination"
+            title="Into Folder"
+            placeholder="/Volumes/Backup"
+            defaultValue={initial?.type === "sync" ? initial.destination : ""}
+            error={errors.destination}
+            info="Each selected folder is synced into a folder with the same name here. Can use {date} and {input.key}."
+          />
+          <Form.Dropdown id="syncMode" title="Mode" defaultValue={initial?.type === "sync" ? initial.mode : "update"}>
+            {(Object.keys(SYNC_MODE_LABELS) as SyncMode[]).map((m) => (
+              <Form.Dropdown.Item key={m} value={m} title={SYNC_MODE_LABELS[m]} />
+            ))}
+          </Form.Dropdown>
+          <Form.Description text="Update copies new and changed files. Add Only never changes existing files. Mirror also removes what isn't in the source. Replaced and removed items go to “.FileKit Versions”, and Undo reverses the sync." />
+        </>
+      )}
+      {type === "createFile" && (
+        <>
+          <Form.TextField
+            id="fileName"
+            title="File Name"
+            placeholder="README.md"
+            defaultValue={initial?.type === "createFile" ? initial.name : ""}
+            error={errors.fileName}
+            info="Created in each selected folder, or next to the selected files. Can use {date} and {input.key}."
+          />
+          <Form.TextArea
+            id="fileContent"
+            title="Content"
+            enableMarkdown={false}
+            placeholder="# {{folder}}"
+            defaultValue={initial?.type === "createFile" ? (initial.content ?? "") : ""}
+            info="Optional. Can use {{name}}, {{folder}}, {{date}}, {{year}} and {input.key}."
+          />
+        </>
       )}
       {type === "compress" && (
         <Form.TextField

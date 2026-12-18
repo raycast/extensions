@@ -63,8 +63,8 @@ FileKit works on what you're looking at in Finder: the front window's folder, or
 
 - **New File** (or **Quick New File** with a name like \`notes.md\`) creates a file in the Finder folder.
 - **File Actions** shows everything you can do with the selection: copy paths, rename, convert, compress, organize, tag and more.
-- **Smart Organize**, **Find Duplicates** and **Analyze Folder** tidy up a folder, always with a preview first.
-- **Workflows** chain steps like *resize → remove metadata → zip → move* and can be rolled back.
+- **Workflows** chain steps like *rename → organize → sync* or *resize → remove metadata → zip → move*, show a preview first and can be rolled back. Start from a template in Manage Workflows.
+- **Find Duplicates** and **Analyze Folder** tidy up a folder, always with a preview first.
 
 ## Safe by design
 

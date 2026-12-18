@@ -21,6 +21,7 @@ import { raycastStorage } from "../lib/storage/kv";
 import { createWorkflowStore, describeStep, newWorkflow } from "../lib/workflows/engine";
 import { exportWorkflow, importWorkflow } from "../lib/workflows/io";
 import { workflowPresets } from "../lib/workflows/presets";
+import { OrganizeRulesList } from "./OrganizeRulesList";
 import type { Workflow } from "../lib/workflows/types";
 import { SelectionGate } from "./SelectionGate";
 import { WorkflowEditor } from "./WorkflowEditor";
@@ -127,6 +128,12 @@ export function WorkflowList({ prefs, paths, manage }: { prefs: Preferences; pat
         icon={Icon.Clock}
         shortcut={Keyboard.Shortcut.Common.ToggleQuickLook}
         target={<RunHistoryView prefs={prefs} />}
+      />
+      <Action.Push
+        title="Organize Rules"
+        icon={{ source: "manage-organize-rules.png" }}
+        shortcut={{ modifiers: ["cmd", "shift"], key: "r" }}
+        target={<OrganizeRulesList />}
       />
     </>
   );

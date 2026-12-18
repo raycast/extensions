@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { lstat, mkdir, readdir, readFile, rm } from "node:fs/promises";
 import { homedir } from "node:os";
-import { basename, dirname, isAbsolute } from "node:path";
+import { basename, dirname, isAbsolute, join, relative } from "node:path";
 import { formatPaths } from "../actions/paths";
 import { compressItems } from "../archive/archive";
 import { conversionsFor, convertFile } from "../convert/registry";
@@ -24,6 +24,10 @@ import type { OrganizeRule } from "../organize/types";
 import { DEFAULT_RULES, planRenames, type RenameRules, usesMetadata } from "../rename/plan";
 import { readRenameMetadata } from "../media/rename-metadata";
 import { relocateAll } from "../rename/relocate";
+import { compareFolders, DEFAULT_IGNORE } from "../sync/compare";
+import { executeSync } from "../sync/execute";
+import { planOneWay, type SyncMode } from "../sync/plan";
+import { renderTemplate } from "../templates/render";
 import { mapLimit } from "../scan/limit";
 import type { ScanEntry } from "../scan/walk";
 import { isRecord, type KeyValueStore, createVersionedStore, type VersionedSpec } from "../storage/versioned";
@@ -73,7 +77,40 @@ export function describeStep(step: WorkflowStep): string {
       return `Move to Review Folder${when}`;
     case "trash":
       return `Move to Trash${when}`;
+    case "sync":
+      return `Sync into ${basename(step.destination) || step.destination} (${SYNC_MODE_LABELS[step.mode]})${when}`;
+    case "createFile":
+      return `Create “${step.name}”${when}`;
   }
+}
+
+export const SYNC_MODE_LABELS: Record<SyncMode, string> = {
+  update: "Update",
+  "copy-new": "Add Only",
+  mirror: "Mirror",
+};
+
+/** Whether `inner` is `outer` or inside it. */
+function isWithin(inner: string, outer: string): boolean {
+  const rel = relative(outer, inner);
+  return rel === "" || (!rel.startsWith("..") && !isAbsolute(rel));
+}
+
+/** Where a folder is synced to: a folder with the same name inside the step's destination. */
+export function syncTargetFor(folder: string, destination: string): string {
+  return join(destination, basename(folder));
+}
+
+/** The folders a Create File step writes into: the selected folders, or the folder holding the selected files. */
+export function createFileFolders(items: { path: string; isDir: boolean }[]): string[] {
+  const folders = items.filter((i) => i.isDir).map((i) => i.path);
+  if (folders.length) return [...new Set(folders)];
+  return items.length ? [commonParent(items.map((i) => i.path))] : [];
+}
+
+export function isValidCreateName(name: string): boolean {
+  const n = name.trim();
+  return n.length > 0 && n.length <= 200 && !n.includes("/") && n !== "." && n !== "..";
 }
 
 export interface StepRecord {
@@ -498,6 +535,80 @@ async function execStep(
         notes,
       };
     }
+    case "sync": {
+      const destRoot = resolveDestination(step.destination, inputs, now);
+      const folders: string[] = [];
+      let files = 0;
+      for (const t of targets) {
+        if ((await lstat(t)).isDirectory()) folders.push(t);
+        else files += 1;
+      }
+      if (files) notes.push(`${files} file${files === 1 ? "" : "s"} skipped: Sync works on folders`);
+      const records: StepRecord[] = [];
+      const outputs: string[] = [];
+      const passed = targets.filter((t) => !folders.includes(t));
+      try {
+        for (const folder of folders) {
+          if (ctx.signal?.aborted) throw new FileKitError("aborted", "Cancelled");
+          const dest = syncTargetFor(folder, destRoot);
+          if (isWithin(dest, folder) || isWithin(folder, dest))
+            throw new FileKitError("invalid-destination", `Can't sync ${basename(folder)} into itself`);
+          const createdFolders = await ensureDestination(dest);
+          const { entries } = await compareFolders(folder, dest, { ignore: DEFAULT_IGNORE, signal: ctx.signal });
+          const actions = planOneWay(entries, { mode: step.mode, conflicts: "skip" });
+          const result = await executeSync(
+            actions,
+            { a: folder, b: dest },
+            { handlers: ctx.handlers, signal: ctx.signal, sideNames: { a: basename(folder), b: basename(dest) } },
+          );
+          if (result.items.length || createdFolders.length || result.createdFolders.length)
+            records.push({
+              type: "sync",
+              label: `${label}: ${basename(folder)}`,
+              items: result.items,
+              createdFolders: [...createdFolders, ...result.createdFolders],
+            });
+          if (result.cancelled) throw new FileKitError("aborted", "Cancelled");
+          const skipped = actions.filter((a) => a.kind === "skip").length;
+          notes.push(
+            `${basename(folder)}: ${result.done} change${result.done === 1 ? "" : "s"}` +
+              (skipped ? `, ${skipped} left alone` : "") +
+              (result.failed.length ? `, ${result.failed.length} failed` : ""),
+          );
+          outputs.push(dest);
+        }
+      } catch (error) {
+        throw withPartial(error, { records, made: [] });
+      }
+      return { outputs: [...outputs, ...passed, ...passThrough], records, notes };
+    }
+    case "createFile": {
+      const name = expandVariables(step.name, inputs, now).trim();
+      if (!isValidCreateName(name)) throw new FileKitError("invalid-name", `“${name}” isn't a valid file name`);
+      const infos = await Promise.all(targets.map(async (p) => ({ path: p, isDir: (await lstat(p)).isDirectory() })));
+      const recs: OperationItem[] = [];
+      try {
+        for (const dir of createFileFolders(infos)) {
+          const content = step.content
+            ? renderTemplate(expandVariables(step.content, inputs, now), { fileName: name, folderPath: dir, now })
+            : undefined;
+          const result = await createFile({ dir, name, content }, { ...ctx.handlers, policy: "keep-both" });
+          if (result.status !== "created") continue;
+          const item = await produced(result.path);
+          if (item) recs.push(item);
+        }
+      } catch (error) {
+        throw withPartial(error, {
+          records: recs.length ? [{ type: "create-file", label, items: recs }] : [],
+          made: [],
+        });
+      }
+      return {
+        outputs: items,
+        records: recs.length ? [{ type: "create-file", label, items: recs }] : [],
+        notes: [`${recs.length} file${recs.length === 1 ? "" : "s"} created`],
+      };
+    }
     case "trash": {
       if (!ctx.trash) throw new FileKitError("not-supported", "Trash isn't available here");
       if (targets.length) await ctx.trash(targets);
@@ -617,6 +728,7 @@ export async function runWorkflow(paths: string[], workflow: Workflow, ctx: Work
 // ── Validation and storage ─────────────────────────────────────────────────
 
 const CONVERSION_IDS = new Set(WORKFLOW_CONVERSIONS.map((c) => c.id));
+const SYNC_MODES = new Set<string>(["update", "copy-new", "mirror"]);
 
 function validateRules(value: unknown): RenameRules | undefined {
   if (!isRecord(value)) return undefined;
@@ -694,6 +806,21 @@ export function validateStep(value: unknown): WorkflowStep | undefined {
     case "review":
     case "trash":
       return { ...common, type: value.type };
+    case "sync":
+      return destination(value.destination) && SYNC_MODES.has(value.mode as string)
+        ? { ...common, type: "sync", destination: value.destination as string, mode: value.mode as SyncMode }
+        : undefined;
+    case "createFile":
+      return typeof value.name === "string" &&
+        isValidCreateName(value.name) &&
+        (value.content === undefined || (typeof value.content === "string" && value.content.length <= 64 * 1024))
+        ? {
+            ...common,
+            type: "createFile",
+            name: value.name.trim(),
+            ...(typeof value.content === "string" && value.content ? { content: value.content } : {}),
+          }
+        : undefined;
     case "copyPaths":
       return {
         ...common,

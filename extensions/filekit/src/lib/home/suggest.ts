@@ -63,10 +63,9 @@ export function suggestActions(sel: SelectionShape): string[] {
         "copy-path",
       ];
     if (kind === "images" || kind === "media")
-      return ["find-duplicates", "smart-organize", "analyze-folder", "compress", "search-here", "copy-path"];
-    if (kind === "documents")
-      return ["smart-organize", "search-here", "find-duplicates", "analyze-folder", "compress", "copy-path"];
-    return ["smart-organize", "clean-up", "find-duplicates", "analyze-folder", "search-here", "compress"];
+      return ["find-duplicates", "analyze-folder", "clean-up", "compress", "search-here", "copy-path"];
+    if (kind === "documents") return ["search-here", "find-duplicates", "analyze-folder", "compress", "copy-path"];
+    return ["clean-up", "find-duplicates", "analyze-folder", "search-here", "compress"];
   }
   if (folders === 0) {
     const kinds = new Set(names.map(kindOf));
@@ -76,15 +75,7 @@ export function suggestActions(sel: SelectionShape): string[] {
         ? ["merge-pdfs", "pdf-toolkit", "recognize-text", "compress", "copy-path"]
         : ["pdf-toolkit", "recognize-text", "copy-contents", "copy-path", "move-to"];
     if (kinds.size === 1 && kinds.has("Images"))
-      return [
-        "convert",
-        "media-toolkit",
-        "images-to-pdf",
-        "recognize-text",
-        "strip-metadata",
-        "optimize",
-        "batch-rename",
-      ];
+      return ["convert", "media-toolkit", "images-to-pdf", "recognize-text", "strip-metadata", "optimize"];
     if (files === 1 && names.every((n) => dataFormatOf(extensionOf(n))))
       return ["format-data", "convert", "copy-contents", "editor"];
     if (kinds.size === 1 && (kinds.has("Audio") || kinds.has("Video")))

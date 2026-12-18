@@ -19,7 +19,10 @@ function texts(step: WorkflowStep): string[] {
       return [step.rules.template, step.rules.prefix, step.rules.suffix, step.rules.replace];
     case "copy":
     case "move":
+    case "sync":
       return [step.destination];
+    case "createFile":
+      return [step.name, step.content ?? ""];
     case "compress":
       return step.name ? [step.name] : [];
     default:
@@ -66,6 +69,12 @@ export async function checkWorkflow(workflow: Workflow, rules: readonly Organize
           message: `Step ${n}: ${step.destination} doesn't exist yet; it will be created`,
         });
     }
+    if (step.type === "sync" && step.mode === "mirror")
+      issues.push({
+        step: i,
+        level: "warning",
+        message: `Step ${n} mirrors: items missing from the source are moved into “.FileKit Versions” in the destination`,
+      });
     if (isDestructive(step))
       issues.push({
         step: i,

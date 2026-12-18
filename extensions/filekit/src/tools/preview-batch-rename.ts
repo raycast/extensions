@@ -18,7 +18,7 @@ type Input = {
   caseMode?: string;
 };
 
-/** Shows the new names a batch rename would give. Changes nothing; use Batch Rename to apply. */
+/** Shows the new names a batch rename would give. Changes nothing; a workflow Rename step applies it. */
 export default async function tool(input: Input) {
   const dir = toolFolder(input.folder);
   const names = (await readdir(dir)).filter(

@@ -2,7 +2,6 @@ import { Icon } from "@raycast/api";
 import { compressSelection, extractSelection, isArchive } from "../lib/actions/archive-flows";
 import { runImageTool } from "../lib/actions/convert-flows";
 import { ConvertList } from "./ConvertList";
-import { BatchRenameForm } from "./BatchRenameForm";
 import { ChecksumList } from "./ChecksumList";
 import type { FileAction } from "./file-action-types";
 import { FileInfoList } from "./FileInfoList";
@@ -11,7 +10,6 @@ import { TemplateFromFile } from "./TemplateFromFile";
 import { AnalyzeView } from "./AnalyzeView";
 import { CleanupView } from "./CleanupView";
 import { DuplicatesView } from "./DuplicatesView";
-import { OrganizeView } from "./OrganizeView";
 import { removeItems } from "../lib/actions/organize-flows";
 import { dataFormatOf } from "../lib/dev/structured";
 import { extensionOf } from "../lib/filesystem/names";
@@ -32,14 +30,6 @@ import { QuickLookView } from "./macos/QuickLookView";
 /** Actions from later versions (archives, bulk rename, info). Kept separate so File Actions stays small. */
 export function extraFileActions(): FileAction[] {
   return [
-    {
-      id: "batch-rename",
-      section: "File Management",
-      title: "Batch Rename…",
-      icon: Icon.Pencil,
-      keywords: ["rename", "number", "replace", "regex"],
-      view: (p, prefs) => <BatchRenameForm paths={p} prefs={prefs} />,
-    },
     {
       id: "compress",
       section: "Convert & Compress",
@@ -118,15 +108,6 @@ export function extraFileActions(): FileAction[] {
       keywords: ["scaffold", "boilerplate", "project"],
       applies: (i) => i.paths.length === 1 && i.folders === 1,
       view: (p) => <SaveScaffoldForm dir={p[0]} />,
-    },
-    {
-      id: "smart-organize",
-      section: "File Management",
-      title: "Smart Organize…",
-      icon: Icon.Folder,
-      keywords: ["sort", "tidy", "clean"],
-      applies: (i) => i.paths.length === 1 && i.folders === 1,
-      view: (p, prefs) => <OrganizeView root={p[0]} prefs={prefs} />,
     },
     {
       id: "analyze-folder",
