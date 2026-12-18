@@ -193,7 +193,6 @@ export default function Command() {
           <Action
             title="Go to Tab"
             icon={TAB_ICON}
-            shortcut={keys.go}
             onAction={() =>
               reveal(tab.name, session.host, {
                 session_id: session.id,
@@ -208,7 +207,6 @@ export default function Command() {
           <Action
             title="Go to Session"
             icon={SESSION_ICON}
-            shortcut={keys.go}
             onAction={() =>
               reveal(session.label, session.host, {
                 session_id: session.id,

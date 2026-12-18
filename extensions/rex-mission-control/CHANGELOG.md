@@ -6,7 +6,7 @@
 - New sessions on this Mac start in a folder you choose in the New Session form, or in a new folder named after the session. Add New Session Folder preferences for where that is and whether a new folder is the default.
 - New Tab Command is now New Tab Commands: several commands separated by `;;`. New tabs, the New Tab command and Rex Projects use the first; a single command works as before. The New Session form has a Command dropdown with them, the first selected, then Custom… and None, and the chosen command can be edited for that one session. Save Command in Preferences copies the list with a typed command added and opens the preferences to paste it.
 - Add a New Session Name preference that has the New Session form refuse a name another session on the same host already has.
-- Add a Keyboard Shortcuts preference with Tmux Sessioner's keys, for people coming from that extension: `⌘⌥R` renames a session, `⌘⌥X` closes it and `⌘↵` goes to the selected session or tab.
+- Add a Keyboard Shortcuts preference with Tmux Sessioner's keys, for people coming from that extension: `⌘⌥R` renames a session and `⌘⌥X` closes it.
 - Add a Search Rex Session Output command that searches the screen and scrollback of every terminal on this Mac and goes to the pane of the chosen match.
 
 ## [Rex Needs You Widget] - 2026-12-18
