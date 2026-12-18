@@ -1,6 +1,6 @@
 # Unicode Symbols
 
-## [Fix Frontmost App Error] - {PR_MERGE_DATE}
+## [Fix Frontmost App Error] - 2026-12-18
 
 - Stop showing a "Failed to fetch latest data" error when the frontmost app has no bundle (ref: [#35359](https://github.com/raycast/extensions/issues/35359))
 
