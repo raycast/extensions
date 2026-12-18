@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add Roam MCP Server] - {PR_MERGE_DATE}
+
+- Add Roam to the official registry: the hosted MCP server at https://api.ro.am/mcp.
+
 ## [Add Navly MCP server] - 2026-12-18
 
 - Add Navly for bookmark and folder management, Markdown notes, account limits, and static Vibe site publishing. The local server requires a Navly account token.
