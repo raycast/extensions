@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add Mimon MCP Server] - 2026-12-18
+
+- Add Mimon to the official registry: Brands follow their Creator launches on X (Creators, posts, views, clicks, cost per 1,000 views) and draft a new launch; Creators see their offers and earnings. Hosted Streamable HTTP server at https://getmimon.com/api/mcp with OAuth 2.1 sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
 ## [Add Rush MCP Server] - 2026-12-18
 
 - Add Rush to the official registry: hand a task to an agent that works in its own cloud sandbox and get back a pull request, report, files or an answer with the record of what it did. Hosted Streamable HTTP server at https://api.phoenix.so/mcp with OAuth 2.1 sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
