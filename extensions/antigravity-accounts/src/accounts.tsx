@@ -25,7 +25,6 @@ import {
   AgyListData,
   addCurrentAccount,
   cancelLogin,
-  clearLoginState,
   LoginState,
   listAccounts,
   readLoginAlias,
@@ -791,9 +790,9 @@ export function SignInForm({
     settled.current = false;
     active.current = true;
     startedAt.current = Date.now();
-    // Drop the previous attempt's files synchronously: the toast below is
-    // async and the poll must not pick up a stale "error" in between.
-    clearLoginState();
+    // Stop any helper from the previous attempt before the toast below awaits;
+    // the poll must not pick up stale state in between.
+    cancelLogin();
     hasDeadline.current = false;
     setUrl("");
     setExpiresAt(undefined);
@@ -831,8 +830,9 @@ export function SignInForm({
         settled.current = true;
         active.current = false;
         hasDeadline.current = false;
+        cancelLogin();
         setMessage(
-          "The login helper did not respond. Check helper.log next to session.json.",
+          "The login helper did not respond. Start over to try again.",
         );
         setPhase("error");
       }
@@ -843,11 +843,23 @@ export function SignInForm({
     const trimmed = code.trim();
     if (!trimmed) return;
     if (expired) {
+      settled.current = true;
+      active.current = false;
+      hasDeadline.current = false;
+      clearResponseTimeout();
+      cancelLogin();
       setMessage("The sign-in link expired. Start over to get a fresh one.");
       setPhase("error");
       return;
     }
     if (!trimmed.startsWith("4/")) {
+      // Stop polling before showing the local validation error; otherwise the
+      // next read of the still-waiting helper would switch back to the form.
+      settled.current = true;
+      active.current = false;
+      hasDeadline.current = false;
+      clearResponseTimeout();
+      cancelLogin();
       setMessage(
         'That does not look like an authorization code — it should start with "4/".',
       );

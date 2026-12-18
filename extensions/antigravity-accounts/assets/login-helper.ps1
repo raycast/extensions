@@ -12,6 +12,7 @@ if (-not (Test-Path -LiteralPath $StateDir)) { New-Item -ItemType Directory -For
 $sessionPath = Join-Path $StateDir 'session.json'
 $codePath = Join-Path $StateDir 'code.txt'
 $pidPath = Join-Path $StateDir 'helper.pid'
+$cancelPath = Join-Path $StateDir 'cancel.flag'
 Remove-Item -LiteralPath $codePath -Force -ErrorAction SilentlyContinue
 
 # Only one sign-in may be live: an old helper would race the new one for
@@ -78,6 +79,12 @@ $readTask = $process.StandardOutput.ReadLineAsync()
 $errorTask = $process.StandardError.ReadLineAsync()
 
 while (-not $process.HasExited -and (Get-Date) -lt $deadline) {
+    if (Test-Path -LiteralPath $cancelPath) {
+        try { $process.Kill() } catch { }
+        try { $null = $process.WaitForExit(2000) } catch { }
+        Remove-Item -LiteralPath $pidPath -Force -ErrorAction SilentlyContinue
+        exit 0
+    }
     while ($readTask.IsCompleted) {
         $line = $readTask.Result
         if ($null -eq $line) { break }
@@ -118,6 +125,11 @@ if (-not $process.HasExited) {
     try { $process.Kill() } catch { }
 }
 $null = $process.WaitForExit(2000)
+
+if (Test-Path -LiteralPath $cancelPath) {
+    Remove-Item -LiteralPath $pidPath -Force -ErrorAction SilentlyContinue
+    exit 0
+}
 
 if ((Get-Date) -ge $deadline -and -not $codeSent) {
     Write-Session 'error' $url 'The sign-in link expired after 5 minutes. Start over to get a fresh one.'

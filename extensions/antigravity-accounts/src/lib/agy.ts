@@ -1,5 +1,6 @@
 import { environment, getPreferenceValues } from "@raycast/api";
 import { execFile, execFileSync, spawn } from "child_process";
+import { randomUUID } from "crypto";
 import {
   agyCachePath,
   detectSystemProxy,
@@ -12,6 +13,7 @@ import {
   existsSync,
   mkdirSync,
   readFileSync,
+  renameSync,
   rmSync,
   statSync,
   writeFileSync,
@@ -543,6 +545,51 @@ export function loginStateDirectory(): string {
   return join(environment.supportPath, "login");
 }
 
+const ACTIVE_ATTEMPT_FILE = "active-attempt.txt";
+
+function loginAttemptsDirectory(): string {
+  return join(loginStateDirectory(), "attempts");
+}
+
+function readActiveAttemptId(): string | undefined {
+  try {
+    const id = readFileSync(
+      join(loginStateDirectory(), ACTIVE_ATTEMPT_FILE),
+      "utf8",
+    ).trim();
+    return /^[a-f0-9-]{36}$/i.test(id) ? id : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** The directory owned by the sign-in attempt the UI is currently showing. */
+function activeAttemptDirectory(): string | undefined {
+  const id = readActiveAttemptId();
+  return id ? join(loginAttemptsDirectory(), id) : undefined;
+}
+
+function activateAttempt(id: string): void {
+  const directory = loginStateDirectory();
+  mkdirSync(directory, { recursive: true });
+  const target = join(directory, ACTIVE_ATTEMPT_FILE);
+  const temporary = target + ".tmp";
+  writeFileSync(temporary, id, "utf8");
+  renameSync(temporary, target);
+}
+
+/**
+ * Helpers poll this flag in their own attempt directory, stop agy-auth, and
+ * exit without writing another session update.
+ */
+function signalLoginCancel(attemptDirectory: string): void {
+  try {
+    writeFileSync(join(attemptDirectory, "cancel.flag"), "cancel", "utf8");
+  } catch {
+    // The attempt may already have cleaned up its directory.
+  }
+}
+
 function prepareLoginHelper(): string | undefined {
   const source = environment.assetsPath
     ? join(environment.assetsPath, "login-helper.ps1")
@@ -647,18 +694,21 @@ function prepareNodeHelper(): string | undefined {
 }
 
 export async function startLoginHelper(alias: string): Promise<void> {
-  const stateDirectory = loginStateDirectory();
+  const root = loginStateDirectory();
+  mkdirSync(root, { recursive: true });
+
+  // Retire the previous attempt before publishing the new one. Its helper is
+  // told to stop agy-auth, and from here on it can only write to its own
+  // attempt directory, which the UI no longer reads.
+  const previous = activeAttemptDirectory();
+  if (previous) signalLoginCancel(previous);
+
+  const attemptId = randomUUID();
+  const stateDirectory = join(loginAttemptsDirectory(), attemptId);
   mkdirSync(stateDirectory, { recursive: true });
-  for (const name of ["session.json", "code.txt"]) {
-    try {
-      rmSync(join(stateDirectory, name), { force: true });
-    } catch {
-      // ignore
-    }
-  }
 
   const cleanAlias = alias.trim() || "work";
-  writeFileSync(join(stateDirectory, "alias.txt"), cleanAlias, "utf8");
+  writeFileSync(join(root, "alias.txt"), cleanAlias, "utf8");
   writeFileSync(
     join(stateDirectory, "session.json"),
     JSON.stringify({
@@ -669,27 +719,84 @@ export async function startLoginHelper(alias: string): Promise<void> {
     }),
     "utf8",
   );
+  // Publish only after the starting state exists, so a poll never follows the
+  // pointer to a missing file.
+  activateAttempt(attemptId);
 
-  const proxy = await systemProxy();
-  await ensureAgyAuth(proxy);
-  const binary = resolveAgyAuth();
-  const agy = resolveAgyBinary();
+  try {
+    const proxy = await systemProxy();
+    await ensureAgyAuth(proxy);
+    const binary = resolveAgyAuth();
+    const agy = resolveAgyBinary();
 
-  const node = resolveNodeRuntime();
-  const nodeHelper = node ? prepareNodeHelper() : undefined;
-  if (node && nodeHelper) {
+    const node = resolveNodeRuntime();
+    const nodeHelper = node ? prepareNodeHelper() : undefined;
+    if (node && nodeHelper) {
+      const args = [
+        nodeHelper,
+        "--binary",
+        binary,
+        "--alias",
+        cleanAlias,
+        "--state-dir",
+        stateDirectory,
+      ];
+      if (agy) args.push("--agy", agy);
+      const child = spawn(node, args, {
+        detached: true,
+        stdio: "ignore",
+        windowsHide: true,
+        env: childEnvironment(proxy),
+      });
+      child.on("error", (error) => {
+        try {
+          writeSessionError(
+            stateDirectory,
+            "Could not start the login helper: " + error.message,
+          );
+        } catch {
+          // ignore
+        }
+      });
+      child.unref();
+      return;
+    }
+
+    if (!isWindows) {
+      throw new AgyError(
+        "Node.js is required to sign in on macOS.",
+        "Install Node.js (or use agy-auth login in Terminal) and try again.",
+      );
+    }
+
+    // Legacy PowerShell fallback for Windows machines without Node.js on PATH.
+    const helper = prepareLoginHelper();
+    if (!helper)
+      throw new AgyError(
+        "login-helper.ps1 is missing from the extension assets.",
+      );
     const args = [
-      nodeHelper,
-      "--binary",
+      "-NoProfile",
+      "-ExecutionPolicy",
+      "Bypass",
+      "-File",
+      helper,
+      "-Binary",
       binary,
-      "--alias",
+      "-Alias",
       cleanAlias,
-      "--state-dir",
+      "-StateDir",
       stateDirectory,
     ];
-    if (agy) args.push("--agy", agy);
-    const child = spawn(node, args, {
-      detached: true,
+    if (agy) args.push("-Agy", agy);
+    const powershell = join(
+      process.env.SystemRoot ?? "C:\\Windows",
+      "System32",
+      "WindowsPowerShell",
+      "v1.0",
+      "powershell.exe",
+    );
+    const child = spawn(powershell, args, {
       stdio: "ignore",
       windowsHide: true,
       env: childEnvironment(proxy),
@@ -705,67 +812,24 @@ export async function startLoginHelper(alias: string): Promise<void> {
       }
     });
     child.unref();
-    return;
-  }
-
-  if (!isWindows) {
-    throw new AgyError(
-      "Node.js is required to sign in on macOS.",
-      "Install Node.js (or use agy-auth login in Terminal) and try again.",
-    );
-  }
-
-  // Legacy PowerShell fallback for Windows machines without Node.js on PATH.
-  const helper = prepareLoginHelper();
-  if (!helper)
-    throw new AgyError(
-      "login-helper.ps1 is missing from the extension assets.",
-    );
-  const args = [
-    "-NoProfile",
-    "-ExecutionPolicy",
-    "Bypass",
-    "-File",
-    helper,
-    "-Binary",
-    binary,
-    "-Alias",
-    cleanAlias,
-    "-StateDir",
-    stateDirectory,
-  ];
-  if (agy) args.push("-Agy", agy);
-  const powershell = join(
-    process.env.SystemRoot ?? "C:\\Windows",
-    "System32",
-    "WindowsPowerShell",
-    "v1.0",
-    "powershell.exe",
-  );
-  const child = spawn(powershell, args, {
-    stdio: "ignore",
-    windowsHide: true,
-    env: childEnvironment(proxy),
-  });
-  child.on("error", (error) => {
+  } catch (error) {
     try {
       writeSessionError(
         stateDirectory,
-        "Could not start the login helper: " + error.message,
+        error instanceof Error ? error.message : String(error),
       );
     } catch {
-      // ignore
+      // The caller still receives the original error below.
     }
-  });
-  child.unref();
+    throw error;
+  }
 }
 
 export function readLoginState(): LoginState | undefined {
+  const directory = activeAttemptDirectory();
+  if (!directory) return undefined;
   try {
-    const text = readFileSync(
-      join(loginStateDirectory(), "session.json"),
-      "utf8",
-    );
+    const text = readFileSync(join(directory, "session.json"), "utf8");
     return JSON.parse(text) as LoginState;
   } catch {
     return undefined;
@@ -785,28 +849,24 @@ export function readLoginAlias(): string | undefined {
 }
 
 /**
- * Drops the persisted sign-in state. A cancelled or expired attempt must not
- * stay on disk as an "error": the next attempt would read it and report
- * "cancelled" before the new helper has had a chance to write its session.
+ * Stops the active helper (and its agy-auth child) and detaches its state.
+ * Old helpers keep writing in their own attempt directory, which is never
+ * read again, so a late URL or exit cannot overwrite a newer sign-in.
  */
-export function clearLoginState(): void {
+export function cancelLogin(): void {
   const directory = loginStateDirectory();
-  for (const name of ["session.json", "code.txt"]) {
-    try {
-      rmSync(join(directory, name), { force: true });
-    } catch {
-      // ignore
-    }
+  const attemptDirectory = activeAttemptDirectory();
+  if (attemptDirectory) signalLoginCancel(attemptDirectory);
+  try {
+    rmSync(join(directory, ACTIVE_ATTEMPT_FILE), { force: true });
+  } catch {
+    // Nothing left to cancel.
   }
 }
 
-export function cancelLogin(): void {
-  clearLoginState();
-}
-
 export function submitLoginCode(code: string): void {
-  const directory = loginStateDirectory();
-  mkdirSync(directory, { recursive: true });
+  const directory = activeAttemptDirectory();
+  if (!directory) return;
   writeFileSync(join(directory, "code.txt"), code.trim(), "utf8");
 }
 

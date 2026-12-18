@@ -29,6 +29,7 @@ fs.mkdirSync(stateDir, { recursive: true });
 const sessionPath = path.join(stateDir, "session.json");
 const codePath = path.join(stateDir, "code.txt");
 const pidPath = path.join(stateDir, "helper.pid");
+const cancelPath = path.join(stateDir, "cancel.flag");
 try {
   fs.rmSync(codePath, { force: true });
 } catch {}
@@ -79,6 +80,7 @@ child.stderr.on("data", onOutput);
 child.stdin.on("error", () => {});
 
 function onOutput(chunk) {
+  if (finished) return;
   output += chunk;
   if (url) return;
   // Require whitespace after the URL: a pipe read can split it mid-way.
@@ -106,6 +108,10 @@ child.on("exit", (code) => finish(code === 0 ? "ok" : "error", output));
 
 const timer = setInterval(() => {
   if (finished) return;
+  if (fs.existsSync(cancelPath)) {
+    cancel();
+    return;
+  }
   if (Date.now() >= DEADLINE) {
     try { child.kill(); } catch {}
     finish("error", "The sign-in link expired after 5 minutes. Start over to get a fresh one.");
@@ -122,6 +128,20 @@ const timer = setInterval(() => {
     writeSession("verifying", "Checking the authorization code.");
   } catch {}
 }, 200);
+
+function cancel() {
+  if (finished) return;
+  // Mark the attempt finished before killing agy-auth so the exit handler
+  // cannot write an error into a session the UI has already abandoned.
+  finished = true;
+  clearInterval(timer);
+  try { child.kill(); } catch {}
+  try { fs.rmSync(pidPath, { force: true }); } catch {}
+  setTimeout(() => process.exit(0), 50);
+}
+
+process.on("SIGINT", cancel);
+process.on("SIGTERM", cancel);
 
 function finish(status, message) {
   if (finished) return;
