@@ -74,9 +74,16 @@ export async function findArtwork(artist?: string, album?: string): Promise<stri
   if (!response.ok) throw new Error(`Artwork lookup failed: ${response.status}`);
   const { results } = (await response.json()) as { results: Album[] };
 
-  // No cover beats a wrong cover: the artist must match, and one album name must start with the other
-  // ("Demon Days" / "Demon Days (Deluxe)").
+  // No cover beats a wrong cover: the artist must match, and the album names must match once an edition suffix
+  // is dropped ("Demon Days" / "Demon Days (Deluxe)"). A plain prefix check would pair "Love Songs" with "Love".
+  const baseName = (name: string) =>
+    name
+      .toLowerCase()
+      .replace(/\s*[([].*$/, "")
+      .replace(/\s+[-–]\s+.*$/, "")
+      .trim();
   const wanted = album.toLowerCase();
+  const wantedBase = baseName(album);
   const mine = artist.toLowerCase();
   const sameArtist = results.filter((r) => {
     const theirs = r.artistName.toLowerCase(); // either side may list extra featured artists
@@ -84,9 +91,6 @@ export async function findArtwork(artist?: string, album?: string): Promise<stri
   });
   const match =
     sameArtist.find((r) => r.collectionName.toLowerCase() === wanted) ??
-    sameArtist.find((r) => {
-      const name = r.collectionName.toLowerCase();
-      return name.startsWith(wanted) || wanted.startsWith(name);
-    });
-  return match?.artworkUrl100.replace("100x100bb", "600x600bb") ?? null;
+    sameArtist.find((r) => wantedBase !== "" && baseName(r.collectionName) === wantedBase);
+  return match?.artworkUrl100?.replace("100x100bb", "600x600bb") ?? null;
 }

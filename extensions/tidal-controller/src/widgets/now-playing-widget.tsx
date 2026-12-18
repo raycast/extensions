@@ -1,6 +1,6 @@
 import { Action, ActionPanel, Icon, Widget, open } from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { setTimeout as sleep } from "node:timers/promises";
 
 import { Command, findArtwork, getPlayback, sendCommand, type Playback } from "../util/now-playing";
@@ -11,12 +11,18 @@ export default function NowPlaying() {
   const [playback, setPlayback] = useState<Playback | null>();
   const [failed, setFailed] = useState(false);
 
+  const latestRequest = useRef(0);
+
   const refresh = useCallback(async () => {
+    const request = ++latestRequest.current;
     try {
-      setPlayback(await getPlayback());
+      const next = await getPlayback();
+      if (request !== latestRequest.current) return; // a newer read already landed, don't overwrite it
+      setPlayback(next);
       setFailed(false);
     } catch (error) {
       console.error(error);
+      if (request !== latestRequest.current) return;
       setPlayback(null);
       setFailed(true);
     }
@@ -46,7 +52,11 @@ export default function NowPlaying() {
   );
 
   const perform = async (command: number) => {
-    if (!(await sendCommand(command))) await openTidal();
+    try {
+      if (!(await sendCommand(command))) await openTidal();
+    } catch (error) {
+      console.error(error); // the refresh below surfaces a broken MediaRemote as the failed state
+    }
     await sleep(500); // TIDAL needs a moment to report the new state
     await refresh();
   };
@@ -80,6 +90,7 @@ export default function NowPlaying() {
               onAction={() => perform(Command.toggle)}
             />
           )}
+          {failed && <Action title="Retry" icon={Icon.ArrowClockwise} onAction={refresh} />}
           <Action title="Open Tidal" icon="extension-icon.png" onAction={openTidal} />
         </ActionPanel>
       }
