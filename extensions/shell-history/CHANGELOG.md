@@ -1,6 +1,6 @@
 # Shell History Changelog
 
-## [Nushell Support] - {PR_MERGE_DATE}
+## [Nushell Support] - 2026-12-18
 
 - Add support for reading Nushell command history from both plain-text (`history.txt`) and SQLite (`history.sqlite3`) history backends.
 
