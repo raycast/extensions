@@ -24,7 +24,7 @@ Switch between Google Antigravity accounts, sign in new ones, and check each acc
 
 On first use the extension downloads the matching `agy-auth` build from the official [GitHub releases](https://github.com/fikrilal/agy-auth/releases), verifies it against checksums pinned in the source, and caches it locally. `agy-auth` is MIT-licensed.
 
-Sign-in runs through a small Node.js helper. If Raycast cannot find a Node.js runtime, install Node.js and try again.
+Sign-in runs directly in the extension: Raycast starts `agy-auth login --no-browser`, opens the Google page, and passes the authorization code you paste back to that same process. No terminal or separate Node.js installation is needed.
 
 ## Setup
 

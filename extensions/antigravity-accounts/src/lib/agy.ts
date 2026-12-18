@@ -1,6 +1,5 @@
 import { environment, getPreferenceValues } from "@raycast/api";
-import { execFile, execFileSync, spawn } from "child_process";
-import { randomUUID } from "crypto";
+import { execFile, spawn } from "child_process";
 import {
   agyCachePath,
   detectSystemProxy,
@@ -8,16 +7,7 @@ import {
   findAgyBinary,
   isWindows,
 } from "./platform";
-import {
-  copyFileSync,
-  existsSync,
-  mkdirSync,
-  readFileSync,
-  renameSync,
-  rmSync,
-  statSync,
-  writeFileSync,
-} from "fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "fs";
 import { homedir } from "os";
 import { join } from "path";
 
@@ -46,32 +36,6 @@ function isWindowsCommandScript(path: string): boolean {
   return isWindows && /\.(cmd|bat)$/i.test(path);
 }
 
-/**
- * The binary must run outside the project workspace: executables inside it are
- * sandboxed to workspace writes, which makes agy-auth fail to update its
- * registry in %APPDATA%. Copy it next to Raycast's support files first.
- */
-function preparedBundledBinary(): string | undefined {
-  const source = environment.assetsPath
-    ? join(environment.assetsPath, "agy-auth", "agy-auth.exe")
-    : "";
-  if (!source || !existsSync(source)) return undefined;
-  try {
-    const directory = join(environment.supportPath, "agy-auth");
-    const target = join(directory, "agy-auth.exe");
-    if (
-      !existsSync(target) ||
-      statSync(target).size !== statSync(source).size
-    ) {
-      mkdirSync(directory, { recursive: true });
-      copyFileSync(source, target);
-    }
-    return target;
-  } catch {
-    return source;
-  }
-}
-
 export function resolveAgyAuth(): string {
   const configured = getPreferenceValues<Preferences>().agyAuthPath?.trim();
   if (configured) {
@@ -85,8 +49,6 @@ export function resolveAgyAuth(): string {
   }
   const cached = agyCachePath();
   if (cached && existsSync(cached)) return cached;
-  const bundled = preparedBundledBinary();
-  if (bundled) return bundled;
   return "agy-auth";
 }
 
@@ -433,19 +395,21 @@ export interface LoginSession {
 }
 
 /**
- * Starts agy-auth login without a terminal: it prints the Google URL, we show
- * it in Raycast, and the code the user pastes is written back to its stdin.
+ * Starts `agy-auth login --no-browser` in-process. The extension host owns the
+ * child for the lifetime of the sign-in view: it prints the Google URL, we
+ * open it with Raycast's open(), and write the pasted code back to stdin.
  */
 export async function startLogin(
   alias: string,
   onUrl: (url: string) => void,
 ): Promise<LoginSession> {
+  const proxy = await systemProxy();
+  await ensureAgyAuth(proxy);
   const binary = resolveAgyAuth();
   const args = ["login", "--alias", alias.trim() || "work", "--no-browser"];
   const agy = resolveAgyBinary();
   if (agy) args.push("--agy", agy);
 
-  const proxy = await systemProxy();
   const child = spawn(binary, args, {
     windowsHide: true,
     stdio: ["pipe", "pipe", "pipe"],
@@ -454,10 +418,13 @@ export async function startLogin(
 
   let output = "";
   let urlSent = false;
+  let finished = false;
   const onData = (chunk: Buffer) => {
+    if (finished) return;
     output += chunk.toString("utf8");
     if (urlSent) return;
-    const match = output.match(/https:\/\/accounts\.google\.com\/[^\s]+/);
+    // Require whitespace after the URL: a pipe read can split it mid-way.
+    const match = output.match(/https:\/\/accounts\.google\.com\/\S+(?=\s)/);
     if (match) {
       urlSent = true;
       onUrl(match[0]);
@@ -481,21 +448,27 @@ export async function startLogin(
   );
 
   const done = new Promise<{ ok: boolean; output: string }>((resolve) => {
-    child.on("error", (error) => {
+    const finish = (result: { ok: boolean; output: string }) => {
+      if (finished) return;
+      finished = true;
       clearTimeout(timer);
-      resolve({ ok: false, output: output + "\n" + error.message });
+      resolve(result);
+    };
+    child.on("error", (error) => {
+      finish({ ok: false, output: output + "\n" + error.message });
     });
     child.on("exit", (code) => {
-      clearTimeout(timer);
-      resolve({ ok: code === 0, output });
+      finish({ ok: code === 0, output });
     });
   });
 
   return {
     submit(code: string) {
-      if (child.stdin.writable) child.stdin.write(code.trim() + "\n");
+      if (!finished && child.stdin.writable)
+        child.stdin.write(code.trim() + "\n");
     },
     cancel() {
+      if (finished) return;
       try {
         child.kill();
       } catch {
@@ -504,370 +477,6 @@ export async function startLogin(
     },
     done,
   };
-}
-
-/**
- * Opens the sign-in in a real terminal window. OAuth needs a TTY, so it cannot
- * run inside the Raycast extension host.
- */
-export function launchLogin(alias: string): void {
-  const binary = resolveAgyAuth();
-  const args = ["login", "--alias", alias.trim() || "work"];
-  const environment = childEnvironment();
-
-  const terminal = spawn("wt.exe", ["new-tab", "--", binary, ...args], {
-    detached: true,
-    stdio: "ignore",
-    env: environment,
-    windowsHide: false,
-  });
-  terminal.on("error", () => {
-    const fallback = spawn("cmd.exe", ["/c", "start", "", binary, ...args], {
-      detached: true,
-      stdio: "ignore",
-      env: environment,
-    });
-    fallback.unref();
-  });
-  terminal.unref();
-}
-
-export interface LoginState {
-  status: "starting" | "waiting" | "verifying" | "ok" | "error";
-  url: string;
-  message: string;
-  expires_at?: string;
-  code_sent?: boolean;
-  updatedAt?: string;
-}
-
-export function loginStateDirectory(): string {
-  return join(environment.supportPath, "login");
-}
-
-const ACTIVE_ATTEMPT_FILE = "active-attempt.txt";
-
-function loginAttemptsDirectory(): string {
-  return join(loginStateDirectory(), "attempts");
-}
-
-function readActiveAttemptId(): string | undefined {
-  try {
-    const id = readFileSync(
-      join(loginStateDirectory(), ACTIVE_ATTEMPT_FILE),
-      "utf8",
-    ).trim();
-    return /^[a-f0-9-]{36}$/i.test(id) ? id : undefined;
-  } catch {
-    return undefined;
-  }
-}
-
-/** The directory owned by the sign-in attempt the UI is currently showing. */
-function activeAttemptDirectory(): string | undefined {
-  const id = readActiveAttemptId();
-  return id ? join(loginAttemptsDirectory(), id) : undefined;
-}
-
-function activateAttempt(id: string): void {
-  const directory = loginStateDirectory();
-  mkdirSync(directory, { recursive: true });
-  const target = join(directory, ACTIVE_ATTEMPT_FILE);
-  const temporary = target + ".tmp";
-  writeFileSync(temporary, id, "utf8");
-  renameSync(temporary, target);
-}
-
-/**
- * Helpers poll this flag in their own attempt directory, stop agy-auth, and
- * exit without writing another session update.
- */
-function signalLoginCancel(attemptDirectory: string): void {
-  try {
-    writeFileSync(join(attemptDirectory, "cancel.flag"), "cancel", "utf8");
-  } catch {
-    // The attempt may already have cleaned up its directory.
-  }
-}
-
-function prepareLoginHelper(): string | undefined {
-  const source = environment.assetsPath
-    ? join(environment.assetsPath, "login-helper.ps1")
-    : "";
-  if (!source || !existsSync(source)) return undefined;
-  try {
-    const directory = join(environment.supportPath, "agy-auth");
-    mkdirSync(directory, { recursive: true });
-    const target = join(directory, "login-helper.ps1");
-    copyFileSync(source, target);
-    return target;
-  } catch {
-    return source;
-  }
-}
-
-/**
- * Runs the sign-in in a detached helper so closing the Raycast window does not
- * kill the OAuth process. State survives in supportPath and can be resumed.
- */
-function nodeRuntimeCandidates(): string[] {
-  const home = homedir();
-  const candidates: string[] = [];
-  if (process.execPath) candidates.push(process.execPath);
-  if (isWindows) {
-    candidates.push(
-      join(
-        process.env.ProgramFiles ?? "C:\\Program Files",
-        "nodejs",
-        "node.exe",
-      ),
-    );
-    candidates.push(
-      join(
-        process.env.LOCALAPPDATA ?? join(home, "AppData", "Local"),
-        "Programs",
-        "nodejs",
-        "node.exe",
-      ),
-    );
-    candidates.push(
-      join(home, "scoop", "apps", "nodejs", "current", "node.exe"),
-    );
-    candidates.push(
-      join(home, "scoop", "apps", "nodejs-lts", "current", "node.exe"),
-    );
-  } else {
-    candidates.push(
-      "/opt/homebrew/bin/node",
-      "/usr/local/bin/node",
-      "/usr/bin/node",
-    );
-  }
-  candidates.push("node");
-  return candidates;
-}
-
-/** A real Node runtime is required to run the cross-platform helper. */
-function resolveNodeRuntime(): string | undefined {
-  for (const candidate of nodeRuntimeCandidates()) {
-    try {
-      const version = execFileSync(candidate, ["--version"], {
-        encoding: "utf8",
-        timeout: 3000,
-        windowsHide: true,
-      });
-      if (/^v\d+\./.test(version.trim())) return candidate;
-    } catch {
-      // not a node binary
-    }
-  }
-  return undefined;
-}
-
-function writeSessionError(stateDirectory: string, message: string): void {
-  writeFileSync(
-    join(stateDirectory, "session.json"),
-    JSON.stringify({
-      status: "error",
-      url: "",
-      message,
-      updatedAt: new Date().toISOString(),
-    }),
-    "utf8",
-  );
-}
-
-function prepareNodeHelper(): string | undefined {
-  const source = environment.assetsPath
-    ? join(environment.assetsPath, "login-helper.js")
-    : "";
-  if (!source || !existsSync(source)) return undefined;
-  try {
-    const directory = join(environment.supportPath, "agy-auth");
-    mkdirSync(directory, { recursive: true });
-    const target = join(directory, "login-helper.js");
-    copyFileSync(source, target);
-    return target;
-  } catch {
-    return source;
-  }
-}
-
-export async function startLoginHelper(alias: string): Promise<void> {
-  const root = loginStateDirectory();
-  mkdirSync(root, { recursive: true });
-
-  // Retire the previous attempt before publishing the new one. Its helper is
-  // told to stop agy-auth, and from here on it can only write to its own
-  // attempt directory, which the UI no longer reads.
-  const previous = activeAttemptDirectory();
-  if (previous) signalLoginCancel(previous);
-
-  const attemptId = randomUUID();
-  const stateDirectory = join(loginAttemptsDirectory(), attemptId);
-  mkdirSync(stateDirectory, { recursive: true });
-
-  const cleanAlias = alias.trim() || "work";
-  writeFileSync(join(root, "alias.txt"), cleanAlias, "utf8");
-  writeFileSync(
-    join(stateDirectory, "session.json"),
-    JSON.stringify({
-      status: "starting",
-      url: "",
-      message: "launching the login helper",
-      updatedAt: new Date().toISOString(),
-    }),
-    "utf8",
-  );
-  // Publish only after the starting state exists, so a poll never follows the
-  // pointer to a missing file.
-  activateAttempt(attemptId);
-
-  try {
-    const proxy = await systemProxy();
-    await ensureAgyAuth(proxy);
-    const binary = resolveAgyAuth();
-    const agy = resolveAgyBinary();
-
-    const node = resolveNodeRuntime();
-    const nodeHelper = node ? prepareNodeHelper() : undefined;
-    if (node && nodeHelper) {
-      const args = [
-        nodeHelper,
-        "--binary",
-        binary,
-        "--alias",
-        cleanAlias,
-        "--state-dir",
-        stateDirectory,
-      ];
-      if (agy) args.push("--agy", agy);
-      const child = spawn(node, args, {
-        detached: true,
-        stdio: "ignore",
-        windowsHide: true,
-        env: childEnvironment(proxy),
-      });
-      child.on("error", (error) => {
-        try {
-          writeSessionError(
-            stateDirectory,
-            "Could not start the login helper: " + error.message,
-          );
-        } catch {
-          // ignore
-        }
-      });
-      child.unref();
-      return;
-    }
-
-    if (!isWindows) {
-      throw new AgyError(
-        "Node.js is required to sign in on macOS.",
-        "Install Node.js (or use agy-auth login in Terminal) and try again.",
-      );
-    }
-
-    // Legacy PowerShell fallback for Windows machines without Node.js on PATH.
-    const helper = prepareLoginHelper();
-    if (!helper)
-      throw new AgyError(
-        "login-helper.ps1 is missing from the extension assets.",
-      );
-    const args = [
-      "-NoProfile",
-      "-ExecutionPolicy",
-      "Bypass",
-      "-File",
-      helper,
-      "-Binary",
-      binary,
-      "-Alias",
-      cleanAlias,
-      "-StateDir",
-      stateDirectory,
-    ];
-    if (agy) args.push("-Agy", agy);
-    const powershell = join(
-      process.env.SystemRoot ?? "C:\\Windows",
-      "System32",
-      "WindowsPowerShell",
-      "v1.0",
-      "powershell.exe",
-    );
-    const child = spawn(powershell, args, {
-      stdio: "ignore",
-      windowsHide: true,
-      env: childEnvironment(proxy),
-    });
-    child.on("error", (error) => {
-      try {
-        writeSessionError(
-          stateDirectory,
-          "Could not start the login helper: " + error.message,
-        );
-      } catch {
-        // ignore
-      }
-    });
-    child.unref();
-  } catch (error) {
-    try {
-      writeSessionError(
-        stateDirectory,
-        error instanceof Error ? error.message : String(error),
-      );
-    } catch {
-      // The caller still receives the original error below.
-    }
-    throw error;
-  }
-}
-
-export function readLoginState(): LoginState | undefined {
-  const directory = activeAttemptDirectory();
-  if (!directory) return undefined;
-  try {
-    const text = readFileSync(join(directory, "session.json"), "utf8");
-    return JSON.parse(text) as LoginState;
-  } catch {
-    return undefined;
-  }
-}
-
-export function readLoginAlias(): string | undefined {
-  try {
-    const text = readFileSync(
-      join(loginStateDirectory(), "alias.txt"),
-      "utf8",
-    ).trim();
-    return text || undefined;
-  } catch {
-    return undefined;
-  }
-}
-
-/**
- * Stops the active helper (and its agy-auth child) and detaches its state.
- * Old helpers keep writing in their own attempt directory, which is never
- * read again, so a late URL or exit cannot overwrite a newer sign-in.
- */
-export function cancelLogin(): void {
-  const directory = loginStateDirectory();
-  const attemptDirectory = activeAttemptDirectory();
-  if (attemptDirectory) signalLoginCancel(attemptDirectory);
-  try {
-    rmSync(join(directory, ACTIVE_ATTEMPT_FILE), { force: true });
-  } catch {
-    // Nothing left to cancel.
-  }
-}
-
-export function submitLoginCode(code: string): void {
-  const directory = activeAttemptDirectory();
-  if (!directory) return;
-  writeFileSync(join(directory, "code.txt"), code.trim(), "utf8");
 }
 
 export function quotaFor(account: AgyAccount, usage: AgyAccount[]): AgyAccount {

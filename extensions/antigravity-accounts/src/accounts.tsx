@@ -24,14 +24,10 @@ import {
   AgyQuotaGroup,
   AgyListData,
   addCurrentAccount,
-  cancelLogin,
-  LoginState,
+  LoginSession,
   listAccounts,
-  readLoginAlias,
-  readLoginState,
   refreshUsage,
-  startLoginHelper,
-  submitLoginCode,
+  startLogin,
   switchAccount,
 } from "./lib/agy";
 
@@ -230,38 +226,6 @@ export default function AntigravitySwitch() {
     },
   });
   const usage = usageData ?? [];
-  const [login, setLogin] = useState<LoginState | undefined>(() =>
-    readLoginState(),
-  );
-
-  const loginActive =
-    login !== undefined &&
-    (login.status === "starting" ||
-      login.status === "waiting" ||
-      login.status === "verifying");
-  // "waiting" is excluded on purpose: the Actions row already offers the code
-  // entry, so a second "waiting for code" row would be pure duplication.
-  const loginBusy =
-    login?.status === "starting" || login?.status === "verifying";
-
-  useEffect(() => {
-    const timer = setInterval(() => {
-      const next = readLoginState();
-      // readLoginState parses a fresh object every tick; keep the previous one
-      // when nothing changed so Raycast does not re-render every 800 ms.
-      setLogin((previous) =>
-        previous?.updatedAt === next?.updatedAt &&
-        previous?.status === next?.status &&
-        previous?.url === next?.url &&
-        previous?.message === next?.message &&
-        previous?.code_sent === next?.code_sent &&
-        previous?.expires_at === next?.expires_at
-          ? previous
-          : next,
-      );
-    }, 800);
-    return () => clearInterval(timer);
-  }, []);
 
   const accounts = listData?.list?.accounts ?? [];
 
@@ -312,7 +276,7 @@ export default function AntigravitySwitch() {
 
   return (
     <List
-      isLoading={isLoading || usageLoading || loginBusy}
+      isLoading={isLoading || usageLoading}
       searchBarPlaceholder="Search accounts…"
     >
       <List.Section
@@ -457,32 +421,16 @@ export default function AntigravitySwitch() {
         />
         <List.Item
           icon={Icon.LockUnlocked}
-          title={
-            loginActive ? "Enter Authorization Code" : "Sign In Another Account"
-          }
-          subtitle={
-            loginActive
-              ? "A sign-in is already open · continue with the code"
-              : "Google sign-in inside Raycast · no terminal"
-          }
-          accessories={
-            loginActive
-              ? [{ tag: { value: "in progress", color: Color.Blue } }]
-              : undefined
-          }
+          title="Sign In Another Account"
+          subtitle="Google sign-in inside Raycast · no terminal"
           actions={
             <ActionPanel>
               <Action
-                title={
-                  loginActive
-                    ? "Enter Authorization Code"
-                    : "Sign in Another Account"
-                }
+                title="Sign in Another Account"
                 icon={Icon.LockUnlocked}
                 onAction={() =>
                   push(
                     <SignInForm
-                      resume={loginActive}
                       onLaunched={() => {
                         showToast({
                           style: Toast.Style.Success,
@@ -495,13 +443,6 @@ export default function AntigravitySwitch() {
                   )
                 }
               />
-              {loginActive && login?.url ? (
-                <Action
-                  title="Open Google Page Again"
-                  icon={Icon.Globe}
-                  onAction={() => open(login.url)}
-                />
-              ) : null}
             </ActionPanel>
           }
         />
@@ -658,34 +599,24 @@ function AddAccountForm({ onSaved }: { onSaved: () => void }) {
   );
 }
 
-export function SignInForm({
-  onLaunched,
-  resume = false,
-}: {
-  onLaunched: () => void;
-  resume?: boolean;
-}) {
+export function SignInForm({ onLaunched }: { onLaunched: () => void }) {
   const { pop } = useNavigation();
-  const [alias, setAlias] = useState(() => readLoginAlias() ?? "work");
-  // Step 2 opens immediately: the Google page is fetched in the background and
-  // the form doubles as the loading surface while that happens.
+  const [alias, setAlias] = useState("work");
+  // Step 2 opens immediately: agy-auth starts in the background and the form
+  // doubles as the loading surface until the Google URL arrives.
   const [phase, setPhase] = useState<
     "alias" | "code" | "waiting" | "done" | "error"
-  >(resume ? "code" : "alias");
+  >("alias");
   const [url, setUrl] = useState("");
   const [code, setCode] = useState("");
   const [message, setMessage] = useState("");
-  const [expiresAt, setExpiresAt] = useState<string | undefined>(() =>
-    resume ? readLoginState()?.expires_at : undefined,
-  );
+  const [expiresAt, setExpiresAt] = useState<number | undefined>();
   const [now, setNow] = useState(() => Date.now());
   const finished = useRef(false);
   const settled = useRef(false);
   const opened = useRef(false);
-  // Fresh sign-ins must ignore the previous run's session file entirely.
-  const active = useRef(resume);
-  const startedAt = useRef(0);
-  const hasDeadline = useRef(false);
+  const gotUrl = useRef(false);
+  const session = useRef<LoginSession | undefined>(undefined);
   const responseTimeout = useRef<ReturnType<typeof setTimeout> | undefined>(
     undefined,
   );
@@ -698,82 +629,45 @@ export function SignInForm({
     }
   }
 
-  function applyState(state: LoginState) {
-    if (settled.current) return;
-    if (state.url) setUrl(state.url);
-    if (state.expires_at) setExpiresAt(state.expires_at);
-    // Only tick the countdown while a live session actually has a deadline.
-    hasDeadline.current =
-      state.status === "starting" ||
-      state.status === "waiting" ||
-      state.status === "verifying";
-    if (state.status === "starting") {
-      // Step 2 stays open and spins until the authorization URL exists.
-    } else if (state.status === "waiting") {
-      setPhase("code");
-    } else if (state.status === "verifying") {
-      setPhase("waiting");
-    } else if (state.status === "ok") {
-      settled.current = true;
-      setPhase("done");
-      if (!finished.current) {
-        finished.current = true;
-        onLaunched();
-      }
-    } else if (state.status === "error") {
-      settled.current = true;
-      setMessage(
-        state.code_sent
-          ? "The authorization code was rejected. Codes are single-use and expire within minutes — start over and paste the code from the newest browser tab."
-          : summarizeLoginOutput(state.message) || "agy-auth login failed",
-      );
-      setPhase("error");
-    }
+  function stopSession() {
+    const activeSession = session.current;
+    session.current = undefined;
+    activeSession?.cancel();
+  }
+
+  function clearAttempt() {
+    clearResponseTimeout();
+    stopSession();
+    // Invalidate URL/done callbacks from a session that is still unwinding.
+    attempt.current += 1;
   }
 
   useEffect(() => {
-    if (resume) {
-      const initial = readLoginState();
-      if (initial) applyState(initial);
-    }
-    const timer = setInterval(() => {
-      if (hasDeadline.current) setNow(Date.now());
-      if (!active.current) return;
-      const state = readLoginState();
-      if (!state) return;
-      // A stale file from an earlier attempt must not drive a fresh sign-in.
-      if (!resume && startedAt.current && state.updatedAt) {
-        const updated = Date.parse(state.updatedAt);
-        if (!Number.isNaN(updated) && updated < startedAt.current - 500) return;
-      }
-      applyState(state);
-    }, 500);
-    return () => {
-      clearInterval(timer);
-      if (responseTimeout.current !== undefined) {
-        clearTimeout(responseTimeout.current);
-        responseTimeout.current = undefined;
-      }
-      // Invalidate callbacks that were already queued when the form closed.
-      attempt.current += 1;
-    };
+    return () => clearAttempt();
   }, []);
 
-  const remainingMs = expiresAt ? new Date(expiresAt).getTime() - now : 0;
-  const expired = expiresAt !== undefined && remainingMs <= 0;
+  const remainingMs = expiresAt !== undefined ? expiresAt - now : 0;
+  const expired =
+    expiresAt !== undefined && remainingMs <= 0 && phase === "code";
+
+  useEffect(() => {
+    if (!expiresAt || phase !== "code") return;
+    setNow(Date.now());
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, [expiresAt, phase]);
 
   // The authorization URL dies after five minutes; stop accepting codes then.
   useEffect(() => {
-    if (!expired || settled.current || phase === "done") return;
+    if (!expired || settled.current) return;
     settled.current = true;
-    hasDeadline.current = false;
-    cancelLogin();
+    clearAttempt();
     setMessage("The sign-in link expired. Start over to get a fresh one.");
     setPhase("error");
-  }, [expired, phase]);
+  }, [expired]);
 
   function countdown(): string {
-    if (!expiresAt) return "";
+    if (expiresAt === undefined) return "";
     const total = Math.max(0, Math.floor(remainingMs / 1000));
     const minutes = Math.floor(total / 60);
     const seconds = String(total % 60).padStart(2, "0");
@@ -781,92 +675,117 @@ export function SignInForm({
   }
 
   async function begin() {
-    // A double submit would start two helpers and open two Google pages.
+    // A double submit would start two processes and open two Google pages.
     if (opened.current) return;
     opened.current = true;
-    clearResponseTimeout();
-    const attemptId = ++attempt.current;
+    clearAttempt();
+    const attemptId = attempt.current;
     finished.current = false;
     settled.current = false;
-    active.current = true;
-    startedAt.current = Date.now();
-    // Stop any helper from the previous attempt before the toast below awaits;
-    // the poll must not pick up stale state in between.
-    cancelLogin();
-    hasDeadline.current = false;
+    gotUrl.current = false;
     setUrl("");
+    setCode("");
+    setMessage("");
     setExpiresAt(undefined);
+    setNow(Date.now());
     setPhase("code");
     const toast = await showToast({
       style: Toast.Style.Animated,
       title: "Starting Google sign-in…",
     });
+
+    let activeSession: LoginSession;
     try {
-      await startLoginHelper(alias);
-      toast.style = Toast.Style.Success;
-      toast.title = "Sign-in page opened";
-      toast.message = "Approve access, then paste the code.";
+      activeSession = await startLogin(alias, (nextUrl) => {
+        if (settled.current || attempt.current !== attemptId) return;
+        gotUrl.current = true;
+        setUrl(nextUrl);
+        setExpiresAt(Date.now() + 5 * 60 * 1000);
+        setNow(Date.now());
+        void open(nextUrl);
+      });
     } catch (launchError) {
       if (attempt.current !== attemptId) return;
       settled.current = true;
-      active.current = false;
-      hasDeadline.current = false;
-      const message = formatError(launchError);
-      setMessage(message);
+      const launchMessage = formatError(launchError);
+      setMessage(launchMessage);
       setPhase("error");
       toast.style = Toast.Style.Failure;
       toast.title = "Could not start sign-in";
-      toast.message = message;
+      toast.message = launchMessage;
       return;
     }
-    if (attempt.current !== attemptId) return;
+
+    if (attempt.current !== attemptId || settled.current) {
+      activeSession.cancel();
+      return;
+    }
+    session.current = activeSession;
+    toast.style = Toast.Style.Success;
+    toast.title = "Sign-in started";
+    toast.message = "Approve access in the browser, then paste the code.";
+
     // Keep the handle on this attempt's timeout. Starting over clears it so a
     // slow previous attempt can never settle a newer sign-in.
     responseTimeout.current = setTimeout(() => {
       responseTimeout.current = undefined;
-      if (settled.current || attempt.current !== attemptId) return;
-      const state = readLoginState();
-      if (!state || state.status === "starting") {
-        settled.current = true;
-        active.current = false;
-        hasDeadline.current = false;
-        cancelLogin();
-        setMessage(
-          "The login helper did not respond. Start over to try again.",
-        );
-        setPhase("error");
-      }
+      if (settled.current || attempt.current !== attemptId || gotUrl.current)
+        return;
+      settled.current = true;
+      clearAttempt();
+      setMessage(
+        "agy-auth did not return a sign-in link. Start over to try again.",
+      );
+      setPhase("error");
     }, 25000);
+
+    void activeSession.done.then((result) => {
+      if (attempt.current !== attemptId || settled.current) return;
+      clearResponseTimeout();
+      session.current = undefined;
+      if (result.ok) {
+        settled.current = true;
+        setPhase("done");
+        if (!finished.current) {
+          finished.current = true;
+          onLaunched();
+        }
+        return;
+      }
+      settled.current = true;
+      setMessage(
+        summarizeLoginOutput(result.output) || "agy-auth login failed.",
+      );
+      setPhase("error");
+    });
+  }
+
+  function failLocally(errorMessage: string) {
+    settled.current = true;
+    clearAttempt();
+    setMessage(errorMessage);
+    setPhase("error");
   }
 
   function submitCode() {
     const trimmed = code.trim();
     if (!trimmed) return;
     if (expired) {
-      settled.current = true;
-      active.current = false;
-      hasDeadline.current = false;
-      clearResponseTimeout();
-      cancelLogin();
-      setMessage("The sign-in link expired. Start over to get a fresh one.");
-      setPhase("error");
+      failLocally("The sign-in link expired. Start over to get a fresh one.");
       return;
     }
     if (!trimmed.startsWith("4/")) {
-      // Stop polling before showing the local validation error; otherwise the
-      // next read of the still-waiting helper would switch back to the form.
-      settled.current = true;
-      active.current = false;
-      hasDeadline.current = false;
-      clearResponseTimeout();
-      cancelLogin();
-      setMessage(
+      failLocally(
         'That does not look like an authorization code — it should start with "4/".',
       );
-      setPhase("error");
       return;
     }
-    submitLoginCode(trimmed);
+    if (!session.current) {
+      failLocally("The sign-in process is no longer running. Start over.");
+      return;
+    }
+    clearResponseTimeout();
+    session.current.submit(trimmed);
     setPhase("waiting");
   }
 
@@ -887,7 +806,9 @@ export function SignInForm({
             <Action
               title="Open Browser Again"
               icon={Icon.Globe}
-              onAction={() => open(url)}
+              onAction={() => {
+                if (url) void open(url);
+              }}
             />
           </ActionPanel>
         }
@@ -902,7 +823,7 @@ export function SignInForm({
         {waitingForUrl ? null : (
           <Form.Description text="2. The callback page shows a code. Paste it below." />
         )}
-        {expiresAt ? (
+        {expiresAt !== undefined ? (
           <Form.Description
             text={
               "Link expires in " +
@@ -960,18 +881,16 @@ export function SignInForm({
               title="Start over"
               icon={Icon.ArrowCounterClockwise}
               onAction={() => {
-                clearResponseTimeout();
-                attempt.current += 1;
-                cancelLogin();
+                clearAttempt();
                 settled.current = false;
                 opened.current = false;
-                active.current = false;
-                startedAt.current = 0;
-                hasDeadline.current = false;
+                finished.current = false;
+                gotUrl.current = false;
                 setUrl("");
                 setCode("");
                 setMessage("");
                 setExpiresAt(undefined);
+                setNow(Date.now());
                 setPhase("alias");
               }}
             />
@@ -998,7 +917,7 @@ export function SignInForm({
         value={alias}
         onChange={setAlias}
       />
-      <Form.Description text="Raycast shows the Google link and asks for the authorization code; no terminal is needed." />
+      <Form.Description text="Raycast opens the Google sign-in page and asks for the authorization code; no terminal is needed." />
     </Form>
   );
 }
