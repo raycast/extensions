@@ -1,0 +1,129 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "world-clock-widget",
+  "title": "World Clock Widget",
+  "description": "See your cities' times at a glance in a root-search widget, and add cities or scrub through time in a list.",
+  "icon": "extension-icon.png",
+  "author": "asaf_aviran",
+  "contributors": [],
+  "categories": [
+    "Productivity"
+  ],
+  "keywords": [
+    "time",
+    "timezone",
+    "world clock",
+    "widget"
+  ],
+  "license": "MIT",
+  "commands": [
+    {
+      "name": "index",
+      "title": "World Clock",
+      "description": "Display times from around the world and manage your cities.",
+      "mode": "view"
+    }
+  ],
+  "widgets": [
+    {
+      "name": "world-clock",
+      "title": "World Clock",
+      "description": "The current time in your cities, at the top of root search.",
+      "interval": "1m",
+      "preferences": [
+        {
+          "name": "style",
+          "type": "dropdown",
+          "required": false,
+          "title": "Style",
+          "description": "How the widget shows your cities",
+          "default": "stats",
+          "data": [
+            {
+              "title": "Big Times",
+              "value": "stats"
+            },
+            {
+              "title": "Tiles",
+              "value": "tiles"
+            },
+            {
+              "title": "Day Dial",
+              "value": "dial"
+            }
+          ]
+        },
+        {
+          "name": "showLocal",
+          "type": "checkbox",
+          "required": false,
+          "title": "Local Time",
+          "label": "Show local time first",
+          "description": "Show your local time first. A saved city in the same time zone is shown once, as local time.",
+          "default": true
+        }
+      ]
+    }
+  ],
+  "preferences": [
+    {
+      "name": "timeFormat",
+      "type": "dropdown",
+      "required": false,
+      "title": "Time Format",
+      "description": "12-hour (4:12 PM) or 24-hour, military style (16:12)",
+      "default": "12h",
+      "data": [
+        {
+          "title": "12-hour (4:12 PM)",
+          "value": "12h"
+        },
+        {
+          "title": "24-hour (16:12)",
+          "value": "24h"
+        }
+      ]
+    },
+    {
+      "name": "showFlags",
+      "description": "Show emoji flags next to city names",
+      "type": "checkbox",
+      "required": false,
+      "title": "Show Flags",
+      "label": "Show emoji flags next to city names",
+      "default": true
+    },
+    {
+      "name": "showUtc",
+      "description": "Show UTC time in the World Clock list",
+      "type": "checkbox",
+      "required": false,
+      "title": "UTC",
+      "label": "Show UTC time in the list"
+    }
+  ],
+  "platforms": [
+    "macOS"
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.18.0",
+    "city-timezones": "^1.3.2",
+    "country-flag-icons": "^1.6.4"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.1.1",
+    "@types/node": "^24.10.1",
+    "@types/react": "^19.2.7",
+    "eslint": "^9.39.1",
+    "prettier": "^3.7.3",
+    "react": "^19.2.0",
+    "typescript": "^5.9.3"
+  },
+  "scripts": {
+    "build": "ray build -e dist",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "publish": "npx @raycast/api@latest publish"
+  }
+}
