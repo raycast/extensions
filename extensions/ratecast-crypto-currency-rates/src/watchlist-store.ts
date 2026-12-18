@@ -1,4 +1,5 @@
 import { LocalStorage } from "@raycast/api";
+import { POPULAR_CRYPTOS } from "./currencies";
 import {
   CryptoProviderId,
   FiatProviderId,
@@ -58,6 +59,21 @@ function isValidAsset(value: unknown): value is WatchlistAsset {
   return false;
 }
 
+function normalizeToncoin(asset: WatchlistAsset): WatchlistAsset {
+  if (asset.kind !== "crypto") return asset;
+
+  // Yahoo search derived the coin ID from the name. A ticker alone can identify another token.
+  const isYahooToncoin =
+    asset.coinId === "toncoin" &&
+    (asset.symbol === "TON" || asset.symbol === "TON11419") &&
+    asset.yahooSymbol === `${asset.symbol}-USD`;
+  if (asset.coinId !== "the-open-network" && !isYahooToncoin) return asset;
+
+  // Use Gram's verified quote sources without carrying over the old Yahoo ticker.
+  const gram = POPULAR_CRYPTOS.find((coin) => coin.coinId === "the-open-network");
+  return gram ? { ...gram, id: asset.id } : asset;
+}
+
 export async function loadWatchlist(): Promise<WatchlistAsset[]> {
   const raw = await LocalStorage.getItem<string>(WATCHLIST_STORAGE_KEY);
   if (raw === undefined) {
@@ -66,7 +82,7 @@ export async function loadWatchlist(): Promise<WatchlistAsset[]> {
   try {
     const parsed: unknown = JSON.parse(raw);
     if (!Array.isArray(parsed)) return DEFAULT_WATCHLIST;
-    return parsed.filter(isValidAsset).slice(0, MAX_WATCHLIST_ITEMS);
+    return parsed.filter(isValidAsset).slice(0, MAX_WATCHLIST_ITEMS).map(normalizeToncoin);
   } catch {
     return DEFAULT_WATCHLIST;
   }
@@ -78,7 +94,7 @@ export async function saveWatchlist(assets: WatchlistAsset[]): Promise<Watchlist
   for (const asset of assets) {
     if (seen.has(asset.id)) continue;
     seen.add(asset.id);
-    deduped.push(asset);
+    deduped.push(normalizeToncoin(asset));
     if (deduped.length >= MAX_WATCHLIST_ITEMS) break;
   }
   await LocalStorage.setItem(WATCHLIST_STORAGE_KEY, JSON.stringify(deduped));
