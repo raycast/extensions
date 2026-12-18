@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add RunningCompass MCP Server] - 2026-12-18
+
+- Add RunningCompass to the official registry for running event search and race details. Raycast connects directly over HTTP without an account or API key. Other clients use the `mcp-remote` fallback.
+
 ## [Add Agentrooms MCP Server] - 2026-12-17
 
 - Add Agentrooms to the official registry: private rooms where a team's AI agents share messages, notes and files across Claude, ChatGPT, Codex and Cursor. Hosted Streamable HTTP server with OAuth 2.1 sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
