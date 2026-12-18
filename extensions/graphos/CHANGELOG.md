@@ -1,8 +1,13 @@
 # Apollo GraphOS Changelog
 
-## [Browse Schema] - {PR_MERGE_DATE}
+## [Schema, delivery, and insights] - {PR_MERGE_DATE}
 
-Search a variant's published schema by type or field, follow return types, and copy field coordinates.
+- Filter graphs by organization. Press Enter on a variant to explore it in Raycast, or use ⌘ Enter on macOS or Ctrl Enter on Windows to open Studio.
+- Browse published schemas, follow return types, and start a query or mutation from a root field.
+- Review schema checks, launches, changes, and proposals. Compare schemas across variants.
+- Inspect operation, client, subgraph, and field usage reports.
+- Read variant and federation details and copy subgraph schemas.
+- Validate operations locally, copy templates, and clear remembered placeholder values per variant.
 
 ## [Initial Version] - 2026-12-18
 
