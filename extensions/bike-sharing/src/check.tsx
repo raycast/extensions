@@ -78,10 +78,8 @@ export default function Command() {
       await setLocation(await getCurrentLocation());
     } catch (error) {
       if (error instanceof CoreLocationCLIMissingError) {
-        await showToast({
-          style: Toast.Style.Failure,
+        await showFailureToast(error, {
           title: "CoreLocationCLI Is Not Installed",
-          message: error.message,
           primaryAction: {
             title: "Copy Install Command",
             onAction: async (toast) => {
@@ -188,12 +186,7 @@ export default function Command() {
         ) : undefined
       }
     >
-      <EmptyView
-        context={context}
-        isLoading={isLoading}
-        hasStations={hasStations}
-        hasError={stations.error !== undefined}
-      />
+      <EmptyView context={context} isLoading={isLoading} hasStations={hasStations} error={stations.error} />
       {hasStations &&
         groups
           .filter((group) => group.stationIds.length > 0)
@@ -236,12 +229,13 @@ function EmptyView({
   context,
   isLoading,
   hasStations,
-  hasError,
+  error,
 }: {
   context: StationListContext;
   isLoading: boolean;
   hasStations: boolean;
-  hasError: boolean;
+  /** The failure of the last download. The view shows its message. */
+  error?: Error;
 }) {
   const actions = (
     <ActionPanel>
@@ -276,11 +270,9 @@ function EmptyView({
   }
   return (
     <List.EmptyView
-      icon={hasError ? Icon.WifiDisabled : Icon.Bike}
-      title={hasError ? "Could Not Load Stations" : "No Stations"}
-      description={
-        hasError ? "Check your connection, then refresh with ⌘R." : "This network does not list any stations."
-      }
+      icon={error ? Icon.WifiDisabled : Icon.Bike}
+      title={error ? "Could Not Load Stations" : "No Stations"}
+      description={error ? `${error.message} Refresh with ⌘R.` : "This network does not list any stations."}
       actions={actions}
     />
   );
