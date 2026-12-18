@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "pocketry",
   "title": "Pocketry",
-  "description": "Search and paste your Pocketry clipboard history, and suggest new entries. Requires the paid Pocketry Mac app after a 14-day trial.",
+  "description": "Search and paste clipboard history and suggest entries with Pocketry, a paid Mac app with a 14-day free trial.",
   "icon": "icon.png",
   "author": "trueheading",
   "platforms": [
