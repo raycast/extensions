@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Update RZLT MCP Server] - {PR_MERGE_DATE}
+
+- Update RZLT to 1.5.0: free GEO & AEO checks of any website, the fix list by email, 9 tools. Hosted Streamable HTTP server, no sign-in.
+
 ## [Add Navly MCP server] - 2026-12-18
 
 - Add Navly for bookmark and folder management, Markdown notes, account limits, and static Vibe site publishing. The local server requires a Navly account token.
