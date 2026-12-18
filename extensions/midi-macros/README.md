@@ -16,7 +16,7 @@ macOS only. Output only: the extension sends MIDI but does not listen for it.
    - **Bank Select**: how the device expects bank changes (none, CC 0, CC 32, or both).
    - **Transport**: Realtime (Start/Stop/Continue), MMC (Play/Stop/Record), or None.
 3. Use **Send Test** to check that the device responds.
-4. Open **Create Macro**, give it a name, and add steps.
+4. Open **Create Macro**, add steps, and name it. Changes save as you make them.
 
 Add devices before creating macros, because every step except a wait targets a device.
 

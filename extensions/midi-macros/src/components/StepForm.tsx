@@ -92,6 +92,8 @@ export function StepForm({ onSubmit, step }: { onSubmit: (step: Step) => void; s
       onSubmit(built);
       pop();
     },
+    // Number fields start empty on a new step, showing their placeholder, so there is no default to
+    // delete before typing (a focused Raycast text field does not select its contents).
     initialValues: {
       type: step?.type ?? "message",
       // A step always targets some device except `wait`. `devices` may still be loading when this
@@ -99,16 +101,16 @@ export function StepForm({ onSubmit, step }: { onSubmit: (step: Step) => void; s
       // value below) rather than frozen here. A present `step` prop means we are editing.
       device: step && step.type !== "wait" ? step.deviceId : "",
       messageType: messageStep?.type ?? "cc",
-      controller: messageStep?.type === "cc" ? String(messageStep.controller) : "0",
-      ccValue: messageStep?.type === "cc" ? String(messageStep.value) : "0",
-      note: messageStep?.type === "note" ? String(messageStep.note) : "60",
-      velocity: messageStep?.type === "note" ? String(messageStep.velocity) : "100",
-      durationMs: messageStep?.type === "note" ? String(messageStep.durationMs) : "500",
-      program: messageStep?.type === "program" ? String(messageStep.program) : "0",
+      controller: messageStep?.type === "cc" ? String(messageStep.controller) : "",
+      ccValue: messageStep?.type === "cc" ? String(messageStep.value) : "",
+      note: messageStep?.type === "note" ? String(messageStep.note) : "",
+      velocity: messageStep?.type === "note" ? String(messageStep.velocity) : "",
+      durationMs: messageStep?.type === "note" ? String(messageStep.durationMs) : "",
+      program: messageStep?.type === "program" ? String(messageStep.program) : "",
       bank: messageStep?.type === "program" && messageStep.bank !== undefined ? String(messageStep.bank) : "",
       action: step?.type === "transport" ? step.action : "play",
       hex: step?.type === "raw" ? step.hex : "",
-      ms: step?.type === "wait" ? String(step.ms) : "0",
+      ms: step?.type === "wait" ? String(step.ms) : "",
     },
     // Every validator gates on the current type/message type: a field in an inactive branch always
     // passes so a valid step in another branch is never rejected. Each active validator reuses the
@@ -205,8 +207,8 @@ export function StepForm({ onSubmit, step }: { onSubmit: (step: Step) => void; s
 
       {values.type === "message" && values.messageType === "note" && (
         <>
-          <Form.TextField {...itemProps.note} title="Note" info="0-127" placeholder="0-127" />
-          <Form.TextField {...itemProps.velocity} title="Velocity" info="0-127" placeholder="0-127" />
+          <Form.TextField {...itemProps.note} title="Note" info="0-127. Middle C is 60." placeholder="e.g. 60" />
+          <Form.TextField {...itemProps.velocity} title="Velocity" info="0-127" placeholder="e.g. 100" />
           <Form.TextField
             {...itemProps.durationMs}
             title="Duration (ms)"
