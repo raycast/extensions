@@ -68,12 +68,18 @@ export function envelopeIndexPath(mailDirectory: string): string {
 
 /**
  * Builds the query for inbox messages received at or after the cutoff, newest first
+ * Messages in `excludeIds` are left out in the query, so known messages don't use up the limit
  * Only numbers are interpolated
  */
-export function buildRecentInboxQuery(cutoffSeconds: number, limit = QUERY_LIMIT): string {
+export function buildRecentInboxQuery(
+  cutoffSeconds: number,
+  limit = QUERY_LIMIT,
+  excludeIds: readonly number[] = []
+): string {
   const cutoff = Math.floor(cutoffSeconds);
   const rows = Math.floor(limit);
   if (!Number.isFinite(cutoff) || !Number.isFinite(rows)) throw new Error("Invalid query bounds");
+  const excluded = excludeIds.filter((id) => Number.isSafeInteger(id));
 
   return `
     select
@@ -83,7 +89,7 @@ export function buildRecentInboxQuery(cutoffSeconds: number, limit = QUERY_LIMIT
       ifnull(s.subject, '') as subject,
       case
         when ifnull(a.comment, '') = '' then ifnull(a.address, '')
-        else a.comment || ' <' || a.address || '>'
+        else a.comment || ' <' || ifnull(a.address, '') || '>'
       end as sender
     from messages m
       join mailboxes mb on mb.ROWID = m.mailbox
@@ -91,7 +97,12 @@ export function buildRecentInboxQuery(cutoffSeconds: number, limit = QUERY_LIMIT
       left join addresses a on a.ROWID = m.sender
     where m.date_received >= ${cutoff}
       and m.deleted = 0
-      and lower(mb.url) like '%/inbox'
+      and lower(mb.url) like '%/inbox'${
+        excluded.length > 0
+          ? `
+      and m.ROWID not in (${excluded.join(", ")})`
+          : ""
+      }
     order by m.date_received desc
     limit ${rows}
   `;
@@ -274,10 +285,15 @@ export async function appleMailIndexDirectory(): Promise<string | undefined> {
   }
 }
 
+// When each message without a file was first seen, in milliseconds since the epoch
+const firstSeenWithoutFile = new Map<number, number>();
+
 /**
  * Reads inbox messages received at or after the cutoff that are not known yet, newest first
- * A message whose file Mail hasn't written yet is left out for up to `FILE_WAIT_SECONDS`, so a later poll
- * reads its body; after that only its subject is returned, so it isn't looked for again on every poll
+ * A message whose file Mail hasn't written yet is left out for up to `FILE_WAIT_SECONDS` after it was
+ * first seen, so a later poll reads its body; after that only its subject is returned, so it isn't
+ * looked for again on every poll. The wait counts from the first sighting, not from the received date,
+ * because Mail can index mail that arrived minutes ago (after sleep) before it downloads the file
  */
 export async function readRecentInboxMail(
   mailDirectory: string,
@@ -285,7 +301,11 @@ export async function readRecentInboxMail(
   knownIds: ReadonlySet<string>,
   now = Date.now()
 ): Promise<ParsedMail[]> {
-  const rows = await queryIndex<IndexedMail>(mailDirectory, buildRecentInboxQuery(cutoff.getTime() / 1000));
+  const knownNumericIds = [...knownIds].map(Number).filter((id) => Number.isSafeInteger(id));
+  const rows = await queryIndex<IndexedMail>(
+    mailDirectory,
+    buildRecentInboxQuery(cutoff.getTime() / 1000, QUERY_LIMIT, knownNumericIds)
+  );
   const refreshed = new Set<string>();
   const parsed: ParsedMail[] = [];
 
@@ -294,8 +314,18 @@ export async function readRecentInboxMail(
 
     const directory = mailboxDirectory(mailDirectory, row.mailbox);
     const file = directory && (await findMessageFile(directory, row.id, refreshed));
-    if (file) parsed.push(await parseMessageFile(file, row));
-    else if (now / 1000 - row.received > FILE_WAIT_SECONDS) parsed.push(subjectOnly(row));
+    if (file) {
+      firstSeenWithoutFile.delete(row.id);
+      parsed.push(await parseMessageFile(file, row));
+      continue;
+    }
+
+    const firstSeen = firstSeenWithoutFile.get(row.id) ?? now;
+    firstSeenWithoutFile.set(row.id, firstSeen);
+    if (now - firstSeen > FILE_WAIT_SECONDS * 1000) {
+      firstSeenWithoutFile.delete(row.id);
+      parsed.push(subjectOnly(row));
+    }
   }
 
   return parsed;

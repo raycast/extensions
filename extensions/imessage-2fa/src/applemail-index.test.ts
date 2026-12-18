@@ -14,6 +14,17 @@ import {
 } from "./applemail-index";
 import { extractCode } from "./utils";
 
+// The fixture index is built with the sqlite3 CLI, which needs `-json` (3.33 or later)
+function hasSqliteWithJson(): boolean {
+  try {
+    const [major, minor] = execFileSync("sqlite3", ["-version"]).toString().split(".").map(Number);
+    return major > 3 || (major === 3 && minor >= 33);
+  } catch {
+    return false;
+  }
+}
+const describeWithSqlite = hasSqliteWithJson() ? describe : describe.skip;
+
 const ACCOUNT = "4D0C2C1E-1111-4222-8333-944455556666";
 const STORE = "A1B2C3D4-0000-4000-8000-000000000001";
 
@@ -73,9 +84,14 @@ describe("buildRecentInboxQuery", () => {
     expect(query).toContain("limit 10");
     expect(() => buildRecentInboxQuery(NaN)).toThrow();
   });
+
+  test("leaves out known messages in the query, so they don't use up the limit", () => {
+    expect(buildRecentInboxQuery(1797580000, 50, [12, 34.5, NaN, 56])).toContain("m.ROWID not in (12, 56)");
+    expect(buildRecentInboxQuery(1797580000, 50, [])).not.toContain("not in");
+  });
 });
 
-describe("reading a Mail folder", () => {
+describeWithSqlite("reading a Mail folder", () => {
   let home: string;
   let mailDirectory: string;
   const now = Math.floor(Date.now() / 1000);
@@ -99,7 +115,7 @@ describe("reading a Mail folder", () => {
       create table messages (ROWID integer primary key, subject integer, sender integer, date_received integer, mailbox integer, deleted integer default 0);
       insert into mailboxes values (1, 'imap://${ACCOUNT}/INBOX'), (2, 'ews://${ACCOUNT}/Inbox'), (3, 'imap://${ACCOUNT}/Sent');
       insert into subjects values (1, 'Your sign-in code'), (2, 'Ihr Bestätigungscode'), (3, 'Sent code'), (4, 'Old code'), (5, 'Not downloaded');
-      insert into addresses values (1, 'no-reply@example.com', 'Example'), (2, 'service@example.de', '');
+      insert into addresses values (1, 'no-reply@example.com', 'Example'), (2, 'service@example.de', ''), (3, null, 'No Address');
       insert into messages values
         (162111, 1, 1, ${now - 30}, 1, 0),
         (2500, 2, 2, ${now - 60}, 2, 0),
@@ -196,6 +212,19 @@ describe("reading a Mail folder", () => {
     );
     const mails = await readRecentInboxMail(mailDirectory, new Date((now - 600) * 1000), new Set(["2500"]));
     expect(mails[0]).toMatchObject({ id: "162111", subject: "Your sign-in code" });
+  });
+
+  test("waits 30 seconds from the first sighting for mail that arrived earlier, such as after sleep", async () => {
+    const index = join(mailDirectory, "MailData", "Envelope Index");
+    execFileSync("sqlite3", [index, `insert into messages values (162117, 1, 3, ${now - 120}, 1, 0);`]);
+    const known = new Set(["162111", "2500", "162115"]);
+    const cutoff = new Date((now - 600) * 1000);
+
+    expect(await readRecentInboxMail(mailDirectory, cutoff, known, (now + 100) * 1000)).toEqual([]);
+    expect(await readRecentInboxMail(mailDirectory, cutoff, known, (now + 120) * 1000)).toEqual([]);
+    expect(await readRecentInboxMail(mailDirectory, cutoff, known, (now + 131) * 1000)).toEqual([
+      expect.objectContaining({ id: "162117", sender: "No Address <>", html: null, text: null }),
+    ]);
   });
 
   test("picks up a message once Mail has written its file", async () => {
