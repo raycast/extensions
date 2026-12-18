@@ -1,5 +1,6 @@
 import { Action, ActionPanel, Icon, Keyboard, List } from "@raycast/api";
 import { useMemo, useState } from "react";
+import { Insights } from "./insights";
 import { FieldSources } from "./variant-overview";
 import { RunOperationForm, type RunTarget } from "./run-operation";
 import { publishedSchema, studioUrl } from "./variant";
@@ -124,6 +125,18 @@ function SchemaRow({
               title="Create Starter Operation"
               icon={Icon.Code}
               target={<RunOperationForm target={runTarget} starter={item.starter} />}
+            />
+          )}
+          {item.kind && (
+            <Action.Push
+              title="View Field Usage"
+              icon={Icon.BarChart}
+              target={
+                <Insights
+                  graphRef={runTarget.graphRef}
+                  report={{ type: "Field", field: { coordinate, kind: item.kind } }}
+                />
+              }
             />
           )}
           {item.kind === "OBJECT_FIELD" && (
