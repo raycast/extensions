@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "t3-code-widgets",
   "title": "T3 Code",
-  "description": "Track threads, provider quotas, and machine health in Raycast. Requires T3 Code running locally and its CLI on this Mac.",
+  "description": "Track threads, provider quotas, and machine health (requires T3 Code running locally and its CLI installed on this Mac).",
   "icon": "icon.png",
   "author": "francesco_vega_scarabino",
   "license": "MIT",
