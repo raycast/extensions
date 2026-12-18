@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "mimon",
+    title: "Mimon",
+    description:
+      "Coordinated Creator launches for software on X: Brands follow their launches, Creators, posts, views, clicks and cost per 1,000 views, and draft a new launch; Creators see their offers and earnings. Every Creator quotes the launch post in their own words. Official server run by Mimon. Hosted Streamable HTTP server at https://getmimon.com/api/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in, no API key in the configuration. A Mimon account is required.",
+    icon: "https://getmimon.com/mimon.png",
+    homepage: "https://getmimon.com/agents",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://getmimon.com/api/mcp"],
+    },
+    remoteUrl: "https://getmimon.com/api/mcp",
+  },
+  {
     name: "rush",
     title: "Rush",
     description:
