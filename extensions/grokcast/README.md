@@ -2,7 +2,7 @@
 
 Grokcast lets you use Grok in [Raycast](https://www.raycast.com) and Tinycast with your own Grok or X subscription. Subscription commands do not need an xAI API key, and that usage is not billed separately. The extension is built on xAI's official TypeScript SDK, so it can offer any native Grok feature. Voice comes first: dictation and reading text aloud.
 
-Raycast AI Chat, Quick AI, and AI Commands can also use Grok models from an xAI API key. That requires a [Raycast Pro](https://www.raycast.com/pro) plan. xAI bills that API usage per token to your account. See [Grok models and pricing ↗](https://docs.x.ai/developers/models).
+Grokcast's models can also be used in Raycast AI Chat, Quick AI, and AI Commands. That requires a [Raycast Pro](https://www.raycast.com/pro) plan. Those requests use an xAI API key, and xAI bills that usage per token to your account. See [Grok models and pricing ↗](https://docs.x.ai/developers/models).
 
 ## Status
 
@@ -20,11 +20,11 @@ Raycast AI Chat, Quick AI, and AI Commands can also use Grok models from an xAI 
 | Grok Models and Count Tokens                     | Done  |
 | Grok Files                                       | Done  |
 | Grok Voices and custom voices                    | Done  |
-| Grok models in Raycast AI from an xAI API key    | Done  |
+| Grokcast models in AI Chat and Quick AI          | Done  |
 
 ## Raycast AI
 
-Grok models from your xAI API key appear in Raycast AI Chat, Quick AI, and AI Commands. This needs a Raycast Pro plan. xAI bills this usage per token to your account. Prices are not copied into the extension, because they change. See [Grok models and pricing ↗](https://docs.x.ai/developers/models).
+Pick a Grokcast model in Raycast AI Chat, Quick AI, or AI Commands, the same way you pick any other model. This needs a Raycast Pro plan. The models come from an xAI API key, and xAI bills that usage per token to your account. Prices are not copied into the extension, because they change. See [Grok models and pricing ↗](https://docs.x.ai/developers/models).
 
 Subscription commands do not use this key, and that usage is not billed separately.
 

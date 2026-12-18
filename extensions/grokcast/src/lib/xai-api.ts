@@ -146,12 +146,11 @@ function titleFor(model: ListedModel) {
 }
 
 function effortsFor(model: ListedModel) {
-  const listed = (model.reasoning_efforts ?? [])
+  // An explicit false means the model does not accept a reasoning effort, even if the id looks like it might.
+  if (model.supports_reasoning_effort === false) return []
+  return (model.reasoning_efforts ?? [])
     .map((entry) => (typeof entry === "string" ? entry : entry.value))
     .filter((effort): effort is string => effort !== undefined && EFFORTS.includes(effort))
-  if (listed.length > 0) return listed
-  if (model.supports_reasoning_effort || /grok-4|reasoning/i.test(model.id)) return ["low", "medium", "high"]
-  return []
 }
 
 export function defaultEffort(efforts: readonly string[]) {

@@ -1,4 +1,5 @@
 import { AI, openExtensionPreferences, showToast, Toast } from "@raycast/api"
+import { showFailureToast } from "@raycast/utils"
 import { GrokApiError, apiKey, loadModels } from "./lib/xai-api.ts"
 
 export default async function Command() {
@@ -6,11 +7,9 @@ export default async function Command() {
   try {
     key = apiKey()
   } catch (error) {
-    const message = error instanceof GrokApiError ? error.message : "Add an xAI API key in the extension preferences."
-    await showToast({
-      style: Toast.Style.Failure,
+    await showFailureToast(error, {
       title: "xAI API key needed",
-      message,
+      message: error instanceof GrokApiError ? error.message : "Add an xAI API key in the extension preferences.",
       primaryAction: {
         title: "Open Preferences",
         onAction: () => {

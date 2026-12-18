@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "grokcast",
   "private": true,
-  "description": "Chat, dictate, read text aloud, and create images and videos with your Grok subscription, or use an xAI API key in Raycast AI.",
+  "description": "Chat, dictate, read text aloud, and create images and videos with Grok. Use its models in AI Chat and Quick AI.",
   "categories": [
     "Media",
     "Productivity"
@@ -458,7 +458,7 @@
       "name": "refresh-api-models",
       "title": "Refresh API Models",
       "subtitle": "Grokcast",
-      "description": "Reload the Grok models your xAI API key can use in Raycast AI. xAI bills this usage per token.",
+      "description": "Reload the Grokcast models shown in AI Chat, Quick AI, and AI Commands.",
       "mode": "no-view"
     },
     {
@@ -601,7 +601,7 @@
     {
       "name": "xaiApiKey",
       "title": "xAI API Key",
-      "description": "Optional. Used only for Grok models in Raycast AI. Create a key at console.x.ai. xAI bills this usage per token. Subscription commands do not use this key.",
+      "description": "Optional. Lets AI Chat, Quick AI, and AI Commands use Grokcast models. Create a key at console.x.ai. xAI bills this usage per token. Subscription commands do not use this key.",
       "type": "password",
       "required": false,
       "placeholder": "xai-..."
