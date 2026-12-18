@@ -1,5 +1,6 @@
 import { usePromise } from "@raycast/utils";
 import { useEffect, useState } from "react";
+import { nudgeSchedulerIfOverdue } from "./refresh";
 import { getSnapshot } from "./scheduler";
 
 /**
@@ -19,7 +20,10 @@ export function useSnapshot(refreshMs: number) {
   }, [refreshMs]);
 
   // Keep `now` in step with the data it is compared against.
-  useEffect(() => setNow(Date.now()), [data]);
+  useEffect(() => {
+    setNow(Date.now());
+    nudgeSchedulerIfOverdue(data);
+  }, [data]);
 
   return { snapshot: data, error, isLoading, reload: revalidate, now };
 }
