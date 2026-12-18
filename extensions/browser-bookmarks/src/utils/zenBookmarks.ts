@@ -1,4 +1,4 @@
-import { statSync } from "node:fs";
+import { closeSync, openSync, readSync, statSync } from "node:fs";
 import { copyFile, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -46,11 +46,26 @@ function fileState(path: string) {
   return file && `${file.ino}:${file.size}:${file.mtimeNs}`;
 }
 
+function walSalts(path: string) {
+  let fd;
+  try {
+    fd = openSync(path, "r");
+    const salts = Buffer.alloc(8);
+    const bytesRead = readSync(fd, salts, 0, salts.length, 16);
+    return salts.toString("hex", 0, bytesRead);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+  } finally {
+    if (fd !== undefined) closeSync(fd);
+  }
+}
+
 async function copySnapshot(dbPath: string, snapshot: string) {
   const wal = dbPath + "-wal";
   for (let attempt = 0; attempt < 3; attempt++) {
     const databaseState = fileState(dbPath);
     const walState = fileState(wal);
+    const salts = walSalts(wal);
     await copyFile(dbPath, snapshot);
     try {
       await copyFile(wal, snapshot + "-wal");
@@ -59,7 +74,7 @@ async function copySnapshot(dbPath: string, snapshot: string) {
       await rm(snapshot + "-wal", { force: true });
     }
 
-    if (databaseState === fileState(dbPath) && walState === fileState(wal)) return;
+    if (databaseState === fileState(dbPath) && walState === fileState(wal) && salts === walSalts(wal)) return;
   }
   throw new Error("Zen bookmarks changed during all three copy attempts");
 }
