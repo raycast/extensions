@@ -40,21 +40,9 @@ export function WidgetNavigationActions({
   primary?: "today" | "this-week" | "record-activity";
   refresh: () => void;
 }) {
-  const openToday = (
-    <Action
-      key="today"
-      title="Open Today"
-      icon={Icon.List}
-      onAction={() => openCommand("today")}
-    />
-  );
+  const openToday = <Action key="today" title="Open Today" icon={Icon.List} onAction={() => openCommand("today")} />;
   const openThisWeek = (
-    <Action
-      key="this-week"
-      title="Open This Week"
-      icon={Icon.Calendar}
-      onAction={() => openCommand("this-week")}
-    />
+    <Action key="this-week" title="Open This Week" icon={Icon.Calendar} onAction={() => openCommand("this-week")} />
   );
   const recordActivity = (
     <Action
