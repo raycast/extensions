@@ -1,5 +1,5 @@
 // The History row of the Dashboard: what the background check wrote down for one machine.
-import { Action, Icon, LaunchType, List, Toast, launchCommand, showToast } from "@raycast/api";
+import { Action, Icon, List, Toast, showToast } from "@raycast/api";
 import { showFailureToast } from "@raycast/utils";
 import { useEffect, useMemo, useState } from "react";
 import { RANGE, RANGES, type Range, historyCard, when } from "../charts/history";
@@ -10,6 +10,7 @@ import type { LogRow } from "../core/log";
 import { isBackgroundOff, setBackground } from "../store/background";
 import { type PastAlert, pastAlerts, readLog } from "../store/log-files";
 import { IS_TINYCAST } from "./launcher";
+import { openCommand } from "./open-command";
 
 const SHOW: Record<Range, string> = {
   hour: "Show Last Hour",
@@ -58,17 +59,8 @@ export function usePast(machine: string | undefined, active: boolean): Past {
   return { range, setRange, rows, alerts, now, last, recording, off, setOff };
 }
 
-export async function startRecording() {
-  try {
-    await launchCommand({ name: "check-problems", type: LaunchType.UserInitiated });
-  } catch {
-    await showToast({
-      style: Toast.Style.Failure,
-      title: "Could not start check",
-      message: "Run Check for Problems",
-    });
-  }
-}
+/** Running Check for Problems once turns the background check on. */
+export const startRecording = () => openCommand("check-problems");
 
 /** The launcher keeps starting it every minute; each run then ends at once. */
 export async function stopRecording() {

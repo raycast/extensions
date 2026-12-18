@@ -114,9 +114,12 @@ while [ "$i" -lt ${ticks} ]; do
 
   printf '@df\\n' || exit 0
   $limit $df_cmd 2>/dev/null
+  printf '@mounts\\n' || exit 0
   if [ "$df_has_type" -eq 0 ]; then
-    printf '@mounts\\n' || exit 0
     cat /proc/mounts 2>/dev/null
+  else
+    # df already names each file system; only read-only mounts add anything.
+    grep -E '^[^ ]+ [^ ]+ [^ ]+ ro[ ,]' /proc/mounts 2>/dev/null
   fi
 
   printf '@disk\\n' || exit 0

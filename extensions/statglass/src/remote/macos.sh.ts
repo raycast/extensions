@@ -47,6 +47,9 @@ export function macosScript(opts: MacosScriptOptions): string {
     "  sysctl hw.memsize kern.memorystatus_vm_pressure_level kern.memorystatus_level vm.swapusage 2>/dev/null",
     "  printf '@df\\n'",
     "  df -kP | sed 's/   */ /g'",
+    // Read-only volumes, such as most mounted disk images: full by design, so never a problem.
+    "  printf '@readonly\\n'",
+    "  mount | grep 'read-only'",
     "  printf '@disk\\n'",
     '  ioreg -r -l -d 2 -w 0 -c IOBlockStorageDriver | grep -E \'\\+-o |"Statistics"|"BSD Name"\'',
     "  printf '@net\\n'",

@@ -12,6 +12,7 @@ import {
   showToast,
   useNavigation,
 } from "@raycast/api";
+import { useLocalStorage } from "@raycast/utils";
 import { useCallback, useEffect, useState } from "react";
 import {
   type City,
@@ -43,18 +44,16 @@ function useMinute(): number {
 }
 
 function useCities() {
-  const [cities, setCities] = useState<City[]>();
-  useEffect(() => {
-    LocalStorage.getItem<string>(KEY).then(
-      (json) => setCities(parseCities(json)),
-      () => setCities([]),
-    );
-  }, []);
-  const change = useCallback(async (edit: (list: City[]) => City[]) => {
-    const list = edit(parseCities(await LocalStorage.getItem<string>(KEY)));
-    await LocalStorage.setItem(KEY, JSON.stringify(list));
-    setCities(list);
-  }, []);
+  // Stored as JSON, as useLocalStorage writes it; checked again here, since anything could have saved it.
+  const { value, setValue, isLoading } = useLocalStorage<unknown>(KEY);
+  const cities = isLoading ? undefined : parseCities(value === undefined ? undefined : JSON.stringify(value));
+  const change = useCallback(
+    async (edit: (list: City[]) => City[]) => {
+      // From storage, not from this screen: another window may have changed the list since.
+      await setValue(edit(parseCities(await LocalStorage.getItem<string>(KEY))));
+    },
+    [setValue],
+  );
   return { cities, change };
 }
 

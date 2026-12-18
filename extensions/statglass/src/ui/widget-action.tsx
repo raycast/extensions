@@ -1,7 +1,6 @@
 // The Dashboard's action that picks the machine the Live Stats widget shows. Raycast only: Tinycast has no widgets.
 import { Action, Icon, Toast, showToast } from "@raycast/api";
-import { showFailureToast } from "@raycast/utils";
-import { useEffect, useState } from "react";
+import { showFailureToast, usePromise } from "@raycast/utils";
 import { shortName } from "../core/widget-data";
 import { isBackgroundOff } from "../store/background";
 import { latest } from "../store/readings";
@@ -13,10 +12,9 @@ export type Pinned = { id?: string; pin: (machine: MachineRef) => Promise<void> 
 
 /** The machine in the widget now, and how to change it. */
 export function usePinned(): Pinned {
-  const [id, setId] = useState<string>();
-  useEffect(() => {
-    if (!IS_TINYCAST) widgetMachine().then((m) => setId(m.id));
-  }, []);
+  // Tinycast has no widgets, so it never asks.
+  const { data, mutate } = usePromise(widgetMachine, [], { execute: !IS_TINYCAST });
+  const id = data?.id;
   const pin = async (machine: MachineRef) => {
     const next = machine === "local" ? THIS_MAC.id : machine.id;
     try {
@@ -25,7 +23,7 @@ export function usePinned(): Pinned {
       await showFailureToast(error, { title: "Could not change the widget" });
       return;
     }
-    setId(next);
+    await mutate();
     const title = `Live Stats shows ${shortName(nameOf(machine))}`;
     // Only a warning: starting a check every minute is the user's call, which the widget offers too.
     const waiting = next !== THIS_MAC.id && ((await isBackgroundOff()) || !latest(next));

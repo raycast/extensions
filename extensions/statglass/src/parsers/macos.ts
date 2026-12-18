@@ -292,7 +292,18 @@ function shouldIgnoreMount(fs: string, mount: string): boolean {
   return false;
 }
 
-function parseVolumes(body: string | undefined): Reading<Volume[]> {
+/** Mount points from `mount` lines such as "/dev/disk5s1 on /Volumes/App (hfs, local, read-only)". */
+function readOnlyMounts(body: string | undefined): Set<string> {
+  const mounts = new Set<string>();
+  for (const line of body?.split("\n") ?? []) {
+    const m = /^.+? on (\/.*) \(([^)]*)\)$/.exec(line.trim());
+    if (m && m[2].split(", ").includes("read-only")) mounts.add(m[1]);
+  }
+  return mounts;
+}
+
+function parseVolumes(body: string | undefined, readOnlyBody?: string): Reading<Volume[]> {
+  const readOnly = readOnlyMounts(readOnlyBody);
   if (body === undefined) return missing(REASON.notReported);
   const rows: DfRow[] = [];
 
@@ -342,6 +353,7 @@ function parseVolumes(body: string | undefined): Reading<Volume[]> {
       total,
       used: Math.max(0, total - available),
       available,
+      ...(readOnly.has(r.mount) && { readOnly: true }),
     });
   }
 
@@ -595,7 +607,7 @@ export function parseMacos(frame: Frame, previousFacts?: MacosFacts): { sample: 
   const mem = parseMemory(frame.sections.get("mem"), os.memTotal);
   sample.memory = mem.memory;
 
-  sample.volumes = parseVolumes(frame.sections.get("df"));
+  sample.volumes = parseVolumes(frame.sections.get("df"), frame.sections.get("readonly"));
   sample.diskIo = parseDisk(frame.sections.get("disk"));
   sample.net = parseNet(frame.sections.get("net"));
 

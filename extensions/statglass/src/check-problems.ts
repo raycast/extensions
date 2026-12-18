@@ -47,6 +47,16 @@ const isOnline = async () => (await run("/sbin/route", ["-n", "get", "default"],
 
 export default async function CheckProblems() {
   const byHand = environment.launchType === LaunchType.UserInitiated;
+  try {
+    await check(byHand);
+  } catch (error) {
+    // Run by hand, say why. In the background, the next start a minute later tries again.
+    if (byHand) await showFailureToast(error, { title: "Could not check for problems" });
+    else console.error(error);
+  }
+}
+
+async function check(byHand: boolean) {
   // Turned off by the user. The launcher still starts it every minute, so it stops here. Running it by hand turns it on.
   if (!byHand && (await isBackgroundOff())) {
     await updateCommandMetadata({ subtitle: "Statglass, background check off" });
