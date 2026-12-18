@@ -68,6 +68,7 @@ export function envelopeIndexPath(mailDirectory: string): string {
 
 /**
  * Builds the query for inbox messages received at or after the cutoff, newest first
+ * A message counts as inbox mail when it is stored in an inbox, or when a label puts it there (Gmail)
  * Messages in `excludeIds` are left out in the query, so known messages don't use up the limit
  * Only numbers are interpolated
  */
@@ -98,7 +99,14 @@ export function buildRecentInboxQuery(
       left join addresses a on a.ROWID = m.sender
     where m.date_received >= ${cutoff}
       and m.deleted = 0
-      and lower(mb.url) like '%/inbox'${unreadOnly ? " and m.read = 0" : ""}${
+      and (
+        lower(mb.url) like '%/inbox'
+        -- Gmail keeps inbox mail under All Mail and marks inbox membership with a label
+        or exists (
+          select 1 from labels l join mailboxes lb on lb.ROWID = l.mailbox_id
+          where l.message_id = m.ROWID and lower(lb.url) like '%/inbox'
+        )
+      )${unreadOnly ? " and m.read = 0" : ""}${
     excluded.length > 0
       ? `
       and m.ROWID not in (${excluded.join(", ")})`

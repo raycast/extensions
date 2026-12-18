@@ -27,6 +27,7 @@ const describeWithSqlite = hasSqliteWithJson() ? describe : describe.skip;
 
 const ACCOUNT = "4D0C2C1E-1111-4222-8333-944455556666";
 const EXCHANGE_ACCOUNT = "9E8D7C6B-2222-4333-8444-A55566667777";
+const GMAIL_ACCOUNT = "1F2E3D4C-3333-4444-8555-B66677778888";
 const STORE = "A1B2C3D4-0000-4000-8000-000000000001";
 
 function emlx(message: string): string {
@@ -98,7 +99,8 @@ describeWithSqlite("reading a Mail folder", () => {
   const now = Math.floor(Date.now() / 1000);
 
   function writeMessage(mailbox: string, id: number, content: string, partial = false, account = ACCOUNT) {
-    const directory = join(mailDirectory, account, `${mailbox}.mbox`, STORE, messagesSubdirectory(id));
+    const folders = mailbox.split("/").map((segment) => `${segment}.mbox`);
+    const directory = join(mailDirectory, account, ...folders, STORE, messagesSubdirectory(id));
     mkdirSync(directory, { recursive: true });
     writeFileSync(join(directory, `${id}${partial ? ".partial" : ""}.emlx`), emlx(content));
   }
@@ -113,9 +115,10 @@ describeWithSqlite("reading a Mail folder", () => {
       create table mailboxes (ROWID integer primary key, url text);
       create table subjects (ROWID integer primary key, subject text);
       create table addresses (ROWID integer primary key, address text, comment text);
+      create table labels (message_id integer, mailbox_id integer);
       create table messages (ROWID integer primary key, subject integer, sender integer, date_received integer, mailbox integer, deleted integer default 0, read integer default 0);
-      insert into mailboxes values (1, 'imap://${ACCOUNT}/INBOX'), (2, 'ews://${EXCHANGE_ACCOUNT}/Inbox'), (3, 'imap://${ACCOUNT}/Sent');
-      insert into subjects values (1, 'Your sign-in code'), (2, 'Ihr Bestätigungscode'), (3, 'Sent code'), (4, 'Old code'), (5, 'Not downloaded');
+      insert into mailboxes values (1, 'imap://${ACCOUNT}/INBOX'), (2, 'ews://${EXCHANGE_ACCOUNT}/Inbox'), (3, 'imap://${ACCOUNT}/Sent'), (4, 'imap://${GMAIL_ACCOUNT}/INBOX'), (5, 'imap://${GMAIL_ACCOUNT}/%5BGmail%5D/All%20Mail');
+      insert into subjects values (1, 'Your sign-in code'), (2, 'Ihr Bestätigungscode'), (3, 'Sent code'), (4, 'Old code'), (5, 'Not downloaded'), (6, 'Gmail code');
       insert into addresses values (1, 'no-reply@example.com', 'Example'), (2, 'service@example.de', ''), (3, null, 'No Address');
       insert into messages (ROWID, subject, sender, date_received, mailbox, deleted) values
         (162111, 1, 1, ${now - 30}, 1, 0),
@@ -123,7 +126,10 @@ describeWithSqlite("reading a Mail folder", () => {
         (162112, 3, 1, ${now - 20}, 3, 0),
         (162113, 4, 1, ${now - 7200}, 1, 0),
         (162114, 1, 1, ${now - 10}, 1, 1),
-        (162115, 5, 1, ${now - 5}, 1, 0);
+        (162115, 5, 1, ${now - 5}, 1, 0),
+        (3001, 6, 1, ${now - 40}, 5, 0),
+        (3002, 6, 1, ${now - 45}, 5, 0);
+      insert into labels values (3001, 4), (3001, 5), (3002, 5);
     `;
     execFileSync("sqlite3", [join(mailDirectory, "MailData", "Envelope Index"), sql]);
 
@@ -162,6 +168,8 @@ describeWithSqlite("reading a Mail folder", () => {
       true,
       EXCHANGE_ACCOUNT
     );
+    writeMessage("[Gmail]/All Mail", 3001, "Subject: Gmail code\n\nYour code is 777777\n", false, GMAIL_ACCOUNT);
+    writeMessage("[Gmail]/All Mail", 3002, "Subject: Gmail code\n\nYour code is 888888\n", false, GMAIL_ACCOUNT);
     writeMessage("Sent", 162112, "Subject: Sent code\n\nYour code is 111111\n");
     writeMessage("INBOX", 162113, "Subject: Old code\n\nYour code is 222222\n");
     writeMessage("INBOX", 162114, "Subject: Deleted\n\nYour code is 333333\n");
@@ -185,12 +193,20 @@ describeWithSqlite("reading a Mail folder", () => {
   test("reads recent inbox mail of every account, newest first", async () => {
     const mails = await readRecentInboxMail(mailDirectory, new Date((now - 600) * 1000), new Set());
 
-    expect(mails.map((mail) => mail.id)).toEqual(["162111", "2500"]);
+    expect(mails.map((mail) => mail.id)).toEqual(["162111", "3001", "2500"]);
     expect(mails[0]).toMatchObject({ subject: "Your sign-in code", sender: "Example <no-reply@example.com>" });
     expect(mails[0].date.getTime()).toBe((now - 30) * 1000);
     expect(extractCode(mails[0].text ?? "")).toBe("482913");
-    expect(mails[1]).toMatchObject({ subject: "Ihr Bestätigungscode", sender: "service@example.de" });
-    expect(mails[1].html).toContain("<b>4829</b>");
+    expect(mails[2]).toMatchObject({ subject: "Ihr Bestätigungscode", sender: "service@example.de" });
+    expect(mails[2].html).toContain("<b>4829</b>");
+  });
+
+  test("reads Gmail inbox mail that is stored under All Mail with an inbox label", async () => {
+    const mails = await readRecentInboxMail(mailDirectory, new Date((now - 600) * 1000), new Set(["162111", "2500"]));
+    const gmail = mails.find((mail) => mail.id === "3001");
+    expect(gmail).toMatchObject({ subject: "Gmail code" });
+    expect(extractCode(gmail?.text ?? "")).toBe("777777");
+    expect(mails.map((mail) => mail.id)).not.toContain("3002");
   });
 
   test("leaves out read mail when asked to", async () => {
@@ -199,21 +215,21 @@ describeWithSqlite("reading a Mail folder", () => {
     try {
       const cutoff = new Date((now - 600) * 1000);
       const unread = await readRecentInboxMail(mailDirectory, cutoff, new Set(), { unreadOnly: true });
-      expect(unread.map((mail) => mail.id)).toEqual(["2500"]);
+      expect(unread.map((mail) => mail.id)).toEqual(["3001", "2500"]);
       const all = await readRecentInboxMail(mailDirectory, cutoff, new Set());
-      expect(all.map((mail) => mail.id)).toEqual(["162111", "2500"]);
+      expect(all.map((mail) => mail.id)).toEqual(["162111", "3001", "2500"]);
     } finally {
       execFileSync("sqlite3", [index, "update messages set read = 0 where ROWID = 162111;"]);
     }
   });
 
   test("skips messages that are already known", async () => {
-    const mails = await readRecentInboxMail(mailDirectory, new Date((now - 600) * 1000), new Set(["162111"]));
+    const mails = await readRecentInboxMail(mailDirectory, new Date((now - 600) * 1000), new Set(["162111", "3001"]));
     expect(mails.map((mail) => mail.id)).toEqual(["2500"]);
   });
 
   test("uses only the subject when Mail hasn't written the file after 30 seconds", async () => {
-    const known = new Set(["162111", "2500"]);
+    const known = new Set(["162111", "2500", "3001"]);
     const soon = await readRecentInboxMail(mailDirectory, new Date((now - 600) * 1000), known, {
       now: (now + 20) * 1000,
     });
@@ -232,7 +248,7 @@ describeWithSqlite("reading a Mail folder", () => {
       join(mailDirectory, ACCOUNT, "INBOX.mbox", STORE, messagesSubdirectory(162111), "162111.emlx"),
       Buffer.alloc(0)
     );
-    const mails = await readRecentInboxMail(mailDirectory, new Date((now - 600) * 1000), new Set(["2500"]));
+    const mails = await readRecentInboxMail(mailDirectory, new Date((now - 600) * 1000), new Set(["2500", "3001"]));
     expect(mails[0]).toMatchObject({ id: "162111", subject: "Your sign-in code" });
   });
 
@@ -242,7 +258,7 @@ describeWithSqlite("reading a Mail folder", () => {
       index,
       `insert into messages (ROWID, subject, sender, date_received, mailbox) values (162117, 1, 3, ${now - 120}, 1);`,
     ]);
-    const known = new Set(["162111", "2500", "162115"]);
+    const known = new Set(["162111", "2500", "162115", "3001"]);
     const cutoff = new Date((now - 600) * 1000);
 
     expect(await readRecentInboxMail(mailDirectory, cutoff, known, { now: (now + 100) * 1000 })).toEqual([]);
@@ -254,7 +270,11 @@ describeWithSqlite("reading a Mail folder", () => {
 
   test("picks up a message once Mail has written its file", async () => {
     writeMessage("INBOX", 162115, "Subject: Not downloaded\n\nYour code is 555555\n");
-    const mails = await readRecentInboxMail(mailDirectory, new Date((now - 600) * 1000), new Set(["162111", "2500"]));
+    const mails = await readRecentInboxMail(
+      mailDirectory,
+      new Date((now - 600) * 1000),
+      new Set(["162111", "2500", "3001"])
+    );
     expect(mails.map((mail) => mail.id)).toEqual(["162115"]);
   });
 });
