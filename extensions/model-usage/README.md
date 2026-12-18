@@ -24,13 +24,13 @@ Open **Model Usage**. The extension looks for existing sign-ins on your Mac. If 
 
 | Agent          | How to connect                                                          | Preference              |
 | -------------- | ----------------------------------------------------------------------- | ----------------------- |
-| Claude Code    | `claude auth login`                                                     | Additional Claude Homes |
+| Claude Code    | A Claude Code credentials file with `user:profile` access                 | Claude Code Access Token |
 | Codex          | `codex login`                                                           | Additional Codex Homes  |
-| Antigravity    | The `agy` CLI (`agy login`), the running app or its Google sign-in      | —                       |
+| Antigravity    | The `agy` CLI (`agy login`), running app or unexpired CLI token file      | —                       |
 | Cursor         | The Cursor app's sign-in                                                | Cursor Cookie Header    |
 | Devin          | `devin auth login`                                                      | Devin Token             |
 | OpenCode Go    | `opencode auth login`, choosing OpenCode Go                             | OpenCode Go API Key     |
-| Muse Code      | `muse login`                                                            | Muse Code Login Token   |
+| Muse Code      | A Muse CLI auth.json file                                               | Muse Code Login Token   |
 | OpenRouter     | OpenCode's `openrouter` login, `OPENROUTER_API_KEY` or `OPENROUTER_KEY` | OpenRouter API Key      |
 | Ollama         | `OLLAMA_API_KEY`, or the local Ollama server                            | Ollama Cloud API Key    |
 | GitHub Copilot | OpenCode, `GH_TOKEN`, `GITHUB_TOKEN` or `gh auth login`                 | GitHub Copilot Token    |
@@ -39,15 +39,21 @@ Open **Model Usage**. The extension looks for existing sign-ins on your Mac. If 
 
 Each account gets its own row. Add more `CLAUDE_CONFIG_DIR` or `CODEX_HOME` folders, separated by commas, in **Additional Claude Homes** or **Additional Codex Homes**.
 
-If your Claude Code sign-in expires, open Claude Code and sign in if prompted, then press ⌘R in Model Usage.
+Model Usage reads Claude Code’s `.credentials.json` where available. If the CLI keeps your sign-in in the macOS Keychain, Model Usage cannot read it. You can instead enter an OAuth access token with `user:profile` in **Claude Code Access Token**. This replaces default-home discovery. Additional homes are still checked. A manual token is separate from local account details and token logs.
+
+Claude Code handles renewal for file-based sign-ins. Replace a manual token in preferences when it expires, then press ⌘R. Quotas and optional reset grants come from Anthropic’s OAuth usage endpoint. The provider may omit grants.
 
 ### Cursor
 
-Model Usage reads Cursor's local session. If it isn't found, paste the `Cookie` header from a signed-in request to cursor.com into **Cursor Cookie Header**. When the session expires, sign in to Cursor again.
+Model Usage reads Cursor’s local session from its state database and sends the session cookie only to cursor.com to request dashboard usage and account details. These endpoints are undocumented. If it isn't found, paste the `Cookie` header from a signed-in request to cursor.com into **Cursor Cookie Header**. When the session expires, sign in to Cursor again.
 
 ### Muse Code
 
-Model Usage reads the token `muse login` saves, from `~/.config/muse/auth.json` (or `MUSE_AUTH_PATH`) or the Keychain item `ai.meta.dev.credentials`. The Muse CLI rewrites that Keychain item each time it refreshes the token, so macOS may ask for access again. To avoid this, log in with `TBH_CREDENTIAL_BACKEND=file muse login`. Only a device-code login token (`dca:…`) works; dashboard API keys don't. Muse reports nothing until your first prompt, so idle windows show as **Idle**.
+Enter a device-code login token (`dca:…`) in **Muse Code Login Token** or use the CLI’s `~/.config/muse/auth.json` file (or `MUSE_AUTH_PATH`). If you choose file storage, run `TBH_CREDENTIAL_BACKEND=file muse login`. Dashboard API keys do not work. Muse reports usage after your first prompt.
+
+### Antigravity
+
+Model Usage tries the CLI and local app. When an unexpired CLI token file is available, it can also request quotas and account details from Google. Run `agy login` to renew an expired sign-in.
 
 ### Devin
 
@@ -86,7 +92,7 @@ To reorder agents, use **Move Up** and **Move Down** (`⌘⌥↑` / `⌘⌥↓`)
 
 ## Privacy
 
-Model Usage uses your existing sign-ins or the credentials you enter to request account and usage data directly from providers. macOS may ask for Keychain access. Model Usage reads Claude Code credentials without changing them. Claude Code handles token renewal. Model Usage ignores the model API key returned by Muse Code.
+Model Usage uses your existing sign-ins or the credentials you enter to request account and usage data directly from providers. The extension does not read the macOS Keychain or renew provider credentials. Model Usage ignores the model API key returned by Muse Code.
 
 The extension caches usage, account details and rendered cards on your Mac. The usage cache is unencrypted and excludes authentication tokens and cookies. Local token counting is on by default. It saves totals by day and model without storing message text or uploading session logs.
 

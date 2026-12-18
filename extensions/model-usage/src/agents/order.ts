@@ -87,8 +87,8 @@ export function sortByAgentOrder<T extends { id: string }>(rows: readonly T[], p
     .map((ranked) => ranked.row);
 }
 
-function storedArray(stored: string | undefined): unknown[] | undefined {
-  if (!stored) return undefined;
+function storedArray(stored: string | readonly unknown[] | undefined): readonly unknown[] | undefined {
+  if (typeof stored !== "string") return Array.isArray(stored) ? stored : undefined;
   try {
     const value: unknown = JSON.parse(stored);
     return Array.isArray(value) ? value : undefined;
@@ -99,7 +99,7 @@ function storedArray(stored: string | undefined): unknown[] | undefined {
 
 /** The saved order, with providers it doesn't mention appended; null when nothing usable is saved. */
 export function parseStoredAgentOrder(
-  saved: string | undefined,
+  saved: string | readonly unknown[] | undefined,
   isKnownId: (id: string) => id is AgentId,
   everyId: readonly AgentId[],
 ): AgentId[] | null {

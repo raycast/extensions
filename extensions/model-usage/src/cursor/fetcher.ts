@@ -5,6 +5,7 @@ import {
   readCursorAppAccessToken,
   resolveCursorAppAuthSession,
   type CursorAppAuthSession,
+  type CursorQuery,
 } from "./auth.ts";
 import { cursorSummaryHasMeter, parseCursorUsage } from "./parser.ts";
 import type { CursorRequestUsageResponse, CursorUsageSummary, CursorUserInfo } from "./parser.ts";
@@ -82,7 +83,7 @@ export function resolveCursorCredential(pasted?: string, appToken?: string | nul
     const userId = getCursorUserIdFromCookieHeader(cookie);
     return { cookieHeader: cookie, source: "manual cookie", userId, expired: false };
   }
-  const session = resolveCursorAppAuthSession({ accessToken: appToken });
+  const session = resolveCursorAppAuthSession(appToken ?? null);
   return session && { ...session, source: "Cursor" };
 }
 
@@ -102,17 +103,13 @@ export function getCursorNotConfiguredMessage(storedToken: string | null): strin
 }
 
 /** Capture the exact credential used to identify and fetch this reading. */
-export function readCursorSession(pasted?: string) {
-  const appToken = trimmedOrNull(pasted) === null ? readCursorAppAccessToken() : null;
+export async function readCursorSession(pasted: string | undefined, query: CursorQuery) {
+  const appToken = trimmedOrNull(pasted) === null ? await readCursorAppAccessToken(query) : null;
   return { credential: resolveCursorCredential(pasted, appToken), appToken };
 }
 
-export async function fetchCursorUsage(pasted?: string, options: FetchCursorUsageOptions = {}): Promise<CursorResult> {
-  return fetchCursorSession(readCursorSession(pasted), options);
-}
-
 export async function fetchCursorSession(
-  { credential, appToken }: ReturnType<typeof readCursorSession>,
+  { credential, appToken }: Awaited<ReturnType<typeof readCursorSession>>,
   options: FetchCursorUsageOptions = {},
 ): Promise<CursorResult> {
   const { readIdentity = true, identity = null } = options;

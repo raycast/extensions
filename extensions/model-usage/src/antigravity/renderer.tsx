@@ -1,7 +1,7 @@
 import { List } from "@raycast/api";
 import React from "react";
 
-import { accountIdentity } from "../agents/format.ts";
+import { accountIdentity, liveResetsIn } from "../agents/format.ts";
 import { formatPercentDisplay, toDisplayPercent, type PercentageDisplayMode } from "../agents/percentage-display.ts";
 import type { Accessory } from "../agents/types.ts";
 import * as ui from "../agents/ui.tsx";
@@ -43,7 +43,7 @@ function bucketRows(groups: AntigravityQuotaGroup[], mode: PercentageDisplayMode
   return getQuotaRows(groups).map(({ title, bucket }, index) => (
     <React.Fragment key={`${bucket.bucketId}-${bucket.window}-${index}`}>
       <Label title={title} text={meter(bucket.percentLeft, mode, 10)} />
-      <Label title="Resets In" text={bucket.resetsIn} />
+      <Label title="Resets In" text={liveResetsIn(bucket.resetAt, bucket.resetsIn) ?? "unknown"} />
     </React.Fragment>
   ));
 }
@@ -62,7 +62,7 @@ function modelRows(usage: AntigravityUsage, mode: PercentageDisplayMode): React.
         {index > 0 && <Separator />}
         <Label title={`${slot} Model`} text={model.label} />
         <Label title={mode === "used" ? "Used" : "Remaining"} text={meter(model.percentLeft, mode)} />
-        <Label title="Resets In" text={model.resetsIn} />
+        <Label title="Resets In" text={liveResetsIn(model.resetAt, model.resetsIn) ?? "unknown"} />
       </React.Fragment>
     );
   });

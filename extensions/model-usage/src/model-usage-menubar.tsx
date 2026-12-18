@@ -10,7 +10,8 @@ import {
   openCommandPreferences,
   showHUD,
 } from "@raycast/api";
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { usePromise } from "@raycast/utils";
+import { useMemo, useRef, useState, type ReactNode } from "react";
 
 import { icons } from "./agents/icons.ts";
 import { formatClock, latestTimestamp, withCredentialStatus } from "./agents/format.ts";
@@ -113,21 +114,14 @@ export default function MenuBarCommand() {
 
 function UsageMenu({ display }: { display: string }) {
   const percentageDisplayMode = getPercentageDisplayMode();
-  const [agentOrder, setAgentOrder] = useState<readonly AgentId[]>(DEFAULT_AGENT_ORDER);
+  const { data: agentOrder = DEFAULT_AGENT_ORDER, revalidate: loadAgentOrder } = usePromise(async () => {
+    const stored = await LocalStorage.getItem<string>(AGENT_ORDER_KEY);
+    return parseStoredAgentOrder(stored, isDefaultAgentId, DEFAULT_AGENT_ORDER) ?? DEFAULT_AGENT_ORDER;
+  });
   const refreshLock = useRef(false);
   const [refreshingTarget, setRefreshingTarget] = useState<"claude" | "codex" | "agent" | "all" | null>(null);
   /** The agent a click on its row is refreshing, while it runs. */
   const [refreshingAgentId, setRefreshingAgentId] = useState<string | null>(null);
-
-  const loadAgentOrder = useCallback(async () => {
-    const stored = await LocalStorage.getItem<string>(AGENT_ORDER_KEY);
-    const parsed = parseStoredAgentOrder(stored, isDefaultAgentId, DEFAULT_AGENT_ORDER);
-    setAgentOrder(parsed ?? DEFAULT_AGENT_ORDER);
-  }, []);
-
-  useEffect(() => {
-    void loadAgentOrder();
-  }, [loadAgentOrder]);
 
   const {
     ollamaState,
@@ -459,8 +453,17 @@ function UsageMenu({ display }: { display: string }) {
         tintColor: { light: "#000000", dark: "#FFFFFF", adjustContrast: false },
       }
     : icons.bot;
-  const openDetails = (agent: MenuBarAgent) =>
-    launchCommand({ name: "model-usage", type: LaunchType.UserInitiated, context: { selectedAgentId: agent.id } });
+  async function openDetails(agent?: MenuBarAgent): Promise<void> {
+    try {
+      await launchCommand({
+        name: "model-usage",
+        type: LaunchType.UserInitiated,
+        context: agent ? { selectedAgentId: agent.id } : undefined,
+      });
+    } catch {
+      await showHUD("Couldn’t open Model Usage. Check that the command is enabled in Raycast Settings.");
+    }
+  }
 
   return (
     <MenuBarExtra
@@ -572,11 +575,7 @@ function UsageMenu({ display }: { display: string }) {
           icon={icons.refresh}
           onAction={!refreshingTarget ? handleRefresh : undefined}
         />
-        <MenuBarExtra.Item
-          title="Open Model Usage"
-          icon={icons.bot}
-          onAction={() => launchCommand({ name: "model-usage", type: LaunchType.UserInitiated })}
-        />
+        <MenuBarExtra.Item title="Open Model Usage" icon={icons.bot} onAction={() => openDetails()} />
         <MenuBarExtra.Item title="Configure Model Usage" icon={icons.settings} onAction={openCommandPreferences} />
       </MenuBarExtra.Section>
     </MenuBarExtra>

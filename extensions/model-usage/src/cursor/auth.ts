@@ -1,6 +1,4 @@
-import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
-import { createRequire } from "node:module";
 import { homedir } from "node:os";
 import path from "node:path";
 
@@ -13,7 +11,7 @@ import { decodeJwtPayload } from "../agents/jwt.ts";
 
 const STATE_DB_TOKEN_KEY = "cursorAuth/accessToken";
 const STATE_DB_QUERY = `SELECT value FROM ItemTable WHERE key = '${STATE_DB_TOKEN_KEY}' LIMIT 1;`;
-const SQLITE_CLI = "/usr/bin/sqlite3";
+
 /** A token this close to expiry is treated as expired: it could lapse mid-request. */
 const EXPIRY_MARGIN_MS = 60_000;
 const USER_ID_PATTERN = /^[A-Za-z0-9._-]+$/;
@@ -36,11 +34,7 @@ interface CursorFiles {
   platform: NodeJS.Platform;
 }
 
-type SessionOptions = Partial<CursorFiles> & {
-  now?: number;
-  /** A token already read; `undefined` reads it from Cursor's files, `null` means there is none. */
-  accessToken?: string | null;
-};
+export type CursorQuery = (dbPath: string, query: string) => Promise<{ value?: unknown }[]>;
 
 function nonBlank(value: unknown): string | null {
   return typeof value === "string" && value.trim() !== "" ? value.trim() : null;
@@ -113,36 +107,17 @@ export function isCursorAccessTokenJwt(token: string): boolean {
   return segments.length === 3;
 }
 
-/** Windows ships no sqlite3 CLI, so the token is read with Node's built-in driver there. */
-function queryWithNodeSqlite(dbPath: string): unknown {
-  // Loaded at run time so the extension bundler leaves the built-in module alone.
-  const sqlite = createRequire(process.execPath)("node:sqlite") as typeof import("node:sqlite");
-  const db = new sqlite.DatabaseSync(dbPath, { readOnly: true });
-  try {
-    return db.prepare(STATE_DB_QUERY).get()?.value;
-  } finally {
-    db.close();
-  }
-}
-
-function queryWithSqliteCli(dbPath: string): string {
-  return execFileSync(SQLITE_CLI, ["-readonly", dbPath, STATE_DB_QUERY], {
-    encoding: "utf-8",
-    timeout: 1000,
-    stdio: ["ignore", "pipe", "ignore"],
-  });
-}
-
-function readStateDbToken({ dbPath, platform }: CursorFiles): string | null {
+async function readStateDbToken(dbPath: string, query: CursorQuery): Promise<string | null> {
   if (!existsSync(dbPath)) return null;
   try {
-    return nonBlank(platform === "win32" ? queryWithNodeSqlite(dbPath) : queryWithSqliteCli(dbPath));
+    const [row] = await query(dbPath, STATE_DB_QUERY);
+    return nonBlank(row?.value);
   } catch {
     return null;
   }
 }
 
-function readAuthFileToken({ authFilePath }: CursorFiles): string | null {
+function readAuthFileToken(authFilePath: string): string | null {
   try {
     const parsed: unknown = JSON.parse(readFileSync(authFilePath, "utf-8"));
     return parsed && typeof parsed === "object" ? nonBlank((parsed as { accessToken?: unknown }).accessToken) : null;
@@ -151,37 +126,22 @@ function readAuthFileToken({ authFilePath }: CursorFiles): string | null {
   }
 }
 
-function storedToken(files: CursorFiles, now: number): string | null {
-  const dbToken = readStateDbToken(files);
-  if (files.platform !== "win32") return dbToken;
-  if (dbToken !== null && isCursorAccessTokenUsable(dbToken, now)) return dbToken;
-  return readAuthFileToken(files) ?? dbToken;
+/** Raycast supplies executeSQL at the provider boundary. Windows also has an auth.json fallback. */
+export async function readCursorAppAccessToken(
+  query: CursorQuery,
+  options: Partial<CursorFiles> & { now?: number } = {},
+): Promise<string | null> {
+  const {
+    platform = process.platform,
+    dbPath = resolveCursorStateDbPath(process.env, platform),
+    now = Date.now(),
+  } = options;
+  const dbToken = await readStateDbToken(dbPath, query);
+  if (platform !== "win32" || (dbToken && isCursorAccessTokenUsable(dbToken, now))) return dbToken;
+  return readAuthFileToken(options.authFilePath ?? resolveCursorAuthFilePath(process.env, platform)) ?? dbToken;
 }
 
-function withDefaults(files: Partial<CursorFiles>): CursorFiles {
-  return {
-    dbPath: files.dbPath ?? resolveCursorStateDbPath(),
-    authFilePath: files.authFilePath ?? resolveCursorAuthFilePath(),
-    platform: files.platform ?? process.platform,
-  };
-}
-
-/**
- * Cursor's stored access token, as-is (it may be expired or not a JWT). On Windows a usable database token
- * wins, since it belongs to the active login; `auth.json` is the fallback.
- */
-export function readCursorAppAccessToken(
-  dbPath?: string,
-  authFilePath?: string,
-  platform?: NodeJS.Platform,
-  now: number = Date.now(),
-): string | null {
-  return storedToken(withDefaults({ dbPath, authFilePath, platform }), now);
-}
-
-export function resolveCursorAppAuthSession(options: SessionOptions = {}): CursorAppAuthSession | null {
-  const { accessToken, now = Date.now(), ...files } = options;
-  const token = accessToken === undefined ? storedToken(withDefaults(files), now) : accessToken;
+export function resolveCursorAppAuthSession(token: string | null, now = Date.now()): CursorAppAuthSession | null {
   const session = token ? sessionFromToken(token, now) : null;
   return session && { ...session, source: "cursor-app" };
 }

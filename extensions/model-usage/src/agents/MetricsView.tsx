@@ -1,8 +1,10 @@
 import { Action, ActionPanel, Keyboard, List, openExtensionPreferences } from "@raycast/api";
-import { useState } from "react";
+import { useLocalStorage } from "@raycast/utils";
 
 import { icons } from "./icons.ts";
 import {
+  OVERVIEW_METRICS_KEY,
+  parseOverviewMetricPrefs,
   getAgentMetricPrefs,
   moveMetric,
   orderLabels,
@@ -32,7 +34,7 @@ interface MetricsViewProps {
   /** In the order All models lists them. */
   agents: MetricsAgent[];
   prefs: OverviewMetricPrefs;
-  onPrefsChange: (prefs: OverviewMetricPrefs) => Promise<void>;
+  onPrefsChange: () => Promise<void>;
 }
 
 /**
@@ -41,12 +43,12 @@ interface MetricsViewProps {
  * from the main list.
  */
 export function MetricsView(props: MetricsViewProps) {
-  // A pushed view keeps the props it was pushed with, so it tracks its own copy of the choices.
-  const [prefs, setPrefs] = useState(props.prefs);
+  const { value, setValue, isLoading } = useLocalStorage<OverviewMetricPrefs>(OVERVIEW_METRICS_KEY, props.prefs);
+  const prefs = value ? parseOverviewMetricPrefs(value) : props.prefs;
 
   const updatePrefs = async (next: OverviewMetricPrefs) => {
-    setPrefs(next);
-    await props.onPrefsChange(next);
+    await setValue(next);
+    await props.onPrefsChange();
   };
 
   // Settings live in the action panel rather than a list row, so the list stays metrics only.
@@ -57,7 +59,7 @@ export function MetricsView(props: MetricsViewProps) {
   );
 
   return (
-    <List navigationTitle="Choose Metrics" searchBarPlaceholder="Filter metrics">
+    <List isLoading={isLoading} navigationTitle="Choose Metrics" searchBarPlaceholder="Filter metrics">
       {props.agents.map((agent) => {
         const agentPrefs = getAgentMetricPrefs(prefs, agent.agentId);
         const labels = orderLabels(

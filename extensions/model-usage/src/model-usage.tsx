@@ -10,7 +10,8 @@ import {
   useNavigation,
 } from "@raycast/api";
 import type { LaunchProps } from "@raycast/api";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useLocalStorage, usePromise } from "@raycast/utils";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import { icons } from "./agents/icons.ts";
 import type { AccountUsageState } from "./accounts/types.ts";
@@ -31,12 +32,7 @@ import { getAgentIcon } from "./agents/ui.tsx";
 import { ollamaRenderer, copilotRenderer } from "./agents/quota-windows.tsx";
 import type { QuotaSummary, QuotaError } from "./agents/quota-data.ts";
 import { MetricsView, type MetricsAgent } from "./agents/MetricsView.tsx";
-import {
-  getAgentMetricPrefs,
-  OVERVIEW_METRICS_KEY,
-  parseOverviewMetricPrefs,
-  type OverviewMetricPrefs,
-} from "./agents/overview-metrics.ts";
+import { getAgentMetricPrefs, OVERVIEW_METRICS_KEY, parseOverviewMetricPrefs } from "./agents/overview-metrics.ts";
 import { setupNoticeText, type UsageCard, type UsageCardRow } from "./agents/usage-card.ts";
 import { useLocalActivity } from "./agents/use-local-activity.ts";
 import { buildDetailCard, prepareUsageCard, renderUsageCardMarkdown } from "./agents/usage-card-view.tsx";
@@ -351,50 +347,20 @@ function ModelUsage(props: LaunchProps<{ launchContext: CommandLaunchContext }>)
     getCodexAccessory,
   );
 
-  const [agentOrder, setAgentOrder] = useState<AgentId[]>(() => [...DEFAULT_AGENT_ORDER]);
-  const [hasStoredAgentOrder, setHasStoredAgentOrder] = useState(false);
-  const [orderLoaded, setOrderLoaded] = useState(false);
+  const order = useLocalStorage<AgentId[]>(AGENT_ORDER_KEY);
+  const storedOrder = useMemo(() => parseStoredAgentOrder(order.value, isAgentId, AGENT_IDS), [order.value]);
+  const agentOrder = storedOrder ?? AGENT_IDS;
+  const hasStoredAgentOrder = storedOrder !== null;
+  const saveOrder = order.setValue;
+  // An empty list uses the default order. Keep the previous order visible until the write succeeds.
+  const resetAgentOrder = () => saveOrder([]);
 
-  useEffect(() => {
-    LocalStorage.getItem<string>(AGENT_ORDER_KEY).then((stored) => {
-      const parsed = parseStoredAgentOrder(stored, isAgentId, AGENT_IDS);
-      if (parsed) {
-        setAgentOrder(parsed);
-        setHasStoredAgentOrder(true);
-      }
-      setOrderLoaded(true);
-    });
-  }, []);
-
-  const saveOrder = useCallback(async (newOrder: AgentId[]) => {
-    setAgentOrder(newOrder);
-    setHasStoredAgentOrder(true);
-    await LocalStorage.setItem(AGENT_ORDER_KEY, JSON.stringify(newOrder));
-  }, []);
-
-  const resetAgentOrder = useCallback(async () => {
-    await LocalStorage.removeItem(AGENT_ORDER_KEY);
-    setAgentOrder([...DEFAULT_AGENT_ORDER]);
-    setHasStoredAgentOrder(false);
-    await showToast({
-      title: "Order Reset",
-      message: "Restored the default order.",
-      style: Toast.Style.Success,
-    });
-  }, []);
-
-  const [metricPrefs, setMetricPrefs] = useState<OverviewMetricPrefs>({});
-
-  useEffect(() => {
-    LocalStorage.getItem<string>(OVERVIEW_METRICS_KEY).then((stored) => {
-      setMetricPrefs(parseOverviewMetricPrefs(stored));
-    });
-  }, []);
-
-  const saveMetricPrefs = useCallback(async (next: OverviewMetricPrefs) => {
-    setMetricPrefs(next);
-    await LocalStorage.setItem(OVERVIEW_METRICS_KEY, JSON.stringify(next));
-  }, []);
+  // A pushed metrics view edits its own storage hook. Reload only what was persisted.
+  const metrics = usePromise(async () =>
+    parseOverviewMetricPrefs(await LocalStorage.getItem<string>(OVERVIEW_METRICS_KEY)),
+  );
+  const metricPrefs = metrics.data ?? {};
+  const orderLoaded = !order.isLoading && !metrics.isLoading;
 
   // Build a flat list of renderable items — each is either a standard AgentView or an AccountedAgentView
   const allRows = useMemo<ListRow[]>(() => {
@@ -579,7 +545,15 @@ function ModelUsage(props: LaunchProps<{ launchContext: CommandLaunchContext }>)
       }
       byAgent.set(agentId, agent);
     }
-    push(<MetricsView agents={[...byAgent.values()]} prefs={metricPrefs} onPrefsChange={saveMetricPrefs} />);
+    push(
+      <MetricsView
+        agents={[...byAgent.values()]}
+        prefs={metricPrefs}
+        onPrefsChange={async () => {
+          await metrics.revalidate();
+        }}
+      />,
+    );
   };
 
   const listedAgents = allRows.map((row) => ({

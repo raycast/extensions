@@ -1,5 +1,6 @@
 import { join } from "node:path";
 import { Cache, getPreferenceValues } from "@raycast/api";
+import { executeSQL } from "@raycast/utils";
 
 import { readAntigravityAccountKey } from "../antigravity/auth.ts";
 import { checkAntigravityCredentials } from "../antigravity/credential-check.ts";
@@ -80,8 +81,7 @@ export const useAntigravityUsage = createUsageHook<AntigravityUsage, Antigravity
 });
 
 /**
- * The CLI's quotas carry no email or plan, and asking Google for them (sometimes refreshing the
- * token first) on every check is wasteful: ask at most hourly per sign-in and reuse the last answer.
+ * The CLI's quotas carry no email or plan, and asking Google for them on every check is wasteful: ask at most hourly per sign-in and reuse the last answer.
  * Only email and plan are stored; the key is a hash of the sign-in.
  */
 async function antigravityIdentityHourly(): Promise<AntigravityIdentity | null> {
@@ -171,11 +171,11 @@ export const useClaudeAccounts = createAccountsHook<
   observe: claudeObservation,
   scope: claudeScope,
   resolveAccountAuthKey: (account) => JSON.stringify([claudeScope(account), account.token]),
-  activityDir: (account) => join(account.configDir, "projects"),
+  activityDir: (account) => (account.configDir ? join(account.configDir, "projects") : undefined),
   getAccounts: async () => {
     const homes = parseAdditionalHomes(prefValue("additionalClaudeHomes"));
     const [defaults, ...additional] = await Promise.all([
-      listClaudeOAuthAccounts(),
+      listClaudeOAuthAccounts({ accessToken: prefValue("claudeAccessToken") }),
       ...homes.map((configDir) => listClaudeOAuthAccounts({ configDir })),
     ]);
     return dedupeClaudeAccounts([
@@ -201,7 +201,7 @@ export const useClaudeAccounts = createAccountsHook<
   },
   noAccountsError: {
     type: "not_configured",
-    message: "Claude Code sign-in not found. Run `claude auth login`, or run `claude` and sign in.",
+    message: "Set Claude Code Access Token in preferences or use a Claude Code credentials file.",
   },
 });
 
@@ -232,7 +232,7 @@ export const useMuseUsage = createUsageHook<MuseUsage, MuseError>({
         usage: null,
         error: {
           type: "not_configured",
-          message: "Muse Code login not found. Run `muse login`, or paste a dca: token in extension settings.",
+          message: "Muse Code login not found. Enter a dca: token in extension settings or use a Muse auth.json file.",
         },
       };
     }
@@ -262,7 +262,7 @@ export const useCursorUsage = createUsageHook<CursorUsage, CursorError>({
   agentId: "cursor",
   observe: cursorObservation,
   resolveRequest: async () => {
-    const session = readCursorSession(prefValue("cursorCookieHeader"));
+    const session = await readCursorSession(prefValue("cursorCookieHeader"), executeSQL);
     const identity = cursorAuthKey(session.credential);
     const key = "cursor-identity-" + hashAuthKey(identity);
     return {

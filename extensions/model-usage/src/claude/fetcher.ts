@@ -1,15 +1,8 @@
-import { execFile } from "node:child_process";
-import { promisify } from "node:util";
-import * as fs from "node:fs";
-import * as os from "node:os";
-import * as path from "node:path";
-
 import { isRateLimitedForbidden, parseRetryAfter } from "../agents/http.ts";
 import { CLAUDE_MISSING_SCOPE, CLAUDE_SIGN_IN_HINT, type ClaudeCredentials } from "./credentials.ts";
 import type { ClaudeAccountIdentity, ClaudeError, ClaudeExtraUsage, ClaudeRateWindow, ClaudeUsage } from "./types.ts";
 
 export {
-  claudeKeychainService,
   dedupeClaudeAccounts,
   deriveClaudeAccountLabel,
   listClaudeOAuthAccounts,
@@ -18,7 +11,6 @@ export {
   validateClaudeScopes,
   type ClaudeCredentials,
   type ClaudeOAuthAccount,
-  type KeychainReader,
 } from "./credentials.ts";
 
 const USAGE_URL = "https://api.anthropic.com/api/oauth/usage";
@@ -229,7 +221,7 @@ function errorFromThrown(thrown: unknown): ClaudeError {
   };
 }
 
-function getJson(url: string, accessToken: string, extraHeaders: Record<string, string> = {}): Promise<Response> {
+function getJson(url: string, accessToken: string): Promise<Response> {
   return fetch(url, {
     method: "GET",
     headers: {
@@ -237,41 +229,10 @@ function getJson(url: string, accessToken: string, extraHeaders: Record<string, 
       "Content-Type": "application/json",
       Authorization: `Bearer ${accessToken}`,
       "anthropic-beta": OAUTH_BETA,
-      ...extraHeaders,
+      "User-Agent": "Raycast-Model-Usage",
     },
     signal: AbortSignal.timeout(TIMEOUT_MS),
   });
-}
-
-/** Sent with the limit-reset read when no installed CLI reports a version; older ones count as ineligible. */
-const FALLBACK_CLI_VERSION = "2.1.332";
-
-const run = promisify(execFile);
-let installedCliVersion: Promise<string> | undefined;
-
-/** Asked once per process, since running the CLI can block for a few seconds. */
-function claudeCliVersion(): Promise<string> {
-  installedCliVersion ??= detectCliVersion();
-  return installedCliVersion;
-}
-
-async function detectCliVersion(): Promise<string> {
-  const installs = [path.join(os.homedir(), ".local/bin/claude"), "/opt/homebrew/bin/claude", "/usr/local/bin/claude"];
-  for (const binary of installs) {
-    const version = await versionOf(binary);
-    if (version) return version;
-  }
-  return FALLBACK_CLI_VERSION;
-}
-
-async function versionOf(binary: string): Promise<string | null> {
-  if (!fs.existsSync(binary)) return null;
-  try {
-    const { stdout: printed } = await run(binary, ["--version"], { encoding: "utf8", timeout: 3000 });
-    return /\d+\.\d+\.\d+/.exec(printed)?.[0] ?? null;
-  } catch {
-    return null;
-  }
 }
 
 /**
@@ -302,10 +263,7 @@ export function parseClaudeResetGrants(data: unknown, now: number = Date.now()):
 /** The reset grants, or undefined on any failure: they're a nice-to-have, never an error. */
 async function readResetGrants(accessToken: string): Promise<string[] | undefined> {
   try {
-    // Anthropic reports resets only to Claude Code clients.
-    const response = await getJson(RESET_GRANTS_URL, accessToken, {
-      "User-Agent": `claude-cli/${await claudeCliVersion()} (external, cli)`,
-    });
+    const response = await getJson(RESET_GRANTS_URL, accessToken);
     return response.ok ? (parseClaudeResetGrants(await response.json()) ?? undefined) : undefined;
   } catch {
     return undefined;
@@ -328,7 +286,17 @@ export async function fetchClaudeUsage(
   let body: unknown;
   try {
     const response = await getJson(USAGE_URL, accessToken);
-    if (!response.ok) return failed(await errorFromResponse(response));
+    if (!response.ok) {
+      const error = await errorFromResponse(response);
+      if (credentials.source === "preference" && (error.type === "unauthorized" || error.type === "missing_scope")) {
+        return failed({
+          ...error,
+          message: "Update Claude Code Access Token in preferences. It needs user:profile access.",
+          hint: "Press ⌘R after updating the token.",
+        });
+      }
+      return failed(error);
+    }
     body = await response.json();
   } catch (thrown) {
     return failed(errorFromThrown(thrown));

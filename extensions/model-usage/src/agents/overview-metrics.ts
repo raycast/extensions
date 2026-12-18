@@ -25,10 +25,10 @@ function stringList(value: unknown): string[] {
   return Array.isArray(value) ? value.filter((item): item is string => typeof item === "string") : [];
 }
 
-export function parseOverviewMetricPrefs(raw: string | undefined): OverviewMetricPrefs {
+export function parseOverviewMetricPrefs(raw: unknown): OverviewMetricPrefs {
   if (!raw) return {};
   try {
-    const parsed = JSON.parse(raw) as unknown;
+    const parsed: unknown = typeof raw === "string" ? JSON.parse(raw) : raw;
     if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return {};
     const prefs: OverviewMetricPrefs = {};
     for (const [agentId, value] of Object.entries(parsed as Record<string, unknown>)) {

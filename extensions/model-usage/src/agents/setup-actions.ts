@@ -11,7 +11,7 @@ export interface AgentSetup {
 }
 
 export const AGENT_SETUP: Record<AgentId, AgentSetup> = {
-  claude: { command: "claude auth login" },
+  claude: { keyPreference: "Claude Code Access Token" },
   codex: { command: "codex login" },
   antigravity: { command: "agy login" },
   cursor: { keyPreference: "Cursor Cookie Header" },
@@ -21,7 +21,7 @@ export const AGENT_SETUP: Record<AgentId, AgentSetup> = {
     keyUrl: "https://opencode.ai/settings",
     keyPreference: "OpenCode Go API Key",
   },
-  muse: { command: "muse login", keyPreference: "Muse Code Login Token" },
+  muse: { command: "TBH_CREDENTIAL_BACKEND=file muse login", keyPreference: "Muse Code Login Token" },
   openrouter: { keyUrl: "https://openrouter.ai/settings/keys", keyPreference: "OpenRouter API Key" },
   ollama: {
     command: "ollama serve",

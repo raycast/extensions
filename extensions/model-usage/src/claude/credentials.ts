@@ -1,21 +1,13 @@
-import { execFile } from "node:child_process";
-import { promisify } from "node:util";
-import { createHash } from "node:crypto";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 
 import type { ClaudeAccountIdentity, ClaudeError } from "./types.ts";
 
-/**
- * Finding Claude Code sign-ins. Everything here only reads: Claude Code owns its Keychain items and
- * files, and no refresh token is ever kept, so nothing can renew or rotate its sign-in by mistake.
- */
-
 const STOCK_DIR_NAME = ".claude";
 const CREDENTIALS_FILE = ".credentials.json";
 const ACCOUNT_CONFIG_FILE = ".claude.json";
-const BASE_KEYCHAIN_SERVICE = "Claude Code-credentials";
+
 const PROFILE_SCOPE = "user:profile";
 
 /** Shown under a sign-in error on the card, like the not-connected card's hint. */
@@ -35,10 +27,10 @@ export type ClaudeCredentials = {
   scopes: string[];
   rateLimitTier?: string;
   subscriptionType?: string;
-  source: "file" | "keychain";
+  source: "file" | "preference";
 };
 
-/** One sign-in found on disk or in the Keychain, ready for the accounts hook. */
+/** One sign-in from a file or preference, ready for the accounts hook. */
 export type ClaudeOAuthAccount = {
   id: string;
   label: string;
@@ -51,8 +43,6 @@ export type ClaudeOAuthAccount = {
   identity: ClaudeAccountIdentity | null;
 };
 
-export type KeychainReader = (service: string) => string | null | Promise<string | null>;
-
 type JsonObject = Record<string, unknown>;
 
 function asObject(value: unknown): JsonObject | null {
@@ -63,13 +53,6 @@ function asObject(value: unknown): JsonObject | null {
 function firstText(...values: unknown[]): string | undefined {
   const texts = values.map((value) => (typeof value === "string" ? value.trim() : ""));
   return texts.find(Boolean);
-}
-
-/** JSON, or JSON stored as hex bytes (some Keychain writers do that), or null. */
-function decodeSecret(raw: string): JsonObject | null {
-  const hex = raw.trim().replace(/^0x/i, "");
-  const looksHex = hex.length > 0 && hex.length % 2 === 0 && /^[\da-f]+$/i.test(hex);
-  return jsonObject(raw) ?? (looksHex ? jsonObject(Buffer.from(hex, "hex").toString("utf8")) : null);
 }
 
 function jsonObject(text: string): JsonObject | null {
@@ -152,40 +135,9 @@ export function deriveClaudeAccountLabel(dir: string, identity?: ClaudeAccountId
   return (identity?.displayName ?? emailUser) || "Default";
 }
 
-function withHome(target: string, homeDir: string): string {
-  const underHome = target === "~" || target.startsWith("~/");
-  return underHome ? path.resolve(homeDir, target.slice(2)) : path.resolve(target);
-}
-
-/**
- * The Keychain service that holds a config dir's sign-in. Claude Code uses the bare name for the
- * stock `~/.claude` and appends the first 8 hex digits of SHA-256(absolute dir) for any other home.
- * The scheme is undocumented, so a miss just falls back to the credentials file.
- */
-export function claudeKeychainService(dir: string, home: string = os.homedir()): string {
-  const absolute = withHome(dir, home);
-  if (absolute === path.resolve(home, STOCK_DIR_NAME)) return BASE_KEYCHAIN_SERVICE;
-  const suffix = createHash("sha256").update(absolute).digest("hex").slice(0, 8);
-  return `${BASE_KEYCHAIN_SERVICE}-${suffix}`;
-}
-
-const run = promisify(execFile);
-async function readMacKeychain(service: string): Promise<string | null> {
-  if (process.platform !== "darwin") return null;
-  try {
-    const { stdout: secret } = await run("security", ["find-generic-password", "-s", service, "-w"], {
-      encoding: "utf-8",
-      timeout: 5000,
-    });
-    return secret.trim() || null;
-  } catch {
-    return null;
-  }
-}
-
 function readCredentialsFile(file: string): ClaudeCredentials | null {
   try {
-    return toCredentials(decodeSecret(fs.readFileSync(file, "utf-8")), "file");
+    return toCredentials(jsonObject(fs.readFileSync(file, "utf-8")), "file");
   } catch {
     return null;
   }
@@ -201,25 +153,14 @@ function canonicalDir(configDir: string): string {
   }
 }
 
-/**
- * The sign-in of one config dir. On macOS the Keychain comes first: Claude Code writes there, and a
- * `.credentials.json` beside it can be days stale.
- */
-async function readConfigDir(
-  dir: string,
-  readKeychain: KeychainReader,
-  home: string,
-): Promise<ClaudeOAuthAccount | null> {
-  const service = claudeKeychainService(dir, home);
-  const stored = await readKeychain(service);
-  const fromKeychain = stored ? toCredentials(decodeSecret(stored), "keychain") : null;
+function readConfigDir(dir: string): ClaudeOAuthAccount | null {
   const file = path.resolve(dir, CREDENTIALS_FILE);
-  const signIn = fromKeychain ?? readCredentialsFile(file);
+  const signIn = readCredentialsFile(file);
   if (signIn === null) return null;
 
   const who = readClaudeAccountIdentity(dir);
   return {
-    id: fromKeychain ? `keychain:${service}` : file,
+    id: file,
     label: deriveClaudeAccountLabel(dir, who),
     token: signIn.accessToken,
     configDir: canonicalDir(dir),
@@ -229,10 +170,7 @@ async function readConfigDir(
   };
 }
 
-/**
- * Drops repeats of one login. The token alone isn't enough: `~/.claude` symlinked to a profile has
- * two Keychain items with different tokens, so the same resolved config dir also counts as a repeat.
- */
+/** Treat a symlinked configuration directory as one account. */
 export function dedupeClaudeAccounts(found: ClaudeOAuthAccount[]): ClaudeOAuthAccount[] {
   const claimed = new Set<string>();
   const keep: ClaudeOAuthAccount[] = [];
@@ -250,8 +188,7 @@ export interface ListClaudeAccountsOptions {
   /** Read only this config dir. */
   configDir?: string;
   env?: NodeJS.ProcessEnv;
-  homeDir?: string;
-  readKeychain?: KeychainReader;
+  accessToken?: string;
 }
 
 const isAccount = (value: ClaudeOAuthAccount | null): value is ClaudeOAuthAccount => value !== null;
@@ -261,11 +198,27 @@ const isAccount = (value: ClaudeOAuthAccount | null): value is ClaudeOAuthAccoun
  * `~/.claude` together, so a personal and a work login show side by side.
  */
 export async function listClaudeOAuthAccounts(options: ListClaudeAccountsOptions = {}): Promise<ClaudeOAuthAccount[]> {
-  const homeDir = options.homeDir ?? os.homedir();
-  const readKeychain = options.readKeychain ?? readMacKeychain;
+  // A manually supplied token may belong to a different person from the local CLI.
+  const token = options.accessToken
+    ?.trim()
+    .replace(/^Bearer\s+/i, "")
+    .trim();
+  if (token && !options.configDir) {
+    return [
+      {
+        id: "claude-preference",
+        label: "Claude Code",
+        token,
+        configDir: "",
+        credentials: { accessToken: token, scopes: [], source: "preference" },
+        identity: null,
+        scopeError: null,
+      },
+    ];
+  }
   const dirs = options.configDir
     ? [options.configDir]
     : resolveClaudeCredentialsPaths(options.env ?? process.env).map((file) => path.dirname(file));
-  const accounts = await Promise.all(dirs.map((dir) => readConfigDir(dir, readKeychain, homeDir)));
+  const accounts = dirs.map(readConfigDir);
   return dedupeClaudeAccounts(accounts.filter(isAccount));
 }
