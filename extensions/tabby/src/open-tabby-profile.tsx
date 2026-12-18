@@ -1,4 +1,4 @@
-import { Action, ActionPanel, Icon, Keyboard, List, getPreferenceValues } from "@raycast/api";
+import { Action, ActionPanel, Icon, Keyboard, List, LocalStorage, getPreferenceValues } from "@raycast/api";
 import { showFailureToast, useLocalStorage, usePromise } from "@raycast/utils";
 import { existsSync } from "node:fs";
 import { homedir } from "node:os";
@@ -47,6 +47,9 @@ function getProfileIcon(type: string): Icon {
   }
 }
 
+const RECENT_KEY = "recent";
+let recentUpdates = Promise.resolve();
+
 export default function Command() {
   const path = getConfigPath();
   const { data, isLoading, revalidate } = usePromise(getTabbyProfiles, [path]);
@@ -55,7 +58,11 @@ export default function Command() {
     setValue: setFavorites,
     isLoading: loadingFavorites,
   } = useLocalStorage<string[]>("favorites", []);
-  const { value: recent = [], setValue: setRecent, isLoading: loadingRecent } = useLocalStorage<string[]>("recent", []);
+  const {
+    value: recent = [],
+    setValue: setRecent,
+    isLoading: loadingRecent,
+  } = useLocalStorage<string[]>(RECENT_KEY, []);
   const loading = isLoading || loadingFavorites || loadingRecent;
   const sections = getSections(data?.profiles ?? [], favorites, recent);
 
@@ -66,19 +73,29 @@ export default function Command() {
       await showFailureToast(error, { title: "Cannot Open Tabby Profile" });
       return;
     }
-    await setRecent(recordLaunch(recent, profile.id));
+    const update = recentUpdates.then(async () => {
+      const stored = await LocalStorage.getItem<string>(RECENT_KEY);
+      const current: string[] = stored === undefined ? [] : JSON.parse(stored);
+      await setRecent(recordLaunch(current, profile.id));
+    });
+    recentUpdates = update.catch(() => undefined);
+    try {
+      await update;
+    } catch (error) {
+      await showFailureToast(error, { title: "Cannot Save Recent Tabby Profile" });
+    }
   }
 
-  const configActions = (
-    <ActionPanel.Section>
-      <Action
-        title="Refresh Profiles"
-        icon={Icon.ArrowClockwise}
-        shortcut={Keyboard.Shortcut.Common.Refresh}
-        onAction={revalidate}
-      />
-      <Action.Open title="Open Tabby Configuration" target={path} shortcut={Keyboard.Shortcut.Common.Open} />
-    </ActionPanel.Section>
+  const refreshProfiles = (
+    <Action
+      title="Refresh Profiles"
+      icon={Icon.ArrowClockwise}
+      shortcut={Keyboard.Shortcut.Common.Refresh}
+      onAction={revalidate}
+    />
+  );
+  const openConfig = (
+    <Action.Open title="Open Tabby Configuration" target={path} shortcut={Keyboard.Shortcut.Common.Open} />
   );
 
   return (
@@ -100,18 +117,23 @@ export default function Command() {
                   accessories={profile.group && section.title !== profile.group ? [{ text: profile.group }] : []}
                   actions={
                     <ActionPanel>
-                      <Action title="Open Profile" icon={Icon.Terminal} onAction={() => openProfile(profile)} />
-                      <Action
-                        title={favorite ? "Remove from Favorites" : "Add to Favorites"}
-                        icon={favorite ? Icon.StarDisabled : Icon.Star}
-                        shortcut={Keyboard.Shortcut.Common.Pin}
-                        onAction={() =>
-                          setFavorites(
-                            favorite ? favorites.filter((id) => id !== profile.id) : [...favorites, profile.id],
-                          )
-                        }
-                      />
-                      {configActions}
+                      <ActionPanel.Section>
+                        <Action title="Open Profile" icon={Icon.Terminal} onAction={() => openProfile(profile)} />
+                        {refreshProfiles}
+                      </ActionPanel.Section>
+                      <ActionPanel.Section>
+                        <Action
+                          title={favorite ? "Remove from Favorites" : "Add to Favorites"}
+                          icon={favorite ? Icon.StarDisabled : Icon.Star}
+                          shortcut={Keyboard.Shortcut.Common.Pin}
+                          onAction={() =>
+                            setFavorites(
+                              favorite ? favorites.filter((id) => id !== profile.id) : [...favorites, profile.id],
+                            )
+                          }
+                        />
+                        {openConfig}
+                      </ActionPanel.Section>
                     </ActionPanel>
                   }
                 />
@@ -127,7 +149,12 @@ export default function Command() {
             data?.error ??
             (sections.length ? "Try another profile or group name." : "Create a profile in Tabby, then refresh.")
           }
-          actions={<ActionPanel>{configActions}</ActionPanel>}
+          actions={
+            <ActionPanel>
+              {refreshProfiles}
+              {openConfig}
+            </ActionPanel>
+          }
         />
       )}
     </List>
