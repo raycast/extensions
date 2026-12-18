@@ -21,7 +21,7 @@ export default function Services() {
         {!isLoading && services.length === 0 && (
           <List.Item
             title="No services visible"
-            subtitle="Needs the Tailnet Services feature enabled and `services:read` scope (see docs/API-SCOPES.md)."
+            subtitle="Needs the Tailnet Services feature enabled and the services:read scope."
             icon={Icon.Info}
             actions={
               <ActionPanel>

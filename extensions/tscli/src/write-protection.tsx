@@ -38,7 +38,7 @@ all future write surfaces (device rename/tags/authorize, route approval, policy 
 
 ## What is never affected
 Reads (device/service/DNS/policy views, status, menu bar, widgets) always work.
-The Surge data-plane channel (ADR-0007) is read-only by design.
+The Surge data-plane channel is read-only by design.
 
 ## Notes
 - Toggling here persists across sessions and **overrides the preference**;

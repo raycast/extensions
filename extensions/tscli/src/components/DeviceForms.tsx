@@ -57,7 +57,7 @@ export function DeviceTextForm(props: { d: Device; kind: "name" | "tags" | "ip";
       nav: "Tags",
       label: "Tags (comma/space separated)",
       placeholder: "tag:web, tag:prod",
-      help: "**Replaces the entire tag set** (pre-filled with the device's current tags). Empty input clears all tags. Tags grant ACL access: wrong tags can lock the device out of routes/services.",
+      help: "Replaces the entire tag set (pre-filled with the device's current tags). Empty input clears all tags. Tags grant ACL access: wrong tags can lock the device out of routes/services.",
     },
     ip: {
       nav: "IPv4",
@@ -190,8 +190,8 @@ export function RoutesEnableForm(props: { d: Device; reload?: () => void }) {
       <Form.Description
         text={
           isLoading
-            ? `Loading advertised routes for **${deviceLabel(d)}**…`
-            : `**${deviceLabel(d)}** · routes: ${routes.length} advertised · ${routes.length - pending.length} enabled · ${pending.length} pending approval${pending.length === 0 ? "\n\nNothing to approve — every advertised route is already enabled." : ""}`
+            ? `Loading advertised routes for ${deviceLabel(d)}…`
+            : `${deviceLabel(d)} · routes: ${routes.length} advertised · ${routes.length - pending.length} enabled · ${pending.length} pending approval${pending.length === 0 ? "\n\nNothing to approve — every advertised route is already enabled." : ""}`
         }
       />
       {pending.length > 0 && (

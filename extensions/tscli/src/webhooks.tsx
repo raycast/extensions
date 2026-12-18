@@ -88,7 +88,7 @@ export default function Webhooks() {
         {items.length === 0 && (
           <List.Item
             title="No webhooks configured"
-            subtitle="Create one (batch-B webhooks write scope required)"
+            subtitle="Create one (requires the webhooks:write scope)"
             icon={Icon.Info}
             actions={
               <ActionPanel>

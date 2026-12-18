@@ -47,7 +47,7 @@ function CleanupPreview(props: { filters: CleanupFilters; text: string }) {
         ))}
         <List.Item
           title="Apply deletion…"
-          subtitle="Requires typing DELETE. Blocked while Write Protection is ON (FR-C5)."
+          subtitle="Requires typing DELETE. Blocked while Write Protection is ON."
           icon={Icon.Trash}
           actions={
             <ActionPanel>
@@ -173,7 +173,7 @@ function ConfirmForm(props: { filters: CleanupFilters; candidateLines: number })
       }
     >
       <Form.Description
-        text={`**Irreversible.** Matching devices are removed from the tailnet and their keys revoked — each must be re-added manually.\n\nFilter: ${describe(filters)}\nDry-run reported ${candidateLines} output line(s).\n\nType DELETE below (Write Protection must be OFF — FR-C5).`}
+        text={`Irreversible. Matching devices are removed from the tailnet and their keys revoked — each must be re-added manually.\n\nFilter: ${describe(filters)}\nDry-run reported ${candidateLines} output line(s).\n\nType DELETE below (Write Protection must be OFF).`}
       />
       <Form.TextField id="typed" title="Typed confirmation" placeholder="DELETE" />
     </Form>

@@ -147,7 +147,7 @@ async function runStatus(): Promise<any> {
       "api-denied",
       "Surge data-plane is disabled by preference",
       undefined,
-      "Enable “Enable Surge local data-plane status” in extension preferences (ADR-0007).",
+      "Enable “Enable Surge local data-plane status” in extension preferences.",
     );
   }
   const bin = await discoverSurgeCli();

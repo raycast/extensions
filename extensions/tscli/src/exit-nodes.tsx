@@ -22,7 +22,7 @@ export default function ExitNodes() {
       loading={isLoading}
       showOwner
       reload={() => void revalidate()}
-      emptyMessage="tscli v0.12.0 does not expose the advertisesExitNode field, so exit nodes cannot be listed via this path — see docs/COMPARISON.md #5 and docs/upstream-issues.md. Manage exit nodes in the admin console meanwhile."
+      emptyMessage="tscli 0.12.0 does not expose the advertisesExitNode field, so exit nodes cannot be listed here (known tscli limitation). Manage exit nodes in the Tailscale admin console meanwhile."
     />
   );
 }

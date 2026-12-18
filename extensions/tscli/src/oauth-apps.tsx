@@ -92,7 +92,7 @@ export default function OAuthApps() {
         {items.length === 0 && (
           <List.Item
             title="No OAuth apps"
-            subtitle="Create one (batch-B oauth_apps write scope required)"
+            subtitle="Create one (requires the oauth_apps:write scope)"
             icon={Icon.Info}
             actions={
               <ActionPanel>

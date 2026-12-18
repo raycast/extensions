@@ -98,7 +98,7 @@ export function DeviceListView(props: {
         <List.Section title="Write Protection">
           <List.Item
             title="Write Protection is ON — device write actions are blocked"
-            subtitle="Read-only mode (FR-C5). Open the toggle command to allow writes, then come back."
+            subtitle="Read-only mode. Open the Write Protection command to allow writes, then come back."
             icon={Icon.Lock}
             actions={
               <ActionPanel>
@@ -142,7 +142,7 @@ export function DeviceListView(props: {
       <List.Section title="Bulk">
         <List.Item
           title="Cleanup disconnected devices…"
-          subtitle="tscli dry-run preview → typed DELETE confirmation → --confirm"
+          subtitle="Dry-run preview first, then type DELETE to confirm"
           icon={Icon.Trash}
           actions={
             <ActionPanel>
@@ -298,7 +298,7 @@ function DeviceRow({
             }}
           />
           <Action.OpenInBrowser url={adminURL()} title="Open in Admin Console" icon={Icon.Globe} />
-          <ActionPanel.Section title="Manage (FR-B6 · write)">
+          <ActionPanel.Section title="Manage (writes)">
             <Action.Push
               title="Rename…"
               icon={Icon.Pencil}

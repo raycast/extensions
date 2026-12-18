@@ -320,7 +320,7 @@ export default function MenuBar() {
         <MenuBarExtra.Item
           title="Exit Node / Connect: use Surge or Tailscale client"
           icon={Icon.Info}
-          tooltip="Intentionally not provided via API (ADR-0004)"
+          tooltip="Not available via the Tailscale API"
         />
       </MenuBarExtra.Section>
     </MenuBarExtra>

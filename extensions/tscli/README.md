@@ -42,6 +42,7 @@ Manage your Tailscale tailnet from Raycast through the **Tailscale API**, via th
 ## Screenshots
 
 ![All Devices](media/devices.png)
+![Access Keys](media/keys.png)
 ![Report Issue / Feedback](media/report-issue.png)
 ![Widgets](media/widgets.png)
 ![Preferences](media/preferences.png)

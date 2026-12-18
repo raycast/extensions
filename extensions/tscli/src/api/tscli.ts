@@ -266,7 +266,7 @@ function classifyExit(args: string[], code: number | null, stderr: string, stdou
       `API credential lacks a required scope (exit ${code})`,
       args,
       detail,
-      "See docs/API-SCOPES.md: current grant set and per-feature scope mapping (grant the missing scope on the OAuth client / API key).",
+      "Grant the missing scope on the OAuth client / API key in the Tailscale admin console, then retry.",
     );
   }
   // 400 = the API rejected our parameters (verified: tailnet-owned auth keys
@@ -279,7 +279,7 @@ function classifyExit(args: string[], code: number | null, stderr: string, stdou
       `Tailscale API rejected the request parameters (exit ${code})`,
       args,
       detail,
-      "Fix the inputs — e.g. tailnet-owned auth keys must carry at least one tag allowed on the OAuth client (docs/API-SCOPES.md).",
+      "Fix the inputs — e.g. tailnet-owned auth keys must carry at least one tag allowed on the OAuth client.",
     );
   }
   if (

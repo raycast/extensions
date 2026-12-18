@@ -87,7 +87,7 @@
       "required": false,
       "title": "Surge Data-Plane (Optional)",
       "label": "Enable Surge local data-plane status (P2P/relay visibility)",
-      "description": "Read-only enhancement (ADR-0007): shows whether each peer connects point-to-point or via DERP relay from THIS machine's perspective, via Surge's embedded Tailscale runtime. Requires Surge for macOS with CLI/external control enabled. When unchecked, nothing is probed and no data-plane UI appears.",
+      "description": "Read-only enhancement: shows whether each peer connects point-to-point or via DERP relay from THIS machine's perspective, via Surge's embedded Tailscale runtime. Requires Surge for macOS with CLI/external control enabled. When unchecked, nothing is probed and no data-plane UI appears.",
       "default": false
     },
     {
@@ -354,6 +354,7 @@
     "dev": "ray develop",
     "fix-lint": "ray lint --fix",
     "lint": "ray lint",
+    "icons": "node scripts/make-icons.mjs",
     "publish": "npx @raycast/api@latest publish"
   }
 }

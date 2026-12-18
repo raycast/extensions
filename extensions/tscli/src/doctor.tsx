@@ -157,7 +157,7 @@ async function surgeCheck(): Promise<Check> {
       ok: true,
       warn: true,
       detail:
-        "Check “Enable Surge local data-plane status” in extension preferences to see P2P/relay paths from this machine (read-only, ADR-0007). Connect/Disconnect/Toggle-DNS/enable-Exit-Node remain out of scope regardless (COMPARISON #8–#12).",
+        "Check “Enable Surge local data-plane status” in extension preferences to see P2P/relay paths from this machine (read-only). Connect/Disconnect/Toggle-DNS/enable-Exit-Node are not available via the Tailscale API.",
     };
   }
   try {
