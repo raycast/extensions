@@ -1,6 +1,6 @@
 # Gmail Changelog
 
-## [Fix] - {PR_MERGE_DATE}
+## [Fix] - 2026-12-18
 
 - Handle missing or blank OAuth Client ID gracefully with an actionable prompt to open extension preferences instead of throwing `clientId is required` during OAuth authorization.
 
