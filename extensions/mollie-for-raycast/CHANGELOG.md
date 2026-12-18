@@ -1,6 +1,6 @@
 # Mollie Changelog
 
-## [Revenue, invoices, customers, widgets and Raycast AI] - {PR_MERGE_DATE}
+## [Revenue, invoices, customers, widgets and Raycast AI] - 2026-12-18
 
 - **Menu bar**: today's revenue compared to yesterday at the same time, the last 7 days, latest payments and your balance, with amounts lined up. Notifies you when payments come in, refreshes every 5 minutes and can show only an icon.
 - **New: Revenue** per day, week or month as a chart, by payment method, with CSV export.
