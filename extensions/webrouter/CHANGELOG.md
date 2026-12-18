@@ -1,6 +1,6 @@
 # WebRouter Changelog
 
-## [Optional Domain Filter for Search Web] - {PR_MERGE_DATE}
+## [Optional Domain Filter for Search Web] - 2026-12-18
 
 - Added an optional **Domain** argument to **Search Web** to filter results using WebRouter's `--include-domain` option
 
