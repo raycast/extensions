@@ -16,7 +16,9 @@ export default function RevenueChart() {
       const todayPoints = payments
         .filter((p) => p.paidAt && new Date(p.paidAt) >= startOfDay(0) && p.amount.currency === currency)
         .sort((a, b) => a.paidAt!.localeCompare(b.paidAt!))
-        .map((p) => ({ time: new Date(p.paidAt!), value: (running += Number(p.amount.value)) }));
+        .map((p) => ({ time: new Date(p.paidAt!), value: (running += Number(p.amount.value)) }))
+        // A chart holds 120 points: on busy days keep every nth running total, always the latest.
+        .filter((_, i, all) => (all.length - 1 - i) % Math.ceil(all.length / 100) === 0);
       const days = Array.from({ length: 30 }, (_, i) => {
         const back = 29 - i;
         return revenue(payments, startOfDay(back), back === 0 ? undefined : startOfDay(back - 1)).totals[currency] ?? 0;
@@ -50,8 +52,11 @@ export default function RevenueChart() {
         </ActionPanel>
       }
     >
-      {data?.signedIn === false && <Widget.EmptyState title="Sign in to Mollie" />}
-      {error && !data && <Widget.EmptyState title="Couldn't reach Mollie" />}
+      <Widget.EmptyState
+        title={
+          data?.signedIn === false ? "Sign in to Mollie" : error && !data ? "Couldn't reach Mollie" : "No revenue yet"
+        }
+      />
       {charts && (
         <>
           <Widget.Charts.Item

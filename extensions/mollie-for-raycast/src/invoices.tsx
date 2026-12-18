@@ -122,8 +122,16 @@ function InvoiceDetail({ invoice }: { invoice: Invoice }) {
 /** `found`: an invoice to select, shown even when it is older than the loaded pages. */
 export function InvoicesList({ found }: { found?: Invoice }) {
   const fetched = useList<Invoice>("/sales-invoices");
-  const { isLoading, pagination, revalidate, error } = fetched;
-  const data = withFound(fetched.data ?? [], found);
+  const { isLoading, pagination, error } = fetched;
+  // A found invoice may be older than the loaded pages: refetch it too, and drop it once deleted.
+  const [current, setCurrent] = useState(found);
+  const data = withFound(fetched.data ?? [], current);
+  function revalidate(deleted?: Invoice) {
+    fetched.revalidate();
+    if (!current) return;
+    if (deleted?.id === current.id) return setCurrent(undefined);
+    mollie<Invoice>(`/sales-invoices/${current.id}`).then(setCurrent, () => setCurrent(undefined));
+  }
 
   async function update(invoice: Invoice, body: object, title: string, done: string) {
     const toast = await showToast(Toast.Style.Animated, title);
@@ -167,7 +175,7 @@ export function InvoicesList({ found }: { found?: Invoice }) {
     try {
       await mollie(`/sales-invoices/${invoice.id}`, { method: "DELETE" });
       await showToast(Toast.Style.Success, "Draft deleted");
-      revalidate();
+      revalidate(invoice);
     } catch (error) {
       showFailureToast(error, { title: "Couldn't delete draft" });
     }
@@ -178,7 +186,7 @@ export function InvoicesList({ found }: { found?: Invoice }) {
       title="Create Invoice"
       icon={Icon.Plus}
       shortcut={Keyboard.Shortcut.Common.New}
-      target={<InvoiceForm onCreated={revalidate} />}
+      target={<InvoiceForm onCreated={() => revalidate()} />}
     />
   );
 
@@ -192,7 +200,7 @@ export function InvoicesList({ found }: { found?: Invoice }) {
       actions={<ActionPanel>{create}</ActionPanel>}
     >
       {error && !data.length ? (
-        <LoadError error={error} onRetry={revalidate} />
+        <LoadError error={error} onRetry={() => revalidate()} />
       ) : (
         <List.EmptyView icon={Icon.Receipt} title="No invoices yet" actions={<ActionPanel>{create}</ActionPanel>} />
       )}
@@ -241,7 +249,7 @@ export function InvoicesList({ found }: { found?: Invoice }) {
                     title="Refresh"
                     icon={Icon.ArrowClockwise}
                     shortcut={Keyboard.Shortcut.Common.Refresh}
-                    onAction={revalidate}
+                    onAction={() => revalidate()}
                   />
                 </ActionPanel.Section>
               </ActionPanel>

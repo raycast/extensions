@@ -32,8 +32,11 @@ export default function RevenueToday() {
         </ActionPanel>
       }
     >
-      {data?.signedIn === false && <Widget.EmptyState title="Sign in to Mollie" />}
-      {error && !data && <Widget.EmptyState title="Couldn't reach Mollie" />}
+      <Widget.EmptyState
+        title={
+          data?.signedIn === false ? "Sign in to Mollie" : error && !data ? "Couldn't reach Mollie" : "No revenue yet"
+        }
+      />
       {stats && (
         <>
           <Widget.Stats.Item

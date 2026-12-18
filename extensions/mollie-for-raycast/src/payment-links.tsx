@@ -53,8 +53,16 @@ export function PaymentLinksList({ found }: { found?: PaymentLink }) {
   const [filter, setFilter] = useState(found ? "all" : "active");
   const [selected, setSelected] = useState<string | null>(found?.id ?? null);
   const fetched = useList<PaymentLink>("/payment-links");
-  const { isLoading, pagination, revalidate, error } = fetched;
-  const data = withFound(fetched.data ?? [], found);
+  const { isLoading, pagination, error } = fetched;
+  // A found link may be older than the loaded pages: refetch it too, and drop it once deleted.
+  const [current, setCurrent] = useState(found);
+  const data = withFound(fetched.data ?? [], current);
+  function revalidate(deleted?: PaymentLink) {
+    fetched.revalidate();
+    if (!current) return;
+    if (deleted?.id === current.id) return setCurrent(undefined);
+    mollie<PaymentLink>(`/payment-links/${current.id}`).then(setCurrent, () => setCurrent(undefined));
+  }
   const selectedUrl = data.find((link) => link.id === selected)?._links.paymentLink.href;
   const { data: qr } = usePromise(
     async (url?: string) =>
@@ -88,7 +96,7 @@ export function PaymentLinksList({ found }: { found?: PaymentLink }) {
     try {
       await mollie(`/payment-links/${link.id}`, { method: "DELETE" });
       await showToast(Toast.Style.Success, "Link deleted");
-      revalidate();
+      revalidate(link);
     } catch (error) {
       showFailureToast(error, { title: "Couldn't delete link" });
     }
@@ -111,7 +119,7 @@ export function PaymentLinksList({ found }: { found?: PaymentLink }) {
       }
     >
       {error && !data.length ? (
-        <LoadError error={error} onRetry={revalidate} />
+        <LoadError error={error} onRetry={() => revalidate()} />
       ) : (
         <List.EmptyView icon={Icon.Link} title={data.length ? "No matching links" : "No payment links yet"} />
       )}
