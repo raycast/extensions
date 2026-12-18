@@ -126,8 +126,16 @@
       "icon": "doctor.png"
     }
   ],
+  "widgets": [
+    {
+      "name": "needs-you",
+      "title": "Rex Needs You",
+      "description": "The tabs on every host that need you, failed or are done, with a click to go to each.",
+      "interval": "1m"
+    }
+  ],
   "dependencies": {
-    "@raycast/api": "^2.14.1",
+    "@raycast/api": "^2.16.0",
     "@raycast/utils": "^2.2.0",
     "simple-icons": "^16.39.0"
   },
