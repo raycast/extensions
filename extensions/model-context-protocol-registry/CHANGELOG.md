@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add ListMitten MCP Server] - {PR_MERGE_DATE}
+
+- Add ListMitten to the official registry: the hosted MCP server at https://listmitten.com/mcp.
+
 ## [Update DC Hub Icon URL] - 2026-12-18
 
 - Load the DC Hub icon from dchub.cloud instead of a GitHub repository that is no longer updated.
