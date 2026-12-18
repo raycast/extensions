@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add RunningCompass MCP Server] - {PR_MERGE_DATE}
+## [Add RunningCompass MCP Server] - 2026-12-18
 
 - Add RunningCompass to the official registry for running event search and race details. Raycast connects directly over HTTP without an account or API key. Other clients use the `mcp-remote` fallback.
 
