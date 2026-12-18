@@ -1,5 +1,6 @@
 import { environment } from "@raycast/api";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { CONFIRM } from "../alerts/watch";
 import { type History, record } from "../core/history";
 import { type View, newScales, updateScales } from "../core/panes";
 import { run } from "../core/proc";
@@ -9,6 +10,7 @@ import type { Target } from "../remote/target";
 import type { Live, Status } from "../sources/live";
 import { localSource } from "../sources/local";
 import { remoteSource } from "../sources/ssh";
+import { earlierFor } from "../store/readings";
 import { HELPER } from "./helper";
 import { IS_TINYCAST } from "./launcher";
 import { readPrefs } from "./prefs";
@@ -69,6 +71,8 @@ export function useMachine(
     let current = true;
     let history: History = {};
     const scales = newScales();
+    // Read once: within half a minute the screen's own readings take over.
+    const earlier = machine === "local" ? earlierFor("local", CONFIRM.local) : earlierFor(machine.id, CONFIRM.remote);
     const shared = {
       pace,
       onSnapshot: (snapshot: View["snapshot"], lagMs: number) => {
@@ -81,6 +85,7 @@ export function useMachine(
           view: {
             snapshot,
             history,
+            earlier,
             scales,
             appearance: environment.appearance === "light" ? "light" : "dark",
             unit: prefs.unit,

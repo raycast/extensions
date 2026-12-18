@@ -130,7 +130,11 @@ function ContainerList({ machine, first }: { machine: MachineRef; first: Contain
   const up = x.list.filter(isUp);
   const down = x.list.filter((c) => !isUp(c));
   return (
-    <List navigationTitle={`Containers on ${nameOf(machine)}`} searchBarPlaceholder="Search containers">
+    <List
+      navigationTitle={`Containers on ${nameOf(machine)}`}
+      searchBarPlaceholder="Search containers"
+      isLoading={reading === undefined}
+    >
       {reading && !reading.ok && (
         <List.EmptyView
           title={reading.reason}

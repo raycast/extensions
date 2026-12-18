@@ -1,6 +1,7 @@
 // Decides when the background check tells the user something. Called about once a minute per machine. Pure.
 import type { Level } from "../charts/theme";
-import type { Problem, Subject } from "./problems";
+import type { Track } from "../core/history";
+import type { Earlier, Problem, Subject } from "./problems";
 
 /** What the user can turn off. "machine" is a machine that cannot be read. */
 export type Topic = Exclude<Subject, "gpu"> | "machine" | "bluetooth" | "website";
@@ -51,6 +52,29 @@ export const CONFIRM = { local: 2, remote: 3 };
 /** What has lasted long enough to tell the user, for a screen that shows the last check. */
 export const confirmed = (problems: Problem[], state: WatchState | undefined, confirm: number): Problem[] =>
   problems.filter((p) => !FLEETING.has(p.subject) || (state?.seen[p.subject]?.count ?? 0) >= confirm);
+
+/** How long a check's findings stand in for a screen's own readings. Checks run every minute. */
+export const EARLIER_MS = 2 * 60_000;
+
+/**
+ * The figures from the last check, for the problems it found in enough checks in a row to tell the user about, so a
+ * screen that has just opened agrees with the alert. Nothing when the check is off or the Mac slept.
+ */
+export function earlier(
+  reading: Partial<Record<Track, number>>,
+  state: WatchState | undefined,
+  confirm: number,
+  now: number,
+): Earlier | undefined {
+  if (!state || now - state.at > EARLIER_MS) return undefined;
+  const lasted = (s: Subject) => (state.seen[s]?.count ?? 0) >= confirm;
+  const out: Earlier = {
+    ...(lasted("cpu") && { cpu: reading.cpu }),
+    ...(lasted("temperature") && { cpuTemp: reading.cpuTemp }),
+    ...(lasted("memory") && { memory: reading.memory }),
+  };
+  return Object.values(out).some((v) => v !== undefined) ? out : undefined;
+}
 
 export const newWatch = (): WatchState => ({ at: 0, seen: {}, toldAt: {}, misses: 0 });
 

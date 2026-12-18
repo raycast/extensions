@@ -1,6 +1,6 @@
 // What is wrong with a machine right now, worst first, and the likely cause. Pure.
 import { duration, memorySize, percent, storageSize, temperature } from "../core/format";
-import { type History, sustained } from "../core/history";
+import { type History, type Point, sustained } from "../core/history";
 import { type Process, type Snapshot, type Volume, valueOf } from "../core/snapshot";
 import { type Level, levelOf } from "../charts/theme";
 import { DEFAULT_LIMITS, type Limits, MEMORY_SHARE } from "./limits";
@@ -17,8 +17,25 @@ export type Problem = {
 
 /** Short bursts are normal, so load has to last this long before it counts. */
 export const SUSTAINED_MS = 30_000;
+
+/**
+ * What the background check already confirmed, for a screen that has not yet watched for SUSTAINED_MS itself. Without
+ * it, a screen opened on a Mac that has been busy for minutes would say all is well for its first half minute.
+ */
+export type Earlier = Partial<Record<"cpu" | "cpuTemp" | "memory", number>>;
 /** A large disk at 95% can still have plenty of room, so a lot of free space lowers the level. */
 const ROOMY_BYTES = 100e9;
+
+/**
+ * The load that lasted. While a screen has watched too briefly to say, the background check's figure, but never above
+ * what the screen has seen so far: a load that has just ended must not linger.
+ */
+function lasting(points: Point[] | undefined, before: number | undefined): number | undefined {
+  const own = sustained(points, SUSTAINED_MS);
+  if (own !== undefined || before === undefined) return own;
+  if (!points?.length) return before;
+  return Math.min(before, points.reduce((t, p) => t + p.value, 0) / points.length);
+}
 
 const short = (text: string, max: number) => (text.length > max ? `${text.slice(0, max - 1)}…` : text);
 
@@ -40,14 +57,19 @@ export function mainVolume(volumes: Volume[] | undefined, limits: Limits = DEFAU
   return volumes.reduce((a, b) => (rank[volumeLevel(b, limits)] > rank[volumeLevel(a, limits)] ? b : a), root);
 }
 
-export function levels(s: Snapshot, h: History, limits: Limits = DEFAULT_LIMITS): Record<Subject, Level> {
-  const cpu = sustained(h.cpu, SUSTAINED_MS);
+export function levels(
+  s: Snapshot,
+  h: History,
+  limits: Limits = DEFAULT_LIMITS,
+  earlier?: Earlier,
+): Record<Subject, Level> {
+  const cpu = lasting(h.cpu, earlier?.cpu);
   const memory = valueOf(s.memory);
-  const heat = sustained(h.cpuTemp, SUSTAINED_MS);
+  const heat = lasting(h.cpuTemp, earlier?.cpuTemp);
   const battery = valueOf(s.battery);
   const volume = mainVolume(valueOf(s.volumes), limits);
   const failing = valueOf(s.health)?.some((d) => d.failing || d.lifePercent <= 5);
-  const memoryUse = sustained(h.memory, SUSTAINED_MS);
+  const memoryUse = lasting(h.memory, earlier?.memory);
   return {
     cpu: cpu === undefined ? "normal" : levelOf(cpu, limits.cpu),
     // A busy GPU is doing what it was asked to, and slows nothing else down.
@@ -73,8 +95,14 @@ export function levels(s: Snapshot, h: History, limits: Limits = DEFAULT_LIMITS)
   };
 }
 
-export function problems(s: Snapshot, h: History, unit: "c" | "f" = "c", limits: Limits = DEFAULT_LIMITS): Problem[] {
-  const level = levels(s, h, limits);
+export function problems(
+  s: Snapshot,
+  h: History,
+  unit: "c" | "f" = "c",
+  limits: Limits = DEFAULT_LIMITS,
+  earlier?: Earlier,
+): Problem[] {
+  const level = levels(s, h, limits, earlier);
   const out: Problem[] = [];
   const add = (subject: Subject, title: string, detail: string) => {
     const l = level[subject];
@@ -94,11 +122,11 @@ export function problems(s: Snapshot, h: History, unit: "c" | "f" = "c", limits:
     hog ? `${short(hog.name, 20)} uses ${memorySize(hog.memory)}` : "Close something large",
   );
 
-  const heat = sustained(h.cpuTemp, SUSTAINED_MS);
+  const heat = lasting(h.cpuTemp, earlier?.cpuTemp);
   const busy = top(list, (p) => p.cpu);
   if (heat !== undefined) add("temperature", "Running hot", `CPU at ${temperature(heat, unit)}`);
 
-  const load = sustained(h.cpu, SUSTAINED_MS);
+  const load = lasting(h.cpu, earlier?.cpu);
   add(
     "cpu",
     "CPU is busy",

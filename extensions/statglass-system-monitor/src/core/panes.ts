@@ -1,6 +1,6 @@
 // What each dashboard pane shows for a machine: its card, the short value in the list, and the details as text. Pure, so
 // every host, test and sample image uses the same logic.
-import { type Problem, levels, mainVolume, problems, volumeLevel } from "../alerts/problems";
+import { type Earlier, type Problem, levels, mainVolume, problems, volumeLevel } from "../alerts/problems";
 import { DEFAULT_LIMITS, type Limits } from "../alerts/limits";
 import type { Card, Fact } from "../charts/card";
 import {
@@ -110,6 +110,8 @@ export type PublicIpState = { service: IpService; ip?: PublicIp; failed?: boolea
 export type View = {
   snapshot: Snapshot;
   history: History;
+  /** The background check's confirmed figures, until `history` covers enough time to judge on its own. */
+  earlier?: Earlier;
   scales: Scales;
   appearance: Appearance;
   unit: "c" | "f";
@@ -162,14 +164,18 @@ function tempFact(s: Snapshot, group: "cpu" | "gpu", unit: "c" | "f"): Fact[] {
 
 /** The card, or why there is none. */
 export function paneCard(pane: Pane, v: View): Reading<Card> {
-  const { snapshot: s, history: h, scales, unit, lagMs, limits = DEFAULT_LIMITS } = v;
-  const level = levels(s, h, limits);
+  const { snapshot: s, history: h, scales, unit, lagMs, limits = DEFAULT_LIMITS, earlier } = v;
+  const level = levels(s, h, limits, earlier);
   const theme = (m: Metric) => chartTheme(v.appearance, m);
   const card = (value: Card): Reading<Card> => ({ ok: true, value });
   switch (pane) {
     case "overview":
       return card(
-        overviewCard(theme("cpu"), { problems: problems(s, h, unit, limits), rows: overviewRows(v, level), lagMs }),
+        overviewCard(theme("cpu"), {
+          problems: problems(s, h, unit, limits, earlier),
+          rows: overviewRows(v, level),
+          lagMs,
+        }),
       );
     case "cpu": {
       if (!s.cpu.ok) return s.cpu;
@@ -489,11 +495,11 @@ export type PaneValue = { value: string; level: Level };
 /** The short value beside a pane's name in the list. */
 export function paneValue(pane: Pane, v: View): PaneValue {
   const s = v.snapshot;
-  const level = levels(s, v.history, v.limits);
+  const level = levels(s, v.history, v.limits, v.earlier);
   const say = (value: string | undefined, l: Level = "normal"): PaneValue => ({ value: value ?? "–", level: l });
   switch (pane) {
     case "overview": {
-      const list: Problem[] = problems(s, v.history, v.unit, v.limits);
+      const list: Problem[] = problems(s, v.history, v.unit, v.limits, v.earlier);
       return list.length ? say(list[0].title, list[0].level) : say("All clear");
     }
     case "cpu":

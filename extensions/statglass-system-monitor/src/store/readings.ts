@@ -1,7 +1,8 @@
 // Single readings for the background check, which runs for a moment and then ends.
-import type { WatchState } from "../alerts/watch";
+import type { Earlier } from "../alerts/problems";
+import { EARLIER_MS, type WatchState, earlier } from "../alerts/watch";
 import { derive } from "../core/derive";
-import { type History, record } from "../core/history";
+import { type History, readingsOf, record } from "../core/history";
 import { run } from "../core/proc";
 import type { Sample, Snapshot } from "../core/snapshot";
 import { parseHelper } from "../parsers/helper";
@@ -22,6 +23,13 @@ export const latest = (id: string) => readJson<Latest>(latestFile(id));
 /** What the background check has noticed so far, by machine. */
 export const WATCH_FILE = "watch.json";
 export const watchStates = () => readJson<Record<string, WatchState>>(WATCH_FILE) ?? {};
+
+/** What the last background check confirmed about a machine, if it ran in the last couple of minutes. */
+export function earlierFor(id: string, confirm: number, now = Date.now()): Earlier | undefined {
+  const last = latest(id);
+  if (!last?.snapshot || now - last.at > EARLIER_MS) return undefined;
+  return earlier(readingsOf(last.snapshot), watchStates()[id], confirm, now);
+}
 
 /** Keeps the last good snapshot beside a failure. */
 export function saveLatest(id: string, outcome: Outcome, history?: History): Latest {

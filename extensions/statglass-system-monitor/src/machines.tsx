@@ -45,8 +45,8 @@ function accessories(view: View | undefined, status: Status): List.Item.Accessor
   // Old figures would pass for current ones in a list this short.
   if (!view || status.kind !== "live") return state;
   const { snapshot: s, history: h } = view;
-  const level = levels(s, h, view.limits);
-  const worst = problems(s, h, view.unit, view.limits)[0];
+  const level = levels(s, h, view.limits, view.earlier);
+  const worst = problems(s, h, view.unit, view.limits, view.earlier)[0];
   const cpu = valueOf(s.cpu);
   const memory = valueOf(s.memory);
   const disk = mainVolume(valueOf(s.volumes), view.limits);
