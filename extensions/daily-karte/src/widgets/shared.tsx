@@ -1,4 +1,5 @@
-import { Action, ActionPanel, Icon, LaunchType, Toast, launchCommand, showToast } from "@raycast/api";
+import { Action, ActionPanel, Icon, LaunchType, launchCommand } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { signInWidget } from "../auth";
 
 async function openCommand(name: "today" | "this-week" | "record-activity") {
@@ -6,11 +7,7 @@ async function openCommand(name: "today" | "this-week" | "record-activity") {
     await launchCommand({ name, type: LaunchType.UserInitiated });
   } catch (error) {
     // The command may be disabled or unavailable; say so instead of failing silently.
-    await showToast({
-      style: Toast.Style.Failure,
-      title: "Could not open command",
-      message: error instanceof Error ? error.message : String(error),
-    });
+    await showFailureToast(error, { title: "Could not open command" });
   }
 }
 

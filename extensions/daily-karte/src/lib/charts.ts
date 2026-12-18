@@ -36,6 +36,14 @@ export interface ActivityWeekSeriesItem {
   mode: "minutes" | "count";
 }
 
+/** The next whole local hour after `time`. A clock change can make an hour 30 or 90 minutes long. */
+function nextLocalHour(time: number): number {
+  const next = new Date(time);
+  next.setMinutes(0, 0, 0);
+  next.setHours(next.getHours() + 1);
+  return next.getTime() > time ? next.getTime() : time + 60 * 60_000;
+}
+
 function localDayStart(day: string): number {
   return new Date(`${shiftDay(day, 0)}T00:00:00`).getTime();
 }
@@ -55,7 +63,7 @@ export function hourlyTodaySeries(entries: Entry[], day: string, now = Date.now(
   let timedMinutes = 0;
 
   for (let hourStart = start; hourStart < end;) {
-    const hourEnd = Math.min(end, hourStart + 60 * 60_000);
+    const hourEnd = Math.min(end, nextLocalHour(hourStart));
     if (hourStart <= cutoff || points.length === 0) {
       let bucketMinutes = 0;
       for (const entry of timedEntries) {
