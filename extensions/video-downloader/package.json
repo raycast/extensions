@@ -177,6 +177,15 @@
       ]
     },
     {
+      "name": "useYtdlpConfig",
+      "type": "checkbox",
+      "required": false,
+      "default": false,
+      "title": "Use yt-dlp Config File",
+      "label": "Apply settings from your yt-dlp config file",
+      "description": "Your own yt-dlp config can change where and how files are saved."
+    },
+    {
       "name": "fastRemux",
       "title": "Fast Remux",
       "description": "Package video and audio streams directly into the target container without re-encoding. Much faster and preserves lossless quality.",

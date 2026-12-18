@@ -1,6 +1,7 @@
 import { execa } from "execa";
 import fs from "node:fs";
 import path from "path";
+import { PATHS_HERE } from "./lib/output-name.js";
 import { parseVideoInfo } from "./lib/video-info.js";
 import {
   downloadPath,
@@ -61,11 +62,12 @@ export default async function extractTranscript(url: string, language: string = 
         "srt",
         "--ffmpeg-location",
         ffmpegPath,
-        "-o", // Output template
-        path.join(tmpDir, "%(id)s.%(ext)s"),
+        ...PATHS_HERE,
+        "-o", // Output template, relative to tmpDir: yt-dlp expands variables in a path
+        "%(id)s.%(ext)s",
         normalizeVideoUrl(url),
       ],
-      { env: getYtdlpEnv(ytdlPath) },
+      { env: getYtdlpEnv(ytdlPath), cwd: tmpDir },
     );
 
     if (subtitleResult.failed) {

@@ -1,5 +1,15 @@
 # Video Downloader Changelog
 
+## [Subtitles] - {PR_MERGE_DATE}
+
+- A new **Download Subtitles** action saves a video's subtitles as an `.srt` file, in any written or auto-generated language the site offers. It's in Download Video once the formats load, and on a finished download in Download History, where the file goes beside the video
+- A **Subtitles** checkbox in Download Video saves the chosen language's `.srt` beside every download, and stays on until you turn it off
+- Download History tags each video with the subtitle languages saved beside it, with a color per language, and a new **Open Subtitles** action opens them. Languages you already have are marked "Downloaded" when you pick one
+- Download History has a sidebar with the video's thumbnail, details and saved subtitles; click a language to open its file. **Hide Sidebar** (⌘⇧D) turns it off
+- Download History shows each video's site instead of its full URL, and a checkmark instead of "Completed", leaving more room for the title
+- Video Downloader now ignores your yt-dlp config file, which could change where files are saved. To apply it, for a proxy or a rate limit, turn on the new **Use yt-dlp Config File** preference
+- A download folder with a `$` in its name, such as `$Videos`, now gets the file. yt-dlp used to read the `$` as a variable and save somewhere else
+
 ## [Background Downloads] - 2026-12-17
 
 - Downloads now keep going after you close Raycast. A new **Download History** command lists active and finished downloads, with actions to cancel one, open the file or its folder, copy its path, and clear finished downloads
