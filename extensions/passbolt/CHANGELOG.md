@@ -1,6 +1,6 @@
 # Passbolt Changelog
 
-## [Website Passkeys] - {PR_MERGE_DATE}
+## [Website Passkeys] - 2026-12-18
 
 - Find Passbolt 5.19 website passkeys in Manage Passkeys and Search Passwords.
 - Show domain, PRF support and access, edit encrypted metadata, and manage favorites.
