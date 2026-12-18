@@ -65,7 +65,7 @@ export function articleAppUrl(article: Pick<Article, "id" | "site_id">): string 
 }
 
 export function useSites() {
-  return useFetch<{ sites: Site[] }, { sites: Site[] }, Site[]>(`${API_BASE}/sites`, {
+  return useFetch<{ sites: Site[] }, Site[], Site[]>(`${API_BASE}/sites`, {
     headers: headers(),
     parseResponse: parse,
     mapResult: (data) => ({ data: data.sites ?? [] }),

@@ -1,7 +1,7 @@
-import { Action, ActionPanel, Form, Icon, showToast, Toast, useNavigation } from "@raycast/api";
+import { Action, Form, Icon, showToast, Toast, useNavigation } from "@raycast/api";
 import { FormValidation, useForm } from "@raycast/utils";
-import { post, useSites } from "./lib/api";
-import { SiteDropdown } from "./lib/site-dropdown";
+import { post } from "./lib/api";
+import { SiteForm } from "./lib/site-form";
 
 type Values = { siteId: string; url: string; title: string; text: string };
 
@@ -16,7 +16,6 @@ function isHttpUrl(value: string): boolean {
 
 export default function Command() {
   const { pop } = useNavigation();
-  const { data: sites, isLoading } = useSites();
   const { handleSubmit, itemProps, values } = useForm<Values>({
     validation: {
       siteId: FormValidation.Required,
@@ -54,15 +53,10 @@ export default function Command() {
   });
 
   return (
-    <Form
-      isLoading={isLoading}
-      actions={
-        <ActionPanel>
-          <Action.SubmitForm title="Save to Knowledge" icon={Icon.Book} onSubmit={handleSubmit} />
-        </ActionPanel>
-      }
+    <SiteForm
+      siteProps={itemProps.siteId}
+      submit={<Action.SubmitForm title="Save to Knowledge" icon={Icon.Book} onSubmit={handleSubmit} />}
     >
-      <SiteDropdown sites={sites} itemProps={itemProps.siteId} />
       <Form.TextField
         title="URL"
         placeholder="https://example.com/pricing"
@@ -77,6 +71,6 @@ export default function Command() {
         info={values.url ? "Optional when a URL is set." : "Up to 60,000 characters."}
         {...itemProps.text}
       />
-    </Form>
+    </SiteForm>
   );
 }

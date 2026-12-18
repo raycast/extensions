@@ -1,13 +1,12 @@
-import { Action, ActionPanel, Form, Icon, open, showToast, Toast, useNavigation } from "@raycast/api";
+import { Action, Form, Icon, open, showToast, Toast, useNavigation } from "@raycast/api";
 import { FormValidation, useForm } from "@raycast/utils";
-import { articleAppUrl, post, useSites } from "./lib/api";
-import { SiteDropdown } from "./lib/site-dropdown";
+import { articleAppUrl, post } from "./lib/api";
+import { SiteForm } from "./lib/site-form";
 
 type Values = { siteId: string; keyword: string };
 
 export default function Command() {
   const { pop } = useNavigation();
-  const { data: sites, isLoading } = useSites();
   const { handleSubmit, itemProps } = useForm<Values>({
     validation: {
       siteId: FormValidation.Required,
@@ -34,21 +33,16 @@ export default function Command() {
   });
 
   return (
-    <Form
-      isLoading={isLoading}
-      actions={
-        <ActionPanel>
-          <Action.SubmitForm title="Write Article" icon={Icon.Pencil} onSubmit={handleSubmit} />
-        </ActionPanel>
-      }
+    <SiteForm
+      siteProps={itemProps.siteId}
+      submit={<Action.SubmitForm title="Write Article" icon={Icon.Pencil} onSubmit={handleSubmit} />}
     >
-      <SiteDropdown sites={sites} itemProps={itemProps.siteId} />
       <Form.TextField
         title="Keyword"
         placeholder="best crm for small agencies"
         info="A keyword or buyer question. Uses one article from your monthly quota."
         {...itemProps.keyword}
       />
-    </Form>
+    </SiteForm>
   );
 }

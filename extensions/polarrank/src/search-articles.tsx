@@ -1,6 +1,7 @@
 import { Action, ActionPanel, Color, Detail, Icon, Keyboard, List } from "@raycast/api";
 import { useState } from "react";
 import { Article, articleAppUrl, siteLabel, useArticle, useArticles, useSites } from "./lib/api";
+import { LoadErrorActions } from "./lib/load-error-actions";
 
 const STATUS_COLORS: Record<string, Color> = {
   published: Color.Green,
@@ -96,8 +97,15 @@ function ArticleActions(props: { article: Article; liveUrl?: string; showDetail?
 
 export default function Command() {
   const [siteId, setSiteId] = useState<string>();
-  const { data: sites, isLoading: sitesLoading } = useSites();
-  const { data: articles, isLoading: articlesLoading } = useArticles(siteId);
+  const { data: sites, isLoading: sitesLoading, error: sitesError, revalidate: reloadSites } = useSites();
+  const {
+    data: articles,
+    isLoading: articlesLoading,
+    error: articlesError,
+    revalidate: reloadArticles,
+  } = useArticles(siteId);
+  const error = sitesError ?? articlesError;
+  const visibleArticles = error ? [] : articles;
 
   return (
     <List
@@ -111,7 +119,14 @@ export default function Command() {
         </List.Dropdown>
       }
     >
-      {!sitesLoading && sites.length === 0 ? (
+      {error ? (
+        <List.EmptyView
+          icon={Icon.Warning}
+          title={sitesError ? "Could not load sites" : "Could not load articles"}
+          description={error.message}
+          actions={<LoadErrorActions onRetry={sitesError ? reloadSites : reloadArticles} />}
+        />
+      ) : !sitesLoading && sites.length === 0 ? (
         <List.EmptyView
           title="No sites yet"
           description="Add a site at polarrank.ai to start getting articles."
@@ -124,7 +139,7 @@ export default function Command() {
       ) : (
         <List.EmptyView title="No articles" description="Use Write Article to start one for this site." />
       )}
-      {articles.map((article) => (
+      {visibleArticles.map((article) => (
         <List.Item
           key={article.id}
           icon={Icon.Document}

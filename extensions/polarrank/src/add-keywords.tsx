@@ -1,7 +1,7 @@
-import { Action, ActionPanel, Form, Icon, showToast, Toast, useNavigation } from "@raycast/api";
+import { Action, Form, Icon, showToast, Toast, useNavigation } from "@raycast/api";
 import { FormValidation, useForm } from "@raycast/utils";
-import { post, useSites } from "./lib/api";
-import { SiteDropdown } from "./lib/site-dropdown";
+import { post } from "./lib/api";
+import { SiteForm } from "./lib/site-form";
 
 type Values = { siteId: string; keywords: string };
 
@@ -18,7 +18,6 @@ function splitKeywords(text: string): string[] {
 
 export default function Command() {
   const { pop } = useNavigation();
-  const { data: sites, isLoading } = useSites();
   const { handleSubmit, itemProps } = useForm<Values>({
     validation: {
       siteId: FormValidation.Required,
@@ -45,21 +44,16 @@ export default function Command() {
   });
 
   return (
-    <Form
-      isLoading={isLoading}
-      actions={
-        <ActionPanel>
-          <Action.SubmitForm title="Add Keywords" icon={Icon.Plus} onSubmit={handleSubmit} />
-        </ActionPanel>
-      }
+    <SiteForm
+      siteProps={itemProps.siteId}
+      submit={<Action.SubmitForm title="Add Keywords" icon={Icon.Plus} onSubmit={handleSubmit} />}
     >
-      <SiteDropdown sites={sites} itemProps={itemProps.siteId} />
       <Form.TextArea
         title="Keywords"
         placeholder={"best crm for small agencies\nhow much does a crm cost"}
         info="One keyword or buyer question per line, up to 200."
         {...itemProps.keywords}
       />
-    </Form>
+    </SiteForm>
   );
 }

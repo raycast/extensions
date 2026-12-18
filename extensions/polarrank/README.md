@@ -2,6 +2,8 @@
 
 [Polar Rank](https://polarrank.ai) agents write, fact-check and publish articles that get your business named in Google and ChatGPT. This extension brings your Polar Rank sites into Raycast.
 
+You need a Polar Rank account with a [paid plan](https://polarrank.ai/#pricing) and an API key.
+
 ## Commands
 
 - **Search Articles**: pick a site, see every article with its status (review, approved, scheduled, published), read the meta description, open it in Polar Rank or open and copy the published URL.
