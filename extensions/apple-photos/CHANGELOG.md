@@ -1,6 +1,6 @@
 # Apple Photos Changelog
 
-## [Live Text] - {PR_MERGE_DATE}
+## [Live Text] - 2026-12-18
 
 - Copy Text (⌘⇧T): the text in a photo or screenshot, read on your Mac by Live Text, the engine behind Photos' Copy All
 - Show Details and the List layout show the text under the preview
