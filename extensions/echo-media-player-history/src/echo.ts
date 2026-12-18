@@ -53,6 +53,9 @@ export interface NowPlaying {
   playing: boolean;
   position?: number;
   duration?: number;
+  /** The cover, once Echo has recorded the song (sent from Echo 1.0.38 on). */
+  artworkPath?: string;
+  artworkURL?: string;
 }
 
 /// An error we can show the user as a sentence they can act on, rather than a stack trace.
