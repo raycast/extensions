@@ -228,6 +228,18 @@ function ShowUpgradesContent() {
     }
   }, [upgrade, cancelRefresh, pendingRunPackages, runPackages.length]);
 
+  // The same unpinned selection the terminal run starts from; the pin check
+  // that follows it at run time is brew's own and cannot be done in render.
+  const copyUpgradeCommand = useMemo(() => {
+    const selectedKeys = new Set(pendingRunPackages.map((p) => selectionKey(p.kind, p.name)));
+    const base = applyPinOverridesToResults(data ?? upgrade.outdated, pinOverrides);
+    const targets: Array<OutdatedCask | OutdatedFormula> = [
+      ...(base?.formulae.filter((f) => f.pinned !== true && selectedKeys.has(selectionKey("formula", f.name))) ?? []),
+      ...(base?.casks.filter((c) => c.pinned !== true && selectedKeys.has(selectionKey("cask", c.name))) ?? []),
+    ];
+    return targets.length > 0 ? brewUpgradePackagesCommand(targets) : undefined;
+  }, [pendingRunPackages, data, upgrade.outdated, pinOverrides]);
+
   const startUpgradeInTerminal = useCallback(async () => {
     if (upgrade.isUpgrading || startingRef.current) {
       await showToast({
@@ -389,6 +401,7 @@ function ShowUpgradesContent() {
           pinned={(pinOverrides.get(key) ?? item.pinned) === true}
           included={reviewSelection.get(key) === true}
           runActionState={runActionState}
+          copyUpgradeCommand={copyUpgradeCommand}
           terminalName={terminalName}
           terminalIcon={terminalIcon}
           allSelected={allSelected}
@@ -408,6 +421,7 @@ function ShowUpgradesContent() {
       pinOverrides,
       reviewSelection,
       runActionState,
+      copyUpgradeCommand,
       terminalName,
       terminalIcon,
       allSelected,
@@ -502,6 +516,8 @@ function ReviewActionPanel(props: {
    * Select All becomes the second action, and Raycast binds ⌘↩ to it.
    */
   runActionState: RunActionState;
+  /** The command the terminal run would start with, for the copy action. */
+  copyUpgradeCommand: string | undefined;
   terminalName: string;
   terminalIcon: React.ComponentProps<typeof Action>["icon"];
   allSelected: boolean;
@@ -524,15 +540,21 @@ function ReviewActionPanel(props: {
     ) : (
       <Action title={props.runActionState.title} icon={Icon.CheckCircle} onAction={props.onStart} />
     );
-  const runInTerminalAction =
+  const batchCommandActions =
     props.runActionState.kind === "run" ? (
-      <Action
-        title={`Run ${props.runActionState.title} in ${props.terminalName}`}
-        icon={props.terminalIcon}
-        shortcut={{ modifiers: ["cmd", "opt"], key: "t" }}
-        onAction={props.onRunInTerminal}
-      />
-    ) : null;
+      <>
+        <Action.CopyToClipboard
+          title={`Copy ${props.runActionState.title} Command`}
+          content={props.copyUpgradeCommand ?? ""}
+        />
+        <Action
+          title={`Run ${props.runActionState.title} in ${props.terminalName}`}
+          icon={props.terminalIcon}
+          shortcut={{ modifiers: ["cmd", "opt"], key: "t" }}
+          onAction={props.onRunInTerminal}
+        />
+      </>
+    ) : undefined;
   // On demand only. `brew upgrade --dry-run` resolves a bottle manifest over
   // the network for every outdated package — tens of seconds on a full list —
   // so it must never run for the review list itself. Pushing the view is the
@@ -583,7 +605,6 @@ function ReviewActionPanel(props: {
             onAction={() => props.onPinChange(false)}
           />
           {runAction}
-          {runInTerminalAction}
           {previewAction}
         </ActionPanel.Section>
         {/* Pinned: no upgrade command either — brew refuses an explicitly
@@ -595,6 +616,7 @@ function ReviewActionPanel(props: {
           onAction={props.onAction}
           omitPin
           omitUpgradeCommand
+          upgradeCommandActions={batchCommandActions}
         >
           {/* No per-row toggle: a pinned row cannot be selected. */}
           {toggleAllAction}
@@ -631,7 +653,6 @@ function ReviewActionPanel(props: {
           toggleAction
         )}
         {runAction}
-        {runInTerminalAction}
         {previewOneAction}
         {previewAction}
       </ActionPanel.Section>
@@ -641,6 +662,7 @@ function ReviewActionPanel(props: {
         pinned={props.pinned}
         onAction={props.onAction}
         omitPin
+        upgradeCommandActions={batchCommandActions}
       >
         {toggleLeads ? null : toggleAction}
         {toggleAllAction}

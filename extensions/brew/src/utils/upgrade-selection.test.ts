@@ -991,8 +991,8 @@ describe("resolveRunActionState", () => {
     expect(resolveRunActionState(4, 4, 5)).toEqual({ kind: "run", title: "Upgrade All" });
   });
 
-  it("reports Upgrade N Selected when fewer than all pending upgradable packages are selected", () => {
-    expect(resolveRunActionState(2, 4, 3)).toEqual({ kind: "run", title: "Upgrade 2 Selected" });
+  it("reports Upgrade Selected when fewer than all pending upgradable packages are selected", () => {
+    expect(resolveRunActionState(2, 4, 3)).toEqual({ kind: "run", title: "Upgrade Selected" });
   });
 
   it("reports Nothing Left to Upgrade when selected packages are all already upgraded", () => {

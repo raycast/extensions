@@ -418,8 +418,7 @@ export function resolveRunActionState(
   if (pendingSelectedCount > 0) {
     return {
       kind: "run",
-      title:
-        pendingSelectedCount === pendingUpgradableCount ? "Upgrade All" : `Upgrade ${pendingSelectedCount} Selected`,
+      title: pendingSelectedCount === pendingUpgradableCount ? "Upgrade All" : "Upgrade Selected",
     };
   }
   if (totalSelectedCount > 0) {
