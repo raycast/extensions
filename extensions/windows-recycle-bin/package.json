@@ -16,6 +16,7 @@
     {
       "name": "view-recycle-bin",
       "title": "Search Recycle Bin",
+      "subtitle": "Recycle Bin",
       "description": "Find deleted files and folders by name or original path and view their details",
       "mode": "view",
       "keywords": [
@@ -27,6 +28,7 @@
     {
       "name": "open-recycle-bin",
       "title": "Open Recycle Bin",
+      "subtitle": "Recycle Bin",
       "description": "Open the Windows Recycle Bin in File Explorer",
       "mode": "no-view",
       "keywords": [
@@ -37,6 +39,7 @@
     {
       "name": "empty-recycle-bin",
       "title": "Empty Recycle Bin",
+      "subtitle": "Recycle Bin",
       "description": "Ask for confirmation before permanently deleting your Recycle Bin items on all drives",
       "mode": "no-view",
       "keywords": [
