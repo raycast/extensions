@@ -119,6 +119,12 @@ export function projectName(run: RunView): string {
   return path.basename(run.meta.cwd);
 }
 
+/**
+ * How long free text may run in a confirmation alert. Raycast's alert does not scroll, so a long objective
+ * would push its buttons off screen.
+ */
+export const ALERT_TEXT_MAX = 240;
+
 export function oneLine(text: string, max = 90): string {
   const flat = text.replace(/\s+/g, " ").trim();
   return flat.length > max ? `${flat.slice(0, max - 1)}…` : flat;

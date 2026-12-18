@@ -1,4 +1,6 @@
 import fs from "node:fs";
+import { runtimeFor } from "../lib/tool-setup.js";
+import { CHAT_LOGIN_HINT, errorSummary } from "../lib/run.js";
 import { linkInfoForAI } from "../lib/link-chat.js";
 import { linkKindOf, loadLinkContext } from "../lib/link-loader.js";
 import { videoToLink } from "../lib/sources/video.js";
@@ -30,11 +32,17 @@ export default async function tool(input: Input) {
   // Videos: metadata only — no need to wait for the captions.
   const ytdlPath = getytdlPath();
   if (!fs.existsSync(ytdlPath)) {
-    throw new Error("yt-dlp is not installed. Open The Downloader's Download command to install it.");
+    throw new Error("yt-dlp is not installed. Open The Downloader → Check Tools → yt-dlp.");
   }
-  const denoPath = getDenoPath();
-  const video = await fetchVideoInfo(ytdlPath, url, forceIpv4, fs.existsSync(denoPath) ? denoPath : undefined, {
+  const video = await fetchVideoInfo(ytdlPath, url, forceIpv4, runtimeFor(url, getDenoPath()), {
     timeoutMs: getIdleTimeoutMs(),
+  }).catch((error: unknown) => {
+    throw new Error(
+      errorSummary(error instanceof Error ? error.message : String(error), 500, {
+        loginHint: CHAT_LOGIN_HINT,
+        videoSite: true,
+      }),
+    );
   });
   const info = linkInfoForAI(videoToLink(url, video, { segments: [] }));
   return isLiveStream(video) ? `${info}\nThis is a live or upcoming stream; its transcript can't be read yet.\n` : info;

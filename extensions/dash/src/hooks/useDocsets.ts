@@ -1,8 +1,7 @@
-import tempy from "tempy";
 import { useState, useEffect } from "react";
 import { usePersistentState } from "raycast-toolkit";
-import { execSync } from "child_process";
-import { existsSync, readFileSync } from "fs";
+import { execFileSync } from "child_process";
+import { existsSync } from "fs";
 import useDashApp from "./useDashApp";
 import { Docset } from "../types";
 import { Application } from "@raycast/api";
@@ -32,9 +31,9 @@ export default function useDocsets(): [Docset[], boolean] {
 }
 
 async function getDocsets(dashApp: Application): Promise<Docset[]> {
-  const filename = tempy.file({ extension: ".json" });
-  execSync(`defaults read ${dashApp.bundleId} docsets | plutil -convert json -r -o ${filename} -`);
-  const data = readFileSync(filename, "utf8");
+  if (!dashApp.bundleId) return [];
+  const plist = execFileSync("defaults", ["read", dashApp.bundleId, "docsets"]);
+  const data = execFileSync("plutil", ["-convert", "json", "-r", "-o", "-", "-"], { input: plist, encoding: "utf8" });
   return JSON.parse(data).map((docset: Docset) => ({
     ...docset,
     iconPath: getDocsetIconPath(dashApp.path, docset.docsetPath, docset.docsetBundle),

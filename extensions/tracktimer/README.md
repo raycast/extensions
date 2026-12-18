@@ -23,7 +23,7 @@ The key is stored in Raycast's password preference. The extension needs `clients
 
 ## Using the extension
 
-**Start/Stop Timer** shows your running timer and recent work. Type part of a description, project name, or client name to filter the loaded recent timers, then press Return to start the selected timer again. Clear the search to see the full list.
+**Start/Stop Timer** shows your running timer separately and the five most recent timers you can restart. Each project, description, and billable setting appears once. **Load older timers** adds up to five more choices. Type part of a description, project name, or client name to filter the loaded recent timers, then press Return to start the selected timer again. Clear the search to see the full list.
 
 **Start New Timer** lets you select an existing client and assigned project, write a description, and choose whether the time is billable. Use **Manage Projects in TrackTimer** to manage projects, then reload the choices in Raycast.
 

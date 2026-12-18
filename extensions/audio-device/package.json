@@ -21,7 +21,8 @@
     "pavzagor",
     "alexi.build",
     "ViGeng",
-    "davidlabs"
+    "davidlabs",
+    "felixkaiser"
   ],
   "keywords": [
     "sound",
@@ -220,6 +221,14 @@
       ]
     }
   ],
+  "widgets": [
+    {
+      "name": "current-devices",
+      "title": "Current Audio Devices",
+      "description": "Shows the active input and output device with their volume. Click one to switch it.",
+      "interval": "5m"
+    }
+  ],
   "tools": [
     {
       "name": "list-audio-devices",
@@ -270,7 +279,7 @@
     }
   ],
   "dependencies": {
-    "@raycast/api": "^1.104.4",
+    "@raycast/api": "^2.16.2",
     "@raycast/utils": "^2.2.2",
     "@spotxyz/macos-audio-devices": "1.5.0",
     "execa": "^9.6.1"
