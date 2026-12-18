@@ -1,6 +1,6 @@
 # Multi AI Chat Changelog
 
-## [Add Gemini, Agent Bridge, and Prompt Options] - {PR_MERGE_DATE}
+## [Add Gemini, Agent Bridge, and Prompt Options] - 2026-12-18
 
 - Add Gemini, which types and sends the prompt after its tab opens, with an optional Deep research mode for saved prompts.
 - Add an Agent Bridge command that lets local AI agents manage and run saved prompts in the background.
