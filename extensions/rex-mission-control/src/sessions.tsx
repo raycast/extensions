@@ -14,6 +14,7 @@ import {
 } from "@raycast/api";
 import { showFailureToast, useCachedState, usePromise } from "@raycast/utils";
 import { useState } from "react";
+import { commands, shortcuts } from "./lib/commands";
 import { LOOKS, programIcon, REX_ICON, SESSION_ICON, TAB_ICON } from "./lib/icons";
 import { Session, State, STATES, Status, statusTitle, Tab, tilde } from "./lib/model";
 import { reveal } from "./lib/open";
@@ -96,8 +97,9 @@ async function close(what: string, name: string, session: Session, method: strin
 }
 
 export default function Command() {
-  const { command, showTabsByDefault, showStatusIcon, showStatusText } = getPreferenceValues<Preferences.Sessions>();
-  const run = command?.trim() || undefined;
+  const { showTabsByDefault, showStatusIcon, showStatusText } = getPreferenceValues<Preferences.Sessions>();
+  const run = commands()[0];
+  const keys = shortcuts();
   const [showTabs, setShowTabs] = useState(showTabsByDefault);
   const { hosts, isLoading, retry } = useSessions();
   const [chosen, setFilter] = useCachedState("filter", "all");
@@ -191,6 +193,7 @@ export default function Command() {
           <Action
             title="Go to Tab"
             icon={TAB_ICON}
+            shortcut={keys.go}
             onAction={() =>
               reveal(tab.name, session.host, {
                 session_id: session.id,
@@ -205,6 +208,7 @@ export default function Command() {
           <Action
             title="Go to Session"
             icon={SESSION_ICON}
+            shortcut={keys.go}
             onAction={() =>
               reveal(session.label, session.host, {
                 session_id: session.id,
@@ -256,7 +260,7 @@ export default function Command() {
             <Action.Push
               title="Rename Session"
               icon={Icon.Pencil}
-              shortcut={{ modifiers: ["cmd", "shift"], key: "e" }}
+              shortcut={keys.rename}
               target={<SessionForm session={session} hosts={remote} />}
             />
           )}
@@ -271,7 +275,7 @@ export default function Command() {
               title="Close Session"
               icon={Icon.Trash}
               style={Action.Style.Destructive}
-              shortcut={Keyboard.Shortcut.Common.RemoveAll}
+              shortcut={keys.closeSession}
               onAction={() => close("Session", session.label, session, "session.destroy")}
             />
           )}
