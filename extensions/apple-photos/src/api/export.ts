@@ -127,9 +127,10 @@ export const withRenderedImage = <T>(asset: Asset, use: (file: string) => Promis
 async function inScratchFolder<T>(rootName: string, asset: Asset, work: (target: string) => Promise<T>): Promise<T> {
   const root = folder(rootName);
   sweepStale(root);
-  const target = join(root, `${asset.uuid}-${Date.now()}`);
+  // A folder of its own, made before `try`: two runs for the same item never share one, and one
+  // that fails to make it never removes another's.
+  const target = mkdtempSync(join(root, `${asset.uuid}-`));
   try {
-    mkdirSync(target);
     return await work(target);
   } finally {
     rmSync(target, { recursive: true, force: true });
