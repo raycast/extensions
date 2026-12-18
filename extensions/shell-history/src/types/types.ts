@@ -23,12 +23,14 @@ export enum Shell {
   ZSH = "Zsh",
   BASH = "Bash",
   FISH = "Fish",
+  NUSHELL = "Nushell",
 }
 
 export const allShellTags = [
   { title: Shell.ZSH, value: Shell.ZSH, icon: "zsh.png" },
   { title: Shell.BASH, value: Shell.BASH, icon: "bash.png" },
   { title: Shell.FISH, value: Shell.FISH, icon: "fish.png" },
+  { title: Shell.NUSHELL, value: Shell.NUSHELL, icon: "nushell.png" },
 ];
 
 export interface Terminal {

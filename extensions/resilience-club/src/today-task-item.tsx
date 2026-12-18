@@ -111,7 +111,7 @@ export default function TodayTaskItem(props: {
         />
       }
       icon={completed ? { source: Icon.CheckCircle, tintColor: Color.Green } : Icon.Circle}
-      title={task.name}
+      title={task.name.toLocaleUpperCase()}
     />
   );
 }

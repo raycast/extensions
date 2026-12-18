@@ -1,3 +1,6 @@
+import { randomUUID } from "node:crypto";
+import type { ChatGPTReasoningEffort } from "./presets.js";
+
 export const AI_SERVICES = [
   {
     id: "chatgpt",
@@ -19,7 +22,29 @@ export const AI_SERVICES = [
     name: "Perplexity",
     url: "https://www.perplexity.ai/search",
   },
+  {
+    id: "gemini",
+    name: "Gemini",
+    url: "https://gemini.google.com/app",
+  },
 ] as const;
+
+// Slugs from chatgpt.com's model list; the site selects one via ?model=.
+export const CHATGPT_MODELS = [
+  { value: "gpt-6-2-instant", title: "GPT-6.2 Instant" },
+  { value: "gpt-6-2-thinking", title: "GPT-6.2 Thinking" },
+  { value: "gpt-6-pro", title: "GPT-6 Pro" },
+] as const;
+
+export interface ChatGPTOptions {
+  temporaryChat?: boolean;
+  model?: string;
+  reasoningEffort?: ChatGPTReasoningEffort;
+}
+
+export interface GeminiOptions {
+  deepResearch?: boolean;
+}
 
 type AIService = (typeof AI_SERVICES)[number];
 export type AIServiceId = AIService["id"];
@@ -32,6 +57,7 @@ interface PromptUrlRequest {
 }
 
 interface OpenPromptUrlsResult {
+  opened: PromptUrlRequest[];
   total: number;
   succeeded: number;
   failed: number;
@@ -40,15 +66,29 @@ interface OpenPromptUrlsResult {
 
 type PromptUrlOpener = (target: string, application?: string) => Promise<void>;
 
-export function buildPromptUrl(service: AIService, prompt: string): string {
+export function buildPromptUrl(
+  service: AIService,
+  prompt: string,
+  chatgpt: ChatGPTOptions = {},
+): string {
+  // Gemini ignores URL prompts; gemini-automation.ts types the prompt instead.
+  // The unique fragment lets that automation claim only the tabs it opened.
+  if (service.id === "gemini") {
+    return `${service.url}#multi-ai-chat-${randomUUID()}`;
+  }
   const url = new URL(service.url);
   url.searchParams.set("q", prompt);
+  if (service.id === "chatgpt") {
+    if (chatgpt.model) url.searchParams.set("model", chatgpt.model);
+    if (chatgpt.temporaryChat) url.searchParams.set("temporary-chat", "true");
+  }
   return url.toString();
 }
 
 export function buildPromptUrlRequests(
   prompt: string,
   serviceCounts: ServiceCounts,
+  chatgpt?: ChatGPTOptions,
 ): PromptUrlRequest[] {
   const requests: PromptUrlRequest[] = [];
 
@@ -60,7 +100,7 @@ export function buildPromptUrlRequests(
       requests.push({
         service,
         tabNumber,
-        url: buildPromptUrl(service, prompt),
+        url: buildPromptUrl(service, prompt, chatgpt),
       });
     }
   }
@@ -74,7 +114,7 @@ export async function openPromptUrlRequests(
   openUrl: PromptUrlOpener,
 ): Promise<OpenPromptUrlsResult> {
   const errors: string[] = [];
-  let succeeded = 0;
+  const opened: PromptUrlRequest[] = [];
 
   for (const request of requests) {
     try {
@@ -83,7 +123,7 @@ export async function openPromptUrlRequests(
       } else {
         await openUrl(request.url);
       }
-      succeeded++;
+      opened.push(request);
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       errors.push(
@@ -93,9 +133,10 @@ export async function openPromptUrlRequests(
   }
 
   return {
+    opened,
     total: requests.length,
-    succeeded,
-    failed: requests.length - succeeded,
+    succeeded: opened.length,
+    failed: requests.length - opened.length,
     errors,
   };
 }

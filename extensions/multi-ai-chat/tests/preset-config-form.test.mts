@@ -4,9 +4,15 @@ import { randomUUID } from "node:crypto";
 import { runInNewContext } from "node:vm";
 import test from "node:test";
 import ts from "typescript";
-import { AI_SERVICES } from "../src/lib/prompt-urls.ts";
+import { AI_SERVICES, CHATGPT_MODELS } from "../src/lib/prompt-urls.ts";
 import {
+  BROWSERS,
   DEFAULT_SERVICE_COUNTS,
+  CHATGPT_REASONING_EFFORTS,
+  parseBrowser,
+  parseChatGPTOptions,
+  parseGeminiOptions,
+  parseHotkeyLabel,
   type PromptPreset,
 } from "../src/lib/presets.ts";
 
@@ -36,6 +42,7 @@ function formHarness(
         () => {},
       ],
       useRef: (current: unknown) => ({ current }),
+      Fragment: "Fragment",
     },
     "react/jsx-runtime": { jsx, jsxs: jsx },
     "node:crypto": { randomUUID },
@@ -48,6 +55,7 @@ function formHarness(
         Description: "Description",
         Separator: "Separator",
         Dropdown: { Item: "Item" },
+        Checkbox: "Checkbox",
       },
       Icon: { CheckCircle: "CheckCircle" },
       Toast: { Style: { Success: "Success", Failure: "Failure" } },
@@ -56,8 +64,16 @@ function formHarness(
       },
       useNavigation: () => ({ pop }),
     },
-    "./lib/prompt-urls.js": { AI_SERVICES },
-    "./lib/presets.js": { DEFAULT_SERVICE_COUNTS },
+    "./lib/prompt-urls.js": { AI_SERVICES, CHATGPT_MODELS },
+    "./lib/presets.js": {
+      BROWSERS,
+      CHATGPT_REASONING_EFFORTS,
+      DEFAULT_SERVICE_COUNTS,
+      parseBrowser,
+      parseChatGPTOptions,
+      parseGeminiOptions,
+      parseHotkeyLabel,
+    },
     "./lib/preset-storage.js": {
       upsertPreset: (
         preset: PromptPreset,

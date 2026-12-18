@@ -1,5 +1,10 @@
 # Downloads Manager Changelog
 
+## [Add Latest Downloads widget] - 2026-12-17
+
+- Added the `Latest Downloads` widget for Root Search. It lists up to nine of the newest items in your downloads folder, sorted by the `Latest Download Order` preference, with a relative time for the date that order uses. Click an item to open it, or set the widget's `Primary Action` preference to copy it instead. Each item also has `Show in Finder` (File Explorer on Windows). Click the card to open `Manage Downloads`.
+- The widget has its own `Primary Action` and `Show Hidden Files` preferences, like `Manage Downloads`.
+
 ## [Paste Downloads Sequentially] - 2026-12-11
 
 - Added the `Paste Downloads Sequentially` command. Run it once to paste the latest downloaded file, again to paste the one before it, and so on. Folders are skipped. The sequence restarts from the latest download after a period of inactivity, set in the command's preferences.
