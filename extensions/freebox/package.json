@@ -1,0 +1,108 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "freebox",
+  "title": "Freebox",
+  "description": "Monitor and control your Freebox Server, network, Wi-Fi, and downloads.",
+  "icon": "extension-icon.png",
+  "author": "chupi",
+  "categories": [
+    "System"
+  ],
+  "license": "MIT",
+  "commands": [
+    {
+      "name": "freebox-status",
+      "title": "Connection Status",
+      "subtitle": "Freebox",
+      "description": "Display Freebox connection status and bandwidth in menu bar",
+      "mode": "menu-bar",
+      "interval": "1m"
+    },
+    {
+      "name": "authorize-freebox",
+      "title": "Authorize Freebox",
+      "subtitle": "Freebox",
+      "description": "Register this app with your Freebox to enable API access",
+      "mode": "view"
+    },
+    {
+      "name": "connection-details",
+      "title": "Connection Details",
+      "subtitle": "Freebox",
+      "description": "View detailed connection statistics and 24h bandwidth history",
+      "mode": "view"
+    },
+    {
+      "name": "devices",
+      "title": "Network Devices",
+      "subtitle": "Freebox",
+      "description": "Find connected devices and copy their IP addresses",
+      "mode": "view"
+    },
+    {
+      "name": "wifi",
+      "title": "Wi-Fi",
+      "subtitle": "Freebox",
+      "description": "Manage Wi-Fi and display guest QR codes",
+      "mode": "view"
+    },
+    {
+      "name": "downloads",
+      "title": "Downloads",
+      "subtitle": "Freebox",
+      "description": "Manage downloads on your Freebox",
+      "mode": "view"
+    },
+    {
+      "name": "reboot",
+      "title": "Restart Freebox",
+      "subtitle": "Freebox",
+      "description": "Confirm a restart and monitor Internet recovery",
+      "mode": "no-view"
+    }
+  ],
+  "preferences": [
+    {
+      "name": "freeboxHost",
+      "type": "textfield",
+      "title": "Freebox Address",
+      "description": "Local Freebox hostname or IP, or a full HTTPS URL with a trusted certificate",
+      "placeholder": "mafreebox.freebox.fr",
+      "default": "mafreebox.freebox.fr",
+      "required": false
+    },
+    {
+      "name": "appToken",
+      "type": "password",
+      "title": "App Token",
+      "description": "Optional existing token for com.raycast.freebox. Leave empty for automatic pairing.",
+      "required": false
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "2.18.0",
+    "@raycast/utils": "2.3.3",
+    "qrcode": "^1.5.4"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^1.0.11",
+    "@types/node": "26.6.5",
+    "@types/qrcode": "^1.5.5",
+    "@types/react": "19.3.0",
+    "eslint": "^8.57.0",
+    "prettier": "^3.5.3",
+    "typescript": "^5.8.2"
+  },
+  "scripts": {
+    "build": "ray build -e dist",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "prepublishOnly": "echo \"Use npm run publish to submit this extension to Raycast.\" && exit 1",
+    "publish": "npx @raycast/api@latest publish",
+    "test": "node --experimental-strip-types --test tests/*.test.mjs"
+  },
+  "platforms": [
+    "macOS"
+  ]
+}
