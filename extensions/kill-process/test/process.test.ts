@@ -1,6 +1,12 @@
 import * as assert from "node:assert/strict";
 import { test } from "node:test";
-import { applyMacMetrics, getKillTargets, getMacTargetProcessIds, toProcesses } from "../src/utils/process";
+import {
+  applyMacMetrics,
+  getEndedChildProcessIds,
+  getKillTargets,
+  getMacTargetProcessIds,
+  toProcesses,
+} from "../src/utils/process";
 import { Process } from "../src/types";
 import { WindowsSnapshot } from "../src/utils/windows-snapshot";
 
@@ -137,4 +143,12 @@ test("Kill and Restart end only the processes of a group that belong to the app"
     getKillTargets(terminal, new Map()).map((target) => target.id),
     [300, 302],
   );
+});
+
+test("only an app group keeps descendants outside it running", () => {
+  const app = row({ id: 300, type: "aggregatedApp", childProcessIds: [301, 302], killChildProcessIds: [302] });
+  const standalone = row({ id: 200, type: "aggregatedApp", childProcessIds: [201] });
+
+  assert.deepEqual(getEndedChildProcessIds(app), [302]);
+  assert.deepEqual(getEndedChildProcessIds(standalone), [201]);
 });

@@ -255,6 +255,14 @@ export async function terminateProcessTree(
  * processes that are only responsible to the app, such as commands started in a terminal;
  * those are left running.
  */
+/**
+ * Whether ending a row also ends everything it started. A grouped app names the processes that
+ * belong to it, so its descendants outside them, such as a terminal's commands, stay running.
+ */
+function shouldDescend(process: Process): boolean {
+  return process.type !== "aggregatedApp" || process.killChildProcessIds === undefined;
+}
+
 export function getEndedChildProcessIds(process: Process): number[] {
   if (process.type !== "aggregatedApp") {
     return [];
@@ -312,7 +320,7 @@ export async function killProcess(process: Process, targets: KillTarget[], force
   }
 
   if (process.type === "aggregatedApp") {
-    await terminateProcessTree(getMacTargetProcessIds(process, targets), force, process.type !== "aggregatedApp");
+    await terminateProcessTree(getMacTargetProcessIds(process, targets), force, shouldDescend(process));
   } else {
     await terminateProcess(process.id, force);
   }
@@ -419,7 +427,7 @@ export async function restartProcess(process: Process, targets: KillTarget[], fo
 
   const targetIds = getMacTargetProcessIds(process, targets);
   try {
-    await terminateProcessTree(targetIds, force, process.type !== "aggregatedApp");
+    await terminateProcessTree(targetIds, force, shouldDescend(process));
   } catch (error) {
     const help = getPlatformSpecificErrorHelp("restart", force);
     const details = error instanceof Error ? error.message : "Unknown error";

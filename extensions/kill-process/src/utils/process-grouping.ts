@@ -145,9 +145,12 @@ function aggregateAppProcesses(groupKey: string, processes: Process[]): Process 
     appName,
     childProcessCount: childProcesses.length,
     childProcessIds: childProcesses.map((process) => process.id),
-    killChildProcessIds: isWindows
-      ? undefined
-      : childProcesses.filter((process) => isOwnAppProcess(process, groupKey)).map((process) => process.id),
+    // Only an app's group is narrowed to its own processes. A group led by a standalone program keeps
+    // every grouped process, workers included, as before.
+    killChildProcessIds:
+      !isWindows && getOuterAppBundlePath(groupKey)
+        ? childProcesses.filter((process) => isOwnAppProcess(process, groupKey)).map((process) => process.id)
+        : undefined,
     childProcesses: isWindows ? undefined : childProcesses,
     // An app is frozen when any of its windows is, whichever of its processes owns it.
     isNotResponding: processes.some((process) => process.isNotResponding) || undefined,

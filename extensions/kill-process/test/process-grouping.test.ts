@@ -206,6 +206,8 @@ test("groups multi-process non-app binaries under their responsible owner and ke
   assert.equal(claude.mem, 750);
   assert.equal(claude.childProcessCount, 1);
   assert.deepEqual(claude.childProcessIds, [201]);
+  // A group led by a standalone program is not narrowed: Kill still ends its workers.
+  assert.equal(claude.killChildProcessIds, undefined);
 
   const ssh = grouped.find((item) => item.id === 300);
   assert.ok(ssh);
