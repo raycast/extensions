@@ -1,6 +1,6 @@
 # Dock Launcher Changelog
 
-## [Initial Version] - {PR_MERGE_DATE}
+## [Initial Version] - 2026-12-18
 
 - Launch the apps from your macOS Dock with the keyboard
 - Keep separate Favorites and All Apps lists
