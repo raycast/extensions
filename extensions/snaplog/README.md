@@ -1,6 +1,8 @@
 # Snaplog Search
 
-Snaplog Search is free, even after Snaplog’s trial ends. To keep taking screenshots with Snaplog, [pay US$9 once](https://kostas.net/snaplog/).
+This free extension requires Snaplog for Mac. You can try the app for 14 days or 10 screenshots, whichever comes first.
+
+After the trial, search stays free. A [one-time US$9 purchase](https://kostas.net/snaplog/) lets you keep taking screenshots with Snaplog.
 
 ## “Do you have that in writing?”
 
