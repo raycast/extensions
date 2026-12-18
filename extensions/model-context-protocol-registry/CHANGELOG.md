@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add Edge Signals and Pathmint MCP servers] - 2026-12-18
+
+- Add Edge Signals (on-chain and market data for AI agents) and Pathmint (checks an x402 seller before an agent pays) to the official registry: hosted Streamable HTTP servers, no API key; tool calls are paid per call with x402 USDC on Base.
+
 ## [Add Navly MCP server] - 2026-12-18
 
 - Add Navly for bookmark and folder management, Markdown notes, account limits, and static Vibe site publishing. The local server requires a Navly account token.
