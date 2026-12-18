@@ -5,19 +5,17 @@ type Method = "GET" | "POST" | "PUT" | "DELETE";
 
 export function serverOrigin(host: string) {
   const url = new URL(host.includes("://") ? host : "http://" + (host || "mafreebox.freebox.fr"));
+  const localName =
+    url.hostname === "mafreebox.freebox.fr" || url.hostname === "localhost" || /^[\w-]+\.local$/.test(url.hostname);
+  const privateIPv4 = /^(?:192\.168|10\.\d+|172\.(?:1[6-9]|2\d|3[01]))\.\d+\.\d+$/.test(url.hostname);
+  const localHttp = url.protocol === "http:" && (localName || privateIPv4);
   if (
     url.username ||
     url.password ||
     url.pathname !== "/" ||
     url.search ||
     url.hash ||
-    (url.protocol !== "https:" &&
-      !(
-        url.protocol === "http:" &&
-        /^(mafreebox\.freebox\.fr|localhost|[\w-]+\.local|(?:192\.168|10\.\d+|172\.(?:1[6-9]|2\d|3[01]))\.\d+\.\d+)$/.test(
-          url.hostname,
-        )
-      ))
+    (url.protocol !== "https:" && !localHttp)
   ) {
     throw new Error("Use a local Freebox address or a trusted HTTPS URL in extension preferences.");
   }

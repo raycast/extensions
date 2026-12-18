@@ -6,12 +6,13 @@ import {
   Detail,
   Form,
   Icon,
+  Keyboard,
   List,
   showToast,
   Toast,
   useNavigation,
 } from "@raycast/api";
-import { usePromise } from "@raycast/utils";
+import { showFailureToast, useForm, usePromise } from "@raycast/utils";
 import QRCode from "qrcode";
 import { useState } from "react";
 import { request } from "./client";
@@ -42,11 +43,7 @@ export default function Wifi() {
       await request("/wifi/config/", "PUT", { enabled: !enabled });
       await showToast({ style: Toast.Style.Success, title: enabled ? "Wi-Fi Disabled" : "Wi-Fi Enabled" });
     } catch (e) {
-      await showToast({
-        style: Toast.Style.Failure,
-        title: "Could Not Confirm Wi-Fi Change",
-        message: e instanceof Error ? e.message : undefined,
-      });
+      await showFailureToast(e, { title: "Could Not Confirm Wi-Fi Change" });
     } finally {
       setChanging(false);
       await revalidate();
@@ -54,7 +51,7 @@ export default function Wifi() {
   }
 
   return (
-    <List isLoading={isLoading || changing}>
+    <List isLoading={isLoading || changing} searchBarPlaceholder="Search Wi-Fi settings…">
       {!error && enabled !== undefined ? (
         <List.Item
           title="Wi-Fi"
@@ -64,6 +61,7 @@ export default function Wifi() {
             <ActionPanel>
               <Action
                 title={title}
+                icon={Icon.Wifi}
                 onAction={toggle}
                 style={enabled ? Action.Style.Destructive : Action.Style.Regular}
               />
@@ -71,7 +69,7 @@ export default function Wifi() {
                 title="Refresh"
                 icon={Icon.ArrowClockwise}
                 onAction={revalidate}
-                shortcut={{ modifiers: ["cmd"], key: "r" }}
+                shortcut={Keyboard.Shortcut.Common.Refresh}
               />
             </ActionPanel>
           }
@@ -83,7 +81,7 @@ export default function Wifi() {
           icon={Icon.ExclamationMark}
           actions={
             <ActionPanel>
-              <Action title="Retry" onAction={revalidate} />
+              <Action title="Retry" icon={Icon.ArrowClockwise} onAction={revalidate} />
             </ActionPanel>
           }
         />
@@ -93,7 +91,7 @@ export default function Wifi() {
         icon={Icon.BarCode}
         actions={
           <ActionPanel>
-            <Action.Push title="Choose Guest Key" target={<GuestForm />} />
+            <Action.Push title="Choose Guest Key" icon={Icon.Key} target={<GuestForm />} />
           </ActionPanel>
         }
       />
@@ -107,7 +105,10 @@ async function readGuestKeys(): Promise<GuestKey[]> {
   // Some firmware versions lack this endpoint. Manual entry works offline as well.
   try {
     const keys: GuestKey[] = await request<GuestKey[]>("/wifi/custom_key/");
-    return keys.filter((item) => typeof item.key === "string" && item.key.length >= 8 && !/^\*+$/.test(item.key));
+    return keys.filter(
+      (item) =>
+        typeof item.key === "string" && item.key.length >= 8 && item.key.length <= 63 && !/^\*+$/.test(item.key),
+    );
   } catch {
     return [];
   }
@@ -120,31 +121,39 @@ function escapeWifi(value: string) {
 function GuestForm() {
   const { data: keys = [], isLoading } = usePromise(readGuestKeys);
   const [selected, setSelected] = useState("");
-  const [ssid, setSsid] = useState("");
   const { push } = useNavigation();
-
-  async function generate(values: { password?: string }) {
-    const password = selected ? keys[Number(selected)]?.key : values.password;
-    if (!ssid || Buffer.byteLength(ssid) > 32 || !password || password.length < 8 || password.length > 63) {
-      await showToast({ style: Toast.Style.Failure, title: "Check Guest Network Name and WPA Key" });
-      return;
-    }
-    try {
-      const code = await QRCode.toDataURL(`WIFI:T:WPA;S:${escapeWifi(ssid)};P:${escapeWifi(password)};;`, {
-        width: 640,
-      });
-      push(<Detail navigationTitle="Guest Wi-Fi" markdown={`![Guest Wi-Fi QR code](${code}?raycast-height=350)`} />);
-    } catch {
-      await showToast({ style: Toast.Style.Failure, title: "Could Not Generate QR Code" });
-    }
-  }
+  const { handleSubmit, itemProps, setValue } = useForm<{ ssid: string; password: string }>({
+    validation: {
+      ssid: (value) => {
+        if (!value) return "Enter the guest network name.";
+        if (Buffer.byteLength(value) > 32) return "Network names cannot exceed 32 bytes.";
+      },
+      password: (value) => {
+        if (!selected && (!value || value.length < 8 || value.length > 63)) {
+          return "Enter a guest key with 8 to 63 characters.";
+        }
+      },
+    },
+    onSubmit: async ({ ssid, password }) => {
+      try {
+        const key = selected ? keys[Number(selected)]?.key : password;
+        if (!key) throw new Error("Choose an available guest key or enter one manually.");
+        const code = await QRCode.toDataURL(`WIFI:T:WPA;S:${escapeWifi(ssid)};P:${escapeWifi(key)};;`, {
+          width: 640,
+        });
+        push(<Detail navigationTitle="Guest Wi-Fi" markdown={`![Guest Wi-Fi QR code](${code}?raycast-height=350)`} />);
+      } catch (error) {
+        await showFailureToast(error, { title: "Could Not Generate QR Code" });
+      }
+    },
+  });
 
   return (
     <Form
       isLoading={isLoading}
       actions={
         <ActionPanel>
-          <Action.SubmitForm title="Show Guest Code" onSubmit={generate} />
+          <Action.SubmitForm title="Show Guest Code" icon={Icon.BarCode} onSubmit={handleSubmit} />
           <Action.OpenInBrowser title="How to Create a Guest Key" url="https://assistance.free.fr/articles/1923" />
         </ActionPanel>
       }
@@ -158,7 +167,7 @@ function GuestForm() {
           storeValue={false}
           onChange={(value) => {
             setSelected(value);
-            if (value) setSsid(keys[Number(value)]?.ssid ?? "");
+            if (value) setValue("ssid", keys[Number(value)]?.ssid ?? "");
           }}
         >
           <Form.Dropdown.Item title="Enter Manually" value="" />
@@ -167,8 +176,15 @@ function GuestForm() {
           ))}
         </Form.Dropdown>
       )}
-      <Form.TextField id="ssid" title="Network Name" placeholder="Guest SSID" value={ssid} onChange={setSsid} />
-      {!selected && <Form.PasswordField id="password" title="Guest Key" storeValue={false} />}
+      <Form.TextField {...itemProps.ssid} title="Network Name" placeholder="Guest SSID" />
+      {!selected && (
+        <Form.PasswordField
+          {...itemProps.password}
+          title="Guest Key"
+          placeholder="Enter the temporary WPA key"
+          storeValue={false}
+        />
+      )}
     </Form>
   );
 }

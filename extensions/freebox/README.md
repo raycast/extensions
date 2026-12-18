@@ -26,9 +26,3 @@ The extension stores the pairing token locally in Raycast for that server. An ex
 For a guest QR code, [create a temporary Internet-only key in the Free app](https://assistance.free.fr/articles/1923). In **Wi-Fi**, choose **Guest Wi-Fi QR Code** and enter the network name and key or select an existing key if available. Check the key’s permissions before sharing. The QR code is generated locally and grants the same access as the supplied key.
 
 Features depend on firmware, hardware and permissions. Missing history or sensors do not prevent viewing Internet status. Restart temporarily interrupts service for everyone. It does not power on an unplugged Server.
-
-## Development
-
-Use Node.js 22.22.2 or newer. From this directory run `npm ci`, `npm test`, `npm run lint` and `npm run build`. Run `npm run dev` to load the extension into Raycast.
-
-Tests simulate the [Freebox OS API](https://dev.freebox.fr/sdk/os/). For a non-disruptive smoke test, pair locally, compare status and IPs with Freebox OS, refresh the dashboard and cancel the Wi-Fi and restart confirmations. Use dummy credentials to preview a QR code.

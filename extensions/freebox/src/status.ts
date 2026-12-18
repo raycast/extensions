@@ -1,5 +1,5 @@
 import { Icon, launchCommand, LaunchType } from "@raycast/api";
-import { usePromise } from "@raycast/utils";
+import { showFailureToast, usePromise } from "@raycast/utils";
 import { request } from "./client";
 import type { Connection } from "./metrics";
 
@@ -7,8 +7,15 @@ export function useConnection() {
   return usePromise(() => request<Connection>("/connection/"), [], { onError: () => undefined });
 }
 
-export function launch(name: string) {
-  return launchCommand({ name, type: LaunchType.UserInitiated });
+export async function launch(name: string) {
+  try {
+    await launchCommand({ name, type: LaunchType.UserInitiated });
+  } catch (error) {
+    await showFailureToast(error, {
+      title: "Could Not Open Command",
+      message: "Check that the command is enabled in Raycast Settings.",
+    });
+  }
 }
 
 export const commands = [

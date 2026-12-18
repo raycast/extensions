@@ -19,11 +19,12 @@ export default function FreeboxStatus() {
       <MenuBarExtra.Item title={status} />
       {online && <MenuBarExtra.Item title={`↓ ${speed(data.rate_down)} Mbit/s   ↑ ${speed(data.rate_up)} Mbit/s`} />}
       <MenuBarExtra.Item title="Refresh" icon={Icon.ArrowClockwise} onAction={() => void revalidate()} />
-      <MenuBarExtra.Separator />
-      <MenuBarExtra.Item title="Connection Details" icon={Icon.Globe} onAction={() => launch("connection-details")} />
-      {commands.map(({ title, name, icon }) => (
-        <MenuBarExtra.Item key={name} title={title} icon={icon} onAction={() => launch(name)} />
-      ))}
+      <MenuBarExtra.Section>
+        <MenuBarExtra.Item title="Connection Details" icon={Icon.Globe} onAction={() => launch("connection-details")} />
+        {commands.map(({ title, name, icon }) => (
+          <MenuBarExtra.Item key={name} title={title} icon={icon} onAction={() => launch(name)} />
+        ))}
+      </MenuBarExtra.Section>
     </MenuBarExtra>
   );
 }

@@ -1,5 +1,5 @@
 import { Action, ActionPanel, Form, Icon, Keyboard, List, showToast, Toast, useNavigation } from "@raycast/api";
-import { showFailureToast, usePromise } from "@raycast/utils";
+import { showFailureToast, useForm, usePromise } from "@raycast/utils";
 import { useState } from "react";
 import { request } from "./client";
 
@@ -13,20 +13,24 @@ interface Download {
 function AddDownload({ refresh }: { refresh: () => void }) {
   const { pop } = useNavigation();
   const [pending, setPending] = useState(false);
-  const [error, setError] = useState<string>();
+  const { handleSubmit, itemProps } = useForm<{ url: string }>({
+    validation: {
+      url: (value) => {
+        const url = value?.trim();
+        if (!url || !URL.canParse(url) || !["http:", "https:"].includes(new URL(url).protocol)) {
+          return "Enter an HTTP or HTTPS URL.";
+        }
+      },
+    },
+    onSubmit: submit,
+  });
 
   async function submit({ url }: { url: string }) {
     if (pending) return;
-    const value = url.trim();
-    if (!URL.canParse(value) || !["http:", "https:"].includes(new URL(value).protocol)) {
-      setError("Enter an HTTP or HTTPS URL.");
-      return;
-    }
-
     setPending(true);
     try {
       const body = new FormData();
-      body.set("download_url", value);
+      body.set("download_url", url.trim());
       await request("/downloads/add", "POST", body);
       await showToast({ style: Toast.Style.Success, title: "Download Added" });
       refresh();
@@ -42,17 +46,11 @@ function AddDownload({ refresh }: { refresh: () => void }) {
       isLoading={pending}
       actions={
         <ActionPanel>
-          <Action.SubmitForm title="Add Download" icon={Icon.Download} onSubmit={submit} />
+          <Action.SubmitForm title="Add Download" icon={Icon.Download} onSubmit={handleSubmit} />
         </ActionPanel>
       }
     >
-      <Form.TextField
-        id="url"
-        title="URL"
-        placeholder="https://example.com/file.zip"
-        error={error}
-        onChange={() => setError(undefined)}
-      />
+      <Form.TextField {...itemProps.url} title="URL" placeholder="https://example.com/file.zip" />
       <Form.Description text="The Freebox will save the file to its default download folder." />
     </Form>
   );

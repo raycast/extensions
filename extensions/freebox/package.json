@@ -76,7 +76,8 @@
       "type": "password",
       "title": "App Token",
       "description": "Optional existing token for com.raycast.freebox. Leave empty for automatic pairing.",
-      "required": false
+      "required": false,
+      "placeholder": "Optional Freebox app token"
     }
   ],
   "dependencies": {
@@ -85,11 +86,11 @@
     "qrcode": "^1.5.4"
   },
   "devDependencies": {
-    "@raycast/eslint-config": "^1.0.11",
+    "@raycast/eslint-config": "2.2.0",
     "@types/node": "26.6.5",
     "@types/qrcode": "^1.5.5",
     "@types/react": "19.3.0",
-    "eslint": "^8.57.0",
+    "eslint": "10.17.0",
     "prettier": "^3.5.3",
     "typescript": "^5.8.2"
   },
@@ -99,8 +100,7 @@
     "fix-lint": "ray lint --fix",
     "lint": "ray lint",
     "prepublishOnly": "echo \"Use npm run publish to submit this extension to Raycast.\" && exit 1",
-    "publish": "npx @raycast/api@latest publish",
-    "test": "node --experimental-strip-types --test tests/*.test.mjs"
+    "publish": "npx @raycast/api@latest publish"
   },
   "platforms": [
     "macOS"

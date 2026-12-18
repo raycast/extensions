@@ -3,77 +3,88 @@ import {
   ActionPanel,
   Detail,
   Form,
-  LaunchType,
+  Icon,
   LocalStorage,
   getPreferenceValues,
-  launchCommand,
   openExtensionPreferences,
+  useNavigation,
 } from "@raycast/api";
-import { showFailureToast } from "@raycast/utils";
+import { showFailureToast, usePromise } from "@raycast/utils";
 import { hostname } from "node:os";
-import { useEffect, useRef, useState } from "react";
+import { setTimeout as delay } from "node:timers/promises";
+import { useRef, useState } from "react";
 import { origin, pair, status, storageKey } from "./client";
+import { launch } from "./status";
 
-export default function Authorize() {
-  const [step, setStep] = useState<"ready" | "waiting" | "done">("ready");
-  const closed = useRef(false);
-  useEffect(() => {
-    closed.current = false;
-    return () => {
-      closed.current = true;
-    };
-  }, []);
-  async function start() {
-    try {
-      if (getPreferenceValues<Preferences>().appToken)
-        throw new Error("Clear the existing App Token preference before pairing again.");
-      setStep("waiting");
-      const { app_token, track_id } = await pair(hostname());
+type Pairing = Awaited<ReturnType<typeof pair>>;
+
+function PairingStatus({ pairing }: { pairing: Pairing }) {
+  const abortable = useRef<AbortController | null>(null);
+  const { isLoading, error, data } = usePromise(
+    async () => {
+      const signal = abortable.current?.signal;
       const deadline = Date.now() + 120000;
       while (Date.now() < deadline) {
-        await new Promise((resolve) => setTimeout(resolve, 2000));
-        if (closed.current) return;
-        const result = await status(track_id);
+        await delay(2000, undefined, { signal });
+        const result = await status(pairing.track_id);
+        signal?.throwIfAborted();
         if (result.status === "granted") {
-          await LocalStorage.setItem(storageKey, app_token);
-          setStep("done");
-          return;
+          await LocalStorage.setItem(storageKey, pairing.app_token);
+          return true;
         }
         if (result.status !== "pending") throw new Error("Authorization " + result.status);
       }
-      throw new Error("Authorization expired. Try again near your Freebox.");
+      throw new Error("Authorization expired.");
+    },
+    [],
+    { abortable, onError: () => undefined },
+  );
+
+  if (error)
+    return <Detail markdown={"# Pairing failed\n\n" + error.message + "\n\nPress Esc to return and try again."} />;
+  return (
+    <Detail
+      isLoading={isLoading}
+      markdown={
+        data
+          ? "# Freebox paired\n\nManage application permissions in Freebox OS to enable Wi-Fi, downloads and restart controls."
+          : "# Confirm on your Freebox Server\n\nApprove Raycast Freebox on the front panel within two minutes. Keep this window open."
+      }
+      actions={
+        data ? (
+          <ActionPanel>
+            <Action title="Open Dashboard" icon={Icon.Globe} onAction={() => launch("connection-details")} />
+          </ActionPanel>
+        ) : undefined
+      }
+    />
+  );
+}
+
+export default function Authorize() {
+  const { push } = useNavigation();
+  const [pending, setPending] = useState(false);
+  async function start() {
+    if (pending) return;
+    setPending(true);
+    try {
+      if (getPreferenceValues<Preferences>().appToken)
+        throw new Error("Clear the existing App Token preference before pairing again.");
+      const pairing = await pair(hostname());
+      push(<PairingStatus pairing={pairing} />);
     } catch (error) {
-      setStep("ready");
-      await showFailureToast(error, { title: "Pairing failed" });
+      await showFailureToast(error, { title: "Pairing Failed" });
+    } finally {
+      setPending(false);
     }
   }
-  if (step === "waiting")
-    return (
-      <Detail
-        isLoading
-        markdown="# Confirm on your Freebox Server\n\nApprove Raycast Freebox on the front panel within two minutes. Keep this window open."
-      />
-    );
-  if (step === "done")
-    return (
-      <Detail
-        markdown="# Freebox paired\n\nManage application permissions in Freebox OS to enable Wi-Fi, downloads and restart controls."
-        actions={
-          <ActionPanel>
-            <Action
-              title="Open Dashboard"
-              onAction={() => launchCommand({ name: "connection-details", type: LaunchType.UserInitiated })}
-            />
-          </ActionPanel>
-        }
-      />
-    );
   return (
     <Form
+      isLoading={pending}
       actions={
         <ActionPanel>
-          <Action.SubmitForm title="Pair Freebox" onSubmit={start} />
-          <Action title="Open Extension Preferences" onAction={openExtensionPreferences} />
+          <Action.SubmitForm icon={Icon.Key} title="Pair Freebox" onSubmit={start} />
+          <Action title="Open Extension Preferences" icon={Icon.Gear} onAction={openExtensionPreferences} />
         </ActionPanel>
       }
     >
