@@ -2,6 +2,7 @@ import { showToast, Toast } from "@raycast/api";
 import { useState, useEffect, useRef, useCallback } from "react";
 import { URLSearchParams } from "url";
 import fetch, { AbortError } from "node-fetch";
+import { parse } from "node-html-parser";
 import { SearchState, SearchResult } from "./models";
 
 export function useSearch() {
@@ -101,57 +102,32 @@ async function performSearch(query: string, page: number, signal: AbortSignal): 
   params.append("query", query);
   params.append("page", page.toString());
 
-  const response = await fetch(
-    "https://spi-proxy-worker.dev-capturecontext-8f5.workers.dev/search?" + params.toString(),
-    {
-      method: "get",
-      signal: signal as any,
-    }
-  );
-
-  const json = (await response.json()) as {
-    hasMoreResults: boolean;
-    results: {
-      package: {
-        _0: {
-          packageId: string;
-          packageName: string;
-          summary?: string;
-          repositoryName: string;
-          repositoryOwner: string;
-          packageURL: string;
-        };
-      };
-    }[];
-  };
+  const spiBaseURL = "https://swiftpackageindex.com";
+  const response = await fetch(`${spiBaseURL}/search?${params}`, { signal: signal as any });
 
   if (!response.ok) {
     throw new Error(`Could not fetch packages [status: ${response.statusText}]`);
   }
 
-  const items = json.results
-    .filter((result) => {
-      return result.package;
-    })
-    .map((result) => {
-      const githubBaseURL = "https://github.com";
-      const spiBaseURL = "https://swiftpackageindex.com";
-      const manifest = result.package._0;
-      return {
-        id: manifest.packageId,
-        name: manifest.packageName,
-        description: manifest.summary,
-        repositoryName: manifest.repositoryName,
-        username: "@" + manifest.repositoryOwner,
-        githubURL: `${githubBaseURL}/${manifest.repositoryOwner}/${manifest.repositoryName}`,
-        authorGithubURL: `${githubBaseURL}/${manifest.repositoryOwner}`,
-        spiURL: `${spiBaseURL}/${manifest.repositoryOwner}/${manifest.repositoryName}`,
-        authorSPIURL: `${spiBaseURL}/${manifest.repositoryOwner}`,
-      };
-    });
+  const document = parse(await response.text());
+  const items = document.querySelectorAll("#package-list > li > a[href]").map((link) => {
+    const path = link.attributes.href;
+    const [, owner, repositoryName] = path.split("/");
+    return {
+      id: path,
+      name: link.querySelector("h4")?.text,
+      description: link.querySelector("p")?.text,
+      repositoryName,
+      username: "@" + owner,
+      githubURL: `https://github.com${path}`,
+      authorGithubURL: `https://github.com/${owner}`,
+      spiURL: `${spiBaseURL}${path}`,
+      authorSPIURL: `${spiBaseURL}/${owner}`,
+    };
+  });
 
   return {
-    hasMoreItems: json.hasMoreResults,
-    items: items,
+    hasMoreItems: !!document.querySelector(".package-results .next a"),
+    items,
   };
 }
