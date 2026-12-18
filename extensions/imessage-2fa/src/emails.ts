@@ -10,6 +10,7 @@ import { useState, useEffect, useCallback, useRef } from "react";
 import { runAppleScript } from "@raycast/utils";
 import { getGmailMessages, checkGmailAuth, processGmailContent } from "./gmail";
 import { ErrorView } from "./components/ErrorView";
+import { appleMailIndexDirectory, readRecentInboxMail } from "./applemail-index";
 import React from "react";
 
 /**
@@ -34,6 +35,24 @@ async function getAppleMailMessages(
 ): Promise<Message[]> {
   const prefs = getPreferenceValues<Preferences>();
   const lookbackMinutes = calculateLookBackMinutes(prefs.lookBackUnit, parseInt(prefs.lookBackAmount || "1", 10));
+
+  // Read Mail's own index and message files when possible: milliseconds instead of seconds, all accounts
+  const mailDirectory = await appleMailIndexDirectory();
+  if (mailDirectory) {
+    try {
+      // Always look at the whole window: the query is cheap, and known messages are skipped before their files are read
+      const cutoff = new Date(Date.now() - lookbackMinutes * 60 * 1000);
+      const mails = await readRecentInboxMail(mailDirectory, cutoff, new Set(knownGuids));
+      return mails
+        .map((mail) =>
+          processGmailContent(mail.id, mail.subject, mail.sender, mail.date, mail.html, mail.text, "", lookbackMinutes)
+        )
+        .filter((message): message is Message => message !== null);
+    } catch (error) {
+      console.error("Failed to read the Apple Mail index:", error);
+      return [];
+    }
+  }
 
   // Calculate seconds since epoch for our cutoff date
   const cutoffSeconds = sinceDate
@@ -323,16 +342,6 @@ export function useEmails(options: UseEmailsOptions) {
   useEffect(() => {
     setIsInitialLoadComplete(false);
   }, [options.searchText, options.searchType]);
-
-  // Set up polling for updates
-  useEffect(() => {
-    if (!options.enabled || !isInitialLoadComplete) {
-      return;
-    }
-
-    const interval = setInterval(() => fetchEmails(false), 1000);
-    return () => clearInterval(interval);
-  }, [fetchEmails, options.enabled, isInitialLoadComplete]);
 
   return {
     data,

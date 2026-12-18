@@ -1,0 +1,185 @@
+import { execFileSync } from "child_process";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "fs";
+import { tmpdir } from "os";
+import { join } from "path";
+import {
+  buildRecentInboxQuery,
+  findMailDirectory,
+  findMessageFile,
+  mailboxDirectory,
+  messageFromEmlx,
+  messagesSubdirectory,
+  readRecentInboxMail,
+} from "./applemail-index";
+import { extractCode } from "./utils";
+
+const ACCOUNT = "4D0C2C1E-1111-4222-8333-944455556666";
+const STORE = "A1B2C3D4-0000-4000-8000-000000000001";
+
+function emlx(message: string): string {
+  const body = message.replace(/\n/g, "\r\n");
+  return `${Buffer.byteLength(
+    body
+  )}\n${body}<?xml version="1.0" encoding="UTF-8"?>\n<plist version="1.0"><dict/></plist>\n`;
+}
+
+describe("messagesSubdirectory", () => {
+  test("spreads messages by the reversed digits of id / 1000", () => {
+    expect(messagesSubdirectory(162111)).toBe(join("Data", "2", "6", "1", "Messages"));
+    expect(messagesSubdirectory(1000)).toBe(join("Data", "1", "Messages"));
+    expect(messagesSubdirectory(999)).toBe(join("Data", "Messages"));
+    expect(messagesSubdirectory(1)).toBe(join("Data", "Messages"));
+  });
+});
+
+describe("mailboxDirectory", () => {
+  test("maps IMAP and Exchange inbox URLs to their folders", () => {
+    expect(mailboxDirectory("/Mail/V10", `imap://${ACCOUNT}/INBOX`)).toBe(join("/Mail/V10", ACCOUNT, "INBOX.mbox"));
+    expect(mailboxDirectory("/Mail/V10", `ews://${ACCOUNT}/Inbox`)).toBe(join("/Mail/V10", ACCOUNT, "Inbox.mbox"));
+  });
+
+  test("maps nested and encoded mailbox names", () => {
+    expect(mailboxDirectory("/Mail/V10", `imap://${ACCOUNT}/Work/My%20Inbox`)).toBe(
+      join("/Mail/V10", ACCOUNT, "Work.mbox", "My Inbox.mbox")
+    );
+  });
+
+  test("rejects URLs that would leave the Mail folder", () => {
+    expect(mailboxDirectory("/Mail/V10", `imap://${ACCOUNT}/../INBOX`)).toBeUndefined();
+    expect(mailboxDirectory("/Mail/V10", `imap://${ACCOUNT}/a%2F..%2Fb`)).toBeUndefined();
+    expect(mailboxDirectory("/Mail/V10", "imap://../INBOX")).toBeUndefined();
+    expect(mailboxDirectory("/Mail/V10", "not a url")).toBeUndefined();
+  });
+});
+
+describe("messageFromEmlx", () => {
+  test("returns the message without the length line and the trailing property list", () => {
+    const message = "Subject: Hi\r\n\r\nYour code is 1234\r\n";
+    const file = Buffer.from(emlx("Subject: Hi\n\nYour code is 1234\n"));
+    expect(messageFromEmlx(file).toString()).toBe(message);
+  });
+
+  test("keeps the rest of the file when the length line is missing", () => {
+    expect(messageFromEmlx(Buffer.from("garbage\nSubject: Hi\r\n")).toString()).toBe("Subject: Hi\r\n");
+    expect(messageFromEmlx(Buffer.from("no newline")).toString()).toBe("no newline");
+  });
+});
+
+describe("buildRecentInboxQuery", () => {
+  test("interpolates whole numbers only", () => {
+    const query = buildRecentInboxQuery(1797580000.9, 10.5);
+    expect(query).toContain("m.date_received >= 1797580000");
+    expect(query).toContain("limit 10");
+    expect(() => buildRecentInboxQuery(NaN)).toThrow();
+  });
+});
+
+describe("reading a Mail folder", () => {
+  let home: string;
+  let mailDirectory: string;
+  const now = Math.floor(Date.now() / 1000);
+
+  function writeMessage(mailbox: string, id: number, content: string, partial = false) {
+    const directory = join(mailDirectory, ACCOUNT, `${mailbox}.mbox`, STORE, messagesSubdirectory(id));
+    mkdirSync(directory, { recursive: true });
+    writeFileSync(join(directory, `${id}${partial ? ".partial" : ""}.emlx`), emlx(content));
+  }
+
+  beforeAll(() => {
+    home = mkdtempSync(join(tmpdir(), "2fa-mail-"));
+    mailDirectory = join(home, "Library", "Mail", "V10");
+    mkdirSync(join(home, "Library", "Mail", "V9"), { recursive: true });
+    mkdirSync(join(mailDirectory, "MailData"), { recursive: true });
+
+    const sql = `
+      create table mailboxes (ROWID integer primary key, url text);
+      create table subjects (ROWID integer primary key, subject text);
+      create table addresses (ROWID integer primary key, address text, comment text);
+      create table messages (ROWID integer primary key, subject integer, sender integer, date_received integer, mailbox integer, deleted integer default 0);
+      insert into mailboxes values (1, 'imap://${ACCOUNT}/INBOX'), (2, 'ews://${ACCOUNT}/Inbox'), (3, 'imap://${ACCOUNT}/Sent');
+      insert into subjects values (1, 'Your sign-in code'), (2, 'Ihr Bestätigungscode'), (3, 'Sent code'), (4, 'Old code'), (5, 'Not downloaded');
+      insert into addresses values (1, 'no-reply@example.com', 'Example'), (2, 'service@example.de', '');
+      insert into messages values
+        (162111, 1, 1, ${now - 30}, 1, 0),
+        (2500, 2, 2, ${now - 60}, 2, 0),
+        (162112, 3, 1, ${now - 20}, 3, 0),
+        (162113, 4, 1, ${now - 7200}, 1, 0),
+        (162114, 1, 1, ${now - 10}, 1, 1),
+        (162115, 5, 1, ${now - 5}, 1, 0);
+    `;
+    execFileSync("sqlite3", [join(mailDirectory, "MailData", "Envelope Index"), sql]);
+
+    writeMessage(
+      "INBOX",
+      162111,
+      [
+        "From: Example <no-reply@example.com>",
+        "Subject: Your sign-in code",
+        "MIME-Version: 1.0",
+        "Content-Type: text/plain; charset=utf-8",
+        "Content-Transfer-Encoding: quoted-printable",
+        "",
+        "Your verification code is: 482913=",
+        ". It expires in 10 minutes.",
+        "",
+      ].join("\n")
+    );
+    writeMessage(
+      "Inbox",
+      2500,
+      [
+        "From: service@example.de",
+        "Subject: =?utf-8?q?Ihr_Best=C3=A4tigungscode?=",
+        "MIME-Version: 1.0",
+        'Content-Type: multipart/alternative; boundary="b"',
+        "",
+        "--b",
+        "Content-Type: text/html; charset=utf-8",
+        "Content-Transfer-Encoding: base64",
+        "",
+        Buffer.from("<html><body><p>Dein Code lautet: <b>4829</b></p></body></html>").toString("base64"),
+        "--b--",
+        "",
+      ].join("\n"),
+      true
+    );
+    writeMessage("Sent", 162112, "Subject: Sent code\n\nYour code is 111111\n");
+    writeMessage("INBOX", 162113, "Subject: Old code\n\nYour code is 222222\n");
+    writeMessage("INBOX", 162114, "Subject: Deleted\n\nYour code is 333333\n");
+  });
+
+  afterAll(() => rmSync(home, { recursive: true, force: true }));
+
+  test("finds the newest Mail folder that has an index", () => {
+    expect(findMailDirectory(home)).toBe(mailDirectory);
+    expect(findMailDirectory(join(home, "missing"))).toBeUndefined();
+  });
+
+  test("finds full and partial message files", async () => {
+    expect(await findMessageFile(join(mailDirectory, ACCOUNT, "INBOX.mbox"), 162111)).toMatch(/162111\.emlx$/);
+    expect(await findMessageFile(join(mailDirectory, ACCOUNT, "Inbox.mbox"), 2500)).toMatch(/2500\.partial\.emlx$/);
+    expect(await findMessageFile(join(mailDirectory, ACCOUNT, "INBOX.mbox"), 162115)).toBeUndefined();
+  });
+
+  test("reads recent inbox mail of every account, newest first", async () => {
+    const mails = await readRecentInboxMail(mailDirectory, new Date((now - 600) * 1000), new Set());
+
+    expect(mails.map((mail) => mail.id)).toEqual(["162111", "2500"]);
+    expect(mails[0]).toMatchObject({ subject: "Your sign-in code", sender: "Example <no-reply@example.com>" });
+    expect(mails[0].date.getTime()).toBe((now - 30) * 1000);
+    expect(extractCode(mails[0].text ?? "")).toBe("482913");
+    expect(mails[1]).toMatchObject({ subject: "Ihr Bestätigungscode", sender: "service@example.de" });
+    expect(mails[1].html).toContain("<b>4829</b>");
+  });
+
+  test("skips messages that are already known", async () => {
+    const mails = await readRecentInboxMail(mailDirectory, new Date((now - 600) * 1000), new Set(["162111"]));
+    expect(mails.map((mail) => mail.id)).toEqual(["2500"]);
+  });
+
+  test("picks up a message once Mail has written its file", async () => {
+    writeMessage("INBOX", 162115, "Subject: Not downloaded\n\nYour code is 555555\n");
+    const mails = await readRecentInboxMail(mailDirectory, new Date((now - 600) * 1000), new Set(["162111", "2500"]));
+    expect(mails.map((mail) => mail.id)).toEqual(["162115"]);
+  });
+});
