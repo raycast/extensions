@@ -4,7 +4,8 @@ use windows::core::{PCWSTR, PWSTR};
 use windows::Win32::Foundation::{CloseHandle, ERROR_SUCCESS, HWND, LPARAM, WPARAM};
 use windows::Win32::Globalization::GetLocaleInfoW;
 use windows::Win32::System::Registry::{
-  RegCloseKey, RegEnumKeyExW, RegOpenKeyExW, RegQueryValueExW, HKEY, HKEY_LOCAL_MACHINE, KEY_READ,
+  RegCloseKey, RegEnumKeyExW, RegEnumValueW, RegOpenKeyExW, RegQueryValueExW, HKEY,
+  HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, KEY_READ,
 };
 use windows::Win32::System::Threading::{
   AttachThreadInput, GetCurrentThreadId, OpenProcess, QueryFullProcessImageNameW,
@@ -24,6 +25,9 @@ use std::collections::{HashMap, HashSet};
 use std::time::Duration;
 
 const KLID_REGISTRY_PATH: &str = r"SYSTEM\CurrentControlSet\Control\Keyboard Layouts";
+const USER_PROFILE_REGISTRY_PATH: &str = r"Control Panel\International\User Profile";
+const PRELOAD_REGISTRY_PATH: &str = r"Keyboard Layout\Preload";
+const SUBSTITUTES_REGISTRY_PATH: &str = r"Keyboard Layout\Substitutes";
 const LOCALE_SENGLISHDISPLAYNAME: u32 = 0x1072;
 
 #[derive(Serialize, Clone)]
@@ -84,11 +88,11 @@ unsafe fn read_reg_string(hkey: HKEY, value_name: &str) -> Option<String> {
   }
 }
 
-unsafe fn open_registry_key(path: &str) -> Option<HKEY> {
+unsafe fn open_registry_key_under(root: HKEY, path: &str) -> Option<HKEY> {
   let path_w = wide(path);
   let mut hkey = HKEY::default();
   if RegOpenKeyExW(
-    HKEY_LOCAL_MACHINE,
+    root,
     PCWSTR(path_w.as_ptr()),
     0,
     KEY_READ,
@@ -99,6 +103,10 @@ unsafe fn open_registry_key(path: &str) -> Option<HKEY> {
   } else {
     None
   }
+}
+
+unsafe fn open_registry_key(path: &str) -> Option<HKEY> {
+  open_registry_key_under(HKEY_LOCAL_MACHINE, path)
 }
 
 /// Resolves a layout's human readable title: indirect display name ("@input.dll,-5020")
@@ -163,7 +171,7 @@ unsafe fn registered_layouts() -> RegisteredLayouts {
   let mut klids = HashSet::new();
   let mut variants = HashMap::new();
 
-  for key in enum_subkeys(KLID_REGISTRY_PATH) {
+  for key in enum_subkeys(HKEY_LOCAL_MACHINE, KLID_REGISTRY_PATH) {
     if !is_klid(&key) {
       continue;
     }
@@ -236,9 +244,9 @@ fn find_klid(raw: usize, layouts: &RegisteredLayouts) -> Option<String> {
   None
 }
 
-unsafe fn enum_subkeys(path: &str) -> Vec<String> {
+unsafe fn enum_subkeys(root: HKEY, path: &str) -> Vec<String> {
   let mut result = Vec::new();
-  let Some(hkey) = open_registry_key(path) else {
+  let Some(hkey) = open_registry_key_under(root, path) else {
     return result;
   };
   let mut index = 0u32;
@@ -263,6 +271,108 @@ unsafe fn enum_subkeys(path: &str) -> Vec<String> {
   }
   let _ = RegCloseKey(hkey);
   result
+}
+
+unsafe fn enum_value_names(hkey: HKEY) -> Vec<String> {
+  let mut result = Vec::new();
+  let mut index = 0u32;
+  loop {
+    let mut name_buf = [0u16; 256];
+    let mut name_len = name_buf.len() as u32;
+    let status = RegEnumValueW(
+      hkey,
+      index,
+      PWSTR(name_buf.as_mut_ptr()),
+      &mut name_len,
+      None,
+      None,
+      None,
+      None,
+    );
+    if status != ERROR_SUCCESS {
+      break;
+    }
+    result.push(String::from_utf16_lossy(&name_buf[..name_len as usize]));
+    index += 1;
+  }
+  result
+}
+
+/// Extracts the KLID from a User Profile input-method value name such as
+/// "0409:00000409". TSF input methods use a GUID after the colon and are skipped.
+fn profile_value_klid(value_name: &str) -> Option<String> {
+  let (_, klid) = value_name.split_once(':')?;
+  let klid = klid.trim().to_lowercase();
+  is_klid(&klid).then_some(klid)
+}
+
+/// KLIDs enabled in the current user's language settings.
+///
+/// GetKeyboardLayoutList reports every layout loaded in the system, including
+/// layouts the user removed from Settings (they can stay loaded until a reboot
+/// or because another session still uses them). The user's Preferences list is
+/// the source of truth for which layouts should be offered.
+unsafe fn enabled_layout_klids() -> HashSet<String> {
+  let mut klids = HashSet::new();
+
+  // Windows 10/11 Settings language list: HKCU\Control Panel\International\User Profile\<lang>
+  for language in enum_subkeys(HKEY_CURRENT_USER, USER_PROFILE_REGISTRY_PATH) {
+    let path = format!("{USER_PROFILE_REGISTRY_PATH}\\{language}");
+    if let Some(hkey) = open_registry_key_under(HKEY_CURRENT_USER, &path) {
+      for name in enum_value_names(hkey) {
+        if let Some(klid) = profile_value_klid(&name) {
+          klids.insert(klid);
+        }
+      }
+      let _ = RegCloseKey(hkey);
+    }
+  }
+
+  // Preload list: HKCU\Keyboard Layout\Preload. Covers older configurations where
+  // the User Profile key may not list every layout.
+  if let Some(hkey) = open_registry_key_under(HKEY_CURRENT_USER, PRELOAD_REGISTRY_PATH) {
+    for name in enum_value_names(hkey) {
+      if let Some(value) = read_reg_string(hkey, &name) {
+        let value = value.trim().to_lowercase();
+        if is_klid(&value) {
+          klids.insert(value);
+        }
+      }
+    }
+    let _ = RegCloseKey(hkey);
+  }
+
+  // Substituted layouts report the replacement's KLID, so include substitute targets.
+  if let Some(hkey) = open_registry_key_under(HKEY_CURRENT_USER, SUBSTITUTES_REGISTRY_PATH) {
+    for name in enum_value_names(hkey) {
+      if !klids.contains(&name.to_lowercase()) {
+        continue;
+      }
+      if let Some(value) = read_reg_string(hkey, &name) {
+        let value = value.trim().to_lowercase();
+        if is_klid(&value) {
+          klids.insert(value);
+        }
+      }
+    }
+    let _ = RegCloseKey(hkey);
+  }
+
+  klids
+}
+
+fn layout_enabled(
+  klid: Option<&str>,
+  langid: u16,
+  enabled: &HashSet<String>,
+  enabled_langids: &HashSet<u16>,
+) -> bool {
+  match klid {
+    Some(klid) => enabled.contains(klid),
+    // Layouts unknown to the KLID registry (e.g. some TSF input methods) can
+    // only be matched by language.
+    None => enabled_langids.contains(&langid),
+  }
 }
 
 unsafe fn focused_target() -> Result<(HWND, u32), String> {
@@ -341,6 +451,8 @@ unsafe fn list_layouts_impl() -> Result<Vec<KeyboardLayout>, String> {
   }
 
   let registry = registered_layouts();
+  let enabled = enabled_layout_klids();
+  let enabled_langids: HashSet<u16> = enabled.iter().filter_map(|k| klid_langid(k)).collect();
   let active_hkl = get_active_hkl();
   let active_raw = active_hkl.0 as usize;
   let active_langid = (active_raw & 0xFFFF) as u16;
@@ -355,6 +467,12 @@ unsafe fn list_layouts_impl() -> Result<Vec<KeyboardLayout>, String> {
     }
     let langid = (raw & 0xFFFF) as u16;
     let klid = find_klid(raw, &registry);
+    // Drop layouts that are loaded in the system but no longer enabled for this user.
+    if !enabled.is_empty()
+      && !layout_enabled(klid.as_deref(), langid, &enabled, &enabled_langids)
+    {
+      continue;
+    }
     let id = klid.clone().unwrap_or_else(|| format!("hkl:{raw:08x}"));
     let title = resolve_layout_title(klid.as_ref(), langid);
     layouts.push(KeyboardLayout {
@@ -578,5 +696,52 @@ mod tests {
     assert_eq!(klid_langid("00010409"), Some(0x0409));
     assert_eq!(klid_langid("e00e0411"), Some(0x0411));
     assert_eq!(klid_langid("nope"), None);
+  }
+
+  #[test]
+  fn parses_user_profile_input_method_value_names() {
+    assert_eq!(
+      profile_value_klid("0409:00000409").as_deref(),
+      Some("00000409")
+    );
+    assert_eq!(
+      profile_value_klid("0843:00000843").as_deref(),
+      Some("00000843")
+    );
+    // TSF input methods use a GUID rather than a KLID.
+    assert_eq!(
+      profile_value_klid("0804:{81D4E9C9-1D3B-41BC-9E6C-4B40BF79E35E}"),
+      None
+    );
+    assert_eq!(profile_value_klid("CachedLanguageName"), None);
+  }
+
+  #[test]
+  fn filters_layouts_to_enabled_klids() {
+    let enabled: HashSet<String> = ["00000409", "00000843"]
+      .into_iter()
+      .map(str::to_string)
+      .collect();
+    let langids: HashSet<u16> = enabled.iter().filter_map(|k| klid_langid(k)).collect();
+
+    // Russian (0419) is loaded system-wide but removed from the user's settings.
+    assert!(!layout_enabled(
+      Some("00000419"),
+      0x0419,
+      &enabled,
+      &langids
+    ));
+    assert!(layout_enabled(
+      Some("00000409"),
+      0x0409,
+      &enabled,
+      &langids
+    ));
+    assert!(!layout_enabled(
+      Some("00010409"),
+      0x0409,
+      &enabled,
+      &langids
+    ));
   }
 }
