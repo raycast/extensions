@@ -8,6 +8,7 @@
 import { Action, ActionPanel, Alert, confirmAlert, Icon, Keyboard } from "@raycast/api";
 
 import { operationTitle } from "../core/feedback";
+import { getElevateUpgradeAll } from "../core/prefs";
 import { type OperationGate, type OperationRequest, type PackageTarget } from "../core/operations";
 import { type UseOperationResult } from "../hooks/useOperation";
 import { type PackageInfo } from "../utils/packages";
@@ -97,7 +98,8 @@ function PackageActions({
       onCleanIndex();
     }
   };
-  const upgradeAll = () => {
+  const defaultElevateUpgradeAll = getElevateUpgradeAll();
+  const upgradeAll = (elevated = defaultElevateUpgradeAll) => {
     if (!upgradeAllTargets || upgradeAllTargets.length === 0) {
       return;
     }
@@ -105,6 +107,7 @@ function PackageActions({
       kind: "upgrade-all",
       title: operationTitle("upgrade-all"),
       targets: upgradeAllTargets,
+      elevated,
     });
   };
   const uninstallAll = async () => {
@@ -220,11 +223,22 @@ function PackageActions({
       {!busy && upgradeAllTargets && upgradeAllTargets.length > 0 && (
         <ActionPanel.Section>
           <Action
-            title={`Upgrade All (${upgradeAllTargets.length})`}
-            icon={Icon.ArrowUp}
+            title={
+              defaultElevateUpgradeAll
+                ? `Upgrade All as Administrator (${upgradeAllTargets.length})`
+                : `Upgrade All (${upgradeAllTargets.length})`
+            }
+            icon={defaultElevateUpgradeAll ? Icon.Shield : Icon.ArrowUp}
             shortcut={{ modifiers: ["cmd", "shift"], key: "u" }}
-            onAction={upgradeAll}
+            onAction={() => upgradeAll()}
           />
+          {!defaultElevateUpgradeAll && (
+            <Action
+              title={`Upgrade All as Administrator (${upgradeAllTargets.length})`}
+              icon={Icon.Shield}
+              onAction={() => upgradeAll(true)}
+            />
+          )}
         </ActionPanel.Section>
       )}
 

@@ -21,9 +21,17 @@ import {
   outputTemplateIn,
   runVideoDownload,
 } from "../lib/ytdlp.js";
-import { getConfig } from "../lib/config.js";
+import { getConfig, getVideoExtras } from "../lib/config.js";
 import { composeVideoFormat } from "../lib/video-format.js";
-import { detectSource, isSpotify, isYouTube, SPOTIFY_UNSUPPORTED } from "../lib/detect.js";
+import {
+  detectSource,
+  galleryMayHaveVideo,
+  galleryVideoExtractors,
+  isGallerySiteVideo,
+  isSpotify,
+  isYouTube,
+  SPOTIFY_UNSUPPORTED,
+} from "../lib/detect.js";
 import {
   checkYouTubeCooldown,
   isYouTubeRateLimitError,
@@ -32,10 +40,14 @@ import {
   settleYouTubeReservation,
 } from "../lib/rate-limit.js";
 import { isValidUrl, normalizeUrl } from "../lib/url.js";
-import { filetypeGuidance } from "../lib/filetype.js";
+import { isSingleVideo } from "../lib/filetype.js";
 import { recordDownload } from "../lib/history.js";
 import { assertPublicHost } from "../lib/safe-fetch.js";
 import { Tool } from "@raycast/api";
+import { runtimeFor } from "../lib/tool-setup.js";
+import { requireDestination } from "../lib/destination.js";
+import { errorSummary, isNoMediaError } from "../lib/run.js";
+import { isSiteBlock } from "../lib/site-block.js";
 
 type Input = {
   /**
@@ -51,6 +63,10 @@ type Input = {
 };
 
 const AUDIO_FORMATS = ["mp3", "m4a", "opus", "flac", "wav"];
+
+/** What a gallery site's link without a video of its own is told: its pictures have their own tool. */
+const NO_GALLERY_VIDEO =
+  "This link has no video of its own to download: it may be photos, an album, or a post that links a video on another site. For its images use download-images; for a linked video, pass that video's own link.";
 
 /** The audio format the model asked for, or undefined for a video. The value is the model's, so only a known one counts. */
 function audioFormatOf(format: unknown): string | undefined {
@@ -71,11 +87,12 @@ export const confirmation: Tool.Confirmation<Input> = async (input) => {
 };
 
 export default async function tool(input: Input) {
-  // This tool only does video and its audio (yt-dlp). A gallery link would hand
-  // yt-dlp a URL it can't use and fail with a raw "No video formats found"
-  // dump, so point to the Download command instead. Sites it doesn't recognize
-  // are tried through yt-dlp's site extractors, which cover far more than the
-  // known list — but not its generic page reader (see `knownSitesOnly`).
+  // This tool only does video and its audio (yt-dlp). A link on a gallery site
+  // is asked about first, since a Reddit or Instagram post can be a video; one
+  // that isn't goes to download-images instead of failing with yt-dlp's raw
+  // "No video formats found". Sites it doesn't recognize are tried through
+  // yt-dlp's site extractors, which cover far more than the known list — but
+  // not its generic page reader (see `knownSitesOnly`).
   // The model supplies this value, so check it like the commands do: only a
   // real http(s) URL may reach yt-dlp, never something it would read as an
   // option (a prompt-injected "--batch-file=…").
@@ -86,9 +103,7 @@ export default async function tool(input: Input) {
   const startedAt = Date.now();
   const source = detectSource(url);
   if (isSpotify(url)) throw new Error(SPOTIFY_UNSUPPORTED);
-  if (source === "gallery") {
-    throw new Error(`${filetypeGuidance(source)} Use the “Download” command to fetch this URL.`);
-  }
+  if (source === "gallery" && !galleryMayHaveVideo(url)) throw new Error(NO_GALLERY_VIDEO);
   // A prompt-injected link could point yt-dlp at the router or cloud metadata
   // and save the answer to the download folder; read-link refuses those too.
   await assertPublicHost(url, { action: "download" });
@@ -96,22 +111,29 @@ export default async function tool(input: Input) {
   const ytdlPath = getytdlPath();
   const ffmpegPath = getffmpegPath();
   const ffprobePath = getffprobePath();
-  const denoPath = getDenoPath();
-  const deno = fs.existsSync(denoPath) ? denoPath : undefined;
 
   // Validate executables exist
   if (!fs.existsSync(ytdlPath)) {
-    throw new Error("yt-dlp is not installed");
+    throw new Error("yt-dlp is not installed. Open The Downloader → Check Tools → yt-dlp.");
   }
   if (!fs.existsSync(ffmpegPath)) {
-    throw new Error("ffmpeg is not installed");
+    throw new Error("ffmpeg is not installed. Open The Downloader → Check Tools → ffmpeg.");
   }
   if (!fs.existsSync(ffprobePath)) {
-    throw new Error("ffprobe is not installed");
+    throw new Error("ffprobe is not installed. Open The Downloader → Check Tools → ffprobe.");
   }
+  const deno = runtimeFor(url, getDenoPath());
+
+  // The login the Download command would use for this link: the browser under
+  // Cookies from Browser, with Video: Browser Cookies on or on a gallery site.
+  const extras = getVideoExtras(url);
+  if (extras.cookieWarning) throw new Error(`Cookies from Browser: ${extras.cookieWarning}`);
+  const { cookiesFromBrowser } = extras;
+  // A gallery site's video is read by that site's own extractors (see `galleryVideoExtractors`).
+  const extractors = galleryVideoExtractors(url);
 
   // Check for an active YouTube cooldown before fetching metadata so retries don't keep hitting bot checks.
-  const cooldown = await checkYouTubeCooldown({ url });
+  const cooldown = await checkYouTubeCooldown({ url, cookiesFromBrowser });
   if (cooldown.blocked) {
     throw new Error(`${cooldown.title}: ${cooldown.message}`);
   }
@@ -123,13 +145,21 @@ export default async function tool(input: Input) {
     video = await fetchVideoInfo(ytdlPath, url, forceIpv4, deno, {
       timeoutMs: getIdleTimeoutMs(),
       knownSitesOnly: true,
+      extractors,
+      cookiesFromBrowser,
     });
   } catch (error) {
     if (isYouTube(url) && isYouTubeRateLimitError(error)) {
-      const notice = await recordYouTubeRateLimitHit({ url, error });
+      const notice = await recordYouTubeRateLimitHit({ url, cookiesFromBrowser, error });
       if (notice) throw new Error(`${notice.title}: ${notice.message}`);
     }
-    throw error;
+    // A photo, an album or a post that only links a video elsewhere: nothing for yt-dlp.
+    const message = error instanceof Error ? error.message : String(error);
+    if (source === "gallery" && !isSiteBlock(message) && isNoMediaError(message)) throw new Error(NO_GALLERY_VIDEO);
+    throw new Error(errorSummary(message, 500, { videoSite: source === "video" }));
+  }
+  if (source === "gallery" && !(isSingleVideo(video) && isGallerySiteVideo(url, video.extractor_key))) {
+    throw new Error(NO_GALLERY_VIDEO);
   }
 
   // Check if it's a live stream
@@ -164,8 +194,9 @@ export default async function tool(input: Input) {
         audioFormat: audioFormat ?? config.audioFormat,
       });
 
-  // Reserve a YouTube hourly slot before spawning yt-dlp (AI tools never pass browser cookies).
-  const rateCheck = await reserveYouTubeDownload({ url, count: 1, video });
+  // Reserve a YouTube hourly slot before spawning yt-dlp, for the session these cookies make.
+  await requireDestination(downloadPath, bestFormat?.filesize ?? bestFormat?.filesize_approx);
+  const rateCheck = await reserveYouTubeDownload({ url, cookiesFromBrowser, count: 1, video });
   if (!rateCheck.allowed) {
     throw new Error(`${rateCheck.title}: ${rateCheck.message}`);
   }
@@ -184,6 +215,11 @@ export default async function tool(input: Input) {
         denoPath: deno,
         idleMs: getIdleTimeoutMs(),
         knownSitesOnly: true,
+        extractors,
+        cookiesFromBrowser,
+        // As a download from the form does: the saved metadata and SponsorBlock choices.
+        embedMetadata: extras.embedMetadata,
+        sponsorCut: extras.sponsorCut,
         onFileSaved: (count) => {
           savedCount = count;
         },
@@ -193,11 +229,11 @@ export default async function tool(input: Input) {
     if (filePath && savedCount === 0) savedCount = 1;
   } catch (error) {
     if (isYouTube(url) && isYouTubeRateLimitError(error)) {
-      const notice = await recordYouTubeRateLimitHit({ url, video, error });
+      const notice = await recordYouTubeRateLimitHit({ url, cookiesFromBrowser, video, error });
       if (notice) throw new Error(`${notice.title}: ${notice.message}`);
     }
     throw new Error(
-      `Failed to download ${audioFormat ? "audio" : "video"}: ${error instanceof Error ? error.message : String(error)}`,
+      `Failed to download ${audioFormat ? "audio" : "video"}: ${errorSummary(error instanceof Error ? error.message : String(error))}`,
     );
   } finally {
     await settleYouTubeReservation({ reservationId: rateCheck.reservationId, actualCount: savedCount });

@@ -297,18 +297,28 @@ export function readClaudeAccountIdentity(configDir: string): ClaudeAccountIdent
     if (!fs.existsSync(configPath)) return null;
 
     const parsed = JSON.parse(fs.readFileSync(configPath, "utf-8")) as {
-      oauthAccount?: { emailAddress?: string; displayName?: string; organizationName?: string };
+      oauthAccount?: {
+        accountUuid?: string;
+        organizationUuid?: string;
+        emailAddress?: string;
+        displayName?: string;
+        organizationName?: string;
+      };
     };
     const account = parsed.oauthAccount;
     if (!account) return null;
 
+    const accountUuid = pickString(account.accountUuid);
+    const organizationUuid = pickString(account.organizationUuid);
     const identity = {
+      ...(accountUuid && { accountUuid }),
+      ...(organizationUuid && { organizationUuid }),
       email: pickString(account.emailAddress) ?? null,
       displayName: pickString(account.displayName) ?? null,
       organizationName: pickString(account.organizationName) ?? null,
     };
 
-    return identity.email || identity.displayName || identity.organizationName ? identity : null;
+    return accountUuid || identity.email || identity.displayName || identity.organizationName ? identity : null;
   } catch {
     return null;
   }

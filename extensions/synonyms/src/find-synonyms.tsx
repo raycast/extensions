@@ -137,7 +137,7 @@ const { model } = (() => {
         apiKey: prefs.anthropicApiKey,
         fetch: fetch as FetchFunction,
       });
-      return { model: anthropic(prefs.anthropicModel ?? "claude-3-5-haiku-latest") };
+      return { model: anthropic(prefs.anthropicModel ?? "claude-haiku-4-5-20251001") };
     }
     case "fireworks": {
       const fireworks = createOpenAI({

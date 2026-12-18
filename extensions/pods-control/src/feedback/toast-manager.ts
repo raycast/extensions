@@ -29,8 +29,7 @@ export class ToastManager {
       this.toast.message = undefined;
       this.toast.primaryAction = undefined;
       this.toast.secondaryAction = undefined;
-      // Property updates are fire-and-forget; awaiting show() flushes them so a
-      // no-view command can't terminate before the new state is on screen.
+      // Await presentation before the command exits.
       await this.toast.show();
     } else {
       this.toast = await showToast({
@@ -50,7 +49,7 @@ export class ToastManager {
     const finalTitle = titleSuffix ? `${title} - ${titleSuffix}` : title;
 
     await this.hide();
-    // Show a new toast so Raycast chooses toast or HUD using the current window state.
+    // The window may have closed since the loading toast appeared.
     this.toast = await showToast({ style: Toast.Style.Success, title: finalTitle });
 
     return this;
@@ -83,7 +82,7 @@ export class ToastManager {
       this.toast.message = message;
       this.toast.primaryAction = primaryAction;
       this.toast.secondaryAction = secondaryAction;
-      // Flush the update before the command's promise resolves and the process exits.
+
       await this.toast.show();
     } else {
       this.toast = await showToast({

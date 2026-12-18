@@ -2,6 +2,7 @@ import { getPreferenceValues } from "@raycast/api";
 import { showFailureToast } from "@raycast/utils";
 import { baseURI, refreshToken } from "./WebClient";
 import { fetchWithTimeout } from "./HttpClient";
+import { TaskSource, taskViewQuery } from "./TaskViews";
 import {
   mockPrivateTaskStatuses,
   mockProjectMembers,
@@ -299,49 +300,52 @@ export const getProject = async (token: string, projectId: string): Promise<proj
   );
 };
 
+// A named view always shows open tasks. Project and time-entry pickers retain their own done-task settings.
+type TaskScope = string | { view: TaskSource };
+
+function taskQuery(scope: TaskScope | undefined, includeDone: boolean) {
+  if (scope && typeof scope === "object") return taskViewQuery(scope.view, new Date());
+  const path =
+    scope === "private"
+      ? "me/privatetasks"
+      : scope
+        ? `projects/${encodeURIComponent(scope)}/projecttasks`
+        : "me/allavailabletasks";
+  const query: Record<string, string> = {};
+  if (!includeDone) query.filterby = "taskstatus/type ne 'done'";
+  return { path, query };
+}
+
 export const getTasks =
-  (token: string, searchText: string, pageSize: number, projectId?: string, requestOptions: TaskRequestOptions = {}) =>
+  (token: string, searchText: string, pageSize: number, scope?: TaskScope, requestOptions: TaskRequestOptions = {}) =>
   async (paginationOptions: { page: number }): Promise<{ data: task[]; hasMore: boolean }> => {
     if (useMockData) {
       return { data: mockTasks, hasMore: false };
     }
-    const route =
-      projectId === "private"
-        ? "me/privatetasks"
-        : projectId
-          ? `projects/${encodeURIComponent(projectId)}/projecttasks`
-          : "me/allavailabletasks";
-    const pagination = `page=${paginationOptions.page + 1}&pageSize=${pageSize}`;
-    let filterBy = preferences.showDoneTasks || requestOptions.includeDone ? "" : "taskstatus/type ne 'done'";
-
+    const { path, query } = taskQuery(scope, preferences.showDoneTasks || !!requestOptions.includeDone);
     if (searchText) {
-      const searchTextIsUuid = searchText.match(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i);
-
-      if (filterBy) {
-        filterBy = `${filterBy} and `;
-      }
-
-      if (searchTextIsUuid) {
-        filterBy = `${filterBy}id eq guid'${encodeURIComponent(searchText)}'`;
-      } else {
-        const encodedSearchText = encodeURIComponent(searchText.replaceAll("'", "''"));
-        const nameFilter = `substringof('${encodedSearchText}',name)`;
-        filterBy +=
-          projectId === "private"
-            ? nameFilter
-            : `(${nameFilter} or substringof('${encodedSearchText}',project/name) or substringof('${encodedSearchText}', taskIdentifier))`;
-      }
+      const term = searchText.replaceAll("'", "''");
+      const nameFilter = `substringof('${term}',name)`;
+      const search = uuidPattern.test(term)
+        ? `id eq guid'${term}'`
+        : path === "me/privatetasks"
+          ? nameFilter
+          : `(${nameFilter} or substringof('${term}',project/name) or substringof('${term}', taskIdentifier))`;
+      query.filterby = [query.filterby, search].filter(Boolean).join(" and ");
     }
+    const url = new URL(`${baseURI}/${path}`);
+    url.search = new URLSearchParams({
+      ...query,
+      page: String(paginationOptions.page + 1),
+      pageSize: String(pageSize),
+    }).toString();
 
     const loadTasks = async (
       activeToken: string,
       retryCount = 0,
       hasRefreshedToken = false,
     ): Promise<{ data: task[]; hasMore: boolean }> =>
-      fetchWithTimeout(
-        new URL(`${baseURI}/${route}?${pagination}${filterBy ? `&filterby=${filterBy}` : ""}`),
-        getRequestOptions(activeToken),
-      )
+      fetchWithTimeout(url, getRequestOptions(activeToken))
         .then(async (response) => {
           if (!response.ok) {
             if (response.status === 401 && !hasRefreshedToken) {

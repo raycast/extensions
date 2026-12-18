@@ -1,6 +1,6 @@
 import { isHttpUrl } from "../lib/guards";
 import { normalizeBaseUrl } from "./providers";
-import type { AddModelInput } from "./providers-writer-types";
+import type { AddModelInput } from "./providers-types";
 
 export function normalizeInput(input: AddModelInput) {
   const baseUrl = normalizeBaseUrl(input.baseUrl);
@@ -18,16 +18,18 @@ export function normalizeInput(input: AddModelInput) {
     baseUrl,
     apiKey,
     modelId,
+    displayName: input.displayName !== undefined ? input.displayName.trim() : undefined,
     clearApiKey: input.clearApiKey === true,
     sourceAlias: input.sourceAlias?.trim() || undefined,
+    sourceProviderId: input.sourceProviderId?.trim() || undefined,
     applyToAll: input.applyToAll === true,
   };
 }
 
-export function buildModelData(modelId: string, alias?: string): Record<string, unknown> {
+export function buildModelData(modelId: string, alias?: string, displayName?: string): Record<string, unknown> {
   return {
     id: modelId,
-    name: modelId,
+    name: displayName || modelId,
     ...(alias ? { provider: alias } : {}),
     abilities: {
       temperature: { supported: true },
