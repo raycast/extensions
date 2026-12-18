@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add Atlassian MCP Server] - 2026-12-18
+
+- Add Atlassian to the official registry: the official Atlassian MCP Server for Jira, Confluence, Jira Service Management, Bitbucket and Compass. Hosted Streamable HTTP server at https://mcp.atlassian.com/v2/mcp with OAuth 2.1 sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
 ## [Add myjoyu MCP Server] - 2026-12-18
 
 - Add myjoyu to the community registry (18+).
