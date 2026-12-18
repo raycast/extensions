@@ -14,9 +14,7 @@ Supports Claude Code, Codex, Cursor, Muse Code, Antigravity, Devin, OpenCode Go,
 
 ![Codex card: weekly quota, limit resets, tokens and usage pace](media/model-usage-2.png)
 
-![Menu bar with the Codex submenu open](media/model-usage-3.png)
-
-![Menu bar with the Claude Code submenu open](media/model-usage-4.png)
+![Menu bar with the Claude Code submenu open](media/model-usage-3.png)
 
 Background checks run about every 3 minutes by default. Change **Background Refresh Interval** to check less often. Claude Code reset credits and Codex token history update at most once an hour. If a provider limits requests or you lose your connection, Model Usage shows the last successful reading and its timestamp.
 
