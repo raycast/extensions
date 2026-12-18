@@ -50,7 +50,3 @@ To fire a macro without opening Raycast:
 The whole file is checked before anything is saved. If any device or step is invalid, nothing is imported.
 
 Use export to back up your data, or to move it to another Mac.
-
-## Requirements
-
-Building from source needs Xcode 16.3 or later, because the MIDI code is written in Swift.

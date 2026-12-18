@@ -10,11 +10,10 @@ import {
   List,
   showHUD,
 } from "@raycast/api";
-import { useCachedPromise } from "@raycast/utils";
-import manifest from "../package.json";
+import { createDeeplink, showFailureToast, useCachedPromise } from "@raycast/utils";
 import { TransferActions } from "./components/TransferActions";
+import { useEffect } from "react";
 import CreateMacro from "./create-macro";
-import { createDeeplink } from "./core/deeplink";
 import { describe } from "./core/errors";
 import type { Device, Preset } from "./core/model";
 import { encodePreset, summarizeSend } from "./core/preset";
@@ -28,13 +27,29 @@ import { deletePreset, loadStore, upsertPreset } from "./storage";
  * macro can be bound to a Raycast hotkey. Macros are stored as `Preset`s internally.
  */
 export default function Command() {
-  const { data, isLoading, revalidate } = useCachedPromise(async () => {
+  const { data, isLoading, revalidate, error } = useCachedPromise(async () => {
     const store = await loadStore();
     return { presets: store.presets, devices: store.devices };
   });
 
+  useEffect(() => {
+    if (error) {
+      showFailureToast(error, { title: "Could not load macros" });
+    }
+  }, [error]);
+
   const presets = data?.presets ?? [];
   const devices = data?.devices ?? [];
+
+  // Surfaced in place of the empty view when the load fails, keeping any cached rows visible.
+  const retryAction = (
+    <Action
+      title="Retry"
+      icon={Icon.ArrowClockwise}
+      onAction={revalidate}
+      shortcut={Keyboard.Shortcut.Common.Refresh}
+    />
+  );
 
   const pinned = presets.filter((preset) => preset.pinned);
   const unpinned = presets.filter((preset) => !preset.pinned);
@@ -54,6 +69,7 @@ export default function Command() {
         key={preset.id}
         icon={preset.pinned ? Icon.Tack : Icon.Music}
         title={preset.name}
+        keywords={preset.tags}
         accessories={preset.tags.map((tag) => ({ tag: { value: tag, color: Color.SecondaryText } }))}
         actions={
           <ActionPanel>
@@ -87,9 +103,6 @@ export default function Command() {
               quicklink={{
                 name: `Fire ${preset.name}`,
                 link: createDeeplink({
-                  scheme: process.env.RAYCAST_SCHEME,
-                  owner: manifest.author,
-                  extension: manifest.name,
                   command: "fire-macro",
                   context: { presetId: preset.id },
                 }),
@@ -116,17 +129,32 @@ export default function Command() {
 
   return (
     <List isLoading={isLoading} searchBarPlaceholder="Search macros by name or tag">
-      <List.EmptyView
-        title="No macros yet"
-        description="Build a macro from a list of MIDI steps."
-        icon={Icon.Music}
-        actions={
-          <ActionPanel>
-            {createAction}
-            <TransferActions revalidate={revalidate} />
-          </ActionPanel>
-        }
-      />
+      {error ? (
+        <List.EmptyView
+          title="Could not load macros"
+          description={describe(error)}
+          icon={Icon.ExclamationMark}
+          actions={
+            <ActionPanel>
+              {retryAction}
+              {createAction}
+              <TransferActions revalidate={revalidate} />
+            </ActionPanel>
+          }
+        />
+      ) : (
+        <List.EmptyView
+          title="No macros yet"
+          description="Build a macro from a list of MIDI steps."
+          icon={Icon.Music}
+          actions={
+            <ActionPanel>
+              {createAction}
+              <TransferActions revalidate={revalidate} />
+            </ActionPanel>
+          }
+        />
+      )}
       <List.Section title="Pinned">{pinned.map(renderItem)}</List.Section>
       <List.Section title="All">{unpinned.map(renderItem)}</List.Section>
     </List>

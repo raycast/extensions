@@ -1,4 +1,4 @@
-import { encodeChannelMessage } from "./encoding";
+import { encodeChannelMessage, encodeTransport, parseHex } from "./encoding";
 import type { ChannelMessage, Device, Preset, Step, TransportAction, TransportProfile } from "./model";
 import { encodePreset } from "./preset";
 import { migrateStore, type Store } from "./storage";
@@ -70,6 +70,7 @@ export function parseImport(raw: string, existingDevices: Device[] = []): Store 
 const BANK_SELECT_VALUES: readonly Device["bankSelect"][] = ["none", "cc0", "cc32", "both"];
 const TRANSPORT_TYPES = ["none", "realtime", "mmc", "custom"] as const;
 const TRANSPORT_ACTIONS: readonly TransportAction[] = ["play", "stop", "continue", "record"];
+const CHANNEL_MESSAGE_TYPES: readonly ChannelMessage["type"][] = ["cc", "note", "program"];
 const STEP_TYPES: readonly Step["type"][] = ["message", "transport", "raw", "wait"];
 
 function validateDevice(device: Device, index: number): void {
@@ -108,14 +109,27 @@ function validateTransport(transport: TransportProfile, device: Device, where: s
         throw new Error(`${where}: MMC deviceId must be 0-127`);
       }
       break;
-    case "custom":
+    case "custom": {
+      // A custom profile must carry an actions map; without it the device could never fire transport.
+      if (typeof transport.actions !== "object" || transport.actions === null) {
+        throw new Error(`${where}: custom transport must have an actions object`);
+      }
       for (const action of TRANSPORT_ACTIONS) {
-        const message = transport.actions?.[action];
+        const message = transport.actions[action];
         if (message === undefined) continue;
-        // Encoding is the authority on a channel message's validity, so run it through the real encoder.
-        encodeChannelMessage(message as ChannelMessage, device);
+        // The switch in encodeChannelMessage returns undefined (silently) for an unknown type, so
+        // gate the type explicitly before encoding.
+        if (!CHANNEL_MESSAGE_TYPES.includes((message as ChannelMessage).type)) {
+          throw new Error(
+            `${where}: custom transport "${action}" has unknown message type "${String((message as { type?: unknown }).type)}"`,
+          );
+        }
+        // Encode exactly as the send path does: encodeTransport uses base 0 and no device bank for
+        // custom actions, so validation accepts the same messages the device will actually fire.
+        encodeTransport(transport, action, device.channel);
       }
       break;
+    }
   }
 }
 
@@ -135,21 +149,69 @@ function validatePreset(preset: Preset, devices: Device[]): void {
   if (typeof preset.pinned !== "boolean") {
     throw new Error(`Macro "${preset.name}": pinned must be true or false`);
   }
+  const deviceIds = new Set(devices.map((device) => device.id));
   preset.steps.forEach((step, index) => {
+    const where = `Macro "${preset.name}": step ${index + 1}`;
     if (!STEP_TYPES.includes(step?.type)) {
-      throw new Error(`Macro "${preset.name}": step ${index + 1} has unknown type "${String(step?.type)}"`);
+      throw new Error(`${where} has unknown type "${String(step?.type)}"`);
+    }
+    if (step.type === "wait") return;
+    if (typeof step.deviceId !== "string") {
+      throw new Error(`${where} has a missing or invalid device id`);
+    }
+    // A step whose deviceId resolves to no device is NOT rejected: an export taken after a device was
+    // deleted must still restore, and the step simply becomes unavailable ("Missing device") when the
+    // macro fires. encodePreset skips such steps without looking inside them, so their contents are
+    // checked here instead, or a malformed step would be saved and crash the editor later.
+    if (!deviceIds.has(step.deviceId)) {
+      validateOrphanStep(step, where);
     }
   });
 
-  // Every non-wait step's deviceId must resolve to a known device, or the preset could never fire.
-  for (const step of preset.steps) {
-    if (step.type !== "wait" && !devices.some((device) => device.id === step.deviceId)) {
-      throw new Error(`Macro "${preset.name}": step references unknown device "${step.deviceId}"`);
-    }
-  }
-
-  // encodePreset validates every step (values, timing, hex, transport support) all-or-nothing.
+  // encodePreset validates every resolvable step (values, timing, hex, transport support)
+  // all-or-nothing, while skipping steps whose device is missing.
   encodePreset(preset, devices, []);
+}
+
+/**
+ * Checks the contents of a step whose device is unknown. Without the device, its program numbering,
+ * bank select and transport profile are unknown too, so this checks only what holds for any device:
+ * the message is well-formed (a program valid on either base passes), the hex parses, and the
+ * transport action is one the app knows.
+ */
+function validateOrphanStep(step: Exclude<Step, { type: "wait" }>, where: string): void {
+  try {
+    switch (step.type) {
+      case "message": {
+        const message = step.message as ChannelMessage | undefined;
+        if (typeof message !== "object" || message === null || !CHANNEL_MESSAGE_TYPES.includes(message.type)) {
+          throw new Error(`message type must be one of ${CHANNEL_MESSAGE_TYPES.join(", ")}`);
+        }
+        const encode = (programBase: Device["programBase"]) =>
+          encodeChannelMessage(message, { channel: 1, programBase, bankSelect: "both" });
+        try {
+          encode(0);
+        } catch (error) {
+          if (message.type !== "program") throw error;
+          encode(1);
+        }
+        break;
+      }
+      case "transport":
+        if (!TRANSPORT_ACTIONS.includes(step.action)) {
+          throw new Error(`transport action must be one of ${TRANSPORT_ACTIONS.join(", ")}`);
+        }
+        break;
+      case "raw":
+        if (typeof step.hex !== "string") {
+          throw new Error("hex must be a string");
+        }
+        parseHex(step.hex);
+        break;
+    }
+  } catch (error) {
+    throw new Error(`${where}: ${error instanceof Error ? error.message : String(error)}`);
+  }
 }
 
 export type MergeMode = "merge" | "replace";

@@ -1,8 +1,10 @@
 import { Action, ActionPanel, Color, Icon, Keyboard, List, showToast, Toast } from "@raycast/api";
 import { showFailureToast, useCachedPromise } from "@raycast/utils";
+import { useEffect } from "react";
 import { confirmDeleteDevice, DeviceForm } from "./components/DeviceForm";
 import { TransferActions } from "./components/TransferActions";
 import { CC_ALL_NOTES_OFF, encodeControlChange } from "./core/encoding";
+import { describe } from "./core/errors";
 import { matchDevicePort } from "./core/matching";
 import type { Device } from "./core/model";
 import type { ScheduledMessage } from "./core/sending";
@@ -15,10 +17,16 @@ import { loadStore } from "./storage";
  * test and delete. The live list also powers the port dropdown inside the form.
  */
 export default function Command() {
-  const { data, isLoading, revalidate } = useCachedPromise(async () => {
+  const { data, isLoading, revalidate, error } = useCachedPromise(async () => {
     const [store, destinations] = await Promise.all([loadStore(), listDestinations()]);
     return { devices: store.devices, presets: store.presets, destinations };
   });
+
+  useEffect(() => {
+    if (error) {
+      showFailureToast(error, { title: "Could not load devices" });
+    }
+  }, [error]);
 
   const devices = data?.devices ?? [];
   const presets = data?.presets ?? [];
@@ -33,19 +41,44 @@ export default function Command() {
     />
   );
 
+  // Surfaced in place of the empty view when the load fails, keeping any cached rows visible.
+  const retryAction = (
+    <Action
+      title="Retry"
+      icon={Icon.ArrowClockwise}
+      onAction={revalidate}
+      shortcut={Keyboard.Shortcut.Common.Refresh}
+    />
+  );
+
   return (
     <List isLoading={isLoading} searchBarPlaceholder="Search devices">
-      <List.EmptyView
-        title="No devices yet"
-        description="Add the MIDI gear your macros send to."
-        icon={Icon.Plug}
-        actions={
-          <ActionPanel>
-            {addAction}
-            <TransferActions revalidate={revalidate} />
-          </ActionPanel>
-        }
-      />
+      {error ? (
+        <List.EmptyView
+          title="Could not load devices"
+          description={describe(error)}
+          icon={Icon.ExclamationMark}
+          actions={
+            <ActionPanel>
+              {retryAction}
+              {addAction}
+              <TransferActions revalidate={revalidate} />
+            </ActionPanel>
+          }
+        />
+      ) : (
+        <List.EmptyView
+          title="No devices yet"
+          description="Add the MIDI gear your macros send to."
+          icon={Icon.Plug}
+          actions={
+            <ActionPanel>
+              {addAction}
+              <TransferActions revalidate={revalidate} />
+            </ActionPanel>
+          }
+        />
+      )}
       {devices.map((device) => {
         const match = matchDevicePort(destinations, device.port);
         const connected = match.status === "matched";

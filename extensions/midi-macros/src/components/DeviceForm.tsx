@@ -1,10 +1,20 @@
 import { Action, ActionPanel, Alert, confirmAlert, Form, Icon, useNavigation } from "@raycast/api";
-import { showFailureToast, useCachedPromise } from "@raycast/utils";
-import { useState } from "react";
+import { FormValidation, showFailureToast, useCachedPromise, useForm } from "@raycast/utils";
 import type { Destination } from "../core/destinations";
+import { nameError } from "../core/forms";
 import type { ChannelMessage, Device, Preset, TransportAction, TransportProfile } from "../core/model";
 import { deleteDevice, upsertDevice } from "../storage";
 import { listDestinations } from "../midi-bridge";
+
+interface DeviceFormValues {
+  name: string;
+  port: string;
+  channel: string;
+  programBase: string;
+  bankSelect: string;
+  transportType: string;
+  mmcDeviceId: string;
+}
 
 type TransportType = TransportProfile["type"];
 
@@ -27,69 +37,74 @@ export function DeviceForm({ device, onSaved }: { device?: Device; onSaved?: () 
   // port is injected as an extra option below, so the user never loses the saved selection.
   const { data: destinations = [], isLoading } = useCachedPromise(listDestinations);
 
-  const [name, setName] = useState(device?.name ?? "");
-  const [portUniqueId, setPortUniqueId] = useState<string>(device ? String(device.port.uniqueId) : "");
-  const [channel, setChannel] = useState<string>(String(device?.channel ?? 1));
-  const [programBase, setProgramBase] = useState<string>(String(device?.programBase ?? 0));
-  const [bankSelect, setBankSelect] = useState<Device["bankSelect"]>(device?.bankSelect ?? "none");
-  const [transportType, setTransportType] = useState<TransportType>(device?.transport.type ?? "none");
-  const [mmcDeviceId, setMmcDeviceId] = useState<string>(
-    device?.transport.type === "mmc" ? String(device.transport.deviceId) : "127",
-  );
-
-  const [nameError, setNameError] = useState<string>();
-  const [portError, setPortError] = useState<string>();
-
   const portOptions = buildPortOptions(destinations, device?.port);
 
   // Custom transport has no editor: it only arrives through an import, and is kept intact on edit.
   const hasCustomTransport = device?.transport.type === "custom";
 
-  async function handleSubmit() {
-    const trimmedName = name.trim();
-    if (trimmedName.length === 0) {
-      setNameError("Give the device a name");
-      return;
-    }
-    if (portUniqueId === "") {
-      setPortError("Choose a port");
-      return;
-    }
+  const { handleSubmit, itemProps, values, setValidationError } = useForm<DeviceFormValues>({
+    async onSubmit(form) {
+      const selected = portOptions.find((option) => option.value === form.port);
+      if (selected === undefined) {
+        // A stale selection (the port vanished between render and submit) is treated the same as
+        // an empty one, since Required only catches the empty string.
+        setValidationError("port", "Choose a port");
+        return;
+      }
 
-    const selected = portOptions.find((option) => option.value === portUniqueId);
-    if (selected === undefined) {
-      setPortError("Choose a port");
-      return;
-    }
+      let transport: TransportProfile;
+      try {
+        transport = buildTransport(form.transportType as TransportType, form.mmcDeviceId, device?.transport);
+      } catch (error) {
+        await showFailureToast(error, { title: "Invalid transport" });
+        return;
+      }
 
-    let transport: TransportProfile;
-    try {
-      transport = buildTransport(transportType, mmcDeviceId, device?.transport);
-    } catch (error) {
-      await showFailureToast(error, { title: "Invalid transport" });
-      return;
-    }
+      const next: Device = {
+        id: device?.id ?? crypto.randomUUID(),
+        name: form.name.trim(),
+        port: { uniqueId: Number(form.port), displayName: selected.displayName },
+        channel: Number(form.channel),
+        programBase: Number(form.programBase) === 1 ? 1 : 0,
+        bankSelect: form.bankSelect as Device["bankSelect"],
+        transport,
+      };
 
-    const next: Device = {
-      id: device?.id ?? crypto.randomUUID(),
-      name: trimmedName,
-      port: { uniqueId: Number(portUniqueId), displayName: selected.displayName },
-      channel: Number(channel),
-      programBase: Number(programBase) === 1 ? 1 : 0,
-      bankSelect,
-      transport,
-    };
+      try {
+        await upsertDevice(next);
+      } catch (error) {
+        await showFailureToast(error, { title: "Could not save device" });
+        return;
+      }
 
-    try {
-      await upsertDevice(next);
-    } catch (error) {
-      await showFailureToast(error, { title: "Could not save device" });
-      return;
-    }
-
-    onSaved?.();
-    pop();
-  }
+      onSaved?.();
+      pop();
+    },
+    initialValues: {
+      name: device?.name ?? "",
+      port: device ? String(device.port.uniqueId) : "",
+      channel: String(device?.channel ?? 1),
+      programBase: String(device?.programBase ?? 0),
+      bankSelect: device?.bankSelect ?? "none",
+      transportType: device?.transport.type ?? "none",
+      mmcDeviceId: device?.transport.type === "mmc" ? String(device.transport.deviceId) : "127",
+    },
+    validation: {
+      name: (value) => nameError(value, "device"),
+      port: FormValidation.Required,
+      // Only an MMC transport uses this field; for any other transport it must not block submit.
+      mmcDeviceId: (value) => {
+        if (values.transportType !== "mmc") {
+          return undefined;
+        }
+        const id = Number(value);
+        if (!value || !Number.isInteger(id) || id < 0 || id > 127) {
+          return "MMC device id must be 0-127";
+        }
+        return undefined;
+      },
+    },
+  });
 
   return (
     <Form
@@ -100,85 +115,53 @@ export function DeviceForm({ device, onSaved }: { device?: Device; onSaved?: () 
         </ActionPanel>
       }
     >
-      <Form.TextField
-        id="name"
-        title="Name"
-        placeholder="Microcosm"
-        value={name}
-        error={nameError}
-        onChange={(value) => {
-          setName(value);
-          if (nameError) setNameError(undefined);
-        }}
-      />
-      <Form.Dropdown
-        id="port"
-        title="Port"
-        value={portUniqueId}
-        error={portError}
-        onChange={(value) => {
-          setPortUniqueId(value);
-          if (portError) setPortError(undefined);
-        }}
-      >
+      <Form.TextField {...itemProps.name} title="Name" placeholder="Microcosm" />
+      <Form.Dropdown {...itemProps.port} title="Port">
         <Form.Dropdown.Item value="" title="Choose a port…" />
         {portOptions.map((option) => (
           <Form.Dropdown.Item key={option.value} value={option.value} title={option.title} />
         ))}
       </Form.Dropdown>
-      <Form.Dropdown id="channel" title="Channel" value={channel} onChange={setChannel}>
+      <Form.Dropdown {...itemProps.channel} title="Channel">
         {Array.from({ length: 16 }, (_, i) => String(i + 1)).map((value) => (
           <Form.Dropdown.Item key={value} value={value} title={value} />
         ))}
       </Form.Dropdown>
       <Form.Dropdown
-        id="programBase"
+        {...itemProps.programBase}
         title="Program Base"
         info="The number the hardware shows for its first program."
-        value={programBase}
-        onChange={setProgramBase}
       >
         <Form.Dropdown.Item value="0" title="0" />
         <Form.Dropdown.Item value="1" title="1" />
       </Form.Dropdown>
-      <Form.Dropdown
-        id="bankSelect"
-        title="Bank Select"
-        value={bankSelect}
-        onChange={(value) => setBankSelect(value as Device["bankSelect"])}
-      >
+      <Form.Dropdown {...itemProps.bankSelect} title="Bank Select">
         {BANK_SELECTS.map((option) => (
           <Form.Dropdown.Item key={option.value} value={option.value} title={option.title} />
         ))}
       </Form.Dropdown>
       <Form.Separator />
-      <Form.Dropdown
-        id="transportType"
-        title="Transport"
-        value={transportType}
-        onChange={(value) => setTransportType(value as TransportType)}
-      >
+      <Form.Dropdown {...itemProps.transportType} title="Transport">
         <Form.Dropdown.Item value="none" title="None" />
         <Form.Dropdown.Item value="realtime" title="Realtime (Start, Stop, Continue)" />
         <Form.Dropdown.Item value="mmc" title="MMC (Play, Stop, Record)" />
         {hasCustomTransport && <Form.Dropdown.Item value="custom" title="Custom (from import)" />}
       </Form.Dropdown>
-      {transportType === "realtime" && (
+      {values.transportType === "realtime" && (
         <Form.Description
           title=" "
           text="Realtime transport has no channel, so it reaches everything on this port. It has no Record action."
         />
       )}
-      {transportType === "mmc" && (
+      {values.transportType === "mmc" && (
         <Form.TextField
-          id="mmcDeviceId"
+          {...itemProps.mmcDeviceId}
           title="MMC Device ID"
           info="0-127. 127 addresses all devices. MMC has no Continue action."
-          value={mmcDeviceId}
-          onChange={setMmcDeviceId}
+          placeholder="0-127"
         />
       )}
-      {transportType === "custom" && (
+      {values.transportType === "custom" && (
         <Form.Description title=" " text="This device's custom transport messages are kept as they are." />
       )}
     </Form>

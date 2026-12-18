@@ -1,14 +1,53 @@
 import { Action, ActionPanel, Form, Icon, useNavigation } from "@raycast/api";
-import { showFailureToast, useCachedPromise } from "@raycast/utils";
-import { useState } from "react";
+import { useCachedPromise, useForm } from "@raycast/utils";
 import { parseHex } from "../core/encoding";
 import { describe } from "../core/errors";
-import { describeTransportAction, parseDataByte, parseWholeNumber, resolveDeviceId } from "../core/forms";
+import {
+  describeTransportAction,
+  deviceChoiceError,
+  parseDataByte,
+  parseWholeNumber,
+  resolveDeviceId,
+} from "../core/forms";
 import type { ChannelMessage, Step, TransportAction } from "../core/model";
 import { loadDevices } from "../storage";
 
 type StepType = Step["type"];
 type MessageType = ChannelMessage["type"];
+
+interface StepFormValues {
+  type: string;
+  device: string;
+  messageType: string;
+  controller: string;
+  ccValue: string;
+  note: string;
+  velocity: string;
+  durationMs: string;
+  program: string;
+  bank: string;
+  action: string;
+  hex: string;
+  ms: string;
+}
+
+/**
+ * Runs a core parser purely for its throw-on-invalid behaviour, returning the human-readable error
+ * string for a field validator (or undefined when the value parses). `active` gates the check: a
+ * field that belongs to an inactive branch (e.g. the CC controller while editing a Note) must never
+ * block submit, so an inactive field always validates.
+ */
+function validateWith(active: boolean, parse: () => void): string | undefined {
+  if (!active) {
+    return undefined;
+  }
+  try {
+    parse();
+    return undefined;
+  } catch (caught) {
+    return describe(caught);
+  }
+}
 
 const STEP_TYPES: { value: StepType; title: string }[] = [
   { value: "message", title: "Message" },
@@ -41,92 +80,79 @@ export function StepForm({ onSubmit, step }: { onSubmit: (step: Step) => void; s
   const { pop } = useNavigation();
   const { data: devices = [], isLoading } = useCachedPromise(loadDevices);
 
-  const [type, setType] = useState<StepType>(step?.type ?? "message");
-
-  // A step always targets some device except `wait`. `devices` may still be loading when this form
-  // is pushed, so the stored selection is resolved on every render: until the user picks a device
-  // that exists, the first available one is used and the dropdown is never empty-valued.
-  const [selectedDeviceId, setDeviceId] = useState(step && step.type !== "wait" ? step.deviceId : "");
-  const deviceId = resolveDeviceId(selectedDeviceId, devices);
-
   const messageStep = step?.type === "message" ? step.message : undefined;
-  const [messageType, setMessageType] = useState<MessageType>(messageStep?.type ?? "cc");
 
-  const [controller, setController] = useState(messageStep?.type === "cc" ? String(messageStep.controller) : "0");
-  const [ccValue, setCcValue] = useState(messageStep?.type === "cc" ? String(messageStep.value) : "0");
-  const [note, setNote] = useState(messageStep?.type === "note" ? String(messageStep.note) : "60");
-  const [velocity, setVelocity] = useState(messageStep?.type === "note" ? String(messageStep.velocity) : "100");
-  const [durationMs, setDurationMs] = useState(messageStep?.type === "note" ? String(messageStep.durationMs) : "500");
-  const [program, setProgram] = useState(messageStep?.type === "program" ? String(messageStep.program) : "0");
-  const [bank, setBank] = useState(
-    messageStep?.type === "program" && messageStep.bank !== undefined ? String(messageStep.bank) : "",
-  );
+  const { handleSubmit, itemProps, values } = useForm<StepFormValues>({
+    onSubmit(form) {
+      // Validation has already passed for every active field, so building the step here cannot throw
+      // on a value the user can see. `resolveDeviceId` reproduces the old fallback: a new step
+      // targets the first device until one is picked; an edited step keeps a deleted device visible.
+      const deviceId = resolveDeviceId(form.device, devices, step === undefined);
+      const built = buildStep(form, deviceId);
+      onSubmit(built);
+      pop();
+    },
+    initialValues: {
+      type: step?.type ?? "message",
+      // A step always targets some device except `wait`. `devices` may still be loading when this
+      // form is pushed, so the stored selection is resolved on every render (see the dropdown's
+      // value below) rather than frozen here. A present `step` prop means we are editing.
+      device: step && step.type !== "wait" ? step.deviceId : "",
+      messageType: messageStep?.type ?? "cc",
+      controller: messageStep?.type === "cc" ? String(messageStep.controller) : "0",
+      ccValue: messageStep?.type === "cc" ? String(messageStep.value) : "0",
+      note: messageStep?.type === "note" ? String(messageStep.note) : "60",
+      velocity: messageStep?.type === "note" ? String(messageStep.velocity) : "100",
+      durationMs: messageStep?.type === "note" ? String(messageStep.durationMs) : "500",
+      program: messageStep?.type === "program" ? String(messageStep.program) : "0",
+      bank: messageStep?.type === "program" && messageStep.bank !== undefined ? String(messageStep.bank) : "",
+      action: step?.type === "transport" ? step.action : "play",
+      hex: step?.type === "raw" ? step.hex : "",
+      ms: step?.type === "wait" ? String(step.ms) : "0",
+    },
+    // Every validator gates on the current type/message type: a field in an inactive branch always
+    // passes so a valid step in another branch is never rejected. Each active validator reuses the
+    // exact core parser the step is built from, so the UI and the send path agree on what is valid.
+    validation: {
+      device: (value): string | undefined =>
+        values.type === "wait" ? undefined : deviceChoiceError(value ?? "", devices, step === undefined),
+      controller: (value): string | undefined =>
+        validateWith(values.type === "message" && values.messageType === "cc", () =>
+          parseDataByte(value ?? "", "Controller"),
+        ),
+      ccValue: (value): string | undefined =>
+        validateWith(values.type === "message" && values.messageType === "cc", () =>
+          parseDataByte(value ?? "", "Value"),
+        ),
+      note: (value): string | undefined =>
+        validateWith(values.type === "message" && values.messageType === "note", () =>
+          parseDataByte(value ?? "", "Note"),
+        ),
+      velocity: (value): string | undefined =>
+        validateWith(values.type === "message" && values.messageType === "note", () =>
+          parseDataByte(value ?? "", "Velocity"),
+        ),
+      durationMs: (value): string | undefined =>
+        validateWith(values.type === "message" && values.messageType === "note", () =>
+          parseWholeNumber(value ?? "", "Duration", 0),
+        ),
+      program: (value): string | undefined =>
+        validateWith(values.type === "message" && values.messageType === "program", () =>
+          parseWholeNumber(value ?? "", "Program", 0),
+        ),
+      bank: (value): string | undefined =>
+        validateWith(values.type === "message" && values.messageType === "program" && (value ?? "").trim() !== "", () =>
+          parseWholeNumber(value ?? "", "Bank", 0),
+        ),
+      hex: (value): string | undefined => validateWith(values.type === "raw", () => parseHex(value ?? "")),
+      ms: (value): string | undefined =>
+        validateWith(values.type === "wait", () => parseWholeNumber(value ?? "", "Wait", 0)),
+    },
+  });
 
-  const [action, setAction] = useState<TransportAction>(step?.type === "transport" ? step.action : "play");
-  const [hex, setHex] = useState(step?.type === "raw" ? step.hex : "");
-  const [ms, setMs] = useState(step?.type === "wait" ? String(step.ms) : "0");
-
-  const [error, setError] = useState<string>();
-
-  async function handleSubmit() {
-    let built: Step;
-    try {
-      built = buildStep();
-    } catch (caught) {
-      setError(describe(caught));
-      await showFailureToast(caught, { title: "Invalid step" });
-      return;
-    }
-
-    onSubmit(built);
-    pop();
-  }
-
-  // Throws a human-readable error on any invalid field, matching core's validation vocabulary.
-  function buildStep(): Step {
-    switch (type) {
-      case "message":
-        requireDevice(deviceId);
-        return { type: "message", deviceId, message: buildMessage() };
-      case "transport":
-        requireDevice(deviceId);
-        return { type: "transport", deviceId, action };
-      case "raw": {
-        requireDevice(deviceId);
-        // Validate by parsing; parseHex throws on anything that is not one complete MIDI message.
-        parseHex(hex);
-        return { type: "raw", deviceId, hex: hex.trim() };
-      }
-      case "wait":
-        return { type: "wait", ms: parseWholeNumber(ms, "Wait", 0) };
-    }
-  }
-
-  function buildMessage(): ChannelMessage {
-    switch (messageType) {
-      case "cc":
-        return {
-          type: "cc",
-          controller: parseDataByte(controller, "Controller"),
-          value: parseDataByte(ccValue, "Value"),
-        };
-      case "note":
-        return {
-          type: "note",
-          note: parseDataByte(note, "Note"),
-          velocity: parseDataByte(velocity, "Velocity"),
-          durationMs: parseWholeNumber(durationMs, "Duration", 0),
-        };
-      case "program": {
-        const trimmedBank = bank.trim();
-        return {
-          type: "program",
-          program: parseWholeNumber(program, "Program", 0),
-          bank: trimmedBank === "" ? undefined : parseWholeNumber(trimmedBank, "Bank", 0),
-        };
-      }
-    }
-  }
+  const selectedDeviceId = resolveDeviceId(values.device, devices, step === undefined);
+  const missingDeviceId =
+    selectedDeviceId !== "" && !devices.some((device) => device.id === selectedDeviceId) ? selectedDeviceId : undefined;
 
   return (
     <Form
@@ -137,123 +163,136 @@ export function StepForm({ onSubmit, step }: { onSubmit: (step: Step) => void; s
         </ActionPanel>
       }
     >
-      <Form.Dropdown
-        id="type"
-        title="Step Type"
-        value={type}
-        onChange={(value) => {
-          setType(value as StepType);
-          if (error) setError(undefined);
-        }}
-      >
+      <Form.Dropdown {...itemProps.type} title="Step Type">
         {STEP_TYPES.map((option) => (
           <Form.Dropdown.Item key={option.value} value={option.value} title={option.title} />
         ))}
       </Form.Dropdown>
 
-      {type !== "wait" && (
-        <Form.Dropdown id="device" title="Device" value={deviceId} onChange={setDeviceId}>
+      {values.type !== "wait" && (
+        <Form.Dropdown
+          {...itemProps.device}
+          title="Device"
+          // Resolve on every render so the dropdown never sits on a value it cannot show while
+          // devices are still loading, keeping the old fallback-to-first-device behaviour.
+          value={selectedDeviceId}
+        >
           {devices.length === 0 && <Form.Dropdown.Item value="" title="No devices — add one first" />}
+          {/* An edited step whose device was deleted keeps its id, shown as missing until replaced. */}
+          {missingDeviceId !== undefined && (
+            <Form.Dropdown.Item value={missingDeviceId} title="Missing device — choose another" />
+          )}
           {devices.map((device) => (
             <Form.Dropdown.Item key={device.id} value={device.id} title={device.name} />
           ))}
         </Form.Dropdown>
       )}
 
-      {type === "message" && (
-        <Form.Dropdown
-          id="messageType"
-          title="Message"
-          value={messageType}
-          onChange={(value) => setMessageType(value as MessageType)}
-        >
+      {values.type === "message" && (
+        <Form.Dropdown {...itemProps.messageType} title="Message">
           {MESSAGE_TYPES.map((option) => (
             <Form.Dropdown.Item key={option.value} value={option.value} title={option.title} />
           ))}
         </Form.Dropdown>
       )}
 
-      {type === "message" && messageType === "cc" && (
+      {values.type === "message" && values.messageType === "cc" && (
         <>
-          <Form.TextField id="controller" title="Controller" info="0-127" value={controller} onChange={setController} />
-          <Form.TextField id="ccValue" title="Value" info="0-127" value={ccValue} onChange={setCcValue} />
+          <Form.TextField {...itemProps.controller} title="Controller" info="0-127" placeholder="0-127" />
+          <Form.TextField {...itemProps.ccValue} title="Value" info="0-127" placeholder="0-127" />
         </>
       )}
 
-      {type === "message" && messageType === "note" && (
+      {values.type === "message" && values.messageType === "note" && (
         <>
-          <Form.TextField id="note" title="Note" info="0-127" value={note} onChange={setNote} />
-          <Form.TextField id="velocity" title="Velocity" info="0-127" value={velocity} onChange={setVelocity} />
+          <Form.TextField {...itemProps.note} title="Note" info="0-127" placeholder="0-127" />
+          <Form.TextField {...itemProps.velocity} title="Velocity" info="0-127" placeholder="0-127" />
           <Form.TextField
-            id="durationMs"
+            {...itemProps.durationMs}
             title="Duration (ms)"
             info="How long the note is held before its Note Off."
-            value={durationMs}
-            onChange={setDurationMs}
+            placeholder="e.g. 500"
           />
         </>
       )}
 
-      {type === "message" && messageType === "program" && (
+      {values.type === "message" && values.messageType === "program" && (
         <>
-          <Form.TextField id="program" title="Program" value={program} onChange={setProgram} />
+          <Form.TextField {...itemProps.program} title="Program" placeholder="0-127" />
           <Form.TextField
-            id="bank"
+            {...itemProps.bank}
             title="Bank"
             info="Optional. Leave blank to keep the device on its current bank."
-            value={bank}
-            onChange={setBank}
+            placeholder="e.g. 0"
           />
         </>
       )}
 
-      {type === "transport" && (
-        <Form.Dropdown
-          id="action"
-          title="Action"
-          value={action}
-          onChange={(value) => setAction(value as TransportAction)}
-        >
+      {values.type === "transport" && (
+        <Form.Dropdown {...itemProps.action} title="Action">
           {TRANSPORT_ACTIONS.map((value) => (
             <Form.Dropdown.Item key={value} value={value} title={describeTransportAction(value)} />
           ))}
         </Form.Dropdown>
       )}
 
-      {type === "raw" && (
+      {values.type === "raw" && (
         <Form.TextField
-          id="hex"
+          {...itemProps.hex}
           title="Hex"
           info="One complete MIDI message, e.g. C0 04. SysEx must start F0 and end F7."
           placeholder="F0 7E 7F 06 01 F7"
-          value={hex}
-          error={error}
-          onChange={(value) => {
-            setHex(value);
-            if (error) setError(undefined);
-          }}
         />
       )}
 
-      {type === "wait" && (
+      {values.type === "wait" && (
         <Form.TextField
-          id="ms"
+          {...itemProps.ms}
           title="Milliseconds"
           info="How long to pause before the next step."
-          value={ms}
-          error={error}
-          onChange={(value) => {
-            setMs(value);
-            if (error) setError(undefined);
-          }}
+          placeholder="e.g. 500"
         />
       )}
     </Form>
   );
 }
 
-function requireDevice(deviceId: string): void {
-  if (deviceId.trim() === "") {
-    throw new Error("Choose a device");
+/** Builds the step from already-validated form values, so these parsers never throw here. */
+function buildStep(form: StepFormValues, deviceId: string): Step {
+  switch (form.type as StepType) {
+    case "message":
+      return { type: "message", deviceId, message: buildMessage(form) };
+    case "transport":
+      return { type: "transport", deviceId, action: form.action as TransportAction };
+    case "raw":
+      return { type: "raw", deviceId, hex: form.hex.trim() };
+    case "wait":
+      return { type: "wait", ms: parseWholeNumber(form.ms, "Wait", 0) };
+  }
+}
+
+function buildMessage(form: StepFormValues): ChannelMessage {
+  switch (form.messageType as MessageType) {
+    case "cc":
+      return {
+        type: "cc",
+        controller: parseDataByte(form.controller, "Controller"),
+        value: parseDataByte(form.ccValue, "Value"),
+      };
+    case "note":
+      return {
+        type: "note",
+        note: parseDataByte(form.note, "Note"),
+        velocity: parseDataByte(form.velocity, "Velocity"),
+        durationMs: parseWholeNumber(form.durationMs, "Duration", 0),
+      };
+    case "program": {
+      const trimmedBank = form.bank.trim();
+      return {
+        type: "program",
+        program: parseWholeNumber(form.program, "Program", 0),
+        bank: trimmedBank === "" ? undefined : parseWholeNumber(trimmedBank, "Bank", 0),
+      };
+    }
   }
 }
