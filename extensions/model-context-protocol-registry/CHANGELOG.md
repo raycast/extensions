@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add Cerulean Jobs] - {PR_MERGE_DATE}
+## [Add Cerulean Jobs] - 2026-12-18
 
 - Search open roles at luxury houses, read a listing in full and find similar roles with Cerulean. Raycast connects directly to the hosted MCP server without an account or API key.
 
