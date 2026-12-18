@@ -1,6 +1,6 @@
 # Dia Changelog
 
-## [Fix New Window with a Profile] - {PR_MERGE_DATE}
+## [Fix New Window with a Profile] - 2026-12-18
 
 - Fixed **New Window** failing with "Can't get menu 1 of menu item New Window" when a profile was given and Dia has a single profile, so no profile submenu. It now opens a plain new window ([#35438](https://github.com/raycast/extensions/issues/35438)).
 
