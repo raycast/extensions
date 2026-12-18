@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add myjoyu MCP Server] - {PR_MERGE_DATE}
+## [Add myjoyu MCP Server] - 2026-12-18
 
 - Add myjoyu to the community registry (18+).
 
