@@ -125,6 +125,8 @@ export class Live {
           old?.stop();
         }
         this.accept(s);
+        // Whoever got this reading may have stopped us from inside accept: then no replacement either.
+        if (this.stopped) return;
         // Start the replacement one tick early, so nothing is missed in between.
         if (inner.ticks && ++samples >= inner.ticks - 1 && !this.next) this.next = this.connect();
       },

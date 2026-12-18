@@ -7,9 +7,7 @@ import {
   Icon,
   Keyboard,
   type LaunchProps,
-  LaunchType,
   List,
-  launchCommand,
   openCommandPreferences,
   showHUD,
   showToast,
@@ -61,6 +59,7 @@ import { MachineForm } from "./ui/machine-form";
 import { type Machine, type MachineRef, nameOf, statusText, useMachine } from "./ui/use-machine";
 import { useSavedMachines } from "./ui/use-saved-machines";
 import { type Pinned, WidgetAction, usePinned } from "./ui/widget-action";
+import { openCommand } from "./ui/open-command";
 
 const ICON: Record<Pane, { icon: Icon; metric?: Metric }> = {
   overview: { icon: Icon.Gauge },
@@ -108,9 +107,6 @@ async function copyReadings(pane: Pane, view: View) {
   if (IS_TINYCAST) await showToast({ style: Toast.Style.Success, title: `Copied ${PANE_TITLE[pane]} readings` });
   else await showHUD(`Copied ${PANE_TITLE[pane]} readings`);
 }
-
-const openCommand = (name: string, context?: Record<string, string>) =>
-  launchCommand({ name, type: LaunchType.UserInitiated, context });
 
 /**
  * Owners of the ports other machines can reach, the ones worth ending, without the system's own. Three at most, and at the

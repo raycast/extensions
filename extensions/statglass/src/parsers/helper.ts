@@ -73,6 +73,7 @@ function volume(r: Raw): Volume[] {
       available,
       network: r.network === true ? true : undefined,
       image: r.image === true ? true : undefined,
+      readOnly: r.readOnly === true ? true : undefined,
     }),
   ];
 }

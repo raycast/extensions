@@ -7,6 +7,7 @@ import {
   showHUD,
   updateCommandMetadata,
 } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { problems } from "./alerts/problems";
 import { type Alert, CONFIRM, type Topic, watch } from "./alerts/watch";
 import { when } from "./charts/history";
@@ -36,7 +37,6 @@ import { readPrefs } from "./ui/prefs";
 
 const TOPICS: Topic[] = ["cpu", "memory", "disk", "temperature", "battery", "bluetooth", "machine", "website"];
 const BLUETOOTH_FILE = "bluetooth-watch.json";
-type CommandPrefs = { [K in `alert-${Topic}`]?: boolean } & { remote?: boolean; sound?: boolean };
 
 /** A machine that stays away, or waits for the user, is asked less often. */
 const AWAY_MS = 5 * 60_000;
@@ -52,9 +52,14 @@ export default async function CheckProblems() {
     await updateCommandMetadata({ subtitle: "Statglass, background check off" });
     return;
   }
-  if (byHand) await setBackground(true);
+  if (byHand) {
+    // The check below still runs; only the launcher's next starts would stop early.
+    await setBackground(true).catch((error) =>
+      showFailureToast(error, { title: "Could not turn on background check" }),
+    );
+  }
   const prefs = readPrefs();
-  const own = getPreferenceValues<CommandPrefs>();
+  const own = getPreferenceValues<Preferences.CheckProblems>();
   const topics = new Set(TOPICS.filter((t) => own[`alert-${t}`] !== false));
   const states = watchStates();
   const saved = parseMachines(await LocalStorage.getItem<string>("machines"));

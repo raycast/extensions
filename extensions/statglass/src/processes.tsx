@@ -1,15 +1,5 @@
 // Processes: everything running on this Mac or a remote machine, sorted by what it uses, with a way to end it.
-import {
-  Action,
-  ActionPanel,
-  Color,
-  Icon,
-  Keyboard,
-  type LaunchProps,
-  LaunchType,
-  List,
-  launchCommand,
-} from "@raycast/api";
+import { Action, ActionPanel, Color, Icon, Keyboard, type LaunchProps, List } from "@raycast/api";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { emptyIcon } from "./charts/notice";
 import { HOLD_MS, Hold } from "./core/hold";
@@ -23,12 +13,13 @@ import { firstMachine, readPrefs } from "./ui/prefs";
 import { useScrollWatch } from "./ui/scrolling";
 import { end } from "./ui/end-process";
 import { useMacs, useSavedMachines } from "./ui/use-saved-machines";
+import { openCommand } from "./ui/open-command";
 
 /** The helper's own cap. Rows on screen are fewer; a search looks through all of them. */
 const READ_LIMIT = 2000;
 const SHOW_LIMIT = 100;
 
-const showMachines = () => launchCommand({ name: "machines", type: LaunchType.UserInitiated });
+const showMachines = () => openCommand("machines");
 const MachinesAction = () => (
   <Action
     title="Show Machines"
@@ -69,12 +60,11 @@ function Row({ p, sort, machine, paused, onPause }: RowProps) {
             style={Action.Style.Destructive}
             onAction={() => end(machine, p, false)}
           />
-          <Action
-            title="Force Quit Process"
-            icon={Icon.ExclamationMark}
-            style={Action.Style.Destructive}
-            shortcut={Keyboard.Shortcut.Common.Remove}
-            onAction={() => end(machine, p, true)}
+          {/* Second, where ⌘↵ lands: something safe. */}
+          <Action.CopyToClipboard
+            title="Copy Process ID"
+            content={String(p.pid)}
+            shortcut={Keyboard.Shortcut.Common.Copy}
           />
           <ActionPanel.Section>
             <Action
@@ -84,15 +74,19 @@ function Row({ p, sort, machine, paused, onPause }: RowProps) {
               onAction={onPause}
             />
             <MachinesAction />
-            <Action.CopyToClipboard
-              title="Copy Process ID"
-              content={String(p.pid)}
-              shortcut={Keyboard.Shortcut.Common.Copy}
-            />
             {p.path && (
               <Action.CopyToClipboard title="Copy Path" content={p.path} shortcut={Keyboard.Shortcut.Common.CopyPath} />
             )}
             {here && p.path && <Action.ShowInFinder path={bundle ?? p.path} />}
+          </ActionPanel.Section>
+          <ActionPanel.Section>
+            <Action
+              title="Force Quit Process"
+              icon={Icon.ExclamationMark}
+              style={Action.Style.Destructive}
+              shortcut={Keyboard.Shortcut.Common.Remove}
+              onAction={() => end(machine, p, true)}
+            />
           </ActionPanel.Section>
         </ActionPanel>
       }

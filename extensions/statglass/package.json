@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "statglass",
   "title": "Statglass",
-  "description": "Live CPU, GPU, memory, disk, network, power and sensor stats for this Mac and your SSH machines.",
+  "description": "Monitor CPU, GPU, memory, disk, network, power and sensors on this Mac and your SSH machines.",
   "icon": "icon.png",
   "author": "saiharsha_balasubramaniam",
   "license": "MIT",

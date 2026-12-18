@@ -83,6 +83,8 @@ export type Volume = {
   network?: boolean;
   /** A mounted disk image, often full by design. */
   image?: boolean;
+  /** Mounted read-only, so being full is not a problem. */
+  readOnly?: boolean;
 };
 
 /** What a disk reports about its own wear. */

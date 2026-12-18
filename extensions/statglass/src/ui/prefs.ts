@@ -1,21 +1,20 @@
 // The settings, read once per command. A command sees the extension's and its own: the Dashboard's rows, ping and public
 // address, and Processes' first sorting, are each read only there, and fall back to their defaults elsewhere.
 import { Cache, getPreferenceValues } from "@raycast/api";
-import { type LimitChoice, type Limits, limitsFrom } from "../alerts/limits";
+import { type Limits, limitsFrom } from "../alerts/limits";
 import { DEFAULT_ROWS, PANES, type Pane } from "../core/panes";
 import { type IpService, isIpService } from "../core/public-ip";
 import { type SortKey, isSortKey } from "../core/process-list";
 
 export type Motion = "smooth" | "balanced" | "off";
-type Raw = LimitChoice & {
-  motion?: Motion;
-  temperatureUnit?: string;
-  listRows?: string;
-  firstSort?: string;
-  publicIp?: string;
-  pingHost?: string;
-  widgetSet?: string;
-} & { [K in `pane-${string}`]?: boolean };
+/**
+ * Raycast's generated types for every command that has settings read here. Partial, because each command sees only the
+ * extension's settings and its own.
+ */
+type Raw = Partial<Preferences.Dashboard & Preferences.Processes & Preferences.Widgets.LiveStats>;
+/** The Dashboard rows with a setting. The core ones have none, and ALWAYS answers for them before this is asked. */
+type PaneSetting = Extract<keyof Raw, `pane-${string}`>;
+const paneSetting = (p: Pane) => `pane-${p}` as PaneSetting;
 
 export type Prefs = {
   motion: Motion;
@@ -49,7 +48,7 @@ export function readPrefs(): Prefs {
     unit: raw.temperatureUnit === "f" ? "f" : "c",
     rows: Number(raw.listRows) || DEFAULT_ROWS,
     limits: limitsFrom(raw),
-    panes: new Set(PANES.filter((p) => ALWAYS.has(p) || raw[`pane-${p}`] !== false)),
+    panes: new Set(PANES.filter((p) => ALWAYS.has(p) || raw[paneSetting(p)] !== false)),
     history: raw["pane-history"] !== false,
     publicIp: isIpService(raw.publicIp) ? raw.publicIp : undefined,
     pingHost: raw.pingHost?.trim() || PING_HOST,

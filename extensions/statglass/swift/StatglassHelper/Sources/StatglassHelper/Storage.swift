@@ -29,7 +29,8 @@ func readVolumes() -> [Volume] {
     return Volume(
       mount: mount, name: name, format: cString(fs.f_fstypename), device: isLocal ? cString(fs.f_mntfromname) : nil,
       total: total, available: min(total, available), network: !isLocal,
-      image: isLocal && isDiskImage(cString(fs.f_mntfromname)))
+      image: isLocal && isDiskImage(cString(fs.f_mntfromname)),
+      readOnly: mount != "/" && fs.f_flags & UInt32(MNT_RDONLY) != 0)
   }
 }
 

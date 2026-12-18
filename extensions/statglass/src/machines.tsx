@@ -6,11 +6,9 @@ import {
   Color,
   Icon,
   Keyboard,
-  LaunchType,
   List,
   Toast,
   confirmAlert,
-  launchCommand,
   showToast,
   useNavigation,
 } from "@raycast/api";
@@ -31,16 +29,13 @@ import { type MachineRef, nameOf, statusText, useMachine } from "./ui/use-machin
 import { type Found, discover, useSavedMachines } from "./ui/use-saved-machines";
 import { type TailscaleNode, type TailscaleState, expiryLevel, expiryWarning, pathText } from "./remote/tailscale";
 import { useTailscale, useTailscaleNode } from "./ui/use-tailscale";
+import { openCommand } from "./ui/open-command";
 
 /** Every machine at once, so each is read less often than on its own screen. */
 const PACE = { intervalSec: 3, ticks: 10 };
 
 const open = (name: string, machine: MachineRef) =>
-  launchCommand({
-    name,
-    type: LaunchType.UserInitiated,
-    context: { machine: machine === "local" ? "local" : machine.id, name: nameOf(machine) },
-  });
+  openCommand(name, { machine: machine === "local" ? "local" : machine.id, name: nameOf(machine) });
 
 /** The worst problem first, then the three figures that matter on any machine. */
 function accessories(view: View | undefined, status: Status): List.Item.Accessory[] {

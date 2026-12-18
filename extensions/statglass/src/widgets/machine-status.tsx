@@ -1,15 +1,16 @@
 // Raycast widget: every machine as the background check last saw it. It reads files only and never connects to anything.
-import { Action, ActionPanel, Color, Icon, LaunchType, LocalStorage, Widget, launchCommand } from "@raycast/api";
+import { Action, ActionPanel, Color, Icon, LocalStorage, Widget } from "@raycast/api";
 import { useEffect, useState } from "react";
 import { problems } from "../alerts/problems";
 import { CONFIRM, confirmed } from "../alerts/watch";
-import { type MachineLine, machineLine } from "../core/widget-data";
+import { type MachineLine, byConcern, machineLine } from "../core/widget-data";
 import { parseMachines } from "../remote/target";
 import { isBackgroundOff } from "../store/background";
 import { latest, steady, watchStates } from "../store/readings";
 import { startRecording } from "../ui/history-pane";
 import { levelText } from "../ui/launcher";
 import { readPrefs } from "../ui/prefs";
+import { openCommand } from "../ui/open-command";
 
 /** The check writes once a minute. */
 const LOOK_MS = 10_000;
@@ -43,9 +44,7 @@ export default function MachinesWidget() {
     return () => clearInterval(timer);
   }, []);
   // Before the first check, or while it is off, there is nothing to list, only the way to start it.
-  const checked = !off && rows?.some((r) => r.seen) ? rows : [];
-  const open = (name: string, context?: Record<string, string>) =>
-    launchCommand({ name, type: LaunchType.UserInitiated, context });
+  const checked = !off && rows?.some((r) => r.seen) ? byConcern(rows) : [];
   return (
     <Widget.List
       isLoading={!rows}
@@ -55,7 +54,7 @@ export default function MachinesWidget() {
           {rows && !checked.length && (
             <Action title="Turn on Background Check" icon={Icon.Clock} onAction={startRecording} />
           )}
-          <Action title="Show Machines" icon={Icon.HardDrive} onAction={() => open("machines")} />
+          <Action title="Show Machines" icon={Icon.HardDrive} onAction={() => openCommand("machines")} />
         </ActionPanel>
       }
     >
@@ -71,9 +70,9 @@ export default function MachinesWidget() {
               <Action
                 title="Open Dashboard"
                 icon={Icon.Gauge}
-                onAction={() => open("dashboard", { machine: r.id, name: r.name })}
+                onAction={() => openCommand("dashboard", { machine: r.id, name: r.name })}
               />
-              <Action title="Show Machines" icon={Icon.HardDrive} onAction={() => open("machines")} />
+              <Action title="Show Machines" icon={Icon.HardDrive} onAction={() => openCommand("machines")} />
             </ActionPanel>
           }
         />

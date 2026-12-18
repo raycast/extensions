@@ -1,6 +1,6 @@
 // The Websites row's actions: add one, or open the list, where each can be opened or no longer watched.
 import { Action, ActionPanel, Color, Form, Icon, Keyboard, List, Toast, showToast, useNavigation } from "@raycast/api";
-import { useState } from "react";
+import { useForm } from "@raycast/utils";
 import type { Level } from "../charts/theme";
 import { shortName } from "../core/widget-data";
 import { websiteLevel, websiteName, websiteText, websiteUrl } from "../core/websites";
@@ -9,34 +9,33 @@ import { type Websites, useWebsites } from "./use-websites";
 
 function AddWebsite({ onAdd }: { onAdd: (url: string) => Promise<void> }) {
   const { pop } = useNavigation();
-  const [error, setError] = useState<string>();
+  const { handleSubmit, itemProps, setValidationError } = useForm<{ address: string }>({
+    validation: { address: (v) => (websiteUrl(v ?? "") ? undefined : "Enter a web address") },
+    onSubmit: async ({ address }): Promise<void> => {
+      const url = websiteUrl(address)!;
+      if ((await savedWebsites()).includes(url)) {
+        setValidationError("address", "Already watched");
+        return;
+      }
+      await onAdd(url);
+      await showToast({ style: Toast.Style.Success, title: `Watching ${shortName(websiteName(url), 26)}` });
+      pop();
+    },
+  });
   return (
     <Form
       navigationTitle="Add Website"
       actions={
         <ActionPanel>
-          <Action.SubmitForm
-            title="Add Website"
-            icon={Icon.Plus}
-            onSubmit={async ({ address }: { address: string }) => {
-              const url = websiteUrl(address);
-              if (!url) return setError("Enter a web address");
-              if ((await savedWebsites()).includes(url)) return setError("Already watched");
-              await onAdd(url);
-              await showToast({ style: Toast.Style.Success, title: `Watching ${shortName(websiteName(url), 26)}` });
-              pop();
-            }}
-          />
+          <Action.SubmitForm title="Add Website" icon={Icon.Plus} onSubmit={handleSubmit} />
         </ActionPanel>
       }
     >
       <Form.TextField
-        id="address"
         title="Address"
         placeholder="example.com or https://…"
-        error={error}
-        onChange={() => setError(undefined)}
         info="Domain or http/https URL. Checked every minute from this Mac; only the site sees it."
+        {...itemProps.address}
       />
     </Form>
   );

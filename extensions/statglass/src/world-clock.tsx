@@ -26,8 +26,7 @@ import {
 } from "./core/clocks";
 
 const KEY = "cities";
-const readStyle = (): ClockFormat =>
-  getPreferenceValues<{ clockFormat?: string }>().clockFormat === "24" ? "24" : "12";
+const readStyle = (): ClockFormat => (getPreferenceValues<Preferences.WorldClock>().clockFormat === "24" ? "24" : "12");
 const HOME = (() => {
   const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   return zone && isZone(zone) ? zone : "UTC";

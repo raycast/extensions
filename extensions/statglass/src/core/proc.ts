@@ -1,5 +1,6 @@
 // child_process helpers. spawn and execFile both work in Raycast and Tinycast (Phase 0).
 // Always argument arrays, never a shell string.
+import { runAppleScript } from "@raycast/utils";
 import * as cp from "child_process";
 
 export type RunResult = { code: number | null; stdout: string; stderr: string; ms: number; error?: string };
@@ -48,33 +49,16 @@ export function run(
   });
 }
 
-/** macOS notification via osascript (no notification API in either host). Shows as Script Editor. */
+/** macOS notification through AppleScript (no notification API in either host). Shows as Script Editor. */
 export async function notify(title: string, message: string, subtitle = "", sound?: string): Promise<boolean> {
-  const script = [
-    "on run argv",
-    sound
-      ? `display notification (item 2 of argv) with title (item 1 of argv) subtitle (item 3 of argv) sound name "${sound.replace(/"/g, "")}"`
-      : "display notification (item 2 of argv) with title (item 1 of argv) subtitle (item 3 of argv)",
-    "end run",
-  ];
-  const r = await run("/usr/bin/osascript", [...script.flatMap((l) => ["-e", l]), title, message, subtitle], 10000);
-  return r.code === 0;
-}
-
-/** Open a terminal window running a command (for claude / codex login). */
-export async function runInTerminal(command: string, app: "Terminal" | "iTerm"): Promise<boolean> {
-  const script =
-    app === "iTerm"
-      ? [
-          "on run argv",
-          'tell application "iTerm"',
-          "activate",
-          "set w to (create window with default profile)",
-          "tell current session of w to write text (item 1 of argv)",
-          "end tell",
-          "end run",
-        ]
-      : ["on run argv", 'tell application "Terminal"', "activate", "do script (item 1 of argv)", "end tell", "end run"];
-  const r = await run("/usr/bin/osascript", [...script.flatMap((l) => ["-e", l]), command], 10000);
-  return r.code === 0;
+  const show = "display notification (item 2 of argv) with title (item 1 of argv) subtitle (item 3 of argv)";
+  const script = ["on run argv", sound ? `${show} sound name "${sound.replace(/"/g, "")}"` : show, "end run"].join(
+    "\n",
+  );
+  try {
+    await runAppleScript(script, [title, message, subtitle], { timeout: 10_000 });
+    return true;
+  } catch {
+    return false;
+  }
 }

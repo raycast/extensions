@@ -69,7 +69,14 @@ async function remove(target: Target, onDone: () => void) {
 export function HelperAction({ target, hello, onDone }: { target: Target; hello?: Hello; onDone: () => void }) {
   if (hello?.system !== "Darwin") return null;
   if (hello.helper === "current")
-    return <Action title="Remove Helper…" icon={Icon.Trash} onAction={() => remove(target, onDone)} />;
+    return (
+      <Action
+        title="Remove Helper…"
+        icon={Icon.Trash}
+        style={Action.Style.Destructive}
+        onAction={() => remove(target, onDone)}
+      />
+    );
   const update = hello.helper === "outdated";
   return (
     <Action

@@ -380,13 +380,16 @@ const PSEUDO_DEV = new Set(["tmpfs", "devtmpfs", "udev", "none", "shm", "cgroup"
 const decodeProcEscape = (s: string): string =>
   s.replace(/\\040/g, " ").replace(/\\011/g, "\t").replace(/\\012/g, "\n").replace(/\\134/g, "\\");
 
-function parseMountsMap(mountsBody: string | undefined): Map<string, string> {
-  const map = new Map<string, string>();
+type MountInfo = { fs: string; readOnly: boolean };
+
+function parseMountsMap(mountsBody: string | undefined): Map<string, MountInfo> {
+  const map = new Map<string, MountInfo>();
   if (!mountsBody) return map;
   for (const line of mountsBody.split("\n")) {
     const parts = line.trim().split(/\s+/);
     if (parts.length >= 3) {
-      map.set(decodeProcEscape(parts[1]), parts[2]);
+      // The fourth field holds the mount options, "ro" first for a read-only mount.
+      map.set(decodeProcEscape(parts[1]), { fs: parts[2], readOnly: (parts[3] ?? "").split(",").includes("ro") });
     }
   }
   return map;
@@ -450,7 +453,7 @@ function parseVolumes(dfBody: string | undefined, mountsBody: string | undefined
       totalKb = nonNeg(m6[2]);
       availKb = nonNeg(m6[4]);
       mount = m6[5];
-      fs = mountsMap.get(mount);
+      fs = mountsMap.get(mount)?.fs;
     } else {
       continue;
     }
@@ -470,6 +473,7 @@ function parseVolumes(dfBody: string | undefined, mountsBody: string | undefined
       total,
       used,
       available,
+      ...(mountsMap.get(mount)?.readOnly ? { readOnly: true } : {}),
     });
   }
 

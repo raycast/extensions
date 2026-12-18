@@ -41,6 +41,14 @@ export function keepRow(own: LogRow[], row: LogRow): LogRow[] {
 }
 
 export type MachineLine = { text: string; note?: string; level: Level };
+
+/** As many rows as a widget shows. */
+export const WIDGET_ROWS = 12;
+const CONCERN: Record<Level, number> = { critical: 0, high: 1, normal: 2 };
+
+/** Machines in trouble first, the worst at the top, the rest in the user's order; no more than the widget shows. */
+export const byConcern = <T extends { level: Level }>(rows: T[]): T[] =>
+  [...rows].sort((a, b) => CONCERN[a.level] - CONCERN[b.level]).slice(0, WIDGET_ROWS);
 /** The check runs every minute, and asks a machine that is away every five. */
 export const OLD_MS = 12 * 60_000;
 

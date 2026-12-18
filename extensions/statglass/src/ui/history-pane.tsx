@@ -1,5 +1,6 @@
 // The History row of the Dashboard: what the background check wrote down for one machine.
 import { Action, Icon, LaunchType, List, Toast, launchCommand, showToast } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { useEffect, useMemo, useState } from "react";
 import { RANGE, RANGES, type Range, historyCard, when } from "../charts/history";
 import { detailsCard } from "../charts/details";
@@ -71,7 +72,12 @@ export async function startRecording() {
 
 /** The launcher keeps starting it every minute; each run then ends at once. */
 export async function stopRecording() {
-  await setBackground(false);
+  try {
+    await setBackground(false);
+  } catch (error) {
+    await showFailureToast(error, { title: "Could not turn off background check" });
+    return;
+  }
   await showToast({
     style: Toast.Style.Success,
     title: "Background check off",

@@ -1,15 +1,7 @@
 // Raycast widget: one machine over the last hour. This Mac gets a new reading every second while Root Search is open; a
 // machine picked in the Dashboard shows what the background check recorded, and the widget never connects to it.
-import {
-  Action,
-  ActionPanel,
-  Color,
-  Icon,
-  LaunchType,
-  Widget,
-  launchCommand,
-  openCommandPreferences,
-} from "@raycast/api";
+import { Action, ActionPanel, Color, Icon, Widget, openCommandPreferences } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { useEffect, useMemo, useState } from "react";
 import { levels } from "../alerts/problems";
 import { type Level, type Metric, accentOf } from "../charts/theme";
@@ -28,6 +20,7 @@ import { startRecording } from "../ui/history-pane";
 import { levelText } from "../ui/launcher";
 import { type Prefs, readPrefs } from "../ui/prefs";
 import { useMachine } from "../ui/use-machine";
+import { openCommand } from "../ui/open-command";
 
 const OWN = "widget-hour.json";
 /** The check writes once a minute. */
@@ -86,11 +79,7 @@ function chartsOf(o: {
 const openPreferences = () => openCommandPreferences().catch(() => undefined);
 
 const openDashboard = (m: WidgetMachine, pane?: Pane) =>
-  launchCommand({
-    name: "dashboard",
-    type: LaunchType.UserInitiated,
-    context: { machine: m.id, name: m.name, ...(pane && { pane }) },
-  });
+  openCommand("dashboard", { machine: m.id, name: m.name, ...(pane && { pane }) });
 
 /** Items, not a component of their own, so the card sees them as its children. */
 function chartItems(o: {
@@ -145,17 +134,20 @@ function pastHour(now: number): LogRow[] {
 }
 
 function ThisMac({ prefs }: { prefs: Prefs }) {
-  const [rows] = useState(() => pastHour(Date.now()));
+  const [rows, setRows] = useState(() => pastHour(Date.now()));
   const { view, status } = useMachine("local", { processLimit: 5 });
   // The first reading has no rates yet.
   const s = view?.snapshot;
   const ready = !!s?.cpu.ok;
+  // Every reading is offered; keepRow notes one down about once a minute, and the chart then shows it too.
   useEffect(() => {
     if (!ready || !s) return;
     const own = readJson<LogRow[]>(OWN) ?? [];
     const next = keepRow(own, logRow(s));
-    if (next !== own) writeJson(OWN, next);
-  }, [ready]);
+    if (next === own) return;
+    writeJson(OWN, next);
+    setRows(pastHour(s.receivedAt));
+  }, [s?.receivedAt]);
   const failed = status.kind === "failed" || (status.kind === "stale" && !view);
   const now = s?.receivedAt ?? Date.now();
   const charts = useMemo(() => chartsOf({ prefs, rows, s, history: view?.history, now, live: true }), [view, rows]);
@@ -209,7 +201,11 @@ function Remote({ machine, prefs, onLeave }: { machine: WidgetMachine; prefs: Pr
           <Action
             title="Show This Mac Instead"
             icon={Icon.Desktop}
-            onAction={() => setWidgetMachine(THIS_MAC.id).then(onLeave)}
+            onAction={() =>
+              setWidgetMachine(THIS_MAC.id).then(onLeave, (error) =>
+                showFailureToast(error, { title: "Could not change the widget" }),
+              )
+            }
           />
           {/* The chart set is this widget's own setting. */}
           <Action title="Open Widget Preferences" icon={Icon.Gear} onAction={openPreferences} />

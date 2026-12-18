@@ -18,5 +18,6 @@ export async function widgetMachine(): Promise<WidgetMachine> {
   }
 }
 
+/** Throws when it could not be saved, so the caller can say so. */
 export const setWidgetMachine = (id: string) =>
-  (id === THIS_MAC.id ? LocalStorage.removeItem(KEY) : LocalStorage.setItem(KEY, id)).catch(() => undefined);
+  id === THIS_MAC.id ? LocalStorage.removeItem(KEY) : LocalStorage.setItem(KEY, id);

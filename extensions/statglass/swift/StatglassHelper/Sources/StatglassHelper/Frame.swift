@@ -60,6 +60,8 @@ struct Volume: Encodable {
   let available: Int64
   let network: Bool
   let image: Bool
+  /// Mounted read-only, so being full is not a problem. Never set for "/", which is a sealed snapshot on every Mac.
+  let readOnly: Bool
 }
 
 struct Disk: Encodable {
