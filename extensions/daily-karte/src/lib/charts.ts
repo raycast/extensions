@@ -36,12 +36,18 @@ export interface ActivityWeekSeriesItem {
   mode: "minutes" | "count";
 }
 
-/** The next whole local hour after `time`. A clock change can make an hour 30 or 90 minutes long. */
+/**
+ * The next whole local hour after `time`, found on a 15 minute grid because every time zone offset is a
+ * multiple of that. A clock change can make an hour 30 or 90 minutes long, and the hour repeated when
+ * clocks go back is a bucket of its own.
+ */
 function nextLocalHour(time: number): number {
-  const next = new Date(time);
-  next.setMinutes(0, 0, 0);
-  next.setHours(next.getHours() + 1);
-  return next.getTime() > time ? next.getTime() : time + 60 * 60_000;
+  const step = 15 * 60_000;
+  let next = time + step;
+  while (new Date(next).getMinutes() !== 0) {
+    next += step;
+  }
+  return next;
 }
 
 function localDayStart(day: string): number {
