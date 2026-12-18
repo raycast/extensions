@@ -21,6 +21,8 @@ const execFileAsync = promisify(execFile);
 const QUERY_LIMIT = 50;
 // Larger message files hold attachments, not short verification mails
 const MAX_MESSAGE_BYTES = 5 * 1024 * 1024;
+// How long to wait for Mail to write a message file before using only the subject
+const FILE_WAIT_SECONDS = 30;
 
 export interface IndexedMail {
   id: number;
@@ -148,35 +150,42 @@ const storeDirectoryCache = new Map<string, string[]>();
 
 /**
  * Finds the `.emlx` file of a message; Mail writes `<id>.partial.emlx` when attachments stay on the server
+ * The list of store folders is cached and read again at most once per mailbox and poll
+ *
+ * @param refreshed - Mailbox folders whose store list was already read again in this poll
  */
-export async function findMessageFile(mailboxDir: string, id: number): Promise<string | undefined> {
-  for (const refresh of [false, true]) {
-    for (const store of await storeDirectories(mailboxDir, refresh)) {
-      for (const name of [`${id}.emlx`, `${id}.partial.emlx`]) {
-        const file = join(store, messagesSubdirectory(id), name);
-        if (existsSync(file)) return file;
-      }
-    }
-  }
-  return undefined;
+export async function findMessageFile(
+  mailboxDir: string,
+  id: number,
+  refreshed: Set<string> = new Set()
+): Promise<string | undefined> {
+  const find = (stores: string[]) =>
+    stores
+      .flatMap((store) =>
+        [`${id}.emlx`, `${id}.partial.emlx`].map((name) => join(store, messagesSubdirectory(id), name))
+      )
+      .find((file) => existsSync(file));
+
+  const cached = storeDirectoryCache.get(mailboxDir);
+  const found = cached && find(cached);
+  if (found || refreshed.has(mailboxDir)) return found;
+
+  refreshed.add(mailboxDir);
+  const stores = await readStoreDirectories(mailboxDir);
+  storeDirectoryCache.set(mailboxDir, stores);
+  return find(stores);
 }
 
-async function storeDirectories(mailboxDir: string, refresh: boolean): Promise<string[]> {
-  const cached = storeDirectoryCache.get(mailboxDir);
-  if (cached && !refresh) return cached;
-
-  let stores: string[] = [];
+async function readStoreDirectories(mailboxDir: string): Promise<string[]> {
   try {
     const entries = await readdir(mailboxDir, { withFileTypes: true });
-    stores = entries
+    return entries
       .filter((entry) => entry.isDirectory() && !entry.name.endsWith(".mbox"))
       .map((entry) => join(mailboxDir, entry.name))
       .filter((directory) => existsSync(join(directory, "Data")));
   } catch {
-    stores = [];
+    return [];
   }
-  storeDirectoryCache.set(mailboxDir, stores);
-  return stores;
 }
 
 /**
@@ -193,70 +202,100 @@ export function messageFromEmlx(data: Buffer): Buffer {
   return data.subarray(start, Math.min(start + length, data.length));
 }
 
-export async function parseMessageFile(file: string, mail: IndexedMail): Promise<ParsedMail | undefined> {
-  const { size } = await stat(file);
-  if (size > MAX_MESSAGE_BYTES) return undefined;
+/**
+ * Reads and parses a message file
+ * Returns only the subject when the file is too large or can't be parsed, so a code in the subject still shows
+ */
+export async function parseMessageFile(file: string, mail: IndexedMail): Promise<ParsedMail> {
+  try {
+    const { size } = await stat(file);
+    if (size > MAX_MESSAGE_BYTES) return subjectOnly(mail);
 
-  const email = await PostalMime.parse(messageFromEmlx(await readFile(file)));
+    const email = await PostalMime.parse(messageFromEmlx(await readFile(file)));
+    return {
+      ...subjectOnly(mail),
+      subject: mail.subject || email.subject || "",
+      html: email.html ?? null,
+      text: email.text ?? null,
+    };
+  } catch (error) {
+    console.error("Failed to read an Apple Mail message file:", error instanceof Error ? error.message : error);
+    return subjectOnly(mail);
+  }
+}
+
+function subjectOnly(mail: IndexedMail): ParsedMail {
   return {
     id: String(mail.id),
-    subject: mail.subject || email.subject || "",
+    subject: mail.subject,
     sender: mail.sender,
     date: new Date(mail.received * 1000),
-    html: email.html ?? null,
-    text: email.text ?? null,
+    html: null,
+    text: null,
   };
 }
 
-// Messages that are too large or could not be parsed, so they are not read again on every poll
-const unreadableIds = new Set<number>();
+/**
+ * Whether an index query failed for a reason that passes, such as Mail holding a write lock
+ */
+export function isTransientIndexError(error: unknown): boolean {
+  if (!(error instanceof Error)) return false;
+  const { killed, signal } = error as Error & { killed?: boolean; signal?: string };
+  return (
+    killed === true || signal === "SIGTERM" || /database is locked|database table is locked|busy/i.test(error.message)
+  );
+}
 
-let availability: Promise<string | undefined> | undefined;
+// The Mail folder once the index has answered the real query, or null once it can't be used
+let indexDirectory: string | null | undefined;
 
 /**
- * Resolves to Mail's data folder when its index can be read, once per command run
+ * Resolves to Mail's data folder when its index can be read, or undefined to use AppleScript instead
+ * Throws on a passing error, such as a lock, so the caller can skip one poll and try again
  */
-export function appleMailIndexDirectory(): Promise<string | undefined> {
-  availability ??= (async () => {
-    const directory = findMailDirectory();
-    if (!directory) return undefined;
-    try {
-      await queryIndex(directory, "select ROWID from mailboxes limit 1");
-      return directory;
-    } catch {
-      return undefined;
-    }
-  })();
-  return availability;
+export async function appleMailIndexDirectory(): Promise<string | undefined> {
+  if (indexDirectory !== undefined) return indexDirectory ?? undefined;
+
+  const directory = findMailDirectory();
+  if (!directory) {
+    indexDirectory = null;
+    return undefined;
+  }
+
+  try {
+    // Run the real query, so a schema it doesn't fit falls back to AppleScript right away
+    await queryIndex(directory, buildRecentInboxQuery(Date.now() / 1000, 1));
+    indexDirectory = directory;
+    return directory;
+  } catch (error) {
+    if (isTransientIndexError(error)) throw error;
+    indexDirectory = null;
+    return undefined;
+  }
 }
 
 /**
  * Reads inbox messages received at or after the cutoff that are not known yet, newest first
- * A message whose file Mail hasn't written yet is left out, so the next poll picks it up
+ * A message whose file Mail hasn't written yet is left out for up to `FILE_WAIT_SECONDS`, so a later poll
+ * reads its body; after that only its subject is returned, so it isn't looked for again on every poll
  */
 export async function readRecentInboxMail(
   mailDirectory: string,
   cutoff: Date,
-  knownIds: ReadonlySet<string>
+  knownIds: ReadonlySet<string>,
+  now = Date.now()
 ): Promise<ParsedMail[]> {
   const rows = await queryIndex<IndexedMail>(mailDirectory, buildRecentInboxQuery(cutoff.getTime() / 1000));
+  const refreshed = new Set<string>();
   const parsed: ParsedMail[] = [];
 
   for (const row of rows) {
-    if (knownIds.has(String(row.id)) || unreadableIds.has(row.id)) continue;
+    if (knownIds.has(String(row.id))) continue;
 
     const directory = mailboxDirectory(mailDirectory, row.mailbox);
-    const file = directory && (await findMessageFile(directory, row.id));
-    if (!file) continue;
-
-    try {
-      const mail = await parseMessageFile(file, row);
-      if (mail) parsed.push(mail);
-      else unreadableIds.add(row.id);
-    } catch (error) {
-      unreadableIds.add(row.id);
-      console.error("Failed to read an Apple Mail message:", error);
-    }
+    const file = directory && (await findMessageFile(directory, row.id, refreshed));
+    if (file) parsed.push(await parseMessageFile(file, row));
+    else if (now / 1000 - row.received > FILE_WAIT_SECONDS) parsed.push(subjectOnly(row));
   }
 
   return parsed;

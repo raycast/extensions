@@ -6,6 +6,7 @@ import {
   buildRecentInboxQuery,
   findMailDirectory,
   findMessageFile,
+  isTransientIndexError,
   mailboxDirectory,
   messageFromEmlx,
   messagesSubdirectory,
@@ -177,9 +178,43 @@ describe("reading a Mail folder", () => {
     expect(mails.map((mail) => mail.id)).toEqual(["2500"]);
   });
 
+  test("uses only the subject when Mail hasn't written the file after 30 seconds", async () => {
+    const known = new Set(["162111", "2500"]);
+    const soon = await readRecentInboxMail(mailDirectory, new Date((now - 600) * 1000), known, (now + 20) * 1000);
+    expect(soon).toEqual([]);
+
+    const later = await readRecentInboxMail(mailDirectory, new Date((now - 600) * 1000), known, (now + 40) * 1000);
+    expect(later).toEqual([
+      expect.objectContaining({ id: "162115", subject: "Not downloaded", html: null, text: null }),
+    ]);
+  });
+
+  test("uses only the subject when the file can't be parsed", async () => {
+    writeFileSync(
+      join(mailDirectory, ACCOUNT, "INBOX.mbox", STORE, messagesSubdirectory(162111), "162111.emlx"),
+      Buffer.alloc(0)
+    );
+    const mails = await readRecentInboxMail(mailDirectory, new Date((now - 600) * 1000), new Set(["2500"]));
+    expect(mails[0]).toMatchObject({ id: "162111", subject: "Your sign-in code" });
+  });
+
   test("picks up a message once Mail has written its file", async () => {
     writeMessage("INBOX", 162115, "Subject: Not downloaded\n\nYour code is 555555\n");
     const mails = await readRecentInboxMail(mailDirectory, new Date((now - 600) * 1000), new Set(["162111", "2500"]));
     expect(mails.map((mail) => mail.id)).toEqual(["162115"]);
+  });
+});
+
+describe("isTransientIndexError", () => {
+  test("treats a lock or a timeout as passing", () => {
+    expect(isTransientIndexError(new Error("Error: in prepare, database is locked (5)"))).toBe(true);
+    expect(isTransientIndexError(Object.assign(new Error("Command failed"), { killed: true }))).toBe(true);
+  });
+
+  test("treats a missing permission or table as lasting", () => {
+    expect(isTransientIndexError(new Error("Error: unable to open database file"))).toBe(false);
+    expect(isTransientIndexError(new Error("Error: authorization denied"))).toBe(false);
+    expect(isTransientIndexError(new Error("Error: no such column: m.deleted"))).toBe(false);
+    expect(isTransientIndexError("not an error")).toBe(false);
   });
 });

@@ -17,4 +17,12 @@ describe("German codes", () => {
   test("No code inside words that end in 'ist'", () => {
     expect(extractCode("Die Liste 4829 wurde geteilt.")).toBeNull();
   });
+
+  test("No code from 'ist' or 'lautet' without a code word", () => {
+    expect(extractCode("Der Preis ist 199,00 EUR")).toBeNull();
+    expect(extractCode("Ihre Wartezeit ist 120 Minuten")).toBeNull();
+    expect(extractCode("Abfahrt ist 1430")).toBeNull();
+    expect(extractCode("Der Abstand ist 1430 Meter")).toBeNull();
+    expect(extractCode("Der Code kommt gleich. Ihre Wartezeit ist 120 Minuten")).toBeNull();
+  });
 });

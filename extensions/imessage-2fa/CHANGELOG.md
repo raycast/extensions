@@ -6,7 +6,7 @@
 - Apple Mail codes are found in the inbox of every account. Before, only the first account was read, and nothing was found when its inbox wasn't named `INBOX` (for example Exchange's `Inbox`)
 - Email is checked once a second instead of twice
 - Pressing Enter on a message that holds both a code and a sign-in link pastes the code instead of opening the link
-- German codes after "lautet" or "ist" are found, such as "Dein Code lautet: 4829"
+- German codes after "lautet" or "ist" are found when a code word comes first, such as "Dein Code lautet: 4829"
 
 ## [Show the Full Disk Access screen] - 2026-11-21
 
