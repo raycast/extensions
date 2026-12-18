@@ -122,5 +122,13 @@
   },
   "platforms": [
     "macOS"
+  ],
+  "widgets": [
+    {
+      "name": "freebox-overview",
+      "title": "Aperçu Freebox",
+      "description": "Consultez l’état de la connexion Internet et les débits de votre Freebox.",
+      "interval": "1m"
+    }
   ]
 }

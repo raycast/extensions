@@ -12,6 +12,10 @@ The default address is `http://mafreebox.freebox.fr`. HTTP exposes pairing and s
 
 The extension stores the pairing token locally in Raycast for that server. An existing **App Token** (*Jeton d’application*) for `com.raycast.freebox` takes precedence. Clear this preference before pairing again. Revoke access in Freebox OS if you no longer use this Mac.
 
+## Raycast widget
+
+Open **Manage Widgets** in Raycast and add **Aperçu Freebox** to root search. It shows the Internet connection state and current download and upload rates. Open the widget’s actions to view connection details, refresh, or pair your Mac. Raycast refreshes the widget every minute in the background. Live readings update every five seconds while visible.
+
 ## Commands
 
 | Command | What it does |

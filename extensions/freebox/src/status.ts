@@ -1,10 +1,18 @@
 import { Icon, launchCommand, LaunchType } from "@raycast/api";
 import { showFailureToast, usePromise } from "@raycast/utils";
+import { useEffect } from "react";
 import { request } from "./client";
 import type { Connection } from "./metrics";
 
-export function useConnection() {
-  return usePromise(() => request<Connection>("/connection/"), [], { onError: () => undefined });
+export function useConnection(refreshMs?: number) {
+  const connection = usePromise(() => request<Connection>("/connection/"), [], { onError: () => undefined });
+  const { isLoading, error, revalidate } = connection;
+  useEffect(() => {
+    if (!refreshMs || error || isLoading) return;
+    const timer = setTimeout(() => void revalidate(), refreshMs);
+    return () => clearTimeout(timer);
+  }, [refreshMs, error, isLoading, revalidate]);
+  return connection;
 }
 
 export async function launch(name: string) {

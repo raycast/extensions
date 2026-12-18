@@ -1,6 +1,5 @@
 import { Action, ActionPanel, Detail, Icon, Keyboard } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
-import { useEffect } from "react";
 import { request } from "./client";
 import { chart, Sample, speed, stateLabel, SystemInfo, temperatures, uptime } from "./metrics";
 import { commands, launch, useConnection } from "./status";
@@ -27,15 +26,9 @@ async function getHistory() {
 }
 
 export default function ConnectionDetails() {
-  const { data, error, isLoading, revalidate } = useConnection();
+  const { data, error, isLoading, revalidate } = useConnection(5000);
   const system = usePromise(() => request<SystemInfo>("/system/"), [], { onError: () => undefined });
   const history = usePromise(getHistory, [], { onError: () => undefined });
-
-  useEffect(() => {
-    if (error || isLoading) return;
-    const timer = setTimeout(() => void revalidate(), 5000);
-    return () => clearTimeout(timer);
-  }, [error, isLoading, revalidate]);
 
   function refresh() {
     void revalidate();
