@@ -17,6 +17,12 @@ import {
   sendStartupCommand,
 } from "./utils/sessionUtils";
 import { getTerminalCapabilities, type OpenTarget, type TerminalCapabilities } from "./utils/terminalLaunchUtils";
+import {
+  CUSTOM_STARTUP_COMMAND,
+  NO_STARTUP_COMMAND,
+  resolveStartupCommand,
+  startupPresets,
+} from "./utils/startupPresets";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -39,6 +45,8 @@ export default function CreateNewTmuxSession(props: LaunchProps<{ arguments: { s
   const [folderName, setFolderName] = useState<string>("");
   const [folderNameEdited, setFolderNameEdited] = useState<boolean>(false);
   const [terminalCapabilities, setTerminalCapabilities] = useState<TerminalCapabilities | null>(null);
+  const [{ presets, initialChoice }] = useState(startupPresets);
+  const [startupChoice, setStartupChoice] = useState<string>(initialChoice);
   const defaultDirectory = preferences.defaultDirectory ? [preferences.defaultDirectory] : ["/"];
   const folderRoot = preferences.defaultDirectory || os.homedir();
 
@@ -127,7 +135,11 @@ export default function CreateNewTmuxSession(props: LaunchProps<{ arguments: { s
       sessionDirectory = sessionDirectory || preferences.defaultDirectory || "/";
     }
 
-    const startupCommand = (values.startupCommand || "").trim();
+    // With presets configured the field is a dropdown with a Custom option; without, a plain text field
+    const startupCommand =
+      presets.length > 0
+        ? resolveStartupCommand(values.startupChoice, values.startupCommand)
+        : (values.startupCommand || "").trim();
 
     createNewSession(name, sessionDirectory, async (error, _stdout, stderr) => {
       if (error || stderr) {
@@ -243,13 +255,32 @@ export default function CreateNewTmuxSession(props: LaunchProps<{ arguments: { s
           }}
         />
       )}
-      <Form.TextField
-        title="Startup Command"
-        id="startupCommand"
-        placeholder="Optional command to run in the new session"
-        defaultValue={preferences.defaultStartupCommand ?? ""}
-        info="Typed into the session shell after creation, so the session survives when the command exits"
-      />
+      {presets.length > 0 && (
+        <Form.Dropdown
+          title="Startup Command"
+          id="startupChoice"
+          value={startupChoice}
+          onChange={setStartupChoice}
+          info="Typed into the session shell after creation, so the session survives when the command exits. Edit the presets in the extension's preferences."
+        >
+          <Form.Dropdown.Item title="None" value={NO_STARTUP_COMMAND} />
+          <Form.Dropdown.Section>
+            {presets.map((command) => (
+              <Form.Dropdown.Item key={command} title={command} value={command} />
+            ))}
+          </Form.Dropdown.Section>
+          <Form.Dropdown.Item title="Custom…" value={CUSTOM_STARTUP_COMMAND} />
+        </Form.Dropdown>
+      )}
+      {(presets.length === 0 || startupChoice === CUSTOM_STARTUP_COMMAND) && (
+        <Form.TextField
+          title={presets.length > 0 ? "Custom Command" : "Startup Command"}
+          id="startupCommand"
+          placeholder="Optional command to run in the new session"
+          defaultValue={presets.length > 0 ? "" : (preferences.defaultStartupCommand ?? "")}
+          info="Typed into the session shell after creation, so the session survives when the command exits"
+        />
+      )}
     </Form>
   );
 }

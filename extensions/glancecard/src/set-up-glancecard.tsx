@@ -6,25 +6,65 @@ import { CommitForMe } from "./components/commit-for-me";
 import { SetupForm, UseOnGitHub } from "./components/setup-form";
 import { useSetupStatus } from "./lib/hooks";
 import { github } from "./lib/github";
-import { actionRef, followsLatest, movedTo, pinnedBySha, profileRepo, workflowRunUrl } from "./lib/setup";
+import {
+  actionRef,
+  followsLatest,
+  movedTo,
+  pinnedBySha,
+  profileRepo,
+  workflowRunUrl,
+  yearState,
+  type SetupStatus,
+} from "./lib/setup";
 
 const ago = (iso: string) => {
   const days = Math.floor((Date.now() - new Date(iso).getTime()) / 86400000);
   return days < 1 ? "today" : days === 1 ? "yesterday" : `${days} days ago`;
 };
 
+/** The year in review's row, by its state: what it says, and the actions that turn it on or move it. */
+const ADD_YEAR: [string, "after" | "alone"][] = [
+  ["Add Year in Review", "after"],
+  ["Add Year in Review on Its Own", "alone"],
+];
+export const YEAR_ROW: Record<
+  "off" | "unshown" | "after" | "alone",
+  { subtitle: string; actions: [string, "after" | "alone"][] }
+> = {
+  off: { subtitle: "off: one line beside your profile card turns it on", actions: ADD_YEAR },
+  // The workflow draws it, and the README shows no year card: the same actions put it there.
+  unshown: { subtitle: "drawn, but not in your README yet", actions: ADD_YEAR },
+  after: {
+    subtitle: "after your profile card in your README",
+    actions: [["Use Year in Review on Its Own", "alone"]],
+  },
+  alone: {
+    subtitle: "on its own in your README, in place of your profile card",
+    actions: [["Use Year in Review After Your Profile Card", "after"]],
+  },
+};
+
+/** The year in review's row for a status with a workflow: as the workflow draws it and the README shows it. */
+export const yearRow = (status: SetupStatus) => {
+  const state = yearState(status.workflow?.setup.year ?? false);
+  return state === "after" && status.yearInReadme === "none" ? "unshown" : state;
+};
+
 /** Where glancecard stands on your GitHub, and the way to set it up or change it. */
 function SetUpGlancecard() {
   const { data: status, isLoading, error, revalidate } = useSetupStatus();
   // The year in review is one line beside the profile; the view re-reads the workflow before changing it.
-  const addYear =
-    status?.workflow && !status.workflow.setup.year ? (
-      <Action.Push
-        title="Add Year in Review"
-        icon={Icon.Calendar}
-        target={<UseOnGitHub request={{ profile: true, year: true }} />}
-      />
-    ) : null;
+  // The README shows it after the profile card or on its own in its place, and moves it from one to the other.
+  const addYear = status?.workflow
+    ? YEAR_ROW[yearRow(status)].actions.map(([title, year]) => (
+        <Action.Push
+          key={year}
+          title={title}
+          icon={Icon.Calendar}
+          target={<UseOnGitHub request={{ profile: true, year }} />}
+        />
+      ))
+    : null;
   // With a workflow, a change is one card at a time (its file keeps everything else); starting
   // over is there, named for what it does.
   const setUp = status?.workflow ? (
@@ -195,11 +235,7 @@ function SetUpGlancecard() {
       {workflow ? (
         <List.Item
           title="Year in review"
-          subtitle={
-            workflow.setup.year
-              ? "drawn beside your profile card"
-              : "off: one line beside your profile card turns it on"
-          }
+          subtitle={YEAR_ROW[yearRow(status)].subtitle}
           icon={
             workflow.setup.year
               ? { source: Icon.CheckCircle, tintColor: Color.Green }

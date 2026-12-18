@@ -77,6 +77,10 @@ Get the current state of caffeination.
 
 Get the status of current caffeination in your menu bar.
 
+Open **Options for Future Sessions** above the durations and click a row to toggle **Prevent Display Sleep**, **Allow Screen Saver**, **Prevent System Sleep**, or **Prevent Disk Sleep**. Your choices apply the next time Coffee starts a session, from the menu, a command, or a schedule; they never change a running session. The menu uses your Raycast settings until you override an option. Toggle it back to its value in Raycast Settings to follow that setting again.
+
+**Allow Screen Saver** is available only when **Prevent Display Sleep** is on. The menu bar and its sleep toggles are macOS-only. On Windows, use Raycast Settings to change display and system sleep.
+
 On macOS, Coffee distinguishes its own session from **External caffeination** started by another application or a terminal. The menu's **External caffeination** row shows how many external processes are running (or **None**) and opens [Show Sleep Blockers](#11-show-sleep-blockers), and external activity keeps the icon visible when **Hide the icon** is enabled. **Stop Coffee Caffeination** is only available while Coffee's own session is running, and only a Coffee-managed session selects a Coffee action or shows its countdown. Starting, replacing, toggling, or stopping Coffee leaves external processes running.
 
 The menu keeps the same rows while it refreshes, so it opens with the last known state and updates in place once the current process scan completes.
