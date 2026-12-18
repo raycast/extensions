@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "wayfern",
+    title: "Wayfern",
+    description:
+      "Web data from the sites that block bots, for your AI assistant: search Google, Bing and DuckDuckGo, read a page as markdown, map and crawl a site, extract structured data, take screenshots, get a site's brand, styleguide and fonts, and run Operations that turn a public page into a JSON call. Pages load in Wayfern's hosted anti-detect Chromium. Official server run by Wayfern. Hosted Streamable HTTP server at https://api.wayfern.com/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in (dynamic client registration and PKCE), no API key in the configuration. Each tool says its price in credits; `get_usage` is free. A paid Wayfern plan or credit pack is required (from $19 a month, no free tier).",
+    icon: "https://wayfern.com/apple-touch-icon.png",
+    homepage: "https://wayfern.com/docs/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://api.wayfern.com/mcp"],
+    },
+    remoteUrl: "https://api.wayfern.com/mcp",
+  },
+  {
     name: "navly",
     title: "Navly",
     description:
