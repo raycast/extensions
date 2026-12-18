@@ -1,5 +1,4 @@
 import { execFile } from "child_process";
-import { randomUUID } from "crypto";
 import { createWriteStream } from "fs";
 import { rm } from "fs/promises";
 import * as googleTTS from "google-tts-api";
@@ -11,6 +10,9 @@ import { pipeline } from "stream/promises";
 import { promisify } from "util";
 
 const run = promisify(execFile);
+const filePath = join(tmpdir(), `raycast-google-translate-${process.pid}.mp3`);
+let activeRequest: AbortController | undefined;
+let playback = Promise.resolve();
 
 const windowsPlayer = `
   $ErrorActionPreference = 'Stop'
@@ -30,26 +32,46 @@ const windowsPlayer = `
   }
 `;
 
-async function playAudio(filePath: string) {
-  if (process.platform === "win32") {
-    await run("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", windowsPlayer], {
-      windowsHide: true,
-      env: { ...process.env, RAYCAST_TTS_AUDIO_PATH: filePath },
-    });
-  } else {
-    await run("afplay", [filePath]);
-  }
+async function playAudio(signal: AbortSignal) {
+  const player =
+    process.platform === "win32"
+      ? run("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", windowsPlayer], {
+          windowsHide: true,
+          env: { ...process.env, RAYCAST_TTS_AUDIO_PATH: filePath },
+        })
+      : run("afplay", [filePath]);
+
+  signal.addEventListener("abort", () => player.child.kill(), { once: true });
+  await player;
 }
 
 export async function playTTS(text: string, langTo: string, proxy?: string) {
   if (!text.trim()) return;
+
+  activeRequest?.abort();
+  const controller = new AbortController();
+  activeRequest = controller;
+  const next = playback.then(() => downloadAndPlay(text, langTo, controller.signal, proxy));
+  playback = next.catch(() => undefined);
+
+  try {
+    await next;
+  } catch (error) {
+    if (!controller.signal.aborted) throw error;
+  } finally {
+    if (activeRequest === controller) activeRequest = undefined;
+  }
+}
+
+async function downloadAndPlay(text: string, langTo: string, signal: AbortSignal, proxy?: string) {
+  if (signal.aborted) return;
 
   const audioUrl = googleTTS.getAudioUrl(text, {
     lang: langTo,
     slow: false,
     host: "https://translate.google.com",
   });
-  const requestOptions: https.RequestOptions = {};
+  const requestOptions: https.RequestOptions = { signal };
   if (proxy) {
     try {
       const { HttpsProxyAgent } = await import("https-proxy-agent");
@@ -67,11 +89,15 @@ export async function playTTS(text: string, langTo: string, proxy?: string) {
     throw new Error(`Failed to download audio (HTTP ${response.statusCode})`);
   }
 
-  const filePath = join(tmpdir(), `translation-${randomUUID()}.mp3`);
+  const file = createWriteStream(filePath, { flags: "wx", mode: 0o600 });
+  let created = false;
+  file.once("open", () => {
+    created = true;
+  });
   try {
-    await pipeline(response, createWriteStream(filePath));
-    await playAudio(filePath);
+    await pipeline(response, file, { signal });
+    if (!signal.aborted) await playAudio(signal);
   } finally {
-    await rm(filePath, { force: true });
+    if (created) await rm(filePath, { force: true });
   }
 }
