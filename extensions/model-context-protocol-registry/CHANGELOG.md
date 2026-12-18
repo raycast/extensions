@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add Sprites MCP Server] - {PR_MERGE_DATE}
+## [Add Sprites MCP Server] - 2026-12-18
 
 - Add Sprites to the official registry: an AI ads agent that reads performance and makes approved changes across Google, Meta, LinkedIn, TikTok, Reddit, Microsoft and Apple Ads, GA4, Search Console and Shopify. Hosted Streamable HTTP server at https://mcp.sprites.ai/mcp with OAuth sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
 
