@@ -1,6 +1,8 @@
 import { exec, runtime, WebRouterError } from "./runtime";
+import { buildSearchArgs } from "./search-args";
 
 export { WebRouterError } from "./runtime";
+export { parseDomains } from "./search-args";
 
 const TIMEOUT_MS = 90_000;
 
@@ -39,8 +41,12 @@ async function run<T>(args: string[], signal?: AbortSignal): Promise<T> {
   }
 }
 
-export function search(query: string, limit: number, signal?: AbortSignal): Promise<SearchResponse> {
-  return run<SearchResponse>(["search", query, "-n", String(limit)], signal);
+export function search(
+  query: string,
+  limit: number,
+  options?: { domain?: string; signal?: AbortSignal },
+): Promise<SearchResponse> {
+  return run<SearchResponse>(buildSearchArgs(query, limit, options?.domain), options?.signal);
 }
 
 export async function readPage(url: string, signal?: AbortSignal): Promise<PageDocument & { provider: string }> {
