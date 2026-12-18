@@ -1,4 +1,4 @@
-## [Fixed] - {PR_MERGE_DATE}
+## [Fixed] - 2026-12-18
 
 - Debounce bookmark search filtering in **Search Bookmarks** so rapid IME candidate-selection updates do not flash or leave the unfiltered list visible.
 
