@@ -1,5 +1,11 @@
 # Apple Photos Changelog
 
+## [Live Text] - {PR_MERGE_DATE}
+
+- Copy Text (⌘⇧T): the text in a photo or screenshot, read on your Mac by Live Text, the engine behind Photos' Copy All
+- Show Details and the List layout show the text under the preview
+- Ray reads the text in a photo too: ask what a receipt or a screenshot says
+
 ## [Widgets] - 2026-12-16
 
 - Latest Photos widget: your newest photos and videos in Root Search, with the thumbnails Photos keeps; click one to see it in Photos

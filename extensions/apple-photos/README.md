@@ -10,11 +10,12 @@ Type to run the same search as the Search field in Photos: people, places, thing
 
 The dropdown narrows either to photos, videos or favorites, to one of Photos' media types (Live Photos, Portraits, Selfies, Panoramas, Slo-mo, Time-lapse, Screenshots), to one of your albums, or to a person you named in Photos.
 
-With the Layout preference set to List, the selected item's preview and details show beside the list.
+With the Layout preference set to List, the selected item's preview, details and text show beside the list.
 
 - **Copy to Clipboard** (↵): exports the item from Photos with your edits and copies the file
 - **Paste to [App]** (⌘↵): the same, pasted into the app you were using before Raycast
-- **Show Details** (⌘I): the item larger, with what Photos' Info shows: date, camera, lens and exposure, dimensions and size, place, people, albums, title and caption
+- **Copy Text** (⌘⇧T): the text in a photo or screenshot, line by line in reading order, each item on a receipt followed by its price; a toast says when there is none
+- **Show Details** (⌘I): the item larger, with what Photos' Info shows: date, camera, lens and exposure, dimensions and size, place, people, albums, title and caption, and the text in it
 - **Open in Photos** (⌘O): shows the item in Photos
 - **Show in Maps** (⌘⇧M): where the item was taken, for items with a location
 - **Quick Look** (⌘Y): a larger preview without leaving Raycast; a video plays, with your edits
@@ -27,6 +28,8 @@ With the Layout preference set to List, the selected item's preview and details 
 - **Refresh** (⌘R)
 
 Edited items and HEIC photos are copied as Photos renders them, a JPEG with your edits; an unedited PNG, JPEG, GIF or video is copied as its original file.
+
+The text is read on your Mac by Live Text, the engine behind Photos' Copy All, in its blocks and reading order. It is read from the full-size picture your library keeps, with your edits, so a screenshot's small print reads right, and a long scrolled screenshot is read in pieces down it; when iCloud keeps the original, from the preview Photos keeps of it (about 1,000 pixels on its longer side), and when there is none, Copy Text, or Ray reading an item's details, exports the photo from Photos first. Show Details and the List show up to 1,000 characters of it; Copy Text copies all of it. A read takes well under a second on a photo; the first on a Mac can take longer, and the pane and Copy Text's toast say so. The text read is kept in the extension's cache, so an item is read once until you edit it; a photo with no text is read again the next time you open the command.
 
 ### Paste Recent Photo
 
@@ -74,18 +77,19 @@ In Raycast AI, mention `@apple-photos` and ask in your own words:
 - "how many photos did I take at the sea this summer?"
 - "make an album 'Christmas 2026' with last night's photos"
 - "which camera took my latest photo, and where was it?"
+- "what was the total on the receipt I photographed yesterday?"
 - "add the photos of my dog from yesterday to Favorites"
 
 ![Raycast AI answering "how many photos did I take in summer 2025, and where?" with the count and the place of each photo](media/ask-ray.png)
 
-Ray searches your library with the same search as Search Photos, narrowed to a media type, an album, a person or a span of dates, and counts every match while it lists them a page at a time. It reads an item's details as Show Details shows them, copies an item to the clipboard, or pastes it into the app in front of Raycast, the one it names when it asks; if that app is no longer in front by the time the item is exported, it copies the item instead of pasting it elsewhere. It adds items to Favorites or to one of your albums, or makes a new album with them; an album whose name already exists is never made twice.
+Ray searches your library with the same search as Search Photos, narrowed to a media type, an album, a person or a span of dates, and counts every match while it lists them a page at a time. It reads an item's details as Show Details shows them, the text in it included, copies an item to the clipboard, or pastes it into the app in front of Raycast, the one it names when it asks; if that app is no longer in front by the time the item is exported, it copies the item instead of pasting it elsewhere. It adds items to Favorites or to one of your albums, or makes a new album with them; an album whose name already exists is never made twice.
 
 Ray asks before it changes anything: what goes on the clipboard, the app an item is pasted into, the items that change and the album they go into. It doesn't ask when there is nothing to change, such as an item already in Favorites or already in the album.
 
 The pictures themselves never reach Raycast AI. What the tools return to answer you does, and nothing else:
 
 - **Search Photos**: how many items match, the search as it ran (with the album's and the person's name), and for each item listed its id, date, kind (photo, video, screenshot…), filename, whether it's a favorite, and the place Photos names for it (as a rule a town and a country), never coordinates.
-- **Get Photo Details**: the same for one item, with whether it's edited, its length, dimensions and file size, camera, lens and exposure, its coordinates and an Apple Maps link, the people named in it, the albums holding it, and its title and caption, each cut at 500 characters.
+- **Get Photo Details**: the same for one item, with whether it's edited, its length, dimensions and file size, camera, lens and exposure, its coordinates and an Apple Maps link, the people named in it, the albums holding it, its title and caption, each cut at 500 characters, and the text in a photo or screenshot, read on your Mac, a long one as its first and last 300 characters.
 - **Copy Photo** and **Paste Photo**: the item as Search Photos lists it, the exported file's name, and the app it was pasted into.
 - **Set Favorite**, **Add to Album** and **Create Album**: the ids of the items changed and of those already as asked, and the album's name.
 - When an album or a person isn't found, the error lists the names of your albums or of the people you named (up to 30) for Ray to choose from; when several share a name, their ids, how many items each holds, and the people's full names.
