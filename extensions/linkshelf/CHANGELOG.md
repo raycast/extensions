@@ -1,6 +1,6 @@
 # LinkShelf Changelog
 
-## [Clarify Raycast setup] - {PR_MERGE_DATE}
+## [Clarify Raycast setup] - 2026-12-18
 
 Find the Raycast token in the dashboard, connect each computer separately, and check the connection with Search Bookmarks.
 
