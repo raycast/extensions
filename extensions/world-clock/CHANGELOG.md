@@ -1,5 +1,10 @@
 # World Clock Changelog
 
+## [Clock Cards and City Search] - 2026-12-18
+
+- Added the Starred Card Style preference, which shows starred timezones as digital or analog clock cards in Grid layout.
+- Timezones can now be found by common city names, such as San Francisco, Mumbai, or Beijing.
+
 ## [Windows Support and Bugfixes] - 2025-11-18
 
 - Added Windows support for the World Clock extension.
