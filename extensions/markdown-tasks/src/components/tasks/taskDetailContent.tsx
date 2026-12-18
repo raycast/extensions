@@ -1,7 +1,7 @@
 import { Cache, Color, Icon, Image, List } from "@raycast/api";
 import { useState } from "react";
 import { childNotes, today, MarkdownTask, whenOf } from "../../api/tasks.service";
-import { deadlineColor, displayTitle, shortDate, statusIcons, waitingIcon } from "./taskUi";
+import { deadlineColor, displayTitle, priorityItems, shortDate, statusIcons, waitingIcon } from "./taskUi";
 
 const statusLabels = { open: "Open", completed: "Completed", cancelled: "Canceled" } as const;
 
@@ -30,6 +30,10 @@ function taskFields(task: MarkdownTask): { dates: Field[]; location: Field[] } {
       ? { title: "Status", icon: waitingIcon, text: "Waiting" }
       : { title: "Status", icon: statusIcons[task.status], text: statusLabels[task.status] },
   ];
+  if (task.priority) {
+    const p = priorityItems[task.priority];
+    dates.push({ title: "Priority", icon: p.icon, text: p.title });
+  }
   if (start) dates.push({ title: waiting ? "Follow Up" : "When", icon: Icon.Calendar, text: shortDate(start) });
   if (task.due)
     dates.push({
