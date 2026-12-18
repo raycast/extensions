@@ -1,0 +1,69 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "year-in-dots",
+  "title": "Year in Dots",
+  "description": "See your year as a dot calendar, find today, and track the days remaining with a widget.",
+  "icon": "extension-icon.png",
+  "author": "jony",
+  "platforms": [
+    "macOS"
+  ],
+  "categories": [
+    "Productivity"
+  ],
+  "license": "MIT",
+  "commands": [
+    {
+      "name": "year-in-dots-detail",
+      "title": "View Calendar",
+      "description": "Find today in a dot calendar and see how many days remain in the year.",
+      "mode": "view"
+    }
+  ],
+  "widgets": [
+    {
+      "name": "year-in-dots",
+      "title": "Year in Dots",
+      "description": "Track the year in twelve dots and see your day, week, and quarter at a glance.",
+      "interval": "1h"
+    }
+  ],
+  "preferences": [
+    {
+      "name": "weekStandard",
+      "type": "dropdown",
+      "required": false,
+      "title": "Week Numbering",
+      "description": "Choose how weeks are numbered and when they start.",
+      "default": "iso",
+      "data": [
+        {
+          "title": "ISO 8601 (Monday)",
+          "value": "iso"
+        },
+        {
+          "title": "US (Sunday)",
+          "value": "us"
+        }
+      ]
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.16.2"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "^26.6.5",
+    "@types/react": "^19.3.0",
+    "eslint": "^9.25.0",
+    "prettier": "^3.5.3",
+    "typescript": "^5.8.3"
+  },
+  "scripts": {
+    "build": "ray build -e dist",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "publish": "npx @raycast/api@latest publish"
+  }
+}
