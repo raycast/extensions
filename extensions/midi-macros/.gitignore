@@ -31,5 +31,5 @@ Build/
 # Unit tests live in this repo but stay out of the Raycast Store submission: `ray publish` copies the
 # whole folder into raycast/extensions and runs `git add`, which honours this file. The files below
 # are still tracked here, so edits show up as usual, but a NEW test file needs `git add -f`.
-# Run them with `cd test && npm install && npm test`.
+# Run them with `cd test && npm install && npm test`, and the Swift ones with `cd test/swift-tests && swift test`.
 /test/

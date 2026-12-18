@@ -7,6 +7,10 @@ let package = Package(
   platforms: [
     .macOS(.v13)
   ],
+  products: [
+    // Exposed only so the Swift tests in ../test/swift-tests can depend on it.
+    .library(name: "MIDIBridge", targets: ["MIDIBridge"])
+  ],
   dependencies: [
     .package(url: "https://github.com/raycast/extensions-swift-tools", from: "1.1.0")
   ],
@@ -23,10 +27,7 @@ let package = Package(
       ]
     ),
     // CoreMIDI code, free of Raycast imports so it can be tested directly.
+    // Its tests live in ../test/swift-tests so they stay out of the Store submission.
     .target(name: "MIDIBridge"),
-    .testTarget(
-      name: "MIDIBridgeTests",
-      dependencies: ["MIDIBridge"]
-    ),
   ]
 )
