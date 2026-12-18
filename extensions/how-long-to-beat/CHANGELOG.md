@@ -1,5 +1,9 @@
 # Howlongtobeat Changelog
 
+## [Fixes] - {PR_MERGE_DATE}
+
+- Fixed game search and completion times failing to load.
+
 ## [Added contributor] - 2026-09-07
 
 ## [Fixes] - 2026-09-06
