@@ -8,6 +8,32 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "edge-signals",
+    title: "Edge Signals",
+    description:
+      "Remote MCP server for AI agents: live gas fees, token risk and graded token verdicts, wallet balances, token prices, crypto news brief, Polymarket odds and DeFi funding signals. Hosted Streamable HTTP server at https://signals.edge.report/mcp. No API key or account: connecting and listing tools is free; tool calls are paid per call with x402 USDC on Base, from $0.001, so the client needs an x402-capable wallet. Official server run by its operator.",
+    icon: "https://signals.edge.report/icon.png",
+    homepage: "https://signals.edge.report",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://signals.edge.report/mcp"],
+    },
+    remoteUrl: "https://signals.edge.report/mcp",
+  },
+  {
+    name: "pathmint",
+    title: "Pathmint",
+    description:
+      "Remote MCP server that checks an x402 seller before an agent pays: live vs ghost ping, listing-check, seller-payments, x402 pay clearance and Messari gate, plus token risk and graded token verdicts. Hosted Streamable HTTP server at https://pathmint.edge.report/mcp. No API key or account: connecting and listing tools is free; tool calls are paid per call with x402 USDC on Base, from $0.01, so the client needs an x402-capable wallet. Official server run by its operator.",
+    icon: "https://pathmint.edge.report/icon.png",
+    homepage: "https://pathmint.edge.report",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://pathmint.edge.report/mcp"],
+    },
+    remoteUrl: "https://pathmint.edge.report/mcp",
+  },
+  {
     name: "navly",
     title: "Navly",
     description:
