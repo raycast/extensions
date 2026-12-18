@@ -1,6 +1,6 @@
 # Apple Reminders Changelog
 
-## [Search All Reminders Option] - {PR_MERGE_DATE}
+## [Search All Reminders Option] - 2026-12-18
 
 - Add a **Search Scope** preference to **My Reminders** (**Current View** by default, or **Always Search All Reminders**) so non-empty searches can match reminders across every list and due-date state regardless of the selected view, while keeping the selected view when the search bar is empty.
 
