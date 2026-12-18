@@ -1,0 +1,123 @@
+import { Kind, parse, type TypeNode } from "graphql/language";
+
+export type OperationHeader = { name: string; value: string };
+
+export type OperationRequest = {
+  endpoint: string;
+  query: string;
+  operationName?: string;
+  variables: string;
+  headers: OperationHeader[];
+};
+
+export class UnsupportedOperationError extends Error {
+  constructor() {
+    super("Not supported in Raycast — open in Studio");
+  }
+}
+
+function isUpload(type: TypeNode): boolean {
+  if (type.kind !== Kind.NAMED_TYPE) {
+    return isUpload(type.type);
+  }
+  return type.name.value === "Upload" || type.name.value === "FileUpload";
+}
+
+function parseOperations(query: string) {
+  if (!query.trim()) {
+    throw new Error("Enter a GraphQL operation.");
+  }
+  const { definitions } = parse(query, { noLocation: true });
+  const operations = definitions.filter((definition) => definition.kind === Kind.OPERATION_DEFINITION);
+  if (operations.length === 0) {
+    throw new Error("Include an operation, not just fragments.");
+  }
+  const names = operations.map((operation) => operation.name?.value);
+  if (operations.length > 1 && (names.includes(undefined) || new Set(names).size !== names.length)) {
+    throw new Error("Give each operation a unique name.");
+  }
+  return operations;
+}
+
+export function operationNames(query: string): string[] {
+  try {
+    return parseOperations(query).flatMap(({ name }) => (name ? [name.value] : []));
+  } catch {
+    // The document can be incomplete while typing. Report syntax errors on submission.
+    return [];
+  }
+}
+
+function parseVariables(text: string): Record<string, unknown> {
+  if (!text.trim()) {
+    return {};
+  }
+  let variables;
+  try {
+    variables = JSON.parse(text);
+  } catch {
+    throw new Error("Variables must be valid JSON.");
+  }
+  if (!variables || typeof variables !== "object" || Array.isArray(variables)) {
+    throw new Error("Variables must be a JSON object.");
+  }
+  return variables;
+}
+
+function requestHeaders(rows: OperationHeader[]): Headers {
+  const headers = new Headers({ "Content-Type": "application/json" });
+  for (const [index, row] of rows.entries()) {
+    const name = row.name.trim();
+    if (!name && !row.value) {
+      continue;
+    }
+    try {
+      headers.set(name, row.value);
+    } catch {
+      throw new Error(`Check the name and value of header ${index + 1}.`);
+    }
+  }
+  if (headers.get("content-type")?.toLowerCase().startsWith("multipart/")) {
+    throw new UnsupportedOperationError();
+  }
+  return headers;
+}
+
+export type OperationResponse = {
+  status: number;
+  elapsedMs: number;
+  body: string;
+};
+
+export async function sendOperation(request: OperationRequest): Promise<OperationResponse> {
+  const operations = parseOperations(request.query);
+  const selected =
+    operations.length === 1 ? operations[0] : operations.find((op) => op.name?.value === request.operationName);
+  if (!selected) {
+    throw new Error("Choose an operation to run.");
+  }
+  if (selected.operation === "subscription" || selected.variableDefinitions?.some(({ type }) => isUpload(type))) {
+    throw new UnsupportedOperationError();
+  }
+
+  const endpoint = URL.parse(request.endpoint);
+  if (!endpoint || !["http:", "https:"].includes(endpoint.protocol) || endpoint.username || endpoint.password) {
+    throw new Error("Enter an HTTP or HTTPS endpoint without embedded credentials.");
+  }
+
+  const body = {
+    query: request.query,
+    variables: parseVariables(request.variables),
+    operationName: selected.name?.value ?? null,
+  };
+  const headers = requestHeaders(request.headers);
+  const start = performance.now();
+  const response = await fetch(endpoint, {
+    method: "POST",
+    headers,
+    body: JSON.stringify(body),
+    redirect: "error",
+  });
+  const text = await response.text();
+  return { status: response.status, elapsedMs: Math.round(performance.now() - start), body: text };
+}

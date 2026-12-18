@@ -16,6 +16,8 @@ export const HELPER_PATHS = [
   "/Applications/Brim.app/Contents/Helpers/brim",
 ];
 
+export const BRIM_DOWNLOAD = "https://github.com/tapariapurv/brim/releases/latest/download/Brim.dmg";
+
 const OPEN_BRIM = "Open Brim and add your Claude account.";
 
 export const runHelper = (path: string, args = ["claude"]) =>

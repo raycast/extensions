@@ -34,6 +34,9 @@ export const formatRelativeTime = (date: Date | null): string => {
   return `${diffDays}d ago`;
 };
 
+export const levelColor = (percent: number): Color =>
+  percent >= 90 ? Color.Red : percent >= 70 ? Color.Orange : Color.Green;
+
 export const getUtilizationColor = (utilization: number): Color => {
   if (utilization >= 90) return Color.Red;
   if (utilization >= 70) return Color.Yellow;
