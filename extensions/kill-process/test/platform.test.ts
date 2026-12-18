@@ -1,6 +1,7 @@
 import * as assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  getFileIcon,
   getKillAllCommand,
   getKillCommand,
   getKillTreeCommand,
@@ -79,9 +80,21 @@ test("resolves macOS restart launch paths for bundle and standalone grouped proc
     getRestartLaunchPath({ ...base, path: "/Applications/Docker.app/Contents/MacOS/com.docker.backend" }),
     "/Applications/Docker.app",
   );
-  assert.equal(
-    getRestartLaunchPath({ ...base, path: "/usr/local/bin/claude" }),
-    "/usr/local/bin/claude",
-  );
+  assert.equal(getRestartLaunchPath({ ...base, path: "/usr/local/bin/claude" }), "/usr/local/bin/claude");
   assert.equal(getRestartLaunchPath({ ...base, path: "responsible:100" }), null);
+});
+
+test("a grouped row led by an app extension asks for no app icon of the wrong path", () => {
+  const icon = getFileIcon({
+    id: 1,
+    pid: 0,
+    cpu: 0,
+    mem: 0,
+    type: "aggregatedApp",
+    path: "/System/Library/ExtensionKit/Extensions/WebThumbnailExtension.appex/Contents/MacOS/WebThumbnailExtension",
+    processName: "WebThumbnailExtension",
+    appName: "WebThumbnailExtension",
+  });
+
+  assert.notDeepEqual(icon, { fileIcon: "/System/Library/ExtensionKit/Extensions/WebThumbnailExtension.app" });
 });

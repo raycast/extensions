@@ -254,3 +254,38 @@ test("keeps separate app bundles distinct and survives responsiblePid cycles", (
   assert.equal(grouped.find((item) => item.id === 400)?.type, "app");
   assert.equal(grouped.find((item) => item.id === 401)?.type, "app");
 });
+
+test("a terminal group keeps its commands out of the processes that Kill and Restart end", () => {
+  const grouped = groupRelatedProcesses([
+    process({
+      id: 300,
+      pid: 1,
+      type: "app",
+      path: "/System/Applications/Utilities/Terminal.app/Contents/MacOS/Terminal",
+      processName: "Terminal",
+      appName: "Terminal",
+    }),
+    process({
+      id: 301,
+      pid: 300,
+      path: "/usr/bin/ssh",
+      processName: "ssh",
+      responsiblePid: 300,
+    }),
+    process({
+      id: 302,
+      pid: 1,
+      path: "/System/Library/PrivateFrameworks/Example.framework/XPCServices/Example.xpc/Contents/MacOS/Example",
+      processName: "Example",
+      responsiblePid: 300,
+    }),
+  ]);
+
+  assert.equal(grouped.length, 1);
+  assert.deepEqual(grouped[0].childProcessIds, [301, 302]);
+  assert.deepEqual(grouped[0].killChildProcessIds, [302]);
+  assert.deepEqual(
+    grouped[0].childProcesses?.map((child) => child.id),
+    [301, 302],
+  );
+});

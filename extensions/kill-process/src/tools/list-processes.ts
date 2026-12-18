@@ -66,6 +66,7 @@ export default async function listProcesses(input?: Input): Promise<Process[]> {
     ...item,
     startedAt: undefined,
     responsiblePid: undefined,
+    childProcesses: undefined,
   }));
 
   const filteredProcesses = filterProcessesBySearchTerm(processes, input?.searchTerm);

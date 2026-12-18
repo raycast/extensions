@@ -117,3 +117,24 @@ test("collects macOS target ids including external grouped helpers and deduplica
     [200],
   );
 });
+
+test("Kill and Restart end only the processes of a group that belong to the app", () => {
+  const row = (overrides: Partial<Process>): Process => ({
+    id: 1,
+    pid: 0,
+    cpu: 0,
+    mem: 0,
+    type: "binary",
+    path: "",
+    processName: "",
+    appName: undefined,
+    ...overrides,
+  });
+  const terminal = row({ id: 300, type: "aggregatedApp", childProcessIds: [301, 302], killChildProcessIds: [302] });
+
+  assert.deepEqual(getMacTargetProcessIds(terminal, []), [300, 302]);
+  assert.deepEqual(
+    getKillTargets(terminal, new Map()).map((target) => target.id),
+    [300, 302],
+  );
+});

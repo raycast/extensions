@@ -247,8 +247,11 @@ export function getFileIcon(process: Process): Image.ImageLike {
     if (process.type === "prefPane") {
       return { fileIcon: process.path?.replace(/(.+\.prefPane)(.+)/, "$1") ?? "" };
     }
-    if (process.type === "app" || (process.type === "aggregatedApp" && process.path.includes(".app"))) {
-      return { fileIcon: process.path?.replace(/(.+\.app)(.+)/, "$1") ?? "" };
+    if (process.type === "app" || process.type === "aggregatedApp") {
+      const bundlePath = getMacBundlePath(process.path, ".app");
+      if (bundlePath) {
+        return { fileIcon: bundlePath };
+      }
     }
     return "/System/Library/CoreServices/CoreTypes.bundle/Contents/Resources/ExecutableBinaryIcon.icns";
   }

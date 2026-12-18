@@ -121,6 +121,15 @@ function findMainProcess(processes: Process[], appName: string, groupKey: string
   );
 }
 
+/**
+ * Whether a grouped process belongs to the app itself: it runs from the app's own bundle, or
+ * it is an XPC service. Anything else in the group is only responsible to the app, such as a
+ * background ssh session started in a terminal.
+ */
+function isOwnAppProcess(process: Process, groupKey: string): boolean {
+  return getOuterAppBundlePath(process.path) === groupKey || /\.xpc(?:\/|$)/.test(process.path);
+}
+
 function aggregateAppProcesses(groupKey: string, processes: Process[]): Process {
   const appName = getAppNameFromGroupKey(groupKey, processes);
   const mainProcess = findMainProcess(processes, appName, groupKey);
@@ -136,6 +145,10 @@ function aggregateAppProcesses(groupKey: string, processes: Process[]): Process 
     appName,
     childProcessCount: childProcesses.length,
     childProcessIds: childProcesses.map((process) => process.id),
+    killChildProcessIds: isWindows
+      ? undefined
+      : childProcesses.filter((process) => isOwnAppProcess(process, groupKey)).map((process) => process.id),
+    childProcesses: isWindows ? undefined : childProcesses,
     // An app is frozen when any of its windows is, whichever of its processes owns it.
     isNotResponding: processes.some((process) => process.isNotResponding) || undefined,
     gpu: processes.some((process) => process.gpu !== undefined)

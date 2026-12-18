@@ -251,6 +251,18 @@ export async function terminateProcessTree(processIds: number | number[], force 
  * any grouped helpers (which may have been launched externally via LaunchServices/XPC), and
  * any already-resolved target ids.
  */
+/**
+ * The grouped processes that Kill and Restart end along with a row. A macOS group can hold
+ * processes that are only responsible to the app, such as commands started in a terminal;
+ * those are left running.
+ */
+export function getEndedChildProcessIds(process: Process): number[] {
+  if (process.type !== "aggregatedApp") {
+    return [];
+  }
+  return process.killChildProcessIds ?? process.childProcessIds ?? [];
+}
+
 export function getMacTargetProcessIds(process: Process, targets: KillTarget[]): number[] {
   const ids = new Set<number>();
   const add = (id: number) => {
@@ -260,10 +272,8 @@ export function getMacTargetProcessIds(process: Process, targets: KillTarget[]):
   };
 
   add(process.id);
-  if (process.type === "aggregatedApp") {
-    for (const childId of process.childProcessIds ?? []) {
-      add(childId);
-    }
+  for (const childId of getEndedChildProcessIds(process)) {
+    add(childId);
   }
   for (const target of targets) {
     add(target.id);
@@ -279,7 +289,7 @@ export function getMacTargetProcessIds(process: Process, targets: KillTarget[]):
  * the user was looking at even if their ids have been given to others since.
  */
 export function getKillTargets(process: Process, startedAtById: Map<number, string | undefined>): KillTarget[] {
-  const processIds = [process.id, ...(process.type === "aggregatedApp" ? (process.childProcessIds ?? []) : [])];
+  const processIds = [process.id, ...getEndedChildProcessIds(process)];
   return processIds.map((id) => ({ id, startedAt: startedAtById.get(id) ?? "" }));
 }
 
