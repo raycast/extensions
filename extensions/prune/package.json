@@ -1,0 +1,150 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "prune",
+  "title": "Prune",
+  "description": "Find large project files, review developer caches, and see local servers on your Mac.",
+  "icon": "prune.png",
+  "author": "gh0sty",
+  "categories": [
+    "Productivity",
+    "Developer Tools"
+  ],
+  "platforms": [
+    "macOS"
+  ],
+  "license": "MIT",
+  "commands": [
+    {
+      "name": "developer-cleanup",
+      "title": "Developer Cleanup",
+      "subtitle": "Prune",
+      "description": "Scan projects, Xcode, Docker, and package caches.",
+      "mode": "view",
+      "keywords": [
+        "node_modules",
+        "xcode",
+        "docker",
+        "cache",
+        "build"
+      ]
+    },
+    {
+      "name": "dev-servers",
+      "title": "Dev Servers",
+      "subtitle": "Prune",
+      "description": "See local development processes and listening ports.",
+      "mode": "view",
+      "keywords": [
+        "localhost",
+        "ports",
+        "processes"
+      ]
+    },
+    {
+      "name": "analyze-folder",
+      "title": "Analyze Folder",
+      "subtitle": "Prune",
+      "description": "See the largest items in a folder without deleting anything.",
+      "mode": "view"
+    },
+    {
+      "name": "scan-mac",
+      "title": "Scan Mac",
+      "subtitle": "Prune",
+      "description": "Review local cleanup candidates grouped by category without deleting files.",
+      "mode": "view"
+    },
+    {
+      "name": "disk-status",
+      "title": "Disk Status",
+      "subtitle": "Prune",
+      "description": "Check startup disk space, memory, load and uptime.",
+      "mode": "view"
+    },
+    {
+      "name": "find-duplicates",
+      "title": "Find Duplicates",
+      "subtitle": "Prune",
+      "description": "Find byte-for-byte copies within a selected folder.",
+      "mode": "view"
+    },
+    {
+      "name": "cleanup-history",
+      "title": "Cleanup History",
+      "subtitle": "Prune",
+      "description": "Review the latest cleanups and their original file paths.",
+      "mode": "view"
+    },
+    {
+      "name": "uninstall-apps",
+      "title": "Uninstall Apps",
+      "subtitle": "Prune",
+      "description": "Review a third-party app and its related data before moving them to Trash.",
+      "mode": "view"
+    },
+    {
+      "name": "find-similar-photos",
+      "title": "Find Similar Photos",
+      "subtitle": "Prune",
+      "description": "Find photos that look alike within a selected folder.",
+      "mode": "view",
+      "keywords": [
+        "photos",
+        "images"
+      ]
+    },
+    {
+      "name": "prune-tools",
+      "title": "Prune Tools",
+      "subtitle": "Prune",
+      "description": "Open the disk map, rules, quick tools, and other Prune features.",
+      "mode": "view",
+      "keywords": [
+        "keyboard",
+        "keep awake",
+        "rules",
+        "maintenance",
+        "login items",
+        "treemap",
+        "full disk access"
+      ]
+    }
+  ],
+  "preferences": [
+    {
+      "name": "prunePath",
+      "type": "textfield",
+      "title": "Prune CLI Path",
+      "description": "Absolute path to a Prune CLI binary. Leave blank to use the Homebrew installation.",
+      "placeholder": "/opt/homebrew/bin/prune",
+      "required": false
+    },
+    {
+      "name": "pruneAppPath",
+      "type": "textfield",
+      "title": "Prune App Path",
+      "description": "Optional absolute path to a Prune.app build that supports Raycast navigation.",
+      "placeholder": "/Applications/Prune.app",
+      "required": false
+    }
+  ],
+  "scripts": {
+    "build": "ray build -e dist",
+    "dev": "ray develop",
+    "typecheck": "tsc --noEmit",
+    "lint": "ray lint",
+    "fix-lint": "ray lint --fix",
+    "publish": "ray publish"
+  },
+  "dependencies": {
+    "@raycast/api": "2.18.0"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^1.0.11",
+    "@types/node": "^22.0.0",
+    "@types/react": "^19.0.0",
+    "eslint": "^8.57.1",
+    "prettier": "^3.10.3",
+    "typescript": "^5.9.0"
+  }
+}

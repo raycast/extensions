@@ -11,6 +11,7 @@ import {
 import { ActionOnTimezone } from "./action-on-timezone";
 import { getAvatarIcon, MutatePromise } from "@raycast/utils";
 import { ActionOnStarredTimezone } from "./action-on-starred-timezone";
+import { getTimezoneKeywords } from "../utils/city-timezones";
 import Mask = Image.Mask;
 
 export function TimeZoneListItem(props: {
@@ -29,6 +30,7 @@ export function TimeZoneListItem(props: {
       id={JSON.stringify({ type: "all", index: index, region: timezone })}
       icon={getAvatarIcon(timezone.replace("/", " "))}
       title={timezone}
+      keywords={getTimezoneKeywords(timezone)}
       accessories={[
         timezone === currentTime.timeZone
           ? {
@@ -63,7 +65,7 @@ export function StarredTimeZoneListItem(props: {
   showDetail: boolean;
 }) {
   const { index, currentTime, timezone, detailLoading, starTimezones, mutate, showDetailMutate, showDetail } = props;
-  const keywords = timezone.timezone.toLowerCase().split("/");
+  const keywords = getTimezoneKeywords(timezone.timezone);
   const starTimezone = starTimezones[index];
 
   return (
