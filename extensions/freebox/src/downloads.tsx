@@ -10,6 +10,21 @@ interface Download {
   rx_pct?: number;
 }
 
+const statusLabels: Record<string, string> = {
+  queued: "En attente",
+  starting: "Démarrage",
+  downloading: "En cours",
+  stopping: "Arrêt en cours",
+  stopped: "En pause",
+  error: "Erreur",
+  done: "Terminé",
+  seeding: "Partage en cours",
+  checking: "Vérification",
+  extracting: "Extraction",
+  repairing: "Réparation",
+  retry: "Nouvelle tentative",
+};
+
 function AddDownload({ refresh }: { refresh: () => void }) {
   const { pop } = useNavigation();
   const [pending, setPending] = useState(false);
@@ -18,7 +33,7 @@ function AddDownload({ refresh }: { refresh: () => void }) {
       url: (value) => {
         const url = value?.trim();
         if (!url || !URL.canParse(url) || !["http:", "https:"].includes(new URL(url).protocol)) {
-          return "Enter an HTTP or HTTPS URL.";
+          return "Saisissez une adresse HTTP ou HTTPS.";
         }
       },
     },
@@ -32,12 +47,12 @@ function AddDownload({ refresh }: { refresh: () => void }) {
       const body = new FormData();
       body.set("download_url", url.trim());
       await request("/downloads/add", "POST", body);
-      await showToast({ style: Toast.Style.Success, title: "Download Added" });
+      await showToast({ style: Toast.Style.Success, title: "Téléchargement ajouté" });
       refresh();
       pop();
     } catch (error) {
       setPending(false);
-      await showFailureToast(error, { title: "Could Not Add Download" });
+      await showFailureToast(error, { title: "Impossible d’ajouter le téléchargement" });
     }
   }
 
@@ -46,12 +61,12 @@ function AddDownload({ refresh }: { refresh: () => void }) {
       isLoading={pending}
       actions={
         <ActionPanel>
-          <Action.SubmitForm title="Add Download" icon={Icon.Download} onSubmit={handleSubmit} />
+          <Action.SubmitForm title="Ajouter un téléchargement" icon={Icon.Download} onSubmit={handleSubmit} />
         </ActionPanel>
       }
     >
-      <Form.TextField {...itemProps.url} title="URL" placeholder="https://example.com/file.zip" />
-      <Form.Description text="The Freebox will save the file to its default download folder." />
+      <Form.TextField {...itemProps.url} title="URL" placeholder="https://example.com/fichier.zip" />
+      <Form.Description text="La Freebox enregistrera le fichier dans son dossier de téléchargement par défaut." />
     </Form>
   );
 }
@@ -67,7 +82,7 @@ export default function Downloads() {
       await request(`/downloads/${id}`, "PUT", { status });
       revalidate();
     } catch (error) {
-      await showFailureToast(error, { title: "Could Not Update Download" });
+      await showFailureToast(error, { title: "Impossible de modifier le téléchargement" });
     } finally {
       setPending(false);
     }
@@ -77,19 +92,27 @@ export default function Downloads() {
     return (
       <ActionPanel>
         {item?.status === "stopped" && (
-          <Action title="Resume Download" icon={Icon.Play} onAction={() => changeStatus(item.id, "downloading")} />
+          <Action
+            title="Reprendre le téléchargement"
+            icon={Icon.Play}
+            onAction={() => changeStatus(item.id, "downloading")}
+          />
         )}
         {item && ["downloading", "queued", "seeding"].includes(item.status) && (
-          <Action title="Pause Download" icon={Icon.Pause} onAction={() => changeStatus(item.id, "stopped")} />
+          <Action
+            title="Mettre le téléchargement en pause"
+            icon={Icon.Pause}
+            onAction={() => changeStatus(item.id, "stopped")}
+          />
         )}
         <Action.Push
-          title="Add Download"
+          title="Ajouter un téléchargement"
           icon={Icon.Plus}
           shortcut={Keyboard.Shortcut.Common.New}
           target={<AddDownload refresh={revalidate} />}
         />
         <Action
-          title="Refresh Downloads"
+          title="Actualiser"
           icon={Icon.ArrowClockwise}
           shortcut={Keyboard.Shortcut.Common.Refresh}
           onAction={revalidate}
@@ -99,12 +122,12 @@ export default function Downloads() {
   }
 
   return (
-    <List isLoading={isLoading || pending} searchBarPlaceholder="Search downloads…">
+    <List isLoading={isLoading || pending} searchBarPlaceholder="Rechercher un téléchargement…">
       {!data?.length && !isLoading && (
         <List.EmptyView
           icon={Icon.Download}
-          title={error ? "Downloads Unavailable" : "No Downloads"}
-          description={error?.message ?? "Add a download from a URL."}
+          title={error ? "Téléchargements indisponibles" : "Aucun téléchargement"}
+          description={error?.message ?? "Ajoutez un téléchargement à partir d’une URL."}
           actions={actions()}
         />
       )}
@@ -112,10 +135,10 @@ export default function Downloads() {
         <List.Item
           key={item.id}
           icon={item.status === "stopped" ? Icon.Pause : Icon.Download}
-          title={item.name || `Download #${item.id}`}
+          title={item.name || `Téléchargement n°\u202f${item.id}`}
           accessories={[
-            { text: item.rx_pct === undefined ? undefined : `${Math.floor(item.rx_pct / 100)}%` },
-            { tag: item.status },
+            { text: item.rx_pct === undefined ? undefined : `${Math.floor(item.rx_pct / 100)}\u202f%` },
+            { tag: statusLabels[item.status] ?? "État inconnu" },
           ]}
           actions={actions(item)}
         />

@@ -17,7 +17,7 @@ export function serverOrigin(host: string) {
     url.hash ||
     (url.protocol !== "https:" && !localHttp)
   ) {
-    throw new Error("Use a local Freebox address or a trusted HTTPS URL in extension preferences.");
+    throw new Error("Dans les préférences, indiquez l’adresse locale de la Freebox ou une URL HTTPS de confiance.");
   }
   return url.origin;
 }
@@ -27,10 +27,10 @@ class ApiError extends Error {
   constructor(code: string) {
     super(
       code === "insufficient_rights" || code === "denied"
-        ? "Check application permissions in Freebox OS."
+        ? "Vérifiez les autorisations de l’application dans Freebox OS."
         : code === "invalid_token" || code === "auth_required"
-          ? "Run Authorize Freebox again."
-          : "Freebox OS: " + code,
+          ? "Relancez la commande « Associer la Freebox »."
+          : "Erreur de Freebox OS (" + code + ")",
     );
     this.code = code;
   }
@@ -48,14 +48,15 @@ export function createClient(origin: string, readToken: () => Promise<string | u
       return data;
     } catch (error) {
       if (error instanceof ApiError) throw error;
-      throw new Error("Cannot reach Freebox OS. Check your network and Freebox address.");
+      throw new Error("Impossible de joindre Freebox OS. Vérifiez le réseau et l’adresse de votre Freebox.");
     }
   }
 
   async function discover() {
     const info = await fetchJson<{ api_version: string; api_base_url: string }>(origin + "/api_version");
     const version = Number.parseInt(info.api_version, 10);
-    if (!(version >= 4) || !/^\/[\w/-]+\/$/.test(info.api_base_url)) throw new Error("Unsupported Freebox OS version.");
+    if (!(version >= 4) || !/^\/[\w/-]+\/$/.test(info.api_base_url))
+      throw new Error("Cette version de Freebox OS est incompatible.");
     return origin + info.api_base_url + "v" + version;
   }
 
@@ -72,13 +73,13 @@ export function createClient(origin: string, readToken: () => Promise<string | u
       headers,
       body: body instanceof FormData ? body : JSON.stringify(body),
     });
-    if (!data.success) throw new ApiError(data.error_code || "Request failed");
+    if (!data.success) throw new ApiError(data.error_code || "échec de la requête");
     return data.result;
   }
 
   async function login() {
     const token = await readToken();
-    if (!token) throw new Error("Run Authorize Freebox to pair this Mac.");
+    if (!token) throw new Error("Lancez « Associer la Freebox » pour autoriser ce Mac.");
     const { challenge } = await call<{ challenge: string }>("/login/");
     const password = createHmac("sha1", token).update(challenge).digest("hex");
     const result = await call<{ session_token: string }>("/login/session/", "POST", { app_id: appId, password });

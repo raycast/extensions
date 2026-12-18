@@ -32,28 +32,36 @@ function PairingStatus({ pairing }: { pairing: Pairing }) {
           await LocalStorage.setItem(storageKey, pairing.app_token);
           return true;
         }
-        if (result.status !== "pending") throw new Error("Authorization " + result.status);
+        if (result.status === "denied") throw new Error("La demande d’association a été refusée.");
+        if (result.status === "timeout") throw new Error("La demande d’association a expiré.");
+        if (result.status !== "pending") throw new Error("La demande d’association n’est plus valide.");
       }
-      throw new Error("Authorization expired.");
+      throw new Error("La demande d’association a expiré.");
     },
     [],
     { abortable, onError: () => undefined },
   );
 
   if (error)
-    return <Detail markdown={"# Pairing failed\n\n" + error.message + "\n\nPress Esc to return and try again."} />;
+    return (
+      <Detail
+        markdown={
+          "# Échec de l’association\n\n" + error.message + "\n\nAppuyez sur Échap pour revenir en arrière et réessayer."
+        }
+      />
+    );
   return (
     <Detail
       isLoading={isLoading}
       markdown={
         data
-          ? "# Freebox paired\n\nManage application permissions in Freebox OS to enable Wi-Fi, downloads and restart controls."
-          : "# Confirm on your Freebox Server\n\nApprove Raycast Freebox on the front panel within two minutes. Keep this window open."
+          ? "# Freebox associée\n\nPour gérer le Wi-Fi et les téléchargements ou redémarrer la Freebox, accordez les autorisations nécessaires à l’application dans Freebox OS."
+          : "# Confirmez sur votre Freebox Server\n\nAutorisez Raycast Freebox sur l’écran du serveur dans les deux minutes. Gardez cette fenêtre ouverte."
       }
       actions={
         data ? (
           <ActionPanel>
-            <Action title="Open Dashboard" icon={Icon.Globe} onAction={() => launch("connection-details")} />
+            <Action title="Détails de la connexion" icon={Icon.Globe} onAction={() => launch("connection-details")} />
           </ActionPanel>
         ) : undefined
       }
@@ -69,11 +77,11 @@ export default function Authorize() {
     setPending(true);
     try {
       if (getPreferenceValues<Preferences>().appToken)
-        throw new Error("Clear the existing App Token preference before pairing again.");
+        throw new Error("Videz le champ « Jeton d’application » dans les préférences avant de relancer l’association.");
       const pairing = await pair(hostname());
       push(<PairingStatus pairing={pairing} />);
     } catch (error) {
-      await showFailureToast(error, { title: "Pairing Failed" });
+      await showFailureToast(error, { title: "Échec de l’association" });
     } finally {
       setPending(false);
     }
@@ -83,17 +91,17 @@ export default function Authorize() {
       isLoading={pending}
       actions={
         <ActionPanel>
-          <Action.SubmitForm icon={Icon.Key} title="Pair Freebox" onSubmit={start} />
-          <Action title="Open Extension Preferences" icon={Icon.Gear} onAction={openExtensionPreferences} />
+          <Action.SubmitForm icon={Icon.Key} title="Associer la Freebox" onSubmit={start} />
+          <Action title="Ouvrir les préférences de l’extension" icon={Icon.Gear} onAction={openExtensionPreferences} />
         </ActionPanel>
       }
     >
-      <Form.Description title="Server" text={origin} />
-      <Form.Description text="Join your home network and stand near the Server. Press Enter, then approve access on its display." />
+      <Form.Description title="Serveur" text={origin} />
+      <Form.Description text="Connectez votre Mac au réseau de la Freebox. Appuyez sur Entrée, puis autorisez l’accès sur l’écran du serveur." />
       {origin.startsWith("http:") && (
         <Form.Description
-          title="Local HTTP"
-          text="Pairing and session tokens travel unencrypted. Only continue on a trusted network, or configure a trusted HTTPS URL in preferences."
+          title="HTTP local"
+          text="Les jetons d’association et de session circulent en clair. Utilisez uniquement un réseau de confiance ou indiquez une adresse HTTPS de confiance dans les préférences."
         />
       )}
     </Form>

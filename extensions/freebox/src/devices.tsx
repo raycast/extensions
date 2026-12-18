@@ -13,18 +13,18 @@ export default function Devices() {
   const actions = (
     <>
       <Action
-        title="Refresh"
+        title="Actualiser"
         icon={Icon.ArrowClockwise}
         shortcut={Keyboard.Shortcut.Common.Refresh}
         onAction={revalidate}
       />
-      <Action title="Authorize Freebox" icon={Icon.Key} onAction={() => launch("authorize-freebox")} />
+      <Action title="Associer la Freebox" icon={Icon.Key} onAction={() => launch("authorize-freebox")} />
     </>
   );
   return (
-    <List isLoading={isLoading} searchBarPlaceholder="Search by name or IP address">
+    <List isLoading={isLoading} searchBarPlaceholder="Rechercher par nom ou adresse IP">
       <List.EmptyView
-        title={error ? "Network Unavailable" : "No Connected Devices Found"}
+        title={error ? "Réseau indisponible" : "Aucun appareil connecté"}
         description={error?.message}
         actions={<ActionPanel>{actions}</ActionPanel>}
       />
@@ -33,13 +33,13 @@ export default function Devices() {
           <List.Item
             key={id}
             title={name}
-            subtitle={ips.join(" · ") || "No IP address"}
+            subtitle={ips.join(" · ") || "Aucune adresse IP"}
             keywords={ips}
             icon={Icon.Network}
             actions={
               <ActionPanel>
                 {ips.map((ip) => (
-                  <Action.CopyToClipboard key={ip} title={"Copy " + ip} content={ip} />
+                  <Action.CopyToClipboard key={ip} title={"Copier " + ip} content={ip} />
                 ))}
                 {actions}
               </ActionPanel>

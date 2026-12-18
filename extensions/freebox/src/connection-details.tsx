@@ -14,15 +14,15 @@ async function getHistory() {
     date_end: String(end),
   });
   const result = await request<{ data: Sample[] }>(`/rrd/?${query}`);
-  if (!Array.isArray(result?.data)) throw new Error("Unexpected traffic history response from Freebox OS.");
+  if (!Array.isArray(result?.data)) throw new Error("Le format de l’historique renvoyé par Freebox OS est inattendu.");
   const { data } = result;
   return [
-    "## Traffic over 24 hours",
-    "### Download",
+    "## Débits des dernières 24 heures",
+    "### Débit descendant",
     chart(data, end, "rate_down"),
-    "### Upload",
+    "### Débit montant",
     chart(data, end, "rate_up"),
-    "Hourly peaks from oldest to newest. Each graph has its own scale. A dot marks missing data.",
+    "Chaque barre indique le débit maximal d’une heure, de la plus ancienne à la plus récente. Les deux graphiques ont des échelles différentes. Un point indique une heure sans données.",
   ].join("\n\n");
 }
 
@@ -46,45 +46,45 @@ export default function ConnectionDetails() {
   const info = system.error ? undefined : system.data;
   const sensors = info ? temperatures(info) : [];
   const traffic = history.error
-    ? `## Traffic history unavailable\n\n${history.error.message}\n\nPress ⌘R to try again.`
+    ? `## Historique des débits indisponible\n\n${history.error.message}\n\nAppuyez sur ⌘R pour réessayer.`
     : history.data;
   return (
     <Detail
       isLoading={(!data && isLoading) || system.isLoading || history.isLoading}
-      markdown={error ? `## Connection unavailable\n\n${error.message}\n\n${traffic ?? ""}` : traffic}
+      markdown={error ? `## Connexion indisponible\n\n${error.message}\n\n${traffic ?? ""}` : traffic}
       metadata={
         <Detail.Metadata>
           {data && !error && (
             <>
               <Detail.Metadata.Label title="Internet" text={stateLabel(data.state)} icon={Icon.Globe} />
-              {data.media && <Detail.Metadata.Label title="Access" text={data.media.toUpperCase()} />}
+              {data.media && <Detail.Metadata.Label title="Type d’accès" text={data.media.toUpperCase()} />}
               <Detail.Metadata.Label
-                title="Download"
-                text={`${speed(data.rate_down)} Mbit/s`}
+                title="Débit descendant"
+                text={speed(data.rate_down)}
                 icon={Icon.ArrowDownCircle}
               />
-              <Detail.Metadata.Label title="Upload" text={`${speed(data.rate_up)} Mbit/s`} icon={Icon.ArrowUpCircle} />
+              <Detail.Metadata.Label title="Débit montant" text={speed(data.rate_up)} icon={Icon.ArrowUpCircle} />
               <Detail.Metadata.Separator />
             </>
           )}
           {info && (
             <>
-              <Detail.Metadata.Label title="Firmware" text={info.firmware_version ?? "Unavailable"} />
-              <Detail.Metadata.Label title="Uptime" text={uptime(info)} />
+              <Detail.Metadata.Label title="Version de Freebox OS" text={info.firmware_version ?? "Indisponible"} />
+              <Detail.Metadata.Label title="Depuis le redémarrage" text={uptime(info)} />
               <Detail.Metadata.Separator />
               {sensors.map(({ name, value }, i) => (
-                <Detail.Metadata.Label key={i} title={name} text={`${value} °C`} />
+                <Detail.Metadata.Label key={i} title={name} text={`${value?.toLocaleString("fr-FR")} °C`} />
               ))}
-              {!sensors.length && <Detail.Metadata.Label title="Temperature" text="Unavailable" />}
+              {!sensors.length && <Detail.Metadata.Label title="Température" text="Indisponible" />}
             </>
           )}
-          {system.error && <Detail.Metadata.Label title="Server" text={system.error.message} />}
+          {system.error && <Detail.Metadata.Label title="Serveur" text={system.error.message} />}
         </Detail.Metadata>
       }
       actions={
         <ActionPanel>
           <Action
-            title="Refresh"
+            title="Actualiser"
             icon={Icon.ArrowClockwise}
             shortcut={Keyboard.Shortcut.Common.Refresh}
             onAction={refresh}

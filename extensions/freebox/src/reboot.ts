@@ -7,21 +7,22 @@ export default async function Reboot() {
     const result = await restart(
       () =>
         confirmAlert({
-          title: "Restart Freebox Server?",
+          title: "Redémarrer la Freebox ?",
           message:
-            "Internet, Wi-Fi, phone, TV and downloads may stop for several minutes for everyone on this network.",
-          primaryAction: { title: "Restart", style: Alert.ActionStyle.Destructive },
+            "Internet, le Wi-Fi, le téléphone, la télévision et les téléchargements risquent d’être interrompus pendant plusieurs minutes pour tous les utilisateurs.",
+          dismissAction: { title: "Annuler" },
+          primaryAction: { title: "Redémarrer", style: Alert.ActionStyle.Destructive },
         }),
       async () => {
         await request("/system/reboot/", "POST");
-        await showHUD("Freebox restart requested. Waiting for Internet…");
+        await showHUD("Redémarrage demandé. En attente du retour de la connexion Internet…");
       },
       async () => (await request<{ state: string }>("/connection/")).state,
       () => new Promise((resolve) => setTimeout(resolve, 5000)),
     );
-    if (result === "online") await showHUD("Freebox • Internet is back online");
-    if (result === "unconfirmed") await showHUD("Could not verify recovery. Check Connection Details.");
+    if (result === "online") await showHUD("Freebox • Connexion Internet rétablie");
+    if (result === "unconfirmed") await showHUD("Retour en ligne non confirmé. Consultez « Détails de la connexion ».");
   } catch (error) {
-    await showHUD(error instanceof Error ? error.message : "Could not confirm Freebox restart");
+    await showHUD(error instanceof Error ? error.message : "Impossible de confirmer le redémarrage de la Freebox");
   }
 }

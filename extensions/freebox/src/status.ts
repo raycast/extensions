@@ -12,16 +12,16 @@ export async function launch(name: string) {
     await launchCommand({ name, type: LaunchType.UserInitiated });
   } catch (error) {
     await showFailureToast(error, {
-      title: "Could Not Open Command",
-      message: "Check that the command is enabled in Raycast Settings.",
+      title: "Impossible d’ouvrir la commande",
+      message: "Vérifiez que la commande est activée dans les réglages de Raycast.",
     });
   }
 }
 
 export const commands = [
-  { title: "Network Devices", name: "devices", icon: Icon.Network },
+  { title: "Appareils connectés", name: "devices", icon: Icon.Network },
   { title: "Wi-Fi", name: "wifi", icon: Icon.Wifi },
-  { title: "Downloads", name: "downloads", icon: Icon.Download },
-  { title: "Authorize Freebox", name: "authorize-freebox", icon: Icon.Key },
-  { title: "Restart Freebox", name: "reboot", icon: Icon.Power },
+  { title: "Téléchargements", name: "downloads", icon: Icon.Download },
+  { title: "Associer la Freebox", name: "authorize-freebox", icon: Icon.Key },
+  { title: "Redémarrer la Freebox", name: "reboot", icon: Icon.Power },
 ];

@@ -19,31 +19,32 @@ import { request } from "./client";
 
 async function readWifi() {
   const { enabled } = await request<{ enabled: boolean }>("/wifi/config/");
-  if (typeof enabled !== "boolean") throw new Error("Missing Wi-Fi status");
+  if (typeof enabled !== "boolean") throw new Error("État du Wi-Fi indisponible");
   return enabled;
 }
 
 export default function Wifi() {
   const { data: enabled, error, isLoading, revalidate } = usePromise(readWifi);
   const [changing, setChanging] = useState(false);
-  const title = enabled ? "Disable Wi-Fi" : "Enable Wi-Fi";
+  const title = enabled ? "Désactiver le Wi-Fi" : "Activer le Wi-Fi";
 
   async function toggle() {
     if (changing || isLoading || enabled === undefined) return;
     const confirmed = await confirmAlert({
-      title: title + "?",
+      title: title + " ?",
       message: enabled
-        ? "All wireless devices will disconnect. You may need Ethernet or the Freebox controls to turn Wi-Fi back on."
-        : "Your Freebox will start accepting wireless connections.",
+        ? "Tous les appareils connectés en Wi-Fi seront déconnectés. Pour le réactiver, vous devrez peut-être utiliser un câble Ethernet ou les commandes de la Freebox."
+        : "Les appareils pourront à nouveau se connecter à la Freebox en Wi-Fi.",
+      dismissAction: { title: "Annuler" },
       primaryAction: { title, style: enabled ? Alert.ActionStyle.Destructive : Alert.ActionStyle.Default },
     });
     if (!confirmed) return;
     setChanging(true);
     try {
       await request("/wifi/config/", "PUT", { enabled: !enabled });
-      await showToast({ style: Toast.Style.Success, title: enabled ? "Wi-Fi Disabled" : "Wi-Fi Enabled" });
+      await showToast({ style: Toast.Style.Success, title: enabled ? "Wi-Fi désactivé" : "Wi-Fi activé" });
     } catch (e) {
-      await showFailureToast(e, { title: "Could Not Confirm Wi-Fi Change" });
+      await showFailureToast(e, { title: "Impossible de confirmer la modification du Wi-Fi" });
     } finally {
       setChanging(false);
       await revalidate();
@@ -51,12 +52,12 @@ export default function Wifi() {
   }
 
   return (
-    <List isLoading={isLoading || changing} searchBarPlaceholder="Search Wi-Fi settings…">
+    <List isLoading={isLoading || changing} searchBarPlaceholder="Rechercher un réglage Wi-Fi…">
       {!error && enabled !== undefined ? (
         <List.Item
           title="Wi-Fi"
           icon={enabled ? Icon.Wifi : Icon.WifiDisabled}
-          accessories={[{ text: enabled ? "Enabled" : "Disabled" }]}
+          accessories={[{ text: enabled ? "Activé" : "Désactivé" }]}
           actions={
             <ActionPanel>
               <Action
@@ -66,7 +67,7 @@ export default function Wifi() {
                 style={enabled ? Action.Style.Destructive : Action.Style.Regular}
               />
               <Action
-                title="Refresh"
+                title="Actualiser"
                 icon={Icon.ArrowClockwise}
                 onAction={revalidate}
                 shortcut={Keyboard.Shortcut.Common.Refresh}
@@ -76,22 +77,22 @@ export default function Wifi() {
         />
       ) : error ? (
         <List.Item
-          title="Wi-Fi Unavailable"
+          title="Wi-Fi indisponible"
           subtitle={error.message}
           icon={Icon.ExclamationMark}
           actions={
             <ActionPanel>
-              <Action title="Retry" icon={Icon.ArrowClockwise} onAction={revalidate} />
+              <Action title="Réessayer" icon={Icon.ArrowClockwise} onAction={revalidate} />
             </ActionPanel>
           }
         />
       ) : null}
       <List.Item
-        title="Guest Wi-Fi QR Code"
+        title="Code QR du Wi-Fi invité"
         icon={Icon.BarCode}
         actions={
           <ActionPanel>
-            <Action.Push title="Choose Guest Key" icon={Icon.Key} target={<GuestForm />} />
+            <Action.Push title="Choisir une clé d’accès invité" icon={Icon.Key} target={<GuestForm />} />
           </ActionPanel>
         }
       />
@@ -125,25 +126,27 @@ function GuestForm() {
   const { handleSubmit, itemProps, setValue } = useForm<{ ssid: string; password: string }>({
     validation: {
       ssid: (value) => {
-        if (!value) return "Enter the guest network name.";
-        if (Buffer.byteLength(value) > 32) return "Network names cannot exceed 32 bytes.";
+        if (!value) return "Saisissez le nom du réseau invité.";
+        if (Buffer.byteLength(value) > 32) return "Le nom du réseau ne doit pas dépasser 32 octets.";
       },
       password: (value) => {
         if (!selected && (!value || value.length < 8 || value.length > 63)) {
-          return "Enter a guest key with 8 to 63 characters.";
+          return "Saisissez une clé de 8 à 63 caractères.";
         }
       },
     },
     onSubmit: async ({ ssid, password }) => {
       try {
         const key = selected ? keys[Number(selected)]?.key : password;
-        if (!key) throw new Error("Choose an available guest key or enter one manually.");
+        if (!key) throw new Error("Sélectionnez une clé disponible ou saisissez-la manuellement.");
         const code = await QRCode.toDataURL(`WIFI:T:WPA;S:${escapeWifi(ssid)};P:${escapeWifi(key)};;`, {
           width: 640,
         });
-        push(<Detail navigationTitle="Guest Wi-Fi" markdown={`![Guest Wi-Fi QR code](${code}?raycast-height=350)`} />);
+        push(
+          <Detail navigationTitle="Wi-Fi invité" markdown={`![Code QR du Wi-Fi invité](${code}?raycast-height=350)`} />,
+        );
       } catch (error) {
-        await showFailureToast(error, { title: "Could Not Generate QR Code" });
+        await showFailureToast(error, { title: "Impossible de générer le code QR" });
       }
     },
   });
@@ -153,16 +156,19 @@ function GuestForm() {
       isLoading={isLoading}
       actions={
         <ActionPanel>
-          <Action.SubmitForm title="Show Guest Code" icon={Icon.BarCode} onSubmit={handleSubmit} />
-          <Action.OpenInBrowser title="How to Create a Guest Key" url="https://assistance.free.fr/articles/1923" />
+          <Action.SubmitForm title="Afficher le code QR" icon={Icon.BarCode} onSubmit={handleSubmit} />
+          <Action.OpenInBrowser
+            title="Créer une clé d’accès invité avec l’application Free"
+            url="https://assistance.free.fr/articles/1923"
+          />
         </ActionPanel>
       }
     >
-      <Form.Description text="Use a temporary, internet-only key from the Free app under Mon Wi-Fi → Wi-Fi invités. The QR code inherits the key’s access and expiry. It is generated locally." />
+      <Form.Description text="Dans l’application Free, ouvrez Mon Wi-Fi → Wi-Fi invités et créez une clé temporaire limitée à Internet. Le code QR généré sur ce Mac conserve les droits et la durée de validité de la clé." />
       {keys.length > 0 && (
         <Form.Dropdown
           id="guest"
-          title="Guest Key"
+          title="Clé d’accès invité"
           value={selected}
           storeValue={false}
           onChange={(value) => {
@@ -170,18 +176,22 @@ function GuestForm() {
             if (value) setValue("ssid", keys[Number(value)]?.ssid ?? "");
           }}
         >
-          <Form.Dropdown.Item title="Enter Manually" value="" />
+          <Form.Dropdown.Item title="Saisir manuellement" value="" />
           {keys.map((item, index) => (
-            <Form.Dropdown.Item key={index} value={String(index)} title={item.comment || `Guest Key ${index + 1}`} />
+            <Form.Dropdown.Item
+              key={index}
+              value={String(index)}
+              title={item.comment || `Clé d’accès invité ${index + 1}`}
+            />
           ))}
         </Form.Dropdown>
       )}
-      <Form.TextField {...itemProps.ssid} title="Network Name" placeholder="Guest SSID" />
+      <Form.TextField {...itemProps.ssid} title="Nom du réseau" placeholder="Nom du Wi-Fi invité" />
       {!selected && (
         <Form.PasswordField
           {...itemProps.password}
-          title="Guest Key"
-          placeholder="Enter the temporary WPA key"
+          title="Clé d’accès invité"
+          placeholder="Saisissez la clé WPA temporaire"
           storeValue={false}
         />
       )}

@@ -17,34 +17,39 @@ export function temperatures(system: SystemInfo) {
   return [
     { name: "CPU M", value: system.temp_cpum },
     { name: "CPU B", value: system.temp_cpub },
-    { name: "Switch", value: system.temp_sw },
+    { name: "Commutateur", value: system.temp_sw },
   ].filter(({ value }) => Number.isFinite(value));
 }
 
 export function uptime(system: SystemInfo) {
   const seconds = system.uptime_val;
-  if (seconds == null || !Number.isFinite(seconds) || seconds < 0) return system.uptime || "Unavailable";
+  if (seconds == null || !Number.isFinite(seconds) || seconds < 0) return system.uptime || "Indisponible";
   const minutes = Math.floor(seconds / 60);
   const hours = Math.floor(minutes / 60);
   const days = Math.floor(hours / 24);
-  if (!minutes) return `${seconds}s`;
-  return [days && `${days}d`, hours && `${hours % 24}h`, `${minutes % 60}m`].filter(Boolean).join(" ");
+  if (!minutes) return `${seconds} s`;
+  return [days && `${days} j`, hours && `${hours % 24} h`, `${minutes % 60} min`].filter(Boolean).join(" ");
 }
 
+const kilobyteFormat = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 3 });
+const megabyteFormat = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 2 });
+
+// Freebox OS reports bytes per second. Use decimal units for both live rates and history.
 export function speed(bytes?: number) {
   if (bytes == null || !Number.isFinite(bytes) || bytes < 0) return "—";
-  const mbps = bytes / 125000;
-  return mbps > 0 && mbps < 0.1 ? "<0.1" : mbps.toFixed(1);
+  return bytes >= 1_000_000
+    ? `${megabyteFormat.format(bytes / 1_000_000)} Mo/s`
+    : `${kilobyteFormat.format(bytes / 1_000)} ko/s`;
 }
 
 export function stateLabel(state: string) {
   const labels: Record<string, string> = {
-    up: "Online",
-    down: "Offline",
-    going_up: "Connecting",
-    going_down: "Disconnecting",
+    up: "En ligne",
+    down: "Hors ligne",
+    going_up: "Connexion en cours",
+    going_down: "Déconnexion en cours",
   };
-  return labels[state] ?? state;
+  return labels[state] ?? "État inconnu";
 }
 
 // One column per hour, including gaps before a recent reboot.
@@ -58,7 +63,7 @@ export function chart(samples: Sample[], end: number, field: keyof Rates) {
     peaks[index] = Math.max(peaks[index], rate);
   }
   const max = Math.max(...peaks);
-  if (max < 0) return "No samples";
+  if (max < 0) return "Aucune donnée";
   const bars = peaks.map((p) => (p < 0 ? "·" : p === 0 ? "_" : "▁▂▃▄▅▆▇█"[Math.ceil((8 * p) / max) - 1]));
-  return `\`${bars.join("")}\`  \nPeak ${speed(max)} Mbit/s`;
+  return `\`${bars.join("")}\`  \nMaximum de ${speed(max)}`;
 }
