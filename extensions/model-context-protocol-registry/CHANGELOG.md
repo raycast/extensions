@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add Indian Opinion MCP Server] - {PR_MERGE_DATE}
+
+- Add Indian Opinion to the community registry so users can search briefs from 600+ Indian outlets, compare coverage and open the original reporting. Public search requires no sign-in.
+
 ## [Add Navly MCP server] - 2026-12-18
 
 - Add Navly for bookmark and folder management, Markdown notes, account limits, and static Vibe site publishing. The local server requires a Navly account token.
