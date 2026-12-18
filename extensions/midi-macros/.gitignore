@@ -1,0 +1,26 @@
+# Planning notes
+.plans
+
+# Dependencies
+node_modules
+
+# Raycast generated files
+raycast-env.d.ts
+.raycast-swift-build
+compiled_raycast_swift
+
+# Build output
+dist
+
+# Swift
+.build/
+.swiftpm/
+Package.resolved
+
+# Misc
+.DS_Store
+.vscode/
+
+# Coverage data written by debug Swift binaries
+*.profraw
+.worktrees/

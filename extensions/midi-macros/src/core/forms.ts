@@ -1,0 +1,87 @@
+import type { ChannelMessage, Device, Step, TransportAction } from "./model";
+
+/**
+ * The device a step form should actually use. Devices load asynchronously, so a form can mount
+ * before any exist and capture an empty selection; a stored step can also point at a device that has
+ * since been deleted. Either way the selection falls back to the first available device, so the
+ * dropdown never sits on a value it cannot show. Returns "" only when there are no devices at all.
+ */
+export function resolveDeviceId(selectedId: string, devices: Pick<Device, "id">[]): string {
+  if (devices.some((device) => device.id === selectedId)) {
+    return selectedId;
+  }
+  return devices[0]?.id ?? "";
+}
+
+/** What one row of the macro editor's step list shows. `kind` picks the icon. */
+export interface StepItem {
+  kind: Step["type"];
+  title: string;
+  /** The target device's name, shown as a pill. Absent for a wait, which targets no device. */
+  device?: string;
+}
+
+/** Describes a step for the macro editor, naming its device (or flagging one that was deleted). */
+export function stepItem(step: Step, devices: Pick<Device, "id" | "name">[]): StepItem {
+  const item: StepItem = { kind: step.type, title: describeStep(step) };
+  if (step.type !== "wait") {
+    item.device = devices.find((device) => device.id === step.deviceId)?.name ?? "Missing device";
+  }
+  return item;
+}
+
+/** Returns a copy of `steps` with the step at `index` replaced, for editing a step in place. */
+export function replaceStep(steps: Step[], index: number, step: Step): Step[] {
+  return steps.map((current, i) => (i === index ? step : current));
+}
+
+/** A one-line, read-only summary of a step. */
+export function describeStep(step: Step): string {
+  switch (step.type) {
+    case "message":
+      return describeMessage(step.message);
+    case "transport":
+      return `Transport ${describeTransportAction(step.action)}`;
+    case "raw":
+      return `Raw ${step.hex}`;
+    case "wait":
+      return `Wait ${step.ms} ms`;
+  }
+}
+
+function describeMessage(message: ChannelMessage): string {
+  switch (message.type) {
+    case "cc":
+      return `CC ${message.controller} = ${message.value}`;
+    case "note":
+      return `Note ${message.note} vel ${message.velocity} for ${message.durationMs} ms`;
+    case "program":
+      return `Program ${message.program}${message.bank === undefined ? "" : ` bank ${message.bank}`}`;
+  }
+}
+
+export function describeTransportAction(action: TransportAction): string {
+  return action.charAt(0).toUpperCase() + action.slice(1);
+}
+
+/**
+ * Reads a form's whole-number field. Only plain digits count, so a blank field is an error rather
+ * than `Number("")`'s silent 0, and "0x10" or "1e2" are not read as numbers the user never typed.
+ */
+export function parseWholeNumber(raw: string, label: string, min: number): number {
+  const trimmed = raw.trim();
+  const value = Number(trimmed);
+  if (!/^\d+$/.test(trimmed) || value < min) {
+    throw new Error(`${label} must be a whole number ${min} or more, got "${raw}"`);
+  }
+  return value;
+}
+
+/** Reads a form field that must be one 7-bit MIDI data byte (0-127). */
+export function parseDataByte(raw: string, label: string): number {
+  const trimmed = raw.trim();
+  if (!/^\d+$/.test(trimmed) || Number(trimmed) > 127) {
+    throw new Error(`${label} must be 0-127, got "${raw}"`);
+  }
+  return Number(trimmed);
+}
