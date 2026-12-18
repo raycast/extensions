@@ -43,7 +43,11 @@ Configure it from the widget's own settings (**Configure Widget** in the card's 
   provider-specific quota such as Mistral API vs Vibe & Studio, Gemini Pro vs Flash, or Cursor Auto vs API. The same
   agent can fill several slots. **Auto** picks the next visible agent; **None** hides the slot.
 - **Fill By** - Fill the rings up with usage or drain them with remaining quota, or follow **Percentage Display**.
-- **Show agent name** / **Show reset time** - Text shown next to each percentage.
+- **Show account or agent name** / **Show reset time** - The account label replaces the agent name when available. Hover over the gauge for the full name and usage details.
+
+Pick the same provider and quota in multiple slots to show its accounts in order. To pick specific accounts, use
+**Choose Widget Accounts** in the widget's **⌘K** menu. **Auto** agent slots use the first available account.
+If a selected account is unavailable, the widget uses the next available account until the selected one returns.
 
 Click an agent to open its details. The widget refreshes every 5 minutes in the background and every minute while
 visible.

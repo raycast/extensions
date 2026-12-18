@@ -66,6 +66,15 @@
       "default": ""
     },
     {
+      "name": "customHeaders",
+      "type": "password",
+      "required": false,
+      "title": "Custom Headers",
+      "description": "Optional HTTP headers sent with every API request, as JSON (e.g. {\"P-Access-Token-Id\": \"...\", \"P-Access-Token\": \"...\"}) or Name: Value lines",
+      "placeholder": "{\"P-Access-Token-Id\": \"...\", \"P-Access-Token\": \"...\"}",
+      "default": ""
+    },
+    {
       "name": "linkMainAction",
       "type": "dropdown",
       "label": "Opening a Bookmark",
