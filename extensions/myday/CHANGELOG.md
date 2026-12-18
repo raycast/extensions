@@ -1,6 +1,6 @@
 # MyDay Changelog
 
-## [Listing update] - {PR_MERGE_DATE}
+## [Listing update] - 2026-12-18
 
 - README: a picture of a MyDay day and a shorter intro.
 
