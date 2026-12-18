@@ -12,7 +12,8 @@ import {
 } from "./hooks";
 import { supportedLanguagesByCode } from "./languages";
 import { LanguageManagerListDropdown } from "./LanguagesManager";
-import { doubleWayTranslate, multiTranslate, playTTS } from "./simple-translate";
+import { doubleWayTranslate, multiTranslate } from "./simple-translate";
+import { playTTS } from "./play-tts";
 import { ConfigurableCopyPasteActions, OpenOnGoogleTranslateWebsiteAction, ToggleFullTextAction } from "./actions";
 import { LanguageCodeSet } from "./types";
 

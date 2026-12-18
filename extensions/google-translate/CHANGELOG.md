@@ -2,8 +2,7 @@
 
 ## [Fix Text-To-Speech on Windows] - {PR_MERGE_DATE}
 
-- Fixed Play Text-To-Speech crashing on Windows (`spawn afplay ENOENT`) by playing downloaded audio natively via Windows MCI instead of macOS-only `afplay`
-- Used unique temporary files per playback, cancelled previous playback on rapid retriggers, forwarded the HTTP proxy preference to TTS requests, and surfaced playback errors in a toast
+- Fixed Text-To-Speech on Windows
 
 ## [Faster translations] - 2026-11-05
 
