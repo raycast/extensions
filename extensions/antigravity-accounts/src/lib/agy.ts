@@ -35,18 +35,13 @@ export class AgyError extends Error {
   }
 }
 
-function preferenceCandidates(): string[] {
-  const preferences = getPreferenceValues<Preferences>();
-  const candidates: string[] = [];
-  const configured = preferences.agyAuthPath?.trim();
-  if (configured) candidates.push(configured);
-  const appData = process.env.APPDATA ?? "";
-  const profile = process.env.USERPROFILE ?? "";
-  candidates.push(join(appData, "npm", "agy-auth.cmd"));
-  candidates.push(
-    join(profile, "scoop", "apps", "nodejs", "current", "bin", "agy-auth.cmd"),
-  );
-  return candidates;
+/**
+ * Raycast launches agy-auth directly, without a shell. Windows can only run
+ * native executables that way; npm's agy-auth.cmd (and other batch shims)
+ * would fail with EINVAL, so only the downloaded native build is accepted.
+ */
+function isWindowsCommandScript(path: string): boolean {
+  return isWindows && /\.(cmd|bat)$/i.test(path);
 }
 
 /**
@@ -77,16 +72,20 @@ function preparedBundledBinary(): string | undefined {
 
 export function resolveAgyAuth(): string {
   const configured = getPreferenceValues<Preferences>().agyAuthPath?.trim();
-  if (configured) return configured;
+  if (configured) {
+    if (isWindowsCommandScript(configured)) {
+      throw new AgyError(
+        "The selected agy-auth is a Windows command script, which Raycast cannot launch directly.",
+        "Choose the native agy-auth.exe, or clear the agy-auth Binary preference to download the verified build.",
+      );
+    }
+    return configured;
+  }
   const cached = agyCachePath();
   if (cached && existsSync(cached)) return cached;
   const bundled = preparedBundledBinary();
   if (bundled) return bundled;
-  return (
-    preferenceCandidates().find(
-      (candidate) => candidate && existsSync(candidate),
-    ) ?? "agy-auth"
-  );
+  return "agy-auth";
 }
 
 /**
@@ -464,6 +463,9 @@ export async function startLogin(
   };
   child.stdout.on("data", onData);
   child.stderr.on("data", onData);
+  // If agy-auth exits before a code is submitted, the failed stdin write can
+  // raise EPIPE. The exit/error handlers above report the failure via `done`.
+  child.stdin.on("error", () => {});
 
   const timer = setTimeout(
     () => {
@@ -782,27 +784,24 @@ export function readLoginAlias(): string | undefined {
   }
 }
 
-export function cancelLogin(): void {
+/**
+ * Drops the persisted sign-in state. A cancelled or expired attempt must not
+ * stay on disk as an "error": the next attempt would read it and report
+ * "cancelled" before the new helper has had a chance to write its session.
+ */
+export function clearLoginState(): void {
   const directory = loginStateDirectory();
-  try {
-    rmSync(join(directory, "code.txt"), { force: true });
-  } catch {
-    // ignore
+  for (const name of ["session.json", "code.txt"]) {
+    try {
+      rmSync(join(directory, name), { force: true });
+    } catch {
+      // ignore
+    }
   }
-  try {
-    writeFileSync(
-      join(directory, "session.json"),
-      JSON.stringify({
-        status: "error",
-        url: "",
-        message: "cancelled",
-        updatedAt: new Date().toISOString(),
-      }),
-      "utf8",
-    );
-  } catch {
-    // ignore
-  }
+}
+
+export function cancelLogin(): void {
+  clearLoginState();
 }
 
 export function submitLoginCode(code: string): void {

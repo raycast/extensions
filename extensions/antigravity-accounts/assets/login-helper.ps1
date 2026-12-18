@@ -101,11 +101,13 @@ while (-not $process.HasExited -and (Get-Date) -lt $deadline) {
         try { $code = ([IO.File]::ReadAllText($codePath)).Trim() } catch { }
         Remove-Item -LiteralPath $codePath -Force -ErrorAction SilentlyContinue
         if (-not [string]::IsNullOrWhiteSpace($code)) {
-            $process.StandardInput.WriteLine($code)
-            $process.StandardInput.Flush()
-            $codeSent = $true
-            $script:codeSent = $true
-            Write-Session 'verifying' $url 'Checking the authorization code.'
+            try {
+                $process.StandardInput.WriteLine($code)
+                $process.StandardInput.Flush()
+                $codeSent = $true
+                $script:codeSent = $true
+                Write-Session 'verifying' $url 'Checking the authorization code.'
+            } catch { }
         }
     }
 

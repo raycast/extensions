@@ -5,7 +5,7 @@ Switch between Google Antigravity accounts, sign in new ones, and check each acc
 ## Features
 
 - **Switch account** — swaps the CLI credential and the Desktop profile, then restarts Antigravity with the new account.
-- **Quota at a glance** — 5-hour and 7-day remaining quota per account, colour-coded, with reset countdowns.
+- **Quota at a glance** — 5-hour and 7-day remaining quota per account, color-coded, with reset countdowns.
 - **Quota detail** — progress bars per model group, with exact reset times.
 - **Add or sign in accounts** — snapshot the current Antigravity session, or run the Google OAuth flow inside Raycast and paste the authorization code.
 - **Works offline for switching** — only quota needs network access.
@@ -18,13 +18,13 @@ Switch between Google Antigravity accounts, sign in new ones, and check each acc
 
 ## Requirements
 
-- Raycast on macOS or Windows.
+- Raycast on Windows.
 - Antigravity Desktop or the `antigravity-cli` installed.
 - A working proxy if Google is not directly reachable from your network (set it in the extension preferences).
 
 On first use the extension downloads the matching `agy-auth` build from the official [GitHub releases](https://github.com/fikrilal/agy-auth/releases), verifies it against checksums pinned in the source, and caches it locally. `agy-auth` is MIT-licensed.
 
-Sign-in runs through a small Node.js helper so the same flow works on macOS and Windows. If Raycast cannot find a Node.js runtime (common on a fresh Mac), install Node.js or run `agy-auth login` in Terminal once.
+Sign-in runs through a small Node.js helper. If Raycast cannot find a Node.js runtime, install Node.js and try again.
 
 ## Setup
 

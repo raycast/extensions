@@ -74,6 +74,9 @@ child.stdout.setEncoding("utf8");
 child.stderr.setEncoding("utf8");
 child.stdout.on("data", onOutput);
 child.stderr.on("data", onOutput);
+// agy-auth may exit before a late code is written. Without this listener the
+// failed stdin write becomes an uncaught EPIPE; the exit handler reports it.
+child.stdin.on("error", () => {});
 
 function onOutput(chunk) {
   output += chunk;

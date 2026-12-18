@@ -25,6 +25,7 @@ import {
   AgyListData,
   addCurrentAccount,
   cancelLogin,
+  clearLoginState,
   LoginState,
   listAccounts,
   readLoginAlias,
@@ -162,7 +163,7 @@ function ringSource(percent: number): string {
 
 /**
  * One ring per window: the ring itself carries the percentage and the semantic
- * colour, the label carries the window name and the reset hint when it matters.
+ * color, the label carries the window name and the reset hint when it matters.
  */
 function quotaAccessories(account: AgyAccount): AccessoryLike[] {
   const five = windowUsage(account, "5h");
@@ -225,12 +226,8 @@ export default function AntigravitySwitch() {
     revalidate: revalidateUsage,
   } = useCachedPromise(refreshUsage, [], {
     keepPreviousData: true,
-    onError: (error) => {
-      showToast({
-        style: Toast.Style.Failure,
-        title: "Quota refresh failed",
-        message: formatError(error),
-      });
+    failureToastOptions: {
+      title: "Quota refresh failed",
     },
   });
   const usage = usageData ?? [];
@@ -249,7 +246,21 @@ export default function AntigravitySwitch() {
     login?.status === "starting" || login?.status === "verifying";
 
   useEffect(() => {
-    const timer = setInterval(() => setLogin(readLoginState()), 800);
+    const timer = setInterval(() => {
+      const next = readLoginState();
+      // readLoginState parses a fresh object every tick; keep the previous one
+      // when nothing changed so Raycast does not re-render every 800 ms.
+      setLogin((previous) =>
+        previous?.updatedAt === next?.updatedAt &&
+        previous?.status === next?.status &&
+        previous?.url === next?.url &&
+        previous?.message === next?.message &&
+        previous?.code_sent === next?.code_sent &&
+        previous?.expires_at === next?.expires_at
+          ? previous
+          : next,
+      );
+    }, 800);
     return () => clearInterval(timer);
   }, []);
 
@@ -675,11 +686,28 @@ export function SignInForm({
   // Fresh sign-ins must ignore the previous run's session file entirely.
   const active = useRef(resume);
   const startedAt = useRef(0);
+  const hasDeadline = useRef(false);
+  const responseTimeout = useRef<ReturnType<typeof setTimeout> | undefined>(
+    undefined,
+  );
+  const attempt = useRef(0);
+
+  function clearResponseTimeout() {
+    if (responseTimeout.current !== undefined) {
+      clearTimeout(responseTimeout.current);
+      responseTimeout.current = undefined;
+    }
+  }
 
   function applyState(state: LoginState) {
     if (settled.current) return;
     if (state.url) setUrl(state.url);
     if (state.expires_at) setExpiresAt(state.expires_at);
+    // Only tick the countdown while a live session actually has a deadline.
+    hasDeadline.current =
+      state.status === "starting" ||
+      state.status === "waiting" ||
+      state.status === "verifying";
     if (state.status === "starting") {
       // Step 2 stays open and spins until the authorization URL exists.
     } else if (state.status === "waiting") {
@@ -687,12 +715,14 @@ export function SignInForm({
     } else if (state.status === "verifying") {
       setPhase("waiting");
     } else if (state.status === "ok") {
+      settled.current = true;
       setPhase("done");
       if (!finished.current) {
         finished.current = true;
         onLaunched();
       }
     } else if (state.status === "error") {
+      settled.current = true;
       setMessage(
         state.code_sent
           ? "The authorization code was rejected. Codes are single-use and expire within minutes — start over and paste the code from the newest browser tab."
@@ -708,7 +738,7 @@ export function SignInForm({
       if (initial) applyState(initial);
     }
     const timer = setInterval(() => {
-      setNow(Date.now());
+      if (hasDeadline.current) setNow(Date.now());
       if (!active.current) return;
       const state = readLoginState();
       if (!state) return;
@@ -719,7 +749,15 @@ export function SignInForm({
       }
       applyState(state);
     }, 500);
-    return () => clearInterval(timer);
+    return () => {
+      clearInterval(timer);
+      if (responseTimeout.current !== undefined) {
+        clearTimeout(responseTimeout.current);
+        responseTimeout.current = undefined;
+      }
+      // Invalidate callbacks that were already queued when the form closed.
+      attempt.current += 1;
+    };
   }, []);
 
   const remainingMs = expiresAt ? new Date(expiresAt).getTime() - now : 0;
@@ -729,6 +767,7 @@ export function SignInForm({
   useEffect(() => {
     if (!expired || settled.current || phase === "done") return;
     settled.current = true;
+    hasDeadline.current = false;
     cancelLogin();
     setMessage("The sign-in link expired. Start over to get a fresh one.");
     setPhase("error");
@@ -746,10 +785,16 @@ export function SignInForm({
     // A double submit would start two helpers and open two Google pages.
     if (opened.current) return;
     opened.current = true;
+    clearResponseTimeout();
+    const attemptId = ++attempt.current;
     finished.current = false;
     settled.current = false;
     active.current = true;
     startedAt.current = Date.now();
+    // Drop the previous attempt's files synchronously: the toast below is
+    // async and the poll must not pick up a stale "error" in between.
+    clearLoginState();
+    hasDeadline.current = false;
     setUrl("");
     setExpiresAt(undefined);
     setPhase("code");
@@ -763,6 +808,10 @@ export function SignInForm({
       toast.title = "Sign-in page opened";
       toast.message = "Approve access, then paste the code.";
     } catch (launchError) {
+      if (attempt.current !== attemptId) return;
+      settled.current = true;
+      active.current = false;
+      hasDeadline.current = false;
       const message = formatError(launchError);
       setMessage(message);
       setPhase("error");
@@ -771,11 +820,17 @@ export function SignInForm({
       toast.message = message;
       return;
     }
-    setTimeout(() => {
-      if (settled.current) return;
+    if (attempt.current !== attemptId) return;
+    // Keep the handle on this attempt's timeout. Starting over clears it so a
+    // slow previous attempt can never settle a newer sign-in.
+    responseTimeout.current = setTimeout(() => {
+      responseTimeout.current = undefined;
+      if (settled.current || attempt.current !== attemptId) return;
       const state = readLoginState();
       if (!state || state.status === "starting") {
         settled.current = true;
+        active.current = false;
+        hasDeadline.current = false;
         setMessage(
           "The login helper did not respond. Check helper.log next to session.json.",
         );
@@ -893,11 +948,14 @@ export function SignInForm({
               title="Start over"
               icon={Icon.ArrowCounterClockwise}
               onAction={() => {
+                clearResponseTimeout();
+                attempt.current += 1;
                 cancelLogin();
                 settled.current = false;
                 opened.current = false;
                 active.current = false;
                 startedAt.current = 0;
+                hasDeadline.current = false;
                 setUrl("");
                 setCode("");
                 setMessage("");

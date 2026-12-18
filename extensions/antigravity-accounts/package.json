@@ -2,14 +2,11 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "antigravity-accounts",
   "title": "Antigravity Accounts",
-  "description": "Switch Antigravity accounts, sign in new ones, and inspect quota without leaving Raycast.",
+  "description": "Switch and sign in Antigravity accounts and inspect quota. Requires Antigravity Desktop or antigravity-cli.",
   "icon": "extension-icon.png",
   "author": "lat3ncy",
   "license": "MIT",
-  "platforms": [
-    "macOS",
-    "Windows"
-  ],
+  "platforms": ["Windows"],
   "categories": [
     "Developer Tools"
   ],
