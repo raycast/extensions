@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "precleared",
+    title: "Precleared",
+    description:
+      "Check whether a cold or marketing email to an address is allowed before your agent sends it, in 14 countries including the UK, US, Canada, Germany and France. Each answer gives a verdict (ok to email, consent needed, blocked or unknown), the rule that decided it with its source, what the email's footer must include and a signed receipt. It never sends email. Decision support, not legal advice. Official server run by Precleared. Hosted Streamable HTTP server at https://precleared.dev/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; no sign-in, and 100 checks a day per network without an account or API key.",
+    icon: "https://precleared.dev/icon.png",
+    homepage: "https://precleared.dev/docs#mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://precleared.dev/mcp"],
+    },
+    remoteUrl: "https://precleared.dev/mcp",
+  },
+  {
     name: "rush",
     title: "Rush",
     description:

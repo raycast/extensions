@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add Precleared MCP Server] - {PR_MERGE_DATE}
+
+- Add Precleared to the official registry: check whether a cold or marketing email to an address is allowed before an agent sends it, in 14 countries, with the rule quoted and a signed receipt. Hosted Streamable HTTP server at https://precleared.dev/mcp with no sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
 ## [Add Rush MCP Server] - 2026-12-18
 
 - Add Rush to the official registry: hand a task to an agent that works in its own cloud sandbox and get back a pull request, report, files or an answer with the record of what it did. Hosted Streamable HTTP server at https://api.phoenix.so/mcp with OAuth 2.1 sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
