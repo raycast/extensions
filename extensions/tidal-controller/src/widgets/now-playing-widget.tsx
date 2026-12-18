@@ -54,11 +54,11 @@ export default function NowPlaying() {
   const perform = async (command: number) => {
     try {
       if (!(await sendCommand(command))) await openTidal();
-    } catch (error) {
-      console.error(error); // the refresh below surfaces a broken MediaRemote as the failed state
+    } finally {
+      // refresh even when the command fails; its error still reaches Raycast, which shows it
+      await sleep(500); // TIDAL needs a moment to report the new state
+      await refresh();
     }
-    await sleep(500); // TIDAL needs a moment to report the new state
-    await refresh();
   };
 
   return (
