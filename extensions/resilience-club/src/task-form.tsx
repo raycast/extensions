@@ -3,7 +3,6 @@ import { FormValidation, showFailureToast, useCachedPromise, useForm } from "@ra
 import { useEffect } from "react";
 import { createTask, fetchTaskLists, updateTask } from "./api";
 import { getDeadlineFields, getTaskDeadline } from "./deadlines";
-import { withEmoji } from "./emojis";
 import { refreshMenuBar } from "./menu-bar-refresh";
 import SignOutAction from "./sign-out-action";
 import { getPreferredTaskList, rememberTaskList } from "./task-lists";
@@ -74,7 +73,7 @@ export default function TaskForm(props: {
           const taskList = taskLists?.find((currentTaskList) => currentTaskList.id === taskListId);
 
           await toast.hide();
-          await showHUD(taskList ? `Task created in ${withEmoji(taskList)}` : "Task created");
+          await showHUD(taskList ? `Task created in ${taskList.name}` : "Task created");
           await popToRoot();
         }
       } catch (error) {
@@ -121,8 +120,8 @@ export default function TaskForm(props: {
         <Form.Description text="This task is shared with you: its owner chooses its list." title="List" />
       ) : (
         <Form.Dropdown title="List" {...itemProps.taskListId}>
-          {(taskLists ?? []).map((taskList) => (
-            <Form.Dropdown.Item key={taskList.id} title={withEmoji(taskList)} value={String(taskList.id)} />
+          {(values.taskListId ? (taskLists ?? []) : []).map((taskList) => (
+            <Form.Dropdown.Item key={taskList.id} title={taskList.name} value={String(taskList.id)} />
           ))}
         </Form.Dropdown>
       )}

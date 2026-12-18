@@ -18,7 +18,8 @@
     "hugodemenez",
     "danieltsam",
     "ray.dhruv",
-    "NormC"
+    "NormC",
+    "0xAdriaTorralba"
   ],
   "categories": [
     "Productivity",
@@ -181,6 +182,43 @@
       "title": "Toggle Deletion Behavior",
       "description": "Toggle between moving downloads to Trash and permanently deleting them",
       "mode": "no-view"
+    }
+  ],
+  "widgets": [
+    {
+      "name": "latest-downloads",
+      "title": "Latest Downloads",
+      "description": "The newest items in your downloads folder",
+      "interval": "1h",
+      "preferences": [
+        {
+          "type": "dropdown",
+          "name": "primaryAction",
+          "title": "Primary Action",
+          "description": "The action performed when clicking a download",
+          "required": false,
+          "default": "open",
+          "data": [
+            {
+              "title": "Open",
+              "value": "open"
+            },
+            {
+              "title": "Copy to Clipboard",
+              "value": "copy"
+            }
+          ]
+        },
+        {
+          "type": "checkbox",
+          "name": "showHiddenFiles",
+          "label": "Show Hidden Files",
+          "title": "Show Hidden Files",
+          "description": "Show hidden files in the folder",
+          "required": false,
+          "default": false
+        }
+      ]
     }
   ],
   "preferences": [
@@ -413,19 +451,19 @@
     ]
   },
   "dependencies": {
-    "@raycast/api": "^1.104.3",
+    "@raycast/api": "^2.16.2",
     "@raycast/utils": "^2.2.2",
-    "@types/react": "^19.2.14",
+    "@types/react": "19.3.0",
     "typescript": "^5.9.3",
     "untildify": "^6.0.0"
   },
   "devDependencies": {
     "@raycast/eslint-config": "^2.1.1",
-    "@types/node": "^24.10.2",
+    "@types/node": "26.6.5",
     "esbuild": "0.25.12",
     "eslint": "^9.39.2",
     "prettier": "^3.8.1",
-    "react": "^19.2.1"
+    "react": "19.3.1"
   },
   "scripts": {
     "build": "ray build -e dist",
