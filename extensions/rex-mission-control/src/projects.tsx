@@ -11,6 +11,7 @@ import {
   openExtensionPreferences,
   showToast,
 } from "@raycast/api";
+import { SESSION_ICON, TAB_ICON } from "./lib/icons";
 import { useFrecencySorting } from "@raycast/utils";
 import { Project, projectSession, tilde } from "./lib/model";
 import { reveal } from "./lib/open";
@@ -79,12 +80,12 @@ export default function Command() {
           <ActionPanel>
             <Action
               title={run ? `New Tab with ${run}` : "New Tab"}
-              icon={Icon.Plus}
+              icon={TAB_ICON}
               onAction={() => open({ command: run })}
             />
             <Action
               title={session ? "Go to Session" : "Create Session"}
-              icon={Icon.AppWindow}
+              icon={SESSION_ICON}
               onAction={() => open({ tab: false })}
             />
             {run && (

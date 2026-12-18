@@ -37,8 +37,9 @@ const client = new TodoistClient({
 
 const { token } = getPreferenceValues<Preferences>();
 
-export function createTodoistApi(token: string) {
+export function createTodoistApi(token: string, timeout = 0) {
   return axios.create({
+    timeout,
     baseURL: "https://api.todoist.com/api/v1",
     headers: { authorization: `Bearer ${token}` },
   });

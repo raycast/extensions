@@ -4,6 +4,9 @@ import { lastErrorLine } from "./doctor.js";
 import { parseVideoInfo } from "./video-info.js";
 
 const MAX_CANDIDATES = 5;
+// The most of a page read to look for a player in it. A web page's HTML is
+// rarely over 1 MB, even with its data inlined as JSON.
+export const MAX_PAGE_BYTES = 5 * 1024 * 1024;
 const MUX_ID = "[A-Za-z0-9]{20,}";
 const MUX_PATTERNS = [
   new RegExp(`(?:image|stream)\\.mux\\.com/(${MUX_ID})`, "g"),
@@ -239,7 +242,14 @@ export function downloadTarget(video: LoadedVideo | undefined, pageUrl: string):
 }
 
 const DUMP_HEADER = /^\[generic\] Dumping request to (.+)$/;
-const COMPLETE_BASE64 = /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/;
+// A repeated group, (?:x{4})*, overflows the regex stack on a body of a few MB,
+// so the length is checked separately.
+const BASE64 = /^[A-Za-z0-9+/]*={0,2}$/;
+const MAX_DUMP_LENGTH = Math.ceil(MAX_PAGE_BYTES / 3) * 4;
+
+function isCompleteBase64(body: string): boolean {
+  return body.length % 4 === 0 && BASE64.test(body);
+}
 
 // Reads the page out of yt-dlp's --dump-pages output: a "Dumping request to
 // <final URL>" line, then the body as one base64 line. A site that shows a
@@ -252,24 +262,57 @@ export function parseDumpedPage(output: string): { html: string; url: string } |
   for (let i = 0; i < lines.length - 1; i++) {
     const url = lines[i].match(DUMP_HEADER)?.[1];
     const body = lines[i + 1];
-    if (!url || !body || !COMPLETE_BASE64.test(body)) continue;
+    if (!url || !body || !isCompleteBase64(body)) continue;
     if (page && url !== page.url) break;
     page = { body, url };
     i++;
   }
-  if (!page) return undefined;
-  return { html: new TextDecoder("utf-8").decode(Buffer.from(page.body, "base64")), url: page.url };
+  if (!page || page.body.length > MAX_DUMP_LENGTH) return undefined;
+  const bytes = Buffer.from(page.body, "base64");
+  if (bytes.byteLength > MAX_PAGE_BYTES) return undefined;
+  return { html: new TextDecoder("utf-8").decode(bytes), url: page.url };
 }
 
 // Some sites send a bare page, or none, to clients that don't look like a browser.
 const BROWSER_USER_AGENT =
   "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15";
 
+// A media file or download is never a page to search. Any other type is read,
+// up to the size limit, since a page can be served with the wrong one.
+const NOT_A_PAGE = /^(?:video|audio|image|font)\/|^application\/octet-stream\b/i;
+
+async function refuse(response: Response, message: string): Promise<never> {
+  await response.body?.cancel().catch(() => undefined);
+  throw new Error(message);
+}
+
 export async function fetchPageHtml(url: string): Promise<{ html: string; url: string }> {
   const response = await fetch(url, {
     headers: { "User-Agent": BROWSER_USER_AGENT },
     signal: AbortSignal.timeout(15_000),
   });
-  if (!response.ok) throw new Error(`HTTP ${response.status}`);
-  return { html: await response.text(), url: response.url || url };
+  if (!response.ok) return refuse(response, `HTTP ${response.status}`);
+  const type = response.headers.get("content-type")?.trim() ?? "";
+  if (NOT_A_PAGE.test(type)) return refuse(response, `Not a web page (${type})`);
+  // Content-Length counts the bytes as sent, before decompression, so it can
+  // only be lower than the page's size.
+  if (Number(response.headers.get("content-length")) > MAX_PAGE_BYTES) return refuse(response, "Page too large");
+
+  const finalUrl = response.url || url;
+  if (!response.body) return { html: "", url: finalUrl };
+  const reader = response.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > MAX_PAGE_BYTES) {
+      await reader.cancel().catch(() => undefined);
+      throw new Error("Page too large");
+    }
+    chunks.push(value);
+  }
+  // Decoded as response.text() would, which strips every leading byte-order mark.
+  return { html: await new Response(Buffer.concat(chunks)).text(), url: finalUrl };
 }
