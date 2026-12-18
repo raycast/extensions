@@ -1,0 +1,154 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "conf-now",
+  "title": "Conf Now",
+  "description": "Join the video call (Zoom, Google Meet, Teams, Webex, and more) of your current or next calendar event.",
+  "icon": "icon.png",
+  "author": "denkomar",
+  "platforms": [
+    "macOS"
+  ],
+  "categories": [
+    "Productivity",
+    "Communication"
+  ],
+  "license": "MIT",
+  "commands": [
+    {
+      "name": "join-conference",
+      "title": "Join Conference",
+      "description": "List today's calendar events around the current time that have a conference link, and join one.",
+      "mode": "view",
+      "keywords": [
+        "conf",
+        "meeting",
+        "zoom",
+        "meet",
+        "teams",
+        "join"
+      ]
+    },
+    {
+      "name": "create-conference",
+      "title": "Create Conference",
+      "description": "Start a new Google Meet, Zoom, or Microsoft Teams conference.",
+      "mode": "view",
+      "keywords": [
+        "conf",
+        "new",
+        "meeting",
+        "zoom",
+        "meet",
+        "teams"
+      ]
+    }
+  ],
+  "preferences": [
+    {
+      "name": "conferenceDomains",
+      "type": "textfield",
+      "required": false,
+      "title": "Conference Domains",
+      "description": "Comma-separated domain patterns to look for in each event. Wildcards are supported. Earlier domains take precedence when an event has several URLs.",
+      "default": "*.zoom.us, zoom.us, meet.google.com, hangouts.google.com, teams.microsoft.com, app.slack.com, gotomeeting.com, *.gotomeeting.com, webex.com, *.webex.com, uberconference.com"
+    },
+    {
+      "name": "calendarNames",
+      "type": "textfield",
+      "required": false,
+      "title": "Calendars",
+      "description": "Comma-separated calendar names to fetch events from. Leave blank to use all calendars.",
+      "placeholder": "Work, Personal"
+    },
+    {
+      "name": "eventTimeThresholdMins",
+      "type": "textfield",
+      "required": false,
+      "title": "Time Threshold (minutes)",
+      "description": "Show events whose start time is within this number of minutes of now.",
+      "default": "20"
+    },
+    {
+      "name": "timeSystem",
+      "type": "dropdown",
+      "required": false,
+      "title": "Time System",
+      "description": "Whether to use 12-hour or 24-hour time for the displayed event times.",
+      "default": "12-hour",
+      "data": [
+        {
+          "title": "12-Hour",
+          "value": "12-hour"
+        },
+        {
+          "title": "24-Hour",
+          "value": "24-hour"
+        }
+      ]
+    },
+    {
+      "name": "useDirectZoom",
+      "type": "checkbox",
+      "required": false,
+      "title": "Direct Links",
+      "label": "Bypass browser when opening Zoom links",
+      "description": "Open Zoom URLs directly in the Zoom app (zoommtg://) instead of going through the browser.",
+      "default": true
+    },
+    {
+      "name": "useDirectMsteams",
+      "type": "checkbox",
+      "required": false,
+      "title": "",
+      "label": "Bypass browser when opening Microsoft Teams links",
+      "description": "Open Teams URLs directly in the Microsoft Teams app (msteams://) instead of going through the browser.",
+      "default": true
+    },
+    {
+      "name": "useDirectGmeet",
+      "type": "checkbox",
+      "required": false,
+      "title": "",
+      "label": "Bypass browser when opening Google Meet links",
+      "description": "Open Google Meet links in a Google Meet desktop app (e.g. installed via WebCatalog) instead of the browser.",
+      "default": true
+    },
+    {
+      "name": "gmeetAppName",
+      "type": "textfield",
+      "required": false,
+      "title": "Google Meet Desktop App Name",
+      "description": "Name of the Google Meet desktop app used when bypassing the browser for Google Meet links.",
+      "default": "Google Meet"
+    },
+    {
+      "name": "useIcalBuddy",
+      "type": "checkbox",
+      "required": false,
+      "title": "Event Source",
+      "label": "Use icalBuddy for sourcing event data",
+      "description": "Use icalBuddy (installed via Homebrew) instead of EventKit. Can be faster for calendars with many events. Falls back to EventKit when icalBuddy is not installed.",
+      "default": false
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.18.0",
+    "@raycast/utils": "^2.3.3"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "22.19.17",
+    "@types/react": "^19.3.0",
+    "eslint": "^10.5.0",
+    "prettier": "^3.8.5",
+    "typescript": "^6.0.3"
+  },
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "prepublishOnly": "echo \"\\n\\nIt seems like you are trying to publish the Raycast extension to npm.\\n\\nIf you did intend to publish it to npm, remove the \\`prepublishOnly\\` script and rerun \\`npm publish\\` again.\\nIf you wanted to publish it to the Raycast Store instead, use \\`npm run publish\\` instead.\\n\\n\" && exit 1",
+    "publish": "npx @raycast/api@latest publish"
+  }
+}
