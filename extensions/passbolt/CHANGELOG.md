@@ -1,5 +1,12 @@
 # Passbolt Changelog
 
+## [Website Passkeys] - {PR_MERGE_DATE}
+
+- Find Passbolt 5.19 website passkeys in Manage Passkeys and Search Passwords.
+- Show domain, PRF support and access, edit encrypted metadata, and manage favorites.
+- Use the Passbolt browser extension for registration and sign-in. Open the selected resource in Passbolt for sharing and deletion.
+- Exclude passkeys from password actions and Authenticator secret loading.
+
 ## [Close Raycast After Copying] - 2026-11-17
 
 - Close Raycast after copying a password or TOTP code so you're back in the previous app, ready to paste.
