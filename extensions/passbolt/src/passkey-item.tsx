@@ -13,6 +13,7 @@ import {
   Toast,
   useNavigation,
 } from "@raycast/api";
+import { showFailureToast, useForm } from "@raycast/utils";
 import { useRef, useState } from "react";
 import type { PassboltClient } from "./lib/passbolt";
 import type { Resource } from "./types";
@@ -40,37 +41,41 @@ export function PasskeyHelp() {
 
 function PasskeySetup() {
   const vault = vaultUrl(getPreferenceValues<Preferences>().passboltUrl);
-  const [error, setError] = useState<string>();
-  async function visit({ website }: { website: string }) {
-    const input = website.trim();
+  function setupWebsite(website?: string) {
+    const input = website?.trim();
+    if (!input) return;
     const site = externalPasskeyWebsite(input.includes("://") ? input : `https://${input}`, vault);
-    if (!site || !passkeyInfo({ rp_id: site.hostname }).domain) {
-      setError("Enter the HTTPS address of a website other than your Passbolt instance.");
-      return;
-    }
-    try {
-      await open(site.href);
-    } catch {
-      setError("Could not open this website. Check the URL and your default browser.");
-    }
+    return site && passkeyInfo({ rp_id: site.hostname }).domain ? site : undefined;
   }
+
+  const { handleSubmit, itemProps, setValidationError } = useForm<{ website: string }>({
+    initialValues: { website: "" },
+    validation: {
+      website: (value) =>
+        setupWebsite(value) ? undefined : "Enter the HTTPS address of a website other than your Passbolt instance.",
+    },
+    async onSubmit({ website }) {
+      const site = setupWebsite(website);
+      if (!site) return false;
+      try {
+        await open(site.href);
+      } catch {
+        setValidationError("website", "Could not open this website. Check the URL and your default browser.");
+        return false;
+      }
+    },
+  });
   return (
     <Form
       navigationTitle="Add a Website Passkey"
       actions={
         <ActionPanel>
-          <Action.SubmitForm title="Open Website" icon={Icon.Globe} onSubmit={visit} />
+          <Action.SubmitForm title="Open Website" icon={Icon.Globe} onSubmit={handleSubmit} />
           <Action.OpenInBrowser title="Open Passbolt Guide" url={PASSKEY_GUIDE} />
         </ActionPanel>
       }
     >
-      <Form.TextField
-        id="website"
-        title="Website"
-        placeholder="https://example.com"
-        error={error}
-        onChange={() => setError(undefined)}
-      />
+      <Form.TextField {...itemProps.website} title="Website" placeholder="https://example.com" />
       <Form.Description
         title="1. Sign in"
         text="Sign in to the Passbolt browser extension and the website where you want a passkey."
@@ -148,7 +153,7 @@ function PasskeyActions(props: Props & { detail?: boolean }) {
             title="Show Passkey Details"
             icon={Icon.Fingerprint}
             target={<PasskeyDetail {...props} />}
-            shortcut={{ modifiers: ["cmd"], key: "d" }}
+            shortcut={{ macOS: { modifiers: ["cmd"], key: "d" }, Windows: { modifiers: ["ctrl"], key: "d" } }}
           />
         )}
         {sites.map((site, index) => (
@@ -181,7 +186,10 @@ function PasskeyActions(props: Props & { detail?: boolean }) {
             title="Copy Username"
             content={item.username}
             icon={Icon.Person}
-            shortcut={{ modifiers: ["cmd", "shift"], key: "c" }}
+            shortcut={{
+              macOS: { modifiers: ["cmd", "shift"], key: "c" },
+              Windows: { modifiers: ["ctrl", "shift"], key: "c" },
+            }}
           />
         )}
         {sites.map((site, index) => (
@@ -287,8 +295,9 @@ function EditPasskey({ item, client, refresh }: Props) {
       refresh();
       await showToast({ style: Toast.Style.Success, title: "Passkey updated" });
     } catch (error) {
-      await showToast({
-        style: Toast.Style.Failure,
+      // Report Error includes its first argument in a public issue draft.
+      // Keep diagnostic details such as local key paths in the toast only.
+      await showFailureToast("Passbolt passkey update failed", {
         title: "Could not update passkey",
         message: error instanceof Error ? error.message : "Check this entry in Passbolt.",
       });
@@ -309,14 +318,19 @@ function EditPasskey({ item, client, refresh }: Props) {
     >
       <Form.Description title="Domain" text={item.passkey?.domain ?? ""} />
       <Form.Description title="Username" text={item.username || "—"} />
-      <Form.TextField id="name" title="Name" defaultValue={item.name ?? ""} />
+      <Form.TextField id="name" title="Name" placeholder="Personal account" defaultValue={item.name ?? ""} />
       <Form.TextArea
         id="uris"
         title="Website URLs"
         defaultValue={item.uris?.join("\n")}
         placeholder="One HTTPS URL per line, within the passkey domain"
       />
-      <Form.TextArea id="description" title="Description" defaultValue={item.description} />
+      <Form.TextArea
+        id="description"
+        title="Description"
+        placeholder="Notes about this passkey"
+        defaultValue={item.description}
+      />
       <Form.Description text="Changes are visible to everyone with access. Editing URLs cannot change which domain accepts this passkey." />
     </Form>
   );

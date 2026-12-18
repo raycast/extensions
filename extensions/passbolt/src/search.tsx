@@ -13,6 +13,7 @@ import {
   Keyboard,
   openExtensionPreferences,
 } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { useState, useEffect, useMemo, useRef } from "react";
 import { getPassboltClient, PassboltClient } from "./lib/passbolt";
 import { getActiveWebsites } from "./lib/active-website";
@@ -97,8 +98,7 @@ export function VaultSearch({ launchUrl, passkeysOnly = false }: { launchUrl?: s
       } catch (error) {
         if (controller.signal.aborted) return;
         setFailed(true);
-        await showToast({
-          style: Toast.Style.Failure,
+        await showFailureToast("Passbolt vault load failed", {
           title: "Failed to fetch resources",
           message: error instanceof Error ? error.message : "Check your Passbolt settings.",
           primaryAction: { title: "Open Extension Preferences", onAction: openExtensionPreferences },

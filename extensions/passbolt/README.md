@@ -197,60 +197,6 @@ This extension uses the [Passbolt API](https://www.passbolt.com/docs/api/).
 
 All API requests include proper session management, cookie handling, and CSRF token support.
 
-## Development
-
-### Prerequisites
-
-- Node.js 26 (see the repository’s `.node-version`)
-- npm
-
-### Setup
-
-```bash
-# Install dependencies
-npm ci
-
-# Development mode with hot reload
-npm run dev
-
-# Run the offline regression tests
-npm test
-
-# Build for production
-npm run build
-
-# Lint code
-npm run lint
-
-# Fix linting issues
-npm run fix-lint
-```
-
-### Project Structure
-
-```
-passbolt/
-├── src/
-│   ├── authenticator.tsx      # TOTP authenticator view
-│   ├── create.tsx              # Create password form
-│   ├── details.tsx             # Password details view
-│   ├── generate-password.tsx   # Interactive password generator
-│   ├── generate-password-quick.tsx # Quick password generator
-│   ├── search.tsx              # Shared vault search
-│   ├── passkeys.tsx            # Passkey command
-│   ├── passkey-item.tsx        # Passkey actions, details and editing
-│   ├── lib/
-│   │   └── passbolt.ts         # Passbolt API client
-│   ├── types/
-│   │   └── index.ts            # TypeScript type definitions
-│   └── utils/
-│       └── password-generator.ts # Password generation utilities
-├── assets/
-│   └── extension-icon.png      # Extension icon
-├── package.json                # Dependencies and commands
-└── README.md                   # This file
-```
-
 ## Security Considerations
 
 - **Private Key**: Your private key never leaves your machine
@@ -286,10 +232,6 @@ Make sure your Passbolt resources have TOTP configured in the secret data with t
   }
 }
 ```
-
-## Contributing
-
-Contributions are welcome! Please feel free to submit a Pull Request.
 
 ## License
 
