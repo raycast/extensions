@@ -1,6 +1,6 @@
 # Apollo GraphOS Changelog
 
-## [Initial Version] - {PR_MERGE_DATE}
+## [Initial Version] - 2026-12-18
 
 - Search across GraphOS organizations, open variants in Studio, and copy graph refs.
 - Browse personal and shared operation collections.
