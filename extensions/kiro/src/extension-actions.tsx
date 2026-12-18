@@ -2,7 +2,10 @@ import { showToast, Toast, Action, Icon, Color, confirmAlert, Alert, showHUD } f
 import { showFailureToast } from "@raycast/utils";
 import { getKiroCLI } from "./lib/kiro";
 
-export function InstallExtensionByIDAction(props: { extensionID: string; afterInstall?: () => void }): JSX.Element {
+export function InstallExtensionByIDAction(props: {
+  extensionID: string;
+  afterInstall?: () => void;
+}): React.JSX.Element {
   const handle = async () => {
     try {
       await showToast({
@@ -25,7 +28,10 @@ export function InstallExtensionByIDAction(props: { extensionID: string; afterIn
   return <Action onAction={handle} title="Install Extension" icon={{ source: Icon.Plus }} />;
 }
 
-export function UninstallExtensionByIDAction(props: { extensionID: string; afterUninstall?: () => void }): JSX.Element {
+export function UninstallExtensionByIDAction(props: {
+  extensionID: string;
+  afterUninstall?: () => void;
+}): React.JSX.Element {
   const handle = async () => {
     try {
       if (
@@ -62,7 +68,7 @@ export function UninstallExtensionByIDAction(props: { extensionID: string; after
 export function OpenExtensionByIDInKiroAction(props: {
   extensionID: string;
   onOpen?: (url: string) => void;
-}): JSX.Element {
+}): React.JSX.Element {
   return (
     <Action.OpenInBrowser
       title="Open in Kiro"
@@ -78,7 +84,7 @@ export function OpenExtensionByIDInKiroAction(props: {
   );
 }
 
-export function OpenExtensionByIDInBrowserAction(props: { extensionID: string }): JSX.Element {
+export function OpenExtensionByIDInBrowserAction(props: { extensionID: string }): React.JSX.Element {
   const url = `https://marketplace.visualstudio.com/items?itemName=${props.extensionID}`;
   return (
     <Action.OpenInBrowser

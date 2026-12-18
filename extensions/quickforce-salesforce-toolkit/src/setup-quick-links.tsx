@@ -1,4 +1,5 @@
 import { Action, ActionPanel, closeMainWindow, Color, Icon, List, PopToRootType, showToast, Toast } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { useState, useEffect } from "react";
 import {
   openOrgToPage,
@@ -342,11 +343,7 @@ export function SetupQuickLinksList({ initialOrg }: { initialOrg?: string } = {}
 
       await closeMainWindow({ popToRootType: PopToRootType.Suspended });
     } catch (error) {
-      await showToast({
-        style: Toast.Style.Failure,
-        title: "Failed to open page",
-        message: String(error),
-      });
+      await showFailureToast(error, { title: "Failed to open page" });
     }
   };
 

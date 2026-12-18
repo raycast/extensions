@@ -5,7 +5,6 @@ import {
   getBatchCategories,
   getBatchesByDate,
   getCategoryStories,
-  getLatestBatch,
   storiesToArticles,
   toAIStorySummary,
 } from "../utils";
@@ -33,18 +32,16 @@ export default async function (input: Input) {
   const lang = preferences.language;
   const limit = Math.min(Math.max(input.limit ?? 15, 1), 15);
 
-  let batch: { id: string; createdAt: string };
+  let requestedBatch = "latest";
   if (input.date) {
     const batches = await getBatchesByDate(input.date, lang);
     if (batches.length === 0) {
       return { error: `No Kagi News archive found for ${input.date}. Archives start on 2025-07-09.` };
     }
-    batch = batches[0];
-  } else {
-    batch = await getLatestBatch(lang);
+    requestedBatch = batches[0].id;
   }
 
-  const { categories } = await getBatchCategories(batch.id, lang);
+  const { batchId, createdAt, categories } = await getBatchCategories(requestedBatch, lang);
 
   const query = input.category.trim().toLowerCase();
   const match =
@@ -58,12 +55,12 @@ export default async function (input: Input) {
     };
   }
 
-  const stories = await getCategoryStories(batch.id, match.id, lang, limit);
+  const stories = await getCategoryStories(batchId, match.id, lang, limit);
   const articles = storiesToArticles(stories);
 
   return {
     category: match.name,
-    batchDate: batch.createdAt,
+    batchDate: createdAt,
     totalStories: articles.length,
     note: `This category has ${articles.length} stories: cover every one of them (one short line each) unless the user asks for fewer.`,
     stories: articles.map((article) => toAIStorySummary(article)),

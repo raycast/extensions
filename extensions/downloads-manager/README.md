@@ -6,6 +6,14 @@ Search and organize your downloads
 
 The detail pane shows file metadata. Show Preview also displays text file contents. To preview images, PDFs, and other files on macOS, select a download and press `⌘Y` or choose Quick Look from the Action Panel. Quick Look works in both list and grid layouts.
 
+## Widgets
+
+**Latest Downloads** shows up to nine of the newest items in your downloads folder, sorted by the Latest Download Order preference. Each row shows the file icon, the name and a relative time for the date that order uses. While the card is shown, it reloads when the folder changes.
+
+- Click an item to open it. Set the widget's Primary Action preference to copy it to the clipboard instead.
+- Each item's action panel also has Show in Finder (File Explorer on Windows), and Copy to Clipboard or Open.
+- Click the card to open Manage Downloads. The widget does not move or delete files.
+
 ## Delete Latest Download via Deeplink
 
 Use a background deeplink to delete the latest download without focusing Raycast:

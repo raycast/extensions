@@ -17,6 +17,7 @@ import {
   brewName,
   brewPackageTrust,
   brewTapCommand,
+  changingHomebrew,
   ensureError,
   execBrew,
   isCask,
@@ -68,7 +69,7 @@ export async function ensureTrusted(
   }
 
   try {
-    await execBrew(command, { raw: true });
+    await changingHomebrew(() => execBrew(command, { raw: true }));
     actionsLogger.log("Trusted package", { fullName });
     return true;
   } catch (err) {

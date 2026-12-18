@@ -1,4 +1,3 @@
-import { spawn } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import {
@@ -17,7 +16,7 @@ import {
   Toast,
   useNavigation,
 } from "@raycast/api";
-import { useEffect, useMemo, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { useForm, usePromise } from "@raycast/utils";
 import { execa } from "execa";
 import { logger } from "@chrismessina/raycast-logger";
@@ -31,26 +30,59 @@ import {
   getFormats,
   getFormatTitles,
   getFormatValue,
+  formatKind,
   getytdlPath,
   getYtdlpEnv,
   getCommonArgs,
+  ytdlpDumpJson,
+  ytdlpFetchPage,
   copyToClipboardAction,
   describeYtdlpError,
-  looksLikeFilePath,
   hasPlaylist,
   isLiveStream,
   isMac,
-  isNoisyWarning,
   isValidHHMM,
   isValidUrl,
   normalizeVideoUrl,
   parseHHMM,
   sanitizeVideoTitle,
 } from "./utils.js";
+import Downloads from "./downloads.js";
 import { Video } from "./types.js";
 import { MP3_FORMAT_ID } from "./utils.js";
+import {
+  formatProgressLine,
+  isCommandStatus,
+  isTerminal,
+  reconcile,
+  watchStatus,
+} from "@chrismessina/raycast-downloader";
+import {
+  cancelBackgroundDownload,
+  createWarningReader,
+  readBackgroundDownload,
+  readDownloadLogs,
+  startBackgroundDownload,
+} from "./lib/background-downloads.js";
+import {
+  createProgressLog,
+  isUntracked,
+  summarizeItems,
+  toastProgressText,
+  type Download,
+} from "./lib/download-status.js";
 import Installer from "./views/installer.js";
 import Updater from "./views/updater.js";
+import { getYtdlpAgeDays, isYtdlpStale } from "./lib/doctor.js";
+import { formatFormatsTable } from "./lib/format-table.js";
+import { downloadTarget, loadVideoInfo } from "./lib/embedded-video.js";
+import { toOutputTemplateText } from "./lib/output-name.js";
+
+const UPDATE_LIBRARIES_SHORTCUT: Keyboard.Shortcut = {
+  macOS: { modifiers: ["cmd", "shift"], key: "u" },
+  Windows: { modifiers: ["ctrl", "shift"], key: "u" },
+};
+const UPDATE_LIBRARIES_KEYS = isMac ? "⌘⇧U" : "Ctrl+Shift+U";
 
 const {
   downloadPath,
@@ -62,25 +94,54 @@ const {
 
 const log = logger.child("[yt-dlp]");
 
-const REAL_DOWNLOAD_MARKER = "real-download: ";
-
 // One line per format yt-dlp returned, with the fields the dropdown hides, so a
 // confusing dropdown can be traced back to the raw data.
+function showInFinderToastAction(filePath: string): Toast.ActionOptions {
+  return {
+    title: isMac ? "Show in Finder" : "Show in Explorer",
+    shortcut: { modifiers: ["cmd", "shift"], key: "o" },
+    onAction: () => {
+      open(path.dirname(filePath));
+    },
+  };
+}
+
+const VIEW_DOWNLOADS_SHORTCUT: Keyboard.Shortcut = {
+  macOS: { modifiers: ["cmd", "shift"], key: "d" },
+  Windows: { modifiers: ["ctrl", "shift"], key: "d" },
+};
+
+function viewDownloadsToastAction(openDownloads: () => void): Toast.ActionOptions {
+  return {
+    title: "View Download History",
+    shortcut: VIEW_DOWNLOADS_SHORTCUT,
+    onAction: openDownloads,
+  };
+}
+
 function logFormats(video: Video) {
-  const rows = video.formats.map((f) =>
-    [f.format_id, f.resolution, f.fps, f.ext, f.vcodec, f.acodec, f.tbr, f.protocol, f.language, f.format_note]
-      .map((value) => value ?? "-")
-      .join(" | "),
-  );
-  log.debug(
-    `${video.formats.length} formats (id | resolution | fps | ext | vcodec | acodec | tbr | protocol | language | note)\n${rows.join("\n")}`,
-  );
+  log.debug(`${video.formats.length} formats\n${formatFormatsTable(video.formats)}`);
 }
 
 export default function DownloadVideo() {
-  const { push } = useNavigation();
+  const { push, pop } = useNavigation();
+  // Raycast hides the current toast when a view is pushed or popped, and later
+  // changes to that toast don't bring it back. Each navigation bumps this count,
+  // so a download's toast knows to show itself again on its next update.
+  const navigationRef = useRef(0);
+  const pushView = (view: ReactNode) => {
+    navigationRef.current += 1;
+    push(view, () => {
+      navigationRef.current += 1;
+    });
+  };
+  // Pushed, not launched, so Esc comes back to this form with its URL and format.
+  const openDownloads = () => pushView(<Downloads onNewDownload={pop} />);
   const [error, setError] = useState(0);
   const [warning, setWarning] = useState("");
+  // Whether the last video load failed. A ref, because the failure toast's
+  // Update Libraries action is created before the render that holds the error.
+  const loadFailedRef = useRef(false);
 
   const ytdlPath = useMemo(() => getytdlPath(), [error]);
   const ffmpegPath = useMemo(() => getffmpegPath(), [error]);
@@ -101,8 +162,12 @@ export default function DownloadVideo() {
       setValidationError("url", undefined);
       // A dubbed download gets its own file name; otherwise yt-dlp would find the
       // original-language file already on disk and skip the download.
-      const dubSuffix = dubLanguage ? ` [${formatLanguage(dubLanguage)}]` : "";
-      const options = ["-o", path.join(downloadPath, `${video?.title || "video"} (%(id)s)${dubSuffix}.%(ext)s`)];
+      const dubSuffix = dubLanguage ? ` [${toOutputTemplateText(formatLanguage(dubLanguage))}]` : "";
+      const outputTemplate = path.join(
+        downloadPath,
+        `${toOutputTemplateText(video?.title || "video")} (%(id)s)${dubSuffix}.%(ext)s`,
+      );
+      const options = ["-o", outputTemplate];
       const [downloadFormat, recodeFormat] = values.format.split("#");
 
       // `medium` ("Audio"/"Video") is derived at component scope from the selected
@@ -130,176 +195,207 @@ export default function DownloadVideo() {
       const toast = await showToast({
         title: `Downloading ${medium}`,
         style: Toast.Style.Animated,
-        message: "0%",
+        message: "Starting in background…",
+      });
+      // Taken before the start is awaited, so opening Download History while the
+      // helper starts still counts as a navigation.
+      let shownAtNavigation = navigationRef.current;
+      const reshowAfterNavigation = () => {
+        if (shownAtNavigation === navigationRef.current) return;
+        shownAtNavigation = navigationRef.current;
+        void toast.show();
+      };
+
+      const target = downloadTarget(video, normalizeVideoUrl(values.url));
+      const downloadOptions = [...getCommonArgs(), ...options];
+      log.log("Download started", { args: [...downloadOptions, ...target] });
+
+      const started = await startBackgroundDownload({
+        url: values.url,
+        title: video?.title ?? "video",
+        medium,
+        ytdlPath,
+        options: downloadOptions,
+        target,
+        outputTemplate,
+        videoId: video.id,
       });
 
-      options.push("--progress");
-      options.push("--print", "after_move:filepath");
-      // yt-dlp silently skips a file that's already on disk (and exits 0), so ask
-      // it whether this run actually downloaded anything.
-      options.push("--print", `post_process:${REAL_DOWNLOAD_MARKER}%(__real_download)s`);
+      if (!started.ok) {
+        reshowAfterNavigation();
+        toast.style = Toast.Style.Failure;
+        toast.message = started.message;
+        if (started.reason === "conflict") {
+          toast.title = "Download Already Running";
+          toast.primaryAction = viewDownloadsToastAction(openDownloads);
+          toast.secondaryAction = copyToClipboardAction("Copy Error", started.message);
+        } else {
+          toast.title = "Could Not Start Download";
+          toast.primaryAction = copyToClipboardAction("Copy Logs", started.message, "Copied Logs to Clipboard");
+        }
+        return;
+      }
 
-      const downloadArgs = [...getCommonArgs(), ...options, normalizeVideoUrl(values.url)];
-      log.log("Download started", { args: downloadArgs });
-      const downloadProcess = spawn(ytdlPath, downloadArgs, { env: getYtdlpEnv(ytdlPath) });
+      const downloadId = started.id;
+      const readWarning = createWarningReader();
+      const progressLog = createProgressLog();
+      let settled = false;
+      let canceling = false;
+      let cancelFailed = false;
 
-      let canceled = false;
+      const showProgress = (status: Download) => {
+        reshowAfterNavigation();
+        if (canceling) {
+          toast.title = `Canceling ${medium}`;
+          toast.message = "Stopping…";
+          return;
+        }
+        const title = status.state === "finalizing" ? `Packaging ${medium}` : `Downloading ${medium}`;
+        const progress = toastProgressText(status);
+        const message = cancelFailed ? `Could not cancel · ${progress}` : progress;
+        // Each assignment sends an update to Raycast, and most heartbeats change nothing.
+        if (toast.title !== title) toast.title = title;
+        if (toast.message !== message) toast.message = message;
+      };
+
       toast.primaryAction = {
         title: "Cancel Download",
         shortcut: { macOS: { modifiers: ["cmd"], key: "." }, Windows: { modifiers: ["ctrl"], key: "." } },
-        onAction: () => {
-          canceled = true;
-          // SIGINT lets yt-dlp stop cleanly; its partial file resumes next time.
-          downloadProcess.kill("SIGINT");
+        onAction: async () => {
+          if (canceling || settled) return;
+          canceling = true;
+          cancelFailed = false;
+          toast.title = `Canceling ${medium}`;
+          toast.message = "Stopping…";
+          const stopped = await cancelBackgroundDownload(downloadId);
+          canceling = false;
+          if (stopped || settled) return;
+          cancelFailed = true;
+          const current = readBackgroundDownload(downloadId);
+          if (current) showProgress(current);
         },
       };
+      toast.secondaryAction = viewDownloadsToastAction(openDownloads);
 
-      let filePath = "";
-      let realDownloads = 0;
-      let skippedDownloads = 0;
-      // stdout chunks can end mid-line, so markers and paths are read from
-      // complete lines only (progress updates are matched per chunk below).
-      let pendingStdout = "";
-      const consumeStdoutLine = (line: string) => {
-        const trimmed = line.trim();
-        if (trimmed === `${REAL_DOWNLOAD_MARKER}True`) realDownloads++;
-        else if (trimmed === `${REAL_DOWNLOAD_MARKER}False`) skippedDownloads++;
-        else if (looksLikeFilePath(trimmed)) filePath = trimmed;
-      };
-      // Accumulate the full stderr stream so a failure can surface complete logs
-      // via "Copy Logs". `lastErrorLine` is the most useful single line to show
-      // in the toast body when the download fails.
-      const logLines: string[] = [];
-      let lastErrorLine = "";
-      // stderr emits chunks, which can hold several lines or end mid-line.
-      // Classify only complete lines so a noisy warning cannot hide another
-      // warning or error that arrived in the same chunk.
-      let pendingStderr = "";
+      const settleFromStatus = (status: Download) => {
+        if (settled) return;
+        settled = true;
+        reshowAfterNavigation();
 
-      const consumeStderrLine = (line: string) => {
-        if (!line) return;
-        log.log(line);
+        const { downloaded, skipped, allSkipped } = summarizeItems(status);
+        log.log("Download finished", {
+          state: status.state,
+          filePath: status.outputPath,
+          realDownloads: downloaded,
+          skippedDownloads: skipped,
+        });
 
-        // Surface warnings inline, and remember the last error line for the
-        // failure toast — but do NOT touch toast.message here: the running toast
-        // is reserved for download progress (stderr would otherwise clobber it
-        // on every chunk). The exit code in `close` is the real failure verdict.
-        if (line.startsWith("WARNING:") && !isNoisyWarning(line)) {
-          setWarning(line);
-        }
-        if (line.startsWith("ERROR:")) {
-          lastErrorLine = line.trim();
-        }
-      };
-
-      downloadProcess.stdout.on("data", (data) => {
-        const text = data.toString() as string;
-
-        if (/\[(Merger|VideoConvertor|Remux|ExtractAudio|Fixup)/i.test(text)) {
-          toast.title = `Packaging ${medium}`;
-          toast.message = "Finalizing...";
-        }
-
-        const progressMatch = /\[download\]\s+(\d+(\.\d+)?)%.*/.exec(text);
-        if (progressMatch) {
-          toast.title = `Downloading ${medium}`;
-          toast.message = `${Math.floor(Number(progressMatch[1]))}%`;
-        }
-
-        const lines = (pendingStdout + text).split(/\r?\n|\r/);
-        pendingStdout = lines.pop() ?? "";
-        for (const line of lines) consumeStdoutLine(line);
-      });
-
-      downloadProcess.stderr.on("data", (data) => {
-        const chunk = data.toString();
-        logLines.push(chunk);
-
-        const parts = (pendingStderr + chunk).split(/\r?\n/);
-        pendingStderr = parts.pop() ?? "";
-        for (const line of parts) consumeStderrLine(line);
-      });
-
-      downloadProcess.on("close", (code) => {
-        if (pendingStderr) {
-          consumeStderrLine(pendingStderr);
-          pendingStderr = "";
-        }
-        if (pendingStdout) {
-          consumeStdoutLine(pendingStdout);
-          pendingStdout = "";
-        }
-        log.log("Download finished", { exitCode: code, filePath, canceled, realDownloads, skippedDownloads });
-
-        if (canceled) {
-          toast.style = Toast.Style.Failure;
-          toast.title = "Download Canceled";
-          toast.message = video?.title;
-          toast.primaryAction = undefined;
+        if (status.state === "cancelled") {
+          // When the process could not be identified, nothing was stopped: the
+          // package only stops tracking it, and its message says so.
+          const untracked = isUntracked(status);
+          // A cancel the user asked for is the outcome they wanted, so it isn't red.
+          toast.style = untracked ? Toast.Style.Failure : Toast.Style.Success;
+          toast.title = untracked ? "Could Not Cancel Download" : "Download Canceled";
+          toast.message = untracked ? status.error?.message : video?.title;
+          toast.primaryAction = untracked ? viewDownloadsToastAction(openDownloads) : undefined;
+          toast.secondaryAction =
+            untracked && status.error ? copyToClipboardAction("Copy Error", status.error.message) : undefined;
           return;
         }
 
-        // The exit code is the sole success/failure verdict: 0 is success,
-        // anything else (including null, i.e. killed by a signal) is a failure.
-        if (code !== 0) {
-          const reason = code === null ? "yt-dlp was terminated" : `yt-dlp exited with code ${code}`;
-          toast.title = "Download Failed";
-          toast.style = Toast.Style.Failure;
-          toast.message = lastErrorLine || reason;
+        if (status.state === "completed") {
+          const filePath = status.outputPath ?? "";
 
-          const logs = logLines.join("").trim() || reason;
-          toast.primaryAction = copyToClipboardAction("Copy Logs", logs, "Copied Logs to Clipboard");
+          toast.title = allSkipped ? `${medium} Already Downloaded` : `${medium} Downloaded`;
+          toast.style = Toast.Style.Success;
+          toast.message =
+            skipped > 0 && downloaded > 0
+              ? `${downloaded} downloaded, ${skipped} already in your download folder`
+              : video?.title;
+          toast.primaryAction = undefined;
+          toast.secondaryAction = viewDownloadsToastAction(openDownloads);
 
-          // If a file actually landed on disk before the non-zero exit (e.g. a
-          // non-fatal postprocessor failure), still let the user open it.
           if (filePath) {
+            toast.primaryAction = showInFinderToastAction(filePath);
             toast.secondaryAction = {
-              title: isMac ? "Open in Finder" : "Open in Explorer",
-              shortcut: { modifiers: ["cmd", "shift"], key: "o" },
+              title: "Copy to Clipboard",
+              shortcut: { modifiers: ["cmd", "shift"], key: "c" },
               onAction: () => {
-                open(path.dirname(filePath));
-              },
-            };
-          } else {
-            // "Bad guest token" and similar extractor failures are often resolved
-            // by a newer yt-dlp, so offer a one-key jump to the update view.
-            toast.secondaryAction = {
-              title: "Update Libraries",
-              shortcut: { modifiers: ["cmd", "shift"], key: "u" },
-              onAction: () => {
-                push(<Updater />);
+                Clipboard.copy({ file: filePath });
+                showHUD("Copied to Clipboard");
               },
             };
           }
           return;
         }
 
-        const allSkipped = skippedDownloads > 0 && realDownloads === 0;
-        toast.title = allSkipped ? `${medium} Already Downloaded` : `${medium} Downloaded`;
-        toast.style = Toast.Style.Success;
-        toast.message =
-          skippedDownloads > 0 && realDownloads > 0
-            ? `${realDownloads} downloaded, ${skippedDownloads} already in your download folder`
-            : video?.title;
-        toast.primaryAction = undefined;
+        const message = status.error?.message ?? "The download stopped unexpectedly.";
+        const logs = readDownloadLogs(status) || message;
+        const copyLogs = copyToClipboardAction("Copy Logs", logs.trim(), "Copied Logs to Clipboard");
+        toast.style = Toast.Style.Failure;
 
-        if (filePath) {
-          toast.primaryAction = {
-            title: isMac ? "Open in Finder" : "Open in Explorer",
-            shortcut: { modifiers: ["cmd", "shift"], key: "o" },
-            onAction: () => {
-              open(path.dirname(filePath));
-            },
-          };
-          toast.secondaryAction = {
-            title: "Copy to Clipboard",
-            shortcut: { modifiers: ["cmd", "shift"], key: "c" },
-            onAction: () => {
-              Clipboard.copy({ file: filePath });
-              showHUD("Copied to Clipboard");
-            },
-          };
+        const friendly = describeYtdlpError({ stderr: logs });
+        if (friendly.needsUpdate) {
+          toast.title = friendly.title;
+          toast.message = friendly.message;
+          toast.primaryAction = updateLibrariesToastAction();
+          toast.secondaryAction = copyLogs;
+          return;
         }
+
+        toast.title = "Download Failed";
+        toast.message = message;
+        toast.primaryAction = copyLogs;
+        // If a file landed on disk before the failure (e.g. a non-fatal
+        // postprocessor error), still let the user find it.
+        if (status.outputPath) {
+          toast.secondaryAction = showInFinderToastAction(status.outputPath);
+        } else {
+          // "Bad guest token" and similar extractor failures are often resolved
+          // by a newer yt-dlp, so offer a one-key jump to the update view.
+          toast.secondaryAction = updateLibrariesToastAction();
+        }
+      };
+
+      watchStatus(downloadId, {
+        onChange: (status) => {
+          if (!isCommandStatus(status)) return;
+          const step = progressLog(status);
+          if (step.state) log.log("Download state", { state: step.state, progress: toastProgressText(status) });
+          if (step.progress) log.debug(`Download progress ${step.progress}`, { line: formatProgressLine(status) });
+          const latestWarning = readWarning(status);
+          if (latestWarning) setWarning(latestWarning);
+          if (!isTerminal(status.state)) showProgress(status);
+        },
+        onSettled: (status) => {
+          if (isCommandStatus(status)) settleFromStatus(status);
+        },
+        // The helper is gone and never said how it ended. The package records
+        // that as a failure, unless a newer attempt already took over the id.
+        onAbandoned: (status) => {
+          if (!isCommandStatus(status)) return;
+          let reconciled: Download = status;
+          try {
+            const result = reconcile(status);
+            if (isCommandStatus(result)) reconciled = result;
+          } catch (reconcileError) {
+            log.warn("Couldn't reconcile an abandoned download", reconcileError);
+          }
+          settleFromStatus(
+            isTerminal(reconciled.state) ? reconciled : { ...status, state: "failed", error: undefined },
+          );
+        },
+        onMissing: () => {
+          if (settled) return;
+          settled = true;
+          reshowAfterNavigation();
+          toast.style = Toast.Style.Failure;
+          toast.title = "Download No Longer in History";
+          toast.message = "Its entry was removed from Download History.";
+          toast.primaryAction = viewDownloadsToastAction(openDownloads);
+          toast.secondaryAction = copyToClipboardAction("Copy Error", "Its entry was removed from Download History.");
+        },
       });
     },
     validation: {
@@ -341,30 +437,38 @@ export default function DownloadVideo() {
       if (!url) return;
       if (!isValidUrl(url)) return;
 
-      const args = [
-        ...getCommonArgs({ throttle: true }),
-        "--no-playlist",
-        "--dump-json",
-        "--format-sort=res,ext,tbr",
-        normalizeVideoUrl(url),
-      ];
-      log.log("Fetching video info", { ytdlPath, args });
-      const result = await execa(ytdlPath, args, { env: getYtdlpEnv(ytdlPath) });
-      if (result.stderr) log.log(result.stderr);
-      const data = JSON.parse(result.stdout) as Video;
+      const data = await loadVideoInfo(normalizeVideoUrl(url), {
+        dumpJson: ytdlpDumpJson(ytdlPath, (message, ...data) => log.log(message, ...data)),
+        fetchHtml: ytdlpFetchPage(ytdlPath, (message, ...data) => log.log(message, ...data)),
+      });
+      if (data.mediaUrl) log.log("Using the stream embedded in the page", { mediaUrl: data.mediaUrl });
       logFormats(data);
 
       return { ...data, title: sanitizeVideoTitle(data.title), sourceUrl: url };
     },
     [values.url],
     {
+      onData() {
+        loadFailedRef.current = false;
+      },
       onError(error) {
+        loadFailedRef.current = true;
         const friendly = describeYtdlpError(error);
         // "Try Again" is the primary action only when retrying could help
         // (transient/rate-limit failures); for an unsupported or unavailable
         // URL it would be misleading, so Copy Logs leads instead. Copy Logs
         // always copies the full raw error for debugging, not the summary.
         const copyLogs = copyToClipboardAction("Copy Logs", error.message, "Copied Logs to Clipboard");
+        if (friendly.needsUpdate) {
+          showToast({
+            style: Toast.Style.Failure,
+            title: friendly.title,
+            message: friendly.message,
+            primaryAction: updateLibrariesToastAction(),
+            secondaryAction: copyLogs,
+          });
+          return;
+        }
         showToast({
           style: Toast.Style.Failure,
           title: friendly.title,
@@ -395,7 +499,7 @@ export default function DownloadVideo() {
   useEffect(() => {
     (async () => {
       if (autoLoadUrlFromClipboard) {
-        const clipboardText = await Clipboard.readText();
+        const clipboardText = (await Clipboard.readText())?.trim();
         if (clipboardText && isValidUrl(clipboardText)) {
           setValue("url", clipboardText);
           return;
@@ -404,7 +508,7 @@ export default function DownloadVideo() {
 
       if (autoLoadUrlFromSelectedText) {
         try {
-          const selectedText = await getSelectedText();
+          const selectedText = (await getSelectedText()).trim();
           if (selectedText && isValidUrl(selectedText)) {
             setValue("url", selectedText);
             return;
@@ -449,8 +553,8 @@ export default function DownloadVideo() {
     () =>
       Object.values(formats)
         .flat()
-        .find((format) => getFormatValue(format) === values.format),
-    [formats, values.format],
+        .find((format) => getFormatValue(format, video?.formats ?? []) === values.format),
+    [formats, video, values.format],
   );
   const audioLanguages = useMemo(() => getAudioLanguages(video), [video]);
   // Only the languages the selected format can be downloaded in. A format with
@@ -479,18 +583,58 @@ export default function DownloadVideo() {
       : undefined;
   const dubLanguage = languageSelector && audioLanguage !== audioLanguages?.original ? audioLanguage : undefined;
 
-  const medium = values.format === MP3_FORMAT_ID || selectedFormat?.vcodec === "none" ? "Audio" : "Video";
+  const medium =
+    values.format === MP3_FORMAT_ID || (selectedFormat && formatKind(selectedFormat) === "audio") ? "Audio" : "Video";
 
   // Classify the load error once so the placeholder, the Title row, and the
   // Try Again action all agree on whether a retry would help.
   const friendlyError = videoError ? describeYtdlpError(videoError) : null;
+
+  const { data: ytdlpVersion, revalidate: revalidateYtdlpVersion } = usePromise(
+    async (executable: string) => {
+      const { stdout } = await execa(executable, ["--version"], { env: getYtdlpEnv(executable) });
+      return stdout.trim();
+    },
+    [ytdlPath],
+    {
+      execute: !missingExecutable,
+      // A failed version check is not worth a toast; the setup checks report it.
+      onError: (versionError) => log.warn("Couldn't read the yt-dlp version", versionError),
+    },
+  );
+  const ytdlpAgeDays = ytdlpVersion ? getYtdlpAgeDays(ytdlpVersion) : undefined;
+  const ytdlpIsStale = isYtdlpStale(ytdlpAgeDays);
+
+  function showUpdater() {
+    pushView(<Updater onUpgrade={onUpgrade} />);
+  }
+  function onUpgrade() {
+    revalidateYtdlpVersion();
+    if (loadFailedRef.current) revalidate();
+  }
+  function updateLibrariesToastAction(): Toast.ActionOptions {
+    return { title: "Update Libraries", shortcut: UPDATE_LIBRARIES_SHORTCUT, onAction: showUpdater };
+  }
 
   // Friendlier, state-aware placeholder for the Title row. Em dash means "no URL
   // queried yet". On a retryable error, nudge toward Try Again; otherwise show
   // the reason (e.g. "Unsupported Site") since retrying won't help.
   const titlePlaceholder =
     video?.title ??
-    (friendlyError ? (friendlyError.retryable ? "Couldn't load — press ⌘R to try again" : friendlyError.title) : "—");
+    (friendlyError
+      ? friendlyError.needsUpdate
+        ? `yt-dlp needs an update — press ${UPDATE_LIBRARIES_KEYS}`
+        : friendlyError.retryable
+          ? "Couldn't load — press ⌘R to try again"
+          : friendlyError.title
+      : "—");
+  // When updating is the fix, Update Libraries takes Enter. A merely old yt-dlp
+  // may still work, so it only moves up beside Download.
+  const updateLeads = Boolean(friendlyError?.needsUpdate);
+  const promoteUpdate = updateLeads || ytdlpIsStale;
+  const updateLibrariesAction = (
+    <Action icon={Icon.Hammer} title="Update Libraries" shortcut={UPDATE_LIBRARIES_SHORTCUT} onAction={showUpdater} />
+  );
 
   if (missingExecutable) {
     return <Installer executable={missingExecutable} onRefresh={() => setError(error + 1)} />;
@@ -502,14 +646,22 @@ export default function DownloadVideo() {
       actions={
         <ActionPanel>
           <ActionPanel.Section>
-            <Action.SubmitForm
-              icon={Icon.Download}
-              title={`Download ${medium}`}
-              onSubmit={(values) => {
-                setWarning("");
-                handleSubmit({ ...values, copyToClipboard: false } as DownloadOptions);
-              }}
-            />
+            {/* While formats load, Enter lands on this placeholder and does nothing,
+                so it can't restart the fetch or open another view. It comes first
+                because a previous load's error can still be showing. */}
+            {isLoading && <Action icon={Icon.CircleProgress} title="Loading Formats…" onAction={() => {}} />}
+            {updateLeads && updateLibrariesAction}
+            {video && !isLoading && video.sourceUrl === values.url && (
+              <Action.SubmitForm
+                icon={Icon.Download}
+                title={`Download ${medium}`}
+                onSubmit={(values) => {
+                  setWarning("");
+                  handleSubmit({ ...values, copyToClipboard: false } as DownloadOptions);
+                }}
+              />
+            )}
+            {promoteUpdate && !updateLeads && updateLibrariesAction}
             {/* Only offer Try Again when revalidating could actually help: a
                 retryable fetch error, or a valid URL that hasn't loaded yet.
                 Invalid URLs (no-op re-query) and non-retryable errors like
@@ -525,7 +677,13 @@ export default function DownloadVideo() {
             )}
           </ActionPanel.Section>
           <ActionPanel.Section>
-            <Action.Push icon={Icon.Hammer} title="Update Libraries" target={<Updater />} />
+            <Action
+              icon={Icon.List}
+              title="View Download History"
+              shortcut={VIEW_DOWNLOADS_SHORTCUT}
+              onAction={openDownloads}
+            />
+            {!promoteUpdate && updateLibrariesAction}
           </ActionPanel.Section>
         </ActionPanel>
       }
@@ -539,11 +697,19 @@ export default function DownloadVideo() {
       <Form.Description title="Title" text={titlePlaceholder} />
       <Form.TextField
         {...itemProps.url}
+        // A URL never has spaces at either end; a copied one often does.
+        onChange={(value) => itemProps.url.onChange?.(value.trim())}
         autoFocus
         title="URL"
         placeholder="https://www.youtube.com/watch?v=ykaj0pS4A1A"
       />
       {warning && <Form.Description text={warning} />}
+      {ytdlpIsStale && (
+        <Form.Description
+          title="yt-dlp"
+          text={`Version ${ytdlpVersion} is ${ytdlpAgeDays} days old, and sites like YouTube often break older versions. Press ${UPDATE_LIBRARIES_KEYS} to update.`}
+        />
+      )}
       {video && (
         <Form.Dropdown {...itemProps.format} title="Format">
           {Object.entries(formats).map(([category, formats]) => {
@@ -551,7 +717,11 @@ export default function DownloadVideo() {
             return (
               <Form.Dropdown.Section title={category} key={category}>
                 {formats.map((format, i) => (
-                  <Form.Dropdown.Item key={format.format_id} value={getFormatValue(format)} title={titles[i]} />
+                  <Form.Dropdown.Item
+                    key={format.format_id}
+                    value={getFormatValue(format, video.formats)}
+                    title={titles[i]}
+                  />
                 ))}
               </Form.Dropdown.Section>
             );

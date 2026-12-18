@@ -5,7 +5,7 @@ import { wantsAttention } from "@/lib/attention";
 import { type RunActivity, readActivity } from "@/lib/runs/activity";
 import { listRuns } from "@/lib/runs/store";
 import type { RunView } from "@/lib/runs/types";
-import { type SessionInfo, listRunningSessions } from "@/lib/sessions";
+import { type SessionInfo, listRunningSessions, sessionsOutsideRuns } from "@/lib/sessions";
 import { loadUsageHistory } from "@/lib/usage";
 
 /** While a widget is on screen it keeps running: poll fast while something runs, slowly otherwise. */
@@ -25,9 +25,7 @@ export interface Board {
 
 export async function loadBoard(): Promise<Board> {
   const [runs, sessions] = await Promise.all([listRuns(), listRunningSessions().catch(() => [])]);
-  // A session a Raycast run started is already shown as that run.
-  const runSessions = new Set(runs.map((run) => run.state?.sessionId).filter(Boolean));
-  return { runs, elsewhere: sessions.filter((session) => !runSessions.has(session.id)) };
+  return { runs, elsewhere: sessionsOutsideRuns(sessions, runs) };
 }
 
 function usePoll(revalidate: () => void, intervalMs: number) {
@@ -91,6 +89,11 @@ export async function openCommand(name: string, title: string, context?: Record<
 
 export function openRunDetails(runId: string): Promise<void> {
   return openCommand("runs", "the run", { runId });
+}
+
+/** Opens the Continue form for a stopped run in the Unharnessed Runs command. */
+export function openRunContinue(runId: string): Promise<void> {
+  return openCommand("runs", "Continue Run", { runId, continue: "open" });
 }
 
 /** Opens a run's details in the Unharnessed Runs command, which exports and opens its transcript. */

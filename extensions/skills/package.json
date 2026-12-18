@@ -13,7 +13,8 @@
     "pernielsentikaer",
     "kayo_timoteo",
     "alexi.build",
-    "alastairsounds"
+    "alastairsounds",
+    "ridemountainpig"
   ],
   "platforms": [
     "macOS",
@@ -114,7 +115,7 @@
     }
   ],
   "dependencies": {
-    "@raycast/api": "^1.104.16",
+    "@raycast/api": "^2.16.1",
     "@raycast/utils": "^2.2.4",
     "proper-lockfile": "^4.1.2",
     "react": "^19.2.6",
@@ -143,5 +144,8 @@
   },
   "overrides": {
     "brace-expansion": "5.0.9"
-  }
+  },
+  "widgets": [
+    { "name": "popular-skills", "title": "Popular Skills", "description": "Browse the most installed skills on skills.sh.", "interval": "15m" }
+  ]
 }

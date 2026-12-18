@@ -17,11 +17,13 @@ const DisplayArtwork = ({ artwork, onRefresh }: DisplayArtworkProps) => {
       metadata={
         <Detail.Metadata>
           <Detail.Metadata.Label title="Artist" text={artwork.username} />
-          <Detail.Metadata.Link
-            title={`${artwork.source === "unsplash" ? "Profile" : "Artwork info"}`}
-            text={`${artwork.source === "unsplash" ? "View Profile" : "View artwork info"}`}
-            target={artwork.profile_link}
-          />
+          {artwork.profile_link && (
+            <Detail.Metadata.Link
+              title={`${artwork.source === "unsplash" ? "Profile" : "Artwork info"}`}
+              text={`${artwork.source === "unsplash" ? "View Profile" : "View artwork info"}`}
+              target={artwork.profile_link}
+            />
+          )}
           <Detail.Metadata.TagList title="Quality">
             <Detail.Metadata.TagList.Item
               text={artwork.quality}
@@ -42,7 +44,7 @@ const DisplayArtwork = ({ artwork, onRefresh }: DisplayArtworkProps) => {
           <Action
             title="Set Desktop Wallpaper"
             onAction={() => {
-              setWallpaper({ url: artwork.full_url, id: artwork.username });
+              setWallpaper({ url: artwork.full_url, id: `${artwork.username}-${artwork.id}` });
             }}
             icon={Icon.Monitor}
           />

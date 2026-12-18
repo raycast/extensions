@@ -1,10 +1,10 @@
-import { YTDLP_MAX_AGE_DAYS, formatAge, ytdlpAgeDays } from "./tool-freshness.js";
+import { YTDLP_MAX_AGE_DAYS, formatAge, ytdlpAgeDays, type VersionProbe } from "./tool-freshness.js";
 
 // The Check Tools command: what The Downloader found on this computer, in a
 // form that can be read at a glance and pasted into a bug report.
 
 /** One command-line tool as the extension sees it. */
-export type ToolCheck = {
+export type ToolCheck = VersionProbe & {
   /** The executable's name: `yt-dlp`, `ffprobe`. */
   id: string;
   /** What it does for the extension. */
@@ -12,8 +12,6 @@ export type ToolCheck = {
   /** Where the extension looks for it (found or not). */
   path: string;
   found: boolean;
-  /** From its version banner; undefined when it's missing or wouldn't run. */
-  version?: string;
   /** True when a path preference points at it, rather than the extension finding it. */
   fromPreference: boolean;
   /** Its version is still being asked for. */
@@ -21,7 +19,7 @@ export type ToolCheck = {
 };
 
 export type ToolVerdict = {
-  state: "ok" | "old" | "broken" | "missing" | "checking";
+  state: "ok" | "old" | "broken" | "missing" | "checking" | "timeout";
   label: string;
   detail?: string;
 };
@@ -30,6 +28,14 @@ export type ToolVerdict = {
 export function toolVerdict(tool: ToolCheck, now: number): ToolVerdict {
   if (!tool.found) return { state: "missing", label: "Not Installed", detail: `Looked for it at ${tool.path}` };
   if (tool.checking) return { state: "checking", label: "Checking…" };
+  if (tool.failure) {
+    const { kind, code, elapsedMs } = tool.failure;
+    const detail = `${elapsedMs} ms${code !== undefined ? ` · ${code}` : ""}`;
+    if (kind === "timeout")
+      return { state: "timeout", label: "Timed Out", detail: `${detail}. Choose Check Again to retry.` };
+    const label = { start: "Couldn't Start", exit: "Nonzero Exit", signal: "Interrupted" }[kind];
+    return { state: "broken", label, detail };
+  }
   if (!tool.version) {
     return { state: "broken", label: "Doesn't Run", detail: "It was found, but didn't answer when asked its version." };
   }
@@ -65,7 +71,10 @@ export type Diagnostics = {
 /** `~/…` for a path inside `home`, so a report doesn't carry the user's account name. */
 export function withoutHome(text: string, home: string): string {
   if (!home || home === "/") return text;
-  return text.split(home).join("~");
+  const windows = /^[a-z]:[\\/]|^\\\\/i.test(home);
+  const pattern = home.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const prefix = windows ? pattern.replace(/\\\\|\//g, "[\\\\/]") : pattern;
+  return text.replace(new RegExp(`${prefix}(?=$|[\\\\/\\s])`, windows ? "gi" : "g"), "~");
 }
 
 /**
@@ -117,6 +126,7 @@ export function summary(tools: ToolCheck[], now: number): string {
     verdicts.filter((v) => v.verdict.state === state).map((v) => v.tool.id);
   if (named("checking").length) return "Checking versions…";
   const parts = [
+    named("timeout").length ? `${named("timeout").join(", ")} timed out — choose Check Again` : "",
     named("broken").length ? `${named("broken").join(", ")} found but not running` : "",
     named("old").length ? `${named("old").join(", ")} outdated` : "",
     named("missing").length ? `${named("missing").join(", ")} not installed` : "",
