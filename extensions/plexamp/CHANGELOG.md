@@ -1,6 +1,6 @@
 # Plexamp CHANGELOG
 
-## [Fix Plex Sign-In Across Window Close] - {PR_MERGE_DATE}
+## [Fix Plex Sign-In Across Window Close] - 2026-12-18
 
 - Persisted pending Plex sign-in PINs in local storage so completing browser authentication and returning to Raycast finishes sign-in automatically instead of resetting the login flow
 
