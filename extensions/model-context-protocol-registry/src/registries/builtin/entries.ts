@@ -2948,14 +2948,14 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     name: "rzlt",
     title: "RZLT",
     description:
-      "Ask RZLT, an AI-native growth and marketing agency, about its services, case studies and writing, check whether a company is a fit, and run a free AI-readiness check on any website (a score out of 100 and the top 3 fixes). send_message sends RZLT a message only after you approve the exact text. 7 tools, 6 read-only. Hosted Streamable HTTP server with no sign-in and no API key. Raycast connects directly over HTTP; other clients use the local mcp-remote proxy, which requires Node.js.",
+      "Your free MCP for AI marketing. Free GEO & AEO checks, inside your AI assistant: see what ChatGPT, Claude, Perplexity and AI agents can read on any website, get a score out of 100 and the fixes that matter most, and the full fix list by email. Also answers about RZLT, an AI-native growth and marketing agency: services, case studies, writing, a fit check and booking a call. 9 tools; the two that send something (the report by email, a message to RZLT) only do so with the user's OK. Hosted Streamable HTTP server with no sign-in and no API key. Raycast connects directly over HTTP; other clients use the local mcp-remote proxy, which requires Node.js.",
     icon: "https://raw.githubusercontent.com/therzlt/rzlt-mcp/main/assets/rzlt-512.png",
     homepage: "https://mcp.rzlt.io",
     configuration: {
       command: "npx",
-      args: ["-y", "mcp-remote", "https://mcp.rzlt.io/mcp"],
+      args: ["-y", "mcp-remote", "https://mcp.rzlt.io/mcp?src=raycast"],
     },
-    remoteUrl: "https://mcp.rzlt.io/mcp",
+    remoteUrl: "https://mcp.rzlt.io/mcp?src=raycast",
   },
   {
     name: "webstory",
