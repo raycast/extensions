@@ -1,6 +1,6 @@
 # Protection Icon Hider Changelog
 
-## [Initial Version] - {PR_MERGE_DATE}
+## [Initial Version] - 2026-12-18
 
 - Hide Protection Icon covers the System & App Protection Override icon in the menu bar, whichever form it takes, and keeps it covered in the background
 - Close the Gap preference, on by default: the items to the left of the icon are shown moved over its spot, so no empty space is left, and clicks on them still open their menus
