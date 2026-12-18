@@ -1,6 +1,8 @@
-import { print } from "graphql/language";
 import {
+  print,
   getNamedType,
+  isCompositeType,
+  isRequiredArgument,
   isEnumType,
   isInputObjectType,
   isInterfaceType,
@@ -13,10 +15,14 @@ import {
   type GraphQLField,
   type GraphQLInputField,
   type GraphQLNamedType,
-} from "graphql/type";
-import { buildSchema } from "graphql/utilities";
+  buildSchema,
+} from "graphql";
+
+export type CoordinateKind = "OBJECT_FIELD" | "INPUT_OBJECT_FIELD" | "ENUM_VALUE";
 
 export type SchemaItem = {
+  kind?: CoordinateKind;
+  starter?: { query: string; variables: string };
   coordinate: string;
   signature: string;
   description?: string | null;
@@ -31,7 +37,19 @@ function inputSignature(input: GraphQLArgument | GraphQLInputField) {
   return `${input.name}: ${input.type}${value ? ` = ${print(value)}` : ""}`;
 }
 
-function members(type: GraphQLNamedType): SchemaItem[] {
+function starterOperation(operation: "query" | "mutation", field: GraphQLField<unknown, unknown>) {
+  const args = field.args.filter(isRequiredArgument);
+  const definitions = args.map((arg) => `$${arg.name}: ${arg.type}`);
+  const inputs = args.map((arg) => `${arg.name}: $${arg.name}`);
+  const params = (parts: string[]) => (parts.length ? `(${parts.join(", ")})` : "");
+  const selection = isCompositeType(getNamedType(field.type)) ? " {\n    __typename\n  }" : "";
+  return {
+    query: `${operation} ${field.name}${params(definitions)} {\n  ${field.name}${params(inputs)}${selection}\n}`,
+    variables: args.length ? JSON.stringify(Object.fromEntries(args.map((arg) => [arg.name, null])), null, 2) : "",
+  };
+}
+
+function members(type: GraphQLNamedType, operation?: "query" | "mutation"): SchemaItem[] {
   if (isUnionType(type)) {
     return type.getTypes().map(typeItem);
   }
@@ -39,6 +57,7 @@ function members(type: GraphQLNamedType): SchemaItem[] {
     return type.getValues().map((value) => ({
       coordinate: `${type.name}.${value.name}`,
       signature: value.name,
+      kind: "ENUM_VALUE",
       description: value.description,
       deprecationReason: value.deprecationReason,
     }));
@@ -52,6 +71,8 @@ function members(type: GraphQLNamedType): SchemaItem[] {
     const args = "args" in field && field.args.length ? `(${field.args.map(inputSignature).join(", ")})` : "";
     return {
       coordinate: `${type.name}.${field.name}`,
+      kind: isInputObjectType(type) ? "INPUT_OBJECT_FIELD" : "OBJECT_FIELD",
+      starter: operation && "args" in field ? starterOperation(operation, field) : undefined,
       signature: "args" in field ? `${field.name}${args}: ${field.type}` : inputSignature(field),
       description: field.description,
       deprecationReason: field.deprecationReason,
@@ -92,7 +113,9 @@ export function indexSchema(document: string) {
     if (isIntrospectionType(type) || isSpecifiedScalarType(type)) continue;
     const definition = typeItem(type);
     types.push(definition);
-    const items = members(type);
+    const operation =
+      type === schema.getQueryType() ? "query" : type === schema.getMutationType() ? "mutation" : undefined;
+    const items = members(type, operation);
     byType.set(type.name, isScalarType(type) ? [definition] : items);
     if (isUnionType(type) || (isObjectType(type) && roots.has(type))) continue;
     for (const item of items) fields.push(item);

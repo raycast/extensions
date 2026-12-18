@@ -1,57 +1,18 @@
 import { Action, ActionPanel, Icon, Keyboard, List } from "@raycast/api";
 import { useMemo, useState } from "react";
-import { queryPlatformApi } from "./platform-api";
+import { RunOperationForm, type RunTarget } from "./run-operation";
+import { publishedSchema, studioUrl } from "./variant";
 import { indexSchema, searchSchema, type SchemaIndex, type SchemaItem } from "./schema-reference";
 import { usePlatformList } from "./use-platform-list";
-
-const PUBLISHED_SCHEMA = /* GraphQL */ `
-  query PublishedSchema($graphRef: ID!) {
-    me {
-      __typename
-    }
-    variant(ref: $graphRef) {
-      __typename
-      ... on InvalidRefFormat {
-        message
-      }
-      ... on GraphVariant {
-        permissions {
-          canQuerySchemas
-        }
-        latestPublication {
-          schema {
-            hash
-            document
-          }
-        }
-      }
-    }
-  }
-`;
-
-type VariantResult =
-  | {
-      __typename: "GraphVariant";
-      permissions: { canQuerySchemas: boolean };
-      latestPublication: { schema: { hash: string; document: string } } | null;
-    }
-  | { __typename: "InvalidRefFormat"; message: string }
-  | null;
 
 function createSchemaLoader() {
   let cached: { hash: string; index: SchemaIndex } | undefined;
   return async (graphRef: string) => {
-    const { variant } = await queryPlatformApi<{ variant: VariantResult }>(PUBLISHED_SCHEMA, { graphRef });
-    if (!variant) throw new Error(`Can't find or access ${graphRef}.`);
-    if (variant.__typename === "InvalidRefFormat") throw new Error(variant.message);
-    if (!variant.permissions.canQuerySchemas) {
-      throw new Error(`You don't have permission to read the schema for ${graphRef}.`);
-    }
-    if (!variant.latestPublication) return null;
-
-    const { hash, document } = variant.latestPublication.schema;
+    const schema = await publishedSchema(graphRef);
+    if (!schema) return null;
+    const { hash, document, endpoint } = schema;
     if (cached?.hash !== hash) cached = { hash, index: indexSchema(document) };
-    return cached.index;
+    return { index: cached.index, runTarget: { graphRef, endpoint, explorerUrl: studioUrl(graphRef, "explorer") } };
   };
 }
 
@@ -81,12 +42,13 @@ export function BrowseSchema({ graphRef }: { graphRef: string }) {
       </List>
     );
   }
-  return <SchemaList index={data} title={graphRef} refresh={refresh} isLoading={isLoading} />;
+  return <SchemaList {...data} title={graphRef} refresh={refresh} isLoading={isLoading} />;
 }
 
 const PAGE_SIZE = 50;
 
 type SchemaListProps = {
+  runTarget: RunTarget;
   index: SchemaIndex;
   title: string;
   typeName?: string;
@@ -94,7 +56,7 @@ type SchemaListProps = {
   isLoading?: boolean;
 };
 
-function SchemaList({ index, title, typeName, refresh, isLoading }: SchemaListProps) {
+function SchemaList({ index, runTarget, title, typeName, refresh, isLoading }: SchemaListProps) {
   const [search, setSearch] = useState("");
   const [limit, setLimit] = useState(PAGE_SIZE);
   const sections = useMemo(() => searchSchema(index, search, typeName), [index, search, typeName]);
@@ -123,7 +85,7 @@ function SchemaList({ index, title, typeName, refresh, isLoading }: SchemaListPr
         return (
           <List.Section key={title} title={title}>
             {visible.map((item) => (
-              <SchemaRow key={item.coordinate} item={item} index={index} refresh={refresh} />
+              <SchemaRow runTarget={runTarget} key={item.coordinate} item={item} index={index} refresh={refresh} />
             ))}
           </List.Section>
         );
@@ -132,7 +94,12 @@ function SchemaList({ index, title, typeName, refresh, isLoading }: SchemaListPr
   );
 }
 
-function SchemaRow({ item, index, refresh }: Pick<SchemaListProps, "index" | "refresh"> & { item: SchemaItem }) {
+function SchemaRow({
+  item,
+  index,
+  refresh,
+  runTarget,
+}: Pick<SchemaListProps, "index" | "refresh" | "runTarget"> & { item: SchemaItem }) {
   const { coordinate, target, deprecationReason } = item;
   const isField = coordinate.includes(".");
   const canOpen = target && index.byType.get(target)?.length;
@@ -148,9 +115,16 @@ function SchemaRow({ item, index, refresh }: Pick<SchemaListProps, "index" | "re
             <Action.Push
               title={`View ${target}`}
               icon={Icon.Book}
-              target={<SchemaList index={index} title={target} typeName={target} />}
+              target={<SchemaList runTarget={runTarget} index={index} title={target} typeName={target} />}
             />
           ) : null}
+          {item.starter && (
+            <Action.Push
+              title="Create Starter Operation"
+              icon={Icon.Code}
+              target={<RunOperationForm target={runTarget} starter={item.starter} />}
+            />
+          )}
           <Action.CopyToClipboard
             title={isField ? "Copy Field Coordinate" : "Copy Type Name"}
             content={coordinate}
