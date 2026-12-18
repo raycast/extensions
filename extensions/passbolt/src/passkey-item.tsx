@@ -71,7 +71,7 @@ function PasskeySetup() {
       actions={
         <ActionPanel>
           <Action.SubmitForm title="Open Website" icon={Icon.Globe} onSubmit={handleSubmit} />
-          <Action.OpenInBrowser title="Open Passbolt Guide" url={PASSKEY_GUIDE} />
+          <Action.OpenInBrowser title="Open Passbolt Guide" icon={Icon.QuestionMark} url={PASSKEY_GUIDE} />
         </ActionPanel>
       }
     >
@@ -193,7 +193,12 @@ function PasskeyActions(props: Props & { detail?: boolean }) {
           />
         )}
         {sites.map((site, index) => (
-          <Action.CopyToClipboard key={index} title={`Copy URI for ${site.host}`} content={site.href} />
+          <Action.CopyToClipboard
+            key={index}
+            title={`Copy URI for ${site.host}`}
+            content={site.href}
+            icon={Icon.Link}
+          />
         ))}
         {permalink && <Action.CopyToClipboard title="Copy Permalink" content={permalink} icon={Icon.Link} />}
       </ActionPanel.Section>
@@ -312,7 +317,7 @@ function EditPasskey({ item, client, refresh }: Props) {
       isLoading={busy}
       actions={
         <ActionPanel>
-          <Action.SubmitForm title="Save Changes" onSubmit={save} />
+          <Action.SubmitForm title="Save Changes" icon={Icon.Check} onSubmit={save} />
         </ActionPanel>
       }
     >
