@@ -1,6 +1,6 @@
 # GitLab Changelog
 
-## [Widgets] - {PR_MERGE_DATE}
+## [Widgets] - 2026-12-18
 
 - Add widget `Open Work`
 
