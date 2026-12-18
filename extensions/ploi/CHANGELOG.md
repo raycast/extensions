@@ -1,6 +1,6 @@
 # Ploi Changelog
 
-## [Ping IP Address] - {PR_MERGE_DATE}
+## [Ping IP Address] - 2026-12-18
 
 - Added a "Ping IP Address" action on servers to ping their IP address in Terminal, Ghostty, or iTerm2
 
