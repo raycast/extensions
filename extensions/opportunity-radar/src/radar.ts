@@ -193,9 +193,8 @@ export function useRadar() {
   }, [channelPosts]);
   const syncError = !!personal.error;
   const snapshot = syncError ? undefined : personal.data;
-  const loading =
-    (publicData.isLoading && !publicData.data) ||
-    (personal.isLoading && !personal.data);
+  // Raycast saves a widget as soon as loading ends, even with a cached snapshot.
+  const loading = publicData.isLoading || personal.isLoading;
   const checks = snapshot?.feeds ?? [];
   const combined = [...checks.flatMap((c) => c.matches.map(story)), ...posts];
   const pool = [...new Map(combined.map((s) => [s.id, s])).values()];
