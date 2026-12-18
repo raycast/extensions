@@ -53,11 +53,11 @@ function isDirectory(target: string): boolean {
 
 /**
  * The Codex home: `CODEX_HOME` when set (and only if it exists — no silent fallback), otherwise
- * `.codex` under HOME, then USERPROFILE.
+ * `.codex` under the native user home. Git Bash can set HOME separately from USERPROFILE.
  */
-export function resolveCodexHome(vars: NodeJS.ProcessEnv = process.env): string | null {
+export function resolveCodexHome(vars: NodeJS.ProcessEnv = process.env, platform = process.platform): string | null {
   const override = text(vars.CODEX_HOME);
-  const home = text(vars.HOME, vars.USERPROFILE);
+  const home = platform === "win32" ? text(vars.USERPROFILE, vars.HOME) : text(vars.HOME, vars.USERPROFILE);
   const candidate = override ?? (home ? path.join(home, ".codex") : null);
   return candidate && isDirectory(candidate) ? candidate : null;
 }

@@ -4,14 +4,12 @@
  * @raycast/api) so it runs under `node --test`.
  */
 import { execFile } from "node:child_process";
-import * as fs from "node:fs";
 import * as os from "node:os";
-import * as path from "node:path";
 
+import { findCli } from "../agents/cli-paths.ts";
 import { antigravitySignInExpired } from "./auth.ts";
 import type { AntigravityError } from "./types.ts";
 
-const AGY_PATHS = [path.join(os.homedir(), ".local", "bin", "agy"), "/opt/homebrew/bin/agy", "/usr/local/bin/agy"];
 const AGY_TIMEOUT_MS = 30_000;
 /** More output than any usage report; past it the CLI is stopped and the run counts as failed. */
 const AGY_MAX_OUTPUT_BYTES = 4 * 1024 * 1024;
@@ -21,20 +19,6 @@ const AGY_MAX_OUTPUT_BYTES = 4 * 1024 * 1024;
  * CLI's own output, which goes into the unencrypted cache otherwise.
  */
 export type AgyUsageRun = { stdout: string | null; error: AntigravityError | null };
-
-function isExecutable(file: string): boolean {
-  try {
-    fs.accessSync(file, fs.constants.X_OK);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-/** The first place `agy` is installed, or null. */
-export function findAgyBinary(candidates: readonly string[] = AGY_PATHS): string | null {
-  return candidates.find(isExecutable) ?? null;
-}
 
 function jsonOrNull(text: string): unknown {
   try {
@@ -100,7 +84,7 @@ export function agyFailure(output: string, ending: { timedOut?: boolean } = {}):
 }
 
 /** Runs `agy usage --json`. Reports why it failed, so a signed-out or outdated CLI isn't shown as "not running". */
-export async function runAgyUsage(binary: string | null = findAgyBinary()): Promise<AgyUsageRun> {
+export async function runAgyUsage(binary: string | null = findCli("agy") ?? null): Promise<AgyUsageRun> {
   if (!binary) return { stdout: null, error: null };
   return new Promise((resolve) => {
     execFile(
@@ -108,6 +92,7 @@ export async function runAgyUsage(binary: string | null = findAgyBinary()): Prom
       ["usage", "--json"],
       {
         timeout: AGY_TIMEOUT_MS,
+        windowsHide: true,
         cwd: os.homedir(),
         env: { ...process.env, AGY_CLI_DISABLE_AUTO_UPDATE: "true" },
         maxBuffer: AGY_MAX_OUTPUT_BYTES,

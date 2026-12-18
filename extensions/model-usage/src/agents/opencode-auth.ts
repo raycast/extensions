@@ -12,7 +12,8 @@ interface StoredCredential {
 }
 
 function authFile(): string {
-  return process.env.TEST_OPENCODE_AUTH_PATH || join(homedir(), ".local", "share", "opencode", "auth.json");
+  const data = process.env.XDG_DATA_HOME?.trim() || join(homedir(), ".local", "share");
+  return process.env.TEST_OPENCODE_AUTH_PATH || join(data, "opencode", "auth.json");
 }
 
 function tokenOf(credential: StoredCredential | undefined): string | null {

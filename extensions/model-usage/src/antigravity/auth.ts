@@ -2,6 +2,8 @@
 import { readFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
+
+import { SIGN_IN_HINT } from "../agents/setup-actions.ts";
 import type { HttpFetchResult } from "../agents/http.ts";
 import type { AntigravityError } from "./types.ts";
 
@@ -16,8 +18,7 @@ type CredentialReader = () => Promise<AntigravityOAuthCredentials | null>;
 
 // ---- Errors ----
 
-/** Shown under a sign-in error on the card, like the not-connected card's hint. */
-export const ANTIGRAVITY_SIGN_IN_HINT = "After signing in, press ⌘R to check again.";
+export const ANTIGRAVITY_SIGN_IN_HINT = SIGN_IN_HINT;
 
 const SIGN_IN_EXPIRED = "Antigravity sign-in expired. Run `agy login`.";
 

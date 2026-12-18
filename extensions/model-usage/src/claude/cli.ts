@@ -8,6 +8,7 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 
+import { findCli } from "../agents/cli-paths.ts";
 import {
   canonicalDir,
   type ClaudeOAuthAccount,
@@ -18,11 +19,6 @@ import {
 import { planName, windowFrom } from "./fetcher.ts";
 import type { ClaudeAccountIdentity, ClaudeError, ClaudeUsage } from "./types.ts";
 
-const CLAUDE_PATHS = [
-  path.join(os.homedir(), ".local", "bin", "claude"),
-  "/opt/homebrew/bin/claude",
-  "/usr/local/bin/claude",
-];
 const STATUS_TIMEOUT_MS = 5_000;
 const USAGE_TIMEOUT_MS = 15_000;
 const MAX_OUTPUT_BYTES = 4 * 1024 * 1024;
@@ -52,15 +48,6 @@ function text(value: unknown): string | undefined {
   return typeof value === "string" && value.trim() ? value.trim() : undefined;
 }
 
-function isExecutable(file: string): boolean {
-  try {
-    fs.accessSync(file, fs.constants.X_OK);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
 /**
  * The environment `claude` needs to find one home's sign-in. Its Keychain lookup uses USER, which Raycast doesn't
  * pass to extensions; without it a signed-in CLI says it's signed out. It also names a home's Keychain item after
@@ -74,14 +61,20 @@ export function claudeCliEnv(configDir: string, vars: NodeJS.ProcessEnv = proces
 
 /** Runs `claude` for one config dir. Null when the CLI isn't installed. */
 const runClaude: ClaudeCliRunner = async (args, configDir, timeoutMs) => {
-  const binary = CLAUDE_PATHS.find(isExecutable);
+  const binary = findCli("claude");
   if (!binary) return null;
 
   return new Promise((resolve) => {
     const child = execFile(
       binary,
       args,
-      { cwd: os.homedir(), env: claudeCliEnv(configDir), timeout: timeoutMs, maxBuffer: MAX_OUTPUT_BYTES },
+      {
+        cwd: os.homedir(),
+        env: claudeCliEnv(configDir),
+        windowsHide: true,
+        timeout: timeoutMs,
+        maxBuffer: MAX_OUTPUT_BYTES,
+      },
       // A signed-out `auth status` exits 1 but still prints its JSON.
       (error, stdout) => resolve({ stdout, timedOut: error?.killed === true }),
     );

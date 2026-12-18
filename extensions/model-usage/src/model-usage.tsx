@@ -38,7 +38,7 @@ import { useLocalActivity } from "./agents/use-local-activity.ts";
 import { buildDetailCard, prepareUsageCard, renderUsageCardMarkdown } from "./agents/usage-card-view.tsx";
 import type { RefreshOutcome } from "./agents/usage-cache.ts";
 import { heldBackStatus, refreshEach, refreshSummary } from "./agents/refresh-summary.ts";
-import { AGENT_SETUP } from "./agents/setup-actions.ts";
+import { AGENT_SETUP, SIGN_IN_HINT } from "./agents/setup-actions.ts";
 import { getAntigravityAccessory, renderAntigravityDetail } from "./antigravity/renderer.tsx";
 import type { AntigravityError, AntigravityUsage } from "./antigravity/types.ts";
 import { claudeAccount, getClaudeAccessory, renderClaudeDetail } from "./claude/renderer.tsx";
@@ -60,7 +60,10 @@ type ErrorLike = { type: string; message: string; hint?: string };
 
 /** The "All models" row: every configured agent's card, stacked. */
 const OVERVIEW_ROW_ID = "all-usage";
-const METRICS_SHORTCUT: Keyboard.Shortcut = { modifiers: ["cmd", "shift"], key: "u" };
+const METRICS_SHORTCUT: Keyboard.Shortcut = {
+  macOS: { modifiers: ["cmd", "shift"], key: "u" },
+  Windows: { modifiers: ["ctrl", "shift"], key: "u" },
+};
 type CommandLaunchContext = { selectedAgentId?: string };
 
 interface AgentRegistryEntry<TUsage, TError extends ErrorLike> extends AgentDefinition {
@@ -477,7 +480,7 @@ function ModelUsage(props: LaunchProps<{ launchContext: CommandLaunchContext }>)
         agentId,
         detail: null,
         title: name,
-        notice: { message: setupNoticeText(view.error.message), hint: "After signing in, press ⌘R to check again." },
+        notice: { message: setupNoticeText(view.error.message), hint: SIGN_IN_HINT },
       });
     }
     if (view.error) {

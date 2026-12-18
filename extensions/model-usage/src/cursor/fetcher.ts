@@ -1,4 +1,5 @@
-import { httpFetch } from "../agents/http.ts";
+import { SIGN_IN_HINT } from "../agents/setup-actions.ts";
+import { BROWSER_USER_AGENT, httpFetch } from "../agents/http.ts";
 import {
   getCursorUserIdFromCookieHeader,
   isCursorAccessTokenJwt,
@@ -12,13 +13,6 @@ import type { CursorRequestUsageResponse, CursorUsageSummary, CursorUserInfo } f
 import type { CursorError, CursorUsage } from "./types.ts";
 
 const API_ORIGIN = "https://cursor.com";
-/** cursor.com serves its dashboard API to browsers; a browser user agent keeps it answering JSON. */
-const BROWSER_USER_AGENT =
-  "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36";
-
-/** Shown under a sign-in error on the card, like the not-connected card's hint. */
-const SIGN_IN_HINT = "After signing in, press ⌘R to check again.";
-
 const MESSAGES = {
   expired: "Cursor sign-in expired. Open Cursor to renew it.",
   invalidSession: "Cursor session expired or invalid. Open Cursor, sign in again, or paste a Cookie header.",
@@ -55,7 +49,7 @@ const failure = (error: CursorError): CursorResult => ({ usage: null, error });
 const trimmedOrNull = (value: string | undefined): string | null => value?.trim() || null;
 const isObject = (value: unknown): value is object => typeof value === "object" && value !== null;
 
-/** A cursor.com client for one cookie. Sign-in failures carry the ⌘R hint; anything else passes through. */
+/** A cursor.com client for one cookie. Sign-in failures carry the refresh hint; anything else passes through. */
 function cursorApi(cookieHeader: string): CursorApi {
   const headers = { Accept: "application/json", "User-Agent": BROWSER_USER_AGENT, Cookie: cookieHeader };
   return async (apiPath, query) => {

@@ -1,9 +1,7 @@
 import { execFile } from "node:child_process";
-import { existsSync } from "node:fs";
-import { homedir } from "node:os";
-import { join } from "node:path";
 import { promisify } from "node:util";
 
+import { findCli } from "../agents/cli-paths.ts";
 import { readOpencodeAuthToken } from "../agents/opencode-auth.ts";
 
 const run = promisify(execFile);
@@ -15,18 +13,13 @@ export async function resolveCopilotToken(preference: string): Promise<string> {
     process.env.GH_TOKEN?.trim() ||
     process.env.GITHUB_TOKEN?.trim();
   if (token) return token;
-  // Raycast's PATH may omit Homebrew and the GitHub CLI bundled with Conductor.
-  const gh =
-    process.platform === "darwin"
-      ? [
-          "/opt/homebrew/bin/gh",
-          "/usr/local/bin/gh",
-          join(homedir(), ".local/bin/gh"),
-          join(homedir(), "Library/Application Support/com.conductor.app/bin/gh"),
-        ].find((path) => existsSync(path))
-      : undefined;
+  const gh = findCli("gh") ?? (process.platform === "win32" ? undefined : "gh");
+  if (!gh) return "";
   try {
-    const { stdout } = await run(gh ?? "gh", ["auth", "token", "--hostname", "github.com"], { timeout: 3000 });
+    const { stdout } = await run(gh, ["auth", "token", "--hostname", "github.com"], {
+      timeout: 3000,
+      windowsHide: true,
+    });
     return stdout.trim();
   } catch {
     return "";

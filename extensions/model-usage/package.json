@@ -58,13 +58,14 @@
     {
       "name": "refresh-model-usage",
       "title": "Refresh Model Usage",
-      "description": "Refresh all connected agents, even when the menu bar is hidden.",
+      "description": "Refresh all connected agents manually or in the background.",
       "mode": "no-view",
       "interval": "1m"
     }
   ],
   "platforms": [
-    "macOS"
+    "macOS",
+    "Windows"
   ],
   "preferences": [
     {
@@ -90,7 +91,7 @@
       "type": "dropdown",
       "required": false,
       "title": "Menu Bar Shows",
-      "description": "Show the Bot icon, pin an agent’s logo and usage, or hide the menu bar item.",
+      "description": "On macOS, show the Bot icon, pin an agent’s logo and usage, or hide the menu bar item.",
       "default": "icon",
       "data": [
         {
@@ -147,7 +148,7 @@
       "name": "localTokenAnalytics",
       "type": "checkbox",
       "label": "Count Local Claude Code and Codex Tokens",
-      "description": "Count tokens from the last 30 days of session logs on this Mac. Model Usage saves totals by day and model. Logs stay on your Mac.",
+      "description": "Count tokens from the last 30 days of session logs on this device. Model Usage saves totals by day and model. Logs stay on your device.",
       "default": true,
       "required": false
     },
@@ -155,7 +156,7 @@
       "name": "backgroundRefreshInterval",
       "type": "dropdown",
       "title": "Background Refresh Interval",
-      "description": "How often usage updates in the background, from the menu bar or the Refresh Model Usage command. Timing is approximate.",
+      "description": "How often usage updates in the background. Timing is approximate.",
       "default": "3",
       "required": false,
       "data": [

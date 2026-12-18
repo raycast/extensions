@@ -85,6 +85,7 @@ export async function readShellEnvToken(): Promise<string | null> {
       encoding: "utf-8",
       timeout: LOGIN_SHELL_TIMEOUT_MS,
       maxBuffer: 64 * 1024,
+      windowsHide: true,
       windowsVerbatimArguments: verbatim,
     });
     return keyFromShellOutput(stdout);

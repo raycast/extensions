@@ -56,6 +56,11 @@ interface OutgoingRequest {
   signal: AbortSignal;
 }
 
+/** Cursor and Codex expect a browser user agent on their dashboard endpoints. */
+const browserPlatform =
+  process.platform === "win32" ? "Windows NT 10.0; Win64; x64" : "Macintosh; Intel Mac OS X 10_15_7";
+export const BROWSER_USER_AGENT = `Mozilla/5.0 (${browserPlatform}) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36`;
+
 const DEFAULT_TIMEOUT_MS = 10_000;
 const DEFAULT_UNAUTHORIZED_MESSAGE = "Authorization token expired or invalid. Please update it in extension settings.";
 const RATE_LIMITED_MESSAGE = "Too many usage checks. Try again in a few minutes.";

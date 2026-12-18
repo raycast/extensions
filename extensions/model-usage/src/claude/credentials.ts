@@ -2,6 +2,7 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 
+import { SIGN_IN_HINT } from "../agents/setup-actions.ts";
 import type { ClaudeAccountIdentity, ClaudeError } from "./types.ts";
 
 const STOCK_DIR_NAME = ".claude";
@@ -10,8 +11,7 @@ const ACCOUNT_CONFIG_FILE = ".claude.json";
 
 const PROFILE_SCOPE = "user:profile";
 
-/** Shown under a sign-in error on the card, like the not-connected card's hint. */
-export const CLAUDE_SIGN_IN_HINT = "After signing in, press ⌘R to check again.";
+export const CLAUDE_SIGN_IN_HINT = SIGN_IN_HINT;
 
 export const CLAUDE_MISSING_SCOPE: ClaudeError = {
   type: "missing_scope",

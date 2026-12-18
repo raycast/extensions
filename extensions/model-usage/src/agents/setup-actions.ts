@@ -1,5 +1,10 @@
 import type { AgentId } from "./types.ts";
 
+export const SIGN_IN_HINT =
+  process.platform === "win32"
+    ? "After signing in, run Check Again or Refresh."
+    : "After signing in, press ⌘R to check again.";
+
 /** How an agent that isn't connected gets connected, for its row's actions. */
 export interface AgentSetup {
   /** The sign-in command to run in a terminal. */
@@ -21,7 +26,13 @@ export const AGENT_SETUP: Record<AgentId, AgentSetup> = {
     keyUrl: "https://opencode.ai/settings",
     keyPreference: "OpenCode Go API Key",
   },
-  muse: { command: "TBH_CREDENTIAL_BACKEND=file muse login", keyPreference: "Muse Code Login Token" },
+  muse: {
+    command:
+      process.platform === "win32"
+        ? 'cmd.exe /d /c "set TBH_CREDENTIAL_BACKEND=file&& muse login"'
+        : "TBH_CREDENTIAL_BACKEND=file muse login",
+    keyPreference: "Muse Code Login Token",
+  },
   openrouter: { keyUrl: "https://openrouter.ai/settings/keys", keyPreference: "OpenRouter API Key" },
   ollama: {
     command: "ollama serve",

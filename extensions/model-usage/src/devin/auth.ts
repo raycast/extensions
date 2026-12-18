@@ -6,11 +6,17 @@ import * as path from "path";
 export const DEVIN_SESSION_TOKEN_PREFIX = "devin-session-token$";
 
 /** `devin auth login` stores its token in `$XDG_DATA_HOME/devin/credentials.toml`. */
-export function getDevinCredentialPaths(env: NodeJS.ProcessEnv = process.env, home = os.homedir()): string[] {
-  const paths = [path.join(home, ".local", "share", "devin", "credentials.toml")];
+export function getDevinCredentialPaths(
+  env: NodeJS.ProcessEnv = process.env,
+  home = os.homedir(),
+  platform = process.platform,
+): string[] {
+  const paths = platform === "win32" ? path.win32 : path.posix;
+  const roots = [paths.join(home, ".local", "share")];
+  if (platform === "win32") roots.unshift(env.APPDATA?.trim() || paths.join(home, "AppData", "Roaming"));
   const xdg = env.XDG_DATA_HOME?.trim();
-  if (xdg) paths.unshift(path.join(xdg, "devin", "credentials.toml"));
-  return [...new Set(paths)];
+  if (xdg) roots.unshift(xdg);
+  return [...new Set(roots.map((root) => paths.join(root, "devin", "credentials.toml")))];
 }
 
 /**

@@ -1,4 +1,5 @@
-import { httpFetch, type HttpFetchOptions, type HttpFetchResult } from "../agents/http.ts";
+import { SIGN_IN_HINT } from "../agents/setup-actions.ts";
+import { BROWSER_USER_AGENT, httpFetch, type HttpFetchOptions, type HttpFetchResult } from "../agents/http.ts";
 import { decodeJwtPayload } from "../agents/jwt.ts";
 import {
   firstHistoryDay,
@@ -31,11 +32,6 @@ const ENDPOINTS = {
   dailyUsage: `${BACKEND}/wham/analytics/daily-workspace-usage-counts`,
 };
 
-/** The backend expects a browser-like client. */
-const BROWSER_USER_AGENT =
-  "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36";
-
-const SIGN_IN_HINT = "After signing in, press ⌘R to check again.";
 const EXPIRED_MESSAGE = "Codex sign-in expired. Run `codex` to renew it.";
 const REJECTED_MESSAGE = "Codex rejected the sign-in. Run `codex login` to sign in again.";
 

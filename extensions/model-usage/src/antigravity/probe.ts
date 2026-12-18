@@ -201,7 +201,11 @@ function onWindows(): boolean {
 async function listProcesses(timeoutMs: number): Promise<ParseProcessInfoResult> {
   if (onWindows()) {
     const args = ["-NoProfile", "-NonInteractive", "-Command", WINDOWS_PROCESS_QUERY];
-    const { stdout } = await run("powershell.exe", args, { timeout: timeoutMs, maxBuffer: WINDOWS_MAX_OUTPUT_BYTES });
+    const { stdout } = await run("powershell.exe", args, {
+      timeout: timeoutMs,
+      windowsHide: true,
+      maxBuffer: WINDOWS_MAX_OUTPUT_BYTES,
+    });
     const records = parseWindowsProcessListJson(stdout);
     return parseProcessInfoFromWindowsProcessList(records);
   }
@@ -261,7 +265,7 @@ export function parseListeningPortsFromNetstatOutput(netstatOutput: string, pid:
 
 async function portsFromSystem(pid: number, timeoutMs: number): Promise<number[]> {
   if (onWindows()) {
-    const options = { timeout: timeoutMs, maxBuffer: WINDOWS_MAX_OUTPUT_BYTES };
+    const options = { timeout: timeoutMs, windowsHide: true, maxBuffer: WINDOWS_MAX_OUTPUT_BYTES };
     const { stdout } = await run("netstat.exe", ["-ano", "-p", "tcp"], options);
     return parseListeningPortsFromNetstatOutput(stdout, pid);
   }
