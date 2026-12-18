@@ -7,12 +7,15 @@ import { commands, launch, useConnection } from "./status";
 
 async function getHistory() {
   const end = Math.floor(Date.now() / 1000);
-  const { data } = await request<{ data: Sample[] }>("/rrd/", "POST", {
+  // Freebox OS allows GET without the settings permission required by POST.
+  const query = new URLSearchParams({
     db: "net",
-    date_start: end - 86400,
-    date_end: end,
-    fields: ["rate_down", "rate_up"],
+    date_start: String(end - 86400),
+    date_end: String(end),
   });
+  const result = await request<{ data: Sample[] }>(`/rrd/?${query}`);
+  if (!Array.isArray(result?.data)) throw new Error("Unexpected traffic history response from Freebox OS.");
+  const { data } = result;
   return [
     "## Traffic over 24 hours",
     "### Download",
@@ -42,7 +45,9 @@ export default function ConnectionDetails() {
 
   const info = system.error ? undefined : system.data;
   const sensors = info ? temperatures(info) : [];
-  const traffic = history.error ? "Traffic history unavailable." : history.data;
+  const traffic = history.error
+    ? `## Traffic history unavailable\n\n${history.error.message}\n\nPress ⌘R to try again.`
+    : history.data;
   return (
     <Detail
       isLoading={(!data && isLoading) || system.isLoading || history.isLoading}
