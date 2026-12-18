@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { connectPeer, issueSession, localEnvironment, Peer } from "./connection";
 import { Machine } from "./model";
 import type { Session } from "./rpc";
-import { View, watch } from "./watch";
+import { hasInitialReadings, View, watch } from "./watch";
 
 const key = (id: string) => "session/" + id;
 
@@ -34,58 +34,78 @@ export function useActivity(view: View) {
     const retry = () => {
       if (!stopped) timers.add(setTimeout(reload, 10000));
     };
+    let discovering = false;
     let discovered = false;
+    const pending = new Set<string>();
     const publish = () => {
       if (stopped) return;
       const machines = [...rows.values()];
       setMachines(machines);
-      // Raycast may keep the first completed render as its snapshot. Include
-      // paired peers and their icons before reporting that the widget is ready.
-      if (
-        discovered &&
-        machines.every((m) => !watchers.has(m.id) || (m.device && m.threads && (view !== "providers" || m.providers)))
-      )
-        setLoading(false);
+      // Raycast saves the first completed render, including on background runs.
+      if (discovered && !pending.size) setLoading(false);
     };
     setLoading(true);
     setError(undefined);
-    const deadline = setTimeout(() => {
-      if (!stopped) setLoading(false);
-    }, 9000);
 
     function listen(machine: Machine, session: Session) {
       const { id, local } = machine;
-      watchers.set(
-        id,
-        watch(
-          session,
-          view,
-          (patch) => {
-            rows.set(id, { ...rows.get(id)!, ...patch });
-            publish();
-          },
-          (unauthorized) => {
-            watchers.delete(id);
-            rows.set(id, { ...machine, online: false, connected: !unauthorized });
-            if (unauthorized) void LocalStorage.removeItem(key(id));
-            if (local) {
-              setLoading(false);
-              setError("T3 disconnected");
-              retry();
-            } // The next link discovery retries disconnected peers.
-            publish();
-          },
-          local ? discover : undefined,
-        ),
+      // A silent shell/config stream must not block forever. Give each peer
+      // its own deadline, including peers found late during startup.
+      pending.add(id);
+      const deadline = setTimeout(() => {
+        pending.delete(id);
+        publish();
+      }, 10000);
+      function settle() {
+        clearTimeout(deadline);
+        pending.delete(id);
+      }
+      const stop = watch(
+        session,
+        view,
+        (patch) => {
+          const updated = { ...rows.get(id)!, ...patch };
+          rows.set(id, updated);
+          if (pending.has(id) && hasInitialReadings(view, updated)) settle();
+          publish();
+        },
+        (unauthorized) => {
+          settle();
+          watchers.delete(id);
+          rows.set(id, { ...machine, name: rows.get(id)!.name, online: false, connected: !unauthorized });
+          if (unauthorized) void LocalStorage.removeItem(key(id));
+          if (local) {
+            setError("T3 disconnected");
+            void discover();
+            retry();
+          } // The next link discovery retries disconnected peers.
+          publish();
+        },
+        local ? discover : undefined,
       );
+      watchers.set(id, () => {
+        settle();
+        stop();
+      });
     }
 
-    async function discover(peers: Peer[], remember = true) {
-      if (remember) {
-        const names = JSON.stringify(peers.map(({ environmentId, label }) => ({ environmentId, label })));
-        if ((await LocalStorage.getItem("peers")) !== names) await LocalStorage.setItem("peers", names);
-        if (stopped) return;
+    async function discover(peers?: Peer[]) {
+      // Use cached names on startup failure, but keep live rows on later failures.
+      if (discovering || (!peers && discovered)) return;
+      discovering = true;
+      try {
+        if (peers) {
+          const names = JSON.stringify(peers.map(({ environmentId, label }) => ({ environmentId, label })));
+          if ((await LocalStorage.getItem("peers")) !== names) await LocalStorage.setItem("peers", names);
+        } else {
+          const saved = JSON.parse((await LocalStorage.getItem<string>("peers")) ?? "[]");
+          peers = Array.isArray(saved) ? saved.filter((peer) => peer?.environmentId && peer.label) : [];
+        }
+      } catch {
+        // A missing or unreadable cache doesn't prevent live discovery.
+        peers ??= [];
       }
+      if (stopped) return;
       const linked = new Set(peers.map((p) => p.environmentId));
       for (const [id, m] of rows) {
         if (m.local || linked.has(id)) continue;
@@ -96,14 +116,19 @@ export function useActivity(view: View) {
       await Promise.all(
         peers.map(async (peer) => {
           const id = peer.environmentId;
-          if (watchers.has(id)) return;
-          const session = await savedSession(id);
+          const current = rows.get(id);
+          if (current && watchers.has(id)) {
+            if (current.name !== peer.label) rows.set(id, { ...current, name: peer.label });
+            return;
+          }
+          const session = await savedSession(id).catch(() => undefined);
           if (stopped) return;
           const machine = { id, name: peer.label, online: peer.status === "reachable", connected: !!session };
           rows.set(id, machine);
           if (session) listen(machine, session);
         }),
       );
+      discovering = false;
       discovered = true;
       publish();
     }
@@ -123,16 +148,13 @@ export function useActivity(view: View) {
     start().catch(async () => {
       if (stopped) return;
       setError("Open T3 Code and check its CLI");
-      setLoading(false);
       rows.set("local", { id: "local", local: true, name: "Local", online: false });
       publish();
-      const peers = await LocalStorage.getItem<string>("peers");
-      if (peers && !stopped) await discover(JSON.parse(peers), false);
+      await discover();
       retry();
     });
     return () => {
       stopped = true;
-      clearTimeout(deadline);
       timers.forEach(clearTimeout);
       watchers.forEach((stop) => stop());
     };

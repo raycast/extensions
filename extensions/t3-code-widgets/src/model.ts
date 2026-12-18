@@ -144,7 +144,7 @@ export function elapsedTime(start: string | undefined, now = Date.now()) {
   if (!start) return;
   const seconds = Math.max(0, Math.floor((now - Date.parse(start)) / 1000));
   if (!Number.isFinite(seconds)) return;
-  if (seconds < 60) return seconds + "s";
+  if (seconds < 60) return "<1m";
   const minutes = Math.floor(seconds / 60);
   if (minutes < 60) return minutes + "m";
   return Math.floor(minutes / 60) + "h " + (minutes % 60) + "m";
@@ -329,17 +329,28 @@ export function providerRows(machines: Machine[], identities?: Map<string, strin
   }
   const groups = new Map<string, typeof rows>();
   for (const row of rows) {
-    let id = row.id;
+    let groupKey = row.id;
     if (!row.account && !row.workspace && row.reset) {
       const match = matches.get(row.reset);
-      if (match !== null) id = match ?? row.reset;
+      if (match !== null) groupKey = match ?? row.reset;
     }
-    const group = groups.get(id);
+    const group = groups.get(groupKey);
     if (group) group.push(row);
-    else groups.set(id, [row]);
+    else groups.set(groupKey, [row]);
   }
   return [...groups]
-    .map(([id, group]) => {
+    .map(([groupKey, group]) => {
+      // Reset timestamps only group current readings. Retain the independent
+      // IDs so a peer can still identify this account when another goes offline.
+      const references = [
+        ...new Set(
+          group.map((row) => {
+            if (row.account && !row.workspace && workspaces.get(row.account) !== null) return usageId(row.account, "");
+            return row.id;
+          }),
+        ),
+      ].sort();
+      const id = group.find((row) => row.account)?.id ?? references[0];
       // Select one snapshot, never combine percentages or mix reset times across hosts.
       const best = group.reduce((a, b) => {
         if (!!a.windows.length !== !!b.windows.length) return a.windows.length ? a : b;
@@ -348,6 +359,9 @@ export function providerRows(machines: Machine[], identities?: Map<string, strin
       if (identities) identities.set(id, best.identity || group.find((r) => r.identity)?.identity || "");
       return {
         id,
+        references,
+        // Recognize pre-upgrade selections while their old quota window is still visible.
+        legacyId: id === groupKey ? undefined : groupKey,
         name: group[0].name,
         driver: best.driver,
         multiplier: best.multiplier ?? group.find((r) => r.multiplier)?.multiplier ?? 1,

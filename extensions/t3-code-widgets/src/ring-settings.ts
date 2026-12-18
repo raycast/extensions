@@ -1,5 +1,6 @@
 import { LocalStorage } from "@raycast/api";
-import { useEffect, useState } from "react";
+import { useLocalStorage, usePromise } from "@raycast/utils";
+import { useEffect, useMemo } from "react";
 import { defaults, RingSettings } from "./provider-rings";
 
 const key = "provider-usage";
@@ -8,41 +9,28 @@ export function saveSettings(settings: RingSettings) {
   return LocalStorage.setItem(key, JSON.stringify(settings));
 }
 
-// Prefer the old Twin Rings settings because the unified card retains its ID.
-// Leave both legacy records intact, even after saving the new settings.
-async function readSettings(): Promise<RingSettings> {
+// The configuration command can save while the widget is mounted. useLocalStorage
+// doesn't expose revalidation, so refresh the stored value with usePromise.
+async function refreshSettings(): Promise<RingSettings> {
   const saved = await LocalStorage.getItem<string>(key);
   if (saved) return { ...defaults, ...JSON.parse(saved) };
+  // Prefer Twin Rings because the unified widget retains its ID.
   const twin = await LocalStorage.getItem<string>("rings/rings");
   const legacy = twin ?? (await LocalStorage.getItem<string>("rings/nested"));
   return legacy ? { ...defaults, ...JSON.parse(legacy), style: twin ? "rings" : "nested" } : defaults;
 }
 
 export function useRingSettings(watch = false) {
-  const [settings, setSettings] = useState<RingSettings>();
+  const { value, isLoading } = useLocalStorage<RingSettings>(key);
+  const { data, error, revalidate } = usePromise(refreshSettings, [], { execute: !isLoading && !value });
   useEffect(() => {
-    let stopped = false;
-    let timer: NodeJS.Timeout | undefined;
-    let previous: string | undefined;
-    async function load() {
-      try {
-        const next = await readSettings();
-        const serialized = JSON.stringify(next);
-        if (!stopped && serialized !== previous) {
-          setSettings(next);
-          previous = serialized;
-        }
-      } catch {
-        if (!stopped && !previous) setSettings(defaults);
-      }
-      // The configuration command can save while a widget is still mounted.
-      if (!stopped && watch) timer = setTimeout(load, 4000);
-    }
-    void load();
-    return () => {
-      stopped = true;
-      clearTimeout(timer);
-    };
-  }, [watch]);
-  return settings;
+    if (!watch) return;
+    const timer = setInterval(revalidate, 4000);
+    return () => clearInterval(timer);
+  }, [watch, revalidate]);
+  return useMemo(() => {
+    if (data) return data;
+    if (value) return { ...defaults, ...value };
+    return error ? defaults : undefined;
+  }, [data, value, error]);
 }

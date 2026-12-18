@@ -4,10 +4,12 @@ import { providerRows } from "./model";
 import { providerIcon } from "./presentation";
 import {
   accountLabels,
+  bindAccounts,
   defaults,
   providerKey,
   providerName,
   ProviderRow,
+  rememberAccounts,
   RingSettings,
   selectedRows,
   UsagePool,
@@ -111,7 +113,7 @@ function Editor({ rows, initial, loading }: { rows: AccountOption[]; initial: Ri
       await showToast({ style: Toast.Style.Failure, title: "Name each pool that has accounts" });
       return;
     }
-    await saveSettings({ ...initial, providers, weights: overrides, pools: named });
+    await saveSettings(rememberAccounts(rows, { ...initial, providers, weights: overrides, pools: named }));
     await showToast({ style: Toast.Style.Success, title: "Providers and pools saved" });
     await popToRoot();
   }
@@ -130,6 +132,7 @@ function Editor({ rows, initial, loading }: { rows: AccountOption[]; initial: Ri
                 providers: defaults.providers,
                 pools: defaults.pools,
                 weights: defaults.weights,
+                accountRefs: {},
               });
               await showToast({ style: Toast.Style.Success, title: "Providers, pools and weights reset" });
               await popToRoot();
@@ -203,6 +206,7 @@ const StableEditor = memo(
       const next = b.rows[i];
       return (
         row.id === next.id &&
+        row.references.join() === next.references.join() &&
         row.identity === next.identity &&
         row.driver === next.driver &&
         row.name === next.name &&
@@ -219,5 +223,9 @@ export default function ConfigureUsage() {
   const rows = providerRows(machines, identities)
     .map((row) => ({ ...row, identity: identities.get(row.id) ?? "" }))
     .sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
-  return initial ? <StableEditor initial={initial} rows={rows} loading={loading} /> : <Form isLoading />;
+  return initial ? (
+    <StableEditor initial={initial} rows={bindAccounts(rows, initial)} loading={loading} />
+  ) : (
+    <Form isLoading />
+  );
 }

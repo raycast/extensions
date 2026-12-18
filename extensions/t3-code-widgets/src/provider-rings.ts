@@ -12,6 +12,7 @@ export type RingSettings = {
   grouping: "separate" | "provider" | "all" | "pools";
   calculation: "weighted" | "sum";
   weights: Record<string, number>;
+  accountRefs?: Record<string, string[]>;
   colors: [string, string];
 };
 
@@ -71,8 +72,8 @@ export function selectedRows<T extends ProviderRow>(rows: T[], providers: string
   return rows.filter((row) => keys.has(providerKey(row)));
 }
 
-function groupRows(rows: ProviderRow[], getKey: (row: ProviderRow) => string) {
-  const groups = new Map<string, ProviderRow[]>();
+function groupRows<T extends ProviderRow>(rows: T[], getKey: (row: T) => string) {
+  const groups = new Map<string, T[]>();
   for (const row of rows) {
     const key = getKey(row);
     const group = groups.get(key);
@@ -145,18 +146,54 @@ function combinedWindows(
     .slice(0, 2);
 }
 
+function savedAccounts(settings: RingSettings) {
+  return new Set([...Object.keys(settings.weights), ...settings.pools.flatMap((pool) => pool.accounts)]);
+}
+
+// Preserve the saved ID in the editor and pools, but open the live ID in
+// the overview. Never reassign an exact match or guess between split groups.
+export function bindAccounts<T extends ProviderRow>(rows: T[], settings: RingSettings) {
+  const saved = savedAccounts(settings);
+  const matches = new Map<T, string[]>();
+  for (const id of saved) {
+    if (rows.some((row) => row.id === id)) continue;
+    const refs = settings.accountRefs?.[id] ?? [];
+    const candidates = rows.filter(
+      (row) => row.legacyId === id || row.references.includes(id) || refs.includes(row.id),
+    );
+    if (candidates.length !== 1) continue;
+    const [row] = candidates;
+    matches.set(row, [...(matches.get(row) ?? []), id]);
+  }
+  return rows.map((row) => {
+    const ids = matches.get(row);
+    const id = !saved.has(row.id) && ids?.length === 1 ? ids[0] : row.id;
+    return { ...row, id, actionId: row.id };
+  });
+}
+
+export function rememberAccounts(rows: ProviderRow[], settings: RingSettings): RingSettings {
+  const accountRefs: Record<string, string[]> = {};
+  for (const id of savedAccounts(settings)) {
+    const row = rows.find((row) => row.id === id);
+    const refs = new Set([...(settings.accountRefs?.[id] ?? []), ...(row?.references ?? [])]);
+    refs.delete(id);
+    if (refs.size) accountRefs[id] = [...refs];
+  }
+  return { ...settings, accountRefs };
+}
+
 export function ringRows(rows: ProviderRow[], settings: RingSettings) {
-  const selected = selectedRows(rows, settings.providers);
+  const selected = selectedRows(bindAccounts(rows, settings), settings.providers);
   const labels = accountLabels(selected);
   if (settings.grouping === "separate") {
-    return selected.map((row) => ({ ...row, name: labels.get(row.id)!, actionId: row.id }));
+    return selected.map((row) => ({ ...row, name: labels.get(row.id)! }));
   }
-  function combine(group: ProviderRow[], key: string, title: string, driver: string, total = group.length) {
+  function combine(group: typeof selected, key: string, title: string, driver: string, total = group.length) {
     const first = group[0];
     return {
       ...first,
       id: "combined/" + settings.grouping + "/" + key,
-      actionId: first.id,
       driver,
       name: title,
       active: group.some((r) => r.active),
@@ -171,7 +208,7 @@ export function ringRows(rows: ProviderRow[], settings: RingSettings) {
     // visible rows. Keep each account in at most one pool, including after reconnect.
     const remaining = new Map(selected.map((row) => [row.id, row]));
     const pools = settings.pools.flatMap((pool, index) => {
-      const group: ProviderRow[] = [];
+      const group: typeof selected = [];
       for (const id of pool.accounts) {
         const row = remaining.get(id);
         if (row) group.push(row);
@@ -183,17 +220,14 @@ export function ringRows(rows: ProviderRow[], settings: RingSettings) {
         combine(group, String(index), pool.name, sameProvider ? group[0].driver : "", new Set(pool.accounts).size),
       ];
     });
-    return [
-      ...pools,
-      ...Array.from(remaining.values(), (row) => ({ ...row, name: labels.get(row.id)!, actionId: row.id })),
-    ];
+    return [...pools, ...Array.from(remaining.values(), (row) => ({ ...row, name: labels.get(row.id)! }))];
   }
 
   const all = settings.grouping === "all";
   const groups = groupRows(selected, (row) => (all ? "all" : providerKey(row)));
   return Array.from(groups, ([key, group]) => {
     const first = group[0];
-    if (group.length === 1) return { ...first, actionId: first.id };
+    if (group.length === 1) return first;
     return combine(
       group,
       key,

@@ -75,12 +75,20 @@ export function applyProjects(projects: Map<string, Project>, event: ShellEvent)
   }
 }
 
+// The first resource request publishes its key even on failure. A missing
+// key means the request is still in flight.
+export function hasInitialReadings(view: View, machine: Machine) {
+  if (!machine.device || !machine.threads) return false;
+  if ((view === "providers" || view === "overview") && !machine.providers) return false;
+  return (view !== "environments" && view !== "overview") || "resources" in machine;
+}
+
 export function watch(
   session: Session,
   view: View,
   update: (patch: Partial<Machine>) => void,
   offline: (unauthorized: boolean) => void,
-  onLinks?: (links: Peer[]) => void,
+  onLinks?: (links?: Peer[]) => void,
 ) {
   const timers: NodeJS.Timeout[] = [];
   const monitor = view === "environments" || view === "overview";
@@ -198,7 +206,7 @@ export function watch(
               if (!stopped) onLinks(links);
             },
             () => {
-              // Keep the last known peers during a transient discovery failure.
+              if (!stopped) onLinks();
             },
           );
         void discover();

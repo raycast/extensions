@@ -52,7 +52,11 @@ function Windows({ id }: { id: string }) {
   const { machines, loading, error } = useActivity("providers");
   const provider = useMemo(() => providerRows(machines).find((p) => p.id === id), [machines, id]);
   return (
-    <List navigationTitle={provider?.name ?? "Usage Limits"} isLoading={loading}>
+    <List
+      navigationTitle={provider?.name ?? "Usage Limits"}
+      isLoading={loading}
+      searchBarPlaceholder="Filter usage limits"
+    >
       <List.EmptyView title={error ?? provider?.hint ?? "No usage reported"} />
       <List.Section title={provider?.name} subtitle={provider?.machine}>
         {provider?.windows.map((w, i) => (

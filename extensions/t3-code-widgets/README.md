@@ -1,4 +1,4 @@
-<img src="assets/icon.png" width="72" height="72" alt="">
+<img src="media/icon.png" width="72" height="72" alt="">
 
 # T3 Code for Raycast
 
@@ -9,7 +9,7 @@ Three [Raycast widgets](https://developers.raycast.com/api-reference/widget) and
 ## Get started
 
 1. Start T3 Code on this Mac. The extension uses the local T3 server and the CLI installed at `~/.t3/bin/t3`. If the CLI is missing, install it from T3 Code.
-2. Install the extension from the Raycast Store, or use the development setup below.
+2. Install the extension from the Raycast Store.
 3. Run **Manage Widgets** in Raycast, search for **T3 Code**, and add **Thread Updates**, **Provider Usage**, and **Environments**. Widen cards if long names get cut off.
 4. For each linked machine, run **Show T3 Code Activity**, select its row under **Environments**, and choose **Connect Environment**. Check the machine name and confirm. This needs a full-access T3 link and a reachable HTTPS address. Until paired, the row shows link availability and dashes for unknown metrics.
 
@@ -17,7 +17,7 @@ Three [Raycast widgets](https://developers.raycast.com/api-reference/widget) and
 
 See full-width examples of [Thread Updates](media/threads.png), [Provider Usage](media/providers.png) and [Environments](media/environments.png).
 
-- **Thread Updates** prioritizes questions, approvals, sign-in requests, guest messages, and plans ready for review across connected machines. When nothing needs attention, it shows working threads or “No active threads”. The left icon shows the T3 project. Hover over it for the project name. Threads on linked machines also show a device icon. The bot icon counts running subagents and disappears at zero. The timer shows seconds for the first minute, then whole minutes, then hours and minutes. The rightmost logo shows the selected model family or provider. Click a thread to open it.
+- **Thread Updates** prioritizes questions, approvals, sign-in requests, guest messages, and plans ready for review across connected machines. When nothing needs attention, it shows working threads or “No active threads”. The left icon shows the T3 project. Hover over it for the project name. Threads on linked machines also show a device icon. The bot icon counts running subagents and disappears at zero. Elapsed time updates with activity and shows `<1m` for the first minute, then whole minutes or hours and minutes. The rightmost logo shows the selected model family or provider. Click a thread to open it.
 - **Provider Usage** shows the percentage of quota left in up to two periods per account. For example, `5h` and `7d` show five-hour and seven-day quotas. If several models share a period, the card shows the lowest remaining percentage. Orange means 25% or less remains, and red means 10% or less. A spinning white ring indicates a working provider. Hover over the logo for machine names or a percentage for reset details. Select a provider in the overview for all its limits.
 - **Environments** shows CPU usage, memory used, and active threads by default. Green means reachable, grey means inactive, and red means T3 reports severe pressure or CPU or memory usage is at least 90%. Click a row marked **Link** to open the overview and pair the machine. A crossed-out Wi-Fi icon means the machine is offline. An unpaired machine shows **Link** again once link discovery finds it reachable. A dash means no reading. A zero is a measured value. By default, machines with readings come first, then machines to link, then offline ones. Turn off **Connected machines first** in the widget's settings to keep T3 Code's order. To leave a machine out of every Environments card, right-click it in **Show T3 Code Activity** and choose **Hide in Environments** (⌘⇧H). Choose **Hide Threads in Thread Updates** (⌘⇧T) to leave its threads out of every Thread Updates card. The same actions show them again. To see and edit the full list for both widgets, right-click either card and choose **Hide Environments in Widgets**, or run that command from Raycast.
 
@@ -67,16 +67,5 @@ The extension checks the local server identity against T3's environment ID. It a
 **Connect Environment** uses a temporary 45-second local session with `access:write` and `orchestration:read` to ask the linked server for a pairing code. Only the resulting remote `orchestration:read` session is saved. Revoke the Raycast session in the remote T3 Code access settings to disconnect it. Pair again after it expires. No provider API keys are needed.
 
 The extension uses T3 Code's [version 2 orchestration protocol](https://github.com/pingdotgg/t3code/blob/v0.1.16/packages/contracts/src/rpc.ts). Future changes to T3's RPC or CLI may require an extension update.
-
-## Development
-
-Use Node.js 22.22.2 or newer, npm, and a widget-capable Raycast installation.
-
-```sh
-npm ci
-npm run dev
-```
-
-Run `npm test`, `npm run typecheck`, and `npm run lint:local` for offline checks. Run `npm run build` for a local Raycast build or `npm run bundle` for the installable archive. The separate `npm run lint` command also validates the manifest's author against the Raycast Store.
 
 Device and provider icon credits are in [the asset notices](assets/NOTICE.txt).

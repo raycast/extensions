@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo } from "react";
 import { Color, getPreferenceValues, Icon, Widget } from "@raycast/api";
 import { elapsedTime, threadRows, widgetRows } from "../model";
 import { CardActions, deviceIcon, providerIcon, workingSpinner } from "../presentation";
@@ -8,7 +8,6 @@ import { useActivity } from "../use-activity";
 
 export default function Threads() {
   const { machines, loading, error } = useActivity("threads");
-  // The elapsed-time timer re-renders every second. Only rebuild rows when machines change.
   const { hidden } = useHiddenMachines("threads", machines);
   // Leave hidden machines out before ranking, so their input requests don't push other threads away.
   const threads = useMemo(
@@ -18,14 +17,7 @@ export default function Threads() {
   const { showProjectIcon, showLocalDevice, showRemoteDevices, limit } =
     getPreferenceValues<Preferences.Widgets.Threads>();
   const rows = useMemo(() => widgetRows(threads, limit), [threads, limit]);
-  const [now, setNow] = useState(Date.now);
-  const timing = rows.some((t) => t.startedAt);
-  useEffect(() => {
-    if (!timing) return;
-    setNow(Date.now());
-    const timer = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(timer);
-  }, [timing]);
+  const now = Date.now();
   return (
     <Widget.List
       layout="rows"
