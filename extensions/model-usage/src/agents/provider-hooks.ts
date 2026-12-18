@@ -7,6 +7,7 @@ import { checkAntigravityCredentials } from "../antigravity/credential-check.ts"
 import { fetchAntigravityUsage, fetchAntigravityUsageWithCli } from "../antigravity/fetcher.ts";
 import { fetchAntigravityIdentity, fetchAntigravityOauthUsage } from "../antigravity/oauth.ts";
 import type { AntigravityError, AntigravityIdentity, AntigravityUsage } from "../antigravity/types.ts";
+import { fetchClaudeCliUsage, readClaudeCliAccount } from "../claude/cli.ts";
 import { fetchClaudeUsage, listClaudeOAuthAccounts, dedupeClaudeAccounts } from "../claude/fetcher.ts";
 import type { ClaudeError, ClaudeUsage } from "../claude/types.ts";
 import { buildCodexAccountCandidates } from "../codex/accounts.ts";
@@ -171,12 +172,12 @@ export const useClaudeAccounts = createAccountsHook<
   observe: claudeObservation,
   scope: claudeScope,
   resolveAccountAuthKey: (account) => JSON.stringify([claudeScope(account), account.token]),
-  activityDir: (account) => (account.configDir ? join(account.configDir, "projects") : undefined),
+  activityDir: (account) => join(account.configDir, "projects"),
   getAccounts: async () => {
     const homes = parseAdditionalHomes(prefValue("additionalClaudeHomes"));
     const [defaults, ...additional] = await Promise.all([
-      listClaudeOAuthAccounts({ accessToken: prefValue("claudeAccessToken") }),
-      ...homes.map((configDir) => listClaudeOAuthAccounts({ configDir })),
+      listClaudeOAuthAccounts({ readCliAccount: readClaudeCliAccount }),
+      ...homes.map((configDir) => listClaudeOAuthAccounts({ configDir, readCliAccount: readClaudeCliAccount })),
     ]);
     return dedupeClaudeAccounts([
       ...defaults,
@@ -187,6 +188,7 @@ export const useClaudeAccounts = createAccountsHook<
   },
   fetcher: async (account) => {
     if (account.scopeError) return { usage: null, error: account.scopeError };
+    if (account.credentials.source === "cli") return fetchClaudeCliUsage(account);
     const key = "claude-resets-" + hashAuthKey(claudeScope(account));
     const stored = readSecondary<string[]>(key);
     const due = isSecondaryReadDue(stored);
@@ -201,7 +203,8 @@ export const useClaudeAccounts = createAccountsHook<
   },
   noAccountsError: {
     type: "not_configured",
-    message: "Set Claude Code Access Token in preferences or use a Claude Code credentials file.",
+    message:
+      "Claude Code sign-in not found. Run `claude auth login`, or add its CLAUDE_CONFIG_DIR under Additional Claude Homes.",
   },
 });
 

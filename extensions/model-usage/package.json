@@ -182,14 +182,6 @@
       ]
     },
     {
-      "name": "claudeAccessToken",
-      "type": "password",
-      "title": "Claude Code Access Token (Optional)",
-      "placeholder": "OAuth access token with user:profile",
-      "description": "Overrides the default Claude Code credentials file. Update this token when it expires. Additional homes are still checked.",
-      "required": false
-    },
-    {
       "name": "additionalClaudeHomes",
       "type": "textfield",
       "title": "Additional Claude Homes (Optional)",

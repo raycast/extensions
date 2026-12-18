@@ -88,7 +88,7 @@ function countdownFrom(iso: string | null): string | null {
   return minor > 0 ? `${major}${majorUnit} ${minor}${minorUnit}` : `${major}${majorUnit}`;
 }
 
-function windowFrom(usedPercent: number, resetsAt: unknown): ClaudeRateWindow {
+export function windowFrom(usedPercent: number, resetsAt: unknown): ClaudeRateWindow {
   const left = Math.round(100 - usedPercent);
   const iso = parseClaudeResetsAt(resetsAt);
   return {
@@ -127,7 +127,7 @@ const PLAN_NAMES: [needle: string, plan: string][] = [
 ];
 
 /** The plan from the subscription type, then the rate-limit tier. */
-function planName(credentials: ClaudeCredentials): string {
+export function planName(credentials: ClaudeCredentials): string {
   for (const hint of [credentials.subscriptionType, credentials.rateLimitTier]) {
     const text = (hint ?? "").toLowerCase();
     const match = PLAN_NAMES.find(([needle]) => text.includes(needle));
@@ -286,17 +286,7 @@ export async function fetchClaudeUsage(
   let body: unknown;
   try {
     const response = await getJson(USAGE_URL, accessToken);
-    if (!response.ok) {
-      const error = await errorFromResponse(response);
-      if (credentials.source === "preference" && (error.type === "unauthorized" || error.type === "missing_scope")) {
-        return failed({
-          ...error,
-          message: "Update Claude Code Access Token in preferences. It needs user:profile access.",
-          hint: "Press ⌘R after updating the token.",
-        });
-      }
-      return failed(error);
-    }
+    if (!response.ok) return failed(await errorFromResponse(response));
     body = await response.json();
   } catch (thrown) {
     return failed(errorFromThrown(thrown));

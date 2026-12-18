@@ -13,7 +13,12 @@ import { AntigravityProbeError, fetchAntigravityRawStatus } from "./probe.ts";
 import type { AntigravityProbeResult as ProbeReply, AntigravityProbeSource, ProbeErrorCode } from "./probe.ts";
 import type { AntigravityError, AntigravityIdentity, AntigravityUsage } from "./types.ts";
 
-type UsageResult = { usage: AntigravityUsage | null; error: AntigravityError | null };
+type UsageResult = {
+  usage: AntigravityUsage | null;
+  error: AntigravityError | null;
+  /** Set on the CLI's own report: it can only be about the account signed in there. */
+  accountVerified?: boolean;
+};
 type ProbeFetcher = (preferredSource?: AntigravityProbeSource) => Promise<ProbeReply>;
 type OauthFetcher = () => Promise<UsageResult | null>;
 
@@ -98,7 +103,7 @@ export async function fetchAntigravityUsageWithCli(
     } else {
       const identity = await loadIdentity().catch(() => null);
       const fromCli = parseQuotaSummary(summary, identity ?? undefined);
-      if (fromCli.usage) return fromCli;
+      if (fromCli.usage) return { ...fromCli, accountVerified: true };
       cliFailure = fromCli.error;
     }
   }

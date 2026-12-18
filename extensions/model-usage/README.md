@@ -24,9 +24,9 @@ Open **Model Usage**. The extension looks for existing sign-ins on your Mac. If 
 
 | Agent          | How to connect                                                          | Preference              |
 | -------------- | ----------------------------------------------------------------------- | ----------------------- |
-| Claude Code    | A Claude Code credentials file with `user:profile` access                 | Claude Code Access Token |
+| Claude Code    | `claude auth login`                                                     | Additional Claude Homes |
 | Codex          | `codex login`                                                           | Additional Codex Homes  |
-| Antigravity    | The `agy` CLI (`agy login`), running app or unexpired CLI token file      | —                       |
+| Antigravity    | The `agy` CLI (`agy login`), running app or unexpired CLI token file    | —                       |
 | Cursor         | The Cursor app's sign-in                                                | Cursor Cookie Header    |
 | Devin          | `devin auth login`                                                      | Devin Token             |
 | OpenCode Go    | `opencode auth login`, choosing OpenCode Go                             | OpenCode Go API Key     |
@@ -39,9 +39,9 @@ Open **Model Usage**. The extension looks for existing sign-ins on your Mac. If 
 
 Each account gets its own row. Add more `CLAUDE_CONFIG_DIR` or `CODEX_HOME` folders, separated by commas, in **Additional Claude Homes** or **Additional Codex Homes**.
 
-Model Usage reads Claude Code’s `.credentials.json` where available. If the CLI keeps your sign-in in the macOS Keychain, Model Usage cannot read it. You can instead enter an OAuth access token with `user:profile` in **Claude Code Access Token**. This replaces default-home discovery. Additional homes are still checked. A manual token is separate from local account details and token logs.
+Both work the same way: sign in with the CLI and Model Usage finds the account. The CLI renews its own sign-in.
 
-Claude Code handles renewal for file-based sign-ins. Replace a manual token in preferences when it expires, then press ⌘R. Quotas and optional reset grants come from Anthropic’s OAuth usage endpoint. The provider may omit grants.
+Model Usage reads Claude Code’s `.credentials.json` where available. If the CLI keeps your sign-in in the macOS Keychain, Model Usage doesn’t read it. It asks the installed `claude` CLI for your account and its `/usage` report instead, which uses no tokens. That report has no extra usage or reset grants. With a credentials file, quotas and optional reset grants come from Anthropic’s OAuth usage endpoint. The provider may omit grants.
 
 ### Cursor
 

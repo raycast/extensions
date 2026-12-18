@@ -11,7 +11,7 @@ export interface AgentSetup {
 }
 
 export const AGENT_SETUP: Record<AgentId, AgentSetup> = {
-  claude: { keyPreference: "Claude Code Access Token" },
+  claude: { command: "claude auth login" },
   codex: { command: "codex login" },
   antigravity: { command: "agy login" },
   cursor: { keyPreference: "Cursor Cookie Header" },

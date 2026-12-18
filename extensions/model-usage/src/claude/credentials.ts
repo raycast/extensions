@@ -27,10 +27,11 @@ export type ClaudeCredentials = {
   scopes: string[];
   rateLimitTier?: string;
   subscriptionType?: string;
-  source: "file" | "preference";
+  /** `cli`: Claude Code keeps the token to itself and reports usage on our behalf (see cli.ts). */
+  source: "file" | "cli";
 };
 
-/** One sign-in from a file or preference, ready for the accounts hook. */
+/** One sign-in from a file or the CLI, ready for the accounts hook. */
 export type ClaudeOAuthAccount = {
   id: string;
   label: string;
@@ -143,8 +144,13 @@ function readCredentialsFile(file: string): ClaudeCredentials | null {
   }
 }
 
+/** Whether this is `~/.claude`, the home Claude Code uses when CLAUDE_CONFIG_DIR isn't set. */
+export function isStockClaudeDir(dir: string): boolean {
+  return canonicalDir(dir) === canonicalDir(path.join(os.homedir(), STOCK_DIR_NAME));
+}
+
 /** Symlinks resolved where the directory exists; otherwise the plain absolute path. */
-function canonicalDir(configDir: string): string {
+export function canonicalDir(configDir: string): string {
   const absolute = path.resolve(configDir);
   try {
     return fs.realpathSync(absolute);
@@ -188,7 +194,8 @@ export interface ListClaudeAccountsOptions {
   /** Read only this config dir. */
   configDir?: string;
   env?: NodeJS.ProcessEnv;
-  accessToken?: string;
+  /** Asks the CLI about a home with no usable credentials file. Left out, only files are read. */
+  readCliAccount?: (configDir: string) => Promise<ClaudeOAuthAccount | null>;
 }
 
 const isAccount = (value: ClaudeOAuthAccount | null): value is ClaudeOAuthAccount => value !== null;
@@ -198,27 +205,18 @@ const isAccount = (value: ClaudeOAuthAccount | null): value is ClaudeOAuthAccoun
  * `~/.claude` together, so a personal and a work login show side by side.
  */
 export async function listClaudeOAuthAccounts(options: ListClaudeAccountsOptions = {}): Promise<ClaudeOAuthAccount[]> {
-  // A manually supplied token may belong to a different person from the local CLI.
-  const token = options.accessToken
-    ?.trim()
-    .replace(/^Bearer\s+/i, "")
-    .trim();
-  if (token && !options.configDir) {
-    return [
-      {
-        id: "claude-preference",
-        label: "Claude Code",
-        token,
-        configDir: "",
-        credentials: { accessToken: token, scopes: [], source: "preference" },
-        identity: null,
-        scopeError: null,
-      },
-    ];
-  }
   const dirs = options.configDir
     ? [options.configDir]
     : resolveClaudeCredentialsPaths(options.env ?? process.env).map((file) => path.dirname(file));
-  const accounts = dirs.map(readConfigDir);
+  const accounts = await Promise.all(
+    dirs.map(async (dir) => {
+      const fromFile = readConfigDir(dir);
+      const expiresAt = fromFile?.credentials.expiresAt;
+      const usable = fromFile && !fromFile.scopeError && (expiresAt === undefined || expiresAt > Date.now());
+      if (usable || !options.readCliAccount) return fromFile;
+      // Where the CLI uses the Keychain, a credentials file beside it can be a stale leftover.
+      return (await options.readCliAccount(dir).catch(() => null)) ?? fromFile;
+    }),
+  );
   return dedupeClaudeAccounts(accounts.filter(isAccount));
 }

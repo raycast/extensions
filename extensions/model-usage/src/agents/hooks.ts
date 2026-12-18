@@ -124,7 +124,12 @@ const FAILED = { type: "unknown", message: "Something went wrong reading usage."
 
 type ErrorLike = { type: string; message: string };
 
-type FetchResult<TUsage, TError> = { insights?: UsageCardRow[]; usage: TUsage | null; error: TError | null };
+type FetchResult<TUsage, TError> = {
+  insights?: UsageCardRow[];
+  usage: TUsage | null;
+  error: TError | null;
+  accountVerified?: boolean;
+};
 
 type Reading<T, E> = CachedUsagePayload<T, E>;
 
@@ -193,7 +198,7 @@ async function refreshReading<T, E extends ErrorLike>(options: {
       ...result,
       timestamp,
       authHash,
-      ...(unverified && { credentialStatus: "unverified" as const }),
+      ...(unverified && !result.accountVerified && { credentialStatus: "unverified" as const }),
     };
     if (result.usage && !result.error && options.observe) {
       payload.insights = [...options.observe(result.usage, timestamp), ...(result.insights ?? [])];
@@ -284,7 +289,7 @@ export function createUsageHook<TUsage, TError extends ErrorLike>(
     if (unverified && !force) {
       const cached = readDisplayPayload<TUsage, TError>(agentId);
       if (cached && isPayloadFresh(cached, Date.now(), getTtlMs(background), cached.authHash)) {
-        return { ...cached, credentialStatus: "unverified" };
+        return cached.accountVerified ? cached : { ...cached, credentialStatus: "unverified" };
       }
     }
     return refreshReading({

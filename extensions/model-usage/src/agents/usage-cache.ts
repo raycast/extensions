@@ -5,6 +5,8 @@ import type { UsageCardRow } from "./usage-card.ts";
 export interface CachedUsagePayload<TUsage, TError> {
   insights?: UsageCardRow[];
   credentialStatus?: "unverified";
+  /** The provider's own CLI reported this usage, so it belongs to whoever is signed in there. */
+  accountVerified?: boolean;
   usage: TUsage | null;
   error: TError | null;
   /** Epoch millis of the fetch that produced this payload. */
