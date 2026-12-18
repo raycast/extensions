@@ -2,7 +2,7 @@
 
 Send MIDI to your pedals, synths and other gear from saved macros.
 
-![Search Macros, with pinned transport macros and song-section macros for Logic Pro](metadata/midi-macros-1.png)
+![Search Macros, with pinned transport macros and song-section macros for Logic Pro](media/search-macros.png)
 
 A macro is a named list of steps. Each step sends one message to one device, or waits. Steps can send Program Change (with optional bank select), Control Change, notes, transport (play, stop, continue, record) and raw MIDI, including SysEx. Fire a macro from Raycast search, a Quicklink or a hotkey.
 
