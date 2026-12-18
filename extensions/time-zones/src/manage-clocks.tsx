@@ -12,7 +12,7 @@ import {
   showToast,
   useNavigation,
 } from "@raycast/api";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { AddClockForm } from "./components/add-clock-form";
 import { CityPicker } from "./components/city-picker";
@@ -22,9 +22,24 @@ import { type Clock, MAX_CLOCKS, moveClock, useClocks } from "./lib/clocks";
 import { useClockSettings, useCurrentMinute } from "./lib/hooks";
 import { readClock } from "./lib/time";
 
+const CITY_SEARCH_DELAY_MS = 200;
+
 function matchesClock(clock: Clock, query: string) {
   const needle = searchable(query.trim());
   return searchable(clock.label).includes(needle) || searchable(clock.timeZone).includes(needle);
+}
+
+function useDebouncedCityQuery(query: string) {
+  const [debouncedQuery, setDebouncedQuery] = useState(query);
+  useEffect(() => {
+    if (!query.trim()) {
+      setDebouncedQuery(query);
+      return;
+    }
+    const timeout = setTimeout(() => setDebouncedQuery(query), CITY_SEARCH_DELAY_MS);
+    return () => clearTimeout(timeout);
+  }, [query]);
+  return debouncedQuery;
 }
 
 export default function ManageClocks() {
@@ -34,9 +49,12 @@ export default function ManageClocks() {
   const localTimeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   const { push, pop } = useNavigation();
   const [searchText, setSearchText] = useState("");
+  const cityQuery = useDebouncedCityQuery(searchText);
+  const citySearchSettled = cityQuery === searchText;
 
   const visibleClocks = clocks.filter((clock) => matchesClock(clock, searchText));
-  const citySuggestions = visibleClocks.length === 0 ? searchCities(searchText) : [];
+  const waitingForCities = searchText.trim() !== "" && visibleClocks.length === 0 && !citySearchSettled;
+  const citySuggestions = visibleClocks.length === 0 && citySearchSettled ? searchCities(cityQuery) : [];
 
   function accessoriesFor(timeZone: string): List.Item.Accessory[] {
     if (!settings) {
@@ -105,14 +123,14 @@ export default function ManageClocks() {
 
   return (
     <List
-      isLoading={isLoadingClocks || isLoadingSettings}
+      isLoading={isLoadingClocks || isLoadingSettings || waitingForCities}
       filtering={false}
       searchText={searchText}
       onSearchTextChange={setSearchText}
       searchBarPlaceholder="Search your Clocks, or type a city to add"
     >
       <List.EmptyView
-        title={searchText.trim() ? "No matching cities" : "No Clocks yet"}
+        title={!searchText.trim() ? "No Clocks yet" : citySearchSettled ? "No matching cities" : "Searching cities"}
         description="Add a Clock to see the time there"
         actions={<ActionPanel>{addClockAction}</ActionPanel>}
       />
