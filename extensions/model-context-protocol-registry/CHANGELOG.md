@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add ListMitten MCP Server] - {PR_MERGE_DATE}
+
+- Add ListMitten to the official registry: the hosted MCP server at https://listmitten.com/mcp.
+
 ## [Add ScaleBlogger MCP Server] - 2026-12-18
 
 - Add ScaleBlogger, a hosted MCP server for SEO and content operations, social, outreach, analytics, approvals, and business-goal recovery. Authentication is required via OAuth or a scoped ScaleBlogger MCP API key.
