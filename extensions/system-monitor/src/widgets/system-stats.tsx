@@ -211,7 +211,7 @@ function CpuGauge({ cpu }: { cpu?: Cpu }) {
       actions={gaugeClickActions("CPU")}
       {...gaugeText("CPU", "CPU", cpu?.usage, `${cpus().length} cores`)}
       tooltip={cpu && `User ${percent(cpu.user)} · System ${percent(cpu.system)} · Load ${cpu.loadAverage.toFixed(1)}`}
-      icon={Icon.ComputerChip}
+      icon={Icon.Monitor}
       fraction={cpu?.usage}
       color={cpu && usageColor(cpu.usage)}
     />
@@ -236,7 +236,7 @@ function MemoryGauge({ memory, isStale }: { memory?: Memory; isStale: boolean })
       actions={gaugeClickActions("Memory")}
       {...gaugeText("Memory", "RAM", fraction, memory && formatMegabytesAsGigabytes(memory.used))}
       tooltip={memory && memoryTooltip(memory)}
-      icon={{ source: "memory-stick.svg", tintColor: Color.PrimaryText }}
+      icon={Icon.MemoryChip}
       fraction={fraction}
       color={memory && (colorForMemoryPressure(memory.pressureLevel) ?? usageColor(memory.used / memory.total))}
     />
