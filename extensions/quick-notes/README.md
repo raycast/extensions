@@ -18,7 +18,7 @@ Create simple markdown notes in Raycast stored locally. No integrations required
 - Summarize a note, or get tag and title suggestions, using AI (Raycast Pro)
 - Automatic backups that you can restore from `View Notes`
 - Quicklinks that open `View Notes` with a note selected
-- Two widgets for Raycast's root search: your pinned and most recent notes as a list, or as cards with their first lines
+- Widgets for Raycast's root search that show your notes as a list or as cards
 
 If you'd like, you can export or auto-sync your notes as markdown to a directory to use in a 3rd-party app like Obsidian, VS Code, or Notion. This is **completely optional** though and notes will still save locally.
 
@@ -47,21 +47,6 @@ There is no tool that deletes all notes. What the AI changes is saved the same w
 
 A single note can be mentioned too: type `@` in AI Chat and pick the note, and it is sent along with your message.
 
-## Widgets
-
-Raycast can show widgets at the top of its root search. Quick Notes has two; add either or both from `Manage Widgets` to keep your notes in view without opening a command.
-
-- **Quick Notes** lists one note per line, its icon and title, the way Raycast's own Notes widget does: three notes at the narrowest sizes, six from half width and nine from three-quarters width.
-- **Note Cards** shows each note's icon and title above its first lines. At the narrowest size it holds one note, so a pinned note sits there like a sticky note; wider cards hold up to four at a time. The first lines are shown as plain text, without Markdown syntax; checklist items keep their boxes.
-
-Pinned notes come first, then the most recently updated. A widget shows as many notes as fit its size and pages through the rest, up to 12. A note's icon takes the color of its first tag, a pin marks pinned notes and a pencil marks drafts.
-
-Each widget has its own `Notes to Show` setting: `Pinned Notes, Then Most Recent` (default), `Pinned Notes Only` or `Most Recent Notes`. The list can show your recent notes while the cards show only the pinned ones, for example.
-
-Click a note to open `View Notes` with that note selected. With a widget selected, Enter opens `View Notes` (or the note itself when the widget shows a single one), and the action panel has `Create Note` and `Copy Note`.
-
-The widgets only read your notes; they never change, sync or delete anything. They do show your notes' titles whenever Raycast opens, and `Note Cards` their first lines too, so if some notes shouldn't be seen over your shoulder, choose `Pinned Notes Only` and pin the ones that can be.
-
 ## Markdown Files
 
 Notes written to a folder include YAML frontmatter and an H1 title, so they work out of the box with GitHub Pages / Jekyll blogs and tools like Obsidian:
@@ -82,6 +67,19 @@ Your note body...
 The frontmatter and generated H1 stay in the file only — they're stripped back out when syncing, so your note body in Raycast stays clean. Tags added to a file's frontmatter are imported (and created) on sync. Frontmatter keys Quick Notes doesn't use (`aliases`, `layout`, ...) are kept as they are.
 
 A file is named after its note's title (`My note` becomes `My-note.md`). A title that can't become a file name that way gets the closest name that works: titles in Chinese, Japanese, Korean or emoji keep their own characters (`日本語.md`), characters Windows doesn't allow are left out, and when two notes would share a name the second gets a number (`My-note-2.md`). Files that exist keep their names.
+
+## Widgets
+
+Two widgets for the top of Raycast's root search. Add them from `Manage Widgets`.
+
+- `Quick Notes` - Your notes as a list
+- `Note Cards` - Your notes as cards with their first few lines
+
+Both show pinned notes first, then the most recent, up to 12. Each widget has a `Notes to Show` setting to show only pinned or only recent notes instead.
+
+- Click a note to open it in `View Notes`
+- `Copy Note` and `Create Note` are in the Action Panel
+- Widgets never change your notes, but note titles are visible whenever Raycast is open. Use `Pinned Notes Only` if you don't want everything on display
 
 ## Commands
 
@@ -143,29 +141,29 @@ More in the Action Panel:
 
 ## How Syncing Works
 
-Quick Notes remembers what a note and its file said when they last agreed, and only acts on what changed since then:
+A sync only acts on what changed since the last one:
 
-| Since the last sync                      | What happens                                                                         |
-| ---------------------------------------- | ------------------------------------------------------------------------------------ |
-| Nothing changed                          | The file is left untouched                                                           |
-| The file was edited in another app       | The note takes the file's text and tags                                              |
-| The note was edited in Raycast           | The file is rewritten                                                                |
-| Both were edited                         | The file wins, and the version from Raycast is moved to the Trash as a markdown file |
-| A new `.md` file was added to the folder | It is imported as a note                                                             |
-| A file was deleted from the folder       | The note stays, and its file is written again                                        |
-| A note was deleted in Raycast            | Its file is moved to the Trash                                                       |
+| Since the last sync          | What happens                                                             |
+| ---------------------------- | ------------------------------------------------------------------------ |
+| Nothing changed              | Nothing                                                                  |
+| File edited in another app   | The note is updated from the file                                        |
+| Note edited in Raycast       | The file is updated from the note                                        |
+| Both edited                  | The file wins, and the Raycast version goes to the Trash as a `.md` file |
+| New `.md` file in the folder | It's imported as a note                                                  |
+| File deleted from the folder | The note stays and its file is written again                             |
+| Note deleted in Raycast      | Its file goes to the Trash                                               |
 
-- Files are only ever removed by moving them to the Trash. If the Trash isn't available (some network drives), the file is left where it is and the sync says so.
-- Saving a note in Raycast while its file has edits that weren't synced yet moves that file to the Trash before the note is written.
-- Files are read as UTF-8 text. A file in another encoding is left exactly as it is and doesn't become a note; the sync says which file it was.
-- Renaming or deleting a note does not carry over to another computer that shares the folder: that computer writes the old file again.
+- Files are never deleted, only moved to the Trash. If there's no Trash (some network drives), the file is left where it is
+- Saving a note in Raycast when its file has unsynced edits moves that file to the Trash first
+- A file that isn't UTF-8 text is skipped and left as it is
+- Renaming or deleting a note doesn't carry over to another computer sharing the folder. That computer will write the old file again
 
 ## Backups
 
 Quick Notes keeps copies of your notes and tags in a `backups` folder next to its data:
 
 - one for every day on which something changed, taken before the first change of the day (the last 7 are kept)
-- one before `Delete All Notes` and one before a backup is restored (the last 5 are kept)
+- one before `Delete All Notes` and one before a backup is restored (each is kept for at least a week, then the last 5)
 - one from before this version first changed notes written by an older version (kept for 60 days)
 
 To go back to one, open the Action Panel in `View Notes` and choose `Restore Backup…`. What you have at that moment is backed up first, so a restore can be undone the same way. `Show Data Folder` in that list opens the folder with the files.

@@ -40,6 +40,12 @@ export const toLocalDateIso = (date: Date) => {
   return `${year}-${month}-${day}T00:00:00Z`;
 };
 
+export function midnight(now: Date, offset = 0) {
+  return new Date(now.getFullYear(), now.getMonth(), now.getDate() + offset);
+}
+
+export const localDay = (now: Date, offset = 0) => toLocalDateIso(midnight(now, offset)).slice(0, 10);
+
 export const buildCreateTaskPayload = (values: CreateTaskValues): CreateTaskPayload => {
   const description = values.description?.trim();
   const plannedDuration = values.plannedDuration?.trim();

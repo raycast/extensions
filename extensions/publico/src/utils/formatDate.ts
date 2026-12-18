@@ -84,3 +84,32 @@ export function formatDate(dateStr: string): string {
     return dateStr; // Return the original string if an error occurs
   }
 }
+
+const MINUTE_MS = 60_000;
+const MINUTES_PER_HOUR = 60;
+const MINUTES_PER_DAY = 24 * MINUTES_PER_HOUR;
+const DAYS_SHOWN_AS_COUNT = 7;
+
+/**
+ * Compact age for tight spaces such as a widget row: "12m", "5h", "3d", then
+ * the local date from a week on, so a years-old item never reads "1102d". The
+ * date is "dd/MM", or "dd/MM/yy" when it is from another year. A future
+ * timestamp clamps to "0m".
+ */
+export function formatAge(date: Date, now: Date): string {
+  const minutes = Math.max(
+    0,
+    Math.floor((now.getTime() - date.getTime()) / MINUTE_MS),
+  );
+  if (minutes < MINUTES_PER_HOUR) return `${minutes}m`;
+  if (minutes < MINUTES_PER_DAY) {
+    return `${Math.floor(minutes / MINUTES_PER_HOUR)}h`;
+  }
+  const days = Math.floor(minutes / MINUTES_PER_DAY);
+  if (days < DAYS_SHOWN_AS_COUNT) return `${days}d`;
+  const day = String(date.getDate()).padStart(2, "0");
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  if (date.getFullYear() === now.getFullYear()) return `${day}/${month}`;
+  const year = String(date.getFullYear() % 100).padStart(2, "0");
+  return `${day}/${month}/${year}`;
+}

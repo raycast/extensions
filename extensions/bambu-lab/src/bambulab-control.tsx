@@ -33,6 +33,8 @@ function PrinterActions({ printer, status, client, onStatusChanged }: PrinterAct
   const activeJob = hasActiveJob(status);
   const isPaused = status?.gcode_state === "PAUSE";
   const { node: lightNode, on: lightOn } = getPrinterLight(status?.lights_report);
+  // Current firmware rejects every unsigned cloud command except the light.
+  const lightOnly = printer.connection === "cloud";
 
   async function sendCommands(commands: object[], title: string) {
     async function publish(connection: MqttClient) {
@@ -90,7 +92,7 @@ function PrinterActions({ printer, status, client, onStatusChanged }: PrinterAct
 
   return (
     <ActionPanel.Section title="Printer Controls">
-      {activeJob && (
+      {activeJob && !lightOnly && (
         <>
           <Action
             title={isPaused ? "Resume Printing" : "Pause Printing"}
@@ -126,11 +128,13 @@ function PrinterActions({ printer, status, client, onStatusChanged }: PrinterAct
           onAction={() => setLight(!lightOn)}
         />
       )}
-      <ActionPanel.Submenu title="Preheat" icon={Icon.Temperature}>
-        <Action title="PLA (60°C / 220°C)" onAction={() => preheat(60, 220)} />
-        <Action title="PETG (80°C / 250°C)" onAction={() => preheat(80, 250)} />
-        <Action title="Cooldown (0°C)" icon={Icon.Snowflake} onAction={() => preheat(0, 0)} />
-      </ActionPanel.Submenu>
+      {!lightOnly && (
+        <ActionPanel.Submenu title="Preheat" icon={Icon.Temperature}>
+          <Action title="PLA (60°C / 220°C)" onAction={() => preheat(60, 220)} />
+          <Action title="PETG (80°C / 250°C)" onAction={() => preheat(80, 250)} />
+          <Action title="Cooldown (0°C)" icon={Icon.Snowflake} onAction={() => preheat(0, 0)} />
+        </ActionPanel.Submenu>
+      )}
     </ActionPanel.Section>
   );
 }

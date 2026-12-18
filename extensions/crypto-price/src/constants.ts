@@ -26,6 +26,7 @@ export const COINS: Record<string, CoinMeta> = {
   LINK: { name: "Chainlink", geckoId: "chainlink" },
   TRX: { name: "TRON", geckoId: "tron" },
   LTC: { name: "Litecoin", geckoId: "litecoin" },
+  XNO: { name: "Nano", geckoId: "nano", krakenBase: "NANO" },
   BCH: { name: "Bitcoin Cash", geckoId: "bitcoin-cash" },
   XLM: { name: "Stellar", geckoId: "stellar" },
   ATOM: { name: "Cosmos", geckoId: "cosmos" },
