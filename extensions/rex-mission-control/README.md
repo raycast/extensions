@@ -25,7 +25,7 @@ Also: copy the tab name, folder or session name, **Refresh**, **Hide/Show Tabs**
 
 A new tab opens in the selected tab's folder. Set **New Tab Commands** in the preferences, such as `claude` or `nvim`, to have it typed into each new tab. With several commands separated by `;;`, such as `claude ;; nvim`, new tabs get the first and the New Session form lets you choose one and edit it for that session.
 
-Coming from Tmux Sessioner? Set **Keyboard Shortcuts** to Tmux Sessioner in the preferences: `⌘⌥R` renames a session, `⌘⌥X` closes it and `⌘↵` goes to the selected session or tab.
+Coming from Tmux Sessioner? Set **Keyboard Shortcuts** to Tmux Sessioner in the preferences: `⌘⌥R` renames a session and `⌘⌥X` closes it.
 
 ## Rex Projects
 

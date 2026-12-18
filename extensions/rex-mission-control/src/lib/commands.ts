@@ -19,7 +19,7 @@ export function withCommand(command: string, preference?: string) {
   return [...known, command].join(` ${SEPARATOR} `);
 }
 
-type Shortcuts = { rename: Keyboard.Shortcut; closeSession: Keyboard.Shortcut; go?: Keyboard.Shortcut };
+type Shortcuts = { rename: Keyboard.Shortcut; closeSession: Keyboard.Shortcut };
 
 /** The keys of the Keyboard Shortcuts preference: this extension's, or those people coming from Tmux Sessioner know */
 export function shortcuts(): Shortcuts {
@@ -27,7 +27,6 @@ export function shortcuts(): Shortcuts {
     ? {
         rename: { modifiers: ["cmd", "opt"], key: "r" },
         closeSession: { modifiers: ["cmd", "opt"], key: "x" },
-        go: { modifiers: ["cmd"], key: "return" },
       }
     : {
         rename: { modifiers: ["cmd", "shift"], key: "e" },

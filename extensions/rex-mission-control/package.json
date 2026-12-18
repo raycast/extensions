@@ -65,7 +65,7 @@
     {
       "name": "shortcuts",
       "title": "Keyboard Shortcuts",
-      "description": "Tmux Sessioner is for people coming from that extension: ⌘⌥R renames a session, ⌘⌥X closes it, and ⌘↵ goes to the selected session or tab like ↵.",
+      "description": "Tmux Sessioner is for people coming from that extension: ⌘⌥R renames a session and ⌘⌥X closes it.",
       "type": "dropdown",
       "required": false,
       "default": "rex",
