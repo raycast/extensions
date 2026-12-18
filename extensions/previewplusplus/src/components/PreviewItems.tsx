@@ -1,12 +1,17 @@
 import { Action, ActionPanel, Color, Icon, List, Keyboard } from "@raycast/api";
+import { useState } from "react";
 import {
   PreviewGroup,
   PreviewState,
   PreviewWorkspace,
+  PreviewWorkspaceTab,
+  filterGroups,
   mapWorkspaceColor,
+  naturalCompare,
   openGroupInPreview,
   openPreviewApp,
   openWorkspaceInPreview,
+  scoreSearchMatch,
   shortenHomePath,
   useWorkspaceTabs,
 } from "../lib/previewPlusPlus";
@@ -25,6 +30,7 @@ export function WorkspaceGroupsDetailView({
   groups: PreviewGroup[];
   state: PreviewState;
 }) {
+  const [searchText, setSearchText] = useState("");
   const {
     data: tabs = [],
     isLoading,
@@ -37,57 +43,95 @@ export function WorkspaceGroupsDetailView({
     return permissionView;
   }
 
-  const wsGroups = groups.filter((g) => g.workspace_id === workspace.id);
+  const wsGroups = filterGroups(
+    groups.filter((g) => g.workspace_id === workspace.id),
+    searchText,
+  );
+  const filteredTabs = searchText.trim()
+    ? tabs
+        .map((tab) => ({
+          tab,
+          score: scoreSearchMatch(
+            searchText,
+            tab.title,
+            shortenHomePath(tab.file_path),
+          ),
+        }))
+        .filter(
+          (entry): entry is { tab: PreviewWorkspaceTab; score: number } =>
+            entry.score !== null,
+        )
+        .sort(
+          (a, b) =>
+            b.score - a.score || naturalCompare(a.tab.title, b.tab.title),
+        )
+        .map((entry) => entry.tab)
+    : tabs;
   const wsColor = mapWorkspaceColor(workspace.color);
+  const showWorkspaceRow =
+    !searchText.trim() ||
+    scoreSearchMatch(
+      searchText,
+      `Open ${workspace.name}`,
+      shortenHomePath(workspace.root_path),
+    ) !== null;
 
   return (
     <List
       isLoading={isLoading}
+      filtering={false}
+      searchText={searchText}
+      onSearchTextChange={setSearchText}
       navigationTitle={workspace.name}
       searchBarPlaceholder={`Filter ${workspace.name}...`}
     >
-      <List.Section title="Workspace">
-        <List.Item
-          key={`open-${workspace.id}`}
-          title={`Open “${workspace.name}”`}
-          subtitle={shortenHomePath(workspace.root_path)}
-          icon={{ source: Icon.Folder, tintColor: wsColor }}
-          accessories={[
-            {
-              text: `${workspace.tab_count} ${workspace.tab_count === 1 ? "tab" : "tabs"}`,
-            },
-            ...(state.lastActiveWorkspaceID === workspace.id &&
-            !state.lastActiveGroupID
-              ? [
-                  {
-                    icon: { source: Icon.CheckCircle, tintColor: Color.Green },
-                    tooltip: "Active",
-                  },
-                ]
-              : []),
-          ]}
-          actions={
-            <ActionPanel>
-              <Action
-                title="Open Workspace"
-                icon={Icon.ArrowRight}
-                onAction={() => openWorkspaceInPreview(workspace)}
-              />
-              <Action
-                title="Open in New Window"
-                icon={Icon.AppWindow}
-                onAction={() => openWorkspaceInPreview(workspace, true)}
-              />
-              {workspace.root_path ? (
-                <Action.ShowInFinder
-                  path={workspace.root_path}
-                  shortcut={showFolderInFinderShortcut}
+      {showWorkspaceRow ? (
+        <List.Section title="Workspace">
+          <List.Item
+            key={`open-${workspace.id}`}
+            title={`Open “${workspace.name}”`}
+            subtitle={shortenHomePath(workspace.root_path)}
+            icon={{ source: Icon.Folder, tintColor: wsColor }}
+            accessories={[
+              {
+                text: `${workspace.tab_count} ${workspace.tab_count === 1 ? "tab" : "tabs"}`,
+              },
+              ...(state.lastActiveWorkspaceID === workspace.id &&
+              !state.lastActiveGroupID
+                ? [
+                    {
+                      icon: {
+                        source: Icon.CheckCircle,
+                        tintColor: Color.Green,
+                      },
+                      tooltip: "Active",
+                    },
+                  ]
+                : []),
+            ]}
+            actions={
+              <ActionPanel>
+                <Action
+                  title="Open Workspace"
+                  icon={Icon.ArrowRight}
+                  onAction={() => openWorkspaceInPreview(workspace)}
                 />
-              ) : null}
-            </ActionPanel>
-          }
-        />
-      </List.Section>
+                <Action
+                  title="Open in New Window"
+                  icon={Icon.AppWindow}
+                  onAction={() => openWorkspaceInPreview(workspace, true)}
+                />
+                {workspace.root_path ? (
+                  <Action.ShowInFinder
+                    path={workspace.root_path}
+                    shortcut={showFolderInFinderShortcut}
+                  />
+                ) : null}
+              </ActionPanel>
+            }
+          />
+        </List.Section>
+      ) : null}
 
       {wsGroups.length > 0 ? (
         <List.Section
@@ -123,9 +167,12 @@ export function WorkspaceGroupsDetailView({
             }
           />
         </List.Section>
-      ) : tabs.length > 0 ? (
-        <List.Section title="Saved Open Tabs" subtitle={`${tabs.length}`}>
-          {tabs.map((tab) => (
+      ) : filteredTabs.length > 0 ? (
+        <List.Section
+          title="Saved Open Tabs"
+          subtitle={`${filteredTabs.length}`}
+        >
+          {filteredTabs.map((tab) => (
             <List.Item
               key={tab.file_path}
               title={tab.title}

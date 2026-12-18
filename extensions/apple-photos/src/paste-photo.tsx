@@ -1,18 +1,5 @@
-import { Clipboard, showHUD } from "@raycast/api";
-
-import { exportForClipboard, removeLegacyCache } from "./api/export";
-import { recentAssets } from "./api/library";
+import { pasteLatest } from "./paste-latest";
 
 export default async function Command() {
-  removeLegacyCache();
-  try {
-    const [latest] = await recentAssets(1, "photos");
-    if (!latest) {
-      await showHUD("No photos in your library");
-      return;
-    }
-    await Clipboard.paste({ file: await exportForClipboard(latest) });
-  } catch (error) {
-    await showHUD(`Couldn't paste the latest photo: ${error instanceof Error ? error.message : String(error)}`);
-  }
+  await pasteLatest("photos", "photo");
 }

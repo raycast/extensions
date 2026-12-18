@@ -1,5 +1,9 @@
 # IP Geolocation Changelog
 
+## [Add IP2Location.io Provider] - 2026-12-16
+
+- Add IP2Location.io to Compare IP Providers
+
 ## [Add InternetData Provider] - 2026-11-25
 
 - Add InternetData to Compare IP Providers

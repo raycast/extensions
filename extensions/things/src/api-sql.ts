@@ -200,8 +200,8 @@ const LIST_SELECT = `
       (SELECT COUNT(*) FROM TMChecklistItem c WHERE c.task = t.uuid AND c.status = 0) as checklistOpen,
       (t.rt1_recurrenceRule IS NOT NULL AND t.rt1_repeatingTemplate IS NULL AND ${HAS_OPEN_INSTANCE}) as isMasterWithOpenInstance,
       NULLIF(t.rt1_nextInstanceStartDate, ${NEXT_INSTANCE_PLACEHOLDER}) as nextInstanceStartDate,
-      t.rt1_recurrenceRule as recurrenceRule,
-      COALESCE(t.rt1_recurrenceRule, (SELECT r.rt1_recurrenceRule FROM TMTask r WHERE r.uuid = t.rt1_repeatingTemplate)) as repeatRule,
+      CAST(t.rt1_recurrenceRule AS TEXT) as recurrenceRule,
+      CAST(COALESCE(t.rt1_recurrenceRule, (SELECT r.rt1_recurrenceRule FROM TMTask r WHERE r.uuid = t.rt1_repeatingTemplate)) AS TEXT) as repeatRule,
       (t.rt1_recurrenceRule IS NOT NULL OR t.rt1_repeatingTemplate IS NOT NULL) as isRecurring,
       t.type,
       t.status,
@@ -213,7 +213,7 @@ const LIST_SELECT = `
       NULLIF(p.deadline, 0) as projectDeadline,
       NULLIF(p.startDate, 0) as projectStartDate,
       NULLIF(p.rt1_nextInstanceStartDate, ${NEXT_INSTANCE_PLACEHOLDER}) as projectNextInstanceStartDate,
-      p.rt1_recurrenceRule as projectRecurrenceRule,
+      CAST(p.rt1_recurrenceRule AS TEXT) as projectRecurrenceRule,
       COALESCE(p.notes, '') as projectNotes,
       ${taskTagsSql('p')} as projectTagList,
       pa.uuid as projectAreaId,
@@ -317,7 +317,9 @@ function mapListTodoRow(row: ListTodoRow): Todo {
     creationDate: creationDate ?? '',
     isProject: row.type === 1,
     isRecurring: Boolean(row.isRecurring),
-    repeats: row.isRecurring ? (describeRecurrence(row.repeatRule) ?? 'repeating') : undefined,
+    repeats: row.isRecurring
+      ? (describeRecurrence(row.repeatRule, row.type === 1 ? 'project' : 'to-do') ?? 'repeating')
+      : undefined,
     dueDateIsRecurring,
     areaTags,
     project,
@@ -641,7 +643,7 @@ export async function getOverviewFromDB(): Promise<AiOverview> {
       dbPath,
       `SELECT p.uuid as id, p.title as name, p.deadline, p.startDate,
         NULLIF(p.rt1_nextInstanceStartDate, ${NEXT_INSTANCE_PLACEHOLDER}) as nextInstanceStartDate,
-        p.rt1_recurrenceRule as recurrenceRule,
+        CAST(p.rt1_recurrenceRule AS TEXT) as recurrenceRule,
         p.area as areaId,
         ${taskTagsSql('p')} as tags,
         (SELECT COUNT(*) FROM TMTask t
@@ -705,7 +707,7 @@ export async function getCollectionsFromDB<K extends keyof CollectionMap>(
         ${taskTagsSql('p')} as tags,
         p.deadline, p.startDate,
         NULLIF(p.rt1_nextInstanceStartDate, ${NEXT_INSTANCE_PLACEHOLDER}) as nextInstanceStartDate,
-        p.rt1_recurrenceRule as recurrenceRule,
+        CAST(p.rt1_recurrenceRule AS TEXT) as recurrenceRule,
         a.uuid as areaId, a.title as areaName,
         ${areaTagsSql('a')} as areaTags
       FROM TMTask p

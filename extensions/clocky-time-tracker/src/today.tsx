@@ -1,6 +1,9 @@
 import { List, ActionPanel, Action, Icon } from "@raycast/api";
-import { useEffect, useMemo, useState } from "react";
-import { getSessions, getStatusLastSeenIso, getTargetConfig, getVacationDays } from "./storage";
+import { showFailureToast } from "@raycast/utils";
+import { useState } from "react";
+import { trackingActions, trackingStatus } from "./tracking";
+import { LeaveActions } from "./leave-actions";
+import { useClocky, useNow } from "./use-clocky";
 import {
   dayKey,
   formatDayLabel,
@@ -10,61 +13,33 @@ import {
   getDayTarget,
   getEstimatedWorkEnd,
   isSessionPaused,
-  isStatusCommandStale,
+  getActiveSession,
   msToClock,
   sameDay,
 } from "./utils";
-import { Session } from "./types";
 
 export default function Command() {
-  const [sessions, setSessions] = useState<Session[]>([]);
-  const [targetHours, setTargetHours] = useState(8);
-  const [workDaysPerWeek, setWorkDaysPerWeek] = useState(5);
-  const [vacationDays, setVacationDays] = useState<string[]>([]);
-  const [now, setNow] = useState(new Date());
-  const [referenceDate, setReferenceDate] = useState(new Date());
-  const [showStatusHint, setShowStatusHint] = useState(false);
-  const [isLoading, setIsLoading] = useState(true);
-  useEffect(() => {
-    let mounted = true;
-    const refresh = async () => {
-      const [all, target, vacations, statusLastSeenIso] = await Promise.all([
-        getSessions(),
-        getTargetConfig(),
-        getVacationDays(),
-        getStatusLastSeenIso(),
-      ]);
-      if (!mounted) return;
-      setSessions(all);
-      setTargetHours(target.targetHours);
-      setWorkDaysPerWeek(target.workDaysPerWeek);
-      setVacationDays(vacations);
-      setShowStatusHint(isStatusCommandStale(statusLastSeenIso, new Date().toISOString()));
-      setIsLoading(false);
-    };
-    refresh();
-    const refreshTimer = setInterval(refresh, 15000);
-    const tick = setInterval(() => setNow(new Date()), 1000);
-    return () => {
-      mounted = false;
-      clearInterval(refreshTimer);
-      clearInterval(tick);
-    };
-  }, []);
-
+  const { data, refresh, error } = useClocky();
+  const now = useNow();
+  const [selected, setReferenceDate] = useState<Date>();
+  if (!data || error)
+    return (
+      <List searchBarPlaceholder="Filter sessions by time" isLoading={!error}>
+        <List.EmptyView title={error ?? "Loading…"} />
+      </List>
+    );
+  const referenceDate = selected ?? now;
   const isToday = sameDay(referenceDate.toISOString(), now);
   const nowIso = now.toISOString();
-  const { slices, totals } = useMemo(
-    () => getDaySummary(sessions, referenceDate, nowIso),
-    [sessions, referenceDate, nowIso],
-  );
-  const isVacation = vacationDays.includes(dayKey(referenceDate));
-  const { targetMs } = getDayTarget(referenceDate, workDaysPerWeek, targetHours, vacationDays);
+  const status = trackingStatus(data.settings, data.tracking, now);
+  const hint = isToday && status.settings.enabled ? ` · Automatic · ${status.message}` : "";
+  const { slices, totals } = getDaySummary(data.sessions, referenceDate, nowIso);
+  const { targetMs, leave, isWorkDay, holiday } = getDayTarget(referenceDate, data.calendar);
   const delta = totals.net - targetMs;
   const activeSlice = slices.find((slice) => !slice.session.end);
   const workEnd =
     isToday && activeSlice && !isSessionPaused(activeSlice.session)
-      ? getEstimatedWorkEnd(now, totals.net, targetMs, isVacation)
+      ? getEstimatedWorkEnd(now, totals.net, targetMs)
       : null;
 
   const goToPreviousDay = () => {
@@ -80,10 +55,38 @@ export default function Command() {
   };
 
   const dayNavigationActions = (
-    <ActionPanel.Section>
-      <Action title="Previous Day" icon={Icon.ArrowLeft} onAction={goToPreviousDay} />
-      <Action title="Next Day" icon={Icon.ArrowRight} onAction={goToNextDay} />
-    </ActionPanel.Section>
+    <>
+      <ActionPanel.Section>
+        <Action title="Previous Day" icon={Icon.ArrowLeft} onAction={goToPreviousDay} />
+        <Action title="Next Day" icon={Icon.ArrowRight} onAction={goToNextDay} />
+        {isWorkDay ? (
+          <LeaveActions
+            date={dayKey(referenceDate)}
+            current={data.calendar.leave[dayKey(referenceDate)]}
+            refresh={refresh}
+          />
+        ) : null}
+      </ActionPanel.Section>
+      {isToday && (
+        <ActionPanel.Section title="Automatic Tracking">
+          {trackingActions(status, getActiveSession(data.sessions)).map((action) => (
+            <Action
+              key={action.title}
+              title={action.title}
+              icon={Icon.Clock}
+              onAction={async () => {
+                try {
+                  await action.run();
+                } catch (reason) {
+                  await showFailureToast(reason, { title: "Could not update tracking" });
+                }
+                await refresh();
+              }}
+            />
+          ))}
+        </ActionPanel.Section>
+      )}
+    </>
   );
 
   const sectionTitle = isToday
@@ -91,14 +94,12 @@ export default function Command() {
     : `${formatDayLabel(referenceDate)} - ${msToClock(totals.net)} net`;
 
   return (
-    <List isLoading={isLoading}>
+    <List searchBarPlaceholder="Filter sessions by time">
       <List.Section
         title={sectionTitle}
-        subtitle={`Work ${msToClock(totals.work)} | Breaks ${msToClock(totals.breaks)} | Delta ${formatDelta(delta)}${
+        subtitle={`Work ${msToClock(totals.work)} | Breaks ${msToClock(totals.breaks)} | ${dayKey(referenceDate) > dayKey(now) ? `Target ${msToClock(targetMs)}` : `Delta ${formatDelta(delta)}`}${
           workEnd ? ` | Estimated end: ${formatTimeAt(workEnd)}` : ""
-        }${isVacation ? " | Vacation" : ""}${
-          showStatusHint ? " | Enable Status in your menu bar for forgotten clock-in/out detection" : ""
-        }`}
+        }${leave ? " | " + (holiday ?? leave) : ""}${hint}`}
       >
         {slices.map((slice) => {
           const session = slice.session;
@@ -106,7 +107,10 @@ export default function Command() {
           const endLabel = !session.end && slice.end.getTime() === now.getTime() ? "Now" : formatTimeAt(slice.end);
           const title = `${startLabel} - ${endLabel}`;
           const subtitle = `${msToClock(slice.net)} net | ${msToClock(slice.breaks)} breaks`;
-          const accessories = session.end ? [] : [{ text: "Active" }];
+          const accessories = [
+            ...(session.automatic ? [{ text: "Automatic" }] : []),
+            ...(session.end ? [] : [{ text: "Active" }]),
+          ];
           return (
             <List.Item
               key={session.id}
@@ -128,7 +132,8 @@ export default function Command() {
         })}
       </List.Section>
       <List.EmptyView
-        title="No sessions"
+        title={`${formatDayLabel(referenceDate)} · ${holiday ?? leave ?? "No sessions"}`}
+        description={`Target ${msToClock(targetMs)}${hint}`}
         icon={Icon.Clock}
         actions={<ActionPanel>{dayNavigationActions}</ActionPanel>}
       />

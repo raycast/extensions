@@ -80,10 +80,12 @@ export enum StorageKey {
   DELAYED_EXECUTIONS = "delayedExecutions",
 }
 
+export type PinShortcut = Extract<Keyboard.Shortcut, { key: Keyboard.KeyEquivalent }>;
+
 /**
  * Reserved shortcuts used throughout the extension.
  */
-export const KEYBOARD_SHORTCUT: { [key: string]: Keyboard.Shortcut } = {
+export const KEYBOARD_SHORTCUT: Record<string, PinShortcut> = {
   PIN_CURRENT_APP: { modifiers: ["cmd", "shift"], key: "a" },
   PIN_CURRENT_DIRECTORY: { modifiers: ["cmd", "shift"], key: "d" },
   PIN_CURRENT_TAB: { modifiers: ["cmd", "shift"], key: "t" },

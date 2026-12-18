@@ -13,9 +13,16 @@ const LATITUDE_SPAN = 2.4;
 export const MAP_ATTRIBUTION = "Map tiles © Esri — centered on the reported coordinates";
 
 /**
- * The URL goes straight into the markdown for Raycast to load. The image is deliberately not
- * fetched and cached by us: the same coordinates always produce the same URL, so there is
- * nothing to gain over Raycast's own image loading.
+ * Stands in for the map while it downloads: a 640×360 PNG of one translucent grey, which reads on
+ * both themes. Same size and same format as the map, so Raycast keeps it on screen until the map
+ * is ready and nothing moves when they swap.
+ */
+export const MAP_PLACEHOLDER =
+  "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAoAAAAFoAQMAAAD9/NgSAAAAA1BMVEWAgICQdD0xAAAAAXRSTlMmkutdmwAAADJJREFUeNrtwQENAAAAwqD3T+3sARQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAN3HoAAEwzlS7AAAAAElFTkSuQmCC";
+
+/**
+ * Where to download the map from. Markdown gives no signal for when an image has loaded, so
+ * the view fetches it itself rather than handing this URL to Raycast.
  */
 export function staticMapURL(lat: number, lon: number): string {
   // Degrees of longitude shrink towards the poles, so the bbox has to be widened by
@@ -29,7 +36,7 @@ export function staticMapURL(lat: number, lon: number): string {
     bbox: bbox.map((value) => value.toFixed(4)).join(","),
     bboxSR: "4326",
     size: `${WIDTH},${HEIGHT}`,
-    format: "jpg",
+    format: "png",
     transparent: "false",
     f: "image",
   });
