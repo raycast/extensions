@@ -31,7 +31,7 @@ interface NetworkPickerProps {
 
 export function NetworkPicker({ current, onSelect, onClear }: NetworkPickerProps) {
   const { pop } = useNavigation();
-  const { data, isLoading } = useCachedPromise(getNetworks, [], {
+  const { data, error, isLoading, revalidate } = useCachedPromise(getNetworks, [], {
     failureToastOptions: { title: "Could not load networks" },
   });
   const networks = (data ?? []).filter((network) => network.id !== current?.id);
@@ -86,6 +86,18 @@ export function NetworkPicker({ current, onSelect, onClear }: NetworkPickerProps
       searchBarPlaceholder="Search by city, network or country"
       filtering={{ keepSectionOrder: true }}
     >
+      {error && !data ? (
+        <List.EmptyView
+          icon={{ source: Icon.WifiDisabled, tintColor: Color.Red }}
+          title="Could Not Load Networks"
+          description={error.message}
+          actions={
+            <ActionPanel>
+              <Action title="Try Again" icon={Icon.ArrowClockwise} onAction={revalidate} />
+            </ActionPanel>
+          }
+        />
+      ) : null}
       {current && <List.Section title="Current">{networkItem(current, true)}</List.Section>}
       <List.Section
         title="Networks from CityBikes"

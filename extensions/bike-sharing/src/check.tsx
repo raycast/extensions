@@ -203,15 +203,19 @@ export default function Command() {
               title={`${group.icon ?? "⭐"} ${group.name}`}
               subtitle={String(group.stationIds.length)}
             >
-              {group.stationIds.map((stationId) => {
-                const id = `${group.id}:${stationId}`;
-                const row = rowById.get(stationId);
-                return row ? (
-                  <StationItem key={id} id={id} row={row} context={context} />
-                ) : (
-                  <MissingStationItem key={id} id={id} stationId={stationId} group={group} context={context} />
-                );
-              })}
+              {/* The stations of a group follow the sort order. Stations that the network no longer lists go last. */}
+              {rows
+                .filter((row) => group.stationIds.includes(row.station.id))
+                .map((row) => {
+                  const id = `${group.id}:${row.station.id}`;
+                  return <StationItem key={id} id={id} row={row} context={context} />;
+                })}
+              {group.stationIds
+                .filter((stationId) => !rowById.has(stationId))
+                .map((stationId) => {
+                  const id = `${group.id}:${stationId}`;
+                  return <MissingStationItem key={id} id={id} stationId={stationId} group={group} context={context} />;
+                })}
             </List.Section>
           ))}
       <List.Section title="Stations" subtitle={String(onlineRows.length)}>

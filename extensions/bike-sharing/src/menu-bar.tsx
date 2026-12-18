@@ -1,5 +1,5 @@
-import { Color, getPreferenceValues, Icon, MenuBarExtra, open, openCommandPreferences } from "@raycast/api";
-import { useCachedPromise } from "@raycast/utils";
+import { Color, getPreferenceValues, Icon, Keyboard, MenuBarExtra, open, openCommandPreferences } from "@raycast/api";
+import { showFailureToast, useCachedPromise } from "@raycast/utils";
 import { useRef } from "react";
 import { emptyState, openCheckCommand, OPEN_COMMAND_TITLE } from "./components/widget-shared";
 import { appleMapsUrl } from "./map";
@@ -71,19 +71,24 @@ export default function MenuBar() {
         <MenuBarExtra.Item
           title="Refresh"
           icon={Icon.ArrowClockwise}
-          shortcut={{ modifiers: ["cmd"], key: "r" }}
+          shortcut={Keyboard.Shortcut.Common.Refresh}
           onAction={() => {
             isRefresh.current = true;
             revalidate();
           }}
         />
-        <MenuBarExtra.Item title={OPEN_COMMAND_TITLE} icon={Icon.List} onAction={openCheckCommand} />
         <MenuBarExtra.Item
-          title="Choose Group…"
-          icon={Icon.Gear}
-          shortcut={{ modifiers: ["cmd"], key: "," }}
-          onAction={openCommandPreferences}
+          title={OPEN_COMMAND_TITLE}
+          icon={Icon.List}
+          onAction={async () => {
+            try {
+              await openCheckCommand();
+            } catch (failure) {
+              await showFailureToast(failure, { title: "Could not open Search Stations" });
+            }
+          }}
         />
+        <MenuBarExtra.Item title="Choose Group…" icon={Icon.Gear} onAction={openCommandPreferences} />
       </MenuBarExtra.Section>
     </MenuBarExtra>
   );

@@ -35,7 +35,7 @@ To change the network later, use **Change Network…** (⇧⌘N).
 The other actions are in the action panel (⌘K).
 
 - A favorite station shows in its groups, and not again under **Stations**.
-- Offline stations are hidden. **Show Offline Stations** shows them. A station is offline when its network reports it as offline, closed or not renting.
+- Offline stations outside favorite groups are hidden. **Show Offline Stations** shows them. Favorite groups always show their stations, also when they are offline. A station is offline when its network reports it as offline, closed or not renting.
 - Some networks do not report docks (for example dockless bikes). For these networks the list shows no dock column and no occupancy.
 - Custom names show as the title, with the original name next to them.
 
