@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add Cerulean Jobs] - 2026-12-18
+
+- Search open roles at luxury houses, read a listing in full and find similar roles with Cerulean. Raycast connects directly to the hosted MCP server without an account or API key.
+
 ## [Add Atlassian MCP Server] - 2026-12-18
 
 - Add Atlassian to the official registry: the official Atlassian MCP Server for Jira, Confluence, Jira Service Management, Bitbucket and Compass. Hosted Streamable HTTP server at https://mcp.atlassian.com/v2/mcp with OAuth 2.1 sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
