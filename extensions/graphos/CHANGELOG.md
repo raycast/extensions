@@ -1,5 +1,9 @@
 # Apollo GraphOS Changelog
 
+## [Browse Schema] - {PR_MERGE_DATE}
+
+Search a variant's published schema by type or field, follow return types, and copy field coordinates.
+
 ## [Initial Version] - 2026-12-18
 
 - Search across GraphOS organizations, open variants in Studio, and copy graph refs.

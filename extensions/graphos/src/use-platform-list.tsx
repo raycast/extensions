@@ -17,7 +17,7 @@ export function usePlatformList<T, Args extends unknown[]>(
   });
 
   if (!error || isLoading) {
-    return { data, isLoading };
+    return { data, isLoading, revalidate };
   }
 
   const cancelled = error instanceof SignInCancelledError;

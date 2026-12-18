@@ -10,9 +10,19 @@ Open Search Graphs in Raycast. By default, the extension prompts you to sign in 
 
 To use a Personal API key instead, paste only the key into the Personal API Key field in the extension preferences. The extension does not accept graph API keys. Clear the field to use Sign in with GraphOS again.
 
-## Run an operation
+## Browse a schema
 
 A variant is a named environment for a graph, such as `staging` or `prod`. Search Graphs groups variants by organization and shows one row per variant.
+
+1. Select a variant and choose Browse Schema from Actions.
+2. Search for a type, a field, or both, such as `Product.price`.
+3. Select a field to see its arguments, return type, description, and any deprecation reason.
+
+If a field returns an object, press Enter to browse its fields. Choose Copy Field Coordinate to copy a name such as `Product.price`.
+
+Raycast reads the latest published schema from GraphOS without contacting the endpoint. If someone publishes a new schema, choose Refresh Schema from the main schema list.
+
+## Run an operation
 
 1. Select a variant and open Actions (`⌘ K` on macOS).
 2. Choose Browse Operations.

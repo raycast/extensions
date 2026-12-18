@@ -1,5 +1,6 @@
 import { Action, ActionPanel, Icon, Keyboard, List } from "@raycast/api";
 import { BrowseOperations } from "./browse-operations";
+import { BrowseSchema } from "./browse-schema";
 import { VariantHeadersAction } from "./headers";
 import { GRAPH_API_KEY_ERROR, PreferenceError, queryPlatformApi } from "./platform-api";
 import { usePlatformList } from "./use-platform-list";
@@ -85,6 +86,11 @@ export default function SearchGraphs() {
                         title="Browse Operations"
                         icon={Icon.Folder}
                         target={<BrowseOperations graphRef={graphRef} explorerUrl={explorerUrl} />}
+                      />
+                      <Action.Push
+                        title="Browse Schema"
+                        icon={Icon.Book}
+                        target={<BrowseSchema graphRef={graphRef} />}
                       />
                       <VariantHeadersAction graphRef={graphRef} />
                     </ActionPanel>
