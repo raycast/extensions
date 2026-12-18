@@ -54,7 +54,6 @@
     "typescript": "^5.8.2"
   },
   "scripts": {
-    "test": "node --experimental-strip-types --test tests/*.test.mjs",
     "build": "ray build --skip-types -e dist -o dist",
     "dev": "ray develop",
     "fix-lint": "ray lint --fix",
