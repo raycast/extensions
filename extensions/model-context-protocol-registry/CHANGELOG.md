@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add Navly MCP server] - {PR_MERGE_DATE}
+## [Add Navly MCP server] - 2026-12-18
 
 - Add Navly for bookmark and folder management, Markdown notes, account limits, and static Vibe site publishing. The local server requires a Navly account token.
 
