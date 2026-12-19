@@ -1,5 +1,9 @@
 # Skills Changelog
 
+## [Store Cleanup] - {PR_MERGE_DATE}
+
+- Remove development-only tests and the npm test script. Extension behavior is unchanged.
+
 ## [Widgets] - 2026-12-13
 
 - Add a Popular Skills Root Search widget.
