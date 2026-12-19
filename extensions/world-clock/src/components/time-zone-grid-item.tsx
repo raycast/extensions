@@ -3,6 +3,9 @@ import { CurrentTime, Timezone } from "../types/types";
 import { buildFullDateTime, buildIntervalTime, formatMenubarDate, getGridAvatar, isEmpty } from "../utils/common-utils";
 import { ActionOnTimezone } from "./action-on-timezone";
 import { ActionOnStarredTimezone } from "./action-on-starred-timezone";
+import { getTimezoneKeywords } from "../utils/city-timezones";
+import { buildClockCard } from "../utils/clock-card";
+import { cardStyle } from "../types/preferences";
 
 export function TimeZoneGridItem(props: {
   index: number;
@@ -35,6 +38,7 @@ export function TimeZoneGridItem(props: {
       }
       subtitle={currentTime?.timeZone === timezone ? formatMenubarDate(new Date(currentTime.dateTime)) : undefined}
       title={timezone}
+      keywords={getTimezoneKeywords(timezone)}
       actions={
         <ActionOnTimezone
           currentTime={currentTime}
@@ -57,17 +61,20 @@ export function StarredTimeZoneGridItem(props: {
   mutate: () => Promise<void>;
 }) {
   const { index, timezone, currentTime, starTimezones, mutate } = props;
-  const keywords = timezone.timezone.toLowerCase().split("/");
+  const keywords = getTimezoneKeywords(timezone.timezone);
   return (
     <Grid.Item
       id={JSON.stringify({ type: "star", index: index, region: timezone.timezone })}
       content={{
-        value: {
-          source: {
-            light: `clock-icons/${new Date(starTimezones[index].unixtime).getHours()}.svg`,
-            dark: `clock-icons@dark/${new Date(starTimezones[index].unixtime).getHours()}.svg`,
-          },
-        },
+        value:
+          cardStyle === "Digital" || cardStyle === "Analog"
+            ? buildClockCard(starTimezones[index], cardStyle)
+            : {
+                source: {
+                  light: `clock-icons/${new Date(starTimezones[index].unixtime).getHours()}.svg`,
+                  dark: `clock-icons@dark/${new Date(starTimezones[index].unixtime).getHours()}.svg`,
+                },
+              },
         tooltip: `${starTimezones[index].timezone}${isEmpty(starTimezones[index].alias) ? "" : `\n${starTimezones[index].alias}`}
 ${buildFullDateTime(new Date(starTimezones[index].unixtime))}${buildIntervalTime(starTimezones[index].unixtime)}`,
       }}

@@ -96,7 +96,9 @@
     "publish": "npx @raycast/api@latest publish"
   },
   "overrides": {
-    "brace-expansion": "5.0.13"
+    "brace-expansion": "5.0.13",
+    "minimatch@>=9 <11": "^11.0.13",
+    "flat-cache@3": "4.0.1"
   },
   "platforms": [
     "macOS"

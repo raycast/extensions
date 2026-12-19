@@ -17,6 +17,8 @@ export type Asset = {
   favorite: boolean;
   /** The item has edits in Photos, so its original is not what Photos shows. */
   edited: boolean;
+  /** When it was last edited, in Photos' own clock: a new edit, a new value. */
+  editedAt?: number;
   /** Uniform type of the original file, such as `public.heic`. */
   uti: string;
   /** Seconds, for a video. */
@@ -52,6 +54,9 @@ export function assetKind(asset: Pick<Asset, "kind" | "screenshot" | "live">): A
   if (asset.screenshot) return "Screenshot";
   return asset.live ? "Live Photo" : "Photo";
 }
+
+/** Whether an item has text to read: a photo or a screenshot; a video's frames are not read. */
+export const readsText = (asset: Pick<Asset, "kind">) => asset.kind === "photo";
 
 /** A whole number, at least `least`; `least` for anything that isn't a number. */
 export const whole = (value: number, least: number) => Math.max(least, Math.floor(value) || least);
