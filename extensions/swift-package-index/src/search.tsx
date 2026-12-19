@@ -1,6 +1,6 @@
 import { showToast, Toast } from "@raycast/api";
 import { useState, useEffect, useRef, useCallback } from "react";
-import { URLSearchParams } from "url";
+import { URL, URLSearchParams } from "url";
 import fetch, { AbortError } from "node-fetch";
 import { parse } from "node-html-parser";
 import { SearchState, SearchResult } from "./models";
@@ -109,10 +109,24 @@ async function performSearch(query: string, page: number, signal: AbortSignal): 
     throw new Error(`Could not fetch packages [status: ${response.statusText}]`);
   }
 
-  const document = parse(await response.text());
-  const items = document.querySelectorAll("#package-list > li > a[href]").map((link) => {
-    const path = link.attributes.href;
-    const [, owner, repositoryName] = path.split("/");
+  const results = parse(await response.text()).querySelector(".package-results");
+  if (!results?.querySelector("#package-list")) {
+    throw new Error("Unexpected Swift Package Index search page: missing package list");
+  }
+
+  const items = results.querySelectorAll("#package-list > li > a[href]").flatMap((link) => {
+    let url: URL;
+    try {
+      url = new URL(link.attributes.href, spiBaseURL);
+    } catch {
+      return [];
+    }
+
+    const match = url.pathname.match(/^\/([a-z0-9]+(?:-[a-z0-9]+)*)\/([\w.-]+)\/?$/i);
+    if (url.origin !== spiBaseURL || !match) return [];
+
+    const [, owner, repositoryName] = match;
+    const path = `/${owner}/${repositoryName}`;
     return {
       id: path,
       name: link.querySelector("h4")?.text,
@@ -127,7 +141,7 @@ async function performSearch(query: string, page: number, signal: AbortSignal): 
   });
 
   return {
-    hasMoreItems: !!document.querySelector(".package-results .next a"),
+    hasMoreItems: !!results.querySelector(".next a"),
     items,
   };
 }
