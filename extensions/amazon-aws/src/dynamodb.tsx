@@ -228,14 +228,20 @@ export default function DynamoDb() {
               <ActionPanel.Section title="Table Actions">
                 <Action.Push
                   title={"Update Item"}
-                  shortcut={{ modifiers: ["ctrl"], key: "u" }}
+                  shortcut={{
+                    Windows: { modifiers: ["ctrl"], key: "u" },
+                    macOS: { modifiers: ["cmd"], key: "u" },
+                  }}
                   icon={Icon.Patch}
                   target={<UpdateItemForm {...{ table, mutate }} />}
                   onPush={() => visit(table)}
                 />
                 <Action.Push
                   title={"Query"}
-                  shortcut={{ modifiers: ["ctrl"], key: "q" }}
+                  shortcut={{
+                    Windows: { modifiers: ["ctrl"], key: "q" },
+                    macOS: { modifiers: ["cmd"], key: "q" },
+                  }}
                   icon={Icon.Eye}
                   target={<QueryForm table={table} />}
                   onPush={() => visit(table)}
@@ -254,7 +260,10 @@ export default function DynamoDb() {
                       : { source: Icon.Lock, tintColor: Color.Green }
                   }
                   title={table.DeletionProtectionEnabled ? "Disable Deletion Protection" : "Enable Deletion Protection"}
-                  shortcut={{ modifiers: ["ctrl"], key: "t" }}
+                  shortcut={{
+                    Windows: { modifiers: ["ctrl"], key: "t" },
+                    macOS: { modifiers: ["cmd"], key: "t" },
+                  }}
                   onAction={async () => {
                     await visit(table);
                     await updateDeletionProtection({ ...table, mutate });

@@ -24,7 +24,8 @@
     "davzoku",
     "marco_deleu",
     "espenbye",
-    "sebastian_maliszczak"
+    "sebastian_maliszczak",
+    "ChinmayPalaye"
   ],
   "pastContributors": [
     "JonathanWbn"
@@ -367,6 +368,7 @@
     "publish": "npx @raycast/api@latest publish"
   },
   "platforms": [
-    "macOS"
+    "macOS",
+    "Windows"
   ]
 }

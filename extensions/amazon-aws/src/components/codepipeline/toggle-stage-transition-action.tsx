@@ -26,7 +26,10 @@ export const ToggleStageTransitionAction = ({
     <ActionPanel.Submenu
       title="Toggle Stage Transition"
       icon={Icon.Bolt}
-      shortcut={{ modifiers: ["ctrl"], key: "t" }}
+      shortcut={{
+        Windows: { modifiers: ["ctrl"], key: "t" },
+        macOS: { modifiers: ["cmd"], key: "t" },
+      }}
       isLoading={isLoading}
       onOpen={revalidate}
       filtering

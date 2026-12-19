@@ -27,7 +27,10 @@ export const RetryStageExecutionAction = ({
     <ActionPanel.Submenu
       title="Retry Stage Execution"
       icon={Icon.BandAid}
-      shortcut={{ modifiers: ["ctrl"], key: "r" }}
+      shortcut={{
+        Windows: { modifiers: ["ctrl"], key: "r" },
+        macOS: { modifiers: ["cmd"], key: "r" },
+      }}
       isLoading={isLoading}
       onOpen={revalidate}
       filtering
