@@ -1,5 +1,9 @@
 # Speedtest Changelog
 
+## [Add Last Speed Test Widget] - 2026-12-17
+
+- Added a "Last Speed Test" widget that shows the download, upload and ping of the newest test in **Speed Test History**. It marks the values as out of date after 24 hours. Its actions open the result in the browser, open the Test Internet Speed command (which starts a new test), copy the results and open Speed Test History. The widget never starts a test on its own.
+
 ## [Add Speed Test History] - 2026-12-16
 
 - Added the **Speed Test History** command. Every finished test is saved on this computer and can be searched, copied, opened on speedtest.net or removed.

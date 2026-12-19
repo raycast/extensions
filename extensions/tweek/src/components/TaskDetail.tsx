@@ -199,7 +199,7 @@ export function TaskDetail({
           <Action.CopyToClipboard
             title="Copy Task Description"
             content={formatTaskCopyText(task, dateFormat)}
-            shortcut={{ modifiers: ["cmd", "shift"], key: "c" }}
+            shortcut={Keyboard.Shortcut.Common.Copy}
           />
           <Action.CopyToClipboard
             title="Copy Markdown Details"
@@ -208,7 +208,7 @@ export function TaskDetail({
           <Action.OpenInBrowser
             title="Open Calendar in Tweek"
             url="https://tweek.so"
-            shortcut={{ modifiers: ["cmd"], key: "o" }}
+            shortcut={Keyboard.Shortcut.Common.Open}
           />
           {onDelete && !recurring && (
             <Action
@@ -236,7 +236,7 @@ export function TaskDetail({
                 onAction={() => onDelete(task, "this_and_future")}
               />
               <Action
-                title="Delete Entire Recurring Series (all Linked)"
+                title="Delete Entire Recurring Series"
                 style={Action.Style.Destructive}
                 onAction={() => onDelete(task, "all_linked")}
               />

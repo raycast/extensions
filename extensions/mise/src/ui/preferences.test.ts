@@ -31,7 +31,7 @@ describe("readPreferences", () => {
   it("maps the upgrade and outdated preferences onto mise flags", () => {
     mocks.getPreferenceValues.mockReturnValue({ ...defaultPreferences, includeInactive: true, jobs: "2" });
     const prefs = readPreferences();
-    expect(upgradeOptions(prefs, mise())).toEqual({ global: false, bump: false, inactive: true, jobs: 2 });
+    expect(upgradeOptions(prefs, mise())).toEqual({ global: false, bump: false, inactive: false, jobs: 2 });
     expect(outdatedOptions(prefs, mise())).toEqual({ global: false, bump: false, inactive: true });
   });
 
@@ -47,10 +47,15 @@ describe("readPreferences", () => {
     }
   });
 
-  it("leaves --global off under Include inactive tools, since mise rejects it with --inactive", () => {
-    mocks.getPreferenceValues.mockReturnValue({ ...defaultPreferences, includeInactive: true });
+  it("separates global range bumps from inactive installs", () => {
+    mocks.getPreferenceValues.mockReturnValue({ ...defaultPreferences, includeInactive: true, upgradeBump: true });
     const prefs = readPreferences();
-    expect(upgradeOptions(prefs, mise("2026.11.0"))).toMatchObject({ global: false, inactive: true });
-    expect(outdatedOptions(prefs, mise("2026.11.0"))).toMatchObject({ global: false, inactive: true });
+    expect(upgradeOptions(prefs, mise("2026.11.0"))).toMatchObject({ global: true, inactive: false, bump: true });
+    expect(upgradeOptions(prefs, mise("2026.11.0"), true)).toMatchObject({
+      global: false,
+      inactive: true,
+      bump: false,
+    });
+    expect(outdatedOptions(prefs, mise("2026.11.0"))).toMatchObject({ global: true, inactive: true });
   });
 });
