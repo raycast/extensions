@@ -39,11 +39,11 @@ export default function Command() {
       // so calling it AND getPermaPinnedWindows() separately causes redundant storage ops.
       // Instead, fetch the base data once and combine locally.
       const [windowList, sessionPinnedList, permaPinnedList, cachedPermaPinnedList, screenList] = await Promise.all([
-        Promise.resolve(listWindows()),
+        listWindows(),
         getSessionPinnedWindows(),
         getPermaPinnedWindows(),
         getCachedPermaPinnedWindows(),
-        Promise.resolve(getAllScreens()),
+        getAllScreens(),
       ]);
 
       // Combine perma pins + session pins (avoiding duplicates) - same logic as getPinnedWindows()
@@ -129,7 +129,7 @@ export default function Command() {
         });
         return;
       }
-      switchToWindow(window.handle);
+      await switchToWindow(window.handle);
       await showHUD(`Switched to ${window.title}`);
     } catch (error) {
       showToast({
@@ -150,7 +150,7 @@ export default function Command() {
         });
         return;
       }
-      minimizeWindow(window.handle);
+      await minimizeWindow(window.handle);
       const toast = await showToast({
         style: Toast.Style.Success,
         title: `Minimized ${getAppDisplayName(window.processName)}`,
@@ -176,7 +176,7 @@ export default function Command() {
         });
         return;
       }
-      closeWindow(window.handle);
+      await closeWindow(window.handle);
       const toast = await showToast({
         style: Toast.Style.Success,
         title: `Closed ${getAppDisplayName(window.processName)}`,
@@ -264,7 +264,7 @@ export default function Command() {
       }
       const layout = LAYOUT_PRESETS[layoutIndex];
       const pos = layout.apply(screen.width, screen.height, screen.x, screen.y);
-      moveWindow(window.handle, pos.x, pos.y, pos.width, pos.height);
+      await moveWindow(window.handle, pos.x, pos.y, pos.width, pos.height);
       const toast = await showToast({
         style: Toast.Style.Success,
         title: `Applied ${layout.name} to ${screen.name}`,
@@ -289,8 +289,8 @@ export default function Command() {
         });
         return;
       }
-      minimizeAllExcept(window.handle);
-      switchToWindow(window.handle);
+      await minimizeAllExcept(window.handle);
+      await switchToWindow(window.handle);
       await showHUD(`Focus mode: ${getAppDisplayName(window.processName)}`);
     } catch (error) {
       showToast({
