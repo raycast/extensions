@@ -291,6 +291,7 @@ function engine(q) {
 (() => {
   let eng = null, q = null, chimeN = null, frame = null, audio = null, src = '', vol = 30, kind = ''; let done = false, sess = 0, ended = false, endTimer = 0, started = false, lastTime = 0, quietTicks = 0;
   const SC_ORIGIN = 'https://w.soundcloud.com', SC = SC_ORIGIN + '/player/?url=';
+  const quietLimit = 60;
   const sendVol = () => {
     if (audio) audio.volume = Math.max(0, Math.min(1, vol / 100));
     if (frame && frame.contentWindow && kind === 'sc') frame.contentWindow.postMessage(JSON.stringify({ method: 'setVolume', value: vol }), '*');
@@ -299,7 +300,7 @@ function engine(q) {
   const setEnded = on => {
     ended = on;
     clearTimeout(endTimer);
-    if (on) endTimer = setTimeout(() => { done = true; }, 2000);
+    if (on) endTimer = setTimeout(() => { done = true; }, 10000);
   };
   window.addEventListener('message', e => {
     if (!frame || e.source !== frame.contentWindow || e.origin !== SC_ORIGIN) return;
@@ -307,7 +308,7 @@ function engine(q) {
     try { m = JSON.parse(e.data); } catch (x) { return; }
     if (!m) return;
     if (m.method === 'ready') { sendVol(); ['play', 'finish', 'error'].forEach(v => tellSc('addEventListener', v)); }
-    if (m.method === 'play') { started = true; setEnded(false); }
+    if (m.method === 'play') { started = true; done = false; setEnded(false); }
     if (m.method === 'finish' || m.method === 'error') setEnded(true);
   });
   const media = link => {
@@ -350,21 +351,20 @@ function engine(q) {
     const n = p.chime ? p.chime.n : 0;
     if (chimeN !== null && n !== chimeN && p.chimes) eng.chime(p.chime.k ? 1 : 0);
     chimeN = n;
-    if (p.session !== sess) { sess = p.session; if (done || ended) { done = false; media(null); } }
+    if (p.session !== sess) { sess = p.session; if (done || ended || quietTicks > 10) { done = false; media(null); } quietTicks = 0; }
+    if (quietTicks > quietLimit) done = true;
     media(p.playing && !p.away && !done ? p.link : null);
     sendVol();
   };
-  const quietLimit = 60;
   const checkSound = () => {
     if (!src || done) return;
     const time = audio ? audio.currentTime : 0;
     const moving = audio ? time !== lastTime : started;
     lastTime = time;
     quietTicks = moving ? 0 : quietTicks + 1;
-    if (quietTicks > quietLimit) done = true;
   };
   let ticks = 0;
-  setInterval(() => { ticks++; checkSound(); document.title = JSON.stringify({ ticks, level: eng ? eng.level() : [0, 0, 0], link: !!src, done, session: sess }); }, 500);
+  setInterval(() => { ticks++; checkSound(); document.title = JSON.stringify({ ticks, level: eng ? eng.level() : [0, 0, 0], link: !!src, done: done || quietTicks > quietLimit, session: sess }); }, 500);
 })();
 </script>
 </body>
