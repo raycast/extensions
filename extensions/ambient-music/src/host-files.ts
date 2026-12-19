@@ -289,7 +289,7 @@ function engine(q) {
   };
 }
 (() => {
-  let eng = null, q = null, chimeN = null, frame = null, audio = null, src = '', vol = 30, kind = ''; let done = false, sess = 0, ended = false, endTimer = 0;
+  let eng = null, q = null, chimeN = null, frame = null, audio = null, src = '', vol = 30, kind = ''; let done = false, sess = 0, ended = false, endTimer = 0, started = false, lastTime = 0, quietTicks = 0;
   const SC_ORIGIN = 'https://w.soundcloud.com', SC = SC_ORIGIN + '/player/?url=';
   const sendVol = () => {
     if (audio) audio.volume = Math.max(0, Math.min(1, vol / 100));
@@ -307,7 +307,7 @@ function engine(q) {
     try { m = JSON.parse(e.data); } catch (x) { return; }
     if (!m) return;
     if (m.method === 'ready') { sendVol(); ['play', 'finish', 'error'].forEach(v => tellSc('addEventListener', v)); }
-    if (m.method === 'play') setEnded(false);
+    if (m.method === 'play') { started = true; setEnded(false); }
     if (m.method === 'finish' || m.method === 'error') setEnded(true);
   });
   const media = link => {
@@ -315,6 +315,7 @@ function engine(q) {
     if (want === src) return;
     src = want; kind = link ? link.t : '';
     setEnded(false);
+    started = false; lastTime = 0; quietTicks = 0;
     if (frame) { frame.remove(); frame = null; }
     if (audio) { audio.pause(); audio.removeAttribute('src'); audio.load(); audio.remove(); audio = null; }
     if (!want) return;
@@ -353,8 +354,17 @@ function engine(q) {
     media(p.playing && !p.away && !done ? p.link : null);
     sendVol();
   };
+  const quietLimit = 60;
+  const checkSound = () => {
+    if (!src || done) return;
+    const time = audio ? audio.currentTime : 0;
+    const moving = audio ? time !== lastTime : started;
+    lastTime = time;
+    quietTicks = moving ? 0 : quietTicks + 1;
+    if (quietTicks > quietLimit) done = true;
+  };
   let ticks = 0;
-  setInterval(() => { ticks++; document.title = JSON.stringify({ ticks, level: eng ? eng.level() : [0, 0, 0], link: !!src, done, session: sess }); }, 500);
+  setInterval(() => { ticks++; checkSound(); document.title = JSON.stringify({ ticks, level: eng ? eng.level() : [0, 0, 0], link: !!src, done, session: sess }); }, 500);
 })();
 </script>
 </body>
