@@ -32,6 +32,73 @@ export type DeleteLinkedBranchMutationVariables = Exact<{
 
 export type DeleteLinkedBranchMutation = { deleteLinkedBranch: { clientMutationId: string | null } | null };
 
+export type ContributionCalendarFieldsFragment = {
+  login: string;
+  name: string | null;
+  url: any;
+  contributionsCollection: {
+    contributionCalendar: {
+      totalContributions: number;
+      weeks: Array<{
+        contributionDays: Array<{
+          date: any;
+          contributionCount: number;
+          contributionLevel: Types.ContributionLevel;
+          weekday: number;
+        }>;
+      }>;
+    };
+  };
+};
+
+export type GetViewerContributionsQueryVariables = Exact<{ [key: string]: never }>;
+
+export type GetViewerContributionsQuery = {
+  viewer: {
+    login: string;
+    name: string | null;
+    url: any;
+    contributionsCollection: {
+      contributionCalendar: {
+        totalContributions: number;
+        weeks: Array<{
+          contributionDays: Array<{
+            date: any;
+            contributionCount: number;
+            contributionLevel: Types.ContributionLevel;
+            weekday: number;
+          }>;
+        }>;
+      };
+    };
+  };
+};
+
+export type GetUserContributionsQueryVariables = Exact<{
+  login: string;
+}>;
+
+export type GetUserContributionsQuery = {
+  user: {
+    login: string;
+    name: string | null;
+    url: any;
+    contributionsCollection: {
+      contributionCalendar: {
+        totalContributions: number;
+        weeks: Array<{
+          contributionDays: Array<{
+            date: any;
+            contributionCount: number;
+            contributionLevel: Types.ContributionLevel;
+            weekday: number;
+          }>;
+        }>;
+      };
+    };
+  } | null;
+};
+
 export type DiscussionFieldsFragment = {
   id: string;
   title: string;
@@ -2145,6 +2212,26 @@ export type WidgetItemQuery = {
     | null;
 };
 
+export const ContributionCalendarFieldsFragmentDoc = gql`
+  fragment ContributionCalendarFields on User {
+    login
+    name
+    url
+    contributionsCollection {
+      contributionCalendar {
+        totalContributions
+        weeks {
+          contributionDays {
+            date
+            contributionCount
+            contributionLevel
+            weekday
+          }
+        }
+      }
+    }
+  }
+`;
 export const ShortRepositoryFieldsFragmentDoc = gql`
   fragment ShortRepositoryFields on Repository {
     id
@@ -2703,6 +2790,22 @@ export const DeleteLinkedBranchDocument = gql`
       clientMutationId
     }
   }
+`;
+export const GetViewerContributionsDocument = gql`
+  query getViewerContributions {
+    viewer {
+      ...ContributionCalendarFields
+    }
+  }
+  ${ContributionCalendarFieldsFragmentDoc}
+`;
+export const GetUserContributionsDocument = gql`
+  query getUserContributions($login: String!) {
+    user(login: $login) {
+      ...ContributionCalendarFields
+    }
+  }
+  ${ContributionCalendarFieldsFragmentDoc}
 `;
 export const SearchDiscussionsDocument = gql`
   query searchDiscussions($query: String!, $numberOfItems: Int!, $after: String) {
@@ -3678,6 +3781,42 @@ export function getSdk(client: GraphQLClient, withWrapper: SdkFunctionWrapper = 
           }),
         "deleteLinkedBranch",
         "mutation",
+        variables,
+      );
+    },
+    getViewerContributions(
+      variables?: GetViewerContributionsQueryVariables,
+      requestHeaders?: GraphQLClientRequestHeaders,
+      signal?: RequestInit["signal"],
+    ): Promise<GetViewerContributionsQuery> {
+      return withWrapper(
+        (wrappedRequestHeaders) =>
+          client.request<GetViewerContributionsQuery>({
+            document: GetViewerContributionsDocument,
+            variables,
+            requestHeaders: { ...requestHeaders, ...wrappedRequestHeaders },
+            signal,
+          }),
+        "getViewerContributions",
+        "query",
+        variables,
+      );
+    },
+    getUserContributions(
+      variables: GetUserContributionsQueryVariables,
+      requestHeaders?: GraphQLClientRequestHeaders,
+      signal?: RequestInit["signal"],
+    ): Promise<GetUserContributionsQuery> {
+      return withWrapper(
+        (wrappedRequestHeaders) =>
+          client.request<GetUserContributionsQuery>({
+            document: GetUserContributionsDocument,
+            variables,
+            requestHeaders: { ...requestHeaders, ...wrappedRequestHeaders },
+            signal,
+          }),
+        "getUserContributions",
+        "query",
         variables,
       );
     },

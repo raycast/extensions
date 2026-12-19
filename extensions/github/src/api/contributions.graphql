@@ -1,0 +1,30 @@
+fragment ContributionCalendarFields on User {
+  login
+  name
+  url
+  contributionsCollection {
+    contributionCalendar {
+      totalContributions
+      weeks {
+        contributionDays {
+          date
+          contributionCount
+          contributionLevel
+          weekday
+        }
+      }
+    }
+  }
+}
+
+query getViewerContributions {
+  viewer {
+    ...ContributionCalendarFields
+  }
+}
+
+query getUserContributions($login: String!) {
+  user(login: $login) {
+    ...ContributionCalendarFields
+  }
+}

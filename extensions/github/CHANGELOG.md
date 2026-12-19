@@ -1,5 +1,10 @@
 # GitHub Changelog
 
+## [GitHub Contributions Widget and Graph] - {PR_MERGE_DATE}
+
+- Add a pinnable **GitHub Contributions** widget defaulting to your 1-year contribution graph with streak and optional goal metrics.
+- Add a **Contribution Graph** view command rendering the full 2D 52-week GitHub contribution heatmap (light & dark mode aware) with streak and activity stats, launched directly by pressing Enter on the widget.
+
 ## [My Pull Requests Widget Repository Filter] - 2026-12-15
 
 - The My Pull Requests widget respects Repository Filter Mode and Repository List, the same preferences the My Pull Requests command and menu bar already use.

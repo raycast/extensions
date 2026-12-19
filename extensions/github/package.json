@@ -52,7 +52,8 @@
     "Berenger",
     "Robot-Inventor",
     "ViGeng",
-    "chrismessina"
+    "chrismessina",
+    "yashdoescode"
   ],
   "pastContributors": [
     "Lemon",
@@ -646,6 +647,30 @@
       "subtitle": "GitHub",
       "description": "Download a repository or directory as a ZIP archive (does not create a Git clone)",
       "mode": "view"
+    },
+    {
+      "name": "contribution-graph",
+      "title": "Contribution Graph",
+      "description": "View your 52-week GitHub contribution heatmap and streak stats.",
+      "mode": "view",
+      "arguments": [
+        {
+          "name": "username",
+          "placeholder": "GitHub Username (Optional)",
+          "type": "text",
+          "required": false
+        }
+      ],
+      "preferences": [
+        {
+          "name": "username",
+          "title": "GitHub Username",
+          "type": "textfield",
+          "required": false,
+          "placeholder": "Leave empty for your account",
+          "description": "Optional GitHub username to display when no argument is provided."
+        }
+      ]
     }
   ],
   "resourceProvider": "read-resource",
@@ -1345,7 +1370,7 @@
     "lint": "ray lint",
     "publish": "npx @raycast/api@latest publish",
     "generate": "graphql-codegen --config codegen.ts",
-    "test": "node --no-warnings --test --experimental-strip-types src/helpers/pull-request-checks.test.ts src/helpers/repository-filter.test.ts src/helpers/mentions.test.ts src/helpers/remote-url.test.ts src/api/viewerStats.test.ts",
+    "test": "node --no-warnings --test --experimental-strip-types src/helpers/pull-request-checks.test.ts src/helpers/repository-filter.test.ts src/helpers/mentions.test.ts src/helpers/remote-url.test.ts src/api/viewerStats.test.ts src/helpers/contributions.test.ts",
     "update-schema": "node scripts/update-graphql-schema.mjs"
   },
   "platforms": [
@@ -1389,6 +1414,56 @@
           "required": false,
           "default": true,
           "description": "Include draft pull requests in the widget."
+        }
+      ]
+    },
+    {
+      "name": "contributions-widget",
+      "title": "GitHub Contributions",
+      "description": "Track your GitHub contribution graph, recent activity, and streaks.",
+      "interval": "15m",
+      "preferences": [
+        {
+          "name": "timeRange",
+          "title": "Time Range",
+          "type": "dropdown",
+          "required": false,
+          "default": "1y",
+          "data": [
+            {
+              "title": "Last 30 Days",
+              "value": "30d"
+            },
+            {
+              "title": "Last 90 Days",
+              "value": "90d"
+            },
+            {
+              "title": "Last 120 Days",
+              "value": "120d"
+            },
+            {
+              "title": "Past Year (Weekly)",
+              "value": "1y"
+            }
+          ],
+          "description": "Time window displayed on the contribution chart."
+        },
+        {
+          "name": "dailyGoal",
+          "title": "Daily Goal",
+          "type": "textfield",
+          "required": false,
+          "placeholder": "5",
+          "description": "Optional daily contribution goal shown as a reference line (scaled by 7 in the weekly view)."
+        },
+        {
+          "name": "username",
+          "title": "GitHub Username",
+          "type": "textfield",
+          "required": false,
+          "placeholder": "Leave empty for your account",
+          "description": "Optional GitHub username to track instead of your signed-in account."
         }
       ]
     }
