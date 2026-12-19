@@ -1,6 +1,6 @@
 # Rex Mission Control Changelog
 
-## [Change Theme Fix] - {PR_MERGE_DATE}
+## [Change Theme Fix] - 2026-12-19
 
 - Change Theme shows only light themes or only dark themes, depending on the one you're choosing. Picking a theme of the other kind used to fail.
 
