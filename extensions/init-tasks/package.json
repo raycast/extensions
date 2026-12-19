@@ -33,7 +33,8 @@
           "type": "text",
           "required": false
         }
-      ]
+      ],
+      "subtitle": "init.Tasks"
     },
     {
       "name": "add-to-inbox",
@@ -47,13 +48,15 @@
           "type": "text",
           "required": false
         }
-      ]
+      ],
+      "subtitle": "init.Tasks"
     },
     {
       "name": "save-browser-tab",
       "title": "Save Browser Tab to Inbox",
       "description": "Save the page open in your browser to the inbox.",
-      "mode": "no-view"
+      "mode": "no-view",
+      "subtitle": "init.Tasks"
     },
     {
       "name": "add-note",
@@ -67,56 +70,65 @@
           "type": "text",
           "required": false
         }
-      ]
+      ],
+      "subtitle": "init.Tasks"
     },
     {
       "name": "today",
       "title": "Today",
       "description": "Your tasks for today, with anything overdue.",
-      "mode": "view"
+      "mode": "view",
+      "subtitle": "init.Tasks"
     },
     {
       "name": "upcoming",
       "title": "Upcoming",
       "description": "Tasks with a date after today, by day.",
-      "mode": "view"
+      "mode": "view",
+      "subtitle": "init.Tasks"
     },
     {
       "name": "inbox",
       "title": "Inbox",
       "description": "Sort what you captured into projects.",
-      "mode": "view"
+      "mode": "view",
+      "subtitle": "init.Tasks"
     },
     {
       "name": "search-tasks",
       "title": "Search Tasks",
       "description": "Search your tasks, projects and notes.",
-      "mode": "view"
+      "mode": "view",
+      "subtitle": "init.Tasks"
     },
     {
       "name": "search-notes",
       "title": "Search Notes",
       "description": "Find, read and edit your notes.",
-      "mode": "view"
+      "mode": "view",
+      "subtitle": "init.Tasks"
     },
     {
       "name": "projects",
       "title": "Projects",
       "description": "Browse your areas and projects and their open tasks.",
-      "mode": "view"
+      "mode": "view",
+      "subtitle": "init.Tasks"
     },
     {
       "name": "filters",
       "title": "Filters",
       "description": "Open one of your filters and act on its tasks.",
-      "mode": "view"
+      "mode": "view",
+      "subtitle": "init.Tasks"
     },
     {
       "name": "menu-bar",
       "title": "Today in Menu Bar",
       "description": "How many tasks are left today, in the menu bar.",
       "mode": "menu-bar",
-      "interval": "10m"
+      "interval": "10m",
+      "subtitle": "init.Tasks"
     }
   ],
   "widgets": [
