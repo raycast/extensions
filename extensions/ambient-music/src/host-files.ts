@@ -311,6 +311,12 @@ function engine(q) {
     if (m.method === 'play') { started = true; done = false; setEnded(false); }
     if (m.method === 'finish' || m.method === 'error') setEnded(true);
   });
+  const resume = () => {
+    if (frame) tellSc('play');
+    if (!audio || !audio.paused) return;
+    const pr = audio.play();
+    if (pr && pr.catch) pr.catch(() => {});
+  };
   const media = link => {
     const want = link ? link.src : '';
     if (want === src) return;
@@ -351,7 +357,7 @@ function engine(q) {
     const n = p.chime ? p.chime.n : 0;
     if (chimeN !== null && n !== chimeN && p.chimes) eng.chime(p.chime.k ? 1 : 0);
     chimeN = n;
-    if (p.session !== sess) { sess = p.session; if (done || ended || quietTicks > 10) { done = false; media(null); } quietTicks = 0; }
+    if (p.session !== sess) { sess = p.session; if (done || ended || quietTicks > 10) { done = false; media(null); } else resume(); quietTicks = 0; }
     if (quietTicks > quietLimit) done = true;
     media(p.playing && !p.away && !done ? p.link : null);
     sendVol();
