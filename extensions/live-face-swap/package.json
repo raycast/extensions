@@ -51,7 +51,6 @@
     "@types/react": "^19.2.0",
     "eslint": "^9.39.0",
     "prettier": "^3.8.0",
-    "tsx": "^4.21.0",
     "typescript": "^5.9.3"
   },
   "scripts": {
@@ -60,8 +59,21 @@
     "lint": "ray lint",
     "fix-lint": "ray lint --fix",
     "typecheck": "tsc --noEmit",
-    "test": "node --import tsx --test tests/*.test.ts",
     "prepublishOnly": "echo 'Use npm run publish to submit this extension to Raycast.' && exit 1",
     "publish": "ray publish"
+  },
+  "ai": {
+    "evals": [
+      {
+        "input": "@live-face-swap Find a black and white video style",
+        "expected": [
+          {
+            "callsTool": {
+              "name": "search-presets"
+            }
+          }
+        ]
+      }
+    ]
   }
 }
