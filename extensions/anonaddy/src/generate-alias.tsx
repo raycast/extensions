@@ -56,7 +56,7 @@ const GenerateAlias = async ({ launchContext: options }: LaunchProps) => {
 
       await Clipboard.copy(response.email);
       await closeMainWindow();
-      await showHUD("Alias copied to clipboard", { popToRootType: PopToRootType.Immediate });
+      await showHUD(response.email, { popToRootType: PopToRootType.Immediate });
     } else {
       throw new Error(`Unknown error`);
     }
