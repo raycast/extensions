@@ -42,6 +42,7 @@ import {
   useKimiAccounts,
   useMiniMaxUsage,
   useMinimaxCNUsage,
+  useMistralUsage,
   useOpencodegoUsage,
   useOpenRouterUsage,
   useRaycastUsage,
@@ -50,6 +51,8 @@ import {
 } from "./agents/provider-hooks.ts";
 import type { Accessory, AgentDefinition, AgentId, AgentVisibilityPreferences, UsageState } from "./agents/types.ts";
 import { getListIcon } from "./agents/ui.tsx";
+import { WidgetAccountsForm } from "./agents/WidgetAccountsForm.tsx";
+import type { WidgetAccountField } from "./agents/widget-config.ts";
 import { formatAihubmixUsageText, getAihubmixAccessory, renderAihubmixDetail } from "./aihubmix/renderer.tsx";
 import type { AihubmixError, AihubmixUsage } from "./aihubmix/types.ts";
 import { formatAmpUsageText, getAmpAccessory, renderAmpDetail } from "./amp/renderer.tsx";
@@ -85,6 +88,8 @@ import { formatMiniMaxUsageText, getMiniMaxAccessory, renderMiniMaxDetail } from
 import type { MiniMaxError, MiniMaxUsage } from "./minimax/types.ts";
 import { formatMinimaxCNUsageText, getMinimaxCNAccessory, renderMinimaxCNDetail } from "./minimaxcn/renderer.tsx";
 import type { MinimaxCNError, MinimaxCNUsage } from "./minimaxcn/types.ts";
+import { formatMistralUsageText, getMistralAccessory, renderMistralDetail } from "./mistral/renderer.tsx";
+import type { MistralError, MistralUsage } from "./mistral/types.ts";
 import { formatOpencodegoUsageText, getOpencodegoAccessory, renderOpencodegoDetail } from "./opencode-go/renderer.tsx";
 import type { OpencodegoError, OpencodegoUsage } from "./opencode-go/types.ts";
 import { formatOpenRouterUsageText, getOpenRouterAccessory, renderOpenRouterDetail } from "./openrouter/renderer.tsx";
@@ -97,7 +102,7 @@ import { formatZaiUsageText, getZaiAccessory, renderZaiDetail } from "./zai/rend
 import type { ZaiError, ZaiUsage } from "./zai/types.ts";
 
 type ErrorLike = { type: string; message: string };
-type CommandLaunchContext = { selectedAgentId?: string };
+type CommandLaunchContext = { selectedAgentId?: string; widgetAccountFields?: WidgetAccountField[] };
 
 interface AgentRegistryEntry<TUsage, TError extends ErrorLike> extends AgentDefinition {
   useUsage: (enabled?: boolean) => UsageState<TUsage, TError>;
@@ -127,6 +132,7 @@ interface AgentUsageById {
   zai: ZaiUsage;
   minimax: MiniMaxUsage;
   minimaxcn: MinimaxCNUsage;
+  mistral: MistralUsage;
   "opencode-go": OpencodegoUsage;
   openrouter: OpenRouterUsage;
   raycast: RaycastUsage;
@@ -150,6 +156,7 @@ interface AgentErrorById {
   zai: ZaiError;
   minimax: MiniMaxError;
   minimaxcn: MinimaxCNError;
+  mistral: MistralError;
   "opencode-go": OpencodegoError;
   openrouter: OpenRouterError;
   raycast: RaycastError;
@@ -399,6 +406,18 @@ const AGENT_REGISTRY: AgentRegistry = {
     getAccessory: getMinimaxCNAccessory,
     formatUsageText: formatMinimaxCNUsageText,
   },
+  mistral: {
+    id: "mistral",
+    name: "Mistral",
+    icon: "mistral-icon.png",
+    description: "Mistral Subscription Usage",
+    isSupported: true,
+    settingsUrl: "https://admin.mistral.ai/subscription",
+    useUsage: useMistralUsage,
+    renderDetail: renderMistralDetail,
+    getAccessory: getMistralAccessory,
+    formatUsageText: formatMistralUsageText,
+  },
   "opencode-go": {
     id: "opencode-go",
     name: "OpenCode Go",
@@ -521,6 +540,11 @@ function getProviderName(agentId: MultiAccountAgentId): string {
 }
 
 export default function Command(props: LaunchProps<{ launchContext: CommandLaunchContext }>) {
+  const { widgetAccountFields } = props.launchContext ?? {};
+  return widgetAccountFields ? <WidgetAccountsForm fields={widgetAccountFields} /> : <AgentUsage {...props} />;
+}
+
+function AgentUsage(props: LaunchProps<{ launchContext: CommandLaunchContext }>) {
   const prefs = getPreferenceValues<AgentVisibilityPreferences>();
   const { push } = useNavigation();
 
@@ -535,6 +559,7 @@ export default function Command(props: LaunchProps<{ launchContext: CommandLaunc
   const antigravityState = AGENT_REGISTRY.antigravity.useUsage(Boolean(prefs.showAntigravity));
   const minimaxState = AGENT_REGISTRY.minimax.useUsage(Boolean(prefs.showMinimax));
   const minimaxcnState = AGENT_REGISTRY.minimaxcn.useUsage(Boolean(prefs.showMinimaxCN));
+  const mistralState = AGENT_REGISTRY.mistral.useUsage(Boolean(prefs.showMistral));
   const opencodegoState = AGENT_REGISTRY["opencode-go"].useUsage(Boolean(prefs.showOpencodeGo));
   const openrouterState = AGENT_REGISTRY.openrouter.useUsage(Boolean(prefs.showOpenRouter));
   const raycastState = AGENT_REGISTRY.raycast.useUsage(Boolean(prefs.showRaycast));
@@ -559,6 +584,7 @@ export default function Command(props: LaunchProps<{ launchContext: CommandLaunc
     antigravity: createAgentView(AGENT_REGISTRY.antigravity, antigravityState, Boolean(prefs.showAntigravity)),
     minimax: createAgentView(AGENT_REGISTRY.minimax, minimaxState, Boolean(prefs.showMinimax)),
     minimaxcn: createAgentView(AGENT_REGISTRY.minimaxcn, minimaxcnState, Boolean(prefs.showMinimaxCN)),
+    mistral: createAgentView(AGENT_REGISTRY.mistral, mistralState, Boolean(prefs.showMistral)),
     "opencode-go": createAgentView(AGENT_REGISTRY["opencode-go"], opencodegoState, Boolean(prefs.showOpencodeGo)),
     openrouter: createAgentView(AGENT_REGISTRY.openrouter, openrouterState, Boolean(prefs.showOpenRouter)),
     raycast: createAgentView(AGENT_REGISTRY.raycast, raycastState, Boolean(prefs.showRaycast)),
@@ -740,9 +766,37 @@ export default function Command(props: LaunchProps<{ launchContext: CommandLaunc
   const [selectedItemId, setSelectedItemId] = useState<string | undefined>(() =>
     getRequestedSelectedRowId(requestedSelectedAgentId),
   );
+  // A widget action can request an account row that only exists once that provider's
+  // accounts load. Keep the target pending so the fallback below doesn't steal it.
+  const pendingRowId = useRef(getRequestedSelectedRowId(requestedSelectedAgentId));
+
+  const isLoading =
+    allRows.some((row) => row.view.isLoading) ||
+    [claudeState, clinePassState, codexState, copilotState, kimiState, syntheticState, zaiState].some(
+      (state) => state.isLoading,
+    );
 
   useEffect(() => {
     if (!orderLoaded) return;
+
+    const selectableRows = allRows.map((row) =>
+      row.kind === "agent"
+        ? { agentId: row.view.id, rowId: row.view.id }
+        : { agentId: row.view.agentId, rowId: row.view.rowId },
+    );
+    const allIds = selectableRows.map((row) => row.rowId);
+
+    const target = pendingRowId.current;
+    if (target) {
+      if (allIds.includes(target)) {
+        pendingRowId.current = undefined;
+        setSelectedItemId(target);
+        return;
+      }
+      // Still waiting on the provider that owns the requested row: don't fall back yet.
+      if (isLoading) return;
+      pendingRowId.current = undefined;
+    }
 
     if (allRows.length === 0) {
       if (selectedItemId !== undefined) {
@@ -751,21 +805,9 @@ export default function Command(props: LaunchProps<{ launchContext: CommandLaunc
       return;
     }
 
-    const selectableRows = allRows.map((row) =>
-      row.kind === "agent"
-        ? { agentId: row.view.id, rowId: row.view.id }
-        : { agentId: row.view.agentId, rowId: row.view.rowId },
-    );
-    const allIds = selectableRows.map((row) => row.rowId);
     if (selectedItemId && allIds.includes(selectedItemId)) return;
     setSelectedItemId(getInitialSelectedRowId(selectableRows, hasStoredAgentOrder ? agentOrder : undefined));
-  }, [selectedItemId, allRows, agentOrder, hasStoredAgentOrder, orderLoaded]);
-
-  const isLoading =
-    allRows.some((row) => row.view.isLoading) ||
-    [claudeState, clinePassState, codexState, copilotState, kimiState, syntheticState, zaiState].some(
-      (state) => state.isLoading,
-    );
+  }, [selectedItemId, allRows, agentOrder, hasStoredAgentOrder, orderLoaded, isLoading]);
 
   const hasPromptedGeminiReauth = useRef(false);
 

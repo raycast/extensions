@@ -1,5 +1,14 @@
 # Skills Changelog
 
+## [Widgets] - 2026-12-13
+
+- Add a Popular Skills Root Search widget.
+
+## [Handle Missing Skills With Null Path] - 2026-12-04
+
+- Skip `skills list --json` entries with a null path (status `"missing"`) so Manage Skills loads instead of failing to parse the list
+
+
 ## [Inspect Agent Skills and Plugins] - 2026-11-01
 
 - Add a read-only local package inspector for Agent Skills, Agent Plugins v1, and Claude Code/Codex compatibility layouts

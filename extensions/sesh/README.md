@@ -6,8 +6,8 @@ This is a extension for raycast to manage terminal sessions.
 
 ## Features
 
-- Switch to tmux sessions
-- Create new tmux sessions from zoxide results
+- Switch to sessions in tmux, Rex, herdr, or the Herdr app
+- Create new sessions from zoxide results
 - Open your terminal emulator
 
 ## How to use
@@ -18,4 +18,8 @@ This is a extension for raycast to manage terminal sessions.
 4. Open Raycast and type "Connect to Session `sesh`" to connect to a session
 5. First time you need to setup your terminal emulator to attach to sessions automatically
 
-**Note:** due to limitations with Raycast, tmux has to be running before you can use this extension.
+**Note:** Raycast doesn't run inside your terminal, so sesh can't tell which multiplexer you use. If you use anything other than tmux, set it in `sesh.toml`:
+
+```toml
+multiplexer = "rex" # or "herdr", "herdr-app"
+```

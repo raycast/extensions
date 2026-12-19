@@ -16,7 +16,7 @@ import { useGroups, useUserProfile } from "./hooks";
 import { CurrentLanguageActions } from "./components/CurrentLanguageActions";
 import { CommandShell, type CommandShellContext } from "./core/command-shell";
 import { invalidateGroupsCache, invalidateLearningItemsCache } from "./features/shared/query-keys";
-import { formatRaycastError } from "./utils";
+import { formatRaycastError, groupsLimitError, limitToast } from "./utils";
 import type { Group, SupportedLanguage } from "./types";
 
 function GroupForm({
@@ -114,7 +114,7 @@ const PAGE_SIZE = 20;
 
 function ManageGroupsContent({ authIdentity, currentLanguage, languageActions, signOutAction }: CommandShellContext) {
   const [searchText, setSearchText] = useState("");
-  const { canCreateGroups } = useUserProfile(authIdentity);
+  const { isPlusUser, canCreateGroups, limits } = useUserProfile(authIdentity);
 
   const [page, setPage] = useState(1);
   const [accumulatedGroups, setAccumulatedGroups] = useState<Group[]>([]);
@@ -169,6 +169,26 @@ function ManageGroupsContent({ authIdentity, currentLanguage, languageActions, s
     ? accumulatedGroups.filter((g) => g.name.toLowerCase().includes(searchText.toLowerCase()))
     : accumulatedGroups;
 
+  const createGroupAction = canCreateGroups ? (
+    <Action.Push
+      icon={Icon.Plus}
+      title="Create Group"
+      shortcut={{ modifiers: ["cmd"], key: "n" }}
+      target={<GroupForm currentLanguage={currentLanguage} authIdentity={authIdentity} onSaved={() => revalidate()} />}
+    />
+  ) : (
+    <Action
+      icon={Icon.ExclamationMark}
+      title="Group Limit Reached"
+      onAction={() =>
+        showToast({
+          style: Toast.Style.Failure,
+          ...limitToast(groupsLimitError(isPlusUser, limits?.groups)),
+        })
+      }
+    />
+  );
+
   async function deleteGroup(group: Group) {
     const confirmed = await confirmAlert({
       title: "Delete Group",
@@ -209,19 +229,7 @@ function ManageGroupsContent({ authIdentity, currentLanguage, languageActions, s
           description={searchText ? "Try a different search" : "Create a group to organize your vocabulary"}
           actions={
             <ActionPanel>
-              {canCreateGroups && (
-                <Action.Push
-                  icon={Icon.Plus}
-                  title="Create Group"
-                  target={
-                    <GroupForm
-                      currentLanguage={currentLanguage}
-                      authIdentity={authIdentity}
-                      onSaved={() => revalidate()}
-                    />
-                  }
-                />
-              )}
+              {createGroupAction}
               <CurrentLanguageActions {...languageActions} />
               {signOutAction}
             </ActionPanel>
@@ -250,20 +258,7 @@ function ManageGroupsContent({ authIdentity, currentLanguage, languageActions, s
                       />
                     }
                   />
-                  {canCreateGroups && (
-                    <Action.Push
-                      icon={Icon.Plus}
-                      title="Create Group"
-                      shortcut={{ modifiers: ["cmd"], key: "n" }}
-                      target={
-                        <GroupForm
-                          currentLanguage={currentLanguage}
-                          authIdentity={authIdentity}
-                          onSaved={() => revalidate()}
-                        />
-                      }
-                    />
-                  )}
+                  {createGroupAction}
                   <Action
                     icon={Icon.Trash}
                     title="Delete"

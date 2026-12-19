@@ -10,9 +10,9 @@ import {
   useNavigation,
 } from "@raycast/api";
 import { showFailureToast } from "@raycast/utils";
-import { writeFileSync } from "fs";
+import { writeFile } from "node:fs/promises";
 import { basename, extname, dirname, join } from "path";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { DEFAULT_MCP_PORT, SUPPORTED_FILE_EXTENSIONS } from "./lib/constants";
 import { transcribeFile, TranscribeArgs } from "./lib/mcp-client";
 
@@ -30,12 +30,12 @@ interface FormValues {
   file: string[];
   format: Format;
   speakers: boolean;
+  channels: boolean;
 }
 
 function getMcpPort(): number {
   const { mcpPort } = getPreferenceValues<Preferences>();
-  const parsed = Number(mcpPort);
-  return Number.isFinite(parsed) && parsed > 0 ? parsed : DEFAULT_MCP_PORT;
+  return mcpPort?.trim() ? Number(mcpPort) : DEFAULT_MCP_PORT;
 }
 
 function ResultView({
@@ -58,14 +58,22 @@ function ResultView({
 
   async function saveToFile() {
     try {
-      writeFileSync(suggestedPath, result, "utf-8");
+      await writeFile(suggestedPath, result, { encoding: "utf-8", flag: "wx" });
       await showToast({
         style: Toast.Style.Success,
         title: "Saved",
         message: suggestedPath,
       });
     } catch (err) {
-      await showFailureToast(err, { title: "Could not save" });
+      if ((err as NodeJS.ErrnoException).code === "EEXIST") {
+        await showToast({
+          style: Toast.Style.Failure,
+          title: "A file already exists",
+          message: suggestedPath,
+        });
+        return;
+      }
+      await showFailureToast(err, { title: "Could not save transcription" });
     }
   }
 
@@ -92,8 +100,10 @@ function ResultView({
 export default function TranscribeFileCommand() {
   const { push } = useNavigation();
   const [isLoading, setIsLoading] = useState(false);
+  const transcribing = useRef(false);
 
   async function handleSubmit(values: FormValues) {
+    if (transcribing.current) return;
     const filePath = values.file?.[0];
     if (!filePath) {
       await showToast({
@@ -116,6 +126,7 @@ export default function TranscribeFileCommand() {
       return;
     }
 
+    transcribing.current = true;
     setIsLoading(true);
     const toast = await showToast({
       style: Toast.Style.Animated,
@@ -128,12 +139,13 @@ export default function TranscribeFileCommand() {
         {
           file_path: filePath,
           format: values.format,
-          speakers: values.speakers,
+          speakers: values.speakers || values.channels,
+          ...(values.channels ? { separate_channels: true } : {}),
         },
         getMcpPort(),
       );
       toast.style = Toast.Style.Success;
-      toast.title = "Done";
+      toast.title = "Transcription Complete";
       toast.message = undefined;
       push(
         <ResultView
@@ -143,9 +155,10 @@ export default function TranscribeFileCommand() {
         />,
       );
     } catch (err) {
-      toast.hide();
+      await toast.hide();
       await showFailureToast(err, { title: "Transcription failed" });
     } finally {
+      transcribing.current = false;
       setIsLoading(false);
     }
   }
@@ -163,6 +176,7 @@ export default function TranscribeFileCommand() {
         </ActionPanel>
       }
     >
+      <Form.Description text="Uses the file transcription model selected in Spokenly." />
       <Form.FilePicker
         id="file"
         title="Audio or Video File"
@@ -179,6 +193,12 @@ export default function TranscribeFileCommand() {
         label="Detect speakers"
         defaultValue={false}
         info="Enable speaker diarization when supported by the model"
+      />
+      <Form.Checkbox
+        id="channels"
+        label="Transcribe channels separately"
+        defaultValue={false}
+        info="Use this when speakers were recorded on different audio channels. Adds speaker labels automatically."
       />
     </Form>
   );

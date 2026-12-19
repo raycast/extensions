@@ -1,19 +1,13 @@
-import { Detail, ActionPanel, Action, LocalStorage, environment } from "@raycast/api";
+import { Detail, ActionPanel, Action, environment, type LaunchProps } from "@raycast/api";
 import { useState, useMemo, useEffect } from "react";
-import { Solar, HolidayUtil } from "lunar-javascript";
-
-// API 返回的节假日类型定义
-interface HolidayItem {
-  holiday: boolean; // true 为放假，false 为调休上班
-  name: string; // 节假日名称
-  wage?: number;
-  date?: string;
-  rest?: number;
-}
-
-interface HolidayMap {
-  [dateStr: string]: HolidayItem; // Key 格式: YYYY-MM-DD
-}
+import { Solar } from "lunar-javascript";
+import {
+  type HolidayMap,
+  getHolidayStatus,
+  getLunarText,
+  loadHolidaysForYear,
+  updateYearHolidays,
+} from "./lib/calendar";
 
 interface CalendarCell {
   day: number;
@@ -26,17 +20,16 @@ interface CalendarCell {
   isWeekend: boolean;
 }
 
-// 缓存结构定义（带探测时间戳）
-interface CachedHolidayWrapper {
-  timestamp: number;
-  holidays: HolidayMap;
-}
-
-const ONE_DAY_MS = 24 * 60 * 60 * 1000;
-
-export default function Command() {
+export default function Command(props: LaunchProps) {
   const [currentDate, setCurrentDate] = useState(() => new Date());
   const [holidays, setHolidays] = useState<HolidayMap>({});
+
+  // 从 Widget 跳转时带上 resetToToday：即使 Raycast 复用了已打开的视图，也回到当月并把今天高亮
+  useEffect(() => {
+    if (props.launchContext?.resetToToday) {
+      setCurrentDate(new Date());
+    }
+  }, [props.launchContext]);
 
   const year = currentDate.getFullYear();
   const month = currentDate.getMonth() + 1;
@@ -45,120 +38,44 @@ export default function Command() {
   useEffect(() => {
     let isMounted = true;
 
-    // 通用获取指定年份数据的异步函数
-    async function fetchYearHolidays(targetYear: number, isPreload = false) {
-      const cacheKey = `holidays_${targetYear}`;
-      const attemptKey = `last_attempt_${targetYear}`;
-      const prefix = isPreload ? `[Lunar Preload ${targetYear}]` : `[Lunar Load ${targetYear}]`;
-
-      console.log(`${prefix} ----------------------------------------`);
-      console.log(`${prefix} Starting to load target year: ${targetYear}`);
-
-      const [cachedString, lastAttemptString] = await Promise.all([
-        LocalStorage.getItem<string>(cacheKey),
-        LocalStorage.getItem<string>(attemptKey),
-      ]);
-
-      let cachedWrapper: CachedHolidayWrapper | null = null;
-      if (cachedString) {
-        try {
-          cachedWrapper = JSON.parse(cachedString);
-          console.log(`${prefix} Cache hit, items count: ${Object.keys(cachedWrapper!.holidays || {}).length}`);
-        } catch (e) {
-          console.error(`${prefix} Failed to parse local cache`, e);
-        }
-      } else {
-        console.log(`${prefix} Cache miss (no local cache found)`);
-      }
-
-      // 如果是当前正在看的年份，且有缓存，先渲染保证秒开
-      if (!isPreload && cachedWrapper && cachedWrapper.holidays && isMounted) {
-        console.log(`${prefix} Rendering UI using local cache`);
-        setHolidays(cachedWrapper.holidays);
-      }
-
-      const realNow = new Date();
-      const realCurrentYear = realNow.getFullYear();
-      const realCurrentMonth = realNow.getMonth() + 1;
-
-      // 判定是否需要发起网络请求：
-      // 1. 如果没有缓存，或者缓存里的数据是空的
-      // 2. 如果是未来年份或年底预热期，且距离上次探测超过 24 小时，允许每天探测 1 次
-      const hasEmptyCache =
-        !cachedWrapper || !cachedWrapper.holidays || Object.keys(cachedWrapper.holidays).length === 0;
-      const isFutureOrPreloadYear =
-        targetYear > realCurrentYear || (targetYear === realCurrentYear && realCurrentMonth >= 11);
-
-      const now = Date.now();
-      const lastAttemptTime = lastAttemptString ? parseInt(lastAttemptString, 10) : 0;
-      const attemptAge = now - lastAttemptTime;
-
-      // 核心修复逻辑：
-      // 对于未来年份或年底预热期，即使有旧缓存，也允许每 24 小时自动刷新一次以获取最新官方调整
-      const needsFetch = hasEmptyCache || (isFutureOrPreloadYear && attemptAge > ONE_DAY_MS);
-
-      console.log(`${prefix} Status Check -> Real Year: ${realCurrentYear}, Real Month: ${realCurrentMonth}`);
-      console.log(`${prefix} Status Check -> Has Empty Cache (hasEmptyCache): ${hasEmptyCache}`);
-      console.log(
-        `${prefix} Status Check -> Is Future Or Preload Year (isFutureOrPreloadYear): ${isFutureOrPreloadYear}`
-      );
-      console.log(`${prefix} Status Check -> Last attempt age (hours): ${(attemptAge / (1000 * 60 * 60)).toFixed(2)}`);
-      console.log(`${prefix} Status Check -> Needs Fetch (needsFetch): ${needsFetch}`);
-
-      if (!needsFetch) {
-        console.log(`${prefix} Conclusion: Valid cache exists or within 24h retry limit, skipping network request.`);
-        return;
-      }
-
-      console.log(`${prefix} Conclusion: Fetching from API -> https://timor.tech/api/holiday/year/${targetYear}/`);
-
-      // 记录本次尝试请求的时间戳（无论成功与否，24小时内不再频繁重试）
-      await LocalStorage.setItem(attemptKey, now.toString());
-
-      try {
-        const response = await fetch(`https://timor.tech/api/holiday/year/${targetYear}/`);
-        const json = (await response.json()) as {
-          code: number;
-          holiday?: Record<string, HolidayItem>;
-        };
-
-        console.log(`${prefix} API Response status code: ${json.code}`);
-
-        // 严格校验：必须 code 为 0 且 holiday 确实有内容
-        if (json.code === 0 && json.holiday && Object.keys(json.holiday).length > 0) {
-          const normalized: HolidayMap = {};
-          for (const [key, item] of Object.entries(json.holiday)) {
-            const dateStr = key.length === 5 ? `${targetYear}-${key}` : item.date || key;
-            normalized[dateStr] = {
-              ...item,
-              date: dateStr,
-            };
+    // 通用获取指定年份数据的异步函数（缓存、去重与网络逻辑统一在 lib/calendar 中）
+    function fetchYearHolidays(targetYear: number, isPreload = false): Promise<HolidayMap> {
+      return loadHolidaysForYear(targetYear, {
+        preload: isPreload,
+        onData: (map) => {
+          if (isMounted) {
+            setHolidays((prev) => updateYearHolidays(prev, targetYear, map));
           }
-
-          console.log(`${prefix} API request success, valid holiday items count: ${Object.keys(normalized).length}`);
-
-          // 写入带最新时间戳的有效缓存
-          const newWrapper: CachedHolidayWrapper = {
-            timestamp: Date.now(),
-            holidays: normalized,
-          };
-          await LocalStorage.setItem(cacheKey, JSON.stringify(newWrapper));
-          console.log(`${prefix} New data successfully written to LocalStorage cache`);
-
-          // 如果是当前正在看的年份，更新状态
-          if (!isPreload && isMounted) {
-            setHolidays(normalized);
-          }
-        } else {
-          console.log(`${prefix} Official holiday data not yet published or empty.`);
-        }
-      } catch (error) {
-        console.error(`${prefix} Network error fetching holiday data:`, error);
-      }
+        },
+      });
     }
 
-    // A. 加载当前选中的年份数据
-    fetchYearHolidays(year, false);
+    // A. 加载当前选中的年份数据，同时根据月份并发独立加载相邻年份（解决跨月显示与等待串行慢的问题）
+    async function loadAllRequiredYears() {
+      // 1 月视图头部会带上一年 12 月，12 月视图尾部会带下一年 1 月
+      const targets: number[] = [year];
+      if (month === 1) targets.push(year - 1);
+      else if (month === 12) targets.push(year + 1);
+
+      const results = await Promise.all(
+        targets.map((targetYear) =>
+          fetchYearHolidays(targetYear, targetYear !== year).then((map) => ({ targetYear, map }))
+        )
+      );
+
+      // 以返回值为准再合并一次：请求去重锁可能让某个调用的 onData 回调不触发，
+      // 只依赖回调会漏掉相邻年份数据（12 月尾部的元旦「休」角标因此不显示）
+      if (!isMounted) return;
+      setHolidays((prev) => {
+        let next = prev;
+        for (const { targetYear, map } of results) {
+          next = updateYearHolidays(next, targetYear, map);
+        }
+        return next;
+      });
+    }
+
+    loadAllRequiredYears();
 
     // B. 如果当前真实时间是 11 月或 12 月，在后台静默预热加载下一年
     const realNow = new Date();
@@ -171,7 +88,7 @@ export default function Command() {
     return () => {
       isMounted = false;
     };
-  }, [year]);
+  }, [year, month]);
 
   // 2. 构建当月日历数据
   const calendarData = useMemo(() => {
@@ -200,7 +117,7 @@ export default function Command() {
         isCurrentMonth: false,
         solar,
         dateStr,
-        lunarText: getLunarText(solar, holidays[dateStr]),
+        lunarText: getLunarText(solar),
         holidayStatus: getHolidayStatus(solar, holidays[dateStr]),
         isToday: dateStr === todayStr,
         isWeekend: dayOfWeek === 0 || dayOfWeek === 6,
@@ -218,7 +135,7 @@ export default function Command() {
         isCurrentMonth: true,
         solar,
         dateStr,
-        lunarText: getLunarText(solar, holidays[dateStr]),
+        lunarText: getLunarText(solar),
         holidayStatus: getHolidayStatus(solar, holidays[dateStr]),
         isToday: dateStr === todayStr,
         isWeekend: dayOfWeek === 0 || dayOfWeek === 6,
@@ -240,7 +157,7 @@ export default function Command() {
           isCurrentMonth: false,
           solar,
           dateStr,
-          lunarText: getLunarText(solar, holidays[dateStr]),
+          lunarText: getLunarText(solar),
           holidayStatus: getHolidayStatus(solar, holidays[dateStr]),
           isToday: dateStr === todayStr,
           isWeekend: dayOfWeek === 0 || dayOfWeek === 6,
@@ -251,19 +168,18 @@ export default function Command() {
     return cells;
   }, [year, month, holidays]);
 
+  // 每次渲染都读取当前外观（light / dark），使用 appearance 而非旧字段 theme
+  const appearance = environment.appearance;
+
   const markdown = useMemo(() => {
-    // 动态传入当前系统的主题模式（light 或 dark）
-    const isDark = environment.theme === "dark";
+    const isDark = appearance === "dark";
     const fullCalendarSvg = generateFullCalendarSvg(calendarData, isDark);
 
-    // Markdown 标题格式
-    const monthName = new Date(year, month - 1).toLocaleString("en-US", {
-      month: "long",
-    });
-    const titleText = `${monthName} ${year}`;
+    // Markdown 标题格式改为中文：xxxx 年 x 月
+    const titleText = `${year} 年 ${month} 月`;
 
     return `# ${titleText}\n\n![Calendar](${fullCalendarSvg})`;
-  }, [year, month, calendarData, environment.theme]);
+  }, [year, month, calendarData, appearance]);
 
   // 使用准确的相对月份加减，规避构造函数越界偏差
   const nextMonth = () => setCurrentDate(new Date(currentDate.getFullYear(), currentDate.getMonth() + 1, 1));
@@ -305,78 +221,6 @@ export default function Command() {
   );
 }
 
-// 判断是否有休假/补班状态
-function getHolidayStatus(solar: Solar, holidayItem?: HolidayItem): { isHoliday?: boolean; isWork?: boolean } {
-  if (holidayItem) {
-    return {
-      isHoliday: holidayItem.holiday,
-      isWork: !holidayItem.holiday,
-    };
-  }
-
-  const h = HolidayUtil.getHoliday(solar.getYear(), solar.getMonth(), solar.getDay());
-  if (h) {
-    return {
-      isHoliday: !h.isWork(),
-      isWork: h.isWork(),
-    };
-  }
-
-  return { isHoliday: false, isWork: false };
-}
-
-// 获取农历或节日文本
-function getLunarText(solar: Solar, holidayItem?: HolidayItem): string {
-  if (holidayItem && holidayItem.holiday && holidayItem.name) {
-    return holidayItem.name;
-  }
-
-  const mainSolarFestivals = [
-    "元旦",
-    "妇女节",
-    "植树节",
-    "劳动节",
-    "青年节",
-    "儿童节",
-    "建党节",
-    "建军节",
-    "教师节",
-    "国庆节",
-  ];
-  const solarFestivals = solar.getFestivals();
-  for (const f of solarFestivals) {
-    if (mainSolarFestivals.some((m) => f.includes(m))) {
-      if (f.includes("国庆")) return "国庆节";
-      if (f.includes("元旦")) return "元旦";
-      if (f.includes("劳动")) return "劳动节";
-      if (f.includes("教师")) return "教师节";
-      if (f.includes("儿童")) return "儿童节";
-      if (f.includes("妇女")) return "妇女节";
-      return f;
-    }
-  }
-
-  const lunar = solar.getLunar();
-
-  const jieQi = lunar.getJieQi();
-  if (jieQi) return jieQi;
-
-  const mainLunarFestivals = ["除夕", "春节", "元宵节", "端午节", "七夕节", "中秋节", "重阳节", "腊八节"];
-  const lunarFestivals = lunar.getFestivals();
-  for (const f of lunarFestivals) {
-    if (mainLunarFestivals.includes(f)) {
-      return f;
-    }
-  }
-
-  const lunarDay = lunar.getDayInChinese();
-  if (lunarDay === "初一") {
-    return `${lunar.getMonthInChinese()}月`;
-  }
-
-  return lunarDay || "";
-}
-
 // 渲染整张完整月历 SVG（自动根据 isDark 切换配色）
 function generateFullCalendarSvg(calendarData: CalendarCell[], isDark: boolean) {
   const fontFamily = "system-ui, sans-serif";
@@ -395,12 +239,12 @@ function generateFullCalendarSvg(calendarData: CalendarCell[], isDark: boolean) 
 
     // 公历数字文本
     currentMonthText: isDark ? "#FFFFFF" : "#1a202c",
-    otherMonthText: isDark ? "#4A5568" : "#a0aec0",
+    otherMonthText: isDark ? "#4A5568" : "rgba(0, 0, 0, 0.35)",
     weekendText: isDark ? "#FF4D4F" : "#EB3434",
 
     // 农历文本
     currentMonthLunar: isDark ? "#A0AEC0" : "#718096",
-    otherMonthLunar: isDark ? "#4A5568" : "#cbd5e0",
+    otherMonthLunar: isDark ? "#4A5568" : "rgba(0, 0, 0, 0.25)",
     weekendLunar: isDark ? "#FF4D4F" : "#EB3434",
 
     // 调休（班）日文本
@@ -521,18 +365,24 @@ function generateFullCalendarSvg(calendarData: CalendarCell[], isDark: boolean) 
         })
         .join("");
 
+      // 节日名可能远长于农历日期（如「全国中小学生安全教育日」）或多个节日并列，
+      // 过长时缩小字号并压缩字距，保证文本完整显示且不溢出到相邻格子
+      const lunarTextLength = Array.from(item.lunarText).length;
+      const lunarFontSize = lunarTextLength > 8 ? 9 : lunarTextLength > 6 ? 10 : 12;
+      const lunarTextLengthAttr = lunarTextLength > 6 ? ` textLength="88" lengthAdjust="spacingAndGlyphs"` : "";
+
       return `
         <g>
           ${rectSvg}
           ${badgeSvg}
           <text x="${centerX}" y="${centerY - 5}" font-size="24" font-weight="600" fill="${textColor}" text-anchor="middle" dominant-baseline="middle" font-family="${fontFamily}">${item.day}</text>
-          <text x="${centerX}" y="${centerY + 16}" font-size="12" font-weight="500" fill="${lunarColor}" text-anchor="middle" font-family="${fontFamily}">${item.lunarText}</text>
+          <text x="${centerX}" y="${centerY + 16}" font-size="${lunarFontSize}" font-weight="500" fill="${lunarColor}" text-anchor="middle" font-family="${fontFamily}"${lunarTextLengthAttr}>${item.lunarText}</text>
         </g>
       `;
     })
     .join("");
 
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${totalWidth} ${totalHeight}">
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${totalWidth} ${totalHeight}" data-theme="${isDark ? "dark" : "light"}">
     ${headerSvg}
     ${cellsSvg}
   </svg>`;

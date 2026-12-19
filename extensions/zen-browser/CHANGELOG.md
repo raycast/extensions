@@ -1,5 +1,24 @@
 # Zen Changelog
 
+## [Fix Open Workspace on Zen 1.24] - 2026-12-15
+
+- Fixed Open Workspace showing "Zen Browser is not installed" on Zen 1.24 and later, which no longer writes `zen-keyboard-shortcuts.json`. Workspace shortcuts now fall back to Zen's defaults (Ctrl+1 to Ctrl+0) plus any changes made in `about:keyboard`.
+- Fixed shortcuts using the `accel` modifier being sent as Fn instead of Command.
+
+## [Update Maintainer Status] - 2026-12-03
+
+- Marked Keyruu as a past contributor to opt out of automatic maintainer notifications.
+
+## [Fix Search With Quotes and Wildcards] - 2026-11-07
+
+- Fixed history and bookmark search failing with an SQL error when the search text contains an apostrophe, and `%` and `_` in the search text now match literally.
+
+## [Fix New Tab Search and Windows History] - 2026-11-06
+
+- Fixed **New Tab** searches on Windows: a query with several words no longer opens a separate tab for each word, and searching with the **Browser Default** search engine no longer fails with a PowerShell error.
+- Fixed searches with a chosen search engine cutting the query off at `&` or `#`, or turning `+` into a space: the query is now URL-encoded.
+- Fixed opening a history entry on Windows when its URL contains `$`: the URL is now passed to PowerShell as a literal, so it can no longer be expanded or run as PowerShell code.
+
 ## [Fix] - 2026-09-19
 
 - Fixed the **New Tab** command always searching with Google regardless of Zen's configured default search engine. Added a **Browser Default** search engine preference (now the default): queries are handed to Zen itself, which resolves them with its own default search engine.

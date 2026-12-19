@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "apple-reminders",
   "title": "Apple Reminders",
-  "description": "Manage Apple Reminders.",
+  "description": "Create, view and complete Apple Reminders, add reminders in natural language with AI, set location reminders and see them in the menu bar.",
   "icon": "icon.png",
   "author": "thomaslombart",
   "owner": "raycast",
@@ -85,6 +85,24 @@
           "label": "Display Exact Due Time",
           "description": "When enabled, list items show the exact time (e.g. 10:00 AM) instead of relative time (e.g. 'in 2 hours').",
           "default": false
+        },
+        {
+          "name": "searchScope",
+          "type": "dropdown",
+          "required": false,
+          "title": "Search Scope",
+          "description": "Choose whether searching filters only the selected view or all reminders across every list.",
+          "default": "current",
+          "data": [
+            {
+              "title": "Current View",
+              "value": "current"
+            },
+            {
+              "title": "Always Search All Reminders",
+              "value": "all"
+            }
+          ]
         }
       ]
     },
@@ -246,7 +264,7 @@
         {
           "name": "nextReminderShowBefore",
           "title": "Upcoming Reminder",
-          "description": "Show the next reminder that has a time, with a countdown such as \"Call mom · in 8m\", the way Raycast shows calendar events.",
+          "description": "Show the next reminder that has a time, with a countdown such as \"Call mom \u00b7 in 8m\", the way Raycast shows calendar events.",
           "type": "dropdown",
           "required": false,
           "default": "never",
@@ -499,7 +517,91 @@
       "mode": "view"
     }
   ],
+  "widgets": [
+    {
+      "name": "reminders",
+      "title": "Reminders",
+      "description": "View and complete your Apple Reminders right from Root Search.",
+      "interval": "5m",
+      "preferences": [
+        {
+          "name": "filter",
+          "type": "dropdown",
+          "title": "Reminders to Show",
+          "description": "Which incomplete reminders to display in the widget.",
+          "required": false,
+          "default": "today",
+          "data": [
+            {
+              "title": "Today & Overdue",
+              "value": "today"
+            },
+            {
+              "title": "Scheduled (With Due Date)",
+              "value": "scheduled"
+            },
+            {
+              "title": "High Priority",
+              "value": "high-priority"
+            },
+            {
+              "title": "All Incomplete",
+              "value": "all"
+            }
+          ]
+        },
+        {
+          "name": "listName",
+          "type": "textfield",
+          "title": "Filter by List",
+          "description": "Optional list name to filter reminders (leave empty for all lists).",
+          "placeholder": "e.g. Work, Groceries",
+          "required": false
+        },
+        {
+          "name": "showListTitle",
+          "type": "checkbox",
+          "title": "Display Options",
+          "label": "Show list name",
+          "description": "Show the reminder's list name alongside its due date.",
+          "default": false,
+          "required": false
+        },
+        {
+          "name": "primaryAction",
+          "type": "dropdown",
+          "title": "Primary Action (Enter)",
+          "description": "Action to run when pressing Enter on the widget (applies when 0, 1, or multiple reminders are shown on the page; an overflow page with one leftover item still completes that item).",
+          "required": false,
+          "default": "create-reminder",
+          "data": [
+            {
+              "title": "Create Reminder",
+              "value": "create-reminder"
+            },
+            {
+              "title": "Quick Add Reminder",
+              "value": "quick-add-reminder"
+            },
+            {
+              "title": "Open Today's View",
+              "value": "my-reminders"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "resourceProvider": "read-resource",
   "tools": [
+    {
+      "name": "search-list-mentions",
+      "title": "Lists",
+      "description": "Search Apple Reminders lists by name to mention in AI Chat, listing every list by default.",
+      "functionalities": [
+        "AI mention search"
+      ]
+    },
     {
       "name": "create-reminder",
       "title": "Create Reminder",
@@ -548,7 +650,7 @@
         "title": "Weekly Review and Action Capture"
       }
     ],
-    "instructions": "Always make reminders markdown links using the open URL. Example: Instead of saying \"I have set a reminder for you to walk the dog tomorrow at 8 AM.\", say \"I have set a reminder for you to [walk the dog](x-apple-reminderkit://REMCDReminder/reminder-id) tomorrow at 8 AM.\"\\n- Never add the recurrence field unless the user explicitly asks for a repeating reminder (for example: every day, weekly, monthly, yearly, weekdays, weekends).\\n- If the user does not explicitly ask for recurrence, omit recurrence entirely.\\n- Requests like \"today\", \"tomorrow\", or a specific date without recurrence keywords must be treated as one-off reminders (no recurrence field).\\n- Example: \"ask uncle for car today\" should call create-reminder without recurrence.\\n- Only include dueDate, priority, or recurrence when the user's request explicitly contains a corresponding date/time word, priority word such as urgent or important, an exclamation mark, or a recurrence word. Otherwise omit the field entirely. Never default priority to low.\\n- For title-only, Inbox, Backlog, or generic capture reminders, call create-reminder with only the title and any explicitly requested list.\\n- When creating recurring reminders, ensure a due date is specified, if none is provided, use today's date\\n- Always include a calendar date in dueDate; time-only values (e.g., \"10:00:00\") are invalid. If the user mentions a day or recurrence (e.g., \"every Sunday at 10\"), pick the next occurrence and provide an ISO date/time.\\n- Do not ask for optional information if not necessary for the task\\n- Keep reminder titles concise and clear\\n- For locations, only suggest addresses that exist in the saved locations list\\n- Do not ask which list to use if there is only one list available\\n- Get Reminders and Get Completed Reminders return at most 1,000 matches. Use listId and searchText to narrow large collections before the limit. If a tool returns 1,000 items, disclose that coverage may be incomplete. Smart list filters use due dates, not completion dates.",
+    "instructions": "Always make reminders markdown links using the open URL. Example: Instead of saying \"I have set a reminder for you to walk the dog tomorrow at 8 AM.\", say \"I have set a reminder for you to [walk the dog](x-apple-reminderkit://REMCDReminder/reminder-id) tomorrow at 8 AM.\"\\n- Never add the recurrence field unless the user explicitly asks for a repeating reminder (for example: every day, weekly, monthly, yearly, weekdays, weekends).\\n- If the user does not explicitly ask for recurrence, omit recurrence entirely.\\n- Requests like \"today\", \"tomorrow\", or a specific date without recurrence keywords must be treated as one-off reminders (no recurrence field).\\n- Example: \"ask uncle for car today\" should call create-reminder without recurrence.\\n- Only include dueDate, priority, or recurrence when the user's request explicitly contains a corresponding date/time word, priority word such as urgent or important, an exclamation mark, or a recurrence word. Otherwise omit the field entirely. Never default priority to low.\\n- For title-only, Inbox, Backlog, or generic capture reminders, call create-reminder with only the title and any explicitly requested list.\\n- When creating recurring reminders, ensure a due date is specified, if none is provided, use today's date\\n- Always include a calendar date in dueDate; time-only values (e.g., \"10:00:00\") are invalid. If the user mentions a day or recurrence (e.g., \"every Sunday at 10\"), pick the next occurrence and provide an ISO date/time.\\n- Do not ask for optional information if not necessary for the task\\n- Keep reminder titles concise and clear\\n- For locations, only suggest addresses that exist in the saved locations list\\n- Do not ask which list to use if there is only one list available\\n- Get Reminders and Get Completed Reminders return at most 1,000 matches. Use listId and searchText to narrow large collections before the limit. If a tool returns 1,000 items, disclose that coverage may be incomplete. Smart list filters use due dates, not completion dates.\\n- A mentioned Reminders list includes its id. Use it as listId when creating, finding, or moving reminders in that list instead of calling get-lists.",
     "evals": [
       {
         "input": "@apple-reminders Search all my incomplete reminders for \"renew passport\". Use the search filter so matches beyond the first 1,000 reminders can be found.",
@@ -1053,7 +1155,7 @@
   },
   "dependencies": {
     "@date-fns/utc": "^2.1.1",
-    "@raycast/api": "^2.5.0",
+    "@raycast/api": "^2.16.0",
     "@raycast/utils": "^2.3.0",
     "chrono-node": "^2.10.1",
     "date-fns": "^4.4.0",

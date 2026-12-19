@@ -2,6 +2,8 @@ import {
   Action,
   ActionPanel,
   Alert,
+  BrowserExtension,
+  Color,
   confirmAlert,
   Detail,
   environment,
@@ -16,16 +18,22 @@ import {
   showToast,
   Toast,
 } from "@raycast/api";
+import { getFavicon } from "@raycast/utils";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AI_SERVICES, openPromptUrlRequests } from "./lib/prompt-urls.js";
+import { AI_SERVICES, CHATGPT_MODELS } from "./lib/prompt-urls.js";
+import { openPrompt } from "./lib/open-prompt.js";
+import { getFocusedTabUrl } from "./lib/browser-url.js";
 import { preparePresetExecution } from "./lib/preset-execution.js";
-import { deletePreset, loadPresets } from "./lib/preset-storage.js";
+import { deletePreset, loadPreset, loadPresets } from "./lib/preset-storage.js";
 import {
+  BROWSERS,
   buildPresetDeeplink,
   canRunPresetImmediately,
+  CHATGPT_REASONING_EFFORTS,
   extractTemplateArguments,
   getTemplateArgumentValue,
   type PromptPreset,
+  usesBrowserUrl,
 } from "./lib/presets.js";
 import { PresetConfigForm } from "./preset-config-form.js";
 
@@ -41,7 +49,21 @@ export default function RunPresetsCommand(props: RunPresetLaunchProps) {
   useEffect(() => {
     async function initialize() {
       try {
-        setPresets(await loadPresets());
+        let syncError: Error | undefined;
+        setPresets(
+          await loadPresets(undefined, {
+            onSyncError: (error) => {
+              syncError = error;
+            },
+          }),
+        );
+        if (syncError) {
+          await showToast({
+            style: Toast.Style.Failure,
+            title: "Using saved prompts on this Mac",
+            message: `iCloud sync unavailable: ${syncError.message}`,
+          });
+        }
       } catch (error) {
         await showToast({
           style: Toast.Style.Failure,
@@ -90,13 +112,23 @@ export default function RunPresetsCommand(props: RunPresetLaunchProps) {
     if (!confirmed) return;
 
     try {
-      await deletePreset(preset.id);
+      let syncError: Error | undefined;
+      await deletePreset(preset.id, undefined, {
+        onSyncError: (error) => {
+          syncError = error;
+        },
+      });
       setPresets((current) =>
         current.filter((candidate) => candidate.id !== preset.id),
       );
       await showToast({
-        style: Toast.Style.Success,
-        title: `Deleted ${preset.name}`,
+        style: syncError ? Toast.Style.Failure : Toast.Style.Success,
+        title: syncError
+          ? `Deleted ${preset.name} on this Mac`
+          : `Deleted ${preset.name}`,
+        message: syncError
+          ? `iCloud sync pending: ${syncError.message}`
+          : undefined,
       });
     } catch (error) {
       await showToast({
@@ -108,7 +140,11 @@ export default function RunPresetsCommand(props: RunPresetLaunchProps) {
   }
 
   return (
-    <List isLoading={isLoading} searchBarPlaceholder="Search saved prompts…">
+    <List
+      isLoading={isLoading}
+      isShowingDetail={presets.length > 0 && !requestedPresetId}
+      searchBarPlaceholder="Search saved prompts…"
+    >
       <List.EmptyView
         icon={Icon.Stars}
         title={
@@ -137,12 +173,13 @@ export default function RunPresetsCommand(props: RunPresetLaunchProps) {
               key={preset.id}
               icon={Icon.Stars}
               title={preset.name}
-              subtitle={describePreset(preset)}
-              accessories={[
-                {
-                  text: `${Object.values(preset.serviceCounts).reduce((sum, count) => sum + count, 0)} tabs`,
-                },
-              ]}
+              keywords={presetServices(preset).map(({ name }) => name)}
+              accessories={
+                preset.hotkey
+                  ? [{ tag: preset.hotkey, tooltip: "Quicklink hotkey" }]
+                  : undefined
+              }
+              detail={<PresetDetail preset={preset} />}
               actions={
                 <ActionPanel>
                   <RunPresetAction
@@ -155,6 +192,18 @@ export default function RunPresetsCommand(props: RunPresetLaunchProps) {
                     shortcut={Keyboard.Shortcut.Common.Edit}
                     target={
                       <PresetConfigForm preset={preset} onSave={updatePreset} />
+                    }
+                  />
+                  <Action.Push
+                    title="Duplicate Saved Prompt"
+                    icon={Icon.Duplicate}
+                    shortcut={Keyboard.Shortcut.Common.Duplicate}
+                    target={
+                      <PresetConfigForm
+                        preset={preset}
+                        duplicate
+                        onSave={updatePreset}
+                      />
                     }
                   />
                   <Action.CreateQuicklink
@@ -191,17 +240,95 @@ export default function RunPresetsCommand(props: RunPresetLaunchProps) {
   );
 }
 
-function describePreset(preset: PromptPreset): string {
-  const argumentCount = extractTemplateArguments(preset.template).length;
-  const destinations = AI_SERVICES.filter(
-    (service) => preset.serviceCounts[service.id] > 0,
-  )
-    .map((service) => {
-      const count = preset.serviceCounts[service.id];
-      return count === 1 ? service.name : `${service.name} ×${count}`;
-    })
-    .join(", ");
-  return `${argumentCount} argument${argumentCount === 1 ? "" : "s"} · ${destinations}`;
+function presetServices(preset: PromptPreset) {
+  return AI_SERVICES.filter((service) => preset.serviceCounts[service.id] > 0);
+}
+
+function PresetDetail({ preset }: { preset: PromptPreset }) {
+  const argumentNames = extractTemplateArguments(preset.template);
+  const hasChatGPT = (preset.serviceCounts.chatgpt ?? 0) > 0;
+  const model = preset.chatgpt?.model;
+  return (
+    <List.Item.Detail
+      markdown={`## ${preset.name}\n\n${preset.template.replaceAll(/\{[^{}\s]+\}/g, "`$&`")}`}
+      metadata={
+        <List.Item.Detail.Metadata>
+          <List.Item.Detail.Metadata.TagList title="Opens">
+            {presetServices(preset).map((service) => {
+              const count = preset.serviceCounts[service.id] ?? 0;
+              return (
+                <List.Item.Detail.Metadata.TagList.Item
+                  key={service.id}
+                  text={`${service.name} · ${count} tab${count === 1 ? "" : "s"}`}
+                  icon={getFavicon(service.url)}
+                />
+              );
+            })}
+          </List.Item.Detail.Metadata.TagList>
+          {preset.browser ? (
+            <List.Item.Detail.Metadata.Label
+              title="Browser"
+              text={
+                BROWSERS.find(({ value }) => value === preset.browser)?.title
+              }
+            />
+          ) : null}
+          {preset.hotkey ? (
+            <List.Item.Detail.Metadata.Label
+              title="Hotkey"
+              text={preset.hotkey}
+              icon={Icon.Keyboard}
+            />
+          ) : null}
+          <List.Item.Detail.Metadata.TagList title="Input">
+            {usesBrowserUrl(preset.template) ? (
+              <List.Item.Detail.Metadata.TagList.Item
+                text="Current tab URL"
+                icon={Icon.Globe}
+                color={Color.Blue}
+              />
+            ) : null}
+            {argumentNames.map((name) => (
+              <List.Item.Detail.Metadata.TagList.Item key={name} text={name} />
+            ))}
+            {argumentNames.length === 0 && !usesBrowserUrl(preset.template) ? (
+              <List.Item.Detail.Metadata.TagList.Item text="None" />
+            ) : null}
+          </List.Item.Detail.Metadata.TagList>
+          {hasChatGPT ? (
+            <>
+              <List.Item.Detail.Metadata.Label
+                title="ChatGPT model"
+                text={
+                  CHATGPT_MODELS.find(({ value }) => value === model)?.title ??
+                  model ??
+                  "Default"
+                }
+              />
+              <List.Item.Detail.Metadata.Label
+                title="ChatGPT reasoning"
+                text={
+                  CHATGPT_REASONING_EFFORTS.find(
+                    ({ value }) => value === preset.chatgpt?.reasoningEffort,
+                  )?.title ?? "Default"
+                }
+              />
+              <List.Item.Detail.Metadata.Label
+                title="Temporary chat"
+                text={preset.chatgpt?.temporaryChat ? "On" : "Off"}
+              />
+            </>
+          ) : null}
+          {(preset.serviceCounts.gemini ?? 0) > 0 ? (
+            <List.Item.Detail.Metadata.Label
+              title="Gemini Deep research"
+              text={preset.gemini?.deepResearch ? "On" : "Off"}
+            />
+          ) : null}
+        </List.Item.Detail.Metadata>
+      }
+    />
+  );
 }
 
 export function RunPresetForm({
@@ -214,6 +341,9 @@ export function RunPresetForm({
   const preferences = getPreferenceValues<Preferences.RunPresets>();
   const [isLoading, setIsLoading] = useState(false);
   const [currentPreset, setCurrentPreset] = useState(preset);
+  const [argumentValues, setArgumentValues] = useState<Record<string, string>>(
+    {},
+  );
   const [argumentErrors, setArgumentErrors] = useState<Record<string, string>>(
     {},
   );
@@ -295,6 +425,7 @@ export function RunPresetForm({
           id={argument}
           title={formatArgumentTitle(argument)}
           placeholder={`Value for {${argument}}`}
+          value={getTemplateArgumentValue(argumentValues, argument) ?? ""}
           error={getTemplateArgumentValue(argumentErrors, argument)}
           onBlur={(event) =>
             setArgumentErrors((current) => ({
@@ -304,12 +435,17 @@ export function RunPresetForm({
                 : `Enter a value for {${argument}}`,
             }))
           }
-          onChange={() =>
-            setArgumentErrors((current) => ({
+          onChange={(value) => {
+            setArgumentValues((current) => ({
               ...current,
-              [argument]: "",
-            }))
-          }
+              [argument]: value,
+            }));
+            setArgumentErrors((current) =>
+              getTemplateArgumentValue(current, argument)
+                ? { ...current, [argument]: "" }
+                : current,
+            );
+          }}
           autoFocus={index === 0}
         />
       ))}
@@ -456,12 +592,34 @@ async function executePreset(
   });
 
   try {
-    const prepared = await preparePresetExecution(preset, values);
+    let syncError: Error | undefined;
+    const prepared = await preparePresetExecution(
+      preset,
+      values,
+      (id) =>
+        loadPreset(id, undefined, {
+          onSyncError: (error) => {
+            syncError = error;
+          },
+        }),
+      async () => {
+        if (!environment.canAccess(BrowserExtension)) {
+          throw new Error(
+            "Install the Raycast browser extension to use {browser-url}",
+          );
+        }
+        return getFocusedTabUrl(BrowserExtension);
+      },
+    );
     if (prepared.status === "missing") {
       await showToast({
         style: Toast.Style.Failure,
-        title: "Saved prompt is no longer available",
-        message: "It may have been deleted in another Raycast window.",
+        title: syncError
+          ? "Saved prompt unavailable on this Mac"
+          : "Saved prompt is no longer available",
+        message: syncError
+          ? `iCloud sync unavailable: ${syncError.message}`
+          : "It may have been deleted in another Raycast window.",
       });
       return;
     }
@@ -470,7 +628,9 @@ async function executePreset(
       await showToast({
         style: Toast.Style.Failure,
         title: "Saved prompt changed",
-        message: "Review the updated saved prompt and run it again.",
+        message: syncError
+          ? `Review the local saved prompt and run it again. iCloud sync unavailable: ${syncError.message}`
+          : "Review the updated saved prompt and run it again.",
       });
       return;
     }
@@ -480,21 +640,50 @@ async function executePreset(
       await showToast({
         style: Toast.Style.Failure,
         title: "This saved prompt has no enabled services",
+        message: syncError
+          ? `iCloud sync unavailable: ${syncError.message}`
+          : undefined,
       });
       return;
     }
 
-    const result = await openPromptUrlRequests(requests, browser, open);
+    const preferences = getPreferenceValues<Preferences.RunPresets>();
+    const result = await openPrompt(
+      requests,
+      prepared.prompt,
+      preset,
+      { ...preferences, browser },
+      open,
+    );
+    const { automationWarning } = result;
     if (result.failed > 0) {
       await showToast({
         style: Toast.Style.Failure,
         title: `${result.succeeded}/${result.total} tabs opened`,
-        message: result.errors.slice(0, 3).join("; "),
+        message: [
+          ...result.errors.slice(0, 3),
+          ...(automationWarning ? [automationWarning] : []),
+          ...(syncError
+            ? [`iCloud sync unavailable: ${syncError.message}`]
+            : []),
+        ].join("; "),
       });
     } else {
       await showToast({
-        style: Toast.Style.Success,
+        style:
+          syncError || automationWarning
+            ? Toast.Style.Failure
+            : Toast.Style.Success,
         title: `Opened ${result.succeeded} tab${result.succeeded === 1 ? "" : "s"}`,
+        message:
+          [
+            automationWarning,
+            syncError
+              ? `Used the local saved prompt. iCloud sync unavailable: ${syncError.message}`
+              : undefined,
+          ]
+            .filter(Boolean)
+            .join("; ") || undefined,
       });
       await popToRoot();
     }

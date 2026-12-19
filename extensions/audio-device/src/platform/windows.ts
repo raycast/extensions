@@ -150,11 +150,12 @@ async function ensureBinary() {
       }
 
       console.log("Downloading Windows audio CLI binary...");
+      // Widgets can't show toasts, so a widget run downloads silently instead of failing.
       downloadToast = await showToast({
         style: Toast.Style.Animated,
         title: "Downloading Windows audio CLI",
         message: "Preparing audio device support...",
-      });
+      }).catch(() => undefined);
       try {
         for (const file of fs.readdirSync(environment.supportPath)) {
           if (/^win-audio-cli\.\d+\.download$/.test(file)) {
@@ -357,6 +358,16 @@ export const windowsAudioAPI: PlatformAudioAPI = {
 
   async getOutputDeviceVolume(deviceId: string) {
     return getWindowsVolume("output", deviceId);
+  },
+
+  async getAllOutputVolumeInfo() {
+    const devices = await getDevices();
+    const entries = await Promise.all(
+      devices.outputs.map(
+        async (device) => [device.id, { volume: await getWindowsVolume("output", device.id) }] as const,
+      ),
+    );
+    return Object.fromEntries(entries);
   },
 
   async setInputDeviceVolume(deviceId: string, volume: number) {

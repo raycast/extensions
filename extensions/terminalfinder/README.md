@@ -12,6 +12,7 @@ Open currently selected Finder (or Path Finder) window in **Terminal**<sup>*</su
 - [Ghostty](https://ghostty.org/)
 - [iTerm2](https://iterm2.com/)
 - [kitty](https://sw.kovidgoyal.net/kitty/)
+- [Rex](https://www.superlogical.com/rex)
 - Terminal
 - [Tern](https://stencil.so/tern)
 - [Warp](https://www.warp.dev/)

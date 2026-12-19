@@ -2,7 +2,7 @@ import { useSyncExternalStore } from "react";
 import { YtdlpEvent } from "./progress.js";
 
 /** What is being downloaded; decides the stages, the counter wording and the accent color. */
-export type DownloadKind = "video" | "audio" | "gallery" | "spotify" | "website" | "transcript" | "thumbnail";
+export type DownloadKind = "video" | "audio" | "gallery" | "website" | "transcript" | "thumbnail";
 
 export type DownloadStatus = "running" | "done" | "failed" | "cancelled";
 
@@ -47,13 +47,22 @@ export type DownloadSnapshot = DownloadInit & {
   /** When the first and the latest progress update arrived; bounds the average speed. */
   firstProgressAt?: number;
   lastProgressAt?: number;
-  /** Files or tracks saved so far (gallery-dl, spotDL). */
+  /** Which video of a playlist is downloading now, and how many there are (1-based; unset for a single video). */
+  listIndex?: number;
+  listTotal?: number;
+  /** Bytes of the playlist's videos that are already done. */
+  finishedBytes?: number;
+  /** A clip is being cut: ffmpeg fetches it and reports no progress until it's done. */
+  cutting?: boolean;
+  /** Files saved so far (gallery-dl), or the videos a playlist saved. */
   items: number;
   /** Cumulative `items`, sampled over time. */
   itemSamples: number[];
   startedAt: number;
   finishedAt?: number;
   filePath?: string;
+  /** What a runner without progress output is doing right now, when it says: "Linked file 2 of 4: paper.pdf". */
+  detail?: string;
   /** Final headline and detail, mirrored from the toast. */
   resultTitle?: string;
   resultMessage?: string;
@@ -90,10 +99,11 @@ function pushSample(samples: number[], value: number): number[] {
   return halved;
 }
 
-/** Sum of every stream size yt-dlp has announced so far. */
+/** Sum of every stream size yt-dlp has announced so far, over all of a playlist's videos. */
 export function knownTotalBytes(s: DownloadSnapshot): number | undefined {
   const sizes = s.streamBytes.filter((b): b is number => typeof b === "number");
-  return sizes.length > 0 ? sizes.reduce((a, b) => a + b, 0) : undefined;
+  const finished = s.finishedBytes ?? 0;
+  return sizes.length > 0 || finished > 0 ? sizes.reduce((a, b) => a + b, finished) : undefined;
 }
 
 /** The stages shown in the view's step strip, in order. */
@@ -182,12 +192,33 @@ export class DownloadSession {
       case "stream-start":
       case "stream-skipped": {
         const streamIndex = s.streamIndex + 1;
+        // No 0% for a clip: it would sit there until the cut is finished.
+        const percent = event.type === "stream-skipped" ? 100 : s.cutting ? undefined : 0;
+        this.update({ streamIndex, stage: this.streamStage(streamIndex), percent }, true);
+        return;
+      }
+      case "sections":
+        this.update({ cutting: true });
+        return;
+      case "item":
+        // The next video of a playlist: its streams and steps start over.
         this.update(
-          { streamIndex, stage: this.streamStage(streamIndex), percent: event.type === "stream-skipped" ? 100 : 0 },
+          {
+            listIndex: event.index,
+            listTotal: event.total,
+            finishedBytes: knownTotalBytes(s),
+            streams: 1,
+            streamIndex: 0,
+            streamBytes: [],
+            stage: "prepare",
+            percent: undefined,
+            eta: undefined,
+            downloadedBytes: undefined,
+            totalBytes: undefined,
+          },
           true,
         );
         return;
-      }
       case "postprocess":
         if (s.stage !== "process") this.update({ stage: "process", percent: undefined, eta: undefined }, true);
         return;
@@ -215,7 +246,7 @@ export class DownloadSession {
     }
   }
 
-  /** Feed a file/track counter (gallery-dl, spotDL). */
+  /** Feed a file counter (gallery-dl). */
   count(items: number, now = Date.now()) {
     const patch: Partial<DownloadSnapshot> = { items, stage: "download" };
     if (now - this.lastSampleAt >= SAMPLE_INTERVAL_MS) {
@@ -225,15 +256,21 @@ export class DownloadSession {
     this.update(patch);
   }
 
-  /** Mark a runner without progress output (monolith, transcripts, thumbnails) as working. */
-  working() {
-    this.update({ stage: "download" }, true);
+  /** Mark a runner without progress output (monolith, transcripts, thumbnails) as working; `detail` says on what. */
+  working(detail?: string) {
+    this.update({ stage: "download", detail }, true);
   }
 
-  succeed(result: { filePath?: string; title?: string; message?: string }, now = Date.now()) {
+  /** `items` and `folder` are for a playlist: how many videos it saved, and the folder they went into. */
+  succeed(
+    result: { filePath?: string; title?: string; message?: string; items?: number; folder?: string },
+    now = Date.now(),
+  ) {
     const s = this.snapshot;
     this.update(
       {
+        ...(result.items !== undefined ? { items: result.items } : {}),
+        ...(result.folder ? { folder: result.folder } : {}),
         status: "done",
         stage: "done",
         percent: 100,
@@ -303,4 +340,48 @@ export class DownloadSession {
 /** Subscribe a component to a session; re-renders on every (throttled) update. */
 export function useDownloadSession(session: DownloadSession): DownloadSnapshot {
   return useSyncExternalStore(session.subscribe, session.getSnapshot);
+}
+
+/** Downloads this command has started and not yet seen end, so an action that would close it can stop them first. */
+const tracked = new Set<{ controller: AbortController; ended: Promise<void> }>();
+
+/**
+ * Track `controller`'s download until the returned function is called: when
+ * its runner has returned, whether it finished, failed or was stopped (by then
+ * the tool has exited and its partial files are removed).
+ */
+export function trackRunningDownload(controller: AbortController): () => void {
+  let end: () => void = () => undefined;
+  const entry = { controller, ended: new Promise<void>((resolve) => (end = resolve)) };
+  tracked.add(entry);
+  return () => {
+    tracked.delete(entry);
+    end();
+  };
+}
+
+/** True while this command runs a download (one the form started; Fast Download has no view to leave). */
+export function isDownloadRunning(): boolean {
+  return [...tracked].some((entry) => !entry.controller.signal.aborted);
+}
+
+/** How long `stopRunningDownloads` waits for the tools to exit: past the grace period before a kill is forced. */
+export const STOP_WAIT_MS = 6_000;
+
+/**
+ * Stop every download this command runs and wait until each has ended, or
+ * `waitMs` at most. An action that replaces the command calls this itself:
+ * the tools run in their own process groups, so they outlive a command that
+ * Raycast unloads without unmounting its view.
+ */
+export async function stopRunningDownloads(waitMs = STOP_WAIT_MS): Promise<void> {
+  const entries = [...tracked];
+  if (entries.length === 0) return;
+  for (const entry of entries) entry.controller.abort();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  await Promise.race([
+    Promise.all(entries.map((entry) => entry.ended)),
+    new Promise<void>((resolve) => (timer = setTimeout(resolve, waitMs))),
+  ]);
+  if (timer) clearTimeout(timer);
 }

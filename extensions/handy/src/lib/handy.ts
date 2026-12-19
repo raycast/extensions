@@ -144,17 +144,23 @@ export async function applySettingsAndReload(
  * app menu). Handy exposes its model list under a submenu whose title is the
  * *currently active* model (not a fixed "Model" item), so we search every tray
  * submenu. Matching requires an exact title so similarly named models/languages
- * cannot be selected accidentally. Returns "OK" if clicked, "FAIL" otherwise.
+ * cannot be selected accidentally. Returns OK, NOT_RUNNING, NO_TRAY (the tray
+ * icon is hidden, e.g. in macOS menu bar settings, or Handy runs with
+ * `--no-tray`) or NOT_FOUND. A missing Accessibility permission makes
+ * `count menu bars` throw, so it is reported by osascript as an error.
  */
 function menuClickScript(): string {
   return [
     "on run argv",
     "  set targetName to item 1 of argv",
+    '  if application "Handy" is not running then return "NOT_RUNNING"',
     '  tell application "Handy" to activate',
     "  delay 0.3",
     "  set ok to false",
     '  tell application "System Events"',
     '    tell process "Handy"',
+    "      set barCount to count menu bars",
+    '      if barCount < 2 then return "NO_TRAY"',
     "      repeat with barIndex in {2, 1}",
     "        set bi to barIndex as integer",
     "        try",
@@ -189,33 +195,54 @@ function menuClickScript(): string {
     "  if ok then",
     '    return "OK"',
     "  else",
-    '    return "FAIL"',
+    '    return "NOT_FOUND"',
     "  end if",
     "end run",
   ].join("\n");
 }
 
-async function clickHandyMenuItem(item: string): Promise<boolean> {
+/** Outcome of a live switch through Handy's tray menu. */
+export type MenuClickResult =
+  | "ok"
+  | "not-running"
+  | "no-permission"
+  | "no-tray"
+  | "not-found"
+  | "failed";
+
+const SCRIPT_RESULTS: Record<string, MenuClickResult> = {
+  OK: "ok",
+  NOT_RUNNING: "not-running",
+  NO_TRAY: "no-tray",
+  NOT_FOUND: "not-found",
+};
+
+async function clickHandyMenuItem(item: string): Promise<MenuClickResult> {
   try {
     const { stdout } = await execa("osascript", [
       "-e",
       menuClickScript(),
       item,
     ]);
-    return stdout.trim() === "OK";
-  } catch {
-    return false;
+    return SCRIPT_RESULTS[stdout.trim()] ?? "failed";
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    return /assistive access|-25211/i.test(message)
+      ? "no-permission"
+      : "failed";
   }
 }
 
 /** Switch the active model in the running Handy app (no restart) by clicking its model submenu. */
-export async function selectModelInHandy(modelName: string): Promise<boolean> {
+export async function selectModelInHandy(
+  modelName: string,
+): Promise<MenuClickResult> {
   return clickHandyMenuItem(modelName);
 }
 
 /** Switch the transcription language in the running Handy app (no restart). */
 export async function selectLanguageInHandy(
   langLabel: string,
-): Promise<boolean> {
+): Promise<MenuClickResult> {
   return clickHandyMenuItem(langLabel);
 }

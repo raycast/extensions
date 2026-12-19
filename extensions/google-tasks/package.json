@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "google-tasks",
   "title": "Google Tasks",
-  "description": "Manage Google Tasks from Raycast, and ask Raycast AI about them.",
+  "description": "View, create and complete Google Tasks across your task lists, and ask Raycast AI to search, update or delete tasks.",
   "icon": "google-tasks.png",
   "author": "elliotdes",
   "contributors": [
@@ -40,9 +40,9 @@
     {
       "name": "clientId",
       "type": "textfield",
-      "required": true,
+      "required": false,
       "title": "Google OAuth Client ID",
-      "description": "One-time setup. This is not an API key. Create an iOS OAuth client with Bundle ID com.raycast.",
+      "description": "Optional. Leave empty and open View Tasks for a guided setup that saves the Client ID for you. Overrides the saved Client ID when set.",
       "placeholder": "123...apps.googleusercontent.com"
     }
   ],
@@ -105,7 +105,7 @@
     {
       "name": "delete-task",
       "title": "Delete Task",
-      "description": "Permanently delete a Google task."
+      "description": "Permanently delete a personal Google task; tasks assigned from Google Docs or Chat cannot be deleted here."
     }
   ],
   "ai": {
@@ -228,6 +228,6 @@
         ]
       }
     ],
-    "instructions": "- Search with search-tasks before get-task, update-task, complete-task, reopen-task, or delete-task. Pass both id and listId from those results. Never invent task or list ids.\n- search-tasks returns compact snippets. Call get-task when you need the full notes.\n- search-tasks pages results. If hasMore is true, call it again with the same query, view, and list, and offset set to nextOffset, until hasMore is false. Never invent offsets. Do not say pagination failed when nextOffset is present.\n- Default search view is open tasks. Use view=overdue, today, upcoming, undated, or completed when the user asks for those.\n- Do not dump the user's entire task list into the chat. Summarize, and keep paging only when the user needs a complete pass.\n- Due dates are calendar dates as YYYY-MM-DD. Google Tasks does not store a time of day.\n- If the user names a list, pass listName or a listId from list-task-lists. If they do not, create-task uses the last list they created into.\n- complete-task marks a task done. reopen-task brings a completed task back. delete-task is permanent and asks the user to confirm.\n- If Google sign-in fails, tell the user to open View Tasks, add their OAuth Client ID if needed, and sign in."
+    "instructions": "- Search with search-tasks before get-task, update-task, complete-task, reopen-task, or delete-task. Pass both id and listId from those results. Never invent task or list ids.\n- search-tasks returns compact snippets. Call get-task when you need the full notes.\n- search-tasks pages results. If hasMore is true, call it again with the same query, view, and list, and offset set to nextOffset, until hasMore is false. Never invent offsets. Do not say pagination failed when nextOffset is present.\n- Default search view is open tasks. Use view=overdue, today, upcoming, undated, or completed when the user asks for those.\n- Do not dump the user's entire task list into the chat. Summarize, and keep paging only when the user needs a complete pass.\n- Due dates are calendar dates as YYYY-MM-DD. Google Tasks does not store a time of day.\n- If the user names a list, pass listName or a listId from list-task-lists. If they do not, create-task uses the last list they created into.\n- complete-task marks a task done. reopen-task brings a completed task back. delete-task is permanent and asks the user to confirm; never use it on an assigned task. Open the original task to unassign it in Docs or Chat.\n- If Google sign-in fails, tell the user to open View Tasks, add their OAuth Client ID if needed, and sign in."
   }
 }

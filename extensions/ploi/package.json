@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "ploi",
   "title": "Ploi",
-  "description": "View and manage your ploi.io servers and sites",
+  "description": "Manage your Ploi servers and sites: view deployment status, trigger deploys, restart services and open SSH or SFTP connections.",
   "icon": "ploi-icon.png",
   "author": "ploi-deploy",
   "owner": "ploi",
@@ -49,7 +49,7 @@
       "required": false,
       "title": "SSH Terminal",
       "default": "default",
-      "description": "The terminal app to open SSH connections in",
+      "description": "The terminal app to open SSH connections and ping commands in",
       "data": [
         {
           "title": "System Default (ssh:// Handler)",
@@ -71,16 +71,16 @@
     }
   ],
   "dependencies": {
-    "@raycast/api": "^1.77.0",
-    "@raycast/utils": "^1.16.1",
+    "@raycast/api": "^1.104.25",
+    "@raycast/utils": "^2.3.3",
     "axios": "^1.8.4",
     "lodash": "^4.17.21"
   },
   "devDependencies": {
     "@raycast/eslint-config": "^1.0.8",
     "@types/lodash": "^4.14.178",
-    "@types/node": "20.8.10",
-    "@types/react": "18.3.3",
+    "@types/node": "22.19.17",
+    "@types/react": "19.0.10",
     "eslint": "^8.57.0",
     "prettier": "^3.2.5",
     "typescript": "^5.4.5"
@@ -97,9 +97,10 @@
     "macOS"
   ],
   "overrides": {
-    "minimatch": "^10.0.1",
     "picomatch": "^4.0.4",
-    "brace-expansion": "5.0.8",
-    "js-yaml@4": "4.3.2"
+    "brace-expansion": "5.0.13",
+    "js-yaml@4": "4.3.2",
+    "minimatch@>=9 <11": "^11.0.13",
+    "flat-cache@3": "4.0.1"
   }
 }

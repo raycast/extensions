@@ -5,6 +5,7 @@ import { TOTP } from "otpauth";
 import { MetadataDecryptor, SharedMetadataKey } from "./metadata";
 import {
   ApiResource,
+  Resource,
   ResourceLoadProgress,
   ResourceType,
   Secret,
@@ -12,6 +13,7 @@ import {
   TotpLoadProgress,
   TotpResource,
 } from "../types";
+import { isPasskeyType, sameId, type PasskeyEdit } from "../utils/passkeys";
 import { filterResources } from "../utils/resources";
 import { parseTotpConfiguration, resourceTypeSupportsTotp } from "../utils/totp";
 
@@ -147,19 +149,28 @@ export class PassboltClient {
     return totp.generate();
   }
 
-  private async request(path: string, options: RequestInit = {}): Promise<Response> {
+  private async request(
+    path: string,
+    options: RequestInit & { includeErrorMessage?: boolean; allowNotFound?: boolean } = {},
+  ): Promise<Response> {
+    const { includeErrorMessage = false, allowNotFound = false, ...requestOptions } = options;
     const url = `${this.baseUrl}${path}`;
     const headers: Record<string, string> = {
       "Content-Type": "application/json",
-      ...(options.headers as Record<string, string>),
+      ...(requestOptions.headers as Record<string, string>),
     };
 
     // Add session cookie if we have one (for GPGAuth session)
     if (this.sessionCookie) {
       headers["Cookie"] = this.sessionCookie;
     }
+    // Passbolt requires the CSRF cookie value in this header for state-changing requests.
+    const method = (requestOptions.method ?? "GET").toUpperCase();
+    if (this.csrfToken && method !== "GET" && method !== "HEAD") {
+      headers["X-CSRF-Token"] = this.csrfToken;
+    }
 
-    const response = await fetch(url, { ...options, headers });
+    const response = await fetch(url, { ...requestOptions, headers });
 
     // Handle set-cookie for session management
     const setCookie = response.headers.get("set-cookie");
@@ -199,11 +210,12 @@ export class PassboltClient {
       }
     }
 
-    if (!response.ok && response.status !== 403) {
+    if (!response.ok && response.status !== 403 && !(allowNotFound && response.status === 404)) {
       // The response body is deliberately not logged: it can echo request content.
-      await response.body?.cancel().catch(() => {});
+      const message = includeErrorMessage ? await this.creationErrorMessage(response) : undefined;
+      if (!includeErrorMessage) await response.body?.cancel().catch(() => {});
       console.error(`Passbolt API error ${response.status} for ${new URL(url).pathname}`);
-      throw new Error(`Passbolt API Error: ${response.status} ${response.statusText}`);
+      throw new Error(message || `Passbolt API Error: ${response.status} ${response.statusText}`);
     }
 
     return response;
@@ -332,24 +344,7 @@ export class PassboltClient {
 
       // Check if MFA is required
       if (login2Json.body && login2Json.body.mfa_providers) {
-        if (!this.totpSecret) {
-          throw new Error(
-            "MFA is required but no TOTP secret provided. Please add your TOTP secret in the extension preferences.",
-          );
-        }
-
-        // Send TOTP for verification
-        const mfaRes = await this.request("/mfa/verify/totp.json", {
-          method: "POST",
-          body: JSON.stringify({
-            totp: this.generateTOTP(),
-          }),
-        });
-
-        const mfaJson = await mfaRes.json();
-        if ((mfaJson as PassboltResponse).header && (mfaJson as PassboltResponse).header.status === "error") {
-          throw new Error(`MFA verification failed: ${(mfaJson as PassboltResponse).header.message}`);
-        }
+        await this.verifyMfa(login2Json.body.mfa_providers);
       } else if (login2Json.header && login2Json.header.status === "error") {
         throw new Error(`Authentication failed: ${login2Json.header.message}`);
       }
@@ -359,6 +354,24 @@ export class PassboltClient {
       this.isAuthenticated = false;
       throw error;
     }
+  }
+
+  private async verifyMfa(providers: string[]) {
+    if (providers.includes("webauthn") && !providers.includes("totp")) {
+      throw new Error("Passkey MFA requires the Passbolt browser extension. Raycast supports TOTP for vault access.");
+    }
+    if (!this.totpSecret) {
+      throw new Error(
+        "MFA is required but no TOTP secret provided. Please add your TOTP secret in the extension preferences.",
+      );
+    }
+    const response = await this.request("/mfa/verify/totp.json", {
+      method: "POST",
+      body: JSON.stringify({ totp: this.generateTOTP() }),
+    });
+    const result = (await response.json()) as PassboltResponse;
+    if (!response.ok || result.header?.status === "error")
+      throw new Error("MFA verification failed. Check your TOTP settings.");
   }
 
   private async fetchResources(signal?: AbortSignal, includeSecrets = true, resourceIds?: string[]) {
@@ -371,37 +384,14 @@ export class PassboltClient {
     // ResourcesIndexControllerTest exercises it with two IDs) and keeps secret
     // downloads limited to the entries that actually need one.
     const idFilter = (resourceIds ?? []).map((id) => `&filter[has-id][]=${encodeURIComponent(id)}`).join("");
-    const resourcesPath = `/resources.json?${includeSecrets ? "contain[secret]=1&" : ""}contain[tags]=1&contain[favorite]=1${idFilter}`;
+    const resourcesPath = `/resources.json?${includeSecrets ? "contain[secret]=1&" : ""}contain[tags]=1&contain[favorite]=1&contain[permission]=1${idFilter}`;
     let res = await this.request(resourcesPath, { signal });
 
     // Check if MFA is required (403 response)
     if (res.status === 403) {
       const errorJson = (await res.json()) as PassboltResponse<MFAProvider>;
       if (errorJson.body && errorJson.body.mfa_providers) {
-        if (!this.totpSecret) {
-          throw new Error(
-            "MFA is required but no TOTP secret provided. Please add your TOTP secret in the extension preferences.",
-          );
-        }
-
-        // Send TOTP for verification
-        const mfaHeaders: Record<string, string> = {};
-        if (this.csrfToken) {
-          mfaHeaders["X-CSRF-Token"] = this.csrfToken;
-        }
-        const mfaRes = await this.request("/mfa/verify/totp.json", {
-          method: "POST",
-          headers: mfaHeaders,
-          body: JSON.stringify({
-            totp: this.generateTOTP(),
-          }),
-        });
-
-        const mfaJson = await mfaRes.json();
-        if ((mfaJson as PassboltResponse).header && (mfaJson as PassboltResponse).header.status === "error") {
-          throw new Error(`MFA verification failed: ${(mfaJson as PassboltResponse).header.message}`);
-        }
-
+        await this.verifyMfa(errorJson.body.mfa_providers);
         // Retry the request after MFA verification
         res = await this.request(resourcesPath, { signal });
       }
@@ -498,7 +488,8 @@ export class PassboltClient {
       if (!encrypted?.data) throw new Error("Missing encrypted secret");
       const config = parseTotpConfiguration(await this.decryptSecretData(encrypted.data));
       if (!config) {
-        if (supportsTotp.get(resource.resource_type_id ?? "") === true) throw new Error("Missing TOTP configuration");
+        if (supportsTotp.get(resource.resource_type_id?.toLowerCase() ?? "") === true)
+          throw new Error("Missing TOTP configuration");
         return undefined;
       }
       return { totp: config, totp_error: undefined };
@@ -513,27 +504,7 @@ export class PassboltClient {
     }
   }
 
-  public async searchResources(
-    query: string,
-    options: { signal?: AbortSignal; onProgress?: (progress: ResourceLoadProgress) => void } = {},
-  ) {
-    const { signal, onProgress } = options;
-    // v5 names are encrypted, so keyword filtering must happen locally after decryption.
-    this.metadataDecryptor.clearSharedKeys();
-    // Search never needs the encrypted secret payloads in the list response.
-    const json = await this.fetchResources(signal, false);
-    signal?.throwIfAborted();
-    const resources = await this.metadataDecryptor.decryptResources(json.body, { onProgress, signal });
-    signal?.throwIfAborted();
-    return { ...json, body: filterResources(resources, query) };
-  }
-
-  public async getTotpResources(
-    options: { signal?: AbortSignal; onProgress?: (progress: TotpLoadProgress) => void } = {},
-  ): Promise<TotpLoadProgress> {
-    const { signal, onProgress } = options;
-    // Refresh Accounts reuses this client: reload current shares along with the resources.
-    this.metadataDecryptor.clearSharedKeys();
+  private async loadVault(signal?: AbortSignal, requireTypes = true) {
     // The schema request is independent of the resource list: run both at once. A schema
     // request can lose the race against the MFA challenge that fetchResources resolves, so
     // on failure wait for the resource request to settle and retry once before giving up.
@@ -547,11 +518,72 @@ export class PassboltClient {
       );
       signal?.throwIfAborted();
       if (!resourcesOk) throw error;
-      return this.getResourceTypes();
+      // Browsing can still identify passkeys inside encrypted metadata. Never
+      // scan for TOTP secrets without a schema, even on a transient failure.
+      const retry = this.getResourceTypes();
+      return requireTypes ? retry : retry.catch(() => []);
     });
     const [response, types] = await Promise.all([resourcesPromise, typesPromise]);
-    const supportsTotp = new Map(types.map((type) => [type.id, resourceTypeSupportsTotp(type)]));
-    const candidates = response.body.filter((resource) => supportsTotp.get(resource.resource_type_id ?? "") !== false);
+    signal?.throwIfAborted();
+    return { response, types };
+  }
+
+  public async searchResources(
+    query: string,
+    options: {
+      passkeysOnly?: boolean;
+      signal?: AbortSignal;
+      onProgress?: (progress: ResourceLoadProgress) => void;
+    } = {},
+  ) {
+    const { signal, onProgress, passkeysOnly } = options;
+    this.metadataDecryptor.clearSharedKeys();
+    const { response: json, types } = await this.loadVault(signal, false);
+    const knownTypes = new Map(types.map((type) => [type.id.toLowerCase(), type]));
+    const passkeyIds = new Set(types.filter(isPasskeyType).map((type) => type.id.toLowerCase()));
+    // Skip known unrelated types in Manage Passkeys. Unknown types still need
+    // metadata inspection, e.g. when the schema endpoint is temporarily down.
+    const rows: ApiResource[] = [];
+    for (const row of json.body) {
+      const id = row.resource_type_id?.toLowerCase() ?? "";
+      const type = knownTypes.get(id);
+      const passkey = passkeyIds.has(id);
+      if (passkeysOnly && type && !passkey) continue;
+      rows.push({
+        ...row,
+        passkey: passkey ? {} : undefined,
+        canEditPasskey: type?.slug === "v5-passkey" && [7, 15].includes(row.permission?.type ?? 0),
+      });
+    }
+    const visible = (items: Resource[]) => (passkeysOnly ? items.filter((item) => item.passkey) : items);
+    const resources = await this.metadataDecryptor.decryptResources(rows, {
+      signal,
+      onProgress: onProgress && ((progress) => onProgress({ ...progress, items: visible(progress.items) })),
+    });
+    signal?.throwIfAborted();
+    return { ...json, body: filterResources(visible(resources), query) };
+  }
+
+  public async getTotpResources(
+    options: { signal?: AbortSignal; onProgress?: (progress: TotpLoadProgress) => void } = {},
+  ): Promise<TotpLoadProgress> {
+    const { signal, onProgress } = options;
+    // Refresh Accounts reuses this client: reload current shares along with the resources.
+    this.metadataDecryptor.clearSharedKeys();
+    const { response, types } = await this.loadVault(signal);
+    const supportsTotp = new Map(types.map((type) => [type.id.toLowerCase(), resourceTypeSupportsTotp(type)]));
+    const support = (row: ApiResource) => supportsTotp.get(row.resource_type_id?.toLowerCase() ?? "");
+    // A missing/custom schema used to trigger a speculative secret fetch. Inspect
+    // encrypted metadata first so a newly added passkey cannot enter that batch.
+    const unknown = response.body.filter(
+      (row) => support(row) === undefined && (row.metadata != null || row.metadata_key_type),
+    );
+    const inspected = await this.metadataDecryptor.decryptResources(unknown, { signal });
+    const byId = new Map(inspected.map((item) => [item.id, item]));
+    const candidates = response.body.filter((row) => {
+      const item = byId.get(row.id);
+      return support(row) !== false && !item?.passkey && !item?.metadata_error;
+    });
     const progress: TotpLoadProgress = {
       items: [],
       processed: 0,
@@ -596,18 +628,19 @@ export class PassboltClient {
       });
     };
     // Each entry resolves independently — a slow secret no longer stalls the entries
-    // behind it — and metadata is decrypted only for entries that will be shown.
+    // behind it. Check the decrypted metadata before handling each secret.
     const worker = async () => {
       while (nextIndex < candidates.length) {
         signal?.throwIfAborted();
         const index = nextIndex++;
         const resource = candidates[index];
-        const entry = await this.readTotpEntry(resource, secretFor(resource), supportsTotp, signal);
+        const item = byId.get(resource.id) ?? (await this.metadataDecryptor.decryptResource(resource, signal));
         signal?.throwIfAborted();
-        if (entry) {
-          items[index] = { ...(await this.metadataDecryptor.decryptResource(resource, signal)), ...entry };
-          signal?.throwIfAborted();
-        }
+        const entry = item.passkey
+          ? undefined
+          : await this.readTotpEntry(resource, secretFor(resource), supportsTotp, signal);
+        signal?.throwIfAborted();
+        if (entry) items[index] = { ...item, ...entry };
         processed++;
         const firstItem = entry !== undefined && ++shown === 1;
         const firstCode = !hasCode && !!entry?.totp;
@@ -625,16 +658,72 @@ export class PassboltClient {
     }
   }
 
-  public async getSecret(resourceId: string, signal?: AbortSignal) {
+  public async updatePasskey(item: Resource, edit: PasskeyEdit) {
+    if (!item.canEditPasskey || !item.passkey?.domain || item.metadata_error)
+      throw new Error("Cannot edit this entry.");
+    const { body } = await this.fetchResources(undefined, false, [item.id]);
+    const row = body.find((r) => sameId(r.id, item.id));
+    const type = (await this.getResourceTypes()).find((t) => sameId(t.id, row?.resource_type_id));
+    if (
+      !row ||
+      type?.slug !== "v5-passkey" ||
+      !sameId(row.resource_type_id, item.resource_type_id) ||
+      row.modified !== item.modified ||
+      row.deleted ||
+      ![7, 15].includes(row.permission?.type ?? 0)
+    ) {
+      throw new Error("This passkey changed or is read-only. Refresh the vault and check your permissions.");
+    }
+    if (row.metadata_key_type === "shared_key") this.metadataDecryptor.clearSharedKeys();
+    const metadata = await this.metadataDecryptor.editPasskey(row, item.passkey, edit);
+    const res = await this.request(`/resources/${encodeURIComponent(row.id)}.json`, {
+      method: "PUT",
+      body: JSON.stringify({
+        resource_type_id: row.resource_type_id,
+        metadata_key_type: row.metadata_key_type,
+        metadata_key_id: row.metadata_key_id,
+        metadata,
+      }),
+    });
+    if (!res.ok) throw new Error("Passbolt declined the update. Check your permissions.");
+    const saved = (await res.json()) as PassboltResponse<ApiResource>;
+    if (!sameId(saved.body?.id, item.id)) throw new Error("Could not confirm the update. Refresh the vault.");
+  }
+
+  public async toggleFavorite(item: Resource) {
+    await this.authenticate();
+    const favoriteId = typeof item.favorite === "object" ? item.favorite?.id : undefined;
+    if (item.favorite && !favoriteId) throw new Error("Manage this favorite in Passbolt.");
+    const path = favoriteId
+      ? `/favorites/${encodeURIComponent(favoriteId)}.json`
+      : `/favorites/resource/${encodeURIComponent(item.id)}.json`;
+    const res = await this.request(path, { method: favoriteId ? "DELETE" : "POST" });
+    if (!res.ok) throw new Error("Passbolt declined the favorite change.");
+  }
+
+  public async readPassword(resource: Resource, signal?: AbortSignal) {
+    if (resource.passkey || resource.metadata_error) throw new Error("No password available for this entry.");
+    const typeId = resource.resource_type_id?.toLowerCase();
+    if (typeId && isPasskeyType((await this.getResourceTypes()).find((t) => t.id.toLowerCase() === typeId))) {
+      throw new Error("Passkeys cannot be copied as passwords.");
+    }
+    const secret = await this.getSecret(resource.id, signal);
+    return this.decryptPasswordData(secret.data, resource.resource_type_id);
+  }
+
+  private async getSecret(resourceId: string, signal?: AbortSignal) {
     // Ensure we're authenticated before fetching secret
     await this.authenticate();
 
-    const res = await this.request(`/secrets/resource/${resourceId}.json`, { signal });
+    const res = await this.request(`/secrets/resource/${encodeURIComponent(resourceId)}.json`, { signal });
+    if (!res.ok) throw new Error(`Unable to fetch secret (HTTP ${res.status}).`);
     const json = (await res.json()) as PassboltResponse<Secret>;
-    return json.body;
+    const secret = ownSecret(resourceId, json.body);
+    if (!secret || typeof secret.data !== "string") throw new Error("Invalid secret response from Passbolt.");
+    return secret;
   }
 
-  public async decryptSecretData(encryptedData: string): Promise<string> {
+  private async decryptSecretData(encryptedData: string): Promise<string> {
     const userPrivateKey = await this.getPrivateKey();
     const message = await openpgp.readMessage({ armoredMessage: encryptedData });
     const { data: decrypted } = await openpgp.decrypt({
@@ -646,17 +735,88 @@ export class PassboltClient {
     return decrypted;
   }
 
-  public async decryptSecret(encryptedData: string) {
+  public async decryptSecret(encryptedData: string, resourceTypeId?: string): Promise<string> {
+    return (await this.decryptPasswordData(encryptedData, resourceTypeId)).password;
+  }
+
+  public async decryptPasswordData(
+    encryptedData: string,
+    resourceTypeId?: string,
+  ): Promise<{ password: string; description?: string }> {
+    const type = resourceTypeId
+      ? (await this.getResourceTypes()).find((type) => type.id.toLowerCase() === resourceTypeId.toLowerCase())
+      : undefined;
+    if (isPasskeyType(type)) throw new Error("Passkeys cannot be copied as passwords.");
     const decrypted = await this.decryptSecretData(encryptedData);
-    // Password-copy actions extract only the password; Authenticator needs the complete secret object.
-    try {
-      const secretData = JSON.parse(decrypted as string);
-      // Return just the password field if it exists, otherwise return the whole decrypted data
-      return secretData.password || (decrypted as string);
-    } catch {
-      // If it's not JSON, return as-is
-      return decrypted as string;
+    // Migrated password-string entries contain literal text, even when that text
+    // happens to be valid JSON. Never reinterpret their password as an object.
+    let definition = type?.definition;
+    if (typeof definition === "string") {
+      try {
+        definition = JSON.parse(definition);
+      } catch {
+        definition = undefined;
+      }
     }
+    const stringSchema = (definition as { secret?: { type?: string } } | undefined)?.secret?.type === "string";
+    if (stringSchema || (type && ["password", "password-string", "v5-password-string"].includes(type.slug))) {
+      if (/^\s*\{/.test(decrypted)) {
+        let payload;
+        try {
+          payload = JSON.parse(decrypted);
+        } catch {
+          /* literal password */
+        }
+        if (
+          payload?.resource_type_slug === "v5-passkey" ||
+          (payload?.object_type === "PASSBOLT_SECRET_DATA" && payload?.passkey)
+        )
+          throw new Error("Passkeys cannot be copied as passwords.");
+      }
+      return { password: decrypted };
+    }
+    let secret: unknown;
+    try {
+      secret = JSON.parse(decrypted);
+    } catch {
+      if (type?.slug.startsWith("v5-") || type?.slug === "password-and-description") {
+        throw new Error("Invalid password payload. Check that this entry opens in Passbolt.");
+      }
+      return { password: decrypted };
+    }
+    if (secret && typeof secret === "object" && !Array.isArray(secret)) {
+      const data = secret as Record<string, unknown>;
+      if (data.passkey || data.resource_type_slug === "v5-passkey")
+        throw new Error("Passkeys cannot be copied as passwords.");
+      if (data.object_type !== undefined && data.object_type !== "PASSBOLT_SECRET_DATA") {
+        throw new Error("Unexpected secret object type.");
+      }
+      if (typeof data.password !== "string") throw new Error("This entry does not contain a password.");
+      return {
+        password: data.password,
+        description: typeof data.description === "string" ? data.description : undefined,
+      };
+    }
+    if (type?.slug.startsWith("v5-") || type?.slug === "password-and-description") {
+      throw new Error("This entry does not contain a password.");
+    }
+    return { password: decrypted };
+  }
+
+  private async metadataSettings<T>(path: string): Promise<T | undefined> {
+    const response = await this.request(path, { allowNotFound: true });
+    // Only an absent endpoint indicates an old server. Network, permission and
+    // validation failures must not silently turn into permission to use v4/user keys.
+    if (response.status === 404) {
+      await response.body?.cancel().catch(() => {});
+      return undefined;
+    }
+    if (!response.ok) throw new Error(`Unable to read Passbolt metadata settings (HTTP ${response.status}).`);
+    const json = (await response.json()) as PassboltResponse<T>;
+    if (!json.body || typeof json.body !== "object" || Array.isArray(json.body)) {
+      throw new Error("Invalid Passbolt metadata settings response.");
+    }
+    return json.body;
   }
 
   public async getResourceTypes() {
@@ -684,6 +844,17 @@ export class PassboltClient {
     return json.body;
   }
 
+  // Only creation opts into reading errors. Never expose response bodies or armored material.
+  private async creationErrorMessage(response: Response): Promise<string | undefined> {
+    try {
+      const json = (await response.json()) as Partial<PassboltResponse>;
+      const message = json.header?.message;
+      return typeof message === "string" && !/-----BEGIN|-----END/.test(message) ? message : undefined;
+    } catch {
+      return undefined;
+    }
+  }
+
   public async createResource(data: {
     name: string;
     username: string;
@@ -693,56 +864,173 @@ export class PassboltClient {
   }) {
     await this.authenticate();
 
-    // 1. Get Resource Type ID for "Password"
     const types = await this.getResourceTypes();
-    const passwordType = types.find((t: ResourceType) => t.slug === "password");
+    // Servers before Passbolt 4.10 have no metadata settings endpoint; the available
+    // resource types are then the only source of truth for the supported format.
+    const settings = await this.metadataSettings<{
+      default_resource_types?: string;
+      allow_creation_of_v5_resources?: boolean;
+      allow_creation_of_v4_resources?: boolean;
+    }>("/metadata/types/settings.json");
+    const hasType = (slug: string) => types.some((type) => type.slug === slug);
+    const canCreateV5 = settings
+      ? settings.allow_creation_of_v5_resources === true ||
+        (settings.allow_creation_of_v5_resources === undefined && settings.default_resource_types === "v5")
+      : hasType("v5-default");
+    const canCreateV4 = settings
+      ? settings.allow_creation_of_v4_resources === true
+      : hasType("password-and-description");
+    const useV5 = canCreateV5 && hasType("v5-default");
+    const slug = useV5
+      ? "v5-default"
+      : canCreateV4 && hasType("password-and-description")
+        ? "password-and-description"
+        : null;
+    const passwordType = slug ? types.find((type) => type.slug === slug) : undefined;
     if (!passwordType) {
-      throw new Error("Could not find 'password' resource type.");
+      throw new Error(
+        `Cannot create password: ${slug ? `required resource type '${slug}' is missing` : "resource creation is disabled"}. ` +
+          `Available slugs: ${types.map((type) => type.slug).join(", ") || "none"}. Ask your Passbolt administrator to enable the required resource type and creation settings.`,
+      );
     }
 
-    // 2. Prepare Keys
     const userPrivateKey = await this.getPrivateKey();
     const userPublicKey = userPrivateKey.toPublic();
-
-    // 3. Encrypt Metadata
-    const metadataJson = JSON.stringify({
-      name: data.name,
-      username: data.username,
-      uri: data.uri,
-      description: data.description,
-    });
-
-    const unsignedMetadata = await openpgp.createMessage({ text: metadataJson });
-    const encryptedMetadata = await openpgp.encrypt({
-      message: unsignedMetadata,
-      encryptionKeys: userPublicKey,
-      signingKeys: userPrivateKey,
-    });
-
-    // 4. Encrypt Secret (Password)
-    const unsignedSecret = await openpgp.createMessage({ text: data.password });
     const encryptedSecret = await openpgp.encrypt({
-      message: unsignedSecret,
+      message: await openpgp.createMessage({
+        text: JSON.stringify(
+          useV5
+            ? { object_type: "PASSBOLT_SECRET_DATA", password: data.password }
+            : { password: data.password, description: data.description || null },
+        ),
+      }),
       encryptionKeys: userPublicKey,
       signingKeys: userPrivateKey,
     });
+    let payload;
+    if (useV5) {
+      const keySettings = await this.metadataSettings<{ allow_usage_of_personal_keys?: boolean }>(
+        "/metadata/keys/settings.json",
+      );
+      if (
+        keySettings?.allow_usage_of_personal_keys !== undefined &&
+        typeof keySettings.allow_usage_of_personal_keys !== "boolean"
+      ) {
+        throw new Error("Invalid Passbolt personal metadata key setting.");
+      }
+      const personalKeysAllowed = keySettings?.allow_usage_of_personal_keys !== false;
+      let metadataKeyType: "user_key" | "shared_key" = "user_key";
+      let metadataKeyId: string | null = null;
+      let metadataPublicKey = userPublicKey;
+      if (personalKeysAllowed) {
+        // Some deployments omit the key entity ID; personal metadata permits null.
+        try {
+          const userResponse = await this.request("/users/me.json");
+          if (userResponse.ok) {
+            const user = (await userResponse.json()) as PassboltResponse<{ gpgkey?: { id?: string } }>;
+            metadataKeyId = typeof user.body?.gpgkey?.id === "string" ? user.body.gpgkey.id : null;
+          }
+        } catch {
+          metadataKeyId = null;
+        }
+      } else {
+        const keysResponse = await this.request("/metadata/keys.json?filter[deleted]=0&filter[expired]=0");
+        if (!keysResponse.ok) throw new Error("Unable to load a shared metadata key from Passbolt");
+        const { body: keys } = (await keysResponse.json()) as PassboltResponse<
+          {
+            id: string;
+            armored_key?: string;
+            created?: string;
+            deleted?: string | null;
+            expired?: string | null;
+            fingerprint?: string;
+          }[]
+        >;
+        const key = Array.isArray(keys)
+          ? keys
+              .filter((key) => key.id && key.armored_key && !key.deleted && !key.expired)
+              .sort((a, b) => (b.created ?? "").localeCompare(a.created ?? ""))[0]
+          : undefined;
+        if (!key?.armored_key)
+          throw new Error("No shared metadata key is available. Ask your Passbolt administrator to configure one.");
+        try {
+          metadataPublicKey = await openpgp.readKey({ armoredKey: key.armored_key });
+          if (key.fingerprint && metadataPublicKey.getFingerprint().toLowerCase() !== key.fingerprint.toLowerCase()) {
+            throw new Error("Metadata key fingerprint mismatch");
+          }
+        } catch {
+          throw new Error(
+            "The shared metadata key is invalid. Ask your Passbolt administrator to configure a valid key.",
+          );
+        }
+        // A public key alone is not enough: the user must be able to decrypt its
+        // trusted private-key envelope, or the new entry would be unreadable.
+        this.metadataDecryptor.clearSharedKeys();
+        try {
+          const verifiedKey = await this.metadataDecryptor.getVerifiedSharedPublicKey(key.id);
+          if (verifiedKey.getFingerprint() !== metadataPublicKey.getFingerprint()) {
+            throw new Error("Shared metadata key mismatch");
+          }
+          metadataPublicKey = verifiedKey;
+        } catch {
+          throw new Error(
+            "Cannot verify or decrypt the shared metadata key. Open your vault in Passbolt to receive and trust the key before creating a password.",
+          );
+        }
+        metadataKeyType = "shared_key";
+        metadataKeyId = key.id;
+      }
+      const metadata = await openpgp.encrypt({
+        message: await openpgp.createMessage({
+          text: JSON.stringify({
+            object_type: "PASSBOLT_RESOURCE_METADATA",
+            resource_type_id: passwordType.id,
+            name: data.name,
+            username: data.username || null,
+            uris: data.uri ? [data.uri] : [],
+            description: data.description || null,
+          }),
+        }),
+        encryptionKeys: metadataPublicKey,
+        signingKeys: userPrivateKey,
+      });
+      payload = {
+        resource_type_id: passwordType.id,
+        metadata_key_type: metadataKeyType,
+        metadata_key_id: metadataKeyId,
+        metadata,
+        folder_parent_id: null,
+        personal: true,
+        expired: null,
+        secrets: [{ data: encryptedSecret }],
+      };
+    } else {
+      payload = {
+        name: data.name,
+        username: data.username,
+        uri: data.uri,
+        resource_type_id: passwordType.id,
+        folder_parent_id: null,
+        personal: true,
+        secrets: [{ data: encryptedSecret }],
+      };
+    }
 
-    // 5. Send Request
-    // Note: The API sample showed "secrets": ["..."] but usually it's an object or the API expects a specific format.
-    // The sample showed "secrets": ["-----BEGIN PGP MESSAGE-----"]
-    // Let's try sending the string directly in the array as per sample.
-    const payload = {
-      resource_type_id: passwordType.id,
-      personal: true,
-      folder_parent_id: null,
-      metadata: encryptedMetadata,
-      secrets: [encryptedSecret],
-    };
-
-    await this.request("/resources.json", {
+    const res = await this.request("/resources.json", {
       method: "POST",
       body: JSON.stringify(payload),
+      includeErrorMessage: true,
     });
+    // request() deliberately returns 403 for authentication/MFA callers.
+    if (!res.ok) {
+      const message = await this.creationErrorMessage(res);
+      throw new Error(
+        message ||
+          `Passbolt could not create the password (HTTP ${res.status}). Check your permissions and creation settings.`,
+      );
+    }
+    const created = (await res.json().catch(() => undefined)) as PassboltResponse<{ id?: string }> | undefined;
+    return typeof created?.body?.id === "string" ? created.body.id : undefined;
   }
 }
 

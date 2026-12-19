@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "fastly",
   "title": "Fastly",
-  "description": "Access your Fastly account from Raycast",
+  "description": "Manage Fastly CDN services, purge cache, watch real-time stats, and manage TLS, KV stores, ACLs, DDoS and bot protection and audit logs.",
   "icon": "icon.png",
   "author": "JonathanSpeek",
   "contributors": [
@@ -614,7 +614,8 @@
     "esbuild@0.25.12": true
   },
   "overrides": {
-    "brace-expansion": "5.0.9",
-    "js-yaml@4": "4.3.2"
+    "brace-expansion": "5.0.13",
+    "js-yaml@4": "4.3.2",
+    "minimatch@>=9 <11": "^11.0.13"
   }
 }

@@ -1,0 +1,100 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "defi-metrics",
+  "title": "DeFi Metrics",
+  "description": "Explore DeFi protocols, chains and fees from DefiLlama plus live crypto prices from CoinGecko, with no API key needed.",
+  "icon": "icon.png",
+  "author": "cruzlxyz",
+  "categories": [
+    "Finance",
+    "Data"
+  ],
+  "license": "MIT",
+  "commands": [
+    {
+      "name": "search-protocols",
+      "title": "Search DeFi Protocols",
+      "subtitle": "DefiLlama",
+      "description": "Browse DeFi protocols sorted by total value locked, with weekly change and chains.",
+      "mode": "view",
+      "keywords": [
+        "defi",
+        "tvl",
+        "protocol",
+        "protocols",
+        "defillama",
+        "yield",
+        "liquidity"
+      ]
+    },
+    {
+      "name": "chains",
+      "title": "Top Chains",
+      "subtitle": "DefiLlama",
+      "description": "Rank chains by total value locked and see each chain's share of all DeFi TVL.",
+      "mode": "view",
+      "keywords": [
+        "chain",
+        "chains",
+        "tvl",
+        "blockchain",
+        "evm",
+        "network"
+      ]
+    },
+    {
+      "name": "fees",
+      "title": "Protocol Fees",
+      "subtitle": "DefiLlama",
+      "description": "See which protocols earn the most in fees over the last 24 hours and 7 days, with weekly change.",
+      "mode": "view",
+      "keywords": [
+        "fees",
+        "revenue",
+        "earnings",
+        "protocol",
+        "income"
+      ]
+    },
+    {
+      "name": "prices",
+      "title": "Live Prices",
+      "subtitle": "CoinGecko",
+      "description": "Track spot prices for the top 250 coins with 24-hour change, auto-refreshing every 20 seconds.",
+      "mode": "view",
+      "keywords": [
+        "price",
+        "prices",
+        "crypto",
+        "coin",
+        "bitcoin",
+        "btc",
+        "ethereum",
+        "spot"
+      ]
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^1.104.11",
+    "@raycast/utils": "^2.2.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.13.10",
+    "@types/react": "^19.0.10",
+    "typescript": "^5.6.3",
+    "@raycast/eslint-config": "^2.2.0",
+    "eslint": "^9.39.5",
+    "prettier": "^2.8.8"
+  },
+  "scripts": {
+    "build": "ray build -e dist",
+    "dev": "ray develop",
+    "lint": "ray lint",
+    "fix-lint": "ray lint --fix",
+    "publish": "npx @raycast/api@latest publish"
+  },
+  "platforms": [
+    "macOS",
+    "Windows"
+  ]
+}

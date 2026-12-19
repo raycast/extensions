@@ -7,7 +7,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { myPreferences } from "@/consts";
 import { config } from "@/core/config";
 import { renderSelectedRow } from "@/core/content/render";
-import type { LanguageItem } from "@/core/language/types";
+import type { LanguageCode, LanguageItem } from "@/core/language/types";
+import { isLanguageCode } from "@/core/language/utils";
 import { getDisplaySectionIds, getListItemId } from "@/core/query/displayIdentities";
 import { getListItemIcon } from "@/core/results/icons";
 import type { QueryInput, QueryWordInfo } from "@/core/results/types";
@@ -16,14 +17,11 @@ import { buildFavoriteWord } from "@/features/favorites/model";
 import { useFavoriteWords } from "@/features/favorites/useFavoriteWords";
 import type { OpenAICompatibleProfile } from "@/providers/profiles/types";
 import { useAIProviderProfiles } from "@/providers/profiles/useAIProviderProfiles";
-import {
-  builtinDictionaryProviderServices,
-  builtinTranslationServices,
-  resolveProviderServices,
-} from "@/providers/registry";
-import { logError, logTrace } from "@/shared/logger";
+import { resolveProviderServices } from "@/providers/registry";
+import { logError } from "@/shared/logger";
 
 import { ListActionPanel } from "./ActionPanel";
+import { setLastQuery } from "./lastQuery";
 import { handleNativeJSONFallback } from "./nativeJSONFallback";
 import { useDebouncedQuery } from "./useDebouncedQuery";
 import { useFirstItemAnchor } from "./useFirstItemAnchor";
@@ -33,13 +31,16 @@ import { useReleasePrompt } from "./useReleasePrompt";
 import { getWordAccessories } from "./WordAccessories";
 
 interface SearchWordProps {
+  /** An empty string opens a blank search. An omitted query allows automatic selection. */
   initialQueryText?: string;
-  fallbackText?: string;
+  initialTargetLanguage?: LanguageCode;
 }
 
-export default function SearchWord({ initialQueryText, fallbackText }: SearchWordProps) {
-  const trimQueryText = initialQueryText ? initialQueryText.trim() : fallbackText?.trim();
+function normalizeInput(text: string) {
+  return text.replace(/\r?\n/g, " ");
+}
 
+export default function SearchWord({ initialQueryText, initialTargetLanguage }: SearchWordProps) {
   const { isShowingReleasePrompt, hideReleasePrompt } = useReleasePrompt();
   const { isInstalledEudic } = useInstalledEudic();
   const { has, toggle } = useFavoriteWords();
@@ -49,15 +50,10 @@ export default function SearchWord({ initialQueryText, fallbackText }: SearchWor
       handleNativeJSONFallback(fallbackProfile, aiProviderProfiles.revalidate, signal),
     [aiProviderProfiles.revalidate],
   );
-  const resolvedServiceSnapshot = useMemo(() => {
-    if (aiProviderProfiles.storedState) {
-      return resolveProviderServices(aiProviderProfiles.storedState, handleNativeJSONUnsupported);
-    }
-    return {
-      translationServices: builtinTranslationServices,
-      dictionaryServices: builtinDictionaryProviderServices,
-    };
-  }, [aiProviderProfiles.storedState, handleNativeJSONUnsupported]);
+  const resolvedServiceSnapshot = useMemo(
+    () => resolveProviderServices(aiProviderProfiles.storedState, handleNativeJSONUnsupported),
+    [aiProviderProfiles.storedState, handleNativeJSONUnsupported],
+  );
 
   const {
     viewSections,
@@ -83,7 +79,8 @@ export default function SearchWord({ initialQueryText, fallbackText }: SearchWor
       ),
     [displaySectionIds, viewSections],
   );
-  const listIsLoading = isLoading || aiProviderProfiles.isLoading;
+  const providersReady = aiProviderProfiles.state.kind !== "loading";
+  const listIsLoading = isLoading || !providersReady;
   const { selectedItemId, onSelectionChange } = useFirstItemAnchor(itemIds, queryGeneration);
 
   const debouncedQuery = useDebouncedQuery(queryText);
@@ -136,117 +133,79 @@ export default function SearchWord({ initialQueryText, fallbackText }: SearchWor
     }
   };
 
-  /**
-   * Use to display input text.
-   */
-  const [inputText, setInputText] = useState<string>(trimQueryText || "");
-  /**
-   * searchText = inputText.trim(), avoid frequent request API with blank input.
-   */
-  const [searchText, setSearchText] = useState<string>("");
+  const [launchInput, setLaunchInput] = useState(() => normalizeInput(initialQueryText ?? ""));
+  const [editedInput, setEditedInput] = useState<string>();
+  const inputText = editedInput ?? launchInput;
+  const searchText = inputText.trim();
 
-  /**
-   * The user's target language starts with their second preferred language and can be changed manually.
-   */
-  const [userSelectedTargetLanguageItem, setUserSelectedTargetLanguageItem] = useState<LanguageItem>(
-    config.preferredLanguage2,
-  );
+  const [manualTargetLanguage, setManualTargetLanguage] = useState(initialTargetLanguage);
+  const targetLanguage = manualTargetLanguage ?? config.preferredLanguage2.youdaoLangCode;
 
-  const setupCalled = useRef(false);
+  const launchSelection = useRef<Promise<string> | undefined>(undefined);
+  const startedSearching = useRef(false);
   const shownProfileLoadErrorRef = useRef<string | undefined>(undefined);
+
   useEffect(() => {
-    if (!setupCalled.current) {
-      setupCalled.current = true;
-      setup();
-    }
-  }, []);
+    if (initialQueryText !== undefined || !myPreferences.enableAutomaticQuerySelectedText) return;
+    let active = true;
+    launchSelection.current ??= getSelectedText();
+    void launchSelection.current.then(
+      (selectedText) => {
+        if (active) setLaunchInput(normalizeInput(selectedText).trim());
+      },
+      (error) => {
+        if (active) logError("SearchWord", `getSelectedText error: ${error}`);
+      },
+    );
+    return () => {
+      active = false;
+    };
+  }, [initialQueryText]);
 
-  /**
-   * Do something setup when the extension is activated. Only run once.
-   */
-  function setup() {
-    const userInputText = trimQueryText;
+  // Persist the visible text immediately, even while provider configuration is still loading.
+  // Search Selected Text falls back to this value when it runs without a selection.
+  useEffect(() => {
+    if (searchText || editedInput !== undefined) setLastQuery(searchText, manualTargetLanguage);
+  }, [editedInput, searchText, manualTargetLanguage]);
 
-    if (userInputText?.length) {
-      updateInputTextAndQueryText(userInputText, false);
-    } else if (myPreferences.enableAutomaticQuerySelectedText) {
-      querySelectedText();
-    }
-  }
-
-  /**
-   * Try to detect the selected text, if detect success, then query the selected text.
-   */
-  function querySelectedText(): Promise<void> {
-    return new Promise((resolve) => {
-      getSelectedText()
-        .then((selectedText) => {
-          selectedText = selectedText.trim();
-          logTrace("SearchWord", `selected text: ${selectedText}`);
-          updateInputTextAndQueryText(selectedText, false);
-          resolve();
-        })
-        .catch((error) => {
-          logError("SearchWord", `getSelectedText error: ${error}`);
-          resolve();
-        });
-    });
-  }
+  useEffect(() => {
+    if (!providersReady || startedSearching.current || !searchText) return;
+    startedSearching.current = true;
+    queryText(searchText, targetLanguage);
+  }, [providersReady, searchText, targetLanguage, queryText]);
 
   /**
    * User select target language manually.
    *
    */
   const updateSelectedTargetLanguageItem = (selectedLanguageItem: LanguageItem) => {
-    if (selectedLanguageItem.youdaoLangCode === userSelectedTargetLanguageItem.youdaoLangCode) {
-      return;
-    }
+    const selectedTarget = selectedLanguageItem.youdaoLangCode;
+    if (!isLanguageCode(selectedTarget) || selectedTarget === manualTargetLanguage) return;
 
-    setUserSelectedTargetLanguageItem(selectedLanguageItem);
+    setManualTargetLanguage(selectedTarget);
+    if (selectedTarget === targetLanguage) return;
 
     const queryWordInfo: QueryInput = {
       word: searchText,
       fromLanguage: currentFromLanguageItem.youdaoLangCode,
-      toLanguage: selectedLanguageItem.youdaoLangCode,
+      toLanguage: selectedTarget,
     };
 
-    // Clean up previous query results immediately before new query.
-    clearQueryResult();
-    queryTextWithTextInfo(queryWordInfo);
+    debouncedQuery.cancel();
+    if (providersReady && searchText) queryTextWithTextInfo(queryWordInfo);
   };
 
-  /**
-   * Update input text and search text, then query text according to @isDelay
-   */
-  function updateInputTextAndQueryText(text: string, isDelay: boolean) {
-    // Normalize newlines to spaces to match Raycast's internal SearchBar behavior.
-    const normalizedText = text.replace(/\r?\n/g, " ");
-
-    setInputText(normalizedText);
-    const trimText = normalizedText.trim();
-    setSearchText(trimText);
-
-    if (trimText.length === 0) {
-      debouncedQuery.cancel();
-      clearQueryResult();
-      return;
-    }
-
-    // Only different input text, then clear old results before new input text query.
-    if (trimText !== searchText) {
-      debouncedQuery.cancel();
-      clearQueryResult();
-      const toLanguage = userSelectedTargetLanguageItem.youdaoLangCode;
-      if (isDelay) {
-        debouncedQuery(trimText, toLanguage);
-      } else {
-        queryText(trimText, toLanguage);
-      }
-    }
-  }
-
   function onInputChange(text: string) {
-    updateInputTextAndQueryText(text, true);
+    const normalizedText = normalizeInput(text);
+    if (normalizedText === inputText) return;
+    setEditedInput(normalizedText);
+    const nextSearchText = normalizedText.trim();
+    if (!providersReady || nextSearchText === searchText) return;
+
+    startedSearching.current = true;
+    debouncedQuery.cancel();
+    clearQueryResult();
+    if (nextSearchText) debouncedQuery(nextSearchText, targetLanguage);
   }
 
   const profileLoadError =
@@ -312,9 +271,7 @@ export default function SearchWord({ initialQueryText, fallbackText }: SearchWor
                       isFavorite={isFavorite}
                       onToggleFavorite={onToggleFavorite}
                       onLanguageUpdate={updateSelectedTargetLanguageItem}
-                      onRequery={() =>
-                        queryText(searchText, userSelectedTargetLanguageItem.youdaoLangCode, { bypassCache: true })
-                      }
+                      onRequery={() => queryText(searchText, targetLanguage, { bypassCache: true })}
                       onRegenerate={
                         item.service.serviceId.startsWith("profile:")
                           ? () => regenerateService(item.service.serviceId)

@@ -1,5 +1,21 @@
 # MyIP Changelog
 
+## [Rewrite the IP view] - 2026-12-15
+
+- Replace the list view with a two-line Internal IP / External IP view.
+- Press Enter to copy the external IP; press Cmd+Enter to copy the internal IP.
+- Remove the IP Lookup and Torrent History actions.
+- Keep the IP in Menu Bar command.
+- Show IPv4 only in the main view; IPv6 remains available in the menu bar.
+
+## [Security update] - 2026-12-15
+
+- Fixed a security issue in a component the extension relies on
+
+## [Improve README] - 2026-12-15
+
+- Rewrite the README to explain what each command does.
+
 ## [Update] - 2026-06-11
 
 - Remove unused ip dependency (clears CVE-2024-29415)

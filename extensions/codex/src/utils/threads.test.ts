@@ -21,10 +21,10 @@ function buildThread(overrides: Partial<CodexThread>): CodexThread {
     reasoningEffort: null,
     createdAt: 0,
     updatedAt: 0,
-    status: { type: "idle" },
     path: null,
     cwd: "/tmp",
     cliVersion: "0.149.0",
+    originator: null,
     source: "cli",
     agentNickname: null,
     agentRole: null,
@@ -64,6 +64,36 @@ test("sorts child threads into subagents, automations, and maintenance", async (
       },
     }),
     "subagent",
+  );
+});
+
+test("Guardian reviews have their own search visibility even without a parent ID", async () => {
+  const { isVisibleInThreadSearch } = await threadsModule;
+  const guardian = buildThread({ source: { subAgent: { other: "guardian" } } });
+  const childrenOnly = { showChildThreads: true, showGuardianReviews: false };
+  const guardiansOnly = { showChildThreads: false, showGuardianReviews: true };
+  assert.equal(isVisibleInThreadSearch(guardian, childrenOnly), false);
+  assert.equal(isVisibleInThreadSearch(guardian, guardiansOnly), true);
+  assert.equal(
+    isVisibleInThreadSearch(
+      { ...guardian, parentThreadId: "parent" },
+      guardiansOnly,
+    ),
+    true,
+  );
+  assert.equal(
+    isVisibleInThreadSearch(
+      buildThread({ parentThreadId: "parent" }),
+      guardiansOnly,
+    ),
+    false,
+  );
+  assert.equal(
+    isVisibleInThreadSearch(
+      buildThread({ name: "Guardian review" }),
+      childrenOnly,
+    ),
+    true,
   );
 });
 

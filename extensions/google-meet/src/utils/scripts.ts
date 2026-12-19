@@ -13,15 +13,25 @@ export const supportedBrowsers = [
   "Opera",
   "QQ",
   "Safari",
+  // Search (searchbrowser.app) speaks Safari's AppleScript (windows, tabs,
+  // URL), so it is read like Safari. Addressed by bundle id: a build of it
+  // can carry another display name.
+  "Search",
   "Sogou Explorer",
   "Vivaldi",
   "Yandex",
   "Zen",
   "Dia",
+  "Ardia",
   "Aside",
+  // Yab installs as `yab.app`, so `getDefaultApplication` reports the lowercase
+  // name.
+  "yab",
 ] as const;
 
 export type SupportedBrowsers = (typeof supportedBrowsers)[number];
+
+export const SEARCH_BUNDLE_ID = "com.officecommun.search";
 
 // Bundle identifiers are interpolated into AppleScript, so anything outside
 // the characters a real identifier can contain is rejected up front.
@@ -38,9 +48,10 @@ export const BROWSER_NOT_RUNNING_MARKER = "BROWSER_NOT_RUNNING";
  * without tabs (rare, but possible for utility/popup windows) is skipped
  * rather than aborting the whole script.
  */
-export function getStandardTabsScript(appName: string): string {
+export function getStandardTabsScript(appName: string, bundleId?: string): string {
+  const target = bundleId ? `id "${bundleId}"` : `"${appName}"`;
   return `
-    tell application "${appName}"
+    tell application ${target}
       set candidateList to {}
       repeat with w in windows
         try
@@ -109,7 +120,7 @@ export function getChromiumTabUrlScript(bundleId: string, tabId: string): string
 }
 
 /**
- * Arc and Dia use a nested `tell window i` form to read the active tab of
+ * Arc, Dia and Ardia use a nested `tell window i` form to read the active tab of
  * every window. Only the active tab is read, never `tabs of window`: a user
  * can easily have a stale `meet.google.com/xxx-xxxx-xxx` tab open from an
  * earlier call, and enumerating tabs would return that old link instead of

@@ -7,7 +7,6 @@ import {
   Action,
   LocalStorage,
   Toast,
-  Image,
   confirmAlert,
   Alert,
   Keyboard,
@@ -17,14 +16,8 @@ import { StoriesList } from "./stories";
 import AddFeedForm from "./subscription-form";
 import RenameFeedForm from "./rename-form";
 import DuplicateFeedForm from "./duplicate-form";
-
-export interface Feed {
-  url: string;
-  title: string;
-  link?: string;
-  icon: Image.ImageLike;
-  originalTitle?: string;
-}
+import FeedTimeZoneForm from "./time-zone-form";
+import { getFeeds, type Feed } from "./utils/feed-data";
 
 function FeedsList() {
   const { isLoading, revalidate, data: feeds = [] } = usePromise(getFeeds);
@@ -74,7 +67,10 @@ function FeedsList() {
           key={item.url}
           title={item.title}
           icon={item.icon}
-          accessories={[{ text: item.link }]}
+          accessories={[
+            ...(item.timeZone ? [{ tag: item.timeZone, tooltip: "Time zone for dates without one" }] : []),
+            { text: item.link },
+          ]}
           actions={
             <ActionPanel>
               <ActionPanel.Section title={item.title}>
@@ -118,6 +114,11 @@ function FeedsList() {
                   target={<DuplicateFeedForm feed={item} />}
                   shortcut={{ modifiers: ["cmd", "shift"], key: "u" }}
                 />
+                <Action.Push
+                  icon={Icon.Globe}
+                  title="Set Time Zone"
+                  target={<FeedTimeZoneForm feed={item} onSave={revalidate} />}
+                />
               </ActionPanel.Section>
               {feeds.length > 1 && (
                 <ActionPanel.Section>
@@ -145,15 +146,6 @@ function FeedsList() {
       ))}
     </List>
   );
-}
-
-export async function getFeeds() {
-  const feedsString = (await LocalStorage.getItem("feeds")) as string;
-  if (feedsString === undefined) {
-    return [];
-  }
-  const feedItems = JSON.parse(feedsString) as Feed[];
-  return feedItems;
 }
 
 export default FeedsList;

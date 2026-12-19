@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "svgr",
   "title": "SVGR",
-  "description": "Paste in SVG code. Get a react component.",
+  "description": "Convert SVG code into optimized React components with SVGR, with customizable SVGR options.",
   "icon": "command-icon.png",
   "author": "rickMcGavin",
   "categories": [
@@ -47,9 +47,11 @@
   ],
   "overrides": {
     "js-yaml@3": "3.15.2",
-    "fast-uri": "3.1.8",
-    "brace-expansion@1": "1.1.16",
+    "fast-uri": "3.1.9",
+    "brace-expansion@1": "1.1.22",
     "brace-expansion@2": "2.1.2",
-    "brace-expansion@5": "5.0.9"
+    "brace-expansion@5": "5.0.9",
+    "flat-cache@3": "4.0.1",
+    "css-what": "^8.1.0"
   }
 }

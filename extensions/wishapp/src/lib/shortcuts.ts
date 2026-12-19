@@ -24,7 +24,7 @@ export const SUBMIT_FORM: Keyboard.Shortcut = {
   Windows: { modifiers: ["ctrl", "shift"], key: "return" },
 };
 
-export const PREVIEW_IMAGE: Keyboard.Shortcut = {
+export const PREVIEW_WISH: Keyboard.Shortcut = {
   macOS: { modifiers: ["cmd", "shift"], key: "p" },
   Windows: { modifiers: ["ctrl", "shift"], key: "p" },
 };
@@ -33,4 +33,4 @@ export const PREVIEW_IMAGE: Keyboard.Shortcut = {
 // macOS glyphs mean nothing on a Windows keyboard.
 const isWindows = process.platform === "win32";
 export const SUBMIT_HINT = isWindows ? "Ctrl+Enter" : "⌘↵";
-export const PREVIEW_IMAGE_HINT = isWindows ? "Ctrl+Shift+P" : "⌘⇧P";
+export const PREVIEW_WISH_HINT = isWindows ? "Ctrl+Shift+P" : "⌘⇧P";

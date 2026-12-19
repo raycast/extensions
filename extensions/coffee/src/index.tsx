@@ -9,10 +9,9 @@ import {
   environment,
   getPreferenceValues,
   launchCommand,
-  showToast,
   Toast,
 } from "@raycast/api";
-import { useCachedPromise, useCachedState } from "@raycast/utils";
+import { useCachedPromise, useCachedState, usePromise } from "@raycast/utils";
 import { useEffect, useState } from "react";
 import {
   formatDuration,
@@ -20,22 +19,25 @@ import {
   stopCaffeinate,
   deviceName,
   prepareUserStop,
+  showFailure,
   getCaffeinationState,
   stopLegacyCaffeinate,
   CaffeinationState,
+  DURATION_PRESETS,
+  EMPTY_STATE,
 } from "./utils";
 import { maybeAutoCaffeinate } from "./status";
 import { useMenuVisibility } from "./hooks/useMenuVisibility";
+import { getSleepOptions, setSleepOption, SleepOption } from "./sleepOptions";
 
-const DURATION_PRESETS: { label: string; seconds: number }[] = [
-  { label: "10 Minutes", seconds: 10 * 60 },
-  { label: "30 Minutes", seconds: 30 * 60 },
-  { label: "1 Hour", seconds: 1 * 3600 },
-  { label: "2 Hours", seconds: 2 * 3600 },
-  { label: "4 Hours", seconds: 4 * 3600 },
-  { label: "8 Hours", seconds: 8 * 3600 },
-  { label: "12 Hours", seconds: 12 * 3600 },
-];
+const menuSleepOptions = (
+  [
+    { key: "preventDisplay", title: "Prevent Display Sleep" },
+    { key: "allowScreenSaver", title: "Allow Screen Saver", macOnly: true },
+    { key: "preventSystem", title: "Prevent System Sleep" },
+    { key: "preventDisk", title: "Prevent Disk Sleep", macOnly: true },
+  ] satisfies { key: SleepOption; title: string; macOnly?: boolean }[]
+).filter((option) => !option.macOnly || process.platform !== "win32");
 
 function useCaffeinateInfo() {
   // Raycast relaunches the menu bar command on every click; the cached result
@@ -49,18 +51,16 @@ function useCaffeinateInfo() {
   return result;
 }
 
-const EMPTY_STATE: CaffeinationState = {
-  isRunning: false,
-  isManaged: false,
-  sessionId: null,
-  externalCount: process.platform === "win32" ? null : 0,
-  totalSeconds: null,
-  startTime: null,
-};
+// A stop whose follow-up read failed reports no count, but the processes it didn't stop still run.
+function withUntouched(stopped: CaffeinationState, untouched: number | null): CaffeinationState {
+  if (stopped.externalCount !== null || untouched === null) return stopped;
+  return { ...stopped, externalCount: untouched, isRunning: stopped.isManaged || untouched > 0 };
+}
 
 export default function Command(props: LaunchProps) {
   const [cachedCaffeinated, setCachedCaffeinated] = useCachedState<boolean>("caffeinateStatus");
   const { isLoading, data: state, mutate, error } = useCaffeinateInfo();
+  const sleepOptions = usePromise(getSleepOptions, [], { onError: (error) => console.error(error) });
   const data = state ?? EMPTY_STATE;
   // While loading, `state` may be the snapshot saved by an earlier launch. Rows can
   // show it, but the icon and caffeinateStatus follow only this launch's own scan,
@@ -145,7 +145,7 @@ export default function Command(props: LaunchProps) {
       });
     } catch (error) {
       setCachedCaffeinated(data.isRunning);
-      await showToast({ style: Toast.Style.Failure, title: "Failed to caffeinate", message: String(error) });
+      await showFailure({ style: Toast.Style.Failure, title: "Failed to caffeinate", message: String(error) });
     }
   };
 
@@ -167,15 +167,17 @@ export default function Command(props: LaunchProps) {
         primaryAction: { title: "Stop Process", style: Alert.ActionStyle.Destructive },
       });
       if (!confirmed) return;
+      // The previous session was one of the counted processes.
+      const untouched = data.externalCount === null ? null : data.externalCount - 1;
       const operation = stopLegacyCaffeinate({ menubar: true, status: true }, legacy, {
         pauseRunningSchedule: decision.pauseRunningSchedule,
-      });
+      }).then((stopped) => withUntouched(stopped, untouched));
       await mutate(operation);
       const stopped = await operation;
       setCachedCaffeinated(stopped.isRunning);
       if (isHideEnabled && !stopped.isRunning) keepVisibleAfterStop();
     } catch (error) {
-      await showToast({
+      await showFailure({
         style: Toast.Style.Failure,
         title: "Failed to stop caffeinate process",
         message: error instanceof Error ? error.message : String(error),
@@ -198,7 +200,7 @@ export default function Command(props: LaunchProps) {
       if (!decision.allowed) return;
       const operation = stopCaffeinate({ menubar: true, status: true }, isHideEnabled, {
         pauseRunningSchedule: decision.pauseRunningSchedule,
-      });
+      }).then((stopped) => withUntouched(stopped, data.externalCount));
       await mutate(operation, {
         optimisticUpdate: () => ({
           ...data,
@@ -215,12 +217,33 @@ export default function Command(props: LaunchProps) {
       if (isHideEnabled && !stopped.isRunning) keepVisibleAfterStop();
     } catch {
       setCachedCaffeinated(data.isRunning);
-      await showToast({
+      await showFailure({
         style: Toast.Style.Failure,
         title: "Failed to decaffeinate",
         message: "Caffeination may still be running",
       });
       return;
+    }
+  };
+
+  const handleShowBlockers = async () => {
+    try {
+      await launchCommand({ name: "showSleepBlockers", type: LaunchType.UserInitiated });
+    } catch (error) {
+      await showFailure({
+        style: Toast.Style.Failure,
+        title: "Failed to open Show Sleep Blockers",
+        message: error instanceof Error ? error.message : String(error),
+      });
+    }
+  };
+
+  const changeSleepOption = async (key: SleepOption, enabled: boolean) => {
+    try {
+      await setSleepOption(key, enabled);
+      await sleepOptions.revalidate();
+    } catch (error) {
+      await showFailure({ style: Toast.Style.Failure, title: "Couldn't change sleep option", message: String(error) });
     }
   };
 
@@ -231,7 +254,7 @@ export default function Command(props: LaunchProps) {
   return (
     <MenuBarExtra
       // Keep Raycast from unloading the command before its own scan has landed.
-      isLoading={isLoading}
+      isLoading={isLoading || sleepOptions.isLoading}
       icon={
         displayCaffeinateStatus
           ? { source: `${preferences.icon}-filled.svg`, tintColor: Color.PrimaryText }
@@ -257,12 +280,29 @@ export default function Command(props: LaunchProps) {
               <MenuBarExtra.Item
                 title="External caffeination"
                 subtitle={externalCount > 0 ? externalSummary : "None"}
+                onAction={handleShowBlockers}
               />
             ))}
-          <MenuBarExtra.Item
-            title="Stop Coffee Caffeination"
-            onAction={data.isManaged ? handleDeactivate : undefined}
-          />
+          <MenuBarExtra.Submenu
+            title={sleepOptions.error ? "Sleep Options Unavailable" : "Options for Future Sessions"}
+          >
+            {menuSleepOptions.map(({ key, title }) => {
+              const options = sleepOptions.error ? undefined : sleepOptions.data;
+              if (!options) return <MenuBarExtra.Item key={key} title={title} />;
+              const needsDisplay = key === "allowScreenSaver" && !options.preventDisplay;
+              const enabled = !needsDisplay && options[key];
+              return (
+                <MenuBarExtra.Item
+                  key={key}
+                  title={title}
+                  icon={enabled ? "switch-on.svg" : "switch-off.svg"}
+                  tooltip={needsDisplay ? undefined : `Turn ${title} ${enabled ? "Off" : "On"}`}
+                  subtitle={needsDisplay ? "Requires Prevent Display Sleep" : undefined}
+                  onAction={needsDisplay ? undefined : () => changeSleepOption(key, !enabled)}
+                />
+              );
+            })}
+          </MenuBarExtra.Submenu>
           <MenuBarExtra.Section title="Caffeinate">
             <MenuBarExtra.Item
               title="Indefinitely"
@@ -292,6 +332,10 @@ export default function Command(props: LaunchProps) {
                   ? handleDeactivate
                   : () => launchCommand({ name: "caffeinateUntil", type: LaunchType.UserInitiated })
               }
+            />
+            <MenuBarExtra.Item
+              title="Stop Coffee Caffeination"
+              onAction={data.isManaged ? handleDeactivate : undefined}
             />
           </MenuBarExtra.Section>
         </>

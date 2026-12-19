@@ -1,5 +1,36 @@
 # Reader Mode Changelog
 
+## [Read Aloud and Article Cleanup] - 2026-12-16
+
+### Fixed
+
+- Read Aloud now reads prose that an article writes in raw HTML, and never reads out script code from a Markdown page.
+- An article body inside a paywall-styled container is no longer removed on pages that embed a large block of page data.
+- When Say isn't installed or is disabled, Read Aloud's error names the extension it needs, "Say - Text to Speech", and says which, instead of showing an internal command name.
+
+## [WSJ Articles] - 2026-12-15
+
+### Fixed
+
+- Wall Street Journal articles opened from the browser show the whole story again, not the author's bio.
+- A link with tracking parameters, such as `utm_source` or WSJ's `reflink`, now finds its article in an open browser tab.
+
+## [Keep Reader Open] - 2026-11-19
+
+### Fixed
+
+- "Stop Reading Aloud" now keeps the Raycast window open so you can continue reading the article.
+
+## [Read Aloud] - 2026-11-18
+
+### Added
+
+- A Read Aloud action hands the article to the [Say](https://www.raycast.com/litomore/say) extension, which reads it in your chosen voice. If Say isn't installed, Reader offers to install it.
+
+### Changed
+
+- GPT-6.1 Terra replaces GPT-5.6 Terra in the Summary Model list.
+
 ## [Markdown from Servers] - 2026-10-27
 
 ### Added

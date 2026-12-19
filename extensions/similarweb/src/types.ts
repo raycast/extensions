@@ -9,11 +9,6 @@ export type WebsiteSnapshot = {
   data: SimilarwebResponse;
 };
 
-export type ResolvedDomain = {
-  domain: string;
-  source: SnapshotSource;
-};
-
 export type DisplayRow = {
   label: string;
   value: string;

@@ -1,5 +1,17 @@
 # Tmux Sessioner Changelog
 
+## [Startup Command Presets] - 2026-12-17
+
+### Added
+
+- **Startup Command Presets** preferences: up to four commands, such as `claude --dangerously-skip-permissions` or `npm run dev`, offered in a Startup Command dropdown in **Create New Session**, with None and Custom… options. The default startup command is preselected. With no presets configured, the field stays a plain text field.
+
+## [Fix switching on tmux 3.8] - 2026-11-11
+
+### Fixed
+
+- Switching to a session or window failed on tmux 3.8 with "ambiguous command: switch, could be: switch-client, switch-mode". The extension now runs `tmux switch-client`, and selects the window in the session it just switched to.
+
 ## [Fix Save Tmux Sessions getting stuck] - 2026-10-14
 
 ### Fixed

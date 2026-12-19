@@ -13,7 +13,7 @@ import {
   Toast,
   Keyboard,
 } from "@raycast/api";
-import { useCachedPromise } from "@raycast/utils";
+import { showFailureToast, useCachedPromise } from "@raycast/utils";
 import { useEffect, useMemo, useState } from "react";
 import {
   listOrgs,
@@ -84,8 +84,11 @@ export default function Command() {
     async function loadExpirations() {
       if (!orgs) return;
 
+      // Scratch orgs come from the local auth data. The "Scratch Orgs" section
+      // still counts, for scratch orgs whose auth file doesn't say so (for
+      // example ones signed in to with `sf org login web`).
       const scratchUsernames = orgs
-        .filter((org) => orgMetadata[org.username]?.section === "Scratch Orgs")
+        .filter((org) => org.isScratchOrg === true || orgMetadata[org.username]?.section === "Scratch Orgs")
         .map((org) => org.username);
       if (scratchUsernames.length === 0) return;
 
@@ -152,11 +155,7 @@ export default function Command() {
 
       await closeMainWindow({ popToRootType: PopToRootType.Suspended });
     } catch (error) {
-      await showToast({
-        style: Toast.Style.Failure,
-        title: "Failed to open org",
-        message: String(error),
-      });
+      await showFailureToast(error, { title: "Failed to open org" });
     }
   };
 
@@ -180,11 +179,7 @@ export default function Command() {
         await showToast({ style: Toast.Style.Success, title: "Logged out successfully" });
         revalidate();
       } catch (error) {
-        await showToast({
-          style: Toast.Style.Failure,
-          title: "Failed to logout",
-          message: String(error),
-        });
+        await showFailureToast(error, { title: "Failed to logout" });
       }
     }
   };
@@ -205,11 +200,7 @@ export default function Command() {
         message: `${org.alias || org.username} is now the default.`,
       });
     } catch (error) {
-      await showToast({
-        style: Toast.Style.Failure,
-        title: "Failed to set default",
-        message: String(error),
-      });
+      await showFailureToast(error, { title: "Failed to set default" });
     }
   };
 
@@ -362,7 +353,7 @@ export default function Command() {
                 <Action
                   title="Set as Default Org"
                   icon={Icon.CheckCircle}
-                  shortcut={Keyboard.Shortcut.Common.Remove}
+                  shortcut={cmdShortcut("d", ["shift"])}
                   onAction={() => handleSetDefault(org)}
                 />
               )}

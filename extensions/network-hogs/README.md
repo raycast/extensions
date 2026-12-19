@@ -23,6 +23,10 @@ Rates update in place. Row order stays stable while you read, and an app stays v
 
 The action menu also opens Activity Monitor and reveals an app in Finder. Activity Monitor opens normally; the extension does not control its search or selection. System processes, shared services, and Raycast itself have no quit actions.
 
+## Widget
+
+**Top Network Apps** lists the apps using more than 1 KB/s, busiest first, with their combined rate. It takes a fresh one-second sample every five minutes in the background and whenever the card is shown. Press **↵** to open Network Hogs, or use Reload for a new sample. It follows the rate units and system daemon preferences, and adds the upload rate when the menu-bar upload preference is on.
+
 ## Preferences
 
 Choose byte or bit rates, set the menu-bar threshold in KB/s, include upload in the menu-bar title, or show system daemons and shared services. Rates use decimal units: 1 MB/s is 1,000,000 bytes/s or 8 Mbps. Session totals always use bytes.
@@ -47,7 +51,7 @@ Sampling runs locally and makes no network requests. Using the AI tool provides 
 
 Requires macOS. No account, sudo, network extension, native dependency, or persistent monitoring service is needed.
 
-The live command runs `nettop -n -P -x -L 0 -s 2 -J bytes_in,bytes_out` through macOS's `script` utility. The pseudo-terminal prevents stdio buffering from delaying updates. Both processes belong to one isolated process group, stopped together when the command pauses or unmounts. The menu bar and AI tool request two samples a second apart and exit.
+The live command runs `nettop -n -P -x -L 0 -s 2 -J bytes_in,bytes_out` through macOS's `script` utility. The pseudo-terminal prevents stdio buffering from delaying updates. Both processes belong to one isolated process group, stopped together when the command pauses or unmounts. The menu bar, widget, and AI tool request two samples a second apart and exit.
 
 Counters are parsed by header name and differenced using elapsed monotonic time. The initial cumulative sample is discarded. PID plus process launch time identifies each baseline; new PIDs and reset counters cannot become lifetime-rate spikes. One `ps` call per sample supplies executable paths, parents, users, and launch times.
 

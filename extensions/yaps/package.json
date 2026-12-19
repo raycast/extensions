@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "yaps",
   "title": "Yaps Memory",
-  "description": "Search your local Yaps memory and save clipboard text as Markdown notes.",
+  "description": "Search your local Yaps memory vault on Mac, view or copy notes, and save clipboard text as Markdown notes.",
   "icon": "extension-icon.png",
   "author": "yaps",
   "categories": [
@@ -95,7 +95,7 @@
   "devDependencies": {
     "@raycast/eslint-config": "^2.2.0",
     "@types/node": "22.19.17",
-    "@types/react": "19.0.10",
+    "@types/react": "19.3.0",
     "eslint": "^9.39.1",
     "prettier": "^3.6.2",
     "typescript": "^5.9.3"

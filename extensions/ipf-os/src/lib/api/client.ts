@@ -38,7 +38,8 @@ const parseBody = async (response: Response): Promise<unknown> => {
 
 async function send(options: RequestOptions, isRetry = false): Promise<unknown> {
   const auth = getAuthProvider();
-  const token = await auth.getAccessToken(environment.launchType !== LaunchType.Background);
+  const isWidget = environment.entryPointType === "widget";
+  const token = await auth.getAccessToken(!isWidget && environment.launchType !== LaunchType.Background);
 
   const hasBody = options.body !== undefined;
   const response = await fetch(buildUrl(options.path, options.query), {
@@ -49,10 +50,11 @@ async function send(options: RequestOptions, isRetry = false): Promise<unknown> 
       ...(hasBody ? { "Content-Type": "application/json" } : {}),
     },
     body: hasBody ? JSON.stringify(options.body) : undefined,
+    ...(isWidget && { signal: AbortSignal.timeout(6_000) }),
   });
 
   if (response.status === 401 && !isRetry) {
-    await auth.invalidateAccessToken();
+    await auth.invalidateAccessToken(token);
     return send(options, true);
   }
 
@@ -74,6 +76,10 @@ async function send(options: RequestOptions, isRetry = false): Promise<unknown> 
 
 export async function requestOne<T>(options: RequestOptions): Promise<T> {
   return unwrap<T>(await send(options));
+}
+
+export async function requestParsed<T>(options: RequestOptions, parse: (body: unknown) => T): Promise<T> {
+  return parse(await send(options));
 }
 
 export async function requestPage<T>(options: RequestOptions): Promise<Page<T>> {

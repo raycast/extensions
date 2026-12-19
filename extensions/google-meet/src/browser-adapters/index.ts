@@ -5,14 +5,19 @@ import { createArcFamilyAdapter } from "./arc";
 import { createChromiumAdapter } from "./chromium";
 import { createFirefoxFamilyAdapter } from "./firefox";
 import { createSafariAdapter } from "./safari";
+import { createStandardTabsAdapter } from "./standard-tabs";
+import { SEARCH_BUNDLE_ID } from "../utils/scripts";
 import type { MeetingUrlSource } from "./types";
 
 export function getAdapterForBrowser(browserName: SupportedBrowsers, application: Application): MeetingUrlSource {
   switch (browserName) {
     case "Safari":
       return createSafariAdapter();
+    case "Search":
+      return createStandardTabsAdapter("Search", SEARCH_BUNDLE_ID);
     case "Arc":
     case "Dia":
+    case "Ardia":
       return createArcFamilyAdapter(browserName);
     case "Firefox":
     case "Firefox Developer Edition":
@@ -29,6 +34,7 @@ export function getAdapterForBrowser(browserName: SupportedBrowsers, application
     case "Sogou Explorer":
     case "Vivaldi":
     case "Yandex":
+    case "yab":
       return createChromiumAdapter(application);
     default: {
       const unsupportedBrowser: never = browserName;

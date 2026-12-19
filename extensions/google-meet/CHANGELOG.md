@@ -1,5 +1,23 @@
 # Google Meet Changelog
 
+## [Search Support] - 2026-12-17
+
+- Add Search (searchbrowser.app) as a supported browser. Search's AppleScript dictionary speaks Safari's words (`windows`, `tabs`, `URL`), so it uses the same adapter as Safari, which reads every tab of every window. It is matched and scripted by its bundle id, `com.officecommun.search`, since a build of Search can carry another display name. Previously, Search as the default browser failed with "isn't a supported browser".
+- Safari and Search: meeting links already open in a tab are recorded before the new meeting is created and left out, so a meeting tab left open is never copied as the new meeting.
+
+## [Ardia Support] - 2026-11-20
+
+- Add Ardia as a supported browser. Ardia's AppleScript dictionary mirrors Dia's (windows expose an `active tab`, but there's no Chromium `mode` property), so it uses the Arc/Dia adapter, which reads the active tab of each window. Previously, Ardia as the default browser failed with `"Ardia" isn't a supported browser`.
+
+## [Improve README] - 2026-11-20
+
+- Rewrite the README to explain what each command does.
+
+## [Yab Support] - 2026-11-11
+
+- Add Yab as a supported browser. Yab speaks the same AppleScript dictionary as Chrome, so the meeting opens in a tab of its own and the link is read from that tab. Previously, Yab as the default browser failed with `"yab" isn't a supported browser`.
+- Accept UUID tab ids from Chromium-based browsers that use them, alongside numeric ones.
+
 ## [Helium Support & Meet Link Detection Fix] - 2026-10-29
 
 - Add Helium as a supported browser. Helium is Chromium-based, so meeting links are read from its tabs the same way as Chrome, Brave, and Edge. Previously, Helium as the default browser failed with "isn't a supported browser".

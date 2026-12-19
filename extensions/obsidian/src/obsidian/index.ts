@@ -13,6 +13,7 @@ import { readCommunityPlugins, readCorePlugins, VaultPluginCheckParams, vaultPlu
 import {
   getNoteFileContent,
   getNotes,
+  getBookmarkedNotes,
   getMedia,
   getExcludedFolders,
   getMarkdownFilePaths,
@@ -38,8 +39,8 @@ export const Vault = {
     text: string,
     onDirectoryCreationFailed?: (filePath: string) => void,
     onFileWriteFailed?: (filePath: string, fileName: string) => void
-  ) {
-    writeMarkdown(path, name, text, onDirectoryCreationFailed, onFileWriteFailed);
+  ): boolean {
+    return writeMarkdown(path, name, text, onDirectoryCreationFailed, onFileWriteFailed);
   },
 
   readCommunityPlugins(path: string) {
@@ -68,6 +69,10 @@ export const Vault = {
 
   getNotes(path: string, configFileName: string, excludedFolders: string[]) {
     return getNotes(path, configFileName, excludedFolders);
+  },
+
+  getBookmarkedNotes(path: string, configFileName: string, excludedFolders: string[]) {
+    return getBookmarkedNotes(path, configFileName, excludedFolders);
   },
 
   getMedia(path: string, configFileName: string, excludedFolders: string[]) {

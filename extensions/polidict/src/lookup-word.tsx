@@ -1,4 +1,4 @@
-import { Action, ActionPanel, Icon, List, showToast, Toast } from "@raycast/api";
+import { Action, ActionPanel, AI, environment, Icon, List, showToast, Toast } from "@raycast/api";
 import React, { useState } from "react";
 import { useLookup, useUserProfile } from "./hooks";
 import { createApiClient } from "./api";
@@ -6,13 +6,14 @@ import { LearningItemForm } from "./components/LearningItemForm";
 import { CurrentLanguageActions } from "./components/CurrentLanguageActions";
 import { formatDefinitionsMarkdown } from "./components/DefinitionsList";
 import type { ItemDefinition, UnsavedLearningItem } from "./types";
-import { formatRaycastError, normalizeText, playSpeech } from "./utils";
+import { learningItemsLimitError, limitToast, formatRaycastError, normalizeText, playSpeech } from "./utils";
 import { CommandShell, type CommandShellContext } from "./core/command-shell";
 import {
   invalidateLearningItemsCache,
   invalidateLookupCache,
   invalidateUserProfileCache,
 } from "./features/shared/query-keys";
+import { formatAiQuota } from "./services/ai-quota";
 
 function LookupWordContent({
   authIdentity,
@@ -23,7 +24,7 @@ function LookupWordContent({
 }: CommandShellContext) {
   const [searchText, setSearchText] = useState("");
   const [showingDetail, setShowingDetail] = useState(true);
-  const { canAddLearningItems } = useUserProfile(authIdentity);
+  const { isPlusUser, aiQuota, canAddLearningItems, limits } = useUserProfile(authIdentity);
   const {
     data: lookupResult,
     isLoading: lookupLoading,
@@ -31,7 +32,9 @@ function LookupWordContent({
     canTriggerAi,
     triggerAi,
     revalidate,
-  } = useLookup(authIdentity, searchText, currentLanguage);
+  } = useLookup(authIdentity, searchText, currentLanguage, aiQuota);
+  // Raycast AI lookups are free, so the allowance only matters without it.
+  const aiQuotaText = aiQuota && !environment.canAccess(AI) ? formatAiQuota(aiQuota) : undefined;
 
   const isLoading = lookupLoading || aiLoading;
 
@@ -47,8 +50,7 @@ function LookupWordContent({
     if (!canAddLearningItems) {
       showToast({
         style: Toast.Style.Failure,
-        title: "Limit Reached",
-        message: "You have reached the maximum number of learning items. Upgrade to Polidict Plus for unlimited items.",
+        ...limitToast(learningItemsLimitError(isPlusUser, limits?.learningItems)),
       });
       return;
     }
@@ -75,8 +77,7 @@ function LookupWordContent({
     if (!canAddLearningItems) {
       showToast({
         style: Toast.Style.Failure,
-        title: "Limit Reached",
-        message: "You have reached the maximum number of learning items. Upgrade to Polidict Plus for unlimited items.",
+        ...limitToast(learningItemsLimitError(isPlusUser, limits?.learningItems)),
       });
       return;
     }
@@ -322,9 +323,10 @@ function LookupWordContent({
         key="ai-lookup"
         icon={Icon.Stars}
         title={`AI Definitions for "${searchText}"`}
+        accessories={aiQuotaText ? [{ text: aiQuotaText }] : undefined}
         detail={
           <List.Item.Detail
-            markdown={`# AI Definitions\n\nUse AI to automatically generate definitions, translations, and examples for **"${searchText}"**.`}
+            markdown={`# AI Definitions\n\nUse AI to automatically generate definitions, translations, and examples for **"${searchText}"**.${aiQuotaText ? `\n\n${aiQuotaText}.` : ""}`}
           />
         }
         actions={

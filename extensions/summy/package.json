@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "summy",
   "title": "Summy",
-  "description": "Save links, text, and files to Summy, then browse their AI-generated summaries.",
+  "description": "Save links, text, images and PDFs to Summy and browse their AI-generated summaries.",
   "icon": "summy-icon.png",
   "author": "barlow",
   "platforms": [
@@ -46,7 +46,7 @@
   "devDependencies": {
     "@raycast/eslint-config": "^2.2.0",
     "@types/node": "22.19.17",
-    "@types/react": "19.0.10",
+    "@types/react": "19.3.0",
     "eslint": "^10.5.0",
     "prettier": "^3.8.5",
     "typescript": "^6.0.3"

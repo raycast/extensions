@@ -3,7 +3,10 @@ const { test } = require("node:test");
 const { createHarness } = require("./helpers.cjs");
 
 async function menu(options = {}) {
-  const h = createHarness({ preferences: { icon: "pot", hidenWhenDecaffeinated: true, ...options.preferences } });
+  const h = createHarness({
+    platform: options.platform,
+    preferences: { icon: "pot", hidenWhenDecaffeinated: true, ...options.preferences },
+  });
   if (options.external) h.addProcess(900);
   if (options.legacy) h.addProcess(901, { createdAt: "Mon Jan 5 10:00:00 2026", args: "/usr/bin/caffeinate -u -dim" });
   if (options.coffee)
@@ -20,6 +23,8 @@ async function menu(options = {}) {
     error: options.error,
   };
   const optimisticStates = [];
+  const sleepOptions = await h.load("sleepOptions.ts").getSleepOptions();
+  let cached = options.cached ?? false;
   const react = {
     createElement: (type, props, ...children) => ({ type, props: props || {}, children }),
     useState: (initial) => [typeof initial === "function" ? initial() : initial, () => {}],
@@ -28,11 +33,17 @@ async function menu(options = {}) {
   function MenuBarExtra() {}
   MenuBarExtra.Item = "MenuBarExtra.Item";
   MenuBarExtra.Section = "MenuBarExtra.Section";
+  MenuBarExtra.Submenu = "MenuBarExtra.Submenu";
   const Component = h.load("index.tsx", {
     react,
     "@raycast/api": { ...h.api, MenuBarExtra, Color: { PrimaryText: "primary" }, Icon: { Checkmark: "check" } },
     "@raycast/utils": {
-      useCachedState: () => [options.cached ?? false, () => {}],
+      usePromise: (read) => ({
+        data: sleepOptions,
+        isLoading: false,
+        revalidate: async () => Object.assign(sleepOptions, await read()),
+      }),
+      useCachedState: () => [cached, (value) => (cached = value)],
       useCachedPromise: () => ({
         ...state,
         revalidate: async () => {},
@@ -44,10 +55,15 @@ async function menu(options = {}) {
           }
           try {
             await operation;
-            state.data = await h.load("utils.ts").getCaffeinationState();
           } catch (error) {
             state.data = previous;
             throw error;
+          }
+          // Like @raycast/utils, a failed refresh is recorded rather than thrown.
+          try {
+            state.data = await h.load("utils.ts").getCaffeinationState();
+          } catch (error) {
+            state.error = error;
           }
         },
       }),
@@ -57,10 +73,69 @@ async function menu(options = {}) {
   const items = (tree) => {
     if (Array.isArray(tree)) return tree.flatMap(items);
     if (!tree || typeof tree !== "object") return [];
+    if (tree.type === MenuBarExtra.Submenu) return [{ ...tree.props, items: tree.children.flatMap(items) }];
     return [...(tree.type === MenuBarExtra.Item ? [tree.props] : []), ...tree.children.flatMap(items)];
   };
   return { ...h, render, items, state, optimisticStates };
 }
+
+function futureOptions(h) {
+  return h.items(h.render()).find(({ title }) => title === "Options for Future Sessions").items;
+}
+
+test("the four sleep toggles configure the next session without replacing the running one", async () => {
+  const h = await menu({ coffee: true, duration: 600, preferences: { preventSleepOnAC: true } });
+  const option = (name) => futureOptions(h).find(({ title }) => title === name);
+  const rows = h.items(h.render()).map(({ title }) => title);
+  assert.deepEqual(rows.slice(0, 3), ["External caffeination", "Options for Future Sessions", "Indefinitely"]);
+  assert.deepEqual(rows.slice(-2), ["Until…", "Stop Coffee Caffeination"]);
+  assert.deepEqual(
+    futureOptions(h).map(({ title }) => title),
+    ["Prevent Display Sleep", "Allow Screen Saver", "Prevent System Sleep", "Prevent Disk Sleep"],
+  );
+  const utils = h.load("utils.ts");
+  const before = await utils.getCaffeinationState();
+  assert.equal(option("Allow Screen Saver").icon, "switch-off.svg");
+  await option("Allow Screen Saver").onAction();
+  await option("Prevent Display Sleep").onAction();
+  await option("Prevent System Sleep").onAction();
+  await option("Prevent Disk Sleep").onAction();
+  assert.equal(option("Allow Screen Saver").onAction, undefined);
+  assert.equal(option("Allow Screen Saver").subtitle, "Requires Prevent Display Sleep");
+  assert.equal(option("Prevent Display Sleep").icon, "switch-off.svg");
+  assert.equal((await utils.getCaffeinationState()).sessionId, before.sessionId);
+  assert.equal(h.processes.spawn.mock.callCount(), 1);
+
+  await utils.startCaffeinate({ menubar: false, status: false });
+  assert.deepEqual([...h.processes.spawn.mock.calls.at(-1).arguments[1]], ["-s"]);
+  await option("Prevent Display Sleep").onAction();
+  assert.equal(option("Allow Screen Saver").icon, "switch-on.svg");
+  assert.equal(option("Allow Screen Saver").subtitle, undefined);
+  await utils.startCaffeinate({ menubar: false, status: false });
+  assert.deepEqual([...h.processes.spawn.mock.calls.at(-2).arguments[1]], ["-ds"]);
+  assert.equal(h.processes.spawn.mock.calls.at(-1).arguments[0], "/bin/sh");
+  h.preferences.preventDisplay = false;
+  assert.equal((await h.load("sleepOptions.ts").getSleepOptions()).preventDisplay, false);
+});
+
+test("Windows offers only display and system sleep and passes menu choices to the next worker", async () => {
+  const h = await menu({ platform: "win32", preferences: { hidenWhenDecaffeinated: false } });
+  const options = futureOptions(h);
+  assert.deepEqual(
+    options.map(({ title }) => title),
+    ["Prevent Display Sleep", "Prevent System Sleep"],
+  );
+  await options[0].onAction();
+  const adapter = h.load("windowsApi.ts", {
+    "rust:../rust": {
+      start_caffeinate: async ({ preventDisplay, preventSystem }) => {
+        assert.deepEqual([preventDisplay, preventSystem], [false, true]);
+        return "session";
+      },
+    },
+  });
+  assert.equal((await adapter.windowsStartCaffeinate()).sessionId, "session");
+});
 
 test("hide when decaffeinated hides only when no caffeination is detected", async () => {
   const empty = await menu();
@@ -71,20 +146,38 @@ test("hide when decaffeinated hides only when no caffeination is detected", asyn
   assert.ok(owned.render());
 });
 
-test("external-only activity has a filled icon and an informational row without selecting any Coffee action", async () => {
+test("external-only activity has a filled icon and a row that explains it without selecting any Coffee action", async () => {
   const h = await menu({ external: true });
   const tree = h.render();
   const items = h.items(tree);
   assert.equal(tree.props.icon.source, "pot-filled.svg");
   const external = items.find(({ title }) => title === "External caffeination");
   assert.equal(external.subtitle, "1 process");
-  assert.equal(external.onAction, undefined);
+  await external.onAction();
+  assert.deepEqual(
+    { ...h.api.launchCommand.mock.calls.at(-1).arguments[0] },
+    { name: "showSleepBlockers", type: "user" },
+  );
   assert.equal(
     items.some(({ icon }) => icon === "check"),
     false,
   );
   assert.equal(items.find(({ title }) => title === "Stop Coffee Caffeination").onAction, undefined);
   assert.equal(items.find(({ title }) => title === "Until…").subtitle, undefined);
+});
+
+test("a failure to open the sleep blockers is reported instead of thrown", async () => {
+  const h = await menu({ external: true });
+  h.api.launchCommand.mock.mockImplementation(async () => {
+    throw new Error("Command is disabled");
+  });
+  await h
+    .items(h.render())
+    .find(({ title }) => title === "External caffeination")
+    .onAction();
+  const [toast] = h.api.showToast.mock.calls[0].arguments;
+  assert.equal(toast.title, "Failed to open Show Sleep Blockers");
+  assert.match(toast.message, /Command is disabled/);
 });
 
 test("a managed custom timeout selects Until and supports a countdown", async () => {
@@ -156,6 +249,62 @@ test("a blocked schedule stop leaves the menu state untouched before optimistic 
   assert.equal(h.fakeProcess.kill.mock.calls.length, 0);
   assert.equal(h.state.data.isManaged, true);
   assert.equal(h.api.showToast.mock.calls[0].arguments[0].title, "Caffeination schedule running");
+});
+
+function refuseToasts(h) {
+  h.api.showToast.mock.mockImplementation(async () => {
+    throw new Error("Toast API is not available when command is launched in background");
+  });
+}
+
+test("a blocked schedule stop from a background-launched menu falls back to a HUD", async () => {
+  const h = await menu({ coffee: true });
+  refuseToasts(h);
+  const day = h.load("utils.ts").numberToDayString(new Date().getDay()).toLowerCase();
+  h.storage.set(day, JSON.stringify({ day, from: "00:00", to: "23:59", IsManuallyDecafed: false, IsRunning: true }));
+  await h
+    .items(h.render())
+    .find(({ title }) => title === "Stop Coffee Caffeination")
+    .onAction();
+  assert.equal(h.fakeProcess.kill.mock.calls.length, 0);
+  assert.equal(h.state.data.isManaged, true);
+  assert.equal(
+    h.api.showHUD.mock.calls.at(-1).arguments[0],
+    "Caffeination schedule running: pause it in Schedule Caffeination to decaffeinate",
+  );
+});
+
+test("a failed stop from a background-launched menu falls back to a HUD", async () => {
+  const h = await menu({ coffee: true });
+  refuseToasts(h);
+  h.fakeProcess.kill.mock.mockImplementation(() => {
+    throw new Error("Cannot stop");
+  });
+  await h
+    .items(h.render())
+    .find(({ title }) => title === "Stop Coffee Caffeination")
+    .onAction();
+  assert.equal(h.state.data.isManaged, true);
+  assert.equal(
+    h.api.showHUD.mock.calls.at(-1).arguments[0],
+    "Failed to decaffeinate: Caffeination may still be running",
+  );
+});
+
+test("a failed stop does not throw from the menu when both toast and HUD are refused", async () => {
+  const h = await menu({ coffee: true });
+  refuseToasts(h);
+  h.api.showHUD.mock.mockImplementation(async () => {
+    throw new Error("HUD unavailable");
+  });
+  h.fakeProcess.kill.mock.mockImplementation(() => {
+    throw new Error("Cannot stop");
+  });
+  await h
+    .items(h.render())
+    .find(({ title }) => title === "Stop Coffee Caffeination")
+    .onAction();
+  assert.equal(h.state.data.isManaged, true);
 });
 
 test("a stop preflight read failure receives normal menu failure feedback", async () => {
@@ -304,3 +453,30 @@ test("with a managed session running, stopping the leftover never blocks or paus
   assert.equal(schedule.IsManuallyDecafed, false);
   assert.equal(schedule.IsRunning, true);
 });
+
+for (const [name, options, title, icon] of [
+  ["a stop", { coffee: true, external: true }, "Stop Coffee Caffeination", "pot-filled.svg"],
+  ["a stop of a previous session", { legacy: true, external: true }, "Stop Likely Coffee Session…", "pot-filled.svg"],
+  ["a stop of the only previous session", { legacy: true }, "Stop Likely Coffee Session…", "pot-empty.svg"],
+  [
+    "a stop of a previous session while Coffee runs",
+    { legacy: true, coffee: true },
+    "Stop Likely Coffee Session…",
+    "pot-filled.svg",
+  ],
+]) {
+  test(`after ${name} whose state reads fail, the icon still counts the processes it didn't stop`, async (t) => {
+    t.mock.method(console, "error", () => {});
+    const h = await menu(options);
+    h.fakeProcess.kill.mock.mockImplementation((pid) => {
+      h.table.delete(pid);
+      h.addProcess(950, { createdAt: "unreadable" });
+    });
+    await h
+      .items(h.render())
+      .find((item) => item.title === title)
+      .onAction();
+    assert.ok(h.state.error);
+    assert.equal(h.render().props.icon.source, icon);
+  });
+}

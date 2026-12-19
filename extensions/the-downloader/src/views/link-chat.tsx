@@ -36,6 +36,7 @@ import { EngineNotice, useEngineStatus } from "./engine-notice.js";
 import { chatKey, deleteChat, findChat, saveChat } from "../lib/chat-store.js";
 import { maxHeight } from "../lib/estimate.js";
 import { hostOf, safeImageUrl } from "../lib/kinds.js";
+import { answerMoments, clipLabel, clipText } from "../lib/clip.js";
 import { ChatTurn, answerQuestion, bodyForSave, contextForExport, conversationMarkdown } from "../lib/link-chat.js";
 import {
   LinkContext,
@@ -53,10 +54,27 @@ import { errorText, escapeMarkdown, withoutImages } from "../lib/format.js";
 import { formatCount, qualityName } from "../lib/media-info.js";
 import { timestampUrl } from "../lib/sources/video.js";
 import { uniqueFilePath } from "../lib/unique-path.js";
-import { downloadPath, getGalleryDlPath, getffmpegPath, getytdlPath, sanitizeVideoTitle } from "../utils.js";
+import { downloadPath, isValidUrl, sanitizeVideoTitle } from "../utils.js";
 import Installer from "./installer.js";
+import { missingTools } from "../lib/tool-setup.js";
+import { requiredTools } from "../lib/filetype.js";
 
 type Suggestion = { title: string; icon: Icon; prompt: string };
+
+const VIDEO_DETAILS: Suggestion[] = [
+  {
+    title: "Summarize available video details",
+    icon: Icon.Text,
+    prompt:
+      "No transcript is available. Summarize only the title, description and any listed chapters. Explain what cannot be inferred about the video itself.",
+  },
+  {
+    title: "Review video statistics",
+    icon: Icon.List,
+    prompt:
+      "Report only the available public statistics. Don't infer watch time, audience retention or what was said in the video.",
+  },
+];
 
 const SUGGESTIONS: Record<LinkKind, Suggestion[]> = {
   video: [
@@ -157,13 +175,6 @@ const WORDS: Record<LinkKind, { noun: string; loading: string; about: string; do
   page: { noun: "page", loading: "Reading the page", about: "About This Page", download: "Save Page" },
 };
 
-/** The tools each kind of link is read with; a missing one opens the installer. */
-const TOOL_PATHS: Record<LinkKind, Record<string, () => string>> = {
-  video: { "yt-dlp": getytdlPath, ffmpeg: getffmpegPath },
-  post: { "gallery-dl": getGalleryDlPath },
-  page: {},
-};
-
 type Turn = ChatTurn & {
   id: string;
   status: "streaming" | "done" | "error" | "stopped";
@@ -174,7 +185,7 @@ type Turn = ChatTurn & {
   finishedAt?: number;
 };
 
-type LoadError = { message: string; fix?: "preferences" | "archive" | "download" };
+type LoadError = { message: string; fix?: LinkLoadError["fix"] };
 
 async function saveFile(name: string, content: string, ext: string) {
   const target = uniqueFilePath(downloadPath, sanitizeVideoTitle(name), ext);
@@ -199,9 +210,9 @@ async function saveFile(name: string, content: string, ext: string) {
   }
 }
 
-/** The Download command with this link filled in. */
-function openDownload(url: string) {
-  launchCommand({ name: "index", type: LaunchType.UserInitiated, context: { url } }).catch((error) =>
+/** The Download command with this link filled in, and its Clip field when `clip` is given. */
+function openDownload(url: string, clip?: string) {
+  launchCommand({ name: "index", type: LaunchType.UserInitiated, context: { url, clip } }).catch((error) =>
     showToast({
       style: Toast.Style.Failure,
       title: "Couldn't open Download",
@@ -310,6 +321,24 @@ function turnMarkdown(turn: Turn, ctx: LinkContext | undefined): string {
   return `${question}\n\n${body}${footer}`;
 }
 
+/** The moments an answer points at, each opening the Download form with that clip filled in. */
+function MomentActions({ answer, duration, url }: { answer: string; duration?: number; url: string }) {
+  const moments = answerMoments(answer, duration || undefined);
+  if (moments.length === 0) return null;
+  return (
+    <ActionPanel.Submenu title="Download a Moment" icon={Icon.Crop}>
+      {moments.map((moment) => (
+        <Action
+          key={moment.start}
+          title={clipLabel(moment)}
+          icon={Icon.Download}
+          onAction={() => openDownload(url, clipText(moment))}
+        />
+      ))}
+    </ActionPanel.Submenu>
+  );
+}
+
 function turnIcon(turn: Turn) {
   switch (turn.status) {
     case "streaming":
@@ -325,7 +354,14 @@ function turnIcon(turn: Turn) {
 
 function AboutMetadata({ ctx, textOnly }: { ctx: LinkContext; textOnly: boolean }) {
   const best = ctx.video ? qualityName(maxHeight(ctx.video)) : undefined;
-  const skip = new Set(["Uploaded captions", "Automatic captions", "Transcript language", "Spoken language"]);
+  // For the model, not for this panel: caption lists, and an address too long for a label.
+  const skip = new Set([
+    "Uploaded captions",
+    "Automatic captions",
+    "Transcript language",
+    "Spoken language",
+    "Channel page",
+  ]);
   return (
     <List.Item.Detail.Metadata>
       {ctx.author && (
@@ -381,10 +417,7 @@ function AboutMetadata({ ctx, textOnly }: { ctx: LinkContext; textOnly: boolean 
 export function LinkChat({ url, initialQuestion, root }: { url: string; initialQuestion?: string; root?: boolean }) {
   const prefs = useMemo(() => getPreferenceValues<Preferences.ChatLink>(), []);
   const settings = useMemo(() => engineSettings(prefs), [prefs]);
-  const expectedKind = useMemo(() => {
-    const kind = linkKindOf(url);
-    return kind === "spotify" ? "page" : kind;
-  }, [url]);
+  const expectedKind = useMemo(() => linkKindOf(url), [url]);
   const [refresh, setRefresh] = useState(0);
   const [ctx, setCtx] = useState<LinkContext>();
   const [loadError, setLoadError] = useState<LoadError>();
@@ -408,10 +441,18 @@ export function LinkChat({ url, initialQuestion, root }: { url: string; initialQ
   const kind = ctx?.kind ?? expectedKind;
   const words = WORDS[kind];
 
-  const missingTool = useMemo(() => {
-    const tools = TOOL_PATHS[expectedKind];
-    return Object.keys(tools).find((name) => !fs.existsSync(tools[name]()));
-  }, [refresh, expectedKind]);
+  const missing = useMemo(
+    () =>
+      missingTools(
+        expectedKind === "video"
+          ? requiredTools("video", "transcript", url)
+          : expectedKind === "post"
+            ? ["gallery-dl"]
+            : [],
+      ),
+    [refresh, expectedKind, url],
+  );
+  const missingTool = missing[0];
 
   const update = (id: string, patch: Partial<Turn>) =>
     setTurns((prev) => prev.map((t) => (t.id === id ? { ...t, ...patch } : t)));
@@ -457,8 +498,21 @@ export function LinkChat({ url, initialQuestion, root }: { url: string; initialQ
         force,
         archived: fromArchive,
       });
+      // A newer load (Reload, Read Archived Copy) has started: its result is the one to show.
+      if (controller.signal.aborted) return undefined;
+      // The saved chat is read before the link is shown, so a question asked
+      // right away can't be saved over a conversation that wasn't restored yet.
+      const stored = await findChat(chatKey(context)).catch(() => undefined);
+      if (controller.signal.aborted) return undefined;
+      const changed = ctx && chatKey(ctx) !== chatKey(context);
+      if (changed) {
+        abortRef.current?.abort();
+        unsaved.current = false;
+        pendingText.current.clear();
+        setTurns([]);
+        setSelectedId(undefined);
+      }
       setCtx(context);
-      const stored = await findChat(chatKey(context));
       if (stored) {
         // Restore whenever the list is empty — also after Try Again on a failed first
         // load, or the next answer would save over the stored conversation.
@@ -617,7 +671,7 @@ export function LinkChat({ url, initialQuestion, root }: { url: string; initialQ
   }
 
   if (missingTool) {
-    return <Installer executable={missingTool} onRefresh={() => setRefresh((r) => r + 1)} />;
+    return <Installer tools={missing} onRefresh={() => setRefresh((count) => count + 1)} />;
   }
 
   const done = turns.filter((t) => t.status === "done").reverse();
@@ -705,12 +759,9 @@ export function LinkChat({ url, initialQuestion, root }: { url: string; initialQ
       {loadError.fix === "archive" && !archived && (
         <Action title="Read Archived Copy" icon={Icon.Clock} onAction={() => readFromArchive(true)} />
       )}
-      {loadError.fix === "download" ? (
-        <Action title="Download" icon={Icon.Download} onAction={() => openDownload(url)} />
-      ) : (
-        <Action title="Try Again" icon={Icon.ArrowClockwise} onAction={() => load(true)} />
-      )}
+      <Action title="Try Again" icon={Icon.ArrowClockwise} onAction={() => load(true)} />
       {archived && <Action title="Read Live Page" icon={Icon.Globe} onAction={() => readFromArchive(false)} />}
+      {loadError.fix === "login" && <Action title="Download" icon={Icon.Download} onAction={() => openDownload(url)} />}
       {loadError.fix === "preferences" && (
         <Action title="Open Extension Preferences" icon={Icon.Gear} onAction={openExtensionPreferences} />
       )}
@@ -737,6 +788,13 @@ export function LinkChat({ url, initialQuestion, root }: { url: string; initialQ
       onSelectionChange={(id) => setSelectedId(id ?? undefined)}
       searchBarAccessory={
         <List.Dropdown tooltip="AI Engine" value={engine} onChange={(v) => setEngine(v as EnginePreference)}>
+          {engine === "unavailable" && (
+            <List.Dropdown.Item
+              value="unavailable"
+              title="Unavailable — Choose an Engine"
+              icon={Icon.ExclamationMark}
+            />
+          )}
           <List.Dropdown.Item value="auto" title="Automatic" icon={Icon.Wand} />
           <List.Dropdown.Section title="Engines">
             {enginesFor().map((id) => (
@@ -821,6 +879,15 @@ export function LinkChat({ url, initialQuestion, root }: { url: string; initialQ
                     onAction={() => setSearchText(turn.question)}
                   />
                   {turn.error && <Action.CopyToClipboard title="Copy Error" content={turn.error} />}
+                  {ctx?.kind === "video" && turn.status === "done" && (
+                    <MomentActions
+                      answer={turn.answer}
+                      duration={ctx.video?.duration}
+                      // The video's own link: the chat's may be a playlist or channel
+                      // (read as its first video), which the form would download whole.
+                      url={ctx.video?.webpage_url && isValidUrl(ctx.video.webpage_url) ? ctx.video.webpage_url : url}
+                    />
+                  )}
                   {commonActions}
                 </ActionPanel>
               }
@@ -845,7 +912,7 @@ export function LinkChat({ url, initialQuestion, root }: { url: string; initialQ
               }
             />
           )}
-          {SUGGESTIONS[ctx.kind].map((s) => (
+          {(ctx.kind === "video" && !hasBody(ctx) ? VIDEO_DETAILS : SUGGESTIONS[ctx.kind]).map((s) => (
             <List.Item
               key={s.title}
               id={`suggestion-${s.title}`}

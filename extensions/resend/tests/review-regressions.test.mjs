@@ -242,3 +242,55 @@ test("send confirmation shows exactly the parsed headers sent to Resend", async 
   );
   await assert.rejects(f.send.confirmation({ ...input, headers: "Missing separator" }), /Invalid header/);
 });
+
+function loadTool(name, sdk) {
+  const oauth = { withResend: (value) => value, getResend: () => sdk };
+  return loadSource(`src/tools/${name}.ts`, { "@raycast/api": {}, "../lib/oauth": oauth });
+}
+
+const ok = (data) => mock.fn(async () => ({ data, error: null }));
+
+test("inbox tools address an inbox by email or by ID", async () => {
+  const list = ok({ data: [] });
+  const tool = loadTool("list-inbox-threads", { inboxes: { threads: { list } } }).default;
+  await tool({ inbox: " support@acme.app ", folders: [] });
+  await tool({ inbox: "inbox-1", read: false, limit: 5 });
+  assert.deepEqual(list.mock.calls[0].arguments[0], { emailAddress: "support@acme.app" });
+  assert.deepEqual(list.mock.calls[1].arguments[0], { inboxId: "inbox-1", read: false, limit: 5 });
+  await assert.rejects(tool({ inbox: "  " }), /inbox ID or email address/);
+});
+
+test("inbox search needs a filter and drops empty ones", async () => {
+  const search = ok({ data: [] });
+  const tool = loadTool("search-inbox-threads", { inboxes: { threads: { search } } }).default;
+  await assert.rejects(tool({ inbox: "inbox-1", query: " ", from: [] }), /at least one search filter/);
+  assert.equal(search.mock.calls.length, 0);
+  await tool({ inbox: "inbox-1", query: " refund ", to: [], hasAttachment: false });
+  const { inboxId, query, to, hasAttachment } = search.mock.calls[0].arguments[0];
+  assert.deepEqual(
+    { inboxId, query, to, hasAttachment },
+    { inboxId: "inbox-1", query: "refund", to: undefined, hasAttachment: false },
+  );
+});
+
+test("inbox replies reject empty bodies and forward the idempotency key", async () => {
+  const reply = ok({ id: "reply-1" });
+  const tool = loadTool("reply-to-inbox-email", { inboxes: { threads: { emails: { reply } } } }).default;
+  const input = { inbox: "inbox-1", threadId: "thread-1", emailId: "email-1" };
+  await assert.rejects(tool({ ...input, text: "  " }), /cannot be empty/);
+  assert.equal(reply.mock.calls.length, 0);
+  assert.deepEqual(await tool({ ...input, text: "Thanks", idempotencyKey: "key-1" }), { id: "reply-1" });
+  assert.deepEqual(reply.mock.calls[0].arguments, [
+    { inboxId: "inbox-1", threadId: "thread-1", emailId: "email-1", text: "Thanks" },
+    { idempotencyKey: "key-1" },
+  ]);
+});
+
+test("received email listing forwards recipient and date filters", async () => {
+  const list = ok({ data: [] });
+  const tool = loadTool("list-received-emails", { emails: { receiving: { list } } }).default;
+  await tool({ to: ["support@acme.app"], startDate: "2026-11-01", limit: 10 });
+  await tool({ to: [] });
+  assert.deepEqual(list.mock.calls[0].arguments[0], { to: ["support@acme.app"], startDate: "2026-11-01", limit: 10 });
+  assert.deepEqual(list.mock.calls[1].arguments[0], {});
+});

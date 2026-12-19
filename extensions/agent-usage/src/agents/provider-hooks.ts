@@ -18,7 +18,7 @@ import { readClineCredentials } from "../clinepass/auth.ts";
 import { fetchClinePassUsage } from "../clinepass/fetcher.ts";
 import { clearClineLocalCredential, loadClineLocalCredential, saveClineLocalCredential } from "../clinepass/storage.ts";
 import type { ClinePassError, ClinePassUsage } from "../clinepass/types.ts";
-import { buildCodexAccountCandidates } from "../codex/accounts.ts";
+import { buildCodexAccountCandidates, codexAccountKey } from "../codex/accounts.ts";
 import { listCodexOAuthAccounts } from "../codex/auth.ts";
 import { parseAdditionalHomes } from "./home-dirs.ts";
 import { fetchCodexUsage } from "../codex/fetcher.ts";
@@ -47,6 +47,8 @@ import type { MiniMaxError, MiniMaxUsage } from "../minimax/types.ts";
 import { resolveMinimaxCNAuthTokens } from "../minimaxcn/auth.ts";
 import { fetchMinimaxCNUsage } from "../minimaxcn/fetcher.ts";
 import type { MinimaxCNError, MinimaxCNUsage } from "../minimaxcn/types.ts";
+import { fetchMistralUsage } from "../mistral/fetcher.ts";
+import type { MistralError, MistralUsage } from "../mistral/types.ts";
 import { fetchOpencodegoUsage, OPENCODEGO_OPENCODE_KEY } from "../opencode-go/fetcher.ts";
 import type { OpencodegoError, OpencodegoUsage } from "../opencode-go/types.ts";
 import { resolveOpenRouterApiKey } from "../openrouter/auth.ts";
@@ -59,6 +61,7 @@ import type { SyntheticError, SyntheticUsage } from "../synthetic/types.ts";
 import { resolveZaiAuthTokens } from "../zai/auth.ts";
 import { fetchZaiUsage, ZAI_OPENCODE_KEY } from "../zai/fetcher.ts";
 import type { ZaiError, ZaiUsage } from "../zai/types.ts";
+import { claudeAccountKey, clinePassAccountKey } from "./account-keys.ts";
 import { createAccountsHook, createUsageHook } from "./hooks.ts";
 import { readOpencodeAuthToken } from "./opencode-auth.ts";
 
@@ -83,6 +86,7 @@ type SharedPrefs = {
   zaiApiToken?: string;
   minimaxApiToken?: string;
   minimaxcnApiToken?: string;
+  mistralVibeApiKey?: string;
   opencodegoApiKey?: string;
   openrouterApiKey?: string;
   raycastCookieHeader?: string;
@@ -135,6 +139,7 @@ export const useClaudeAccounts = createAccountsHook<
   ReturnType<typeof listClaudeOAuthAccounts>[number]
 >({
   agentId: "claude",
+  resolveAccountKey: claudeAccountKey,
   getAccounts: async () => {
     const defaultAccounts = listClaudeOAuthAccounts();
     const additionalAccounts = parseAdditionalHomes(prefValue("additionalClaudeHomes")).flatMap(
@@ -285,6 +290,23 @@ export const useMinimaxCNUsage = createUsageHook<MinimaxCNUsage, MinimaxCNError>
   },
 });
 
+export const useMistralUsage = createUsageHook<MistralUsage, MistralError>({
+  agentId: "mistral",
+  resolveAuthKey: async () => prefValue("mistralVibeApiKey"),
+  fetcher: async (apiKey) => {
+    if (!apiKey) {
+      return {
+        usage: null,
+        error: {
+          type: "not_configured",
+          message: "Add a Vibe CLI key under Mistral Vibe API Key in extension settings (Cmd+,).",
+        },
+      };
+    }
+    return fetchMistralUsage(apiKey);
+  },
+});
+
 export const useOpencodegoUsage = createUsageHook<OpencodegoUsage, OpencodegoError>({
   agentId: "opencode-go",
   resolveAuthKey: async () => prefValue("opencodegoApiKey") || readOpencodeAuthToken(OPENCODEGO_OPENCODE_KEY) || "",
@@ -346,6 +368,7 @@ export const useCodexAccounts = createAccountsHook<
   ReturnType<typeof buildCodexAccountCandidates>[number]
 >({
   agentId: "codex",
+  resolveAccountKey: codexAccountKey,
   getAccounts: async () => {
     const defaultAccounts = listCodexOAuthAccounts();
     const additionalAccounts = parseAdditionalHomes(prefValue("additionalCodexHomes")).flatMap((codexHome, homeIndex) =>
@@ -384,6 +407,7 @@ export const useClinePassAccounts = createAccountsHook<
   ReturnType<typeof buildClinePassAccountCandidates>[number]
 >({
   agentId: "clinepass",
+  resolveAccountKey: clinePassAccountKey,
   getAccounts: async () => {
     const localCredential = await loadClineLocalCredential();
     const fileCredential = readClineCredentials({ clineHome: localCredential?.clineHome })[0] ?? null;

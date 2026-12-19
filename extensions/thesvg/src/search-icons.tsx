@@ -72,7 +72,7 @@ export default function SearchIcons() {
         isLoading={isLoading}
         searchText={searchText}
         onSearchTextChange={setSearchText}
-        searchBarPlaceholder="Search 7,400+ brand icons…"
+        searchBarPlaceholder="Search brand icons…"
         filtering={false}
         searchBarAccessory={
           <Grid.Dropdown
@@ -132,7 +132,7 @@ export default function SearchIcons() {
       isLoading={isLoading}
       searchText={searchText}
       onSearchTextChange={setSearchText}
-      searchBarPlaceholder="Search 7,400+ brand icons..."
+      searchBarPlaceholder="Search brand icons..."
       filtering={false}
       searchBarAccessory={
         <List.Dropdown
