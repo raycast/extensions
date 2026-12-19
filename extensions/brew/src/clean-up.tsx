@@ -84,7 +84,7 @@ function CleanUpContent() {
   );
   const cleanUpAll = ready && !outcome && plan && plan.items.length > 0 && (
     <Action
-      title={`Clean up ${formatCount(plan.items.length, "Item")}…`}
+      title={`Clean Up ${formatCount(plan.items.length, "Item")}…`}
       icon={Icon.Trash}
       onAction={() => cleanup.cleanUp()}
     />
@@ -236,7 +236,7 @@ function CleanUpContent() {
             !blocked.some((keg) => keg.name === item.name) &&
             !data?.skips.includes(item.name) && (
               <Action
-                title={`Clean up ${item.name} Only…`}
+                title={`Clean Up ${item.name} Only…`}
                 icon={Icon.Trash}
                 onAction={() => cleanup.cleanUp(item.name)}
               />
