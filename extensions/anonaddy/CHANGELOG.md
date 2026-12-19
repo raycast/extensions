@@ -1,5 +1,17 @@
 # Addy Changelog
 
+## [API error recovery] - {PR_MERGE_DATE}
+
+### Improved
+
+- Server error messages are now shown instead of generic ones
+- Failed requests offer "Open Extension Preferences" / "Create API Key" recovery actions
+- Create Alias shows an error state instead of loading forever
+
+### Fixed
+
+- Create Alias no longer gets stuck on "Loading your preferences…" when a request fails or the browser context is empty
+
 ## [Deleted Aliases & Filter Sections] - 2026-12-16
 
 ### Added
