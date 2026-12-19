@@ -1,5 +1,11 @@
 # SSH Manager Changelog
 
+## [Fix Warp Connections] - {PR_MERGE_DATE}
+
+- Open terminal tabs in current and older versions of Warp.
+- Paste SSH commands to preserve quotes and punctuation with non-English input methods. Press Return in Warp to connect.
+- Report Warp errors instead of silently running the command in Terminal.
+
 ## [OpenSSH Config Includes and Safe Edits] - 2026-11-25
 
 - Browse aliases from OpenSSH Include files, preview literal Match routes, and connect using the original SSH alias.
