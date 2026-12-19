@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Update Skillfiles MCP Server] - {PR_MERGE_DATE}
+
+- Update the Skillfiles server, homepage and icon to use skillfiles.io.
+
 ## [Add TiHub MCP Server] - 2026-12-19
 
 - Add TiHub to the official registry: Databricks, Snowflake, Redshift, Glue and AWS cost estimates on public list prices. Hosted Streamable HTTP server at https://mcp.tihub.space/mcp with no authentication, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
