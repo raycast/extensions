@@ -59,9 +59,7 @@ export default function BrowsePresets() {
         title={preset.name}
         subtitle={library ? effects[preset.effect].title : preset.description}
         content={{ source: preset.id + ".webp", tooltip: preset.description }}
-        accessory={
-          saved ? { icon: { source: Icon.Star, tintColor: Color.Yellow }, tooltip: "Favorite" } : undefined
-        }
+        accessory={saved ? { icon: { source: Icon.Star, tintColor: Color.Yellow }, tooltip: "Favorite" } : undefined}
         actions={
           <ActionPanel title={preset.name}>
             <Action title="Open in Live Face Swap" icon={Icon.Globe} onAction={() => openPreset(preset)} />
@@ -74,11 +72,7 @@ export default function BrowsePresets() {
               }}
               onAction={() => toggleFavorite(preset)}
             />
-            <Action.CopyToClipboard
-              title="Copy Preset Link"
-              content={url}
-              shortcut={Keyboard.Shortcut.Common.Copy}
-            />
+            <Action.CopyToClipboard title="Copy Preset Link" content={url} shortcut={Keyboard.Shortcut.Common.Copy} />
             {recent.length > 0 && (
               <Action
                 title="Clear Recently Opened"
@@ -128,11 +122,7 @@ export default function BrowsePresets() {
         <Grid.EmptyView
           icon={emptyLibrary ? (filter === "recent" ? Icon.Clock : Icon.Star) : Icon.MagnifyingGlass}
           title={
-            emptyLibrary
-              ? filter === "recent"
-                ? "No Recent Presets"
-                : "No Favorites Yet"
-              : "No Matching Presets"
+            emptyLibrary ? (filter === "recent" ? "No Recent Presets" : "No Favorites Yet") : "No Matching Presets"
           }
           description={
             emptyLibrary
