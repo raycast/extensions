@@ -1,6 +1,11 @@
 import { useEffect, useState } from "react";
-import { Action, ActionPanel, Detail } from "@raycast/api";
-import { checkComplianceGaps } from "./lib/cli-runner";
+import {
+  Action,
+  ActionPanel,
+  Detail,
+  openExtensionPreferences,
+} from "@raycast/api";
+import { checkComplianceGaps, normalizeWorkspaceRoot } from "./lib/cli-runner";
 import { buildStudioOrigin, readStudioPreferences } from "./lib/studio-url";
 
 interface ScanState {
@@ -13,12 +18,13 @@ const HEADER_MD = `# CompliAhead Compliance Gate
 Local-first AI compliance & gap verification for **ISO/IEC 42001**, **EU AI Act**, **GDPR**, **NIST AI RMF**, and **C2PA**.`;
 
 const FOOTER_MD = `### Privacy & Scope
-- Runs locally via isolated Python (\`python3 -I\`) with \`PYTHONSAFEPATH=1\` and \`PYTHONNOUSERSITE=1\`.
+- Runs locally via an installed \`compliahead\` binary or isolated Python (\`python3 -I\`) with \`PYTHONSAFEPATH=1\` and \`PYTHONNOUSERSITE=1\`.
 - Zero telemetry or external uploads.
 
 *Conformity: NOT CLAIMED.*`;
 
 function formatScanMarkdown(
+  scannedPath: string,
   ready: boolean,
   data: Record<string, unknown> | null,
   error: string | null,
@@ -30,28 +36,41 @@ function formatScanMarkdown(
       `> **Studio Port Configuration Error:** \`${portError}\` — enter an integer from \`1\` to \`65535\` in Extension Preferences.`,
     );
   }
-  if (error === "MISSING_TRUSTED_PYTHON_OR_CLI_BINARY") {
+  if (scannedPath) {
+    sections.push(`**Workspace:** \`${scannedPath.replace(/`/g, "'")}\``);
+  }
+  const hasScore = data && typeof data.readiness_score_pct === "number";
+  const blockingReasons =
+    data && Array.isArray(data.blocking_reasons) ? data.blocking_reasons : [];
+  const hasBlockers = blockingReasons.length > 0;
+  const score = hasScore ? `${data.readiness_score_pct}%` : "N/A";
+  const blockers = hasBlockers
+    ? blockingReasons.map((b) => `- ${String(b)}`).join("\n")
+    : "";
+
+  if (error === "WORKSPACE_DIRECTORY_NOT_CONFIGURED") {
     sections.push(
-      `### Local CLI Not Found\nInstall locally with \`pip install compliahead==23.0.1\` or pass a workspace path to the **@compliahead** AI tools.`,
+      `### Select a Workspace Directory\nOpen **Extension Preferences** and choose the local project directory you want to scan, or pass \`workspaceRoot\` to the **@compliahead** AI tools.`,
+    );
+  } else if (error === "MISSING_TRUSTED_PYTHON_OR_CLI_BINARY") {
+    sections.push(
+      `### Local CLI Not Found\nInstall locally with \`pip install compliahead==23.0.2\` or pass a workspace path to the **@compliahead** AI tools.`,
+    );
+  } else if (hasScore || hasBlockers) {
+    const errLine = error
+      ? `\n- **Detail:** \`${error.replace(/`/g, "'").slice(0, 400)}\``
+      : "";
+    sections.push(
+      `### Live Scan Status\n- **Ready:** \`${ready ? "YES" : "NO"}\`\n- **Score:** \`${score}\`${errLine}${blockers ? `\n\n**Blocking Reasons**\n${blockers}` : ""}`,
     );
   } else if (error) {
     const snippet = error.replace(/`/g, "'").slice(0, 400);
     sections.push(
-      `### Live Scan Status\n- **Ready:** \`${ready ? "YES" : "NO"}\`\n- **Detail:** \`${snippet}\``,
+      `### Live Scan Status\n- **Ready:** \`NO\`\n- **Score:** \`N/A\`\n- **Detail:** \`${snippet}\``,
     );
   } else {
-    const score =
-      data && typeof data.readiness_score_pct === "number"
-        ? `${data.readiness_score_pct}%`
-        : ready
-          ? "100%"
-          : "N/A";
-    const blockers =
-      data && Array.isArray(data.blocking_reasons)
-        ? data.blocking_reasons.map((b) => `- ${String(b)}`).join("\n")
-        : "";
     sections.push(
-      `### Live Scan Status\n- **Ready:** \`${ready ? "YES" : "NO"}\`\n- **Score:** \`${score}\`${blockers ? `\n\n**Blocking Reasons**\n${blockers}` : ""}`,
+      `### Live Scan Status\n- **Ready:** \`${ready ? "YES" : "NO"}\`\n- **Score:** \`${score}\``,
     );
   }
   sections.push(FOOTER_MD);
@@ -60,6 +79,7 @@ function formatScanMarkdown(
 
 export default function Command() {
   const prefs = readStudioPreferences();
+  const workspaceRoot = normalizeWorkspaceRoot(prefs.workspaceRoot);
   const origin = buildStudioOrigin("localhost", prefs.studioPort);
   const portError = origin.ok ? null : origin.error;
   const studioUrl = origin.ok ? `${origin.origin}?tab=readiness` : null;
@@ -72,12 +92,13 @@ export default function Command() {
 
   useEffect(() => {
     let active = true;
-    checkComplianceGaps()
+    checkComplianceGaps(workspaceRoot)
       .then((res) => {
         if (!active) return;
         setState({
           loading: false,
           markdown: formatScanMarkdown(
+            workspaceRoot,
             res.ready,
             res.data,
             res.error,
@@ -90,6 +111,7 @@ export default function Command() {
         setState({
           loading: false,
           markdown: formatScanMarkdown(
+            workspaceRoot,
             false,
             null,
             err instanceof Error ? err.message : String(err),
@@ -100,7 +122,7 @@ export default function Command() {
     return () => {
       active = false;
     };
-  }, [portError]);
+  }, [workspaceRoot, portError]);
 
   return (
     <Detail
@@ -108,6 +130,10 @@ export default function Command() {
       markdown={state.markdown}
       actions={
         <ActionPanel>
+          <Action
+            title="Configure Workspace Directory"
+            onAction={openExtensionPreferences}
+          />
           {studioUrl && (
             <Action.OpenInBrowser
               title="Open Compliance Studio"

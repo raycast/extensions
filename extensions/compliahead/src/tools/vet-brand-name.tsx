@@ -28,6 +28,15 @@ export default async function tool(input: Input) {
     };
   }
 
+  if (!workspaceRoot) {
+    return {
+      cleared: false,
+      candidate_name: candidateName,
+      error: "WORKSPACE_DIRECTORY_NOT_CONFIGURED",
+      conflicts: [],
+    };
+  }
+
   const res = await execCliJson(workspaceRoot, [
     "trademark",
     "--",
@@ -39,15 +48,17 @@ export default async function tool(input: Input) {
     : Array.isArray(payload.conflicts)
       ? payload.conflicts
       : [];
+  const executionError = !res.ok
+    ? res.error || "CLI_EXECUTION_FAILED"
+    : payload.error
+      ? String(payload.error)
+      : null;
 
   return {
-    cleared: Boolean(payload.cleared) && !payload.error,
+    cleared: res.ok && payload.cleared === true && !executionError,
     candidate_name: String(payload.candidate_name || candidateName),
     engine_mode: String(payload.engine_mode || "Mode_B_pure_stdlib"),
     conflicts,
-    error:
-      !res.ok && !Array.isArray(payload.findings)
-        ? res.error || "CLI_EXECUTION_FAILED"
-        : null,
+    error: executionError,
   };
 }

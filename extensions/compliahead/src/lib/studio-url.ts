@@ -17,6 +17,7 @@ export const ALLOWED_STUDIO_TABS = new Set([
 
 interface StudioPreferences {
   studioPort?: string;
+  workspaceRoot?: string;
 }
 
 export function parseStudioPort(value: unknown): number | null {

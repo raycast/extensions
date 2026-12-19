@@ -14,6 +14,17 @@ export interface Input {
  */
 export default async function tool(input: Input = {}) {
   const workspaceRoot = normalizeWorkspaceRoot(input.workspaceRoot);
+  if (!workspaceRoot) {
+    return {
+      ready: false,
+      worm_status: "UNKNOWN",
+      active_profile: "UNKNOWN",
+      readiness_score_pct: null,
+      blocking_reasons: [],
+      remediations: [],
+      error: "WORKSPACE_DIRECTORY_NOT_CONFIGURED",
+    };
+  }
 
   const [pubRes, statusRes] = await Promise.all([
     checkComplianceGaps(workspaceRoot),
@@ -25,10 +36,11 @@ export default async function tool(input: Input = {}) {
   return {
     ready: Boolean(pubRes.ready),
     worm_status: String(statusData.status || "UNKNOWN"),
-    active_profile: String(statusData.profile || "shield"),
-    readiness_score_pct: Number(
-      pubData.readiness_score_pct ?? (pubRes.ready ? 100.0 : 0.0),
-    ),
+    active_profile: String(statusData.profile || "UNKNOWN"),
+    readiness_score_pct:
+      typeof pubData.readiness_score_pct === "number"
+        ? pubData.readiness_score_pct
+        : null,
     blocking_reasons: Array.isArray(pubData.blocking_reasons)
       ? pubData.blocking_reasons
       : [],

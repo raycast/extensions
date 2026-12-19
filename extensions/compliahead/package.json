@@ -16,6 +16,13 @@
   "license": "MIT",
   "preferences": [
     {
+      "name": "workspaceRoot",
+      "title": "Workspace Directory",
+      "description": "Local project directory to scan with Check Compliance Gaps",
+      "type": "directory",
+      "required": false
+    },
+    {
       "name": "studioPort",
       "title": "Studio Port",
       "description": "Port of the local CompliAhead Studio on 127.0.0.1 or localhost (integer 1-65535)",
@@ -31,24 +38,21 @@
       "title": "Check Compliance Gaps",
       "subtitle": "CompliAhead",
       "description": "Run live compliance scan and gap analysis across statutory standards",
-      "mode": "view",
-      "icon": "command-icon.png"
+      "mode": "view"
     },
     {
       "name": "open-compliance-studio",
       "title": "Open Compliance Studio",
       "subtitle": "CompliAhead",
       "description": "Launch interactive CompliAhead Compliance Studio UI",
-      "mode": "no-view",
-      "icon": "command-icon.png"
+      "mode": "no-view"
     },
     {
       "name": "open-os-layer",
       "title": "Open OS-Layer Guardian",
       "subtitle": "CompliAhead",
       "description": "Launch the 400px Optical Glass V5 Menu-Bar Guardian",
-      "mode": "no-view",
-      "icon": "command-icon.png"
+      "mode": "no-view"
     }
   ],
   "tools": [
@@ -63,18 +67,42 @@
       "description": "Vets candidate app or brand name for trademark, homoglyph, and phonetic conflicts"
     }
   ],
+  "ai": {
+    "evals": [
+      {
+        "input": "@compliahead check compliance gaps for my workspace",
+        "expected": [
+          {
+            "callsTool": {
+              "name": "check-compliance-gaps"
+            }
+          }
+        ]
+      },
+      {
+        "input": "@compliahead vet brand name AcmeAI",
+        "expected": [
+          {
+            "callsTool": {
+              "name": "vet-brand-name"
+            }
+          }
+        ]
+      }
+    ]
+  },
   "scripts": {
     "build": "ray build -e dist",
     "dev": "ray develop",
     "lint": "ray lint"
   },
   "dependencies": {
-    "@raycast/api": "1.80.0"
+    "@raycast/api": "^1.104.25"
   },
   "devDependencies": {
     "@raycast/eslint-config": "1.0.11",
-    "@types/node": "20.8.10",
-    "@types/react": "18.3.3",
+    "@types/node": "^22.19.17",
+    "@types/react": "^19.0.10",
     "eslint": "8.57.0",
     "prettier": "3.3.3",
     "typescript": "5.4.5"

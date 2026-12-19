@@ -53,7 +53,7 @@ export function normalizeWorkspaceRoot(workspaceRoot?: unknown): string {
   if (typeof workspaceRoot === "string" && workspaceRoot.trim()) {
     return workspaceRoot.trim();
   }
-  return process.cwd();
+  return "";
 }
 
 function envValue(
@@ -424,25 +424,53 @@ export function execCliJson(
         windowsHide: true,
       },
       (err, stdout, stderr) => {
-        const rawJson =
-          String(stdout || "").trim() || String(stderr || "").trim() || "{}";
+        const rawOut = String(stdout || "").trim();
+        const rawErr = String(stderr || "").trim();
         let data: Record<string, unknown> | null = null;
-        try {
-          const parsed: unknown = JSON.parse(rawJson);
-          data =
-            parsed && typeof parsed === "object" && !Array.isArray(parsed)
-              ? (parsed as Record<string, unknown>)
-              : { value: parsed };
-        } catch {
+        let parseError: string | null = null;
+        if (!rawOut) {
+          parseError = "EMPTY_CLI_JSON_OUTPUT";
+        } else {
+          try {
+            const parsed: unknown = JSON.parse(rawOut);
+            if (
+              parsed &&
+              typeof parsed === "object" &&
+              !Array.isArray(parsed)
+            ) {
+              data = parsed as Record<string, unknown>;
+            } else {
+              parseError = "INVALID_CLI_JSON_OBJECT";
+            }
+          } catch {
+            parseError = "INVALID_CLI_JSON_OUTPUT";
+          }
+        }
+        if (!data && rawErr) {
+          try {
+            const parsedErr: unknown = JSON.parse(rawErr);
+            if (
+              parsedErr &&
+              typeof parsedErr === "object" &&
+              !Array.isArray(parsedErr)
+            ) {
+              data = parsedErr as Record<string, unknown>;
+              parseError = null;
+            }
+          } catch {
+            // Preserve parseError when neither stdout nor stderr is valid JSON
+          }
+        }
+        if (!data) {
           data = {
             raw_stdout: String(stdout || ""),
             raw_stderr: String(stderr || ""),
           };
         }
         resolve({
-          ok: !err,
+          ok: !err && parseError === null,
           data,
-          error: err ? String(stderr || err.message) : null,
+          error: err ? String(stderr || err.message) : parseError,
         });
       },
     );
@@ -450,7 +478,22 @@ export function execCliJson(
 }
 
 export async function checkComplianceGaps(workspaceRoot?: string) {
-  const root = path.resolve(normalizeWorkspaceRoot(workspaceRoot));
+  const normalized = normalizeWorkspaceRoot(workspaceRoot);
+  if (!normalized) {
+    return {
+      ready: false,
+      data: null,
+      error: "WORKSPACE_DIRECTORY_NOT_CONFIGURED",
+    };
+  }
+  const root = path.resolve(normalized);
   const res = await execCliJson(root, ["publish-check"]);
-  return { ready: res.ok, data: res.data, error: res.error };
+  const hasExplicitReadyTrue = res.data !== null && res.data.ready === true;
+  const ready = res.ok && hasExplicitReadyTrue;
+  const error =
+    res.error ||
+    (res.ok && !hasExplicitReadyTrue && res.data?.ready !== false
+      ? "MISSING_EXPLICIT_READY_FLAG"
+      : null);
+  return { ready, data: res.data, error };
 }
