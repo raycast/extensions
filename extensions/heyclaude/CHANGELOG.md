@@ -1,5 +1,17 @@
 # HeyClaude Changelog
 
+## [Native installs and discovery] - {PR_MERGE_DATE}
+
+- Start with Search, Discover and Jobs on new installs. All prior shortcuts remain available in Raycast Settings.
+- Scan shorter titles and previews, open the full role in Raycast and find sharing or contribution actions in submenus.
+- Choose your preferred app and configure paths for MCP and skill installation.
+- Review verified skill files before installing in Claude Code or Codex.
+- Preview compatible Claude Code agents, commands and rules. Hooks and statuslines require a project and explicit approval of the script and local settings.
+- Read and save resources offline, scroll through matching results and toggle compact mode with Command-D.
+- Add HeyClaude Updates in Manage Widgets to see the latest MCP server, trending resources or recent updates.
+- Search and favorite open roles beyond the first 100 results.
+- Keep the last complete list if a later page fails to load.
+
 ## [Raycast 2 AI, Cross-Harness MCP Installer, and Safer Installs] - 2026-12-10
 
 - Mention HeyClaude entries in Raycast AI Chat: choose HeyClaude in the
