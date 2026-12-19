@@ -18,11 +18,13 @@ import { ApiError, apiSend, parseApi } from "./api";
 import {
   apiBase,
   authHeaders,
-  Exclusion,
+  isAnyReply,
+  isExclusionResponse,
+  isExclusionsResponse,
+  isSourcesResponse,
   networkErrorMessage,
   preferencesIssue,
   shareUrl,
-  Source,
   Suggestion,
 } from "./lib";
 import { localPath } from "./mount";
@@ -33,33 +35,33 @@ interface Preferences {
   apiToken?: string;
 }
 
-interface ExclusionsResponse {
-  exclusions: Exclusion[];
-  suggestions: Suggestion[];
-}
-
 export default function Command() {
   const { apiUrl = "", apiToken = "" } = getPreferenceValues<Preferences>();
   const prefsIssue = preferencesIssue(apiUrl, apiToken);
   const { data, isLoading, error, revalidate } = useFetch(`${apiBase(apiUrl)}/api/v1/exclusions`, {
     headers: prefsIssue ? {} : authHeaders(apiToken),
     execute: !prefsIssue,
-    parseResponse: (res) => parseApi<ExclusionsResponse>(res),
+    parseResponse: (res) => parseApi(res, apiUrl, isExclusionsResponse),
     onError: () => undefined, // shown as the setup screen below
   });
 
   const { data: sourceList } = useFetch(`${apiBase(apiUrl)}/api/v1/sources`, {
     headers: prefsIssue ? {} : authHeaders(apiToken),
     execute: !prefsIssue,
-    parseResponse: (res) => parseApi<{ sources: Source[] }>(res),
+    parseResponse: (res) => parseApi(res, apiUrl, isSourcesResponse),
     onError: () => undefined,
   });
-  const sources = useMemo(() => new Map((sourceList?.sources ?? []).map((s) => [s.name, s])), [sourceList]);
+  const sources = useMemo(
+    () => (sourceList ? new Map(sourceList.sources.map((s) => [s.name, s])) : undefined),
+    [sourceList],
+  );
 
   /** Review before deciding: a folder opens in Finder showing its contents, a file is revealed. */
   async function openInFinder(source: string, path: string) {
     try {
-      const local = await localPath(source, shareUrl(source, sources.get(source), apiUrl), path);
+      if (!sources) throw new Error("Still loading the server's list of shares: try again in a moment");
+      const known = sources.get(source);
+      const local = await localPath(source, shareUrl(source, known, apiUrl), path, known?.mountRoot);
       if ((await stat(local)).isDirectory()) await open(local);
       else await showInFinder(local);
     } catch (e) {
@@ -100,7 +102,7 @@ export default function Command() {
   /** No confirmation: undo is one step (the toast's Undo, or Index Again, puts it back for review). */
   async function exclude(s: Suggestion) {
     try {
-      const { exclusion } = await apiSend<{ exclusion: Exclusion }>(apiUrl, apiToken, "POST", "/api/v1/exclusions", {
+      const { exclusion } = await apiSend(apiUrl, apiToken, "POST", "/api/v1/exclusions", isExclusionResponse, {
         source: s.source,
         path: s.path,
       });
@@ -115,7 +117,7 @@ export default function Command() {
             void toast.hide();
             void run(
               "Couldn't undo",
-              () => apiSend(apiUrl, apiToken, "DELETE", `/api/v1/exclusions/${exclusion.id}`),
+              () => apiSend(apiUrl, apiToken, "DELETE", `/api/v1/exclusions/${exclusion.id}`, isExclusionResponse),
               "Back in review",
             );
           },
@@ -161,7 +163,7 @@ export default function Command() {
                     run(
                       "Couldn't dismiss",
                       () =>
-                        apiSend(apiUrl, apiToken, "POST", "/api/v1/suggestions/dismiss", {
+                        apiSend(apiUrl, apiToken, "POST", "/api/v1/suggestions/dismiss", isAnyReply, {
                           source: s.source,
                           path: s.path,
                         }),
@@ -190,7 +192,7 @@ export default function Command() {
                   onAction={() =>
                     run(
                       "Couldn't include again",
-                      () => apiSend(apiUrl, apiToken, "DELETE", `/api/v1/exclusions/${e.id}`),
+                      () => apiSend(apiUrl, apiToken, "DELETE", `/api/v1/exclusions/${e.id}`, isExclusionResponse),
                       "Back in results",
                     )
                   }

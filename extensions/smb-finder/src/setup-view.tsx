@@ -5,7 +5,7 @@ import { SetupIssue, setupMarkdown } from "./lib";
 export function SetupView({ issue, onRetry }: { issue: SetupIssue; onRetry?: () => void }) {
   return (
     <Detail
-      markdown={setupMarkdown(issue)}
+      markdown={setupMarkdown(issue, onRetry !== undefined)}
       actions={
         <ActionPanel>
           <Action title="Open Extension Preferences" icon={Icon.Gear} onAction={openExtensionPreferences} />

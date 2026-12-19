@@ -3,6 +3,7 @@ import {
   Action,
   ActionPanel,
   Alert,
+  Clipboard,
   closeMainWindow,
   confirmAlert,
   getPreferenceValues,
@@ -21,15 +22,18 @@ import {
   ALL_SOURCES,
   apiBase,
   authHeaders,
+  displayUrl,
   excludeTargets,
   fileSmbUrl,
   fileType,
   formatSize,
   Hit,
+  isExclusionResponse,
+  isSearchResponse,
+  isSourcesResponse,
   networkErrorMessage,
   parentDir,
   preferencesIssue,
-  SearchResponse,
   searchUrl,
   shareUrl,
   Source,
@@ -54,7 +58,10 @@ async function dontIndex(hit: Hit, target: { title: string; path: string }, onDo
   });
   if (!confirmed) return;
   try {
-    await apiSend(apiUrl, apiToken, "POST", "/api/v1/exclusions", { source: hit.source, path: target.path });
+    await apiSend(apiUrl, apiToken, "POST", "/api/v1/exclusions", isExclusionResponse, {
+      source: hit.source,
+      path: target.path,
+    });
     await showToast({ style: Toast.Style.Success, title: "Excluded", message: `${hit.source}/${target.path}` });
     onDone();
   } catch (error) {
@@ -62,14 +69,25 @@ async function dontIndex(hit: Hit, target: { title: string; path: string }, onDo
   }
 }
 
-function HitActions({ hit, sources, onExcluded }: { hit: Hit; sources: Map<string, Source>; onExcluded: () => void }) {
+/** `sources` is undefined until the server's share list has arrived. */
+function HitActions({
+  hit,
+  sources,
+  onExcluded,
+}: {
+  hit: Hit;
+  sources: Map<string, Source> | undefined;
+  onExcluded: () => void;
+}) {
   const { apiUrl = "" } = getPreferenceValues<Preferences>();
-  const share = shareUrl(hit.source, sources.get(hit.source), apiUrl);
+  const source = sources?.get(hit.source);
+  const share = shareUrl(hit.source, source, apiUrl);
   const smbUrl = hit.smbUrl ?? (share ? fileSmbUrl(share, hit.relPath) : null);
 
   async function withLocalPath(title: string, run: (path: string) => Promise<void>) {
     try {
-      await run(await localPath(hit.source, share, hit.relPath, hit.mountPath));
+      if (!sources) throw new Error("Still loading the server's list of shares: try again in a moment");
+      await run(await localPath(hit.source, share, hit.relPath, source?.mountRoot));
     } catch (error) {
       await showFailureToast(error, { title });
     }
@@ -94,13 +112,21 @@ function HitActions({ hit, sources, onExcluded }: { hit: Hit; sources: Map<strin
         onAction={() => withLocalPath("Couldn't show in Finder", (path) => showInFinder(path))}
       />
       <ActionPanel.Section>
-        {hit.mountPath && (
-          <Action.CopyToClipboard title="Copy Path" content={hit.mountPath} shortcut={Keyboard.Shortcut.Common.Copy} />
-        )}
+        <Action
+          title="Copy Path"
+          icon={Icon.Clipboard}
+          shortcut={Keyboard.Shortcut.Common.Copy}
+          onAction={() =>
+            withLocalPath("Couldn't copy the path", async (path) => {
+              await Clipboard.copy(path);
+              await showToast({ style: Toast.Style.Success, title: "Copied path", message: path });
+            })
+          }
+        />
         {smbUrl && (
           <Action.CopyToClipboard
             title="Copy SMB URL"
-            content={smbUrl}
+            content={displayUrl(smbUrl)}
             shortcut={{ modifiers: ["cmd", "shift"], key: "u" }}
           />
         )}
@@ -133,31 +159,37 @@ export default function Command() {
   const {
     data: sourceList,
     error: connectError,
+    isLoading: sourcesLoading,
     revalidate: recheck,
   } = useFetch(`${apiBase(apiUrl)}/api/v1/sources`, {
     headers,
     execute: !prefsIssue,
-    parseResponse: (res) => parseApi<{ sources: Source[] }>(res),
+    parseResponse: (res) => parseApi(res, apiUrl, isSourcesResponse),
     onError: () => undefined,
   });
-  const sources = useMemo(() => new Map((sourceList?.sources ?? []).map((s) => [s.name, s])), [sourceList]);
+  const sources = useMemo(
+    () => (sourceList ? new Map(sourceList.sources.map((s) => [s.name, s])) : undefined),
+    [sourceList],
+  );
 
   const searching = query.trim() !== "";
   const {
     data,
+    error: searchError,
     isLoading,
     revalidate: research,
   } = useFetch(searchUrl(apiUrl, query, source), {
     headers,
     execute: searching && !prefsIssue && !connectError,
     keepPreviousData: true,
-    parseResponse: (res) => parseApi<SearchResponse>(res),
+    parseResponse: (res) => parseApi(res, apiUrl, isSearchResponse),
     onError: (error) => {
       const shown = error instanceof ApiError ? error : new Error(networkErrorMessage(apiUrl, error));
       void showFailureToast(shown, { title: "Search failed" });
     },
   });
-  const hits = searching ? (data?.hits ?? []) : [];
+  // keepPreviousData avoids flicker while typing, but a failed search must not leave the last results actionable.
+  const hits = searching && !searchError ? (data?.hits ?? []) : [];
 
   if (prefsIssue) return <SetupView issue={prefsIssue} />;
   if (connectError) {
@@ -170,7 +202,7 @@ export default function Command() {
 
   return (
     <List
-      isLoading={searching && isLoading}
+      isLoading={sourcesLoading || (searching && isLoading)}
       onSearchTextChange={setQuery}
       searchBarPlaceholder="Search videos and documents (typos, 日本語 and s02e05 work)"
       throttle
@@ -193,8 +225,18 @@ export default function Command() {
         <List.EmptyView icon={Icon.MagnifyingGlass} title="Search your videos and documents" />
       ) : (
         <>
-          <List.EmptyView icon={Icon.MagnifyingGlass} title={isLoading ? "Searching…" : "Nothing found"} />
-          <List.Section title="Results" subtitle={data ? `${data.estimatedTotalHits}` : undefined}>
+          {searchError ? (
+            <List.EmptyView
+              icon={Icon.ExclamationMark}
+              title="Search failed"
+              description={
+                searchError instanceof ApiError ? searchError.message : networkErrorMessage(apiUrl, searchError)
+              }
+            />
+          ) : (
+            <List.EmptyView icon={Icon.MagnifyingGlass} title={isLoading ? "Searching…" : "Nothing found"} />
+          )}
+          <List.Section title="Results" subtitle={data && !searchError ? `${data.estimatedTotalHits}` : undefined}>
             {hits.map((hit) => (
               <List.Item
                 key={hit.id}
