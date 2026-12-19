@@ -277,7 +277,7 @@
     ]
   },
   "dependencies": {
-    "@chrismessina/raycast-downloader": "^0.4.1",
+    "@chrismessina/raycast-downloader": "^0.5.0",
     "@chrismessina/raycast-logger": "^1.5.0",
     "@raycast/api": "^2.16.2",
     "@raycast/utils": "^2.3.3",
