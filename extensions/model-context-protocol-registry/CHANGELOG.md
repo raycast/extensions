@@ -1,5 +1,17 @@
 # Model Context Protocol Registry Changelog
 
+## [Add XOXI MCP Server] - {PR_MERGE_DATE}
+
+- Add XOXI to the official registry: portfolio and hiring platform with job, people, article and theme search, portfolio editing, job applications and job posts. Hosted Streamable HTTP server at https://mcp.xoxi.me/mcp; public tools need no account, account tools use OAuth 2.1 sign-in (dynamic client registration and PKCE), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
+## [Add YepCodes MCP Server] - {PR_MERGE_DATE}
+
+- Add YepCodes to the official registry: coupon codes for online stores with each code's record of reported tries, five read-only tools. Hosted Streamable HTTP server at https://mcp.yepcodes.com/mcp without credentials, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
+## [Add Digital Silk Route MCP Server] - {PR_MERGE_DATE}
+
+- Add Digital Silk Route to the official registry: academy courses, software marketplace, Solutions, blog and Problem Bazaar, with learning progress and seller listings when signed in. Hosted Streamable HTTP server at https://mcp.digitalsilkroute.com/mcp; public tools need no account, account tools use OAuth 2.1 sign-in (dynamic client registration and PKCE), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
 ## [Add TiHub MCP Server] - 2026-12-19
 
 - Add TiHub to the official registry: Databricks, Snowflake, Redshift, Glue and AWS cost estimates on public list prices. Hosted Streamable HTTP server at https://mcp.tihub.space/mcp with no authentication, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
