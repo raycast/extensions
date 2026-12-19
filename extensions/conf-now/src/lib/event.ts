@@ -1,4 +1,4 @@
-import { Prefs } from "./prefs";
+import type { Prefs } from "./prefs";
 
 // Raw event data as produced by the calendar sources (AppleScript / icalBuddy)
 export interface EventDict {
@@ -89,31 +89,49 @@ export function parseConferenceUrl(eventDict: EventDict, conferenceDomains: stri
   return best?.url ?? null;
 }
 
+function parseHttpsUrl(url: string): URL | null {
+  try {
+    const parsed = new URL(url);
+    return parsed.protocol === "https:" ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+// True if the hostname is the domain itself or one of its subdomains
+function isHostOrSubdomain(hostname: string, domain: string): boolean {
+  return hostname === domain || hostname.endsWith(`.${domain}`);
+}
+
 export function isConvertibleZoomUrl(url: string): boolean {
-  return /https:\/\/([\w-]+\.)?zoom\.us\/j\//.test(url);
+  const parsed = parseHttpsUrl(url);
+  return !!parsed && isHostOrSubdomain(parsed.hostname, "zoom.us") && parsed.pathname.startsWith("/j/");
 }
 
 export function isConvertibleMsteamsUrl(url: string): boolean {
-  return /https:\/\/([\w-]+\.)?teams\.microsoft\.com\/l\//.test(url);
+  const parsed = parseHttpsUrl(url);
+  return !!parsed && isHostOrSubdomain(parsed.hostname, "teams.microsoft.com") && parsed.pathname.startsWith("/l/");
 }
 
 // Convert an https: Zoom URL to the zoommtg: protocol so it opens directly in
 // the Zoom app
 export function convertZoomUrlToDirect(zoomUrl: string): string {
-  return zoomUrl
-    .replace(/https:\/\//g, "zoommtg://")
-    .replace(/\/j\//g, "/join?action=join&confno=")
-    .replace(/\?pwd=/g, "&pwd=");
+  const parsed = new URL(zoomUrl);
+  const confno = parsed.pathname.replace(/^\/j\//, "").replace(/\/+$/, "");
+  const params = new URLSearchParams({ action: "join", confno });
+  parsed.searchParams.forEach((value, key) => params.append(key, value));
+  return `zoommtg://${parsed.host}/join?${params}`;
 }
 
 // Convert an https: Microsoft Teams URL to the msteams: protocol so it opens
 // directly in the Teams app
 export function convertMsteamsUrlToDirect(msteamsUrl: string): string {
-  return msteamsUrl.replace(/https:\/\//g, "msteams://");
+  return msteamsUrl.replace(/^https:\/\//, "msteams://");
 }
 
 export function isGoogleMeetUrl(url: string): boolean {
-  return /^https:\/\/meet\.google\.com/.test(url);
+  const parsed = parseHttpsUrl(url);
+  return !!parsed && parsed.hostname === "meet.google.com";
 }
 
 function parseBool(value: boolean | string | undefined): boolean | undefined {
@@ -122,14 +140,10 @@ function parseBool(value: boolean | string | undefined): boolean | undefined {
   return undefined;
 }
 
-export function createEvent(eventDict: EventDict, index: number, prefs: Prefs, now: Date = new Date()): CalendarEvent {
-  let start = parseLocalDateTime(eventDict.startDate);
+export function createEvent(eventDict: EventDict, index: number, prefs: Prefs): CalendarEvent {
+  const start = parseLocalDateTime(eventDict.startDate);
   const end = parseLocalDateTime(eventDict.endDate);
   const isAllDay = parseBool(eventDict.isAllDay) ?? (start.getHours() === 0 && start.getMinutes() === 0);
-  if (isAllDay) {
-    // All-day events always show, so pin their start to the current time
-    start = new Date(now);
-  }
 
   const webUrl = parseConferenceUrl(eventDict, prefs.conferenceDomains);
   let conferenceUrl = webUrl;

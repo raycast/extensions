@@ -11,7 +11,11 @@ export async function openConferenceUrl(url: string, prefs: Prefs): Promise<void
       await open(url, prefs.gmeetAppName);
       return;
     } catch (error) {
-      console.error(`Failed to open URL with ${prefs.gmeetAppName}, falling back to default browser:`, error);
+      // Log only the message: the error may embed the private meeting URL
+      console.error(
+        `Failed to open URL with ${prefs.gmeetAppName}, falling back to default browser:`,
+        error instanceof Error ? error.message : "unknown error",
+      );
     }
   }
   await open(url);

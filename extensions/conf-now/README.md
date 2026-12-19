@@ -59,13 +59,6 @@ Events are read through EventKit with `osascript`. On first run macOS asks to
 grant Raycast access to Calendars. If you denied it, enable Raycast in
 System Settings → Privacy & Security → Calendars.
 
-## Development
-
-```bash
-npm install
-npm run dev
-```
-
 ## Credits
 
 Event matching and URL handling are based on the Alfred workflow

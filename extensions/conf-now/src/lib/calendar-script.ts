@@ -1,3 +1,5 @@
+// AppleScriptObjC source, run through runAppleScript (Raycast does not allow reading assets as scripts)
+export const GET_CALENDAR_EVENTS_SCRIPT = `
 -- Outputs a JSON array of today's calendar events (local time), fetched via
 -- EventKit.
 --
@@ -102,3 +104,4 @@ on run argv
 
 	return toJSON(eventObjects)
 end run
+`;

@@ -1,10 +1,10 @@
-import { environment } from "@raycast/api";
+import { runAppleScript } from "@raycast/utils";
 import { execFile } from "child_process";
 import fs from "fs";
-import path from "path";
 import { promisify } from "util";
+import { GET_CALENDAR_EVENTS_SCRIPT } from "./calendar-script";
 import { EventDict } from "./event";
-import { Prefs } from "./prefs";
+import type { Prefs } from "./prefs";
 
 const execFileAsync = promisify(execFile);
 
@@ -23,12 +23,8 @@ function formatDate(date: Date): string {
 
 // Retrieve today's events via EventKit (AppleScriptObjC)
 async function getEventDictsFromEventKit(calendarNames: string[]): Promise<EventDict[]> {
-  const scriptPath = path.join(environment.assetsPath, "get-calendar-events.applescript");
-  const { stdout } = await execFileAsync("/usr/bin/osascript", [scriptPath, ...calendarNames], {
-    // Leave room for the user to answer the calendar permission prompt
-    timeout: 90_000,
-    maxBuffer: 20 * 1024 * 1024,
-  });
+  // The timeout leaves room for the user to answer the calendar permission prompt
+  const stdout = await runAppleScript(GET_CALENDAR_EVENTS_SCRIPT, calendarNames, { timeout: 90_000 });
   const parsed: unknown = JSON.parse(stdout.trim() || "[]");
   if (parsed && typeof parsed === "object" && !Array.isArray(parsed) && "error" in parsed) {
     throw new Error(String((parsed as { error: unknown }).error));

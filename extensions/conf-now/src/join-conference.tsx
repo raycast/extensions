@@ -1,7 +1,7 @@
 import { Action, ActionPanel, closeMainWindow, Icon, Keyboard, List, openExtensionPreferences } from "@raycast/api";
 import { showFailureToast, usePromise } from "@raycast/utils";
 import { useMemo } from "react";
-import { CalendarEvent } from "./lib/event";
+import { CalendarEvent, isGoogleMeetUrl } from "./lib/event";
 import { formatEventTime, getEventListing } from "./lib/events";
 import { openConferenceUrl } from "./lib/open";
 import { getPrefs, Prefs } from "./lib/prefs";
@@ -39,7 +39,8 @@ function EventItem({ event, prefs, onReload }: { event: CalendarEvent; prefs: Pr
               }
             }}
           />
-          {event.webUrl && event.webUrl !== conferenceUrl ? (
+          {event.webUrl &&
+          (event.webUrl !== conferenceUrl || (prefs.useDirectGmeet && isGoogleMeetUrl(event.webUrl))) ? (
             <Action.OpenInBrowser title="Open in Browser" url={event.webUrl} />
           ) : null}
           <Action.CopyToClipboard
@@ -73,7 +74,7 @@ export default function Command() {
 
   if (error && !data) {
     return (
-      <List>
+      <List isLoading={isLoading}>
         <List.EmptyView
           icon={Icon.ExclamationMark}
           title="Could not load calendar events"
@@ -93,7 +94,17 @@ export default function Command() {
   return (
     <List isLoading={isLoading} searchBarPlaceholder="Filter today's meetings">
       {data?.kind === "none" ? (
-        <List.EmptyView icon={Icon.Calendar} title="No Results" description="No meetings for today" />
+        <List.EmptyView
+          icon={Icon.Calendar}
+          title="No Results"
+          description="No meetings for today"
+          actions={
+            <ActionPanel>
+              <Action title="Reload Events" icon={Icon.ArrowClockwise} onAction={revalidate} />
+              <Action title="Open Extension Preferences" icon={Icon.Gear} onAction={openExtensionPreferences} />
+            </ActionPanel>
+          }
+        />
       ) : null}
       {data?.kind === "earlier-today" ? (
         <NoticeItem title="No Upcoming Meetings" subtitle="Showing events from earlier today" />
