@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "serpbit",
+    title: "Serpbit",
+    description:
+      "Google search results and a cloud browser for your AI assistant. Search tools return Google web results with the AI Overview and, on request, the text of the top pages, plus News, Shopping with each store's offers, Images, Videos, Maps, autocomplete and AI Mode answers with their sources, as Markdown or JSON. Browser tools open pages in Chrome or Firefox on a residential connection in the country you pick, with a live view link a person can use to watch or take over. Official server run by Serpbit. Hosted Streamable HTTP server at https://api.serpbit.com/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in (dynamic client registration and PKCE), no API key in the configuration. Add `?tools=google_search,google_news` to the URL to offer only those tools. A Serpbit account is required; the free plan has 1,000 credits a month (a results page is 1 credit) and the browser has 1 GB of free traffic to try.",
+    icon: "https://serpbit.com/icon-512.png",
+    homepage: "https://serpbit.com/docs/#mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://api.serpbit.com/mcp"],
+    },
+    remoteUrl: "https://api.serpbit.com/mcp",
+  },
+  {
     name: "tihub",
     title: "TiHub",
     description:
