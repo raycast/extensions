@@ -1,6 +1,6 @@
 # Mobile Deeplinks Changelog
 
-## [USB iPhone Detection] - {PR_MERGE_DATE}
+## [USB iPhone Detection] - 2026-12-19
 
 - Fixed an issue that hid paired iPhones connected by USB when their Xcode connection was idle.
 
