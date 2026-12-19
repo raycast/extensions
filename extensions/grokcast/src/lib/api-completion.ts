@@ -1,36 +1,51 @@
 import type { AI } from "@raycast/api"
 import { createOpenAI } from "@ai-sdk/openai"
 import { jsonSchema, streamText, tool, type ToolSet } from "ai"
-import { API_BASE, headers } from "./xai-api.ts"
+import { API_BASE, fetchXai, headers, GrokApiError } from "./xai-api.ts"
 
 type Request = Pick<AI.ModelRequest, "system" | "messages" | "temperature" | "tools" | "toolChoice"> & {
   reasoningEffort?: string
   sessionId?: string
 }
 
-export function stream(apiKey: string, model: Pick<AI.RegisteredModel, "id" | "capabilities">, request: Request) {
+export async function* stream(
+  apiKey: string,
+  model: Pick<AI.RegisteredModel, "id" | "capabilities">,
+  request: Request,
+) {
   const effort = model.capabilities?.reasoningEffort?.options.includes(request.reasoningEffort ?? "")
     ? request.reasoningEffort
     : undefined
   const openai = createOpenAI({
     baseURL: API_BASE,
     apiKey,
+    fetch: fetchXai,
     headers: {
       ...headers(),
       // Keeps a conversation on one route so xAI can reuse its prompt cache.
       ...(request.sessionId ? { "x-grok-conv-id": request.sessionId } : {}),
     },
   })
-  return streamText({
+  const result = streamText({
     model: openai.responses(model.id),
     system: request.system,
     messages: (request.messages ?? []) as NonNullable<Parameters<typeof streamText>[0]["messages"]>,
     temperature: request.temperature,
     tools: toTools(request.tools),
     toolChoice: request.toolChoice,
-    providerOptions: effort ? { openai: { reasoningEffort: effort } } : undefined,
+    // Raycast sends the conversation and tool results with each turn. Grok IDs are unknown to the OpenAI SDK.
+    providerOptions: { openai: { store: false, ...(effort ? { forceReasoning: true, reasoningEffort: effort } : {}) } },
+    onError: () => {}, // Handle errors below without logging raw SDK errors.
     maxRetries: 0,
   })
+  try {
+    for await (const part of result.fullStream) {
+      if (part.type === "error") throw part.error
+      yield part as AI.ModelStreamPart
+    }
+  } catch {
+    throw new GrokApiError("Could not stream the Grok response. Check your API key and connection.")
+  }
 }
 
 function toTools(tools: AI.ModelToolSet | undefined): ToolSet | undefined {

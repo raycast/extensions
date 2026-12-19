@@ -31,7 +31,7 @@ export default async function Command() {
     toast.style = Toast.Style.Failure
     toast.title = "Could not refresh Grok API models"
     toast.message = error instanceof GrokApiError ? error.message : "Something went wrong."
-    if (error instanceof GrokApiError && error.status === 401) {
+    if (error instanceof GrokApiError && (error.status === 401 || error.status === 403)) {
       toast.primaryAction = {
         title: "Open Preferences",
         onAction: () => {

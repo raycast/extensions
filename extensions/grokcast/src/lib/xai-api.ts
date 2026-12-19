@@ -21,9 +21,20 @@ const REJECTED_KEY = "xAI rejected the API key. Check it in the extension prefer
 
 export function apiKey() {
   const { xaiApiKey } = getPreferenceValues<Preferences>()
-  const key = xaiApiKey?.trim()
-  if (!key) throw new GrokApiError(MISSING_KEY)
-  return key
+  if (!xaiApiKey) throw new GrokApiError(MISSING_KEY)
+  if (/[^!-~]/.test(xaiApiKey)) {
+    throw new GrokApiError("Check the xAI API key in preferences. Use only visible ASCII characters without spaces.")
+  }
+  return xaiApiKey
+}
+
+// Fetch errors can contain the entire Authorization header. Never forward their message or cause.
+export async function fetchXai(input: Parameters<typeof fetch>[0], init?: RequestInit) {
+  try {
+    return await fetch(input, { ...init, redirect: "error" })
+  } catch {
+    throw new GrokApiError("Could not reach xAI. Check your connection and try again.")
+  }
 }
 
 export function headers() {
@@ -33,13 +44,11 @@ export function headers() {
 type ListedModel = {
   id: string
   name?: string
-  owned_by?: string
   context_length?: number
   context_window?: number
   max_context_length?: number
-  api_backend?: string
-  supports_reasoning_effort?: boolean
-  reasoning_efforts?: Array<string | { value?: string }>
+  vision?: boolean
+  reasoning?: GrokApiModel["reasoning"] | null
 }
 
 export type GrokApiModel = {
@@ -49,14 +58,13 @@ export type GrokApiModel = {
   contextWindow?: number
   tools: boolean
   vision: boolean
-  reasoning: string[]
+  reasoning?: { options: string[]; default: string }
 }
 
 const EFFORTS = ["none", "low", "medium", "high", "xhigh"]
-const NON_CHAT = /image|imagine|video|tts|stt|whisper|embed|audio|voice|realtime/i
 
-export async function loadModels(key: string): Promise<GrokApiModel[]> {
-  const response = await fetch(`${API_BASE}/models`, {
+async function catalog(key: string, path: "language-models" | "models") {
+  const response = await fetchXai(`${API_BASE}/${path}`, {
     headers: { Authorization: `Bearer ${key}`, ...headers() },
     signal: AbortSignal.timeout(15_000),
   })
@@ -67,20 +75,34 @@ export async function loadModels(key: string): Promise<GrokApiModel[]> {
     if (/api key/i.test(detail)) throw new GrokApiError(REJECTED_KEY, 401)
     throw new GrokApiError(`Could not load Grok models (HTTP ${response.status}).`, response.status)
   }
-  const models = parseModels(await response.json())
+  try {
+    return parseModels(await response.json())
+  } catch {
+    throw new GrokApiError("Could not read the model list from xAI.")
+  }
+}
+
+export async function loadModels(key: string): Promise<GrokApiModel[]> {
+  // As in Grok Models, the language catalog supplies modalities and the general catalog adds context lengths.
+  const [models, all] = await Promise.all([catalog(key, "language-models"), catalog(key, "models").catch(() => [])])
+  if (!models.length) throw new GrokApiError("No chat models are available for this API key.")
+  const metadata = new Map(all.map((model) => [model.id, model]))
   const seen = new Set<string>()
   return models
-    .filter((model) => isChatModel(model))
     .filter((model) => !seen.has(model.id) && seen.add(model.id))
     .map((model) => ({
       id: model.id,
       title: titleFor(model),
       // Prices change. The README links to xAI's pricing page instead of copying a number here.
       description: "Billed per token by xAI",
-      contextWindow: model.context_length ?? model.context_window ?? model.max_context_length,
+      contextWindow:
+        model.context_length ??
+        metadata.get(model.id)?.context_length ??
+        model.context_window ??
+        model.max_context_length,
       tools: true,
-      vision: /vision|grok-4|grok-2-vision/i.test(model.id),
-      reasoning: effortsFor(model),
+      vision: model.vision ?? metadata.get(model.id)?.vision ?? false,
+      reasoning: (model.reasoning === undefined ? metadata.get(model.id)?.reasoning : model.reasoning) ?? undefined,
     }))
 }
 
@@ -98,25 +120,23 @@ function listedModel(value: unknown): ListedModel | undefined {
   return {
     id: value.id,
     name: typeof value.name === "string" ? value.name : undefined,
-    owned_by: typeof value.owned_by === "string" ? value.owned_by : undefined,
     context_length: finite(value.context_length),
     context_window: finite(value.context_window),
     max_context_length: finite(value.max_context_length),
-    api_backend: typeof value.api_backend === "string" ? value.api_backend : undefined,
-    supports_reasoning_effort:
-      typeof value.supports_reasoning_effort === "boolean" ? value.supports_reasoning_effort : undefined,
-    reasoning_efforts: reasoningEfforts(value.reasoning_efforts),
+    vision: Array.isArray(value.input_modalities) ? value.input_modalities.includes("image") : undefined,
+    // null explicitly disables reasoning; only missing metadata can fall back to the general catalog.
+    reasoning: value.supports_reasoning_effort === false ? null : reasoningEffort(value.capabilities),
   }
 }
 
-function reasoningEfforts(value: unknown): ListedModel["reasoning_efforts"] {
-  if (!Array.isArray(value)) return undefined
-  const efforts: Array<string | { value: string }> = []
-  for (const entry of value) {
-    if (typeof entry === "string") efforts.push(entry)
-    else if (isRecord(entry) && typeof entry.value === "string") efforts.push({ value: entry.value })
-  }
-  return efforts
+function reasoningEffort(capabilities: unknown) {
+  if (!isRecord(capabilities) || !Array.isArray(capabilities.reasoning_effort)) return
+  const listed = capabilities.reasoning_effort
+  const options = EFFORTS.filter((effort) => listed.includes(effort))
+  const fallback = options[0]
+  if (!fallback) return null
+  const preferred = capabilities.default_reasoning_effort
+  return { options, default: typeof preferred === "string" && options.includes(preferred) ? preferred : fallback }
 }
 
 function finite(value: unknown) {
@@ -125,12 +145,6 @@ function finite(value: unknown) {
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null
-}
-
-function isChatModel(model: ListedModel) {
-  if (NON_CHAT.test(model.id) || (model.owned_by && NON_CHAT.test(model.owned_by))) return false
-  const backend = model.api_backend?.toLowerCase()
-  return !backend || backend === "responses" || backend === "chat" || backend === "language"
 }
 
 // Suffixed so these stand apart from Raycast's built-in Grok models in the model picker.
@@ -143,17 +157,4 @@ function titleFor(model: ListedModel) {
           .replace(/-/g, " ")
           .replace(/\b\w/g, (letter) => letter.toUpperCase())
   return `${name} (API)`
-}
-
-function effortsFor(model: ListedModel) {
-  // An explicit false means the model does not accept a reasoning effort, even if the id looks like it might.
-  if (model.supports_reasoning_effort === false) return []
-  return (model.reasoning_efforts ?? [])
-    .map((entry) => (typeof entry === "string" ? entry : entry.value))
-    .filter((effort): effort is string => effort !== undefined && EFFORTS.includes(effort))
-}
-
-export function defaultEffort(efforts: readonly string[]) {
-  if (efforts.includes("high")) return "high"
-  return efforts.at(-1) ?? "high"
 }
