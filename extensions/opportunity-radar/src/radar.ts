@@ -1,7 +1,7 @@
 import { Cache } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
 import { useEffect, useMemo } from "react";
-import { api, readChecks } from "./account";
+import { api, readChecks, SignInRequired } from "./account";
 import { type Feed, matches } from "./matching";
 import { ageOf, type Story } from "./stories";
 
@@ -213,6 +213,7 @@ export function useRadar() {
     label,
     loading,
     syncError,
+    needsSignIn: personal.error instanceof SignInRequired,
     forFeed,
   };
 }

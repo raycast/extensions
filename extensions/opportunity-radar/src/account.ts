@@ -7,9 +7,15 @@ export const dashboard =
 export const wallet = "https://www.agentrouter.to/signin?next=/settings/wallet";
 export const api = "https://api.agentrouter.to";
 const registrationKey = "agentrouter-client-v1";
+const signInKey = "agentrouter-sign-in-required";
 
 // OAuth and browser errors can include a callback URL or a private feed draft.
 class AccountError extends Error {}
+export class SignInRequired extends AccountError {
+  constructor() {
+    super("Sign in to AgentRouter again.");
+  }
+}
 
 export function accountErrorMessage(error: unknown) {
   return error instanceof AccountError ? error.message : "Please try again.";
@@ -53,6 +59,17 @@ async function register() {
   return data.client_id;
 }
 
+async function expireSession(token: string): Promise<never> {
+  // A late 401 must not sign out a session renewed by another command.
+  if ((await client.getTokens())?.accessToken !== token)
+    throw new AccountError("Session changed. Retry sync.");
+  // Persist only a flag so the next widget run can distinguish a revoked
+  // session from a user who has never signed in.
+  await LocalStorage.setItem(signInKey, true);
+  await client.removeTokens();
+  throw new SignInRequired();
+}
+
 async function exchange(params: Record<string, string>) {
   const response = await fetch(api + "/oauth/token", {
     method: "POST",
@@ -60,48 +77,59 @@ async function exchange(params: Record<string, string>) {
     body: new URLSearchParams(params),
     signal: AbortSignal.timeout(12000),
   });
-  if (!response.ok) throw new AccountError("Could not authorize AgentRouter.");
+  if (!response.ok) {
+    if (params.grant_type === "refresh_token") {
+      if (response.status === 401) throw new SignInRequired();
+      if (response.status === 400) {
+        const body = (await response.json().catch(() => null)) as {
+          error?: string;
+        } | null;
+        if (body?.error === "invalid_grant") throw new SignInRequired();
+      }
+    }
+    throw new AccountError("Could not authorize AgentRouter.");
+  }
   const tokens = (await response.json()) as OAuth.TokenResponse;
   if (!tokens.access_token || tokens.scope !== "read")
     throw new AccountError("Expected read-only access.");
   await client.setTokens(tokens);
+  await LocalStorage.removeItem(signInKey);
   return tokens.access_token;
 }
 
 async function access(interactive: boolean) {
-  if (!interactive && !(await client.getTokens())) return;
-  const id = await register();
   const session = await client.getTokens();
-  let token = session?.accessToken;
-  if (!session || session.isExpired()) {
-    if (session?.refreshToken) {
-      try {
-        token = await exchange({
-          client_id: id,
-          grant_type: "refresh_token",
-          refresh_token: session.refreshToken,
-        });
-      } catch {
-        token = undefined;
-      }
-    } else token = undefined;
-    if (!token && interactive) {
-      const request = await client.authorizationRequest({
-        clientId: id,
-        endpoint: api + "/oauth/authorize",
-        scope: "read",
-      });
-      const { authorizationCode } = await client.authorize(request);
-      token = await exchange({
+  if (!session && !interactive) {
+    if (await LocalStorage.getItem(signInKey)) throw new SignInRequired();
+    return;
+  }
+  if (session && !session.isExpired()) return session.accessToken;
+  const id = await register();
+  if (session?.refreshToken) {
+    try {
+      return await exchange({
         client_id: id,
-        grant_type: "authorization_code",
-        code: authorizationCode,
-        code_verifier: request.codeVerifier,
-        redirect_uri: request.redirectURI,
+        grant_type: "refresh_token",
+        refresh_token: session.refreshToken,
       });
+    } catch (error) {
+      if (!(error instanceof SignInRequired)) throw error;
     }
   }
-  return token;
+  if (!interactive && session) return expireSession(session.accessToken);
+  const request = await client.authorizationRequest({
+    clientId: id,
+    endpoint: api + "/oauth/authorize",
+    scope: "read",
+  });
+  const { authorizationCode } = await client.authorize(request);
+  return exchange({
+    client_id: id,
+    grant_type: "authorization_code",
+    code: authorizationCode,
+    code_verifier: request.codeVerifier,
+    redirect_uri: request.redirectURI,
+  });
 }
 
 export async function readChecks() {
@@ -112,7 +140,8 @@ export async function readChecks() {
     headers: { Authorization: "Bearer " + token },
     signal: AbortSignal.timeout(10000),
   });
-  if (!response.ok) throw new Error("Could not sync feeds");
+  if (response.status === 401) return expireSession(token);
+  if (!response.ok) throw new AccountError("Could not sync feeds");
   return response.json();
 }
 
@@ -124,7 +153,7 @@ export async function reconnect() {
     headers: { Authorization: "Bearer " + token },
     signal: AbortSignal.timeout(12000),
   });
-  if (me.status === 401) await client.removeTokens();
+  if (me.status === 401) return expireSession(token);
   if (!me.ok)
     throw new AccountError("Could not verify your account. Try again.");
   const { owner, enabled } = (await me.json()) as {

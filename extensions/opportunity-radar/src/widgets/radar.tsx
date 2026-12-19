@@ -17,7 +17,7 @@ import {
 } from "../stories";
 import { useRadar } from "../radar";
 import { publicPicks } from "../picks";
-import { wallet, dashboard } from "../account";
+import { wallet, dashboard, reconnect } from "../account";
 import { useLibrary } from "../storage";
 
 function launch(
@@ -43,25 +43,68 @@ export default function Radar() {
     loading,
     forFeed,
     refresh,
+    syncError,
+    needsSignIn,
   } = useRadar();
   const check = checks.find((c) => c.id === active?.id);
-  const items = active
-    ? forFeed(active)
-    : publicPicks(stories, compact ? 3 : 4);
+  // Don't substitute local matches for a pinned feed while sync is down.
+  // An unpinned widget can still show public posts alongside the warning.
+  const items = !active
+    ? publicPicks(stories, compact ? 3 : 4)
+    : syncError
+      ? []
+      : forFeed(active);
   const unavailable = !check && label === "Offline";
+  const syncTitle = needsSignIn ? "Session expired" : "Feed sync failed";
+  const recovery = needsSignIn ? (
+    <Action
+      title="Sign in to AgentRouter"
+      icon={Icon.Person}
+      onAction={async () => {
+        try {
+          await reconnect();
+        } catch {
+          throw new Error("Could not sign in to AgentRouter. Try again.");
+        }
+        refresh();
+      }}
+    />
+  ) : (
+    <Action title="Retry" icon={Icon.ArrowClockwise} onAction={refresh} />
+  );
+  const showWarning = syncError && !error && items.length > 0;
+  const empty = error
+    ? { title: "Cannot read feeds", subtitle: "Reopen Raycast to retry" }
+    : syncError
+      ? {
+          title: syncTitle,
+          subtitle: needsSignIn
+            ? "Sign in to sync scheduled feeds"
+            : "Retry to load scheduled feeds",
+        }
+      : check?.warning === "paused"
+        ? {
+            title: "Daily updates paused",
+            subtitle: "Add funds to resume daily updates",
+          }
+        : unavailable
+          ? {
+              title: "Public channels unavailable",
+              subtitle: "Check your connection and try again",
+            }
+          : {
+              title: "No matches yet",
+              subtitle: active
+                ? "Edit the pinned feed or browse public channels"
+                : "Check back after the next update",
+            };
   return (
     <Widget.List
       layout={compact ? Widget.List.Layout.Rows : Widget.List.Layout.Tiles}
       isLoading={loading || (!library && !error)}
       actions={
         <ActionPanel>
-          {unavailable && (
-            <Action
-              title="Retry"
-              icon={Icon.ArrowClockwise}
-              onAction={refresh}
-            />
-          )}
+          {(syncError || unavailable) && recovery}
           {check?.warning && (
             <Action.OpenInBrowser
               title="Add Funds"
@@ -101,30 +144,18 @@ export default function Radar() {
         </ActionPanel>
       }
     >
-      <Widget.EmptyState
-        title={
-          error
-            ? "Cannot read feeds"
-            : check?.warning === "paused"
-              ? "Daily updates paused"
-              : unavailable
-                ? "Public channels unavailable"
-                : "No matches yet"
-        }
-        subtitle={
-          error
-            ? "Reopen Raycast to retry"
-            : check?.warning === "paused"
-              ? "Add funds to resume daily updates"
-              : unavailable
-                ? "Check your connection and try again"
-                : active
-                  ? "Edit the pinned feed or browse public channels"
-                  : "Check back after the next update"
-        }
-      />
+      <Widget.EmptyState {...empty} />
+      {showWarning && (
+        <Widget.List.Item
+          id="scheduled-sync-error"
+          icon={Icon.ExclamationMark}
+          title={syncTitle}
+          subtitle={needsSignIn ? "Sign in" : "Retry"}
+          actions={<ActionPanel>{recovery}</ActionPanel>}
+        />
+      )}
       {!error &&
-        items.slice(0, 12).map((s, index) => (
+        items.slice(0, showWarning ? 11 : 12).map((s, index) => (
           <Widget.List.Item
             key={s.id}
             id={s.id}
