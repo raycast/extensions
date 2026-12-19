@@ -2,152 +2,66 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "ohdear",
   "title": "Oh Dear",
-  "description": "Manage your Oh Dear sites easy directly from Raycast",
+  "description": "Check uptime and response times, see open issues, and search your Oh Dear monitors in Raycast.",
   "icon": "command-icon.png",
   "author": "andreaselia",
   "owner": "oh-dear",
   "access": "public",
   "contributors": [
     "pernielsentikaer",
-    "Hodglim"
+    "Hodglim",
+    "0xdhrv"
   ],
   "categories": [
     "Web",
     "Developer Tools"
   ],
   "license": "MIT",
+  "widgets": [
+    {
+      "name": "response-times",
+      "title": "Response Times",
+      "description": "See whether your monitors are up and how quickly they respond. To change monitors or time range, select the widget and choose Edit Widget Settings in its action panel.",
+      "interval": "5m"
+    },
+    {
+      "name": "open-issues",
+      "title": "Open Issues",
+      "description": "See failing checks and warnings across your monitors. To change monitors or filters, select the widget and choose Edit Widget Settings in its action panel.",
+      "interval": "1m"
+    }
+  ],
   "commands": [
     {
       "name": "index",
-      "title": "Show Sites",
+      "title": "Search Monitors",
       "subtitle": "Oh Dear",
-      "description": "Shows sites added in Oh Dear and allowing you to control it directly",
+      "description": "Find a monitor by name, address, or tag and open check reports",
       "mode": "view"
-    },
-    {
-      "name": "add",
-      "title": "Add Site",
-      "description": "Adds a new site to the Oh Dear monitor",
-      "mode": "view",
-      "subtitle": "Oh Dear",
-      "icon": "command-icon.png"
-    }
-  ],
-  "preferences": [
-    {
-      "name": "apiKey",
-      "type": "password",
-      "required": true,
-      "title": "API Key",
-      "description": "Your Oh Dear API Key"
-    },
-    {
-      "name": "showGroups",
-      "type": "checkbox",
-      "description": "Show Sites in Their Respective Groups",
-      "required": false,
-      "title": "Groups",
-      "placeholder": "Show Groups",
-      "label": "Show Sites in Groups",
-      "default": true
-    },
-    {
-      "name": "uptime",
-      "description": "Check Uptime",
-      "type": "checkbox",
-      "required": false,
-      "title": "Default Checks",
-      "label": "Uptime",
-      "default": true
-    },
-    {
-      "name": "performance",
-      "description": "Check Performance",
-      "type": "checkbox",
-      "required": false,
-      "label": "Check Performance",
-      "default": true
-    },
-    {
-      "name": "certificate_health",
-      "description": "Check Certificate Health",
-      "type": "checkbox",
-      "required": false,
-      "label": "Check Certificate Health",
-      "default": true
-    },
-    {
-      "name": "broken_links",
-      "description": "Check Broken Links",
-      "type": "checkbox",
-      "required": false,
-      "label": "Check Broken Links",
-      "default": true
-    },
-    {
-      "name": "mixed_content",
-      "description": "Check Mixed Content",
-      "type": "checkbox",
-      "required": false,
-      "label": "Check Mixed Content"
-    },
-    {
-      "name": "application_health",
-      "description": "Check Application Health",
-      "type": "checkbox",
-      "required": false,
-      "label": "Check Application Health"
-    },
-    {
-      "name": "cron",
-      "description": "Check Scheduled Tasks",
-      "type": "checkbox",
-      "required": false,
-      "label": "Check Scheduled Tasks"
-    },
-    {
-      "name": "certificate_transparency",
-      "description": "Check Certificate Transparency",
-      "type": "checkbox",
-      "required": false,
-      "label": "Check Certificate Transparency"
-    },
-    {
-      "name": "dns",
-      "description": "Check DNS",
-      "type": "checkbox",
-      "required": false,
-      "label": "Check DNS"
-    },
-    {
-      "name": "domain",
-      "description": "Check Domain",
-      "type": "checkbox",
-      "required": false,
-      "label": "Check Domain"
     }
   ],
   "dependencies": {
-    "@raycast/api": "^1.39.1",
-    "@raycast/utils": "^1.4.8",
-    "dayjs": "^1.11.5",
-    "node-fetch": "^3.2.10"
+    "@raycast/api": "^2.16.2",
+    "@raycast/utils": "^2.3.2"
   },
   "devDependencies": {
-    "@types/node": "~16.10.0",
-    "@types/node-localstorage": "^1.3.0",
-    "@types/react": "^18.0.14",
-    "@typescript-eslint/eslint-plugin": "^5.0.0",
-    "@typescript-eslint/parser": "^5.0.0",
-    "eslint": "^7.32.0",
-    "eslint-config-prettier": "^8.3.0",
-    "prettier": "^2.5.1",
-    "typescript": "^4.4.3"
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "~26.6.5",
+    "@types/react": "^19.3.0",
+    "eslint": "^10.13.0",
+    "prettier": "^3.9.10",
+    "typescript": "~5.9.3"
   },
   "scripts": {
     "build": "ray build -e dist",
     "dev": "ray develop",
     "fix-lint": "ray lint --fix",
-    "lint": "ray lint"
-  }
+    "lint": "ray lint",
+    "test": "node --test tests/*.test.mjs",
+    "publish": "ray publish"
+  },
+  "platforms": [
+    "macOS",
+    "Windows"
+  ]
 }

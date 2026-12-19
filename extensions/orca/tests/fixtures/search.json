@@ -1,0 +1,64 @@
+{
+  "ok": true,
+  "result": {
+    "kind": "results",
+    "truncated": {
+      "candidates": false,
+      "snippets": 0,
+      "query": false,
+      "freshness": false
+    },
+    "durationMs": 61.61466600000858,
+    "hits": [
+      {
+        "agent": "claude",
+        "sessionId": "sess-0001",
+        "title": "Fix the VAT rounding",
+        "cwd": "/Users/you/code/checkout",
+        "branch": "main",
+        "updatedAt": "2026-10-11T14:35:02.919Z",
+        "messageCount": 255,
+        "score": 12.1,
+        "evidence": {
+          "snippet": "…the [[rounding]] helper drops a cent when…",
+          "role": "assistant",
+          "timestamp": "2026-10-11T09:41:35.425Z"
+        },
+        "source": {
+          "presence": "present",
+          "filePath": "/Users/you/.claude/projects/checkout/sess-0001.jsonl"
+        },
+        "resumeCommand": "cd '/Users/you/code/checkout' && claude --resume sess-0001"
+      },
+      {
+        "agent": "codex",
+        "sessionId": "sess-0002",
+        "title": "",
+        "cwd": "/Users/you/code/api",
+        "branch": null,
+        "updatedAt": "2026-10-23T06:19:22.360Z",
+        "messageCount": 14,
+        "score": 9.5,
+        "evidence": {
+          "snippet": "run the [[rounding]] tests",
+          "role": "user",
+          "timestamp": "bad-date"
+        },
+        "source": {
+          "presence": "present",
+          "filePath": null
+        },
+        "resumeCommand": null
+      },
+      {
+        "sessionId": "",
+        "title": "A hit with no session id is dropped"
+      }
+    ],
+    "page": {
+      "cursor": "cursor",
+      "hasMore": true
+    },
+    "generation": 1
+  }
+}

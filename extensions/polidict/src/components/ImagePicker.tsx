@@ -1,12 +1,12 @@
 import { Action, ActionPanel, AI, environment, Grid, Icon, showToast, Toast, useNavigation } from "@raycast/api";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useCachedPromise } from "@raycast/utils";
 import { createApiClient, type ImageSource } from "../api";
 
-const IMAGE_SOURCE_LABEL: Record<ImageSource, string> = {
-  UNSPLASH: "Unsplash",
-  PEXELS: "Pexels",
+const SOURCE_NAMES: Record<ImageSource, string> = {
   FLICKR: "Flickr",
+  PEXELS: "Pexels",
+  UNSPLASH: "Unsplash",
 };
 
 interface ImagePickerProps {
@@ -14,8 +14,27 @@ interface ImagePickerProps {
   onSelect: (imageUrl: string) => void;
 }
 
-async function generateSearchPrompt(text: string): Promise<string> {
-  const prompt = `Given the word/phrase "${text}" (which someone is learning), generate a short English image search query (2-4 words) that would help memorize this word. Do not include words like "photo", "image", or "picture". Return ONLY the search query, nothing else.`;
+async function generateLocalSearchPrompt(text: string): Promise<string> {
+  const prompt = `You are a search query optimizer for stock photo search engines (Unsplash, Pexels, Flickr).
+Given a word or phrase that someone is learning, generate one stable English image search query (3-8 words) that would find a memorable image for the meaning. The same input must produce the same query regardless of image source, page number, or retry.
+
+Core rules:
+- ALWAYS output English search terms, even when the input word is not English
+- Translate the meaning first, then search for a clear visual representation of that meaning
+- Do NOT just echo the input text, transliterate it, or return the same word in another script
+- Do NOT search for dictionary pages, text signs, captions, letters, or typography
+- Prefer concrete nouns and common, searchable stock-photo concepts
+- Include the main subject plus one or two visual qualifiers when useful
+- For abstract concepts, choose a concrete everyday scene that communicates the meaning
+- For verbs, search for a person or object performing the action
+- For adjectives, search for a concrete object clearly showing the quality
+- For phrases or idioms, extract the meaning and use the key visual concept, not the literal wording
+
+Do not include words like "photo", "image", or "picture" in the query.
+Return ONLY the search query, nothing else.
+
+Input: ${text}`;
+
   return AI.ask(prompt, {
     creativity: "low",
   });
@@ -25,7 +44,7 @@ export function ImagePicker({ initialSearchText, onSelect }: ImagePickerProps) {
   const { pop } = useNavigation();
   const [searchText, setSearchText] = useState(initialSearchText);
   const [source, setSource] = useState<ImageSource | "ALL">("ALL");
-
+  const [searchPrompt, setSearchPrompt] = useState<string | undefined>();
   const hasRaycastAI = environment.canAccess(AI);
 
   const { data, isLoading } = useCachedPromise(
@@ -34,24 +53,19 @@ export function ImagePicker({ initialSearchText, onSelect }: ImagePickerProps) {
 
       const client = createApiClient();
       const resolvedSource = imageSource === "ALL" ? undefined : imageSource;
+      let resolvedSearchPrompt = searchPrompt;
 
-      if (hasRaycastAI && query === initialSearchText) {
+      if (!resolvedSearchPrompt && hasRaycastAI) {
         try {
-          const searchPrompt = await generateSearchPrompt(query);
-          return client.images.searchImages({
-            text: query,
-            searchPrompt: searchPrompt.trim(),
-            source: resolvedSource,
-            size: "normal",
-            pageSize: 30,
-          });
+          resolvedSearchPrompt = (await generateLocalSearchPrompt(query)).trim();
         } catch {
-          // Fall through to search without AI enhancement
+          resolvedSearchPrompt = undefined;
         }
       }
 
       return client.images.searchImages({
         text: query,
+        searchPrompt: resolvedSearchPrompt,
         source: resolvedSource,
         size: "normal",
         pageSize: 30,
@@ -64,7 +78,16 @@ export function ImagePicker({ initialSearchText, onSelect }: ImagePickerProps) {
     },
   );
 
-  const resolvedSourceName = data?.source !== undefined ? IMAGE_SOURCE_LABEL[data.source] : "Unknown";
+  useEffect(() => {
+    if (data?.searchPrompt) {
+      setSearchPrompt(data.searchPrompt);
+    }
+  }, [data?.searchPrompt]);
+
+  function handleSearchTextChange(text: string) {
+    setSearchText(text);
+    setSearchPrompt(undefined);
+  }
 
   async function handleSelect(selectedUrl: string) {
     const selectedImage = data?.results.find((img) => img.url === selectedUrl);
@@ -84,7 +107,7 @@ export function ImagePicker({ initialSearchText, onSelect }: ImagePickerProps) {
       fit={Grid.Fit.Fill}
       isLoading={isLoading}
       searchText={searchText}
-      onSearchTextChange={setSearchText}
+      onSearchTextChange={handleSearchTextChange}
       searchBarPlaceholder="Search images..."
       navigationTitle="Search Images"
       throttle
@@ -109,7 +132,9 @@ export function ImagePicker({ initialSearchText, onSelect }: ImagePickerProps) {
             key={`${source}-${index}`}
             content={image.url}
             title={
-              image.attribution ? `${image.attribution.photographerName} / ${resolvedSourceName}` : `Image ${index + 1}`
+              image.attribution
+                ? `${image.attribution.photographerName} / ${SOURCE_NAMES[data.source]}`
+                : `Image ${index + 1}`
             }
             actions={
               <ActionPanel>
@@ -117,12 +142,12 @@ export function ImagePicker({ initialSearchText, onSelect }: ImagePickerProps) {
                 {image.attribution && (
                   <>
                     <Action.OpenInBrowser
-                      title={`View Photographer on ${resolvedSourceName}`}
+                      title={`View Photographer on ${SOURCE_NAMES[data.source]}`}
                       url={image.attribution.photographerUrl}
                       shortcut={{ modifiers: ["opt"], key: "p" }}
                     />
                     <Action.OpenInBrowser
-                      title={`View Photo on ${resolvedSourceName}`}
+                      title={`View Photo on ${SOURCE_NAMES[data.source]}`}
                       url={image.attribution.photoUrl}
                       shortcut={{ modifiers: ["cmd", "shift"], key: "o" }}
                     />

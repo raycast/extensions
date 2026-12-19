@@ -2,12 +2,13 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "browser-bookmarks",
   "title": "Browser Bookmarks",
-  "description": "Integrate bookmarks from Brave, ChatGPT Atlas, Chrome, Dia, Edge, Firefox, Safari, Arc, Vivaldi, Vivaldi Snapshot, Zen, Whale, or Helium.",
+  "description": "Search bookmarks from Chrome, Safari, Firefox, Orion, and other browsers, with profile selection and folder filters.",
   "icon": "extension-icon.png",
   "author": "thomaslombart",
   "owner": "raycast",
   "access": "public",
   "contributors": [
+    "chahine-tech",
     "sasivarnan",
     "ahp",
     "juang970",
@@ -23,7 +24,12 @@
     "0xdhrv",
     "pernielsentikaer",
     "haneul486",
-    "just_me"
+    "just_me",
+    "mguellsegarra",
+    "teziovsky",
+    "robertanderson",
+    "demaya",
+    "radouane-tamouss"
   ],
   "pastContributors": [
     "danulqua"
@@ -33,14 +39,6 @@
   ],
   "license": "MIT",
   "preferences": [
-    {
-      "type": "checkbox",
-      "label": "Enable Fuzzy Search",
-      "name": "enableFuzzySearch",
-      "description": "Turn off to match literal text in titles, domains, and folders regardless of case, with exact titles first.",
-      "default": true,
-      "required": false
-    },
     {
       "type": "checkbox",
       "label": "Show Bookmark Domain",
@@ -56,6 +54,58 @@
       "description": "When enabled, the extension will open the browser from which the bookmark originated, instead of your default browser.",
       "default": true,
       "required": false
+    },
+    {
+      "type": "checkbox",
+      "label": "Replace Current Browser Tab (macOS Only)",
+      "name": "replaceCurrentTab",
+      "description": "When enabled with Open Bookmark's Browser, pressing Enter replaces the active tab in supported macOS browsers. If no browser window exists, a new one is created.",
+      "default": false,
+      "required": false
+    },
+    {
+      "type": "dropdown",
+      "title": "Copy Link Shortcut",
+      "name": "copyLinkShortcut",
+      "description": "The keyboard shortcut used to copy the bookmark's link.",
+      "default": "cmd-c",
+      "required": false,
+      "data": [
+        {
+          "title": "⌘ C (Ctrl+C on Windows)",
+          "value": "cmd-c"
+        },
+        {
+          "title": "⌘ ⌥ C (Ctrl+Alt+C on Windows)",
+          "value": "cmd-opt-c"
+        }
+      ]
+    },
+    {
+      "type": "dropdown",
+      "title": "Search Strictness",
+      "name": "searchStrictness",
+      "description": "How closely a bookmark must match your search. Literal matches text without typos, ignores case, and lists exact titles first.",
+      "default": "0.4",
+      "required": false,
+      "data": [
+        {
+          "title": "Loose",
+          "value": "0.4"
+        },
+        {
+          "title": "Balanced",
+          "value": "0.3"
+        },
+        {
+          "title": "Strict",
+          "value": "0.2"
+        },
+        {
+          "title": "Literal",
+          "value": "literal"
+        }
+      ]
     }
   ],
   "commands": [
@@ -91,7 +141,10 @@
     "dev": "ray develop",
     "fix-lint": "ray lint --fix",
     "lint": "ray lint",
-    "publish": "ray publish"
+    "prepublishOnly": "echo \"\\n\\nIt seems like you are trying to publish the Raycast extension to npm.\\n\\nIf you did intend to publish it to npm, remove the \\`prepublishOnly\\` script and rerun \\`npm publish\\` again.\\nIf you wanted to publish it to the Raycast Store instead, use \\`npm run publish\\` instead.\\n\\n\" && exit 1",
+    "pull-contributions": "npx @raycast/api@latest pull-contributions",
+    "publish": "npx @raycast/api@latest publish",
+    "test": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test --experimental-strip-types tests/*.test.mts"
   },
   "platforms": [
     "macOS",

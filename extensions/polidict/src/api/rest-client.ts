@@ -18,6 +18,7 @@ export class UnauthorizedError extends ApiError {
 export interface ErrorDetails {
   errorCode?: string;
   existingId?: string;
+  limitReason?: string;
 }
 
 export class BadRequestError extends ApiError {
@@ -33,6 +34,7 @@ export class BadRequestError extends ApiError {
         this.errorDetails = {
           errorCode: parsed.errorCode,
           existingId: parsed.existingId,
+          limitReason: typeof parsed.limitReason === "string" ? parsed.limitReason : undefined,
         };
       }
     } catch {

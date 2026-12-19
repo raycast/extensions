@@ -5,7 +5,7 @@
   "version": "1.2.1",
   "author": "tonka3000",
   "license": "MIT",
-  "description": "Create, search and modify issues, manage merge requests, projects and more.",
+  "description": "Search and create GitLab issues and merge requests, see todos, reviews, pipelines, epics and projects, and show issues and MRs in the menu bar.",
   "icon": "gitlab.png",
   "commands": [
     {
@@ -34,7 +34,33 @@
       "title": "My Merge Requests",
       "subtitle": "GitLab",
       "description": "You GitLab Merge Requests",
-      "mode": "view"
+      "mode": "view",
+      "arguments": [
+        {
+          "name": "scope",
+          "type": "dropdown",
+          "placeholder": "Merge request scope",
+          "required": false,
+          "data": [
+            {
+              "title": "All",
+              "value": "all"
+            },
+            {
+              "title": "Created by me",
+              "value": "created_by_me"
+            },
+            {
+              "title": "Assigned to me",
+              "value": "assigned_to_me"
+            },
+            {
+              "title": "Reviews for me",
+              "value": "reviews_for_me"
+            }
+          ]
+        }
+      ]
     },
     {
       "name": "mr_search",
@@ -329,6 +355,15 @@
       ]
     }
   ],
+  "widgets": [
+    {
+      "name": "open_work",
+      "title": "Open Work",
+      "description": "Show your open GitLab work",
+      "icon": "gitlab.png",
+      "interval": "10m"
+    }
+  ],
   "preferences": [
     {
       "name": "instance",
@@ -363,6 +398,15 @@
       "title": "Job Artifacts Download Directory",
       "description": "Folder for downloaded CI job artifacts. Defaults to ~/Downloads when empty.",
       "placeholder": "~/Downloads"
+    },
+    {
+      "name": "showRepositoryGroupName",
+      "type": "checkbox",
+      "label": "Show Group Name in Project Dropdowns",
+      "required": false,
+      "default": true,
+      "title": "Project Dropdowns",
+      "description": "Show the top-level group in project names, e.g. \"group / subgroup / project\" instead of \"subgroup / project\""
     },
     {
       "name": "primaryaction",
@@ -460,15 +504,19 @@
     "1weiho",
     "pnowy",
     "ridemountainpig",
-    "j3lte",
     "ernest0n",
     "JonathanXDR",
-    "danilorequena"
+    "danilorequena",
+    "danulqua",
+    "Fizzbow"
+  ],
+  "pastContributors": [
+    "j3lte"
   ],
   "dependencies": {
     "@apollo/client": "^3.4.8",
-    "@raycast/api": "^1.101.0",
-    "@raycast/utils": "^1.17.0",
+    "@raycast/api": "^2.18.0",
+    "@raycast/utils": "^2.3.3",
     "apollo-link-context": "^1.0.20",
     "fuse.js": "^6.4.6",
     "graphql": "^15.5.1",
@@ -479,19 +527,17 @@
   },
   "devDependencies": {
     "@raycast/eslint-config": "^2.0.4",
-    "@types/node": "22.13.10",
+    "@types/node": "26.6.5",
     "@types/node-emoji": "^1.8.1",
     "@types/node-fetch": "^2.5.12",
     "@types/open": "^6.2.1",
-    "@types/react": "19.0.10",
+    "@types/react": "19.3.0",
     "@types/url-join": "^4.0.1",
-    "eslint": "^9.22.0",
-    "prettier": "^3.5.3",
+    "eslint": "^10.17.0",
+    "prettier": "^3.10.3",
     "typescript": "^5.8.2"
   },
   "overrides": {
-    "whatwg-url": "^14.2.0",
-    "tr46": "^5.1.1",
     "brace-expansion": "5.0.9"
   },
   "scripts": {

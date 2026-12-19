@@ -1,0 +1,84 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "worth-your-time",
+  "title": "Worth Your Time",
+  "description": "Check movies and TV shows, get mood recommendations, and manage your watchlist with Worth Your Time (account required).",
+  "icon": "extension-icon.png",
+  "author": "bhekanik",
+  "platforms": [
+    "macOS",
+    "Windows"
+  ],
+  "categories": [
+    "Media"
+  ],
+  "keywords": [
+    "movies",
+    "tv",
+    "recommendations",
+    "watchlist",
+    "cinema"
+  ],
+  "license": "MIT",
+  "commands": [
+    {
+      "name": "check-movie",
+      "title": "Check Movie",
+      "subtitle": "Worth Your Time",
+      "description": "Search for a movie and get a personalized verdict",
+      "mode": "view"
+    },
+    {
+      "name": "mood-recommendations",
+      "title": "Mood Recommendations",
+      "subtitle": "Worth Your Time",
+      "description": "Get movie recommendations based on your current mood",
+      "mode": "view"
+    },
+    {
+      "name": "watchlist",
+      "title": "My Watchlist",
+      "subtitle": "Worth Your Time",
+      "description": "View your watchlist and mark movies as watched",
+      "mode": "view"
+    }
+  ],
+  "preferences": [
+    {
+      "name": "apiKey",
+      "type": "password",
+      "required": true,
+      "title": "API Key",
+      "description": "Get your API key from worthyourtime.xyz/settings",
+      "placeholder": "Enter your API key"
+    },
+    {
+      "name": "convexUrl",
+      "type": "textfield",
+      "required": false,
+      "title": "API Base URL",
+      "description": "Optional custom Convex URL. Leave as default to use Worth Your Time production.",
+      "placeholder": "https://hardy-avocet-585.convex.site",
+      "default": "https://hardy-avocet-585.convex.site"
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.15.1",
+    "@raycast/utils": "^2.3.3"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "^22.0.0",
+    "@types/react": "^19.0.10",
+    "eslint": "^10.0.0",
+    "prettier": "^3.8.0",
+    "typescript": "^5.9.3"
+  },
+  "scripts": {
+    "build": "ray build -e dist",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "publish": "npx @raycast/api@latest publish"
+  }
+}

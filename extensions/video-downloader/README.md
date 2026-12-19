@@ -2,7 +2,7 @@
 
 > Download videos from YouTube, 𝕏, Twitch, Instagram, Bilibili and more using yt-dlp CLI
 
-![video-downloader-1.png](metadata%2Fvideo-downloader-1.png)
+![Video Downloader](media/video-downloader.png)
 
 ## Features
 
@@ -10,6 +10,7 @@
 - **Auto-fill the URL** — optionally load the link from your clipboard, selected text, or the active browser tab (see preferences).
 - **Use your browser's cookies** — work around auth-protected media, age restrictions, and "Bad guest token" rate-limit errors on X/Twitter by passing your logged-in browser's cookies (see the _Use Cookies from Browser_ preference).
 - **Playlists, opt-in** — for a playlist URL, a _Download entire playlist_ checkbox appears; leave it unchecked to grab just the linked video.
+- **Background downloads** — after you start a download, close or quit Raycast and `yt-dlp` keeps running. Open the **Download History** command to see progress, cancel, open the file, or copy the path.
 - **Recover from hiccups** — transient failures show a _Try Again_ action (⌘R) and a _Copy Logs_ action, plus a one-key jump to update yt-dlp and ffmpeg.
 - **Extract transcripts** — pull a video's subtitles as Markdown, with language selection.
 - **AI tools** — `@video-downloader` can download a video or extract a transcript from a chat command.
@@ -37,9 +38,22 @@ Then, update the path in the extension preferences to match the output of the ab
 You'll also need `ffprobe`, which is usually installed with `ffmpeg`. Just run `which ffprobe` and update the path
 accordingly.
 
+### Optional: On-Device Transcription (Apple Silicon, macOS 14+)
+
+For videos without usable captions in the requested language, install the [Desert Ant CLI](https://github.com/Desert-Ant-Labs/desert-ant-cli):
+
+```bash
+brew install desert-ant-labs/tap/desertant
+```
+
+Enable **Use Voz when subtitles are unavailable** in extension preferences. Extract Video Transcript tries regular and automatic captions first. If neither produces text and the CLI is installed, the extension downloads audio and runs Voz locally. The first run downloads and caches the model. Temporary audio and subtitles are removed after the request. When used in Raycast AI, the resulting text is returned to the chat.
+
+Voz transcribes the spoken language, not a translation into the requested subtitle language. Without the CLI, subtitle extraction still works and no fallback audio is downloaded.
+
 ## Windows Beta
 
 ### Install yt-dlp
+
 Use the built-in Windows package manager, `winget`, or alternatives like Scoop or Chocolatey. `yt-dlp` includes `ffmpeg` and `ffprobe` binaries.
 
 ```bash

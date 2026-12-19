@@ -15,15 +15,22 @@ import type { LaunchProps } from "@raycast/api";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { ManageAccountsForm } from "./accounts/ManageAccountsForm.tsx";
+import type { AccountsProvider } from "./accounts/types.ts";
 import type { AccountUsageState } from "./accounts/types.ts";
 import { formatErrorMarkdown } from "./agents/detail-format.ts";
-import { formatClock, latestTimestamp } from "./agents/format.ts";
-import { DEFAULT_AGENT_ORDER, getInitialSelectedRowId, getRequestedSelectedRowId } from "./agents/order.ts";
+import { formatClock, latestTimestamp, withCredentialStatus } from "./agents/format.ts";
+import {
+  AGENT_ORDER_KEY,
+  DEFAULT_AGENT_ORDER,
+  getInitialSelectedRowId,
+  getRequestedSelectedRowId,
+  parseStoredAgentOrder,
+} from "./agents/order.ts";
 import {
   useAihubmixUsage,
   useAmpUsage,
   useAntigravityUsage,
-  useClaudeUsage,
+  useClaudeAccounts,
   useClinePassAccounts,
   useCodexAccounts,
   useCopilotAccounts,
@@ -35,13 +42,17 @@ import {
   useKimiAccounts,
   useMiniMaxUsage,
   useMinimaxCNUsage,
+  useMistralUsage,
   useOpencodegoUsage,
   useOpenRouterUsage,
+  useRaycastUsage,
   useSyntheticAccounts,
   useZaiAccounts,
 } from "./agents/provider-hooks.ts";
 import type { Accessory, AgentDefinition, AgentId, AgentVisibilityPreferences, UsageState } from "./agents/types.ts";
 import { getListIcon } from "./agents/ui.tsx";
+import { WidgetAccountsForm } from "./agents/WidgetAccountsForm.tsx";
+import type { WidgetAccountField } from "./agents/widget-config.ts";
 import { formatAihubmixUsageText, getAihubmixAccessory, renderAihubmixDetail } from "./aihubmix/renderer.tsx";
 import type { AihubmixError, AihubmixUsage } from "./aihubmix/types.ts";
 import { formatAmpUsageText, getAmpAccessory, renderAmpDetail } from "./amp/renderer.tsx";
@@ -77,19 +88,21 @@ import { formatMiniMaxUsageText, getMiniMaxAccessory, renderMiniMaxDetail } from
 import type { MiniMaxError, MiniMaxUsage } from "./minimax/types.ts";
 import { formatMinimaxCNUsageText, getMinimaxCNAccessory, renderMinimaxCNDetail } from "./minimaxcn/renderer.tsx";
 import type { MinimaxCNError, MinimaxCNUsage } from "./minimaxcn/types.ts";
+import { formatMistralUsageText, getMistralAccessory, renderMistralDetail } from "./mistral/renderer.tsx";
+import type { MistralError, MistralUsage } from "./mistral/types.ts";
 import { formatOpencodegoUsageText, getOpencodegoAccessory, renderOpencodegoDetail } from "./opencode-go/renderer.tsx";
 import type { OpencodegoError, OpencodegoUsage } from "./opencode-go/types.ts";
 import { formatOpenRouterUsageText, getOpenRouterAccessory, renderOpenRouterDetail } from "./openrouter/renderer.tsx";
 import type { OpenRouterError, OpenRouterUsage } from "./openrouter/types.ts";
+import { formatRaycastUsageText, getRaycastAccessory, renderRaycastDetail } from "./raycast/renderer.tsx";
+import type { RaycastError, RaycastUsage } from "./raycast/types.ts";
 import { formatSyntheticUsageText, getSyntheticAccessory, renderSyntheticDetail } from "./synthetic/renderer.tsx";
 import type { SyntheticError, SyntheticUsage } from "./synthetic/types.ts";
 import { formatZaiUsageText, getZaiAccessory, renderZaiDetail } from "./zai/renderer.tsx";
 import type { ZaiError, ZaiUsage } from "./zai/types.ts";
 
-const AGENT_ORDER_KEY = "agent-order";
-
 type ErrorLike = { type: string; message: string };
-type CommandLaunchContext = { selectedAgentId?: string };
+type CommandLaunchContext = { selectedAgentId?: string; widgetAccountFields?: WidgetAccountField[] };
 
 interface AgentRegistryEntry<TUsage, TError extends ErrorLike> extends AgentDefinition {
   useUsage: (enabled?: boolean) => UsageState<TUsage, TError>;
@@ -99,7 +112,7 @@ interface AgentRegistryEntry<TUsage, TError extends ErrorLike> extends AgentDefi
 }
 
 /** Providers rendered from account rows — they have no single-usage hook. */
-type MultiAccountAgentId = "clinepass" | "codex" | "copilot" | "kimi" | "synthetic" | "zai";
+type MultiAccountAgentId = "claude" | "clinepass" | "codex" | "copilot" | "kimi" | "synthetic" | "zai";
 
 interface AgentUsageById {
   aihubmix: AihubmixUsage;
@@ -119,8 +132,10 @@ interface AgentUsageById {
   zai: ZaiUsage;
   minimax: MiniMaxUsage;
   minimaxcn: MinimaxCNUsage;
+  mistral: MistralUsage;
   "opencode-go": OpencodegoUsage;
   openrouter: OpenRouterUsage;
+  raycast: RaycastUsage;
 }
 
 interface AgentErrorById {
@@ -141,8 +156,10 @@ interface AgentErrorById {
   zai: ZaiError;
   minimax: MiniMaxError;
   minimaxcn: MinimaxCNError;
+  mistral: MistralError;
   "opencode-go": OpencodegoError;
   openrouter: OpenRouterError;
+  raycast: RaycastError;
 }
 
 type AgentRegistry = {
@@ -182,12 +199,12 @@ interface AccountedAgentView {
   formatUsageText: () => string;
   /** The account id, for use in the manage-accounts form */
   accountId: string;
-  /** The provider key, for use in the manage-accounts form */
-  provider: "clinepass" | "kimi" | "zai" | "codex" | "copilot" | "synthetic";
+  /** The provider key for the manage-accounts form; absent for providers with no manual accounts */
+  provider?: "clinepass" | "kimi" | "zai" | "codex" | "copilot" | "synthetic";
   /** Whether this provider is supported (always true for accounted views) */
   isSupported: boolean;
-  /** The API token for this account (for copying) */
-  token: string;
+  /** The API token for this account (for copying); absent for providers with no manual key flow */
+  token?: string;
   /** Whether this account's token matches the one configured in OpenCode */
   isOpenCodeActive?: boolean;
   lastFetchedAt?: number;
@@ -225,7 +242,6 @@ const AGENT_REGISTRY: AgentRegistry = {
     description: "Anthropic Claude Code",
     isSupported: true,
     settingsUrl: "https://claude.ai/settings/billing",
-    useUsage: useClaudeUsage,
     renderDetail: renderClaudeDetail,
     getAccessory: getClaudeAccessory,
     formatUsageText: formatClaudeUsageText,
@@ -390,6 +406,18 @@ const AGENT_REGISTRY: AgentRegistry = {
     getAccessory: getMinimaxCNAccessory,
     formatUsageText: formatMinimaxCNUsageText,
   },
+  mistral: {
+    id: "mistral",
+    name: "Mistral",
+    icon: "mistral-icon.png",
+    description: "Mistral Subscription Usage",
+    isSupported: true,
+    settingsUrl: "https://admin.mistral.ai/subscription",
+    useUsage: useMistralUsage,
+    renderDetail: renderMistralDetail,
+    getAccessory: getMistralAccessory,
+    formatUsageText: formatMistralUsageText,
+  },
   "opencode-go": {
     id: "opencode-go",
     name: "OpenCode Go",
@@ -413,6 +441,18 @@ const AGENT_REGISTRY: AgentRegistry = {
     renderDetail: renderOpenRouterDetail,
     getAccessory: getOpenRouterAccessory,
     formatUsageText: formatOpenRouterUsageText,
+  },
+  raycast: {
+    id: "raycast",
+    name: "Raycast",
+    icon: "raycast-icon.svg",
+    description: "Raycast AI Credits",
+    isSupported: true,
+    settingsUrl: "https://www.raycast.com/settings",
+    useUsage: useRaycastUsage,
+    renderDetail: renderRaycastDetail,
+    getAccessory: getRaycastAccessory,
+    formatUsageText: formatRaycastUsageText,
   },
 };
 
@@ -439,7 +479,8 @@ function createAgentView<TUsage, TError extends ErrorLike>(
     isLoading: state.isLoading,
     lastFetchedAt: state.lastFetchedAt,
     revalidate: state.revalidate,
-    getAccessory: () => config.getAccessory(state.usage, state.error, state.isLoading),
+    getAccessory: () =>
+      withCredentialStatus(config.getAccessory(state.usage, state.error, state.isLoading), state.credentialStatus),
     renderDetail: () => config.renderDetail(state.usage, state.error),
     formatUsageText: () => config.formatUsageText(state.usage, state.error),
   };
@@ -450,7 +491,7 @@ function createAccountedViews<TUsage, TError extends { type: string; message: st
   providerName: string,
   icon: string,
   settingsUrl: string | undefined,
-  provider: "clinepass" | "kimi" | "zai" | "codex" | "copilot" | "synthetic",
+  provider: "clinepass" | "kimi" | "zai" | "codex" | "copilot" | "synthetic" | undefined,
   isVisible: boolean,
   accountStates: AccountUsageState<TUsage, TError>[],
   renderDetail: (usage: TUsage | null, error: TError | null) => React.ReactNode,
@@ -475,7 +516,10 @@ function createAccountedViews<TUsage, TError extends { type: string; message: st
     accountId: state.accountId,
     provider,
     isSupported: true,
-    token: state.token,
+    // Only a provider with a manual key flow has a copyable key. Claude's token is a
+    // short-lived OAuth access token, so offering it as an "API Key" hands out a secret
+    // that expires and fails wherever an Anthropic key is expected.
+    token: provider ? state.token : undefined,
     isOpenCodeActive: state.isOpenCodeActive,
   }));
 }
@@ -486,6 +530,7 @@ function getAccountedTitle(providerName: string, label: string): string {
 }
 
 function getProviderName(agentId: MultiAccountAgentId): string {
+  if (agentId === "claude") return "Claude";
   if (agentId === "clinepass") return "ClinePass";
   if (agentId === "codex") return "Codex";
   if (agentId === "copilot") return "Copilot";
@@ -495,13 +540,17 @@ function getProviderName(agentId: MultiAccountAgentId): string {
 }
 
 export default function Command(props: LaunchProps<{ launchContext: CommandLaunchContext }>) {
+  const { widgetAccountFields } = props.launchContext ?? {};
+  return widgetAccountFields ? <WidgetAccountsForm fields={widgetAccountFields} /> : <AgentUsage {...props} />;
+}
+
+function AgentUsage(props: LaunchProps<{ launchContext: CommandLaunchContext }>) {
   const prefs = getPreferenceValues<AgentVisibilityPreferences>();
   const { push } = useNavigation();
 
   // Hooks must be called unconditionally at top level (React rules)
   const aihubmixState = AGENT_REGISTRY.aihubmix.useUsage(Boolean(prefs.showAihubmix));
   const ampState = AGENT_REGISTRY.amp.useUsage(Boolean(prefs.showAmp));
-  const claudeState = AGENT_REGISTRY.claude.useUsage(Boolean(prefs.showClaude));
   const cursorState = AGENT_REGISTRY.cursor.useUsage(Boolean(prefs.showCursor));
   const deepseekState = AGENT_REGISTRY.deepseek.useUsage(Boolean(prefs.showDeepSeek));
   const droidState = AGENT_REGISTRY.droid.useUsage(Boolean(prefs.showDroid));
@@ -510,10 +559,13 @@ export default function Command(props: LaunchProps<{ launchContext: CommandLaunc
   const antigravityState = AGENT_REGISTRY.antigravity.useUsage(Boolean(prefs.showAntigravity));
   const minimaxState = AGENT_REGISTRY.minimax.useUsage(Boolean(prefs.showMinimax));
   const minimaxcnState = AGENT_REGISTRY.minimaxcn.useUsage(Boolean(prefs.showMinimaxCN));
+  const mistralState = AGENT_REGISTRY.mistral.useUsage(Boolean(prefs.showMistral));
   const opencodegoState = AGENT_REGISTRY["opencode-go"].useUsage(Boolean(prefs.showOpencodeGo));
   const openrouterState = AGENT_REGISTRY.openrouter.useUsage(Boolean(prefs.showOpenRouter));
+  const raycastState = AGENT_REGISTRY.raycast.useUsage(Boolean(prefs.showRaycast));
 
   // Multi-account providers
+  const claudeState = useClaudeAccounts(Boolean(prefs.showClaude));
   const clinePassState = useClinePassAccounts(Boolean(prefs.showClinePass));
   const codexState = useCodexAccounts(Boolean(prefs.showCodex));
   const copilotState = useCopilotAccounts(Boolean(prefs.showCopilot));
@@ -524,7 +576,6 @@ export default function Command(props: LaunchProps<{ launchContext: CommandLaunc
   const agentViews: Omit<Record<AgentId, AgentView>, MultiAccountAgentId> = {
     aihubmix: createAgentView(AGENT_REGISTRY.aihubmix, aihubmixState, Boolean(prefs.showAihubmix)),
     amp: createAgentView(AGENT_REGISTRY.amp, ampState, Boolean(prefs.showAmp)),
-    claude: createAgentView(AGENT_REGISTRY.claude, claudeState, Boolean(prefs.showClaude)),
     cursor: createAgentView(AGENT_REGISTRY.cursor, cursorState, Boolean(prefs.showCursor)),
     deepseek: createAgentView(AGENT_REGISTRY.deepseek, deepseekState, Boolean(prefs.showDeepSeek)),
     droid: createAgentView(AGENT_REGISTRY.droid, droidState, Boolean(prefs.showDroid)),
@@ -533,8 +584,10 @@ export default function Command(props: LaunchProps<{ launchContext: CommandLaunc
     antigravity: createAgentView(AGENT_REGISTRY.antigravity, antigravityState, Boolean(prefs.showAntigravity)),
     minimax: createAgentView(AGENT_REGISTRY.minimax, minimaxState, Boolean(prefs.showMinimax)),
     minimaxcn: createAgentView(AGENT_REGISTRY.minimaxcn, minimaxcnState, Boolean(prefs.showMinimaxCN)),
+    mistral: createAgentView(AGENT_REGISTRY.mistral, mistralState, Boolean(prefs.showMistral)),
     "opencode-go": createAgentView(AGENT_REGISTRY["opencode-go"], opencodegoState, Boolean(prefs.showOpencodeGo)),
     openrouter: createAgentView(AGENT_REGISTRY.openrouter, openrouterState, Boolean(prefs.showOpenRouter)),
+    raycast: createAgentView(AGENT_REGISTRY.raycast, raycastState, Boolean(prefs.showRaycast)),
   };
 
   const clinePassAccountedViews = createAccountedViews(
@@ -589,6 +642,19 @@ export default function Command(props: LaunchProps<{ launchContext: CommandLaunc
     formatZaiUsageText,
   );
 
+  const claudeAccountedViews = createAccountedViews(
+    "claude",
+    "Claude",
+    AGENT_REGISTRY.claude.icon,
+    AGENT_REGISTRY.claude.settingsUrl,
+    undefined,
+    Boolean(prefs.showClaude),
+    claudeState.accounts,
+    renderClaudeDetail,
+    getClaudeAccessory,
+    formatClaudeUsageText,
+  );
+
   const codexAccountedViews = createAccountedViews(
     "codex",
     "Codex",
@@ -623,20 +689,10 @@ export default function Command(props: LaunchProps<{ launchContext: CommandLaunc
 
   useEffect(() => {
     LocalStorage.getItem<string>(AGENT_ORDER_KEY).then((stored) => {
-      if (stored) {
-        try {
-          const parsed = JSON.parse(stored);
-          if (Array.isArray(parsed)) {
-            const validOrder = parsed.filter((id): id is AgentId => typeof id === "string" && isAgentId(id));
-            if (validOrder.length > 0) {
-              const missingIds = AGENT_IDS.filter((id) => !validOrder.includes(id));
-              setAgentOrder([...validOrder, ...missingIds]);
-              setHasStoredAgentOrder(true);
-            }
-          }
-        } catch {
-          // keep default order
-        }
+      const parsed = parseStoredAgentOrder(stored, isAgentId, AGENT_IDS);
+      if (parsed) {
+        setAgentOrder(parsed);
+        setHasStoredAgentOrder(true);
       }
       setOrderLoaded(true);
     });
@@ -665,6 +721,9 @@ export default function Command(props: LaunchProps<{ launchContext: CommandLaunc
   const allRows = useMemo<ListRow[]>(
     () =>
       agentOrder.flatMap((agentId): ListRow[] => {
+        if (agentId === "claude") {
+          return claudeAccountedViews.filter((v) => v.isVisible).map((view) => ({ kind: "accounted", view }));
+        }
         if (agentId === "clinepass") {
           return clinePassAccountedViews.filter((v) => v.isVisible).map((view) => ({ kind: "accounted", view }));
         }
@@ -692,6 +751,7 @@ export default function Command(props: LaunchProps<{ launchContext: CommandLaunc
       }),
     [
       agentOrder,
+      claudeAccountedViews,
       clinePassAccountedViews,
       codexAccountedViews,
       copilotAccountedViews,
@@ -706,9 +766,37 @@ export default function Command(props: LaunchProps<{ launchContext: CommandLaunc
   const [selectedItemId, setSelectedItemId] = useState<string | undefined>(() =>
     getRequestedSelectedRowId(requestedSelectedAgentId),
   );
+  // A widget action can request an account row that only exists once that provider's
+  // accounts load. Keep the target pending so the fallback below doesn't steal it.
+  const pendingRowId = useRef(getRequestedSelectedRowId(requestedSelectedAgentId));
+
+  const isLoading =
+    allRows.some((row) => row.view.isLoading) ||
+    [claudeState, clinePassState, codexState, copilotState, kimiState, syntheticState, zaiState].some(
+      (state) => state.isLoading,
+    );
 
   useEffect(() => {
     if (!orderLoaded) return;
+
+    const selectableRows = allRows.map((row) =>
+      row.kind === "agent"
+        ? { agentId: row.view.id, rowId: row.view.id }
+        : { agentId: row.view.agentId, rowId: row.view.rowId },
+    );
+    const allIds = selectableRows.map((row) => row.rowId);
+
+    const target = pendingRowId.current;
+    if (target) {
+      if (allIds.includes(target)) {
+        pendingRowId.current = undefined;
+        setSelectedItemId(target);
+        return;
+      }
+      // Still waiting on the provider that owns the requested row: don't fall back yet.
+      if (isLoading) return;
+      pendingRowId.current = undefined;
+    }
 
     if (allRows.length === 0) {
       if (selectedItemId !== undefined) {
@@ -717,19 +805,9 @@ export default function Command(props: LaunchProps<{ launchContext: CommandLaunc
       return;
     }
 
-    const selectableRows = allRows.map((row) =>
-      row.kind === "agent"
-        ? { agentId: row.view.id, rowId: row.view.id }
-        : { agentId: row.view.agentId, rowId: row.view.rowId },
-    );
-    const allIds = selectableRows.map((row) => row.rowId);
     if (selectedItemId && allIds.includes(selectedItemId)) return;
     setSelectedItemId(getInitialSelectedRowId(selectableRows, hasStoredAgentOrder ? agentOrder : undefined));
-  }, [selectedItemId, allRows, agentOrder, hasStoredAgentOrder, orderLoaded]);
-
-  const isLoading =
-    allRows.some((row) => row.view.isLoading) ||
-    [clinePassState, codexState, copilotState, kimiState, syntheticState, zaiState].some((state) => state.isLoading);
+  }, [selectedItemId, allRows, agentOrder, hasStoredAgentOrder, orderLoaded, isLoading]);
 
   const hasPromptedGeminiReauth = useRef(false);
 
@@ -779,7 +857,7 @@ export default function Command(props: LaunchProps<{ launchContext: CommandLaunc
   }, [prefs.showGemini, geminiState.error?.type, handleGeminiReauth]);
 
   const handleRefresh = async () => {
-    await Promise.all(allRows.map((row) => row.view.revalidate()));
+    await Promise.all([...new Set(allRows.map((row) => row.view.revalidate))].map((refresh) => refresh()));
     await showToast({
       title: "Refreshed",
       style: Toast.Style.Success,
@@ -838,7 +916,12 @@ export default function Command(props: LaunchProps<{ launchContext: CommandLaunc
                   <ActionPanel>
                     {agent.isSupported && (
                       <>
-                        <Action title={refreshTitle} icon={Icon.ArrowClockwise} onAction={handleRefresh} />
+                        <Action
+                          title={refreshTitle}
+                          icon={Icon.ArrowClockwise}
+                          shortcut={Keyboard.Shortcut.Common.Refresh}
+                          onAction={handleRefresh}
+                        />
                         <Action.CopyToClipboard
                           title="Copy Usage Details"
                           content={agent.formatUsageText()}
@@ -909,7 +992,12 @@ export default function Command(props: LaunchProps<{ launchContext: CommandLaunc
                 detail={<List.Item.Detail markdown={errorMarkdown} metadata={detail} />}
                 actions={
                   <ActionPanel>
-                    <Action title={refreshTitle} icon={Icon.ArrowClockwise} onAction={handleRefresh} />
+                    <Action
+                      title={refreshTitle}
+                      icon={Icon.ArrowClockwise}
+                      shortcut={Keyboard.Shortcut.Common.Refresh}
+                      onAction={handleRefresh}
+                    />
                     <Action.CopyToClipboard
                       title="Copy Usage Details"
                       content={view.formatUsageText()}
@@ -922,20 +1010,22 @@ export default function Command(props: LaunchProps<{ launchContext: CommandLaunc
                         shortcut={Keyboard.Shortcut.Common.Copy}
                       />
                     )}
-                    <Action
-                      title="Manage Accounts"
-                      icon={Icon.Person}
-                      shortcut={Keyboard.Shortcut.Common.Edit}
-                      onAction={() =>
-                        push(
-                          <ManageAccountsForm
-                            provider={view.provider}
-                            providerName={getProviderName(view.agentId as MultiAccountAgentId)}
-                            onSave={handleRefresh}
-                          />,
-                        )
-                      }
-                    />
+                    {view.provider && (
+                      <Action
+                        title="Manage Accounts"
+                        icon={Icon.Person}
+                        shortcut={Keyboard.Shortcut.Common.Edit}
+                        onAction={() =>
+                          push(
+                            <ManageAccountsForm
+                              provider={view.provider as AccountsProvider}
+                              providerName={getProviderName(view.agentId as MultiAccountAgentId)}
+                              onSave={handleRefresh}
+                            />,
+                          )
+                        }
+                      />
+                    )}
                     {view.settingsUrl && (
                       <Action.OpenInBrowser
                         title={`Open ${getProviderName(view.agentId as MultiAccountAgentId)} Settings`}

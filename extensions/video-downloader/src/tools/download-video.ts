@@ -1,18 +1,27 @@
 import { execa } from "execa";
 import {
+  getAudioLanguages,
   getFormatValue,
   getFormats,
+  getLanguageFormatSelector,
   downloadPath,
   getytdlPath,
+  getYtdlpEnv,
   getffmpegPath,
   getffprobePath,
   getCommonArgs,
+  isLiveStream,
   looksLikeFilePath,
+  normalizeVideoUrl,
   sanitizeVideoTitle,
+  fastRemux,
+  ytdlpDumpJson,
+  ytdlpFetchPage,
 } from "../utils.js";
 import fs from "node:fs";
 import path from "node:path";
-import { Video } from "../types.js";
+import { downloadTarget, loadVideoInfo } from "../lib/embedded-video.js";
+import { toOutputTemplateText } from "../lib/output-name.js";
 
 type Input = {
   /**
@@ -37,43 +46,43 @@ export default async function tool(input: Input) {
     throw new Error("ffprobe is not installed");
   }
 
-  // Get video info and available formats. --no-playlist keeps this to a single
-  // video so --dump-json emits one JSON object (a playlist would emit one per
-  // line and break JSON.parse below).
-  const videoInfo = await execa(ytdlPath, [
-    ...getCommonArgs({ throttle: true }),
-    "--no-playlist",
-    "--dump-json",
-    "--format-sort=res,ext,tbr",
-    input.url,
-  ]);
-
-  const video = JSON.parse(videoInfo.stdout) as Video;
+  const pageUrl = normalizeVideoUrl(input.url);
+  const video = await loadVideoInfo(pageUrl, {
+    dumpJson: ytdlpDumpJson(ytdlPath),
+    fetchHtml: ytdlpFetchPage(ytdlPath),
+  });
 
   // Check if it's a live stream
-  if (video.live_status !== "not_live" && video.live_status !== undefined) {
+  if (isLiveStream(video)) {
     throw new Error("Live streams are not supported");
   }
 
   // Set up download options. --no-playlist matches the single-video metadata
   // fetched above, so a playlist URL downloads just the requested video.
   const options: string[] = [...getCommonArgs(), "--no-playlist", "-P", downloadPath];
+  // yt-dlp names a stream found in a page after the stream's ID, so name it after the page.
+  if (video.mediaUrl) options.push("-o", `${toOutputTemplateText(sanitizeVideoTitle(video.title))} (%(id)s).%(ext)s`);
 
   // Getet the best video+audio format
   const formats = getFormats(video);
   const bestFormat = formats["Video"][0]; // First format in Video category is best quality
   if (bestFormat) {
-    const formatValue = getFormatValue(bestFormat);
+    const formatValue = getFormatValue(bestFormat, video.formats);
     const [downloadFormat, recodeFormat] = formatValue.split("#");
+    const hasWebmAudio = video.formats.some((f) => f.acodec?.includes("opus") || f.acodec?.includes("vorbis"));
+    const canRemux = fastRemux && (recodeFormat !== "webm" || hasWebmAudio);
     options.push("--ffmpeg-location", ffmpegPath);
-    options.push("--format", downloadFormat);
-    options.push("--recode-video", recodeFormat);
+    // On a dubbed video, ask for the original soundtrack by name.
+    const original = getAudioLanguages(video)?.original;
+    options.push("--format", (original && getLanguageFormatSelector(bestFormat, video, original)) || downloadFormat);
+    options.push(canRemux ? "--remux-video" : "--recode-video", recodeFormat);
   }
 
   options.push("--print", "after_move:filepath");
 
   // Execute download
-  const result = await execa(ytdlPath, [...options, input.url]);
+  const target = downloadTarget(video, pageUrl);
+  const result = await execa(ytdlPath, [...options, ...target], { env: getYtdlpEnv(ytdlPath) });
 
   if (result.failed) {
     throw new Error(`Failed to download video: ${result.stderr}`);

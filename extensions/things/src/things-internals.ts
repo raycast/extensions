@@ -40,8 +40,8 @@ import type { ResolvedDates } from './types';
  * correctly. Used by assertDatabaseSchema() in api-sql.ts to detect Things
  * updates that break the internal database format before any query runs.
  *
- * Only columns that are actively read or filtered on are listed — columns that
- * are merely cosmetic or unused are omitted intentionally.
+ * Only columns that are actively read, filtered, or sorted on are listed —
+ * columns that are merely cosmetic or unused are omitted intentionally.
  */
 export const REQUIRED_SCHEMA: Record<string, string[]> = {
   TMTask: [
@@ -58,6 +58,8 @@ export const REQUIRED_SCHEMA: Record<string, string[]> = {
     'rt1_nextInstanceStartDate',
     'rt1_repeatingTemplate',
     'project',
+    'heading',
+    'startBucket',
     'area',
     'index',
     'creationDate',
@@ -65,7 +67,7 @@ export const REQUIRED_SCHEMA: Record<string, string[]> = {
     'userModificationDate',
     'todayIndex',
   ],
-  TMArea: ['uuid', 'title', 'visible'],
+  TMArea: ['uuid', 'title', 'index'],
   TMChecklistItem: ['uuid', 'title', 'status', 'task', 'index'],
   TMTag: ['uuid', 'title', 'parent'],
   TMTaskTag: ['tasks', 'tags'],
@@ -148,14 +150,106 @@ export function assertPackedDateEncoding(): void {
  * Parse the recurrence deadline offset (in days) from a Things plist XML recurrence
  * rule stored in the `rt1_recurrenceRule` column.
  *
- * The `ts` key holds a signed integer: positive = deadline is N days after the
- * instance start date, negative = deadline is N days before.
+ * The `ts` key holds a signed integer: the instance start date is `ts` days after
+ * the deadline, so a negative value (the usual case) means the to-do starts that
+ * many days before its deadline. Verified against real instances: ts -5 with a
+ * deadline on the 18th gives a start date on the 13th.
  */
 export function parseDeadlineOffset(plistXml: unknown): number | null {
   if (!plistXml || typeof plistXml !== 'string') return null;
   const match = plistXml.match(/<key>ts<\/key>\s*<integer>(-?\d+)<\/integer>/);
   if (!match) return null;
   return parseInt(match[1], 10);
+}
+
+const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const MONTHS = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+];
+
+function ordinal(n: number): string {
+  const rest = n % 100;
+  if (rest >= 11 && rest <= 13) return `${n}th`;
+  return `${n}${['th', 'st', 'nd', 'rd'][n % 10 > 3 ? 0 : n % 10]}`;
+}
+
+function joinList(parts: string[]): string {
+  if (parts.length < 2) return parts.join('');
+  return `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}`;
+}
+
+function readInteger(xml: string, key: string): number | null {
+  const match = xml.match(new RegExp(`<key>${key}</key>\\s*<integer>(-?\\d+)</integer>`));
+  return match ? parseInt(match[1], 10) : null;
+}
+
+/**
+ * Describe the schedule stored in a Things plist XML recurrence rule with the
+ * same sentences Things shows, for example "Repeat every week on Tuesday and
+ * Thursday" or "Repeat 1 day after the previous to-do has been completed".
+ * Returns null when the rule cannot be read.
+ *
+ * Keys: `fu` frequency unit (16 day, 256 week, 8 month, 4 year), `fa` interval,
+ * `tp` 1 = repeat after completion, `of` offsets (`wd` weekday 0 = Sunday,
+ * `dy` zero-based day of month where -1 is the last day, `mo` zero-based month).
+ * The end date (`ed`) is not described because Things does not show it.
+ */
+export function describeRecurrence(plistXml: unknown, kind: 'to-do' | 'project' = 'to-do'): string | null {
+  if (!plistXml || typeof plistXml !== 'string') return null;
+
+  const unit = { 16: 'day', 256: 'week', 8: 'month', 4: 'year' }[readInteger(plistXml, 'fu') ?? -1];
+  if (!unit) return null;
+
+  const interval = readInteger(plistXml, 'fa') ?? 1;
+  const units = `${interval} ${unit}${interval === 1 ? '' : 's'}`;
+
+  let text: string;
+  if (readInteger(plistXml, 'tp') === 1) {
+    text = `Repeat ${units} after the previous ${kind} has been completed`;
+  } else {
+    const offsets = [
+      ...(plistXml.match(/<key>of<\/key>\s*<array>([\s\S]*?)<\/array>/)?.[1] ?? '').matchAll(
+        /<dict>([\s\S]*?)<\/dict>/g,
+      ),
+    ].map((match) => match[1]);
+    const weekdays: number[] = [];
+    const days: string[] = [];
+    for (const xml of offsets) {
+      const weekday = readInteger(xml, 'wd');
+      const day = readInteger(xml, 'dy');
+      const month = readInteger(xml, 'mo');
+      if (unit === 'week' && weekday !== null) weekdays.push(weekday);
+      else if (unit === 'month' && day !== null && weekday === null)
+        days.push(day === -1 ? 'last day' : `${ordinal(day + 1)} day`);
+      else if (unit === 'year' && day !== null && month !== null && weekday === null) {
+        days.push(`${day === -1 ? 'last' : ordinal(day + 1)} day, ${MONTHS[month]}`);
+      }
+    }
+    const weekdaySet = [...new Set(weekdays)].sort((x, y) => x - y);
+    if (weekdaySet.length === 5 && weekdaySet.join() === '1,2,3,4,5') days.push('weekdays');
+    else if (weekdaySet.length === 2 && weekdaySet.join() === '0,6') days.push('weekends');
+    else
+      days.push(
+        ...[...weekdaySet.filter((d) => d !== 0), ...weekdaySet.filter((d) => d === 0)].map((d) => WEEKDAYS[d]),
+      );
+
+    if (interval === 1 && unit === 'day') text = 'Repeat daily';
+    else text = interval === 1 ? `Repeat every ${unit}` : `Repeat every ${units}`;
+    if (days.length) text += unit === 'week' ? ` on ${joinList(days)}` : ` on the ${joinList(days)}`;
+  }
+
+  return text;
 }
 
 /**
@@ -186,7 +280,7 @@ export function resolveEffectiveDates(
   if (deadline === RECURRING_DEADLINE_PLACEHOLDER) {
     const offset = parseDeadlineOffset(recurrenceRule);
     if (offset !== null && nextInstanceStartDate) {
-      const computedPacked = addDaysToThingsDate(nextInstanceStartDate, offset);
+      const computedPacked = addDaysToThingsDate(nextInstanceStartDate, -offset);
       const effectiveDeadline = computedPacked !== null ? convertThingsDate(computedPacked) : null;
       return { effectiveDeadline, effectiveStartDate, dueDateIsRecurring: true };
     }

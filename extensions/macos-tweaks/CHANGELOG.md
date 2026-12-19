@@ -1,5 +1,44 @@
 # macOS Tweaks Changelog
 
+## [Modified Tweaks Widget] - 2026-12-11
+
+### New Widget
+
+- **Modified Tweaks**: the tweaks you changed from their macOS defaults, right in Root Search, each with its current value and its category's icon; hover the icon for what the tweak does, the value for its default and the app a change restarts
+  - Click a row to open that tweak in My Tweaks, where you can switch it back or reset it to its default
+  - Past 12 tweaks, the last row says how many more My Tweaks lists
+  - With nothing modified, the card offers Browse All Tweaks
+
+### Improved
+
+- **My Tweaks** selects the tweak the widget opened it on
+- Updated to `@raycast/api` 2.16.1
+
+## [Dock Spacers] - 2026-10-19
+
+### New Command
+
+- **Add Dock Spacer**: adds an empty tile to the Dock to split your apps into groups — small or regular, among the apps or on the documents side next to the Trash
+  - A new spacer goes in at the end of its side: drag it where you want it, and drag it out of the Dock to remove it
+  - Run it bare for a small spacer among the apps, or pick the size and side from its arguments
+
+### Improved
+
+- **Browse Tweaks** has a **Dock Spacers** item in the Dock section: it shows how many spacers the Dock holds, adds any of the four kinds, and removes them all at once without touching your apps and folders
+
+Thanks to Sergey Filkov for the tip.
+
+## [Dim Hidden Apps] - 2026-10-16
+
+### New Tweak
+
+- **Dock — Dim Hidden Apps**: the icon of an app hidden with ⌘H turns translucent, so you can tell what is hidden from what is closed at a glance
+
+### Removed
+
+- **Disable .DS_Store on USB Volumes**: macOS 27 does not read its `DSDontWriteUSBStores` key — the key is absent from the system frameworks, while `DSDontWriteNetworkStores` is there — so the toggle changed nothing. Apple only documents the network one, which stays
+- If you had turned it on, the leftover key is harmless; `defaults delete com.apple.desktopservices DSDontWriteUSBStores` removes it
+
 ## [Windows & Stage Manager] - 2026-09-01
 
 ### New Category

@@ -1,0 +1,49 @@
+import fs from "node:fs";
+import { runtimeFor } from "../lib/tool-setup.js";
+import { CHAT_LOGIN_HINT, errorSummary } from "../lib/run.js";
+import { linkInfoForAI } from "../lib/link-chat.js";
+import { linkKindOf, loadLinkContext } from "../lib/link-loader.js";
+import { videoToLink } from "../lib/sources/video.js";
+import { isValidUrl, normalizeUrl } from "../lib/url.js";
+import { fetchVideoInfo, isLiveStream } from "../lib/ytdlp.js";
+import { forceIpv4, getDenoPath, getIdleTimeoutMs, getytdlPath } from "../utils.js";
+
+type Input = {
+  /**
+   * The link: a video (YouTube, TikTok, X, Vimeo…), a social post (Instagram, Reddit, Pinterest…) or any web page or article.
+   */
+  url: string;
+};
+
+/**
+ * Only for how a link is doing or what it is — not for summaries or its
+ * content (read-link does those). Details and statistics without the text: title, author or
+ * channel, site, date, views, likes, comments, engagement rates, chapters,
+ * tags and description — and for videos, which caption languages exist.
+ */
+export default async function tool(input: Input) {
+  // The interactive commands gate URLs through isValidUrl; this model-driven
+  // entry point must too (defense in depth against a prompt-injected value).
+  const raw = typeof input.url === "string" ? input.url.trim() : "";
+  if (!raw || !isValidUrl(raw)) throw new Error("Invalid URL — provide an http(s) link.");
+  const url = new URL(normalizeUrl(raw)).href;
+  if (linkKindOf(url) !== "video") return linkInfoForAI(await loadLinkContext(url, { archiveFallback: true }));
+
+  // Videos: metadata only — no need to wait for the captions.
+  const ytdlPath = getytdlPath();
+  if (!fs.existsSync(ytdlPath)) {
+    throw new Error("yt-dlp is not installed. Open The Downloader → Check Tools → yt-dlp.");
+  }
+  const video = await fetchVideoInfo(ytdlPath, url, forceIpv4, runtimeFor(url, getDenoPath()), {
+    timeoutMs: getIdleTimeoutMs(),
+  }).catch((error: unknown) => {
+    throw new Error(
+      errorSummary(error instanceof Error ? error.message : String(error), 500, {
+        loginHint: CHAT_LOGIN_HINT,
+        videoSite: true,
+      }),
+    );
+  });
+  const info = linkInfoForAI(videoToLink(url, video, { segments: [] }));
+  return isLiveStream(video) ? `${info}\nThis is a live or upcoming stream; its transcript can't be read yet.\n` : info;
+}

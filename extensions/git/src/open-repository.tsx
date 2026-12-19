@@ -120,15 +120,35 @@ export type NavigationContext = {
   switchTo: (repositoryPath: string) => void;
 };
 
+/** Views the command can render. A cached value from an older version may not be one of them. */
+const GIT_VIEWS: GitView[] = [
+  "branches",
+  "status",
+  "commits",
+  "files",
+  "stashes",
+  "remotes",
+  "submodules",
+  "tags",
+  "worktrees",
+];
+
 export default function OpenRepository({ arguments: args }: { arguments: Arguments }) {
   const preferences = getPreferenceValues<Preferences>();
-  const [currentView, setCurrentView] = args.currentView
+  const [storedView, setCurrentView] = args.currentView
     ? useState<GitView>(args.currentView)
     : preferences.initialTab === "recent"
       ? useCachedState<GitView>("git-current-view", "branches")
       : useState<GitView>(preferences.initialTab as GitView);
 
-  const [repositoryPath, setRepositoryPath] = useState<string>(args.path);
+  // Normalize an unknown cached view here, so the dropdown always has a matching item
+  const currentView = GIT_VIEWS.includes(storedView) ? storedView : "branches";
+
+  // The parent resolves the last visited repository after the stored list loads, so the path must
+  // follow `args.path` instead of being captured once on mount. A repository picked inside the view
+  // overrides it until the command closes.
+  const [switchedPath, setSwitchedPath] = useState<string | null>(null);
+  const repositoryPath = switchedPath ?? args.path;
 
   // Hook for working with a Git repository (synchronous validation)
   const { gitManager, error } = useGitRepository(repositoryPath);
@@ -156,6 +176,33 @@ export default function OpenRepository({ arguments: args }: { arguments: Argumen
     );
   }
 
+  // The data hooks live in a child component. The path can change after mount, so keeping them here
+  // would change the hook count when an invalid path is replaced by a valid one.
+  return (
+    <RepositoryView
+      gitManager={gitManager}
+      currentView={currentView}
+      navigateTo={setCurrentView}
+      switchTo={setSwitchedPath}
+    />
+  );
+}
+
+/**
+ * Renders the selected view for a validated repository.
+ * Mounted only once a repository is valid, so the data hooks always run the same number of times.
+ */
+function RepositoryView({
+  gitManager,
+  currentView,
+  navigateTo,
+  switchTo,
+}: {
+  gitManager: GitManager;
+  currentView: GitView;
+  navigateTo: (destination: GitView) => void;
+  switchTo: (repositoryPath: string) => void;
+}) {
   // Shared data hooks lifted to the top-level to persist across view switches
   const remotesContext = useGitRemotes(gitManager);
   const submodulesContext = useGitSubmodules(gitManager);
@@ -177,8 +224,8 @@ export default function OpenRepository({ arguments: args }: { arguments: Argumen
     status: statusContext,
     tags: tagsContext,
     currentView,
-    navigateTo: setCurrentView,
-    switchTo: setRepositoryPath,
+    navigateTo,
+    switchTo,
   };
 
   // Render the corresponding view
@@ -202,6 +249,7 @@ export default function OpenRepository({ arguments: args }: { arguments: Argumen
     case "files":
       return <FilesView {...rootContext} />;
     default:
-      setCurrentView("branches");
+      // Unreachable: the parent normalizes the view. Kept so the switch always returns a view.
+      return <BranchesView {...rootContext} />;
   }
 }

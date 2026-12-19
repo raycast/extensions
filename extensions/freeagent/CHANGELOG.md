@@ -1,5 +1,24 @@
 # FreeAgent Changelog
 
+## [Fix Create New Invoice 422 Errors] - 2026-12-16
+
+- Defaulted **Send New Invoice Emails** to unchecked in **Create New Invoice**, preventing HTTP 422 errors when no New Invoice email template is configured in FreeAgent (and avoiding emailing a blank invoice before line items are added)
+- Added form validation for contact selection and payment terms (including `0` days for Due on Receipt), tracked contacts loading before submission, and loaded all active contacts across pages
+- Surfaced detailed validation error messages returned by the FreeAgent API on HTTP errors
+
+## [Root Search widgets] - 2026-12-10
+
+- Added four widgets for Raycast's Root Search (Raycast 2.16 or later), set up in Manage Widgets:
+  - **To Do**: overdue invoices, bank transactions to explain and upcoming tax deadlines, most urgent first
+  - **Money**: what's in the bank, what you're owed, what's overdue and the value of unbilled time
+  - **Unpaid Invoices**: open and overdue invoices, most overdue first, each opening in FreeAgent
+  - **Timer**: your running FreeAgent timer, with Stop, and Start on a recent task
+- Updated to Raycast API 2.16
+
+## [Prefill task billing rate from project] - 2026-10-07
+
+- Create Task now fills in the billing rate and period from the selected project's normal billing rate
+
 ## [Add Create Expense command] - 2026-07-01
 
 - Added a Create Expense command to record out-of-pocket expenses against a category

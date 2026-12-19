@@ -21,10 +21,14 @@ export type Entry = {
   backlog: boolean;
   connections: string[];
   channelId?: string;
+  workspaceId?: string | null;
+  assigneeId?: string | null;
   tagIds: string[];
   createdAt: string;
   updatedAt: string;
   dueDate?: string;
+  estimatedDuration?: number | null;
+  intervalDays?: number;
   completionCount?: number;
   sortOrder?: number;
 };
@@ -35,6 +39,7 @@ export type Channel = {
   description?: string;
   color: string;
   archived: boolean;
+  workspaceId?: string | null;
 };
 
 export type Tag = {
@@ -42,6 +47,46 @@ export type Tag = {
   name: string;
   color: string;
   archived: boolean;
+  workspaceId?: string | null;
+};
+
+export type SpaceMember = {
+  userId: string;
+  name: string;
+  picture?: string;
+  role: "owner" | "member";
+};
+
+export type Space = {
+  id: string;
+  name: string;
+  color: string;
+  ownerId: string;
+  role: "owner" | "member";
+  memberCount: number;
+  memberLimit: number;
+  members: SpaceMember[];
+  createdAt: string;
+};
+
+export type SpaceInvite = {
+  id: string;
+  kind: "email" | "link";
+  email: string | null;
+  token: string | null;
+  emailSent?: boolean;
+  expiresAt: string;
+};
+
+export type CurrentUser = {
+  id: string;
+  name?: string;
+  email: string;
+};
+
+export type SpaceFormValues = {
+  name: string;
+  color: string;
 };
 
 export type ChannelFormValues = {
@@ -49,22 +94,33 @@ export type ChannelFormValues = {
   description: string;
   color: string;
   archived: boolean;
+  workspaceId?: string;
 };
 
 export type TagFormValues = {
   name: string;
   color: string;
   archived: boolean;
+  workspaceId?: string;
 };
 
 export type EntryFormValues = {
   title: string;
   description: string;
   type: "task" | "routine";
+  workspaceId: string;
+  assigneeId: string;
   channelId: string;
   tagIds: string[];
   dueDate: Date | null;
+  estimatedDuration: string;
+  intervalDays: string;
 };
+
+// Raycast dropdowns do not handle an empty value, so the personal space has
+// its own id here and becomes null on the way to the API.
+export const PERSONAL_SPACE = "personal";
+export const NOTADAY_APP_URL = "https://app.notaday.com";
 
 export class ApiError extends Error {
   constructor(
@@ -122,6 +178,35 @@ export async function parseEntryResponse(response: Response): Promise<Entry> {
   return (await response.json()) as Entry;
 }
 
+export async function parseJsonResponse<T>(response: Response): Promise<T> {
+  if (!response.ok) {
+    throw new ApiError(await getErrorMessage(response), response.status);
+  }
+
+  return (await response.json()) as T;
+}
+
+export async function parseSpacesResponse(response: Response): Promise<Space[]> {
+  const result = await parseJsonResponse<unknown>(response);
+  return Array.isArray(result) ? (result as Space[]) : [];
+}
+
+export function spaceName(spaces: Space[], workspaceId?: string | null) {
+  if (!workspaceId) {
+    return "Personal";
+  }
+
+  return spaces.find((space) => space.id === workspaceId)?.name ?? "Space";
+}
+
+export function toApiSpace(workspaceId: string | undefined) {
+  return workspaceId && workspaceId !== PERSONAL_SPACE ? workspaceId : null;
+}
+
+export function inSpace(item: { workspaceId?: string | null }, workspaceId: string) {
+  return (item.workspaceId || PERSONAL_SPACE) === workspaceId;
+}
+
 export async function parseChannelsResponse(response: Response): Promise<Channel[]> {
   if (!response.ok) {
     throw new ApiError(await getErrorMessage(response), response.status);
@@ -150,6 +235,7 @@ export async function createChannel(apiToken: string, values: ChannelFormValues)
     description: values.description.trim(),
     color: normalizeColor(values.color, "#8fd3c7"),
     archived: values.archived,
+    workspaceId: toApiSpace(values.workspaceId),
   });
 }
 
@@ -171,6 +257,7 @@ export async function createTag(apiToken: string, values: TagFormValues) {
     name: values.name.trim(),
     color: normalizeColor(values.color, "#8a8a8a"),
     archived: values.archived,
+    workspaceId: toApiSpace(values.workspaceId),
   });
 }
 
@@ -184,6 +271,42 @@ export async function updateTag(apiToken: string, id: string, values: TagFormVal
 
 export async function deleteTag(apiToken: string, id: string) {
   return deleteResource(apiToken, `${API_BASE_URL}/tags/${id}`);
+}
+
+export async function createSpace(apiToken: string, values: SpaceFormValues) {
+  return writeResource<Space>(`${API_BASE_URL}/workspaces`, "POST", apiToken, {
+    name: values.name.trim(),
+    color: normalizeColor(values.color, "#8fd3c7"),
+  });
+}
+
+export async function updateSpace(apiToken: string, id: string, values: SpaceFormValues) {
+  return writeResource<Space>(`${API_BASE_URL}/workspaces/${id}`, "PATCH", apiToken, {
+    name: values.name.trim(),
+    color: normalizeColor(values.color, "#8fd3c7"),
+  });
+}
+
+export async function deleteSpace(apiToken: string, id: string) {
+  return deleteResource(apiToken, `${API_BASE_URL}/workspaces/${id}`);
+}
+
+export async function createSpaceInvite(apiToken: string, spaceId: string, email?: string) {
+  return writeResource<SpaceInvite>(`${API_BASE_URL}/workspaces/${spaceId}/invites`, "POST", apiToken, {
+    ...(email ? { email: email.trim() } : {}),
+  });
+}
+
+export async function revokeSpaceInvite(apiToken: string, spaceId: string, inviteId: string) {
+  return deleteResource(apiToken, `${API_BASE_URL}/workspaces/${spaceId}/invites/${inviteId}`);
+}
+
+export async function removeSpaceMember(apiToken: string, spaceId: string, userId: string) {
+  return deleteResource(apiToken, `${API_BASE_URL}/workspaces/${spaceId}/members/${userId}`);
+}
+
+export function spaceInviteUrl(token: string) {
+  return `${NOTADAY_APP_URL}/join/${token}`;
 }
 
 export async function updateEntry(apiToken: string, id: string, values: EntryFormValues) {
@@ -253,9 +376,13 @@ async function writeEntry(url: string, method: "POST" | "PATCH", apiToken: strin
       title: values.title.trim(),
       description: values.description.trim(),
       type: values.type,
+      workspaceId: toApiSpace(values.workspaceId),
+      assigneeId: (toApiSpace(values.workspaceId) && values.assigneeId) || null,
       channelId: values.channelId || null,
       tagIds: values.tagIds,
       dueDate: values.dueDate?.toISOString() ?? null,
+      estimatedDuration: parsePositiveInt(values.estimatedDuration),
+      ...(values.type === "routine" ? { intervalDays: parsePositiveInt(values.intervalDays) ?? 1 } : {}),
     }),
   });
 
@@ -301,6 +428,16 @@ async function deleteResource(apiToken: string, url: string) {
   if (!response.ok) {
     throw new ApiError(await getErrorMessage(response), response.status);
   }
+}
+
+export function parsePositiveInt(value: string | undefined) {
+  const trimmedValue = value?.trim();
+  if (!trimmedValue) {
+    return null;
+  }
+
+  const number = Number(trimmedValue);
+  return Number.isInteger(number) && number > 0 ? number : null;
 }
 
 function normalizeColor(color: string, fallback: string) {

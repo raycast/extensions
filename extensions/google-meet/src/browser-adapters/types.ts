@@ -24,6 +24,15 @@ export interface MeetingUrlSource {
    */
   describeTimeout?(): Promise<MeetError | undefined>;
 
+  openCreationUrl?(url: string): Promise<void>;
+
+  /**
+   * Optional: records the meeting links already open, so they are left out
+   * of later candidates and an older meeting is never copied as the new one.
+   * Called once, before the creation URL is opened.
+   */
+  recordExistingMeetings?(): Promise<void>;
+
   /**
    * True for adapters (Firefox family) that read the URL by copying the
    * address bar to the system clipboard. Callers use this to decide whether

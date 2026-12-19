@@ -1,7 +1,7 @@
 export type Format = {
   format_id: string;
-  vcodec: string;
-  acodec: string;
+  vcodec?: string | null;
+  acodec?: string | null;
   ext: string;
   video_ext: string;
   protocol: string;
@@ -9,11 +9,16 @@ export type Format = {
   filesize_approx?: number;
   resolution: string;
   tbr: number | null;
+  fps?: number | null;
+  dynamic_range?: string | null;
+  language?: string | null;
+  format_note?: string;
 };
 
 export type Video = {
+  id: string;
   title: string;
   duration: number;
-  live_status: string;
+  live_status: string | null;
   formats: Format[];
 };

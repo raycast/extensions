@@ -73,8 +73,8 @@ export interface UpgradeSummary {
   upgraded: UpgradePackage[];
   failed: UpgradePackage[];
   skipped: UpgradePackage[];
-  /** True if the run was cancelled before all packages were upgraded */
-  cancelled: boolean;
+  /** True if the run was canceled before all packages were upgraded */
+  canceled: boolean;
 }
 
 /**
@@ -158,8 +158,15 @@ export async function brewUpgradeOutdated(options?: UpgradeOptions): Promise<Upg
   // Read the pin state from disk rather than trusting the payload: a package
   // pinned in another command, or outside Raycast, is pinned in Homebrew's eyes
   // whatever this snapshot says. One snapshot of both pin directories per run.
+  //
+  // This payload has no aliases or old names to look a pin up by, so brew's own
+  // `pinned` counts too: it was read in this run, and from 7.0.15 brew finds a
+  // pin kept under an alias or old name (`FormulaPin#path`), as `pinAliases`
+  // does where those names are known.
   const pins = await brewPinnedIdentifiers();
-  const isPinned = (name: string, isCask: boolean) => isPinnedPackage(pins, name, isCask);
+  const pinnedByBrew = new Set(outdated.formulae.filter((formula) => formula.pinned).map((formula) => formula.name));
+  const isPinned = (name: string, isCask: boolean) =>
+    isPinnedPackage(pins, name, isCask) || (!isCask && pinnedByBrew.has(name));
 
   const all: UpgradePackage[] = [
     ...outdated.formulae.map((formula) => ({ name: formula.name, isCask: false })),
@@ -168,7 +175,7 @@ export async function brewUpgradeOutdated(options?: UpgradeOptions): Promise<Upg
   let packages: UpgradePackage[] = all.filter((pkg) => !isPinned(pkg.name, pkg.isCask));
   const pinned: UpgradePackage[] = all.filter((pkg) => isPinned(pkg.name, pkg.isCask));
 
-  // Honour the selection: upgrade only the reviewed packages that are still
+  // Honor the selection: upgrade only the reviewed packages that are still
   // outdated. Everything else stays untouched.
   if (options?.selection) {
     packages = restrictToSelection(packages, options.selection);
@@ -179,7 +186,7 @@ export async function brewUpgradeOutdated(options?: UpgradeOptions): Promise<Upg
     onEvent?.({ type: "package", package: pkg, status: "skipped", message: "Pinned" });
   }
 
-  const summary: UpgradeSummary = { upgraded: [], failed: [], skipped: [...pinned], cancelled: false };
+  const summary: UpgradeSummary = { upgraded: [], failed: [], skipped: [...pinned], canceled: false };
 
   if (packages.length === 0) {
     actionsLogger.log("No packages to upgrade");
@@ -233,17 +240,17 @@ export async function brewUpgradeOutdated(options?: UpgradeOptions): Promise<Upg
 
   for (const pkg of packages) {
     if (cancel?.aborted) {
-      summary.cancelled = true;
+      summary.canceled = true;
     }
 
-    // Skip the remaining packages once cancelled, locked out or stopped by an error
-    if (summary.cancelled || stop) {
+    // Skip the remaining packages once canceled, locked out or stopped by an error
+    if (summary.canceled || stop) {
       summary.skipped.push(pkg);
       onEvent?.({
         type: "package",
         package: pkg,
         status: "skipped",
-        message: summary.cancelled ? "Cancelled" : "Skipped",
+        message: summary.canceled ? "Canceled" : "Skipped",
       });
       continue;
     }
@@ -276,9 +283,9 @@ export async function brewUpgradeOutdated(options?: UpgradeOptions): Promise<Upg
 
       // Cancellation aborts the running brew process: treat it as skipped
       if (cancel?.aborted || error.name === "AbortError") {
-        summary.cancelled = true;
+        summary.canceled = true;
         summary.skipped.push(pkg);
-        onEvent?.({ type: "package", package: pkg, status: "skipped", message: "Cancelled" });
+        onEvent?.({ type: "package", package: pkg, status: "skipped", message: "Canceled" });
         continue;
       }
 
@@ -314,7 +321,7 @@ export async function brewUpgradeOutdated(options?: UpgradeOptions): Promise<Upg
     upgraded: summary.upgraded.length,
     failed: summary.failed.length,
     skipped: summary.skipped.length,
-    cancelled: summary.cancelled,
+    canceled: summary.canceled,
   });
 
   return summary;

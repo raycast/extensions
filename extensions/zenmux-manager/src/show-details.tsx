@@ -4,7 +4,6 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   AccountSnapshot,
   QuotaWindow,
-  cacheSnapshot,
   fetchAccountSnapshot,
   formatCurrency,
   formatDateTime,
@@ -32,8 +31,7 @@ export default function Command() {
     setFailure(undefined);
 
     try {
-      const nextSnapshot = await fetchAccountSnapshot();
-      cacheSnapshot(nextSnapshot);
+      const nextSnapshot = await fetchAccountSnapshot({ cache: true });
       setSnapshot(nextSnapshot);
 
       if (showSuccessToast) {
@@ -209,6 +207,13 @@ export default function Command() {
           snapshot={snapshot}
           onRefresh={() => void refresh(true)}
         />
+        <ConsoleLinkItem
+          title="Model Catalog"
+          icon={Icon.AppWindowList}
+          url="https://zenmux.ai/models"
+          snapshot={snapshot}
+          onRefresh={() => void refresh(true)}
+        />
       </List.Section>
     </List>
   );
@@ -312,7 +317,7 @@ function UsageActions(props: {
         />
       </ActionPanel.Section>
       <ActionPanel.Section title="Settings">
-        <Action title="Configure Platform API Key" icon={Icon.Gear} onAction={() => void openExtensionPreferences()} />
+        <Action title="Open Extension Preferences" icon={Icon.Gear} onAction={() => void openExtensionPreferences()} />
       </ActionPanel.Section>
     </ActionPanel>
   );

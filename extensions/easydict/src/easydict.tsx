@@ -2,19 +2,29 @@
 
 import type { LaunchProps } from "@raycast/api";
 
-import SearchWord from "@/components/pages/SearchWord";
-import { checkIfPreferredLanguagesConflict } from "@/components/ui/LanguageConflictError";
-import { logTrace } from "@/utils/logger";
+import { checkIfPreferredLanguagesConflict } from "@/features/search/LanguageConflictError";
+import { parseSearchLaunchContext } from "@/features/search/launchContext";
+import SearchWord from "@/features/search/SearchWord";
+import { logTrace } from "@/shared/logger";
 
 logTrace("Easydict", "module loaded");
 
-export default function (props: LaunchProps<{ arguments: Arguments.Easydict }>) {
+export default function (
+  props: LaunchProps<{
+    arguments: Arguments.Easydict;
+    launchContext?: { initialQuery?: unknown };
+  }>,
+) {
   const isConflict = checkIfPreferredLanguagesConflict();
   if (isConflict) {
     return isConflict;
   }
 
-  const { queryText: initialQueryText } = props.arguments;
+  const launchInput = parseSearchLaunchContext(props.launchContext);
+  if (launchInput) {
+    return <SearchWord initialQueryText={launchInput.text} initialTargetLanguage={launchInput.manualTargetLanguage} />;
+  }
 
-  return <SearchWord initialQueryText={initialQueryText} fallbackText={props.fallbackText} />;
+  const queryText = props.arguments.queryText?.trim() || props.fallbackText?.trim();
+  return <SearchWord initialQueryText={queryText || undefined} />;
 }

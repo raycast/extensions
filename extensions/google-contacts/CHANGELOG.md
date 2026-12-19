@@ -1,5 +1,14 @@
 # Google Contacts Changelog
 
+## [Better Search and Sorting] - 2026-12-02
+
+- Search ignores accents and shows the best matches first
+- Names starting with letters such as Ł, Ś or Ż get their own section
+- Add a Sort Contacts By preference
+- Make last name optional in Quick Add Contact and the contact form
+- Show contact names in AI tool confirmations and fix its duplicate warning
+- Simplify the README
+
 ## [1.0.2] - 2026-04-28
 
 - Show an actionable error in Raycast when the Google People API is disabled in the user's project, instead of dumping the raw 403 response from Google

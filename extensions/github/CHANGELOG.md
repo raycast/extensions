@@ -1,5 +1,97 @@
 # GitHub Changelog
 
+## [Pull Request Review Status and Reviewer Grouping] - 2026-12-19
+
+- Pull Request Detail now shows an overall **Review** status row and groups reviewers by state (**Changes Requested**, **Approved**, **Commented**, and **Pending Review**), using each reviewer's latest review instead of the oldest and placing re-requested reviewers under **Pending Review**.
+- Pull Request lists now show a red X-circle icon for **Changes Requested**, a blue message icon when a human reviewer has commented without approving, and fall back to actual reviews and review requests on repositories without branch-protection review rules. Non-blocking bot comments are ignored.
+
+## [My Pull Requests Widget Repository Filter] - 2026-12-15
+
+- The My Pull Requests widget respects Repository Filter Mode and Repository List, the same preferences the My Pull Requests command and menu bar already use.
+
+## [SSH Pull Request Checkouts] - 2026-12-13
+
+- Check Out Pull Request with Git uses SSH for a folder that was cloned over SSH, so SSH-only access works even when the Repository Clone Protocol preference is HTTPS.
+
+## [Shorter Unread Notifications Menu] - 2026-12-11
+
+- The Unread Notifications menu bar shows at most 10 notifications by default, with a "more" item that opens Notifications. Set the number with the new Max Notifications preference.
+- Status icons in the menu use the same colors as the Notifications command, and are fetched only for the notifications shown.
+
+## [My Pull Requests Widget] - 2026-12-10
+
+- Add a **My Pull Requests** widget that lists the pull requests you created, are assigned to, or need to review. You can choose whether it includes drafts.
+- Select a pull request in the widget to open it in Raycast. If you're signed out, you can sign in from the widget.
+
+## [Pull Request Checkout from Forks, Safer Commands and Updated Dependencies] - 2026-12-09
+
+- Check Out Pull Request now works for pull requests from forks, and lets you pick the tool: Git (the default, using your existing git credentials) checks out the pull request's current commit on a detached HEAD; the GitHub CLI creates a local branch.
+- Git and `open` commands no longer go through a shell, so a branch name or folder path containing shell characters or spaces can't break them or run commands.
+- Check Out Pull Request failures offer Copy Error.
+- Clone and Open is now ⌘⌥O, so it no longer shares ⌘⌥C with Copy Name with Owner.
+- Open in Web IDE no longer lists Glitch, which stopped hosting projects and now redirects to its blog.
+- Replit opens at replit.com instead of the old repl.it address.
+- Update to Raycast API 2.15 and @raycast/utils 2.3, and drop `node-fetch`; resolves 43 of 51 dependency audit findings, including both critical ones.
+
+## [Fix Notification Links] - 2026-12-08
+
+- Notifications: Open the repository's web page instead of a GitHub API URL for notifications without a subject link, and open repository invitations and Dependabot alerts on their own pages (#16096).
+
+## [Consistent GitHub Icon Size] - 2026-11-21
+
+- The extension icon now matches GitHub Gist in light and dark appearances.
+
+## [Fix AI Chat Mention Icons] - 2026-11-12
+
+- Make pull request and issue icons readable in dark mode in the AI Chat `@` menu and mention pills.
+
+## [Windows Action Shortcuts] - 2026-11-06
+
+- Support Windows shortcuts for actions, submenus, and toast actions, and align macOS bindings with Raycast's standard action shortcuts where they match.
+
+## [Update] - 2026-11-06
+
+- Add **Create Repository** command (disabled by default) to create a repository on your account or in one of your organizations.
+- AI: Add a **Create Repository** tool, which always asks for confirmation before creating the repository.
+
+## [Create Release and Dispatch Workflow Commands] - 2026-10-31
+
+- New **Create Release** command to publish a release with auto-suggested next tag, generated release notes, draft and pre-release options.
+- New **Dispatch Workflow** command to trigger `workflow_dispatch` workflows with their inputs, defaulting the ref to the branch of the latest run.
+- Dispatch Workflow: Pin workflows with ⌘P to list them first in the workflow picker; pins are stored per repository.
+- Dispatch Workflow: Remember the last selected repository.
+
+## [Mentions in AI Chat] - 2026-10-29
+
+- Add **Issues**, **Pull Requests**, and **Repositories** mention searches to the AI Chat composer's `@` menu. Without a query they list open issues and pull requests you're involved in, and your most recently pushed repositories.
+- Look up an exact issue or pull request from `owner/repo#123` or a GitHub URL.
+- Read the mentioned item's current details when sending: status, author, assignees, labels, branches and diff size for pull requests, and the description (up to 8,000 characters).
+- Update to Raycast API 2.10.0, Node 26 types, React 19.3, and TypeScript 5.9.
+
+## [Open Created Issue in Browser] - 2026-10-14
+
+- Create Issue: Add an **Open issue in browser** preference to open newly created issues in your default browser.
+
+## [Added new screenshots] - 2026-10-13
+
+## [Review Pull Requests Skill] - 2026-09-24
+
+- Update to Raycast API 2.5.0 for public bundled-skill support.
+- Review pull request patches with concrete findings, workflow context, and explicit coverage limits.
+
+## [Restore My Repositories Filter] - 2026-09-24
+
+- Search Repositories, Issues, Pull Requests and Discussions: Restore the **My Repositories** filter, which searches repositories owned by your personal account and your organizations. **My Organizations** is still available for organization-only results.
+- Search Repositories: Fix recently visited repositories matching the wrong owners when an owner filter is selected.
+
+## [My Packages] - 2026-09-22
+
+- Add **My Packages** and **My Packages Menu Bar** to browse the packages you published to GitHub Packages.
+
+## [Fix Star Action Icon] - 2026-09-09
+
+- Search Repositories: Fix the broken Star action icon
+
 ## [Fix Stats for Large Accounts] - 2026-08-29
 
 - Split aggregate and list GraphQL requests so My GitHub Stats loads for accounts with large histories

@@ -1,0 +1,183 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "servbay",
+  "title": "ServBay",
+  "description": "Monitor and control local ServBay services, databases, runtimes, logs, and dev ports without opening the ServBay UI.",
+  "icon": "icon.png",
+  "author": "gilang-gunawan",
+  "categories": [
+    "Developer Tools",
+    "System"
+  ],
+  "platforms": [
+    "macOS"
+  ],
+  "license": "MIT",
+  "keywords": [
+    "servbay",
+    "mysql",
+    "postgresql",
+    "postgres",
+    "php",
+    "redis",
+    "caddy",
+    "database",
+    "services"
+  ],
+  "preferences": [
+    {
+      "name": "servbayPath",
+      "title": "ServBay Install Path",
+      "description": "Only change this if ServBay is not installed at /Applications/ServBay.",
+      "type": "directory",
+      "default": "/Applications/ServBay",
+      "required": false
+    },
+    {
+      "name": "servbayAppPath",
+      "title": "ServBay App Path",
+      "description": "Only change this if ServBay.app is not installed at /Applications/ServBay.app.",
+      "type": "directory",
+      "default": "/Applications/ServBay.app",
+      "required": false
+    },
+    {
+      "name": "pgUser",
+      "title": "PostgreSQL User",
+      "description": "Local PostgreSQL superuser for listing and creating databases. Leave empty to use your macOS username (ServBay default).",
+      "type": "textfield",
+      "default": "",
+      "required": false,
+      "placeholder": "Defaults to your macOS username"
+    },
+    {
+      "name": "pgPassword",
+      "title": "PostgreSQL Password",
+      "description": "Local PostgreSQL password (defaults to ServBay.dev).",
+      "type": "password",
+      "default": "ServBay.dev",
+      "required": false,
+      "placeholder": "ServBay.dev"
+    },
+    {
+      "name": "mysqlUser",
+      "title": "MySQL User",
+      "description": "Local MySQL user for direct SQL database creation.",
+      "type": "textfield",
+      "default": "root",
+      "required": false,
+      "placeholder": "root"
+    },
+    {
+      "name": "mysqlPassword",
+      "title": "MySQL Password",
+      "description": "Optional MySQL password. Leave empty to list DBs from disk and create DBs via ServBay MCP.",
+      "type": "password",
+      "default": "",
+      "required": false,
+      "placeholder": "Leave empty to use ServBay MCP"
+    },
+    {
+      "name": "hideMenuBarWhenIdle",
+      "title": "Menu Bar Visibility",
+      "label": "Hide menu bar icon when all services are stopped",
+      "description": "Only display the menu bar indicator while at least one ServBay service is running.",
+      "type": "checkbox",
+      "default": false,
+      "required": false
+    }
+  ],
+  "commands": [
+    {
+      "name": "services",
+      "title": "ServBay Services",
+      "subtitle": "ServBay",
+      "description": "Monitor running ServBay services, RAM usage, ports, logs, and start/stop/uninstall services.",
+      "mode": "view"
+    },
+    {
+      "name": "databases",
+      "title": "ServBay Databases",
+      "subtitle": "ServBay",
+      "description": "Browse local PostgreSQL and MySQL databases, create new databases, and copy .env snippets.",
+      "mode": "view"
+    },
+    {
+      "name": "websites",
+      "title": "ServBay Websites",
+      "subtitle": "ServBay",
+      "description": "List local ServBay websites, open them in the browser, enable or disable them, and delete sites.",
+      "mode": "view"
+    },
+    {
+      "name": "runtimes",
+      "title": "ServBay Runtimes & Ports",
+      "subtitle": "ServBay",
+      "description": "Inspect installed ServBay CLI runtimes, update all packages via MCP, and check dev port conflicts.",
+      "mode": "view"
+    },
+    {
+      "name": "backups",
+      "title": "ServBay Backups",
+      "subtitle": "ServBay",
+      "description": "Create and restore ServBay backups for websites, databases, SSL certificates, and configuration.",
+      "mode": "view"
+    },
+    {
+      "name": "diagnostics",
+      "title": "ServBay Diagnostics",
+      "subtitle": "ServBay",
+      "description": "Run ServBay system diagnostics and review failing checks for ports, DNS, certificates, packages, and services.",
+      "mode": "view"
+    },
+    {
+      "name": "start-db-stack",
+      "title": "Start Database Stack",
+      "subtitle": "ServBay",
+      "description": "Start all installed database services in ServBay (MySQL, PostgreSQL, MariaDB, MongoDB) immediately.",
+      "mode": "no-view"
+    },
+    {
+      "name": "stop-db-stack",
+      "title": "Stop Database Stack",
+      "subtitle": "ServBay",
+      "description": "Stop all running database services in ServBay immediately.",
+      "mode": "no-view"
+    },
+    {
+      "name": "stop-all",
+      "title": "Stop All Services",
+      "subtitle": "ServBay",
+      "description": "Stop every running ServBay service immediately.",
+      "mode": "no-view"
+    },
+    {
+      "name": "menubar",
+      "title": "ServBay Menu Bar",
+      "subtitle": "ServBay",
+      "description": "Show running ServBay service count in the macOS menu bar with quick start/stop controls.",
+      "mode": "menu-bar",
+      "interval": "1m"
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^1.103.3",
+    "@raycast/utils": "^2.3.3"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.1.1",
+    "@types/node": "~24.8.0",
+    "@types/react": "^19.2.2",
+    "eslint": "^9.37.0",
+    "prettier": "^3.6.2",
+    "typescript": "^5.9.3"
+  },
+  "scripts": {
+    "build": "ray build -e dist",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "publish": "npx @raycast/api@latest publish",
+    "typecheck": "tsc --noEmit"
+  }
+}

@@ -1,11 +1,11 @@
 <div align="center">
-  <br/>
-  <br/>
-  <img src="./assets/icon.png" alt="fx Coding Agent" width="100"/>
-  <h3>fx Coding Agent</h3>
-  <p>Run fx, revisit sessions, and delegate coding work from Raycast</p>
-  <br/>
-  <br/>
+    <br/>
+    <br/>
+    <img src="./assets/icon.png" alt="fx Coding Agent" width="100"/>
+    <h3>fx Coding Agent</h3>
+    <p>Run fx, revisit sessions, and delegate coding work from Raycast</p>
+    <br/>
+    <br/>
 </div>
 
 fx Coding Agent is a Raycast extension for working with the [fx coding agent](https://fx.sh/) without losing the speed and context of Raycast. Search saved conversations, read complete session history, resume interactive work in Terminal, run noninteractive prompts, inspect local health and usage, or delegate coding tasks through Raycast AI.
@@ -122,6 +122,13 @@ Review locally recorded usage for the last 24 hours, 7 days, or 30 days. The com
 - Usage grouped by model
 
 Use **Copy Usage JSON** when you need the original machine-readable report.
+
+## Widgets
+
+Add these cards above Root Search to keep fx in view:
+
+- **Usage** shows spend, tokens, requests, and input and output tokens for the last 7 days. Select it to open **View Fx Usage**.
+- **Recent Sessions** lists your most recently updated sessions with their workspace. Select a session to resume it in Terminal, or open **Search Sessions** from the card.
 
 ## Raycast AI
 

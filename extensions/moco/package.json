@@ -2,11 +2,12 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "moco",
   "title": "MOCO",
-  "description": "Provide Integration to MOCO timetracking.",
+  "description": "Track time in MOCO: start and edit timers, manage time bookings and today's activities, and see the running timer in the menu bar.",
   "icon": "MocoLogo.png",
   "author": "eviscares",
   "contributors": [
-    "el-schneider"
+    "el-schneider",
+    "TheFRedFox"
   ],
   "categories": [
     "Productivity"
@@ -23,7 +24,7 @@
     {
       "name": "moco_today",
       "title": "Todays Activities",
-      "subtitle": "moco",
+      "subtitle": "MOCO",
       "description": "Show todays activities",
       "mode": "view"
     },
@@ -34,6 +35,27 @@
       "description": "See if a timer is running with a glance",
       "mode": "menu-bar",
       "interval": "30s"
+    },
+    {
+      "name": "start_timer",
+      "title": "Start New Timer",
+      "subtitle": "MOCO",
+      "description": "Start a timer with a description",
+      "mode": "view"
+    },
+    {
+      "name": "edit_timer",
+      "title": "Edit Current / Last Active Timer",
+      "subtitle": "MOCO",
+      "description": "Edit description and time of the running or last timer",
+      "mode": "view"
+    },
+    {
+      "name": "menu_bar_tools",
+      "title": "Menu Bar Tools",
+      "subtitle": "MOCO",
+      "description": "Windows opened from the MOCO menu bar: task and project actions, favorites, settings",
+      "mode": "view"
     }
   ],
   "preferences": [
@@ -54,8 +76,9 @@
   ],
   "dependencies": {
     "@raycast/api": "^1.43.2",
+    "@raycast/utils": "1.5.2",
     "axios": "^1.18.0",
-    "zod": "^3.20.6"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/node": "18.8.3",
@@ -64,7 +87,8 @@
     "@typescript-eslint/parser": "^5.0.0",
     "eslint": "^7.32.0",
     "eslint-config-prettier": "^8.3.0",
-    "prettier": "^3.5.3"
+    "prettier": "^3.5.3",
+    "typescript": "^5.9.3"
   },
   "scripts": {
     "build": "ray build -e dist",
@@ -77,7 +101,8 @@
     "macOS"
   ],
   "overrides": {
-    "brace-expansion": "5.0.9",
-    "fast-uri": "3.1.5"
+    "brace-expansion": "5.0.13",
+    "fast-uri": "3.1.9",
+    "flat-cache@3": "4.0.1"
   }
 }

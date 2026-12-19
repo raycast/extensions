@@ -1,5 +1,23 @@
 # Changelog
 
+## [Fix Last Visited Repository] - 2026-12-03
+
+### Fixed
+- **Open Last Visited Git Repository**: Open the repository that was actually visited last instead of the one from the cached list, and stop recording a visit for the cached repository before the stored list is read
+- **Manage Repositories**: Record the visit time before scanning repository languages, so a slow or failed scan no longer keeps a repository in its old position
+
+## [Fix Reword Message Handling] - 2026-09-14
+
+### Fixed
+- **Rebase**: Keep reword messages literal in interactive rebase, so `$(...)` and backticks are no longer run by the shell, and multi-line messages no longer break the rebase
+
+## [Fix Pager and Editor Environment Variables] - 2026-09-14
+
+### Fixed
+- **Git**: Fix "Use of PAGER is not permitted without enabling allowUnsafePager" (and the same error for `EDITOR`) when the shell exports a pager or editor
+- **Rebase**: Fix "Continue Rebase" failing with "Use of GIT_EDITOR is not permitted" and breaking every later Git command until the extension reloads
+- **Rebase**: Fix interactive rebase (reword, squash, fixup, drop, edit) failing with "Configuring sequence.editor is not permitted"
+
 ## [Update] - 2026-08-13
 
 ### Added

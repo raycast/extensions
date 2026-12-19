@@ -1,5 +1,13 @@
 # Raindrop.io Extension Changelog
 
+## [Browser Tab Title] - 2026-12-11
+
+- Save Browser Tab now uses the tab's own title instead of re-fetching the page to find one
+
+## [Helium Support] - 2026-09-30
+
+- Add AppleScript fallback support for Helium browser in the Save Browser Tab command
+
 ## [Fixes] - 2026-05-04
 
 - Add AppleScript fallback support for Arc browser in `src/hooks/useBrowserLink.ts`

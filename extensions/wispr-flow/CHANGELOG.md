@@ -1,5 +1,16 @@
 # Wispr Flow Changelog
 
+## [Notetaker Commands] - 2026-12-03
+
+- Added Toggle Notetaker, Start Notetaker and Stop Notetaker commands to control Wispr Flow Notetaker recordings. On macOS they need Accessibility access for Raycast. On Windows they open the Notetaker page.
+- Added an Open Notetaker command that opens the Notetaker page in Wispr Flow
+
+## [Faster Search Transcripts] - 2026-09-29
+
+- Fixed Search Transcripts opening on the list from the previous run before showing current transcripts
+- Fixed a delay on open caused by the app filter query scanning every row, including stored audio
+- Fixed transcript rows showing the microphone icon before switching to their app icon
+
 ## [Fix Transcript Selection on Open] - 2026-09-03
 
 - Fixed Search Transcripts restoring the previously viewed transcript as the selected row, leaving the highlight below newly recorded entries

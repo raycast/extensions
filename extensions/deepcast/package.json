@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "deepcast",
   "title": "Deepcast",
-  "description": "Translate words, or entire sentences, into 27 different languages using DeepL.",
+  "description": "Translate words or sentences with DeepL into over 30 languages, including one-step commands to translate selected text into a specific language.",
   "type": "module",
   "icon": "icon.png",
   "keywords": [
@@ -22,7 +22,8 @@
     "shashank_rm",
     "heyflorentin",
     "ridemountainpig",
-    "12ian34"
+    "12ian34",
+    "lambegraham"
   ],
   "platforms": [
     "macOS",
@@ -117,6 +118,21 @@
       "title": "Translate into Turkish",
       "subtitle": "Deepcast",
       "description": "Translate text into Turkish using DeepL",
+      "mode": "no-view",
+      "arguments": [
+        {
+          "name": "text",
+          "type": "text",
+          "required": false,
+          "placeholder": "Text"
+        }
+      ]
+    },
+    {
+      "name": "thai",
+      "title": "Translate into Thai",
+      "subtitle": "Deepcast",
+      "description": "Translate text into Thai using DeepL",
       "mode": "no-view",
       "arguments": [
         {
@@ -661,6 +677,10 @@
         {
           "title": "Turkish",
           "value": "TR"
+        },
+        {
+          "title": "Thai",
+          "value": "TH"
         }
       ],
       "default": "EN-US"
@@ -794,6 +814,6 @@
     "fix-lint": "ray lint --fix",
     "lint": "ray lint",
     "publish": "npx @raycast/api@latest publish",
-    "test": "node --test tests/hyperlinks.test.ts"
+    "test": "node --experimental-test-module-mocks --test tests/*.test.ts"
   }
 }

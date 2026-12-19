@@ -1,86 +1,93 @@
-import { getPreferenceValues, LocalStorage } from "@raycast/api";
-import { nanoid } from "nanoid";
-import { Preferences, SearchResult } from "./types";
-import fetch from "node-fetch";
-import iconv from "iconv-lite";
+import { getPreferenceValues } from "@raycast/api";
+import { getSearchRow, normalizeNavigationUrl } from "./resultUtils";
+import { SearchResult, SuggestResponse } from "./types";
 
-export async function getSearchHistory(): Promise<SearchResult[]> {
-  const { rememberSearchHistory } = getPreferenceValues<Preferences>();
+const LANGUAGE_TAG = /^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$/;
+const CACHE_LIMIT = 50;
+const suggestionCache = new Map<string, SearchResult[]>();
+let systemLocale: string | undefined;
 
-  if (!rememberSearchHistory) {
-    return [];
+function getSuggestionLanguage(): string {
+  const { suggestionLanguage } = getPreferenceValues<Preferences>();
+  const preferred = suggestionLanguage?.trim();
+  if (preferred && LANGUAGE_TAG.test(preferred)) {
+    return preferred;
   }
-
-  const historyString = (await LocalStorage.getItem("history")) as string;
-
-  if (historyString === undefined) {
-    return [];
-  }
-
-  const items: SearchResult[] = JSON.parse(historyString);
-  return items;
+  systemLocale ??= Intl.DateTimeFormat().resolvedOptions().locale;
+  return systemLocale;
 }
 
-export function getStaticResult(searchText: string): SearchResult[] {
-  if (!searchText) {
-    return [];
-  }
-
-  const result: SearchResult[] = [
-    {
-      id: nanoid(),
-      query: searchText,
-      description: `Search Google for '${searchText}'`,
-      url: `https://www.google.com/search?q=${encodeURIComponent(searchText)}`,
-    },
-  ];
-
-  return result;
+export function getCachedSuggestions(searchText: string): SearchResult[] | undefined {
+  return recall(cacheKey(searchText, getSuggestionLanguage()));
 }
 
 export async function getAutoSearchResults(searchText: string, signal: AbortSignal): Promise<SearchResult[]> {
+  const language = getSuggestionLanguage();
+  const key = cacheKey(searchText, language);
+  const cached = recall(key);
+  if (cached) {
+    return cached;
+  }
+
+  // `oe=utf-8` makes Google answer in UTF-8; without it the body is ISO-8859-1.
   const response = await fetch(
-    `https://suggestqueries.google.com/complete/search?hl=en-us&output=chrome&q=${encodeURIComponent(searchText)}`,
-    {
-      method: "get",
-      signal: signal,
-      headers: {
-        "Content-Type": "text/plain; charset=UTF-8",
-      },
-    },
+    `https://suggestqueries.google.com/complete/search?hl=${encodeURIComponent(language)}&output=chrome&ie=utf-8&oe=utf-8&q=${encodeURIComponent(searchText)}`,
+    { signal },
   );
 
   if (!response.ok) {
-    return Promise.reject(response.statusText);
+    throw new Error(`Google suggestions returned ${response.status} ${response.statusText}`);
   }
 
-  const buffer = await response.arrayBuffer();
-  const text = iconv.decode(Buffer.from(buffer), "iso-8859-1");
-  const json = JSON.parse(text);
+  let json: SuggestResponse;
+  try {
+    json = (await response.json()) as SuggestResponse;
+  } catch (error) {
+    throw new Error(`Failed to parse suggestions response: ${error instanceof Error ? error.message : String(error)}`);
+  }
 
-  const results: SearchResult[] = [];
-
-  json[1].map((item: string, i: number) => {
-    const type = json[4]["google:suggesttype"][i];
-    const description = json[2][i];
-
-    if (type === "NAVIGATION") {
-      results.push({
-        id: nanoid(),
-        query: description.length > 0 ? description : item,
-        description: `Open URL for '${item}'`,
-        url: item,
-        isNavigation: true,
-      });
-    } else if (type === "QUERY") {
-      results.push({
-        id: nanoid(),
-        query: item,
-        description: `Search Google for '${item}'`,
-        url: `https://www.google.com/search?q=${encodeURIComponent(item)}`,
-      });
-    }
-  });
-
+  if (!Array.isArray(json) || !Array.isArray(json[1])) {
+    return [];
+  }
+  const results = toRows(json);
+  if (json[1].every((suggestion) => typeof suggestion === "string")) {
+    remember(key, results);
+  }
   return results;
+}
+
+function toRows([, suggestions = [], descriptions = [], , metadata]: SuggestResponse): SearchResult[] {
+  const types = metadata?.["google:suggesttype"] ?? [];
+  return suggestions.flatMap((suggestion, i) => {
+    if (typeof suggestion !== "string") {
+      return [];
+    }
+    const siteUrl = types[i] === "NAVIGATION" ? normalizeNavigationUrl(suggestion) : null;
+    if (siteUrl) {
+      return [{ query: suggestion, description: descriptions[i] || "Open URL", url: siteUrl, isNavigation: true }];
+    }
+    const row = getSearchRow(suggestion);
+    return row ? [row] : [];
+  });
+}
+
+function cacheKey(searchText: string, language: string) {
+  return `${language}\n${searchText}`;
+}
+
+function recall(key: string): SearchResult[] | undefined {
+  const results = suggestionCache.get(key);
+  if (results) {
+    suggestionCache.delete(key);
+    suggestionCache.set(key, results);
+  }
+  return results;
+}
+
+function remember(key: string, results: SearchResult[]) {
+  suggestionCache.delete(key);
+  suggestionCache.set(key, results);
+  if (suggestionCache.size > CACHE_LIMIT) {
+    suggestionCache.delete(suggestionCache.keys().next().value as string);
+  }
 }

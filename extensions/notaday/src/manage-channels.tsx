@@ -23,7 +23,11 @@ import {
   getApiToken,
   parseChannelsResponse,
   updateChannel,
+  PERSONAL_SPACE,
+  Space,
+  spaceName,
 } from "./api";
+import { useSpaces } from "./hooks";
 
 export default function Command() {
   const apiToken = getApiToken();
@@ -37,6 +41,7 @@ export default function Command() {
 
 function ChannelsList({ apiToken }: { apiToken: string }) {
   const { push } = useNavigation();
+  const { data: spaces = [] } = useSpaces(apiToken);
   const {
     data = [],
     isLoading,
@@ -77,7 +82,7 @@ function ChannelsList({ apiToken }: { apiToken: string }) {
           icon={{ source: Icon.Folder, tintColor: channel.color || Color.SecondaryText }}
           title={channel.name}
           subtitle={channel.description}
-          accessories={channel.archived ? [{ text: "Archived" }] : []}
+          accessories={accessoriesFor(channel, spaces)}
           actions={
             <ActionPanel>
               <Action
@@ -106,6 +111,7 @@ function ChannelsList({ apiToken }: { apiToken: string }) {
 
 function ChannelForm({ apiToken, channel, onSaved }: { apiToken: string; channel?: Channel; onSaved: () => void }) {
   const { pop } = useNavigation();
+  const { data: spaces = [], isLoading: isLoadingSpaces } = useSpaces(apiToken);
 
   async function handleSubmit(values: ChannelFormValues) {
     const toast = await showToast({
@@ -133,6 +139,7 @@ function ChannelForm({ apiToken, channel, onSaved }: { apiToken: string; channel
 
   return (
     <Form
+      isLoading={isLoadingSpaces}
       navigationTitle={channel ? `Edit ${channel.name}` : "Create Channel"}
       actions={
         <ActionPanel>
@@ -147,6 +154,21 @@ function ChannelForm({ apiToken, channel, onSaved }: { apiToken: string; channel
       <Form.TextField id="name" title="Name" defaultValue={channel?.name ?? ""} autoFocus />
       <Form.TextArea id="description" title="Description" defaultValue={channel?.description ?? ""} />
       <Form.TextField id="color" title="Color" defaultValue={channel?.color ?? "#8fd3c7"} placeholder="#8fd3c7" />
+      {spaces.length > 0 && channel ? (
+        <Form.Description title="Space" text={spaceName(spaces, channel.workspaceId)} />
+      ) : spaces.length > 0 ? (
+        <Form.Dropdown id="workspaceId" title="Space" defaultValue={PERSONAL_SPACE}>
+          <Form.Dropdown.Item value={PERSONAL_SPACE} title="Personal" icon={Icon.Person} />
+          {spaces.map((space) => (
+            <Form.Dropdown.Item
+              key={space.id}
+              value={space.id}
+              title={space.name}
+              icon={{ source: Icon.Layers, tintColor: space.color }}
+            />
+          ))}
+        </Form.Dropdown>
+      ) : null}
       <Form.Checkbox id="archived" title="Archive" label="Archived" defaultValue={channel?.archived ?? false} />
     </Form>
   );
@@ -175,4 +197,19 @@ async function handleDeleteChannel(apiToken: string, channel: Channel, revalidat
     toast.title = "Could not delete channel";
     toast.message = error instanceof Error ? error.message : undefined;
   }
+}
+
+function accessoriesFor(channel: Channel, spaces: Space[]): List.Item.Accessory[] {
+  const accessories: List.Item.Accessory[] = [];
+  const space = spaces.find((item) => item.id === channel.workspaceId);
+
+  if (space) {
+    accessories.push({ tag: { value: space.name, color: space.color }, tooltip: "Space" });
+  }
+
+  if (channel.archived) {
+    accessories.push({ text: "Archived" });
+  }
+
+  return accessories;
 }

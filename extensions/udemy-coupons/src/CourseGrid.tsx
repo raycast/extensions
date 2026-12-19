@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { type JSX, useMemo, useState } from "react";
 import { Action, ActionPanel, Color, Grid, Icon, Keyboard } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
 import { CATEGORIES, courseCouponUrl, fetchAllCourses } from "./api";
@@ -22,9 +22,10 @@ interface CourseGridProps {
   isFavorite: (slug: string) => boolean;
   onToggleFavorite: (slug: string) => void;
   onSelect: (course: CourseSummary) => void;
+  notificationAction: JSX.Element | null;
 }
 
-export function CourseGrid({ favorites, isFavorite, onToggleFavorite, onSelect }: CourseGridProps) {
+export function CourseGrid({ favorites, isFavorite, onToggleFavorite, onSelect, notificationAction }: CourseGridProps) {
   const [searchText, setSearchText] = useState("");
   const debouncedSearch = useDebouncedValue(searchText.trim(), 300);
   const [selectedCategory, setSelectedCategory] = useState("all");
@@ -80,6 +81,7 @@ export function CourseGrid({ favorites, isFavorite, onToggleFavorite, onSelect }
           actions={
             <ActionPanel>
               <Action title="Try Again" icon={Icon.ArrowClockwise} onAction={() => revalidate()} />
+              {notificationAction}
             </ActionPanel>
           }
         />
@@ -133,6 +135,14 @@ export function CourseGrid({ favorites, isFavorite, onToggleFavorite, onSelect }
           icon={{ source: Icon.MagnifyingGlass, tintColor: Color.SecondaryText }}
           title="No courses found"
           description="Try adjusting your search or filter criteria"
+          actions={
+            notificationAction ? (
+              <ActionPanel>
+                <Action title="Refresh" icon={Icon.ArrowClockwise} onAction={() => revalidate()} />
+                {notificationAction}
+              </ActionPanel>
+            ) : undefined
+          }
         />
       ) : (
         filteredCourses.map((course) => {
@@ -162,6 +172,7 @@ export function CourseGrid({ favorites, isFavorite, onToggleFavorite, onSelect }
                       onAction={() => onToggleFavorite(course.slug)}
                     />
                   </ActionPanel.Section>
+                  {notificationAction}
                   <ActionPanel.Section>
                     <TelegramAction />
                   </ActionPanel.Section>

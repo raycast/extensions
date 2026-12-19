@@ -39,7 +39,8 @@ export type SyncData = {
   items: Task[];
   labels: Label[];
   filters: Filter[];
-  locations: [string, string, string][];
+  // [name, latitude, longitude]; declared as string[][] because tool schema extraction does not support tuple types
+  locations: string[][];
   notes: Comment[];
   reminders: Reminder[];
   projects: Project[];
@@ -94,8 +95,7 @@ class SyncError extends Error {
   }
 }
 
-export async function syncRequest(params: Record<string, unknown>) {
-  const todoistApi = getTodoistApi();
+export async function syncRequest(params: Record<string, unknown>, todoistApi = getTodoistApi()) {
   const { data } = await todoistApi.post<SyncData>("/sync", params);
 
   if (data.sync_status) {
@@ -392,19 +392,20 @@ export async function updateTask(
   return true;
 }
 
+export function requestTaskClose(id: string, todoistApi = getTodoistApi()) {
+  return syncRequest(
+    {
+      sync_token,
+      resource_types: ["items", "reminders"],
+      commands: [{ type: "item_close", uuid: crypto.randomUUID(), args: { id } }],
+    },
+    todoistApi,
+  );
+}
+
 /** Complete task; merges returned items + reminders so recurring tasks show the next due in cache. */
 export async function closeTask(id: string, { setData }: CachedDataParams) {
-  const updatedData = await syncRequest({
-    sync_token,
-    resource_types: ["items", "reminders"],
-    commands: [
-      {
-        type: "item_close",
-        uuid: crypto.randomUUID(),
-        args: { id },
-      },
-    ],
-  });
+  const updatedData = await requestTaskClose(id);
 
   mergeIntoCachedData(setData, (prev) => {
     const touched = updatedData.items?.find((i) => i.id === id);

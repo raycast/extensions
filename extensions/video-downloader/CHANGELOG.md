@@ -1,5 +1,63 @@
 # Video Downloader Changelog
 
+## [Optional Local Transcription] - 2026-12-19
+
+- Extract Video Transcript can now use Desert Ant Voz on Apple Silicon when the requested subtitles are missing or empty. Enable it in preferences after installing the CLI.
+
+## [Background Downloads] - 2026-12-17
+
+- Downloads now keep going after you close Raycast. A new **Download History** command lists active and finished downloads, with actions to cancel one, open the file or its folder, copy its path, and clear finished downloads
+- On macOS, a notification says when a download finishes or fails. Canceling a download sends none
+- Progress now shows the item number in a playlist, the speed and the time left, and a Packaging step while yt-dlp merges the file
+- When a playlist finishes, the toast says how many items were downloaded and how many were already in your download folder
+- Pressing Download again for a download that's still running says "Download Already Running" instead of starting a second copy
+- Links to an M4A or MP4 file, and sites such as Newgrounds, now list their formats in the Format dropdown
+- A video with no sound downloads as is, and Vimeo's audio streams now appear under Audio Only
+- A video that needs you signed in, such as on Vimeo, now says "Video Requires Sign-In" and names the browser to sign in with
+- When a link has no video yt-dlp can find, the extension reads at most 5 MB of the page to look for an embedded player, and now gives up early if the link is a media file or a large download
+
+## [Setup Checks] - 2026-12-16
+
+- When an outdated yt-dlp can't read a YouTube video, the error now says "yt-dlp Needs an Update" and leads with Update Libraries (⌘⇧U on macOS, Ctrl+Shift+U on Windows), instead of the misleading "Requested format is not available"
+- A yt-dlp more than 30 days old now shows a note under the URL field, before it fails
+- Update Libraries now also checks your setup: yt-dlp's age, the JavaScript runtime (Deno) and challenge solver YouTube needs, ffmpeg and ffprobe, and whether your browser's cookies can be read
+- After an upgrade, a video that failed to load is loaded again automatically
+- Pages that yt-dlp reads as a single file, such as a podcast episode, now load and offer that file, instead of failing with "Cannot read properties of undefined"
+- A video embedded in a page that yt-dlp can't read on its own, such as a Mux player or a video file linked in the page, is now found and offered under the page's title. A page with no video says "No Video Found" instead of "No video formats found!; please report this issue"
+- "Open in Finder" is now "Show in Finder" ("Show in Explorer" on Windows)
+- The debug log's list of formats is now an aligned table with rounded numbers
+- Updated dependencies, including execa 10, ESLint 10 and TypeScript 6
+
+## [Fix] - 2026-10-31
+
+- Auto-dubbed YouTube videos no longer fill the Format dropdown with identical-looking copies of each format, one per dubbed language. Each format is listed once, and a new Audio Language dropdown (shown only for dubbed videos) picks the soundtrack, defaulting to the original.
+- Fixed the default format (and the AI tool's download) sometimes being a dubbed soundtrack instead of the original
+- Downloads in a dubbed language are saved under their own file name (e.g. "… [Polish].mp4")
+- A download that yt-dlp skips because the file already exists now says "Already Downloaded" instead of "Downloaded"
+- Pasting something that isn't a link now says "Not a Video Link" instead of offering Try Again, and error messages no longer start with yt-dlp's internal tags like "[generic]"
+- Added a "Cancel Download" action (⌘. on macOS, Ctrl+. on Windows) to the download progress toast
+- Format entries now show the codec, plus the frame rate above 30 fps and HDR, so formats that share a resolution can be told apart. Audio entries lead with their language, and YouTube's volume-normalized copies are labeled "DRC".
+- Fixed yt-dlp missing YouTube formats when run from Raycast: it couldn't find the JavaScript runtime (deno) that Homebrew installs alongside it
+- Added a "Debug Logging" preference that shows the raw yt-dlp output and every format it returns in the console, and a "Strict Redaction" preference that hides URL query strings in those logs before you share them
+- Updated to Raycast API 2.x and refreshed dependencies, which resolves an esbuild security advisory
+- The "Try Again" shortcut now uses the standard Refresh shortcut on each platform (⌘R on macOS, Ctrl+R on Windows)
+
+## [Fix] - 2026-10-28
+
+- Fixed "Couldn't check versions" in Update Libraries when yt-dlp or ffmpeg has an update. `brew outdated` exits with code 1 whenever something is outdated, and that was treated as a failure, so the check failed exactly when there was something to upgrade.
+- Update Libraries now shows the installed version instead of the latest version in Homebrew.
+
+## [Improvement] - 2026-10-09
+
+- Add "Fast Remux" preference (enabled by default) to package streams directly into the target container (`--remux-video`) instead of re-encoding (`--recode-video`), delivering near-instant downloads with zero CPU transcoding overhead and no quality loss
+- Fix progress toast getting falsely stuck on "Formatting Video: 100%" during stream downloads and post-processing
+
+## [Fix] - 2026-09-23
+
+- Fixed unlisted Vimeo links (`vimeo.com/<id>/<hash>`) failing with "The web client only works when logged-in". They are now downloaded through the public player URL, so no Vimeo login or browser cookies are needed.
+- Fixed Vimeo videos being wrongly rejected as "Live streams are not supported". Vimeo leaves the live status empty; only videos that are actually live or upcoming are rejected now.
+- Hid yt-dlp's harmless "Failed to parse XML" warning on Vimeo videos (the download falls back to HLS and succeeds).
+
 ## [Fix] - 2026-07-09
 
 - Fixed transcript extraction failing with `ENOENT: no such file or directory, mkdir '~/Downloads/.tmp-subtitles'` when the Download Path preference contains a literal `~` (its default value). Node's fs APIs don't expand `~`, so the path is now expanded to the user's home directory before use.

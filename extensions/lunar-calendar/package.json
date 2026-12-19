@@ -1,0 +1,55 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "chinese-lunar-calendar",
+  "title": "Chinese Lunar Calendar",
+  "description": "View the Chinese lunar calendar, traditional festivals, solar terms, and public holidays by month or in today's widget.",
+  "icon": "extension-icon.png",
+  "author": "chentao7v",
+  "categories": [
+    "Productivity"
+  ],
+  "license": "MIT",
+  "platforms": [
+    "macOS",
+    "Windows"
+  ],
+  "commands": [
+    {
+      "name": "lunar",
+      "title": "Chinese Lunar Calendar",
+      "subtitle": "Show Chinese Lunar Calendar",
+      "description": "View monthly lunar calendar with traditional festivals and holidays",
+      "mode": "view",
+      "icon": "extension-icon.png"
+    }
+  ],
+  "widgets": [
+    {
+      "name": "today-lunar",
+      "title": "Chinese Lunar Calendar",
+      "description": "今日农历、公历日期、星期、放假 / 上班状态与今日节日节气",
+      "interval": "4h"
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.16.2",
+    "@raycast/utils": "^2.3.3",
+    "lunar-javascript": "^1.7.7"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "26.6.5",
+    "@types/react": "19.3.0",
+    "eslint": "^10.5.0",
+    "prettier": "^3.8.5",
+    "typescript": "^6.0.3"
+  },
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "prepublishOnly": "echo \"\\n\\nIt seems like you are trying to publish the Raycast extension to npm.\\n\\nIf you did intend to publish it to npm, remove the \\`prepublishOnly\\` script and rerun \\`npm publish\\` again.\\nIf you wanted to publish it to the Raycast Store instead, use \\`npm run publish\\` instead.\\n\\n\" && exit 1",
+    "publish": "npx @raycast/api@latest publish"
+  }
+}

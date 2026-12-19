@@ -1,5 +1,109 @@
 # Agent Usage Changelog
 
+## [Track multiple accounts in the Agent Usage widget] - 2026-12-14
+
+- Pick the same provider and quota in multiple widget slots to show a different account in each slot. Use **Choose Widget Accounts** in the widget's action menu to pick specific accounts.
+
+## [Add Agent Usage widget] - 2026-12-11
+
+- Add an **Agent Usage** widget for Root Search: each agent's logo, tinted and inside a progress ring that fills and turns yellow and red as usage grows, with a percentage that says whether it shows what is left or used, and the agent name beside it
+- Configure it from the widget's own settings: up to three slots, each an agent and the quota to track (tightest limit, 5-hour, weekly or monthly window, or provider-specific quotas such as Mistral API vs Vibe & Studio, Gemini Pro vs Flash, or Cursor Auto vs API), fill by usage or remaining quota, and optional reset times
+## [Fix Antigravity "Port Error"] - 2026-12-11
+
+- Find the Antigravity Desktop 2.37 local API port, which no longer answers the request Agent Usage used to detect it, so Antigravity quotas load again instead of showing "Port Error"
+
+## [Show Mistral API quota in the accessory] - 2026-12-07
+
+- Summarize the Mistral **API** allowance in the list accessory and menu bar instead of the Vibe & Studio block, which Raycast and CLI usage does not drain
+- List the API allowance first in the Mistral details so the relevant quota is not buried under Vibe & Studio
+
+## [Add Mistral subscription usage] - 2026-12-02
+
+- Track monthly Vibe & Studio and API allowances and reset times, with a menu bar summary and background refresh
+- Connect your account by pasting a Vibe CLI key into the **Mistral Vibe API Key** preference
+
+## [Fix Cursor "not configured" for non-JWT access tokens] - 2026-11-06
+
+### Bug Fixes
+
+- Detect Cursor 3.27+ access tokens that are no longer JWTs and show a helpful message pointing to the Cookie header fallback, instead of a generic "not configured" error
+
+## [Menu bar rate-limit submenus] - 2026-11-05
+
+- Hover over Claude and Codex accounts to view 5-hour and 7-day quota bars, percentages, and reset countdowns
+- Reuse Percentage Display for Remaining or Consumed (Used), keeping Remaining as the default
+- Open each account's full details from its submenu; other agents retain their existing menu actions
+- Hide rate-limit windows not reported by Codex or Claude; show an empty state when neither window is reported
+- Handle Claude responses without a 5-hour window and fall back to weekly quota in account summaries
+- Refresh provider usage when a quota row is clicked, show reset countdowns after ↻, and prevent overlapping manual refreshes
+- Keep Open Details separate and provide a refresh retry action in error and empty states
+
+## [Cursor sign-in on Windows] - 2026-10-16
+
+- Auto-detect active Cursor authentication from the Windows state database, with `%APPDATA%\Cursor\auth.json` as a fallback
+
+## [Add Raycast AI credits] - 2026-10-05
+
+### New Features
+
+- Show remaining Raycast AI credits, plan, and renewal date in the list and menu bar
+- Add a **Raycast Session Cookie** preference for signing in with your raycast.com website session
+
+## [Multiple Claude accounts] - 2026-09-19
+
+### New Features
+
+- Show every Claude account side by side instead of only the first one found. Claude now uses the same multi-account rendering as Codex and Copilot, in the list, the menu bar, and background refresh
+- Add an **Additional Claude Homes** preference for extra `CLAUDE_CONFIG_DIR` directories (e.g. `~/.claude-personal, ~/.claude-work`), mirroring **Additional Codex Homes**. Accounts are labelled from their directory (`~/.claude-work` → "Claude • work")
+- Name each row after the account it belongs to. A directory name carries the user's own meaning, so `~/.claude-work` stays "Claude • work"; the stock `~/.claude` names nothing, so it falls back to the signed-in account ("Claude • yourname") instead of an unattributable bare "Claude" row. The account email and organization are shown in the detail pane, the tooltip and the copied usage text
+
+### Fixes
+
+- Read each account's credentials from the macOS Keychain before its `.credentials.json`. Claude Code writes to the Keychain, so a credentials file left next to it can be days stale — Claude could report "Token Expired" while a valid token was already stored. Keychain services are resolved per config dir (the bare service for `~/.claude`, and a `sha256(<config dir>)` prefix for others), with the credentials file as fallback
+- Refreshing a Keychain-backed token now writes back to the service it came from instead of the default one, so refreshing a secondary profile no longer overwrites the primary profile's entry
+- Collapse accounts whose config directories resolve to the same place. `~/.claude` symlinked to a profile directory produced two Keychain entries with different tokens for one account, which token de-duplication alone could not catch
+
+### Improvements
+
+- An account whose token is missing the `user:profile` scope now shows that error on its own row instead of hiding the account
+- Share the additional-home parsing between Claude and Codex, with test coverage it did not have before
+
+## [Add Percentage Display preference] - 2026-09-14
+
+### New Features
+
+- Add a global **Percentage Display** preference (Remaining by default, or Used). In **Used** mode, quota percentages are shown as `100 − remaining` consistently across the main list, menu bar, tooltips, detail views, and copied usage text (e.g. 58% remaining → 42% used)
+- Pie and progress bars flip direction in Used mode while warning colors stay based on quota remaining, so the visual meaning stays consistent
+
+## [Fixed exhausted quota display] - 2026-09-10
+
+- Keep MiniMax CN 5h and weekly usage visible with 0% remaining and reset countdowns when quotas are exhausted.
+- Apply the same display to copied usage text.
+
+## [Cached usage and background refresh] - 2026-09-09
+
+### Improvements
+
+- Add configurable background refresh every 1, 5, 15, 30, or 60 minutes, including when the menu bar is disabled
+- Show cached provider and account rows immediately while checking credentials, then update the list when accounts or availability change
+- Add the standard Refresh keyboard shortcut and avoid duplicate refresh requests for multi-account providers
+- Keep cached usage for unchanged Amp and Grok credentials, and invalidate it on confirmed login changes
+- Retain cached usage with an Account unverified label when credential checks fail or Antigravity's active account cannot be determined
+- Keep manual and scheduled refresh independent of foreground credential checks
+
+## [Fix Antigravity Closed-App Quota] - 2026-09-09
+
+### Bug Fixes
+
+- Fetch Antigravity quota via stored Google OAuth credentials when the Antigravity app/`agy` language server is not running, so Agent Usage still shows Gemini/Claude weekly and 5-hour limits
+- Fill Antigravity email and plan on that OAuth path from Google userinfo and Cloud Code `loadCodeAssist`
+
+## [Apply Saved Provider Order] - 2026-09-09
+
+### Bug Fixes
+
+- Apply the provider order from Move Up/Down in the list to the menu bar (use Refresh All after reordering)
+
 ## [Add OpenRouter credit balance] - 2026-09-08
 
 ### New Features

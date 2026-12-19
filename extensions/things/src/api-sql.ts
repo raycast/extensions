@@ -3,25 +3,27 @@ import { homedir } from 'os';
 import { join } from 'path';
 
 import { executeSQL } from '@raycast/utils';
+import dayjs from 'dayjs';
 import type {
+  AiChecklistItem,
+  AiItemDetails,
+  AiItemList,
+  AiOverview,
   Area,
   CollectionMap,
   CommandListName,
   Project,
   QuickFindData,
   Todo,
-  TodoSummary,
-  TodoDetails,
-  ProjectDetails,
-  AreaDetails,
-  ChecklistItem,
 } from './types';
 import { organizeLists } from './helpers';
+import { buildAiDetails, buildAiItemList, buildAiOverview, type AiFilter } from './ai-items';
 import {
   NEXT_INSTANCE_PLACEHOLDER,
   REQUIRED_SCHEMA,
   getEndOfToday,
   assertPackedDateEncoding,
+  describeRecurrence,
   resolveEffectiveDates,
 } from './things-internals';
 
@@ -123,87 +125,11 @@ const taskTagsSql = (tableAlias: string) =>
 const areaTagsSql = (tableAlias: string) =>
   `(SELECT GROUP_CONCAT(tg.title, ', ') FROM TMAreaTag at2 JOIN TMTag tg ON tg.uuid = at2.tags WHERE at2.areas = ${tableAlias}.uuid)`;
 
-const TODO_JOINS = `
-  FROM TMTask t
-  LEFT JOIN TMTask p ON t.project = p.uuid
-  LEFT JOIN TMArea pa ON p.area = pa.uuid
-  LEFT JOIN TMArea a ON t.area = a.uuid`;
-
-const TODO_SELECT_SUMMARY = `
-  t.uuid as id,
-  t.title as name,
-  t.deadline,
-  t.startDate,
-  NULLIF(t.rt1_nextInstanceStartDate, ${NEXT_INSTANCE_PLACEHOLDER}) as nextInstanceStartDate,
-  t.rt1_recurrenceRule as recurrenceRule,
-  (t.rt1_recurrenceRule IS NOT NULL OR t.rt1_repeatingTemplate IS NOT NULL) as isRecurring,
-  p.title as projectName,
-  p.uuid as projectId,
-  COALESCE(a.title, pa.title) as areaName,
-  COALESCE(a.uuid, pa.uuid) as areaId`;
-
-const TODO_SELECT_DETAIL = `${TODO_SELECT_SUMMARY},
-  t.status,
-  COALESCE(t.notes, '') as notes,
-  ${taskTagsSql('t')} as tagList`;
-
 // Trashing a project does not set trashed on its child todos, so the parent's
 // flag has to be checked explicitly. Requires a `p` join onto t.project, present
 // in both TODO_JOINS and LIST_SELECT. COALESCE covers the rows where p is absent:
 // a todo outside any project, or one whose project uuid no longer resolves.
 const PARENT_PROJECT_NOT_TRASHED = `COALESCE(p.trashed, 0) = 0`;
-
-// Used by AI tool queries (queryTodos, searchTodos) — todos only, no projects.
-const TODO_BASE_WHERE = `t.type = 0 AND t.trashed = 0 AND t.status = 0 AND ${PARENT_PROJECT_NOT_TRASHED}`;
-
-/** Build WHERE clause for queryTodos() project/area filters, mutually exclusive. */
-function buildTodosWhereClause(projectId?: string | null, areaId?: string | null): string {
-  if (projectId) {
-    return `${TODO_BASE_WHERE} AND t.project = '${sqlEscape(projectId)}'${EXCLUDE_MASTER_WHERE}`;
-  }
-  if (areaId) {
-    return `${TODO_BASE_WHERE} AND t.area = '${sqlEscape(areaId)}' AND t.project IS NULL${EXCLUDE_MASTER_WHERE}`;
-  }
-  return `${TODO_BASE_WHERE}${EXCLUDE_MASTER_WHERE}`;
-}
-
-// Raw row types returned by executeSQL (dates are still packed integers from DB)
-type TodoSummaryRow = {
-  id: string;
-  name: string;
-  deadline: number | null;
-  startDate: number | null;
-  nextInstanceStartDate: number | null;
-  recurrenceRule: unknown;
-  isRecurring: number;
-  projectName: string | null;
-  projectId: string | null;
-  areaName: string | null;
-  areaId: string | null;
-};
-
-type TodoDetailRow = TodoSummaryRow & {
-  status: number;
-  notes: string;
-  tagList: string | null;
-};
-
-type ProjectDetailRow = {
-  id: string;
-  name: string;
-  status: number;
-  notes: string;
-  deadline: number | null;
-  startDate: number | null;
-  nextInstanceStartDate: number | null;
-  recurrenceRule: unknown;
-  areaId: string | null;
-  areaName: string | null;
-  tagList: string | null;
-  todoCount: number;
-};
-
-type AreaDetailRow = { id: string; name: string; tagList: string | null; projectCount: number; todoCount: number };
 
 type CollectionProjectRow = {
   id: string;
@@ -220,272 +146,24 @@ type CollectionProjectRow = {
   areaTags: string | null;
 };
 
-type CollectionTodoBaseRow = {
-  id: string;
-  name: string;
-  status: string;
-  notes: string;
-  tags: string | null;
-  deadline: number | null;
-  startDate: number | null;
-  nextInstanceStartDate: number | null;
-  recurrenceRule: unknown;
-  creationDate: string | null;
-};
-
-type CollectionTodoRow = CollectionTodoBaseRow & { projectId: string | null };
-
 type CollectionAreaRow = { id: string; name: string; tags: string | null };
-
-type CollectionAreaTodoRow = CollectionTodoBaseRow & { areaId: string | null };
-
-/** Convert a collection todo row to a Todo object (shared between projects and areas branches). */
-function collectionTodoToTodo(t: CollectionTodoBaseRow): Todo {
-  const { effectiveDeadline, effectiveStartDate } = resolveEffectiveDates(
-    t.startDate ?? 0,
-    t.deadline ?? 0,
-    t.nextInstanceStartDate ?? 0,
-    t.recurrenceRule,
-  );
-  return {
-    id: t.id,
-    name: t.name,
-    status: t.status as Todo['status'],
-    notes: t.notes,
-    tags: t.tags ?? '',
-    areaTags: null,
-    dueDate: effectiveDeadline ?? '',
-    activationDate: effectiveStartDate ?? '',
-    creationDate: t.creationDate ?? '',
-  };
-}
-
-/** Convert a raw DB summary row to a TodoSummary (with decoded dates). */
-function rowToTodoSummary(row: TodoSummaryRow): TodoSummary {
-  const { effectiveDeadline, effectiveStartDate, dueDateIsRecurring } = resolveEffectiveDates(
-    row.startDate ?? 0,
-    row.deadline ?? 0,
-    row.nextInstanceStartDate ?? 0,
-    row.recurrenceRule,
-  );
-  return {
-    id: row.id,
-    name: row.name,
-    dueDate: effectiveDeadline ?? undefined,
-    dueDateIsRecurring,
-    activationDate: effectiveStartDate ?? undefined,
-    isRecurring: Boolean(row.isRecurring),
-    projectName: row.projectName ?? undefined,
-    projectId: row.projectId ?? undefined,
-    areaName: row.areaName ?? undefined,
-    areaId: row.areaId ?? undefined,
-  };
-}
-
-export async function queryTodosSQL(
-  opts: {
-    listName?: string | null;
-    projectId?: string | null;
-    areaId?: string | null;
-  } = {},
-): Promise<TodoSummary[]> {
-  if (opts.listName) {
-    const todos = await getListTodosFromDB(opts.listName as CommandListName);
-    return todos.map(todoToSummary);
-  }
-  const dbPath = await getValidatedDBPath();
-  const where = buildTodosWhereClause(opts.projectId, opts.areaId);
-  const sql = `SELECT ${TODO_SELECT_SUMMARY} ${TODO_JOINS} WHERE ${where}`;
-  const rows = await executeSQL<TodoSummaryRow>(dbPath, sql);
-  return rows.map(rowToTodoSummary);
-}
-
-/** Convert a UI Todo (from getListTodosFromDB) to a TodoSummary for AI tools. */
-function todoToSummary(todo: Todo): TodoSummary {
-  return {
-    id: todo.id,
-    name: todo.name,
-    status: todo.status !== 'open' ? todo.status : undefined,
-    dueDate: todo.dueDate || undefined,
-    dueDateIsRecurring: todo.dueDateIsRecurring ?? false,
-    activationDate: todo.activationDate || undefined,
-    isRecurring: todo.isRecurring ?? false,
-    projectName: todo.project?.name,
-    projectId: todo.project?.id,
-    areaName: todo.area?.name,
-    areaId: todo.area?.id,
-  };
-}
-
-export async function queryTodoDetailsSQL(todoId: string): Promise<TodoDetails | null> {
-  const dbPath = await getValidatedDBPath();
-  const sql = `SELECT ${TODO_SELECT_DETAIL} ${TODO_JOINS}
-    WHERE t.uuid = '${sqlEscape(todoId)}' AND t.type = 0 AND t.trashed = 0 LIMIT 1`;
-  const [rows, checklistItems] = await Promise.all([
-    executeSQL<TodoDetailRow>(dbPath, sql),
-    queryChecklistItemsSQL(dbPath, todoId),
-  ]);
-  if (!rows.length) return null;
-  const row = rows[0];
-  const summary = rowToTodoSummary(row);
-  return {
-    ...summary,
-    status: mapStatus(row.status),
-    notes: row.notes,
-    tags: row.tagList ? row.tagList.split(', ').filter(Boolean) : [],
-    checklistItems,
-  };
-}
-
-export async function queryTodosDetailsSQL(todoIds: string[]): Promise<TodoDetails[]> {
-  if (!todoIds.length) return [];
-  const dbPath = await getValidatedDBPath();
-  const inClause = todoIds.map((id) => `'${sqlEscape(id)}'`).join(', ');
-  const sql = `SELECT ${TODO_SELECT_DETAIL} ${TODO_JOINS}
-    WHERE t.uuid IN (${inClause}) AND t.type = 0 AND t.trashed = 0`;
-  const [rows, allChecklist] = await Promise.all([
-    executeSQL<TodoDetailRow>(dbPath, sql),
-    queryChecklistItemsBatchSQL(dbPath, todoIds),
-  ]);
-  return rows.map((row) => {
-    const summary = rowToTodoSummary(row);
-    return {
-      ...summary,
-      status: mapStatus(row.status),
-      notes: row.notes,
-      tags: row.tagList ? row.tagList.split(', ').filter(Boolean) : [],
-      checklistItems: allChecklist[row.id] ?? [],
-    };
-  });
-}
-
-export async function searchTodosSQL(query: string): Promise<TodoSummary[]> {
-  const dbPath = await getValidatedDBPath();
-  const q = sqlEscape(query).replace(/\\/g, '\\\\').replace(/%/g, '\\%').replace(/_/g, '\\_');
-  const sql = `SELECT ${TODO_SELECT_SUMMARY} ${TODO_JOINS}
-    WHERE ${TODO_BASE_WHERE}
-      AND (t.title LIKE '%${q}%' ESCAPE '\\' OR t.notes LIKE '%${q}%' ESCAPE '\\')
-    ${EXCLUDE_MASTER_WHERE}`;
-  const rows = await executeSQL<TodoSummaryRow>(dbPath, sql);
-  return rows.map(rowToTodoSummary);
-}
-
-/** Query checklist items for a single todo. */
-async function queryChecklistItemsSQL(dbPath: string, todoId: string): Promise<ChecklistItem[]> {
-  const sql = `SELECT uuid as id, title, status FROM TMChecklistItem WHERE task = '${sqlEscape(todoId)}' ORDER BY "index"`;
-  const rows = await executeSQL<{ id: string; title: string; status: number }>(dbPath, sql);
-  return rows.map((r) => ({ id: r.id, title: r.title, completed: r.status === 3 }));
-}
 
 /** Batch query checklist items for multiple todos. Returns a dict keyed by todo uuid. */
 async function queryChecklistItemsBatchSQL(
   dbPath: string,
   todoIds: string[],
-): Promise<Record<string, ChecklistItem[]>> {
+): Promise<Record<string, AiChecklistItem[]>> {
   if (!todoIds.length) return {};
   const inClause = todoIds.map((id) => `'${sqlEscape(id)}'`).join(', ');
   const sql = `SELECT uuid as id, task, title, status FROM TMChecklistItem WHERE task IN (${inClause}) ORDER BY task, "index"`;
   const rows = await executeSQL<{ id: string; task: string; title: string; status: number }>(dbPath, sql);
-  const result: Record<string, ChecklistItem[]> = {};
+  const result: Record<string, AiChecklistItem[]> = {};
   for (const r of rows) {
     if (!result[r.task]) result[r.task] = [];
-    result[r.task].push({ id: r.id, title: r.title, completed: r.status === 3 });
+    result[r.task].push({ title: r.title, completed: r.status === 3 });
   }
   return result;
 }
-
-export async function queryProjectDetailsSQL(projectId: string): Promise<ProjectDetails | null> {
-  const dbPath = await getValidatedDBPath();
-  const sql = `
-    SELECT
-      p.uuid as id, p.title as name, p.status,
-      COALESCE(p.notes, '') as notes,
-      p.deadline, p.startDate,
-      NULLIF(p.rt1_nextInstanceStartDate, ${NEXT_INSTANCE_PLACEHOLDER}) as nextInstanceStartDate,
-      p.rt1_recurrenceRule as recurrenceRule,
-      a.uuid as areaId, a.title as areaName,
-      ${taskTagsSql('p')} as tagList,
-      (SELECT COUNT(*) FROM TMTask t WHERE t.project = p.uuid AND t.type = 0 AND t.trashed = 0 AND t.status = 0) as todoCount
-    FROM TMTask p
-    LEFT JOIN TMArea a ON a.uuid = p.area
-    WHERE p.uuid = '${sqlEscape(projectId)}' AND p.type = 1 AND p.trashed = 0 LIMIT 1`;
-  const rows = await executeSQL<ProjectDetailRow>(dbPath, sql);
-  if (!rows.length) return null;
-  const r = rows[0];
-  const { effectiveDeadline, effectiveStartDate } = resolveEffectiveDates(
-    r.startDate ?? 0,
-    r.deadline ?? 0,
-    r.nextInstanceStartDate ?? 0,
-    r.recurrenceRule,
-  );
-  return {
-    id: r.id,
-    name: r.name,
-    status: mapStatus(r.status),
-    notes: r.notes,
-    tags: r.tagList ? r.tagList.split(', ').filter(Boolean) : [],
-    dueDate: effectiveDeadline ?? undefined,
-    activationDate: effectiveStartDate ?? undefined,
-    areaId: r.areaId ?? undefined,
-    areaName: r.areaName ?? undefined,
-    todoCount: r.todoCount,
-  };
-}
-
-export async function queryAreaDetailsSQL(areaId: string): Promise<AreaDetails | null> {
-  const dbPath = await getValidatedDBPath();
-  const sql = `
-    SELECT
-      a.uuid as id, a.title as name,
-      ${areaTagsSql('a')} as tagList,
-      (SELECT COUNT(*) FROM TMTask p WHERE p.area = a.uuid AND p.type = 1 AND p.trashed = 0 AND p.status = 0) as projectCount,
-      (SELECT COUNT(*) FROM TMTask t WHERE t.area = a.uuid AND t.type = 0 AND t.project IS NULL AND t.trashed = 0 AND t.status = 0) as todoCount
-    FROM TMArea a
-    WHERE a.uuid = '${sqlEscape(areaId)}' LIMIT 1`;
-  const rows = await executeSQL<AreaDetailRow>(dbPath, sql);
-  if (!rows.length) return null;
-  const r = rows[0];
-  return {
-    id: r.id,
-    name: r.name,
-    tags: r.tagList ? r.tagList.split(', ').filter(Boolean) : [],
-    projectCount: r.projectCount,
-    todoCount: r.todoCount,
-  };
-}
-
-const LIST_SELECT = `
-    SELECT
-      t.uuid as id,
-      t.title as name,
-      t.deadline,
-      t.startDate,
-      NULLIF(t.rt1_nextInstanceStartDate, ${NEXT_INSTANCE_PLACEHOLDER}) as nextInstanceStartDate,
-      t.rt1_recurrenceRule as recurrenceRule,
-      (t.rt1_recurrenceRule IS NOT NULL OR t.rt1_repeatingTemplate IS NOT NULL) as isRecurring,
-      t.type,
-      t.status,
-      COALESCE(t.notes, '') as notes,
-      ${taskTagsSql('t')} as tagList,
-      p.uuid as projectId,
-      p.title as projectName,
-      p.status as projectStatus,
-      NULLIF(p.deadline, 0) as projectDeadline,
-      NULLIF(p.startDate, 0) as projectStartDate,
-      NULLIF(p.rt1_nextInstanceStartDate, ${NEXT_INSTANCE_PLACEHOLDER}) as projectNextInstanceStartDate,
-      p.rt1_recurrenceRule as projectRecurrenceRule,
-      COALESCE(p.notes, '') as projectNotes,
-      ${taskTagsSql('p')} as projectTagList,
-      pa.uuid as projectAreaId,
-      pa.title as projectAreaName,
-      a.uuid as areaId,
-      a.title as areaName,
-      (SELECT GROUP_CONCAT(tg.title, ', ') FROM TMAreaTag at2 JOIN TMTag tg ON tg.uuid = at2.tags WHERE at2.areas = COALESCE(a.uuid, pa.uuid)) as areaTagList,
-      t.creationDate as creationDateRaw
-    FROM TMTask t
-    LEFT JOIN TMTask p ON t.project = p.uuid
-    LEFT JOIN TMArea pa ON p.area = pa.uuid
-    LEFT JOIN TMArea a ON t.area = a.uuid`;
 
 // A repeating master's open instance, which points back at it via
 // rt1_repeatingTemplate and may be materialized well ahead of its scheduled date.
@@ -506,13 +184,65 @@ const EXCLUDE_MASTER_WHERE = `
     AND ${HAS_OPEN_INSTANCE}
   )`;
 
+// To-dos placed under a project heading have `heading` set and `project` NULL, so
+// the owning project is resolved through the heading (`h`) into `p`.
+const LIST_SELECT = `
+    SELECT
+      t.uuid as id,
+      t.title as name,
+      t.deadline,
+      t.startDate,
+      t.start as startKind,
+      t.startBucket,
+      t.stopDate as stopDateRaw,
+      h.title as headingName,
+      (SELECT COUNT(*) FROM TMChecklistItem c WHERE c.task = t.uuid) as checklistTotal,
+      (SELECT COUNT(*) FROM TMChecklistItem c WHERE c.task = t.uuid AND c.status = 0) as checklistOpen,
+      (t.rt1_recurrenceRule IS NOT NULL AND t.rt1_repeatingTemplate IS NULL AND ${HAS_OPEN_INSTANCE}) as isMasterWithOpenInstance,
+      NULLIF(t.rt1_nextInstanceStartDate, ${NEXT_INSTANCE_PLACEHOLDER}) as nextInstanceStartDate,
+      CAST(t.rt1_recurrenceRule AS TEXT) as recurrenceRule,
+      CAST(COALESCE(t.rt1_recurrenceRule, (SELECT r.rt1_recurrenceRule FROM TMTask r WHERE r.uuid = t.rt1_repeatingTemplate)) AS TEXT) as repeatRule,
+      (t.rt1_recurrenceRule IS NOT NULL OR t.rt1_repeatingTemplate IS NOT NULL) as isRecurring,
+      t.type,
+      t.status,
+      COALESCE(t.notes, '') as notes,
+      ${taskTagsSql('t')} as tagList,
+      p.uuid as projectId,
+      p.title as projectName,
+      p.status as projectStatus,
+      NULLIF(p.deadline, 0) as projectDeadline,
+      NULLIF(p.startDate, 0) as projectStartDate,
+      NULLIF(p.rt1_nextInstanceStartDate, ${NEXT_INSTANCE_PLACEHOLDER}) as projectNextInstanceStartDate,
+      CAST(p.rt1_recurrenceRule AS TEXT) as projectRecurrenceRule,
+      COALESCE(p.notes, '') as projectNotes,
+      ${taskTagsSql('p')} as projectTagList,
+      pa.uuid as projectAreaId,
+      pa.title as projectAreaName,
+      a.uuid as areaId,
+      a.title as areaName,
+      (SELECT GROUP_CONCAT(tg.title, ', ') FROM TMAreaTag at2 JOIN TMTag tg ON tg.uuid = at2.tags WHERE at2.areas = COALESCE(a.uuid, pa.uuid)) as areaTagList,
+      t.creationDate as creationDateRaw
+    FROM TMTask t
+    LEFT JOIN TMTask h ON t.heading = h.uuid
+    LEFT JOIN TMTask p ON p.uuid = COALESCE(t.project, h.project)
+    LEFT JOIN TMArea pa ON p.area = pa.uuid
+    LEFT JOIN TMArea a ON t.area = a.uuid`;
+
 type ListTodoRow = {
   id: string;
   name: string;
   deadline: number | null;
   startDate: number | null;
+  startKind: number | null;
+  startBucket: number | null;
+  stopDateRaw: number | null;
+  headingName: string | null;
+  checklistTotal: number;
+  checklistOpen: number;
+  isMasterWithOpenInstance: number;
   nextInstanceStartDate: number | null;
   recurrenceRule: unknown;
+  repeatRule: unknown;
   isRecurring: number;
   type: number;
   status: number;
@@ -587,10 +317,20 @@ function mapListTodoRow(row: ListTodoRow): Todo {
     creationDate: creationDate ?? '',
     isProject: row.type === 1,
     isRecurring: Boolean(row.isRecurring),
+    repeats: row.isRecurring
+      ? (describeRecurrence(row.repeatRule, row.type === 1 ? 'project' : 'to-do') ?? 'repeating')
+      : undefined,
     dueDateIsRecurring,
     areaTags,
     project,
     area,
+    headingName: row.headingName ?? undefined,
+    completionDate: row.stopDateRaw ? dayjs.unix(row.stopDateRaw).format('YYYY-MM-DD') : undefined,
+    startKind: row.startKind ?? undefined,
+    startBucket: row.startBucket ?? undefined,
+    checklistTotal: row.checklistTotal,
+    checklistOpen: row.checklistOpen,
+    isMasterWithOpenInstance: Boolean(row.isMasterWithOpenInstance),
   };
 }
 
@@ -664,10 +404,10 @@ async function getAnytimeTodosFromDB(dbPath: string): Promise<Todo[]> {
         AND t.startDate IS NOT NULL
         AND t.startDate <= ${todayEnd}
         AND ${PARENT_PROJECT_NOT_TRASHED}
-        AND (t.project IS NULL OR (SELECT p.start FROM TMTask p WHERE p.uuid = t.project) = 1)
+        AND (p.uuid IS NULL OR p.start = 1)
         ${EXCLUDE_MASTER_WHERE}
       ORDER BY
-        CASE WHEN t.project IS NULL THEN 0 ELSE 1 END ASC,
+        CASE WHEN p.uuid IS NULL THEN 0 ELSE 1 END ASC,
         p."index" ASC,
         t."index" DESC
     `,
@@ -683,10 +423,10 @@ async function getAnytimeTodosFromDB(dbPath: string): Promise<Todo[]> {
         AND t.start = 1
         AND (t.startDate IS NULL OR t.startDate > ${todayEnd})
         AND ${PARENT_PROJECT_NOT_TRASHED}
-        AND (t.project IS NULL OR (SELECT p.start FROM TMTask p WHERE p.uuid = t.project) = 1)
+        AND (p.uuid IS NULL OR p.start = 1)
         ${EXCLUDE_MASTER_WHERE}
       ORDER BY
-        CASE WHEN t.project IS NULL THEN 0 ELSE 1 END ASC,
+        CASE WHEN p.uuid IS NULL THEN 0 ELSE 1 END ASC,
         p."index" ASC,
         t."index" ASC
     `,
@@ -731,7 +471,7 @@ async function getUpcomingTodosFromDB(dbPath: string): Promise<Todo[]> {
     ORDER BY
       COALESCE(t.startDate, NULLIF(t.rt1_nextInstanceStartDate, ${NEXT_INSTANCE_PLACEHOLDER})) IS NULL ASC,
       COALESCE(t.startDate, NULLIF(t.rt1_nextInstanceStartDate, ${NEXT_INSTANCE_PLACEHOLDER})) ASC,
-      CASE WHEN t.project IS NULL THEN 0 ELSE 1 END ASC,
+      CASE WHEN p.uuid IS NULL THEN 0 ELSE 1 END ASC,
       p."index" ASC,
       CASE WHEN t.startDate IS NULL THEN 0 ELSE 1 END ASC,
       CASE WHEN t.todayIndex IS NULL OR t.todayIndex = 0 THEN 1 ELSE 0 END ASC,
@@ -818,6 +558,126 @@ export async function getListTodosFromDB(commandListName: CommandListName): Prom
   }
 }
 
+const OPEN_ITEMS_WHERE = `
+  t.type IN (0, 1)
+  AND t.trashed = 0
+  AND t.status = 0
+  AND ${PARENT_PROJECT_NOT_TRASHED}
+  ${EXCLUDE_MASTER_WHERE}`;
+
+export type AiQuery = AiFilter & { list?: CommandListName; limit?: number };
+
+/** Every open to-do and project, in Things' own order. Used for AI queries that are not tied to one built-in list. */
+async function getOpenItemsFromDB(dbPath: string): Promise<Todo[]> {
+  return runListQuery(dbPath, `${LIST_SELECT} WHERE ${OPEN_ITEMS_WHERE} ORDER BY t."index" ASC`);
+}
+
+export async function queryItemsSQL(opts: AiQuery): Promise<AiItemList> {
+  const { list, limit, ...filter } = opts;
+  const todos = list ? await getListTodosFromDB(list) : await getOpenItemsFromDB(await getValidatedDBPath());
+  return buildAiItemList(todos, { requested: list, filter, limit });
+}
+
+export async function queryItemDetailsSQL(ids: string[]): Promise<AiItemDetails[]> {
+  if (!ids.length) return [];
+  const dbPath = await getValidatedDBPath();
+  const inClause = ids.map((id) => `'${sqlEscape(id)}'`).join(', ');
+  const todos = await runListQuery(
+    dbPath,
+    `${LIST_SELECT} WHERE t.uuid IN (${inClause}) AND t.type IN (0, 1) AND t.trashed = 0`,
+  );
+  const projectIds = todos.filter((t) => t.isProject).map((t) => t.id);
+  const projectInClause = projectIds.map((id) => `'${sqlEscape(id)}'`).join(', ');
+  const [checklists, headingRows, countRows] = await Promise.all([
+    queryChecklistItemsBatchSQL(
+      dbPath,
+      todos.filter((t) => !t.isProject).map((t) => t.id),
+    ),
+    projectIds.length
+      ? executeSQL<{ project: string; title: string }>(
+          dbPath,
+          `SELECT project, title FROM TMTask WHERE type = 2 AND trashed = 0 AND project IN (${projectInClause}) ORDER BY "index"`,
+        )
+      : Promise.resolve([]),
+    projectIds.length
+      ? executeSQL<{ projectId: string; openTodos: number }>(
+          dbPath,
+          `SELECT COALESCE(t.project, h.project) as projectId, COUNT(*) as openTodos
+          FROM TMTask t
+          LEFT JOIN TMTask h ON t.heading = h.uuid
+          WHERE t.type = 0 AND t.trashed = 0 AND t.status = 0 ${EXCLUDE_MASTER_WHERE}
+            AND COALESCE(t.project, h.project) IN (${projectInClause})
+          GROUP BY projectId`,
+        )
+      : Promise.resolve([]),
+  ]);
+  return todos.map((todo) =>
+    buildAiDetails(todo, {
+      checklistItems: checklists[todo.id] ?? [],
+      headings: headingRows.filter((h) => h.project === todo.id).map((h) => h.title),
+      openTodos: countRows.find((c) => c.projectId === todo.id)?.openTodos ?? 0,
+    }),
+  );
+}
+
+export async function getOverviewFromDB(): Promise<AiOverview> {
+  const dbPath = await getValidatedDBPath();
+  type OverviewProjectRow = {
+    id: string;
+    name: string;
+    deadline: number | null;
+    startDate: number | null;
+    nextInstanceStartDate: number | null;
+    recurrenceRule: unknown;
+    areaId: string | null;
+    tags: string | null;
+    openTodos: number;
+  };
+  const [tagRows, areaRows, projectRows] = await Promise.all([
+    executeSQL<{ title: string }>(dbPath, `SELECT title FROM TMTag ORDER BY title COLLATE NOCASE`),
+    executeSQL<{ id: string; name: string; tags: string | null }>(
+      dbPath,
+      `SELECT a.uuid as id, a.title as name, ${areaTagsSql('a')} as tags FROM TMArea a ORDER BY a."index" ASC`,
+    ),
+    executeSQL<OverviewProjectRow>(
+      dbPath,
+      `SELECT p.uuid as id, p.title as name, p.deadline, p.startDate,
+        NULLIF(p.rt1_nextInstanceStartDate, ${NEXT_INSTANCE_PLACEHOLDER}) as nextInstanceStartDate,
+        CAST(p.rt1_recurrenceRule AS TEXT) as recurrenceRule,
+        p.area as areaId,
+        ${taskTagsSql('p')} as tags,
+        (SELECT COUNT(*) FROM TMTask t
+          LEFT JOIN TMTask h ON t.heading = h.uuid
+          WHERE t.type = 0 AND t.trashed = 0 AND t.status = 0 ${EXCLUDE_MASTER_WHERE}
+            AND COALESCE(t.project, h.project) = p.uuid) as openTodos
+      FROM TMTask p
+      WHERE p.type = 1 AND p.trashed = 0 AND p.status = 0
+      ORDER BY p."index" ASC`,
+    ),
+  ]);
+  return buildAiOverview({
+    tags: tagRows.map((t) => t.title),
+    areas: areaRows.map((a) => ({ id: a.id, name: a.name, tags: a.tags ?? '' })),
+    projects: projectRows.map((p) => {
+      const { effectiveDeadline, effectiveStartDate } = resolveEffectiveDates(
+        p.startDate ?? 0,
+        p.deadline ?? 0,
+        p.nextInstanceStartDate ?? 0,
+        p.recurrenceRule,
+      );
+      return {
+        id: p.id,
+        name: p.name,
+        areaId: p.areaId ?? undefined,
+        tags: p.tags ?? '',
+        dueDate: effectiveDeadline ?? '',
+        activationDate: effectiveStartDate ?? '',
+        openTodos: p.openTodos,
+      };
+    }),
+  });
+}
+
 export async function getCollectionsFromDB<K extends keyof CollectionMap>(
   ...keys: K[]
 ): Promise<Pick<CollectionMap, K>> {
@@ -839,45 +699,22 @@ export async function getCollectionsFromDB<K extends keyof CollectionMap>(
   }
 
   if (keySet.has('projects') || keySet.has('lists')) {
-    const [projectRows, todoRows] = await Promise.all([
-      executeSQL<CollectionProjectRow>(
-        dbPath,
-        `SELECT p.uuid as id, p.title as name,
-          ${STATUS_CASE('p.status')} as status,
-          COALESCE(p.notes, '') as notes,
-          ${taskTagsSql('p')} as tags,
-          p.deadline, p.startDate,
-          NULLIF(p.rt1_nextInstanceStartDate, ${NEXT_INSTANCE_PLACEHOLDER}) as nextInstanceStartDate,
-          p.rt1_recurrenceRule as recurrenceRule,
-          a.uuid as areaId, a.title as areaName,
-          ${areaTagsSql('a')} as areaTags
-        FROM TMTask p
-        LEFT JOIN TMArea a ON a.uuid = p.area
-        WHERE p.type = 1 AND p.trashed = 0 AND p.status = 0`,
-      ),
-      executeSQL<CollectionTodoRow>(
-        dbPath,
-        `SELECT t.uuid as id, t.title as name,
-          ${STATUS_CASE('t.status')} as status,
-          COALESCE(t.notes, '') as notes,
-          ${taskTagsSql('t')} as tags,
-          t.deadline, t.startDate,
-          NULLIF(t.rt1_nextInstanceStartDate, ${NEXT_INSTANCE_PLACEHOLDER}) as nextInstanceStartDate,
-          t.rt1_recurrenceRule as recurrenceRule,
-          datetime(t.creationDate, 'unixepoch') as creationDate,
-          t.project as projectId
-        FROM TMTask t
-        WHERE t.type = 0 AND t.trashed = 0 AND t.status = 0`,
-      ),
-    ]);
-
-    const todosByProject: Record<string, Todo[]> = {};
-    for (const t of todoRows) {
-      if (t.projectId) {
-        if (!todosByProject[t.projectId]) todosByProject[t.projectId] = [];
-        todosByProject[t.projectId].push(collectionTodoToTodo(t));
-      }
-    }
+    const projectRows = await executeSQL<CollectionProjectRow>(
+      dbPath,
+      `SELECT p.uuid as id, p.title as name,
+        ${STATUS_CASE('p.status')} as status,
+        COALESCE(p.notes, '') as notes,
+        ${taskTagsSql('p')} as tags,
+        p.deadline, p.startDate,
+        NULLIF(p.rt1_nextInstanceStartDate, ${NEXT_INSTANCE_PLACEHOLDER}) as nextInstanceStartDate,
+        CAST(p.rt1_recurrenceRule AS TEXT) as recurrenceRule,
+        a.uuid as areaId, a.title as areaName,
+        ${areaTagsSql('a')} as areaTags
+      FROM TMTask p
+      LEFT JOIN TMArea a ON a.uuid = p.area
+      WHERE p.type = 1 AND p.trashed = 0 AND p.status = 0
+      ORDER BY p."index" ASC`,
+    );
 
     result.projects = projectRows.map((p) => {
       const { effectiveDeadline, effectiveStartDate } = resolveEffectiveDates(
@@ -895,49 +732,20 @@ export async function getCollectionsFromDB<K extends keyof CollectionMap>(
         dueDate: effectiveDeadline ?? '',
         activationDate: effectiveStartDate ?? '',
         area: p.areaId ? { id: p.areaId, name: p.areaName ?? '', tags: p.areaTags ?? '' } : undefined,
-        todos: todosByProject[p.id] ?? [],
       };
     });
   }
 
   if (keySet.has('areas') || keySet.has('lists')) {
-    const [areaRows, areaTodoRows] = await Promise.all([
-      executeSQL<CollectionAreaRow>(
-        dbPath,
-        `SELECT a.uuid as id, a.title as name,
-          ${areaTagsSql('a')} as tags
-        FROM TMArea a WHERE a.visible = 1`,
-      ),
-      executeSQL<CollectionAreaTodoRow>(
-        dbPath,
-        `SELECT t.uuid as id, t.title as name,
-          ${STATUS_CASE('t.status')} as status,
-          COALESCE(t.notes, '') as notes,
-          ${taskTagsSql('t')} as tags,
-          t.deadline, t.startDate,
-          NULLIF(t.rt1_nextInstanceStartDate, ${NEXT_INSTANCE_PLACEHOLDER}) as nextInstanceStartDate,
-          t.rt1_recurrenceRule as recurrenceRule,
-          datetime(t.creationDate, 'unixepoch') as creationDate,
-          t.area as areaId
-        FROM TMTask t
-        WHERE t.type = 0 AND t.trashed = 0 AND t.status = 0 AND t.project IS NULL AND t.area IS NOT NULL`,
-      ),
-    ]);
+    const areaRows = await executeSQL<CollectionAreaRow>(
+      dbPath,
+      `SELECT a.uuid as id, a.title as name,
+        ${areaTagsSql('a')} as tags
+      FROM TMArea a
+      ORDER BY a."index" ASC`,
+    );
 
-    const todosByArea: Record<string, Todo[]> = {};
-    for (const t of areaTodoRows) {
-      if (t.areaId) {
-        if (!todosByArea[t.areaId]) todosByArea[t.areaId] = [];
-        todosByArea[t.areaId].push(collectionTodoToTodo(t));
-      }
-    }
-
-    result.areas = areaRows.map((a) => ({
-      id: a.id,
-      name: a.name,
-      tags: a.tags ?? '',
-      todos: todosByArea[a.id] ?? [],
-    }));
+    result.areas = areaRows.map((a) => ({ id: a.id, name: a.name, tags: a.tags ?? '' }));
   }
 
   if (keySet.has('lists')) {
@@ -959,7 +767,7 @@ export const getQuickFindDataFromDB = async (): Promise<QuickFindData> => {
     executeSQL<AreaRow>(
       dbPath,
       `SELECT a.uuid as id, a.title as name
-      FROM TMArea a WHERE a.visible = 1`,
+      FROM TMArea a`,
     ),
     executeSQL<ProjectRow>(
       dbPath,

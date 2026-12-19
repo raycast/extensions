@@ -1,5 +1,13 @@
 # TickTick Changelog
 
+## [Added Tasks Widget] - 2026-12-14
+
+- View Today or Next 7 Days in Raycast's Root Search and open individual tasks in TickTick.
+
+## [Added] - 2026-10-10
+
+- Quick Add Task now supports natural language recognition for dates, priorities, tags, and lists, enabled by default.
+
 ## [Fixed] - 2026-07-21
 
 - Added `Later` section in date group

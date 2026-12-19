@@ -2,9 +2,12 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "thesvg",
   "title": "TheSVG",
-  "description": "Search, preview, and copy 5,600+ brand SVG icons from thesvg.org",
+  "description": "Search, preview and copy brand logos, country flags and UI icons from thesvg.org as SVG, JSX, HTML or URLs.",
   "icon": "extension-icon.png",
   "author": "thegdsks",
+  "contributors": [
+    "muhammadrizo"
+  ],
   "categories": [
     "Design Tools",
     "Developer Tools"
@@ -15,8 +18,100 @@
       "name": "search-icons",
       "title": "Search Brand Icons",
       "subtitle": "theSVG",
-      "description": "Search 5,600+ brand SVG icons. Copy SVG, download, or open in browser.",
-      "mode": "view"
+      "description": "Search brand SVG icons. Copy SVG, download, or open in browser.",
+      "mode": "view",
+      "preferences": [
+        {
+          "name": "layout",
+          "description": "Choose how to display results",
+          "type": "dropdown",
+          "required": false,
+          "title": "Layout",
+          "data": [
+            {
+              "title": "List",
+              "value": "list"
+            },
+            {
+              "title": "Grid",
+              "value": "grid"
+            }
+          ],
+          "default": "list"
+        },
+        {
+          "name": "primaryAction",
+          "description": "The action to perform when selecting an item",
+          "type": "dropdown",
+          "required": false,
+          "title": "Primary Action",
+          "data": [
+            {
+              "title": "Copy SVG",
+              "value": "copySvg"
+            },
+            {
+              "title": "Show Details",
+              "value": "showDetails"
+            }
+          ],
+          "default": "copySvg"
+        }
+      ]
+    },
+    {
+      "name": "search-flags",
+      "title": "Search Flags",
+      "subtitle": "theSVG",
+      "description": "Search 260+ country flag SVGs by name, ISO code or emoji. Copy SVG, JSX, img tag, data URI or URL.",
+      "mode": "view",
+      "preferences": [
+        {
+          "name": "primaryAction",
+          "title": "Primary Action",
+          "description": "The action Enter runs on an icon",
+          "type": "dropdown",
+          "required": false,
+          "default": "copySvg",
+          "data": [
+            {
+              "title": "Copy SVG",
+              "value": "copySvg"
+            },
+            {
+              "title": "Show Details",
+              "value": "showDetails"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "search-ui-icons",
+      "title": "Search UI Icons",
+      "subtitle": "theSVG",
+      "description": "Search 1,100+ UI icons in 7 looks. Copy SVG, JSX, img tag, data URI or URL.",
+      "mode": "view",
+      "preferences": [
+        {
+          "name": "primaryAction",
+          "title": "Primary Action",
+          "description": "The action Enter runs on an icon",
+          "type": "dropdown",
+          "required": false,
+          "default": "copySvg",
+          "data": [
+            {
+              "title": "Copy SVG",
+              "value": "copySvg"
+            },
+            {
+              "title": "Show Details",
+              "value": "showDetails"
+            }
+          ]
+        }
+      ]
     },
     {
       "name": "copy-icon",
@@ -27,7 +122,7 @@
       "arguments": [
         {
           "name": "query",
-          "placeholder": "github, vercel, openai...",
+          "placeholder": "github, vercel, openai…",
           "type": "text",
           "required": true
         }
@@ -60,19 +155,26 @@
           "value": "dark"
         }
       ]
+    },
+    {
+      "name": "saveFolder",
+      "title": "Save Folder",
+      "description": "Folder used by Save SVG to Chosen Folder. Leave empty to use Downloads.",
+      "type": "directory",
+      "required": false
     }
   ],
   "dependencies": {
-    "@raycast/api": "^1.92.0",
-    "@raycast/utils": "^1.19.0"
+    "@raycast/api": "^2.3.1",
+    "@raycast/utils": "^2.3.1"
   },
   "devDependencies": {
-    "@raycast/eslint-config": "^2.1.1",
-    "@types/node": "22.13.14",
-    "@types/react": "19.0.12",
-    "eslint": "^9.23.0",
-    "prettier": "^3.5.3",
-    "typescript": "^5.8.2"
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "26.6.2",
+    "@types/react": "19.3.0",
+    "eslint": "^10.11.0",
+    "prettier": "^3.9.8",
+    "typescript": "^6.0.3"
   },
   "scripts": {
     "build": "ray build",
@@ -83,10 +185,11 @@
     "publish": "npx @raycast/api@latest publish"
   },
   "platforms": [
-    "macOS"
+    "macOS",
+    "Windows"
   ],
   "overrides": {
     "brace-expansion": "5.0.9",
-    "js-yaml@4": "4.3.1"
+    "js-yaml@4": "4.3.2"
   }
 }

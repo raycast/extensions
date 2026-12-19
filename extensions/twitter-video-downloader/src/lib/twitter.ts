@@ -1,6 +1,5 @@
 import axios from "axios";
-import { createWriteStream, existsSync } from "node:fs";
-import { unlink } from "node:fs/promises";
+import { open, unlink } from "node:fs/promises";
 import { parse, resolve } from "node:path";
 import { pipeline } from "node:stream/promises";
 
@@ -38,21 +37,44 @@ export function parseTweetUrl(input: string | null | undefined): ParsedTweet | n
   return { username: match[1], tweetId: match[2] };
 }
 
-interface VxTwitterMedia {
+export type MediaKind = "image" | "video" | "gif";
+export type MediaFilter = "all" | "images" | "videos";
+
+interface TweetMedia {
+  kind: MediaKind;
   url: string;
-  type: "image" | "video" | "gif";
+  extension: string;
 }
 
 interface VxTwitterResponse {
-  media_extended?: VxTwitterMedia[];
+  media_extended?: { url: string; type: string }[];
 }
 
-export async function fetchTweetVideos(parsed: ParsedTweet, signal?: AbortSignal): Promise<string[]> {
+const IMAGE_FORMATS = new Set(["jpg", "jpeg", "png", "webp", "gif", "avif"]);
+
+export async function fetchTweetMedia(parsed: ParsedTweet, filter: MediaFilter): Promise<TweetMedia[]> {
   const { data } = await axios.get<VxTwitterResponse>(
     `https://api.vxtwitter.com/${encodeURIComponent(parsed.username)}/status/${parsed.tweetId}`,
-    { timeout: 15000, signal },
+    { timeout: 15000 },
   );
-  return (data.media_extended ?? []).filter((m) => m.type === "video" || m.type === "gif").map((m) => m.url);
+  return (data.media_extended ?? []).flatMap(({ type, url }): TweetMedia[] => {
+    if (type === "image" && filter !== "videos") {
+      const imageUrl = new URL(url);
+      const extensionMatch = imageUrl.pathname.match(/\.(\w+)$/);
+      const extension =
+        [imageUrl.searchParams.get("format"), extensionMatch?.[1]]
+          .map((format) => format?.toLowerCase())
+          .find((format) => format && IMAGE_FORMATS.has(format)) ?? "jpg";
+      if (extensionMatch) imageUrl.pathname = imageUrl.pathname.slice(0, -extensionMatch[0].length);
+      imageUrl.searchParams.set("format", extension);
+      imageUrl.searchParams.set("name", "orig");
+      return [{ kind: type, url: imageUrl.toString(), extension }];
+    }
+    if ((type === "video" || type === "gif") && filter !== "images") {
+      return [{ kind: type, url, extension: "mp4" }];
+    }
+    return [];
+  });
 }
 
 export interface FilenameVars {
@@ -77,7 +99,7 @@ export function formatFilename(template: string, vars: FilenameVars): string {
         return "";
     }
   });
-  return sanitizeFilename(replaced) || `${vars.username}_${vars.tweetId}`;
+  return sanitizeFilename(replaced) || sanitizeFilename(`${vars.username}_${vars.tweetId}`);
 }
 
 function sanitizeFilename(name: string): string {
@@ -86,25 +108,26 @@ function sanitizeFilename(name: string): string {
   return name.replace(controlAndReserved, "_").trim().slice(0, 200);
 }
 
-export async function downloadVideo(
-  videoUrl: string,
+export async function downloadMediaFile(
+  url: string,
   destination: string,
   onProgress?: (fraction: number) => void,
-  signal?: AbortSignal,
-): Promise<void> {
-  const response = await axios.get(videoUrl, {
-    responseType: "stream",
-    signal,
-    onDownloadProgress: (event) => {
-      if (onProgress && typeof event.progress === "number") {
-        onProgress(event.progress);
-      }
-    },
-  });
+): Promise<string> {
+  const { path, file } = await reserveUniqueFile(destination);
   try {
-    await pipeline(response.data, createWriteStream(destination));
+    const response = await axios.get(url, {
+      responseType: "stream",
+      onDownloadProgress: (event) => {
+        if (onProgress && typeof event.progress === "number") {
+          onProgress(event.progress);
+        }
+      },
+    });
+    await pipeline(response.data, file.createWriteStream());
+    return path;
   } catch (error) {
-    await unlink(destination).catch(() => {});
+    await file.close().catch(() => {});
+    await unlink(path).catch(() => {});
     throw error;
   }
 }
@@ -113,12 +136,15 @@ export function todayIso(): string {
   return new Date().toISOString().slice(0, 10);
 }
 
-export function ensureUniquePath(target: string): string {
-  if (!existsSync(target)) return target;
+async function reserveUniqueFile(target: string) {
   const { dir, name, ext } = parse(target);
-  for (let i = 2; i < 1000; i++) {
-    const candidate = resolve(dir, `${name} (${i})${ext}`);
-    if (!existsSync(candidate)) return candidate;
+  for (let i = 1; i < 1000; i++) {
+    const path = i === 1 ? target : resolve(dir, `${name} (${i})${ext}`);
+    try {
+      return { path, file: await open(path, "wx") };
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
+    }
   }
   throw new Error(`Too many duplicate files for: ${target}`);
 }

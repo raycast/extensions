@@ -72,7 +72,7 @@ export function EnvironmentForm({ environmentId }: EnvironmentFormProps) {
             icon={Icon.Emoji}
             shortcut={{
               macOS: { modifiers: ["cmd"], key: "e" },
-              windows: { modifiers: ["ctrl"], key: "e" },
+              Windows: { modifiers: ["ctrl"], key: "e" },
             }}
           >
             <Action title="🔧 Development" onAction={() => insertEmoji("🔧")} />

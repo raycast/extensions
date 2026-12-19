@@ -1,5 +1,15 @@
 # Fx Coding Agent Changelog
 
+## [Add Widgets] - {PR_MERGE_DATE}
+
+- Added a Usage widget showing spend, tokens, and requests for the last 7 days.
+- Added a Recent Sessions widget that lists your latest fx sessions and resumes one in Terminal when selected.
+
+## [Fix Request Cancellation] - 2026-10-12
+
+- Stop active Ask Fx requests and their child processes when leaving the result view, starting another request, or using the Cancel action.
+- Ensure timed-out requests stop their tools and cannot return partial JSON as a successful response.
+
 ## [Initial Version] - 2026-08-24
 
 - Added complete saved conversation history to session details, including every user and fx turn plus compact tool activity.

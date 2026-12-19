@@ -99,6 +99,8 @@ export default function PokemonLearnset(props: {
           case "Egg":
           case "Evolution":
           case "Tutor":
+          case "Move reminder":
+          case "Train":
             sortedMoves = orderBy(moves, (m) =>
               getLocalizedName(m.move.movenames, m.move.name),
             );

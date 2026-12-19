@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "putio",
   "title": "put.io",
-  "description": "Raycast extension for managing files, transfers, and history events in your put.io account.",
+  "description": "Browse and search your put.io files, add new transfers, and view transfers and history.",
   "icon": "putio.png",
   "owner": "putio",
   "access": "public",
@@ -98,13 +98,13 @@
   "dependencies": {
     "@putdotio/api-client": "^8.49.0",
     "@putdotio/utilities": "^1.17.0",
-    "@raycast/api": "^1.83.1",
-    "@raycast/utils": "^1.17.0"
+    "@raycast/api": "^1.104.25",
+    "@raycast/utils": "^2.3.3"
   },
   "devDependencies": {
     "@raycast/eslint-config": "^1.0.11",
-    "@types/node": "20.8.10",
-    "@types/react": "18.3.3",
+    "@types/node": "22.19.17",
+    "@types/react": "19.0.10",
     "eslint": "^8.57.0",
     "prettier": "^3.3.3",
     "typescript": "^5.4.5"
@@ -119,10 +119,11 @@
   "version": "1.0.0",
   "overrides": {
     "axios": "^1.8.4",
-    "minimatch": "^10.0.1",
     "picomatch": "^4.0.4",
-    "brace-expansion": "5.0.8",
-    "js-yaml@4": "4.3.1"
+    "brace-expansion": "5.0.13",
+    "js-yaml@4": "4.3.2",
+    "minimatch@>=9 <11": "^11.0.13",
+    "flat-cache@3": "4.0.1"
   },
   "platforms": [
     "macOS"

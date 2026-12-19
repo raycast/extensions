@@ -1,7 +1,110 @@
 import { useEffect, useState, useRef } from "react";
-import mqtt, { MqttClient } from "mqtt";
-import { BambuPreferences } from "./types";
+import mqtt, { IClientOptions, MqttClient } from "mqtt";
+import { PrinterConnection, PrinterStatus } from "./types";
+import { mqttHost } from "./cloud";
 import { MQTT_CONFIG, SEQUENCE_IDS } from "./constants";
+
+function connectPrinter(
+  printer: PrinterConnection,
+  options: Pick<IClientOptions, "reconnectPeriod" | "connectTimeout"> = {},
+) {
+  if (printer.connection === "cloud") {
+    if (!printer.cloud) throw new Error("Sign in to Bambu Cloud to reach this printer.");
+    return mqtt.connect(`mqtts://${mqttHost(printer.cloud.region)}:${MQTT_CONFIG.PORT}`, {
+      ...options,
+      username: printer.cloud.username,
+      password: printer.cloud.token,
+    });
+  }
+  return mqtt.connect(`mqtts://${printer.ipAddress}:${MQTT_CONFIG.PORT}`, {
+    ...options,
+    username: MQTT_CONFIG.USERNAME,
+    password: printer.accessCode,
+    // Bambu Lab printers use self-signed certificates on the local network.
+    rejectUnauthorized: false,
+  });
+}
+
+export async function withPrinterConnection(printer: PrinterConnection, run: (client: MqttClient) => Promise<void>) {
+  const client = connectPrinter(printer, { reconnectPeriod: 0, connectTimeout: MQTT_CONFIG.CONNECTION_TIMEOUT_MS });
+  try {
+    await new Promise<void>((resolve, reject) => {
+      client.once("connect", () => resolve());
+      client.on("error", reject);
+      client.once("close", () => reject(new Error("Printer disconnected")));
+    });
+    await run(client);
+  } finally {
+    await client.endAsync(!client.connected);
+  }
+}
+
+export function requestFullStatus(client: MqttClient, serialNumber: string) {
+  client.publish(
+    `device/${serialNumber}/request`,
+    JSON.stringify({
+      pushing: { sequence_id: SEQUENCE_IDS.PUSH_ALL, command: "pushall", version: 1, push_target: 1 },
+    }),
+  );
+}
+
+export function parsePrinterStatus(message: Buffer): PrinterStatus | undefined {
+  try {
+    return JSON.parse(message.toString())?.print;
+  } catch {
+    return undefined;
+  }
+}
+
+export interface ReadPrinterStatusOptions {
+  waitForFullReport?: boolean;
+}
+
+export async function readPrinterStatus(
+  printer: PrinterConnection,
+  { waitForFullReport = false }: ReadPrinterStatusOptions = {},
+): Promise<PrinterStatus | undefined> {
+  let client: MqttClient;
+  try {
+    client = connectPrinter(printer, { reconnectPeriod: 0 });
+  } catch {
+    return undefined;
+  }
+
+  return new Promise((resolve) => {
+    const reportTopic = `device/${printer.serialNumber}/report`;
+    let finished = false;
+    let lastDelta: PrinterStatus | undefined;
+    const timeout = setTimeout(() => finish(), MQTT_CONFIG.CONNECTION_TIMEOUT_MS);
+
+    function finish(status = lastDelta) {
+      if (finished) return;
+      finished = true;
+      clearTimeout(timeout);
+      client.end(true);
+      resolve(status);
+    }
+
+    client.on("error", () => finish());
+    client.once("close", () => finish());
+    client.on("message", (topic, message) => {
+      if (topic !== reportTopic) return;
+      const status = parsePrinterStatus(message);
+      if (typeof status?.gcode_state !== "string") return;
+      if (waitForFullReport && status.msg === 1) {
+        lastDelta = status;
+        return;
+      }
+      finish(status);
+    });
+    client.once("connect", () => {
+      client.subscribe(reportTopic, (error) => {
+        if (error) finish();
+        else if (!finished) requestFullStatus(client, printer.serialNumber);
+      });
+    });
+  });
+}
 
 export interface UseMQTTOptions {
   onConnect?: (client: MqttClient) => void;
@@ -10,7 +113,7 @@ export interface UseMQTTOptions {
   pushAllOnConnect?: boolean;
 }
 
-export function useMQTT(preferences: BambuPreferences, options: UseMQTTOptions = {}) {
+export function useMQTT(printer: PrinterConnection, options: UseMQTTOptions = {}) {
   const { onConnect, onMessage, subscribeToReports = true, pushAllOnConnect = false } = options;
 
   const [client, setClient] = useState<MqttClient | null>(null);
@@ -27,35 +130,26 @@ export function useMQTT(preferences: BambuPreferences, options: UseMQTTOptions =
   }, [onConnect, onMessage]);
 
   useEffect(() => {
-    const host = `mqtts://${preferences.ipAddress}:${MQTT_CONFIG.PORT}`;
     setIsConnecting(true);
 
-    const mqttClient = mqtt.connect(host, {
-      username: MQTT_CONFIG.USERNAME,
-      password: preferences.accessCode,
-      // Necessary for Bambu Lab printers which use self-signed certificates on local LAN.
-      // Standard TLS verification fails because the certificate is not trusted by the OS.
-      rejectUnauthorized: false,
-    });
+    let mqttClient: MqttClient;
+    try {
+      mqttClient = connectPrinter(printer);
+    } catch {
+      setIsConnecting(false);
+      return;
+    }
 
     mqttClient.on("connect", () => {
       setIsConnected(true);
       setIsConnecting(false);
 
       if (subscribeToReports) {
-        mqttClient.subscribe(`device/${preferences.serialNumber}/report`);
-      }
-
-      if (pushAllOnConnect) {
-        const payload = {
-          pushing: {
-            sequence_id: SEQUENCE_IDS.PUSH_ALL,
-            command: "pushall",
-            version: 1,
-            push_target: 1,
-          },
-        };
-        mqttClient.publish(`device/${preferences.serialNumber}/request`, JSON.stringify(payload));
+        mqttClient.subscribe(`device/${printer.serialNumber}/report`, (error) => {
+          if (!error && pushAllOnConnect && mqttClient.connected) requestFullStatus(mqttClient, printer.serialNumber);
+        });
+      } else if (pushAllOnConnect) {
+        requestFullStatus(mqttClient, printer.serialNumber);
       }
 
       onConnectRef.current?.(mqttClient);
@@ -81,7 +175,14 @@ export function useMQTT(preferences: BambuPreferences, options: UseMQTTOptions =
         mqttClient.end();
       }
     };
-  }, [preferences.ipAddress, preferences.accessCode, preferences.serialNumber, subscribeToReports, pushAllOnConnect]);
+  }, [
+    printer.ipAddress,
+    printer.accessCode,
+    printer.serialNumber,
+    printer.cloud?.token,
+    subscribeToReports,
+    pushAllOnConnect,
+  ]);
 
   const waitForConnection = async (): Promise<boolean> => {
     if (isConnected && clientRef.current?.connected) return true;

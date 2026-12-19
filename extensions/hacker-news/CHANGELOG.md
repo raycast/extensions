@@ -1,5 +1,17 @@
 # Hacker News Changelog
 
+## [Show Cached Stories When hnrss.org Is Down] - 2026-12-18
+
+- Show the last loaded stories for a topic when loading from hnrss.org fails, instead of an empty list
+
+## [Widgets] - 2026-12-13
+
+- Add Latest Hacker News, Top Hacker News Root Search widgets.
+
+## [Fix Front Page order] - 2026-11-30
+
+- Front Page stories now match the order on news.ycombinator.com instead of being sorted newest-first
+
 ## [Routine Maintenance] - 2025-03-20
 
 - Migrate to `@raycast/api@1.94.0`

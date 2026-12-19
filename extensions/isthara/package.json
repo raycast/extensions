@@ -1,0 +1,189 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "isthara",
+  "title": "Isthara",
+  "description": "Order from Isthara food courts with your Isthara account: search dishes, pay with points or UPI, track your orders, or ask AI.",
+  "icon": "isthara-icon.png",
+  "author": "anupchavan",
+  "platforms": [
+    "macOS",
+    "Windows"
+  ],
+  "categories": [
+    "Productivity"
+  ],
+  "license": "MIT",
+  "preferences": [
+    {
+      "name": "mobile",
+      "title": "Mobile Number",
+      "description": "The 10-digit mobile number you use in the Isthara app. Isthara texts an OTP to it the first time you open a command.",
+      "type": "textfield",
+      "required": true,
+      "placeholder": "98765 43210"
+    },
+    {
+      "name": "showImages",
+      "title": "Menu",
+      "label": "Show item photos",
+      "description": "Shows dish photos in the detail pane. They load from Isthara's image servers.",
+      "type": "checkbox",
+      "required": false,
+      "default": true
+    }
+  ],
+  "commands": [
+    {
+      "name": "order-food",
+      "title": "Order Food",
+      "subtitle": "Isthara",
+      "description": "Search dishes and restaurants across the Isthara food courts you choose and add them to your cart.",
+      "mode": "view",
+      "arguments": [
+        {
+          "name": "query",
+          "placeholder": "Dish or restaurant",
+          "type": "text",
+          "required": false
+        }
+      ],
+      "keywords": [
+        "isthara",
+        "food",
+        "menu",
+        "canteen",
+        "restaurant",
+        "dish"
+      ]
+    },
+    {
+      "name": "cart",
+      "title": "View Cart",
+      "subtitle": "Isthara",
+      "description": "See your cart and points, change quantities and place the order.",
+      "mode": "view",
+      "keywords": [
+        "isthara",
+        "checkout",
+        "basket",
+        "points"
+      ]
+    },
+    {
+      "name": "orders",
+      "title": "My Orders",
+      "subtitle": "Isthara",
+      "description": "Your orders with items, status and order number, and order any of them again.",
+      "mode": "view",
+      "keywords": [
+        "isthara",
+        "history",
+        "order again",
+        "receipt"
+      ]
+    },
+    {
+      "name": "order-status",
+      "title": "Order Status",
+      "subtitle": "Isthara",
+      "description": "Shows up in the menu bar only while an order is being prepared or is ready to collect.",
+      "mode": "menu-bar",
+      "interval": "2m",
+      "disabledByDefault": true,
+      "keywords": [
+        "isthara",
+        "menu bar",
+        "ready",
+        "pickup"
+      ]
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.15.1",
+    "@raycast/utils": "^2.3.3"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "22.19.17",
+    "@types/react": "^19.3.0",
+    "eslint": "^10.5.0",
+    "prettier": "^3.8.5",
+    "typescript": "^6.0.3"
+  },
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "prepublishOnly": "echo \"\\n\\nUse npm run publish to publish to the Raycast store, not npm.\\n\\n\" && exit 1",
+    "publish": "npx @raycast/api@latest publish"
+  },
+  "tools": [
+    {
+      "name": "get-food-courts",
+      "title": "Get Food Courts",
+      "description": "Lists every Isthara food court and which ones the user picked, nearest first when the user's location is known."
+    },
+    {
+      "name": "search-menu",
+      "title": "Search Menu",
+      "description": "Searches today's menus of the user's food courts for a dish, kind of food or restaurant, nearest food court first."
+    },
+    {
+      "name": "add-to-cart",
+      "title": "Add to Cart",
+      "description": "Adds a dish to the user's Isthara cart."
+    },
+    {
+      "name": "get-cart",
+      "title": "Get Cart",
+      "description": "Returns the cart, its total and the user's points."
+    },
+    {
+      "name": "update-cart",
+      "title": "Update Cart",
+      "description": "Changes a dish's quantity, removes it, or empties the cart."
+    },
+    {
+      "name": "place-order",
+      "title": "Place Order",
+      "description": "Orders the cart with Isthara points, or opens isthara.com to pay the rest by UPI or card."
+    },
+    {
+      "name": "get-orders",
+      "title": "Get Orders",
+      "description": "Returns recent orders with their status, order number and dishes."
+    },
+    {
+      "name": "get-preferences",
+      "title": "Get Food Preferences",
+      "description": "Returns the food preferences the user asked to remember."
+    },
+    {
+      "name": "remember-preference",
+      "title": "Remember Food Preference",
+      "description": "Saves a lasting food preference, optionally a dish to order without asking."
+    },
+    {
+      "name": "forget-preference",
+      "title": "Forget Food Preference",
+      "description": "Deletes a saved food preference."
+    },
+    {
+      "name": "mention-food-courts",
+      "title": "Food Courts",
+      "description": "Mention an Isthara food court in AI Chat.",
+      "functionalities": [
+        "AI mention search"
+      ]
+    },
+    {
+      "name": "mention-dishes",
+      "title": "Dishes",
+      "description": "Mention a dish from your food courts' menus in AI Chat.",
+      "functionalities": [
+        "AI mention search"
+      ]
+    }
+  ]
+}

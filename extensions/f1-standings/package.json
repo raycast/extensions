@@ -2,14 +2,15 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "f1-standings",
   "title": "Formula 1",
-  "description": "List the current standings in Formula 1",
+  "description": "See Formula 1 driver and constructor standings, the F1 race schedule and race and qualifying results, including past seasons.",
   "icon": "command-icon.png",
   "author": "csigritz",
   "contributors": [
     "sxn",
     "qeude",
     "chetan_goti",
-    "drillprop"
+    "drillprop",
+    "swist666"
   ],
   "categories": [
     "Fun"
@@ -137,6 +138,72 @@
       "name": "qualifying-results",
       "title": "Qualifying Results",
       "description": "Get the results for a qualifying by year and round"
+    }
+  ],
+  "widgets": [
+    {
+      "name": "driver-standings",
+      "title": "Driver Standings",
+      "description": "Current F1 Drivers Championship standings",
+      "interval": "1h"
+    },
+    {
+      "name": "constructor-standings",
+      "title": "Constructor Standings",
+      "description": "Current F1 Constructors Championship standings",
+      "interval": "1h"
+    },
+    {
+      "name": "next-race",
+      "title": "Next Race",
+      "description": "Sessions of the next F1 race weekend",
+      "interval": "1h",
+      "preferences": [
+        {
+          "required": false,
+          "description": "Choose date format",
+          "type": "dropdown",
+          "title": "Date Format",
+          "name": "dateFormat",
+          "data": [
+            {
+              "title": "MM/DD/YYYY",
+              "value": "MM/dd/yyyy"
+            },
+            {
+              "title": "MM.DD.YYYY",
+              "value": "MM.dd.yyyy"
+            },
+            {
+              "title": "DD/MM/YYYY",
+              "value": "dd/MM/yyyy"
+            },
+            {
+              "title": "DD.MM.YYYY",
+              "value": "dd.MM.yyyy"
+            }
+          ],
+          "default": "MM/dd/yyyy"
+        },
+        {
+          "required": false,
+          "description": "Choose time format",
+          "type": "dropdown",
+          "title": "Time Format",
+          "name": "timeFormat",
+          "data": [
+            {
+              "title": "24-Hour Time (eg 16:00)",
+              "value": "HH:mm"
+            },
+            {
+              "title": "12-Hour Time (eg 4:00 PM)",
+              "value": "h:mm a"
+            }
+          ],
+          "default": "HH:mm"
+        }
+      ]
     }
   ],
   "ai": {
@@ -3294,23 +3361,23 @@
     ]
   },
   "dependencies": {
-    "@raycast/api": "^1.93.2",
-    "@raycast/utils": "^1.19.1",
-    "cheerio": "^1.0.0-rc.10",
-    "date-fns": "^4.1.0",
-    "moment": "^2.30.1",
+    "@raycast/api": "^2.16.1",
+    "@raycast/utils": "^2.3.3",
+    "cheerio": "^1.2.0",
+    "date-fns": "^4.4.0",
+    "moment": "^2.31.0",
     "node-fetch": "^3.3.2",
     "raycast-toolkit": "^1.0.6",
     "run-applescript": "^7.0.0"
   },
   "devDependencies": {
-    "@raycast/eslint-config": "^1.0.11",
-    "@types/node": "22.13.10",
-    "@types/react": "18.2.79",
-    "eslint": "^8.57.0",
-    "eslint-plugin-react-hooks": "^5.2.0",
-    "prettier": "^3.5.3",
-    "typescript": "^5.8.2"
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "26.6.12",
+    "@types/react": "19.3.3",
+    "eslint": "^10.16.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "prettier": "^3.10.2",
+    "typescript": "^6.0.3"
   },
   "scripts": {
     "build": "ray build -e dist",

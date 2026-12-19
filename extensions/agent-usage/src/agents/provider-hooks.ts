@@ -4,19 +4,23 @@ import { loadAccounts } from "../accounts/storage.ts";
 import { resolveAihubmixAccessKey } from "../aihubmix/auth.ts";
 import { fetchAihubmixUsage } from "../aihubmix/fetcher.ts";
 import type { AihubmixError, AihubmixUsage } from "../aihubmix/types.ts";
+import { checkAmpCredentials } from "../amp/auth.ts";
+import { checkAntigravityCredentials } from "../antigravity/credential-check.ts";
+import { checkGrokCredentials } from "../grok/auth.ts";
 import { fetchAmpUsage } from "../amp/fetcher.ts";
 import type { AmpError, AmpUsage } from "../amp/types.ts";
 import { fetchAntigravityUsage } from "../antigravity/fetcher.ts";
 import type { AntigravityError, AntigravityUsage } from "../antigravity/types.ts";
-import { fetchClaudeUsage, readClaudeCredentials } from "../claude/fetcher.ts";
+import { fetchClaudeUsage, listClaudeOAuthAccounts, dedupeClaudeAccounts } from "../claude/fetcher.ts";
 import type { ClaudeError, ClaudeUsage } from "../claude/types.ts";
 import { buildClinePassAccountCandidates } from "../clinepass/accounts.ts";
 import { readClineCredentials } from "../clinepass/auth.ts";
 import { fetchClinePassUsage } from "../clinepass/fetcher.ts";
 import { clearClineLocalCredential, loadClineLocalCredential, saveClineLocalCredential } from "../clinepass/storage.ts";
 import type { ClinePassError, ClinePassUsage } from "../clinepass/types.ts";
-import { buildCodexAccountCandidates } from "../codex/accounts.ts";
-import { listCodexOAuthAccounts, parseAdditionalCodexHomes } from "../codex/auth.ts";
+import { buildCodexAccountCandidates, codexAccountKey } from "../codex/accounts.ts";
+import { listCodexOAuthAccounts } from "../codex/auth.ts";
+import { parseAdditionalHomes } from "./home-dirs.ts";
 import { fetchCodexUsage } from "../codex/fetcher.ts";
 import type { CodexError, CodexUsage } from "../codex/types.ts";
 import { buildCopilotAccountCandidates } from "../copilot/accounts.ts";
@@ -43,16 +47,21 @@ import type { MiniMaxError, MiniMaxUsage } from "../minimax/types.ts";
 import { resolveMinimaxCNAuthTokens } from "../minimaxcn/auth.ts";
 import { fetchMinimaxCNUsage } from "../minimaxcn/fetcher.ts";
 import type { MinimaxCNError, MinimaxCNUsage } from "../minimaxcn/types.ts";
+import { fetchMistralUsage } from "../mistral/fetcher.ts";
+import type { MistralError, MistralUsage } from "../mistral/types.ts";
 import { fetchOpencodegoUsage, OPENCODEGO_OPENCODE_KEY } from "../opencode-go/fetcher.ts";
 import type { OpencodegoError, OpencodegoUsage } from "../opencode-go/types.ts";
 import { resolveOpenRouterApiKey } from "../openrouter/auth.ts";
 import { fetchOpenRouterUsage } from "../openrouter/fetcher.ts";
 import type { OpenRouterError, OpenRouterUsage } from "../openrouter/types.ts";
+import { fetchRaycastUsage, normalizeRaycastCookieHeader } from "../raycast/fetcher.ts";
+import type { RaycastError, RaycastUsage } from "../raycast/types.ts";
 import { fetchSyntheticUsage, SYNTHETIC_OPENCODE_KEY } from "../synthetic/fetcher.ts";
 import type { SyntheticError, SyntheticUsage } from "../synthetic/types.ts";
 import { resolveZaiAuthTokens } from "../zai/auth.ts";
 import { fetchZaiUsage, ZAI_OPENCODE_KEY } from "../zai/fetcher.ts";
 import type { ZaiError, ZaiUsage } from "../zai/types.ts";
+import { claudeAccountKey, clinePassAccountKey } from "./account-keys.ts";
 import { createAccountsHook, createUsageHook } from "./hooks.ts";
 import { readOpencodeAuthToken } from "./opencode-auth.ts";
 
@@ -66,6 +75,7 @@ import { readOpencodeAuthToken } from "./opencode-auth.ts";
 
 // Root-level preferences shared by both commands.
 type SharedPrefs = {
+  additionalClaudeHomes?: string;
   additionalCodexHomes?: string;
   aihubmixApiKey?: string;
   copilotAuthToken?: string;
@@ -76,8 +86,10 @@ type SharedPrefs = {
   zaiApiToken?: string;
   minimaxApiToken?: string;
   minimaxcnApiToken?: string;
+  mistralVibeApiKey?: string;
   opencodegoApiKey?: string;
   openrouterApiKey?: string;
+  raycastCookieHeader?: string;
 };
 
 function prefValue(key: keyof SharedPrefs): string {
@@ -105,21 +117,48 @@ export const useAihubmixUsage = createUsageHook<AihubmixUsage, AihubmixError>({
 
 export const useAmpUsage = createUsageHook<AmpUsage, AmpError>({
   agentId: "amp",
+  credentials: {
+    check: checkAmpCredentials,
+    error: (message) => ({ type: "unknown", message }),
+  },
   fetcher: fetchAmpUsage,
 });
 
 export const useAntigravityUsage = createUsageHook<AntigravityUsage, AntigravityError>({
   agentId: "antigravity",
+  credentials: {
+    check: checkAntigravityCredentials,
+    error: (message) => ({ type: "unknown", message }),
+  },
   fetcher: () => fetchAntigravityUsage(),
 });
 
-export const useClaudeUsage = createUsageHook<ClaudeUsage, ClaudeError>({
+export const useClaudeAccounts = createAccountsHook<
+  ClaudeUsage,
+  ClaudeError,
+  ReturnType<typeof listClaudeOAuthAccounts>[number]
+>({
   agentId: "claude",
-  resolveAuthKey: async () => readClaudeCredentials().credentials?.accessToken ?? "",
-  fetcher: async () => {
-    const { credentials, error } = readClaudeCredentials();
-    if (!credentials) return { usage: null, error };
-    return fetchClaudeUsage(credentials);
+  resolveAccountKey: claudeAccountKey,
+  getAccounts: async () => {
+    const defaultAccounts = listClaudeOAuthAccounts();
+    const additionalAccounts = parseAdditionalHomes(prefValue("additionalClaudeHomes")).flatMap(
+      (configDir, homeIndex) =>
+        listClaudeOAuthAccounts({ configDir }).map((account) => ({
+          ...account,
+          id: `claude-home-${homeIndex}-${account.id}`,
+        })),
+    );
+
+    return dedupeClaudeAccounts([...defaultAccounts, ...additionalAccounts]);
+  },
+  fetcher: async (account) => {
+    if (account.scopeError) return { usage: null, error: account.scopeError };
+    return fetchClaudeUsage(account.credentials, account.identity);
+  },
+  noAccountsError: {
+    type: "not_configured",
+    message: "Claude CLI not configured. Run 'claude' to authenticate.",
   },
 });
 
@@ -198,6 +237,10 @@ export const useGeminiUsage = createUsageHook<GeminiUsage, GeminiError>({
 
 export const useGrokUsage = createUsageHook<GrokUsage, GrokError>({
   agentId: "grok",
+  credentials: {
+    check: checkGrokCredentials,
+    error: (message) => ({ type: "unknown", message }),
+  },
   fetcher: fetchGrokUsage,
 });
 
@@ -247,6 +290,23 @@ export const useMinimaxCNUsage = createUsageHook<MinimaxCNUsage, MinimaxCNError>
   },
 });
 
+export const useMistralUsage = createUsageHook<MistralUsage, MistralError>({
+  agentId: "mistral",
+  resolveAuthKey: async () => prefValue("mistralVibeApiKey"),
+  fetcher: async (apiKey) => {
+    if (!apiKey) {
+      return {
+        usage: null,
+        error: {
+          type: "not_configured",
+          message: "Add a Vibe CLI key under Mistral Vibe API Key in extension settings (Cmd+,).",
+        },
+      };
+    }
+    return fetchMistralUsage(apiKey);
+  },
+});
+
 export const useOpencodegoUsage = createUsageHook<OpencodegoUsage, OpencodegoError>({
   agentId: "opencode-go",
   resolveAuthKey: async () => prefValue("opencodegoApiKey") || readOpencodeAuthToken(OPENCODEGO_OPENCODE_KEY) || "",
@@ -269,8 +329,7 @@ export const useOpencodegoUsage = createUsageHook<OpencodegoUsage, OpencodegoErr
 export const useOpenRouterUsage = createUsageHook<OpenRouterUsage, OpenRouterError>({
   agentId: "openrouter",
   resolveAuthKey: async () => (await resolveOpenRouterApiKey(prefValue("openrouterApiKey"))) ?? "",
-  fetcher: async () => {
-    const apiKey = await resolveOpenRouterApiKey(prefValue("openrouterApiKey"));
+  fetcher: async (apiKey) => {
     if (!apiKey) {
       return {
         usage: null,
@@ -285,20 +344,38 @@ export const useOpenRouterUsage = createUsageHook<OpenRouterUsage, OpenRouterErr
   },
 });
 
+export const useRaycastUsage = createUsageHook<RaycastUsage, RaycastError>({
+  agentId: "raycast",
+  resolveAuthKey: async () => normalizeRaycastCookieHeader(prefValue("raycastCookieHeader")) ?? "",
+  fetcher: async (cookieHeader) => {
+    if (!cookieHeader) {
+      return {
+        usage: null,
+        error: {
+          type: "not_configured",
+          message:
+            "Raycast session not configured. Sign in at raycast.com/settings, then paste the __raycast_session cookie in extension settings (Cmd+,).",
+        },
+      };
+    }
+    return fetchRaycastUsage(cookieHeader);
+  },
+});
+
 export const useCodexAccounts = createAccountsHook<
   CodexUsage,
   CodexError,
   ReturnType<typeof buildCodexAccountCandidates>[number]
 >({
   agentId: "codex",
+  resolveAccountKey: codexAccountKey,
   getAccounts: async () => {
     const defaultAccounts = listCodexOAuthAccounts();
-    const additionalAccounts = parseAdditionalCodexHomes(prefValue("additionalCodexHomes")).flatMap(
-      (codexHome, homeIndex) =>
-        listCodexOAuthAccounts({ codexHome }).map((account) => ({
-          ...account,
-          id: `codex-home-${homeIndex}-${account.id}`,
-        })),
+    const additionalAccounts = parseAdditionalHomes(prefValue("additionalCodexHomes")).flatMap((codexHome, homeIndex) =>
+      listCodexOAuthAccounts({ codexHome }).map((account) => ({
+        ...account,
+        id: `codex-home-${homeIndex}-${account.id}`,
+      })),
     );
 
     return buildCodexAccountCandidates([...defaultAccounts, ...additionalAccounts], await loadAccounts("codex"));
@@ -330,6 +407,7 @@ export const useClinePassAccounts = createAccountsHook<
   ReturnType<typeof buildClinePassAccountCandidates>[number]
 >({
   agentId: "clinepass",
+  resolveAccountKey: clinePassAccountKey,
   getAccounts: async () => {
     const localCredential = await loadClineLocalCredential();
     const fileCredential = readClineCredentials({ clineHome: localCredential?.clineHome })[0] ?? null;

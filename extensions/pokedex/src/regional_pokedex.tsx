@@ -4,7 +4,7 @@ import groupBy from "lodash.groupby";
 import { useEffect, useState } from "react";
 import { fetchPokedexes, fetchPokedexPokemon } from "./api";
 import Pokemon from "./components/pokemon";
-import { getLocalizedName, getPokemonImage } from "./utils";
+import { getLocalizedName, getPokemonImage, matchesSearch } from "./utils";
 import { PokemonDex } from "./types";
 
 export default function RegionalPokedex(props: {
@@ -35,8 +35,14 @@ export default function RegionalPokedex(props: {
   const filteredPokemon = search
     ? pokemonList.filter(
         (p) =>
-          p.pokemonspecy.name.toLowerCase().includes(search.toLowerCase()) ||
-          p.pokedex_number.toString() === search,
+          matchesSearch(
+            search,
+            p.pokemonspecy.name,
+            getLocalizedName(
+              p.pokemonspecy.pokemonspeciesnames,
+              p.pokemonspecy.name,
+            ),
+          ) || p.pokedex_number.toString() === search,
       )
     : pokemonList;
 

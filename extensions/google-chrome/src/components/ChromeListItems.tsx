@@ -42,10 +42,14 @@ function HistoryItem({
   profile,
   entry: { url, title, id },
   type,
+  onVisit,
+  onResetRanking,
 }: {
   entry: HistoryEntry;
   profile: string;
   type: "History" | "Bookmark";
+  onVisit?: () => Promise<void>;
+  onResetRanking?: () => void | Promise<void>;
 }): ReactElement {
   const { icon, isInvalid } = getSafeFavicon(url);
 
@@ -60,18 +64,26 @@ function HistoryItem({
           ? [{ text: "⚠️ Invalid URL - Cannot open", tooltip: "This URL uses an unsupported protocol" }]
           : undefined
       }
-      actions={<ChromeActions.TabHistory title={title} url={url} profile={profile} />}
+      actions={
+        <ChromeActions.TabHistory
+          title={title}
+          url={url}
+          profile={profile}
+          onVisit={onVisit}
+          onResetRanking={onResetRanking}
+        />
+      }
     />
   );
 }
 
-function TabListItem(props: { tab: Tab; useOriginalFavicon: boolean; onTabClosed?: () => void }) {
+function TabListItem(props: { tab: Tab; useOriginalFavicon: boolean; onTabsChanged?: () => void }) {
   return (
     <List.Item
       title={props.tab.title}
       subtitle={props.tab.urlWithoutScheme()}
       keywords={[props.tab.urlWithoutScheme()]}
-      actions={<ChromeActions.TabList tab={props.tab} onTabClosed={props.onTabClosed} />}
+      actions={<ChromeActions.TabList tab={props.tab} onTabsChanged={props.onTabsChanged} />}
       icon={props.useOriginalFavicon ? props.tab.realFavicon() : props.tab.googleFavicon()}
     />
   );

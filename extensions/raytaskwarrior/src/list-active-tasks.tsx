@@ -1,4 +1,4 @@
-import { showToast, Toast, List, popToRoot, Action, ActionPanel } from "@raycast/api";
+import { showToast, Toast, List, popToRoot, Action, ActionPanel, Icon, Color } from "@raycast/api";
 import { useState, useEffect } from "react";
 import { deleteTask, getActiveTasks, getAllProjects, getTasksForProject, markTaskAsDone, updateTask } from "./api";
 import ProjectsDropdown from "./components/ProjectsDropdown";
@@ -92,6 +92,9 @@ const ListActiveTasks = () => {
     await getTasks();
   };
 
+  const isTaskInProgress = (task: Task): boolean =>
+    Boolean(task.start) || Boolean(task.tags && Array.from(task.tags).includes("next"));
+
   return (
     <List
       navigationTitle="Tasks"
@@ -108,40 +111,47 @@ const ListActiveTasks = () => {
           }
         />
       ) : (
-        tasks.map((task) => (
-          <List.Item
-            id={task.uuid}
-            keywords={[task.tags ? [...task.tags].join(" ") : "", task.project || ""]}
-            title={task.description}
-            key={task.uuid}
-            accessories={[{ text: task.project }]}
-            actions={
-              <ActionPanel>
-                <Action.Push key="Details" title="Details" target={<Details task={task} />} />
-                <Action title="Mark as Done" onAction={() => markTaskAsDoneAndUpdateList(task.uuid)} />
-                <Action
-                  key="start"
-                  title={task.tags && Array.from(task.tags).includes("next") ? "Stop" : "Start"}
-                  shortcut={{ modifiers: ["ctrl"], key: "s" }}
-                  onAction={() => startOrStopTask(task)}
-                />
-                <Action
-                  key="delete"
-                  title="Delete"
-                  style={Action.Style.Destructive}
-                  shortcut={{ modifiers: ["ctrl"], key: "x" }}
-                  onAction={() => deleteAndUpdateList(task.uuid)}
-                />
-                <Action.Push
-                  key="new"
-                  title="Add New Task"
-                  target={<AddTaskAdvanced />}
-                  shortcut={{ modifiers: ["cmd"], key: "n" }}
-                />
-              </ActionPanel>
-            }
-          />
-        ))
+        tasks.map((task) => {
+          const inProgress = isTaskInProgress(task);
+          return (
+            <List.Item
+              id={task.uuid}
+              keywords={[task.tags ? [...task.tags].join(" ") : "", task.project || ""]}
+              icon={inProgress ? { source: Icon.Clock, tintColor: Color.Green } : Icon.Circle}
+              title={task.description}
+              key={task.uuid}
+              accessories={[
+                ...(inProgress ? [{ tag: { value: "In Progress", color: Color.Green } }] : []),
+                ...(task.project ? [{ text: task.project }] : []),
+              ]}
+              actions={
+                <ActionPanel>
+                  <Action.Push key="Details" title="Details" target={<Details task={task} />} />
+                  <Action title="Mark as Done" onAction={() => markTaskAsDoneAndUpdateList(task.uuid)} />
+                  <Action
+                    key="start"
+                    title={task.tags && Array.from(task.tags).includes("next") ? "Stop" : "Start"}
+                    shortcut={{ modifiers: ["ctrl"], key: "s" }}
+                    onAction={() => startOrStopTask(task)}
+                  />
+                  <Action
+                    key="delete"
+                    title="Delete"
+                    style={Action.Style.Destructive}
+                    shortcut={{ modifiers: ["ctrl"], key: "x" }}
+                    onAction={() => deleteAndUpdateList(task.uuid)}
+                  />
+                  <Action.Push
+                    key="new"
+                    title="Add New Task"
+                    target={<AddTaskAdvanced />}
+                    shortcut={{ modifiers: ["cmd"], key: "n" }}
+                  />
+                </ActionPanel>
+              }
+            />
+          );
+        })
       )}
     </List>
   );

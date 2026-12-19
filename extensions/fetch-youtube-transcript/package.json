@@ -3,7 +3,7 @@
   "name": "fetch-youtube-transcript",
   "version": "2.1.0",
   "title": "Fetch YouTube Transcript",
-  "description": "Fetches and saves the transcript of a YouTube video in your downloads folder",
+  "description": "Download the transcript of a YouTube video as a text file or copy it, and let Raycast AI summarize or translate it.",
   "icon": "extension_icon.png",
   "author": "apoorv_khandelwal",
   "contributors": [
@@ -134,6 +134,13 @@
     ]
   },
   "preferences": [
+    {
+      "name": "ytDlpPath",
+      "type": "file",
+      "required": false,
+      "title": "yt-dlp Path",
+      "description": "The yt-dlp executable. Only needed if it is not found automatically."
+    },
     {
       "name": "defaultDownloadFolder",
       "type": "directory",

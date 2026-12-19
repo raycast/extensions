@@ -1,59 +1,69 @@
-import { homedir } from "node:os";
-import { join } from "node:path";
 import {
   Action,
   ActionPanel,
   Alert,
-  Clipboard,
   confirmAlert,
   Detail,
-  getPreferenceValues,
   Icon,
+  Keyboard,
+  LaunchProps,
   List,
-  open,
   showToast,
   Toast,
 } from "@raycast/api";
 import { showFailureToast, usePromise } from "@raycast/utils";
 import { useState } from "react";
 import { EditCallMetadata, SummarizeCall } from "./call-ai";
+import VoiceNotes from "./voice-notes";
 import { CallDraft } from "./lib/ai";
+import {
+  callTitle,
+  copyAiContext,
+  copyTranscript,
+  durationLabel,
+  exportWithFeedback,
+  launchCallId,
+  participantNames,
+  toValidDate,
+} from "./lib/calls";
 import { TupleErrorDetail, TupleErrorEmptyView } from "./lib/empty-state";
 import { useTupleJson } from "./lib/hooks";
+import { escapeMarkdownText } from "./lib/capture";
+import { voiceNotesAvailable } from "./lib/voice-notes";
 import {
   classifyError,
-  deleteTranscript,
-  exportTranscripts,
-  getCompactTranscript,
-  getConnectPrompt,
+  deleteCapture,
+  getLocalClockCaptureMarkdown,
   stripAnsi,
   stripMatchMarkers,
-  toFtsQuery,
+  captureSearchArgs,
+  getCall,
 } from "./lib/tuple";
-import { StoredCall, TranscriptMatch, TupleErrorKind } from "./lib/types";
+import { StoredCall, CaptureMatch, TupleErrorKind } from "./lib/types";
 
-/** Export destination: the user's preference, or ~/Downloads when unset. */
-function exportDir(): string {
-  const { exportDirectory } = getPreferenceValues<Preferences>();
-  return exportDirectory?.trim() ? exportDirectory.trim() : join(homedir(), "Downloads");
+/** `{ "callId": "..." }` opens that call's Capture directly, as the Recent Calls widget does. */
+interface LaunchContext {
+  callId?: string;
 }
 
-export default function SearchCalls() {
-  const [searchText, setSearchText] = useState("");
-  const query = searchText.trim();
-  const searching = query.length > 0;
-  // The CLI's `transcription search` parses FTS5 syntax, so raw input with hyphens, colons, or
-  // operator keywords would error. Quote each term (same path the AI tool uses) before searching.
-  const ftsQuery = toFtsQuery(query);
+export default function SearchCalls(props: LaunchProps<{ launchContext?: LaunchContext }>) {
+  const callId = launchCallId(props.launchContext);
+  return callId ? <CaptureDetail callId={callId} root /> : <CallBrowser />;
+}
 
+function CallBrowser() {
+  const [searchText, setSearchText] = useState("");
+  const query = searchText;
+  const searching = query.trim().length > 0;
+  const voiceNotes = usePromise(voiceNotesAvailable, []);
   // Always loaded: drives the browse list and, while searching, resolves call titles for the
   // result sections (kept warm by keepPreviousData, so it doesn't re-run on each keystroke).
-  const calls = useTupleJson<StoredCall[]>(["transcription", "list"], {
+  const calls = useTupleJson<StoredCall[]>(["capture", "list", "--limit", "100"], {
     failureTitle: "Could Not Load Calls",
   });
 
-  const matches = useTupleJson<TranscriptMatch[]>(["transcription", "search", ftsQuery, "--limit", "50"], {
-    execute: searching && ftsQuery.length > 0,
+  const matches = useTupleJson<CaptureMatch[]>(captureSearchArgs(query), {
+    execute: searching,
     failureTitle: "Search Failed",
   });
 
@@ -63,6 +73,7 @@ export default function SearchCalls() {
   // and the search-result section headers), plus the active search when there is one.
   const refresh = () => {
     calls.revalidate();
+    voiceNotes.revalidate();
     if (searching) {
       matches.revalidate();
     }
@@ -72,9 +83,34 @@ export default function SearchCalls() {
     <List
       isLoading={isLoading}
       throttle
+      filtering={false}
       onSearchTextChange={setSearchText}
       searchBarPlaceholder="Browse recent calls, or search what was said"
     >
+      {!searching && voiceNotes.data && !voiceNotes.isLoading && (
+        <List.Item
+          title="Voice Notes"
+          subtitle="Received and sent in the last seven days"
+          icon={Icon.Waveform}
+          actions={
+            <ActionPanel>
+              <Action.Push title="Browse Voice Notes" target={<VoiceNotes onUnavailable={voiceNotes.revalidate} />} />
+            </ActionPanel>
+          }
+        />
+      )}
+      {!searching && voiceNotes.data && calls.error && (
+        <List.Item
+          title="Could Not Load Calls"
+          subtitle={classifyError(calls.error).message}
+          icon={Icon.Warning}
+          actions={
+            <ActionPanel>
+              <Action title="Try Again" icon={Icon.ArrowClockwise} onAction={calls.revalidate} />
+            </ActionPanel>
+          }
+        />
+      )}
       {searching
         ? groupMatchesByCall(matches.data ?? [], calls.data ?? []).map((group) => (
             <List.Section key={group.callId} title={group.title} subtitle={group.subtitle}>
@@ -90,13 +126,13 @@ export default function SearchCalls() {
         <List.EmptyView
           icon={Icon.MagnifyingGlass}
           title="No Matches"
-          description="No transcript segments match your search."
+          description="No captured conversations or shared content match your search."
         />
       ) : (
         <List.EmptyView
           icon={Icon.Phone}
           title="No Recent Calls"
-          description="Recorded calls with transcripts will appear here."
+          description="Calls with stored Capture will appear here."
         />
       )}
     </List>
@@ -104,7 +140,9 @@ export default function SearchCalls() {
 }
 
 function CallItem({ call, onChange }: { call: StoredCall; onChange: () => void }) {
+  const summary = call.summary.trim();
   const accessories: List.Item.Accessory[] = [
+    { icon: Icon.Clock, text: durationLabel(call), tooltip: "Duration" },
     { icon: Icon.TwoPeople, text: `${call.participants.length}`, tooltip: participantNames(call) },
   ];
   if (call.recordings > 0) {
@@ -119,20 +157,20 @@ function CallItem({ call, onChange }: { call: StoredCall; onChange: () => void }
     <List.Item
       icon={Icon.Phone}
       title={callTitle(call)}
-      subtitle={durationLabel(call)}
+      subtitle={summary ? { value: summary, tooltip: summary } : undefined}
       accessories={accessories}
       actions={<CallActions callId={call.call_id} call={call} onChange={onChange} />}
     />
   );
 }
 
-function MatchItem({ match, call, onChange }: { match: TranscriptMatch; call?: StoredCall; onChange: () => void }) {
+function MatchItem({ match, call, onChange }: { match: CaptureMatch; call?: StoredCall; onChange: () => void }) {
   const time = toValidDate(match.time);
   return (
     <List.Item
       icon={Icon.SpeechBubble}
       title={cleanSnippet(match.snippet)}
-      subtitle={match.speaker}
+      subtitle={match.kind === "content" ? match.app_name || "Shared Content" : match.speaker}
       accessories={time ? [{ date: time }] : []}
       actions={<CallActions callId={match.call_id} call={call} onChange={onChange} />}
     />
@@ -144,14 +182,14 @@ interface MatchGroup {
   call?: StoredCall;
   title: string;
   subtitle: string;
-  matches: TranscriptMatch[];
+  matches: CaptureMatch[];
   latest: number;
 }
 
 /** Group search hits by call — newest call first, each call's hits newest-first. */
-function groupMatchesByCall(matches: TranscriptMatch[], calls: StoredCall[]): MatchGroup[] {
+function groupMatchesByCall(matches: CaptureMatch[], calls: StoredCall[]): MatchGroup[] {
   const callsById = new Map(calls.map((call) => [call.call_id, call]));
-  const byCall = new Map<string, TranscriptMatch[]>();
+  const byCall = new Map<string, CaptureMatch[]>();
   for (const match of matches) {
     const existing = byCall.get(match.call_id);
     if (existing) {
@@ -200,16 +238,36 @@ function summarizeAction({
 
 /** "Edit Title & Summary" action. Seeds the form with the raw stored title (empty when none), not the
  *  participant-derived display `title`, so editing never writes a fallback name back as a real title. */
-function editMetadataAction({ callId, title, storedTitle, summary, onApplied }: MetadataActionParams) {
+function editMetadataAction({ callId, title, onApplied }: MetadataActionParams) {
   return (
     <Action.Push
       key="edit-metadata"
       title="Edit Title & Summary"
       icon={Icon.Pencil}
       shortcut={{ modifiers: ["cmd", "shift"], key: "j" }}
-      target={
-        <EditCallMetadata callId={callId} title={title} draft={{ title: storedTitle, summary }} onApplied={onApplied} />
-      }
+      target={<StoredCallEditor callId={callId} title={title} onApplied={onApplied} />}
+    />
+  );
+}
+
+function StoredCallEditor({
+  callId,
+  title,
+  onApplied,
+}: {
+  callId: string;
+  title: string;
+  onApplied: (draft: CallDraft) => void;
+}) {
+  const metadata = usePromise(getCall, [callId], { onError: () => {} });
+  if (metadata.error) return <TupleErrorDetail error={metadata.error} onRetry={metadata.revalidate} />;
+  if (!metadata.data) return <Detail isLoading />;
+  return (
+    <EditCallMetadata
+      callId={callId}
+      title={title}
+      draft={{ title: metadata.data.title ?? "", summary: metadata.data.summary ?? "" }}
+      onApplied={onApplied}
     />
   );
 }
@@ -217,7 +275,6 @@ function editMetadataAction({ callId, title, storedTitle, summary, onApplied }: 
 interface MetadataActionParams {
   callId: string;
   title: string;
-  storedTitle: string;
   summary: string;
   onApplied: (applied: CallDraft) => void;
 }
@@ -242,16 +299,15 @@ function metadataActions(params: MetadataActionParams) {
 
 function CallActions({ callId, call, onChange }: { callId: string; call?: StoredCall; onChange: () => void }) {
   const title = call ? callTitle(call) : "Call";
-  const storedTitle = call?.title?.trim() ?? "";
   const summary = call?.summary?.trim() ?? "";
   return (
     <ActionPanel>
       <Action.Push
-        title="View Transcript"
+        title="View Capture"
         icon={Icon.Text}
-        target={<TranscriptDetail callId={callId} call={call} onChange={onChange} />}
+        target={<CaptureDetail callId={callId} call={call} onChange={onChange} />}
       />
-      {metadataActions({ callId, title, storedTitle, summary, onApplied: onChange })}
+      {metadataActions({ callId, title, summary, onApplied: onChange })}
       <Action
         title="Copy AI Context"
         icon={Icon.Clipboard}
@@ -259,14 +315,20 @@ function CallActions({ callId, call, onChange }: { callId: string; call?: Stored
         onAction={() => copyAiContext(callId)}
       />
       <Action
-        title="Export Transcript"
+        title="Copy Transcript"
+        icon={Icon.QuoteBlock}
+        shortcut={{ modifiers: ["cmd", "shift"], key: "t" }}
+        onAction={() => copyTranscript(callId)}
+      />
+      <Action
+        title="Export Capture"
         icon={Icon.Download}
-        shortcut={{ modifiers: ["cmd"], key: "e" }}
+        shortcut={Keyboard.Shortcut.Common.Save}
         onAction={() => exportWithFeedback(callId)}
       />
       <Action.CopyToClipboard title="Copy Call ID" content={callId} />
       <Action
-        title="Delete Transcript"
+        title="Delete Capture"
         icon={Icon.Trash}
         style={Action.Style.Destructive}
         shortcut={{ modifiers: ["ctrl"], key: "x" }}
@@ -278,8 +340,8 @@ function CallActions({ callId, call, onChange }: { callId: string; call?: Stored
 
 async function deleteWithConfirm(callId: string, title: string, onChange: () => void) {
   const confirmed = await confirmAlert({
-    title: "Delete Transcript?",
-    message: `This permanently deletes the recording and transcript for “${title}”. This cannot be undone.`,
+    title: "Delete Capture?",
+    message: `This permanently deletes the full stored Capture — conversation, events, shared content, and retained media — for “${title}”. This cannot be undone.`,
     icon: Icon.Trash,
     primaryAction: { title: "Delete", style: Alert.ActionStyle.Destructive },
   });
@@ -287,54 +349,77 @@ async function deleteWithConfirm(callId: string, title: string, onChange: () => 
     return;
   }
   try {
-    await deleteTranscript(callId);
-    await showToast({ style: Toast.Style.Success, title: "Transcript Deleted" });
+    await deleteCapture(callId);
+    await showToast({ style: Toast.Style.Success, title: "Capture Deleted" });
     onChange();
   } catch (error) {
-    await showFailureToast(error, { title: "Could Not Delete Transcript" });
+    await showFailureToast(error, { title: "Could Not Delete Capture" });
   }
 }
 
-function TranscriptDetail({ callId, call, onChange }: { callId: string; call?: StoredCall; onChange?: () => void }) {
-  const fallbackTitle = call ? callTitle(call) : "Transcript";
-  // Title/summary come from the (frozen) call prop, so hold them in state and update on apply —
-  // there's no metadata hook on this view to revalidate, and the transcript text itself doesn't change.
-  // storedTitle is the call's raw title (empty when none); the displayed title falls back to participants.
-  const [storedTitle, setStoredTitle] = useState(call?.title?.trim() ?? "");
-  const [summary, setSummary] = useState(call?.summary?.trim() ?? "");
-  const title = storedTitle || fallbackTitle;
-
-  const handleApplied = (applied: { title: string; summary: string }) => {
-    setStoredTitle(applied.title);
-    setSummary(applied.summary);
+function CaptureDetail({
+  callId,
+  call,
+  onChange,
+  root = false,
+}: {
+  callId: string;
+  call?: StoredCall;
+  onChange?: () => void;
+  /** Opened directly at launch, where Raycast already shows the command's title. */
+  root?: boolean;
+}) {
+  const metadata = usePromise(getCall, [callId], { onError: () => {} });
+  const [applied, setApplied] = useState<CallDraft>();
+  const storedTitle = applied?.title ?? metadata.data?.title?.trim() ?? call?.title?.trim() ?? "";
+  const summary = applied?.summary ?? metadata.data?.summary?.trim() ?? call?.summary?.trim() ?? "";
+  const titleSource = call ?? metadata.data;
+  const title = storedTitle || (titleSource ? callTitle(titleSource) : "Capture");
+  const handleApplied = (draft: CallDraft) => {
+    setApplied({ title: draft.title || storedTitle, summary: draft.summary });
+    metadata.revalidate();
     onChange?.();
   };
 
-  const { data, isLoading, error, revalidate } = usePromise(getCompactTranscript, [callId], {
+  const { data, isLoading, error, revalidate } = usePromise(getLocalClockCaptureMarkdown, [callId], {
     onError: async (error) => {
       if (classifyError(error).kind === TupleErrorKind.Unknown) {
-        await showFailureToast(error, { title: "Could Not Load Transcript" });
+        await showFailureToast(error, { title: "Could Not Load Capture" });
       }
     },
   });
 
-  if (error) {
-    return <TupleErrorDetail error={error} onRetry={revalidate} />;
+  if (error || metadata.error) {
+    return (
+      <TupleErrorDetail
+        error={error || metadata.error!}
+        onRetry={() => {
+          revalidate();
+          metadata.revalidate();
+        }}
+      />
+    );
   }
 
   return (
     <Detail
-      isLoading={isLoading}
-      navigationTitle={title}
-      markdown={buildTranscriptMarkdown(title, summary, data)}
+      isLoading={isLoading || metadata.isLoading}
+      navigationTitle={root ? undefined : title}
+      markdown={buildCaptureMarkdown(title, summary, data)}
       actions={
         <ActionPanel>
-          {metadataActions({ callId, title, storedTitle, summary, onApplied: handleApplied })}
+          {metadataActions({ callId, title, summary, onApplied: handleApplied })}
           <Action title="Copy AI Context" icon={Icon.Clipboard} onAction={() => copyAiContext(callId)} />
           <Action
-            title="Export Transcript"
+            title="Copy Transcript"
+            icon={Icon.QuoteBlock}
+            shortcut={{ modifiers: ["cmd", "shift"], key: "t" }}
+            onAction={() => copyTranscript(callId)}
+          />
+          <Action
+            title="Export Capture"
             icon={Icon.Download}
-            shortcut={{ modifiers: ["cmd"], key: "e" }}
+            shortcut={Keyboard.Shortcut.Common.Save}
             onAction={() => exportWithFeedback(callId)}
           />
           <Action.CopyToClipboard title="Copy Call ID" content={callId} />
@@ -344,111 +429,31 @@ function TranscriptDetail({ callId, call, onChange }: { callId: string; call?: S
   );
 }
 
-async function copyAiContext(callId: string) {
-  const toast = await showToast({ style: Toast.Style.Animated, title: "Building AI context…" });
-  try {
-    const prompt = await getConnectPrompt(callId);
-    await Clipboard.copy(prompt);
-    toast.style = Toast.Style.Success;
-    toast.title = "Copied AI Context";
-    toast.message = "Paste it into your assistant";
-  } catch (error) {
-    toast.style = Toast.Style.Failure;
-    toast.title = "Could Not Build AI Context";
-    toast.message = error instanceof Error ? error.message : String(error);
-  }
-}
-
-async function exportWithFeedback(callId: string) {
-  const dir = exportDir();
-  const toast = await showToast({ style: Toast.Style.Animated, title: "Exporting transcript…" });
-  try {
-    await exportTranscripts(dir, callId);
-    toast.style = Toast.Style.Success;
-    toast.title = "Transcript Exported";
-    toast.message = dir;
-    toast.primaryAction = {
-      title: "Open Folder",
-      onAction: () => {
-        open(dir);
-      },
-    };
-  } catch (error) {
-    toast.style = Toast.Style.Failure;
-    toast.title = "Could Not Export Transcript";
-    toast.message = error instanceof Error ? error.message : String(error);
-  }
-}
-
-function buildTranscriptMarkdown(title: string, summary: string, transcript: string | undefined): string {
-  const heading = `# ${title}`;
-  const summaryBlock = summary.trim() ? `\n\n${summary.trim()}` : "";
-  const cleaned = transcript ? formatTranscript(transcript) : "";
-  const body = cleaned ? `\n\n---\n\n${cleaned}` : "\n\n_No transcript text available._";
+function buildCaptureMarkdown(title: string, summary: string, capture: string | undefined): string {
+  const heading = `# ${escapeMarkdownText(title)}`;
+  const summaryBlock = summary.trim() ? `\n\n${escapeMarkdownText(summary.trim())}` : "";
+  const cleaned = capture ? formatCaptureText(capture) : "";
+  const body = cleaned ? `\n\n---\n\n${cleaned}` : "\n\n_No Capture records available._";
   return `${heading}${summaryBlock}${body}`;
 }
 
 /** Strip the CLI's ANSI color codes and put each utterance on its own line so markdown doesn't run them together. */
-function formatTranscript(raw: string): string {
+function formatCaptureText(raw: string): string {
   return stripAnsi(raw)
     .split("\n")
     .map((line) => line.trim())
     .filter(Boolean)
+    .map(escapeMarkdownText)
     .join("\n\n");
 }
 
-/**
- * Most-recent first. The CLI's `transcription search` returns matches in FTS-rank order, not by
- * time, so the view sorts them — within the returned page (`--limit`); a term with more matches than
- * the limit is still capped by the CLI's own ordering before this runs.
- */
-function byTimeDesc(a: TranscriptMatch, b: TranscriptMatch): number {
+function byTimeDesc(a: CaptureMatch, b: CaptureMatch): number {
   return matchTime(b) - matchTime(a);
 }
 
-function matchTime(match: TranscriptMatch): number {
+function matchTime(match: CaptureMatch): number {
   const time = new Date(match.time).getTime();
   return Number.isNaN(time) ? 0 : time;
-}
-
-/** Parse a CLI timestamp, returning undefined for missing or unparseable values. */
-function toValidDate(value: string | undefined): Date | undefined {
-  if (!value) {
-    return undefined;
-  }
-  const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? undefined : date;
-}
-
-function callTitle(call: StoredCall): string {
-  if (call.title.trim()) {
-    return call.title.trim();
-  }
-  const names = call.participants.map((participant) => participant.full_name);
-  if (names.length === 0) {
-    return "Untitled Call";
-  }
-  if (names.length <= 3) {
-    return names.join(", ");
-  }
-  return `${names.slice(0, 3).join(", ")} +${names.length - 3}`;
-}
-
-function participantNames(call: StoredCall): string {
-  return call.participants.map((participant) => participant.full_name).join(", ");
-}
-
-function durationLabel(call: StoredCall): string {
-  const start = new Date(call.started_at).getTime();
-  const end = new Date(call.ended_at).getTime();
-  const minutes = Math.round((end - start) / 60000);
-  if (!Number.isFinite(minutes) || minutes < 0) {
-    return `${call.segments} segments`;
-  }
-  if (minutes < 60) {
-    return `${minutes} min`;
-  }
-  return `${Math.floor(minutes / 60)}h ${minutes % 60}m`;
 }
 
 /** Collapse a search snippet (markers stripped) to a one-line title. */

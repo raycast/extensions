@@ -1,5 +1,57 @@
 # Things Changelog
 
+## [Repeat Descriptions] - 2026-12-14
+
+- Repeating to-dos and projects now say how they repeat in the same words Things uses, for example "Repeat every week on Tuesday and Thursday" or "Repeat 1 day after the previous to-do has been completed".
+- Fixed repeating to-dos showing a plain "repeating" and relative deadlines being missed when reading from the Things database.
+
+## [Smarter AI Tools] - 2026-12-14
+
+- Merged the 18 AI tools into 8 so Raycast AI picks the right one more often. Search, details, overview, add, update and delete each have one tool now, and the old tool names are gone. `get-todos` also searches and filters by tag, deadline and completion date.
+- Every to-do the AI gets back now says which list it is in (Inbox, Today, Upcoming, ...), whether it is overdue, how it repeats (for example "every week on Monday"), and its tags, project, heading, area and checklist progress. Before, the AI had to guess this or make extra calls.
+- The AI used to see a repeating to-do twice, once as the template and once as the next occurrence, and took them for duplicates. It now sees it once.
+- Fixed the deadline of a repeating to-do that starts days before it's due (for example a bill that starts 5 days early). Reading from the Things database counted the days in the wrong direction.
+- To-dos under a project heading now show their project and appear in that project's to-dos when reading from the Things database. Before, they had no project.
+- Adding or updating to-dos and projects through AI now asks for confirmation, like deleting already did.
+- If the auth token is missing, the AI now gets an error it can explain, instead of nothing happening.
+- AI instructions and evals now live in `ai.yaml`. The instructions explain how Things is organized (areas, projects, headings, to-dos) and the difference between `when` and `deadline`.
+- Raycast AI is much faster without the database preference: it reads each property for all to-dos at once instead of one to-do at a time (about 20x faster with 136 open to-dos in testing).
+- The Move to menu and the project and area pickers no longer load every open to-do, so they have less to read.
+
+## [Things Today Widget Titles] - 2026-12-11
+
+- The Things Today widget shows full to-do titles. Hover a to-do's icon to see the first line of its notes.
+
+## [Things Today Widget] - 2026-12-10
+
+- Added the Things Today widget to Manage Widgets. See today's to-dos and projects in Root Search, with note previews and color-coded deadline flags.
+- Click an item to open it in Things, or open the full Today list from the card.
+
+## [Show Deadlines List] - 2026-12-10
+
+- Added Show Deadlines List: open to-dos with a real deadline (JXA; skips Trash and Things’ recurring-deadline placeholder), grouped by due date
+
+## [Manage Tags] - 2026-12-07
+
+- Added Show Tags: lists every tag with its parent chain, child tag count and item count (direct items, plus items reached via child tags); filter by All, Used, Unused, Root Level or No Children; sort by Name, Things Order or Usage (⌥⌘S)
+- Added Show Child Tags (⌘→) to scope the list to a tag's child tags; ⌘← or Esc goes back
+- Added Edit Tag (↵) to rename a tag or move it under another parent, including back to the top level
+- Added Add New Tag to create a tag, optionally under a parent; Create Tag and Create Child Tag are also available from Show Tags
+- Added Merge into… (⇧⌘M) to move a tag's items and child tags to another tag, then delete it
+- Added Delete Tag (⌃X), which confirms how many items lose the tag and lists the child tags that are deleted with it
+- Added Open in Things (⌘↵) for a tag
+- Show Tags explains how to grant Raycast permission to control Things when the tags can't be read
+
+## [Fix Ordering] - 2026-10-30
+
+- Fixed to-dos, projects and areas showing up in the wrong order when the Unofficial API preference is enabled. They now follow the order you set in Things.
+- Fixed areas missing from lists and Quick Find when the Unofficial API preference is enabled.
+
+## [Tag Pills] - 2026-10-21
+
+- Show each to-do tag as its own tag pill in list rows instead of a single comma-separated label.
+- Fixed the build failing to extract AI tool schemas for `get-projects` and `get-areas`, whose return types referenced each other recursively.
+
 ## [Things 3.23 Compatibility] - 2026-08-29
 
 - Fixed Today and Anytime missing to-dos whose scheduled date had arrived when the Unofficial API preference is enabled. Things 3.23 leaves such a to-do marked as scheduled, so the extension has to decide list membership by date.

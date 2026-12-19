@@ -33,3 +33,11 @@ declare namespace Arguments {
   export type TileAll = {}
 }
 
+declare module "swift:*/swift" {
+  export function executeTile(req: any): Promise<any>;
+
+  export class SwiftError extends Error {
+    stderr: string;
+    stdout: string;
+  }
+}

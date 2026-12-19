@@ -1,0 +1,430 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "resilience-club",
+  "title": "Resilience Club",
+  "description": "Check off today's habits and tasks, and add new ones, with your Resilience Club account.",
+  "icon": "icon.png",
+  "author": "lecoupa",
+  "platforms": [
+    "macOS",
+    "Windows"
+  ],
+  "categories": [
+    "Productivity"
+  ],
+  "license": "MIT",
+  "commands": [
+    {
+      "name": "today",
+      "title": "Today's Habits and Tasks",
+      "subtitle": "Resilience Club",
+      "description": "See today's habits and tasks, and check them off.",
+      "mode": "view",
+      "keywords": [
+        "todo",
+        "to-do",
+        "habits",
+        "tasks",
+        "routine",
+        "checklist",
+        "habitudes",
+        "taches"
+      ]
+    },
+    {
+      "name": "create-task",
+      "title": "Create Task",
+      "subtitle": "Resilience Club",
+      "description": "Add a task to one of your lists.",
+      "mode": "view",
+      "keywords": [
+        "todo",
+        "to-do",
+        "add",
+        "new",
+        "reminder",
+        "tache"
+      ]
+    },
+    {
+      "name": "open-resilience-club",
+      "title": "Open Resilience Club",
+      "subtitle": "Resilience Club",
+      "description": "Open a page or a task list on the Resilience Club website.",
+      "mode": "view",
+      "keywords": [
+        "habits",
+        "tasks",
+        "lists",
+        "website"
+      ]
+    },
+    {
+      "name": "menu-bar",
+      "title": "Menu Bar Today",
+      "subtitle": "Resilience Club",
+      "description": "Show what is left for today in the menu bar, and check habits and tasks off from there.",
+      "mode": "menu-bar",
+      "interval": "10m",
+      "keywords": [
+        "habits",
+        "tasks",
+        "todo",
+        "counter"
+      ]
+    }
+  ],
+  "tools": [
+    {
+      "name": "get-today",
+      "title": "Get Today",
+      "description": "Get today's habits and the tasks due today or overdue."
+    },
+    {
+      "name": "get-task-lists",
+      "title": "Get Task Lists",
+      "description": "Get the member's task lists."
+    },
+    {
+      "name": "create-task",
+      "title": "Create Task",
+      "description": "Create a task in a list, with an optional deadline and notes."
+    },
+    {
+      "name": "complete-task",
+      "title": "Complete Task",
+      "description": "Mark a task as completed, or reopen it."
+    },
+    {
+      "name": "complete-habit",
+      "title": "Complete Habit",
+      "description": "Check off a habit for today, or uncheck it."
+    }
+  ],
+  "ai": {
+    "instructions": "Resilience Club tracks daily habits and tasks. Call get-today before completing anything, to find the id of the habit or task by its name; pass completed false only to uncheck a habit or reopen a task. When the member names a list for a new task, call get-task-lists and pass the id of the closest name; without a list, leave taskListId out and the task goes to the list used last. Deadlines are YYYY-MM-DD and times HH:mm (24-hour), in the member's local time; send a time only with a deadline, and no deadline when no date is given. Notes are plain text. Never invent ids.",
+    "evals": [
+      {
+        "input": "@resilience-club what is left for today?",
+        "mocks": {
+          "get-today": {
+            "date": "2026-03-14",
+            "habits": [
+              {
+                "completed": false,
+                "id": 11,
+                "name": "Meditate",
+                "time": "07:30"
+              },
+              {
+                "completed": true,
+                "id": 12,
+                "name": "Read 10 pages",
+                "time": ""
+              }
+            ],
+            "isResting": false,
+            "tasks": [
+              {
+                "completed": false,
+                "deadline": "2026-03-14",
+                "deadlineTime": "",
+                "id": 301,
+                "list": "Work",
+                "name": "Send the invoice",
+                "overdue": false
+              },
+              {
+                "completed": true,
+                "deadline": "2026-03-12",
+                "deadlineTime": "18:00",
+                "id": 302,
+                "list": "Personal",
+                "name": "Call the dentist",
+                "overdue": true
+              }
+            ]
+          }
+        },
+        "expected": [
+          {
+            "callsTool": "get-today"
+          },
+          {
+            "meetsCriteria": "Lists Meditate and Send the invoice as still to do, and does not present Read 10 pages or Call the dentist as left"
+          }
+        ]
+      },
+      {
+        "input": "@resilience-club I just meditated, check it off",
+        "mocks": {
+          "get-today": {
+            "date": "2026-03-14",
+            "habits": [
+              {
+                "completed": false,
+                "id": 11,
+                "name": "Meditate",
+                "time": "07:30"
+              },
+              {
+                "completed": true,
+                "id": 12,
+                "name": "Read 10 pages",
+                "time": ""
+              }
+            ],
+            "isResting": false,
+            "tasks": [
+              {
+                "completed": false,
+                "deadline": "2026-03-14",
+                "deadlineTime": "",
+                "id": 301,
+                "list": "Work",
+                "name": "Send the invoice",
+                "overdue": false
+              },
+              {
+                "completed": true,
+                "deadline": "2026-03-12",
+                "deadlineTime": "18:00",
+                "id": 302,
+                "list": "Personal",
+                "name": "Call the dentist",
+                "overdue": true
+              }
+            ]
+          },
+          "complete-habit": {
+            "completed": true,
+            "id": 11,
+            "name": "Meditate"
+          }
+        },
+        "expected": [
+          {
+            "callsTool": "get-today"
+          },
+          {
+            "callsTool": {
+              "name": "complete-habit",
+              "arguments": {
+                "habitId": 11
+              }
+            }
+          }
+        ]
+      },
+      {
+        "input": "@resilience-club mark the invoice task as done",
+        "mocks": {
+          "get-today": {
+            "date": "2026-03-14",
+            "habits": [
+              {
+                "completed": false,
+                "id": 11,
+                "name": "Meditate",
+                "time": "07:30"
+              },
+              {
+                "completed": true,
+                "id": 12,
+                "name": "Read 10 pages",
+                "time": ""
+              }
+            ],
+            "isResting": false,
+            "tasks": [
+              {
+                "completed": false,
+                "deadline": "2026-03-14",
+                "deadlineTime": "",
+                "id": 301,
+                "list": "Work",
+                "name": "Send the invoice",
+                "overdue": false
+              },
+              {
+                "completed": true,
+                "deadline": "2026-03-12",
+                "deadlineTime": "18:00",
+                "id": 302,
+                "list": "Personal",
+                "name": "Call the dentist",
+                "overdue": true
+              }
+            ]
+          },
+          "complete-task": {
+            "completed": true,
+            "id": 301,
+            "name": "Send the invoice"
+          }
+        },
+        "expected": [
+          {
+            "callsTool": "get-today"
+          },
+          {
+            "callsTool": {
+              "name": "complete-task",
+              "arguments": {
+                "taskId": 301
+              }
+            }
+          }
+        ]
+      },
+      {
+        "input": "@resilience-club reopen the dentist task, I have not called yet",
+        "mocks": {
+          "get-today": {
+            "date": "2026-03-14",
+            "habits": [
+              {
+                "completed": false,
+                "id": 11,
+                "name": "Meditate",
+                "time": "07:30"
+              },
+              {
+                "completed": true,
+                "id": 12,
+                "name": "Read 10 pages",
+                "time": ""
+              }
+            ],
+            "isResting": false,
+            "tasks": [
+              {
+                "completed": false,
+                "deadline": "2026-03-14",
+                "deadlineTime": "",
+                "id": 301,
+                "list": "Work",
+                "name": "Send the invoice",
+                "overdue": false
+              },
+              {
+                "completed": true,
+                "deadline": "2026-03-12",
+                "deadlineTime": "18:00",
+                "id": 302,
+                "list": "Personal",
+                "name": "Call the dentist",
+                "overdue": true
+              }
+            ]
+          },
+          "complete-task": {
+            "completed": false,
+            "id": 302,
+            "name": "Call the dentist"
+          }
+        },
+        "expected": [
+          {
+            "callsTool": "get-today"
+          },
+          {
+            "callsTool": {
+              "name": "complete-task",
+              "arguments": {
+                "taskId": 302,
+                "completed": false
+              }
+            }
+          }
+        ],
+        "usedAsExample": false
+      },
+      {
+        "input": "@resilience-club add a task \"Prepare the workshop\" to my Work list for 2026-03-20 at 9:30am",
+        "mocks": {
+          "get-task-lists": [
+            {
+              "id": 21,
+              "isDefault": true,
+              "name": "Personal"
+            },
+            {
+              "id": 22,
+              "isDefault": false,
+              "name": "Work"
+            }
+          ],
+          "create-task": {
+            "deadline": "2026-03-20",
+            "deadlineTime": "09:30",
+            "id": 303,
+            "list": "Work",
+            "name": "Prepare the workshop"
+          }
+        },
+        "expected": [
+          {
+            "callsTool": "get-task-lists"
+          },
+          {
+            "callsTool": {
+              "name": "create-task",
+              "arguments": {
+                "name": {
+                  "includes": "workshop"
+                },
+                "taskListId": 22,
+                "deadline": "2026-03-20",
+                "deadlineTime": "09:30"
+              }
+            }
+          }
+        ]
+      },
+      {
+        "input": "@resilience-club remind me to buy stamps",
+        "mocks": {
+          "create-task": {
+            "deadline": "",
+            "deadlineTime": "",
+            "id": 304,
+            "list": "Personal",
+            "name": "Buy stamps"
+          }
+        },
+        "expected": [
+          {
+            "callsTool": {
+              "name": "create-task",
+              "arguments": {
+                "name": {
+                  "includes": "stamps"
+                }
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "dependencies": {
+    "@raycast/api": "^2.14.1",
+    "@raycast/utils": "^2.3.3"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "^22.0.0",
+    "@types/react": "^19.0.0",
+    "eslint": "^9.39.2",
+    "prettier": "^3.6.2",
+    "typescript": "^5.9.3"
+  },
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "publish": "npx @raycast/api@latest publish"
+  }
+}

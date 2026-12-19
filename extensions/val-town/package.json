@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "val-town",
   "title": "Val Town",
-  "description": "Browse your vals, read their logs and traces, and allow Raycast AI to run the ones you choose",
+  "description": "Browse your Val Town vals, read their logs, traces and blob storage, run SQLite queries, and let Raycast AI run the vals you choose.",
   "icon": "command-icon.png",
   "author": "KevinBatdorf",
   "categories": [
@@ -61,7 +61,7 @@
       "type": "password",
       "required": true,
       "title": "Val Town API Token",
-      "description": "Create one at val.town/settings/api",
+      "description": "Create one at val.town/settings/api with read and write on Vals, Blob storage and SQLite. With less, a val's runs, blobs and database won't load.",
       "placeholder": "vt_..."
     }
   ],
@@ -82,7 +82,9 @@
     "dev": "ray develop -t release",
     "fix-lint": "ray lint --fix",
     "lint": "ray lint",
-    "publish": "npx @raycast/api@latest publish"
+    "publish": "npx @raycast/api@latest publish",
+    "test": "node --test",
+    "live-check": "esbuild scripts/live-check.ts --bundle --platform=node --format=esm --alias:@raycast/api=./scripts/raycast-stub.mjs --outfile=node_modules/.cache/live-check.mjs --log-level=warning && node node_modules/.cache/live-check.mjs"
   },
   "platforms": [
     "macOS",

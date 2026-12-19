@@ -12,6 +12,8 @@ This is an unofficial extension developed independently. All data is provided by
 
 - Quick and easy translations.
 - Integration with Raycast for smooth user experience.
+- Translation preview beside the results and recent searches (⌘Y to show or hide it).
+- Raycast AI: ask `@wordreference` for a translation, or mention a word in the AI Chat composer to attach its full WordReference entry.
 
 ## How to Use
 
