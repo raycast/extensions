@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add ChargebackDesk MCP Server] - 2026-12-19
+
+- Add ChargebackDesk to the official registry: Stripe disputes (chargebacks) with each deadline, the questions a response needs, and the response and evidence written from Stripe's records and the seller's. Hosted Streamable HTTP server at https://app.thechargebackdesk.com/mcp with OAuth sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
 ## [Add TiHub MCP Server] - 2026-12-19
 
 - Add TiHub to the official registry: Databricks, Snowflake, Redshift, Glue and AWS cost estimates on public list prices. Hosted Streamable HTTP server at https://mcp.tihub.space/mcp with no authentication, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
