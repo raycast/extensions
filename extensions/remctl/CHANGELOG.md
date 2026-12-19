@@ -1,5 +1,9 @@
 # RemCTL for Raycast Changelog
 
+## [New Icon] - {PR_MERGE_DATE}
+
+- A new pixel icon that matches RemCTL's other apps.
+
 ## [Initial Version] - 2026-12-03
 
 - Today, Upcoming, Flagged, Search, and My Lists, with real Reminders list badges, sections, subtasks, and smart lists.
