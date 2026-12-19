@@ -1,0 +1,53 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "auto-updates",
+  "title": "Auto Updates",
+  "description": "Find and install updates for Mac apps and Homebrew packages, all at once or automatically every day, and read their release notes.",
+  "icon": "logo.png",
+  "author": "lennart_orlando",
+  "platforms": [
+    "macOS"
+  ],
+  "categories": [
+    "Applications",
+    "System"
+  ],
+  "license": "MIT",
+  "commands": [
+    {
+      "name": "available-updates",
+      "title": "Updates",
+      "description": "Update everything with one Enter, or pick an app and read what changed.",
+      "mode": "view"
+    },
+    {
+      "name": "auto-update",
+      "title": "Auto-Update Apps",
+      "description": "Turn on daily updates in the background. Apps that are open are left alone.",
+      "mode": "no-view",
+      "interval": "1d"
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.17.1",
+    "@raycast/utils": "^2.3.3",
+    "fast-xml-parser": "^5.12.1",
+    "node-html-markdown": "^2.0.0",
+    "yaml": "^2.9.1"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "26.6.5",
+    "@types/react": "19.3.0",
+    "eslint": "^9.0.0",
+    "prettier": "^3.0.0",
+    "typescript": "^5.9.0"
+  },
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "lint": "ray lint",
+    "fix-lint": "ray lint --fix",
+    "typecheck": "tsc --noEmit"
+  }
+}
