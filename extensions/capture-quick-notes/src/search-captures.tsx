@@ -34,9 +34,7 @@ export default function Command() {
   useEffect(() => {
     listCaptureLists()
       .then(setLists)
-      .catch(() => {
-        // The dropdown just shows the built-in filters.
-      });
+      .catch(() => {});
   }, []);
 
   useEffect(() => {
@@ -123,7 +121,10 @@ function CaptureListItem({
   onMutate: () => void;
 }) {
   const firstURL = capture.urls[0];
-  const title = capture.content || firstURL || "Untitled Capture";
+  const firstPhoneNumber = capture.phoneNumbers?.[0];
+  const phoneNumbers = capture.phoneNumbers?.join("\n") || "";
+  const title =
+    capture.content || firstURL || firstPhoneNumber || "Untitled Capture";
   const accessories = [
     capture.isArchived ? { icon: Icon.Tray, tooltip: "Archived" } : undefined,
     capture.listName ? { text: capture.listName } : undefined,
@@ -194,17 +195,23 @@ function CaptureListItem({
   return (
     <List.Item
       title={title}
-      subtitle={firstURL}
+      subtitle={firstURL || firstPhoneNumber}
       accessories={accessories}
       actions={
         <ActionPanel>
           <Action title="Open in Capture" onAction={handleOpen} />
           <Action.CopyToClipboard
             title="Copy Content"
-            content={capture.content}
+            content={capture.content || phoneNumbers}
           />
           {firstURL ? (
             <Action.CopyToClipboard title="Copy First URL" content={firstURL} />
+          ) : null}
+          {phoneNumbers ? (
+            <Action.CopyToClipboard
+              title="Copy Phone Numbers"
+              content={phoneNumbers}
+            />
           ) : null}
           <Action
             title={capture.isArchived ? "Unarchive" : "Archive"}

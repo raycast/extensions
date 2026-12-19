@@ -4,6 +4,10 @@ import { promisify } from "node:util";
 
 const execFileAsync = promisify(execFile);
 
+type Preferences = {
+  cliPath: string;
+};
+
 type SuccessEnvelope<T> = {
   ok: true;
   data: T;
@@ -23,8 +27,10 @@ export type CaptureDTO = {
   id: string;
   content: string;
   urls: string[];
+  phoneNumbers?: string[];
   creationDate: string;
   editDate?: string;
+  startDate?: string;
   isArchived: boolean;
   listName?: string;
   attachmentCount: number;
@@ -97,7 +103,13 @@ export async function getCapture(id: string): Promise<CaptureDTO> {
 
 export async function updateCapture(
   id: string,
-  updates: { content?: string; list?: string; clearList?: boolean },
+  updates: {
+    content?: string;
+    list?: string;
+    clearList?: boolean;
+    startDate?: string;
+    clearStartDate?: boolean;
+  },
 ): Promise<CaptureDTO> {
   const args = ["update", "--id", id];
   if (updates.content !== undefined) {
@@ -108,6 +120,12 @@ export async function updateCapture(
   }
   if (updates.clearList) {
     args.push("--clear-list");
+  }
+  if (updates.startDate) {
+    args.push("--start-date", updates.startDate);
+  }
+  if (updates.clearStartDate) {
+    args.push("--clear-start-date");
   }
   return runCaptureCLI<CaptureDTO>(args);
 }
@@ -164,7 +182,7 @@ async function runCaptureCLI<T>(args: string[]): Promise<T> {
 
   try {
     const { stdout } = await execFileAsync(cliPath, args, {
-      maxBuffer: 1024 * 1024,
+      maxBuffer: 32 * 1024 * 1024,
     });
     return parseEnvelope<T>(stdout);
   } catch (error) {
