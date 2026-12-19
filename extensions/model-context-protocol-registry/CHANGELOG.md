@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add Pitstop] - {PR_MERGE_DATE}
+
+- Check the progress of a local Claude Code task queue with Pitstop. The read-only server reports counts and handoff status without task text.
+
 ## [Add Navly MCP server] - 2026-12-18
 
 - Add Navly for bookmark and folder management, Markdown notes, account limits, and static Vibe site publishing. The local server requires a Navly account token.
