@@ -289,16 +289,32 @@ function engine(q) {
   };
 }
 (() => {
-  let eng = null, q = null, chimeN = null, frame = null, audio = null, src = '', vol = 30, kind = ''; let done = false, sess = 0;
-  const SC = 'https://w.soundcloud.com/player/?url=';
+  let eng = null, q = null, chimeN = null, frame = null, audio = null, src = '', vol = 30, kind = ''; let done = false, sess = 0, ended = false, endTimer = 0;
+  const SC_ORIGIN = 'https://w.soundcloud.com', SC = SC_ORIGIN + '/player/?url=';
   const sendVol = () => {
     if (audio) audio.volume = Math.max(0, Math.min(1, vol / 100));
     if (frame && frame.contentWindow && kind === 'sc') frame.contentWindow.postMessage(JSON.stringify({ method: 'setVolume', value: vol }), '*');
   };
+  const tellSc = (method, value) => frame.contentWindow.postMessage(JSON.stringify({ method, value }), SC_ORIGIN);
+  const setEnded = on => {
+    ended = on;
+    clearTimeout(endTimer);
+    if (on) endTimer = setTimeout(() => { done = true; }, 2000);
+  };
+  window.addEventListener('message', e => {
+    if (!frame || e.source !== frame.contentWindow || e.origin !== SC_ORIGIN) return;
+    let m = null;
+    try { m = JSON.parse(e.data); } catch (x) { return; }
+    if (!m) return;
+    if (m.method === 'ready') { sendVol(); ['play', 'finish', 'error'].forEach(v => tellSc('addEventListener', v)); }
+    if (m.method === 'play') setEnded(false);
+    if (m.method === 'finish' || m.method === 'error') setEnded(true);
+  });
   const media = link => {
     const want = link ? link.src : '';
     if (want === src) return;
     src = want; kind = link ? link.t : '';
+    setEnded(false);
     if (frame) { frame.remove(); frame = null; }
     if (audio) { audio.pause(); audio.removeAttribute('src'); audio.load(); audio.remove(); audio = null; }
     if (!want) return;
@@ -333,7 +349,7 @@ function engine(q) {
     const n = p.chime ? p.chime.n : 0;
     if (chimeN !== null && n !== chimeN && p.chimes) eng.chime(p.chime.k ? 1 : 0);
     chimeN = n;
-    if (p.session !== sess) { sess = p.session; if (done) { done = false; media(null); } }
+    if (p.session !== sess) { sess = p.session; if (done || ended) { done = false; media(null); } }
     media(p.playing && !p.away && !done ? p.link : null);
     sendVol();
   };
