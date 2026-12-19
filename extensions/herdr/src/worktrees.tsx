@@ -80,7 +80,9 @@ export default function Command() {
                     "Focusing worktree",
                     async () => {
                       await focusResource("workspace", workspace.rawWorkspaceId, workspace.target);
-                      shouldCloseRaycast = await revealFocusedHerdr(workspace.target);
+                      shouldCloseRaycast = await revealFocusedHerdr(workspace.target, () =>
+                        focusResource("workspace", workspace.rawWorkspaceId, workspace.target),
+                      );
                     },
                     { success: "Worktree Focused" },
                   );

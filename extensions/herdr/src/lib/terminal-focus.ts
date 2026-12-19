@@ -15,6 +15,11 @@ export interface HerdrClient {
   tty: string;
 }
 
+/** A local multi-machine TUI client and the Session its process joined. */
+export interface HerdrLocalClient extends HerdrClient {
+  session: string;
+}
+
 /**
  * The one column set both lookups ask `ps` for. `comm` is omitted because macOS
  * truncates it to 16 characters, which splits a binary path containing a space.
@@ -127,6 +132,20 @@ export function parseHerdrClients(output: string, binary: string, sessionName: s
       return argv.kind === "named" && argv.session === sessionName;
     })
     .map(({ pid, tty }) => ({ pid, tty }));
+}
+
+/**
+ * Every local multi-machine TUI client, whatever session it joined. A plain
+ * `herdr` joins the Default Session. A `--session` client can still be the one
+ * TUI that owns saved endpoints, so endpoint switching must not require the
+ * target session's name to match the local process arguments.
+ */
+export function parseHerdrLocalClients(output: string, binary: string): HerdrLocalClient[] {
+  return parseHerdrProcesses(output, binary).flatMap((process) => {
+    const argv = argvSession(process.arguments);
+    if (argv.kind === "other") return [];
+    return [{ pid: process.pid, tty: process.tty, session: argv.kind === "named" ? argv.session : "default" }];
+  });
 }
 
 interface RemoteArgv {

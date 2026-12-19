@@ -17,8 +17,9 @@ export async function focusAttention(): Promise<void> {
         snapshot.agents.find((item) => item.agent_status === "blocked") ||
         snapshot.agents.find((item) => item.agent_status === "done");
       if (!agent) throw new HerdrError("No agent currently needs attention", "no_attention_agent");
-      await focusResource("agent", agent.rawId ?? getAgentTarget(agent), agent.target);
-      await revealFocusedHerdr(agent.target);
+      const agentId = agent.rawId ?? getAgentTarget(agent);
+      await focusResource("agent", agentId, agent.target);
+      await revealFocusedHerdr(agent.target, () => focusResource("agent", agentId, agent.target));
     },
     { success: "Agent Focused" },
   );

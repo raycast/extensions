@@ -7,6 +7,7 @@ import {
   buildTerminalTtyListScript,
   parseHerdrClientTtys,
   parseHerdrClients,
+  parseHerdrLocalClients,
   parseHerdrRemoteClients,
   parseHerdrRemoteClientTtys,
   parseTtyList,
@@ -79,6 +80,42 @@ describe("parseHerdrClientTtys", () => {
   it("reads clients whose binary path contains a space", () => {
     const spaced = `60001 ttys007  /tmp/my tools/herdr --session work`;
     expect(parseHerdrClientTtys(spaced, "/tmp/my tools/herdr", "work")).toEqual(["/dev/ttys007"]);
+  });
+});
+
+describe("local multi-machine TUI clients", () => {
+  const processes = `
+31029 ??       /opt/herdr server
+30001 ttys001  herdr
+30002 ttys002  herdr --session work
+30003 ttys003  herdr session attach review
+30004 ttys004  zsh
+48369 ttys041  herdr --remote clouddesk --session work
+48678 ttys041  /opt/herdr client
+70001 ttys010  herdr --session work pane read w1:p1 --lines 200
+70002 ttys011  herdr --session work api snapshot
+`;
+
+  it("finds bare and named local TUIs, including sessions other than the target", () => {
+    expect(parseHerdrLocalClients(processes, "/opt/herdr")).toEqual([
+      { pid: "30001", tty: "/dev/ttys001", session: "default" },
+      { pid: "30002", tty: "/dev/ttys002", session: "work" },
+      { pid: "30003", tty: "/dev/ttys003", session: "review" },
+    ]);
+  });
+
+  it("excludes remote attaches, remote bridges, and CLI calls", () => {
+    const pids = parseHerdrLocalClients(processes, "/opt/herdr").map((client) => client.pid);
+    expect(pids).not.toContain("48369");
+    expect(pids).not.toContain("48678");
+    expect(pids).not.toContain("70001");
+    expect(pids).not.toContain("70002");
+  });
+
+  it("reads local TUIs whose binary path contains a space", () => {
+    expect(parseHerdrLocalClients("60001 ttys007  /tmp/my tools/herdr --session work", "/tmp/my tools/herdr")).toEqual([
+      { pid: "60001", tty: "/dev/ttys007", session: "work" },
+    ]);
   });
 });
 

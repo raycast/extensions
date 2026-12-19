@@ -55,7 +55,7 @@ async function focus(
     `Focusing ${kind}`,
     async () => {
       await focusResource(kind, id, target);
-      shouldCloseRaycast = await revealFocusedHerdr(target);
+      shouldCloseRaycast = await revealFocusedHerdr(target, () => focusResource(kind, id, target));
     },
     { success: `${kind[0].toUpperCase()}${kind.slice(1)} Focused` },
   );

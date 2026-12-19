@@ -190,7 +190,9 @@ export function StartAgentForm({
       // launch failure: re-submitting would create a duplicate destination.
       try {
         await focusResource("agent", startedPaneId, targetForActions);
-        shouldCloseRaycast = await revealFocusedHerdr(targetForActions);
+        shouldCloseRaycast = await revealFocusedHerdr(targetForActions, () =>
+          focusResource("agent", startedPaneId, targetForActions),
+        );
       } catch {
         // Ignored.
       }

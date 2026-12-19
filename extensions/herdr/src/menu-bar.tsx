@@ -33,8 +33,9 @@ async function reportFailure(error: unknown): Promise<void> {
 
 async function focusAgent(agent: TargetedAgent): Promise<void> {
   try {
-    await focusResource("agent", agent.rawId ?? agent.pane_id, agent.target);
-    await revealFocusedHerdr(agent.target);
+    const agentId = agent.rawId ?? agent.pane_id;
+    await focusResource("agent", agentId, agent.target);
+    await revealFocusedHerdr(agent.target, () => focusResource("agent", agentId, agent.target));
   } catch (error) {
     await reportFailure(error);
   }

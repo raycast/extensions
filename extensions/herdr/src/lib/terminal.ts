@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import type { Application } from "@raycast/api";
 import { getHerdrPreferences } from "./preferences";
-import { HerdrError, resolveHerdrBinary, resolveMachine, runHerdr, runHerdrJson } from "./herdr";
+import { HerdrError, getMachines, resolveHerdrBinary, resolveMachine, runHerdr, runHerdrJson } from "./herdr";
 import type { HerdrTarget } from "./types";
 import { resolveSession } from "./session-selection";
 import { lookupHerdrClientTtys, lookupHerdrClients, lookupHerdrRemoteClientTtys } from "./process-lookup";
@@ -24,6 +24,13 @@ import {
   type HerdrClient,
   type WezTermMatch,
 } from "./terminal-focus";
+import {
+  activateEndpointInExistingTui,
+  findKittyTui,
+  findLocalTuiClients,
+  focusKittyWindow,
+  kittyExecutable,
+} from "./tui-control";
 
 const FAST_FOCUS_TIMEOUT_MS = 450;
 const PROCESS_LOOKUP_TIMEOUT_MS = 250;
@@ -250,12 +257,76 @@ export async function locateTerminalPaneClients(session: string): Promise<Client
   return inPanes.length > 0 ? { status: "found", clients: inPanes, windowId, listing } : { status: "none" };
 }
 
-export async function revealFocusedHerdr(target?: HerdrTarget): Promise<boolean> {
+/**
+ * A multi-machine TUI is a plain `herdr` process, not a `herdr --remote`
+ * attach. When the target lives on another saved machine, the server focus
+ * above is invisible until that TUI switches its active endpoint. kitty can
+ * target the exact TUI window without focusing it, so use Herdr's own
+ * navigator to perform the switch, then reveal the same TUI.
+ */
+async function switchMultiMachineTuiEndpoint(
+  target: HerdrTarget | undefined,
+  focusTarget: () => Promise<unknown>,
+): Promise<"not-needed" | "revealed" | "switched" | "failed"> {
+  if (!target) return "not-needed";
+  const application = selectedApplication();
+  if (detectTerminalKind(application) !== "kitty" || !application?.path) return "not-needed";
+  const kittyPath = kittyExecutable(application.path);
+
+  const [binary, machines] = await Promise.all([resolveHerdrBinary(), getMachines().catch(() => undefined)]);
+  // No saved machines means there is no endpoint to switch, and Herdr does
+  // not render machine rows. Don't touch the TUI.
+  if (!machines || machines.length === 0) return "not-needed";
+  const clients = await findLocalTuiClients(binary);
+  if (clients === undefined || clients.length === 0) return "not-needed";
+  const tui = await findKittyTui(kittyPath, clients);
+  if (!tui) return "not-needed";
+
+  const result = await activateEndpointInExistingTui({
+    target,
+    kittyPath,
+    tui,
+  });
+  if (result === "unavailable") return "failed";
+  if (result === "switched") {
+    // The server-side focus happened while the TUI was still drawing another
+    // endpoint. Replay it now that the target endpoint is active.
+    await focusTarget();
+  }
+  const focused = await focusKittyWindow(kittyPath, tui.socket, tui.window.id);
+  if (!focused) return "failed";
+  return result === "switched" ? "switched" : "revealed";
+}
+
+/**
+ * Reveal Herdr after the caller has focused the target server. For a target on
+ * another endpoint, the existing multi-machine TUI must switch endpoints first;
+ * `refocus` is replayed after that switch because the original server-side
+ * focus was invisible while another endpoint was on screen.
+ */
+export async function revealFocusedHerdr(target?: HerdrTarget, refocus?: () => Promise<void>): Promise<boolean> {
   if (String(getHerdrPreferences().terminalFocusBehavior || "open") === "none") return false;
 
   const result = await focusExistingHerdrClient(undefined, { target });
   if (result === "unsupported") return false;
+
+  const switchResult = await switchMultiMachineTuiEndpoint(target, refocus ?? (async () => undefined));
+  if (switchResult === "switched" || switchResult === "revealed") {
+    // Focusing the exact kitty window does not activate the application.
+    await bringTerminalToFront();
+    return true;
+  }
+  if (switchResult === "failed") {
+    // The TUI exists but its endpoint could not be switched. Do not open a
+    // second client; leave the existing TUI in front.
+    await bringTerminalToFront();
+    return true;
+  }
+
   if (result === "missing") {
+    // A multi-machine TUI does not match a saved machine's `--remote` argv, so
+    // it reads as missing here. `switchMultiMachineTuiEndpoint` already
+    // revealed an existing TUI when it could; only open a new client otherwise.
     await launchHerdrInTerminal([], { target });
   } else if (result === "unavailable") {
     await bringTerminalToFront();
