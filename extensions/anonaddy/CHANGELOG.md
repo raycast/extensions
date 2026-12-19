@@ -1,5 +1,16 @@
 # Addy Changelog
 
+## [Explain send-from] - {PR_MERGE_DATE}
+
+### Added
+
+- The send-from command now explains how Addy's send-from addresses work and previews the address as you type
+
+### Fixed
+
+- Selected text now prefills the recipient in the send-from command
+- Inactive aliases are no longer offered as senders
+
 ## [Pin and unpin aliases] - 2026-12-20
 
 ### Added
