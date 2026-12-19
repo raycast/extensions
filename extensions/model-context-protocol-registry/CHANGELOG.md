@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add Parlacall MCP Server] - {PR_MERGE_DATE}
+
+- Add Parlacall to the official registry: an MCP server for phone calls abroad. Check call rates, price a number, see balance and call history, and open a prefilled call page. Hosted Streamable HTTP server at https://parlacall.com/api/mcp with API-key auth, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
 ## [Add TiHub MCP Server] - 2026-12-19
 
 - Add TiHub to the official registry: Databricks, Snowflake, Redshift, Glue and AWS cost estimates on public list prices. Hosted Streamable HTTP server at https://mcp.tihub.space/mcp with no authentication, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.

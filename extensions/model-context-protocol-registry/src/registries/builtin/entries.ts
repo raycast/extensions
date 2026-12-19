@@ -8,6 +8,26 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "parlacall",
+    title: "Parlacall",
+    description:
+      "MCP server for phone calls abroad. Ask what a call to a country or a number costs, check your balance and call history, and open Parlacall's call page with the number filled in. You press Call; no tool dials or spends money. Official server run by Parlacall. Hosted Streamable HTTP server at https://parlacall.com/api/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; uses a Parlacall API key from Settings. A Parlacall account is required.",
+    icon: "https://parlacall.com/apple-icon",
+    homepage: "https://parlacall.com/mcp",
+    apiKeyUrl: "https://parlacall.com/settings",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://parlacall.com/api/mcp", "--header", "Authorization:${PARLACALL_AUTH_HEADER}"],
+      env: {
+        PARLACALL_AUTH_HEADER: "Bearer YOUR_PARLACALL_API_KEY",
+      },
+    },
+    remoteUrl: "https://parlacall.com/api/mcp",
+    headers: {
+      Authorization: "Bearer YOUR_PARLACALL_API_KEY",
+    },
+  },
+  {
     name: "tihub",
     title: "TiHub",
     description:
