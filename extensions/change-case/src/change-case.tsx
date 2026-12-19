@@ -50,6 +50,12 @@ export default function Command(props: LaunchProps) {
   const preferredSource = preferences.source;
   const preferredAction = preferences.action;
   const hideHUD = preferences.hideHUD;
+  const caseName = (caseType: CaseType) => {
+    if (caseType !== "Constant Case") return caseType;
+    if (preferences.constantCaseName === "screaming-snake") return "Screaming Snake Case";
+    if (preferences.constantCaseName === "uppercase-snake") return "Uppercase Snake Case";
+    return "Constant Case";
+  };
 
   const immediatelyConvertToCase = props.launchContext?.case;
 
@@ -207,7 +213,7 @@ export default function Command(props: LaunchProps) {
     return (
       <List.Item
         id={props.case}
-        title={props.case}
+        title={caseName(props.case)}
         accessories={[{ text: props.modified }]}
         detail={<List.Item.Detail markdown={props.detail} />}
         keywords={aliases[props.case]}
