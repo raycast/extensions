@@ -144,21 +144,14 @@ function GlucoseChart({
   // Only the readings in range are drawn, and only they set the chart's height.
   const shown = data.filter((r) => r.time >= start);
   const values = shown.length > 0 ? shown.map((r) => r.value) : [latest.value];
-  const chartBottom = Math.min(toUnit(MGDL.sensorMin, mmol), ...values);
-  // Top of graph shouldn't always be maxed out at 400
-  // The lowest possible graph height is the user's high threshold.
-  // If any reading goes above that, the graph height is stepped up
-  // 300 if possible, 400 if necessary.
-  const highest = Math.max(...values);
-  const midStep = toUnit(MGDL.chartStep, mmol);
-  const maxStep = toUnit(MGDL.sensorMax, mmol);
-  const preferredTop =
-    highest <= hi ? hi : highest <= midStep ? midStep : maxStep;
-  // Dexcom never reads above 400, so a high threshold above that still tops out at 400. The top never cuts off
-  // a reading, and stays a little above the bottom, since Raycast ignores both limits unless max is above min.
+  // The chart is only a few dozen pixels tall, so a fixed 40–400 axis flattens a normal day into a ripple.
+  // Fit it to the readings and both thresholds instead, with a small margin, so the curve fills the chart
+  // while the low and high thresholds stay in view for context.
+  const margin = toUnit(MGDL.chartMargin, mmol);
+  const chartBottom = Math.max(0, Math.min(lo, ...values) - margin);
+  // Raycast ignores both limits unless max is above min, so keep the top a little above the bottom.
   const chartTop = Math.max(
-    Math.min(preferredTop, maxStep),
-    highest,
+    Math.max(hi, ...values) + margin,
     chartBottom + toUnit(MGDL.chartMinSpan, mmol),
   );
 
