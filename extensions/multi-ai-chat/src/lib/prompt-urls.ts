@@ -71,9 +71,10 @@ export function buildPromptUrl(
   prompt: string,
   chatgpt: ChatGPTOptions = {},
 ): string {
-  // Gemini ignores URL prompts; gemini-automation.ts types the prompt instead.
+  // Gemini ignores URL prompts, and grok.com answers long ones with an error
+  // page, so gemini-automation.ts and grok-typing.ts type the prompt instead.
   // The unique fragment lets that automation claim only the tabs it opened.
-  if (service.id === "gemini") {
+  if (service.id === "gemini" || service.id === "grok") {
     return `${service.url}#multi-ai-chat-${randomUUID()}`;
   }
   const url = new URL(service.url);
