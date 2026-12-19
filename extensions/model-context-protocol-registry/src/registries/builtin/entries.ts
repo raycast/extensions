@@ -8,6 +8,21 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "runearc",
+    title: "Runearc",
+    description:
+      "Business email on your own domain and programmable inboxes for people, apps and AI agents. Create inboxes, read messages and threads, wait for matching email and extract codes and links, send and reply, and manage domains and webhooks with the appropriate key permissions. Official hosted Streamable HTTP server with a direct HTTP connection in Raycast and an mcp-remote fallback for other clients. A Runearc API key is required; free plan available.",
+    icon: "https://runearc.com/icon-512.png",
+    homepage: "https://runearc.com/docs/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.runearc.com/mcp", "--header", "Authorization:${RUNEARC_AUTH_HEADER}"],
+      env: { RUNEARC_AUTH_HEADER: "Bearer YOUR_RUNEARC_API_KEY" },
+    },
+    remoteUrl: "https://mcp.runearc.com/mcp",
+    headers: { Authorization: "Bearer YOUR_RUNEARC_API_KEY" },
+  },
+  {
     name: "tihub",
     title: "TiHub",
     description:

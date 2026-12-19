@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add Runearc MCP Server] - {PR_MERGE_DATE}
+
+- Add Runearc to the official registry: business email and programmable inboxes with inbox-scoped, sending or full-access API keys. Hosted Streamable HTTP endpoint at https://mcp.runearc.com/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
 ## [Add TiHub MCP Server] - 2026-12-19
 
 - Add TiHub to the official registry: Databricks, Snowflake, Redshift, Glue and AWS cost estimates on public list prices. Hosted Streamable HTTP server at https://mcp.tihub.space/mcp with no authentication, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
