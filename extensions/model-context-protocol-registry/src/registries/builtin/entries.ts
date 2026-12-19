@@ -8,6 +8,25 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "scrokroad",
+    title: "Scrokroad",
+    description:
+      "Call open-weight models, including uncensored variants for authorised security and research work, from your AI assistant: list the callable models with their context window and per-token prices, estimate a request's cost, check your prepaid balance and usage, and run a model call that is billed at the listed price. 5 tools. Official server run by Scrokroad. Hosted Streamable HTTP server at https://api.scrokroad.com/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; authenticates with a Scrokroad API key as a Bearer token. A Scrokroad account with prepaid credit is required for run_inference.",
+    icon: "https://scrokroad.com/brand/app-icon-512.png",
+    homepage: "https://scrokroad.com/docs/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://api.scrokroad.com/mcp", "--header", "Authorization:${SCROKROAD_AUTH_HEADER}"],
+      env: {
+        SCROKROAD_AUTH_HEADER: "Bearer YOUR_SCROKROAD_API_KEY",
+      },
+    },
+    remoteUrl: "https://api.scrokroad.com/mcp",
+    headers: {
+      Authorization: "Bearer YOUR_SCROKROAD_API_KEY",
+    },
+  },
+  {
     name: "nulio",
     title: "Nulio",
     description:
