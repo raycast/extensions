@@ -29,6 +29,7 @@ export default function Command() {
   const offline = useLocalStorage<boolean>("isShowingOffline");
   const [isLocating, setIsLocating] = useState(false);
   const hasSortMenuReported = useRef(false);
+  const [searchText, setSearchText] = useState("");
 
   const networkId = network.value?.id?.trim() ?? "";
   const stations = useCachedPromise(getStations, [networkId], {
@@ -158,12 +159,15 @@ export default function Command() {
   const otherRows = rows.filter((row) => !favoriteIds.has(row.station.id));
   const onlineRows = otherRows.filter((row) => row.online);
   const offlineRows = context.isShowingOffline ? otherRows.filter((row) => !row.online) : [];
+  // Raycast filters the rows itself, so a count before filtering would be wrong during a search.
+  const sectionCount = (count: number) => (searchText ? undefined : String(count));
 
   return (
     <List
       isLoading={isLoading}
       isShowingDetail={context.isShowingDetail && hasStations}
       filtering={{ keepSectionOrder: true }}
+      onSearchTextChange={setSearchText}
       searchBarPlaceholder={context.network ? `Search ${networkName(context.network)} stations` : "Search stations"}
       searchBarAccessory={
         showsSortMenu ? (
@@ -194,7 +198,7 @@ export default function Command() {
             <List.Section
               key={group.id}
               title={`${group.icon ?? "⭐"} ${group.name}`}
-              subtitle={String(group.stationIds.length)}
+              subtitle={sectionCount(group.stationIds.length)}
             >
               {/* The stations of a group follow the sort order. Stations that the network no longer lists go last. */}
               {rows
@@ -211,12 +215,12 @@ export default function Command() {
                 })}
             </List.Section>
           ))}
-      <List.Section title="Stations" subtitle={String(onlineRows.length)}>
+      <List.Section title="Stations" subtitle={sectionCount(onlineRows.length)}>
         {onlineRows.map((row) => (
           <StationItem key={row.station.id} id={row.station.id} row={row} context={context} />
         ))}
       </List.Section>
-      <List.Section title="Offline" subtitle={String(offlineRows.length)}>
+      <List.Section title="Offline" subtitle={sectionCount(offlineRows.length)}>
         {offlineRows.map((row) => (
           <StationItem key={row.station.id} id={row.station.id} row={row} context={context} />
         ))}
