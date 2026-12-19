@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add A7s Analytics (A7s.ai) MCP Server] - {PR_MERGE_DATE}
+
+- Add A7s Analytics (A7s.ai) to the official registry: query web and AI traffic analytics, Google Search Console and SEO/GEO radars, Cloudflare edge and AI crawler telemetry, conversion funnels, and payment revenue attribution. Hosted Streamable HTTP server at https://a7s.ai/mcp with OAuth 2.1 sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Free plan available; payment connectors require Indie or Pro.
+
 ## [Add TiHub MCP Server] - 2026-12-19
 
 - Add TiHub to the official registry: Databricks, Snowflake, Redshift, Glue and AWS cost estimates on public list prices. Hosted Streamable HTTP server at https://mcp.tihub.space/mcp with no authentication, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.

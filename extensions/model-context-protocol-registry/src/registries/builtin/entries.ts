@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "a7s-analytics",
+    title: "A7s Analytics",
+    description:
+      "Connect your AI assistant to A7s Analytics (A7s.ai) for web and AI traffic analytics, Google Search Console and SEO/GEO radars, Cloudflare edge and AI crawler telemetry, conversion funnels, and payment revenue attribution. Official server run by A7s.ai. Hosted Streamable HTTP server at https://a7s.ai/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in (PKCE S256 and dynamic client registration) with scoped permissions (stats:read, site:write, intelligence:spend), or an A7s.ai API key as a Bearer header. An A7s.ai account is required (Free plan includes 5 sites, 100K human page views/month, and 100 MCP/API queries/month; payment connectors require Indie or Pro).",
+    icon: "https://a7s.ai/logo.png",
+    homepage: "https://a7s.ai/docs/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://a7s.ai/mcp"],
+    },
+    remoteUrl: "https://a7s.ai/mcp",
+  },
+  {
     name: "tihub",
     title: "TiHub",
     description:
