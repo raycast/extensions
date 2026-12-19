@@ -4,6 +4,7 @@
 
 - Query World Time and the menu bar now compute times on your computer instead of calling TimeAPI, so selecting a timezone shows its time at once, also offline.
 - Every timezone in the list shows its current time.
+- The List detail shows a digital clock, light by day and dark at night, like the starred clock cards.
 - Starred timezones now follow daylight saving time changes.
 - Search more than 7,000 cities, such as Portland or Hsinchu, and star a city to save it with the city name as its alias.
 
