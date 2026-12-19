@@ -20,6 +20,8 @@ Open **Manage Widgets** in Raycast and add **Aperçu Freebox** to root search. I
 
 ## Commands
 
+[View the Freebox commands in Raycast search](media/freebox-commands.png)
+
 | Command | What it does |
 | --- | --- |
 | Connection Details | Shows Internet state and traffic every five seconds while online. Press ⌘R to refresh firmware, uptime, temperatures and the last 24 hours of hourly traffic peaks. |
