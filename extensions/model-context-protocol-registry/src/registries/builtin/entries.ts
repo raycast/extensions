@@ -7309,6 +7309,19 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     },
   },
   {
+    name: "transcriptfetch",
+    title: "TranscriptFetch",
+    description:
+      "Transcripts of YouTube, TikTok and Instagram videos and direct media file URLs, with timestamps: the captions, or the transcribed audio when a video has none. Also searches YouTube, TikTok and Instagram and lists a YouTube channel's or playlist's videos. Hosted remote Streamable HTTP server at https://transcriptfetch.com/mcp; OAuth 2.1 sign-in with dynamic client registration, or a TranscriptFetch API key as an `Authorization: Bearer` header. 1 credit per transcript, failed requests free, 50 free credits on sign-up.",
+    icon: "https://transcriptfetch.com/apple-icon.png",
+    homepage: "https://transcriptfetch.com/docs/mcp",
+    remoteUrl: "https://transcriptfetch.com/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://transcriptfetch.com/mcp"],
+    },
+  },
+  {
     name: "trends-mcp",
     title: "Trends MCP",
     description:
