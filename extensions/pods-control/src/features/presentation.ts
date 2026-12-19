@@ -45,7 +45,7 @@ export function formatStatusSubtitle(status: StatusSnapshot): string | null {
     parts.push(listeningModeSubtitle(status.listeningMode));
   }
   if (status.conversationAwareness) {
-    parts.push(`CA ${CONVERSATION_AWARENESS_PRESENTATION[status.conversationAwareness].symbol}`);
+    parts.push(`CA ${conversationAwarenessSubtitle(status.conversationAwareness)}`);
   }
 
   return parts.length > 0 ? parts.join(" · ") : null;

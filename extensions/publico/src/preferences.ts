@@ -20,3 +20,8 @@ export function getMaxArticles(): number {
 export function limitArticles(articles: Article[]): Article[] {
   return articles.slice(0, getMaxArticles());
 }
+
+/** Whether Enter on an article reads it in Raycast, the default. */
+export function opensArticlesInRaycast(): boolean {
+  return getPreferenceValues<Preferences>().openArticlesIn !== "browser";
+}

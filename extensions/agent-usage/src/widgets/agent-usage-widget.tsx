@@ -1,6 +1,5 @@
 import { Color, Widget } from "@raycast/api";
 
-import { WIDGET_AGENTS } from "../agents/widget-agents.ts";
 import type { WidgetColorTokens } from "../agents/widget-gauges.ts";
 import { cardActions, gaugeActions, useWidgetGauges } from "../agents/widget-shared.tsx";
 
@@ -18,10 +17,14 @@ const WIDGET_COLORS: WidgetColorTokens = {
  * What's shown is set in the widget's own preferences.
  */
 export default function AgentUsageWidget() {
-  const { gauges, isLoading, error, refresh } = useWidgetGauges(WIDGET_COLORS);
+  const { gauges, accountFields, isLoading, error, refresh } = useWidgetGauges(WIDGET_COLORS);
 
   return (
-    <Widget.Gauges isLoading={isLoading} variant={Widget.Gauges.Variant.Ring} actions={cardActions(refresh)}>
+    <Widget.Gauges
+      isLoading={isLoading}
+      variant={Widget.Gauges.Variant.Ring}
+      actions={cardActions(refresh, accountFields)}
+    >
       {error ? (
         <Widget.EmptyState title="Couldn't load usage" subtitle="Refresh, or open Agent Usage for details" />
       ) : (
@@ -38,7 +41,7 @@ export default function AgentUsageWidget() {
           fraction={gauge.fraction}
           color={gauge.color}
           tooltip={gauge.tooltip}
-          actions={gaugeActions(gauge.detailsId, WIDGET_AGENTS[gauge.agentId].name, refresh)}
+          actions={gaugeActions(gauge.detailsId, gauge.agentId, refresh, accountFields)}
         />
       ))}
     </Widget.Gauges>

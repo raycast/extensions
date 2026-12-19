@@ -100,3 +100,20 @@ describe("headlines widget", () => {
     expect(missing).toEqual([]);
   });
 });
+
+describe("topic widget", () => {
+  it("asks for a topic before it shows anything", () => {
+    // `required` is what makes Raycast show its own setup message.
+    const widget = pkg.widgets?.find((w) => w.name === "topic");
+    expect(widget).toMatchObject({ title: "Público Topic", interval: "15m" });
+    expect(widget?.preferences).toHaveLength(1);
+    expect(widget?.preferences?.[0]).toMatchObject({
+      name: "topic",
+      title: "Topic",
+      type: "textfield",
+      required: true,
+      placeholder: "Cinema",
+    });
+    expect(widget?.preferences?.[0].default).toBeUndefined();
+  });
+});

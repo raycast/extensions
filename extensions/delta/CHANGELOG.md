@@ -1,5 +1,13 @@
 # Delta Changelog
 
+## [Delta 0.33 Support] - 2026-12-17
+
+- Fix Ask Delta, Ask About Thread and Ask Past Threads, which stopped working after Delta renamed the command behind them
+- List the most recently active threads first instead of the most recently created, and show each thread's projects
+- Find threads by project name in Search Threads
+- Search the messages too when Ask Delta or Ask Past Threads finds no thread by title, summary or project
+- Answer @delta questions about a period, like "this week", from the threads active in it rather than only those created in it
+
 ## [Initial Version] - 2026-11-18
 
 - Add Search Threads to find Delta threads and open, share, invite people to, fork, archive or delete them

@@ -13,6 +13,8 @@ export interface ClaudeExtraUsage {
 
 /** Who a config dir is signed in as, read from Claude Code's own config. */
 export interface ClaudeAccountIdentity {
+  accountUuid?: string;
+  organizationUuid?: string;
   email: string | null;
   displayName: string | null;
   organizationName: string | null;

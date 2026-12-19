@@ -1,14 +1,14 @@
-import { Action, ActionPanel, Color, Icon, Widget } from "@raycast/api";
+import { Action, ActionPanel, Color, Icon, Widget, type Image } from "@raycast/api";
 import { memo } from "react";
 import { CARD_ACTION_TITLES, runCardAction } from "./card-actions";
 import type { Card, CardAction, EmptyCardRowId, FeatureRowId, RowEmphasis } from "./card-model";
 
-const FEATURE_ROW_ICONS: Record<FeatureRowId, Icon> = {
-  "listening-mode": Icon.Waveform,
-  "conversation-awareness": Icon.SpeechBubble,
+const FEATURE_ROW_ICON_SOURCES: Record<FeatureRowId, Image.Asset> = {
+  "listening-mode": "icons/listening-mode-silhouette.svg",
+  "conversation-awareness": "icons/conversation-awareness-silhouette.svg",
 };
 
-const EMPTY_CARD_ROW_ICONS: Record<EmptyCardRowId, Icon> = {
+const EMPTY_CARD_ROW_ICON_SOURCES: Record<EmptyCardRowId, Icon> = {
   device: Icon.Airpods,
   "bluetooth-settings": Icon.Bluetooth,
   "couldnt-read-status": Icon.Warning,
@@ -28,7 +28,7 @@ interface RenderableRow {
   id: EmptyCardRowId | FeatureRowId;
   text: string;
   emphasis: RowEmphasis;
-  icon: Icon;
+  iconSource: Image.Source;
   iconTooltip: string;
   clockTooltip: string | null;
   actions: CardAction[];
@@ -36,11 +36,15 @@ interface RenderableRow {
 
 function createRenderableRows(card: Card): RenderableRow[] {
   if (card.kind === "empty") {
-    return card.rows.map((row) => ({ ...row, icon: EMPTY_CARD_ROW_ICONS[row.id], clockTooltip: null }));
+    return card.rows.map((row) => ({ ...row, iconSource: EMPTY_CARD_ROW_ICON_SOURCES[row.id], clockTooltip: null }));
   }
   return [
-    { id: "device", emphasis: "secondary", icon: Icon.Airpods, clockTooltip: null, ...card.deviceRow },
-    ...card.featureRows.map((row) => ({ ...row, emphasis: "primary" as const, icon: FEATURE_ROW_ICONS[row.id] })),
+    { id: "device", emphasis: "secondary", iconSource: Icon.Airpods, clockTooltip: null, ...card.deviceRow },
+    ...card.featureRows.map((row) => ({
+      ...row,
+      emphasis: "primary" as const,
+      iconSource: FEATURE_ROW_ICON_SOURCES[row.id],
+    })),
   ];
 }
 
@@ -69,7 +73,7 @@ function renderCardRow(row: RenderableRow) {
       id={row.id}
       title=""
       subtitle={{ value: row.text, color: textColor }}
-      icon={{ value: { source: row.icon, tintColor: iconTintColor }, tooltip: row.iconTooltip }}
+      icon={{ value: { source: row.iconSource, tintColor: iconTintColor }, tooltip: row.iconTooltip }}
       accessories={createClockAccessories(row.clockTooltip)}
       actions={renderActionPanel(row.actions)}
     />

@@ -2,9 +2,9 @@ import { join, resolve } from "node:path";
 import type { EntryKind, FolderEntry } from "./protocol.ts";
 
 export type BrowseActionId =
-  "push" | "open_in_voyager" | "open_pinned_tab" | "copy_path" | "copy_title" | "reveal" | "open_system" | "details";
+  "push" | "open_in_voyager" | "open_pinned_tab" | "copy_path" | "copy_title" | "open_system" | "details";
 
-export type BrowseShortcut = "cmd+o" | "cmd+shift+c" | "cmd+shift+f" | "cmd+i";
+export type BrowseShortcut = "cmd+shift+c" | "cmd+i";
 
 export type PlannedAction = { id: BrowseActionId; shortcut?: BrowseShortcut };
 
@@ -15,25 +15,22 @@ export type BrowseRow = {
 };
 
 /**
- * Per-row action panel order. The first action is ⏎.
- * Folders use push as ⏎; files and packages make Open in Voyager both ⏎ and ⌘O.
+ * Per-row action panel order. Raycast always shows the first two actions as ⏎ and ⌘⏎,
+ * so neither gets its own shortcut: folders push with ⏎ and open in Voyager with ⌘⏎,
+ * while files and packages open in Voyager with ⏎.
  */
 export function planRowActions(row: BrowseRow): PlannedAction[] {
-  const reveal: PlannedAction = { id: "reveal", shortcut: "cmd+shift+f" };
   if (row.kind === "pinned") {
-    const actions: PlannedAction[] = [
-      { id: "open_pinned_tab", shortcut: "cmd+o" },
-      { id: "copy_title", shortcut: "cmd+shift+c" },
-    ];
-    if (row.hasPath) actions.push(reveal, { id: "copy_path" });
+    const actions: PlannedAction[] = [{ id: "open_pinned_tab" }, { id: "copy_title" }];
+    if (row.hasPath) actions.push({ id: "copy_path" });
     return actions;
   }
-  const open: PlannedAction = { id: "open_in_voyager", shortcut: "cmd+o" };
+  const open: PlannedAction = { id: "open_in_voyager" };
   if (!row.hasPath) return row.hasBrowseTarget ? [{ id: "push" }, open] : [open];
   const copy: PlannedAction = { id: "copy_path", shortcut: "cmd+shift+c" };
   const details: PlannedAction = { id: "details", shortcut: "cmd+i" };
-  if (row.kind === "folder") return [{ id: "push" }, open, copy, reveal, details];
-  return [open, { id: "open_system" }, copy, reveal, details];
+  if (row.kind === "folder") return [{ id: "push" }, open, details, copy];
+  return [open, { id: "open_system" }, details, copy];
 }
 
 /** Files and packages open their parent folder and get selected; folders open as-is. */

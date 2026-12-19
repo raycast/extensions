@@ -134,7 +134,7 @@
     "@bufbuild/protobuf": "^1.2.0",
     "@graphql-codegen/cli": "^7.0.0",
     "@graphql-codegen/typescript": "^6.0.1",
-    "@graphql-codegen/typescript-graphql-request": "^7.0.1",
+    "@graphql-codegen/typescript-graphql-request": "^8.0.2",
     "@graphql-codegen/typescript-operations": "^6.0.2",
     "@raycast/api": "^1.57.1",
     "@raycast/utils": "^1.9.1",
@@ -166,9 +166,11 @@
     "generate": "graphql-codegen --config codegen.ts"
   },
   "overrides": {
-    "brace-expansion": "5.0.9",
+    "brace-expansion": "5.0.13",
     "js-yaml@3": "3.15.2",
     "js-yaml@4": "4.3.2",
-    "fast-uri": "3.1.8"
+    "fast-uri": "3.1.9",
+    "minimatch@>=9 <11": "^11.0.13",
+    "flat-cache@3": "4.0.1"
   }
 }

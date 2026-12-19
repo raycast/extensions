@@ -16,7 +16,7 @@ export default function Command() {
   const [results, setResults] = useState<SearchResult[]>([]);
   const { data: pins, setData: setPins, isLoading: isPinsLoading } = useLocalStorage<SearchResult[]>("pinnedDirs", []);
   const { data: roots, setData: setRoots, isLoading: isRootsLoading } = useLocalStorage<string[]>("searchRoots", []);
-  const abortable = useRef<AbortController>();
+  const abortable = useRef<AbortController | undefined>(undefined);
 
   const maxResults = 250;
 
@@ -203,7 +203,7 @@ function SearchListItem(props: {
   validRearrangeDirections?: { up: boolean; down: boolean };
   onPin: () => void;
   onRearrange?: (searchResult: SearchResult, direction: "up" | "down") => void;
-  extraActions?: JSX.Element;
+  extraActions?: React.JSX.Element;
 }) {
   const { searchResult, isPinned, validRearrangeDirections, onPin, onRearrange, extraActions } = props;
 

@@ -2,6 +2,7 @@ import { FlatRateTaxSymbol } from "@/types/utils";
 
 export type ProductObject = {
   id: number;
+  uuid: string;
   name: string;
   symbol?: string | null;
   pkwiu?: string | null;
@@ -10,37 +11,22 @@ export type ProductObject = {
   unit?: string | null;
   tax_symbol?: string | null;
   quantity?: number | null;
-  net_price?: number | null;
-  tax_price?: number | null;
-  gross_price?: number | null;
   unit_net_price?: number | null;
   purchase_unit_net_price?: number | null;
-  purchase_unit_gross_price?: number | null;
   flat_rate_tax_symbol?: FlatRateTaxSymbol | null;
   discount?: string | null;
-  unit_net_price_before_discount?: number | null;
   gtu_id?: number | null;
 };
 
-export type CreateProductFormValues = {
+export type ProductFormValues = {
   name: string;
   unit: string;
   tax_symbol: string;
-  net_price: string;
-  quantity: string;
+  unit_net_price: string;
 };
 
-export type CreateProductPayload = {
-  product: Omit<CreateProductFormValues, "net_price"> & {
-    gross_price: number;
-    tax_price: number;
-    net_price: number;
+export type ProductPayload = {
+  product: Pick<ProductFormValues, "name" | "unit" | "tax_symbol"> & {
     unit_net_price: number;
   };
-};
-
-export type UpdateProductFormValues = Partial<CreateProductFormValues>;
-
-export type UpdateProductPayload = {
-  product: Partial<CreateProductPayload["product"]>;
 };
