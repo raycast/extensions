@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add Serpbit MCP Server] - {PR_MERGE_DATE}
+
+- Add Serpbit to the official registry: Google search results (web with the AI Overview, News, Shopping, Images, Videos, Maps, autocomplete and AI Mode) and a cloud browser on residential connections, for AI agents. Hosted Streamable HTTP server at https://api.serpbit.com/mcp with OAuth 2.1 sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
 ## [Add TiHub MCP Server] - 2026-12-19
 
 - Add TiHub to the official registry: Databricks, Snowflake, Redshift, Glue and AWS cost estimates on public list prices. Hosted Streamable HTTP server at https://mcp.tihub.space/mcp with no authentication, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
