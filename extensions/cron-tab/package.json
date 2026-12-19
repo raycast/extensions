@@ -1,0 +1,40 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "cron-tab",
+  "title": "Crontab",
+  "description": "Explain cron expressions, preview the next five runs across time zones, and build schedules offline.",
+  "icon": "clock.png",
+  "author": "banhmysuawx",
+  "license": "MIT",
+  "platforms": [
+    "macOS"
+  ],
+  "categories": [
+    "Developer Tools"
+  ],
+  "commands": [
+    {
+      "name": "cron-tab",
+      "title": "Crontab",
+      "description": "Explain, build, and preview cron schedules in multiple time zones.",
+      "mode": "view"
+    }
+  ],
+  "scripts": {
+    "dev": "ray develop",
+    "build": "ray build",
+    "check": "tsc --noEmit",
+    "publish": "npx @raycast/api@latest publish"
+  },
+  "dependencies": {
+    "@raycast/api": "1.104.25",
+    "cron-parser": "5.10.7",
+    "cronstrue": "3.59.0",
+    "@raycast/utils": "2.3.3"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.7",
+    "@types/react": "19.3.3",
+    "typescript": "5.9.3"
+  }
+}
