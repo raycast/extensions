@@ -5,9 +5,10 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import type { Application } from "@raycast/api";
 import { getHerdrPreferences } from "./preferences";
-import { resolveHerdrBinary, runHerdr, runHerdrJson } from "./herdr";
+import { HerdrError, resolveHerdrBinary, resolveMachine, runHerdr, runHerdrJson } from "./herdr";
+import type { HerdrTarget } from "./types";
 import { resolveSession } from "./session-selection";
-import { lookupHerdrClientTtys, lookupHerdrClients } from "./process-lookup";
+import { lookupHerdrClientTtys, lookupHerdrClients, lookupHerdrRemoteClientTtys } from "./process-lookup";
 import { shellQuote } from "./parsers";
 import { detectTerminalKind, expandCustomLauncher } from "./terminal-config";
 import {
@@ -26,11 +27,15 @@ import {
 
 const FAST_FOCUS_TIMEOUT_MS = 450;
 const PROCESS_LOOKUP_TIMEOUT_MS = 250;
-type ClientFocusResult = "focused" | "missing" | "unavailable";
+type ClientFocusResult = "focused" | "missing" | "unavailable" | "unsupported";
 
 export interface LaunchOptions {
   /** Prefix the resolved session flag. Callers passing their own `session attach` argv opt out. */
   includeSession?: boolean;
+  /** Force a local terminal attach even when a saved machine is selected. */
+  local?: boolean;
+  /** Explicit target for aggregate views. */
+  target?: HerdrTarget;
   /** Open a new Terminal Window instead of a tab in an existing one. */
   newWindow?: boolean;
   /** WezTerm only: spawn the tab into this window. */
@@ -101,14 +106,25 @@ export async function bringTerminalToFront(): Promise<void> {
   }
 }
 
-export async function focusExistingHerdrClient(explicitSession?: string): Promise<ClientFocusResult> {
+export async function focusExistingHerdrClient(
+  explicitSession?: string,
+  options: { local?: boolean; target?: HerdrTarget } = {},
+): Promise<ClientFocusResult> {
   const application = selectedApplication();
   const kind = detectTerminalKind(application || { bundleId: "com.apple.Terminal", name: "Terminal", path: "" });
-  const session = await resolveSession(explicitSession);
+  const machine =
+    options.target?.kind === "machine"
+      ? await resolveMachine(options.target.machineId)
+      : options.local || options.target?.kind === "local"
+        ? undefined
+        : await resolveMachine();
+  const session = machine?.session ?? options.target?.session ?? (await resolveSession(explicitSession));
 
   if (kind === "terminal" || kind === "iterm") {
     const binary = await resolveHerdrBinary();
-    const ttys = await lookupHerdrClientTtys(binary, session, PROCESS_LOOKUP_TIMEOUT_MS);
+    const ttys = machine
+      ? await lookupHerdrRemoteClientTtys(binary, machine.target, session, PROCESS_LOOKUP_TIMEOUT_MS)
+      : await lookupHerdrClientTtys(binary, session, PROCESS_LOOKUP_TIMEOUT_MS);
     if (ttys === undefined) return "unavailable";
     if (ttys.length === 0) return "missing";
     const script = kind === "terminal" ? buildTerminalFocusScript(ttys) : buildITermFocusScript(ttys);
@@ -118,6 +134,9 @@ export async function focusExistingHerdrClient(explicitSession?: string): Promis
   }
 
   if (kind === "ghostty") {
+    // The marker protocol is local-only; do not activate an arbitrary
+    // Ghostty window that may belong to another machine.
+    if (machine) return "unsupported";
     const marker = `herdr-raycast-${randomUUID()}`;
     // Marked before the set is awaited: a client-side timeout can leave the
     // title changed server-side, and clearing an unchanged title is harmless.
@@ -159,7 +178,9 @@ export async function focusExistingHerdrClient(explicitSession?: string): Promis
       resolveHerdrBinary(),
     ]);
     if (!listing) return "unavailable";
-    const ttys = await lookupHerdrClientTtys(binary, session, PROCESS_LOOKUP_TIMEOUT_MS);
+    const ttys = machine
+      ? await lookupHerdrRemoteClientTtys(binary, machine.target, session, PROCESS_LOOKUP_TIMEOUT_MS)
+      : await lookupHerdrClientTtys(binary, session, PROCESS_LOOKUP_TIMEOUT_MS);
     if (ttys === undefined) return "unavailable";
     const paneId = selectWezTermPane(listing, ttys);
     if (!paneId) return "missing";
@@ -229,12 +250,13 @@ export async function locateTerminalPaneClients(session: string): Promise<Client
   return inPanes.length > 0 ? { status: "found", clients: inPanes, windowId, listing } : { status: "none" };
 }
 
-export async function revealFocusedHerdr(): Promise<boolean> {
+export async function revealFocusedHerdr(target?: HerdrTarget): Promise<boolean> {
   if (String(getHerdrPreferences().terminalFocusBehavior || "open") === "none") return false;
 
-  const result = await focusExistingHerdrClient();
+  const result = await focusExistingHerdrClient(undefined, { target });
+  if (result === "unsupported") return false;
   if (result === "missing") {
-    await launchHerdrInTerminal();
+    await launchHerdrInTerminal([], { target });
   } else if (result === "unavailable") {
     await bringTerminalToFront();
   }
@@ -271,10 +293,27 @@ export function hasCustomTerminalLauncher(): boolean {
 export async function launchHerdrInTerminal(args: string[] = [], options: LaunchOptions = {}): Promise<LaunchResult> {
   const binary = await resolveHerdrBinary();
   const application = selectedApplication();
-  // Launched clients inherit the Raycast process environment, where a leaked
-  // HERDR_SESSION would retarget them, so the resolved session is always
-  // named. Callers that pass their own `session attach` argv opt out.
-  const sessionArgs = options.includeSession === false ? args : ["--session", await resolveSession(), ...args];
+  const machine =
+    options.target?.kind === "machine"
+      ? await resolveMachine(options.target.machineId)
+      : options.local || options.target?.kind === "local"
+        ? undefined
+        : await resolveMachine();
+  if (machine && args.length > 0) {
+    throw new HerdrError(
+      `“${args.join(" ")}” is not available for a saved machine`,
+      "machine_command_unsupported",
+      `Open Herdr attaches to ${machine.label}; choose Local in the extension preferences for local session and agent attach actions.`,
+    );
+  }
+  // A saved profile owns one remote session. Local launched clients name the
+  // selected session explicitly so an inherited HERDR_SESSION cannot retarget
+  // them. Remote attaches use the target and session stored in the profile.
+  const sessionArgs = machine
+    ? ["--remote", machine.target, "--session", machine.session]
+    : options.includeSession === false
+      ? args
+      : ["--session", options.target?.session ?? (await resolveSession()), ...args];
   const command = [binary, ...sessionArgs].map(shellQuote).join(" ");
   const customLauncher = getHerdrPreferences().customTerminalLauncher?.trim();
   if (customLauncher) {

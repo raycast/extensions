@@ -1,16 +1,22 @@
 import { Action, ActionPanel, Alert, Icon, List, closeMainWindow, confirmAlert } from "@raycast/api";
 import { CreateWorktreeForm } from "./components/create-worktree-form";
-import { useHerdrSnapshot } from "./hooks/use-herdr-snapshot";
+import { useAggregateSnapshot } from "./hooks/use-aggregate-snapshot";
 import { focusResource, runHerdr } from "./lib/herdr";
+import type { HerdrTarget } from "./lib/types";
 import { revealFocusedHerdr } from "./lib/terminal";
 import { ErrorView, runAction, shortcuts } from "./lib/ui";
 
 export default function Command() {
-  const snapshot = useHerdrSnapshot();
+  const snapshot = useAggregateSnapshot();
   if (snapshot.error && !snapshot.data) return <ErrorView error={snapshot.error} onRetry={snapshot.revalidate} />;
+  const targetErrors = snapshot.errors.map((item) => ({
+    ...item,
+    target: { ...item.target, label: item.label ?? item.target.label },
+  }));
   const worktrees = (snapshot.data?.workspaces || []).filter((workspace) => workspace.worktree?.is_linked_worktree);
+  const defaultTarget = snapshot.data?.targets[0];
 
-  async function remove(workspaceId: string, label: string, force: boolean) {
+  async function remove(workspaceId: string, label: string, force: boolean, target?: HerdrTarget) {
     if (
       !(await confirmAlert({
         title: `${force ? "Force remove" : "Remove"} worktree “${label}”?`,
@@ -29,6 +35,7 @@ export default function Command() {
       () =>
         runHerdr(["worktree", "remove", "--workspace", workspaceId, ...(force ? ["--force"] : [])], {
           timeout: 120_000,
+          ...(target ? { target } : {}),
         }).then(() => undefined),
       {
         success: "Worktree Removed",
@@ -55,9 +62,11 @@ export default function Command() {
             workspace.worktree?.repo_name || "",
             workspace.worktree?.repo_root || "",
             workspace.worktree?.checkout_path || "",
+            workspace.target.label,
           ]}
           accessories={[
             ...(workspace.worktree?.repo_name ? [{ tag: workspace.worktree.repo_name }] : []),
+            { tag: workspace.target.label },
             ...(workspace.focused ? [{ tag: "Focused" }] : []),
           ]}
           actions={
@@ -70,8 +79,8 @@ export default function Command() {
                   const succeeded = await runAction(
                     "Focusing worktree",
                     async () => {
-                      await focusResource("workspace", workspace.workspace_id);
-                      shouldCloseRaycast = await revealFocusedHerdr();
+                      await focusResource("workspace", workspace.rawWorkspaceId, workspace.target);
+                      shouldCloseRaycast = await revealFocusedHerdr(workspace.target);
                     },
                     { success: "Worktree Focused" },
                   );
@@ -87,9 +96,15 @@ export default function Command() {
               <Action.Push
                 title="Create Another Worktree"
                 icon={Icon.Plus}
-                target={<CreateWorktreeForm initialWorkspaceId={workspace.workspace_id} onDone={snapshot.revalidate} />}
+                target={
+                  <CreateWorktreeForm
+                    initialWorkspaceId={workspace.rawWorkspaceId}
+                    target={workspace.target}
+                    onDone={snapshot.revalidate}
+                  />
+                }
               />
-              {workspace.worktree?.checkout_path ? (
+              {workspace.target.kind !== "machine" && workspace.worktree?.checkout_path ? (
                 <Action.ShowInFinder path={workspace.worktree.checkout_path} shortcut={shortcuts.copyPath} />
               ) : null}
               {workspace.worktree?.repo_root ? (
@@ -104,13 +119,13 @@ export default function Command() {
                 icon={Icon.Trash}
                 style={Action.Style.Destructive}
                 shortcut={shortcuts.delete}
-                onAction={() => remove(workspace.workspace_id, workspace.label, false)}
+                onAction={() => remove(workspace.rawWorkspaceId, workspace.label, false, workspace.target)}
               />
               <Action
                 title="Force Remove Worktree"
                 icon={Icon.ExclamationMark}
                 style={Action.Style.Destructive}
-                onAction={() => remove(workspace.workspace_id, workspace.label, true)}
+                onAction={() => remove(workspace.rawWorkspaceId, workspace.label, true, workspace.target)}
               />
               <Action
                 title="Refresh"
@@ -122,7 +137,30 @@ export default function Command() {
           }
         />
       ))}
-      {!snapshot.isLoading && worktrees.length === 0 ? (
+      {targetErrors.length > 0 ? (
+        <List.Section title="Unavailable Targets" subtitle={`${targetErrors.length}`}>
+          {targetErrors.map(({ target, error }) => (
+            <List.Item
+              key={`error-${target.key}-${error}`}
+              icon={Icon.ExclamationMark}
+              title={target.label}
+              subtitle={error}
+              accessories={[{ tag: "Unavailable" }]}
+              actions={
+                <ActionPanel>
+                  <Action
+                    title="Refresh"
+                    icon={Icon.ArrowClockwise}
+                    shortcut={shortcuts.refresh}
+                    onAction={snapshot.revalidate}
+                  />
+                </ActionPanel>
+              }
+            />
+          ))}
+        </List.Section>
+      ) : null}
+      {!snapshot.isLoading && worktrees.length === 0 && targetErrors.length === 0 ? (
         <List.Section title="Get Started">
           <List.Item
             icon={Icon.Plus}
@@ -132,7 +170,7 @@ export default function Command() {
                 <Action.Push
                   title="Create Worktree"
                   icon={Icon.Plus}
-                  target={<CreateWorktreeForm onDone={snapshot.revalidate} />}
+                  target={<CreateWorktreeForm target={defaultTarget} onDone={snapshot.revalidate} />}
                 />
               </ActionPanel>
             }

@@ -129,6 +129,69 @@ export function parseHerdrClients(output: string, binary: string, sessionName: s
     .map(({ pid, tty }) => ({ pid, tty }));
 }
 
+interface RemoteArgv {
+  target: string;
+  session: string;
+}
+
+/**
+ * Parse a remote attach's argv. A remote attach is a client of one saved SSH
+ * target and one session; it is never a local client, even when its session
+ * name happens to be "default".
+ */
+function argvRemote(argv: string): RemoteArgv | undefined {
+  const words = argv.split(/\s+/).filter(Boolean);
+  let target: string | undefined;
+  let session: string | undefined;
+  let index = 0;
+  while (index < words.length) {
+    const word = words[index];
+    const [flag, inlineValue] = word.startsWith("--") && word.includes("=") ? word.split(/=(.*)/s) : [word, undefined];
+    if (flag === "--remote") {
+      target = inlineValue ?? words[index + 1];
+      index += inlineValue === undefined ? 2 : 1;
+      continue;
+    }
+    if (flag === "--session") {
+      session = inlineValue ?? words[index + 1];
+      index += inlineValue === undefined ? 2 : 1;
+      continue;
+    }
+    if (flag === "--remote-keybindings") {
+      index += inlineValue === undefined ? 2 : 1;
+      continue;
+    }
+    if (GLOBAL_FLAGS.includes(flag)) {
+      index += 1;
+      continue;
+    }
+    return undefined;
+  }
+  return target === undefined ? undefined : { target, session: session ?? "default" };
+}
+
+function remoteProcesses(output: string, binary: string, target: string, session: string): HerdrProcess[] {
+  return parseHerdrProcesses(output, binary).filter((process) => {
+    const remote = argvRemote(process.arguments);
+    return remote?.target === target && remote.session === session;
+  });
+}
+
+/** TTYs of remote-attach clients for one saved machine profile. */
+export function parseHerdrRemoteClientTtys(output: string, binary: string, target: string, session: string): string[] {
+  return [...new Set(remoteProcesses(output, binary, target, session).map((process) => process.tty))];
+}
+
+/** Pid/TTY pairs of remote-attach clients for one saved machine profile. */
+export function parseHerdrRemoteClients(
+  output: string,
+  binary: string,
+  target: string,
+  session: string,
+): HerdrClient[] {
+  return remoteProcesses(output, binary, target, session).map(({ pid, tty }) => ({ pid, tty }));
+}
+
 export function buildTerminalFocusScript(ttys: string[]): string {
   const values = ttys.map(appleScriptString).join(", ");
   return `set targetTtys to {${values}}

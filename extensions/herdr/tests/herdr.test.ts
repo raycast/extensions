@@ -7,10 +7,14 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   HerdrError,
   focusResource,
+  getAggregateSnapshot,
   getSnapshot,
+  isMachineCommand,
   resolveHerdrBinary,
   runHerdr,
   sessionPresence,
+  targetArgs,
+  targetId,
 } from "../src/lib/herdr";
 import { storage } from "./helpers/raycast-api";
 
@@ -18,7 +22,7 @@ vi.mock("node:fs/promises", () => ({ access: vi.fn() }));
 vi.mock("node:child_process", () => ({ execFile: vi.fn() }));
 vi.mock("@raycast/api", () => import("./helpers/raycast-api"));
 
-const preferences: { herdrPath?: string; sessionName?: string } = {};
+const preferences: { herdrPath?: string; sessionName?: string; machine?: string } = {};
 vi.mock("../src/lib/preferences", () => ({
   getHerdrPreferences: () => preferences,
 }));
@@ -26,6 +30,7 @@ vi.mock("../src/lib/preferences", () => ({
 beforeEach(() => {
   preferences.herdrPath = "~/.local/bin/herdr";
   preferences.sessionName = undefined;
+  preferences.machine = undefined;
   storage.clear();
   vi.mocked(access).mockReset().mockResolvedValue();
   vi.mocked(execFile).mockReset();
@@ -105,6 +110,228 @@ describe("runHerdr", () => {
 
     await runHerdr(["pane", "list"]);
     expect(executedArgs()).toEqual(["--session", "tmp-b", "pane", "list"]);
+  });
+
+  it("routes commands through a saved machine without a --session flag", async () => {
+    preferences.machine = "mbpr";
+    preferences.sessionName = "work";
+    mockExecFileSuccess();
+
+    await runHerdr(["pane", "list"]);
+    expect(executedArgs()).toEqual(["--machine", "mbpr", "pane", "list"]);
+  });
+
+  it("keeps local-only management commands off a selected machine", async () => {
+    preferences.machine = "mbpr";
+    mockExecFileSuccess();
+
+    const failure = await runHerdr(["session", "list", "--json"]).catch((error: unknown) => error);
+    expect(failure).toBeInstanceOf(HerdrError);
+    expect(failure).toMatchObject({ code: "machine_command_unsupported" });
+    expect(execFile).not.toHaveBeenCalled();
+  });
+
+  it("can explicitly run a local management command while a machine is selected", async () => {
+    preferences.machine = "mbpr";
+    mockExecFileSuccess();
+
+    await runHerdr(["machine", "list", "--json"], { session: "", local: true });
+    expect(executedArgs()).toEqual(["machine", "list", "--json"]);
+  });
+
+  it("builds local session args by default and machine args when selected", () => {
+    expect(targetArgs("default", false)).toEqual(["--session", "default"]);
+
+    preferences.machine = "mbpr";
+    expect(targetArgs("default", false)).toEqual(["--machine", "mbpr"]);
+    expect(targetArgs("default", true)).toEqual(["--session", "default"]);
+  });
+
+  it("separates machine and local target identities", () => {
+    preferences.machine = "mbpr";
+    expect(targetId("mbpr")).toBe("machine:mbpr");
+    expect(targetId("default")).toBe("machine:mbpr");
+
+    preferences.machine = undefined;
+    expect(targetId("mbpr")).toBe("session:mbpr");
+    expect(targetId()).toBe("session:default");
+  });
+
+  it("reads a machine snapshot without a local session flag", async () => {
+    preferences.machine = "mbpr";
+    vi.mocked(execFile).mockImplementation(((...callArgs: unknown[]) => {
+      const callback = callArgs.at(-1) as (error: Error | null, stdout: string, stderr: string) => void;
+      callback(null, JSON.stringify({ result: { snapshot: { workspaces: [], tabs: [], panes: [], agents: [] } } }), "");
+      return {};
+    }) as never);
+
+    await getSnapshot(undefined, "default");
+    expect(executedArgs()).toEqual(["--machine", "mbpr", "api", "snapshot"]);
+  });
+
+  it("routes an explicit target even when a different machine is selected", async () => {
+    preferences.machine = "mbpr";
+    mockExecFileSuccess();
+
+    await runHerdr(["pane", "list"], {
+      target: {
+        kind: "machine",
+        key: "machine:other-id",
+        label: "other",
+        session: "default",
+        machineId: "other-id",
+        machineTarget: "other",
+      },
+    });
+    expect(executedArgs()).toEqual(["--machine", "other-id", "pane", "list"]);
+
+    vi.mocked(execFile).mockClear();
+    await runHerdr(["pane", "list"], {
+      target: { kind: "local", key: "local:work", label: "Local", session: "work" },
+    });
+    expect(executedArgs()).toEqual(["--session", "work", "pane", "list"]);
+  });
+
+  it("aggregates local and enabled saved machines", async () => {
+    preferences.machine = undefined;
+    const localSnapshot = {
+      workspaces: [{ workspace_id: "w1", label: "local", number: 1, focused: true, tab_count: 1, pane_count: 1 }],
+      tabs: [],
+      panes: [],
+      agents: [],
+      layouts: [],
+      version: "test",
+      protocol: 1,
+    };
+    const remoteSnapshot = {
+      workspaces: [{ workspace_id: "w1", label: "remote", number: 1, focused: true, tab_count: 1, pane_count: 1 }],
+      tabs: [],
+      panes: [],
+      agents: [],
+      layouts: [],
+      version: "test",
+      protocol: 1,
+    };
+    vi.mocked(execFile).mockImplementation(((...callArgs: unknown[]) => {
+      const args = callArgs[1] as string[];
+      const callback = callArgs.at(-1) as (error: Error | null, stdout: string, stderr: string) => void;
+      if (args[0] === "machine" && args[1] === "list") {
+        callback(
+          null,
+          JSON.stringify([
+            { id: "mbpr-id", label: "mbpr", target: "mbpr", session: "default", enabled: true },
+            { id: "off-id", label: "off", target: "off", session: "default", enabled: false },
+          ]),
+          "",
+        );
+      } else if (args[0] === "--machine" && args[1] === "mbpr-id") {
+        callback(null, JSON.stringify({ result: { snapshot: remoteSnapshot } }), "");
+      } else {
+        callback(null, JSON.stringify({ result: { snapshot: localSnapshot } }), "");
+      }
+      return {};
+    }) as never);
+
+    const aggregate = await getAggregateSnapshot();
+    expect(aggregate.targets.map((target) => target.label)).toEqual(["Local", "mbpr"]);
+    expect(aggregate.workspaces.map((workspace) => workspace.workspace_id)).toEqual([
+      "local:default:w1",
+      "machine:mbpr-id:w1",
+    ]);
+    expect(aggregate.errors).toEqual([]);
+  });
+
+  it("keeps Local when listing saved machines fails", async () => {
+    vi.mocked(execFile).mockImplementation(((...callArgs: unknown[]) => {
+      const args = callArgs[1] as string[];
+      const callback = callArgs.at(-1) as (error: Error | null, stdout: string, stderr: string) => void;
+      if (args[0] === "machine" && args[1] === "list") {
+        callback(
+          Object.assign(new Error("Command failed"), { code: 1 }),
+          "",
+          '{"error":{"code":"unknown_command","message":"no such command: machine"}}\n',
+        );
+      } else {
+        callback(null, JSON.stringify({ result: { snapshot: { workspaces: [], tabs: [], panes: [], agents: [] } } }), "");
+      }
+      return {};
+    }) as never);
+
+    const aggregate = await getAggregateSnapshot();
+    expect(aggregate.targets.map((target) => target.label)).toEqual(["Local"]);
+    expect(aggregate.snapshots).toHaveLength(1);
+    expect(aggregate.errors).toHaveLength(1);
+    expect(aggregate.errors[0]).toMatchObject({ label: "Saved Machines" });
+    expect(aggregate.errors[0].cause).toBeInstanceOf(HerdrError);
+    expect(aggregate.errors[0].cause).toMatchObject({ code: "unknown_command" });
+  });
+
+  it("preserves successful machines when another machine fails", async () => {
+    vi.mocked(execFile).mockImplementation(((...callArgs: unknown[]) => {
+      const args = callArgs[1] as string[];
+      const callback = callArgs.at(-1) as (error: Error | null, stdout: string, stderr: string) => void;
+      if (args[0] === "machine" && args[1] === "list") {
+        callback(
+          null,
+          JSON.stringify([
+            { id: "ok-id", label: "mbpr", target: "mbpr", session: "default", enabled: true },
+            { id: "down-id", label: "mbph", target: "mbph", session: "default", enabled: true },
+          ]),
+          "",
+        );
+      } else if (args[0] === "--machine" && args[1] === "down-id") {
+        callback(
+          Object.assign(new Error("Command failed"), { code: 1 }),
+          "",
+          '{"error":{"code":"ssh_failed","message":"connection refused"}}\n',
+        );
+      } else {
+        callback(null, JSON.stringify({ result: { snapshot: { workspaces: [], tabs: [], panes: [], agents: [] } } }), "");
+      }
+      return {};
+    }) as never);
+
+    const aggregate = await getAggregateSnapshot();
+    expect(aggregate.targets.map((target) => target.label)).toEqual(["Local", "mbpr", "mbph"]);
+    expect(aggregate.snapshots.map(({ target }) => target.label)).toEqual(["Local", "mbpr"]);
+    expect(aggregate.errors).toHaveLength(1);
+    expect(aggregate.errors[0]).toMatchObject({ target: { label: "mbph" } });
+    expect(aggregate.errors[0].cause).toMatchObject({ code: "ssh_failed" });
+  });
+
+  it("retains the stopped local session error when every snapshot fails", async () => {
+    mockExecFileFailure('{"id":"cli:api:snapshot","error":{"code":"server_not_running","message":"stopped"}}\n');
+    storage.set("selectedSession", "tmp-b");
+
+    const aggregate = await getAggregateSnapshot();
+    expect(aggregate.snapshots).toHaveLength(0);
+    expect(aggregate.errors.length).toBeGreaterThan(0);
+    expect(aggregate.errors[0].cause).toBeInstanceOf(HerdrError);
+    expect(aggregate.errors[0].cause).toMatchObject({ code: "session_not_running", session: "tmp-b" });
+  });
+
+  it("does not report a remote connection failure as a stopped local session", async () => {
+    preferences.machine = "mbpr";
+    storage.set("selectedSession", "tmp-b");
+    mockExecFileFailure('Error: Os { code: 61, kind: ConnectionRefused, message: "Connection refused" }\n');
+
+    const failure = await runHerdr(["api", "snapshot"]).catch((error: unknown) => error);
+    expect(failure).toMatchObject({ code: "command_failed" });
+    expect((failure as HerdrError).message).not.toContain("session");
+  });
+
+  it("allows only commands documented as saved-machine API commands", () => {
+    expect(isMachineCommand(["api", "snapshot"])).toBe(true);
+    expect(isMachineCommand(["agent", "list"])).toBe(true);
+    expect(isMachineCommand(["workspace", "create"])).toBe(true);
+    expect(isMachineCommand(["session", "list"])).toBe(false);
+    expect(isMachineCommand(["integration", "status"])).toBe(false);
+    expect(isMachineCommand(["plugin", "list"])).toBe(true);
+    expect(isMachineCommand(["plugin", "link", "/tmp/plugin"])).toBe(false);
+    expect(isMachineCommand(["plugin", "unlink", "plugin-id"])).toBe(false);
+    expect(isMachineCommand(["plugin", "install", "owner/repo"])).toBe(false);
+    expect(isMachineCommand(["agent", "attach", "reviewer"])).toBe(false);
+    expect(isMachineCommand(["agent", "explain", "--file", "/tmp/fixture"])).toBe(false);
   });
 
   // Herdr's read commands never start a server, so a Stopped session surfaces

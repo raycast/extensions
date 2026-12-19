@@ -1,6 +1,12 @@
 import { execFile } from "node:child_process";
 import { basename } from "node:path";
-import { PS_COLUMNS, parseHerdrClientTtys, parseHerdrClients, type HerdrClient } from "./terminal-focus";
+import {
+  PS_COLUMNS,
+  parseHerdrClientTtys,
+  parseHerdrClients,
+  parseHerdrRemoteClientTtys,
+  type HerdrClient,
+} from "./terminal-focus";
 
 type Capture = (path: string, args: string[], timeout: number) => Promise<string>;
 
@@ -62,4 +68,19 @@ export async function lookupHerdrClients(
   if (pids.length === 0) return [];
   const output = await listProcesses(pids, timeout, capture);
   return output === undefined ? undefined : parseHerdrClients(output, binary, sessionName);
+}
+
+/** TTYs of clients attached to one remote saved-machine target and session. */
+export async function lookupHerdrRemoteClientTtys(
+  binary: string,
+  target: string,
+  session: string,
+  timeout: number,
+  capture: Capture = execCapture,
+): Promise<string[] | undefined> {
+  const pids = await herdrPids(binary, timeout, capture);
+  if (pids === undefined) return undefined;
+  if (pids.length === 0) return [];
+  const output = await listProcesses(pids, timeout, capture);
+  return output === undefined ? undefined : parseHerdrRemoteClientTtys(output, binary, target, session);
 }

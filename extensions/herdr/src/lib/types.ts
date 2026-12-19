@@ -1,5 +1,31 @@
 export type AgentStatus = "working" | "blocked" | "done" | "idle" | "unknown";
 
+export interface HerdrMachine {
+  id: string;
+  label: string;
+  target: string;
+  session: string;
+  enabled: boolean;
+  selected?: boolean;
+}
+
+/** A command destination: this Mac or one saved SSH machine. */
+export type HerdrTarget =
+  | {
+      kind: "local";
+      key: `local:${string}`;
+      label: string;
+      session: string;
+    }
+  | {
+      kind: "machine";
+      key: `machine:${string}`;
+      label: string;
+      session: string;
+      machineId: string;
+      machineTarget: string;
+    };
+
 export interface AgentSession {
   agent: string;
   kind: string;
@@ -103,6 +129,8 @@ export interface PromptHistoryItem {
   target: string;
   agent: string;
   kind?: string;
+  targetKey?: string;
+  targetLabel?: string;
   createdAt: string;
 }
 

@@ -7,6 +7,8 @@ import {
   buildTerminalTtyListScript,
   parseHerdrClientTtys,
   parseHerdrClients,
+  parseHerdrRemoteClients,
+  parseHerdrRemoteClientTtys,
   parseTtyList,
   selectWezTermPane,
   selectWezTermPanes,
@@ -77,6 +79,29 @@ describe("parseHerdrClientTtys", () => {
   it("reads clients whose binary path contains a space", () => {
     const spaced = `60001 ttys007  /tmp/my tools/herdr --session work`;
     expect(parseHerdrClientTtys(spaced, "/tmp/my tools/herdr", "work")).toEqual(["/dev/ttys007"]);
+  });
+});
+
+describe("remote client matching", () => {
+  const processes = `
+48369 ttys041  herdr --remote mbpr --session default
+48678 ttys041  /opt/herdr client
+48370 ttys042  herdr --remote other --session default
+48371 ttys043  herdr --session default
+48372 ttys044  herdr --remote mbpr --session agents
+`;
+
+  it("matches only the selected remote target and session", () => {
+    expect(parseHerdrRemoteClientTtys(processes, "/opt/herdr", "mbpr", "default")).toEqual(["/dev/ttys041"]);
+    expect(parseHerdrRemoteClientTtys(processes, "/opt/herdr", "mbpr", "agents")).toEqual(["/dev/ttys044"]);
+    expect(parseHerdrRemoteClients(processes, "/opt/herdr", "mbpr", "default")).toEqual([
+      { pid: "48369", tty: "/dev/ttys041" },
+    ]);
+  });
+
+  it("does not match local clients or other remote targets", () => {
+    expect(parseHerdrRemoteClientTtys(processes, "/opt/herdr", "mbpr", "missing")).toEqual([]);
+    expect(parseHerdrRemoteClientTtys(processes, "/opt/herdr", "other", "default")).toEqual(["/dev/ttys042"]);
   });
 });
 

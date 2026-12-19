@@ -1,15 +1,18 @@
 import { Action, ActionPanel, Form, Icon, closeMainWindow, useNavigation } from "@raycast/api";
 import { createDeeplink } from "@raycast/utils";
 import { useEffect, useState } from "react";
+import { useAggregateSnapshot } from "../hooks/use-aggregate-snapshot";
 import { useHerdrSnapshot } from "../hooks/use-herdr-snapshot";
 import { agentIcon, agentTitle } from "../lib/agent-appearance";
+import { findTarget } from "../lib/aggregate";
 import { type AgentDestination, prepareAgentPane } from "../lib/agent-launch";
 import { focusResource, runHerdr, sendAgentPrompt } from "../lib/herdr";
 import { parseEnvironment, parseShellWords } from "../lib/parsers";
 import type { StartAgentPreset } from "../lib/start-agent-preset";
 import { revealFocusedHerdr } from "../lib/terminal";
-import { AGENT_KINDS, type AgentInfo, type AgentKind, type HerdrSnapshot } from "../lib/types";
+import { AGENT_KINDS, type AgentInfo, type AgentKind, type HerdrSnapshot, type HerdrTarget } from "../lib/types";
 import { ErrorView, runAction } from "../lib/ui";
+import { DirectoryField } from "./directory-field";
 
 const NAME_PATTERN = /^[a-z][a-z0-9_-]{0,31}$/;
 
@@ -39,13 +42,26 @@ function getDestinationTitle(destination: AgentDestination, snapshot?: HerdrSnap
 export function StartAgentForm({
   initialPaneId,
   initialValues = {},
+  target,
   onDone,
 }: {
   initialPaneId?: string;
   initialValues?: StartAgentPreset;
+  target?: HerdrTarget;
   onDone?: () => void | Promise<void>;
 }) {
-  const snapshot = useHerdrSnapshot();
+  const single = useHerdrSnapshot();
+  const aggregate = useAggregateSnapshot();
+  // The effective target is the form's explicit prop, or the target saved in
+  // a quicklink/launch context. Without either, the legacy single-target
+  // preference decides where this form writes.
+  const requestedTarget = target ?? initialValues.target;
+  const effectiveTarget =
+    requestedTarget && aggregate.data ? findTarget(aggregate.data.targets, requestedTarget) : requestedTarget;
+  // Never fall back to the local/selected-machine default when a targeted
+  // quicklink's machine is unavailable; the form shows an error instead.
+  const targetForActions = requestedTarget ? effectiveTarget : undefined;
+  const snapshot = requestedTarget || target ? aggregate : single;
   const { pop } = useNavigation();
   const [destination, setDestination] = useState<AgentDestination>(
     initialPaneId ? `pane:${initialPaneId}` : (initialValues.destination ?? "new-workspace"),
@@ -61,7 +77,9 @@ export function StartAgentForm({
   const [environmentError, setEnvironmentError] = useState<string>();
   const [argumentsError, setArgumentsError] = useState<string>();
 
-  const data = snapshot.data;
+  const data = requestedTarget
+    ? aggregate.data?.snapshots.find((item) => item.target.key === effectiveTarget?.key)?.snapshot
+    : single.data;
   const panes = (data?.panes || []).filter((pane) => !pane.agent && !pane.launch_pending);
   const createsDestination = !destination.startsWith("pane:");
   const destinationTitle = getDestinationTitle(destination, data);
@@ -73,6 +91,7 @@ export function StartAgentForm({
     arguments: argumentsText || undefined,
     prompt: prompt || undefined,
     focusAfter,
+    target: targetForActions,
   };
   const quicklinkName = `Start ${name.trim() || agentTitle(kind)} in ${destinationTitle}`;
   const quicklink = createDeeplink({ command: "start-agent", context: preset });
@@ -87,6 +106,20 @@ export function StartAgentForm({
     if (!available) setDestination("new-workspace");
   }, [data, destination]);
 
+  if (requestedTarget && !data && aggregate.isLoading) {
+    return <Form navigationTitle="Start Agent" isLoading />;
+  }
+  if (requestedTarget && !data) {
+    return (
+      <ErrorView
+        error={
+          aggregate.errors.find((item) => item.target.key === effectiveTarget?.key)?.cause ??
+          new Error(`${requestedTarget.label} is unavailable`)
+        }
+        onRetry={aggregate.revalidate}
+      />
+    );
+  }
   if (snapshot.error && !snapshot.data) return <ErrorView error={snapshot.error} onRetry={snapshot.revalidate} />;
 
   async function submit(values: Form.Values) {
@@ -122,11 +155,15 @@ export function StartAgentForm({
     const success = await runAction(
       `Starting ${agentTitle(submittedKind)}`,
       async () => {
-        startedPaneId = await prepareAgentPane(destination, {
-          name: agentName,
-          cwd: createsDestination ? cwd[0] : undefined,
-          environment: environmentValues,
-        });
+        startedPaneId = await prepareAgentPane(
+          destination,
+          {
+            name: agentName,
+            cwd: createsDestination ? cwd[0] : undefined,
+            environment: environmentValues,
+          },
+          targetForActions,
+        );
         const args = [
           "agent",
           "start",
@@ -139,9 +176,9 @@ export function StartAgentForm({
           "60000",
         ];
         if (extraArguments.length) args.push("--", ...extraArguments);
-        await runHerdr(args, { timeout: 70_000 });
+        await runHerdr(args, { timeout: 70_000, ...(targetForActions ? { target: targetForActions } : {}) });
         // The pane id resolves unambiguously. A name may be shared.
-        if (prompt.trim()) await sendAgentPrompt(startedPaneId, prompt.trim());
+        if (prompt.trim()) await sendAgentPrompt(startedPaneId, prompt.trim(), targetForActions);
       },
       { success: `${agentName} Started` },
     );
@@ -152,8 +189,8 @@ export function StartAgentForm({
       // The agent is already running, so a focus failure must not surface as a
       // launch failure: re-submitting would create a duplicate destination.
       try {
-        await focusResource("agent", startedPaneId);
-        shouldCloseRaycast = await revealFocusedHerdr();
+        await focusResource("agent", startedPaneId, targetForActions);
+        shouldCloseRaycast = await revealFocusedHerdr(targetForActions);
       } catch {
         // Ignored.
       }
@@ -249,15 +286,7 @@ export function StartAgentForm({
       </Form.Dropdown>
       {createsDestination ? (
         <>
-          <Form.FilePicker
-            id="cwd"
-            title="Working Directory"
-            value={cwd}
-            onChange={setCwd}
-            allowMultipleSelection={false}
-            canChooseDirectories
-            canChooseFiles={false}
-          />
+          <DirectoryField id="cwd" title="Working Directory" value={cwd} onChange={setCwd} target={targetForActions} />
           <Form.TextArea
             id="environment"
             title="Environment"
