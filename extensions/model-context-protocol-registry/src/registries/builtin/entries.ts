@@ -1235,13 +1235,13 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     title: "Skillfiles",
     description:
       "A private library of reusable skills for coding agents, served over MCP with OAuth. Official server run by Skillfiles. Hosted Streamable HTTP server with OAuth 2.1 sign-in (dynamic client registration); a Skillfiles account is required. Raycast connects directly over HTTP; other clients use the local mcp-remote proxy, which requires Node.js.",
-    icon: "https://skillfiles.dev/icon-512.png",
-    homepage: "https://skillfiles.dev",
+    icon: "https://skillfiles.io/icon-512.png",
+    homepage: "https://skillfiles.io",
     configuration: {
       command: "npx",
-      args: ["-y", "mcp-remote", "https://app.skillfiles.dev/mcp"],
+      args: ["-y", "mcp-remote", "https://skillfiles.io/mcp"],
     },
-    remoteUrl: "https://app.skillfiles.dev/mcp",
+    remoteUrl: "https://skillfiles.io/mcp",
   },
   {
     name: "firmkit",
