@@ -96,7 +96,7 @@ const MyAliases = () => {
                           await closeMainWindow({ clearRootSearch: true });
                           await showHUD(alias.email, { popToRootType: PopToRootType.Immediate });
                         } else {
-                          await showHUD(alias.email, { popToRootType: PopToRootType.Suspended });
+                          await showToast({ style: Toast.Style.Success, title: "Alias copied", message: alias.email });
                         }
                       }}
                     />
