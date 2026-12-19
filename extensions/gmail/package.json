@@ -103,7 +103,8 @@
       "description": "Client ID",
       "type": "textfield",
       "required": true,
-      "title": "OAuth Client ID"
+      "title": "OAuth Client ID",
+      "placeholder": "1234567890-abc.apps.googleusercontent.com"
     }
   ],
   "dependencies": {
