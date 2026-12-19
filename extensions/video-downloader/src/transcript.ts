@@ -1,9 +1,10 @@
 import { execa } from "execa";
 import fs from "node:fs";
+import os from "node:os";
 import path from "path";
 import { parseVideoInfo } from "./lib/video-info.js";
 import {
-  downloadPath,
+  getAudioLanguages,
   getffmpegPath,
   getytdlPath,
   getYtdlpEnv,
@@ -14,7 +15,7 @@ import {
 } from "./utils.js";
 import SRTParser from "srt-parser-2";
 
-export default async function extractTranscript(url: string, language: string = "en") {
+export default async function extractTranscript(url: string, language: string = "en", useVoz = false) {
   const ytdlPath = getytdlPath();
   const ffmpegPath = getffmpegPath();
 
@@ -29,7 +30,7 @@ export default async function extractTranscript(url: string, language: string = 
   // First get video info to get the title
   const videoInfo = await execa(
     ytdlPath,
-    [...getCommonArgs({ throttle: true }), "--dump-json", normalizeVideoUrl(url)],
+    [...getCommonArgs({ throttle: true }), "--no-playlist", "--dump-json", normalizeVideoUrl(url)],
     { env: getYtdlpEnv(ytdlPath) },
   );
 
@@ -40,11 +41,7 @@ export default async function extractTranscript(url: string, language: string = 
     throw new Error("Live streams are not supported");
   }
 
-  // Create a temporary directory for subtitle download
-  const tmpDir = path.join(downloadPath, ".tmp-subtitles");
-  if (!fs.existsSync(tmpDir)) {
-    fs.mkdirSync(tmpDir, { recursive: true });
-  }
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "video-downloader-"));
 
   try {
     // Download subtitles using yt-dlp
@@ -52,6 +49,7 @@ export default async function extractTranscript(url: string, language: string = 
       ytdlPath,
       [
         ...getCommonArgs({ throttle: true }),
+        "--no-playlist",
         "--write-sub", // Write subtitle file
         "--write-auto-sub", // Write automatically generated subtitles
         "--skip-download", // Don't download the video
@@ -83,37 +81,62 @@ export default async function extractTranscript(url: string, language: string = 
       return lang === wanted || lang.startsWith(`${wanted}-`);
     });
 
-    if (!subtitleFile) {
-      // Surface the languages we did get, to make the failure actionable.
-      const available = files
-        .map((f) => f.slice(0, -".srt".length).split(".").pop())
-        .filter(Boolean)
-        .join(", ");
+    const captions = subtitleFile ? cleanUpSrt(fs.readFileSync(path.join(tmpDir, subtitleFile), "utf-8")) : "";
+    const title = sanitizeVideoTitle(video.title);
+    if (captions) return { transcript: captions, title };
+
+    const missing = `No usable ${language} subtitles found for this video`;
+    if (!useVoz || process.platform !== "darwin") throw new Error(missing);
+    const voz = ["/opt/homebrew/bin/desertant", "/usr/local/bin/desertant"].find((file) => fs.existsSync(file));
+    if (!voz) {
       throw new Error(
-        available
-          ? `No ${language} subtitles found for this video (available: ${available})`
-          : `No ${language} subtitles found for this video`,
+        `${missing}. For local transcription on Apple Silicon, run: brew install desert-ant-labs/tap/desertant`,
       );
     }
 
-    // Read and parse the subtitle file
-    const subtitleContent = fs.readFileSync(path.join(tmpDir, subtitleFile), "utf-8");
-
-    // Convert SRT to markdown
-    const transcript = cleanUpSrt(subtitleContent);
-
-    // Clean up
+    const original = getAudioLanguages(video)?.original;
+    const transcript = await transcribeAudio(voz, ytdlPath, ffmpegPath, tmpDir, url, original);
+    return { transcript, title };
+  } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
-
-    return {
-      transcript,
-      title: sanitizeVideoTitle(video.title),
-    };
-  } catch (error) {
-    // Clean up on error
-    fs.rmSync(tmpDir, { recursive: true, force: true });
-    throw error;
   }
+}
+
+async function transcribeAudio(
+  voz: string,
+  ytdlPath: string,
+  ffmpegPath: string,
+  tmpDir: string,
+  url: string,
+  original?: string,
+) {
+  // Never fall back to a dub if the original is only available in a combined stream.
+  const format = original ? `bestaudio[language=${original}]/best[language=${original}]` : "bestaudio/best";
+  await execa(
+    ytdlPath,
+    [
+      ...getCommonArgs({ throttle: true }),
+      "--no-playlist",
+      "--no-progress",
+      "--format",
+      format,
+      "--extract-audio",
+      "--audio-format",
+      "m4a",
+      "--ffmpeg-location",
+      ffmpegPath,
+      "-o",
+      path.join(tmpDir, "audio.%(ext)s"),
+      "--",
+      normalizeVideoUrl(url),
+    ],
+    { env: getYtdlpEnv(ytdlPath) },
+  );
+
+  const { stdout } = await execa(voz, ["voz", "--quiet", "--format", "txt", path.join(tmpDir, "audio.m4a")]);
+  const transcript = stdout.trim();
+  if (!transcript) throw new Error("Voz found no speech in this video");
+  return transcript;
 }
 
 function cleanUpSrt(srtContent: string): string {
