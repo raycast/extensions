@@ -1,11 +1,27 @@
-import { Action, ActionPanel, Form, Icon, open, Toast, useNavigation } from "@raycast/api";
+import {
+  Action,
+  ActionPanel,
+  Alert,
+  Clipboard,
+  confirmAlert,
+  Form,
+  Icon,
+  open,
+  showToast,
+  Toast,
+  useNavigation,
+} from "@raycast/api";
 import { showFailureToast } from "@raycast/utils";
+import { parse } from "graphql/language";
+import { buildSchema } from "graphql/utilities";
+import { validate } from "graphql/validation";
+import { publishedSchema } from "./variant";
 import { GraphQLError } from "graphql/error";
 import { useMemo, useRef, useState } from "react";
 import { useHeaderRows, VariantHeadersAction } from "./headers";
 import { operationNames, sendOperation, UnsupportedOperationError, type OperationHeader } from "./operation";
 import { fillDocument, mergeHeaders, placeholderNames, resolvePlaceholders } from "./placeholders";
-import { loadRunSettings, rememberPlaceholders } from "./variant-settings";
+import { clearPlaceholders, loadRunSettings, rememberPlaceholders } from "./variant-settings";
 import { queryPlatformApi } from "./platform-api";
 import { ResponseView } from "./response-view";
 import { usePlatformList } from "./use-platform-list";
@@ -105,7 +121,11 @@ export function SavedOperationForm({ target, collectionId, operationId }: SavedO
   return <RunOperationForm target={target} savedOperation={data} />;
 }
 
-type RunFormProps = { target: RunTarget; savedOperation?: SavedOperation };
+type RunFormProps = {
+  target: RunTarget;
+  savedOperation?: SavedOperation;
+  starter?: { query: string; variables: string };
+};
 
 export function RunOperationForm(props: RunFormProps) {
   const { data, errorView } = usePlatformList(
@@ -124,11 +144,12 @@ type RunFormValues = { endpoint: string; operationName?: string };
 function RunForm({
   target,
   savedOperation,
+  starter,
   settings,
 }: RunFormProps & { settings: Awaited<ReturnType<typeof loadRunSettings>> }) {
   const revision = savedOperation?.currentOperationRevision;
-  const [query, setQuery] = useState(revision?.body ?? "");
-  const [variables, setVariables] = useState(revision?.variables ?? "");
+  const [query, setQuery] = useState(revision?.body ?? starter?.query ?? "");
+  const [variables, setVariables] = useState(revision?.variables ?? starter?.variables ?? "");
   const [variantHeaders, setVariantHeaders] = useState(settings.headers);
   const [values, setValues] = useState(settings.placeholders);
   const rows = useHeaderRows(revision?.headers ?? []);
@@ -141,14 +162,69 @@ function RunForm({
       return [];
     }
   }, [query, values]);
-  const sending = useRef(false);
+  const busy = useRef(false);
   const { push } = useNavigation();
 
-  async function run({ endpoint, operationName }: RunFormValues) {
-    if (sending.current) {
+  async function validateOperation() {
+    const toast = await showToast({ style: Toast.Style.Animated, title: "Loading published schema…" });
+    try {
+      const schema = await publishedSchema(target.graphRef);
+      if (!schema) throw new Error("No published schema for this variant.");
+      const errors = validate(buildSchema(schema.document, { noLocation: true }), parse(fillDocument(query, values)));
+      if (errors.length) throw errors[0];
+      toast.style = Toast.Style.Success;
+      toast.title = "Operation matches the published schema";
+    } catch (error) {
+      toast.style = Toast.Style.Failure;
+      toast.title = "Couldn't validate operation";
+      if (error instanceof GraphQLError && placeholders.length) {
+        const location = error.locations?.[0];
+        toast.message = location
+          ? `Check line ${location.line}, column ${location.column}.`
+          : "Check the document and placeholder values.";
+      } else toast.message = error instanceof Error ? error.message : String(error);
+    }
+  }
+
+  async function forgetValues() {
+    if (busy.current) {
+      await showToast({ style: Toast.Style.Failure, title: "Wait for the operation to finish before clearing values" });
       return;
     }
-    sending.current = true;
+    busy.current = true;
+    try {
+      if (
+        !(await confirmAlert({
+          title: "Clear Placeholder Values?",
+          message: `Remove remembered values for ${target.graphRef}? Variant headers will stay in place.`,
+          primaryAction: { title: "Clear Values", style: Alert.ActionStyle.Destructive },
+        }))
+      )
+        return;
+      await clearPlaceholders(target.graphRef);
+      setValues({});
+      await showToast({ style: Toast.Style.Success, title: "Cleared placeholder values" });
+    } catch (error) {
+      await showFailureToast(error, { title: "Couldn't clear placeholder values" });
+    } finally {
+      busy.current = false;
+    }
+  }
+
+  async function copyTemplate(text: string, title: string) {
+    try {
+      await Clipboard.copy(text, { concealed: true });
+      await showToast({ style: Toast.Style.Success, title });
+    } catch (error) {
+      await showFailureToast(error, { title: "Couldn't copy to clipboard" });
+    }
+  }
+
+  async function run({ endpoint, operationName }: RunFormValues) {
+    if (busy.current) {
+      return;
+    }
+    busy.current = true;
     const toast = new Toast({ style: Toast.Style.Animated, title: "Running operation…" });
     try {
       await toast.show();
@@ -176,7 +252,7 @@ function RunForm({
         }
       }
     } finally {
-      sending.current = false;
+      busy.current = false;
     }
   }
 
@@ -186,9 +262,30 @@ function RunForm({
       actions={
         <ActionPanel>
           <Action.SubmitForm title="Run Operation" icon={Icon.Play} onSubmit={run} />
+          <Action title="Validate Against Published Schema" icon={Icon.CheckCircle} onAction={validateOperation} />
+          <Action
+            title="Copy Operation"
+            icon={Icon.Clipboard}
+            onAction={() => copyTemplate(query, "Copied operation")}
+          />
+          {variables.trim() !== "" && (
+            <Action
+              title="Copy Variables"
+              icon={Icon.Clipboard}
+              onAction={() => copyTemplate(variables, "Copied variables")}
+            />
+          )}
           {rows.actions}
           <VariantHeadersAction graphRef={target.graphRef} onSave={setVariantHeaders} />
           <Action.OpenInBrowser title="Open in Studio" url={target.explorerUrl} />
+          {Object.keys(values).length > 0 && (
+            <Action
+              title="Clear Placeholder Values"
+              icon={Icon.Trash}
+              style={Action.Style.Destructive}
+              onAction={forgetValues}
+            />
+          )}
         </ActionPanel>
       }
     >
@@ -220,11 +317,17 @@ function RunForm({
           ))}
         </Form.Dropdown>
       )}
+      {starter?.variables && (
+        <Form.Description text="Replace null with a value for each required argument before running." />
+      )}
       <Form.TextArea id="variables" title="Variables" placeholder="{}" value={variables} onChange={setVariables} />
       {placeholders.length > 0 && (
         <>
           <Form.Separator />
-          <Form.Description title="Placeholders" text={`Values are remembered on this Mac for ${target.graphRef}.`} />
+          <Form.Description
+            title="Placeholders"
+            text={`Values are remembered on this device for ${target.graphRef}.`}
+          />
           {placeholders.map((name) => (
             <Form.PasswordField
               key={name}
