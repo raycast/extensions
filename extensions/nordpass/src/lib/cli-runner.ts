@@ -49,16 +49,15 @@ export function resolveCliPath(options?: ResolveCliPathOptions): string | null {
   const existsSync = options?.existsSync ?? fs.existsSync;
   const accessSync = options?.accessSync ?? ((p: string) => fs.accessSync(p, fs.constants.X_OK));
 
-  const candidates: string[] = [];
-
+  // Fail closed when a user explicitly configures a custom CLI path so the Master Password
+  // is never sent to a different binary than the one they chose.
   const trimmedCustom = options?.customPath?.trim();
   if (trimmedCustom) {
-    candidates.push(expandHome(trimmedCustom, homeDir));
+    const resolvedCustom = expandHome(trimmedCustom, homeDir);
+    return isExecutable(resolvedCustom, existsSync, accessSync) ? resolvedCustom : null;
   }
 
-  candidates.push(path.join(homeDir, ".local", "bin", "np"));
-  candidates.push("/opt/homebrew/bin/np");
-  candidates.push("/usr/local/bin/np");
+  const candidates: string[] = [path.join(homeDir, ".local", "bin", "np"), "/opt/homebrew/bin/np", "/usr/local/bin/np"];
 
   for (const dir of pathEnv.split(path.delimiter)) {
     const trimmedDir = dir.trim();
@@ -85,6 +84,19 @@ interface StructuredCliError {
   code?: string;
   message?: string;
   hints?: string[];
+}
+
+export function isValidJson(text: string): boolean {
+  const trimmed = text.trim();
+  if (!trimmed.startsWith("{") && !trimmed.startsWith("[")) {
+    return false;
+  }
+  try {
+    JSON.parse(trimmed);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 function tryParseStructuredError(text: string): StructuredCliError | null {
@@ -134,7 +146,6 @@ export function createBusyError(text: string, exitCode?: number): NordPassCliErr
           : "Close any open Terminal window running np (such as np signin), then retry.",
       ],
       exitCode,
-      rawOutput: text.trim() || undefined,
     },
   );
 }
@@ -183,6 +194,23 @@ function mapErrorCode(rawCode: string | undefined, combinedText: string): NordPa
   return "COMMAND_FAILED";
 }
 
+function getSanitizedErrorMessage(code: NordPassErrorCode, exitCode: number): string {
+  switch (code) {
+    case "CONSENT_REQUIRED":
+      return "NordPass CLI requires one-time privacy consent before running non-interactively.";
+    case "NOT_AUTHENTICATED":
+      return "You are not signed in to NordPass CLI. Run 'np signin' in Terminal.";
+    case "VAULT_LOCKED":
+      return "Your NordPass vault is locked. Unlock it to continue.";
+    case "INVALID_PASSWORD":
+      return "Incorrect Master Password.";
+    case "ITEM_NOT_FOUND":
+      return "The requested vault item could not be found.";
+    default:
+      return `NordPass CLI command failed (exit code ${exitCode}).`;
+  }
+}
+
 export function classifyCliError(result: CommandExecutionResult): NordPassCliError {
   const structured = tryParseStructuredError(result.stdout) ?? tryParseStructuredError(result.stderr);
   const combinedRaw = [result.stdout, result.stderr]
@@ -193,43 +221,36 @@ export function classifyCliError(result: CommandExecutionResult): NordPassCliErr
 
   const code = mapErrorCode(structured?.code, combinedForMatching);
 
-  if (code === "CONSENT_REQUIRED") {
-    return new NordPassCliError(
-      "CONSENT_REQUIRED",
-      "NordPass CLI requires one-time privacy consent before running non-interactively.",
-      {
-        hints: ["Run 'np consent' once in Terminal to save your privacy preferences."],
-        exitCode: result.exitCode,
-        rawOutput: combinedRaw,
-      },
-    );
-  }
-
   if (code === "CLI_BUSY") {
     return createBusyError(combinedForMatching, result.exitCode);
   }
 
-  const message =
-    structured?.message?.trim() ||
-    result.stderr.trim() ||
-    result.stdout.trim() ||
-    `NordPass CLI exited with code ${result.exitCode}`;
+  if (code === "CONSENT_REQUIRED") {
+    return new NordPassCliError("CONSENT_REQUIRED", getSanitizedErrorMessage(code, result.exitCode), {
+      hints: ["Run 'np consent' once in Terminal to save your privacy preferences."],
+      exitCode: result.exitCode,
+    });
+  }
 
-  return new NordPassCliError(code, message, {
-    hints: structured?.hints ?? [],
+  return new NordPassCliError(code, getSanitizedErrorMessage(code, result.exitCode), {
     exitCode: result.exitCode,
-    rawOutput: combinedRaw,
   });
 }
 
 export function createSpawnCommandRunner(binaryPath: string): CommandRunner {
   return (req: CommandExecutionRequest): Promise<CommandExecutionResult> =>
     new Promise<CommandExecutionResult>((resolve, reject) => {
+      if (req.signal?.aborted) {
+        reject(new NordPassCliError("ABORTED", "Request canceled."));
+        return;
+      }
+
       const timeoutMs = req.timeoutMs ?? DEFAULT_TIMEOUT_MS;
       const busyGraceMs = req.busyGraceMs ?? DEFAULT_BUSY_GRACE_MS;
       let settled = false;
       let stdout = "";
       let stderr = "";
+      let hasRealOutput = false;
       let busyTimer: ReturnType<typeof setTimeout> | null = null;
 
       const child = spawn(binaryPath, req.args, {
@@ -241,6 +262,13 @@ export function createSpawnCommandRunner(binaryPath: string): CommandRunner {
         },
       });
 
+      const onAbort = () => {
+        finish(() => {
+          child.kill("SIGKILL");
+          reject(new NordPassCliError("ABORTED", "Request canceled."));
+        });
+      };
+
       const finish = (fn: () => void) => {
         if (settled) {
           return;
@@ -251,11 +279,21 @@ export function createSpawnCommandRunner(binaryPath: string): CommandRunner {
           clearTimeout(busyTimer);
           busyTimer = null;
         }
+        req.signal?.removeEventListener("abort", onAbort);
         fn();
       };
 
+      req.signal?.addEventListener("abort", onAbort, { once: true });
+
+      const clearBusyTimer = () => {
+        if (busyTimer) {
+          clearTimeout(busyTimer);
+          busyTimer = null;
+        }
+      };
+
       const checkBusy = () => {
-        if (settled || busyTimer) {
+        if (settled || hasRealOutput || busyTimer) {
           return;
         }
         const combined = `${stderr}\n${stdout}`;
@@ -273,35 +311,27 @@ export function createSpawnCommandRunner(binaryPath: string): CommandRunner {
         finish(() => {
           child.kill("SIGKILL");
           const combined = [stderr.trim(), stdout.trim()].filter(Boolean).join("\n");
-          if (hasConsentPrompt(combined)) {
+          if (hasConsentPrompt(combined) && !isValidJson(stdout)) {
             reject(
               new NordPassCliError(
                 "CONSENT_REQUIRED",
                 "NordPass CLI requires one-time privacy consent before running non-interactively.",
                 {
                   hints: ["Run 'np consent' once in Terminal to save your privacy preferences."],
-                  rawOutput: combined,
                 },
               ),
             );
             return;
           }
-          if (extractBusyPid(combined) !== null) {
+          if (!hasRealOutput && extractBusyPid(combined) !== null) {
             reject(createBusyError(combined));
             return;
           }
-          const snippet = combined.length > 200 ? `${combined.slice(0, 200)}…` : combined;
+          const seconds = Math.max(1, Math.round(timeoutMs / 1000));
           reject(
-            new NordPassCliError(
-              "TIMEOUT",
-              snippet
-                ? `NordPass CLI command timed out after ${timeoutMs}ms: ${snippet}`
-                : `NordPass CLI command timed out after ${timeoutMs}ms`,
-              {
-                hints: ["Make sure NordPass CLI is not waiting for an interactive prompt or another np process."],
-                rawOutput: combined || undefined,
-              },
-            ),
+            new NordPassCliError("TIMEOUT", `NordPass CLI command timed out after ${seconds}s.`, {
+              hints: ["Make sure NordPass CLI is not waiting for an interactive prompt or another np process."],
+            }),
           );
         });
       }, timeoutMs);
@@ -309,6 +339,11 @@ export function createSpawnCommandRunner(binaryPath: string): CommandRunner {
       child.stdout.setEncoding("utf8");
       child.stdout.on("data", (chunk: string) => {
         stdout += chunk;
+        if (chunk.trim().length > 0 && extractBusyPid(chunk) === null && !hasConsentPrompt(chunk)) {
+          hasRealOutput = true;
+          clearBusyTimer();
+          return;
+        }
         checkBusy();
       });
 
@@ -322,14 +357,14 @@ export function createSpawnCommandRunner(binaryPath: string): CommandRunner {
         if (err.code === "ENOENT") {
           finish(() =>
             reject(
-              new NordPassCliError("CLI_NOT_FOUND", `NordPass CLI binary not found at ${binaryPath}`, {
-                hints: ["Install NordPass CLI or set its full path in extension preferences."],
+              new NordPassCliError("CLI_NOT_FOUND", "NordPass CLI binary was not found at the configured path.", {
+                hints: ["Install NordPass CLI or check 'NordPass CLI Path' in extension preferences."],
               }),
             ),
           );
           return;
         }
-        finish(() => reject(new NordPassCliError("COMMAND_FAILED", err.message)));
+        finish(() => reject(new NordPassCliError("COMMAND_FAILED", "Failed to start NordPass CLI.")));
       });
 
       child.on("close", (code) => {

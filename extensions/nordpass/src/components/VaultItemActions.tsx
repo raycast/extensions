@@ -3,16 +3,22 @@ import {
   ActionPanel,
   Clipboard,
   Icon,
+  Keyboard,
   openExtensionPreferences,
   showHUD,
   showToast,
   Toast,
   useNavigation,
-  Keyboard,
 } from "@raycast/api";
 import type { NordPassClient } from "../lib/nordpass-client";
 import { getPrimarySecretField, getTotpField, getUrlField, getUsernameField } from "../lib/parsers";
-import { NordPassCliError, type VaultField, type VaultItemDetail, type VaultItemSummary } from "../lib/types";
+import {
+  NordPassCliError,
+  type VaultField,
+  type VaultItemDetail,
+  type VaultItemSummary,
+  type VaultItemType,
+} from "../lib/types";
 import { VaultItemFieldsList } from "./VaultItemFieldsList";
 
 interface VaultItemActionsProps {
@@ -29,6 +35,28 @@ interface VaultItemActionsProps {
   onLock: () => void;
   onRefresh: () => void;
   onVaultLocked: () => void;
+  onUnauthenticated: () => void;
+}
+
+function getPrimaryActionLabel(type: VaultItemType): string {
+  switch (type) {
+    case "password":
+    case "server":
+    case "database":
+      return "Password";
+    case "card":
+      return "Card Number";
+    case "note":
+      return "Note";
+    case "api_credential":
+      return "Credential";
+    case "ssh_key":
+      return "Private Key";
+    case "identity":
+      return "Email";
+    default:
+      return "Primary Secret";
+  }
 }
 
 export function VaultItemActions({
@@ -45,13 +73,11 @@ export function VaultItemActions({
   onLock,
   onRefresh,
   onVaultLocked,
+  onUnauthenticated,
 }: VaultItemActionsProps) {
   const { push } = useNavigation();
 
-  async function resolveDetail(): Promise<VaultItemDetail | null> {
-    if (cachedDetail) {
-      return cachedDetail;
-    }
+  async function fetchFreshDetail(): Promise<VaultItemDetail | null> {
     const toast = await showToast({ style: Toast.Style.Animated, title: `Loading ${item.title}...` });
     try {
       const detail = await client.getItem(item.id);
@@ -62,6 +88,12 @@ export function VaultItemActions({
       if (error instanceof NordPassCliError && error.code === "VAULT_LOCKED") {
         await toast.hide();
         onVaultLocked();
+        await showToast({ style: Toast.Style.Failure, title: "NordPass vault is locked" });
+        return null;
+      }
+      if (error instanceof NordPassCliError && error.code === "NOT_AUTHENTICATED") {
+        await toast.hide();
+        onUnauthenticated();
         return null;
       }
       toast.style = Toast.Style.Failure;
@@ -76,7 +108,7 @@ export function VaultItemActions({
     mode: "paste" | "copy",
     missingLabel: string,
   ): Promise<void> {
-    const detail = await resolveDetail();
+    const detail = await fetchFreshDetail();
     if (!detail) {
       return;
     }
@@ -95,26 +127,22 @@ export function VaultItemActions({
   }
 
   async function openFieldsPicker(): Promise<void> {
-    const detail = await resolveDetail();
+    const detail = await fetchFreshDetail();
     if (!detail) {
       return;
     }
-    push(<VaultItemFieldsList item={detail} primaryAction={primaryAction} initialRevealSecrets={revealSecrets} />);
+    push(
+      <VaultItemFieldsList
+        item={detail}
+        client={client}
+        primaryAction={primaryAction}
+        onVaultLocked={onVaultLocked}
+        onUnauthenticated={onUnauthenticated}
+      />,
+    );
   }
 
-  const secretLabel = cachedDetail
-    ? (getPrimarySecretField(cachedDetail)?.label ?? "Value")
-    : item.type === "card"
-      ? "Card Number"
-      : item.type === "note"
-        ? "Note"
-        : item.type === "api_credential"
-          ? "Credential"
-          : item.type === "ssh_key"
-            ? "Private Key"
-            : item.type === "password" || item.type === "server" || item.type === "database"
-              ? "Password"
-              : "Value";
+  const secretLabel = getPrimaryActionLabel(item.type);
 
   const pastePrimary = (
     <Action
@@ -132,7 +160,8 @@ export function VaultItemActions({
     />
   );
 
-  const hasTotp = cachedDetail ? Boolean(getTotpField(cachedDetail)) : false;
+  const canHaveTotp = item.type === "password" || item.type === "server" || item.type === "api_credential";
+  const hasTotp = cachedDetail ? Boolean(getTotpField(cachedDetail)) : canHaveTotp;
   const effectiveUrl = cachedDetail ? getUrlField(cachedDetail)?.value : item.url;
   const openableUrl = effectiveUrl && /^https?:\/\//i.test(effectiveUrl) ? effectiveUrl : undefined;
 

@@ -71,7 +71,11 @@ export function UnlockVaultForm({ client, cliPath, email, onUnlocked, onRefreshS
             onAction={async () => {
               try {
                 await openTerminalCommand([cliPath, "signin", "--force"], { closeOnExit: true });
-                await showToast({ style: Toast.Style.Success, title: "Opened Terminal for sign-in" });
+                await showToast({
+                  style: Toast.Style.Success,
+                  title: "Opened Terminal for sign-in",
+                  message: "Clear or update Account Email in Preferences if switching accounts.",
+                });
               } catch (error) {
                 await showToast({
                   style: Toast.Style.Failure,

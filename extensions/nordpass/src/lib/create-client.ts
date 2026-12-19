@@ -17,9 +17,15 @@ export interface CreatedClient {
 
 export function createNordPassClient(): CreatedClient {
   const preferences = getPreferenceValues<NordPassPreferences>();
+  const hasCustomPath = Boolean(preferences.cliPath?.trim());
   const cliPath = resolveCliPath({ customPath: preferences.cliPath });
 
   if (!cliPath) {
+    if (hasCustomPath) {
+      throw new NordPassCliError("CLI_NOT_FOUND", "Configured NordPass CLI path was not found or is not executable.", {
+        hints: ["Check 'NordPass CLI Path' in extension preferences or leave it blank to auto-detect."],
+      });
+    }
     throw new NordPassCliError("CLI_NOT_FOUND", "NordPass CLI (np) was not found on this Mac.", {
       hints: [
         "Install it with: curl -fsSL https://downloads.npass.app/cli/install.sh | bash",

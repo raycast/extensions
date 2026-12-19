@@ -1,4 +1,4 @@
-import { classifyCliError, hasConsentPrompt } from "./cli-runner";
+import { classifyCliError, hasConsentPrompt, isValidJson } from "./cli-runner";
 import { parseGenerateOutput, parseItemDetailOutput, parseItemListOutput, parseWhoamiOutput } from "./parsers";
 import {
   type CommandRunner,
@@ -26,6 +26,10 @@ export interface ListItemsOptions {
   limit?: number;
 }
 
+export interface RequestExecutionOptions {
+  signal?: AbortSignal;
+}
+
 export class NordPassClient {
   private readonly runner: CommandRunner;
   private readonly account?: string;
@@ -43,23 +47,29 @@ export class NordPassClient {
     return args;
   }
 
-  private async run(args: string[], options?: { stdinData?: string; timeoutMs?: number }): Promise<string> {
+  private async run(
+    args: string[],
+    options?: { stdinData?: string; timeoutMs?: number; signal?: AbortSignal },
+  ): Promise<string> {
     const result = await this.runner({
       args: this.buildArgs(args),
       stdinData: options?.stdinData,
       timeoutMs: options?.timeoutMs,
+      signal: options?.signal,
     });
-    if (hasConsentPrompt(result.stdout) || hasConsentPrompt(result.stderr)) {
+    if (result.exitCode !== 0) {
       throw classifyCliError(result);
     }
-    if (result.exitCode !== 0) {
+    // Check JSON validity before running prompt heuristics so a vault item titled
+    // "Share usage data?" is never misclassified as CONSENT_REQUIRED.
+    if (!isValidJson(result.stdout) && (hasConsentPrompt(result.stdout) || hasConsentPrompt(result.stderr))) {
       throw classifyCliError(result);
     }
     return result.stdout;
   }
 
-  async whoami(): Promise<WhoamiStatus> {
-    const stdout = await this.run(["whoami", "--format", "json"]);
+  async whoami(execOptions?: RequestExecutionOptions): Promise<WhoamiStatus> {
+    const stdout = await this.run(["whoami", "--format", "json"], { signal: execOptions?.signal });
     return parseWhoamiOutput(stdout);
   }
 
@@ -101,12 +111,14 @@ export class NordPassClient {
     return parseItemListOutput(stdout);
   }
 
-  async getItem(id: string): Promise<VaultItemDetail> {
-    const stdout = await this.run(["item", "get", id, "--id-only", "--format", "json"]);
+  async getItem(id: string, execOptions?: RequestExecutionOptions): Promise<VaultItemDetail> {
+    const stdout = await this.run(["item", "get", id, "--id-only", "--format", "json"], {
+      signal: execOptions?.signal,
+    });
     return parseItemDetailOutput(stdout);
   }
 
-  async generatePassword(options?: GeneratePasswordOptions): Promise<string[]> {
+  async generatePassword(options?: GeneratePasswordOptions, execOptions?: RequestExecutionOptions): Promise<string[]> {
     const args = ["generate", "password"];
     if (options?.length !== undefined) {
       args.push("--length", String(options.length));
@@ -131,11 +143,14 @@ export class NordPassClient {
     }
     args.push("--format", "json");
 
-    const stdout = await this.run(args);
+    const stdout = await this.run(args, { signal: execOptions?.signal });
     return parseGenerateOutput(stdout);
   }
 
-  async generatePassphrase(options?: GeneratePassphraseOptions): Promise<string[]> {
+  async generatePassphrase(
+    options?: GeneratePassphraseOptions,
+    execOptions?: RequestExecutionOptions,
+  ): Promise<string[]> {
     const args = ["generate", "passphrase"];
     if (options?.words !== undefined) {
       args.push("--words", String(options.words));
@@ -154,7 +169,7 @@ export class NordPassClient {
     }
     args.push("--format", "json");
 
-    const stdout = await this.run(args);
+    const stdout = await this.run(args, { signal: execOptions?.signal });
     return parseGenerateOutput(stdout);
   }
 }

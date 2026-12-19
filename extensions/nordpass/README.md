@@ -51,7 +51,7 @@ Search your NordPass vault, paste credentials directly into active text boxes, c
 
 - Spawns `np` directly with `shell: false` (no shell interpolation).
 - Sends Master Password solely over `stdin` using `np unlock --password-stdin`.
-- Copies secrets with `{ concealed: true }` so clipboard history managers skip them.
+- Copies secrets with `{ concealed: true }` so Raycast's clipboard history skips them (third-party clipboard manager behavior varies).
 - Masks secret previews with a fixed-length mask (`••••••••`) to avoid leaking secret length.
 - Fetches item details strictly by ID (`--id-only`) and stores them only in an in-memory cache cleared on lock, sync, refresh, or unmount.
 - Escapes shell arguments and AppleScript strings when launching Terminal for `np signin` or `np consent`.

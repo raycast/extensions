@@ -21,6 +21,8 @@ import { NordPassCliError, type VaultItemDetail, type VaultItemSummary, type Vau
 type VaultViewState =
   "loading" | "cli-missing" | "consent-required" | "unauthenticated" | "locked" | "unlocked" | "error";
 
+const DETAIL_FETCH_DEBOUNCE_MS = 200;
+
 const ITEM_TYPE_FILTERS: { title: string; value: "all" | VaultItemType }[] = [
   { title: "All Types", value: "all" },
   { title: "Passwords", value: "password" },
@@ -114,6 +116,7 @@ export default function SearchVaultCommand() {
   const initialize = useCallback(async () => {
     setViewState("loading");
     setErrorMessage("");
+    setRevealSecrets(false);
 
     let created: CreatedClient;
     try {
@@ -184,49 +187,91 @@ export default function SearchVaultCommand() {
     }
 
     let cancelled = false;
-    setLoadingDetailId(selectedId);
+    const controller = new AbortController();
+    const timer = setTimeout(() => {
+      if (cancelled) {
+        return;
+      }
+      setLoadingDetailId(selectedId);
 
-    void created.client
-      .getItem(selectedId)
-      .then((detail) => {
-        if (!cancelled) {
-          cacheDetail(detail);
-        }
-      })
-      .catch(async (error: unknown) => {
-        if (cancelled) {
-          return;
-        }
-        if (error instanceof NordPassCliError && error.code === "VAULT_LOCKED") {
-          resetToState("locked");
-          return;
-        }
-        if (error instanceof NordPassCliError && error.code === "NOT_AUTHENTICATED") {
-          resetToState("unauthenticated");
-          return;
-        }
-        if (error instanceof NordPassCliError && error.code === "CONSENT_REQUIRED") {
-          resetToState("consent-required");
-          return;
-        }
-        await showToast({
-          style: Toast.Style.Failure,
-          title: "Failed to load item details",
-          message: error instanceof Error ? error.message : String(error),
+      void created.client
+        .getItem(selectedId, { signal: controller.signal })
+        .then((detail) => {
+          if (!cancelled) {
+            cacheDetail(detail);
+          }
+        })
+        .catch(async (error: unknown) => {
+          if (cancelled || (error instanceof NordPassCliError && error.code === "ABORTED")) {
+            return;
+          }
+          if (error instanceof NordPassCliError && error.code === "VAULT_LOCKED") {
+            resetToState("locked");
+            return;
+          }
+          if (error instanceof NordPassCliError && error.code === "NOT_AUTHENTICATED") {
+            resetToState("unauthenticated");
+            return;
+          }
+          if (error instanceof NordPassCliError && error.code === "CONSENT_REQUIRED") {
+            resetToState("consent-required");
+            return;
+          }
+          await showToast({
+            style: Toast.Style.Failure,
+            title: "Failed to load item details",
+            message: error instanceof Error ? error.message : String(error),
+          });
+        })
+        .finally(() => {
+          if (!cancelled) {
+            setLoadingDetailId((current) => (current === selectedId ? null : current));
+          }
         });
-      })
-      .finally(() => {
-        if (!cancelled) {
-          setLoadingDetailId((current) => (current === selectedId ? null : current));
-        }
-      });
+    }, DETAIL_FETCH_DEBOUNCE_MS);
 
     return () => {
       cancelled = true;
+      clearTimeout(timer);
+      controller.abort();
     };
   }, [cacheDetail, cacheVersion, isShowingDetail, resetToState, selectedId, viewState]);
 
+  const handleToggleReveal = useCallback(async () => {
+    if (revealSecrets) {
+      setRevealSecrets(false);
+      return;
+    }
+    const created = clientRef.current;
+    if (!created || !selectedId) {
+      return;
+    }
+    const toast = await showToast({ style: Toast.Style.Animated, title: "Verifying vault access..." });
+    try {
+      const fresh = await created.client.getItem(selectedId);
+      cacheDetail(fresh);
+      await toast.hide();
+      setRevealSecrets(true);
+    } catch (error) {
+      if (error instanceof NordPassCliError && error.code === "VAULT_LOCKED") {
+        resetToState("locked");
+        toast.style = Toast.Style.Failure;
+        toast.title = "Vault is locked";
+        return;
+      }
+      if (error instanceof NordPassCliError && error.code === "NOT_AUTHENTICATED") {
+        resetToState("unauthenticated");
+        await toast.hide();
+        return;
+      }
+      toast.style = Toast.Style.Failure;
+      toast.title = "Failed to verify vault access";
+      toast.message = error instanceof Error ? error.message : String(error);
+    }
+  }, [cacheDetail, resetToState, revealSecrets, selectedId]);
+
   const handleRefresh = useCallback(async () => {
+    setRevealSecrets(false);
     clearCache();
     await initialize();
   }, [clearCache, initialize]);
@@ -239,6 +284,7 @@ export default function SearchVaultCommand() {
     const toast = await showToast({ style: Toast.Style.Animated, title: "Syncing NordPass vault..." });
     try {
       await created.client.sync();
+      setRevealSecrets(false);
       clearCache();
       await loadVaultItems(created);
       toast.style = Toast.Style.Success;
@@ -297,6 +343,10 @@ export default function SearchVaultCommand() {
     resetToState("locked");
   }, [resetToState]);
 
+  const handleUnauthenticated = useCallback(() => {
+    resetToState("unauthenticated");
+  }, [resetToState]);
+
   if (viewState === "cli-missing" || viewState === "consent-required" || viewState === "unauthenticated") {
     return <SetupView mode={viewState} cliPath={clientRef.current?.cliPath} onRetry={() => void handleRefresh()} />;
   }
@@ -348,7 +398,14 @@ export default function SearchVaultCommand() {
       isLoading={viewState === "loading"}
       isShowingDetail={isShowingDetail}
       searchBarPlaceholder="Search NordPass vault..."
-      onSelectionChange={(id) => setSelectedId(id)}
+      onSelectionChange={(id) => {
+        setSelectedId((prev) => {
+          if (prev !== id) {
+            setRevealSecrets(false);
+          }
+          return id;
+        });
+      }}
       searchBarAccessory={
         <List.Dropdown
           tooltip="Filter by item type"
@@ -416,7 +473,7 @@ export default function SearchVaultCommand() {
                 <VaultItemDetailView
                   item={cachedDetail}
                   isLoading={loadingDetailId === item.id}
-                  revealSecrets={revealSecrets}
+                  revealSecrets={revealSecrets && selectedId === item.id}
                 />
               }
               actions={
@@ -427,14 +484,15 @@ export default function SearchVaultCommand() {
                     client={clientRef.current.client}
                     primaryAction={primaryAction}
                     isShowingDetail={isShowingDetail}
-                    revealSecrets={revealSecrets}
+                    revealSecrets={revealSecrets && selectedId === item.id}
                     onCacheDetail={cacheDetail}
                     onToggleDetail={() => setIsShowingDetail((prev) => !prev)}
-                    onToggleReveal={() => setRevealSecrets((prev) => !prev)}
+                    onToggleReveal={() => void handleToggleReveal()}
                     onSync={() => void handleSync()}
                     onLock={() => void handleLock()}
                     onRefresh={() => void handleRefresh()}
                     onVaultLocked={handleVaultLocked}
+                    onUnauthenticated={handleUnauthenticated}
                   />
                 ) : undefined
               }

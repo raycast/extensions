@@ -54,25 +54,20 @@ export type NordPassErrorCode =
   | "CONSENT_REQUIRED"
   | "ITEM_NOT_FOUND"
   | "TIMEOUT"
+  | "ABORTED"
   | "COMMAND_FAILED";
 
 export class NordPassCliError extends Error {
   public readonly code: NordPassErrorCode;
   public readonly hints: string[];
   public readonly exitCode?: number;
-  public readonly rawOutput?: string;
 
-  constructor(
-    code: NordPassErrorCode,
-    message: string,
-    options?: { hints?: string[]; exitCode?: number; rawOutput?: string },
-  ) {
+  constructor(code: NordPassErrorCode, message: string, options?: { hints?: string[]; exitCode?: number }) {
     super(message);
     this.name = "NordPassCliError";
     this.code = code;
     this.hints = options?.hints ?? [];
     this.exitCode = options?.exitCode;
-    this.rawOutput = options?.rawOutput;
   }
 }
 
@@ -81,6 +76,7 @@ export interface CommandExecutionRequest {
   stdinData?: string;
   timeoutMs?: number;
   busyGraceMs?: number;
+  signal?: AbortSignal;
 }
 
 export interface CommandExecutionResult {

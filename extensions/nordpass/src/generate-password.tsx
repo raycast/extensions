@@ -39,10 +39,16 @@ export default function GeneratePasswordCommand() {
   const [setupMode, setSetupMode] = useState<"cli-missing" | "consent-required" | null>(null);
   const [cliPath, setCliPath] = useState<string | undefined>();
   const requestIdRef = useRef(0);
+  const abortControllerRef = useRef<AbortController | null>(null);
 
   const generate = useCallback(async (selectedPreset: PresetKey) => {
+    abortControllerRef.current?.abort();
+    const controller = new AbortController();
+    abortControllerRef.current = controller;
+
     const requestId = ++requestIdRef.current;
     setIsLoading(true);
+    setEntries([]);
     setSetupMode(null);
     setErrorMessage(null);
 
@@ -57,48 +63,32 @@ export default function GeneratePasswordCommand() {
       let kind: "Password" | "Passphrase" = "Password";
 
       if (selectedPreset === "password-20") {
-        values = await created.client.generatePassword({
-          length: 20,
-          uppercase: true,
-          digits: true,
-          symbols: true,
-          count: 6,
-        });
+        values = await created.client.generatePassword(
+          { length: 20, uppercase: true, digits: true, symbols: true, count: 6 },
+          { signal: controller.signal },
+        );
       } else if (selectedPreset === "password-32") {
-        values = await created.client.generatePassword({
-          length: 32,
-          uppercase: true,
-          digits: true,
-          symbols: true,
-          count: 6,
-        });
+        values = await created.client.generatePassword(
+          { length: 32, uppercase: true, digits: true, symbols: true, count: 6 },
+          { signal: controller.signal },
+        );
       } else if (selectedPreset === "password-no-ambiguous") {
-        values = await created.client.generatePassword({
-          length: 20,
-          uppercase: true,
-          digits: true,
-          symbols: true,
-          noAmbiguous: true,
-          count: 6,
-        });
+        values = await created.client.generatePassword(
+          { length: 20, uppercase: true, digits: true, symbols: true, noAmbiguous: true, count: 6 },
+          { signal: controller.signal },
+        );
       } else if (selectedPreset === "passphrase-4") {
         kind = "Passphrase";
-        values = await created.client.generatePassphrase({
-          words: 4,
-          separator: "hyphen",
-          capitalize: true,
-          includeDigit: true,
-          count: 6,
-        });
+        values = await created.client.generatePassphrase(
+          { words: 4, separator: "hyphen", capitalize: true, includeDigit: true, count: 6 },
+          { signal: controller.signal },
+        );
       } else {
         kind = "Passphrase";
-        values = await created.client.generatePassphrase({
-          words: 6,
-          separator: "hyphen",
-          capitalize: true,
-          includeDigit: true,
-          count: 6,
-        });
+        values = await created.client.generatePassphrase(
+          { words: 6, separator: "hyphen", capitalize: true, includeDigit: true, count: 6 },
+          { signal: controller.signal },
+        );
       }
 
       if (requestId !== requestIdRef.current) {
@@ -113,7 +103,7 @@ export default function GeneratePasswordCommand() {
         })),
       );
     } catch (error) {
-      if (requestId !== requestIdRef.current) {
+      if (requestId !== requestIdRef.current || (error instanceof NordPassCliError && error.code === "ABORTED")) {
         return;
       }
       setEntries([]);
@@ -141,6 +131,7 @@ export default function GeneratePasswordCommand() {
     void generate(preset);
     return () => {
       requestIdRef.current += 1;
+      abortControllerRef.current?.abort();
     };
   }, [generate, preset]);
 

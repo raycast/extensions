@@ -45,8 +45,19 @@ export function formatItemSubtitle(item: VaultItemSummary): string {
   return extractDomain(item.url) ?? "";
 }
 
+export function escapeMarkdown(text: string): string {
+  return text.replace(/([\\`*{}[\]()#+\-.!<>|~])/g, "\\$1");
+}
+
+export function toSafeCodeBlock(text: string): string {
+  const runs = text.match(/`+/g);
+  const longest = runs ? Math.max(...runs.map((r) => r.length)) : 0;
+  const fence = "`".repeat(Math.max(3, longest + 1));
+  return `${fence}\n${text}\n${fence}`;
+}
+
 export function renderItemDetailMarkdown(item: VaultItemDetail, revealSecrets: boolean): string {
-  const lines: string[] = [`# ${item.title}`];
+  const lines: string[] = [`# ${escapeMarkdown(item.title)}`];
   const noteField = item.fields.find((f) => f.key === "note");
   const privateKeyField = item.fields.find((f) => f.key === "private_key");
 
@@ -56,7 +67,7 @@ export function renderItemDetailMarkdown(item: VaultItemDetail, revealSecrets: b
     if (noteField.secret && !revealSecrets) {
       lines.push(FIXED_MASK);
     } else {
-      lines.push(noteField.value);
+      lines.push(toSafeCodeBlock(noteField.value));
     }
   }
 
@@ -66,9 +77,7 @@ export function renderItemDetailMarkdown(item: VaultItemDetail, revealSecrets: b
     if (!revealSecrets) {
       lines.push(FIXED_MASK);
     } else {
-      lines.push("```");
-      lines.push(privateKeyField.value);
-      lines.push("```");
+      lines.push(toSafeCodeBlock(privateKeyField.value));
     }
   }
 

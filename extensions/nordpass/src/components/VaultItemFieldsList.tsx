@@ -1,12 +1,26 @@
-import { Action, ActionPanel, Clipboard, Icon, List, showHUD, Keyboard } from "@raycast/api";
+import {
+  Action,
+  ActionPanel,
+  Clipboard,
+  Icon,
+  Keyboard,
+  List,
+  showHUD,
+  showToast,
+  Toast,
+  useNavigation,
+} from "@raycast/api";
 import { useState } from "react";
 import { maskSecret } from "../lib/formatters";
-import type { VaultField, VaultItemDetail } from "../lib/types";
+import type { NordPassClient } from "../lib/nordpass-client";
+import { NordPassCliError, type VaultField, type VaultItemDetail } from "../lib/types";
 
 interface VaultItemFieldsListProps {
   item: VaultItemDetail;
+  client: NordPassClient;
   primaryAction: "paste" | "copy";
-  initialRevealSecrets?: boolean;
+  onVaultLocked: () => void;
+  onUnauthenticated: () => void;
 }
 
 async function pasteField(field: VaultField): Promise<void> {
@@ -19,23 +33,96 @@ async function copyField(field: VaultField): Promise<void> {
   await showHUD(`Copied ${field.label}`);
 }
 
-export function VaultItemFieldsList({ item, primaryAction, initialRevealSecrets = false }: VaultItemFieldsListProps) {
-  const [revealSecrets, setRevealSecrets] = useState(initialRevealSecrets);
+export function VaultItemFieldsList({
+  item,
+  client,
+  primaryAction,
+  onVaultLocked,
+  onUnauthenticated,
+}: VaultItemFieldsListProps) {
+  const { pop } = useNavigation();
+  const [currentItem, setCurrentItem] = useState<VaultItemDetail>(item);
+  const [revealSecrets, setRevealSecrets] = useState(false);
+
+  async function revalidateItem(): Promise<VaultItemDetail | null> {
+    try {
+      const fresh = await client.getItem(currentItem.id);
+      setCurrentItem(fresh);
+      return fresh;
+    } catch (error) {
+      if (error instanceof NordPassCliError && error.code === "VAULT_LOCKED") {
+        setRevealSecrets(false);
+        onVaultLocked();
+        pop();
+        await showToast({ style: Toast.Style.Failure, title: "NordPass vault is locked" });
+        return null;
+      }
+      if (error instanceof NordPassCliError && error.code === "NOT_AUTHENTICATED") {
+        setRevealSecrets(false);
+        onUnauthenticated();
+        pop();
+        await showToast({ style: Toast.Style.Failure, title: "Not signed in to NordPass CLI" });
+        return null;
+      }
+      await showToast({
+        style: Toast.Style.Failure,
+        title: "Failed to verify vault access",
+        message: error instanceof Error ? error.message : String(error),
+      });
+      return null;
+    }
+  }
+
+  async function handleFieldAction(field: VaultField, mode: "paste" | "copy"): Promise<void> {
+    const fresh = await revalidateItem();
+    if (!fresh) {
+      return;
+    }
+    const freshField = fresh.fields.find((f) => f.key === field.key && f.label === field.label);
+    if (!freshField) {
+      await showToast({ style: Toast.Style.Failure, title: `${field.label} is no longer available` });
+      return;
+    }
+    if (mode === "paste") {
+      await pasteField(freshField);
+    } else {
+      await copyField(freshField);
+    }
+  }
+
+  async function handleToggleReveal(): Promise<void> {
+    if (revealSecrets) {
+      setRevealSecrets(false);
+      return;
+    }
+    const fresh = await revalidateItem();
+    if (fresh) {
+      setRevealSecrets(true);
+    }
+  }
 
   return (
-    <List navigationTitle={item.title} searchBarPlaceholder={`Search fields in ${item.title}...`}>
-      {item.fields.length === 0 ? (
+    <List navigationTitle={currentItem.title} searchBarPlaceholder={`Search fields in ${currentItem.title}...`}>
+      {currentItem.fields.length === 0 ? (
         <List.EmptyView icon={Icon.Text} title="No fields available" description="This vault item has no fields." />
       ) : (
-        item.fields.map((field, index) => {
+        currentItem.fields.map((field, index) => {
           const displayValue = field.secret && !revealSecrets ? maskSecret(field.value) : field.value;
           const singleLineValue = displayValue.replace(/\s+/g, " ").trim();
 
           const pasteAction = (
-            <Action title={`Paste ${field.label}`} icon={Icon.TextCursor} onAction={() => pasteField(field)} />
+            <Action
+              title={`Paste ${field.label}`}
+              icon={Icon.TextCursor}
+              onAction={() => void handleFieldAction(field, "paste")}
+            />
           );
           const copyAction = (
-            <Action title={`Copy ${field.label}`} icon={Icon.Clipboard} onAction={() => copyField(field)} />
+            <Action
+              title={`Copy ${field.label}`}
+              icon={Icon.Clipboard}
+              onAction={() => void handleFieldAction(field, "copy")}
+            />
           );
 
           return (
@@ -69,7 +156,7 @@ export function VaultItemFieldsList({ item, primaryAction, initialRevealSecrets 
                     title={revealSecrets ? "Hide Secrets" : "Reveal Secrets"}
                     icon={revealSecrets ? Icon.EyeDisabled : Icon.Eye}
                     shortcut={{ modifiers: ["cmd", "shift"], key: "r" }}
-                    onAction={() => setRevealSecrets((prev) => !prev)}
+                    onAction={() => void handleToggleReveal()}
                   />
                 </ActionPanel>
               }

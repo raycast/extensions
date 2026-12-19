@@ -41,9 +41,7 @@ function parseJson(raw: string, context: string): unknown {
   try {
     return JSON.parse(raw);
   } catch {
-    throw new NordPassCliError("COMMAND_FAILED", `Failed to parse ${context} JSON from NordPass CLI`, {
-      rawOutput: raw.slice(0, 500),
-    });
+    throw new NordPassCliError("COMMAND_FAILED", `Failed to parse ${context} JSON from NordPass CLI.`);
   }
 }
 
@@ -294,14 +292,17 @@ function parseCustomFields(record: Record<string, unknown>, consumedKeys: Set<st
         continue;
       }
       const fieldType = typeof entry.type === "string" ? entry.type.toLowerCase() : "";
+      const isTotp =
+        fieldType === "totp" || label.toLowerCase().includes("totp") || label.toLowerCase().includes("otp");
+      const explicitNonSecret = fieldType === "text" || fieldType === "date" || fieldType === "url";
       const secret =
+        isTotp ||
         Boolean(entry.hidden) ||
         Boolean(entry.secret) ||
         fieldType === "hidden" ||
         fieldType === "password" ||
-        isLikelySecretKey(label);
-      const isTotp =
-        fieldType === "totp" || label.toLowerCase().includes("totp") || label.toLowerCase().includes("otp");
+        isLikelySecretKey(label) ||
+        !explicitNonSecret;
       const key = `custom:${label.toLowerCase()}`;
       consumedKeys.add(label);
       result.push({
@@ -379,11 +380,13 @@ export function parseItemDetailOutput(raw: string): VaultItemDetail {
     if (val === undefined) {
       continue;
     }
+    // Default unrecognized vault fields to secret (concealed) so custom sensitive data
+    // is never accidentally displayed unmasked or copied into clipboard history.
     fields.push({
       key,
       label: humanizeKey(key),
       value: val,
-      secret: isLikelySecretKey(key),
+      secret: true,
     });
   }
 
@@ -411,7 +414,6 @@ export function parseGenerateOutput(raw: string): string[] {
       "NordPass CLI requires one-time privacy consent before running non-interactively.",
       {
         hints: ["Run 'np consent' once in Terminal to save your privacy preferences."],
-        rawOutput: trimmed,
       },
     );
   }
@@ -431,6 +433,9 @@ export function parseGenerateOutput(raw: string): string[] {
           items.push(val);
         }
       }
+      if (items.length === 0) {
+        throw new NordPassCliError("COMMAND_FAILED", "Unexpected generator output format from NordPass CLI.");
+      }
       return items;
     }
 
@@ -442,9 +447,14 @@ export function parseGenerateOutput(raw: string): string[] {
       }
       const listCandidate = obj.passwords ?? obj.passphrases;
       if (Array.isArray(listCandidate)) {
-        return listCandidate.filter((item): item is string => typeof item === "string" && item.length > 0);
+        const filtered = listCandidate.filter((item): item is string => typeof item === "string" && item.length > 0);
+        if (filtered.length > 0) {
+          return filtered;
+        }
       }
     }
+
+    throw new NordPassCliError("COMMAND_FAILED", "Unexpected generator output format from NordPass CLI.");
   }
 
   return trimmed
@@ -453,16 +463,32 @@ export function parseGenerateOutput(raw: string): string[] {
     .filter((line) => line.length > 0);
 }
 
-const PRIMARY_SECRET_KEYS = ["password", "credential", "number", "private_key", "passphrase", "note"];
+const PRIMARY_FIELD_KEYS_BY_TYPE: Record<VaultItemType, string[]> = {
+  password: ["password"],
+  server: ["password", "admin_password"],
+  database: ["password"],
+  api_credential: ["credential"],
+  card: ["number"],
+  ssh_key: ["private_key", "passphrase"],
+  note: ["note"],
+  identity: ["email", "phone", "full_name"],
+  document: [],
+  passkey: [],
+  unknown: [],
+};
 
 export function getPrimarySecretField(item: VaultItemDetail): VaultField | undefined {
-  for (const key of PRIMARY_SECRET_KEYS) {
+  const keys = PRIMARY_FIELD_KEYS_BY_TYPE[item.type] ?? [];
+  for (const key of keys) {
     const match = item.fields.find((f) => f.key === key);
     if (match) {
       return match;
     }
   }
-  return item.fields.find((f) => f.secret) ?? item.fields[0];
+  if (item.type === "document" || item.type === "passkey" || item.type === "unknown") {
+    return item.fields.find((f) => f.secret);
+  }
+  return undefined;
 }
 
 export function getUsernameField(item: VaultItemDetail): VaultField | undefined {
