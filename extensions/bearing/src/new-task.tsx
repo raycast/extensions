@@ -1,0 +1,79 @@
+import { Action, ActionPanel, Form, Icon, popToRoot, useNavigation } from "@raycast/api";
+import { useCachedPromise, useForm } from "@raycast/utils";
+import { act, call, day, key, priorities, read, Task } from "./bearing";
+
+type Overview = { classes: { name: string; sub_projects?: string[] }[]; projects: { name: string }[] };
+type Values = { title: string; area: string; due: Date | null; priority: string; notes: string };
+
+/** Adds a task, or changes one when `task` is given. */
+export function TaskForm({ task, onSaved }: { task?: Task; onSaved?: () => void }) {
+  const { pop } = useNavigation();
+  const { data, isLoading } = useCachedPromise(() => read<Overview>("get_overview"));
+  const { handleSubmit, itemProps } = useForm<Values>({
+    initialValues: {
+      title: task?.title ?? "",
+      area: task?.area ?? "",
+      due: task?.due ? day(task.due) : null,
+      priority: String(task?.priority ?? 1),
+      notes: "",
+    },
+    validation: { title: (v) => (v?.trim() ? undefined : "Give the task a name") },
+    async onSubmit(v) {
+      const args = {
+        title: v.title.trim(),
+        area: v.area,
+        due: v.due ? key(v.due) : "",
+        priority: Number(v.priority),
+        ...(v.notes.trim() ? { notes: v.notes.trim() } : {}),
+      };
+      const ok = task
+        ? await act("Saving", () => call("update_task", { id: task.id, ...args }), "Saved")
+        : await act("Adding", () => call("add_task", { ...args, typed: !v.area && !v.due }), `Added ${args.title}`);
+      if (!ok) return;
+      onSaved?.();
+      if (task) pop();
+      else await popToRoot();
+    },
+  });
+  const areas = [...(data?.classes ?? []), ...(data?.projects ?? [])].map((a) => a.name);
+  if (task?.area && !areas.includes(task.area)) areas.push(task.area);
+
+  return (
+    <Form
+      isLoading={isLoading}
+      navigationTitle={task ? "Edit Task" : "New Task"}
+      actions={
+        <ActionPanel>
+          <Action.SubmitForm title={task ? "Save Task" : "Add Task"} icon={Icon.Checkmark} onSubmit={handleSubmit} />
+        </ActionPanel>
+      }
+    >
+      <Form.TextField {...itemProps.title} title="Task" placeholder="Essay draft due Friday" autoFocus />
+      <Form.Dropdown {...itemProps.area} title="Class or Project">
+        <Form.Dropdown.Item value="" title="None" icon={Icon.Tray} />
+        {areas.map((a) => (
+          <Form.Dropdown.Item key={a} value={a} title={a} icon={Icon.Folder} />
+        ))}
+      </Form.Dropdown>
+      <Form.DatePicker {...itemProps.due} title="Due" type={Form.DatePicker.Type.Date} />
+      <Form.Dropdown {...itemProps.priority} title="Priority">
+        {priorities.map((p) => (
+          <Form.Dropdown.Item
+            key={p.value}
+            value={String(p.value)}
+            title={p.title}
+            icon={{ source: Icon.Circle, tintColor: p.color }}
+          />
+        ))}
+      </Form.Dropdown>
+      {!task && <Form.TextArea {...itemProps.notes} title="Notes" placeholder="Links, details…" />}
+      {!task && (
+        <Form.Description text="Tip: with no class or date picked, Bearing reads them from the name, like “essay due Friday”." />
+      )}
+    </Form>
+  );
+}
+
+export default function NewTask() {
+  return <TaskForm />;
+}
