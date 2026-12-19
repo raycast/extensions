@@ -57,13 +57,19 @@ function runReport(args: string[], timeout = 120_000): Promise<unknown> {
   const direct = preferences.useDirectCcusageCommand;
   const command = direct ? "ccusage" : (getCustomNpxPath() ?? "npx");
   const commandArgs = direct ? args : ["--yes", "ccusage@latest", ...args];
+  // On Windows `npx` and most global CLIs are `.cmd` shims, which execFile cannot launch without a
+  // shell (spawn ENOENT/EINVAL). A shell joins the arguments unquoted, so quote a path with spaces.
+  const useShell = process.platform === "win32";
+  const spawnCommand = useShell && /\s/.test(command) ? `"${command}"` : command;
 
   return new Promise((resolve, reject) => {
     execFile(
-      command,
+      spawnCommand,
       commandArgs,
       {
         ...getExecOptions(),
+        shell: useShell,
+        windowsHide: true,
         // Large histories can take longer than 30 seconds even without contention.
         timeout,
         maxBuffer: 80 * 1024 * 1024,

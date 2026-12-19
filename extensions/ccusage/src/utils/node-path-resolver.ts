@@ -1,5 +1,5 @@
 import { readdirSync, existsSync } from "fs";
-import { join } from "path";
+import { delimiter, join } from "path";
 import { cpus } from "os";
 import semver from "semver";
 
@@ -109,7 +109,7 @@ export const getEnhancedNodePaths = (): string => {
 
   const allPaths = [process.env.PATH || "", ...platformPaths, ...versionManagerPaths, ...systemPaths];
 
-  cachedPaths = allPaths.filter((path) => path).join(":");
+  cachedPaths = allPaths.filter((path) => path).join(delimiter);
   return cachedPaths;
 };
 
