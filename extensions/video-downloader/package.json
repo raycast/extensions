@@ -218,7 +218,7 @@
       "title": "Strict Redaction",
       "description": "Turn on before reproducing an issue, then share only the new log lines.",
       "type": "checkbox",
-      "label": "Also hide URL query strings and fragments in logs",
+      "label": "Also hide emails, URL queries and fragments",
       "default": false,
       "required": false
     }
@@ -278,7 +278,7 @@
   },
   "dependencies": {
     "@chrismessina/raycast-downloader": "^0.5.0",
-    "@chrismessina/raycast-logger": "^1.5.0",
+    "@chrismessina/raycast-logger": "^2.0.0",
     "@raycast/api": "^2.16.2",
     "@raycast/utils": "^2.3.3",
     "@types/validator": "^13.15.11",

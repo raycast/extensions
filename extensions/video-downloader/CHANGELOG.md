@@ -11,6 +11,7 @@
 - Video Downloader now ignores your yt-dlp config file, which could change where files are saved. To apply it, for a proxy or a rate limit, turn on the new **Use yt-dlp Config File** preference
 - A download folder with a `$` in its name, such as `$Videos`, now gets the file. yt-dlp used to read the `$` as a variable and save somewhere else
 - The Download Video and transcript AI tools now refuse text that isn't a video link instead of passing it to yt-dlp
+- **Strict Redaction** now hides email addresses in debug logs too. With it off, the logs show them
 
 ## [Optional Local Transcription] - 2026-12-19
 
