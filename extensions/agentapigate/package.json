@@ -1,0 +1,87 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "agentapigate",
+  "title": "AgentAPIGate",
+  "description": "Search 300+ Real-Time Web Data APIs \u2014 normalized web, social, B2B, and finance APIs, extract clean webpage Markdown, search the live web, and equip Raycast AI with live web search.",
+  "icon": "extension-icon.png",
+  "author": "agentapigate-dev",
+  "categories": [
+    "Developer Tools",
+    "Web"
+  ],
+  "license": "MIT",
+  "preferences": [
+    {
+      "name": "apiKey",
+      "type": "password",
+      "required": true,
+      "title": "AgentAPIGate API Key",
+      "description": "Prepaid API key (aag_live_...) or scoped Agent Sub-Key (aag_agent_...) from https://agentapigate.ai"
+    }
+  ],
+  "commands": [
+    {
+      "name": "search-catalog",
+      "title": "Search API Catalog",
+      "subtitle": "AgentAPIGate",
+      "description": "Browse and search 300+ Real-Time Web Data APIs, per-call pricing, latency, and cURL examples.",
+      "mode": "view"
+    },
+    {
+      "name": "extract-webpage",
+      "title": "Extract Webpage Markdown",
+      "subtitle": "AgentAPIGate",
+      "description": "Convert any public URL or PDF document into clean LLM-ready Markdown.",
+      "mode": "view",
+      "arguments": [
+        {
+          "name": "url",
+          "placeholder": "https://modelcontextprotocol.io/introduction",
+          "type": "text",
+          "required": true
+        }
+      ]
+    },
+    {
+      "name": "search-web",
+      "title": "Search Live Web",
+      "subtitle": "AgentAPIGate",
+      "description": "Search real-time Google Web SERP results with instant Markdown preview.",
+      "mode": "view",
+      "arguments": [
+        {
+          "name": "query",
+          "placeholder": "Search query...",
+          "type": "text",
+          "required": false
+        }
+      ]
+    }
+  ],
+  "tools": [
+    {
+      "name": "search-live-web",
+      "title": "Search Live Web",
+      "description": "Search live Google Web SERP results via AgentAPIGate to retrieve fresh facts, links, and snippets."
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^1.86.0",
+    "@raycast/utils": "^1.17.0"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^1.0.11",
+    "@types/node": "22.10.0",
+    "@types/react": "18.3.12",
+    "eslint": "^8.57.0",
+    "prettier": "^3.3.3",
+    "typescript": "^5.7.2"
+  },
+  "scripts": {
+    "build": "ray build -e dist",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "publish": "npx @raycast/api@latest publish"
+  }
+}
