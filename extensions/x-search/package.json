@@ -15,7 +15,8 @@
     "x.com",
     "posts",
     "hashtag",
-    "social media"
+    "social media",
+    "ai"
   ],
   "license": "MIT",
   "type": "module",
@@ -58,6 +59,13 @@
       ]
     }
   ],
+  "tools": [
+    {
+      "name": "build-x-search-link",
+      "title": "Build X Search Link",
+      "description": "Turn a description of the posts you want into an X search query and a search link, then open it on x.com, open Advanced Search with the search filled in, or give only the search link. It doesn't read posts."
+    }
+  ],
   "preferences": [
     {
       "name": "resultsTab",
@@ -87,7 +95,7 @@
     }
   ],
   "dependencies": {
-    "@raycast/api": "^2.15.1",
+    "@raycast/api": "^2.17.1",
     "@raycast/utils": "^2.3.3"
   },
   "devDependencies": {

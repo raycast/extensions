@@ -101,6 +101,12 @@ export function callTitle(call: { title: string | null; participants: CallPartic
   return `${names.slice(0, 3).join(", ")} +${names.length - 3}`;
 }
 
+/** A name with a count of everyone else, short enough for a widget row: "Ben Orenstein + 2 others". */
+export function andOthers(name: string, others: number): string {
+  if (others <= 0) return name;
+  return `${name} + ${others} ${others === 1 ? "other" : "others"}`;
+}
+
 export function participantNames(call: { participants: CallParticipant[] }): string {
   return call.participants.map((participant) => participant.full_name).join(", ");
 }

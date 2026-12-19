@@ -1,5 +1,13 @@
 # Android TV Remote Changelog
 
+## [Dedicated Media Remote, Live Keyboard Sync & Accurate Volume] - 2026-12-14
+
+- Added a standalone **Android TV Media Remote** command and instant `⌘M` mode switcher featuring a frosted-glass iOS Control Center deck with live Now Playing telemetry, progress scrubber, floating transport controls, volume slider, and utility capsules
+- Fixed Remote v2 proto3 volume decoding (`volumeLevel` / `volumeMax` / `volumeMuted`), eliminated idle Cast `100%` overwrites, replaced guessed step math with exact per-step tracking, and added multi-protocol `⌥1` / `⌥2` / `⌥3` volume presets (15% / 35% / 60%) across Wireless ADB, CastV2, and Remote v2
+- Added smart media routing (`C` / `⌥C` Captions, `T` / `⌥T` Audio Track, `X` / `⌥X` Stop, `⌥[` / `⌥]` Previous / Next Track, and relative `±15s` Cast seek) with Cast `EDIT_TRACKS_INFO`, ADB caption fallback, and clear feedback for custom player apps
+- Upgraded text entry with live debounced (`140ms`) IME keyboard sync, optional Auto Keyboard Mode (`⌘⇧A` + preference), Recent Typed Texts history (masked passwords excluded), and `⌘⌫` / `⌘⇧⌫` field editing controls
+- Expanded one-handed navigation shortcuts with `R` Recents, `U` All Apps, `V` TV Search, `Z` Menu, and `⇧E` Long-Press OK
+
 ## [Initial Version] - 2026-12-06
 
 - Interactive low-latency visual Android TV & Google TV Remote HUD (`WASD`, `HJKL`, and `Option + Arrow` controls)

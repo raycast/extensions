@@ -50,11 +50,12 @@
     },
     {
       "name": "search-news",
-      "title": "Browse Topic",
+      "title": "Search News",
       "subtitle": "Público",
-      "description": "Browse Público articles by topic, person, place, or team",
+      "description": "Search Público articles by subject, person, place, or team",
       "mode": "view",
       "keywords": [
+        "browse topic",
         "search news",
         "search",
         "news",
@@ -632,13 +633,47 @@
           ]
         }
       ]
+    },
+    {
+      "name": "topic",
+      "title": "Público Topic",
+      "description": "The latest Público headlines on a topic you choose, such as a person, place, or team.",
+      "interval": "15m",
+      "preferences": [
+        {
+          "name": "topic",
+          "title": "Topic",
+          "description": "A person, place, team, or subject, such as Cinema. The keywords beside an article are topics you can use.",
+          "type": "textfield",
+          "required": true,
+          "placeholder": "Cinema"
+        }
+      ]
     }
   ],
   "preferences": [
     {
+      "name": "openArticlesIn",
+      "title": "Open Articles In",
+      "description": "What Enter does on an article in a list. Cmd Enter does the other. The widgets always open the browser.",
+      "type": "dropdown",
+      "required": false,
+      "default": "raycast",
+      "data": [
+        {
+          "title": "Raycast",
+          "value": "raycast"
+        },
+        {
+          "title": "Browser",
+          "value": "browser"
+        }
+      ]
+    },
+    {
       "name": "maxArticles",
       "title": "Max Articles",
-      "description": "Maximum articles to display. Browse Latest News always shows 10, which is all the API returns for that feed.",
+      "description": "Maximum articles to show in each list.",
       "type": "dropdown",
       "required": false,
       "default": "10",
@@ -660,7 +695,8 @@
   ],
   "dependencies": {
     "@raycast/api": "^2.16.1",
-    "@raycast/utils": "^2.3.3"
+    "@raycast/utils": "^2.3.3",
+    "node-html-parser": "^9.0.20"
   },
   "overrides": {
     "qs": "^6.15.3"

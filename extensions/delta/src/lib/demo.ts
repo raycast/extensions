@@ -23,6 +23,7 @@ export function setDemoMode(on: boolean): void {
 
 interface DemoThread {
   name: string;
+  repository: string;
   summary: string;
   keywords: string[];
   intents: string[];
@@ -37,6 +38,7 @@ interface DemoThread {
 const DEMO_THREADS: DemoThread[] = [
   {
     name: "Semantic search for the docs site",
+    repository: "docs-site",
     summary:
       "Added semantic search to the docs with pgvector embeddings and hybrid ranking, so queries like “how do I rotate keys” find the right page even without exact words.",
     keywords: ["search", "pgvector", "embeddings", "Postgres", "docs"],
@@ -57,6 +59,7 @@ const DEMO_THREADS: DemoThread[] = [
   },
   {
     name: "Passkey sign-in for the web app",
+    repository: "web-app",
     summary:
       "Replaced magic links with passkeys using WebAuthn, with a fallback to email codes on devices without a platform authenticator.",
     keywords: ["passkeys", "WebAuthn", "auth", "sign-in", "security"],
@@ -77,6 +80,7 @@ const DEMO_THREADS: DemoThread[] = [
   },
   {
     name: "MCP server for the internal billing API",
+    repository: "billing-api",
     summary:
       "Built a Model Context Protocol server that exposes read-only billing tools (invoices, plans, usage) so agents can answer support questions.",
     keywords: ["MCP", "billing", "agents", "tools", "API"],
@@ -96,6 +100,7 @@ const DEMO_THREADS: DemoThread[] = [
   },
   {
     name: "Local-first sync with CRDTs",
+    repository: "notes-app",
     summary:
       "Moved the notes app to local-first storage with Automerge documents synced over WebSockets, so edits work offline and merge without conflicts.",
     keywords: ["sync", "CRDT", "Automerge", "offline", "local-first"],
@@ -116,6 +121,7 @@ const DEMO_THREADS: DemoThread[] = [
   },
   {
     name: "Liquid Glass redesign for the iOS app",
+    repository: "ios-app",
     summary:
       "Updated the iOS app for the new system design: translucent tab bar, glass toolbars and larger titles, with fallbacks for older iOS versions.",
     keywords: ["SwiftUI", "iOS", "design", "Liquid Glass", "tab bar"],
@@ -135,6 +141,7 @@ const DEMO_THREADS: DemoThread[] = [
   },
   {
     name: "Move the API to Bun and Hono",
+    repository: "billing-api",
     summary:
       "Migrated the public API from Express on Node to Hono on Bun. Cold starts dropped from 900 ms to 120 ms and the test suite runs three times faster.",
     keywords: ["Bun", "Hono", "API", "migration", "performance"],
@@ -155,6 +162,7 @@ const DEMO_THREADS: DemoThread[] = [
   },
   {
     name: "Push notifications in the Expo app",
+    repository: "mobile-app",
     summary:
       "Added push notifications to the Expo app with expo-notifications and a server-side queue, including per-channel settings and quiet hours.",
     keywords: ["Expo", "React Native", "push", "notifications", "mobile"],
@@ -174,6 +182,7 @@ const DEMO_THREADS: DemoThread[] = [
   },
   {
     name: "Rust image pipeline for uploads",
+    repository: "image-pipeline",
     summary:
       "Rewrote image resizing in Rust as a WebAssembly module used by the upload worker. Thumbnails render four times faster and memory stays flat.",
     keywords: ["Rust", "WebAssembly", "images", "uploads", "performance"],
@@ -193,6 +202,7 @@ const DEMO_THREADS: DemoThread[] = [
   },
   {
     name: "Upgrade to Tailwind CSS v4",
+    repository: "web-app",
     summary:
       "Upgraded the design system to Tailwind v4 with CSS-first configuration and the new color palette. All components kept their look.",
     keywords: ["Tailwind", "CSS", "design system", "upgrade"],
@@ -206,6 +216,7 @@ const DEMO_THREADS: DemoThread[] = [
   },
   {
     name: "Release notes for version 3.0",
+    repository: "docs-site",
     summary: "Drafted release notes and the launch post for version 3.0 from merged pull requests.",
     keywords: ["release", "changelog", "launch"],
     intents: ["Summarize what changed for users"],
@@ -245,6 +256,18 @@ function toThread(demo: DemoThread, index: number): Thread {
     keywords: demo.keywords,
     intents: demo.intents,
   };
+}
+
+/** Every thread, or for a message search those that mention any of its quoted words. */
+function searchThreads(query: string | undefined): string {
+  const words = [...(query ?? "").matchAll(/"([^"]+)"/g)].map(([, word]) => word);
+  const hits = DEMO_THREADS.map((demo, index) => ({ demo, id: threadId(index) }))
+    .filter(({ demo }) => {
+      const text = [...demo.decisions, ...demo.todo, ...demo.files.flat()].join("\n").toLowerCase();
+      return words.length === 0 || words.some((word) => text.includes(word));
+    })
+    .map(({ demo, id }) => ({ id, repositories: [demo.repository] }));
+  return JSON.stringify({ hits });
 }
 
 function findDemo(id: string): { demo: DemoThread; thread: Thread } | undefined {
@@ -328,7 +351,7 @@ export async function runDemoCommand(args: string[]): Promise<string> {
   const [group, command] = args.filter((arg) => !arg.startsWith("--"));
   const target = args[args.indexOf("--") + 1];
 
-  if (group === "thread" && command === "query") {
+  if (group === "thread" && command === "ask") {
     await wait(1500); // Long enough to show the loading state.
     return answerQuery(args);
   }
@@ -337,6 +360,8 @@ export async function runDemoCommand(args: string[]): Promise<string> {
     switch (command) {
       case "list":
         return JSON.stringify(DEMO_THREADS.map(toThread));
+      case "search":
+        return searchThreads(args.includes("--") ? target : undefined);
       case "show":
         return summarize(target ?? "");
       case "create":

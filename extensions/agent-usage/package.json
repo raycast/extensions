@@ -869,8 +869,8 @@
           "name": "widgetShowName",
           "type": "checkbox",
           "title": "Details",
-          "label": "Show agent name",
-          "description": "Show the agent's name, and the quota when one is picked (e.g. Claude 5h), in grey next to its percentage.",
+          "label": "Show account or agent name",
+          "description": "Show the account label when available, otherwise the agent name, followed by the selected quota.",
           "default": true,
           "required": false
         },

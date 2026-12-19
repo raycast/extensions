@@ -1,0 +1,11 @@
+mise::config::parse_error
+
+  × Invalid TOML in config file
+   ╭─[~/.config/mise/config.toml:2:10]
+ 1 │ [env]
+ 2 │ _.file = { values = ["a.env", "b.env"] }
+   ·          ───────────────┬───────────────
+   ·                         ╰─┤ data did not match any variant of untagged enum MiseTomlEnvDirectiveValue
+   ·                           │ 
+   ╰────
+

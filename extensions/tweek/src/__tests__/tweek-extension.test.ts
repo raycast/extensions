@@ -1,3 +1,5 @@
+import fs from "fs";
+import path from "path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { applyTaskFilters } from "../components/FilterBar";
 import {
@@ -7,7 +9,19 @@ import {
   setCachedCalendars,
   setCachedTasks,
 } from "../hooks/useTaskCache";
-import { TaskFilterState, TweekTask } from "../types";
+import { TaskFilterState, TweekCalendar, TweekTask } from "../types";
+import {
+  classifyWidgetError,
+  computeActivityTrendSeries,
+  computeWidgetOverviewStats,
+  MAX_WIDGET_ITEMS,
+  parseDailyGoal,
+  resolveWidgetCalendar,
+  selectSomedayWidgetTasks,
+  selectTodayWidgetTasks,
+  shouldHideCompletedOnLaunch,
+  WidgetConfigError,
+} from "../utils/widget-data";
 import {
   addMonthsISO,
   formatTaskDate,
@@ -571,5 +585,319 @@ describe("month calendar", () => {
     });
     expect(svg).not.toContain("<script>");
     expect(svg).toContain("all done");
+  });
+});
+
+describe("widgets & widget-data", () => {
+  // 2026-09-26 is Saturday
+  const refDate = new Date(2026, 8, 26, 12, 0, 0);
+
+  const mkTask = (
+    id: string,
+    overrides: Partial<TweekTask> = {},
+  ): TweekTask => ({
+    id,
+    calendarId: "cal_1",
+    text: `Task ${id}`,
+    done: false,
+    date: "2026-09-26",
+    ...overrides,
+  });
+
+  it("selects and sorts tasks across all Today widget scopes with 12-item cap", () => {
+    const tasks: TweekTask[] = [
+      mkTask("overdue_blank", { date: "2026-09-24", color: "blank" }),
+      mkTask("overdue_pink", { date: "2026-09-25", color: "pink" }),
+      mkTask("today_pending_blank", { date: "2026-09-26", color: "blank" }),
+      mkTask("today_pending_yellow", {
+        date: "2026-09-26",
+        color: "yellowish",
+      }),
+      mkTask("today_done", { date: "2026-09-26", done: true }),
+      mkTask("yesterday_done", { date: "2026-09-25", done: true }),
+      mkTask("sunday_in_monday_week", { date: "2026-09-27" }),
+      mkTask("next_week_day", { date: "2026-09-30" }),
+      mkTask("far_future", { date: "2026-10-15" }),
+      mkTask("someday_task", { date: null, listId: "list_1" }),
+      mkTask("deleted_task", { date: "2026-09-26", deleted: true }),
+    ];
+
+    const todayOnly = selectTodayWidgetTasks(tasks, {
+      scope: "today_only",
+      showCompleted: false,
+      referenceDate: refDate,
+    });
+    expect(todayOnly.map((t) => t.id)).toEqual([
+      "today_pending_yellow",
+      "today_pending_blank",
+    ]);
+
+    const todayAndOverdue = selectTodayWidgetTasks(tasks, {
+      scope: "today_and_overdue",
+      showCompleted: false,
+      referenceDate: refDate,
+    });
+    expect(todayAndOverdue.map((t) => t.id)).toEqual([
+      "overdue_blank",
+      "overdue_pink",
+      "today_pending_yellow",
+      "today_pending_blank",
+    ]);
+
+    const todayAndOverdueWithCompleted = selectTodayWidgetTasks(tasks, {
+      scope: "today_and_overdue",
+      showCompleted: true,
+      referenceDate: refDate,
+    });
+    expect(todayAndOverdueWithCompleted.map((t) => t.id)).toEqual([
+      "overdue_blank",
+      "overdue_pink",
+      "today_pending_yellow",
+      "today_pending_blank",
+      "today_done",
+    ]);
+
+    const thisWeekMonday = selectTodayWidgetTasks(tasks, {
+      scope: "this_week",
+      showCompleted: false,
+      weekStartsOn: "Monday",
+      referenceDate: refDate,
+    });
+    expect(thisWeekMonday.map((t) => t.id)).toEqual([
+      "overdue_blank",
+      "overdue_pink",
+      "today_pending_yellow",
+      "today_pending_blank",
+      "sunday_in_monday_week",
+    ]);
+
+    const upcoming7 = selectTodayWidgetTasks(tasks, {
+      scope: "upcoming_7_days",
+      showCompleted: false,
+      referenceDate: refDate,
+    });
+    expect(upcoming7.map((t) => t.id)).toEqual([
+      "overdue_blank",
+      "overdue_pink",
+      "today_pending_yellow",
+      "today_pending_blank",
+      "sunday_in_monday_week",
+      "next_week_day",
+    ]);
+
+    const manyTasks = Array.from({ length: 20 }, (_, idx) =>
+      mkTask(`bulk_${idx}`, { date: "2026-09-26" }),
+    );
+    expect(
+      selectTodayWidgetTasks(manyTasks, {
+        scope: "today_only",
+        referenceDate: refDate,
+      }),
+    ).toHaveLength(MAX_WIDGET_ITEMS);
+  });
+
+  it("computes overview stats and respects weekStartsOn", () => {
+    const tasks: TweekTask[] = [
+      mkTask("t1", { date: "2026-09-26", done: true }),
+      mkTask("t2", { date: "2026-09-26", done: false }),
+      mkTask("w_mon", { date: "2026-09-21", done: true }), // Mon (in Monday-start week, out of Sunday-start week if prev Sun was 20)
+      mkTask("w_sun_prev", { date: "2026-09-20", done: false }), // Sun (in Sunday-start week, overdue in both)
+      mkTask("overdue_1", { date: "2026-09-24", done: false }),
+      mkTask("someday_1", { date: null, listId: "list_1", done: false }),
+      mkTask("someday_done", { date: null, listId: "list_1", done: true }),
+    ];
+
+    const monStats = computeWidgetOverviewStats(tasks, {
+      weekStartsOn: "Monday",
+      referenceDate: refDate,
+    });
+    expect(monStats.todayCompleted).toBe(1);
+    expect(monStats.todayTotal).toBe(2);
+    expect(monStats.todayFraction).toBeCloseTo(0.5);
+    expect(monStats.weekCompleted).toBe(2);
+    expect(monStats.weekTotal).toBe(4);
+    expect(monStats.overdueCount).toBe(2);
+    expect(monStats.somedayPendingCount).toBe(1);
+
+    const sunStats = computeWidgetOverviewStats(tasks, {
+      weekStartsOn: "Sunday",
+      referenceDate: refDate,
+    });
+    expect(sunStats.weekTotal).toBe(5);
+    expect(sunStats.weekCompleted).toBe(2);
+    expect(sunStats.weekFraction).toBeCloseTo(0.4);
+  });
+
+  it("filters Someday tasks by visible lists, query, pending status, and 12-item limit", () => {
+    const calendar: TweekCalendar = {
+      id: "cal_1",
+      name: "Personal",
+      lists: [
+        { id: "list_read", name: "Reading" },
+        { id: "list_buy", name: "Shopping" },
+        { id: "list_hidden", name: "Hidden", hidden: true },
+      ],
+    };
+    const tasks: TweekTask[] = [
+      mkTask("s1", { date: null, listId: "list_read", done: false }),
+      mkTask("s2", {
+        date: null,
+        listId: "list_buy",
+        done: false,
+        color: "pink",
+      }),
+      mkTask("s3", { date: null, listId: "list_hidden", done: false }),
+      mkTask("s4", { date: null, listId: "list_read", done: true }),
+      mkTask("s5", { date: "2026-09-26", listId: "list_read", done: false }),
+    ];
+
+    const allVisible = selectSomedayWidgetTasks(tasks, calendar);
+    expect(allVisible.map((item) => item.task.id)).toEqual(["s2", "s1"]);
+    expect(allVisible[0].listName).toBe("Shopping");
+    expect(allVisible[1].listName).toBe("Reading");
+
+    const byName = selectSomedayWidgetTasks(tasks, calendar, {
+      somedayListQuery: "reading",
+    });
+    expect(byName.map((item) => item.task.id)).toEqual(["s1"]);
+
+    const byId = selectSomedayWidgetTasks(tasks, calendar, {
+      somedayListQuery: "list_buy",
+    });
+    expect(byId.map((item) => item.task.id)).toEqual(["s2"]);
+
+    const missing = selectSomedayWidgetTasks(tasks, calendar, {
+      somedayListQuery: "nonexistent",
+    });
+    expect(missing).toEqual([]);
+
+    const manySomeday = Array.from({ length: 16 }, (_, idx) =>
+      mkTask(`sd_${idx}`, { date: null, listId: "list_read", done: false }),
+    );
+    expect(selectSomedayWidgetTasks(manySomeday, calendar)).toHaveLength(
+      MAX_WIDGET_ITEMS,
+    );
+  });
+
+  it("computes 14-day completed, 7-day upcoming, and completion rate series", () => {
+    expect(parseDailyGoal(undefined)).toBe(5);
+    expect(parseDailyGoal("0")).toBe(0);
+    expect(parseDailyGoal("8")).toBe(8);
+    expect(parseDailyGoal("-3")).toBe(5);
+
+    const tasks: TweekTask[] = [
+      mkTask("c1", { date: "2026-09-13", done: true }), // 13 days ago (index 0)
+      mkTask("c2", { date: "2026-09-13", done: false }),
+      mkTask("c3", { date: "2026-09-26", done: true }), // today (index 13)
+      mkTask("c4", { date: "2026-09-26", done: true }),
+      mkTask("c5", { date: "2026-09-28", done: false }), // +2 days
+    ];
+
+    const series = computeActivityTrendSeries(tasks, {
+      dailyGoal: "4",
+      referenceDate: refDate,
+    });
+    expect(series.dailyGoal).toBe(4);
+    expect(series.completed14dPoints).toHaveLength(14);
+    expect(series.completed14dPoints[0]).toBe(1);
+    expect(series.completed14dPoints[13]).toBe(2);
+    expect(series.totalCompleted14d).toBe(3);
+
+    expect(series.completionRate14dPoints).toHaveLength(14);
+    expect(series.completionRate14dPoints[0]).toBe(50);
+    expect(series.completionRate14dPoints[1]).toBeNull();
+    expect(series.completionRate14dPoints[13]).toBe(100);
+    expect(series.averageCompletionRate14d).toBe(75);
+
+    expect(series.upcoming7dPoints).toHaveLength(7);
+    expect(series.upcoming7dPoints[0]).toBe(2); // today
+    expect(series.upcoming7dPoints[2]).toBe(1); // +2 days
+    expect(series.totalUpcoming7d).toBe(3);
+    expect(series.pendingUpcoming7d).toBe(1);
+    expect(series.todayTotal).toBe(2);
+  });
+
+  it("rejects unmatched explicit widgetCalendar overrides instead of falling back", () => {
+    const calendars: TweekCalendar[] = [
+      { id: "cal_1", name: "Personal", isDefault: true, lists: [] },
+      { id: "cal_2", name: "Work", lists: [] },
+    ];
+
+    expect(resolveWidgetCalendar(calendars, "work").id).toBe("cal_2");
+    expect(resolveWidgetCalendar(calendars, "cal_2").id).toBe("cal_2");
+    expect(resolveWidgetCalendar(calendars, "", "Work").id).toBe("cal_2");
+    expect(resolveWidgetCalendar(calendars, "", "").id).toBe("cal_1");
+
+    let caught: unknown;
+    try {
+      resolveWidgetCalendar(calendars, "Renamed Calendar");
+    } catch (err) {
+      caught = err;
+    }
+    expect(caught).toBeInstanceOf(WidgetConfigError);
+    const classified = classifyWidgetError(caught);
+    expect(classified?.isCalendarOverrideError).toBe(true);
+    expect(classified?.isAuthError).toBe(false);
+    expect(classified?.title).toBe("Calendar Not Found");
+
+    let emptyErr: unknown;
+    try {
+      resolveWidgetCalendar([], "");
+    } catch (err) {
+      emptyErr = err;
+    }
+    const emptyClassified = classifyWidgetError(emptyErr);
+    expect(emptyClassified?.isCalendarOverrideError).toBe(false);
+    expect(emptyClassified?.title).toBe("No Tweek Calendars Found");
+  });
+
+  it("reveals completed tasks on launch when initialSelectedTaskId points to a completed task", () => {
+    const tasks: TweekTask[] = [
+      mkTask("done_1", { done: true }),
+      mkTask("todo_1", { done: false }),
+    ];
+
+    expect(shouldHideCompletedOnLaunch(true, tasks, "done_1")).toBe(false);
+    expect(shouldHideCompletedOnLaunch(true, tasks, "todo_1")).toBe(true);
+    expect(shouldHideCompletedOnLaunch(true, tasks, undefined)).toBe(true);
+    expect(shouldHideCompletedOnLaunch(false, tasks, "todo_1")).toBe(false);
+  });
+
+  it("validates package.json widgets manifest, placeholders, and source files", () => {
+    const rootDir = path.resolve(__dirname, "../..");
+    const pkg = JSON.parse(
+      fs.readFileSync(path.join(rootDir, "package.json"), "utf-8"),
+    ) as {
+      widgets?: Array<Record<string, unknown>>;
+    };
+
+    expect(Array.isArray(pkg.widgets)).toBe(true);
+    expect(pkg.widgets).toHaveLength(4);
+
+    const forbiddenKeys = [
+      "mode",
+      "subtitle",
+      "keywords",
+      "arguments",
+      "disabledByDefault",
+    ];
+    for (const widget of pkg.widgets || []) {
+      expect(typeof widget.name).toBe("string");
+      expect(typeof widget.title).toBe("string");
+      expect(typeof widget.description).toBe("string");
+      for (const badKey of forbiddenKeys) {
+        expect(widget).not.toHaveProperty(badKey);
+      }
+      const prefs =
+        (widget.preferences as Array<Record<string, unknown>>) || [];
+      for (const pref of prefs) {
+        if (pref.type === "textfield") {
+          expect(typeof pref.placeholder).toBe("string");
+          expect((pref.placeholder as string).trim().length).toBeGreaterThan(0);
+        }
+      }
+      const entryPath = path.join(rootDir, "src/widgets", `${widget.name}.tsx`);
+      expect(fs.existsSync(entryPath)).toBe(true);
+    }
   });
 });

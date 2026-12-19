@@ -11,6 +11,7 @@ import { showActionToast, showBrewFailureToast } from "../toast";
 import { BrewError, BrewLockError, ensureError } from "../errors";
 import { ExecError } from "../types";
 import { actionsLogger } from "../logger";
+import { changingHomebrew } from "./widget-invalidation";
 
 /** `confirmAlert`'s message does not scroll, so a long list is listed in part and counted. */
 const MAX_LISTED_COMMANDS = 8;
@@ -144,9 +145,12 @@ export async function confirmAndRun(
       if (!quiet) handle.updateMessage(progress(i));
       const step = { step: i + 1, of: commands.length, command: commands[i] };
       try {
-        const outcome = opts.run
-          ? await opts.run(commands[i], signal, (message) => handle.updateMessage(message))
-          : await execBrew(commands[i], { signal, raw: true });
+        // Any of these can change packages: Doctor runs whatever brew recommends.
+        const outcome = await changingHomebrew<unknown>(() =>
+          opts.run
+            ? opts.run(commands[i], signal, (message) => handle.updateMessage(message))
+            : execBrew(commands[i], { signal, raw: true }),
+        );
         actionsLogger.log(outcome === SKIPPED ? "Command skipped" : "Command succeeded", step);
       } catch (err) {
         const error = ensureError(err);
