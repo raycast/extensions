@@ -1,5 +1,10 @@
 # Addy Changelog
 
+## [Edit alias from name] - {PR_MERGE_DATE}
+
+### Added
+- Edit an alias's From Name (shown when sending or replying from the alias)
+
 ## [Deleted Aliases & Filter Sections] - 2026-12-16
 
 ### Added
