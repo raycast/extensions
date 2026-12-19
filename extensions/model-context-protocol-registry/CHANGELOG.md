@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add TranscriptFetch MCP Server] - {PR_MERGE_DATE}
+
+- Add TranscriptFetch to the official registry: transcripts of YouTube, TikTok and Instagram videos and media file URLs, plus video search and channel and playlist lists. Hosted Streamable HTTP server at https://transcriptfetch.com/mcp with OAuth 2.1 sign-in or an API key, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
 ## [Add TiHub MCP Server] - 2026-12-19
 
 - Add TiHub to the official registry: Databricks, Snowflake, Redshift, Glue and AWS cost estimates on public list prices. Hosted Streamable HTTP server at https://mcp.tihub.space/mcp with no authentication, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
