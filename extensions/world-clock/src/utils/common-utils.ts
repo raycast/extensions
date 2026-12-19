@@ -186,6 +186,39 @@ export const calculateTimeInfoByOffset = (unixtime: number, offset: string) => {
   };
 };
 
+const AVATAR_COLORS = [
+  "#DC829A",
+  "#D64854",
+  "#D47600",
+  "#D36CDD",
+  "#52A9E4",
+  "#7871E8",
+  "#70920F",
+  "#43B93A",
+  "#EB6B3E",
+  "#26B795",
+  "#D85A9B",
+  "#A067DC",
+  "#BD9500",
+  "#5385D9",
+];
+
+// Initials of the first and last word on a colored circle, such as "SF" for San Francisco.
+// getAvatarIcon from @raycast/utils draws its initials below the middle of the circle, so this one replaces it.
+export const getInitialsIcon = (name: string) => {
+  const words = name.trim().split(/\s+/);
+  const initials = [words[0], words.length > 1 ? words[words.length - 1] : ""]
+    .map((word) => [...word][0] ?? "")
+    .join("")
+    .toUpperCase();
+  const color = AVATAR_COLORS[[...initials].reduce((sum, char) => sum + char.charCodeAt(0), 0) % AVATAR_COLORS.length];
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="0 0 100 100">
+  <circle cx="50" cy="50" r="50" fill="${color}" />
+  <text x="50" y="66" text-anchor="middle" fill="white" font-family="-apple-system, 'SF Pro Text', 'Segoe UI', sans-serif" font-size="44" font-weight="600">${initials}</text>
+</svg>`;
+  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+};
+
 export const getGridAvatar = (timezone: Timezone) => {
   if (timezone.avatar && timezone.avatar.length > 0) {
     return {

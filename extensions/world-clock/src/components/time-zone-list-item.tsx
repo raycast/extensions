@@ -7,10 +7,11 @@ import {
   buildIntervalTime,
   formatMenubarDate,
   getCurrentTime,
+  getInitialsIcon,
   isEmpty,
 } from "../utils/common-utils";
 import { ActionOnTimezone } from "./action-on-timezone";
-import { getAvatarIcon, MutatePromise } from "@raycast/utils";
+import { MutatePromise } from "@raycast/utils";
 import { ActionOnStarredTimezone } from "./action-on-starred-timezone";
 import { City, getTimezoneKeywords } from "../utils/city-timezones";
 import Mask = Image.Mask;
@@ -29,7 +30,7 @@ export function TimeZoneListItem(props: {
   return (
     <List.Item
       id={JSON.stringify({ type: city ? "city" : "all", index: index, region: timezone })}
-      icon={getAvatarIcon(city ? city.name : timezone.replace("/", " "))}
+      icon={getInitialsIcon(city ? city.name : timezone.replace("/", " "))}
       title={city ? city.name : timezone}
       // The detail panel shows the full region, so the narrow list only needs the state or province.
       subtitle={showDetail ? city?.region.split(", ")[0] : city?.region}
