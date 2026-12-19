@@ -4,6 +4,7 @@ import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { createServer } from "node:http";
 import { test } from "node:test";
 import { loadCatalog, offlineStickers, previewFile, stickerFile } from "../src/catalog.ts";
+import { keywords } from "../src/picker.ts";
 
 test("padded previews and clipboard files share only validated, size-limited downloads", async (t) => {
   const folder = await mkdtemp("./.test-");
@@ -36,6 +37,12 @@ test("padded previews and clipboard files share only validated, size-limited dow
 
   const address = `http://127.0.0.1:${server.address().port}/example/stickers.json`;
   const [sticker] = await loadCatalog(address);
+  assert.ok(keywords(sticker).includes("construction"));
+  face.tags = "winter smile";
+  const [tagged] = await loadCatalog(address);
+  assert.ok(keywords(tagged).includes("winter"));
+  assert.ok(keywords(tagged).includes("smiling"));
+  assert.ok(!keywords(tagged).includes("construction"));
   assert.deepEqual(offlineStickers([sticker], folder), []);
   const [preview, file] = await Promise.all([previewFile(sticker, folder), stickerFile(sticker, folder)]);
   assert.equal(downloads, 1);

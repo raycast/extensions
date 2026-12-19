@@ -8,6 +8,7 @@ export type Sticker = {
   name: string;
   category: string;
   copyImage: string;
+  tags?: string;
 };
 
 const maxCatalogBytes = 1024 * 1024;
@@ -49,7 +50,8 @@ export async function loadCatalog(address: string): Promise<Sticker[]> {
     if (image.origin !== url.origin || image.username || image.password || !image.pathname.endsWith(".png")) {
       throw new Error("Each sticker must be a PNG on the catalog server.");
     }
-    return { id: face.id, name: face.name, category: face.category, copyImage: image.href };
+    const tags = typeof face.tags === "string" ? face.tags : undefined;
+    return { id: face.id, name: face.name, category: face.category, copyImage: image.href, tags };
   });
 }
 

@@ -39,7 +39,8 @@ export function keywords(sticker: Sticker) {
   const { id, name, category } = sticker;
   const terms = new Set(words([id, name, category, categoryTags[category]].join(" ")));
   // Only expand tagged expressions. "Mad scientist" is smiling.
-  for (const tag of words(stickerTags[id] ?? "")) {
+  const searchTags = typeof sticker.tags === "string" ? sticker.tags : (stickerTags[id] ?? "");
+  for (const tag of words(searchTags)) {
     terms.add(tag);
     for (const alias of expressionGroups.get(tag) ?? []) terms.add(alias);
   }
