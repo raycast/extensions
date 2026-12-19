@@ -15,6 +15,3 @@ compiled_raycast_rust
 
 # local tooling
 .playwright-mcp
-
-# Compiled Node test suite
-/.test-build/

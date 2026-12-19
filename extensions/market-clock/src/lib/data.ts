@@ -1,3 +1,4 @@
+import { isMarketsFile, isHolidaysFile } from "./validation";
 import { getPreferenceValues } from "@raycast/api";
 import { useFetch, useLocalStorage } from "@raycast/utils";
 import { useEffect, useMemo, useState } from "react";
@@ -8,27 +9,16 @@ import { HourFormat } from "./time";
 import { HolidaysFile, MarketsFile } from "./types";
 
 /** Market definitions and holidays are read from the repository's main branch. */
-export const DEFAULT_DATA_URL = "https://raw.githubusercontent.com/akshykhade/market-clock/refs/heads/main/data";
+const DATA_URL = "https://raw.githubusercontent.com/akshykhade/market-clock/refs/heads/main/data";
 
 export const DEFAULT_FAVORITES = ["NSE", "BSE", "NYSE", "NASDAQ", "LSE"];
 
 interface Preferences {
   hourFormat: HourFormat;
-  dataSourceUrl?: string;
 }
 
 export function usePreferences(): Preferences {
   return getPreferenceValues<Preferences>();
-}
-
-function isMarketsFile(value: unknown): value is MarketsFile {
-  const file = value as MarketsFile;
-  return Array.isArray(file?.markets) && file.markets.every((m) => m.id && m.timeZone && Array.isArray(m.sessions));
-}
-
-function isHolidaysFile(value: unknown): value is HolidaysFile {
-  const file = value as HolidaysFile;
-  return typeof file?.calendars === "object" && file.calendars !== null;
 }
 
 async function parseJson<T>(response: Response, guard: (value: unknown) => value is T): Promise<T> {
@@ -65,19 +55,22 @@ const HOLIDAYS_OPTIONS = {
  * downloaded data is empty.
  */
 export function useMarketData() {
-  const base = (usePreferences().dataSourceUrl?.trim() || DEFAULT_DATA_URL).replace(/\/+$/, "");
-
-  const markets = useFetch<MarketsFile, MarketsFile>(`${base}/markets.json`, MARKETS_OPTIONS);
-  const holidays = useFetch<HolidaysFile, HolidaysFile>(`${base}/holidays.json`, HOLIDAYS_OPTIONS);
+  const markets = useFetch<MarketsFile, MarketsFile>(`${DATA_URL}/markets.json`, MARKETS_OPTIONS);
+  const holidays = useFetch<HolidaysFile, HolidaysFile>(`${DATA_URL}/holidays.json`, HOLIDAYS_OPTIONS);
 
   // The default feed (including a cached response) can lag behind the installed bundle.
-  const custom = base !== DEFAULT_DATA_URL;
-  const marketFile = selectDataVersion(markets.data, BUNDLED_MARKETS, custom);
-  const holidayFile = selectDataVersion(holidays.data, BUNDLED_HOLIDAYS, custom);
+  const marketFile = useMemo(
+    () => selectDataVersion(isMarketsFile(markets.data) ? markets.data : undefined, BUNDLED_MARKETS),
+    [markets.data],
+  );
+  const holidayFile = useMemo(
+    () => selectDataVersion(isHolidaysFile(holidays.data) ? holidays.data : undefined, BUNDLED_HOLIDAYS),
+    [holidays.data],
+  );
 
   return {
-    markets: marketFile.markets.length ? marketFile.markets : BUNDLED_MARKETS.markets,
-    calendars: Object.keys(holidayFile.calendars).length ? holidayFile.calendars : BUNDLED_HOLIDAYS.calendars,
+    markets: marketFile.markets,
+    calendars: holidayFile.calendars,
     isLoading: markets.isLoading || holidays.isLoading,
     error: markets.error ?? holidays.error,
     revalidate: () => {

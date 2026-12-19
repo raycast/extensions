@@ -1,3 +1,4 @@
+import { websiteUrl } from "./validation";
 import { Appearance, dayBounds, renderGrid } from "./timeline";
 import { MarketStatus, getStatus, intervalsBetween, parseKey } from "./schedule";
 import {
@@ -15,13 +16,8 @@ import {
 } from "./time";
 import { CalendarData, EarlyClose, Market } from "./types";
 
-/** Explicitly configured forks may use their own version sequence. */
-export function selectDataVersion<T extends { version: number }>(
-  remote: T | undefined,
-  bundled: T,
-  custom: boolean,
-): T {
-  return remote && (custom || remote.version >= bundled.version) ? remote : bundled;
+export function selectDataVersion<T extends { version: number }>(remote: T | undefined, bundled: T): T {
+  return remote && remote.version >= bundled.version ? remote : bundled;
 }
 
 /** A market with its calendar and its status at some moment. */
@@ -63,12 +59,12 @@ export function regionOf(market: Market): Region {
 
 /** The exchange's site, or a web search for it when the data has none. */
 export function websiteOf(market: Market): string {
-  return market.website ?? `https://www.google.com/search?q=${encodeURIComponent(market.name)}`;
+  return websiteUrl(market.website)?.href ?? `https://www.google.com/search?q=${encodeURIComponent(market.name)}`;
 }
 
 /** "nyse.com", or a hint that the link searches the web. */
 export function websiteLabel(market: Market): string {
-  return market.website ? new URL(market.website).host.replace(/^www\./, "") : "Search the web";
+  return websiteUrl(market.website)?.host.replace(/^www\./, "") ?? "Search the web";
 }
 
 const WEEKDAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];

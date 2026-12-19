@@ -99,7 +99,6 @@ export default function Command() {
   return (
     <List
       isLoading={isLoading || favorites.isLoading}
-      navigationTitle={warning ?? "Market Holidays"}
       searchBarPlaceholder="Search holidays…"
       searchBarAccessory={
         <List.Dropdown tooltip="Exchange" storeValue onChange={setFilter}>
@@ -118,10 +117,10 @@ export default function Command() {
         title="No upcoming holidays listed"
         description={warning ?? `No closures or early closes in the next ${HOLIDAY_HORIZON_DAYS} days.`}
       />
-      <List.Section title={`Next ${SOON_DAYS} days`} subtitle={soon.length ? String(soon.length) : ""}>
+      <List.Section title={`Next ${SOON_DAYS} days`} subtitle={warning ?? String(soon.length)}>
         {soon.map(row)}
       </List.Section>
-      <List.Section title="Later" subtitle={later.length ? String(later.length) : ""}>
+      <List.Section title="Later" subtitle={warning ?? String(later.length)}>
         {later.map(row)}
       </List.Section>
     </List>

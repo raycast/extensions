@@ -91,7 +91,6 @@
       ]
     }
   ],
-  "tools": [],
   "dependencies": {
     "@raycast/api": "^2.18.0",
     "@raycast/utils": "^2.2.7"
@@ -109,10 +108,8 @@
     "dev": "ray develop",
     "fix-lint": "ray lint --fix",
     "lint": "ray lint",
-    "test": "tsc -p tests && node --test .test-build/tests/*.test.js",
     "prepublishOnly": "echo \"\\n\\nIt seems like you are trying to publish the Raycast extension to npm.\\n\\nIf you did intend to publish it to npm, remove the \\`prepublishOnly\\` script and rerun \\`npm publish\\` again.\\nIf you wanted to publish it to the Raycast Store instead, use \\`npm run publish\\` instead.\\n\\n\" && exit 1",
-    "publish": "npx @raycast/api@latest publish",
-    "generate-data": "node --no-warnings scripts/generate-data.ts"
+    "publish": "npx @raycast/api@latest publish"
   },
   "preferences": [
     {
@@ -136,14 +133,6 @@
           "value": "24h"
         }
       ]
-    },
-    {
-      "name": "dataSourceUrl",
-      "title": "Market Data URL",
-      "description": "Folder holding markets.json and holidays.json. Leave empty to use the extension repository on GitHub.",
-      "type": "textfield",
-      "required": false,
-      "placeholder": "https://raw.githubusercontent.com/akshykhade/market-clock/main/data"
     }
   ],
   "widgets": [
