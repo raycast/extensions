@@ -35,6 +35,14 @@
   "preferences": [
     {
       "type": "checkbox",
+      "label": "Enable Fuzzy Search",
+      "name": "enableFuzzySearch",
+      "description": "Turn off to match literal text in titles, domains, and folders regardless of case, with exact titles first.",
+      "default": true,
+      "required": false
+    },
+    {
+      "type": "checkbox",
       "label": "Show Bookmark Domain",
       "name": "showDomain",
       "description": "When enabled, the domain of the bookmark will be displayed as a subtitle.",

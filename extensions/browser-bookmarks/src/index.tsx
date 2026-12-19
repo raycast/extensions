@@ -78,7 +78,7 @@ export default function Command() {
   const { data: availableBrowsers, isLoading: isLoadingAvailableBrowsers } = useAvailableBrowsers();
   const availableBrowserIdsKey = availableBrowsers?.map((browser) => browser.browserId).join("|") ?? "__pending__";
 
-  const { showDomain, openBookmarkBrowser } = getPreferenceValues<Preferences>();
+  const { showDomain, openBookmarkBrowser, enableFuzzySearch } = getPreferenceValues<Preferences>();
 
   const {
     data: storedBrowsers,
@@ -359,6 +359,8 @@ export default function Command() {
   }, [bookmarks, selectedFolderId, folders]);
 
   const fuse = useMemo(() => {
+    if (!enableFuzzySearch) return null;
+
     return new Fuse(folderBookmarks, {
       keys: [
         { name: "title", weight: 3 },
@@ -369,13 +371,34 @@ export default function Command() {
       includeScore: true,
       ignoreLocation: true,
     });
-  }, [folderBookmarks]);
+  }, [folderBookmarks, enableFuzzySearch]);
 
   // Limit display to 100 bookmarks to avoid heap memory errors
   // Use custom filtering instead of native filtering
   const filteredBookmarks = useMemo(() => {
     if (query === "") {
       return folderBookmarks;
+    }
+
+    if (!fuse) {
+      const term = query.toLowerCase();
+      const exact: Bookmark[] = [];
+      const partial: Bookmark[] = [];
+
+      // Preserve the existing frecency order within each group.
+      for (const bookmark of folderBookmarks) {
+        const title = bookmark.title?.toLowerCase();
+        if (title === term) {
+          exact.push(bookmark);
+        } else if (
+          title?.includes(term) ||
+          bookmark.domain.toLowerCase().includes(term) ||
+          bookmark.folder?.toLowerCase().includes(term)
+        ) {
+          partial.push(bookmark);
+        }
+      }
+      return exact.concat(partial);
     }
 
     const searchResults = fuse.search(query);

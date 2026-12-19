@@ -1,5 +1,9 @@
 # Browser Bookmarks Changelog
 
+## [Optional Fuzzy Search] - {PR_MERGE_DATE}
+
+- Added an `Enable Fuzzy Search` preference. Turn it off for case-insensitive substring matching with exact bookmark titles first ([#10584](https://github.com/raycast/extensions/issues/10584)).
+
 ## [Added contributor] - 2026-09-07
 
 ## [Updates] - 2026-09-06
