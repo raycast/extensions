@@ -74,7 +74,7 @@ async function harness(t, handler) {
   const original = globalThis.fetch;
   globalThis.fetch = async (url, options) => {
     const path = new URL(url).pathname;
-    fixture.requests.push({ path, options });
+    fixture.requests.push({ path, params: new URL(url).searchParams, options });
     if (path === "/admin/api/login") {
       return new Response("{}", {
         headers: { "set-cookie": "omlx_admin_session=test-session; Path=/" },
@@ -88,6 +88,47 @@ async function harness(t, handler) {
   });
   return { ...fixture, lib, libUri, api };
 }
+
+test("Hugging Face search and recommendations send the selected format", async (t) => {
+  const h = await harness(t, () => json({ models: [], trending: [], popular: [] }));
+  await h.lib.searchHfModels("example", 20, "gguf");
+  await h.lib.fetchRecommendedModels("all");
+  const [, search, recommended] = h.requests;
+  assert.equal(search.params.get("model_format"), "gguf");
+  assert.equal(recommended.params.get("model_format"), "all");
+  assert.equal(recommended.params.get("mlx_only"), "false");
+});
+
+test("GGUF downloads send only the chosen variant, missing shards and projector", async (t) => {
+  const files = [
+    { name: "q4-1.gguf", kind: "gguf", size: 4, group: "q4", mmproj: "vision.gguf", local: true },
+    { name: "q4-2.gguf", kind: "gguf", size: 5, group: "q4", mmproj: "vision.gguf" },
+    { name: "q8.gguf", kind: "gguf", size: 9 },
+    { name: "vision.gguf", kind: "mmproj", size: 2 },
+  ];
+  const h = await harness(t, (path) =>
+    json(path.endsWith("/model-info") ? { layout: "gguf", files } : { task }),
+  );
+  const repo = await h.lib.fetchHfRepoInfo("example/model");
+  const [q4, q8] = h.lib.ggufDownloadOptions(repo.files);
+  assert.equal(q4.size, 7);
+  assert.deepEqual(q8.paths, ["q8.gguf"]);
+  await h.lib.startHfDownload("example/model", q4.paths);
+  const [, info, download] = h.requests;
+  assert.equal(info.params.get("repo_id"), "example/model");
+  assert.deepEqual(JSON.parse(download.options.body), {
+    repo_id: "example/model",
+    files: ["q4-2.gguf", "vision.gguf"],
+  });
+});
+
+test("GGUF support starts with oMLX 0.7.1 stable", async (t) => {
+  const { lib } = await harness(t, () => json({}));
+  assert.equal(lib.supportsHfGguf("0.7.0"), false);
+  assert.equal(lib.supportsHfGguf("0.7.1rc1"), false);
+  assert.equal(lib.supportsHfGguf("0.7.1"), true);
+  assert.equal(lib.supportsHfGguf("v0.8.5"), true);
+});
 
 test("concurrent update checks share the in-flight result", async (t) => {
   const pending = deferred();

@@ -381,9 +381,32 @@ export interface RecommendedModels {
   popular: HfSearchResult[];
 }
 
-export async function fetchRecommendedModels(): Promise<RecommendedModels> {
+export type HfModelFormat = "mlx" | "gguf" | "all";
+
+function hfFormatParams(format: HfModelFormat): URLSearchParams {
+  return new URLSearchParams({
+    model_format: format,
+    mlx_only: String(format !== "all"),
+  });
+}
+
+export function supportsHfGguf(version: string): boolean {
+  const match = /^v?(\d+)\.(\d+)\.(\d+)(.*)$/.exec(version);
+  if (!match) return false;
+  const [, major, minor, patch, suffix] = match;
+  return (
+    Number(major) > 0 ||
+    Number(minor) > 7 ||
+    (Number(minor) === 7 &&
+      (Number(patch) > 1 || (Number(patch) === 1 && !suffix)))
+  );
+}
+
+export async function fetchRecommendedModels(
+  format: HfModelFormat = "mlx",
+): Promise<RecommendedModels> {
   const response = await adminFetch(
-    `${getBaseUrl()}/admin/api/hf/recommended`,
+    `${getBaseUrl()}/admin/api/hf/recommended?${hfFormatParams(format)}`,
     { method: "GET" },
   );
   if (!response.ok) {
@@ -414,13 +437,11 @@ export interface UpdateCheckResponse {
 export async function searchHfModels(
   query: string,
   limit = 20,
-  mlxOnly = true,
+  format: HfModelFormat = "mlx",
 ): Promise<HfSearchResult[]> {
-  const params = new URLSearchParams({
-    q: query,
-    limit: String(limit),
-    mlx_only: String(mlxOnly),
-  });
+  const params = hfFormatParams(format);
+  params.set("q", query);
+  params.set("limit", String(limit));
   const response = await adminFetch(
     `${getBaseUrl()}/admin/api/hf/search?${params}`,
     { method: "GET" },
@@ -433,10 +454,77 @@ export async function searchHfModels(
   return data.models;
 }
 
-export async function startHfDownload(repoId: string): Promise<HfTask> {
+export interface HfRepoFile {
+  name: string;
+  size: number;
+  kind: string;
+  group?: string | null;
+  mmproj?: string | null;
+  local?: boolean;
+}
+
+export interface HfRepoInfo {
+  layout: string;
+  files: HfRepoFile[];
+  unsupported_reason?: string | null;
+}
+
+export async function fetchHfRepoInfo(repoId: string): Promise<HfRepoInfo> {
+  const params = new URLSearchParams({ repo_id: repoId });
+  const response = await adminFetch(
+    `${getBaseUrl()}/admin/api/hf/model-info?${params}`,
+    { method: "GET", signal: AbortSignal.timeout(20_000) },
+  );
+  if (!response.ok)
+    throw new Error(`Could not list model files (HTTP ${response.status}).`);
+  const info = (await response.json()) as HfRepoInfo;
+  if (
+    typeof info?.layout !== "string" ||
+    !Array.isArray(info.files) ||
+    info.files.some(
+      (file) =>
+        typeof file?.name !== "string" ||
+        typeof file.kind !== "string" ||
+        !Number.isFinite(file.size),
+    )
+  ) {
+    throw new Error("oMLX returned an invalid model file list.");
+  }
+  return info;
+}
+
+export function ggufDownloadOptions(files: HfRepoFile[]) {
+  const variants = new Map<string, HfRepoFile[]>();
+  for (const file of files) {
+    if (file.kind !== "gguf") continue;
+    const name = file.group || file.name;
+    const variant = variants.get(name);
+    if (variant) variant.push(file);
+    else variants.set(name, [file]);
+  }
+  return Array.from(variants, ([name, parts]) => {
+    const projector = files.find((file) => file.name === parts[0].mmproj);
+    const missing = (projector ? [...parts, projector] : parts).filter(
+      (file) => !file.local,
+    );
+    return {
+      name,
+      paths: missing.map((file) => file.name),
+      size: missing.every((file) => file.size > 0)
+        ? missing.reduce((sum, file) => sum + file.size, 0)
+        : 0,
+      hasProjector: !!projector,
+    };
+  });
+}
+
+export async function startHfDownload(
+  repoId: string,
+  files?: string[],
+): Promise<HfTask> {
   const response = await adminFetch(`${getBaseUrl()}/admin/api/hf/download`, {
     method: "POST",
-    body: JSON.stringify({ repo_id: repoId }),
+    body: JSON.stringify({ repo_id: repoId, files }),
   });
   if (!response.ok) {
     const text = await response.text();
