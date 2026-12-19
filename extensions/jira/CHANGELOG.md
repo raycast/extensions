@@ -1,5 +1,9 @@
 # Jira Changelog
 
+## [Fix projects with a reserved JQL word as key] - 2026-12-16
+
+- Quote the project key in issue searches, so projects whose key is a reserved JQL word (e.g. `SET`) no longer fail with an error.
+
 ## [Fix sprint rate limiting] - 2026-12-08
 
 - Load sprint details a few at a time on the Create Issue form instead of all at once, so large sprint lists no longer trip Jira's rate limit, which could also stop assignees from loading (#29015).

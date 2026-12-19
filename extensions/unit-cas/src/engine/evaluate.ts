@@ -21,7 +21,29 @@ export type Value =
   | { k: "q"; num: Num; dim: Dim; angle?: boolean; disp?: { unit: Node; num: Num; abs?: boolean } }
   | { k: "list"; items: Value[] }
   | { k: "bool"; v: boolean }
-  | { k: "expr"; node: Node };
+  | { k: "expr"; node: Node }
+  /** A complex number with a non-zero imaginary part (dimensionless). */
+  | { k: "c"; re: Num; im: Num }
+  /** A matrix of scalars, row by row (every row has the same length). */
+  | { k: "mat"; rows: Value[][] };
+
+export type C = Extract<Value, { k: "c" }>;
+
+export type Mat = Extract<Value, { k: "mat" }>;
+
+export type BinOp = "add" | "sub" | "mul" | "div" | "pow";
+
+/** Matrix arithmetic and matrix functions, supplied by matrix.ts (which imports this module). */
+export interface MatrixOps {
+  /** A binary operation where either side is a matrix. */
+  arith(op: BinOp, a: Value, b: Value, env: Env): Value;
+  /** A function of a square matrix that is not taken elementwise (exp, sin, √, …); undefined otherwise. */
+  func(name: string, m: Mat, env: Env): Value | undefined;
+}
+let matrixOps: MatrixOps | undefined;
+export function setMatrixOps(m: MatrixOps) {
+  matrixOps = m;
+}
 
 export type Q = Extract<Value, { k: "q" }>;
 
@@ -41,6 +63,8 @@ export interface Env {
   dimMode?: boolean;
   notes?: string[];
   depth?: number;
+  /** Complex results are allowed: the input used i (the Nspire's Real mode only shows them then), or cSolve(). */
+  complex?: boolean;
 }
 
 export class EvalError extends Error {}
@@ -81,11 +105,229 @@ function asQ(v: Value, what = "operation"): Q {
   if (v.k === "q") return v;
   if (v.k === "bool") throw new EvalError(`Cannot use true/false in ${what}`);
   if (v.k === "expr") throw new EvalError(`Cannot use a symbolic result in ${what}`);
+  if (v.k === "c") throw new EvalError(`Cannot use a complex number in ${what}`);
+  if (v.k === "mat") throw new EvalError(`Cannot use a matrix in ${what}`);
   throw new EvalError(`Cannot use a list in ${what}`);
+}
+
+// ---------------------------------------------------------------- complex numbers
+
+/** re + im·i, collapsing to a real number when the imaginary part is exactly zero (or negligible for floats). */
+export function cplx(re: Num, im: Num): Value {
+  if (N.isZero(im)) return q(re);
+  if (!im.e && !re.e && Math.abs(im.v) < 1e-14 * Math.max(1, Math.abs(re.v))) return q(re);
+  return { k: "c", re, im };
+}
+
+/** Real and imaginary parts of a dimensionless number. */
+function parts(v: Q | C, env: Env, what: string): [Num, Num] {
+  if (v.k === "c") return [v.re, v.im];
+  requireDimless(v, env, what);
+  return [v.num, N.ZERO];
+}
+
+function cAdd(a: [Num, Num], b: [Num, Num]): Value {
+  return cplx(N.add(a[0], b[0]), N.add(a[1], b[1]));
+}
+function cMul([a, b]: [Num, Num], [c, d]: [Num, Num]): [Num, Num] {
+  return [N.sub(N.mul(a, c), N.mul(b, d)), N.add(N.mul(a, d), N.mul(b, c))];
+}
+function cDiv([a, b]: [Num, Num], [c, d]: [Num, Num]): [Num, Num] {
+  const den = N.add(N.mul(c, c), N.mul(d, d));
+  if (N.isZero(den)) throw new EvalError("Division by zero");
+  return [N.div(N.add(N.mul(a, c), N.mul(b, d)), den), N.div(N.sub(N.mul(b, c), N.mul(a, d)), den)];
+}
+const cF = ([a, b]: [Num, Num]): [number, number] => [N.toF(a), N.toF(b)];
+const cFl = (re: number, im: number): Value => cplx(N.fl(re), N.fl(im));
+function cExp(re: number, im: number): Value {
+  const m = Math.exp(re);
+  return cFl(m * Math.cos(im), m * Math.sin(im));
+}
+function cLog(re: number, im: number): [number, number] {
+  return [Math.log(Math.hypot(re, im)), Math.atan2(im, re)];
+}
+function cPow(a: [Num, Num], b: [Num, Num]): Value {
+  if (N.isZero(b[1]) && b[0].e && b[0].d === 1n && b[0].n >= -1000n && b[0].n <= 1000n) {
+    // Whole powers stay exact: square-and-multiply.
+    let k = b[0].n < 0n ? -b[0].n : b[0].n;
+    let base = a,
+      acc: [Num, Num] = [N.ONE, N.ZERO];
+    while (k > 0n) {
+      if (k & 1n) acc = cMul(acc, base);
+      base = cMul(base, base);
+      k >>= 1n;
+    }
+    if (b[0].n < 0n) acc = cDiv([N.ONE, N.ZERO], acc);
+    return cplx(acc[0], acc[1]);
+  }
+  const [ar, ai] = cF(a);
+  if (ar === 0 && ai === 0) return q(N.ZERO);
+  const [lr, li] = cLog(ar, ai);
+  const [br, bi] = cF(b);
+  return cExp(lr * br - li * bi, lr * bi + li * br);
+}
+
+/** Square root with the principal branch; exact for perfect squares (√(-4) = 2i, √(3+4i) = 2+i). */
+function cSqrt(a: [Num, Num]): Value {
+  const [re, im] = a;
+  if (N.isZero(im)) {
+    if (N.sign(re) >= 0) return q(N.pow(re, N.rat(1n, 2n)));
+    return cplx(N.ZERO, N.pow(N.neg(re), N.rat(1n, 2n)));
+  }
+  // √(re+im·i) = √((|z|+re)/2) + sign(im)·√((|z|-re)/2)·i, exact when |z| is.
+  const mod = N.pow(N.add(N.mul(re, re), N.mul(im, im)), N.rat(1n, 2n));
+  const half = N.rat(1n, 2n);
+  const x = N.pow(N.mul(N.add(mod, re), half), half);
+  const y = N.pow(N.mul(N.sub(mod, re), half), half);
+  return cplx(x, N.sign(im) < 0 ? N.neg(y) : y);
+}
+
+/** Arithmetic on two values when either is complex; undefined otherwise. */
+function complexBinary(op: "add" | "sub" | "mul" | "div" | "pow", l: Value, r: Value, env: Env): Value | undefined {
+  if (l.k !== "c" && r.k !== "c") return undefined;
+  if ((l.k !== "c" && l.k !== "q") || (r.k !== "c" && r.k !== "q")) return undefined;
+  const a = parts(l, env, "Complex arithmetic"),
+    b = parts(r, env, "Complex arithmetic");
+  switch (op) {
+    case "add":
+      return cAdd(a, b);
+    case "sub":
+      return cAdd(a, [N.neg(b[0]), N.neg(b[1])]);
+    case "mul": {
+      const [x, y] = cMul(a, b);
+      return cplx(x, y);
+    }
+    case "div": {
+      const [x, y] = cDiv(a, b);
+      return cplx(x, y);
+    }
+    case "pow":
+      return cPow(a, b);
+  }
+}
+
+/** Lifts over lists, then applies complex arithmetic if either side is complex, else the real operation. */
+function arith(op: BinOp, a: Value, b: Value, env: Env, f: (x: Q, y: Q) => Value): Value {
+  // (-8)^(1/4) has no real value; with complex results allowed it takes the principal complex root.
+  if (
+    op === "pow" &&
+    env.complex &&
+    a.k === "q" &&
+    b.k === "q" &&
+    isDimless(a.dim) &&
+    N.sign(a.num) < 0 &&
+    N.isNaNum(N.pow(a.num, b.num))
+  )
+    return cPow([a.num, N.ZERO], [b.num, N.ZERO]);
+  if (a.k === "mat" || b.k === "mat") {
+    if (a.k === "list" || b.k === "list") throw new EvalError("Cannot combine a list and a matrix");
+    if (!matrixOps) throw new EvalError("Matrices are unavailable");
+    return matrixOps.arith(op, a, b, env);
+  }
+  if (a.k === "list" || b.k === "list") {
+    const len = a.k === "list" && b.k === "list" ? a.items.length : -1;
+    if (len >= 0 && a.k === "list" && b.k === "list" && b.items.length !== len)
+      throw new EvalError("Dimension mismatch (list lengths)");
+    if (a.k === "list")
+      return { k: "list", items: a.items.map((x, i) => arith(op, x, b.k === "list" ? b.items[i] : b, env, f)) };
+    return { k: "list", items: (b as Extract<Value, { k: "list" }>).items.map((y) => arith(op, a, y, env, f)) };
+  }
+  return complexBinary(op, a, b, env) ?? f(asQ(a), asQ(b));
+}
+
+/** a op b with the usual rules: units, complex numbers, lists and matrices. */
+export function binop(op: BinOp, a: Value, b: Value, env: Env): Value {
+  switch (op) {
+    case "add":
+      return arith("add", a, b, env, (x, y) => addQ(x, y, env));
+    case "sub":
+      return arith("sub", a, b, env, (x, y) => addQ(x, { ...y, num: N.neg(y.num) }, env));
+    case "mul":
+      return arith("mul", a, b, env, mulQ);
+    case "div":
+      return arith("div", a, b, env, divQ);
+    case "pow":
+      return arith("pow", a, b, env, (x, y) => powQ(x, y, env));
+  }
+}
+
+/** -v for numbers, complex numbers, lists and matrices. */
+export function negate(v: Value): Value {
+  if (v.k === "c") return cplx(N.neg(v.re), N.neg(v.im));
+  if (v.k === "list") return { k: "list", items: v.items.map(negate) };
+  if (v.k === "mat") return { k: "mat", rows: v.rows.map((r) => r.map(negate)) };
+  if (v.k === "expr") return { k: "expr", node: { type: "neg", arg: v.node } };
+  const a = asQ(v);
+  return { ...a, disp: undefined, num: N.neg(a.num) };
+}
+
+/** Applies f to each element of a matrix. */
+export const mapMat = (m: Mat, f: (x: Value) => Value): Mat => ({ k: "mat", rows: m.rows.map((r) => r.map(f)) });
+
+/** Pairs up two values elementwise: matrices of the same size, or a matrix and a scalar. */
+export function zipMat(a: Value, b: Value, f: (x: Value, y: Value) => Value): Value {
+  if (a.k === "list" || b.k === "list") throw new EvalError("Cannot combine a list and a matrix");
+  if (a.k === "mat" && b.k === "mat") {
+    if (a.rows.length !== b.rows.length || a.rows[0].length !== b.rows[0].length)
+      throw new EvalError("Dimension mismatch (matrix sizes)");
+    return { k: "mat", rows: a.rows.map((r, i) => r.map((x, j) => f(x, b.rows[i][j]))) };
+  }
+  if (a.k === "mat") return mapMat(a, (x) => f(x, b));
+  if (b.k === "mat") return mapMat(b, (y) => f(a, y));
+  return f(a, b);
+}
+
+/** Functions of one complex argument; undefined when the function has no complex version here. */
+function complexFunction(name: string, z: C, env: Env): Value | undefined {
+  const [re, im] = cF([z.re, z.im]);
+  switch (name) {
+    case "abs":
+      return q(N.pow(N.add(N.mul(z.re, z.re), N.mul(z.im, z.im)), N.rat(1n, 2n)));
+    case "real":
+      return q(z.re);
+    case "imag":
+      return q(z.im);
+    case "conj":
+      return cplx(z.re, N.neg(z.im));
+    case "angle":
+      return angleOut(Math.atan2(im, re), env);
+    case "sign": {
+      const m = Math.hypot(re, im);
+      return cFl(re / m, im / m);
+    }
+    case "sqrt":
+      return cSqrt([z.re, z.im]);
+    case "exp":
+      return cExp(re, im);
+    case "ln": {
+      const [a, b] = cLog(re, im);
+      return cFl(a, b);
+    }
+    case "log": {
+      const [a, b] = cLog(re, im);
+      return cFl(a / Math.LN10, b / Math.LN10);
+    }
+    case "sin":
+      return cFl(Math.sin(re) * Math.cosh(im), Math.cos(re) * Math.sinh(im));
+    case "cos":
+      return cFl(Math.cos(re) * Math.cosh(im), -Math.sin(re) * Math.sinh(im));
+    case "sinh":
+      return cFl(Math.sinh(re) * Math.cos(im), Math.cosh(re) * Math.sin(im));
+    case "cosh":
+      return cFl(Math.cosh(re) * Math.cos(im), Math.sinh(re) * Math.sin(im));
+    case "approx":
+      return cplx(N.toFloat(z.re), N.toFloat(z.im));
+    case "exact": {
+      const ex = (x: Num) => (x.e ? x : (N.toRat(x.v, 1e6) ?? x));
+      return cplx(ex(z.re), ex(z.im));
+    }
+  }
+  return undefined;
 }
 
 /** Applies a binary operation elementwise over lists like the Nspire. */
 function lift(a: Value, b: Value, f: (x: Q, y: Q) => Value): Value {
+  if (a.k === "mat" || b.k === "mat") return zipMat(a, b, (x, y) => lift(x, y, f));
   if (a.k === "list" && b.k === "list") {
     if (a.items.length !== b.items.length) throw new EvalError("Dimension mismatch (list lengths)");
     return { k: "list", items: a.items.map((x, i) => lift(x, b.items[i], f)) };
@@ -97,6 +339,7 @@ function lift(a: Value, b: Value, f: (x: Q, y: Q) => Value): Value {
 
 function lift1(a: Value, f: (x: Q) => Value): Value {
   if (a.k === "list") return { k: "list", items: a.items.map((x) => lift1(x, f)) };
+  if (a.k === "mat") return mapMat(a, (x) => lift1(x, f));
   return f(asQ(a));
 }
 
@@ -174,6 +417,7 @@ function flatten(args: Value[]): Q[] {
   const out: Q[] = [];
   for (const a of args) {
     if (a.k === "list") out.push(...flatten(a.items));
+    else if (a.k === "mat") out.push(...flatten(a.rows.flat()));
     else out.push(asQ(a));
   }
   return out;
@@ -182,6 +426,8 @@ function flatten(args: Value[]): Q[] {
 function toApprox(v: Value): Value {
   if (v.k === "q") return { ...v, num: N.toFloat(v.num), disp: v.disp && { ...v.disp, num: N.toFloat(v.disp.num) } };
   if (v.k === "list") return { k: "list", items: v.items.map(toApprox) };
+  if (v.k === "mat") return mapMat(v, toApprox);
+  if (v.k === "c") return cplx(N.toFloat(v.re), N.toFloat(v.im));
   return v;
 }
 
@@ -192,6 +438,7 @@ function toExact(v: Value): Value {
     return { ...v, num: r, disp: v.disp && dr ? { ...v.disp, num: dr } : undefined };
   }
   if (v.k === "list") return { k: "list", items: v.items.map(toExact) };
+  if (v.k === "mat") return mapMat(v, toExact);
   return v;
 }
 
@@ -273,7 +520,39 @@ export function registerFunction(name: string, h: FunctionHook) {
   functionHooks.set(name, h);
 }
 
+/**
+ * Existing functions that also take matrices (sum, mean, dim, dotP, …). The arguments are evaluated once; when one is
+ * a matrix the hook answers, otherwise the values are handed on to the usual implementation.
+ */
+export type MatrixHook = (vals: Value[], env: Env) => Value | undefined;
+const matrixHooks = new Map<string, { hook: MatrixHook; arities?: number[] }>();
+export function registerMatrixHook(name: string, hook: MatrixHook, arities?: number[]) {
+  matrixHooks.set(name, { hook, arities });
+}
+
 function callBuiltin(name: string, argNodes: Node[], env: Env): Value {
+  const mh = matrixHooks.get(name);
+  if (mh && (!mh.arities || mh.arities.includes(argNodes.length))) {
+    let vals: Value[] | undefined;
+    try {
+      vals = argNodes.map((a) => evaluate(a, env));
+    } catch {
+      // Arguments that are not values on their own (sum(k^2,k,1,n)): the usual implementation reads them.
+    }
+    if (vals) {
+      if (vals.some((v) => v.k === "mat")) {
+        const r = mh.hook(vals, env);
+        if (r) return r;
+      }
+      // Hand the values on without evaluating the arguments again.
+      const locals = new Map(env.locals ?? []);
+      argNodes = vals.map((v, i) => {
+        locals.set(`#${i}`, v);
+        return { type: "var", name: `#${i}` } as Node;
+      });
+      env = { ...env, locals };
+    }
+  }
   const hook = functionHooks.get(name);
   if (hook) {
     const r = hook(argNodes, env);
@@ -289,6 +568,53 @@ function callBuiltin(name: string, argNodes: Node[], env: Env): Value {
     return convert(evaluate(argNodes[0], env), argNodes[1], env);
   }
   const args = argNodes.map((a) => evaluate(a, env));
+  // exp, sin, √, … of a square matrix are matrix functions, like the Nspire (not the function of each element).
+  if (args.length === 1 && args[0].k === "mat" && matrixOps) {
+    const r = matrixOps.func(name, args[0], env);
+    if (r) return r;
+  }
+  if (args.length === 1 || (name === "log" && args.length === 2) || (name === "root" && args.length === 2)) {
+    const z = args[0];
+    const withC = (v: Value): Value | undefined => {
+      if (v.k === "list" && v.items.some((x) => x.k === "c")) {
+        return { k: "list", items: v.items.map((x) => withC(x) ?? callBuiltinValues(name, [x], env)) };
+      }
+      if (v.k === "mat" && v.rows.some((r) => r.some((x) => x.k === "c"))) {
+        return mapMat(v, (x) => withC(x) ?? callBuiltinValues(name, [x, ...args.slice(1)], env));
+      }
+      if (v.k !== "c") return undefined;
+      if (name === "root" && N.isZero(v.im) && N.sign(v.re) < 0) {
+        // An odd root of a negative number stays real, as in Real mode.
+        const real = N.pow(v.re, divQ(q(N.ONE), asQ(args[1])).num);
+        if (!N.isNaNum(real)) return q(real);
+      }
+      if (name === "log" && args.length === 2) {
+        const base = args[1];
+        const lz = complexFunction("ln", v, env)!;
+        const lb = callBuiltinValues("ln", [base], env);
+        return complexBinary("div", lz, lb, env) ?? divQ(asQ(lz), asQ(lb));
+      }
+      if (name === "root") return complexBinary("pow", v, divQ(q(N.ONE), asQ(args[1])), env);
+      const r = complexFunction(name, v, env);
+      if (!r) throw new EvalError(`${name}() is not available for complex numbers`);
+      return r;
+    };
+    // With complex results allowed, √(-4) = 2i and ln(-1) = π·i.
+    const promoted =
+      env.complex &&
+      z.k === "q" &&
+      isDimless(z.dim) &&
+      N.sign(z.num) < 0 &&
+      ["sqrt", "ln", "log", "root"].includes(name)
+        ? ({ k: "c", re: z.num, im: N.ZERO } as C)
+        : z;
+    const r = withC(promoted);
+    if (r) return r;
+  }
+  return callBuiltinValues(name, args, env);
+}
+
+function callBuiltinValues(name: string, args: Value[], env: Env): Value {
   const one = (f: (a: Q) => Value) => {
     if (args.length !== 1) throw new EvalError(`${name}() takes 1 argument`);
     return lift1(args[0], f);
@@ -329,6 +655,30 @@ function callBuiltin(name: string, argNodes: Node[], env: Env): Value {
         if (N.isZero(a.num) && name !== "arccos") return q(N.ZERO);
         return angleOut(r, env);
       });
+    case "arcsec":
+    case "arccsc":
+    case "arccot":
+      return one((a) => {
+        requireDimless(a, env, name + "()");
+        const x = N.toF(a.num);
+        // Nspire's ranges: sec⁻¹ in [0,π], csc⁻¹ in [-π/2,π/2], cot⁻¹ in (0,π).
+        const r =
+          name === "arcsec" ? Math.acos(1 / x) : name === "arccsc" ? Math.asin(1 / x) : Math.PI / 2 - Math.atan(x);
+        if (Number.isNaN(r)) return q(N.fl(NaN));
+        return angleOut(r, env);
+      });
+    case "sech":
+      return real((x) => 1 / Math.cosh(x));
+    case "csch":
+      return real((x) => 1 / Math.sinh(x));
+    case "coth":
+      return real((x) => 1 / Math.tanh(x));
+    case "arcsech":
+      return real((x) => Math.acosh(1 / x));
+    case "arccsch":
+      return real((x) => Math.asinh(1 / x));
+    case "arccoth":
+      return real((x) => Math.atanh(1 / x));
     case "sinh":
       return real(Math.sinh);
     case "cosh":
@@ -470,6 +820,18 @@ function callBuiltin(name: string, argNodes: Node[], env: Env): Value {
         return q(N.rat(acc));
       });
     }
+    case "real":
+      return one((a) => a);
+    case "imag":
+      return one((a) => q(N.ZERO, a.dim));
+    case "conj":
+      return one((a) => a);
+    case "angle":
+      return one((a) => {
+        requireDimless(a, env, "angle()");
+        if (N.sign(a.num) >= 0) return q(N.ZERO);
+        return angleOut(Math.PI, env);
+      });
     case "approx":
       if (args.length !== 1) throw new EvalError("approx() takes 1 argument");
       return toApprox(args[0]);
@@ -536,6 +898,31 @@ export function applyWith(cond: Node, env: Env): Env {
   return inner;
 }
 
+/** Functions that read their first argument as an expression; given a matrix, they work on each element. */
+const ELEMENTWISE_EXPR_FUNCS = new Set([
+  "d",
+  "integral",
+  "nint",
+  "nderiv",
+  "limit",
+  "taylor",
+  "series",
+  "dominantterm",
+  "expand",
+  "factor",
+  "cfactor",
+  "comdenom",
+  "propfrac",
+  "texpand",
+  "tcollect",
+  "getnum",
+  "getdenom",
+  "completesquare",
+  "approxrational",
+  "avgrc",
+  "centraldiff",
+]);
+
 export function lookupVar(name: string, env: Env): Value | undefined {
   return env.locals?.get(name) ?? env.vars.get(name);
 }
@@ -548,7 +935,17 @@ export function evaluate(n: Node, env: Env): Value {
       return { k: "bool", v: n.value };
     case "var": {
       const v = lookupVar(n.name, env);
+      // A stored expression (a:=x+1) takes its value once its unknowns have values.
+      if (v?.k === "expr" && (env.depth ?? 0) < 64) {
+        try {
+          return evaluate(v.node, { ...env, depth: (env.depth ?? 0) + 1 });
+        } catch (e) {
+          if (!(e instanceof UndefinedVar)) throw e;
+        }
+      }
       if (v) return v;
+      // The imaginary unit, unless i is a variable of its own.
+      if (n.name === "i") return { k: "c", re: N.ZERO, im: N.ONE };
       throw new UndefinedVar(n.name);
     }
     case "unit": {
@@ -559,17 +956,16 @@ export function evaluate(n: Node, env: Env): Value {
     case "const":
       return q(N.fl(n.name === "π" ? Math.PI : n.name === "e" ? Math.E : Infinity));
     case "add":
-      return lift(evaluate(n.l, env), evaluate(n.r, env), (a, b) => addQ(a, b, env));
     case "sub":
-      return lift(evaluate(n.l, env), evaluate(n.r, env), (a, b) => addQ(a, { ...b, num: N.neg(b.num) }, env));
     case "mul":
-      return lift(evaluate(n.l, env), evaluate(n.r, env), mulQ);
     case "div":
-      return lift(evaluate(n.l, env), evaluate(n.r, env), divQ);
     case "pow":
-      return lift(evaluate(n.l, env), evaluate(n.r, env), (a, b) => powQ(a, b, env));
-    case "neg":
-      return lift1(evaluate(n.arg, env), (a) => ({ ...a, disp: undefined, num: N.neg(a.num) }));
+      return binop(n.type, evaluate(n.l, env), evaluate(n.r, env), env);
+    case "neg": {
+      const v = evaluate(n.arg, env);
+      if (v.k === "expr") throw new EvalError("Cannot use a symbolic result in -");
+      return negate(v);
+    }
     case "fact":
       return lift1(evaluate(n.arg, env), (a) => {
         requireDimless(a, env, "!");
@@ -587,6 +983,14 @@ export function evaluate(n: Node, env: Env): Value {
         uf.params.forEach((p, i) => locals.set(p, evaluate(n.args[i], env)));
         return evaluate(uf.body, { ...env, locals, depth: (env.depth ?? 0) + 1 });
       }
+      // d([[x^2,x]],x), factor(matrix), …: functions of an expression work on each element of a matrix.
+      const m = n.args[0];
+      if (m?.type === "matrix" && ELEMENTWISE_EXPR_FUNCS.has(n.name)) {
+        return {
+          k: "mat",
+          rows: m.rows.map((r) => r.map((x) => evaluate({ ...n, args: [x, ...n.args.slice(1)] }, env))),
+        };
+      }
       return callBuiltin(n.name, n.args, env);
     }
     case "rel": {
@@ -596,7 +1000,13 @@ export function evaluate(n: Node, env: Env): Value {
         if (n.op !== "=" && n.op !== "≠") throw new EvalError("Cannot compare true/false");
         return { k: "bool", v: (n.op === "=") === (asBool(l) === asBool(r)) };
       }
-      if (l.k === "list" || r.k === "list") {
+      if (l.k === "c" || r.k === "c") {
+        if (n.op !== "=" && n.op !== "≠") throw new EvalError("Complex numbers cannot be ordered");
+        const [a, b] = [l, r].map((x) => (x.k === "c" ? [x.re, x.im] : [asQ(x).num, N.ZERO]));
+        const same = N.approxEq(a[0], b[0]) && N.approxEq(a[1], b[1]);
+        return { k: "bool", v: (n.op === "=") === same };
+      }
+      if (l.k === "list" || r.k === "list" || l.k === "mat" || r.k === "mat") {
         return lift(l, r, (a, b) => ({ k: "bool", v: compare(n.op, a, b, env) }));
       }
       return { k: "bool", v: compare(n.op, asQ(l), asQ(r), env) };
@@ -604,11 +1014,23 @@ export function evaluate(n: Node, env: Env): Value {
     case "and":
       return { k: "bool", v: asBool(evaluate(n.l, env)) && asBool(evaluate(n.r, env)) };
     case "or":
+      if (n.xor) return { k: "bool", v: asBool(evaluate(n.l, env)) !== asBool(evaluate(n.r, env)) };
       return { k: "bool", v: asBool(evaluate(n.l, env)) || asBool(evaluate(n.r, env)) };
     case "not":
       return { k: "bool", v: !asBool(evaluate(n.arg, env)) };
     case "list":
       return { k: "list", items: n.items.map((x) => evaluate(x, env)) };
+    case "matrix":
+      return {
+        k: "mat",
+        rows: n.rows.map((row) =>
+          row.map((x) => {
+            const v = evaluate(x, env);
+            if (v.k === "list" || v.k === "mat") throw new EvalError("A matrix element must be a single value");
+            return v;
+          }),
+        ),
+      };
     case "convert":
       return convert(tempReading(n.l, env) ?? evaluate(n.l, env), n.r, env);
     case "with":

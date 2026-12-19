@@ -56,7 +56,7 @@ export function VariableForm({ environmentId, variableKey }: VariableFormProps) 
             onSubmit={handleSubmit}
             shortcut={{
               macOS: { modifiers: ["cmd"], key: "s" },
-              windows: { modifiers: ["ctrl"], key: "s" },
+              Windows: { modifiers: ["ctrl"], key: "s" },
             }}
           />
         </ActionPanel>

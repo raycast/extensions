@@ -17,16 +17,16 @@ vi.mock("@raycast/api", () => ({
 
 vi.mock("../api/client", () => ({}));
 
-import { openBrowseCommand } from "../widgetActions";
-import { resolveWidgetFeed } from "../widgetFeeds";
+import { openFeedCommand } from "../widgetActions";
+import { resolveTopicFeed, resolveWidgetFeed } from "../widgetFeeds";
 
 beforeEach(() => {
   vi.clearAllMocks();
 });
 
-describe("openBrowseCommand", () => {
+describe("openFeedCommand", () => {
   it("launches the feed's Browse command, user initiated", async () => {
-    await openBrowseCommand(resolveWidgetFeed("desporto"));
+    await openFeedCommand(resolveWidgetFeed("desporto"));
     expect(launchCommand).toHaveBeenCalledWith({
       name: "section-desporto",
       type: "userInitiated",
@@ -40,7 +40,7 @@ describe("openBrowseCommand", () => {
     launchCommand.mockRejectedValueOnce(
       new Error("No enabled command: caasols/publico/section-desporto"),
     );
-    await openBrowseCommand(resolveWidgetFeed("desporto"));
+    await openFeedCommand(resolveWidgetFeed("desporto"));
     expect(open).toHaveBeenCalledWith("https://www.publico.pt/desporto");
     expect(showHUD).toHaveBeenCalledWith(
       "Browse Sports is turned off in Raycast, so this opened publico.pt",
@@ -49,10 +49,32 @@ describe("openBrowseCommand", () => {
 
   it("does not claim the command is turned off for any other failure", async () => {
     launchCommand.mockRejectedValueOnce(new Error("Something else"));
-    await openBrowseCommand(resolveWidgetFeed("desporto"));
+    await openFeedCommand(resolveWidgetFeed("desporto"));
     expect(open).toHaveBeenCalledWith("https://www.publico.pt/desporto");
     expect(showHUD).toHaveBeenCalledWith(
       "Couldn't open Browse Sports, so this opened publico.pt",
+    );
+  });
+
+  it("hands the topic to Search News", async () => {
+    await openFeedCommand(resolveTopicFeed("Cinema"));
+    expect(launchCommand).toHaveBeenCalledWith({
+      name: "search-news",
+      type: "userInitiated",
+      context: { query: "Cinema" },
+    });
+  });
+
+  it("opens the publico.pt search when Search News is turned off", async () => {
+    launchCommand.mockRejectedValueOnce(
+      new Error("No enabled command: caasols/publico/search-news"),
+    );
+    await openFeedCommand(resolveTopicFeed("Cinema"));
+    expect(open).toHaveBeenCalledWith(
+      "https://www.publico.pt/pesquisa?query=Cinema",
+    );
+    expect(showHUD).toHaveBeenCalledWith(
+      "Search News is turned off in Raycast, so this opened publico.pt",
     );
   });
 });

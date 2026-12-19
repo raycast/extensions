@@ -1,4 +1,4 @@
-param([Parameter(Mandatory=$true)][string]$RequestBase64)
+param([Parameter(Mandatory=$true)][string]$RequestBase64, [switch]$Worker)
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding($false)
 Add-Type -AssemblyName UIAutomationClient
@@ -93,11 +93,13 @@ function Document($window) {
   if ($docs.Count -ne 1) { throw 'Dia must show one readable page (close split views or panels and try again).' }
   return $docs[0]
 }
-function Tabs($window, $spaces = @(Spaces $window)) {
+function Tabs($window, $spaces = @(Spaces $window), $onlyId = $null) {
   foreach ($space in $spaces) {
     if (-not $space.Active) { continue }
     $items = $space.List.FindAll($scope::Descendants, (New-Object System.Windows.Automation.PropertyCondition($ae::ControlTypeProperty, $ct::ListItem)))
     foreach ($item in $items) {
+      $id = $window.Id + '/' + ($item.GetRuntimeId() -join '.')
+      if ($onlyId -and $onlyId -cne $id) { continue }
       $selection = $null
       if (-not $item.TryGetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern, [ref]$selection)) { continue }
       $selected = $selection.Current.IsSelected -and $space.Active
@@ -105,8 +107,17 @@ function Tabs($window, $spaces = @(Spaces $window)) {
       if ($selected) {
         try { $url = ((Document $window).GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern)).Current.Value } catch { }
       }
+      if (-not $url) {
+        # Some providers expose a URL in the tab's help text. Accept only a
+        # standalone web URL; descriptive tooltips aren't navigation targets.
+        $tip = $item.Current.HelpText
+        $uri = $null
+        if ($tip -and $tip -notmatch '\s' -and [Uri]::TryCreate($tip, [UriKind]::Absolute, [ref]$uri) -and $uri.Scheme -in 'http','https' -and $uri.Host) {
+          $url = $uri.AbsoluteUri
+        }
+      }
       [pscustomobject]@{
-        windowId=$window.Id; tabId=($window.Id + '/' + ($item.GetRuntimeId() -join '.'))
+        windowId=$window.Id; tabId=$id
         title=$item.Current.Name; url=$url; isPinned=$false; isFocused=$selected
         space=$space.Name; isActiveSpace=$space.Active; Element=$item; SpaceControl=$space.Button
       }
@@ -118,7 +129,7 @@ function SelectTab($window, $tabId) {
   Foreground $window
   # Resolve once after foregrounding, when the active space and controls are current.
   Refresh $window
-  $current = @(Tabs $window | Where-Object { $_.tabId -ceq $tabId })
+  $current = @(Tabs $window -onlyId $tabId | Where-Object { $_.tabId -ceq $tabId })
   if ($current.Count -ne 1) { throw 'TAB_NOT_FOUND: Tab changed or closed. Refresh the tab list.' }
   if ($current[0].isFocused) { return }
   InvokeControl $current[0].Element
@@ -144,6 +155,53 @@ function MenuItem($window, $name) {
   if ($items.Count -ne 1) { throw "Dia menu item '$name' is unavailable. This experimental backend currently requires English menus." }
   return $items[0]
 }
+function OpenExtensionMenu($window, $name) {
+  # Only allow entries in the Extensions flyout, never application commands.
+  if (-not $name -or $name -match '^(Add|Manage|Pin) extensions?([\u2026]|\.\.\.)?$') { return $false }
+  $menu = MenuItem $window 'Extensions'
+  $opened = $false
+  try {
+    $menu.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern).Expand()
+    WaitForDiaCondition {
+      Refresh $window
+      return @($window.Controls | Where-Object { $_.Current.ClassName -eq 'MenuFlyout' }).Count -ge 2
+    } 'Could not open the Extensions menu.'
+    $entries = @(
+      foreach ($flyout in $window.Controls) {
+        if ($flyout.Current.ClassName -ne 'MenuFlyout') { continue }
+        $items = @(Children $flyout | Where-Object { $_.Current.ControlType -eq $ct::MenuItem })
+        if (-not ($items.Current.Name -match '^Manage extensions')) { continue }
+        $items | Where-Object { $_.Current.Name -ceq $name -and $_.Current.IsEnabled -and -not $_.Current.IsOffscreen }
+      }
+    )
+    if ($entries.Count -ne 1) { return $false }
+    InvokeControl $entries[0]
+    $opened = $true
+    return $true
+  } finally {
+    if (-not $opened) {
+      # Re-select the current row to dismiss the flyout without a global keystroke.
+      $focused = @(Tabs $window | Where-Object isFocused)
+      if ($focused.Count -eq 1) { InvokeControl $focused[0].Element }
+    }
+  }
+}
+
+function NewWindowInSpace($window, $windows, $name) {
+  $spaces = @(Spaces $window | Where-Object { $_.Name -eq $name.Trim() })
+  if ($spaces.Count -ne 1) { throw 'Enter an existing, unique Dia space name.' }
+  $existing = @($windows | ForEach-Object { $_.Id })
+  InvokeControl (MenuItem $window 'New window')
+  WaitForDiaCondition {
+    $new = @(Windows $null | Where-Object { $existing -notcontains $_.Id })
+    return $new.Count -eq 1
+  } 'Could not identify one new Dia window. Check Dia before retrying.'
+  $created = @(Windows $null | Where-Object { $existing -notcontains $_.Id })
+  if ($created.Count -ne 1) { throw 'The new Dia window changed. Check Dia before retrying.' }
+  $target = $created[0]
+  WithSidebar $target { ShowDiaSpace $target $spaces[0].Name }
+}
+
 function RunOperation($request, $windows, $window) {
   $result = $null
   switch ($request.operation) {
@@ -177,13 +235,14 @@ function RunOperation($request, $windows, $window) {
       foreach ($w in $windows) { foreach ($s in @(WithSidebar $w { Spaces $w })) { if ($names -notcontains $s.Name) { $names += $s.Name }; if ($s.Active) { $active[$w.Id] = $s.Name } } }
       $result = @{ names=$names; activeByWindow=$active }
     }
+    'open-extension' { $result = OpenExtensionMenu $window $request.name }
     'switch-space' {
       Foreground $window
       ShowDiaSpace $window $request.space
       $result = $true
     }
     { $_ -in 'focus-tab','close-tab','read-tab' } {
-      if ($request.space) { ShowDiaSpace $window $request.space }
+      if ($request.space) { ShowDiaSpace $window $request.space $true }
       SelectTab $window $request.tabId
       if ($request.operation -eq 'close-tab') {
         CloseTabControl $window $request.tabId
@@ -197,7 +256,10 @@ function RunOperation($request, $windows, $window) {
       } else { $result = $true }
     }
     { $_ -in 'new-tab','new-window','new-incognito-window' } {
-      if ($request.profile) { throw 'Creating a window in a specified profile is not supported by the PowerShell backend yet.' }
+      if ($request.operation -eq 'new-window' -and $request.profile) {
+        NewWindowInSpace $window $windows $request.profile
+        return $true
+      }
       $labels = @{ 'new-tab'='New tab'; 'new-window'='New window'; 'new-incognito-window'='New incognito window' }
       InvokeControl (MenuItem $window $labels[$request.operation]); $result = $true
     }
@@ -205,33 +267,41 @@ function RunOperation($request, $windows, $window) {
   }
   return $result
 }
-$mutex = New-Object System.Threading.Mutex($false, 'Local\RaycastDiaAutomation')
-$ownsMutex = $false
-try {
-  try { $ownsMutex = $mutex.WaitOne(2000) } catch [System.Threading.AbandonedMutexException] { $ownsMutex = $true }
-  if (-not $ownsMutex) { throw 'Another Dia automation action is running. Try again in a moment.' }
-  $request = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($RequestBase64)) | ConvertFrom-Json
-  $windows = @(Windows $request.windowId)
-  if ($request.windowId -and $windows.Count -eq 0) { throw 'TAB_NOT_FOUND: The Dia window has closed. Refresh and try again.' }
-  if ($windows.Count -eq 0) { throw 'No Dia window is open. Open Dia and try again.' }
-  $window = $windows | Where-Object { $_.Handle -eq [DiaWindows]::GetForegroundWindow() } | Select-Object -First 1
-  if (-not $window) { $window = $windows[0] }
-  if ($request.windowId) {
-    $window = $windows | Where-Object { $_.Id -eq $request.windowId } | Select-Object -First 1
-    if (-not $window) { throw 'TAB_NOT_FOUND: The Dia window has closed. Refresh and try again.' }
+function ProcessRequest($RequestBase64) {
+  $mutex = New-Object System.Threading.Mutex($false, 'Local\RaycastDiaAutomation')
+  $ownsMutex = $false
+  try {
+    try { $ownsMutex = $mutex.WaitOne(2000) } catch [System.Threading.AbandonedMutexException] { $ownsMutex = $true }
+    if (-not $ownsMutex) { throw 'Another Dia automation action is running. Try again in a moment.' }
+    $request = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($RequestBase64)) | ConvertFrom-Json
+    $windows = @(Windows $request.windowId)
+    if ($request.windowId -and $windows.Count -eq 0) { throw 'TAB_NOT_FOUND: The Dia window has closed. Refresh and try again.' }
+    if ($windows.Count -eq 0) { throw 'No Dia window is open. Open Dia and try again.' }
+    $window = $windows | Where-Object { $_.Handle -eq [DiaWindows]::GetForegroundWindow() } | Select-Object -First 1
+    if (-not $window) { $window = $windows[0] }
+    if ($request.windowId) {
+      $window = $windows | Where-Object { $_.Id -eq $request.windowId } | Select-Object -First 1
+      if (-not $window) { throw 'TAB_NOT_FOUND: The Dia window has closed. Refresh and try again.' }
+    }
+    if (NeedsSidebar $request $window) {
+      $result = WithSidebar $window { RunOperation $request $windows $window }
+    } else {
+      $result = RunOperation $request $windows $window
+    }
+    # PowerShell unwraps singleton/empty arrays returned by functions.
+    if ($request.operation -eq 'tabs') { $result = @($result | Where-Object { $null -ne $_ }) }
+    @{ok=$true; result=$result} | ConvertTo-Json -Depth 10 -Compress
+  } catch {
+    @{ok=$false; error=$_.Exception.Message} | ConvertTo-Json -Compress
+    if (-not $Worker) { exit 1 }
+  } finally {
+    if ($ownsMutex) { $mutex.ReleaseMutex() }
+    $mutex.Dispose()
   }
-  if ($request.operation -in 'focused-tab','switch-space','focus-tab','close-tab','read-tab') {
-    $result = WithSidebar $window { RunOperation $request $windows $window }
-  } else {
-    $result = RunOperation $request $windows $window
-  }
-  # PowerShell unwraps singleton/empty arrays returned by functions.
-  if ($request.operation -eq 'tabs') { $result = @($result | Where-Object { $null -ne $_ }) }
-  @{ok=$true; result=$result} | ConvertTo-Json -Depth 10 -Compress
-} catch {
-  @{ok=$false; error=$_.Exception.Message} | ConvertTo-Json -Compress
-  exit 1
-} finally {
-  if ($ownsMutex) { $mutex.ReleaseMutex() }
-  $mutex.Dispose()
 }
+
+do {
+  ProcessRequest $RequestBase64
+  if (-not $Worker) { break }
+  $RequestBase64 = [Console]::ReadLine()
+} while ($RequestBase64)

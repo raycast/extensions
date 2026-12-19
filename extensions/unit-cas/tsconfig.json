@@ -11,6 +11,10 @@
     "skipLibCheck": true,
     "forceConsistentCasingInFileNames": true,
     "jsx": "react-jsx",
-    "resolveJsonModule": true
+    "resolveJsonModule": true,
+    "paths": {
+      "@mathjax/src/js/*": ["./node_modules/@mathjax/src/mjs/*"],
+      "@mathjax/mathjax-newcm-font/js/*": ["./node_modules/@mathjax/mathjax-newcm-font/mjs/*"]
+    }
   }
 }

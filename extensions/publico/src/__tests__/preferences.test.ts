@@ -5,7 +5,11 @@ import { DEFAULT_MAX_ARTICLES } from "../constants";
 // vi.mock below is hoisted above this import, so preferences.ts already
 // sees the mocked @raycast/api. A dynamic `await import` is not needed
 // (and top-level await is rejected by tsconfig's module: "commonjs").
-import { getMaxArticles, limitArticles } from "../preferences";
+import {
+  getMaxArticles,
+  limitArticles,
+  opensArticlesInRaycast,
+} from "../preferences";
 
 // vi.mock is hoisted above every const in this file, so the factory cannot
 // close over an ordinary variable: doing so throws a TDZ error at import
@@ -99,5 +103,34 @@ describe("manifest and code defaults agree", () => {
     for (const option of pref?.data ?? []) {
       expect(Number(option.value)).toBeLessThanOrEqual(50);
     }
+  });
+});
+
+describe("openArticlesIn preference", () => {
+  it("opens articles in the browser only when the user chose that", () => {
+    getPreferenceValues.mockReturnValue({ openArticlesIn: "raycast" });
+    expect(opensArticlesInRaycast()).toBe(true);
+    getPreferenceValues.mockReturnValue({});
+    expect(opensArticlesInRaycast()).toBe(true);
+    getPreferenceValues.mockReturnValue({ openArticlesIn: "browser" });
+    expect(opensArticlesInRaycast()).toBe(false);
+  });
+
+  it("starts on Raycast", () => {
+    const pkg = JSON.parse(
+      readFileSync(join(ROOT, "package.json"), "utf8"),
+    ) as { preferences: Array<Record<string, unknown> & { name: string }> };
+    expect(
+      pkg.preferences.find((p) => p.name === "openArticlesIn"),
+    ).toMatchObject({
+      title: "Open Articles In",
+      type: "dropdown",
+      required: false,
+      default: "raycast",
+      data: [
+        { title: "Raycast", value: "raycast" },
+        { title: "Browser", value: "browser" },
+      ],
+    });
   });
 });

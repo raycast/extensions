@@ -1,6 +1,7 @@
 import { Cache, getPreferenceValues } from "@raycast/api";
+import { createHash } from "node:crypto";
 import { resolveBrowser } from "./browsers.js";
-import { detectSource, isSpotify, SPOTIFY_UNSUPPORTED } from "./detect.js";
+import { detectSource, isInstagram, isSpotify, SPOTIFY_UNSUPPORTED } from "./detect.js";
 import { LinkContext, LinkKind, LinkLoadError, hasBody } from "./link-context.js";
 import { loadArchivedPage } from "./sources/archive.js";
 import { loadPageLink } from "./sources/page.js";
@@ -16,8 +17,14 @@ import { isValidUrl, normalizeUrl } from "./url.js";
 const cache = new Cache({ namespace: "link-context" });
 const TTL_MS = 6 * 60 * 60 * 1000;
 
-/** Which reader a link goes to: the Download command's routing, with galleries read as posts. */
+/**
+ * Which reader a link goes to: the Download command's routing, with galleries
+ * read as posts. An Instagram reel is a video to download, and a post to
+ * read: its caption, with the login Cookies from Browser gives (a video is
+ * read without one, and Instagram shows little to a guest).
+ */
 export function linkKindOf(url: string): LinkKind {
+  if (isInstagram(url)) return "post";
   switch (detectSource(url)) {
     case "video":
       return "video";
@@ -28,9 +35,23 @@ export function linkKindOf(url: string): LinkKind {
   }
 }
 
-function cookiesFromBrowser(): string | undefined {
+function postLogin() {
   const prefs = getPreferenceValues<ExtensionPreferences>();
-  return resolveBrowser(prefs.cookiesFromBrowser ?? "", prefs.cookiesFromBrowserCustom).spec || undefined;
+  return resolveBrowser(prefs.cookiesFromBrowser ?? "", prefs.cookiesFromBrowserCustom);
+}
+
+function postScope(spec: string): string {
+  return `post-v2:${spec ? createHash("sha256").update(spec).digest("hex") : "guest"}:`;
+}
+
+export function isEarlierPostChat(chat: { key: string; kind?: LinkKind }): boolean {
+  return chat.kind === "post" && !chat.key.startsWith("post-v2:");
+}
+
+export function visibleChats<Chat extends { key: string; kind?: LinkKind }>(chats: Chat[]): Chat[] {
+  const login = postLogin();
+  const scope = postScope(login.spec);
+  return chats.filter((chat) => chat.kind !== "post" || (!login.warning && chat.key.startsWith(scope)));
 }
 
 /**
@@ -64,7 +85,7 @@ const POST_OR_VIDEO = ["x.com", "twitter.com"];
  */
 async function readVideo(
   url: string,
-  options: { signal?: AbortSignal; language: string; cookiesFromBrowser?: string },
+  options: { signal?: AbortSignal; language: string; login?: ReturnType<typeof postLogin> },
 ): Promise<LinkContext> {
   try {
     return await loadVideoLink(url, options);
@@ -72,8 +93,12 @@ async function readVideo(
     if (options.signal?.aborted || error instanceof LinkLoadError || !(error instanceof Error)) throw error;
     const host = new URL(url).hostname.replace(/^www\./, "");
     if (POST_OR_VIDEO.some((d) => host === d || host.endsWith(`.${d}`)) && /no video/i.test(error.message)) {
+      if (options.login?.warning) throw new LinkLoadError(`Cookies from Browser: ${options.login.warning}`, "login");
       try {
-        return await loadPostLink(url, { signal: options.signal, cookiesFromBrowser: options.cookiesFromBrowser });
+        return await loadPostLink(url, {
+          signal: options.signal,
+          cookiesFromBrowser: options.login?.spec || undefined,
+        });
       } catch {
         /* not readable as a post either — report the video error below */
       }
@@ -123,8 +148,11 @@ export async function loadLinkContext(
 
   const archived = kind === "page" && !!options.archived;
   const language = kind === "video" ? options.language?.trim() || "auto" : archived ? "archive" : "-";
-  const key = `${kind}|${language}|${url}`;
-  if (!options.force) {
+  const login = kind === "page" ? undefined : postLogin();
+  if (kind === "post" && login?.warning) throw new LinkLoadError(`Cookies from Browser: ${login.warning}`, "login");
+  const key = `v2|${kind}|${language}|${url}`;
+  const cacheable = !login?.spec && !login?.warning;
+  if (cacheable && !options.force) {
     const raw = cache.get(key);
     if (raw) {
       try {
@@ -138,21 +166,22 @@ export async function loadLinkContext(
 
   const ctx =
     kind === "video"
-      ? await readVideo(url, { signal: options.signal, language, cookiesFromBrowser: cookiesFromBrowser() })
+      ? await readVideo(url, { signal: options.signal, language, login })
       : kind === "post"
-        ? await loadPostLink(url, { signal: options.signal, cookiesFromBrowser: cookiesFromBrowser() })
+        ? await loadPostLink(url, { signal: options.signal, cookiesFromBrowser: login?.spec || undefined })
         : archived
           ? await loadArchivedPage(url, { signal: options.signal })
           : await readPage(url, options.signal, !!options.archiveFallback);
 
   // Without a body, read again next time: captions may have been rate-limited, or a login added since.
-  if (hasBody(ctx)) {
+  const result = ctx.kind === "post" ? { ...ctx, key: postScope(login?.spec ?? "") + ctx.key } : ctx;
+  if (cacheable && hasBody(result)) {
     try {
       // An archived copy the tools fell back to is kept apart from the live page.
-      cache.set(ctx.archive ? `${kind}|archive|${url}` : key, JSON.stringify(ctx));
+      cache.set(ctx.archive ? `v2|${kind}|archive|${url}` : key, JSON.stringify(result));
     } catch {
       /* cache full or unavailable — not worth failing over */
     }
   }
-  return ctx;
+  return result;
 }

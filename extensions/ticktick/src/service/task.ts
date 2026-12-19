@@ -1,3 +1,4 @@
+import { Color } from "@raycast/api";
 import sort from "../utils/sort";
 
 export interface Task {
@@ -16,6 +17,27 @@ export interface Task {
   isFloating: boolean;
   timeZone: string;
 }
+
+export const getPriorityColor = (priority: Task["priority"]) => {
+  switch (priority) {
+    case 1:
+      return Color.Blue;
+    case 3:
+      return Color.Yellow;
+    case 5:
+      return Color.Red;
+    default:
+      return Color.PrimaryText;
+  }
+};
+
+export const getTaskUrl = (
+  actionType: "today" | "week" | "project",
+  { id, projectId }: Pick<Task, "id" | "projectId">
+) =>
+  actionType === "project"
+    ? `ticktick://widget.view.task.in.project/${projectId}/${id}`
+    : `ticktick://widget.view.task.in.smartproject/${actionType}/${id}`;
 
 export interface ChecklistItem {
   status: number;

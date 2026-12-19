@@ -1,5 +1,17 @@
 # Tailscale Changelog
 
+## [Run Doctor] - 2026-12-14
+
+- Added Run Doctor, which finds the Tailscale CLI or installs Tailscale for you, then checks that it's running and connected
+- The menu bar shows Tailscale's own icon and stays visible, dimmed, when you disconnect, so you can reconnect from it. It also switches accounts, lists your devices and picks an exit node
+- The extension now finds the Tailscale CLI on its own (the app, Homebrew, or `/usr/local/bin`) when the CLI Path preference is empty
+- Errors say whether Tailscale is missing, not running, or disconnected, and offer Run Doctor, Try Again, and Copy Error
+- Lists load without freezing Raycast
+- Exit Node explains when your tailnet has no exit nodes, and devices that never connected no longer show a blank name or "Dec 31"
+- "Use as Exit Node" now turns off LAN access; "Use as Exit Node and Allow LAN Access" turns it on
+- Added a Debug Logging preference and a README
+- Updated dependencies and cleared all known security advisories
+
 ## [Widgets] - 2026-12-11
 
 - Added a Tailscale Status widget that shows whether Tailscale is connected or disconnected, with optional hostname, IP, exit node, tailnet name, online device count and health warning count. Its actions are Connect, Disconnect, Copy IP Address, Copy Hostname and Open My Devices

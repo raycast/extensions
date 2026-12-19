@@ -1,5 +1,9 @@
 # Image Modification Changelog
 
+## [Add Remove Alpha Channel Command] - 2026-12-17
+
+- Added the **Remove Alpha Channel** command and AI tool to flatten transparency against a configurable background color (white by default) and save images as RGB PNGs without an alpha channel ([#35310](https://github.com/raycast/extensions/issues/35310)).
+
 ## [Fix ExifTool installation] - 2026-11-25
 
 - Fixed the Strip EXIF Data command always failing with "Checksum verification failed" when installing ExifTool. exiftool.org only hosts the latest version, so the pinned download returned a 404 page. ExifTool 13.55 is now downloaded from CPAN, which keeps past releases, and download errors are reported instead of a checksum failure.
