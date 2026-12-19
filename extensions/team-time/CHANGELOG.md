@@ -1,5 +1,12 @@
 # Team Time Changelog
 
+## [Add Team Time Widget] - {PR_MERGE_DATE}
+
+- Added a Team Time widget that shows saved city times in Root Search.
+- Added city nicknames in Edit Label, such as NYC for New York City.
+- Widget rows show flag, nickname or city, and local time.
+- Updated `@raycast/api` to 2.18 so the extension can use widgets.
+
 ## [Fix Hong Kong and Macau Flags] - 2026-06-01
 
 - Split Hong Kong SAR and Macau SAR out of the China entry into their own country entries with ISO codes `HK` and `MO`, so they show their own flags instead of the China flag.
