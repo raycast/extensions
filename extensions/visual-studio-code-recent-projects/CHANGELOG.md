@@ -1,5 +1,9 @@
 # Visual Studio Code Changelog
 
+## [Fix crash on Linux] - {PR_MERGE_DATE}
+
+- Fall back to the `code` CLI and `/usr/share/code` when not running on Windows or macOS, instead of throwing `The "path" argument must be of type string`.
+
 ## [Add Ask AI Support] - 2026-12-08
 
 - Find recent and pinned projects, open recent projects, and check Git branches for local projects.
