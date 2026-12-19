@@ -200,7 +200,7 @@ const KNOWN_FIELDS: FieldSpec[] = [
   { key: "private_key", aliases: ["private_key", "privateKey"], label: "Private Key", secret: true },
   { key: "public_key", aliases: ["public_key", "publicKey"], label: "Public Key", secret: false },
   { key: "passphrase", aliases: ["passphrase"], label: "Passphrase", secret: true },
-  { key: "note", aliases: ["note", "notes"], label: "Note", secret: false },
+  { key: "note", aliases: ["note", "notes"], label: "Note", secret: true },
 ];
 
 const IGNORED_META_KEYS = new Set([
@@ -343,12 +343,11 @@ export function parseItemDetailOutput(raw: string): VaultItemDetail {
     if (val === undefined) {
       continue;
     }
-    const secret = spec.key === "note" ? summary.type === "note" : spec.secret;
     fields.push({
       key: spec.key,
       label: spec.label,
       value: val,
-      secret,
+      secret: spec.secret,
       isUrl: spec.isUrl,
       isTotp: spec.isTotp,
     });

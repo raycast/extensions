@@ -22,6 +22,8 @@ type VaultViewState =
   "loading" | "cli-missing" | "consent-required" | "unauthenticated" | "locked" | "unlocked" | "error";
 
 const DETAIL_FETCH_DEBOUNCE_MS = 200;
+const LOCK_POLL_INTERVAL_MS = 15_000;
+const AUTO_HIDE_REVEAL_MS = 60_000;
 
 const ITEM_TYPE_FILTERS: { title: string; value: "all" | VaultItemType }[] = [
   { title: "All Types", value: "all" },
@@ -71,13 +73,21 @@ export default function SearchVaultCommand() {
   const [items, setItems] = useState<VaultItemSummary[]>([]);
   const [typeFilter, setTypeFilter] = useState<"all" | VaultItemType>("all");
   const [isShowingDetail, setIsShowingDetail] = useState(false);
-  const [revealSecrets, setRevealSecrets] = useState(false);
+  const [revealedItemId, setRevealedItemId] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [loadingDetailId, setLoadingDetailId] = useState<string | null>(null);
   const [cacheVersion, setCacheVersion] = useState(0);
 
   const clientRef = useRef<CreatedClient | null>(null);
   const detailCacheRef = useRef<Map<string, VaultItemDetail>>(new Map());
+  const selectedIdRef = useRef<string | null>(null);
+  const revealAbortRef = useRef<AbortController | null>(null);
+
+  const cancelReveal = useCallback(() => {
+    revealAbortRef.current?.abort();
+    revealAbortRef.current = null;
+    setRevealedItemId(null);
+  }, []);
 
   const clearCache = useCallback(() => {
     detailCacheRef.current.clear();
@@ -86,9 +96,9 @@ export default function SearchVaultCommand() {
 
   const resetToState = useCallback(
     (nextState: "cli-missing" | "consent-required" | "unauthenticated" | "locked" | "error", message = "") => {
+      cancelReveal();
       clearCache();
       setItems([]);
-      setRevealSecrets(false);
       setLoadingDetailId(null);
       if (nextState === "cli-missing") {
         clientRef.current = null;
@@ -99,7 +109,7 @@ export default function SearchVaultCommand() {
       setErrorMessage(message);
       setViewState(nextState);
     },
-    [clearCache],
+    [cancelReveal, clearCache],
   );
 
   const cacheDetail = useCallback((detail: VaultItemDetail) => {
@@ -114,9 +124,9 @@ export default function SearchVaultCommand() {
   }, []);
 
   const initialize = useCallback(async () => {
+    cancelReveal();
     setViewState("loading");
     setErrorMessage("");
-    setRevealSecrets(false);
 
     let created: CreatedClient;
     try {
@@ -164,21 +174,20 @@ export default function SearchVaultCommand() {
       }
       resetToState("error", error instanceof Error ? error.message : String(error));
     }
-  }, [loadVaultItems, resetToState]);
+  }, [cancelReveal, loadVaultItems, resetToState]);
 
   useEffect(() => {
     void initialize();
     return () => {
+      revealAbortRef.current?.abort();
       detailCacheRef.current.clear();
     };
   }, [initialize]);
 
+  // Always revalidate item details with the CLI when the detail pane is shown for the
+  // selected item (debounced and abortable) so locked vaults and rotated TOTP codes are caught.
   useEffect(() => {
     if (!isShowingDetail || !selectedId || viewState !== "unlocked") {
-      return;
-    }
-    if (detailCacheRef.current.has(selectedId)) {
-      setLoadingDetailId((current) => (current === selectedId ? null : current));
       return;
     }
     const created = clientRef.current;
@@ -235,24 +244,98 @@ export default function SearchVaultCommand() {
       clearTimeout(timer);
       controller.abort();
     };
-  }, [cacheDetail, cacheVersion, isShowingDetail, resetToState, selectedId, viewState]);
+  }, [cacheDetail, isShowingDetail, resetToState, selectedId, viewState]);
 
-  const handleToggleReveal = useCallback(async () => {
-    if (revealSecrets) {
-      setRevealSecrets(false);
+  // Poll vault lock state while secrets are revealed so external `np lock` or auto-lock
+  // clears the detail pane promptly, and auto-hide revealed secrets after 60s.
+  useEffect(() => {
+    if (viewState !== "unlocked" || !revealedItemId) {
       return;
     }
     const created = clientRef.current;
-    if (!created || !selectedId) {
+    if (!created) {
       return;
     }
+
+    let cancelled = false;
+    let pollController: AbortController | null = null;
+
+    const autoHideTimer = setTimeout(() => {
+      if (!cancelled) {
+        setRevealedItemId(null);
+      }
+    }, AUTO_HIDE_REVEAL_MS);
+
+    const interval = setInterval(() => {
+      pollController?.abort();
+      const controller = new AbortController();
+      pollController = controller;
+
+      void created.client
+        .whoami({ signal: controller.signal })
+        .then((status) => {
+          if (cancelled || controller.signal.aborted) {
+            return;
+          }
+          if (!status.authenticated) {
+            resetToState("unauthenticated");
+          } else if (!status.vaultUnlocked) {
+            resetToState("locked");
+          }
+        })
+        .catch((error: unknown) => {
+          if (cancelled || (error instanceof NordPassCliError && error.code === "ABORTED")) {
+            return;
+          }
+          if (error instanceof NordPassCliError && error.code === "VAULT_LOCKED") {
+            resetToState("locked");
+          } else if (error instanceof NordPassCliError && error.code === "NOT_AUTHENTICATED") {
+            resetToState("unauthenticated");
+          }
+        });
+    }, LOCK_POLL_INTERVAL_MS);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(autoHideTimer);
+      clearInterval(interval);
+      pollController?.abort();
+    };
+  }, [resetToState, revealedItemId, viewState]);
+
+  const handleToggleReveal = useCallback(async () => {
+    const targetId = selectedIdRef.current;
+    if (!targetId) {
+      return;
+    }
+    if (revealedItemId === targetId) {
+      cancelReveal();
+      return;
+    }
+    const created = clientRef.current;
+    if (!created) {
+      return;
+    }
+
+    revealAbortRef.current?.abort();
+    const controller = new AbortController();
+    revealAbortRef.current = controller;
+
     const toast = await showToast({ style: Toast.Style.Animated, title: "Verifying vault access..." });
     try {
-      const fresh = await created.client.getItem(selectedId);
+      const fresh = await created.client.getItem(targetId, { signal: controller.signal });
+      if (controller.signal.aborted || selectedIdRef.current !== targetId) {
+        await toast.hide();
+        return;
+      }
       cacheDetail(fresh);
       await toast.hide();
-      setRevealSecrets(true);
+      setRevealedItemId(targetId);
     } catch (error) {
+      if (controller.signal.aborted || (error instanceof NordPassCliError && error.code === "ABORTED")) {
+        await toast.hide();
+        return;
+      }
       if (error instanceof NordPassCliError && error.code === "VAULT_LOCKED") {
         resetToState("locked");
         toast.style = Toast.Style.Failure;
@@ -267,14 +350,18 @@ export default function SearchVaultCommand() {
       toast.style = Toast.Style.Failure;
       toast.title = "Failed to verify vault access";
       toast.message = error instanceof Error ? error.message : String(error);
+    } finally {
+      if (revealAbortRef.current === controller) {
+        revealAbortRef.current = null;
+      }
     }
-  }, [cacheDetail, resetToState, revealSecrets, selectedId]);
+  }, [cacheDetail, cancelReveal, resetToState, revealedItemId]);
 
   const handleRefresh = useCallback(async () => {
-    setRevealSecrets(false);
+    cancelReveal();
     clearCache();
     await initialize();
-  }, [clearCache, initialize]);
+  }, [cancelReveal, clearCache, initialize]);
 
   const handleSync = useCallback(async () => {
     const created = clientRef.current;
@@ -284,7 +371,7 @@ export default function SearchVaultCommand() {
     const toast = await showToast({ style: Toast.Style.Animated, title: "Syncing NordPass vault..." });
     try {
       await created.client.sync();
-      setRevealSecrets(false);
+      cancelReveal();
       clearCache();
       await loadVaultItems(created);
       toast.style = Toast.Style.Success;
@@ -310,7 +397,7 @@ export default function SearchVaultCommand() {
       toast.title = "Sync failed";
       toast.message = error instanceof Error ? error.message : String(error);
     }
-  }, [clearCache, loadVaultItems, resetToState]);
+  }, [cancelReveal, clearCache, loadVaultItems, resetToState]);
 
   const handleLock = useCallback(async () => {
     const created = clientRef.current;
@@ -392,6 +479,8 @@ export default function SearchVaultCommand() {
 
   const primaryAction = clientRef.current?.preferences.primaryAction ?? "paste";
   const filteredItems = typeFilter === "all" ? items : items.filter((item) => item.type === typeFilter);
+  // cacheVersion ensures detail panel re-renders immediately after caching
+  void cacheVersion;
 
   return (
     <List
@@ -399,12 +488,11 @@ export default function SearchVaultCommand() {
       isShowingDetail={isShowingDetail}
       searchBarPlaceholder="Search NordPass vault..."
       onSelectionChange={(id) => {
-        setSelectedId((prev) => {
-          if (prev !== id) {
-            setRevealSecrets(false);
-          }
-          return id;
-        });
+        if (selectedIdRef.current !== id) {
+          cancelReveal();
+        }
+        selectedIdRef.current = id;
+        setSelectedId(id);
       }}
       searchBarAccessory={
         <List.Dropdown
@@ -453,6 +541,7 @@ export default function SearchVaultCommand() {
           const keywords = [getItemTypeLabel(item.type), item.folder, item.url, item.username].filter(
             (kw): kw is string => Boolean(kw && kw.trim().length > 0),
           );
+          const isRevealed = revealedItemId === item.id;
 
           return (
             <List.Item
@@ -473,7 +562,7 @@ export default function SearchVaultCommand() {
                 <VaultItemDetailView
                   item={cachedDetail}
                   isLoading={loadingDetailId === item.id}
-                  revealSecrets={revealSecrets && selectedId === item.id}
+                  revealSecrets={isRevealed}
                 />
               }
               actions={
@@ -484,7 +573,7 @@ export default function SearchVaultCommand() {
                     client={clientRef.current.client}
                     primaryAction={primaryAction}
                     isShowingDetail={isShowingDetail}
-                    revealSecrets={revealSecrets && selectedId === item.id}
+                    revealSecrets={isRevealed}
                     onCacheDetail={cacheDetail}
                     onToggleDetail={() => setIsShowingDetail((prev) => !prev)}
                     onToggleReveal={() => void handleToggleReveal()}

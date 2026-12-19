@@ -10,10 +10,13 @@ import {
   Toast,
   useNavigation,
 } from "@raycast/api";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { maskSecret } from "../lib/formatters";
 import type { NordPassClient } from "../lib/nordpass-client";
 import { NordPassCliError, type VaultField, type VaultItemDetail } from "../lib/types";
+
+const LOCK_POLL_INTERVAL_MS = 15_000;
+const AUTO_HIDE_REVEAL_MS = 60_000;
 
 interface VaultItemFieldsListProps {
   item: VaultItemDetail;
@@ -43,13 +46,101 @@ export function VaultItemFieldsList({
   const { pop } = useNavigation();
   const [currentItem, setCurrentItem] = useState<VaultItemDetail>(item);
   const [revealSecrets, setRevealSecrets] = useState(false);
+  const activeAbortRef = useRef<AbortController | null>(null);
+  const mountedRef = useRef(true);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      activeAbortRef.current?.abort();
+    };
+  }, []);
+
+  // Poll vault lock state while this view is open so externally locked vaults
+  // immediately clear and dismiss the pushed field inspector.
+  useEffect(() => {
+    let cancelled = false;
+    let pollController: AbortController | null = null;
+
+    const checkStatus = async () => {
+      pollController?.abort();
+      const controller = new AbortController();
+      pollController = controller;
+      try {
+        const status = await client.whoami({ signal: controller.signal });
+        if (cancelled || controller.signal.aborted) {
+          return;
+        }
+        if (!status.authenticated) {
+          setRevealSecrets(false);
+          onUnauthenticated();
+          pop();
+          return;
+        }
+        if (!status.vaultUnlocked) {
+          setRevealSecrets(false);
+          onVaultLocked();
+          pop();
+          await showToast({ style: Toast.Style.Failure, title: "NordPass vault is locked" });
+        }
+      } catch (error) {
+        if (cancelled || (error instanceof NordPassCliError && error.code === "ABORTED")) {
+          return;
+        }
+        if (error instanceof NordPassCliError && error.code === "VAULT_LOCKED") {
+          setRevealSecrets(false);
+          onVaultLocked();
+          pop();
+          await showToast({ style: Toast.Style.Failure, title: "NordPass vault is locked" });
+        } else if (error instanceof NordPassCliError && error.code === "NOT_AUTHENTICATED") {
+          setRevealSecrets(false);
+          onUnauthenticated();
+          pop();
+        }
+      }
+    };
+
+    const interval = setInterval(() => {
+      void checkStatus();
+    }, LOCK_POLL_INTERVAL_MS);
+
+    return () => {
+      cancelled = true;
+      clearInterval(interval);
+      pollController?.abort();
+    };
+  }, [client, onUnauthenticated, onVaultLocked, pop]);
+
+  // Auto-hide revealed secrets after 60s so plaintext does not linger on screen.
+  useEffect(() => {
+    if (!revealSecrets) {
+      return;
+    }
+    const timer = setTimeout(() => {
+      if (mountedRef.current) {
+        setRevealSecrets(false);
+      }
+    }, AUTO_HIDE_REVEAL_MS);
+    return () => clearTimeout(timer);
+  }, [revealSecrets]);
 
   async function revalidateItem(): Promise<VaultItemDetail | null> {
+    activeAbortRef.current?.abort();
+    const controller = new AbortController();
+    activeAbortRef.current = controller;
+
     try {
-      const fresh = await client.getItem(currentItem.id);
+      const fresh = await client.getItem(currentItem.id, { signal: controller.signal });
+      if (!mountedRef.current || controller.signal.aborted) {
+        return null;
+      }
       setCurrentItem(fresh);
       return fresh;
     } catch (error) {
+      if (!mountedRef.current || (error instanceof NordPassCliError && error.code === "ABORTED")) {
+        return null;
+      }
       if (error instanceof NordPassCliError && error.code === "VAULT_LOCKED") {
         setRevealSecrets(false);
         onVaultLocked();
@@ -96,7 +187,7 @@ export function VaultItemFieldsList({
       return;
     }
     const fresh = await revalidateItem();
-    if (fresh) {
+    if (fresh && mountedRef.current) {
       setRevealSecrets(true);
     }
   }
