@@ -20,6 +20,7 @@ Add Shape widgets from **Manage Widgets** in Raycast. Sign in through any Shape 
 - **Today & Next** — Today's workouts and your next planned session. Completed workouts have green sport icons. See distance, duration, and training load, then open a workout from its actions.
 - **Readiness** — A dial showing today's readiness score and band. Hover for training guidance.
 - **Recovery Snapshot** — Today's sleep duration, HRV, and resting heart rate. Missing readings are shown as a dash.
+- **Nutrition** — Today's logged calories, protein, carbs, and fat. Missing values are shown as a dash; hover to see any targets you have set in Shape. Open Shape to view or log food.
 - **Training Load** — Fitness, fatigue, and form, with the current load ratio on hover.
 
 Resize and reorder widgets in Manage Widgets. Narrow cards page between items; a wider Today & Next card can show today's workout and the next session side by side. Widgets refresh every 30 seconds while visible and every five minutes in the background. Use **Refresh** in their actions for an immediate update. Cached readings remain visible if a refresh fails; sign-in, missing-data, and rest-day states are shown in the card.
