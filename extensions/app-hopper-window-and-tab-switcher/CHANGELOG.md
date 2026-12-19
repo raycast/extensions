@@ -1,6 +1,6 @@
 # App Hopper Changelog
 
-## [Faster and more reliable switching] - {PR_MERGE_DATE}
+## [Faster and more reliable switching] - 2026-12-19
 
 - Switching to a window or tab on another macOS desktop no longer fails intermittently when a different app is in front on that desktop.
 - Switching to an app whose window is closed, such as Finder or Spotify after closing the window, is faster.
