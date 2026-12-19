@@ -64,9 +64,12 @@ const CreateAlias = () => {
 
   const isLoading = context.isLoading || options.isLoading || recipients.isLoading;
 
-  // The form can't be built without the domain options and the recipients: when a request fails, show how to fix it
+  // The form can't be built without the domain options and the recipients. Cached data keeps it usable while refreshing.
+  const ready = Boolean(options.data && recipients.data);
+
+  // Only when there is nothing to build the form from does a failed request replace it with how to fix it
   const error = options.error ?? recipients.error;
-  const formattedError = error ? formatAPIError(error, "Unable to Load Preferences") : undefined;
+  const formattedError = error && !ready ? formatAPIError(error, "Unable to Load Preferences") : undefined;
 
   const retry = () => {
     if (options.error) options.revalidate();
@@ -95,7 +98,7 @@ const CreateAlias = () => {
             <Action title="Try Again" onAction={retry} />
           </ActionPanel>
         ) : (
-          !isLoading && (
+          ready && (
             <ActionPanel>
               <Action.SubmitForm title="Create Alias" onSubmit={handleSubmit} />
             </ActionPanel>
@@ -106,7 +109,7 @@ const CreateAlias = () => {
     >
       {formattedError ? (
         <Form.Description title={formattedError.title} text={formattedError.message} />
-      ) : isLoading ? (
+      ) : !ready ? (
         <Form.Description text="Loading your preferences..." />
       ) : (
         <>
