@@ -49,13 +49,14 @@ export class NordPassClient {
 
   private async run(
     args: string[],
-    options?: { stdinData?: string; timeoutMs?: number; signal?: AbortSignal },
+    options?: { stdinData?: string; timeoutMs?: number; signal?: AbortSignal; captureStdoutViaFile?: boolean },
   ): Promise<string> {
     const result = await this.runner({
       args: this.buildArgs(args),
       stdinData: options?.stdinData,
       timeoutMs: options?.timeoutMs,
       signal: options?.signal,
+      captureStdoutViaFile: options?.captureStdoutViaFile,
     });
     if (result.exitCode !== 0) {
       throw classifyCliError(result);
@@ -91,7 +92,7 @@ export class NordPassClient {
     await this.run(["sync"], { timeoutMs: SYNC_TIMEOUT_MS });
   }
 
-  async listItems(options?: ListItemsOptions): Promise<VaultItemSummary[]> {
+  async listItems(options?: ListItemsOptions, execOptions?: RequestExecutionOptions): Promise<VaultItemSummary[]> {
     const args = ["item", "list"];
     if (options?.type && options.type !== "unknown") {
       args.push("--type", options.type);
@@ -107,7 +108,12 @@ export class NordPassClient {
     }
     args.push("--format", "json");
 
-    const stdout = await this.run(args);
+    // Capture non-secret item summaries via an anonymous unlinked file so np's
+    // synchronous exit cannot truncate large vaults at the 64KB POSIX pipe buffer.
+    const stdout = await this.run(args, {
+      signal: execOptions?.signal,
+      captureStdoutViaFile: true,
+    });
     return parseItemListOutput(stdout);
   }
 

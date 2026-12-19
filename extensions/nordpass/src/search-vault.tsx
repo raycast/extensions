@@ -81,6 +81,7 @@ export default function SearchVaultCommand() {
   const clientRef = useRef<CreatedClient | null>(null);
   const detailCacheRef = useRef<Map<string, VaultItemDetail>>(new Map());
   const selectedIdRef = useRef<string | null>(null);
+  const initAbortRef = useRef<AbortController | null>(null);
   const revealAbortRef = useRef<AbortController | null>(null);
 
   const cancelReveal = useCallback(() => {
@@ -117,13 +118,20 @@ export default function SearchVaultCommand() {
     setCacheVersion((v) => v + 1);
   }, []);
 
-  const loadVaultItems = useCallback(async (created: CreatedClient) => {
-    const list = await created.client.listItems();
+  const loadVaultItems = useCallback(async (created: CreatedClient, signal?: AbortSignal) => {
+    const list = await created.client.listItems(undefined, { signal });
+    if (signal?.aborted) {
+      return;
+    }
     setItems(list);
     setViewState("unlocked");
   }, []);
 
   const initialize = useCallback(async () => {
+    initAbortRef.current?.abort();
+    const controller = new AbortController();
+    initAbortRef.current = controller;
+
     cancelReveal();
     setViewState("loading");
     setErrorMessage("");
@@ -133,6 +141,9 @@ export default function SearchVaultCommand() {
       created = createNordPassClient();
       clientRef.current = created;
     } catch (error) {
+      if (initAbortRef.current === controller) {
+        initAbortRef.current = null;
+      }
       if (error instanceof NordPassCliError && error.code === "CLI_NOT_FOUND") {
         resetToState("cli-missing");
         return;
@@ -142,7 +153,10 @@ export default function SearchVaultCommand() {
     }
 
     try {
-      const status = await created.client.whoami();
+      const status = await created.client.whoami({ signal: controller.signal });
+      if (controller.signal.aborted) {
+        return;
+      }
       setAccountEmail(status.email);
       if (!status.authenticated) {
         resetToState("unauthenticated");
@@ -152,8 +166,11 @@ export default function SearchVaultCommand() {
         resetToState("locked");
         return;
       }
-      await loadVaultItems(created);
+      await loadVaultItems(created, controller.signal);
     } catch (error) {
+      if (controller.signal.aborted || (error instanceof NordPassCliError && error.code === "ABORTED")) {
+        return;
+      }
       if (error instanceof NordPassCliError) {
         if (error.code === "CLI_NOT_FOUND") {
           resetToState("cli-missing");
@@ -173,12 +190,17 @@ export default function SearchVaultCommand() {
         }
       }
       resetToState("error", error instanceof Error ? error.message : String(error));
+    } finally {
+      if (initAbortRef.current === controller) {
+        initAbortRef.current = null;
+      }
     }
   }, [cancelReveal, loadVaultItems, resetToState]);
 
   useEffect(() => {
     void initialize();
     return () => {
+      initAbortRef.current?.abort();
       revealAbortRef.current?.abort();
       detailCacheRef.current.clear();
     };

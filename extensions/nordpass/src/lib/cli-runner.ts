@@ -1,4 +1,5 @@
-import { spawn } from "node:child_process";
+import { type ChildProcess, spawn } from "node:child_process";
+import crypto from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -12,6 +13,58 @@ import {
 
 const DEFAULT_TIMEOUT_MS = 15_000;
 const DEFAULT_BUSY_GRACE_MS = 3_000;
+const MAX_FILE_STDOUT_BYTES = 32 * 1024 * 1024;
+const STRIPPED_ENV_KEYS = ["NODE_ENV", "NODE_OPTIONS", "DEBUG", "FORCE_COLOR", "CLICOLOR", "CLICOLOR_FORCE"] as const;
+
+export function buildChildEnv(baseEnv: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEnv {
+  const env: NodeJS.ProcessEnv = { ...baseEnv };
+  for (const key of STRIPPED_ENV_KEYS) {
+    delete env[key];
+  }
+  env.NO_COLOR = "1";
+  return env;
+}
+
+function openAnonymousStdoutFd(): number | null {
+  const tmpPath = path.join(os.tmpdir(), `raycast-np-${process.pid}-${crypto.randomBytes(8).toString("hex")}`);
+  let fd: number | null = null;
+  try {
+    fd = fs.openSync(tmpPath, fs.constants.O_RDWR | fs.constants.O_CREAT | fs.constants.O_EXCL, 0o600);
+    // Unlink immediately before spawn so no path exists on disk while the child runs,
+    // and the kernel frees the inode automatically even on SIGKILL/crash.
+    fs.unlinkSync(tmpPath);
+    return fd;
+  } catch {
+    if (fd !== null) {
+      try {
+        fs.closeSync(fd);
+      } catch {
+        // Ignore close errors during cleanup.
+      }
+    }
+    return null;
+  }
+}
+
+function readStdoutFromFd(fd: number): string {
+  const size = fs.fstatSync(fd).size;
+  if (size === 0) {
+    return "";
+  }
+  if (size > MAX_FILE_STDOUT_BYTES) {
+    throw new NordPassCliError("COMMAND_FAILED", "NordPass CLI output exceeded maximum supported size.");
+  }
+  const buf = Buffer.allocUnsafe(size);
+  let offset = 0;
+  while (offset < size) {
+    const bytesRead = fs.readSync(fd, buf, offset, size - offset, offset);
+    if (bytesRead === 0) {
+      break;
+    }
+    offset += bytesRead;
+  }
+  return buf.toString("utf8", 0, offset);
+}
 
 export interface ResolveCliPathOptions {
   customPath?: string;
@@ -253,14 +306,43 @@ export function createSpawnCommandRunner(binaryPath: string): CommandRunner {
       let hasRealOutput = false;
       let busyTimer: ReturnType<typeof setTimeout> | null = null;
 
-      const child = spawn(binaryPath, req.args, {
-        shell: false,
-        stdio: ["pipe", "pipe", "pipe"],
-        env: {
-          ...process.env,
-          NO_COLOR: "1",
-        },
-      });
+      const stdoutFd = req.captureStdoutViaFile ? openAnonymousStdoutFd() : null;
+      let stdoutFdClosed = false;
+
+      const closeStdoutFd = () => {
+        if (stdoutFd !== null && !stdoutFdClosed) {
+          stdoutFdClosed = true;
+          try {
+            fs.closeSync(stdoutFd);
+          } catch {
+            // Ignore close errors during cleanup.
+          }
+        }
+      };
+
+      const hasFileOutput = (): boolean => {
+        if (stdoutFd === null || stdoutFdClosed) {
+          return false;
+        }
+        try {
+          return fs.fstatSync(stdoutFd).size > 0;
+        } catch {
+          return false;
+        }
+      };
+
+      let child: ChildProcess;
+      try {
+        child = spawn(binaryPath, req.args, {
+          shell: false,
+          stdio: ["pipe", stdoutFd ?? "pipe", "pipe"],
+          env: buildChildEnv(),
+        });
+      } catch {
+        closeStdoutFd();
+        reject(new NordPassCliError("COMMAND_FAILED", "Failed to start NordPass CLI."));
+        return;
+      }
 
       const onAbort = () => {
         finish(() => {
@@ -280,6 +362,7 @@ export function createSpawnCommandRunner(binaryPath: string): CommandRunner {
           busyTimer = null;
         }
         req.signal?.removeEventListener("abort", onAbort);
+        closeStdoutFd();
         fn();
       };
 
@@ -299,6 +382,10 @@ export function createSpawnCommandRunner(binaryPath: string): CommandRunner {
         const combined = `${stderr}\n${stdout}`;
         if (extractBusyPid(combined) !== null) {
           busyTimer = setTimeout(() => {
+            if (hasRealOutput || hasFileOutput()) {
+              clearBusyTimer();
+              return;
+            }
             finish(() => {
               child.kill("SIGKILL");
               reject(createBusyError(`${stderr}\n${stdout}`));
@@ -308,6 +395,13 @@ export function createSpawnCommandRunner(binaryPath: string): CommandRunner {
       };
 
       const timer = setTimeout(() => {
+        if (stdoutFd !== null && !stdoutFdClosed) {
+          try {
+            stdout = readStdoutFromFd(stdoutFd);
+          } catch {
+            // Leave stdout as-is when reading partial output during timeout.
+          }
+        }
         finish(() => {
           child.kill("SIGKILL");
           const combined = [stderr.trim(), stdout.trim()].filter(Boolean).join("\n");
@@ -323,7 +417,7 @@ export function createSpawnCommandRunner(binaryPath: string): CommandRunner {
             );
             return;
           }
-          if (!hasRealOutput && extractBusyPid(combined) !== null) {
+          if (!hasRealOutput && !stdout.trim() && extractBusyPid(combined) !== null) {
             reject(createBusyError(combined));
             return;
           }
@@ -336,22 +430,26 @@ export function createSpawnCommandRunner(binaryPath: string): CommandRunner {
         });
       }, timeoutMs);
 
-      child.stdout.setEncoding("utf8");
-      child.stdout.on("data", (chunk: string) => {
-        stdout += chunk;
-        if (chunk.trim().length > 0 && extractBusyPid(chunk) === null && !hasConsentPrompt(chunk)) {
-          hasRealOutput = true;
-          clearBusyTimer();
-          return;
-        }
-        checkBusy();
-      });
+      if (child.stdout) {
+        child.stdout.setEncoding("utf8");
+        child.stdout.on("data", (chunk: string) => {
+          stdout += chunk;
+          if (chunk.trim().length > 0 && extractBusyPid(chunk) === null && !hasConsentPrompt(chunk)) {
+            hasRealOutput = true;
+            clearBusyTimer();
+            return;
+          }
+          checkBusy();
+        });
+      }
 
-      child.stderr.setEncoding("utf8");
-      child.stderr.on("data", (chunk: string) => {
-        stderr += chunk;
-        checkBusy();
-      });
+      if (child.stderr) {
+        child.stderr.setEncoding("utf8");
+        child.stderr.on("data", (chunk: string) => {
+          stderr += chunk;
+          checkBusy();
+        });
+      }
 
       child.on("error", (err: NodeJS.ErrnoException) => {
         if (err.code === "ENOENT") {
@@ -368,6 +466,23 @@ export function createSpawnCommandRunner(binaryPath: string): CommandRunner {
       });
 
       child.on("close", (code) => {
+        if (settled) {
+          return;
+        }
+        if (stdoutFd !== null && !stdoutFdClosed) {
+          try {
+            stdout = readStdoutFromFd(stdoutFd);
+          } catch (err) {
+            finish(() =>
+              reject(
+                err instanceof NordPassCliError
+                  ? err
+                  : new NordPassCliError("COMMAND_FAILED", "Failed to read output from NordPass CLI."),
+              ),
+            );
+            return;
+          }
+        }
         finish(() =>
           resolve({
             stdout,
@@ -377,13 +492,15 @@ export function createSpawnCommandRunner(binaryPath: string): CommandRunner {
         );
       });
 
-      child.stdin.on("error", () => {
-        // Ignore EPIPE when the child exits before consuming stdin.
-      });
+      if (child.stdin) {
+        child.stdin.on("error", () => {
+          // Ignore EPIPE when the child exits before consuming stdin.
+        });
 
-      if (req.stdinData !== undefined) {
-        child.stdin.write(req.stdinData);
+        if (req.stdinData !== undefined) {
+          child.stdin.write(req.stdinData);
+        }
+        child.stdin.end();
       }
-      child.stdin.end();
     });
 }

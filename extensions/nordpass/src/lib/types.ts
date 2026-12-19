@@ -77,6 +77,7 @@ export interface CommandExecutionRequest {
   timeoutMs?: number;
   busyGraceMs?: number;
   signal?: AbortSignal;
+  captureStdoutViaFile?: boolean;
 }
 
 export interface CommandExecutionResult {
