@@ -289,7 +289,7 @@ function engine(q) {
   };
 }
 (() => {
-  let eng = null, q = null, chimeN = null, frame = null, audio = null, src = '', vol = 30, kind = ''; let done = false, sess = 0, ended = false, endTimer = 0, started = false, lastTime = 0, quietTicks = 0;
+  let eng = null, q = null, chimeN = null, frame = null, audio = null, src = '', vol = 30, kind = ''; let done = false, sess = 0, ended = false, endTimer = 0, started = false, scPaused = false, lastTime = 0, quietTicks = 0;
   const SC_ORIGIN = 'https://w.soundcloud.com', SC = SC_ORIGIN + '/player/?url=';
   const quietLimit = 60;
   const sendVol = () => {
@@ -307,12 +307,13 @@ function engine(q) {
     let m = null;
     try { m = JSON.parse(e.data); } catch (x) { return; }
     if (!m) return;
-    if (m.method === 'ready') { sendVol(); ['play', 'finish', 'error'].forEach(v => tellSc('addEventListener', v)); }
-    if (m.method === 'play') { started = true; done = false; setEnded(false); }
+    if (m.method === 'ready') { sendVol(); ['play', 'pause', 'finish', 'error'].forEach(v => tellSc('addEventListener', v)); }
+    if (m.method === 'play') { started = true; scPaused = false; done = false; setEnded(false); }
+    if (m.method === 'pause') scPaused = true;
     if (m.method === 'finish' || m.method === 'error') setEnded(true);
   });
   const resume = () => {
-    if (frame) tellSc('play');
+    if (frame && scPaused) tellSc('play');
     if (!audio || !audio.paused) return;
     const pr = audio.play();
     if (pr && pr.catch) pr.catch(() => {});
@@ -322,7 +323,7 @@ function engine(q) {
     if (want === src) return;
     src = want; kind = link ? link.t : '';
     setEnded(false);
-    started = false; lastTime = 0; quietTicks = 0;
+    started = false; scPaused = false; lastTime = 0; quietTicks = 0;
     if (frame) { frame.remove(); frame = null; }
     if (audio) { audio.pause(); audio.removeAttribute('src'); audio.load(); audio.remove(); audio = null; }
     if (!want) return;
