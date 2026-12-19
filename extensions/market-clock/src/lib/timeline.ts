@@ -163,7 +163,7 @@ export function renderGrid(options: GridOptions): string {
   const x1 = W - 4;
   const barH = 10;
   const rowH = 28;
-  const top = options.axis ? 30 : 8;
+  const top = options.axis ? 40 : 8;
   const marksH = options.marks ? 20 : 0;
   const rowsBottom = top + rows.length * rowH - (rowH - barH);
   const legendY = rowsBottom + marksH + 24;
@@ -173,6 +173,11 @@ export function renderGrid(options: GridOptions): string {
   const span = end.getTime() - start.getTime();
   const x = (t: number) => x0 + ((t - start.getTime()) / span) * (x1 - x0);
   const t = now.getTime();
+  const nx = x(t);
+  const clock = options.axis && rows.length ? formatClock(now, hourFormat, localTimeZone) : "";
+  // Reserve the full hour width so the badge stays stable as the clock passes 10.
+  const badgeW = clock.length > 5 ? 90 : 66;
+  const badgeLeft = Math.max(x0, Math.min(nx - badgeW / 2, x1 - badgeW));
   const parts: string[] = [
     `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" font-family="${FONT}">`,
   ];
@@ -189,7 +194,17 @@ export function renderGrid(options: GridOptions): string {
       const anchor = tick.hour === 24 ? "end" : tick.hour === 0 ? "start" : "middle";
       parts.push(
         `<rect x="${Number(tx) - 0.5}" y="${top - 8}" width="1" height="${rowsBottom - top + 16}" fill="${theme.text}" fill-opacity="0.06"/>`,
-        `<text x="${tx}" y="12" font-size="10" text-anchor="${anchor}" fill="${theme.muted}">${esc(tick.hour === 24 ? hourTickLabel(0, hourFormat).replace("00:00", "24:00") : hourTickLabel(tick.hour, hourFormat))}</text>`,
+      );
+      // Keep the gridline, but omit labels that would peek out from behind the clock.
+      const label =
+        tick.hour === 24
+          ? hourTickLabel(0, hourFormat).replace("00:00", "24:00")
+          : hourTickLabel(tick.hour, hourFormat);
+      const labelW = label.length * 6;
+      const left = Number(tx) - (anchor === "start" ? 0 : anchor === "end" ? labelW : labelW / 2);
+      if (clock && left < badgeLeft + badgeW + 5 && left + labelW > badgeLeft - 5) continue;
+      parts.push(
+        `<text x="${tx}" y="17.5" font-size="10" text-anchor="${anchor}" fill="${theme.muted}">${esc(label)}</text>`,
       );
     }
   }
@@ -240,16 +255,16 @@ export function renderGrid(options: GridOptions): string {
   });
 
   if (rows.length > 0) {
-    const nx = x(t);
+    const marker = options.preview ? PREVIEW_COLOR : theme.now;
+    const markerTop = clock ? 31 : top - 6;
     parts.push(
-      `<rect x="${(nx - 1).toFixed(1)}" y="${top - 6}" width="2" height="${rowsBottom - top + 12}" rx="1" fill="${theme.now}"/>`,
+      `<rect x="${(nx - 1).toFixed(1)}" y="${markerTop}" width="2" height="${rowsBottom + 6 - markerTop}" rx="1" fill="${marker}"/>`,
     );
-    if (options.axis) {
-      const badge = options.preview ? PREVIEW_COLOR : theme.now;
-      const bx = Math.min(Math.max(nx, x0 + 22), x1 - 22);
+    if (clock) {
+      const ink = options.preview || appearance === "dark" ? "#111111" : "#FFFFFF";
       parts.push(
-        `<rect x="${(bx - 22).toFixed(1)}" y="1" width="44" height="16" rx="8" fill="${badge}"/>`,
-        `<text x="${bx.toFixed(1)}" y="12.5" font-size="10" font-weight="600" text-anchor="middle" fill="${appearance === "dark" ? "#111111" : "#FFFFFF"}">${esc(formatClock(now, hourFormat, localTimeZone))}</text>`,
+        `<rect x="${badgeLeft.toFixed(1)}" y="1" width="${badgeW}" height="26" rx="13" fill="${marker}"/>`,
+        `<text x="${(badgeLeft + badgeW / 2).toFixed(1)}" y="19" font-size="15" font-weight="700" style="font-variant-numeric:tabular-nums" text-anchor="middle" fill="${ink}">${esc(clock)}</text>`,
       );
     }
   }
