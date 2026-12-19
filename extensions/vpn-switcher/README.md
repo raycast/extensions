@@ -37,7 +37,7 @@ A paid plan is needed: Proton's WireGuard configs and most of its countries need
 ## How it works
 
 - **Server choice**: Proton's is the same as the Proton app's. The lowest-scored server that's online and in your plan, skipping Secure Core and Tor servers. Loads and scores come from the Proton VPN app's last download, so opening the app now and then keeps them current. NordVPN's comes from NordVPN's public server list, downloaded at most every 10 minutes: its standard servers (no Double VPN, Onion or Dedicated IP), least loaded first. Your Mac's region (Language & Region settings) is offered as the fastest country.
-- **Tunnel**: WireGuard (`wireguard-go`), with all IPv4 and IPv6 traffic routed through it. Switching countries swaps the server in place. NordVPN doesn't carry IPv6, so IPv6 is blocked rather than leaked.
+- **Tunnel**: WireGuard (`wireguard-go`), with all IPv4 and IPv6 traffic routed through it. Switching countries swaps the server in place, and if the new server doesn't answer, you stay on the one you had. NordVPN doesn't carry IPv6, so IPv6 is blocked rather than leaked.
 - **DNS**: the provider's DNS (Proton's with your NetShield setting) is set as a temporary system setting. Disconnecting, a crash or a restart can never leave your Mac without working DNS.
 
 ## Security

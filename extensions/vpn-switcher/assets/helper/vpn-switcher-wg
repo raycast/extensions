@@ -92,12 +92,15 @@ case "${1:-}" in
     IF=$(iface || true)
     # Another provider means another key and address: start over.
     if [[ -n $IF && $(cat "$RUN/provider" 2>/dev/null) != "${4:-proton}" ]]; then teardown; IF=""; fi
+    old="" oldpeer=""
     if [[ -n $IF ]]; then
-      # Switch in place: the new server's route goes in before its first packet.
+      # Switch in place: the new server's route goes in before its first packet. The old server stays a
+      # peer, idle (the new one takes its allowed IPs) but with its session alive, until the new one answers.
       route_server "$2"
-      for peer in $(wg show "$IF" peers); do [[ $peer == "$3" ]] || wg set "$IF" peer "$peer" remove; done
+      old=$(cat "$RUN/server")
+      oldpeer=$(wg show "$IF" peers | grep -v -x -F -e "$3" | head -n 1 || true)
+      for peer in $(wg show "$IF" peers); do [[ $peer == "$3" || $peer == "$oldpeer" ]] || wg set "$IF" peer "$peer" remove; done
       wg set "$IF" peer "$3" endpoint "$2:$PORT" allowed-ips 0.0.0.0/0,::/0
-      old=$(cat "$RUN/server"); [[ $old == "$2" ]] || route -q -n delete -inet "$old" >/dev/null 2>&1 || true
       echo "$2" > "$RUN/server"
       # Cached answers point at the old country's CDNs.
       killall -HUP mDNSResponder 2>/dev/null || true
@@ -144,9 +147,22 @@ case "${1:-}" in
     ping -c 1 -t 3 "$(conf DNS | cut -d, -f1)" >/dev/null 2>&1 &
     for _ in {1..40}; do
       handshake=$(wg show "$IF" latest-handshakes 2>/dev/null | awk -v peer="$3" '$1 == peer {print $2}' || true)
-      [[ $handshake =~ ^[1-9][0-9]*$ ]] && exit 0
+      if [[ $handshake =~ ^[1-9][0-9]*$ ]]; then
+        [[ -z $oldpeer ]] || wg set "$IF" peer "$oldpeer" remove
+        [[ -z $old || $old == "$2" ]] || route -q -n delete -inet "$old" >/dev/null 2>&1 || true
+        exit 0
+      fi
       sleep 0.2
     done
+    if [[ -n $oldpeer ]]; then
+      # A refused switch keeps you on the server you had, rather than with no VPN.
+      wg set "$IF" peer "$oldpeer" allowed-ips 0.0.0.0/0,::/0
+      wg set "$IF" peer "$3" remove
+      [[ $old == "$2" ]] || route -q -n delete -inet "$2" >/dev/null 2>&1 || true
+      echo "$old" > "$RUN/server"
+      killall -HUP mDNSResponder 2>/dev/null || true
+      echo "no handshake with $2; still connected to $old" >&2; exit 1
+    fi
     teardown
     echo "no handshake with $2" >&2; exit 1 ;;
   down) teardown ;;
@@ -162,6 +178,6 @@ case "${1:-}" in
     use "${2:-proton}"
     [[ -f $CONF ]] || { echo "no key installed" >&2; exit 3; }
     [[ -z "$(iface || true)" ]] || cat "$RUN/server" ;;
-  version) echo 1 ;;
+  version) echo 2 ;;
   *) echo "usage: vpn-switcher-wg up <ip> <key> <proton|nord> | down | status <proton|nord> | version" >&2; exit 2 ;;
 esac

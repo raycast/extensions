@@ -22,7 +22,7 @@ import { downloadedConfig, hasApp, proton } from "./providers/proton";
 const run = promisify(execFile);
 const HELPER = "/usr/local/libexec/vpn-switcher/vpn-switcher-wg";
 /** Bump with assets/helper/vpn-switcher-wg; an older installed helper asks to be updated. */
-const HELPER_VERSION = "1";
+const HELPER_VERSION = "2";
 /** The helper from when the extension was "protonvpn". Updating moves its keys over. */
 const OLD_HELPER = "/usr/local/libexec/protonvpn/protonvpn-wg";
 const PREFIXES = ["/opt/homebrew", "/usr/local"];
@@ -181,10 +181,14 @@ const refreshMenuBar = async () => {
 
 function reason(error: unknown) {
   const text = String((error as { stderr?: string }).stderr || error);
-  if (text.includes("no handshake"))
+  if (text.includes("no handshake")) {
+    const stayed = text.includes("still connected")
+      ? "You're still on your previous server. "
+      : "";
     return provider().id === "nord"
-      ? "NordVPN didn't answer. It allows 10 connections at once, and servers you just left still count: wait a few minutes. A new account first needs one NordLynx connection in the NordVPN app."
-      : "The server didn't answer. Try another country.";
+      ? `NordVPN didn't answer. ${stayed}It allows 10 connections at once, and servers you just left still count: wait a few minutes. A new account first needs one NordLynx connection in the NordVPN app.`
+      : `The server didn't answer. ${stayed}Try another country.`;
+  }
   if (text.includes("password is required") || text.includes("no key"))
     return "Finish setup in Connect VPN first.";
   return text.trim().split("\n").pop() ?? text;
