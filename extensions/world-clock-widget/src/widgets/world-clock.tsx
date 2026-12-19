@@ -1,185 +1,152 @@
-import {
-  Action,
-  ActionPanel,
-  Clipboard,
-  getPreferenceValues,
-  Icon,
-  launchCommand,
-  LaunchType,
-  Widget,
-} from "@raycast/api";
+import { Action, ActionPanel, Clipboard, getPreferenceValues, Icon, Widget } from "@raycast/api";
 import type { CityData } from "city-timezones";
-import { useEffect, useState } from "react";
 import {
   cityKey,
-  compactTime,
   dateFormatter,
-  findLocalCity,
-  flagFor,
-  getIconForTime,
-  loadCities,
+  layout,
   localTimeZone,
   makeTimeFormatter,
-  offsetFromLocal,
-  relativeDay,
+  suggestCityFor,
   timeZoneLabel,
   wallClock,
   type TimeFormat,
 } from "../lib/clock";
+import { isDaytime } from "../lib/card";
+import { openWorldClock, useMinuteTick, useSavedState } from "../lib/widget";
 
-type Style = "stats" | "tiles" | "dial";
-type Prefs = { timeFormat?: TimeFormat; showFlags?: boolean; showLocal?: boolean; style?: Style };
-
-type Entry = {
-  id: string;
-  name: string;
-  flag: string;
-  timeZone: string;
-  wall: Date;
-  isLocal: boolean;
+/** Codes people already know, from airports and city abbreviations. */
+const KNOWN_CODES: Record<string, string> = {
+  "New York": "NYC",
+  London: "LON",
+  "Tel Aviv": "TLV",
+  Jerusalem: "JLM",
+  Paris: "PAR",
+  Tokyo: "TYO",
+  "Los Angeles": "LA",
+  "San Francisco": "SF",
+  Chicago: "CHI",
+  Berlin: "BER",
+  Amsterdam: "AMS",
+  Singapore: "SIN",
+  "Hong Kong": "HKG",
+  Sydney: "SYD",
+  Dubai: "DXB",
+  Toronto: "YYZ",
+  Madrid: "MAD",
+  Rome: "ROM",
+  Bangkok: "BKK",
+  Seoul: "SEL",
+  Shanghai: "SHA",
+  Beijing: "BJS",
+  Mumbai: "BOM",
+  Moscow: "MOW",
+  Istanbul: "IST",
+  "Mexico City": "MEX",
+  "São Paulo": "SAO",
+  "Buenos Aires": "BUE",
+  Miami: "MIA",
+  Boston: "BOS",
+  Seattle: "SEA",
+  Denver: "DEN",
+  Austin: "AUS",
+  Zurich: "ZRH",
+  Budapest: "BUD",
+  Lisbon: "LIS",
+  Athens: "ATH",
+  Vienna: "VIE",
+  Prague: "PRG",
+  Warsaw: "WAW",
 };
 
-const openWorldClock = () => launchCommand({ name: "index", type: LaunchType.UserInitiated });
+/** "Tel Aviv-Yafo" → "Tel Aviv". */
+const shortName = (name: string) => name.split("-")[0].trim();
 
-/** Re-render at the top of every minute, so the times tick over with the system clock. */
-function useMinuteTick() {
-  const [now, setNow] = useState(() => new Date());
-  useEffect(() => {
-    let interval: ReturnType<typeof setInterval> | undefined;
-    const timeout = setTimeout(
-      () => {
-        setNow(new Date());
-        interval = setInterval(() => setNow(new Date()), 60_000);
-      },
-      60_000 - (Date.now() % 60_000) + 50,
-    );
-    return () => {
-      clearTimeout(timeout);
-      if (interval) clearInterval(interval);
-    };
-  }, []);
-  return now;
-}
+/** A three-letter code for the small row: "London" → "LON", "Tel Aviv-Yafo" → "TLV". */
+const cityCode = (name: string) => {
+  const base = shortName(name);
+  const words = base.split(/\s+/).filter(Boolean);
+  const fallback = words.length > 1 ? words.map((w) => w[0]).join("") : base.slice(0, 3);
+  return (KNOWN_CODES[base] ?? fallback).slice(0, 3).toUpperCase();
+};
+
+/** The primary city on the large line: short names whole ("London"), longer ones as initials ("NY"). */
+const heroName = (name: string) => {
+  const base = shortName(name);
+  if (base.length <= 7) return base;
+  const words = base.split(/\s+/);
+  return words.length > 1
+    ? words
+        .map((w) => w[0])
+        .join("")
+        .toUpperCase()
+    : cityCode(base);
+};
+
+type Clock = { id: string; name: string; wall: Date; day: boolean };
 
 /**
- * Local time first, then the saved cities. A city that shows the same time as local time
- * becomes the local entry instead of being listed twice, wherever the Mac happens to be.
+ * Your primary city in large type, and under it, smaller, up to two more clocks: where you are now
+ * when that isn't your primary city, then the two cities on your Primary card. No city is shown twice.
  */
-function buildEntries(cities: CityData[], now: Date, prefs: Prefs): Entry[] {
-  const showFlags = prefs.showFlags !== false;
-  const toEntry = (c: CityData, isLocal: boolean): Entry => ({
-    id: cityKey(c),
-    name: c.city,
-    flag: showFlags ? flagFor(c) : "",
-    timeZone: c.timezone,
-    wall: wallClock(now, c.timezone),
-    isLocal,
-  });
-
-  if (prefs.showLocal === false) return cities.map((c) => toEntry(c, false));
-
-  const localCity = findLocalCity(cities, now);
-  const tz = localTimeZone();
-  const local: Entry = localCity
-    ? toEntry(localCity, true)
-    : { id: "local", name: timeZoneLabel(tz), flag: "", timeZone: tz, wall: wallClock(now, tz), isLocal: true };
-  return [local, ...cities.filter((c) => c !== localCity).map((c) => toEntry(c, false))].slice(0, 12);
-}
-
 export default function WorldClockWidget() {
-  const prefs = getPreferenceValues<Prefs>();
+  const { timeFormat } = getPreferenceValues<{ timeFormat?: TimeFormat }>();
   const now = useMinuteTick();
-  const [cities, setCities] = useState<CityData[] | undefined>();
+  const state = useSavedState();
+  const timeFormatter = makeTimeFormatter(timeFormat);
+  const tz = localTimeZone();
 
-  useEffect(() => {
-    loadCities().then(setCities);
-  }, []);
-
-  const timeFormatter = makeTimeFormatter(prefs.timeFormat);
-  const localWall = wallClock(now, localTimeZone());
-  const entries = cities ? buildEntries(cities, now, prefs) : [];
-
-  const label = (e: Entry) => (e.flag ? `${e.flag} ${e.name}` : e.name);
-  const when = (e: Entry) => {
-    if (e.isLocal) return "Local";
-    const day = relativeDay(e.wall, localWall);
-    const offset = offsetFromLocal(e.wall, localWall);
-    return offset ? `${day} · ${offset}` : day;
+  const clock = (id: string, name: string, timeZone: string, place?: CityData): Clock => {
+    const wall = wallClock(now, timeZone);
+    return { id, name, wall, day: isDaytime(now, wall, place) };
   };
-  const tooltip = (e: Entry) => `${when(e)} · ${dateFormatter.format(e.wall)} · ${e.timeZone}`;
 
-  const itemActions = (e: Entry) => (
-    <ActionPanel>
-      <Action icon={Icon.Globe} title="Open World Clock" onAction={openWorldClock} />
-      <Action
-        icon={Icon.CopyClipboard}
-        title="Copy Time"
-        onAction={() => Clipboard.copy(`${e.name}: ${timeFormatter.format(e.wall)}, ${dateFormatter.format(e.wall)}`)}
-      />
-    </ActionPanel>
-  );
-
-  const widgetActions = (
-    <ActionPanel>
-      <Action icon={Icon.Globe} title="Open World Clock" onAction={openWorldClock} />
-    </ActionPanel>
-  );
-  const isLoading = cities === undefined;
-  const empty = <Widget.EmptyState title="No cities yet" subtitle="Open World Clock to add cities" />;
-
-  if (prefs.style === "tiles") {
-    return (
-      <Widget.List isLoading={isLoading} layout={Widget.List.Layout.Tiles} actions={widgetActions}>
-        {empty}
-        {entries.map((e) => (
-          <Widget.List.Item
-            key={e.id}
-            id={e.id}
-            icon={{ value: getIconForTime(e.wall), tooltip: tooltip(e) }}
-            title={timeFormatter.format(e.wall)}
-            subtitle={label(e)}
-            accessories={[{ text: when(e) }]}
-            actions={itemActions(e)}
-          />
-        ))}
-      </Widget.List>
-    );
+  const primaryCity = state?.cities.find((c) => cityKey(c) === state.primaryKey);
+  const primary = primaryCity
+    ? clock(cityKey(primaryCity), primaryCity.city, primaryCity.timezone, primaryCity)
+    : undefined;
+  const others: Clock[] = [];
+  if (state && primaryCity) {
+    const { local, favorites } = layout(state.cities, state.primaryKey, tz);
+    if (primaryCity.timezone !== tz) {
+      const here = local ?? suggestCityFor(tz);
+      others.push(clock("local", here?.city ?? timeZoneLabel(tz), tz, here));
+    }
+    others.push(...favorites.map((c) => clock(cityKey(c), c.city, c.timezone, c)));
   }
+  const row = others
+    .slice(0, 2)
+    .map((c) => `${cityCode(c.name)} ${timeFormatter.format(c.wall)}`)
+    .join(" · ");
+  const all = primary ? [primary, ...others] : others;
 
-  if (prefs.style === "dial") {
-    return (
-      <Widget.Gauges isLoading={isLoading} variant={Widget.Gauges.Variant.Dial} actions={widgetActions}>
-        {empty}
-        {entries.map((e) => (
-          <Widget.Gauges.Item
-            key={e.id}
-            id={e.id}
-            title={label(e)}
-            value={compactTime(e.wall, prefs.timeFormat)}
-            subtitle={when(e)}
-            fraction={(e.wall.getHours() * 60 + e.wall.getMinutes()) / 1440}
-            tooltip={tooltip(e)}
-            actions={itemActions(e)}
-          />
-        ))}
-      </Widget.Gauges>
-    );
-  }
-
-  // Default: Big Times.
   return (
-    <Widget.Stats isLoading={isLoading} actions={widgetActions}>
-      {empty}
-      {entries.map((e) => (
+    <Widget.Stats
+      isLoading={state === undefined}
+      actions={
+        <ActionPanel>
+          <Action icon={Icon.Globe} title="Open World Clock" onAction={openWorldClock} />
+        </ActionPanel>
+      }
+    >
+      <Widget.EmptyState title="No primary city" subtitle="Open World Clock to choose one" />
+      {primary ? (
         <Widget.Stats.Item
-          key={e.id}
-          id={e.id}
-          value={timeFormatter.format(e.wall)}
-          title={e.isLocal ? `${label(e)} · Local` : `${label(e)} · ${when(e)}`}
-          tooltip={tooltip(e)}
-          actions={itemActions(e)}
+          id={primary.id}
+          value={`${heroName(primary.name)} ${timeFormatter.format(primary.wall)}`}
+          title={row || `${primary.name} · ${dateFormatter.format(primary.wall)}`}
+          tooltip={all.map((c) => `${c.name}: ${timeFormatter.format(c.wall)} (${c.day ? "day" : "night"})`).join("\n")}
+          actions={
+            <ActionPanel>
+              <Action icon={Icon.Globe} title="Open World Clock" onAction={openWorldClock} />
+              <Action
+                icon={Icon.CopyClipboard}
+                title="Copy Times"
+                onAction={() => Clipboard.copy(all.map((c) => `${c.name}: ${timeFormatter.format(c.wall)}`).join("\n"))}
+              />
+            </ActionPanel>
+          }
         />
-      ))}
+      ) : null}
     </Widget.Stats>
   );
 }
