@@ -1,0 +1,56 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "doistbot-stickers",
+  "title": "Doistbot Stickers",
+  "description": "Find a Doistbot sticker and paste it into a chat.",
+  "icon": "doistbot-stickers.png",
+  "author": "hackertronix",
+  "owner": "doist",
+  "access": "public",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "categories": [
+    "Communication",
+    "Fun"
+  ],
+  "platforms": [
+    "macOS"
+  ],
+  "commands": [
+    {
+      "name": "search",
+      "title": "Search Doistbot Stickers",
+      "description": "Find your most used stickers or search by expression, team, category, name, or ID.",
+      "mode": "view"
+    }
+  ],
+  "preferences": [
+    {
+      "name": "catalogUrl",
+      "title": "Sticker Catalog URL",
+      "description": "Leave blank to use the Doist catalog. For testing, enter an HTTPS or localhost URL for stickers.json.",
+      "type": "textfield",
+      "required": false
+    }
+  ],
+  "scripts": {
+    "dev": "ray develop",
+    "build": "ray build -e dist",
+    "lint": "ray lint",
+    "fix-lint": "ray lint --fix",
+    "test": "node --experimental-strip-types --test tests/*.test.mjs",
+    "publish": "npx @raycast/api@latest publish"
+  },
+  "dependencies": {
+    "@raycast/api": "2.18.1"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "26.6.5",
+    "@types/react": "19.3.0",
+    "eslint": "^10.17.0",
+    "prettier": "^3.10.3",
+    "typescript": "5.9.3"
+  }
+}

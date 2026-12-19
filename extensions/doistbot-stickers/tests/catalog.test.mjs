@@ -1,0 +1,50 @@
+import assert from "node:assert/strict";
+import { once } from "node:events";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { createServer } from "node:http";
+import { test } from "node:test";
+import { loadCatalog, offlineStickers, previewFile, stickerFile } from "../src/catalog.ts";
+
+test("padded previews and clipboard files share the small PNG and reject full-size downloads", async (t) => {
+  const folder = await mkdtemp("./.test-");
+  t.after(() => rm(folder, { recursive: true }));
+  const face = { id: "05-01", name: "Hard hat", category: "Hats & gear", copyImage: "stickers/05-01.a.png" };
+  // A transparent 170 × 170 PNG. The extension icon is too large to be a sticker.
+  const png = Buffer.from(
+    "iVBORw0KGgoAAAANSUhEUgAAAKoAAACqCAYAAAA9dtSCAAAAh0lEQVR4nO3BAQ0AAADCoPdPbQ43oAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABeDcRJAAHo5CPnAAAAAElFTkSuQmCC",
+    "base64",
+  );
+  const original = await readFile("assets/doistbot-stickers.png");
+  let downloads = 0;
+  const server = createServer((request, response) => {
+    if (request.url === "/example/stickers.json") return response.end(JSON.stringify([face]));
+    downloads++;
+    if (request.url === "/example/stickers/05-01.a.png") return response.end(png);
+    response.end(original);
+  });
+  server.listen(0, "127.0.0.1");
+  t.after(() => server.close());
+  await once(server, "listening");
+
+  const address = `http://127.0.0.1:${server.address().port}/example/stickers.json`;
+  const [sticker] = await loadCatalog(address);
+  assert.deepEqual(offlineStickers([sticker], folder), []);
+  const [preview, file] = await Promise.all([previewFile(sticker, folder), stickerFile(sticker, folder)]);
+  assert.equal(downloads, 1);
+  const svg = await readFile(preview, "utf8");
+  assert.match(svg, /viewBox="0 0 96 96"/);
+  assert.match(svg, /<image x="8" y="8" width="80" height="80"/);
+  assert.deepEqual(Buffer.from(svg.match(/base64,([^"]+)/)[1], "base64"), png);
+  assert.deepEqual(await readFile(file), png);
+
+  face.copyImage = "stickers/05-01.b.png";
+  const [changed] = await loadCatalog(address);
+  await assert.rejects(stickerFile(changed, folder), /170 × 170/);
+
+  face.copyImage = "file:///private/secret.png";
+  await assert.rejects(loadCatalog(address), /catalog server/);
+  server.close();
+  assert.equal(await previewFile(sticker, folder), preview);
+  assert.equal(await stickerFile(sticker, folder), file);
+  assert.deepEqual(offlineStickers([sticker, changed], folder), [sticker]);
+});
