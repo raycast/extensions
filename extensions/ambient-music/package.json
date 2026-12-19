@@ -17,6 +17,7 @@
     {
       "name": "menu-bar",
       "title": "Ambient Music Player",
+      "subtitle": "Ambient Music",
       "description": "Play, stop, set the volume and pick a style from the menu bar. The music keeps playing in the background.",
       "mode": "menu-bar",
       "interval": "1m",
@@ -30,7 +31,8 @@
     {
       "name": "toggle",
       "title": "Play or Stop Ambient Music",
-      "description": "Play or stop the ambient music. Its subtitle always says whether the music is on. Give it a hotkey such as ⌥⌘P.",
+      "subtitle": "Ambient Music",
+      "description": "Play or stop the ambient music. Its subtitle always says whether the music is on. Give it a hotkey such as \u2325\u2318P.",
       "mode": "no-view",
       "keywords": [
         "play",
@@ -42,6 +44,7 @@
     {
       "name": "styles",
       "title": "Browse Ambient Music Styles",
+      "subtitle": "Ambient Music",
       "description": "Browse the 24 styles in four groups, plus Favorites and Yours. Filter by name or noise color, favorite a style, and remove your own.",
       "mode": "view",
       "keywords": [
@@ -55,6 +58,7 @@
     {
       "name": "describe",
       "title": "Create Ambient Music Style",
+      "subtitle": "Ambient Music",
       "description": "Describe a mood and AI writes a new style for the same instruments, listed under Yours.",
       "mode": "view",
       "keywords": [
@@ -67,6 +71,7 @@
     {
       "name": "play-link",
       "title": "Play Audio Link",
+      "subtitle": "Ambient Music",
       "description": "Play a SoundCloud track or playlist, internet radio, or a direct audio link in Ambient Music.",
       "mode": "view",
       "keywords": [
@@ -79,6 +84,7 @@
     {
       "name": "set-volume",
       "title": "Set Ambient Music Volume",
+      "subtitle": "Ambient Music",
       "description": "Set the ambient music volume from 0 to 100.",
       "mode": "no-view",
       "arguments": [
@@ -93,6 +99,7 @@
     {
       "name": "agent-signal",
       "title": "Send Agent Signal",
+      "subtitle": "Ambient Music",
       "description": "Tell the music what your coding agent is doing. Call it from agent hooks: working makes the music livelier, done and waiting play a chime.",
       "mode": "no-view",
       "arguments": [
@@ -259,13 +266,13 @@
     {
       "name": "aiProvider",
       "title": "Describe Your Own With",
-      "description": "Which AI writes a style from your description. Automatic uses Raycast AI when you have it, then a Claude Code or Codex subscription found on this Mac.",
+      "description": "Which AI writes a style from your description. Automatic uses Raycast AI. Claude Code and Codex run a command-line tool already installed on this Mac, and only when you pick one here.",
       "type": "dropdown",
       "required": false,
       "default": "auto",
       "data": [
         {
-          "title": "Automatic",
+          "title": "Automatic (Raycast AI)",
           "value": "auto"
         },
         {

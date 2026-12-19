@@ -1,4 +1,4 @@
-import { Action, ActionPanel, Form, Icon, popToRoot, showToast, Toast } from "@raycast/api";
+import { Action, ActionPanel, Form, Icon, showToast, Toast, useNavigation } from "@raycast/api";
 import { useState } from "react";
 import { PROVIDER_NAME, provider, writeStyle } from "./ai";
 import { addCustom, refreshMenuBar } from "./lib";
@@ -7,6 +7,7 @@ export default function Describe() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | undefined>();
   const who = provider();
+  const { pop } = useNavigation();
 
   async function submit(values: { describe: string }) {
     const text = values.describe.trim();
@@ -15,18 +16,20 @@ export default function Describe() {
       return;
     }
     setBusy(true);
-    const toast = await showToast({ style: Toast.Style.Animated, title: "Writing your style" });
     try {
-      const made = addCustom(await writeStyle(text));
-      await refreshMenuBar();
-      toast.style = Toast.Style.Success;
-      toast.title = "Playing " + made.style.label;
-      toast.message = made.style.desc;
-      await popToRoot({ clearSearchBar: true });
-    } catch (e) {
-      toast.style = Toast.Style.Failure;
-      toast.title = "Could not write the style";
-      toast.message = e instanceof Error ? e.message : String(e);
+      const toast = await showToast({ style: Toast.Style.Animated, title: "Writing your style" });
+      try {
+        const made = addCustom(await writeStyle(text));
+        await refreshMenuBar();
+        toast.style = Toast.Style.Success;
+        toast.title = "Playing " + made.style.label;
+        toast.message = made.style.desc;
+        pop();
+      } catch (e) {
+        toast.style = Toast.Style.Failure;
+        toast.title = "Could not write the style";
+        toast.message = e instanceof Error ? e.message : String(e);
+      }
     } finally {
       setBusy(false);
     }
@@ -51,7 +54,11 @@ export default function Describe() {
       />
       <Form.Description
         title="Written By"
-        text={who ? PROVIDER_NAME[who] : "No AI found. Use Raycast Pro, or install Claude Code or Codex."}
+        text={
+          who
+            ? PROVIDER_NAME[who]
+            : "No AI found. Use Raycast Pro, or pick Claude Code or Codex in the extension preferences."
+        }
       />
     </Form>
   );

@@ -1,4 +1,98 @@
-<!doctype html>
+export const HOST_JS = `ObjC.import("Cocoa");
+ObjC.import("WebKit");
+ObjC.import("CoreGraphics");
+
+function run(argv) {
+  const dir = argv[0];
+  const page = argv[1];
+  const leaseSeconds = Number(argv[2]) || 150;
+  const fadeSeconds = 3;
+  const fm = $.NSFileManager.defaultManager;
+  const pidFile = dir + "/host.pid";
+  const playerFile = dir + "/player.json";
+  const statusFile = dir + "/status.json";
+  const leaseFile = dir + "/lease";
+  const pid = String($.NSProcessInfo.processInfo.processIdentifier);
+  const read = (path) => {
+    const s = $.NSString.stringWithContentsOfFileEncodingError(path, $.NSUTF8StringEncoding, null);
+    return s.isNil() ? "" : ObjC.unwrap(s);
+  };
+  const write = (path, text) => $(text).writeToFileAtomicallyEncodingError(path, true, $.NSUTF8StringEncoding, null);
+
+  write(pidFile, pid);
+
+  const app = $.NSApplication.sharedApplication;
+  app.setActivationPolicy($.NSApplicationActivationPolicyAccessory);
+  const config = $.WKWebViewConfiguration.alloc.init;
+  config.mediaTypesRequiringUserActionForPlayback = 0;
+  const rect = $.NSMakeRect(0, 0, 320, 200);
+  const view = $.WKWebView.alloc.initWithFrameConfiguration(rect, config);
+  const win = $.NSWindow.alloc.initWithContentRectStyleMaskBackingDefer(rect, 0, 2, false);
+  win.setContentView(view);
+  win.setAlphaValue(0);
+  win.setIgnoresMouseEvents(true);
+  win.setCollectionBehavior(1 | 16 | 64);
+  win.orderFrontRegardless;
+  view.loadHTMLStringBaseURL($(read(page)), $.NSURL.URLWithString("https://localhost/"));
+
+  const done = function () {};
+  // systemUptime stands still while the Mac sleeps, so sleep never uses up the lease.
+  const uptime = () => $.NSProcessInfo.processInfo.systemUptime;
+  let seen = "";
+  let asleep = null;
+  let loaded = false;
+  let live = false;
+  let n = 0;
+  let leaseSeen = read(leaseFile);
+  let leaseAt = uptime();
+  let stopAt = 0;
+  for (;;) {
+    $.NSRunLoop.currentRunLoop.runUntilDate($.NSDate.dateWithTimeIntervalSinceNow(0.1));
+    n++;
+    if (n % 10 === 0) {
+      if (read(pidFile).trim() !== pid) break;
+      const lease = read(leaseFile);
+      if (lease !== leaseSeen) {
+        leaseSeen = lease;
+        leaseAt = uptime();
+      }
+      if (uptime() - leaseAt > leaseSeconds) break;
+      write(statusFile, JSON.stringify({ pid: Number(pid), at: Date.now(), page: ObjC.unwrap(view.title) || "" }));
+    }
+    if (!loaded) {
+      if (view.loading) continue;
+      loaded = true;
+    }
+    if (n % 3 === 0) {
+      const raw = read(playerFile);
+      if (!raw) break;
+      const sleeping = !!$.CGDisplayIsAsleep($.CGMainDisplayID());
+      if (raw !== seen || sleeping !== asleep) {
+        seen = raw;
+        asleep = sleeping;
+        let p = null;
+        try {
+          p = JSON.parse(raw);
+        } catch (e) {
+          p = null;
+        }
+        if (p) {
+          p.away = !!p.pauseAway && sleeping;
+          stopAt = p.playing ? 0 : stopAt || uptime();
+          live = !!p.playing && !p.away;
+          view.evaluateJavaScriptCompletionHandler("window.__amb(" + JSON.stringify(p) + ");0", done);
+        }
+      }
+      if (stopAt && uptime() - stopAt > fadeSeconds) break;
+    }
+    if (live || n % 10 === 0) view.evaluateJavaScriptCompletionHandler("window.__pump();0", done);
+  }
+  if (read(pidFile).trim() === pid) fm.removeItemAtPathError(pidFile, null);
+  fm.removeItemAtPathError(statusFile, null);
+}
+`;
+
+export const PLAYER_HTML = `<!doctype html>
 <html>
 <head>
 <meta charset="utf-8">
@@ -186,19 +280,39 @@ function engine(q) {
   };
 }
 (() => {
-  let eng = null, q = null, chimeN = null, frame = null, src = '', vol = 30, kind = '';
-  const sendVol = () => { if (frame && frame.contentWindow && kind === 'sc') frame.contentWindow.postMessage(JSON.stringify({ method: 'setVolume', value: vol }), '*'); };
+  let eng = null, q = null, chimeN = null, frame = null, audio = null, src = '', vol = 30, kind = ''; let done = false, sess = 0;
+  const SC = 'https://w.soundcloud.com/player/?url=';
+  const sendVol = () => {
+    if (audio) audio.volume = Math.max(0, Math.min(1, vol / 100));
+    if (frame && frame.contentWindow && kind === 'sc') frame.contentWindow.postMessage(JSON.stringify({ method: 'setVolume', value: vol }), '*');
+  };
   const media = link => {
     const want = link ? link.src : '';
     if (want === src) return;
     src = want; kind = link ? link.t : '';
     if (frame) { frame.remove(); frame = null; }
+    if (audio) { audio.pause(); audio.removeAttribute('src'); audio.load(); audio.remove(); audio = null; }
     if (!want) return;
-    frame = document.createElement('iframe');
-    frame.allow = 'autoplay; encrypted-media';
-    frame.onload = () => { sendVol(); setTimeout(sendVol, 1200); };
-    frame.src = want;
-    document.body.appendChild(frame);
+    if (kind === 'sc') {
+      if (want.indexOf(SC) !== 0) return;
+      frame = document.createElement('iframe');
+      frame.allow = 'autoplay';
+      frame.setAttribute('sandbox', 'allow-scripts allow-same-origin');
+      frame.onload = () => { sendVol(); setTimeout(sendVol, 1200); };
+      frame.src = want;
+      document.body.appendChild(frame);
+    } else {
+      const el = audio = document.createElement('audio');
+      const finish = () => { if (audio === el) done = true; };
+      audio.autoplay = true;
+      audio.preload = 'auto';
+      audio.onended = audio.onerror = finish;
+      audio.src = want;
+      document.body.appendChild(audio);
+      sendVol();
+      const pr = audio.play();
+      if (pr && pr.catch) pr.catch(finish);
+    }
   };
   window.__amb = p => {
     if (!p || !p.style) return;
@@ -210,12 +324,14 @@ function engine(q) {
     const n = p.chime ? p.chime.n : 0;
     if (chimeN !== null && n !== chimeN && p.chimes) eng.chime(p.chime.k ? 1 : 0);
     chimeN = n;
-    media(p.playing && !p.away ? p.link : null);
+    if (p.session !== sess) { sess = p.session; done = false; media(null); }
+    media(p.playing && !p.away && !done ? p.link : null);
     sendVol();
   };
   let ticks = 0;
-  setInterval(() => { ticks++; document.title = JSON.stringify({ ticks, level: eng ? eng.level() : [0, 0, 0], link: !!src }); }, 500);
+  setInterval(() => { ticks++; document.title = JSON.stringify({ ticks, level: eng ? eng.level() : [0, 0, 0], link: !!src, done, session: sess }); }, 500);
 })();
 </script>
 </body>
 </html>
+`;

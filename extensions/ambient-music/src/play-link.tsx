@@ -1,23 +1,33 @@
-import { Action, ActionPanel, Form, Icon, popToRoot, showToast, Toast } from "@raycast/api";
+import { Action, ActionPanel, Form, Icon, showToast, Toast, useNavigation } from "@raycast/api";
 import { useState } from "react";
-import { addLink, currentStyle, refreshMenuBar } from "./lib";
+import { addLink, currentStyle, refreshMenuBar, showFailure } from "./lib";
 
 export default function PlayLink() {
   const [error, setError] = useState<string | undefined>();
+  const [busy, setBusy] = useState(false);
+  const { pop } = useNavigation();
 
   async function submit(values: { url: string }) {
-    const made = addLink(values.url);
-    if (!made.state) {
-      setError(made.error);
-      return;
+    setBusy(true);
+    try {
+      const made = addLink(values.url);
+      if (!made.state) {
+        setError(made.error);
+        return;
+      }
+      await refreshMenuBar();
+      await showToast({ style: Toast.Style.Success, title: "Playing " + currentStyle(made.state).label });
+      pop();
+    } catch (e) {
+      await showFailure("Could not play the link", e);
+    } finally {
+      setBusy(false);
     }
-    await refreshMenuBar();
-    await showToast({ style: Toast.Style.Success, title: "Playing " + currentStyle(made.state).label });
-    await popToRoot({ clearSearchBar: true });
   }
 
   return (
     <Form
+      isLoading={busy}
       actions={
         <ActionPanel>
           <Action.SubmitForm title="Add and Play" icon={Icon.Link} onSubmit={submit} />
