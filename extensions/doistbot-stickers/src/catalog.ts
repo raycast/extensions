@@ -10,10 +10,26 @@ export type Sticker = {
   copyImage: string;
 };
 
-async function download(url: URL) {
+const maxCatalogBytes = 1024 * 1024;
+const maxStickerBytes = 256 * 1024;
+
+async function download(url: URL, maxBytes: number) {
   const response = await fetch(url, { signal: AbortSignal.timeout(5000), redirect: "error" });
-  if (!response.ok) throw new Error(`Download failed (HTTP ${response.status}).`);
-  return response;
+  if (!response.ok || !response.body) throw new Error(`Download failed (HTTP ${response.status}).`);
+  if (Number(response.headers.get("content-length")) > maxBytes) {
+    await response.body.cancel();
+    throw new Error("Download too large.");
+  }
+
+  // Content-Length can be missing or describe the compressed body.
+  const chunks: Uint8Array[] = [];
+  let bytes = 0;
+  for await (const chunk of response.body) {
+    bytes += chunk.byteLength;
+    if (bytes > maxBytes) throw new Error("Download too large.");
+    chunks.push(chunk);
+  }
+  return Buffer.concat(chunks, bytes);
 }
 
 export async function loadCatalog(address: string): Promise<Sticker[]> {
@@ -23,7 +39,7 @@ export async function loadCatalog(address: string): Promise<Sticker[]> {
     throw new Error("Use HTTPS or a local HTTP server for the sticker catalog.");
   }
 
-  const data = await (await download(url)).json();
+  const data = JSON.parse((await download(url, maxCatalogBytes)).toString("utf8"));
   if (!Array.isArray(data) || !data.length) throw new Error("The sticker catalog is empty.");
   return data.map((face) => {
     if (!face || !["id", "name", "category", "copyImage"].every((key) => typeof face[key] === "string" && face[key])) {
@@ -71,8 +87,7 @@ export function stickerFile(sticker: Sticker, directory: string) {
 }
 
 async function downloadSticker(sticker: Sticker) {
-  const response = await download(new URL(sticker.copyImage));
-  const png = Buffer.from(await response.arrayBuffer());
+  const png = await download(new URL(sticker.copyImage), maxStickerBytes);
   if (
     png.length < 24 ||
     png.toString("hex", 0, 8) !== "89504e470d0a1a0a" ||

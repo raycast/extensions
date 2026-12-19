@@ -8,7 +8,6 @@ import {
   LocalStorage,
   Toast,
   environment,
-  getPreferenceValues,
   showHUD,
   showToast,
 } from "@raycast/api";
@@ -19,8 +18,7 @@ import { gridColumns, keywords, mostUsed, recordUse, sectionsFor, type Usage } f
 const layout = { columns: gridColumns, inset: Grid.Inset.Zero };
 const pageSize = layout.columns * 6;
 
-const catalogUrl =
-  getPreferenceValues<Preferences>().catalogUrl?.trim() || "https://doistbot-stickers.doist.workers.dev/stickers.json";
+const catalogUrl = "https://doistbot-stickers.doist.workers.dev/stickers.json";
 const cache = new Cache();
 const usageKey = `usage:${catalogUrl}`;
 
@@ -40,7 +38,7 @@ function StickerTile({ sticker, ...props }: TileProps) {
   useEffect(() => {
     let active = true;
     previewFile(sticker, environment.supportPath)
-      .catch(() => sticker.copyImage)
+      .catch(() => Icon.Image)
       .then((file) => {
         if (active) setPreview(file);
       });
