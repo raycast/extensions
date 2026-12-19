@@ -1,0 +1,860 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "paneru",
+  "title": "Paneru",
+  "description": "Control windows, workspaces, and macOS Desktops with an installed Paneru CLI, edit TOML settings, and migrate keybindings.",
+  "icon": "icon.png",
+  "author": "volkmar_eich",
+  "platforms": [
+    "macOS"
+  ],
+  "categories": [
+    "Productivity"
+  ],
+  "license": "MIT",
+  "commands": [
+    {
+      "name": "migrate-keybindings",
+      "title": "Migrate Paneru Keybindings",
+      "subtitle": "Paneru",
+      "description": "Export an AI migration prompt and review readback before disabling existing bindings.",
+      "mode": "view"
+    },
+    {
+      "name": "configure",
+      "title": "Configure Paneru",
+      "subtitle": "Paneru",
+      "description": "Edit existing TOML settings while preserving unrelated values.",
+      "mode": "view"
+    },
+    {
+      "name": "keybindings",
+      "title": "View Paneru Keybindings",
+      "subtitle": "Paneru",
+      "description": "Map existing TOML key assignments to Raycast commands.",
+      "mode": "view"
+    },
+    {
+      "name": "controls",
+      "title": "Control Paneru",
+      "subtitle": "Paneru",
+      "description": "Search all documented Paneru controls.",
+      "mode": "view"
+    },
+    {
+      "name": "focus-left",
+      "title": "Window Focus West",
+      "subtitle": "Paneru",
+      "description": "Focus window to the left/right.",
+      "mode": "no-view"
+    },
+    {
+      "name": "focus-right",
+      "title": "Window Focus East",
+      "subtitle": "Paneru",
+      "description": "Focus window to the left/right.",
+      "mode": "no-view"
+    },
+    {
+      "name": "focus-up",
+      "title": "Window Focus North",
+      "subtitle": "Paneru",
+      "description": "Focus window above/below. If no window exists, switches focus to the display in that direction.",
+      "mode": "no-view"
+    },
+    {
+      "name": "focus-down",
+      "title": "Window Focus South",
+      "subtitle": "Paneru",
+      "description": "Focus window above/below. If no window exists, switches focus to the display in that direction.",
+      "mode": "no-view"
+    },
+    {
+      "name": "window-focus-first",
+      "title": "Window Focus First",
+      "subtitle": "Paneru",
+      "description": "Jump to the start/end of the strip.",
+      "mode": "no-view"
+    },
+    {
+      "name": "window-focus-last",
+      "title": "Window Focus Last",
+      "subtitle": "Paneru",
+      "description": "Jump to the start/end of the strip.",
+      "mode": "no-view"
+    },
+    {
+      "name": "window-focus-managed",
+      "title": "Window Focus Managed",
+      "subtitle": "Paneru",
+      "description": "Switch to a previously focused window on this workspace.",
+      "mode": "no-view"
+    },
+    {
+      "name": "window-focus-unmanaged",
+      "title": "Window Focus Unmanaged",
+      "subtitle": "Paneru",
+      "description": "Switch to a previously focused floating window on this workspace.",
+      "mode": "no-view"
+    },
+    {
+      "name": "swap-left",
+      "title": "Window Swap West",
+      "subtitle": "Paneru",
+      "description": "Swap current window with neighbor.",
+      "mode": "no-view"
+    },
+    {
+      "name": "swap-right",
+      "title": "Window Swap East",
+      "subtitle": "Paneru",
+      "description": "Swap current window with neighbor.",
+      "mode": "no-view"
+    },
+    {
+      "name": "swap-up",
+      "title": "Window Swap North",
+      "subtitle": "Paneru",
+      "description": "Swap current window above/below. If no window exists, moves the window to the display in that direction.",
+      "mode": "no-view"
+    },
+    {
+      "name": "swap-down",
+      "title": "Window Swap South",
+      "subtitle": "Paneru",
+      "description": "Swap current window above/below. If no window exists, moves the window to the display in that direction.",
+      "mode": "no-view"
+    },
+    {
+      "name": "window-swap-first",
+      "title": "Window Swap First",
+      "subtitle": "Paneru",
+      "description": "Move current window to start/end of strip.",
+      "mode": "no-view"
+    },
+    {
+      "name": "window-swap-last",
+      "title": "Window Swap Last",
+      "subtitle": "Paneru",
+      "description": "Move current window to start/end of strip.",
+      "mode": "no-view"
+    },
+    {
+      "name": "center",
+      "title": "Window Center",
+      "subtitle": "Paneru",
+      "description": "Center the current window in the viewport.",
+      "mode": "no-view"
+    },
+    {
+      "name": "grow",
+      "title": "Window Resize",
+      "subtitle": "Paneru",
+      "description": "Cycle through preset widths (Grow).",
+      "mode": "no-view"
+    },
+    {
+      "name": "window-grow",
+      "title": "Window Grow",
+      "subtitle": "Paneru",
+      "description": "Alias for window_resize.",
+      "mode": "no-view"
+    },
+    {
+      "name": "shrink",
+      "title": "Window Shrink",
+      "subtitle": "Paneru",
+      "description": "Cycle through preset widths (Shrink).",
+      "mode": "no-view"
+    },
+    {
+      "name": "window-vertical-resize",
+      "title": "Window Vertical Resize",
+      "subtitle": "Paneru",
+      "description": "Cycle a stacked window through preset heights (Grow). No-op outside a stack.",
+      "mode": "no-view"
+    },
+    {
+      "name": "window-vertical-grow",
+      "title": "Window Vertical Grow",
+      "subtitle": "Paneru",
+      "description": "Alias for window_vertical_resize.",
+      "mode": "no-view"
+    },
+    {
+      "name": "window-vertical-shrink",
+      "title": "Window Vertical Shrink",
+      "subtitle": "Paneru",
+      "description": "Cycle a stacked window through preset heights (Shrink).",
+      "mode": "no-view"
+    },
+    {
+      "name": "full-width",
+      "title": "Window Fullwidth",
+      "subtitle": "Paneru",
+      "description": "Toggle full-width mode.",
+      "mode": "no-view"
+    },
+    {
+      "name": "toggle-floating",
+      "title": "Window Manage",
+      "subtitle": "Paneru",
+      "description": "Toggle between tiled and floating state.",
+      "mode": "no-view"
+    },
+    {
+      "name": "window-stack",
+      "title": "Window Stack",
+      "subtitle": "Paneru",
+      "description": "Stack the current window into the column on the left.",
+      "mode": "no-view"
+    },
+    {
+      "name": "window-unstack",
+      "title": "Window Unstack",
+      "subtitle": "Paneru",
+      "description": "Pull a window out of a stack into its own column.",
+      "mode": "no-view"
+    },
+    {
+      "name": "window-consume",
+      "title": "Window Consume",
+      "subtitle": "Paneru",
+      "description": "Consume the column to the right into the current column (stack it below).",
+      "mode": "no-view"
+    },
+    {
+      "name": "window-expel",
+      "title": "Window Expel",
+      "subtitle": "Paneru",
+      "description": "Pull the focused window out of its stack into its own column on the right, keeping focus on the stack.",
+      "mode": "no-view"
+    },
+    {
+      "name": "window-tabbeddisplay",
+      "title": "Window Tabbed Display",
+      "subtitle": "Paneru",
+      "description": "Toggle the focused stack between a normal split display and a tabbed display (one window visible at a time, sharing the full column). Cycle tabs with window_focus_north/window_focus_south.",
+      "mode": "no-view"
+    },
+    {
+      "name": "window-equalize",
+      "title": "Window Equalize",
+      "subtitle": "Paneru",
+      "description": "Make all windows in a stack equal height.",
+      "mode": "no-view"
+    },
+    {
+      "name": "window-balance",
+      "title": "Window Balance",
+      "subtitle": "Paneru",
+      "description": "Make all columns in the strip the same width as the focused window.",
+      "mode": "no-view"
+    },
+    {
+      "name": "window-nextdisplay",
+      "title": "Window Next Display",
+      "subtitle": "Paneru",
+      "description": "Move focused window to the next monitor and follow it.",
+      "mode": "no-view"
+    },
+    {
+      "name": "window-nextdisplaysend",
+      "title": "Window Next Display Send",
+      "subtitle": "Paneru",
+      "description": "Move focused window to the next monitor but stay on current.",
+      "mode": "no-view"
+    },
+    {
+      "name": "window-displaymove-id",
+      "title": "Window Display Move by ID",
+      "subtitle": "Paneru",
+      "description": "Move focused window to the monitor with this display ID and follow it. paneru query active reports display IDs.",
+      "mode": "no-view",
+      "arguments": [
+        {
+          "name": "target",
+          "type": "text",
+          "placeholder": "Display ID",
+          "required": true
+        }
+      ]
+    },
+    {
+      "name": "window-displaysend-id",
+      "title": "Window Display Send by ID",
+      "subtitle": "Paneru",
+      "description": "Move focused window to the monitor with this display ID but stay on current.",
+      "mode": "no-view",
+      "arguments": [
+        {
+          "name": "target",
+          "type": "text",
+          "placeholder": "Display ID",
+          "required": true
+        }
+      ]
+    },
+    {
+      "name": "mouse-nextdisplay",
+      "title": "Mouse Next Display",
+      "subtitle": "Paneru",
+      "description": "Warp mouse cursor to the next monitor.",
+      "mode": "no-view"
+    },
+    {
+      "name": "mouse-display-id",
+      "title": "Mouse Display by ID",
+      "subtitle": "Paneru",
+      "description": "Warp mouse cursor to the monitor with this display ID.",
+      "mode": "no-view",
+      "arguments": [
+        {
+          "name": "target",
+          "type": "text",
+          "placeholder": "Display ID",
+          "required": true
+        }
+      ]
+    },
+    {
+      "name": "window-snap",
+      "title": "Window Snap",
+      "subtitle": "Paneru",
+      "description": "Snap an overflowing window into the viewport.",
+      "mode": "no-view"
+    },
+    {
+      "name": "window-raise-floating",
+      "title": "Window Raise Floating",
+      "subtitle": "Paneru",
+      "description": "Make the floating windows layer visible on the current workspace.",
+      "mode": "no-view"
+    },
+    {
+      "name": "window-togglefloatlayer",
+      "title": "Window Toggle Float Layer",
+      "subtitle": "Paneru",
+      "description": "Selectively move the floating windows in front or behind of the workspace windows.",
+      "mode": "no-view"
+    },
+    {
+      "name": "window-copyrule",
+      "title": "Window Copy Rule",
+      "subtitle": "Paneru",
+      "description": "Copy a window rule template for the focused window to the clipboard.",
+      "mode": "no-view"
+    },
+    {
+      "name": "overview",
+      "title": "Overview",
+      "subtitle": "Paneru",
+      "description": "Toggle the overview of every virtual workspace, as an alternative to the overview_fingers swipe (e.g. when docked without a trackpad).",
+      "mode": "no-view"
+    },
+    {
+      "name": "showmenu",
+      "title": "Show Menu",
+      "subtitle": "Paneru",
+      "description": "Show the Paneru menu bar item and remember the choice across restarts.",
+      "mode": "no-view"
+    },
+    {
+      "name": "hidemenu",
+      "title": "Hide Menu",
+      "subtitle": "Paneru",
+      "description": "Hide the entire Paneru menu bar item and remember the choice across restarts.",
+      "mode": "no-view"
+    },
+    {
+      "name": "quit",
+      "title": "Quit",
+      "subtitle": "Paneru",
+      "description": "Exit Paneru.",
+      "mode": "no-view"
+    },
+    {
+      "name": "restart",
+      "title": "Restart",
+      "subtitle": "Paneru",
+      "description": "Restart the Paneru service (paneru restart).",
+      "mode": "no-view"
+    },
+    {
+      "name": "window-virtual-north",
+      "title": "Window Virtual Workspace North",
+      "subtitle": "Paneru",
+      "description": "Switch to the previous/next or first/last virtual workspace (row of windows), unconditionally. _east or _west are aliases for _north and _south.",
+      "mode": "no-view"
+    },
+    {
+      "name": "window-virtual-south",
+      "title": "Window Virtual Workspace South",
+      "subtitle": "Paneru",
+      "description": "Switch to the previous/next or first/last virtual workspace (row of windows), unconditionally. _east or _west are aliases for _north and _south.",
+      "mode": "no-view"
+    },
+    {
+      "name": "window-virtual-first",
+      "title": "Window Virtual Workspace First",
+      "subtitle": "Paneru",
+      "description": "Switch to the previous/next or first/last virtual workspace (row of windows), unconditionally. _east or _west are aliases for _north and _south.",
+      "mode": "no-view"
+    },
+    {
+      "name": "window-virtual-last",
+      "title": "Window Virtual Workspace Last",
+      "subtitle": "Paneru",
+      "description": "Switch to the previous/next or first/last virtual workspace (row of windows), unconditionally. _east or _west are aliases for _north and _south.",
+      "mode": "no-view"
+    },
+    {
+      "name": "window-virtualfocus-north",
+      "title": "Window Virtual Focus North",
+      "subtitle": "Paneru",
+      "description": "Like window_virtual_north/_south, but if the focused window is in a stack and has a neighbor above/below, focuses that neighbor instead of switching — the same within-column traversal as window_focus_north/_south. Only switches the virtual workspace once there's nothing left to focus that way. No _east/_west/_first/_last form (there's no \"focus\" reading to pair with those).",
+      "mode": "no-view"
+    },
+    {
+      "name": "window-virtualfocus-south",
+      "title": "Window Virtual Focus South",
+      "subtitle": "Paneru",
+      "description": "Like window_virtual_north/_south, but if the focused window is in a stack and has a neighbor above/below, focuses that neighbor instead of switching — the same within-column traversal as window_focus_north/_south. Only switches the virtual workspace once there's nothing left to focus that way. No _east/_west/_first/_last form (there's no \"focus\" reading to pair with those).",
+      "mode": "no-view"
+    },
+    {
+      "name": "window-virtualnum-number",
+      "title": "Window Virtual Workspace Number",
+      "subtitle": "Paneru",
+      "description": "Switch directly to the numbered virtual workspace.",
+      "mode": "no-view",
+      "arguments": [
+        {
+          "name": "target",
+          "type": "text",
+          "placeholder": "Virtual Workspace Number",
+          "required": true
+        }
+      ]
+    },
+    {
+      "name": "window-virtualmove-north",
+      "title": "Window Virtual Move North",
+      "subtitle": "Paneru",
+      "description": "Move currently focused window to the previous/next or first/last virtual workspace and follow it. _east or _west are aliases for _north and _south.",
+      "mode": "no-view"
+    },
+    {
+      "name": "window-virtualmove-south",
+      "title": "Window Virtual Move South",
+      "subtitle": "Paneru",
+      "description": "Move currently focused window to the previous/next or first/last virtual workspace and follow it. _east or _west are aliases for _north and _south.",
+      "mode": "no-view"
+    },
+    {
+      "name": "window-virtualmove-first",
+      "title": "Window Virtual Move First",
+      "subtitle": "Paneru",
+      "description": "Move currently focused window to the previous/next or first/last virtual workspace and follow it. _east or _west are aliases for _north and _south.",
+      "mode": "no-view"
+    },
+    {
+      "name": "window-virtualmove-last",
+      "title": "Window Virtual Move Last",
+      "subtitle": "Paneru",
+      "description": "Move currently focused window to the previous/next or first/last virtual workspace and follow it. _east or _west are aliases for _north and _south.",
+      "mode": "no-view"
+    },
+    {
+      "name": "window-virtualsend-north",
+      "title": "Window Virtual Send North",
+      "subtitle": "Paneru",
+      "description": "Move currently focused window to the previous/next or first/last virtual workspace but stay on the current one. _east or _west are aliases for _north and _south.",
+      "mode": "no-view"
+    },
+    {
+      "name": "window-virtualsend-south",
+      "title": "Window Virtual Send South",
+      "subtitle": "Paneru",
+      "description": "Move currently focused window to the previous/next or first/last virtual workspace but stay on the current one. _east or _west are aliases for _north and _south.",
+      "mode": "no-view"
+    },
+    {
+      "name": "window-virtualsend-first",
+      "title": "Window Virtual Send First",
+      "subtitle": "Paneru",
+      "description": "Move currently focused window to the previous/next or first/last virtual workspace but stay on the current one. _east or _west are aliases for _north and _south.",
+      "mode": "no-view"
+    },
+    {
+      "name": "window-virtualsend-last",
+      "title": "Window Virtual Send Last",
+      "subtitle": "Paneru",
+      "description": "Move currently focused window to the previous/next or first/last virtual workspace but stay on the current one. _east or _west are aliases for _north and _south.",
+      "mode": "no-view"
+    },
+    {
+      "name": "window-virtualmovenum-number",
+      "title": "Window Virtual Move Number",
+      "subtitle": "Paneru",
+      "description": "Move currently focused window to the numbered virtual workspace and follow it.",
+      "mode": "no-view",
+      "arguments": [
+        {
+          "name": "target",
+          "type": "text",
+          "placeholder": "Virtual Workspace Number",
+          "required": true
+        }
+      ]
+    },
+    {
+      "name": "window-virtualsendnum-number",
+      "title": "Window Virtual Send Number",
+      "subtitle": "Paneru",
+      "description": "Move currently focused window to the numbered virtual workspace but stay on the current one.",
+      "mode": "no-view",
+      "arguments": [
+        {
+          "name": "target",
+          "type": "text",
+          "placeholder": "Virtual Workspace Number",
+          "required": true
+        }
+      ]
+    },
+    {
+      "name": "desktop-focus-west",
+      "title": "Desktop Focus West",
+      "subtitle": "Paneru",
+      "description": "Instant native Space switch on the active display (includes Fullscreen Spaces).",
+      "mode": "no-view"
+    },
+    {
+      "name": "desktop-focus-east",
+      "title": "Desktop Focus East",
+      "subtitle": "Paneru",
+      "description": "Instant native Space switch on the active display (includes Fullscreen Spaces).",
+      "mode": "no-view"
+    },
+    {
+      "name": "desktop-focus-first",
+      "title": "Desktop Focus First",
+      "subtitle": "Paneru",
+      "description": "Instant native Space switch on the active display (includes Fullscreen Spaces).",
+      "mode": "no-view"
+    },
+    {
+      "name": "desktop-focus-last",
+      "title": "Desktop Focus Last",
+      "subtitle": "Paneru",
+      "description": "Instant native Space switch on the active display (includes Fullscreen Spaces).",
+      "mode": "no-view"
+    },
+    {
+      "name": "desktop-focus-number",
+      "title": "Desktop Focus by Number",
+      "subtitle": "Paneru",
+      "description": "Instant switch to 1-based Desktop <number> on the active display.",
+      "mode": "no-view",
+      "arguments": [
+        {
+          "name": "target",
+          "type": "text",
+          "placeholder": "Desktop Number",
+          "required": true
+        }
+      ]
+    },
+    {
+      "name": "desktop-move-west",
+      "title": "Desktop Move West",
+      "subtitle": "Paneru",
+      "description": "Move focused window (and its tab group) to target Desktop and follow it. Rescues unassociated guest windows out of single-owner Fullscreen Spaces.",
+      "mode": "no-view"
+    },
+    {
+      "name": "desktop-move-east",
+      "title": "Desktop Move East",
+      "subtitle": "Paneru",
+      "description": "Move focused window (and its tab group) to target Desktop and follow it. Rescues unassociated guest windows out of single-owner Fullscreen Spaces.",
+      "mode": "no-view"
+    },
+    {
+      "name": "desktop-move-number",
+      "title": "Desktop Move by Number",
+      "subtitle": "Paneru",
+      "description": "Move focused window (and its tab group) to target Desktop and follow it. Rescues unassociated guest windows out of single-owner Fullscreen Spaces.",
+      "mode": "no-view",
+      "arguments": [
+        {
+          "name": "target",
+          "type": "text",
+          "placeholder": "Desktop Number",
+          "required": true
+        }
+      ]
+    },
+    {
+      "name": "desktop-send-west",
+      "title": "Desktop Send West",
+      "subtitle": "Paneru",
+      "description": "Send focused window (and its tab group) to target Desktop while staying on the current Desktop.",
+      "mode": "no-view"
+    },
+    {
+      "name": "desktop-send-east",
+      "title": "Desktop Send East",
+      "subtitle": "Paneru",
+      "description": "Send focused window (and its tab group) to target Desktop while staying on the current Desktop.",
+      "mode": "no-view"
+    },
+    {
+      "name": "desktop-send-number",
+      "title": "Desktop Send by Number",
+      "subtitle": "Paneru",
+      "description": "Send focused window (and its tab group) to target Desktop while staying on the current Desktop.",
+      "mode": "no-view",
+      "arguments": [
+        {
+          "name": "target",
+          "type": "text",
+          "placeholder": "Desktop Number",
+          "required": true
+        }
+      ]
+    },
+    {
+      "name": "desktop-create",
+      "title": "Desktop Create",
+      "subtitle": "Paneru",
+      "description": "Append a new native Desktop on the active display (optionally switching to it).",
+      "mode": "no-view"
+    },
+    {
+      "name": "desktop-create-focus",
+      "title": "Desktop Create Focus",
+      "subtitle": "Paneru",
+      "description": "Append a new native Desktop on the active display (optionally switching to it).",
+      "mode": "no-view"
+    },
+    {
+      "name": "desktop-destroy",
+      "title": "Desktop Destroy",
+      "subtitle": "Paneru",
+      "description": "Close the active Desktop (switching to an adjacent Desktop first and migrating windows unless _empty is used).",
+      "mode": "no-view"
+    },
+    {
+      "name": "desktop-destroy-empty",
+      "title": "Desktop Destroy Empty",
+      "subtitle": "Paneru",
+      "description": "Close the active Desktop (switching to an adjacent Desktop first and migrating windows unless _empty is used).",
+      "mode": "no-view"
+    },
+    {
+      "name": "desktop-reorder-west",
+      "title": "Desktop Reorder West",
+      "subtitle": "Paneru",
+      "description": "Move the active Desktop to the target display-local Desktop index (when no Fullscreen Spaces are on the display).",
+      "mode": "no-view"
+    },
+    {
+      "name": "desktop-reorder-east",
+      "title": "Desktop Reorder East",
+      "subtitle": "Paneru",
+      "description": "Move the active Desktop to the target display-local Desktop index (when no Fullscreen Spaces are on the display).",
+      "mode": "no-view"
+    },
+    {
+      "name": "desktop-reorder-number",
+      "title": "Desktop Reorder by Number",
+      "subtitle": "Paneru",
+      "description": "Move the active Desktop to the target display-local Desktop index (when no Fullscreen Spaces are on the display).",
+      "mode": "no-view",
+      "arguments": [
+        {
+          "name": "target",
+          "type": "text",
+          "placeholder": "Desktop Number",
+          "required": true
+        }
+      ]
+    },
+    {
+      "name": "desktop-swap-west",
+      "title": "Desktop Swap West",
+      "subtitle": "Paneru",
+      "description": "Swap the active Desktop with another Desktop on the same display.",
+      "mode": "no-view"
+    },
+    {
+      "name": "desktop-swap-east",
+      "title": "Desktop Swap East",
+      "subtitle": "Paneru",
+      "description": "Swap the active Desktop with another Desktop on the same display.",
+      "mode": "no-view"
+    },
+    {
+      "name": "desktop-swap-number",
+      "title": "Desktop Swap by Number",
+      "subtitle": "Paneru",
+      "description": "Swap the active Desktop with another Desktop on the same display.",
+      "mode": "no-view",
+      "arguments": [
+        {
+          "name": "target",
+          "type": "text",
+          "placeholder": "Desktop Number",
+          "required": true
+        }
+      ]
+    },
+    {
+      "name": "desktop-pin-all",
+      "title": "Desktop Pin All",
+      "subtitle": "Paneru",
+      "description": "Show the focused window across all Desktops (auto-joining future Desktops) or an additional Desktop.",
+      "mode": "no-view"
+    },
+    {
+      "name": "desktop-pin-number",
+      "title": "Desktop Pin by Number",
+      "subtitle": "Paneru",
+      "description": "Show the focused window across all Desktops (auto-joining future Desktops) or an additional Desktop.",
+      "mode": "no-view",
+      "arguments": [
+        {
+          "name": "target",
+          "type": "text",
+          "placeholder": "Desktop Number",
+          "required": true
+        }
+      ]
+    },
+    {
+      "name": "desktop-unpin",
+      "title": "Desktop Unpin",
+      "subtitle": "Paneru",
+      "description": "Collapse a pinned multi-Desktop window back onto the active Desktop.",
+      "mode": "no-view"
+    },
+    {
+      "name": "desktop-assign-all",
+      "title": "Desktop Assign All",
+      "subtitle": "Paneru",
+      "description": "Ephemeral process-wide Space assignment (*Dock -> Options -> Assign To*) for the focused window's application.",
+      "mode": "no-view"
+    },
+    {
+      "name": "desktop-assign-this",
+      "title": "Desktop Assign This",
+      "subtitle": "Paneru",
+      "description": "Ephemeral process-wide Space assignment (*Dock -> Options -> Assign To*) for the focused window's application.",
+      "mode": "no-view"
+    },
+    {
+      "name": "desktop-assign-none",
+      "title": "Desktop Assign None",
+      "subtitle": "Paneru",
+      "description": "Ephemeral process-wide Space assignment (*Dock -> Options -> Assign To*) for the focused window's application.",
+      "mode": "no-view"
+    },
+    {
+      "name": "desktop-assign-number",
+      "title": "Desktop Assign by Number",
+      "subtitle": "Paneru",
+      "description": "Ephemeral process-wide Space assignment (*Dock -> Options -> Assign To*) for the focused window's application.",
+      "mode": "no-view",
+      "arguments": [
+        {
+          "name": "target",
+          "type": "text",
+          "placeholder": "Desktop Number",
+          "required": true
+        }
+      ]
+    },
+    {
+      "name": "window-virtual-east",
+      "title": "Window Virtual Workspace East",
+      "subtitle": "Paneru",
+      "description": "Switch to the previous/next or first/last virtual workspace (row of windows), unconditionally. _east or _west are aliases for _north and _south.",
+      "mode": "no-view"
+    },
+    {
+      "name": "window-virtual-west",
+      "title": "Window Virtual Workspace West",
+      "subtitle": "Paneru",
+      "description": "Switch to the previous/next or first/last virtual workspace (row of windows), unconditionally. _east or _west are aliases for _north and _south.",
+      "mode": "no-view"
+    },
+    {
+      "name": "window-virtualmove-east",
+      "title": "Window Virtual Move East",
+      "subtitle": "Paneru",
+      "description": "Move currently focused window to the previous/next or first/last virtual workspace and follow it. _east or _west are aliases for _north and _south.",
+      "mode": "no-view"
+    },
+    {
+      "name": "window-virtualmove-west",
+      "title": "Window Virtual Move West",
+      "subtitle": "Paneru",
+      "description": "Move currently focused window to the previous/next or first/last virtual workspace and follow it. _east or _west are aliases for _north and _south.",
+      "mode": "no-view"
+    },
+    {
+      "name": "window-virtualsend-east",
+      "title": "Window Virtual Send East",
+      "subtitle": "Paneru",
+      "description": "Move currently focused window to the previous/next or first/last virtual workspace but stay on the current one. _east or _west are aliases for _north and _south.",
+      "mode": "no-view"
+    },
+    {
+      "name": "window-virtualsend-west",
+      "title": "Window Virtual Send West",
+      "subtitle": "Paneru",
+      "description": "Move currently focused window to the previous/next or first/last virtual workspace but stay on the current one. _east or _west are aliases for _north and _south.",
+      "mode": "no-view"
+    }
+  ],
+  "preferences": [
+    {
+      "name": "binaryPath",
+      "title": "Paneru Binary Path",
+      "description": "Optional absolute path. Automatically searches Homebrew and Cargo installations.",
+      "type": "textfield",
+      "required": false,
+      "placeholder": "/opt/homebrew/bin/paneru"
+    },
+    {
+      "name": "configPath",
+      "title": "Paneru Configuration Path",
+      "description": "Optional absolute path to the active TOML file. Existing Lua configuration blocks TOML editing.",
+      "type": "textfield",
+      "required": false,
+      "placeholder": "/Users/you/.paneru.toml"
+    }
+  ],
+  "scripts": {
+    "build": "ray build -e dist",
+    "dev": "ray develop",
+    "lint": "ray lint",
+    "typecheck": "tsc --noEmit",
+    "publish": "npx @raycast/api@latest publish"
+  },
+  "dependencies": {
+    "@raycast/api": "latest",
+    "smol-toml": "^1.9.1",
+    "toml-eslint-parser": "^1.0.3",
+    "@raycast/utils": "^2.3.3"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "@types/react": "^19.0.0",
+    "eslint": "^9.39.5",
+    "prettier": "^3.6.0",
+    "typescript": "^5.9.0",
+    "@raycast/eslint-config": "^2.2.0"
+  }
+}
