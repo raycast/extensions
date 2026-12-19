@@ -23,8 +23,8 @@ import {
 
 test("searchUrl encodes the query and adds the source filter", () => {
   assert.equal(
-    searchUrl("http://nas.local:8787/", " 葬送のフリーレン s01e05 ", ALL_SOURCES),
-    "http://nas.local:8787/api/v1/search?q=%E8%91%AC%E9%80%81%E3%81%AE%E3%83%95%E3%83%AA%E3%83%BC%E3%83%AC%E3%83%B3+s01e05&limit=50",
+    searchUrl("http://nas.local:8787/", " 京都旅行 s01e05 ", ALL_SOURCES),
+    "http://nas.local:8787/api/v1/search?q=%E4%BA%AC%E9%83%BD%E6%97%85%E8%A1%8C+s01e05&limit=50",
   );
   assert.equal(
     searchUrl("http://h:1", "a&b", "source:archive"),
