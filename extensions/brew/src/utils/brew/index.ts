@@ -83,10 +83,19 @@ export {
   brewUpgradeSingleWithProgress,
   brewUpgradeAll,
   brewCleanup,
+  brewCleanupScan,
+  brewCleanupCommand,
+  brewFixKegs,
+  brewKegFixCommands,
   brewPin,
   brewUnpin,
   brewDoctor,
 } from "./actions";
+
+export type { CleanupResult, CleanupScan } from "./actions";
+export { fixGroup, itemsOfPackage, planCleanup } from "./cleanup";
+export type { BlockedKeg } from "./cleanup";
+export type { CleanupItem, CleanupSkip } from "./cleanup-output";
 
 // Link / unlink casks (`brew {link,unlink} --cask`, Homebrew 7)
 export { brewCaskLinkPreview, caskHasSymlinkArtifacts } from "./link";

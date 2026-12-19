@@ -5,11 +5,12 @@
 # user has left; the caller checks this file to decide how to report success.
 if [ -n "$BREW_ASKPASS_MARKER" ]; then touch "$BREW_ASKPASS_MARKER"; fi
 
-PWD=`osascript -e 'display dialog "Enter login password:" default answer "" with hidden answer with icon file "System:Library:Frameworks:SecurityInterface.framework:Versions:A:Resources:Lock_Locked State@2x.png" with title "brew"' | cut -d: -f3`
+PASSWORD=$(osascript -e 'text returned of (display dialog "Enter login password:" default answer "" with hidden answer with icon file "System:Library:Frameworks:SecurityInterface.framework:Versions:A:Resources:Lock_Locked State@2x.png" with title "brew")')
 
 BUNDLE_IDENTIFIER=$HOMEBREW_BROWSER
-if [ ! -z $BUNDLE_IDENTIFIER ] ; then
-    open -b $BUNDLE_IDENTIFIER
+if [ -n "$BUNDLE_IDENTIFIER" ] ; then
+    open -b "$BUNDLE_IDENTIFIER"
 fi
 
-echo $PWD
+# Not echo: /bin/sh's would rewrite backslashes in the password.
+printf '%s\n' "$PASSWORD"
