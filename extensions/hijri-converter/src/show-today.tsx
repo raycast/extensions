@@ -1,68 +1,57 @@
-import { ActionPanel, Action, Detail, Clipboard, showHUD, popToRoot, Icon } from "@raycast/api";
+import { ActionPanel, Action, Detail, Icon, openExtensionPreferences } from "@raycast/api";
 import {
-  getTodayHijri,
-  getTodayGregorian,
-  formatHijriDate,
+  calendarLabel,
+  convertGregorianToHijri,
   formatGregorianDate,
-  formatHijriDateShort,
-  formatGregorianDateShort,
+  formatHijriDate,
+  getTodayGregorian,
   getDayName,
+  numericDate,
 } from "./utils";
+import { countdown, dayTitle, upcomingDays } from "./observances";
+import { openDays, selectedCalendar } from "./preferences";
 
 export default function Command() {
-  const hijri = getTodayHijri();
-  const gregorian = getTodayGregorian();
-  const dayName = getDayName(gregorian);
+  const calendar = selectedCalendar();
+  const today = getTodayGregorian();
+  const hijri = convertGregorianToHijri(today, calendar);
+  const date = formatGregorianDate(today, false);
+  const hijriDate = formatHijriDate(hijri);
+  const next = upcomingDays(today, calendar)[0];
+  const markdown = `# ${hijriDate}
+${getDayName(today)}, ${date} · ${calendarLabel(hijri, calendar)}
 
-  const hijriFormatted = formatHijriDate(hijri);
-  const gregorianFormatted = formatGregorianDate(gregorian, false);
-  const hijriShort = formatHijriDateShort(hijri);
-  const gregorianShort = formatGregorianDateShort(gregorian);
-
-  async function copyAndClose(text: string, message: string) {
-    await Clipboard.copy(text);
-    await showHUD(message);
-    await popToRoot();
-  }
-
-  const markdown = `
-# ${dayName} 
-## • 🌙 ${hijriFormatted}  | \`${hijriShort}\`
-## • 📆 ${gregorianFormatted} | \`${gregorianShort}\`
-
+\`${numericDate(hijri)} AH\`  ·  \`${numericDate(today)} CE\`
 
 ---
 
-**Shortcuts:** 
-- **⌘H** Copy Hijri
-- **⌘G** Copy Gregorian
-- **⌘C** Copy Both
-
-`;
+### ${dayTitle(next)} · ${countdown(next.days)}
+${formatGregorianDate(next.gregorian)} · ${formatHijriDate(next.hijri)}`;
 
   return (
     <Detail
       markdown={markdown}
       actions={
         <ActionPanel>
-          <Action
+          <Action.CopyToClipboard
             title="Copy Hijri Date"
-            icon={Icon.Clipboard}
-            shortcut={{ modifiers: ["cmd"], key: "h" }}
-            onAction={() => copyAndClose(hijriFormatted, `${hijriFormatted} (copied!)`)}
+            content={hijriDate}
+            shortcut={{ modifiers: ["cmd", "shift"], key: "h" }}
           />
-          <Action
+          <Action.CopyToClipboard
             title="Copy Gregorian Date"
-            icon={Icon.Clipboard}
+            content={date}
             shortcut={{ modifiers: ["cmd"], key: "g" }}
-            onAction={() => copyAndClose(gregorianFormatted, `${gregorianFormatted} (copied!)`)}
           />
-          <Action
+          <Action.CopyToClipboard
             title="Copy Both Dates"
-            icon={Icon.Clipboard}
+            content={`${hijriDate}\n${date}`}
             shortcut={{ modifiers: ["cmd"], key: "c" }}
-            onAction={() => copyAndClose(`${hijriFormatted}\n${gregorianFormatted}`, "Both dates copied!")}
           />
+          <Action.CopyToClipboard title="Copy Numeric Hijri Date" content={numericDate(hijri)} />
+          <Action.CopyToClipboard title="Copy ISO Gregorian Date" content={numericDate(today)} />
+          <Action title="Open Islamic Days" icon={Icon.Moon} onAction={openDays} />
+          <Action title="Change Calendar" icon={Icon.Gear} onAction={openExtensionPreferences} />
         </ActionPanel>
       }
     />

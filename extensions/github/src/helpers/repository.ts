@@ -9,7 +9,7 @@ import { useCachedState } from "@raycast/utils";
 import { ExtendedRepositoryFieldsFragment } from "../generated/graphql";
 
 import { getErrorMessage } from "./errors";
-import { matchesOwnerSearchFilter } from "./repository-filter";
+import { buildRepositorySearchFilter, matchesOwnerSearchFilter } from "./repository-filter";
 
 export const WEB_IDES: {
   title: string;
@@ -485,14 +485,5 @@ export function getRepositoryFilter(
   repositoryList: string[],
   selectedRepository: string | null,
 ) {
-  if (selectedRepository) {
-    return `repo:${selectedRepository}`;
-  }
-
-  const list = repositoryList.filter(Boolean);
-  return filterMode === "all"
-    ? ""
-    : filterMode === "exclude"
-      ? list.map((repo) => `-repo:${repo}`).join(" ")
-      : list.map((repo) => `repo:${repo}`).join(" ");
+  return buildRepositorySearchFilter(filterMode, repositoryList, selectedRepository);
 }

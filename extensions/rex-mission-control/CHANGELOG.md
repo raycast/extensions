@@ -1,5 +1,35 @@
 # Rex Mission Control Changelog
 
+## [Rex Needs You Widget] - 2026-12-18
+
+- Add the Rex Needs You widget for Root Search: the tabs on every host that need you, failed or are done, with a click to go to each.
+
+## [Send Reply, Rex Doctor, and New Commands] - 2026-12-17
+
+- Add Send Reply to tabs in Rex Sessions, to answer a program without switching to Rex.
+- Add Press Return, Press Escape and Press Control-C, which send one key to a tab.
+- Show the last 40 lines of the tab's output in Show Details.
+- Add Rename Tab.
+- Add Rex Doctor, which checks that the Rex app, CLI and server are set up and offers a fix where it has one: download Rex, copy the Homebrew install command, open Rex or set the Rex CLI Path. Rex Sessions offers it when it can't list sessions.
+- Add New Session, New Tab and Change Theme commands. Change Theme previews Rex's themes and sets the light or dark one, starting on the appearance Rex shows now.
+- Add an Add Remote Host command, which takes an address or a `rex://pair` pairing link.
+- Rex Doctor also checks whether each remote host answers.
+- Go to Tab switches Rex to the tab through a `rex://session` link, so Remote Control no longer needs to be on.
+- Use one icon for sessions and one for tabs in every action menu.
+
+## [One Live View of Sessions and Tabs] - 2026-12-16
+
+- Rex Sessions now displays tabs within sessions by default (toggle still available in Filter menu and Raycast settings defaults). Rex status now included in right accessories and filter options, replacing the previously separate Rex Activity command.
+- Rex Activity is now part of Rex Sessions: a hotkey or alias set on Rex Activity needs to be reassigned to Rex Sessions.
+- The list updates live from Rex's events, on this Mac and other hosts.
+- Add Rex Projects: find a git repo in your projects folders and open a tab in its Rex session, creating the session if needed, on this Mac or another host.
+- Sessions on another host open in this Mac's Rex app, also when several Rex apps are connected to that host.
+- Never start a Rex server in the background; say so when Rex isn't running.
+- Changed shortcuts: `⌃X` now closes the selected tab and Close Session is `⌃⇧X`. Copy Session Name is `⌘⇧C` (was `⌘⌥C`, now Copy Tab Name) and Copy Path is now Copy Folder, still on `⌘⌃C`. `⌘↵` on a tab is New Tab (was Refresh, still on `⌘R`). Copy Process is gone.
+- Tabs whose program was active and has gone quiet show Idle, with how long since it was last active, and the status filter has Idle to match Rex's count.
+- Rex Sessions search and filter: Update search text, icons and filter results for better clarity.
+- macOS only.
+
 ## [Tab Icons, Status Preferences, and Fixes] - 2026-12-03
 
 - Show session tab process icons on the left in the theme's green, replacing the `↳` prefix with a one-space indent, and scale the OpenCode icon to match the others.

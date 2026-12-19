@@ -9,6 +9,7 @@ export function ItemBrowserPresenter({
   sections,
   isLoading,
   navigationTitle,
+  selectedItemId,
   searchBarPlaceholder,
   filtering,
   onSearchTextChange,
@@ -28,20 +29,15 @@ export function ItemBrowserPresenter({
       key: section.key,
       title: section.title,
       children: section.entries.map((entry) => (
-        <EntryList.Row
+        <EntryList.BrowseRow
           key={entry.id}
           entry={entry}
           viewMode={viewMode}
           prefs={prefs}
-          actions={
-            <EntryList.RowActionPanel
-              entry={entry}
-              target={createDirectoryTarget(entry)}
-              detailTarget={createDetailTarget ? createDetailTarget(entry) : undefined}
-              mutation={mutation}
-              onOpenInVoyager={() => onOpenInVoyager(entry)}
-            />
-          }
+          target={createDirectoryTarget(entry)}
+          detailTarget={createDetailTarget?.(entry)}
+          mutation={mutation}
+          onOpenInVoyager={() => onOpenInVoyager(entry)}
         />
       )),
     }));
@@ -50,6 +46,7 @@ export function ItemBrowserPresenter({
     <EntryList
       isLoading={isLoading}
       navigationTitle={navigationTitle}
+      selectedItemId={selectedItemId}
       searchBarPlaceholder={searchBarPlaceholder}
       filtering={filtering}
       onSearchTextChange={onSearchTextChange}

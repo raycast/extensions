@@ -1,6 +1,6 @@
 import { addDays } from "date-fns";
 
-import { type ParsedDueDate, parseDueDate } from "./parse-due-date";
+import { type ParsedDueDate, extractDueDateFromText, parseDueDate } from "./parse-due-date";
 
 export type Frequency = "daily" | "weekdays" | "weekends" | "weekly" | "monthly" | "yearly";
 
@@ -244,6 +244,98 @@ export function resolveDueDateFromNlp(
   return {
     dueDate: fallbackDate,
     parsedDueDate: fallbackParsed,
+    recurrence,
+  };
+}
+
+export type TitleDateAndRecurrence = {
+  title: string;
+  dueDate: ParsedDueDate | null;
+  recurrence: ParsedRecurrence | null;
+};
+
+export function extractTitleDateAndRecurrence(
+  text: string,
+  now: Date = new Date(),
+  dateFormatPreference?: string,
+): TitleDateAndRecurrence {
+  const recurrence = parseRecurrence(text);
+  if (!recurrence) {
+    const extracted = extractDueDateFromText(text, now, dateFormatPreference);
+    return {
+      title: extracted.title,
+      dueDate: extracted.dueDate,
+      recurrence: null,
+    };
+  }
+
+  const textWithoutRecurrence = text.replace(recurrence.matchedText, " ").replace(/\s+/g, " ").trim();
+  const isWeekdayAnchored = recurrence.frequency === "weekly" && WEEKDAY_ANCHOR_PATTERN.test(recurrence.matchedText);
+  const dateSource = isWeekdayAnchored ? text : textWithoutRecurrence;
+
+  const extractedFromSource = extractDueDateFromText(dateSource, now, dateFormatPreference);
+
+  let cleanTitle = textWithoutRecurrence;
+  if (extractedFromSource.dueDate) {
+    if (isWeekdayAnchored) {
+      const recStart = text.indexOf(recurrence.matchedText);
+      const recEnd = recStart >= 0 ? recStart + recurrence.matchedText.length : -1;
+      const dateStart = text.indexOf(extractedFromSource.dueDate.matchedText);
+      const dateEnd = dateStart >= 0 ? dateStart + extractedFromSource.dueDate.matchedText.length : -1;
+
+      if (recStart >= 0 && dateStart >= 0 && dateStart <= recEnd && recStart <= dateEnd) {
+        const unionStart = Math.min(recStart, dateStart);
+        const unionEnd = Math.max(recEnd, dateEnd);
+        cleanTitle = `${text.slice(0, unionStart)} ${text.slice(unionEnd)}`;
+      } else {
+        cleanTitle = text.replace(extractedFromSource.dueDate.matchedText, " ").replace(recurrence.matchedText, " ");
+      }
+    } else {
+      cleanTitle = cleanTitle.replace(extractedFromSource.dueDate.matchedText, " ");
+    }
+
+    cleanTitle = cleanTitle
+      .replace(/\s+(?:at|on|from|starting)\s*$/i, "")
+      .replace(/^\s*(?:at|on|from|starting)\s+/i, "")
+      .replace(/\s+/g, " ")
+      .trim();
+  }
+
+  if (extractedFromSource.dueDate) {
+    let dueDate = extractedFromSource.dueDate;
+    if (recurrence.frequency === "weekdays" || recurrence.frequency === "weekends") {
+      let adjusted = dueDate.date;
+      if (recurrence.frequency === "weekdays") {
+        if (adjusted.getDay() === 6) adjusted = addDays(adjusted, 2);
+        else if (adjusted.getDay() === 0) adjusted = addDays(adjusted, 1);
+      } else if (adjusted.getDay() >= 1 && adjusted.getDay() <= 5) {
+        adjusted = addDays(adjusted, 6 - adjusted.getDay());
+      }
+      dueDate = { ...dueDate, date: adjusted };
+    }
+    return {
+      title: cleanTitle,
+      dueDate,
+      recurrence,
+    };
+  }
+
+  let fallbackDate = now;
+  if (recurrence.frequency === "weekdays") {
+    if (now.getDay() === 6) fallbackDate = addDays(now, 2);
+    else if (now.getDay() === 0) fallbackDate = addDays(now, 1);
+  } else if (recurrence.frequency === "weekends" && now.getDay() >= 1 && now.getDay() <= 5) {
+    fallbackDate = addDays(now, 6 - now.getDay());
+  }
+
+  return {
+    title: cleanTitle,
+    dueDate: {
+      date: fallbackDate,
+      isDateTime: false,
+      matchedText: recurrence.matchedText,
+      hasExplicitDate: false,
+    },
     recurrence,
   };
 }

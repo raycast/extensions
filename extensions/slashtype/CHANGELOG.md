@@ -1,5 +1,9 @@
 # Slashtype Changelog
 
+## [Resume Browser Pairing] - 2026-12-17
+
+- Keep an in-progress browser connection across Raycast dismissals so signing up or signing in on slashtype.co finishes connecting automatically when you reopen Raycast, with no second code needed.
+
 ## [Import Limit Next Step] - 2026-12-11
 
 - When an import does not fit in the free library, say how many snippets were left out and how to bring them in, with Get the Personal Library as the first action.

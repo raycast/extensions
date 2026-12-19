@@ -2,14 +2,7 @@ import { Action, ActionPanel, Color, Icon, Image } from "@raycast/api";
 import { GitLabIcons } from "../icons";
 
 export type MROrderBy =
-  | "created_at"
-  | "updated_at"
-  | "merged_at"
-  | "label_priority"
-  | "priority"
-  | "milestone_due"
-  | "popularity"
-  | "title";
+  "created_at" | "updated_at" | "merged_at" | "label_priority" | "priority" | "milestone_due" | "popularity" | "title";
 
 export type MRSearchOrderBy = "default" | MROrderBy;
 
