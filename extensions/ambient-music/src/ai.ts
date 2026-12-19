@@ -121,6 +121,7 @@ export async function writeStyle(description: string): Promise<Record<string, un
       "text",
       "--tools",
       "",
+      "--safe-mode",
       "--strict-mcp-config",
       "--no-session-persistence",
       "--permission-mode",

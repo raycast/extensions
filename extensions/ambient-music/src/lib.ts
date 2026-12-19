@@ -305,11 +305,7 @@ function writeLocked(patch: Partial<State>): State {
   const next = { ...old, ...patch };
   next.volume = numv(next.volume);
   if (patch.changed === undefined && next.playing !== old.playing) next.changed = Date.now();
-  if (
-    patch.session === undefined &&
-    ((patch.playing === true && !wasLive) || (patch.style !== undefined && patch.style !== old.style))
-  )
-    next.session = Date.now();
+  if (patch.playing === true || (patch.style !== undefined && patch.style !== old.style)) next.session = Date.now();
   put(stateFile, JSON.stringify(next));
   const live = { ...next, playing: start };
   try {

@@ -7,6 +7,7 @@ function run(argv) {
   const page = argv[1];
   const leaseSeconds = Number(argv[2]) || 150;
   const fadeSeconds = 3;
+  const frozenSeconds = 30;
   const fm = $.NSFileManager.defaultManager;
   const pidFile = dir + "/host.pid";
   const playerFile = dir + "/player.json";
@@ -46,6 +47,8 @@ function run(argv) {
   let leaseSeen = read(leaseFile);
   let leaseAt = uptime();
   let stopAt = 0;
+  let pageSeen = "";
+  let pageAt = uptime();
   for (;;) {
     $.NSRunLoop.currentRunLoop.runUntilDate($.NSDate.dateWithTimeIntervalSinceNow(0.1));
     n++;
@@ -57,7 +60,13 @@ function run(argv) {
         leaseAt = uptime();
       }
       if (uptime() - leaseAt > leaseSeconds) break;
-      write(statusFile, JSON.stringify({ pid: Number(pid), at: Date.now(), page: ObjC.unwrap(view.title) || "" }));
+      const pageStatus = ObjC.unwrap(view.title) || "";
+      if (pageStatus !== pageSeen) {
+        pageSeen = pageStatus;
+        pageAt = uptime();
+      }
+      if (uptime() - pageAt > frozenSeconds) break;
+      write(statusFile, JSON.stringify({ pid: Number(pid), at: Date.now(), page: pageStatus }));
     }
     if (!loaded) {
       if (view.loading) continue;
@@ -324,7 +333,7 @@ function engine(q) {
     const n = p.chime ? p.chime.n : 0;
     if (chimeN !== null && n !== chimeN && p.chimes) eng.chime(p.chime.k ? 1 : 0);
     chimeN = n;
-    if (p.session !== sess) { sess = p.session; done = false; media(null); }
+    if (p.session !== sess) { sess = p.session; if (done) { done = false; media(null); } }
     media(p.playing && !p.away && !done ? p.link : null);
     sendVol();
   };
