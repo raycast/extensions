@@ -1,6 +1,6 @@
 # GitHub Changelog
 
-## [Pull Request Review Status and Reviewer Grouping] - {PR_MERGE_DATE}
+## [Pull Request Review Status and Reviewer Grouping] - 2026-12-19
 
 - Pull Request Detail now shows an overall **Review** status row and groups reviewers by state (**Changes Requested**, **Approved**, **Commented**, and **Pending Review**), using each reviewer's latest review instead of the oldest and placing re-requested reviewers under **Pending Review**.
 - Pull Request lists now show a red X-circle icon for **Changes Requested**, a blue message icon when a human reviewer has commented without approving, and fall back to actual reviews and review requests on repositories without branch-protection review rules. Non-blocking bot comments are ignored.
