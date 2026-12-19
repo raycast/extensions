@@ -19,6 +19,7 @@ import {
   loadColor,
   onMenuBarChange,
   openConnect,
+  provider,
   recentCountries,
   switchServer,
   serverByIp,
@@ -95,19 +96,19 @@ export default function Command() {
 
   return (
     <MenuBarExtra
-      // Proton VPN's own glyph; the country's flag in its badge when connected (dimmed while connecting).
+      // The provider's own glyph; the country's flag in a badge when connected (dimmed while connecting).
       icon={
         data?.badge
           ? { source: data.badge }
           : {
-              source: data?.ip ? "proton-on.png" : "proton-off.png",
+              source: `${provider().id}-${data?.ip ? "on" : "off"}.png`,
               tintColor: Color.PrimaryText,
             }
       }
       tooltip={
         current
-          ? `Proton VPN: ${countryName(current.country)} · ${current.name}`
-          : "Proton VPN: off"
+          ? `${provider().name}: ${countryName(current.country)} · ${current.name}`
+          : `${provider().name}: off`
       }
       isLoading={isLoading}
     >
@@ -174,7 +175,9 @@ export default function Command() {
       <MenuBarExtra.Section>
         <MenuBarExtra.Item
           icon={Icon.MagnifyingGlass}
-          title={servers[0] ? "Search Countries…" : "Set Up Proton VPN…"}
+          title={
+            servers[0] ? "Search Countries…" : `Set Up ${provider().name}…`
+          }
           shortcut={{ modifiers: ["cmd"], key: "f" }}
           onAction={openConnect}
         />

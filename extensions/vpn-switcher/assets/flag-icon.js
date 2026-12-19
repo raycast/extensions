@@ -1,18 +1,19 @@
 ObjC.import("AppKit");
-// osascript -l JavaScript flag-icon.js <glyph.png> <flag sprite, or a flag emoji> <out base path> <dim 0|1> <index in the sprite>
+// osascript -l JavaScript flag-icon.js <glyph.png> <flag sprite, or a flag emoji> <out base path> <dim 0|1> <index in the sprite> <layout>
 // The sprite holds 64 px square flags, 16 a row.
-// Writes <base>-light.png and <base>-dark.png: Proton's glyph with the flag in its round badge.
+// <layout> is "glyph size,badge centre,badge radius,gap cleared around it", in the 64 px icon.
+// Writes <base>-light.png and <base>-dark.png: the provider's glyph with the flag in a round badge.
 function run(argv) {
-  const [glyphPath, flag, base, dim, index] = argv;
+  const [glyphPath, flag, base, dim, index, layout] = argv;
   const glyph = $.NSImage.alloc.initWithContentsOfFile(glyphPath);
-  const S = 64, cx = 43, cy = S - 21, r = 21, gap = 24;
+  const S = 64, [G, cx, r, gap] = layout.split(",").map(Number), cy = cx;
   for (const [name, color] of [["light", $.NSColor.blackColor], ["dark", $.NSColor.whiteColor]]) {
     const rep = $.NSBitmapImageRep.alloc.initWithBitmapDataPlanesPixelsWidePixelsHighBitsPerSampleSamplesPerPixelHasAlphaIsPlanarColorSpaceNameBytesPerRowBitsPerPixel(
       null, S, S, 8, 4, true, false, $.NSDeviceRGBColorSpace, 0, 0);
     const ctx = $.NSGraphicsContext.graphicsContextWithBitmapImageRep(rep);
     $.NSGraphicsContext.saveGraphicsState;
     $.NSGraphicsContext.setCurrentContext(ctx);
-    glyph.drawInRectFromRectOperationFraction($.NSMakeRect(0, 0, S, S), $.NSZeroRect, $.NSCompositingOperationSourceOver, 1);
+    glyph.drawInRectFromRectOperationFraction($.NSMakeRect(0, 0, G, G), $.NSZeroRect, $.NSCompositingOperationSourceOver, 1);
     color.set;
     $.NSRectFillUsingOperation($.NSMakeRect(0, 0, S, S), $.NSCompositingOperationSourceAtop);
     // Clear the old badge and the gap around it, then draw the flag in a circle.

@@ -1,8 +1,8 @@
 {
   "$schema": "https://www.raycast.com/schemas/extension.json",
-  "name": "protonvpn",
-  "title": "Proton VPN",
-  "description": "Unofficial Proton VPN client that connects to the fastest server in any country, using the Proton VPN app, a paid plan and WireGuard tools.",
+  "name": "vpn-switcher",
+  "title": "VPN Switcher",
+  "description": "Unofficial Proton VPN and NordVPN client that connects to the fastest server in any country over WireGuard, from Raycast or the menu bar.",
   "icon": "icon.png",
   "author": "mohamed3on",
   "categories": [
@@ -14,24 +14,41 @@
     {
       "name": "connect",
       "title": "Connect VPN",
-      "subtitle": "Proton VPN",
       "description": "Pick a country, most used first, and connect to its fastest server",
       "mode": "view"
     },
     {
       "name": "quick-connect",
       "title": "Quick Connect VPN",
-      "subtitle": "Proton VPN",
       "description": "Connect to the fastest server in your last country, or disconnect if connected",
       "mode": "no-view"
     },
     {
       "name": "menu-bar",
       "title": "VPN Menu Bar",
-      "subtitle": "Proton VPN",
       "description": "Shows the VPN country in the menu bar, with one-click connect and disconnect",
       "mode": "menu-bar",
       "interval": "1m"
+    }
+  ],
+  "preferences": [
+    {
+      "name": "provider",
+      "title": "VPN Provider",
+      "description": "Whose servers to connect to. Each needs its own setup once.",
+      "type": "dropdown",
+      "required": false,
+      "default": "proton",
+      "data": [
+        {
+          "title": "Proton VPN",
+          "value": "proton"
+        },
+        {
+          "title": "NordVPN",
+          "value": "nord"
+        }
+      ]
     }
   ],
   "dependencies": {
@@ -60,6 +77,9 @@
     "proton",
     "protonvpn",
     "wireguard",
-    "privacy"
+    "privacy",
+    "nord",
+    "nordvpn",
+    "nordlynx"
   ]
 }

@@ -4,37 +4,28 @@ import {
   LocalStorage,
   Toast,
   environment,
+  getPreferenceValues,
   launchCommand,
   showHUD,
   showToast,
 } from "@raycast/api";
-import { executeSQL, runAppleScript, showFailureToast } from "@raycast/utils";
+import { runAppleScript, showFailureToast } from "@raycast/utils";
 import { execFile } from "node:child_process";
-import {
-  existsSync,
-  readFileSync,
-  readdirSync,
-  statSync,
-  unlinkSync,
-  writeFileSync,
-} from "node:fs";
+import { existsSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
 import { mkdir, mkdtemp, rm } from "node:fs/promises";
-import { homedir, tmpdir, userInfo } from "node:os";
+import { tmpdir, userInfo } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
+import { nord } from "./providers/nord";
+import { downloadedConfig, hasApp, proton } from "./providers/proton";
 
 const run = promisify(execFile);
-const container = join(
-  homedir(),
-  "Library/Containers/ch.protonvpn.mac/Data/Library",
-);
-// The Proton VPN app's own server list, with the loads and scores from its last download.
-const DB = join(container, "Application Support/database.sqlite");
-const HELPER = "/usr/local/libexec/protonvpn/protonvpn-wg";
-/** Bump with assets/helper/protonvpn-wg; an older installed helper asks to be updated. */
-const HELPER_VERSION = "5";
+const HELPER = "/usr/local/libexec/vpn-switcher/vpn-switcher-wg";
+/** Bump with assets/helper/vpn-switcher-wg; an older installed helper asks to be updated. */
+const HELPER_VERSION = "1";
+/** The helper from when the extension was "protonvpn". Updating moves its keys over. */
+const OLD_HELPER = "/usr/local/libexec/protonvpn/protonvpn-wg";
 const PREFIXES = ["/opt/homebrew", "/usr/local"];
-export const KEY_PAGE = "https://account.proton.me/vpn/WireGuard";
 
 export type Server = {
   name: string;
@@ -46,6 +37,23 @@ export type Server = {
   /** Measured ping in ms, once measured (Infinity when it didn't answer). */
   ms?: number;
 };
+
+/** Where the server list and keys come from. Every provider's servers speak plain WireGuard. */
+export type Provider = {
+  id: "proton" | "nord";
+  name: string;
+  /** Where the flag goes on the menu bar glyph, in a 64 px icon: glyph size, badge centre, radius, gap. */
+  badge: string;
+  /** The best server in each country, the one to offer first at the top. */
+  bestServers(): Promise<Server[]>;
+  /** The country's servers worth pinging, best first, without `exclude` (a server IP). */
+  candidates(country: string, exclude?: string): Promise<Server[]>;
+  serverByIp(ip: string): Promise<Server | undefined>;
+};
+
+/** The provider picked in the extension's preferences. */
+export const provider = () =>
+  getPreferenceValues<Preferences>().provider === "nord" ? nord : proton;
 
 // ---- Countries
 
@@ -59,34 +67,7 @@ export const flag = (code: string) =>
 
 // ---- Servers
 
-const sqlite = <T>(sql: string) => executeSQL<T>(DB, sql);
-
-async function userTier() {
-  const { stdout } = await run("/usr/bin/defaults", [
-    "read",
-    join(container, "Preferences/ch.protonvpn.mac"),
-    "userTier",
-  ]).catch(() => ({ stdout: "0" }));
-  return Number(stdout.trim()) || 0;
-}
-
-/**
- * Servers ranked within their country, fastest first. Proton's own pick: the lowest score among
- * servers that are online, in your plan, and not Secure Core (1), Tor (2) or restricted (32).
- */
-const ranked = async () => `
-  select l.name, l.exitCountryCode as country, l.city, s.score, s.load, e.entryIP as ip, e.x25519PublicKey as key,
-    row_number() over (partition by l.exitCountryCode order by s.score) as rank
-  from logical l join logicalStatus s on s.logicalId = l.id join endpoint e on e.logicalId = l.id
-  where s.status = 1 and e.status = 1 and l.tier <= ${await userTier()} and l.feature & 35 = 0
-    and l.gatewayName is null and e.x25519PublicKey is not null`;
-
-/** The fastest server in each country, fastest country first. */
-export async function bestServers(): Promise<Server[]> {
-  return sqlite<Server>(
-    `select name, country, city, load, ip, key from (${await ranked()}) where rank = 1 order by score`,
-  );
-}
+export const bestServers = () => provider().bestServers();
 
 /** Round trip to `ip` in ms, measured outside the tunnel; Infinity when it doesn't answer. */
 async function ping(ip: string, ifname?: string) {
@@ -112,24 +93,16 @@ const physicalInterface = () =>
     .catch(() => undefined);
 
 /**
- * The machine with the lowest ping from here among the country's 8 best by Proton's score (which
- * weighs load), skipping `exclude`. Many logical servers share one machine: each counts once, under
- * its best name. Undefined when the country has no other server.
+ * The server with the lowest ping from here among the provider's candidates in `country`, skipping
+ * `exclude`. Undefined when the country has no other server.
  */
 async function fastestIn(country: string, exclude?: string) {
-  if (!/^[A-Z]{2}$/.test(country)) return undefined;
-  const rows = await sqlite<Server>(
-    `select name, country, city, load, ip, key from (${await ranked()}) where country = '${country}' order by rank`,
-  );
-  const seen = new Set<string>(exclude ? [exclude] : []);
-  const candidates = rows
-    .filter((s) => !seen.has(s.ip) && seen.add(s.ip))
-    .slice(0, 8);
+  const candidates = await provider().candidates(country, exclude);
   const ifname = await physicalInterface();
   const timed = await Promise.all(
     candidates.map(async (s) => ({ ...s, ms: await ping(s.ip, ifname) })),
   );
-  // Stable sort: servers that don't answer keep Proton's order.
+  // Stable sort: servers that don't answer keep the provider's order.
   return timed.sort((a, b) => (a.ms === b.ms ? 0 : a.ms < b.ms ? -1 : 1))[0];
 }
 
@@ -141,15 +114,7 @@ export async function switchServer(ip: string, country: string) {
   return false;
 }
 
-export async function serverByIp(ip: string) {
-  if (!/^[0-9.]+$/.test(ip)) return undefined;
-  const [server] = await sqlite<
-    Pick<Server, "name" | "country" | "city" | "load">
-  >(
-    `select l.name, l.exitCountryCode as country, l.city, s.load from endpoint e join logical l on l.id = e.logicalId left join logicalStatus s on s.logicalId = l.id where e.entryIP = '${ip}' limit 1`,
-  );
-  return server;
-}
+export const serverByIp = (ip: string) => provider().serverByIp(ip);
 
 // ---- Tunnel
 
@@ -157,10 +122,11 @@ const helper = (...args: string[]) =>
   run("/usr/bin/sudo", ["-n", HELPER, ...args]).then((r) => r.stdout.trim());
 
 /** IP of the connected server, or "" when off. */
-export const connectedIp = () => helper("status").catch(() => "");
+export const connectedIp = () =>
+  helper("status", provider().id).catch(() => "");
 
 /**
- * Proton's menu bar glyph with the country's flag in its badge, for light and dark menu bars;
+ * The provider's menu bar glyph with the country's flag in a badge, for light and dark menu bars;
  * dimmed while connecting. Drawn once per country by macOS (JavaScript for Automation), then cached.
  */
 /** The countries in assets/flags.png, in order (flags from flag-icons, MIT). */
@@ -169,7 +135,8 @@ const FLAGS =
 
 export async function flagIcon(country: string, dim = false) {
   const dir = join(environment.supportPath, "icons");
-  const base = join(dir, `${country}${dim ? "-dim" : ""}-v5`);
+  const { id, badge } = provider();
+  const base = join(dir, `${id}-${country}${dim ? "-dim" : ""}-v6`);
   const index = FLAGS.split(" ").indexOf(iso(country).toLowerCase());
   const icon = { light: `${base}-light.png`, dark: `${base}-dark.png` };
   if (!existsSync(icon.light) || !existsSync(icon.dark)) {
@@ -177,11 +144,12 @@ export async function flagIcon(country: string, dim = false) {
     await runAppleScript(
       readFileSync(join(environment.assetsPath, "flag-icon.js"), "utf8"),
       [
-        join(environment.assetsPath, "proton-on.png"),
+        join(environment.assetsPath, `${id}-on.png`),
         index >= 0 ? join(environment.assetsPath, "flags.png") : flag(country),
         base,
         dim ? "1" : "0",
         String(index),
+        badge,
       ],
       { language: "JavaScript" },
     );
@@ -214,13 +182,15 @@ const refreshMenuBar = async () => {
 function reason(error: unknown) {
   const text = String((error as { stderr?: string }).stderr || error);
   if (text.includes("no handshake"))
-    return "The server didn't answer. Try another country.";
+    return provider().id === "nord"
+      ? "NordVPN didn't answer. It allows 10 connections at once, and servers you just left still count: wait a few minutes. A new account first needs one NordLynx connection in the NordVPN app."
+      : "The server didn't answer. Try another country.";
   if (text.includes("password is required") || text.includes("no key"))
     return "Finish setup in Connect VPN first.";
   return text.trim().split("\n").pop() ?? text;
 }
 
-/** The city, or the server's name when Proton gives none. */
+/** The city, or the server's name when the provider gives none. */
 const place = (s: Server) => s.city || s.name;
 
 /**
@@ -251,7 +221,7 @@ export async function connect(pick: Server) {
       : pick;
   if (toast) toast.message = place(server);
   try {
-    await helper("up", server.ip, server.key);
+    await helper("up", server.ip, server.key, provider().id);
     await LocalStorage.removeItem("connecting");
     await LocalStorage.setItem("connectedAt", Date.now());
     const recent = await recentCountries();
@@ -320,53 +290,44 @@ export async function openConnect() {
 // ---- Setup
 
 export type Setup = {
+  provider: Provider["id"];
   ready: boolean;
+  /** Proton only: the Proton VPN app, which supplies the server list. */
   app: boolean;
   tools: boolean;
   brew?: string;
+  /** The helper, with a key for this provider. */
   installed: boolean;
   /** Installed, but older than this extension's helper. */
   outdated: boolean;
-  /** A Proton WireGuard config waiting in Downloads. */
+  /** Proton only: a WireGuard config waiting in Downloads. */
   config?: string;
 };
 
 const findBin = (name: string) =>
   PREFIXES.map((p) => `${p}/bin/${name}`).find(existsSync);
 
-function downloadedConfig() {
-  const dir = join(homedir(), "Downloads");
-  try {
-    return readdirSync(dir)
-      .filter((f) => f.endsWith(".conf"))
-      .map((f) => join(dir, f))
-      .sort((a, b) => statSync(b).mtimeMs - statSync(a).mtimeMs)
-      .find((f) =>
-        /^\[Interface\][\s\S]*^PrivateKey\s*=/m.test(readFileSync(f, "utf8")),
-      );
-  } catch {
-    return undefined;
-  }
-}
-
 export async function checkSetup(): Promise<Setup> {
+  const { id } = provider();
   const [installed, version] = await Promise.all([
-    helper("status").then(
+    helper("status", id).then(
       () => true,
       () => false,
     ),
     helper("version").catch(() => ""),
   ]);
-  const outdated = installed && version !== HELPER_VERSION;
-  const app = existsSync(DB);
+  const old = !installed && existsSync(OLD_HELPER);
+  const outdated = old || (installed && version !== HELPER_VERSION);
+  const app = id !== "proton" || hasApp();
   return {
+    provider: id,
     ready: installed && !outdated && app,
     outdated,
     app,
     tools: installed || (!!findBin("wg") && !!findBin("wireguard-go")),
     brew: findBin("brew"),
-    installed,
-    config: installed ? undefined : downloadedConfig(),
+    installed: installed || old,
+    config: installed || id !== "proton" ? undefined : downloadedConfig(),
   };
 }
 
@@ -390,38 +351,41 @@ export async function installTools(brew: string): Promise<boolean> {
   }
 }
 
-/** Installs the helper, and the key from `config`, behind one macOS password prompt. */
-export async function installHelper(config?: string) {
+/**
+ * Installs the helper, and the provider's key from `conf` (a WireGuard [Interface]), behind one
+ * macOS password prompt. Deletes `download`, the file the key came from, once it's stored.
+ * Resolves to whether it installed.
+ */
+export async function installHelper(conf?: string, download?: string) {
   const toast = await showToast({
     style: Toast.Style.Animated,
     title: "Installing the VPN helper…",
   });
-  const dir = await mkdtemp(join(tmpdir(), "protonvpn-"));
+  const dir = await mkdtemp(join(tmpdir(), "vpn-switcher-"));
   try {
-    // Root can't read ~/Downloads (macOS privacy protection), so hand over only the key section.
+    // Root can't read ~/Downloads (macOS privacy protection), so hand over a copy of the key.
     const key = join(dir, "interface.conf");
-    if (config)
-      writeFileSync(key, readFileSync(config, "utf8").split(/^\[Peer\]/m)[0], {
-        mode: 0o600,
-      });
+    if (conf) writeFileSync(key, conf, { mode: 0o600 });
     await runAppleScript(
       `on run argv
-        do shell script "/bin/bash " & quoted form of item 1 of argv & " " & quoted form of item 2 of argv & " " & quoted form of item 3 of argv with prompt "Proton VPN for Raycast wants to install its VPN helper." with administrator privileges
+        do shell script "/bin/bash " & quoted form of item 1 of argv & " " & quoted form of item 2 of argv & " " & quoted form of item 3 of argv & " " & quoted form of item 4 of argv with prompt "VPN Switcher wants to install its VPN helper." with administrator privileges
       end run`,
       [
         join(environment.assetsPath, "helper/install.sh"),
         userInfo().username,
-        config ? key : "",
+        provider().id,
+        conf ? key : "",
       ],
       // No time limit: the password prompt waits for the user.
       { timeout: 0 },
     );
-    if (config) unlinkSync(config);
+    if (download) unlinkSync(download);
     toast.style = Toast.Style.Success;
     toast.title = "Ready to connect";
-    toast.message = config
-      ? "Your key is stored for root only, and the download is deleted"
+    toast.message = conf
+      ? `Your key is stored for root only${download ? ", and the download is deleted" : ""}`
       : undefined;
+    return true;
   } catch (error) {
     const cancelled = String(error).includes("-128");
     toast.style = cancelled ? Toast.Style.Success : Toast.Style.Failure;
@@ -429,6 +393,7 @@ export async function installHelper(config?: string) {
       ? "Install cancelled"
       : "Couldn't install the helper";
     toast.message = cancelled ? undefined : reason(error);
+    return false;
   } finally {
     await rm(dir, { recursive: true, force: true });
   }

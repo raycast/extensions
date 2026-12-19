@@ -18,6 +18,7 @@ import {
   disconnect,
   flag,
   loadColor,
+  provider,
   switchServer,
   serverByIp,
 } from "./vpn";
@@ -74,7 +75,7 @@ function Countries() {
       {error ? (
         <List.EmptyView
           icon={Icon.Warning}
-          title="Couldn't read Proton's server list"
+          title={`Couldn't read ${provider().name}'s server list`}
           description={error.message}
           actions={
             <ActionPanel>

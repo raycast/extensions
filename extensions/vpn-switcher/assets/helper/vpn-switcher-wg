@@ -1,30 +1,34 @@
 #!/bin/bash
-# Root helper for the Proton VPN Raycast extension: one WireGuard tunnel, switched between servers.
-#   protonvpn-wg up <server-ip> <server-public-key>   connect, or switch servers in place
-#   protonvpn-wg down
-#   protonvpn-wg status                                prints the server IP, or nothing
-#   protonvpn-wg version
-# It runs via passwordless sudo, so it takes only a validated IP and key, and runs only root-owned
-# programs: macOS's own tools and the copies of wg and wireguard-go that install.sh put in $DIR.
+# Root helper for the VPN Switcher Raycast extension (Proton VPN and NordVPN): one WireGuard tunnel,
+# switched between servers.
+#   vpn-switcher-wg up <server-ip> <server-public-key> <proton|nord>   connect, or switch servers in place
+#   vpn-switcher-wg down
+#   vpn-switcher-wg status <proton|nord>   prints the server IP, or nothing; fails without that key
+#   vpn-switcher-wg version
+# It runs via passwordless sudo, so it takes only a validated IP, key and provider, and runs only
+# root-owned programs: macOS's own tools and the copies of wg and wireguard-go that install.sh put in $DIR.
 # DNS goes through configd's dynamic store rather than saved network settings, so a crash or reboot
 # can never leave DNS pointing at a tunnel that is gone.
 set -euo pipefail -f # -f: no filename expansion of values
-DIR=/usr/local/libexec/protonvpn
-CONF=/etc/protonvpn/interface.conf
-RUN=/var/run/protonvpn
-SERVICE=State:/Network/Service/ProtonVPN-Raycast
+DIR=/usr/local/libexec/vpn-switcher
+# The provider's [Interface]: its private key, address and DNS.
+CONF=/etc/vpn-switcher/proton.conf
+RUN=/var/run/vpn-switcher
+SERVICE=State:/Network/Service/VPN-Switcher-Raycast
 PORT=51820
 export PATH=$DIR:/usr/bin:/bin:/usr/sbin:/sbin
 umask 077
 
 # One change at a time: Connect, Quick Connect, the menu bar and the network monitor all call this.
 case "${1:-}" in
-  up | down | refresh) [[ ${PROTONVPN_LOCKED:-} == 1 ]] || PROTONVPN_LOCKED=1 exec lockf -k -t 30 /var/run/protonvpn.lock "$0" "$@" ;;
+  up | down | refresh) [[ ${VPN_SWITCHER_LOCKED:-} == 1 ]] || VPN_SWITCHER_LOCKED=1 exec lockf -k -t 30 /var/run/vpn-switcher.lock "$0" "$@" ;;
 esac
 
 # Whether a route to $2 goes through interface $3 (route(8) exits 0 even when adding fails).
 routed() { netstat -rn -f "$1" | awk -v net="$2" -v dev="$3" '$1 == net && $NF == dev {found = 1} END {exit !found}'; }
 
+# Picks the provider whose key to use.
+use() { [[ $1 =~ ^(proton|nord)$ ]] || { echo "invalid provider" >&2; exit 2; }; CONF=/etc/vpn-switcher/$1.conf; }
 iface() { [[ -f $RUN/name ]] && ifconfig "$(cat "$RUN/name")" >/dev/null 2>&1 && cat "$RUN/name"; }
 # A value from the key file; values keep their own "=" (keys end in one).
 conf() { awk -v k="$1" '{ split($0, kv, /[ \t]*=/) } kv[1] == k { sub(/^[^=]*=[ \t]*/, ""); print; exit }' "$CONF"; }
@@ -70,7 +74,7 @@ EOF
 # Watches routing changes; each one runs `refresh` under the lock.
 monitor() {
   trap '' HUP
-  unset PROTONVPN_LOCKED
+  unset VPN_SWITCHER_LOCKED
   mkfifo "$RUN/events"
   route -n monitor > "$RUN/events" &
   echo $! > "$RUN/route"
@@ -83,8 +87,11 @@ case "${1:-}" in
   up)
     [[ "${2:-}" =~ ^[0-9]{1,3}(\.[0-9]{1,3}){3}$ ]] || { echo "invalid server IP" >&2; exit 2; }
     [[ "${3:-}" =~ ^[A-Za-z0-9+/]{43}=$ ]] || { echo "invalid server key" >&2; exit 2; }
+    use "${4:-proton}"
     [[ -f $CONF ]] || { echo "no key installed" >&2; exit 3; }
     IF=$(iface || true)
+    # Another provider means another key and address: start over.
+    if [[ -n $IF && $(cat "$RUN/provider" 2>/dev/null) != "${4:-proton}" ]]; then teardown; IF=""; fi
     if [[ -n $IF ]]; then
       # Switch in place: the new server's route goes in before its first packet.
       route_server "$2"
@@ -103,6 +110,7 @@ case "${1:-}" in
       IF=$(cat "$RUN/name")
       echo "$2" > "$RUN/server"
       gateway > "$RUN/gateway"
+      echo "${4:-proton}" > "$RUN/provider"
       conf PrivateKey > "$RUN/key"
       wg set "$IF" private-key "$RUN/key" peer "$3" endpoint "$2:$PORT" allowed-ips 0.0.0.0/0,::/0
       rm -f "$RUN/key"
@@ -112,14 +120,14 @@ case "${1:-}" in
         else ifconfig "$IF" inet "$addr" "${addr%/*}" alias; fi
       done
       # Without an IPv6 address the tunnel takes no IPv6 routes, and IPv6 would bypass it. Proton's
-      # in-tunnel address lets IPv6 in: Proton carries it, or drops it, but it never leaks.
+      # in-tunnel address lets IPv6 in: the provider carries it (Proton) or drops it (Nord), but it never leaks.
       [[ -n $v6 ]] || ifconfig "$IF" inet6 2a07:b944::2:2 prefixlen 128 alias
       ifconfig "$IF" mtu 1420 up
       route_server "$2"
       # Two halves beat the default route without replacing it; IPv6 goes in too, so it can't leak.
       for net in 0.0.0.0/1 128.0.0.0/1; do route -q -n add -inet "$net" -interface "$IF" >/dev/null; done
       for net in ::/1 8000::/1; do route -q -n add -inet6 "$net" -interface "$IF" >/dev/null; done
-      # Proton's DNS (10.2.0.1) as a host route, so another VPN's narrower route (AWS's 10.2/16) can't take it.
+      # The DNS as host routes, so another VPN's narrower route (AWS's 10.2/16 over Proton's 10.2.0.1) can't take it.
       for dns in $(conf DNS | tr ',' ' '); do
         [[ $dns == *:* ]] && family=inet6 || family=inet
         route -q -n add -$family "$dns" -interface "$IF" >/dev/null
@@ -132,7 +140,7 @@ case "${1:-}" in
       echo $! > "$RUN/monitor"
       trap - EXIT
     fi
-    # Connected means a handshake, not just an interface. A ping to Proton's DNS starts one right away.
+    # Connected means a handshake, not just an interface. A ping to the DNS starts one right away.
     ping -c 1 -t 3 "$(conf DNS | cut -d, -f1)" >/dev/null 2>&1 &
     for _ in {1..40}; do
       handshake=$(wg show "$IF" latest-handshakes 2>/dev/null | awk -v peer="$3" '$1 == peer {print $2}' || true)
@@ -151,8 +159,9 @@ case "${1:-}" in
     echo "$gw" > "$RUN/gateway"
     route_server "$(cat "$RUN/server")" ;;
   status)
+    use "${2:-proton}"
     [[ -f $CONF ]] || { echo "no key installed" >&2; exit 3; }
     [[ -z "$(iface || true)" ]] || cat "$RUN/server" ;;
-  version) echo 5 ;;
-  *) echo "usage: protonvpn-wg up <ip> <key> | down | status | version" >&2; exit 2 ;;
+  version) echo 1 ;;
+  *) echo "usage: vpn-switcher-wg up <ip> <key> <proton|nord> | down | status <proton|nord> | version" >&2; exit 2 ;;
 esac
