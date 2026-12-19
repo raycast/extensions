@@ -131,6 +131,24 @@ export function buildPythonCandidates(
   return [...new Set(out.concat(["python", "python3"]))];
 }
 
+function foldPath(p: string): string {
+  return process.platform === "darwin" || process.platform === "win32"
+    ? p.toLowerCase()
+    : p;
+}
+
+function parseJsonObject(raw: string): Record<string, unknown> | null {
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+      return parsed as Record<string, unknown>;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
 function isRealDirectoryNonSymlink(dirPath: string): boolean {
   try {
     const st = fs.lstatSync(dirPath);
@@ -139,11 +157,7 @@ function isRealDirectoryNonSymlink(dirPath: string): boolean {
     }
     const resolved = realpathNative(dirPath);
     const norm = path.normalize(dirPath);
-    const fold = (p: string) =>
-      process.platform === "darwin" || process.platform === "win32"
-        ? p.toLowerCase()
-        : p;
-    return fold(resolved) === fold(norm);
+    return foldPath(resolved) === foldPath(norm);
   } catch {
     return false;
   }
@@ -157,12 +171,8 @@ export function isInsidePath(childReal: string, parentReal: string): boolean {
   if (!childReal || !parentReal) {
     return false;
   }
-  const fold = (p: string) =>
-    process.platform === "darwin" || process.platform === "win32"
-      ? p.toLowerCase()
-      : p;
-  const child = fold(childReal);
-  const parent = fold(parentReal);
+  const child = foldPath(childReal);
+  const parent = foldPath(parentReal);
   return (
     child === parent ||
     child.startsWith(parent.endsWith(path.sep) ? parent : parent + path.sep)
@@ -431,35 +441,13 @@ export function execCliJson(
         if (!rawOut) {
           parseError = "EMPTY_CLI_JSON_OUTPUT";
         } else {
-          try {
-            const parsed: unknown = JSON.parse(rawOut);
-            if (
-              parsed &&
-              typeof parsed === "object" &&
-              !Array.isArray(parsed)
-            ) {
-              data = parsed as Record<string, unknown>;
-            } else {
-              parseError = "INVALID_CLI_JSON_OBJECT";
-            }
-          } catch {
+          data = parseJsonObject(rawOut);
+          if (!data) {
             parseError = "INVALID_CLI_JSON_OUTPUT";
           }
         }
-        if (!data && rawErr) {
-          try {
-            const parsedErr: unknown = JSON.parse(rawErr);
-            if (
-              parsedErr &&
-              typeof parsedErr === "object" &&
-              !Array.isArray(parsedErr)
-            ) {
-              data = parsedErr as Record<string, unknown>;
-              parseError = null;
-            }
-          } catch {
-            // Preserve parseError when neither stdout nor stderr is valid JSON
-          }
+        if (!data && err && rawErr) {
+          data = parseJsonObject(rawErr);
         }
         if (!data) {
           data = {
