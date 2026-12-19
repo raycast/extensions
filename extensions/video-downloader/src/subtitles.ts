@@ -7,7 +7,13 @@ import { execa } from "execa";
 import { logger } from "@chrismessina/raycast-logger";
 import { downloadTarget, type LoadedVideo, loadVideoInfo } from "./lib/embedded-video.js";
 import { PATHS_HERE } from "./lib/output-name.js";
-import { type SubtitleChoice, subtitleArgs, subtitleCodesBeside, subtitlePath } from "./lib/subtitles.js";
+import {
+  moveSubtitles,
+  type SubtitleChoice,
+  subtitleArgs,
+  subtitleCodesBeside,
+  subtitlePath,
+} from "./lib/subtitles.js";
 import {
   copyToClipboardAction,
   describeYtdlpError,
@@ -58,16 +64,7 @@ async function writeSubtitles(video: LoadedVideo | undefined, url: string, choic
     // yt-dlp skips a language it can't find with only a warning, and exits 0.
     if (!fs.existsSync(downloaded)) throw new Error(`yt-dlp saved no ${choice.code} subtitles for this video.`);
     const file = subtitlePath(base, choice.code);
-    fs.mkdirSync(path.dirname(file), { recursive: true });
-    // Copied beside the old file, then renamed over it, so a copy that fails
-    // partway (a full disk) leaves the old file alone too.
-    const partial = `${file}.${path.basename(tmpDir)}.part`;
-    try {
-      fs.copyFileSync(downloaded, partial);
-      fs.renameSync(partial, file);
-    } finally {
-      fs.rmSync(partial, { force: true });
-    }
+    moveSubtitles(downloaded, file);
     return file;
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
@@ -130,7 +127,10 @@ export async function downloadSubtitles({
     toast.message = path.basename(file);
     toast.primaryAction = {
       title: isMac ? "Show in Finder" : "Show in Explorer",
-      shortcut: { modifiers: ["cmd", "shift"], key: "o" },
+      shortcut: {
+        macOS: { modifiers: ["cmd", "shift"], key: "o" },
+        Windows: { modifiers: ["ctrl", "shift"], key: "o" },
+      },
       onAction: () => open(path.dirname(file)),
     };
     toast.secondaryAction = {

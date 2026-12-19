@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { execa } from "execa";
@@ -15,12 +16,25 @@ export function thumbnailFile(dir: string, downloadId: string): string {
   return path.join(dir, `${downloadId}.jpg`);
 }
 
-// Deletes the thumbnails of downloads that are no longer in the list.
+const FRAME_TIMEOUT_MS = 30_000;
+const PARTIAL_SUFFIX = /\.[^.]+\.part$/;
+
+// A thumbnail ffmpeg is still writing, as opposed to one a crash left behind.
+function isInProgress(file: string): boolean {
+  const stats = fs.statSync(file, { throwIfNoEntry: false });
+  return !!stats && Date.now() - stats.mtimeMs < 2 * FRAME_TIMEOUT_MS;
+}
+
+// Deletes the thumbnails of downloads that are no longer in the list, and
+// unfinished ones left behind.
 export function pruneThumbnails(dir: string, downloadIds: string[]): void {
   if (!fs.existsSync(dir)) return;
-  const keep = new Set(downloadIds.map((id) => path.basename(thumbnailFile(dir, id))));
+  const listed = new Set(downloadIds.map((id) => path.basename(thumbnailFile(dir, id))));
   for (const entry of fs.readdirSync(dir)) {
-    if (!keep.has(entry)) fs.rmSync(path.join(dir, entry), { force: true });
+    const file = path.join(dir, entry);
+    const thumbnail = entry.replace(PARTIAL_SUFFIX, "");
+    if (listed.has(thumbnail) && (entry === thumbnail || isInProgress(file))) continue;
+    fs.rmSync(file, { force: true });
   }
 }
 
@@ -37,8 +51,9 @@ export async function saveVideoFrame(
   ]);
   const start = (Number.parseFloat(stdout) || 0) / 10;
   fs.mkdirSync(path.dirname(file), { recursive: true });
-  // Written under another name first, so a half-written image is never shown.
-  const partial = `${file}.part`;
+  // Written under another name first, so a half-written image is never shown. The
+  // name is unique because two open views can make the same thumbnail.
+  const partial = `${file}.${randomUUID()}.part`;
   try {
     await execa(
       tools.ffmpegPath,
@@ -47,7 +62,7 @@ export async function saveVideoFrame(
         ...["-vf", "thumbnail=50,scale=640:360:force_original_aspect_ratio=decrease"],
         ...["-strict", "unofficial", "-f", "image2", "-c:v", "mjpeg", partial],
       ],
-      { timeout: 30_000 },
+      { timeout: FRAME_TIMEOUT_MS },
     );
     fs.renameSync(partial, file);
   } finally {

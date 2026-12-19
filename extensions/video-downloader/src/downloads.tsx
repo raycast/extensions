@@ -1,5 +1,17 @@
 import fs from "node:fs";
-import { Action, ActionPanel, Alert, Icon, Keyboard, List, confirmAlert, open, showHUD } from "@raycast/api";
+import {
+  Action,
+  ActionPanel,
+  Alert,
+  Icon,
+  Keyboard,
+  List,
+  confirmAlert,
+  open,
+  showHUD,
+  showToast,
+  Toast,
+} from "@raycast/api";
 import { showFailureToast, useCachedState } from "@raycast/utils";
 import { isTerminal } from "@chrismessina/raycast-downloader";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -101,9 +113,9 @@ function accessoryText(status: Download): string | undefined {
   return status.error?.message.slice(0, 80);
 }
 
-async function confirmRemoveFromList(): Promise<boolean> {
+async function confirmRemoveFromHistory(): Promise<boolean> {
   return confirmAlert({
-    title: "Remove from List?",
+    title: "Remove from History?",
     message: "This removes the download entry and log from Raycast. Files on disk are not deleted.",
     primaryAction: { title: "Remove", style: Alert.ActionStyle.Destructive },
   });
@@ -212,23 +224,17 @@ export default function Downloads({ onNewDownload }: { onNewDownload?: () => voi
           )}
         </ActionPanel.Section>
         <ActionPanel.Section title="Download">
-          {!terminal && (
+          {terminal ? (
             <Action
-              title="Cancel Download"
-              icon={Icon.XMarkCircle}
-              shortcut={Keyboard.Shortcut.Common.Remove}
-              onAction={() => cancel(status)}
-            />
-          )}
-          {terminal && (
-            <Action
-              title="Remove from List"
+              title="Remove from History"
               icon={Icon.Trash}
+              shortcut={Keyboard.Shortcut.Common.Remove}
               style={Action.Style.Destructive}
               onAction={async () => {
-                if (!(await confirmRemoveFromList())) return;
+                if (!(await confirmRemoveFromHistory())) return;
                 try {
                   removeBackgroundDownload(status.id);
+                  await showToast({ style: Toast.Style.Success, title: "Removed from History" });
                 } catch (error) {
                   await showFailureToast(error, {
                     title: "Could Not Remove Download",
@@ -237,6 +243,13 @@ export default function Downloads({ onNewDownload }: { onNewDownload?: () => voi
                 }
                 refresh();
               }}
+            />
+          ) : (
+            <Action
+              title="Cancel Download"
+              icon={Icon.XMarkCircle}
+              shortcut={Keyboard.Shortcut.Common.Remove}
+              onAction={() => cancel(status)}
             />
           )}
         </ActionPanel.Section>

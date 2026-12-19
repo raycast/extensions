@@ -1,3 +1,4 @@
+import fs from "node:fs";
 import path from "node:path";
 import type { Video } from "../types.js";
 
@@ -86,6 +87,20 @@ export function subtitleBase(mediaPath: string): string {
 
 export function subtitlePath(base: string, code: string): string {
   return `${base}.${code}.srt`;
+}
+
+// Copied beside the old file, then renamed over it, so a copy that fails partway
+// (a full disk) leaves the old file alone. The temporary name is short because
+// `file` can already be as long as a name is allowed to be.
+export function moveSubtitles(downloaded: string, file: string): void {
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  const partial = path.join(path.dirname(file), `.${path.basename(path.dirname(downloaded))}.part`);
+  try {
+    fs.copyFileSync(downloaded, partial);
+    fs.renameSync(partial, file);
+  } finally {
+    fs.rmSync(partial, { force: true });
+  }
 }
 
 // The codes of the .srt files beside a media file, from its folder's entries.

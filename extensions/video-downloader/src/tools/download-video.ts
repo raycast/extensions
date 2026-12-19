@@ -1,4 +1,5 @@
 import { execa } from "execa";
+import { checkToolUrl } from "../lib/tool-url.js";
 import {
   getAudioLanguages,
   getFormatValue,
@@ -46,7 +47,7 @@ export default async function tool(input: Input) {
     throw new Error("ffprobe is not installed");
   }
 
-  const pageUrl = normalizeVideoUrl(input.url);
+  const pageUrl = normalizeVideoUrl(checkToolUrl(input.url));
   const video = await loadVideoInfo(pageUrl, {
     dumpJson: ytdlpDumpJson(ytdlPath),
     fetchHtml: ytdlpFetchPage(ytdlPath),

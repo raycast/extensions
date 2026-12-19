@@ -7,8 +7,10 @@
 - Download History tags each video with the subtitle languages saved beside it, with a color per language, and a new **Open Subtitles** action opens them. Languages you already have are marked "Downloaded" when you pick one
 - Download History has a sidebar with the video's thumbnail, details and saved subtitles; click a language to open its file. **Hide Sidebar** (⌘⇧D) turns it off
 - Download History shows each video's site instead of its full URL, and a checkmark instead of "Completed", leaving more room for the title
+- **Remove from List** in Download History is now **Remove from History**, with the shortcut ⌃X and a toast once the entry is gone
 - Video Downloader now ignores your yt-dlp config file, which could change where files are saved. To apply it, for a proxy or a rate limit, turn on the new **Use yt-dlp Config File** preference
 - A download folder with a `$` in its name, such as `$Videos`, now gets the file. yt-dlp used to read the `$` as a variable and save somewhere else
+- The Download Video and transcript AI tools now refuse text that isn't a video link instead of passing it to yt-dlp
 
 ## [Optional Local Transcription] - 2026-12-19
 
