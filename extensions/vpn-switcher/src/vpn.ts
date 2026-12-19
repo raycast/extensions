@@ -49,6 +49,8 @@ export type Provider = {
   /** The country's servers worth pinging, best first, without `exclude` (a server IP). */
   candidates(country: string, exclude?: string): Promise<Server[]>;
   serverByIp(ip: string): Promise<Server | undefined>;
+  /** Called after each successful connect, with the server. */
+  connected?(server: Server): void;
 };
 
 /** The provider picked in the extension's preferences. */
@@ -226,6 +228,7 @@ export async function connect(pick: Server) {
   if (toast) toast.message = place(server);
   try {
     await helper("up", server.ip, server.key, provider().id);
+    provider().connected?.(server);
     await LocalStorage.removeItem("connecting");
     await LocalStorage.setItem("connectedAt", Date.now());
     const recent = await recentCountries();
