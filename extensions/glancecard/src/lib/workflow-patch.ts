@@ -71,10 +71,20 @@ const STEPS = /^\s*steps:\s*(?:#.*)?$/;
 // A step's own `uses:` line: a commented-out one is no step.
 const GLANCECARD = /^\s*(?:-\s+)?uses:\s*["']?gfazioli\/glancecard@/;
 
+/** A one-line value as YAML reads it: a double-quoted one with its escapes, a single-quoted one with `''`, a plain one up to its comment. */
 function inlineValue(raw: string): string {
   const v = raw.trim();
-  const quoted = v.match(/^(["'])(.*?)\1/);
-  if (quoted) return quoted[2];
+  const double = v.match(/^"((?:[^"\\]|\\.)*)"/);
+  if (double) {
+    try {
+      return JSON.parse(`"${double[1]}"`);
+    } catch {
+      // An escape YAML has and JSON has not (`\x41`): the text as written.
+      return double[1];
+    }
+  }
+  const single = v.match(/^'((?:[^']|'')*)'/);
+  if (single) return single[1].replaceAll("''", "'");
   return v.replace(/\s+#.*$/, "").trim();
 }
 
@@ -147,6 +157,8 @@ function parseSteps(lines: string[]): Step[] {
 }
 
 const get = (s: Step, key: string) => s.entries.find((e) => e.key === key) ?? null;
+/** The folder a step writes its cards to. */
+const outDirOf = (s: Step) => get(s, "out-dir")?.value || "glancecard";
 const listOf = (s: Step, key: string) => {
   const e = get(s, key);
   if (!e) return [];
@@ -226,10 +238,14 @@ function setYear(lines: string[], s: Step, on: boolean): string[] {
 const yearChange = (on: boolean) =>
   on ? "Added the year in review beside the profile card" : "Took the year in review out of the profile card's step";
 
-/** `lines` with the step's `key` set to `value` (one line), or removed when `value` is null. */
+/**
+ * `lines` with the step's `key` set to `value` (one line), or removed when `value` is null; an input already
+ * set to `value` keeps its line, quotes and comment included.
+ */
 function setInput(lines: string[], s: Step, key: string, value: string | null): string[] {
   const e = get(s, key);
-  const line = (v: string) => `${" ".repeat(s.keyIndent)}${key}: ${v}`;
+  const line = (v: string) => `${" ".repeat(s.keyIndent)}${key}: ${yamlValue(v)}`;
+  if (e?.value === value) return lines;
   if (e) return [...lines.slice(0, e.start), ...(value === null ? [] : [line(value)]), ...lines.slice(e.end)];
   if (value === null) return lines;
   const at = s.entries.length ? Math.max(...s.entries.map((x) => x.end)) : s.withLine + 1;
@@ -275,6 +291,20 @@ function removeRepo(lines: string[], s: Step, full: string): string[] {
   return [...lines.slice(0, e.start), line, ...lines.slice(e.end)];
 }
 
+/** Whether an input's value is a GitHub expression (`${{ … }}`), which only GitHub reads. */
+export const isExpression = (value: string) => value.includes("${{");
+
+/**
+ * A value as one YAML line takes it, and `inlineValue` reads it back: a block's lines joined by spaces (the Action
+ * splits lists on either, and a folded block reads so), then as it is when plain YAML reads it the same (the looks,
+ * sections and names the form writes), double-quoted otherwise, so an expression kept from the workflow (`'fix: '`
+ * in it) stays one value.
+ */
+function yamlValue(value: string): string {
+  const line = value.replace(/\s*\n\s*/g, " ").trim();
+  return /^[A-Za-z0-9][\w .,/-]*$/.test(line) ? line : JSON.stringify(line);
+}
+
 /** `lines` without the step, nor the comment lines right above it, which were about it. */
 function removeStep(lines: string[], s: Step): string[] {
   let from = s.start;
@@ -292,10 +322,11 @@ function newStep(lines: string[], last: Step, card: CardRef, want: Drawing, shar
   const uses = lines[last.usesLine].trim().replace(/^-\s+/, "");
   const out = [`${dash}- ${uses}`, `${dash}  with:`];
   out.push(card.kind === "profile" ? `${pad}profile: ${card.login}` : `${pad}repos: ${card.full}`);
-  if (themeKey(want.theme) !== themeKey("both")) out.push(`${pad}theme: ${want.theme}`);
-  if (want.calendar !== "chart") out.push(`${pad}calendar: ${want.calendar}`);
-  if (want.stars !== "steps") out.push(`${pad}stars-chart: ${want.stars}`);
-  if (card.kind === "repo" && sectionsKey(want.sections) !== "all") out.push(`${pad}sections: ${want.sections}`);
+  if (themeKey(want.theme) !== themeKey("both")) out.push(`${pad}theme: ${yamlValue(want.theme)}`);
+  if (want.calendar !== "chart") out.push(`${pad}calendar: ${yamlValue(want.calendar)}`);
+  if (want.stars !== "steps") out.push(`${pad}stars-chart: ${yamlValue(want.stars)}`);
+  if (card.kind === "repo" && sectionsKey(want.sections) !== "all")
+    out.push(`${pad}sections: ${yamlValue(want.sections)}`);
   for (const line of shared) out.push(`${pad}${line}`);
   return out;
 }
@@ -327,7 +358,7 @@ function place(text: string, card: CardRef, want: Drawing): Placed {
   const placed = (at: number, left: number | null = null): Placed => ({
     text: lines.join(eol),
     changes,
-    outDir: get(parseSteps(lines)[at], "out-dir")?.value || "glancecard",
+    outDir: outDirOf(parseSteps(lines)[at]),
     at,
     left,
   });
@@ -341,11 +372,12 @@ function place(text: string, card: CardRef, want: Drawing): Placed {
   const shared = SHARED.map((key) => get(reference, key))
     .filter((e): e is Entry => Boolean(e && !e.block))
     .map((e) => lines[e.start].trim());
+  // A repository joins no step whose `repos` is an expression: a list of names cannot take one more.
   const joinable = (s: Step) =>
     s.job === reference.job &&
     !s.conditional &&
     draws(s, want, card.kind) &&
-    (card.kind === "repo" || !get(s, "profile"));
+    (card.kind === "repo" ? !isExpression(get(s, "repos")?.value ?? "") : !get(s, "profile"));
   const alone =
     current &&
     (card.kind === "repo"
@@ -442,10 +474,16 @@ export function yearInPlace(text: string, card: Extract<CardRef, { kind: "profil
   return {
     text: out.join(text.includes("\r\n") ? "\r\n" : "\n"),
     changes: on === had ? [] : [yearChange(on)],
-    outDir: get(own, "out-dir")?.value || "glancecard",
+    outDir: outDirOf(own),
     year: on,
     profileUses: parseSteps(out)[all.indexOf(own)].usesLine,
   };
+}
+
+/** The folder the step that draws `card` writes to; undefined when no step draws it. */
+export function outDirFor(text: string, card: CardRef): string | undefined {
+  const step = parseSteps(text.split(/\r?\n/)).find((s) => holds(s, card));
+  return step && outDirOf(step);
 }
 
 /** How the step that draws `card` draws it, or the first glancecard step when none does; null without a step. */
@@ -453,6 +491,13 @@ export function drawingFor(text: string, card: CardRef): Drawing | null {
   const all = parseSteps(text.split(/\r?\n/));
   const step = all.find((s) => holds(s, card)) ?? all[0];
   return step ? drawingOf(step) : null;
+}
+
+/** The first glancecard step's inputs, each as written (quotes and comments off, a block's lines joined by newlines). */
+export function firstStepInputs(text: string): Map<string, string> {
+  const inputs = new Map<string, string>();
+  for (const e of parseSteps(text.split(/\r?\n/))[0]?.entries ?? []) if (!inputs.has(e.key)) inputs.set(e.key, e.value);
+  return inputs;
 }
 
 /** Whether the workflow draws the profile's year in review: a step with the profile and `year: true`. */

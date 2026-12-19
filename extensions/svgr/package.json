@@ -50,6 +50,8 @@
     "fast-uri": "3.1.9",
     "brace-expansion@1": "1.1.22",
     "brace-expansion@2": "2.1.2",
-    "brace-expansion@5": "5.0.9"
+    "brace-expansion@5": "5.0.9",
+    "flat-cache@3": "4.0.1",
+    "css-what": "^8.1.0"
   }
 }

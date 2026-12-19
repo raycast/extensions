@@ -10,7 +10,7 @@ const manifest = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "ut
 
 // Exercise the actual command modules with Raycast host calls replaced by spies.
 // No browser mutations, network requests, or reads of the user's history occur.
-function harness(platform = "win32", { live = false, skipped = 0, menuMatch = false, viewMode } = {}) {
+function harness(platform = "win32", { live = false, skipped = 0, menuMatch = false, viewMode, appleResults } = {}) {
   const calls = { apple: [], shell: [], open: [], failures: [], sql: [], windows: [] };
   const cache = new Map();
   const pending = [];
@@ -105,7 +105,7 @@ function harness(platform = "win32", { live = false, skipped = 0, menuMatch = fa
     },
     runAppleScript: async (...args) => {
       calls.apple.push(args);
-      return "[]";
+      return appleResults?.shift() ?? "[]";
     },
     executeSQL: async (file, query) => {
       calls.sql.push({ file, query });
@@ -387,4 +387,21 @@ test("Windows native extension menu match prevents duplicate URL opening", async
   assert.equal(result.openedVia, "menu");
   assert.equal(h.calls.open.length, 0);
   assert.equal(h.calls.windows.at(-1).params.name, "Example");
+});
+
+test("macOS New Window with a profile opens a plain window when Dia has no profile submenu", async () => {
+  const h = harness("darwin", { appleResults: ["no-submenu"] });
+  await h.load("new-window").default({ arguments: { profile: "Personal" } });
+  assert.equal(h.calls.apple.length, 2);
+  assert.match(h.calls.apple[0][0], /count of menus/);
+  assert.match(h.calls.apple[1][0], /keystroke "n" using \{command down\}/);
+  assert.equal(h.calls.failures.length, 0);
+});
+
+test("macOS New Window with a profile picks it from the submenu when there is one", async () => {
+  const h = harness("darwin", { appleResults: ["ok"] });
+  await h.load("new-window").default({ arguments: { profile: "Personal" } });
+  assert.equal(h.calls.apple.length, 1);
+  assert.match(h.calls.apple[0][0], /New Personal Window/);
+  assert.equal(h.calls.failures.length, 0);
 });

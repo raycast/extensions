@@ -118,6 +118,7 @@ type Row = {
   subtype: number | null;
   favorite: number | null;
   adjusted: number | null;
+  editedAt: number | null;
   uti: string | null;
   duration: number | null;
   latitude: number | null;
@@ -179,7 +180,8 @@ const FROM = "FROM ZASSET a LEFT JOIN ZADDITIONALASSETATTRIBUTES aa ON aa.Z_PK =
 
 const SELECT = `SELECT a.ZUUID AS uuid, COALESCE(aa.ZORIGINALFILENAME, a.ZFILENAME) AS filename,
   CAST(a.ZDATECREATED + ${APPLE_EPOCH} AS INTEGER) AS created, a.ZKIND AS kind, a.ZKINDSUBTYPE AS subtype,
-  a.ZFAVORITE AS favorite, a.ZADJUSTMENTSSTATE AS adjusted, a.ZUNIFORMTYPEIDENTIFIER AS uti, a.ZDURATION AS duration,
+  a.ZFAVORITE AS favorite, a.ZADJUSTMENTSSTATE AS adjusted, a.ZADJUSTMENTTIMESTAMP AS editedAt,
+  a.ZUNIFORMTYPEIDENTIFIER AS uti, a.ZDURATION AS duration,
   a.ZLATITUDE AS latitude, a.ZLONGITUDE AS longitude, a.ZDIRECTORY || '/' || a.ZFILENAME AS originalFile
   ${FROM}`;
 
@@ -242,6 +244,7 @@ function toAsset(row: Row): Asset {
     live: row.subtype === 2,
     favorite: row.favorite === 1,
     edited: isAdjusted(row.adjusted),
+    editedAt: row.editedAt ?? undefined,
     uti: row.uti ?? "",
     duration: row.duration ?? 0,
     location: locationOf(row.latitude, row.longitude),
@@ -414,16 +417,22 @@ export async function photosMatches(text: string, signal?: AbortSignal): Promise
 /** Whether Photos' adjustments state says the item holds edits. */
 const isAdjusted = (adjusted: number | null) => (adjusted ?? 0) > 0;
 
-/** What an item's edits are now: whether it holds any, and when they last changed when the library says. */
-export type EditState = { edited: boolean; revision?: number | null };
-
 /** The item's edits as the library holds them now; undefined when the library no longer has it. */
-export async function editState(uuid: string): Promise<EditState | undefined> {
+async function editState(uuid: string): Promise<Pick<Asset, "edited" | "editedAt"> | undefined> {
   if (!isUuid(uuid)) return undefined;
-  const [row] = await query<{ adjusted: number | null; revision: number | null }>(
-    `SELECT a.ZADJUSTMENTSSTATE AS adjusted, a.ZADJUSTMENTTIMESTAMP AS revision FROM ZASSET a WHERE a.ZUUID = '${uuid}';`,
+  const [row] = await query<Pick<Row, "adjusted" | "editedAt">>(
+    `SELECT a.ZADJUSTMENTSSTATE AS adjusted, a.ZADJUSTMENTTIMESTAMP AS editedAt FROM ZASSET a WHERE a.ZUUID = '${uuid}';`,
   );
-  return row && { edited: isAdjusted(row.adjusted), revision: row.revision };
+  return row && { edited: isAdjusted(row.adjusted), editedAt: row.editedAt ?? undefined };
+}
+
+/**
+ * The item with its edits as the library holds them now: the grid read them when it loaded, and an
+ * edit made in Photos since then must reach what is exported or read. As read when the library can't say.
+ */
+export async function withEditsNow(asset: Asset): Promise<Asset> {
+  const now = await editState(asset.uuid).catch(() => undefined);
+  return now ? { ...asset, ...now } : asset;
 }
 
 /**
@@ -438,6 +447,14 @@ export function derivativePaths(libraryPath: string, uuid: string): { small: str
   };
 }
 
+/** Where Photos keeps its render of an edited item, by the file's ending (`2_0_a.mov` for a video's). */
+const renderPath = (libraryPath: string, uuid: string, ending: string) =>
+  join(libraryPath, "resources", "renders", uuid[0], `${uuid}_${ending}`);
+
+/** Where the library keeps an item's original. */
+const originalPath = (libraryPath: string, asset: Pick<Asset, "originalFile">) =>
+  asset.originalFile ? join(libraryPath, "originals", asset.originalFile) : undefined;
+
 /**
  * Where a video plays from: Photos' render of an edited one (`resources/renders`), the original
  * of an unedited one. Neither is on the Mac when iCloud keeps the original.
@@ -446,11 +463,28 @@ export function moviePath(
   libraryPath: string,
   asset: Pick<Asset, "uuid" | "edited" | "originalFile">,
 ): string | undefined {
-  if (asset.edited) return join(libraryPath, "resources", "renders", asset.uuid[0], `${asset.uuid}_2_0_a.mov`);
-  return asset.originalFile ? join(libraryPath, "originals", asset.originalFile) : undefined;
+  return asset.edited ? renderPath(libraryPath, asset.uuid, "2_0_a.mov") : originalPath(libraryPath, asset);
 }
 
 export type LibraryFiles = { thumbnail?: string; preview?: string; movie?: string };
+
+/**
+ * Where Photos keeps its larger preview of an item (about 1,000 px across), the one big enough to
+ * read the text in it, whether or not the library has it.
+ */
+export const largePreviewPath = (uuid: string) => derivativePaths(libraryPath(), uuid).large;
+
+/**
+ * The full-size picture of a photo the library holds: Photos' render of an edited one, the original
+ * of an unedited one; undefined when iCloud keeps it.
+ */
+export function fullSizePath(asset: Pick<Asset, "uuid" | "edited" | "originalFile">): string | undefined {
+  const library = libraryPath();
+  const candidates = asset.edited
+    ? ["heic", "jpeg"].map((extension) => renderPath(library, asset.uuid, `1_201_a.${extension}`))
+    : [originalPath(library, asset)];
+  return candidates.find((path) => path !== undefined && existsSync(path));
+}
 
 const knownFiles = new Map<string, LibraryFiles>();
 

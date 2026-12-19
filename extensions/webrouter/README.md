@@ -28,7 +28,7 @@ On first use, the extension installs WebRouter 0.18.0 into its own support folde
 
 ### Search Web
 
-Search the web from Raycast. Each result shows its title, site and snippet. From a result you can read the page in Raycast, open it in the browser, copy its URL or copy it as a Markdown link. The section header shows which backend served the results.
+Search the web from Raycast, optionally filtered to one or more domains via the **Domain** argument. Each result shows its title, site and snippet. From a result you can read the page in Raycast, open it in the browser, copy its URL or copy it as a Markdown link. The section header shows which backend served the results.
 
 ### Read Page
 

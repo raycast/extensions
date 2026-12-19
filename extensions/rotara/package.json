@@ -61,5 +61,8 @@
     "lint": "ray lint",
     "fix-lint": "ray lint --fix",
     "publish": "npx @raycast/api@latest publish"
+  },
+  "overrides": {
+    "minimatch@>=9 <11": "^11.0.13"
   }
 }

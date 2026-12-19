@@ -2,7 +2,7 @@ import { Action, ActionPanel, Icon, Keyboard, LaunchProps, List, openExtensionPr
 import { usePromise } from "@raycast/utils";
 import { useRef, useState } from "react";
 import { PageDetail } from "./page-detail";
-import { search, SearchResult } from "./webrouter";
+import { parseDomains, search, SearchResult } from "./webrouter";
 
 const RESULT_COUNT = 10;
 
@@ -14,7 +14,7 @@ function hostname(url: string): string {
   }
 }
 
-function ResultItem({ result }: { result: SearchResult }) {
+function ResultItem({ result, onClearDomain }: { result: SearchResult; onClearDomain?: () => void }) {
   const markdown = [`## ${result.title || result.url}`, result.description ?? "", `[${result.url}](${result.url})`]
     .filter(Boolean)
     .join("\n\n");
@@ -34,6 +34,9 @@ function ResultItem({ result }: { result: SearchResult }) {
             content={`[${result.title || result.url}](${result.url})`}
             shortcut={Keyboard.Shortcut.Common.Copy}
           />
+          {onClearDomain ? (
+            <Action title="Clear Domain Filter" icon={Icon.XMarkCircle} onAction={onClearDomain} />
+          ) : null}
         </ActionPanel>
       }
     />
@@ -42,10 +45,18 @@ function ResultItem({ result }: { result: SearchResult }) {
 
 export default function Command(props: LaunchProps<{ arguments: Arguments.SearchWeb }>) {
   const [query, setQuery] = useState(props.arguments.query ?? "");
+  const [domainInput, setDomainInput] = useState(props.arguments.domain ?? "");
+  const domains = parseDomains(domainInput);
+  const domainFilter = domains.join(", ");
+  const clearDomain = domains.length > 0 ? () => setDomainInput("") : undefined;
+
   const abortable = useRef<AbortController>(null);
   const { data, isLoading, error, revalidate } = usePromise(
-    async (text: string) => (text.trim() ? search(text.trim(), RESULT_COUNT, abortable.current?.signal) : undefined),
-    [query],
+    async (text: string, activeDomain: string) =>
+      text.trim()
+        ? search(text.trim(), RESULT_COUNT, { domain: activeDomain, signal: abortable.current?.signal })
+        : undefined,
+    [query, domainFilter],
     {
       abortable,
       failureToastOptions: { title: "Search failed" },
@@ -53,6 +64,10 @@ export default function Command(props: LaunchProps<{ arguments: Arguments.Search
   );
 
   const results = data?.results ?? [];
+  const sectionSubtitle = [data ? `via ${data.provider}` : undefined, domainFilter || undefined]
+    .filter(Boolean)
+    .join(" · ");
+
   return (
     <List
       isLoading={isLoading}
@@ -60,7 +75,7 @@ export default function Command(props: LaunchProps<{ arguments: Arguments.Search
       searchText={query}
       onSearchTextChange={setQuery}
       throttle
-      searchBarPlaceholder="Search the web"
+      searchBarPlaceholder={domainFilter ? `Search ${domainFilter}` : "Search the web"}
     >
       {error && !isLoading ? (
         <List.EmptyView
@@ -70,18 +85,48 @@ export default function Command(props: LaunchProps<{ arguments: Arguments.Search
           actions={
             <ActionPanel>
               <Action title="Retry" icon={Icon.ArrowClockwise} onAction={revalidate} />
+              {clearDomain ? (
+                <Action title="Clear Domain Filter" icon={Icon.XMarkCircle} onAction={clearDomain} />
+              ) : null}
               <Action title="Open Extension Preferences" icon={Icon.Gear} onAction={openExtensionPreferences} />
             </ActionPanel>
           }
         />
       ) : query.trim() ? (
-        <List.Section title="Results" subtitle={data ? `via ${data.provider}` : undefined}>
-          {results.map((result) => (
-            <ResultItem key={result.url} result={result} />
-          ))}
-        </List.Section>
+        !isLoading && results.length === 0 ? (
+          <List.EmptyView
+            icon={Icon.MagnifyingGlass}
+            title="No results found"
+            description={domainFilter ? `No results found on ${domainFilter}.` : "Try a different search query."}
+            actions={
+              <ActionPanel>
+                {clearDomain ? (
+                  <Action title="Clear Domain Filter" icon={Icon.XMarkCircle} onAction={clearDomain} />
+                ) : null}
+                <Action title="Retry" icon={Icon.ArrowClockwise} onAction={revalidate} />
+              </ActionPanel>
+            }
+          />
+        ) : (
+          <List.Section title="Results" subtitle={sectionSubtitle || undefined}>
+            {results.map((result) => (
+              <ResultItem key={result.url} result={result} onClearDomain={clearDomain} />
+            ))}
+          </List.Section>
+        )
       ) : (
-        <List.EmptyView icon={Icon.MagnifyingGlass} title="Type to search the web" description="No API key needed." />
+        <List.EmptyView
+          icon={Icon.MagnifyingGlass}
+          title="Type to search the web"
+          description={domainFilter ? `Filtering results to ${domainFilter}.` : "No API key needed."}
+          actions={
+            clearDomain ? (
+              <ActionPanel>
+                <Action title="Clear Domain Filter" icon={Icon.XMarkCircle} onAction={clearDomain} />
+              </ActionPanel>
+            ) : undefined
+          }
+        />
       )}
     </List>
   );
