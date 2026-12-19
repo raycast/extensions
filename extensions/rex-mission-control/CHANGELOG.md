@@ -1,5 +1,9 @@
 # Rex Mission Control Changelog
 
+## [Change Theme Fix] - 2026-12-19
+
+- Change Theme shows only light themes or only dark themes, depending on the one you're choosing. Picking a theme of the other kind used to fail.
+
 ## [Rex Needs You Widget] - 2026-12-18
 
 - Add the Rex Needs You widget for Root Search: the tabs on every host that need you, failed or are done, with a click to go to each.

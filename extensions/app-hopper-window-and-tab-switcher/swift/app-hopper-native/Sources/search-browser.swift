@@ -343,7 +343,14 @@ enum SearchBrowserHelper {
     // controls. Never type a title or URL into the browser's search field.
     guard let target = wait(seconds: 0.6, {
       stripTarget(tab, pages: live.pages, window: window)
-    }) else { throw ambiguous }
+    }) else {
+      // A collapsed group leaves no control to select. Say so instead of reporting an ambiguous tab.
+      if let group = SearchTabStrip.collapsedGroup(of: tab, pages: live.pages) {
+        let name = group.name.isEmpty ? "a collapsed group" : "the collapsed group “\(group.name)”"
+        throw failure("This tab is in \(name). Expand the group in Search, then try again.")
+      }
+      throw ambiguous
+    }
     try ensureFocus(window, pid: pid, id: live.id)
     // Search stops answering Apple events while the tab menu is open.
     guard let fresh = try readWindows(app, windowID: live.id).first(where: { $0.id == live.id }),
@@ -617,6 +624,12 @@ enum SearchTabStrip {
       cursor += 2
     }
     return cursor == items.count ? target : nil
+  }
+
+  /// Search removes the rows of a collapsed group from its strip, so those tabs have no control.
+  static func collapsedGroup(of tab: SearchSpaces.Tab, pages: [SearchSpaces.Page]) -> SearchSpaces.Row.Group? {
+    guard let index = tab.index(in: pages), let group = tab.savedGroups[index], group.collapsed else { return nil }
+    return group
   }
 
   static func publicSelectionIndex(in items: [(title: String, enabled: Bool)], kind: Kind = .label) -> Int? {

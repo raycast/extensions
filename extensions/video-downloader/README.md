@@ -38,6 +38,18 @@ Then, update the path in the extension preferences to match the output of the ab
 You'll also need `ffprobe`, which is usually installed with `ffmpeg`. Just run `which ffprobe` and update the path
 accordingly.
 
+### Optional: On-Device Transcription (Apple Silicon, macOS 14+)
+
+For videos without usable captions in the requested language, install the [Desert Ant CLI](https://github.com/Desert-Ant-Labs/desert-ant-cli):
+
+```bash
+brew install desert-ant-labs/tap/desertant
+```
+
+Enable **Use Voz when subtitles are unavailable** in extension preferences. Extract Video Transcript tries regular and automatic captions first. If neither produces text and the CLI is installed, the extension downloads audio and runs Voz locally. The first run downloads and caches the model. Temporary audio and subtitles are removed after the request. When used in Raycast AI, the resulting text is returned to the chat.
+
+Voz transcribes the spoken language, not a translation into the requested subtitle language. Without the CLI, subtitle extraction still works and no fallback audio is downloaded.
+
 ## Windows Beta
 
 ### Install yt-dlp

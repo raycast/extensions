@@ -38,6 +38,24 @@
       "title": "View Tasks",
       "description": "Browse 2Do tasks by scope, list, or smart list, and edit, complete, or open them.",
       "mode": "view"
+    },
+    {
+      "name": "menu-bar-tasks",
+      "title": "Show Today in Menu Bar",
+      "description": "See your Today (Now) tasks in the menu bar, and complete or open them.",
+      "mode": "menu-bar",
+      "interval": "10m",
+      "preferences": [
+        {
+          "name": "showNextTask",
+          "title": "Menu Bar Title",
+          "label": "Show next task instead of the count",
+          "description": "The menu bar shows the number of tasks on Today (Now), or the first one's title.",
+          "type": "checkbox",
+          "required": false,
+          "default": false
+        }
+      ]
     }
   ],
   "preferences": [
