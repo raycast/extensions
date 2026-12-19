@@ -1,8 +1,8 @@
 # Brew Changelog
 
-## [Review before Clean Up] - {PR_MERGE_DATE}
+## [Review before Clean up] - {PR_MERGE_DATE}
 
-- New: Clean Up opens a list of what Homebrew would clean up, with sizes, and deletes nothing until you confirm. It used to start deleting as soon as you ran it
+- New: Clean up opens a list of what Homebrew would clean up, with sizes, and deletes nothing until you confirm. It used to start deleting as soon as you ran it
 - New: an old version Homebrew can't delete, such as one owned by root after `sudo brew services`, gets its own row. Fix Permissions there shows the cause and the exact commands, and can run them. The rest of the cleanup still runs
 - New: Always Skip (`⌘⇧H`) keeps a formula's old versions out of every cleanup you run from this command
 - Improved: the list includes unused dependencies that `brew cleanup` uninstalls, and lets you include all cached downloads and logs

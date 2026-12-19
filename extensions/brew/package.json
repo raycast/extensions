@@ -178,7 +178,7 @@
     },
     {
       "name": "clean-up",
-      "title": "Clean Up",
+      "title": "Clean up",
       "subtitle": "Brew",
       "description": "Review old versions, unused dependencies, cached downloads & logs, then clean them up",
       "mode": "view",
@@ -189,7 +189,7 @@
       "preferences": [
         {
           "name": "withoutThreshold",
-          "title": "Clean Up",
+          "title": "Clean up",
           "type": "checkbox",
           "default": false,
           "required": false,
