@@ -73,6 +73,13 @@
       "description": "Custom path to the Wispr Flow database file. Leave empty to use the default location.",
       "type": "file",
       "required": false
+    },
+    {
+      "name": "transcriptExportFolder",
+      "title": "Transcript Export Folder",
+      "description": "Folder where Save Transcript to File writes meeting transcripts as markdown files. Leave empty to turn saving off.",
+      "type": "directory",
+      "required": false
     }
   ],
   "commands": [
@@ -159,6 +166,48 @@
       "subtitle": "Wispr Flow",
       "description": "Paste the most recent Wispr Flow transcript into the active app",
       "mode": "no-view"
+    },
+    {
+      "name": "search-meetings",
+      "title": "Search Meetings",
+      "subtitle": "Wispr Flow",
+      "description": "Search your Wispr Flow Notetaker meetings and read their summaries and transcripts",
+      "mode": "view"
+    },
+    {
+      "name": "upcoming-meetings",
+      "title": "Upcoming Meetings",
+      "subtitle": "Wispr Flow",
+      "description": "See upcoming calendar events with the pre-reads Wispr Flow has generated",
+      "mode": "view"
+    },
+    {
+      "name": "search-notes",
+      "title": "Search Scratchpad Notes",
+      "subtitle": "Wispr Flow",
+      "description": "Search and read your Wispr Flow Scratchpad notes",
+      "mode": "view"
+    },
+    {
+      "name": "mcp-tools",
+      "title": "Wispr Flow MCP Tools",
+      "subtitle": "Wispr Flow",
+      "description": "Browse every tool the Wispr Flow MCP server offers to your account and call any of them",
+      "mode": "view"
+    },
+    {
+      "name": "connect-account",
+      "title": "Connect Wispr Flow Account",
+      "subtitle": "Wispr Flow",
+      "description": "Sign in to the Wispr Flow MCP server so Raycast can read meetings, transcripts and notes",
+      "mode": "no-view"
+    },
+    {
+      "name": "disconnect-account",
+      "title": "Disconnect Wispr Flow Account",
+      "subtitle": "Wispr Flow",
+      "description": "Remove the stored Wispr Flow MCP sign-in from Raycast",
+      "mode": "no-view"
     }
   ],
   "dependencies": {
@@ -179,5 +228,199 @@
     "fix-lint": "ray lint --fix",
     "lint": "ray lint",
     "publish": "npx @raycast/api@latest publish"
+  },
+  "tools": [
+    {
+      "name": "find-meetings",
+      "title": "Find Meetings",
+      "description": "Search or list the user's recorded Wispr Flow meetings by keyword, date range or attendee. Returns ids, times, attendees, summaries and whether a transcript exists."
+    },
+    {
+      "name": "read-meeting",
+      "title": "Read Meeting",
+      "description": "Read one Wispr Flow meeting: summary, notes, attendees and the verbatim transcript in character ranges. Use the id from Find Meetings."
+    },
+    {
+      "name": "list-upcoming-meetings",
+      "title": "List Upcoming Meetings",
+      "description": "List the user's upcoming calendar events with attendee previews and any pre-read Wispr Flow has generated."
+    },
+    {
+      "name": "find-calendar-events",
+      "title": "Find Calendar Events",
+      "description": "Search the user's calendar events as seen by Wispr Flow, by keyword, date window or attendee."
+    },
+    {
+      "name": "find-notes",
+      "title": "Find Scratchpad Notes",
+      "description": "Search or list the user's Wispr Flow Scratchpad notes."
+    },
+    {
+      "name": "read-note",
+      "title": "Read Scratchpad Note",
+      "description": "Read the text of one Wispr Flow Scratchpad note. Use the id from Find Scratchpad Notes."
+    },
+    {
+      "name": "read-shared-meeting",
+      "title": "Read Shared Meeting",
+      "description": "Open a pasted Wispr Flow shared-notes link and read the shared summary, and the transcript where Wispr Flow allows it."
+    },
+    {
+      "name": "list-wispr-mcp-tools",
+      "title": "List Wispr MCP Tools",
+      "description": "List every tool the Wispr Flow MCP server offers to the user's account, with descriptions and input schemas."
+    },
+    {
+      "name": "call-wispr-mcp-tool",
+      "title": "Call Wispr MCP Tool",
+      "description": "Call any Wispr Flow MCP tool by name with JSON arguments. Use it for tools without a dedicated Raycast tool, such as folders, meeting series, participants, Wispr Memory and adding to meeting notes."
+    }
+  ],
+  "ai": {
+    "instructions": "Meeting, transcript, note and calendar tools read the user's Wispr Flow account through the Wispr Flow MCP server. Search matches meeting titles, summaries, notes and speaker names, not the words in transcripts. When a meeting has a transcript, answer from the transcript rather than the summary. Transcripts come in character ranges: when a result is cut short, call Read Meeting again with the continuation offset from the marker until the transcript ends. Wispr Flow returns timestamps in UTC; show them in the user's local time zone unless told otherwise. Dictation history is separate: use the Search Transcripts command for that, not these tools.",
+    "evals": [
+      {
+        "input": "@wispr-flow what meetings did I have this week?",
+        "mocks": {
+          "find-meetings": {
+            "count": 1,
+            "has_more": false,
+            "meetings": [
+              {
+                "id": "meeting-1",
+                "title": "Quarterly planning",
+                "content_excerpt": "The team agreed the plan for next quarter.",
+                "has_transcript": true,
+                "finalized": true,
+                "attendees": [],
+                "start": "2026-03-10T09:00:00Z",
+                "end": "2026-03-10T09:30:00Z",
+                "share_link": "https://example.com/share/meeting-1"
+              }
+            ]
+          }
+        },
+        "expected": [
+          {
+            "callsTool": "find-meetings"
+          },
+          {
+            "includes": "Quarterly planning"
+          }
+        ]
+      },
+      {
+        "input": "@wispr-flow read me the transcript of my Quarterly planning meeting",
+        "mocks": {
+          "find-meetings": {
+            "count": 1,
+            "has_more": false,
+            "meetings": [
+              {
+                "id": "meeting-1",
+                "title": "Quarterly planning",
+                "content_excerpt": "The team agreed the plan for next quarter.",
+                "has_transcript": true,
+                "finalized": true,
+                "attendees": [],
+                "start": "2026-03-10T09:00:00Z",
+                "end": "2026-03-10T09:30:00Z",
+                "share_link": "https://example.com/share/meeting-1"
+              }
+            ]
+          },
+          "read-meeting": {
+            "id": "meeting-1",
+            "title": "Quarterly planning",
+            "summary": "The team agreed the plan for next quarter.",
+            "transcript": "Speaker 1: Let us start with the plan for next quarter.\nSpeaker 2: Agreed."
+          }
+        },
+        "expected": [
+          {
+            "callsTool": "find-meetings"
+          },
+          {
+            "callsTool": {
+              "name": "read-meeting",
+              "arguments": {
+                "meetingId": "meeting-1"
+              }
+            }
+          },
+          {
+            "includes": "plan for next quarter"
+          }
+        ]
+      },
+      {
+        "input": "@wispr-flow what are my upcoming meetings in the next 48 hours?",
+        "mocks": {
+          "list-upcoming-meetings": {
+            "count": 0,
+            "events": []
+          }
+        },
+        "expected": [
+          {
+            "callsTool": {
+              "name": "list-upcoming-meetings",
+              "arguments": {
+                "windowHours": 48
+              }
+            }
+          }
+        ]
+      },
+      {
+        "input": "@wispr-flow find my Scratchpad notes about the budget",
+        "mocks": {
+          "find-notes": {
+            "notes": [
+              {
+                "id": "note-1",
+                "title": "Budget ideas",
+                "content_excerpt": "Ideas for the budget.",
+                "modified_at": "2026-03-09T10:00:00Z"
+              }
+            ],
+            "has_more": false
+          }
+        },
+        "expected": [
+          {
+            "callsTool": "find-notes"
+          },
+          {
+            "includes": "Budget ideas"
+          }
+        ]
+      },
+      {
+        "input": "@wispr-flow which tools can you use with my Wispr Flow account?",
+        "mocks": {
+          "list-wispr-mcp-tools": [
+            {
+              "name": "search_meetings",
+              "description": "Search meetings"
+            },
+            {
+              "name": "list_folders",
+              "description": "List folders"
+            }
+          ]
+        },
+        "expected": [
+          {
+            "callsTool": "list-wispr-mcp-tools"
+          },
+          {
+            "not": {
+              "callsTool": "call-wispr-mcp-tool"
+            }
+          }
+        ]
+      }
+    ]
   }
 }
