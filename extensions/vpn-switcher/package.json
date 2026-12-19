@@ -1,0 +1,85 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "vpn-switcher",
+  "title": "VPN Switcher",
+  "description": "Unofficial Proton VPN and NordVPN client that connects to the fastest server in any country over WireGuard, from Raycast or the menu bar.",
+  "icon": "icon.png",
+  "author": "mohamed3on",
+  "categories": [
+    "Productivity",
+    "Security"
+  ],
+  "license": "MIT",
+  "commands": [
+    {
+      "name": "connect",
+      "title": "Connect VPN",
+      "description": "Pick a country, most used first, and connect to its fastest server",
+      "mode": "view"
+    },
+    {
+      "name": "quick-connect",
+      "title": "Quick Connect VPN",
+      "description": "Connect to the fastest server in your last country, or disconnect if connected",
+      "mode": "no-view"
+    },
+    {
+      "name": "menu-bar",
+      "title": "VPN Menu Bar",
+      "description": "Shows the VPN country in the menu bar, with one-click connect and disconnect",
+      "mode": "menu-bar",
+      "interval": "1m"
+    }
+  ],
+  "preferences": [
+    {
+      "name": "provider",
+      "title": "VPN Provider",
+      "description": "Whose servers to connect to. Each needs its own setup once.",
+      "type": "dropdown",
+      "required": false,
+      "default": "proton",
+      "data": [
+        {
+          "title": "Proton VPN",
+          "value": "proton"
+        },
+        {
+          "title": "NordVPN",
+          "value": "nord"
+        }
+      ]
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^1.104.5",
+    "@raycast/utils": "^2.2.2"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.1.1",
+    "@types/node": "25.2.1",
+    "@types/react": "19.2.13",
+    "eslint": "^10.0.0",
+    "prettier": "3.8.1",
+    "typescript": "^5.9.3"
+  },
+  "scripts": {
+    "build": "ray build -e dist",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint"
+  },
+  "platforms": [
+    "macOS"
+  ],
+  "keywords": [
+    "vpn",
+    "proton",
+    "protonvpn",
+    "wireguard",
+    "privacy",
+    "nord",
+    "nordvpn",
+    "nordlynx"
+  ]
+}
