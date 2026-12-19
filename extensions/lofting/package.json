@@ -1,0 +1,74 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "lofting",
+  "title": "Lofting",
+  "description": "Copy a web page, or a whole site, into Figma as editable layers named after their UI components.",
+  "icon": "icon.png",
+  "author": "lofting",
+  "categories": [
+    "Design Tools",
+    "Developer Tools"
+  ],
+  "license": "MIT",
+  "platforms": [
+    "macOS"
+  ],
+  "commands": [
+    {
+      "name": "copy-page",
+      "title": "Copy Page to Figma",
+      "subtitle": "Lofting",
+      "description": "Copy a web page as editable Figma layers. Takes the address you type, else the browser's open tab, else the clipboard.",
+      "mode": "no-view",
+      "arguments": [
+        {
+          "name": "url",
+          "placeholder": "URL (default: browser tab)",
+          "type": "text",
+          "required": false
+        }
+      ]
+    },
+    {
+      "name": "copy-site",
+      "title": "Copy Whole Site",
+      "subtitle": "Lofting",
+      "description": "Copy one page of each kind from a site, side by side in one Figma paste.",
+      "mode": "no-view",
+      "arguments": [
+        {
+          "name": "url",
+          "placeholder": "URL (default: browser tab)",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "pages",
+          "placeholder": "Pages (10)",
+          "type": "text",
+          "required": false
+        }
+      ]
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.18.1",
+    "@raycast/utils": "^2.3.3"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "^22.13.10",
+    "@types/react": "^19.0.10",
+    "eslint": "^9.22.0",
+    "prettier": "^3.5.3",
+    "typescript": "^5.8.2"
+  },
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "prepublishOnly": "echo \"\\n\\nIt seems like you are trying to publish the Raycast extension to npm.\\n\\nIf you did intend to publish it to npm, remove the \\`prepublishOnly\\` script and rerun \\`npm publish\\` again.\\nIf you wanted to publish it to the Raycast Store instead, use \\`npm run publish\\` instead.\\n\\n\" && exit 1",
+    "publish": "npx @raycast/api@latest publish"
+  }
+}
