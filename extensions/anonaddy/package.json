@@ -86,6 +86,15 @@
       "type": "textfield",
       "required": false,
       "title": "Custom URL"
+    },
+    {
+      "name": "closeAfterCopy",
+      "type": "checkbox",
+      "label": "Close the Raycast window after copying an alias",
+      "description": "Close the Raycast window after copying an alias so the paste target is frontmost.",
+      "default": true,
+      "required": false,
+      "title": "Close Window After Copying"
     }
   ]
 }
