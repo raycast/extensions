@@ -1,6 +1,6 @@
 # Google Calendar Changelog
 
-## [RSVP Notes] - {PR_MERGE_DATE}
+## [RSVP Notes] - 2026-12-19
 
 - **List Events**: Add **Respond with a Note** under Change Response Status (⌘⌥N / Ctrl+Alt+N). One-tap Yes, Maybe, and No still work and keep an existing note. Notes are stored on your attendee as a comment and follow the Send Invitations preference.
 
