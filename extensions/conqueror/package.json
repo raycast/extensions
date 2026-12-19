@@ -1,0 +1,184 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "conqueror",
+  "title": "Conqueror SEO",
+  "description": "Research keywords, check domain traffic, rankings and backlinks, and track brand visibility in ChatGPT and Google AI Overviews with Conqueror.",
+  "icon": "extension-icon.png",
+  "author": "biny001",
+  "categories": [
+    "Productivity",
+    "Developer Tools"
+  ],
+  "keywords": [
+    "seo",
+    "keywords",
+    "keyword research",
+    "backlinks",
+    "serp",
+    "ai search"
+  ],
+  "license": "MIT",
+  "platforms": [
+    "macOS",
+    "Windows"
+  ],
+  "commands": [
+    {
+      "name": "research-keywords",
+      "title": "Research Keywords",
+      "subtitle": "Conqueror",
+      "description": "Find related keywords for a seed keyword with search volume, difficulty and CPC.",
+      "mode": "view",
+      "arguments": [
+        {
+          "name": "seed",
+          "placeholder": "Seed keyword",
+          "type": "text",
+          "required": true
+        }
+      ]
+    },
+    {
+      "name": "analyze-domain",
+      "title": "Analyze Domain",
+      "subtitle": "Conqueror",
+      "description": "See a domain's organic traffic, keyword count, backlinks and the keywords it ranks for.",
+      "mode": "view",
+      "arguments": [
+        {
+          "name": "domain",
+          "placeholder": "example.com",
+          "type": "text",
+          "required": true
+        }
+      ]
+    },
+    {
+      "name": "check-ai-visibility",
+      "title": "Check AI Search Visibility",
+      "subtitle": "Conqueror",
+      "description": "See how often a brand is mentioned in ChatGPT and Google AI Overviews.",
+      "mode": "view",
+      "arguments": [
+        {
+          "name": "brand",
+          "placeholder": "Brand or domain",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "competitors",
+          "placeholder": "Competitors (comma separated)",
+          "type": "text",
+          "required": false
+        }
+      ]
+    },
+    {
+      "name": "search-saved-keywords",
+      "title": "Search Saved Keywords",
+      "subtitle": "Conqueror",
+      "description": "Browse the keywords saved in your Conqueror projects.",
+      "mode": "view"
+    },
+    {
+      "name": "search-projects",
+      "title": "Search Projects",
+      "subtitle": "Conqueror",
+      "description": "Browse your Conqueror projects and open them in the browser.",
+      "mode": "view"
+    }
+  ],
+  "tools": [
+    {
+      "name": "list-projects",
+      "title": "List Projects",
+      "description": "List the user's Conqueror projects with their id, domain and market. Call this first to get a projectId for the other tools."
+    },
+    {
+      "name": "research-keywords",
+      "title": "Research Keywords",
+      "description": "Find related keywords for up to 5 seed keywords, with search volume, keyword difficulty, CPC and intent."
+    },
+    {
+      "name": "get-keyword-metrics",
+      "title": "Get Keyword Metrics",
+      "description": "Get search volume, keyword difficulty, CPC and intent for specific keywords."
+    },
+    {
+      "name": "get-serp-results",
+      "title": "Get SERP Results",
+      "description": "Get the current Google top results for a keyword."
+    },
+    {
+      "name": "get-domain-overview",
+      "title": "Get Domain Overview",
+      "description": "Get a domain's estimated organic traffic, organic keyword count, backlinks and referring domains."
+    },
+    {
+      "name": "get-ranked-keywords",
+      "title": "Get Ranked Keywords",
+      "description": "Get the keywords a domain ranks for in Google, with position, volume and traffic."
+    },
+    {
+      "name": "get-backlinks-overview",
+      "title": "Get Backlinks Overview",
+      "description": "Get a domain's backlink profile: total backlinks, referring domains and the top referring domains."
+    },
+    {
+      "name": "get-ai-search-visibility",
+      "title": "Get AI Search Visibility",
+      "description": "Get how often a brand is mentioned in ChatGPT and Google AI Overviews, optionally compared with competitors."
+    },
+    {
+      "name": "list-saved-keywords",
+      "title": "List Saved Keywords",
+      "description": "List the keywords saved in a Conqueror project, optionally filtered by text or tags."
+    },
+    {
+      "name": "save-keywords",
+      "title": "Save Keywords",
+      "description": "Save keywords to a Conqueror project so they are tracked there."
+    }
+  ],
+  "preferences": [
+    {
+      "name": "apiKey",
+      "title": "API Key",
+      "description": "Your Conqueror API key. Create one in Conqueror under Developers → API keys.",
+      "type": "password",
+      "required": true,
+      "placeholder": "cq_..."
+    },
+    {
+      "name": "baseUrl",
+      "title": "Server URL",
+      "description": "Only change this if you self-host Conqueror.",
+      "type": "textfield",
+      "required": false,
+      "default": "https://winwith.conquerorapp.com",
+      "placeholder": "https://winwith.conquerorapp.com"
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.17.1",
+    "@raycast/utils": "^2.3.3"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@raycast/eslint-plugin": "^2.2.0",
+    "@types/node": "22.19.17",
+    "@types/react": "19.3.0",
+    "eslint": "^10.10.0",
+    "prettier": "^3.9.7",
+    "typescript": "^6.0.3"
+  },
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "prepublishOnly": "echo \"\\n\\nIt seems like you are trying to publish the Raycast extension to npm.\\n\\nIf you did intend to publish it to npm, remove the \\`prepublishOnly\\` script and rerun \\`npm publish\\` again.\\nIf you wanted to publish it to the Raycast Store instead, use \\`npm run publish\\` instead.\\n\\n\" && exit 1",
+    "publish": "npx @raycast/api@latest publish"
+  }
+}
