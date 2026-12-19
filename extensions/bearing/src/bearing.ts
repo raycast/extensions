@@ -24,8 +24,8 @@ const local = () =>
     () => true,
     () => false,
   ));
-/** Uses the cloud when a remote key is set and Bearing isn't running here. */
-const cloud = async () => !!remoteKey?.trim() && !(await local());
+/** Uses the cloud when Bearing isn't running here. */
+const cloud = async () => !(await local());
 
 // Sign-in happens in the Bearing app: it asks you to allow Raycast, after Google sign-in if you need it.
 const client = new OAuth.PKCEClient({
@@ -40,6 +40,22 @@ const auth = new OAuthService({
   scope: "",
   authorizeUrl: "bearing://connect",
   tokenUrl: `${SERVER}/token`,
+  bodyEncoding: "json",
+});
+// Without the app: sign in with your Bearing (Google) account on Bearing's website (web/connect.html).
+const cloudClient = new OAuth.PKCEClient({
+  redirectMethod: OAuth.RedirectMethod.Web,
+  providerName: "Bearing",
+  providerIcon: "icon.png",
+  providerId: "bearing-cloud",
+  description: "Sign in with your Bearing account to use your synced planner.",
+});
+const cloudAuth = new OAuthService({
+  client: cloudClient,
+  clientId: "raycast",
+  scope: "",
+  authorizeUrl: "https://bearing-planner.vercel.app/connect.html",
+  tokenUrl: "https://bearing-planner.vercel.app/api/connect",
   bodyEncoding: "json",
 });
 
@@ -65,13 +81,19 @@ export type Focus = {
 export type Today = { today: string; focus: Focus; schedule: Slot[]; due: Task[] };
 
 /** True when Raycast already holds a Bearing token, so asking won't open the sign-in screen. */
-export const signedIn = async () => (await cloud()) || !!(await client.getTokens())?.accessToken;
+export const signedIn = async () =>
+  (await cloud())
+    ? !!remoteKey?.trim() || !!(await cloudClient.getTokens())?.accessToken
+    : !!(await client.getTokens())?.accessToken;
 
 /** Runs one Bearing tool and returns its text. Waits up to two minutes, because Bearing may ask you to allow a change. */
 // Views can call Bearing several times at once; they share one sign-in.
 let pending: Promise<string> | undefined;
-export const signIn = async () =>
-  (await cloud()) ? remoteKey!.trim() : (pending ??= auth.authorize().finally(() => (pending = undefined)));
+export const signIn = async () => {
+  const remote = await cloud();
+  if (remote && remoteKey?.trim()) return remoteKey.trim(); // for accounts without Google sign-in
+  return (pending ??= (remote ? cloudAuth : auth).authorize().finally(() => (pending = undefined)));
+};
 
 export async function call(name: string, args: Record<string, unknown> = {}): Promise<string> {
   const remote = await cloud();
@@ -88,15 +110,13 @@ export async function call(name: string, args: Record<string, unknown> = {}): Pr
     }).catch((e) => {
       if (e?.name === "TimeoutError") throw new Error("Bearing didn't answer. Check it for a permission prompt.");
       throw new Error(
-        remote
-          ? "Couldn't reach Bearing's cloud. Check your connection."
-          : "Open Bearing, or add a Remote Key in this extension's settings.",
+        remote ? "Couldn't reach Bearing's cloud. Check your connection." : "Couldn't reach Bearing on this Mac.",
       );
     });
     if (res.status === 401) {
-      if (remote)
+      if (remote && remoteKey?.trim())
         throw new Error("The Remote Key was refused. Copy a new one from Bearing › Settings › Agents › Remote.");
-      await client.removeTokens();
+      await (remote ? cloudClient : client).removeTokens();
       throw new Error("Bearing signed Raycast out. Run this again to sign in.");
     }
     return (await res.json()) as {

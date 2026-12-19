@@ -18,7 +18,7 @@
       "type": "password",
       "required": false,
       "title": "Remote Key",
-      "description": "Optional. From Bearing › Settings › Agents › Remote. Lets Raycast use your synced Bearing when the app isn't running on this device, such as on Windows or another Mac."
+      "description": "Optional, only for Bearing accounts without Google sign-in. From Bearing › Settings › Agents › Remote. Without the app running, Raycast otherwise asks you to sign in with your Bearing account."
     }
   ],
   "commands": [
