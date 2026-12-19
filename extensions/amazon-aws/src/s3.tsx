@@ -140,7 +140,7 @@ function S3BucketObjects({ bucket, prefix = "" }: { bucket: Bucket; prefix?: str
                         toast.title = "Failed to download";
                       }
                     }}
-                    shortcut = {Keyboard.Shortcut.Common.Save}
+                    shortcut={Keyboard.Shortcut.Common.Save}
                   />
                   <Action.CopyToClipboard title="Copy Key" content={object.Key || ""} />
                   <Action.CopyToClipboard
