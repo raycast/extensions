@@ -8,6 +8,71 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "tihub",
+    title: "TiHub",
+    description:
+      "Cloud and data cost estimates in your AI assistant: monthly Databricks, Snowflake, Amazon Redshift, AWS Glue and common AWS waste on 245 public list prices with official sources (checked 2026-12-12), with savings levers and read-only SQL or CLI commands to get real inputs; also small-business AI ideas and TiHub services. Official server run by TiHub. Hosted Streamable HTTP server at https://mcp.tihub.space/mcp with no authentication, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Read-only except one tool that sends a request to the TiHub team after the user confirms.",
+    icon: "https://tihub.space/logo.svg",
+    homepage: "https://mcp.tihub.space/",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.tihub.space/mcp"],
+    },
+    remoteUrl: "https://mcp.tihub.space/mcp",
+  },
+  {
+    name: "linkbunny-placement-checker",
+    title: "LinkBunny Placement Checker",
+    description:
+      "Check whether a published page links to the URL you expect. LinkBunny fetches the page's HTML and reports the outcome (found, not_found or indeterminate), each matching link's anchor text, rel values and nofollow, status and redirects for both URLs, and the page's declared canonical. One read-only tool, `inspect_placement`; it reads fetched HTML only, so links added by JavaScript can be missing. Official server run by LinkBunny. Hosted Streamable HTTP server at https://mcp.getlinkbunny.com/mcp with no account or API key, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.",
+    icon: "https://getlinkbunny.com/linkbunny-logo.png",
+    homepage: "https://getlinkbunny.com/tools/backlink-placement-checker",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.getlinkbunny.com/mcp"],
+    },
+    remoteUrl: "https://mcp.getlinkbunny.com/mcp",
+  },
+  {
+    name: "nulio",
+    title: "Nulio",
+    description:
+      "Ask your AI assistant about the data in your company's 1C:Enterprise databases, with the 1C rights of your own 1C user: list your databases, find objects and their fields, read catalogs, documents and register balances and turnovers, count rows and sums, run read-only 1C queries and read attached files. Changes to catalogs and documents go through a preview that the person confirms. A small connector on the office computer with 1C links it to Nulio; no inbound ports are opened. Official server run by Nulio. Hosted Streamable HTTP server at https://nulio.ru/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in (dynamic client registration and PKCE), no API key in the configuration. A Nulio organization with a connected 1C database is required; free for up to 5 databases and 5 employees.",
+    icon: "https://nulio.ru/icon-512.png",
+    homepage: "https://nulio.ru/docs/connect-ai/",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://nulio.ru/mcp"],
+    },
+    remoteUrl: "https://nulio.ru/mcp",
+  },
+  {
+    name: "marches-du-maroc",
+    title: "Marchés du Maroc",
+    description:
+      "Moroccan public procurement for your AI: search open and past tenders (appels d'offres) and purchase orders, read tender file documents, profile public buyers and winning companies, compare competitors, find open tenders that fit a company from its website, and get historical price bands by sector. 14 read only tools; every record links to its official notice. Independent site, not the official portal. Free and read only. Official server run by Marchés du Maroc. Hosted Streamable HTTP server at https://marchesdumaroc.com/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth sign-in (dynamic client registration and PKCE) or a free personal key from marchesdumaroc.com as a Bearer header. A free Marchés du Maroc account is required.",
+    icon: "https://raw.githubusercontent.com/walidboulanouar/marches-du-maroc-mcp/main/assets/logo/marches-du-maroc-512.png",
+    homepage: "https://marchesdumaroc.com/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://marchesdumaroc.com/mcp"],
+    },
+    remoteUrl: "https://marchesdumaroc.com/mcp",
+  },
+  {
+    name: "internet-aesthetics",
+    title: "Internet Aesthetics",
+    description:
+      "Look up 168 named visual styles, from Frutiger Aero and vaporwave to Bauhaus, with the palette, fonts, rules, what to avoid and credited references to real websites for each, so your AI designs in a named style instead of guessing. Official server run by Internet Aesthetics. Hosted Streamable HTTP server at https://internetaesthetics.com/mcp with no account or API key, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.",
+    icon: "https://internetaesthetics.com/icon-512.png",
+    homepage: "https://internetaesthetics.com/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://internetaesthetics.com/mcp"],
+    },
+    remoteUrl: "https://internetaesthetics.com/mcp",
+  },
+  {
     name: "navly",
     title: "Navly",
     description:
