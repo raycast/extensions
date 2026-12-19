@@ -12,9 +12,11 @@ export interface OpenTerminalOptions {
   closeOnExit?: boolean;
 }
 
+const TERMINAL_COMPLETION_NOTICE = "printf '\\nDone. You can close this window (Cmd+W) and return to Raycast.\\n'";
+
 export function buildTerminalShellCommand(commandArgs: string[], options?: OpenTerminalOptions): string {
   const baseCommand = commandArgs.map(quotePosixArg).join(" ");
-  return options?.closeOnExit ? `${baseCommand} && exit` : baseCommand;
+  return options?.closeOnExit ? `${baseCommand} && ${TERMINAL_COMPLETION_NOTICE} && exit` : baseCommand;
 }
 
 export function openTerminalCommand(commandArgs: string[], options?: OpenTerminalOptions): Promise<void> {
