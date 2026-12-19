@@ -1,39 +1,16 @@
-import { List, Icon, Color, Action, ActionPanel, showToast } from "@raycast/api";
-import { getProgressIcon, showFailureToast, useCachedPromise, useCachedState } from "@raycast/utils";
-import { Fragment, ReactNode, useEffect } from "react";
-import { getReportRefreshInterval } from "../utils/usage-report";
-import { applyAgentOrder, boldText, fetchBrimAgents, moveAgent } from "../utils/brim-agents";
-import { FeedSetupNeeded, installFeed } from "../utils/claude-feed";
-import { calculateEstimatedUsage, formatResetTime } from "../utils/usage-limits-formatter";
+import { List, Icon, Action, ActionPanel } from "@raycast/api";
+import { getProgressIcon } from "@raycast/utils";
+import { Fragment, ReactNode } from "react";
+import { useAgents } from "../hooks/useAgents";
+import { boldText, moveAgent } from "../utils/brim-agents";
+import { BRIM_DOWNLOAD } from "../utils/claude-api-client";
+import { calculateEstimatedUsage, formatResetTime, levelColor } from "../utils/usage-limits-formatter";
 import { reserveValueWidths } from "../utils/reserve-value-width";
 import { ErrorMetadata } from "./ErrorMetadata";
 
-const BRIM_DOWNLOAD = "https://github.com/tapariapurv/brim/releases/latest/download/Brim.dmg";
-
-const levelColor = (percent: number) => (percent >= 90 ? Color.Red : percent >= 70 ? Color.Orange : Color.Green);
-
 export function UsageLimits() {
-  const { data, isLoading, error, revalidate } = useCachedPromise(fetchBrimAgents);
-  useEffect(() => {
-    const id = setInterval(revalidate, getReportRefreshInterval());
-    return () => clearInterval(id);
-  }, [revalidate]);
-  const [order, setOrder] = useCachedState<string[]>("agent-order", []);
-  const agents = applyAgentOrder(data ?? [], order);
+  const { agents, setOrder, isLoading, error, revalidate, needsSetup, withoutBrim, setUpFeed } = useAgents();
   const ids = agents.map((agent) => agent.id);
-  const needsSetup = error instanceof FeedSetupNeeded;
-  // Without Brim, the feed's Claude Code reading is the only agent.
-  const withoutBrim = needsSetup || (agents.length === 1 && agents[0].id === "claude-code");
-
-  const setUpFeed = async () => {
-    try {
-      await installFeed();
-      await showToast({ title: "Feed Set Up", message: "Limits appear after Claude Code's next reply." });
-      revalidate();
-    } catch (setupError) {
-      await showFailureToast(setupError, { title: "Couldn't Set Up the Feed" });
-    }
-  };
 
   const renderDetailMetadata = (): ReactNode => {
     if (agents.length === 0) {
