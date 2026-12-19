@@ -1,4 +1,4 @@
-import { Action, ActionPanel, Detail, Icon, Keyboard } from "@raycast/api";
+import { openExtensionPreferences, Action, ActionPanel, Detail, Icon, Keyboard } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
 import { request } from "./client";
 import { chart, Sample, speed, stateLabel, SystemInfo, temperatures, uptime } from "./metrics";
@@ -82,6 +82,9 @@ export default function ConnectionDetails() {
             shortcut={Keyboard.Shortcut.Common.Refresh}
             onAction={refresh}
           />
+          {(error || system.error || history.error) && (
+            <Action title="Ouvrir les préférences" icon={Icon.Gear} onAction={openExtensionPreferences} />
+          )}
           {commands.map(({ title, name, icon }) => (
             <Action key={name} title={title} icon={icon} onAction={() => launch(name)} />
           ))}

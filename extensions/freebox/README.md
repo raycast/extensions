@@ -4,11 +4,11 @@ Monitor and manage your Freebox Server in Raycast on macOS. The interface is in 
 
 ## Pair your Mac
 
-1. Connect to your home network. In Raycast, run **Authorize Freebox**.
+1. Connect to your home network. In extension preferences, enter a trusted HTTPS address or explicitly allow local HTTP as described below. Then run **Authorize Freebox**.
 2. Check the server address, press Enter and approve **Raycast Freebox** on the Server display within two minutes. Keep the Raycast window open.
 3. Open **Connection Details**. If an action is denied, check application permissions in Freebox OS. Grant only the settings and download permissions you need.
 
-The default address is `http://mafreebox.freebox.fr`. HTTP exposes pairing and session tokens to anyone able to observe that traffic. Use it only on a trusted LAN. For encrypted transport, enter the full HTTPS origin with its port and a trusted certificate in **Freebox Address** (*Adresse de la Freebox*) before pairing. Certificate checks stay enabled.
+For encrypted transport, enter the full HTTPS origin with its port and a trusted certificate in **Freebox Address** (*Adresse de la Freebox*). Certificate checks stay enabled. The default local address `mafreebox.freebox.fr` uses HTTP, which is blocked until you enable **Autoriser le HTTP local**. This opt-in also applies to previously paired devices and manually supplied tokens. Only enable it on a trusted LAN. Pairing tokens, session tokens and guest Wi-Fi keys can be read by anyone observing HTTP traffic.
 
 The extension stores the pairing token locally in Raycast for that server. An existing **App Token** (*Jeton d’application*) for `com.raycast.freebox` takes precedence. Clear this preference before pairing again. Revoke access in Freebox OS if you no longer use this Mac.
 

@@ -1,4 +1,5 @@
 import {
+  openExtensionPreferences,
   Action,
   ActionPanel,
   Alert,
@@ -82,6 +83,7 @@ export default function Wifi() {
           icon={Icon.ExclamationMark}
           actions={
             <ActionPanel>
+              <Action title="Ouvrir les préférences" icon={Icon.Gear} onAction={openExtensionPreferences} />
               <Action title="Réessayer" icon={Icon.ArrowClockwise} onAction={revalidate} />
             </ActionPanel>
           }

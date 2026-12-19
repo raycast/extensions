@@ -1,4 +1,4 @@
-import { Action, ActionPanel, Color, Icon, Keyboard, Widget } from "@raycast/api";
+import { openExtensionPreferences, Action, ActionPanel, Color, Icon, Keyboard, Widget } from "@raycast/api";
 import { speed, stateLabel } from "../metrics";
 import { launch, useConnection } from "../status";
 
@@ -11,6 +11,7 @@ export default function FreeboxOverview() {
       isLoading={isLoading}
       actions={
         <ActionPanel>
+          {error && <Action title="Ouvrir les préférences" icon={Icon.Gear} onAction={openExtensionPreferences} />}
           <Action title="Détails de la connexion" icon={Icon.Globe} onAction={() => launch("connection-details")} />
           <Action
             title="Actualiser"

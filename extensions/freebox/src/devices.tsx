@@ -1,4 +1,4 @@
-import { Action, ActionPanel, Icon, Keyboard, List } from "@raycast/api";
+import { openExtensionPreferences, Action, ActionPanel, Icon, Keyboard, List } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
 import { request } from "./client";
 import { devices, Host } from "./network";
@@ -18,6 +18,7 @@ export default function Devices() {
         shortcut={Keyboard.Shortcut.Common.Refresh}
         onAction={revalidate}
       />
+      {error && <Action title="Ouvrir les préférences" icon={Icon.Gear} onAction={openExtensionPreferences} />}
       <Action title="Associer la Freebox" icon={Icon.Key} onAction={() => launch("authorize-freebox")} />
     </>
   );

@@ -1,4 +1,4 @@
-import { Color, Icon, MenuBarExtra } from "@raycast/api";
+import { openExtensionPreferences, Color, Icon, MenuBarExtra } from "@raycast/api";
 import { speed, stateLabel } from "./metrics";
 import { commands, launch, useConnection } from "./status";
 
@@ -19,6 +19,9 @@ export default function FreeboxStatus() {
       <MenuBarExtra.Item title={status} />
       {online && <MenuBarExtra.Item title={`↓ ${speed(data.rate_down)}   ↑ ${speed(data.rate_up)}`} />}
       <MenuBarExtra.Item title="Actualiser" icon={Icon.ArrowClockwise} onAction={() => void revalidate()} />
+      {error && (
+        <MenuBarExtra.Item title="Ouvrir les préférences" icon={Icon.Gear} onAction={openExtensionPreferences} />
+      )}
       <MenuBarExtra.Section>
         <MenuBarExtra.Item
           title="Détails de la connexion"

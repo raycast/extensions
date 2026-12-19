@@ -5,7 +5,6 @@ import {
   Form,
   Icon,
   LocalStorage,
-  getPreferenceValues,
   openExtensionPreferences,
   useNavigation,
 } from "@raycast/api";
@@ -13,7 +12,7 @@ import { showFailureToast, usePromise } from "@raycast/utils";
 import { hostname } from "node:os";
 import { setTimeout as delay } from "node:timers/promises";
 import { useRef, useState } from "react";
-import { origin, pair, status, storageKey } from "./client";
+import { configuredOrigin, pair } from "./client";
 import { launch } from "./status";
 
 type Pairing = Awaited<ReturnType<typeof pair>>;
@@ -26,10 +25,10 @@ function PairingStatus({ pairing }: { pairing: Pairing }) {
       const deadline = Date.now() + 120000;
       while (Date.now() < deadline) {
         await delay(2000, undefined, { signal });
-        const result = await status(pairing.track_id);
+        const result = await pairing.status();
         signal?.throwIfAborted();
         if (result.status === "granted") {
-          await LocalStorage.setItem(storageKey, pairing.app_token);
+          await LocalStorage.setItem(pairing.storageKey, pairing.app_token);
           return true;
         }
         if (result.status === "denied") throw new Error("La demande d’association a été refusée.");
@@ -72,12 +71,25 @@ function PairingStatus({ pairing }: { pairing: Pairing }) {
 export default function Authorize() {
   const { push } = useNavigation();
   const [pending, setPending] = useState(false);
+  let origin: string;
+  try {
+    origin = configuredOrigin();
+  } catch (error) {
+    return (
+      <Detail
+        markdown={error instanceof Error ? error.message : "Vérifiez l’adresse de votre Freebox."}
+        actions={
+          <ActionPanel>
+            <Action title="Ouvrir les préférences" icon={Icon.Gear} onAction={openExtensionPreferences} />
+          </ActionPanel>
+        }
+      />
+    );
+  }
   async function start() {
     if (pending) return;
     setPending(true);
     try {
-      if (getPreferenceValues<Preferences>().appToken)
-        throw new Error("Videz le champ « Jeton d’application » dans les préférences avant de relancer l’association.");
       const pairing = await pair(hostname());
       push(<PairingStatus pairing={pairing} />);
     } catch (error) {

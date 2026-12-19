@@ -90,6 +90,15 @@
       "required": false
     },
     {
+      "name": "allowLocalHttp",
+      "type": "checkbox",
+      "title": "HTTP local",
+      "label": "Autoriser le HTTP local",
+      "required": false,
+      "default": false,
+      "description": "Uniquement sur un réseau de confiance. Les jetons et les clés Wi-Fi circulent en clair. Privilégiez une adresse HTTPS de confiance."
+    },
+    {
       "name": "appToken",
       "type": "password",
       "title": "Jeton d’application",

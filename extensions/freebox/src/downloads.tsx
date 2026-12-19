@@ -1,4 +1,15 @@
-import { Action, ActionPanel, Form, Icon, Keyboard, List, showToast, Toast, useNavigation } from "@raycast/api";
+import {
+  openExtensionPreferences,
+  Action,
+  ActionPanel,
+  Form,
+  Icon,
+  Keyboard,
+  List,
+  showToast,
+  Toast,
+  useNavigation,
+} from "@raycast/api";
 import { showFailureToast, useForm, usePromise } from "@raycast/utils";
 import { useState } from "react";
 import { request } from "./client";
@@ -105,6 +116,7 @@ export default function Downloads() {
             onAction={() => changeStatus(item.id, "stopped")}
           />
         )}
+        {error && <Action title="Ouvrir les préférences" icon={Icon.Gear} onAction={openExtensionPreferences} />}
         <Action.Push
           title="Ajouter un téléchargement"
           icon={Icon.Plus}
@@ -123,7 +135,7 @@ export default function Downloads() {
 
   return (
     <List isLoading={isLoading || pending} searchBarPlaceholder="Rechercher un téléchargement…">
-      {!data?.length && !isLoading && (
+      {(error || !data?.length) && !isLoading && (
         <List.EmptyView
           icon={Icon.Download}
           title={error ? "Téléchargements indisponibles" : "Aucun téléchargement"}
@@ -131,18 +143,19 @@ export default function Downloads() {
           actions={actions()}
         />
       )}
-      {data?.map((item) => (
-        <List.Item
-          key={item.id}
-          icon={item.status === "stopped" ? Icon.Pause : Icon.Download}
-          title={item.name || `Téléchargement n°\u202f${item.id}`}
-          accessories={[
-            { text: item.rx_pct === undefined ? undefined : `${Math.floor(item.rx_pct / 100)}\u202f%` },
-            { tag: statusLabels[item.status] ?? "État inconnu" },
-          ]}
-          actions={actions(item)}
-        />
-      ))}
+      {!error &&
+        data?.map((item) => (
+          <List.Item
+            key={item.id}
+            icon={item.status === "stopped" ? Icon.Pause : Icon.Download}
+            title={item.name || `Téléchargement n°\u202f${item.id}`}
+            accessories={[
+              { text: item.rx_pct === undefined ? undefined : `${Math.floor(item.rx_pct / 100)}\u202f%` },
+              { tag: statusLabels[item.status] ?? "État inconnu" },
+            ]}
+            actions={actions(item)}
+          />
+        ))}
     </List>
   );
 }
