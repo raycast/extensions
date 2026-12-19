@@ -2,7 +2,7 @@ import { getDefaultApplication, getPreferenceValues } from "@raycast/api";
 import type { Application } from "@raycast/api";
 import { findGoogleMeetPwaApp } from "../browser-adapters/pwa";
 import { MeetError } from "../errors";
-import { supportedBrowsers } from "../utils/scripts";
+import { SEARCH_BUNDLE_ID, supportedBrowsers } from "../utils/scripts";
 import type { SupportedBrowsers } from "../utils/scripts";
 
 export type LaunchTarget = "browser" | "pwa";
@@ -11,6 +11,11 @@ export const meetCreationUrl = "https://meet.google.com/new";
 
 function isSupportedBrowserName(name: string): name is SupportedBrowsers {
   return (supportedBrowsers as readonly string[]).includes(name);
+}
+
+/** Search by its bundle id, whatever name its build shows; else its own name. */
+function browserName(app: Application): string {
+  return app.bundleId === SEARCH_BUNDLE_ID ? "Search" : app.name;
 }
 
 export function getLaunchTarget(): LaunchTarget {
@@ -44,13 +49,15 @@ export type CreationBrowser = {
  */
 export async function resolveCreationBrowser(): Promise<CreationBrowser> {
   const { preferredBrowser } = getPreferenceValues<Preferences>();
-  if (preferredBrowser?.name && isSupportedBrowserName(preferredBrowser.name)) {
-    return { application: preferredBrowser, name: preferredBrowser.name };
+  const preferredName = preferredBrowser ? browserName(preferredBrowser) : undefined;
+  if (preferredBrowser && preferredName && isSupportedBrowserName(preferredName)) {
+    return { application: preferredBrowser, name: preferredName };
   }
 
   const defaultApplication = await getDefaultApplication(meetCreationUrl);
-  if (isSupportedBrowserName(defaultApplication.name)) {
-    return { application: defaultApplication, name: defaultApplication.name };
+  const defaultName = browserName(defaultApplication);
+  if (isSupportedBrowserName(defaultName)) {
+    return { application: defaultApplication, name: defaultName };
   }
 
   throw new MeetError("UNSUPPORTED_BROWSER", {

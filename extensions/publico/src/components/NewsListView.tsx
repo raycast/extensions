@@ -5,6 +5,7 @@ import { Article } from "../api/type";
 import { ArticleListItem } from "./ArticleListItem";
 import { getMaxArticles, limitArticles } from "../preferences";
 import { getErrorMessage } from "../utils/errors";
+import { REFRESH_SHORTCUT } from "../shortcuts";
 
 interface NewsListViewProps {
   fetchFn: (size: number) => Promise<Article[]>;
@@ -84,7 +85,7 @@ export function NewsListView({
                 title="Retry"
                 icon={Icon.RotateClockwise}
                 onAction={handleRefresh}
-                shortcut={{ modifiers: ["cmd"], key: "r" }}
+                shortcut={REFRESH_SHORTCUT}
               />
             </ActionPanel>
           }

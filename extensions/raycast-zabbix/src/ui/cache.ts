@@ -29,12 +29,17 @@ function cacheKey(
 
 /**
  * Get Cache Key where storing Problems Data.
+ *
+ * @param server - Zabbix Server Name.
+ * @param params - Zabbix API POST Trigger.
+ * @param cacheId - Cache Id. Defaults to "problems". Use a different id to keep lighter data (e.g. widget data without event details) separate from the command's full results.
  */
 export function Problems(
   server: string,
   params: TypesZabbix.ZabbixParamsTriggerGet,
+  cacheId = "problems",
 ): string {
-  return cacheKey("problems", server, params);
+  return cacheKey(cacheId, server, params);
 }
 
 /**

@@ -75,7 +75,7 @@
     "eslint": "^10.8.1",
     "prettier": "^3.9.6",
     "typescript": "^5.9.2",
-    "vitest": "^4.1.11"
+    "vitest": "^4.1.12"
   },
   "scripts": {
     "build": "ray build",
@@ -88,6 +88,7 @@
   },
   "overrides": {
     "brace-expansion@2": "2.1.7",
-    "brace-expansion@5": "5.0.12"
+    "brace-expansion@5": "5.0.12",
+    "minimatch@>=9 <11": "^11.0.13"
   }
 }

@@ -196,7 +196,7 @@ describe("size parameter", () => {
 
   it("sends size on a topic search", async () => {
     const spy = mockFetchOnce([]);
-    await searchArticlesByTag("benfica", 50);
+    await searchArticlesByTag("cinema", 50);
     expect(spy.mock.calls[0][0]).toContain("size=50");
   });
 
@@ -378,7 +378,7 @@ describe("feed error contexts", () => {
     await expect(fetchTopNews()).rejects.toThrow(
       "Unable to load popular news: HTTP 500 Server Error",
     );
-    await expect(searchArticlesByTag("benfica")).rejects.toThrow(
+    await expect(searchArticlesByTag("cinema")).rejects.toThrow(
       "Unable to search articles: HTTP 500 Server Error",
     );
 

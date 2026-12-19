@@ -249,7 +249,13 @@ function fixUnescapedQuotesInJson(jsonStr: string): string {
 }
 
 export async function getTabs(options: TabsOptions = {}): Promise<Tab[]> {
-  if (isWindows) return runWindowsAutomation<Tab[]>("tabs", { allSpaces: options.allSpaces ?? false });
+  if (isWindows) {
+    if (!options.allSpaces) return runWindowsAutomation<Tab[]>("tabs");
+    const { tabs, skipped } = await runWindowsAutomation<{ tabs: Tab[]; skipped: number }>("search-tabs");
+    // An unreadable window can hide another match for a destructive action.
+    if (skipped) throw new Error("Could not search every Dia window. Check the sidebars and retry.");
+    return tabs;
+  }
   // Bulk AppleScript (`properties of every tab`, one Apple Event per window or space) is about twice
   // as fast as JXA on Dia 1.56, where JXA has to read each tab's properties separately.
   // JXA stays as a fallback when the AppleScript output can't be parsed.
@@ -707,7 +713,9 @@ export async function createNewWindow(profile?: string) {
     // Escape user input to prevent AppleScript injection
     const escapedProfile = escapeAppleScriptString(profile);
 
-    await runAppleScript(
+    // With a single profile Dia's "New Window" menu item has no profile submenu, so there is
+    // nothing to pick from and a plain new window is the one the user asked for.
+    const result = await runAppleScript(
       `
         tell application "Dia"
           activate
@@ -716,6 +724,10 @@ export async function createNewWindow(profile?: string) {
               tell menu bar item "File" of menu bar 1
                 click
                 tell menu item "New Window" of menu "File"
+                  if (count of menus) is 0 then
+                    key code 53
+                    return "no-submenu"
+                  end if
                   click
                   delay 0.1
                   click menu item "New ${escapedProfile} Window" of menu 1
@@ -724,8 +736,12 @@ export async function createNewWindow(profile?: string) {
             end tell
           end tell
         end tell
+        return "ok"
       `,
     );
+    if (result.trim() === "no-submenu") {
+      await createNewWindow();
+    }
   } else {
     await runAppleScript(
       `

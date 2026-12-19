@@ -245,6 +245,8 @@ test("readClaudeAccountIdentity pulls the signed-in account out of .claude.json"
   const { readClaudeAccountIdentity } = await import("./fetcher.ts");
   const { parent, configDir } = makeClaudeHome(".claude", VALID_OAUTH);
   writeClaudeConfig(configDir, {
+    accountUuid: "account-1",
+    organizationUuid: "org-1",
     emailAddress: "someone@example.com",
     displayName: "someone",
     organizationName: "Example Org",
@@ -252,6 +254,8 @@ test("readClaudeAccountIdentity pulls the signed-in account out of .claude.json"
 
   try {
     assert.deepEqual(readClaudeAccountIdentity(configDir), {
+      accountUuid: "account-1",
+      organizationUuid: "org-1",
       email: "someone@example.com",
       displayName: "someone",
       organizationName: "Example Org",

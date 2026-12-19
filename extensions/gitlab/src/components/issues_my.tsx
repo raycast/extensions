@@ -24,9 +24,7 @@ function MyIssueList(props: {
   title?: string;
   performRefetch: () => void;
   searchBarAccessory?:
-    | React.ReactElement<List.Dropdown.Props, string | React.JSXElementConstructor<any>>
-    | null
-    | undefined;
+    React.ReactElement<List.Dropdown.Props, string | React.JSXElementConstructor<any>> | null | undefined;
 }) {
   return (
     <List
@@ -63,6 +61,7 @@ export function useMyIssues(
   scope: IssueScope,
   state: IssueState,
   params?: Record<string, any>,
+  execute = true,
 ): {
   issues: Issue[];
   isLoading: boolean;
@@ -80,7 +79,7 @@ export function useMyIssues(
       return gitlab.getIssues(apiParams, undefined, scope === IssueScope.assigned_to_me && state === IssueState.opened);
     },
     [scope, state, params],
-    { initialData: [] },
+    { execute, initialData: [] },
   );
   return { issues, isLoading, error: error ? getErrorMessage(error) : undefined, performRefetch: revalidate };
 }

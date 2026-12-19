@@ -1,34 +1,15 @@
-import fetch from "node-fetch";
-
-import { ApiBaseUrl, ApiHeaders, ApiUrls } from "@/api/helpers";
-import { CreateProductPayload, ProductObject, UpdateProductPayload } from "@/types/product";
-import { ApiErrorResponse } from "@/types/utils";
+import { ApiPaths } from "@/api/helpers";
+import { apiRequest } from "@/api/request";
+import type { ProductObject, ProductPayload } from "@/types/product";
 
 export const ApiProduct = {
-  async create(values: CreateProductPayload) {
-    const response = await fetch(ApiUrls.products, {
-      method: "POST",
-      headers: ApiHeaders,
-      body: JSON.stringify(values),
-    });
-
-    if (response.ok) {
-      return [(await response.json()) as ProductObject, null] as const;
-    } else {
-      return [null, ((await response.json()) as ApiErrorResponse).error] as const;
-    }
+  create(values: ProductPayload) {
+    return apiRequest<ProductObject>(ApiPaths.products, { method: "POST", body: values });
   },
-  update(productId: number, values: UpdateProductPayload) {
-    return fetch(`${ApiBaseUrl}/products/${productId}.json`, {
-      method: "PUT",
-      headers: ApiHeaders,
-      body: JSON.stringify(values),
-    });
+  update(uuid: ProductObject["uuid"], values: ProductPayload) {
+    return apiRequest(`/products/${uuid}.json`, { method: "PUT", body: values });
   },
-  delete(productId: number) {
-    return fetch(`${ApiBaseUrl}/products/${productId}.json`, {
-      method: "DELETE",
-      headers: ApiHeaders,
-    });
+  delete(uuid: ProductObject["uuid"]) {
+    return apiRequest(`/products/${uuid}.json`, { method: "DELETE" });
   },
 };

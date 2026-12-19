@@ -1,5 +1,5 @@
 import type { MiseLocation } from "../mise/locate";
-import type { MiseOperation } from "../mise/operations";
+import { ERROR_FOOTER, SKILLS_FAILED, type MiseOperation } from "../mise/operations";
 
 export type TerminalLaunch = { kind: "applescript"; source: string } | { kind: "open"; args: string[] };
 
@@ -17,8 +17,43 @@ export function commandLine(argv: string[]): string {
   return argv.map(shellQuote).join(" ");
 }
 
-export function miseCommandLine(location: Pick<MiseLocation, "path">, op: Pick<MiseOperation, "args">): string {
-  return commandLine([location.path, ...op.args]);
+export function miseCommandLine(
+  location: Pick<MiseLocation, "path">,
+  op: Pick<MiseOperation, "args" | "andThen">,
+): string {
+  return [op.args, ...(op.andThen ?? [])].map((args) => commandLine([location.path, ...args])).join(" && ");
+}
+
+// Stream stderr to the terminal while classifying it. Bash PIPESTATUS keeps mise's
+// exit code separate from awk's verdict, including interrupts and mixed failures.
+function upgradeWithInactive(location: MiseLocation, op: MiseOperation, inactive: string[]) {
+  const classify = [
+    "{ print; fflush() }",
+    `/${ERROR_FOOTER.source}/ { next }`,
+    "/^mise ERROR / { errors++ }",
+    `/${SKILLS_FAILED.source}/ { skills++ }`,
+    "END { exit !(errors == 1 && skills == 1) }",
+  ].join(" ");
+  const script = [
+    "exec 3>&1",
+    `NO_COLOR=1 ${commandLine([location.path, ...op.args])} 2>&1 >&3 | /usr/bin/awk ${shellQuote(classify)} >&2`,
+    'codes=("${PIPESTATUS[@]}")',
+    'if (( codes[0] != 0 && (codes[0] != 1 || codes[1] != 0) )); then exit "${codes[0]}"; fi',
+    `${commandLine([location.path, ...inactive])} || exit $?`,
+    'exit "${codes[0]}"',
+  ].join("; ");
+  return commandLine(["/bin/bash", "-c", script]);
+}
+
+// Terminal runs independently of Raycast, so a failed upgrade cannot show a toast.
+export function upgradeInTerminal(location: MiseLocation, op: MiseOperation): string {
+  const hint =
+    "For a signer change, open Show Outdated Tools in Raycast, select the affected tool and press ⌘K → Review Upgrade Repair.";
+  const command =
+    op.partialFailure && op.andThen?.length === 1
+      ? upgradeWithInactive(location, op, op.andThen[0])
+      : miseCommandLine(location, op);
+  return `${command} || (code=$?; echo ${shellQuote(hint)} >&2; exit "$code")`;
 }
 
 // An interactive login shell: -l alone skips .zshrc, where PATH additions, mise activate and

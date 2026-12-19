@@ -1,6 +1,7 @@
 import { Action, Icon, closeMainWindow, getApplications, getPreferenceValues, open } from "@raycast/api";
 import { runAppleScript, showFailureToast } from "@raycast/utils";
 import { IServer } from "./Server";
+import { pingCommand } from "./ping";
 
 // The command is typed into the user's shell, so only allow plain user and host names
 const SSH_DESTINATION = /^[\w.-]+@[\w.:-]+$/;
@@ -40,6 +41,20 @@ const SCRIPTED_TERMINALS: Partial<Record<Preferences["ploi_ssh_terminal"], Scrip
       end run
     `,
   },
+};
+
+const TERMINAL_APP: ScriptedTerminal = {
+  name: "Terminal",
+  bundleId: "com.apple.Terminal",
+  requirement: "Terminal",
+  script: `
+    on run argv
+      tell application "Terminal"
+        do script (item 1 of argv)
+        activate
+      end tell
+    end run
+  `,
 };
 
 const sshPort = (server: IServer) =>
@@ -108,6 +123,23 @@ export const sshCommandLabel = (user: string, server: IServer) => {
   }
 };
 
+const openPing = async (server: IServer) => {
+  const { ploi_ssh_terminal: terminal } = getPreferenceValues<Preferences>();
+
+  try {
+    const command = pingCommand(server.ipAddress);
+    const targetTerminal = SCRIPTED_TERMINALS[terminal] ?? TERMINAL_APP;
+    await openInScriptedTerminal(targetTerminal, command);
+    await closeMainWindow();
+  } catch (error) {
+    await showFailureToast(error, { title: "Could not ping server" });
+  }
+};
+
 export const OpenSshAction = ({ title, user, server }: { title: string; user: string; server: IServer }) => (
   <Action icon={Icon.Terminal} title={title} onAction={() => openSshConnection(user, server)} />
+);
+
+export const PingIpAction = ({ server }: { server: IServer }) => (
+  <Action icon={Icon.Network} title="Ping IP Address" onAction={() => openPing(server)} />
 );

@@ -36,6 +36,12 @@
           "placeholder": "Query",
           "type": "text",
           "required": false
+        },
+        {
+          "name": "domain",
+          "placeholder": "Domain",
+          "type": "text",
+          "required": false
         }
       ]
     },

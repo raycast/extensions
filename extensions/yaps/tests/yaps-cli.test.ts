@@ -182,8 +182,11 @@ touch ${JSON.stringify(sentinel)}
 
   test("accepts a CLI path discovered from an installed Yaps app", async () => {
     const fixture = await createFixtureCli();
+    const pathDirectory = join(fixture.directory, "bin");
+    await mkdir(pathDirectory);
+    await symlink(process.execPath, join(pathDirectory, "bun"));
     const previousPath = process.env.PATH;
-    process.env.PATH = dirname(process.execPath);
+    process.env.PATH = pathDirectory;
 
     try {
       const cli = new YapsCli({
