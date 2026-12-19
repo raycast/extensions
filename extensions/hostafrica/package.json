@@ -2,6 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "hostafrica",
   "title": "HostAfrica",
+  "categories": ["Web"],
   "description": "Manage your registered domains, renewals, DNS settings and invoices",
   "icon": "icon-512.png",
   "author": "xmok",
@@ -24,12 +25,14 @@
     {
       "name": "domain-management",
       "title": "Domain Management",
+      "subtitle": "HostAfrica",
       "description": "Manage your registered domains, renewals, and DNS settings",
       "mode": "view"
     },
     {
       "name": "list-invoices",
       "title": "List Invoices",
+      "subtitle": "HostAfrica",
       "description": "View and manage your invoices",
       "mode": "view"
     }

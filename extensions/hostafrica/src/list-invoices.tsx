@@ -35,7 +35,7 @@ export default function ListInvoices() {
                   title="View Invoice"
                   target={<ViewInvoice invoiceId={invoice.invoiceId} />}
                 />
-                <OpenInHostAfrica route={`billing/invoice/${invoice.invoiceId}}`} />
+                <OpenInHostAfrica route={`billing/invoice/${invoice.invoiceId}`} />
               </ActionPanel>
             }
           />
@@ -47,11 +47,14 @@ export default function ListInvoices() {
 
 function ViewInvoice({ invoiceId }: { invoiceId: string }) {
   const [isShowingDetail, setIsShowingDetail] = useState(true);
-  const { isLoading, data: invoice } = useCachedPromise(async () => {
-    const api = new BillingApi(CONFIG);
-    const res = await api.getInvoiceDetails({ getInvoiceDetailsRequestContent: { invoiceId } });
-    return res.data.invoice;
-  });
+  const { isLoading, data: invoice } = useCachedPromise(
+    async (id: string) => {
+      const api = new BillingApi(CONFIG);
+      const res = await api.getInvoiceDetails({ getInvoiceDetailsRequestContent: { invoiceId: id } });
+      return res.data.invoice;
+    },
+    [invoiceId],
+  );
 
   return (
     <List
