@@ -75,6 +75,14 @@
       "interval": "5s"
     }
   ],
+  "widgets": [
+    {
+      "name": "now-playing-widget",
+      "title": "Tidal Player",
+      "description": "Your current Tidal track, artwork, and playback controls.",
+      "interval": "1m"
+    }
+  ],
   "preferences": [
     {
       "name": "showMessages",
@@ -162,15 +170,15 @@
     }
   ],
   "dependencies": {
-    "@raycast/api": "^1.81",
-    "@raycast/utils": "^1.16.3",
+    "@raycast/api": "^2.17.1",
+    "@raycast/utils": "^2.3.3",
     "ky": "^1.6.0",
     "run-applescript": "^7.0.0"
   },
   "devDependencies": {
     "@raycast/eslint-config": "^1.0.8",
-    "@types/node": "20.8.10",
-    "@types/react": "18.3.3",
+    "@types/node": "26.6.5",
+    "@types/react": "19.3.0",
     "eslint": "^8.57.0",
     "prettier": "^3.3.3",
     "typescript": "^5.4.5"

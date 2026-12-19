@@ -1,5 +1,9 @@
 # Tidal Controller Changelog
 
+## [Tidal Player Widget] - {PR_MERGE_DATE}
+
+- Added a **Tidal Player** widget that shows the current track with its artwork and progress, and lets you play, pause and change tracks. It works with every Tidal language without changing the language setting.
+
 ## [Now Playing Support] - 2025-04-09
 
 - Added now playing command that displays a message of the currently playing song
