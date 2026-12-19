@@ -3,12 +3,21 @@ import { useFetch } from "@raycast/utils";
 import { APP_API, Article, Today, articleUrl, decodeEntities, prayerParagraphs, trackedLink } from "./api";
 
 export default function Command() {
-  const { data, isLoading, error } = useFetch<Today>(`${APP_API}/today`);
+  const { data, isLoading, error, revalidate } = useFetch<Today>(`${APP_API}/today`);
   const prayer = data?.prayer;
   const { data: article } = useFetch<Article>(articleUrl(prayer?.articleId), { execute: !!prayer?.articleId });
 
   if (error && !data) {
-    return <Detail markdown={"Couldn't reach christianpure.com. Check your connection and try again."} />;
+    return (
+      <Detail
+        markdown={`## Could not load today's prayer\n\n${error.message}`}
+        actions={
+          <ActionPanel>
+            <Action title="Retry" icon={Icon.ArrowClockwise} onAction={revalidate} />
+          </ActionPanel>
+        }
+      />
+    );
   }
 
   const link = article ? trackedLink(article.url) : undefined;
@@ -24,7 +33,6 @@ export default function Command() {
   return (
     <Detail
       isLoading={isLoading}
-      navigationTitle="Today's Prayer"
       markdown={markdown}
       actions={
         prayer && (

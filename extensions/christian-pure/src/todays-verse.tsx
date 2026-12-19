@@ -13,12 +13,21 @@ import {
 } from "./api";
 
 export default function Command() {
-  const { data, isLoading, error } = useFetch<Today>(`${APP_API}/today`);
+  const { data, isLoading, error, revalidate } = useFetch<Today>(`${APP_API}/today`);
   const verse = data?.verse;
   const { data: article } = useFetch<Article>(articleUrl(verse?.articleId), { execute: !!verse?.articleId });
 
   if (error && !data) {
-    return <Detail markdown={"Couldn't reach christianpure.com. Check your connection and try again."} />;
+    return (
+      <Detail
+        markdown={`## Could not load today's verse\n\n${error.message}`}
+        actions={
+          <ActionPanel>
+            <Action title="Retry" icon={Icon.ArrowClockwise} onAction={revalidate} />
+          </ActionPanel>
+        }
+      />
+    );
   }
 
   const link = article ? trackedLink(article.url) : undefined;
@@ -39,7 +48,6 @@ export default function Command() {
   return (
     <Detail
       isLoading={isLoading}
-      navigationTitle="Today's Verse"
       markdown={markdown}
       actions={
         verse && (

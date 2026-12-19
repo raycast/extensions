@@ -5,7 +5,7 @@ import { APP_API, PrayersAloud, prayerParagraphs, prayerTitle, trackedLink } fro
 
 export default function Command() {
   const [choice, setChoice] = useState<string>("meal/open");
-  const { data, isLoading, error } = useFetch<PrayersAloud>(`${APP_API}/prayers-aloud`);
+  const { data, isLoading, error, revalidate } = useFetch<PrayersAloud>(`${APP_API}/prayers-aloud`);
 
   const lengths = Object.fromEntries((data?.lengths ?? []).map((l) => [l.key, l.long]));
   const moments = (data?.occasions ?? []).flatMap((o) =>
@@ -18,8 +18,7 @@ export default function Command() {
   return (
     <List
       isLoading={isLoading}
-      isShowingDetail={pieces.length > 0}
-      navigationTitle="Prayer for an Occasion"
+      isShowingDetail={!(error && !data) && pieces.length > 0}
       searchBarPlaceholder="Search these prayers"
       searchBarAccessory={
         <List.Dropdown tooltip="Occasion" value={choice} onChange={setChoice}>
@@ -31,9 +30,14 @@ export default function Command() {
     >
       {error && !data ? (
         <List.EmptyView
-          icon={Icon.WifiDisabled}
-          title="Couldn't reach christianpure.com"
-          description="Check your connection and try again."
+          icon={Icon.Warning}
+          title="Could not load prayers"
+          description={error.message}
+          actions={
+            <ActionPanel>
+              <Action title="Retry" icon={Icon.ArrowClockwise} onAction={revalidate} />
+            </ActionPanel>
+          }
         />
       ) : (
         pieces.map((p) => {

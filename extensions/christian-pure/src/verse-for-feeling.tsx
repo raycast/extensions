@@ -17,8 +17,25 @@ import {
 export default function Command() {
   const [feeling, setFeeling] = useState<string>("anxious");
   const [selected, setSelected] = useState<string | null>(null);
-  const { data: feelings } = useFetch<{ feelings: Feeling[] }>(`${APP_API}/feelings`);
-  const { data, isLoading, error } = useFetch<{ verses: FeelingVerse[]; translation: string }>(`${APP_API}/verses`);
+  const {
+    data: feelings,
+    isLoading: isLoadingFeelings,
+    error: feelingsError,
+    revalidate: revalidateFeelings,
+  } = useFetch<{ feelings: Feeling[] }>(`${APP_API}/feelings`);
+  const {
+    data,
+    isLoading: isLoadingVerses,
+    error: versesError,
+    revalidate: revalidateVerses,
+  } = useFetch<{ verses: FeelingVerse[]; translation: string }>(`${APP_API}/verses`);
+
+  const isLoading = isLoadingFeelings || isLoadingVerses;
+  const error = versesError && !data ? versesError : feelingsError && !feelings ? feelingsError : undefined;
+  const handleRetry = () => {
+    revalidateFeelings();
+    revalidateVerses();
+  };
 
   const verses = (data?.verses ?? []).filter((v) => v.feeling === feeling);
   const current = verses.find((v) => v.id === selected) ?? verses[0];
@@ -29,8 +46,7 @@ export default function Command() {
   return (
     <List
       isLoading={isLoading}
-      isShowingDetail={verses.length > 0}
-      navigationTitle="Verse for How You Feel"
+      isShowingDetail={!error && verses.length > 0}
       searchBarPlaceholder={`Search verses for when you feel ${label}`}
       onSelectionChange={setSelected}
       searchBarAccessory={
@@ -41,11 +57,16 @@ export default function Command() {
         </List.Dropdown>
       }
     >
-      {error && !data ? (
+      {error ? (
         <List.EmptyView
-          icon={Icon.WifiDisabled}
-          title="Couldn't reach christianpure.com"
-          description="Check your connection and try again."
+          icon={Icon.Warning}
+          title="Could not load verses"
+          description={error.message}
+          actions={
+            <ActionPanel>
+              <Action title="Retry" icon={Icon.ArrowClockwise} onAction={handleRetry} />
+            </ActionPanel>
+          }
         />
       ) : (
         verses.map((v) => {

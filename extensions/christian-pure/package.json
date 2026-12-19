@@ -2,9 +2,10 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "christian-pure",
   "title": "Christian Pure Verses and Prayers",
-  "description": "Today's Bible verse and prayer, a verse for how you feel, and short prayers to pray aloud before a meal, a Bible study or a meeting.",
+  "description": "Read today's Bible verse and prayer, find verses for how you feel, and choose short prayers for different occasions.",
   "icon": "icon.png",
   "author": "christianpure",
+  "platforms": ["macOS", "Windows"],
   "categories": ["Productivity", "Fun"],
   "license": "MIT",
   "commands": [
