@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add Nulio MCP Server] - {PR_MERGE_DATE}
+## [Add Nulio MCP Server] - 2026-12-19
 
 - Add Nulio to the official registry: ask your AI assistant about the data in your 1C:Enterprise databases with your own 1C rights. Hosted Streamable HTTP server at https://nulio.ru/mcp with OAuth 2.1 sign-in (dynamic client registration and PKCE), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
 
