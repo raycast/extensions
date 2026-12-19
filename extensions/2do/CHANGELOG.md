@@ -1,6 +1,6 @@
 # 2Do Changelog
 
-## [Menu Bar] - {PR_MERGE_DATE}
+## [Menu Bar] - 2026-12-19
 
 - New Show Today in Menu Bar command: your Today (Now) task count, or the next task's title, in the menu bar
 - Complete a task or open it in 2Do from the menu
