@@ -1,0 +1,90 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "grove",
+  "title": "Grove",
+  "description": "Find files across your catalog of folders and see which git repo, worktree and branch each one is in.",
+  "icon": "icon.png",
+  "author": "mathias_immerkaer",
+  "license": "MIT",
+  "platforms": [
+    "Windows",
+    "macOS"
+  ],
+  "categories": [
+    "Developer Tools",
+    "Productivity"
+  ],
+  "commands": [
+    {
+      "name": "search",
+      "title": "Search Grove",
+      "subtitle": "Grove",
+      "description": "Find files across repos, worktrees and branches.",
+      "mode": "view"
+    },
+    {
+      "name": "browse",
+      "title": "Browse Grove by Repo",
+      "subtitle": "Grove",
+      "description": "Repos, then their worktrees, then their files.",
+      "mode": "view"
+    },
+    {
+      "name": "refresh-index",
+      "title": "Refresh Grove Index",
+      "subtitle": "Grove",
+      "description": "Rescan the catalog folders. Also runs in the background every two hours.",
+      "mode": "no-view",
+      "interval": "2h"
+    },
+    {
+      "name": "edit-catalog",
+      "title": "Edit Grove Catalog",
+      "subtitle": "Grove",
+      "description": "Open grove.json: catalog folders, patterns, skipped folders and open-with rules.",
+      "mode": "no-view"
+    }
+  ],
+  "preferences": [
+    {
+      "name": "includeVsRecent",
+      "title": "Visual Studio",
+      "description": "Windows: also list Visual Studio's recent solutions, and the same solution in the repo's other worktrees.",
+      "type": "checkbox",
+      "label": "Include Visual Studio's recent solutions",
+      "default": true,
+      "required": false
+    },
+    {
+      "name": "preferredVisualStudio",
+      "title": "Preferred Visual Studio",
+      "description": "Windows: which Visual Studio opens solutions. \"newest\", a major version such as 18, or an installation's instanceId.",
+      "type": "textfield",
+      "default": "newest",
+      "required": false
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.15.0",
+    "@raycast/utils": "^2.3.3"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "26.6.5",
+    "@types/react": "19.3.0",
+    "eslint": "^10.16.0",
+    "prettier": "^3.10.2",
+    "typescript": "~6.0.0",
+    "vitest": "^5.1.2"
+  },
+  "scripts": {
+    "build": "ray build -e dist",
+    "dev": "ray develop",
+    "fix-lint": "eslint src test --fix && prettier --write .",
+    "lint": "eslint src test && prettier --check .",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "publish": "npx @raycast/api@latest publish",
+    "lint:store": "ray lint"
+  }
+}
