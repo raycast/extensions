@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add AU Compliance MCP Server] - {PR_MERGE_DATE}
+
+- Add AU Compliance MCP, a free read-only hosted Streamable HTTP server for Australian ATO Mod-89 ABN & 10% GST checks, Privacy Act APP 1.7-1.9 ADM scope, call-recording consent laws across 6 states and 2 territories, and 14 Australian AI studies. Works without credentials or sign-in, with an offline MIT stdio fallback (`npx -y au-compliance-mcp`).
+
 ## [Add TiHub MCP Server] - 2026-12-19
 
 - Add TiHub to the official registry: Databricks, Snowflake, Redshift, Glue and AWS cost estimates on public list prices. Hosted Streamable HTTP server at https://mcp.tihub.space/mcp with no authentication, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
