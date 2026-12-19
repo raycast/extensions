@@ -1,7 +1,15 @@
 import { randomUUID } from "crypto";
 import { MAX_MESSAGE_BODY_BYTES } from "./automation";
 import { parseAgents, parseDelivery, parsePending, parseReceipt } from "./parsers";
-import type { Agent, AutomationReadResult, Delivery, MessageReceipt, PendingSnapshot, Result } from "./types";
+import type {
+  Agent,
+  AutomationReadResult,
+  Delivery,
+  MessageReceipt,
+  OpenBotIssue,
+  PendingSnapshot,
+  Result,
+} from "./types";
 
 export type FetchInit = {
   method: string;
@@ -77,7 +85,7 @@ function scrubUnknown(value: unknown, secret: string): unknown {
   return value;
 }
 
-function failureStatus(status: number): Result<never>["issue"] | null {
+function failureStatus(status: number): OpenBotIssue | null {
   if (status === 401) return "unauthorized";
   if (status === 403) return "forbidden";
   if (status === 404) return "not-found";

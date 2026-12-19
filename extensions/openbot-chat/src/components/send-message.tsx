@@ -1,5 +1,5 @@
-import { Action, ActionPanel, Form, showToast, Toast, useNavigation } from "@raycast/api";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Action, ActionPanel, Form, showToast, Toast, useNavigation, type Navigation } from "@raycast/api";
+import { useEffect, useRef, useState } from "react";
 import { Reply } from "./reply";
 import { createClientMessageId, type OpenBotClient } from "../lib/client";
 import { showIssueToast } from "../lib/feedback";
@@ -75,8 +75,8 @@ export async function sendAndPresent(input: {
   client: OpenBotClient;
   waitForReply: boolean;
   popOnFinish: boolean;
-  push: (node: ReactNode) => void;
-  pop: () => void;
+  push: Navigation["push"];
+  pop: Navigation["pop"];
   shouldContinue?: () => boolean;
 }): Promise<void> {
   const shouldContinue = input.shouldContinue ?? (() => true);
