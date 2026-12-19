@@ -22,7 +22,7 @@ export function useDay() {
     data === null
       ? { title: "Sign In to Bearing", subtitle: "Click to connect Raycast" }
       : error
-        ? { title: "Couldn't Reach Bearing", subtitle: "Is Bearing open?" }
+        ? { title: "Couldn't Reach Bearing", subtitle: "Open Bearing, or add a Remote Key in settings" }
         : undefined;
   const actions = (
     <ActionPanel>

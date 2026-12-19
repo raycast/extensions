@@ -12,6 +12,15 @@
   "categories": [
     "Productivity"
   ],
+  "preferences": [
+    {
+      "name": "remoteKey",
+      "type": "password",
+      "required": false,
+      "title": "Remote Key",
+      "description": "Optional. From Bearing › Settings › Agents › Remote. Lets Raycast use your synced Bearing when the app isn't running on this device, such as on Windows or another Mac."
+    }
+  ],
   "commands": [
     {
       "name": "today",

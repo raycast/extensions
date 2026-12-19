@@ -1,8 +1,31 @@
-import { closeMainWindow, Color, launchCommand, LaunchType, OAuth, showHUD, showToast, Toast } from "@raycast/api";
+import {
+  closeMainWindow,
+  Color,
+  getPreferenceValues,
+  launchCommand,
+  LaunchType,
+  OAuth,
+  showHUD,
+  showToast,
+  Toast,
+} from "@raycast/api";
 import { OAuthService, showFailureToast } from "@raycast/utils";
 
 // Bearing's local server (Sources/Agents.swift). It answers on this Mac only.
 const SERVER = "http://127.0.0.1:7319";
+// Bearing's hosted server (web/api/mcp.js) reads the same synced data, so Raycast works where Bearing isn't running.
+const CLOUD = "https://bearing-planner.vercel.app/api/mcp";
+const { remoteKey } = getPreferenceValues<{ remoteKey?: string }>();
+
+/** True when Bearing answers on this Mac. Checked once per command run. */
+let up: Promise<boolean> | undefined;
+const local = () =>
+  (up ??= fetch(SERVER, { signal: AbortSignal.timeout(800) }).then(
+    () => true,
+    () => false,
+  ));
+/** Uses the cloud when a remote key is set and Bearing isn't running here. */
+const cloud = async () => !!remoteKey?.trim() && !(await local());
 
 // Sign-in happens in the Bearing app: it asks you to allow Raycast, after Google sign-in if you need it.
 const client = new OAuth.PKCEClient({
@@ -42,26 +65,37 @@ export type Focus = {
 export type Today = { today: string; focus: Focus; schedule: Slot[]; due: Task[] };
 
 /** True when Raycast already holds a Bearing token, so asking won't open the sign-in screen. */
-export const signedIn = async () => !!(await client.getTokens())?.accessToken;
+export const signedIn = async () => (await cloud()) || !!(await client.getTokens())?.accessToken;
 
 /** Runs one Bearing tool and returns its text. Waits up to two minutes, because Bearing may ask you to allow a change. */
 // Views can call Bearing several times at once; they share one sign-in.
 let pending: Promise<string> | undefined;
-export const signIn = () => (pending ??= auth.authorize().finally(() => (pending = undefined)));
+export const signIn = async () =>
+  (await cloud()) ? remoteKey!.trim() : (pending ??= auth.authorize().finally(() => (pending = undefined)));
 
 export async function call(name: string, args: Record<string, unknown> = {}): Promise<string> {
+  const remote = await cloud();
+  if (remote && (name === "start_focus" || name === "stop_focus"))
+    throw new Error("Focus runs in the Bearing app. Open Bearing on this device to use it.");
+  if (remote) args = { ...args, offset: new Date().getTimezoneOffset() }; // the cloud works in UTC; this keeps "today" yours
   const token = await signIn();
   const post = async (method: string, params: object) => {
-    const res = await fetch(`${SERVER}/mcp`, {
+    const res = await fetch(remote ? CLOUD : `${SERVER}/mcp`, {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
       body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
       signal: AbortSignal.timeout(120_000),
     }).catch((e) => {
       if (e?.name === "TimeoutError") throw new Error("Bearing didn't answer. Check it for a permission prompt.");
-      throw new Error("Open Bearing, and turn on Settings › Agents.");
+      throw new Error(
+        remote
+          ? "Couldn't reach Bearing's cloud. Check your connection."
+          : "Open Bearing, or add a Remote Key in this extension's settings.",
+      );
     });
     if (res.status === 401) {
+      if (remote)
+        throw new Error("The Remote Key was refused. Copy a new one from Bearing › Settings › Agents › Remote.");
       await client.removeTokens();
       throw new Error("Bearing signed Raycast out. Run this again to sign in.");
     }
