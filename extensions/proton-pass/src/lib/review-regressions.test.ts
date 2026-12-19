@@ -973,7 +973,10 @@ async function assertCliPathScreen(failure: PassCliError) {
     "./lib/format": { itemKey: format.itemKey, monospace: (text: string) => text },
     "./lib/item-icon": { getListIcon: () => "" },
     "./lib/shortcuts": shortcuts,
-    "@raycast/utils": { useFrecencySorting: (items: Item[]) => ({ data: items, visitItem: () => undefined }) },
+    "@raycast/utils": {
+      useFrecencySorting: (items: Item[]) => ({ data: items, visitItem: () => undefined }),
+      useCachedState: (_key: string, initial: unknown) => [initial, () => undefined],
+    },
     "./lib/utils": {
       getTotpRemainingSeconds: () => 30,
       totpProgressIcon: () => "",
@@ -1112,6 +1115,52 @@ test("every vault's folders are listed with its items, empty ones included, and 
   assert.equal(failedVaults.length, 0);
 });
 
+test("a vault's folders come with its items from pass-cli 2.6.0: one command per vault instead of two", async () => {
+  const folderLists: string[] = [];
+  const api = passCliWithAdapter({
+    listVaults: async () => [
+      { shareId: "personal", name: "Personal" },
+      { shareId: "older", name: "Older" },
+    ],
+    listItemShares: async () => [],
+    listItems: async (
+      shareId: string,
+      vaultName: string,
+      listeners?: { onFolders?: (folders: { folderId: string; name: string }[]) => void },
+    ) => {
+      // pass-cli 2.5.1 prints the items alone.
+      if (shareId === "personal") {
+        listeners?.onFolders?.([
+          { folderId: "f", name: "Banking" },
+          { folderId: "empty", name: "Travel" },
+        ]);
+      }
+      return [{ ...item, shareId, itemId: `${shareId}-item`, vaultName, folderId: "f" }];
+    },
+    listFolders: async (shareId: string) => {
+      folderLists.push(shareId);
+      return [{ folderId: "f", name: "Cards" }];
+    },
+  });
+  const { items, folders } = await api.listVaultsAndItems();
+  assert.equal(folderLists.join(), "older");
+  assert.equal(
+    items
+      .map((entry) => `${entry.itemId}:${entry.folderPath?.map(({ name }) => name).join("/")}`)
+      .sort()
+      .join(),
+    "older-item:Cards,personal-item:Banking",
+  );
+  assert.equal(folders.shareIds.sort().join(), "older,personal");
+  assert.equal(
+    folders.folders
+      .map((folder) => `${folder.shareId}:${folder.path.map(({ name }) => name).join("/")}`)
+      .sort()
+      .join(),
+    "older:Cards,personal:Banking,personal:Travel",
+  );
+});
+
 test("the vaults' items don't wait for the shares of the items shared with the user, which can take seconds", async () => {
   let releaseShares: (shareIds: string[]) => void = () => undefined;
   const listed: string[] = [];
@@ -1233,7 +1282,11 @@ test("listed TOTP secrets stay in memory to generate codes, and are forgotten on
   const api = passCliWithAdapter({
     listVaults: async () => [{ shareId: "vault", name: "Personal" }],
     listItemShares: async () => [],
-    listItems: async (shareId: string, vaultName: string, onTotpUri: (itemId: string, uri: string) => void) => {
+    listItems: async (
+      shareId: string,
+      vaultName: string,
+      { onTotpUri }: { onTotpUri: (itemId: string, uri: string) => void },
+    ) => {
       if (ended) throw new PassCliError("Session ended", "not_authenticated");
       onTotpUri("login", uri);
       return [{ ...item, shareId, vaultName, hasTotp: true }];
@@ -1652,7 +1705,9 @@ function loadItemList() {
       getPreferenceValues: () => ({}),
     },
     "@raycast/utils": {
-      useCachedState: () => [true, () => undefined],
+      // Details shown; the items' last uses from Raycast kept as Raycast would.
+      useCachedState: (key: string, initial: unknown) =>
+        key === "show-item-details" ? [true, () => undefined] : harness.react.useState(initial),
       useFrecencySorting: frecency,
     },
     // The real sorting, with the folders' ranking recorded as the items'.
@@ -1719,6 +1774,80 @@ test("a suggestion showing up after the list appeared doesn't move the cursor", 
   assert.equal(render([], []).props.selectedItemId, undefined);
   assert.equal(render([item, second]).props.selectedItemId, undefined);
   assert.equal(render([item, second], [second]).props.selectedItemId, undefined);
+});
+
+/** Each section of a list: its title, then its rows' titles. */
+function sectionsOf(list: Element): string[] {
+  const fragment = list.props.children as Element;
+  return (fragment.props.children as (Element | false)[])
+    .filter((section): section is Element => Boolean(section))
+    .map(
+      (section) =>
+        `${section.props.title}: ${(section.props.children as Element[]).map((row) => row.props.title).join()}`,
+    );
+}
+
+test("pinned items come first in their own section, in the list's order, once, and first in a folder's panel", () => {
+  const { render, state } = loadItemList();
+  const items = [
+    { ...item, itemId: "b", title: "Beta" },
+    { ...item, itemId: "z", title: "Zulu", pinned: true },
+    { ...item, itemId: "a", title: "Alpha" },
+    { ...item, itemId: "k", title: "Kilo", pinned: true },
+  ];
+  const byName = { sortChoice: choiceOf("name") };
+  const list = render(items, [], byName);
+  assert.equal(sectionsOf(list).join(" | "), "Pinned: Kilo,Zulu | All Items: Alpha,Beta");
+  // Until Raycast reports a selection, the first row is the selected one.
+  assert.equal(state.requested?.title, "Kilo");
+  // A suggestion stays first, and a pinned one shows once.
+  assert.equal(
+    sectionsOf(render(items, [items[1]], byName)).join(" | "),
+    "Suggested: Zulu | Pinned: Kilo | All Items: Alpha,Beta",
+  );
+  // In a vault, before its folders; a folder's panel shows its pinned items first too, as the folder will.
+  const folder = { shareId: "vault", path: [{ id: "f", name: "Banking" }], itemCount: 2 };
+  const inFolder = [
+    { ...item, itemId: "c", title: "Card" },
+    { ...item, itemId: "s", title: "Savings", pinned: true },
+  ];
+  const vault = render(items, [], {
+    ...byName,
+    folders: [folder],
+    insideFolders: new Map([[folders.folderEntryValue(folder), { folders: [], items: inFolder }]]),
+  });
+  assert.equal(sectionsOf(vault).join(" | "), "Pinned: Kilo,Zulu | Folders: Banking | Items: Alpha,Beta");
+  const fragment = vault.props.children as Element;
+  const folderRow = ((fragment.props.children as Element[])[2].props.children as Element[])[0];
+  const panel = (folderRow.props.detail as Element).props.metadata as Element;
+  assert.equal(
+    [panel.props.children]
+      .flat(Infinity)
+      .map((label) => (label as Element).props.title)
+      .join(),
+    "Savings,Card",
+  );
+  // Without pinned items, as before: no sections.
+  assert.equal(
+    (render([items[0], items[2]], [], byName).props.children as Element[]).map((row) => row.props.title).join(),
+    "Alpha,Beta",
+  );
+});
+
+test("Recently Used counts a use from Browse Items at once, and Most Used still counts it", () => {
+  const { render, state } = loadItemList();
+  const items = [
+    { ...item, itemId: "a", title: "Alpha", lastUsedAt: "2026-01-01T00:00:00.000Z" },
+    { ...item, itemId: "b", title: "Beta" },
+  ];
+  const sortChoice = choiceOf("recentlyUsed");
+  const titles = (list: Element) => (list.props.children as Element[]).map((row) => row.props.title).join();
+  const list = render(items, [], { sortChoice });
+  assert.equal(titles(list), "Alpha,Beta");
+  const beta = (list.props.children as Element[])[1].props.actions as Element;
+  (beta.props.onUse as (entry: Item) => void)(items[1]);
+  assert.equal(titles(render(items, [], { sortChoice })), "Beta,Alpha");
+  assert.deepEqual(state.visits, [`items:${format.itemKey(items[1])}`]);
 });
 
 test("a complete shared cache replaces legacy per-vault caches", async () => {
@@ -1807,7 +1936,10 @@ test("Get TOTP preserves failed-vault codes with Retry and retires legacy items 
       "./lib/format": { itemKey: format.itemKey, monospace: (text: string) => text },
       "./lib/item-icon": { getListIcon: () => "" },
       "./lib/shortcuts": shortcuts,
-      "@raycast/utils": { useFrecencySorting: (items: Item[]) => ({ data: items, visitItem: () => undefined }) },
+      "@raycast/utils": {
+        useFrecencySorting: (items: Item[]) => ({ data: items, visitItem: () => undefined }),
+        useCachedState: (_key: string, initial: unknown) => [initial, () => undefined],
+      },
       "./lib/utils": {
         getTotpRemainingSeconds: () => 30,
         totpProgressIcon: () => "",
@@ -1904,6 +2036,7 @@ function totpCommandFixture(
       "./lib/shortcuts": shortcuts,
       "@raycast/utils": {
         useFrecencySorting: (items: Item[]) => ({ data: items, visitItem: (entry: Item) => visited.push(entry) }),
+        useCachedState: (_key: string, initial: unknown) => harness.react.useState(initial),
       },
       "./lib/utils": {
         getTotpRemainingSeconds: () => 30,
@@ -2127,6 +2260,78 @@ test("Sort by puts names in alphabetical order, and dates newest first with unda
   assert.equal(sortItems(items, "mostUsed", items.slice(1)).length, 2);
 });
 
+test("Recently Used puts the item used last first, by Proton Pass or from Raycast, and never-used items last by name", () => {
+  const sortItems = sort.sortItems as unknown as (
+    items: Item[],
+    order: string,
+    mostUsed: Item[],
+    lastUses?: Record<string, number>,
+  ) => Item[];
+  const titles = (items: Item[]) => items.map((entry) => entry.title).join();
+  const items = [
+    { ...item, itemId: "never-b", title: "Beta" },
+    { ...item, itemId: "proton", title: "Filled by Proton Pass", lastUsedAt: "2026-12-01T10:00:00.000Z" },
+    { ...item, itemId: "raycast", title: "Copied in Raycast" },
+    { ...item, itemId: "both", title: "Both", lastUsedAt: "2026-11-01T10:00:00.000Z" },
+    { ...item, itemId: "never-a", title: "Alpha" },
+  ];
+  const lastUses = {
+    [format.itemKey(items[2])]: Date.parse("2026-12-05T10:00:00.000Z"),
+    // Used in Raycast before Proton Pass last filled it: Proton Pass's use is the last.
+    [format.itemKey(items[3])]: Date.parse("2026-10-01T10:00:00.000Z"),
+  };
+  assert.equal(
+    titles(sortItems(items, "recentlyUsed", [], lastUses)),
+    "Copied in Raycast,Filled by Proton Pass,Both,Alpha,Beta",
+  );
+  // Before pass-cli 2.7.1, items have no date from Proton Pass: Raycast's uses alone count.
+  const older = items.map((entry) => ({ ...entry, lastUsedAt: undefined }));
+  assert.equal(
+    titles(sortItems(older, "recentlyUsed", [], lastUses)),
+    "Copied in Raycast,Both,Alpha,Beta,Filled by Proton Pass",
+  );
+});
+
+test("Recently Used is offered after Most Used in Sort by, the search bar's menu and both commands' preferences", () => {
+  const titles = (element: unknown) =>
+    actions(element)
+      .slice(1)
+      .map((entry) => entry.title)
+      .join();
+  const onChange = () => undefined;
+  const menus = loadView("sort.tsx", {
+    "@raycast/api": {
+      Icon: {},
+      Action: {},
+      ActionPanel: {},
+      List: { Dropdown: {} },
+      getPreferenceValues: () => ({ sortBy: "recentlyUsed" }),
+    },
+    "@raycast/utils": { useFrecencySorting: () => ({ data: [] }) },
+    "./shortcuts": shortcuts,
+  });
+  assert.equal(
+    titles((menus.SortByMenu as Component)({ value: "recentlyUsed", onChange })),
+    "Most Used,Recently Used,Name,Last Modified,Date Created",
+  );
+  assert.equal(
+    titles((menus.SortItemsByDropdown as Component)({ value: "recentlyUsed", onChange })),
+    "Sort by Most Used,Sort by Recently Used,Sort by Name,Sort by Last Modified,Sort by Date Created",
+  );
+  const manifest = JSON.parse(readFileSync(join(process.cwd(), "package.json"), "utf8")) as {
+    commands: { name: string; preferences?: { name: string; default?: string; data?: { value: string }[] }[] }[];
+  };
+  for (const command of ["search-items", "get-totp"]) {
+    const sortBy = manifest.commands
+      .find((entry) => entry.name === command)
+      ?.preferences?.find((preference) => preference.name === "sortBy");
+    assert.equal(sortBy?.data?.map((choice) => choice.value).join(), "mostUsed,recentlyUsed,name,modified,created");
+    // Saved choices keep their meaning.
+    assert.equal(sortBy?.default, "mostUsed");
+  }
+  assert.equal((menus.preferredSortOrder as unknown as () => string)(), "recentlyUsed");
+});
+
 test("Sort by changes Browse Items' order, and holds for the item lists opened next from the same window", () => {
   const sortChoice = choiceOf("mostUsed");
   const items = [
@@ -2184,6 +2389,44 @@ test("Get TOTP Code sorts like Browse Items, and a copied code counts as a use",
     fixture.visited.map((entry) => entry.itemId),
     ["a"],
   );
+});
+
+test("Get TOTP Code shows pinned codes first in their own section, and a copied code comes first in Recently Used", async () => {
+  const fixture = totpCommandFixture(
+    async () => ({
+      items: [
+        { ...item, itemId: "b", title: "Beta", hasTotp: true },
+        { ...item, itemId: "k", title: "Kilo", hasTotp: true, pinned: true },
+        { ...item, itemId: "a", title: "Alpha", hasTotp: true },
+      ],
+      failedVaults: [],
+    }),
+    undefined,
+    undefined,
+    {},
+    () => "654321",
+  );
+  await new Promise(setImmediate);
+  const rows = () => actions(fixture.render()).filter((entry) => entry.accessories);
+  const titles = () =>
+    rows()
+      .map((row) => row.title)
+      .join();
+  const sortMenu = () => actions(rows()[0].actions).find((entry) => "onChange" in entry && "value" in entry)!;
+  (sortMenu().onChange as (order: string) => void)("name");
+  assert.equal(titles(), "Kilo,Alpha,Beta");
+  assert.equal(
+    actions(fixture.render())
+      .filter((entry) => entry.title === "Pinned" || entry.title === "All Items")
+      .map((entry) => entry.title)
+      .join(),
+    "Pinned,All Items",
+  );
+  await (
+    actions(rows()[2].actions).find((entry) => entry.title === "Copy TOTP Code")!.onAction as () => Promise<void>
+  )();
+  (sortMenu().onChange as (order: string) => void)("recentlyUsed");
+  assert.equal(titles(), "Kilo,Beta,Alpha");
 });
 
 test("Get TOTP Code has Browse Items' vault menu, with the vaults that have codes and their counts", async () => {
@@ -4331,7 +4574,7 @@ test("an item list with no other search bar menu shows Sort by there, which âŒ˜â
     actions(dropdown)
       .slice(1)
       .map((props) => props.value),
-    ["mostUsed", "name", "modified", "created"],
+    ["mostUsed", "recentlyUsed", "name", "modified", "created"],
   );
   (dropdown.props.onChange as (order: string) => void)("created");
   assert.equal(chosen, "created");
@@ -4655,7 +4898,11 @@ test("a locked session fails the whole listing rather than each vault, and keeps
         if (failing === "folders") throw sessionLocked();
         return [];
       },
-      listItems: async (shareId: string, vaultName: string, onTotpUri: (itemId: string, uri: string) => void) => {
+      listItems: async (
+        shareId: string,
+        vaultName: string,
+        { onTotpUri }: { onTotpUri: (itemId: string, uri: string) => void },
+      ) => {
         if (failing === "items") throw sessionLocked();
         onTotpUri("login", "otpauth://totp/Example?secret=JBSWY3DPEHPK3PXP");
         return [{ ...item, shareId, vaultName }];
@@ -5322,7 +5569,10 @@ test("once unlocked, Get TOTP Code shows its items at once, their codes followin
     "./lib/format": { itemKey: format.itemKey, monospace: (text: string) => text },
     "./lib/item-icon": { getListIcon: () => "" },
     "./lib/shortcuts": shortcuts,
-    "@raycast/utils": { useFrecencySorting: (items: Item[]) => ({ data: items, visitItem: () => undefined }) },
+    "@raycast/utils": {
+      useFrecencySorting: (items: Item[]) => ({ data: items, visitItem: () => undefined }),
+      useCachedState: (_key: string, initial: unknown) => [initial, () => undefined],
+    },
     "./lib/utils": {
       getTotpRemainingSeconds: () => 30,
       totpProgressIcon: () => "",
@@ -5761,7 +6011,10 @@ test("Get TOTP Code shows nothing of a locked session with a lock code, rather t
     "./lib/format": { itemKey: format.itemKey, monospace: (text: string) => text },
     "./lib/item-icon": { getListIcon: () => "" },
     "./lib/shortcuts": shortcuts,
-    "@raycast/utils": { useFrecencySorting: (items: Item[]) => ({ data: items, visitItem: () => undefined }) },
+    "@raycast/utils": {
+      useFrecencySorting: (items: Item[]) => ({ data: items, visitItem: () => undefined }),
+      useCachedState: (_key: string, initial: unknown) => [initial, () => undefined],
+    },
     "./lib/utils": {
       getTotpRemainingSeconds: () => 30,
       totpProgressIcon: () => "",

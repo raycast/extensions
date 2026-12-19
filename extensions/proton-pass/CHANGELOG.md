@@ -1,5 +1,11 @@
 # proton-pass Changelog
 
+## [Recently Used and Pinned Items] - {PR_MERGE_DATE}
+
+- Sort by, and the Sort items by preferences of Browse Items and Get TOTP Code, offer Recently Used, after Most Used: the item used last comes first, whether you used it from Raycast or Proton Pass filled it in (with pass-cli 2.7.1 or later). Items never used come last, by name
+- Items pinned in Proton Pass come first, under Pinned, whatever the order: in All Vaults, a vault, an opened folder and a folder's side panel, and in Get TOTP Code. Logins suggested for the active browser tab stay above them. Items are pinned in Proton Pass, and show as pinned with pass-cli 2.8.1, which the extension downloads
+- Browse Items runs one pass-cli command per vault instead of two: since 2.6.0, pass-cli lists a vault's folders with its items. With an older pass-cli, the folders are still listed apart
+
 ## [Proton Pass CLI 2.8.1] - 2026-12-10
 
 - The extension downloads Proton Pass CLI 2.8.1 instead of 2.7.1. You stay logged in. On Apple silicon Macs, macOS doesn't ask for keychain access again if the extension already ran pass-cli 2.7.1; otherwise it asks once: choose Always Allow
