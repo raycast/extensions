@@ -11,10 +11,8 @@ import {
   showToast,
   Toast,
 } from "@raycast/api";
-import { useEffect, useMemo, useState } from "react";
-import { Conversation, getConversations, NextcloudError, sendMessage } from "./nextcloud";
-
-const LAST_CONVERSATION_KEY = "last-conversation-token";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Conversation, getConversations, normalizeInstanceUrl, sendMessage } from "./nextcloud";
 
 type FormValues = {
   conversation: string;
@@ -33,49 +31,77 @@ function conversationIcon(type: number): { source: Icon; tintColor?: string } {
   }
 }
 
-function errorMessage(error: unknown): string {
-  if (error instanceof NextcloudError || error instanceof Error) return error.message;
-  return "Something went wrong while contacting Nextcloud.";
+function conversationItems(conversations: Conversation[]) {
+  const counts = new Map<string, number>();
+  for (const { displayName } of conversations) {
+    counts.set(displayName, (counts.get(displayName) ?? 0) + 1);
+  }
+
+  return conversations.map(({ token, type, name, displayName, isFavorite }) => {
+    const identifier = type === 1 && name ? `@${name}` : token;
+    const label = counts.get(displayName) === 1 ? displayName : `${displayName} (${identifier})`;
+    return (
+      <Form.Dropdown.Item
+        key={token}
+        value={token}
+        title={`${isFavorite ? "★ " : ""}${label}`}
+        icon={conversationIcon(type)}
+      />
+    );
+  });
 }
 
 export default function SendMessageCommand() {
   const preferences = getPreferenceValues<Preferences.SendMessage>();
   const [conversations, setConversations] = useState<Conversation[]>([]);
-  const [selectedToken, setSelectedToken] = useState("");
+  const [selectedToken, setSelectedToken] = useState<string>();
   const [message, setMessage] = useState("");
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState<string>();
+  const activeLoad = useRef<AbortController | null>(null);
+  const sending = useRef(false);
+  const draftRevision = useRef(0);
+  const items = useMemo(() => conversationItems(conversations), [conversations]);
 
-  async function loadConversations(signal?: AbortSignal) {
+  function lastConversationKey() {
+    const instance = normalizeInstanceUrl(preferences.instanceUrl);
+    return `last-conversation:${JSON.stringify([instance, preferences.username])}`;
+  }
+
+  async function loadConversations() {
+    activeLoad.current?.abort();
+    const controller = new AbortController();
+    activeLoad.current = controller;
+    const { signal } = controller;
     setIsLoading(true);
     setLoadError(undefined);
 
     try {
-      const [items, previousToken] = await Promise.all([
-        getConversations(preferences, signal),
-        LocalStorage.getItem<string>(LAST_CONVERSATION_KEY),
-      ]);
-      if (signal?.aborted) return;
+      const previous =
+        selectedToken === undefined
+          ? LocalStorage.getItem<string>(lastConversationKey()).catch(() => undefined)
+          : undefined;
+      const [rooms, previousToken] = await Promise.all([getConversations(preferences, signal), previous]);
+      if (signal.aborted) return;
 
-      setConversations(items);
+      setConversations(rooms);
       setSelectedToken((current) => {
-        if (items.some((item) => item.token === current)) return current;
-        if (previousToken && items.some((item) => item.token === previousToken)) return previousToken;
-        return items[0]?.token ?? "";
+        const token = current ?? previousToken;
+        // Never redirect an existing draft to a different recipient on refresh.
+        return rooms.some((room) => room.token === token) ? token : "";
       });
     } catch (error) {
-      if (signal?.aborted) return;
-      setLoadError(errorMessage(error));
+      if (signal.aborted) return;
+      setLoadError(error instanceof Error ? error.message : "Couldn’t load conversations.");
       setConversations([]);
     } finally {
-      if (!signal?.aborted) setIsLoading(false);
+      if (!signal.aborted) setIsLoading(false);
     }
   }
 
   useEffect(() => {
-    const controller = new AbortController();
-    void loadConversations(controller.signal);
-    return () => controller.abort();
+    void loadConversations();
+    return () => activeLoad.current?.abort();
   }, []);
 
   const selectedConversation = useMemo(
@@ -84,8 +110,9 @@ export default function SendMessageCommand() {
   );
 
   async function handleSubmit(values: FormValues) {
+    if (sending.current) return;
     const text = values.message.trim();
-    if (!values.conversation) {
+    if (!values.conversation || values.conversation !== selectedConversation?.token) {
       await showToast({ style: Toast.Style.Failure, title: "Choose a conversation" });
       return;
     }
@@ -94,33 +121,46 @@ export default function SendMessageCommand() {
       return;
     }
 
-    const toast = await showToast({ style: Toast.Style.Animated, title: "Sending message…" });
+    sending.current = true;
+    const submittedRevision = draftRevision.current;
     try {
-      await sendMessage(preferences, values.conversation, text);
-      await LocalStorage.setItem(LAST_CONVERSATION_KEY, values.conversation);
+      const toast = await showToast({ style: Toast.Style.Animated, title: "Sending message…" });
+      try {
+        await sendMessage(preferences, values.conversation, text);
+      } catch (error) {
+        toast.style = Toast.Style.Failure;
+        toast.title = "Couldn’t send message";
+        toast.message = error instanceof Error ? error.message : "Couldn’t contact Nextcloud.";
+        return;
+      }
+
       toast.style = Toast.Style.Success;
       toast.title = "Message sent";
-      toast.message = selectedConversation?.displayName;
+      toast.message = selectedConversation.displayName;
+      await LocalStorage.setItem(lastConversationKey(), values.conversation).catch(() => {
+        toast.message = "Raycast couldn’t remember the recipient.";
+      });
+
+      if (draftRevision.current !== submittedRevision) return;
       setMessage("");
-      await closeMainWindow({ clearRootSearch: true });
-    } catch (error) {
-      toast.style = Toast.Style.Failure;
-      toast.title = "Couldn’t send message";
-      toast.message = errorMessage(error);
+      await closeMainWindow({ clearRootSearch: true }).catch(() => {
+        toast.message = "Press Escape to close Raycast.";
+      });
+    } finally {
+      sending.current = false;
     }
   }
 
   return (
     <Form
       isLoading={isLoading}
-      navigationTitle="Send Nextcloud Talk Message"
       actions={
         <ActionPanel>
           <Action.SubmitForm title="Send Message" icon={Icon.Message} onSubmit={handleSubmit} />
           <Action
             title="Refresh Conversations"
             icon={Icon.ArrowClockwise}
-            onAction={() => loadConversations()}
+            onAction={loadConversations}
             shortcut={Keyboard.Shortcut.Common.Refresh}
           />
           <Action title="Open Extension Preferences" icon={Icon.Gear} onAction={openExtensionPreferences} />
@@ -131,30 +171,33 @@ export default function SendMessageCommand() {
         id="conversation"
         title="To"
         placeholder={isLoading ? "Loading conversations…" : "Choose a user or room"}
-        value={selectedToken}
-        onChange={setSelectedToken}
+        value={selectedToken ?? ""}
+        onChange={(token) => {
+          draftRevision.current++;
+          setSelectedToken(token);
+        }}
         error={loadError}
       >
-        {conversations.map((conversation) => (
-          <Form.Dropdown.Item
-            key={conversation.token}
-            value={conversation.token}
-            title={`${conversation.isFavorite ? "★ " : ""}${conversation.displayName}`}
-            icon={conversationIcon(conversation.type)}
-          />
-        ))}
+        {!selectedToken && <Form.Dropdown.Item value="" title="Choose a user or room" />}
+        {items}
       </Form.Dropdown>
       {loadError ? (
         <Form.Description title="Connection Error" text={`${loadError} Press ⌘R to try again.`} />
       ) : conversations.length === 0 && !isLoading ? (
-        <Form.Description title="Conversations" text="No Nextcloud Talk conversations were found for this account." />
+        <Form.Description
+          title="Conversations"
+          text="No writable Nextcloud Talk conversations were found for this account."
+        />
       ) : null}
       <Form.TextArea
         id="message"
         title="Message"
         placeholder="Type a message"
         value={message}
-        onChange={setMessage}
+        onChange={(text) => {
+          draftRevision.current++;
+          setMessage(text);
+        }}
         enableMarkdown={false}
         autoFocus
       />
