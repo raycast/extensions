@@ -1,0 +1,45 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "dottt",
+  "title": "Dottt",
+  "description": "See your next meetings from Dottt in Root Search and join them with one key. Requires the Dottt Mac app.",
+  "icon": "icon.png",
+  "author": "schester44",
+  "categories": [
+    "Productivity"
+  ],
+  "license": "MIT",
+  "platforms": [
+    "macOS"
+  ],
+  "commands": [],
+  "widgets": [
+    {
+      "name": "today",
+      "title": "Today's Meetings",
+      "description": "Today's remaining meetings, three at a time. Enter joins the meeting that's on or about to start.",
+      "interval": "1m"
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.16.1"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "26.6.5",
+    "@types/react": "19.3.0",
+    "eslint": "^10.14.0",
+    "prettier": "^3.10.1",
+    "typescript": "^6.0.3"
+  },
+  "scripts": {
+    "build": "ray build -e dist",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "test": "node --test --experimental-strip-types test/*.test.ts",
+    "demo": "node --experimental-strip-types --no-warnings scripts/demo.ts",
+    "icons": "node --experimental-strip-types --no-warnings scripts/pager-icons.ts",
+    "publish": "npx @raycast/api@latest publish"
+  }
+}
