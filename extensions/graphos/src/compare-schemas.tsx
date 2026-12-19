@@ -1,4 +1,5 @@
 import { Action, ActionPanel, Icon, List } from "@raycast/api";
+import { OperationTypeNode } from "graphql/language";
 import { isIntrospectionType } from "graphql/type";
 import {
   buildSchema,
@@ -47,12 +48,20 @@ async function compare(from: string, to: string) {
   if (!a || !b) throw new Error(`No published schema for ${!a ? from : to}.`);
   const before = definitions(a.document);
   const after = definitions(b.document);
+  const roots = Object.values(OperationTypeNode).flatMap((operation) => {
+    const previous = before.schema.getRootType(operation)?.name;
+    const next = after.schema.getRootType(operation)?.name;
+    return previous === next
+      ? []
+      : [{ description: `${operation}: ${previous ?? "Not present"} → ${next ?? "Not present"}` }];
+  });
   const names = new Set([...before.types.keys(), ...after.types.keys()]);
   const changed = [...names].filter((name) => before.types.get(name) !== after.types.get(name));
   return {
     before: before.types,
     after: after.types,
     changed,
+    roots,
     breaking: findBreakingChanges(before.schema, after.schema),
     dangerous: findDangerousChanges(before.schema, after.schema),
   };
@@ -63,10 +72,11 @@ function Comparison({ from, to }: { from: string; to: string }) {
   if (errorView) return errorView;
   if (!data) return <List isLoading />;
   const groups = [
+    { title: "Root operations", changes: data.roots },
     { title: "Breaking", changes: data.breaking },
     { title: "Dangerous", changes: data.dangerous },
   ];
-  const hasChanges = data.changed.length + data.breaking.length + data.dangerous.length > 0;
+  const hasChanges = data.changed.length > 0 || groups.some((group) => group.changes.length > 0);
   return (
     <List
       navigationTitle={`${from} → ${to}`}
@@ -75,7 +85,7 @@ function Comparison({ from, to }: { from: string; to: string }) {
       searchBarPlaceholder="Local comparison only · Search changes"
     >
       <List.EmptyView
-        title={hasChanges ? "No matching changes" : "No type or compatibility changes detected"}
+        title={hasChanges ? "No matching changes" : "No root, type, or compatibility changes detected"}
         description="Local comparison, not a GraphOS check against traffic."
       />
       {groups.map((group) => (

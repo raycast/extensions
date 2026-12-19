@@ -7,6 +7,7 @@ export function usePlatformList<T, Args extends unknown[]>(
   load: (...args: Args) => Promise<T>,
   args: Args,
   errorTitle: string,
+  searchBarAccessory?: List.Props["searchBarAccessory"],
 ) {
   const { data, error, isLoading, revalidate } = usePromise(load, args, {
     async onError(error) {
@@ -22,7 +23,7 @@ export function usePlatformList<T, Args extends unknown[]>(
 
   const cancelled = error instanceof SignInCancelledError;
   const errorView = (
-    <List>
+    <List searchBarAccessory={searchBarAccessory}>
       <List.EmptyView
         icon={cancelled ? Icon.Key : Icon.ExclamationMark}
         title={cancelled ? error.message : errorTitle}

@@ -4,6 +4,8 @@ Find a graph across your GraphOS organizations, browse its schema, check a launc
 
 An Apollo engineer created this community-maintained extension. It is not an official Apollo product.
 
+The free GraphOS plan includes the schema registry and one day of history for checks and insights. Paid plans keep that history longer. Access to proposals and contracts depends on your plan. See [Apollo GraphOS pricing](https://www.apollographql.com/pricing) for details.
+
 ## Connect to GraphOS
 
 Open Search Graphs in Raycast. By default, the extension prompts you to sign in with GraphOS in your browser.

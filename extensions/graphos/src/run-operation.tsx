@@ -162,7 +162,7 @@ function RunForm({
       return [];
     }
   }, [query, values]);
-  const sending = useRef(false);
+  const busy = useRef(false);
   const { push } = useNavigation();
 
   async function validateOperation() {
@@ -187,20 +187,27 @@ function RunForm({
   }
 
   async function forgetValues() {
-    if (
-      !(await confirmAlert({
-        title: "Clear Placeholder Values?",
-        message: `Remove remembered values for ${target.graphRef}? Variant headers will stay in place.`,
-        primaryAction: { title: "Clear Values", style: Alert.ActionStyle.Destructive },
-      }))
-    )
+    if (busy.current) {
+      await showToast({ style: Toast.Style.Failure, title: "Wait for the operation to finish before clearing values" });
       return;
+    }
+    busy.current = true;
     try {
+      if (
+        !(await confirmAlert({
+          title: "Clear Placeholder Values?",
+          message: `Remove remembered values for ${target.graphRef}? Variant headers will stay in place.`,
+          primaryAction: { title: "Clear Values", style: Alert.ActionStyle.Destructive },
+        }))
+      )
+        return;
       await clearPlaceholders(target.graphRef);
       setValues({});
       await showToast({ style: Toast.Style.Success, title: "Cleared placeholder values" });
     } catch (error) {
       await showFailureToast(error, { title: "Couldn't clear placeholder values" });
+    } finally {
+      busy.current = false;
     }
   }
 
@@ -214,10 +221,10 @@ function RunForm({
   }
 
   async function run({ endpoint, operationName }: RunFormValues) {
-    if (sending.current) {
+    if (busy.current) {
       return;
     }
-    sending.current = true;
+    busy.current = true;
     const toast = new Toast({ style: Toast.Style.Animated, title: "Running operation…" });
     try {
       await toast.show();
@@ -245,7 +252,7 @@ function RunForm({
         }
       }
     } finally {
-      sending.current = false;
+      busy.current = false;
     }
   }
 

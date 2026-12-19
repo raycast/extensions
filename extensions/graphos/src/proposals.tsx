@@ -61,10 +61,15 @@ type Proposal = { id: string; displayName: string; status: string; updatedAt: st
 type Details = {
   description: string;
   latestRevision: { id: string };
-  reviews: { createdBy: { name: string }; decision: string; isDismissed: boolean; revision: { id: string } }[];
+  reviews: {
+    createdBy: { name: string } | null;
+    decision: string;
+    isDismissed: boolean;
+    revision: { id: string } | null;
+  }[];
   revisionHistory: {
     totalCount: number;
-    revisions: { id: string; summary: string; createdAt: string; createdBy: { name: string } }[];
+    revisions: { id: string; summary: string; createdAt: string; createdBy: { name: string } | null }[];
   };
 };
 
@@ -139,11 +144,15 @@ function ProposalDetails({ graphRef, proposal }: { graphRef: string; proposal: P
   ];
   for (const r of revisions) {
     const decisions = reviews
-      .filter((v) => v.revision.id === r.id && !v.isDismissed)
-      .map((v) => v.createdBy.name + ": " + v.decision.replaceAll("_", " "));
+      .filter((v) => v.revision?.id === r.id && !v.isDismissed)
+      .map((v) => (v.createdBy?.name ?? "Unknown") + ": " + v.decision.replaceAll("_", " "));
     sections.push(
       "**" + (r.id === latestRevision.id ? "Latest · " : "") + new Date(r.createdAt).toLocaleString() + "**",
-      codeBlock([r.createdBy.name, r.summary, ...(decisions.length ? decisions : ["No active reviews"])].join("\n")),
+      codeBlock(
+        [r.createdBy?.name ?? "Unknown", r.summary, ...(decisions.length ? decisions : ["No active reviews"])].join(
+          "\n",
+        ),
+      ),
     );
   }
   return (

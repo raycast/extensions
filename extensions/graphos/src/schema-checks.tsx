@@ -78,7 +78,7 @@ async function fetchChecks(graphId: string, variantName: string, branch: string)
     limit: CHECK_LIMIT,
   });
   if (!graph) throw new Error(`Can't find or access ${graphId}.`);
-  return graph.checkWorkflows;
+  return { branch, checks: graph.checkWorkflows };
 }
 
 function taskName(task: Task) {
@@ -122,13 +122,15 @@ function BranchFilter({ branch, onApply }: { branch: string; onApply: (branch: s
 
 export function SchemaChecks({ graphId, variantName }: Variant) {
   const [branch, setBranch] = useState("");
-  const { data, isLoading, errorView, revalidate } = usePlatformList(
-    fetchChecks,
-    [graphId, variantName, branch],
-    "Couldn't load schema checks",
-  );
+  const {
+    data: result,
+    isLoading,
+    errorView,
+    revalidate,
+  } = usePlatformList(fetchChecks, [graphId, variantName, branch], "Couldn't load schema checks");
   if (errorView) return errorView;
 
+  const data = result?.branch === branch ? result.checks : undefined;
   const graphRef = `${graphId}@${variantName}`;
   const actions = (
     <>

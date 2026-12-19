@@ -231,7 +231,7 @@ async function loadReport(ref: string, report: Report, hours: string, sort: keyo
     },
   );
   if (!graph) throw new Error("Graph not found or access denied.");
-  return { rows: graph.report.records, overview: graph.overview?.records[0], from, to };
+  return { rows: graph.report.records, overview: graph.overview?.records[0], from, to, hours, sort };
 }
 
 function coordinateInput({ coordinate, kind }: Field) {
@@ -280,12 +280,21 @@ type Props = { graphRef: string; report?: Report; initialHours?: string; until?:
 export function Insights({ graphRef, report = operations, initialHours = "1", until }: Props) {
   const [hours, setHours] = useState(initialHours);
   const [sort, setSort] = useState<keyof typeof sorts>("REQUEST_COUNT");
-  const { data, isLoading, errorView, revalidate } = usePlatformList(
-    loadReport,
-    [graphRef, report, hours, sort, until],
-    "Couldn't load insights",
-  );
+  const windowPicker = !until ? (
+    <List.Dropdown tooltip="Reporting window" value={hours} onChange={setHours} storeValue={false}>
+      <List.Dropdown.Item title="Last complete hour" value="1" />
+      <List.Dropdown.Item title="24 hours ending a day ago" value="24" />
+      <List.Dropdown.Item title="7 days ending a day ago" value="168" />
+    </List.Dropdown>
+  ) : undefined;
+  const {
+    data: result,
+    isLoading,
+    errorView,
+    revalidate,
+  } = usePlatformList(loadReport, [graphRef, report, hours, sort, until], "Couldn't load insights", windowPicker);
   if (errorView) return errorView;
+  const data = result?.hours === hours && result.sort === sort ? result : undefined;
   const actions = (
     <>
       {report.type === "Field" && data && (
@@ -323,21 +332,15 @@ export function Insights({ graphRef, report = operations, initialHours = "1", un
       isLoading={isLoading}
       isShowingDetail={!!rows.length}
       searchBarPlaceholder={`Search ${report.type.toLowerCase()} in this report`}
-      searchBarAccessory={
-        !until ? (
-          <List.Dropdown tooltip="Reporting window" value={hours} onChange={setHours} storeValue={false}>
-            <List.Dropdown.Item title="Last complete hour" value="1" />
-            <List.Dropdown.Item title="24 hours ending a day ago" value="24" />
-            <List.Dropdown.Item title="7 days ending a day ago" value="168" />
-          </List.Dropdown>
-        ) : undefined
-      }
+      searchBarAccessory={windowPicker}
     >
-      <List.EmptyView
-        title={data && !rows.length ? "No metrics reported" : "No matching results"}
-        description={windowLabel}
-        actions={<ActionPanel>{actions}</ActionPanel>}
-      />
+      {data && (
+        <List.EmptyView
+          title={!rows.length ? "No metrics reported" : "No matching results"}
+          description={windowLabel}
+          actions={<ActionPanel>{actions}</ActionPanel>}
+        />
+      )}
       {data && (
         <List.Section title={report.type} subtitle={rows.length === 50 ? "Top 50" : undefined}>
           {rows.map((row, i) => {
@@ -380,7 +383,7 @@ export function Insights({ graphRef, report = operations, initialHours = "1", un
                           <Insights
                             graphRef={graphRef}
                             report={{ type: "Clients", operationId: id }}
-                            initialHours={hours}
+                            initialHours={data.hours}
                             until={data.to}
                           />
                         }
