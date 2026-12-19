@@ -1,0 +1,152 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "type": "module",
+  "name": "promethee",
+  "title": "Promethee",
+  "description": "Tasks, focus sessions, notes, and guilds from Promethee",
+  "icon": "extension-icon.png",
+  "author": "baptiste-jn",
+  "categories": [
+    "Productivity"
+  ],
+  "platforms": [
+    "macOS"
+  ],
+  "license": "MIT",
+  "commands": [
+    {
+      "name": "my-tasks",
+      "title": "My Tasks",
+      "description": "See open tasks grouped by project",
+      "mode": "view"
+    },
+    {
+      "name": "create-task",
+      "title": "Create Task",
+      "description": "Add a task to Promethee",
+      "mode": "view",
+      "arguments": [
+        {
+          "name": "text",
+          "placeholder": "Task",
+          "type": "text",
+          "required": false
+        }
+      ]
+    },
+    {
+      "name": "focus-status",
+      "title": "Focus Status",
+      "description": "See the current session, today, and your streaks",
+      "mode": "view"
+    },
+    {
+      "name": "add-daily-note",
+      "title": "Add Daily Note",
+      "description": "Add a note to a day",
+      "mode": "view"
+    },
+    {
+      "name": "add-session-note",
+      "title": "Add Session Note",
+      "description": "Add a note to a focus session",
+      "mode": "view"
+    },
+    {
+      "name": "leaderboard",
+      "title": "Leaderboard",
+      "description": "See your league, week, and month standings",
+      "mode": "view"
+    },
+    {
+      "name": "my-guilds",
+      "title": "My Guilds",
+      "description": "See your guilds and weekly reports",
+      "mode": "view"
+    },
+    {
+      "name": "open-promethee",
+      "title": "Open Promethee",
+      "description": "Open Promethee to start a focus session",
+      "mode": "no-view",
+      "arguments": [
+        {
+          "name": "taskTitle",
+          "placeholder": "Task Title",
+          "type": "text",
+          "required": false
+        }
+      ]
+    }
+  ],
+  "preferences": [
+    {
+      "name": "defaultTaskFilter",
+      "title": "Default Task Filter",
+      "description": "Filter selected when My Tasks opens.",
+      "type": "dropdown",
+      "required": false,
+      "default": "open",
+      "data": [
+        {
+          "title": "Open",
+          "value": "open"
+        },
+        {
+          "title": "Completed",
+          "value": "completed"
+        },
+        {
+          "title": "All",
+          "value": "all"
+        },
+        {
+          "title": "Today",
+          "value": "today"
+        },
+        {
+          "title": "High Priority",
+          "value": "high"
+        }
+      ]
+    },
+    {
+      "name": "showCompletedTasks",
+      "title": "Show Completed Tasks",
+      "description": "Include completed tasks when the filter is Open, Today, or High Priority.",
+      "type": "checkbox",
+      "required": false,
+      "default": false,
+      "label": "Show completed tasks"
+    },
+    {
+      "name": "oauthClientId",
+      "title": "OAuth Client ID",
+      "description": "Optional public client ID used only when dynamic registration is unavailable. Not a secret.",
+      "type": "textfield",
+      "required": false,
+      "placeholder": "Public client ID"
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.18.0"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.1.1",
+    "@types/node": "^25.5.2",
+    "@types/react": "^19.2.14",
+    "eslint": "^10.2.0",
+    "prettier": "^3.8.1",
+    "tsx": "^4.21.0",
+    "typescript": "^6.0.2"
+  },
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "prepublishOnly": "echo \"\\n\\nIt seems like you are trying to publish the Raycast extension to npm.\\n\\nIf you did intend to publish it to npm, remove the \\`prepublishOnly\\` script and rerun \\`npm publish\\` again.\\nIf you wanted to publish it to the Raycast Store instead, use \\`npm run publish\\` instead.\\n\\n\" && exit 1",
+    "publish": "npx @raycast/api@latest publish",
+    "test": "node --import tsx --test $(find src -name '*.test.ts' | sort)"
+  }
+}
