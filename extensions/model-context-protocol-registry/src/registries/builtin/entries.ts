@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "nordai",
+    title: "NordAI",
+    description:
+      "Legal sources for your AI assistant: EU and Dutch legislation by provision and version, case law, documents of regulators, Dutch parliamentary papers and pending proposals, each with its exact citation, legal status and a link to the official text; sources, not legal advice.",
+    icon: "https://nordai.eu/icoon.png",
+    homepage: "https://nordai.eu/en/help/",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.nordai.eu/mcp"],
+    },
+    remoteUrl: "https://mcp.nordai.eu/mcp",
+  },
+  {
     name: "tihub",
     title: "TiHub",
     description:
