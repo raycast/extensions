@@ -385,7 +385,7 @@ function RemoteItem(
       actions={
         <ActionPanel>
           <ActionPanel.Section>
-            {isWin ? (
+            {isWin || !isMac ? (
               <>
                 <Action title={getTitle()} icon="action-icon.png" onAction={() => openRemoteInWindows()} />
                 <Action
