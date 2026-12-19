@@ -102,7 +102,7 @@
   "dependencies": {
     "@raycast/api": "^2.15.1",
     "@raycast/utils": "^2.3.3",
-    "@standards/client": "1.0.0-alpha.556"
+    "@standards/client": "1.0.0-alpha.623"
   },
   "devDependencies": {
     "@raycast/eslint-config": "^2.2.0",

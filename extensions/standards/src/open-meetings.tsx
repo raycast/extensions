@@ -28,7 +28,7 @@ const rangeOf = (m: Meeting) =>
 
 const guestsOf = (m: Meeting) => m.participants.map((p) => p.name || p.address);
 
-const hasTranscript = (m: Meeting) => m.transcriptSource !== null && m.recording.status === "completed";
+const hasTranscript = (m: Meeting) => m.recordingView.state === "completed";
 
 /** Groups meetings under their day, keeping the order they come in. */
 function byDay(meetings: Meeting[]) {
