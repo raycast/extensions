@@ -42,7 +42,10 @@ export class AwsAction {
       <ActionPanel.Section>
         <ActionPanel.Submenu
           title="Switch Resource Type"
-          shortcut={{ modifiers: ["cmd", "shift"], key: "r" }}
+          shortcut={{
+            Windows: { modifiers: ["ctrl", "shift"], key: "r" },
+            macOS: { modifiers: ["cmd", "shift"], key: "r" },
+          }}
           filtering
           icon={Icon.Box}
         >

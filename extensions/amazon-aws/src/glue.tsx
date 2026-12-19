@@ -75,19 +75,28 @@ function GlueJob({
             title="Start Run"
             onAction={() => RunGlueJob(glueJobRun.JobName!, mutate)}
             icon={Icon.Play}
-            shortcut={{ modifiers: ["ctrl"], key: "enter" }}
+            shortcut={{
+              Windows: { modifiers: ["ctrl"], key: "enter" },
+              macOS: { modifiers: ["cmd"], key: "enter" },
+            }}
           />
           <Action.Push
             title="Show Job Definition"
             icon={Icon.Info}
             target={<GlueJobDefinition glueJobName={glueJobRun.JobName!} />}
-            shortcut={{ modifiers: ["ctrl"], key: "d" }}
+            shortcut={{
+              Windows: { modifiers: ["ctrl"], key: "d" },
+              macOS: { modifiers: ["cmd"], key: "d" },
+            }}
           />
           <Action
             title="Refresh"
             onAction={() => mutate()}
             icon={Icon.RotateAntiClockwise}
-            shortcut={{ modifiers: ["ctrl"], key: "r" }}
+            shortcut={{
+              Windows: { modifiers: ["ctrl"], key: "r" },
+              macOS: { modifiers: ["cmd"], key: "r" },
+            }}
           />
           <AwsAction.Console url={resourceToConsoleLink(glueJobRun.JobName, "AWS::Glue::JobRuns")} />
           <ActionPanel.Section title={"Copy"}>

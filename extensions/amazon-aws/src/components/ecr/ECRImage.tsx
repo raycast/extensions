@@ -43,12 +43,18 @@ function ECRImage({ repository }: { repository: Repository }) {
                   <Action.CopyToClipboard
                     title="Copy Image Tag"
                     content={image.imageTag || ""}
-                    shortcut={{ modifiers: ["ctrl"], key: "c" }}
+                    shortcut={{
+                      Windows: { modifiers: ["ctrl"], key: "c" },
+                      macOS: { modifiers: ["cmd"], key: "c" },
+                    }}
                   />
                   <Action.CopyToClipboard
                     title="Copy Full Image URI"
                     content={`${repository.repositoryUri}:${image.imageTag}`}
-                    shortcut={{ modifiers: ["cmd", "ctrl"], key: "c" }}
+                    shortcut={{
+                      Windows: { modifiers: ["ctrl", "shift"], key: "c" },
+                      macOS: { modifiers: ["cmd", "ctrl"], key: "c" },
+                    }}
                   />
                   <Action.CopyToClipboard
                     title="Copy Repository URI"
