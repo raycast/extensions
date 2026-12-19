@@ -106,12 +106,12 @@ const OFFLINE_STATUS = /closed|offline|inactive|maintenance|out of service|not i
 
 /**
  * Networks report a closed station in different ways: `online: false`, `renting: 0`, or a `status` text.
- * Without any of these fields, the station counts as online.
+ * Any one of these marks the station as offline. Without them, the station counts as online.
  */
 export function isStationOnline(extra: ApiStation["extra"] = {}): boolean {
-  if (typeof extra.online === "boolean") return extra.online;
-  if (extra.renting !== undefined && extra.renting !== null) return Boolean(Number(extra.renting));
-  if (typeof extra.status === "string") return !OFFLINE_STATUS.test(extra.status);
+  if (extra.online === false) return false;
+  if (extra.renting !== undefined && extra.renting !== null && !Number(extra.renting)) return false;
+  if (typeof extra.status === "string" && OFFLINE_STATUS.test(extra.status)) return false;
   return true;
 }
 
@@ -180,18 +180,25 @@ function findCoreLocationCLI(): string {
   return path;
 }
 
+/** A number from the output. A missing or empty value is not a number: `Number(null)` and `Number("")` give 0. */
+function toCoordinate(value: unknown): number {
+  if (typeof value === "number") return value;
+  if (typeof value === "string" && value.trim() !== "") return Number(value);
+  return NaN;
+}
+
 /** Reads `{ latitude, longitude }` from the JSON output, or from the plain "lat lon" output. */
 export function parseCoreLocationOutput(output: string): { latitude: number; longitude: number } {
   let latitude: number;
   let longitude: number;
   try {
     const data = JSON.parse(output) as { latitude?: string | number; longitude?: string | number };
-    latitude = Number(data.latitude);
-    longitude = Number(data.longitude);
+    latitude = toCoordinate(data?.latitude);
+    longitude = toCoordinate(data?.longitude);
   } catch {
     const [first, second] = output.trim().split(/\s+/);
-    latitude = Number(first);
-    longitude = Number(second);
+    latitude = toCoordinate(first);
+    longitude = toCoordinate(second);
   }
   if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) {
     throw new Error("CoreLocationCLI did not return a location.");

@@ -6,9 +6,12 @@ import { appleMapsUrl } from "./map";
 import { countSummary, stationIcon } from "./station-ui";
 import { FavoriteStationsState, loadFavoriteStations } from "./widget-loader";
 
-/** Throws the failures, so the hook keeps the last stations that loaded. */
+/**
+ * Throws the failures, so the hook keeps the last stations that loaded.
+ * The menu shows every station of the group: only the widgets have a size limit.
+ */
 async function loadStations(group: string | undefined, fresh: boolean): Promise<FavoriteStationsState> {
-  const state = await loadFavoriteStations(group, { fresh });
+  const state = await loadFavoriteStations(group, { fresh, limit: Infinity });
   if (state.kind === "error") throw new Error(state.message);
   return state;
 }

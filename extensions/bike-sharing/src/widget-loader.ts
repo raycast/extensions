@@ -83,7 +83,7 @@ export async function getSharedStations(
  */
 export async function loadFavoriteStations(
   preferredGroup?: string,
-  { fresh = false }: { fresh?: boolean } = {},
+  { fresh = false, limit }: { fresh?: boolean; limit?: number } = {},
 ): Promise<FavoriteStationsState> {
   try {
     const network = await readJson<{ id?: string }>("citybikesNetwork");
@@ -104,7 +104,7 @@ export async function loadFavoriteStations(
     return {
       kind: "ready",
       groupName: group.name,
-      stations: buildWidgetStations(group, stations, renames ?? {}),
+      stations: buildWidgetStations(group, stations, renames ?? {}, limit),
       hasEbikes: networkHasEbikes(stations),
       hasDocks: networkHasDocks(stations),
       hasRegularBikes: networkHasRegularBikes(stations),
