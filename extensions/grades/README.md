@@ -2,7 +2,7 @@
 
 Search your Google reviews and the reviews from other review sites in [Grades.com](https://www.grades.com), the review management platform for businesses, right from Raycast: draft AI replies to copy, see review summaries and send review requests.
 
-Requires a Grades.com account and a Grades.com API key (see Setup).
+Grades.com is a paid service: new accounts get a 14-day free trial, then plans start at $29 per location per month ([pricing](https://www.grades.com/pricing)). Requires a Grades.com account and a Grades.com API key (see Setup).
 
 ## Commands
 
