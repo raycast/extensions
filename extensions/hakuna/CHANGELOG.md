@@ -1,5 +1,18 @@
 # Hakuna Timer Changelog
 
+## [Widgets] - {PR_MERGE_DATE}
+
+### New Widgets
+
+- **Today's Worktime**: Today's total and the running timer.
+  Wider cards also show overtime and remaining vacation days.
+- **Live Worktime**: Today's total as a live stopwatch while a timer runs.
+
+### Enhancements
+
+- Stopping, cancelling or starting a timer now refreshes the cached timer and today's entries right away
+- Updated to Raycast API 2.x
+
 ## [Menu Bar, Entries, Profiles, Absences, and More] - 2026-05-25
 
 ### New Commands

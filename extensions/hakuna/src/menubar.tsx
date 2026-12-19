@@ -1,6 +1,5 @@
 import {
   MenuBarExtra,
-  getPreferenceValues,
   Icon,
   launchCommand,
   LaunchType,
@@ -11,10 +10,10 @@ import {
   Color,
   open,
 } from "@raycast/api";
-import { useMemo } from "react";
 import { useCachedPromise } from "@raycast/utils";
-import { AbsenceResponse, HakunaClient, TimeEntryResponse } from "./hakuna-api";
+import { AbsenceResponse, TimeEntryResponse } from "./hakuna-api";
 import { formatDuration, todayLocalDate } from "./duration";
+import { elapsedSeconds, useTodayWorktime } from "./worktime";
 
 function absenceMenuIcon(absence: AbsenceResponse) {
   if (absence.absence_type.is_vacation) return Icon.AirplaneTakeoff;
@@ -27,36 +26,17 @@ function isTodayInAbsence(absence: AbsenceResponse, today: string): boolean {
 }
 
 export default function Command() {
-  const { apiToken } = getPreferenceValues<Preferences>();
-  const client = new HakunaClient(apiToken);
-
   const {
-    data: overview,
-    isLoading: isLoadingOverview,
-    mutate: mutateOverview,
-  } = useCachedPromise(async () => {
-    return await client.getOverview();
-  });
-
-  const { data: company } = useCachedPromise(async () => {
-    return await client.getCompany();
-  });
-
-  const {
-    data: activeTimer,
-    isLoading: isLoadingTimer,
-    mutate: mutateTimer,
-  } = useCachedPromise(async () => {
-    return await client.getTimer();
-  });
-
-  const {
-    data: timeEntries,
-    isLoading: isLoadingEntries,
-    mutate: mutateEntries,
-  } = useCachedPromise(async () => {
-    return await client.getTimeEntries(todayLocalDate());
-  });
+    client,
+    overview,
+    durationFormat,
+    activeTimer,
+    timerStart,
+    timeEntries,
+    entriesSeconds,
+    isLoading: isLoadingWorktime,
+    refresh: refreshAll,
+  } = useTodayWorktime();
 
   const { data: absences, isLoading: isLoadingAbsences } = useCachedPromise(
     async () => {
@@ -65,31 +45,15 @@ export default function Command() {
     },
   );
 
-  const durationFormat = company?.duration_format ?? "hhmm";
-  const worktimeSeconds = useMemo(() => {
-    if (timeEntries == null) return undefined;
-    const total = timeEntries.reduce(
-      (sum, e) => sum + e.duration_in_seconds,
-      0,
-    );
-    return total + (activeTimer?.duration_in_seconds ?? 0);
-  }, [timeEntries, activeTimer]);
   const worktime =
-    worktimeSeconds != null
-      ? formatDuration(worktimeSeconds, durationFormat)
+    timeEntries != null
+      ? formatDuration(
+          entriesSeconds + elapsedSeconds(timerStart, Date.now()),
+          durationFormat,
+        )
       : undefined;
 
-  const isLoading =
-    isLoadingOverview ||
-    isLoadingTimer ||
-    isLoadingEntries ||
-    isLoadingAbsences;
-
-  const refreshAll = () => {
-    mutateOverview();
-    mutateTimer();
-    mutateEntries();
-  };
+  const isLoading = isLoadingWorktime || isLoadingAbsences;
 
   const handleStopTimer = async () => {
     try {
