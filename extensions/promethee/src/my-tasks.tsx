@@ -7,7 +7,7 @@ import type { Task, TaskFilter, TaskList } from "./api/types";
 import { TaskDetail } from "./components/task-detail";
 import { TaskForm } from "./components/task-form";
 import { DisconnectAction, ErrorList, showError } from "./components/feedback";
-import { formatIsoDate, todayIso } from "./lib/dates";
+import { formatIsoDate, formatTimestamp, todayIso } from "./lib/dates";
 import { priorityLabel } from "./lib/format";
 import { openPromethee } from "./lib/open-promethee";
 import { taskPreferences } from "./lib/preferences";
@@ -23,7 +23,7 @@ export default function Command() {
   if (state.error) return <ErrorList error={state.error} onRetry={() => setNonce((value) => value + 1)} />;
 
   const tasks = state.data?.tasks ?? [];
-  const notice = state.data ? historyNotice(state.data.history, formatIsoDate) : undefined;
+  const notice = state.data ? historyNotice(state.data.history, formatTimestamp) : undefined;
   const groups = groupTasksByProject(tasks);
 
   return (

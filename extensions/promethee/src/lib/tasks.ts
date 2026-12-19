@@ -1,5 +1,7 @@
 import type { Task, TaskFilter, TaskQuery } from "../api/types";
 
+export type { TaskFilter };
+
 export const TASK_FILTERS: { title: string; value: TaskFilter }[] = [
   { title: "Open", value: "open" },
   { title: "Completed", value: "completed" },

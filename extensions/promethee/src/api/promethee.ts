@@ -27,6 +27,7 @@ import type {
   Report,
   Task,
   TaskList,
+  TaskQuery,
   UpdateTaskInput,
 } from "./types";
 
@@ -85,12 +86,22 @@ export async function fetchProfile(): Promise<Profile> {
   return call("me", {}, normalizeProfile);
 }
 
-export async function fetchTasks(query: Record<string, unknown>): Promise<TaskList> {
+export async function fetchTasks(query: TaskQuery): Promise<TaskList> {
   const tasks: Task[] = [];
   let cursor: string | undefined;
   let history: HistoryWindow = {};
   for (let page = 0; page < 5; page += 1) {
-    const result = await call("list_tasks", { ...query, cursor }, normalizeTaskList);
+    const result = await call(
+      "list_tasks",
+      {
+        status: query.status,
+        scheduled_date: query.scheduled_date,
+        priority_min: query.priority_min,
+        limit: query.limit,
+        cursor,
+      },
+      normalizeTaskList
+    );
     tasks.push(...result.tasks);
     history = mergeHistory(history, result.history);
     cursor = result.nextCursor;

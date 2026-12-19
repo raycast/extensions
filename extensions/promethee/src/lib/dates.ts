@@ -1,4 +1,4 @@
-export function todayIso(timeZone: string, now = new Date()): string {
+export function todayIso(timeZone: string | undefined, now = new Date()): string {
   const zone = safeTimeZone(timeZone);
   const parts = new Intl.DateTimeFormat("en-CA", {
     timeZone: zone,

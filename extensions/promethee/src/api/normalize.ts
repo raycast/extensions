@@ -2,6 +2,8 @@ import { readHistory } from "./parse";
 import { asRecord, firstArrayDeep, firstBoolean, firstNumber, firstString } from "./objects";
 import type {
   FocusSession,
+  GuildApp,
+  GuildMember,
   GuildReport,
   GuildSearchResult,
   GuildStanding,
@@ -228,7 +230,7 @@ export function normalizeGuildReport(data: unknown): GuildReport | undefined {
   if (!record) return undefined;
   const source = asRecord(record.report) ?? record;
   const members = (firstArrayDeep(source, ["top_members", "members"]) ?? [])
-    .map((item) => {
+    .map((item): GuildMember | undefined => {
       const member = asRecord(item);
       if (!member) return undefined;
       const name = firstString(member, ["name", "display_name", "displayName", "handle"]);
@@ -239,16 +241,16 @@ export function normalizeGuildReport(data: unknown): GuildReport | undefined {
         focusSeconds: firstNumber(member, ["focus_seconds", "focusSeconds", "seconds", "focus"]),
       };
     })
-    .filter((member): member is GuildReport["members"][number] => !!member);
+    .filter((member): member is GuildMember => !!member);
   const apps = (firstArrayDeep(source, ["top_apps", "apps"]) ?? [])
-    .map((item) => {
+    .map((item): GuildApp | undefined => {
       const app = asRecord(item);
       if (!app) return undefined;
       const name = firstString(app, ["name", "app", "title"]);
       if (!name) return undefined;
       return { name, seconds: firstNumber(app, ["seconds", "focus_seconds", "duration_seconds"]) };
     })
-    .filter((app): app is GuildReport["apps"][number] => !!app);
+    .filter((app): app is GuildApp => !!app);
   if (
     !firstString(source, ["name", "guild_name"]) &&
     !members.length &&
@@ -278,7 +280,7 @@ export function normalizeGuildSearch(data: unknown): GuildSearchResult[] | undef
   const list = firstArrayDeep(data, ["guilds", "results", "items"]);
   if (!list) return undefined;
   return list
-    .map((item) => {
+    .map((item): GuildSearchResult | undefined => {
       const record = asRecord(item);
       if (!record) return undefined;
       const id = firstString(record, ["id", "guild_id"]);
