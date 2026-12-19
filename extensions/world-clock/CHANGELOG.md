@@ -1,5 +1,12 @@
 # World Clock Changelog
 
+## [Instant Time and More Cities] - {PR_MERGE_DATE}
+
+- Query World Time and the menu bar now compute times on your computer instead of calling TimeAPI, so selecting a timezone shows its time at once, also offline.
+- Every timezone in the list shows its current time.
+- Starred timezones now follow daylight saving time changes.
+- Search more than 7,000 cities, such as Portland or Hsinchu, and star a city to save it with the city name as its alias.
+
 ## [Clock Cards and City Search] - 2026-12-18
 
 - Added the Starred Card Style preference, which shows starred timezones as digital or analog clock cards in Grid layout.
