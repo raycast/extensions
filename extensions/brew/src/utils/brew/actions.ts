@@ -4,12 +4,28 @@
  * Provides functions for installing, uninstalling, and upgrading packages.
  */
 
+import { existsSync } from "fs";
+import { userInfo } from "os";
+import { basename, dirname } from "path";
 import { Cask, Formula, Nameable, PinKind, Pinnable } from "../types";
+import { BrewError, ensureError } from "../errors";
+import {
+  cleanupEnv,
+  findBlocked,
+  fixCommands,
+  inspectKeg,
+  settleCleanup,
+  snapshotCleanup,
+  type BlockedKeg,
+} from "./cleanup";
+import { parseCleanup, parseCleanupLine, unprotected, type CleanupItem, type CleanupSkip } from "./cleanup-output";
+import { DRY_RUN_ENV, formatBrewSize } from "./dry-run";
+import { brewExecutable, brewPath } from "./paths";
 import { actionsLogger } from "../logger";
 import { preferences } from "../preferences";
 import { execBrew, execBrewJson } from "./commands";
-import { execBrewWithProgress, ProgressCallback } from "./progress";
-import { brewIdentifier, brewCaskOption, isCask } from "./helpers";
+import { execBrewWithProgress, LineSplitter, ProgressCallback } from "./progress";
+import { brewIdentifier, brewCaskOption, isCask, shellQuote } from "./helpers";
 import { parseBrewDoctor, type DoctorReport } from "./doctor";
 import { ExecError, ExecResult } from "../types";
 import { changingHomebrew } from "./widget-invalidation";
@@ -59,19 +75,6 @@ export async function brewInstallWithProgress(
 }
 
 /**
- * The environment every `--dry-run` preview runs under.
- *
- * `HOMEBREW_NO_AUTO_UPDATE` keeps a preview from triggering the first
- * `brew update` of the day — a read-only action must not mutate the tap.
- *
- * `HOMEBREW_NO_ENV_HINTS` is not cosmetic here: without it brew prints a
- * two-line "Disable this behavior by setting …" hint on STDOUT, INSIDE the
- * dependents block (`upgrade.rb:597-605`), and the plan reads those words as
- * fourteen packages it would upgrade.
- */
-const DRY_RUN_ENV = { HOMEBREW_NO_AUTO_UPDATE: "1", HOMEBREW_NO_ENV_HINTS: "1" };
-
-/**
  * Ask Homebrew what installing a package WOULD do, without doing it.
  *
  * `--no-ask` collapses brew 7's ask-mode double print to one copy.
@@ -99,7 +102,7 @@ export async function brewInstallDryRun(installable: Cask | Formula, cancel?: Ab
  * formula keeps its qualified name (`steipete/tap/birdclaw`, which brew then
  * echoes verbatim in the row).
  *
- * Runs under `DRY_RUN_ENV` above, for the reasons documented there.
+ * Runs under `DRY_RUN_ENV` (in `dry-run.ts`), for the reasons documented there.
  *
  * Both streams are worth keeping: the table is stdout, while the manifest
  * region and the `Warning: …` blocks are stderr (`download_queue.rb:120,458`).
@@ -234,17 +237,184 @@ export async function brewUpgradeAll(greedy: boolean, cancel?: AbortSignal): Pro
   actionsLogger.log("All packages upgraded successfully");
 }
 
+/** What Clean Up shows before anything is deleted. */
+export interface CleanupScan {
+  items: CleanupItem[];
+  skipped: CleanupSkip[];
+  blocked: BlockedKeg[];
+}
+
+const cleanupRoots = () => ({
+  cellar: brewPath("Cellar"),
+  repository: existsSync(brewPath("Homebrew/Library/Homebrew")) ? brewPath("Homebrew") : brewPath(""),
+});
+const pruneArgs = (pruneAll: boolean) => (pruneAll ? ["--prune=all"] : []);
+
 /**
- * Run cleanup to remove old versions.
+ * Ask Homebrew what a cleanup would remove, and check each old version for
+ * folders the user can't delete, which brew only discovers halfway through.
  */
-export async function brewCleanup(withoutThreshold: boolean, cancel?: AbortSignal): Promise<void> {
-  actionsLogger.log("Running cleanup", { pruneAll: withoutThreshold });
-  let cmd = `cleanup`;
-  if (withoutThreshold) {
-    cmd += " --prune=all";
+export async function brewCleanupScan(pruneAll: boolean, exempt: string[], cancel?: AbortSignal): Promise<CleanupScan> {
+  const dryRun = async (names: string[]) => {
+    const { stdout, stderr } = await execBrew(["cleanup", "--dry-run", ...pruneArgs(pruneAll)].join(" "), {
+      signal: cancel,
+      env: cleanupEnv(names),
+    });
+    return parseCleanup(stdout, stderr, cleanupRoots());
+  };
+  let { items, skipped } = await dryRun(exempt);
+  const blocked = await findBlocked(items, cleanupRoots());
+  // A blocked formula sits the run out, and brew then keeps what it depends on
+  // too. Only brew knows what that is, so ask again the way the run will.
+  if (blocked.length > 0 && items.some((item) => item.kind === "dependency")) {
+    ({ items, skipped } = await dryRun([...exempt, ...blocked.map((keg) => keg.name)]));
   }
-  await execBrew(cmd, { signal: cancel });
-  actionsLogger.log("Cleanup completed successfully");
+  actionsLogger.log("Cleanup scan finished", { pruneAll, exempt, items: items.length, blocked: blocked.length });
+  return { items, skipped, blocked };
+}
+
+export interface CleanupResult {
+  removed: CleanupItem[];
+  skipped: CleanupSkip[];
+  /** Old versions brew could not delete, though the scan thought it could. */
+  denied: BlockedKeg[];
+  /** Anything else it could not delete. */
+  failed: CleanupItem[];
+  freed?: string;
+  log: string;
+}
+
+/** Refuse to start unless Homebrew confirms it will leave every `exempt` formula alone. */
+async function ensureExempt(exempt: string[], cancel?: AbortSignal): Promise<void> {
+  // One uninstalled since it was skipped has nothing left to protect.
+  const installed = [...new Set(exempt)].filter((name) => existsSync(brewPath(`Cellar/${name}`)));
+  if (installed.length === 0) return;
+  const { stderr } = await execBrew(`cleanup --dry-run ${installed.map(shellQuote).join(" ")}`, {
+    signal: cancel,
+    env: cleanupEnv(installed),
+  });
+  const exposed = unprotected(installed, stderr);
+  if (exposed.length > 0) {
+    throw new BrewError(
+      `Nothing was cleaned up. Homebrew would still clean up ${exposed.join(", ")}, which should be skipped. If a brew.env file sets HOMEBREW_NO_CLEANUP_FORMULAE, add it there`,
+    );
+  }
+}
+
+/**
+ * Run a cleanup, reporting each removal as brew starts it.
+ *
+ * brew exits 1 when any old version could not be deleted, whatever else it
+ * removed. That is a result here, not an error; every other failure rejects.
+ */
+export async function brewCleanup(options: {
+  pruneAll: boolean;
+  exempt: string[];
+  /** What the user reviewed, to account for removals brew does not name. */
+  expected?: CleanupItem[];
+  /** Clean up this one formula instead of everything. */
+  only?: string;
+  onRemoving?: (item: CleanupItem) => void;
+  cancel?: AbortSignal;
+}): Promise<CleanupResult> {
+  const args = ["cleanup", ...pruneArgs(options.pruneAll), ...(options.only ? [options.only] : [])];
+  actionsLogger.log("Running cleanup", { args, exempt: options.exempt });
+
+  if (options.only && options.exempt.includes(options.only)) {
+    throw new BrewError(`Nothing was cleaned up. ${options.only} is being skipped`);
+  }
+  // Naming one formula cleans up only that one, so nothing else needs protecting.
+  if (!options.only) await ensureExempt(options.exempt, options.cancel);
+
+  const roots = cleanupRoots();
+  const output = { stdout: "", stderr: "" };
+  const lines = new LineSplitter((line) => {
+    const item = parseCleanupLine(line, roots);
+    if (item) options.onRemoving?.(item);
+  });
+
+  const expected = options.expected ?? [];
+  const before = snapshotCleanup(expected, roots);
+  let failure: unknown;
+  try {
+    await changingHomebrew(() =>
+      execBrewWithProgress(args, undefined, options.cancel, {
+        env: cleanupEnv(options.exempt),
+        onOutput: (text, source) => {
+          output[source] += text;
+          if (source === "stdout") lines.push(text);
+        },
+      }),
+    );
+  } catch (err) {
+    failure = err;
+  }
+
+  const parsed = parseCleanup(output.stdout, output.stderr, roots);
+  if (failure && parsed.denied.length === 0) {
+    // Copy Logs reads stdout off the error, which the streaming runner leaves out.
+    throw Object.assign(ensureError(failure), { stdout: output.stdout });
+  }
+
+  const denied = await Promise.all(
+    parsed.denied.map(
+      async (path) =>
+        (await inspectKeg(path)) ?? {
+          path,
+          name: basename(dirname(path)),
+          version: basename(path),
+          folder: path,
+          ownedByRoot: false,
+          fromRootService: false,
+        },
+    ),
+  );
+  const { removed, failed } = settleCleanup(expected, before, parsed);
+  // brew's total counts what it tried to remove, so it is only right when nothing survived.
+  const bytes = removed.reduce((sum, item) => sum + item.bytes, 0);
+  const freed = failed.length === 0 ? parsed.freed : bytes > 0 ? formatBrewSize(bytes) : undefined;
+  actionsLogger.log("Cleanup finished", {
+    removed: removed.length,
+    failed: failed.length,
+    denied: parsed.denied,
+    freed,
+  });
+  return {
+    removed,
+    skipped: parsed.skipped,
+    denied,
+    failed,
+    freed,
+    log: [output.stderr, output.stdout].filter(Boolean).join("\n"),
+  };
+}
+
+/** The commands that fix a blocked old version, as shown to the user. */
+export const brewKegFixCommands = (kegs: BlockedKeg[]) =>
+  fixCommands(kegs, userInfo().username, cleanupRoots().cellar, brewExecutable());
+
+/** The whole cleanup as a terminal command, for the same Homebrew that was scanned. */
+export const brewCleanupCommand = (pruneAll: boolean) =>
+  [shellQuote(brewExecutable()), "cleanup", ...pruneArgs(pruneAll)].join(" ");
+
+/**
+ * Take ownership of a `fixGroup`, then let brew remove it if these are old
+ * versions. `-A` because there is no terminal: sudo has to ask through the
+ * extension's own dialog. Success is read off the disk, not an exit code.
+ */
+export async function brewFixKegs(kegs: BlockedKeg[], cancel?: AbortSignal): Promise<void> {
+  const [chown] = brewKegFixCommands(kegs);
+  const [{ name, dependency }] = kegs;
+  actionsLogger.log("Taking ownership of blocked versions", { paths: kegs.map((keg) => keg.path) });
+  await changingHomebrew(async () => {
+    await execBrew(chown.replace(/^sudo /, "sudo -A "), { signal: cancel, raw: true });
+    if (!dependency) await brewCleanup({ pruneAll: false, exempt: [], only: name, cancel });
+    for (const keg of kegs) {
+      if (dependency ? await inspectKeg(keg.path) : existsSync(keg.path)) {
+        throw new Error(`${name} ${keg.version} still can't be deleted`);
+      }
+    }
+  });
 }
 
 /**
