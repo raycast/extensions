@@ -652,7 +652,8 @@
           "title": "Excluded Entities",
           "description": "Comma-separated list of climate entities to hide, with wildcard support",
           "type": "textfield",
-          "required": false
+          "required": false,
+          "placeholder": "climate.guest_room,climate.*_trv"
         }
       ]
     },
@@ -707,7 +708,8 @@
           "title": "Excluded Entities",
           "description": "Comma-separated list of media players to hide, with wildcard support",
           "type": "textfield",
-          "required": false
+          "required": false,
+          "placeholder": "media_player.kitchen,media_player.bath*"
         }
       ]
     },
@@ -730,7 +732,8 @@
           "title": "Excluded Entities",
           "description": "Comma-separated list of battery sensors to hide, with wildcard support",
           "type": "textfield",
-          "required": false
+          "required": false,
+          "placeholder": "sensor.mouse_battery,sensor.*_phone_battery"
         }
       ]
     },
@@ -753,7 +756,8 @@
           "title": "Excluded Entities",
           "description": "Comma-separated list of lights and covers to hide, with wildcard support",
           "type": "textfield",
-          "required": false
+          "required": false,
+          "placeholder": "light.hallway,cover.bath*"
         }
       ]
     },
@@ -792,7 +796,8 @@
           "title": "Excluded Entities",
           "description": "Comma-separated list of calendars to hide, with wildcard support",
           "type": "textfield",
-          "required": false
+          "required": false,
+          "placeholder": "calendar.birthdays,calendar.holiday*"
         }
       ]
     }

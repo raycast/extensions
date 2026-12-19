@@ -13,7 +13,13 @@ export interface WidgetCalendarEvent extends HAEvent {
 export function useCalendarEvents(calendars: State[], daysAhead: number) {
   // a calendar entity gets updated whenever its current or next event changes
   const key = calendars.map((c) => `${c.entity_id}@${c.last_updated}`).join();
-  const [result, setResult] = useState<{ key: string; events: WidgetCalendarEvent[]; error?: unknown }>();
+  const selection = calendars.map((c) => c.entity_id).join();
+  const [result, setResult] = useState<{
+    key: string;
+    selection: string;
+    events: WidgetCalendarEvent[];
+    error?: unknown;
+  }>();
 
   useEffect(() => {
     if (!key) {
@@ -30,11 +36,11 @@ export function useCalendarEvents(calendars: State[], daysAhead: number) {
           (calendar.events ?? []).map((event) => ({ ...event, entityId })),
         );
         if (!isCancelled) {
-          setResult({ key, events });
+          setResult({ key, selection, events });
         }
       } catch (error) {
         if (!isCancelled) {
-          setResult({ key, events: [], error });
+          setResult({ key, selection, events: [], error });
         }
       }
     }
@@ -44,7 +50,7 @@ export function useCalendarEvents(calendars: State[], daysAhead: number) {
     };
   }, [key, daysAhead]);
 
-  // without any calendar there is nothing to show, not even the events of the previous ones
-  const current = key ? result : undefined;
+  // never show events of other calendars, but keep those of the same ones while they are fetched again
+  const current = key && result?.selection === selection ? result : undefined;
   return { events: current?.events ?? [], error: current?.error, isLoading: !!key && result?.key !== key };
 }

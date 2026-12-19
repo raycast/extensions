@@ -1,19 +1,22 @@
+import { TODO_FEATURE_CREATE_ITEM } from "@components/widget/todo";
 import { useWidgetDomainStates } from "@components/widget/utils";
 import { ha } from "@lib/common";
 import { getFriendlyName } from "@lib/utils";
 import { Action, ActionPanel, Form, Icon, LaunchProps, popToRoot, showToast, Toast } from "@raycast/api";
 import { useForm } from "@raycast/utils";
 
-/** TodoListEntityFeature.CREATE_TODO_ITEM */
-const FEATURE_CREATE_ITEM = 1;
-
 export default function AddTodoItemCommand(props: LaunchProps<{ launchContext?: { entityId?: string } }>) {
   const { states, isLoading } = useWidgetDomainStates("todo");
   const lists = states
-    ?.filter((s) => s.entity_id.startsWith("todo.") && s.attributes.supported_features & FEATURE_CREATE_ITEM)
+    ?.filter((s) => s.entity_id.startsWith("todo.") && s.attributes.supported_features & TODO_FEATURE_CREATE_ITEM)
     .sort((a, b) => getFriendlyName(a).localeCompare(getFriendlyName(b)));
   const requested = props.launchContext?.entityId;
-  const preselected = lists?.some((s) => s.entity_id === requested) ? requested : lists?.[0]?.entity_id;
+  // a requested list which cannot be written to is never replaced silently, the user has to choose
+  const preselected = !requested
+    ? lists?.[0]?.entity_id
+    : lists?.some((s) => s.entity_id === requested)
+      ? requested
+      : "";
 
   const { handleSubmit, itemProps } = useForm<{ title: string; list?: string }>({
     validation: {
@@ -22,7 +25,8 @@ export default function AddTodoItemCommand(props: LaunchProps<{ launchContext?: 
     async onSubmit({ title, list: entityID }) {
       const item = title.trim();
       if (!entityID) {
-        await showToast({ style: Toast.Style.Failure, title: "No to-do list found" });
+        const title = lists?.length ? "Choose a to-do list" : "No to-do list found";
+        await showToast({ style: Toast.Style.Failure, title });
         return;
       }
       // a failed call shows its error and leaves the form as it is
@@ -44,8 +48,9 @@ export default function AddTodoItemCommand(props: LaunchProps<{ launchContext?: 
     >
       <Form.TextField title="Title" placeholder="Buy groceries" autoFocus {...itemProps.title} />
       {/* mounted once the lists are known, an earlier dropdown would replace the preselection with the first list */}
-      {preselected && (
+      {!!lists?.length && (
         <Form.Dropdown id="list" title="To-Do List" defaultValue={preselected}>
+          {!preselected && <Form.Dropdown.Item value="" title="Choose a list" />}
           {lists?.map((s) => (
             <Form.Dropdown.Item key={s.entity_id} value={s.entity_id} title={getFriendlyName(s)} />
           ))}

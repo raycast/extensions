@@ -26,6 +26,7 @@ export function useWidgetStates(key: string, isRelevant: (state: State) => boole
     let isCancelled = false;
     let unsubscribe: (() => void) | undefined;
     let lastSignature: string | undefined;
+    setError(undefined);
     async function subscribe() {
       try {
         const con = await getHAWSConnection();
@@ -36,7 +37,7 @@ export function useWidgetStates(key: string, isRelevant: (state: State) => boole
         unsubscribe = subscribeEntities(con, (entities) => {
           const all = Object.values(entities) as unknown as State[];
           // the first message of a connection can be empty
-          if (all.length === 0) {
+          if (isCancelled || all.length === 0) {
             return;
           }
           // sorted by name, so that items keep their place when their state changes
@@ -50,7 +51,9 @@ export function useWidgetStates(key: string, isRelevant: (state: State) => boole
           }
         });
       } catch (e) {
-        setError(e);
+        if (!isCancelled) {
+          setError(e);
+        }
       }
     }
     subscribe();

@@ -9,6 +9,9 @@ export interface TodoItem {
   description?: string;
 }
 
+/** TodoListEntityFeature.CREATE_TODO_ITEM */
+export const TODO_FEATURE_CREATE_ITEM = 1;
+
 /** TodoListEntityFeature.UPDATE_TODO_ITEM */
 export const TODO_FEATURE_UPDATE_ITEM = 4;
 
@@ -51,7 +54,8 @@ export function useTodoItems(entityID: string | undefined) {
     subscribe();
     return () => {
       isCancelled = true;
-      unsubscribe?.();
+      // fails if the connection is already gone, then there is nothing left to unsubscribe
+      unsubscribe?.().catch(() => {});
     };
   }, [entityID]);
 
