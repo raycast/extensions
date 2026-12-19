@@ -4,10 +4,13 @@ import * as net from "node:net";
 import * as os from "node:os";
 import * as path from "node:path";
 
-export const PHOSPHENE_SITE_URL = "https://phosphene.video/";
-export const PHOSPHENE_DOWNLOAD_URL = "https://phosphene.video/download/";
-export const PHOSPHENE_DOCS_URL = "https://phosphene.video/docs/agent-tools/";
-export const PHOSPHENE_BENCHMARKS_URL = "https://phosphene.video/benchmarks/";
+const RAYCAST_UTM = "?utm_source=raycast&utm_medium=extension";
+
+export const PHOSPHENE_DOWNLOAD_DISPLAY = "https://phosphene.video/download/";
+export const PHOSPHENE_SITE_URL = `https://phosphene.video/${RAYCAST_UTM}`;
+export const PHOSPHENE_DOWNLOAD_URL = `https://phosphene.video/download/${RAYCAST_UTM}`;
+export const PHOSPHENE_DOCS_URL = `https://phosphene.video/docs/agent-tools/${RAYCAST_UTM}`;
+export const PHOSPHENE_BENCHMARKS_URL = `https://phosphene.video/benchmarks/${RAYCAST_UTM}`;
 export const PHOSPHENE_HOMEBREW_COMMAND = "brew install --cask mrbizarro/phosphene/phosphene";
 
 const PINOKIO_PORT = 8198;
