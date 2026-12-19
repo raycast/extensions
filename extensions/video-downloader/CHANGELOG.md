@@ -10,6 +10,10 @@
 - Video Downloader now ignores your yt-dlp config file, which could change where files are saved. To apply it, for a proxy or a rate limit, turn on the new **Use yt-dlp Config File** preference
 - A download folder with a `$` in its name, such as `$Videos`, now gets the file. yt-dlp used to read the `$` as a variable and save somewhere else
 
+## [Optional Local Transcription] - 2026-12-19
+
+- Extract Video Transcript can now use Desert Ant Voz on Apple Silicon when the requested subtitles are missing or empty. Enable it in preferences after installing the CLI.
+
 ## [Background Downloads] - 2026-12-17
 
 - Downloads now keep going after you close Raycast. A new **Download History** command lists active and finished downloads, with actions to cancel one, open the file or its folder, copy its path, and clear finished downloads

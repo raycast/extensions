@@ -17,7 +17,8 @@
     "xilopaint",
     "chrismessina",
     "showbiz0",
-    "RUSRUSHB"
+    "RUSRUSHB",
+    "volkmar_eich"
   ],
   "categories": [
     "Applications",
@@ -57,10 +58,19 @@
     {
       "name": "extract-transcript",
       "title": "Extract Video Transcript",
-      "description": "Extracts the transcript/subtitles from a video URL as Markdown"
+      "description": "Extracts subtitles from a video URL. If unavailable, optionally transcribes audio locally in the spoken language using Desert Ant Voz."
     }
   ],
   "preferences": [
+    {
+      "name": "useVoz",
+      "type": "checkbox",
+      "title": "Local Transcription",
+      "label": "Use Voz when subtitles are unavailable",
+      "description": "Download audio and transcribe it in the spoken language. Requires Apple Silicon and the Desert Ant CLI (brew install desert-ant-labs/tap/desertant).",
+      "required": false,
+      "default": false
+    },
     {
       "name": "downloadPath",
       "title": "Download Path",
