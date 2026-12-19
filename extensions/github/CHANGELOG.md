@@ -1,5 +1,9 @@
 # GitHub Changelog
 
+## [Line Ranges for Pull Request Reviews] - {PR_MERGE_DATE}
+
+- Get Pull Request Diff now reports the old and new line ranges changed in the visible patch so reviews can cite the right lines even after truncation.
+
 ## [Pull Request Review Status and Reviewer Grouping] - 2026-12-19
 
 - Pull Request Detail now shows an overall **Review** status row and groups reviewers by state (**Changes Requested**, **Approved**, **Commented**, and **Pending Review**), using each reviewer's latest review instead of the oldest and placing re-requested reviewers under **Pending Review**.
