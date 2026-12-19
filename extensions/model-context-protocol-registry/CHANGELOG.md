@@ -4,6 +4,10 @@
 
 - Add A7s Analytics (A7s.ai) to the official registry: query web and AI traffic analytics, Google Search Console and SEO/GEO radars, Cloudflare edge and AI crawler telemetry, conversion funnels, and payment revenue attribution. Hosted Streamable HTTP server at https://a7s.ai/mcp with OAuth 2.1 sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Free plan available; payment connectors require Indie or Pro.
 
+## [Add Internet Aesthetics MCP Server] - 2026-12-19
+
+- Add Internet Aesthetics to the official registry: 168 named visual styles, from Frutiger Aero to Bauhaus, with palettes, fonts, rules and credited references to real websites, so an AI can design in a style. Hosted Streamable HTTP server at https://internetaesthetics.com/mcp without credentials, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
 ## [Add Navly MCP server] - 2026-12-18
 
 - Add Navly for bookmark and folder management, Markdown notes, account limits, and static Vibe site publishing. The local server requires a Navly account token.

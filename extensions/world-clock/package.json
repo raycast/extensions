@@ -11,7 +11,8 @@
   ],
   "contributors": [
     "ridemountainpig",
-    "litomore"
+    "litomore",
+    "madeyexz"
   ],
   "keywords": [
     "time",
@@ -86,6 +87,28 @@
             {
               "title": "8",
               "value": "8"
+            }
+          ]
+        },
+        {
+          "name": "cardStyle",
+          "type": "dropdown",
+          "required": false,
+          "title": "Starred Card Style",
+          "description": "Set how starred timezones look. (Only works with Grid layout)",
+          "default": "Icon",
+          "data": [
+            {
+              "title": "Icon",
+              "value": "Icon"
+            },
+            {
+              "title": "Digital Clock",
+              "value": "Digital"
+            },
+            {
+              "title": "Analog Clock",
+              "value": "Analog"
             }
           ]
         },
