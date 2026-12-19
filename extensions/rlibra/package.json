@@ -1,0 +1,46 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "rlibra",
+  "title": "Rlibra",
+  "description": "Browse 2Libra posts and comments, search posts across 2Libra, and react or reward content after signing in.",
+  "icon": "icon.png",
+  "author": "Aboceder",
+  "platforms": ["macOS", "Windows"],
+  "categories": ["News"],
+  "license": "MIT",
+  "keywords": [
+    "2libra",
+    "forum",
+    "posts",
+    "reader",
+    "anonymous"
+  ],
+  "commands": [
+    {
+      "name": "browse-posts",
+      "title": "Browse Posts",
+      "subtitle": "Rlibra",
+      "description": "Browse popular 2Libra posts, search posts across 2Libra, and view post and comment details.",
+      "mode": "view"
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.18.1",
+    "undici": "^7.16.0"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "22.13.10",
+    "@types/react": "19.2.14",
+    "eslint": "^10.8.0",
+    "prettier": "^3.9.6",
+    "typescript": "^5.9.3"
+  },
+  "scripts": {
+    "build": "ray build -e dist",
+    "dev": "ray develop",
+    "lint": "ray lint",
+    "fix-lint": "ray lint --fix",
+    "publish": "npx @raycast/api@latest publish"
+  }
+}
