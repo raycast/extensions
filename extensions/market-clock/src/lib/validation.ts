@@ -53,6 +53,7 @@ export function isMarketsFile(file: unknown): file is MarketsFile {
             object(s) &&
             text(s.kind) &&
             ["pre", "regular", "post", "overnight"].includes(s.kind) &&
+            (s.firstTradingDate === undefined || date(s.firstTradingDate)) &&
             clock(s.start) &&
             clock(s.end) &&
             (s.startDayOffset === undefined || s.startDayOffset === -1 || s.startDayOffset === 0) &&

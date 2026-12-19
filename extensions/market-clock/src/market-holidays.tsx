@@ -8,6 +8,7 @@ import {
   hasHolidayCoverage,
   daysUntil,
   holidayGroups,
+  holidayTimelineIds,
   inDays,
   keyLabel,
   marketsById,
@@ -82,7 +83,10 @@ export default function Command() {
               title="Show Day Timeline"
               icon={Icon.BarChart}
               target={
-                <TimelineView at={group.markets[0]?.close ?? shiftCalendarDays(now, group.days, localTimeZone)} />
+                <TimelineView
+                  marketIds={holidayTimelineIds(group, favorites.ids)}
+                  at={group.markets[0]?.close ?? shiftCalendarDays(now, group.days, localTimeZone)}
+                />
               }
             />
             <Action.OpenInBrowser title="Add to Google Calendar" icon={Icon.Calendar} url={googleCalendarUrl(group)} />

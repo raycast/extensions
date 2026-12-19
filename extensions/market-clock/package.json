@@ -17,7 +17,7 @@
   "commands": [
     {
       "name": "market-clock",
-      "title": "Market Clock",
+      "title": "Search Market Hours",
       "subtitle": "Global Trading Sessions",
       "description": "Search exchanges by region, see which are open, closed or in extended hours, with countdowns and local times.",
       "mode": "view",

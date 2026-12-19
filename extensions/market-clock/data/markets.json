@@ -1,5 +1,5 @@
 {
-  "version": 2,
+  "version": 3,
   "markets": [
     {
       "id": "NSE",
@@ -47,7 +47,7 @@
       "weekend": [0, 6],
       "calendar": "US",
       "sessions": [
-        { "kind": "overnight", "start": "20:00", "end": "04:00", "startDayOffset": -1, "label": "Overnight" },
+        { "kind": "overnight", "firstTradingDate": "2026-12-07", "start": "21:00", "end": "04:00", "startDayOffset": -1, "label": "Overnight" },
         { "kind": "pre", "start": "04:00", "end": "09:30", "label": "Pre-market" },
         { "kind": "regular", "start": "09:30", "end": "16:00" },
         { "kind": "post", "start": "16:00", "end": "20:00", "label": "After-hours" }
@@ -65,7 +65,7 @@
       "weekend": [0, 6],
       "calendar": "US",
       "sessions": [
-        { "kind": "overnight", "start": "20:00", "end": "04:00", "startDayOffset": -1, "label": "Overnight" },
+        { "kind": "overnight", "firstTradingDate": "2026-12-07", "start": "21:00", "end": "04:00", "startDayOffset": -1, "label": "Overnight" },
         { "kind": "pre", "start": "04:00", "end": "09:30", "label": "Pre-market" },
         { "kind": "regular", "start": "09:30", "end": "16:00" },
         { "kind": "post", "start": "16:00", "end": "20:00", "label": "After-hours" }

@@ -78,7 +78,7 @@ export default function Command() {
       <List.EmptyView
         icon={Icon.MagnifyingGlass}
         title={region === "pinned" ? "No pinned exchanges" : "No exchanges match"}
-        description={region === "pinned" ? "Pin exchanges with ⌘P to see them here." : undefined}
+        description={region === "pinned" ? "Choose All Regions and use Pin Exchange to add markets here." : undefined}
       />
       {groups.map((group) => (
         <List.Section

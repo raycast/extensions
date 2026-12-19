@@ -99,15 +99,17 @@ export function sessionsForDay(
   if (info.closedReason) return [];
 
   const defs = info.earlyClose ? applyEarlyClose(market.sessions, info.earlyClose) : market.sessions;
-  return defs.map((def) => {
-    const startDate = addDays(date, def.startDayOffset ?? 0);
-    const s = parseHHMM(def.start);
-    const e = parseHHMM(def.end);
-    const start = zonedTimeToDate(startDate, s.hour, s.minute, market.timeZone);
-    let end = zonedTimeToDate(startDate, e.hour, e.minute, market.timeZone);
-    if (end <= start) end = zonedTimeToDate(addDays(startDate, 1), e.hour, e.minute, market.timeZone);
-    return { kind: def.kind, label: def.label ?? KIND_LABEL[def.kind], start, end, tradingDate: info.key };
-  });
+  return defs
+    .filter((def) => !def.firstTradingDate || def.firstTradingDate <= info.key)
+    .map((def) => {
+      const startDate = addDays(date, def.startDayOffset ?? 0);
+      const s = parseHHMM(def.start);
+      const e = parseHHMM(def.end);
+      const start = zonedTimeToDate(startDate, s.hour, s.minute, market.timeZone);
+      let end = zonedTimeToDate(startDate, e.hour, e.minute, market.timeZone);
+      if (end <= start) end = zonedTimeToDate(addDays(startDate, 1), e.hour, e.minute, market.timeZone);
+      return { kind: def.kind, label: def.label ?? KIND_LABEL[def.kind], start, end, tradingDate: info.key };
+    });
 }
 
 /** Every session overlapping [from, to], in order. */

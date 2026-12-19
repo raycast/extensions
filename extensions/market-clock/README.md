@@ -10,7 +10,7 @@ No account or API key is required. Market Clock uses scheduled trading hours. It
 
 ## Commands
 
-### Market Clock
+### Search Market Hours
 
 Search every exchange and filter by region or your pinned list. Markets are grouped into **Open Now**, **Extended Hours** and **Closed**, each row with a status tag, a countdown and the exchange's local time.
 
@@ -34,7 +34,7 @@ Your pinned markets on one 24-hour axis in your local time: overnight, pre-marke
 
 ### Market Holidays
 
-Closures and early closes for the next 90 days, for your pinned exchanges, all of them, or just one. Early-close dates and times use your timezone. Full holidays retain the exchange date. Open the day's timeline or add it to Google Calendar.
+Closures and early closes for the next 90 days, for your pinned exchanges, all of them, or just one. Early-close dates and times use your timezone. Full holidays retain the exchange date. View the affected exchanges alongside your pins on the day's timeline or add it to Google Calendar.
 
 ### Menu Bar (macOS)
 
@@ -64,6 +64,8 @@ Cards for Raycast's root search, all driven by your pinned markets. Counts and e
 
 Markets: NSE, BSE, NYSE, NASDAQ, TSX, LSE, Xetra, Euronext Paris, SIX, JSE, TSE, HKEX, SSE, KRX, SGX, ASX.
 
+US overnight hours follow [NYSE Arca](https://www.nyse.com/trade/equities/extended-hours-trading) and [Nasdaq](https://www.nasdaq.com/23-5-trading). Starting December 6, 2026, the overnight session begins at 9 p.m. Eastern on the evening before a trading day.
+
 ## Moving through time
 
 The Market Timeline can show any moment. Each status and countdown changes to match the moment shown. Day shortcuts preserve your local time across daylight-saving changes. If the target time falls in a skipped hour, the shortcut moves forward by the gap. Typed queries reject nonexistent times, invalid dates and unrecognized words.
@@ -88,8 +90,8 @@ On Windows, use `Ctrl` in place of `⌘` and `Alt` in place of `⌥`.
 
 ## Market data
 
-Market definitions and holidays are bundled as JSON and refreshed from the [Market Clock data repository](https://github.com/akshykhade/market-clock/tree/main/data).
+Market definitions and holidays are bundled as JSON and checked every 12 hours against the [Market Clock data repository](https://github.com/akshykhade/market-clock/tree/main/data).
 
-The extension uses the bundled schedules when offline or when a download is invalid or older than the bundled data. Use **Refresh Market Data** to check for updates.
+If a download fails or is out of date, Market Clock uses the most recent valid cached or bundled schedules. Use **Refresh Market Data** to check for updates.
 
 **Partial holiday data** means that some closures may be missing. Check the exchange calendar before relying on these dates. The current schedules cover 2026–2028. Coverage is partial for NSE, BSE, SSE and KRX from 2027 and for HKEX and SGX in 2028.

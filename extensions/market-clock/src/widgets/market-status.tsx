@@ -17,10 +17,9 @@ export default function MarketStatus() {
           <Widget.List.Item
             key={market.id}
             id={market.id}
-            icon={{ value: market.flag, tooltip: market.name }}
+            icon={{ value: market.flag, tooltip: countdown ? `${market.name} · ${countdown}` : market.name }}
             title={market.shortName}
             subtitle={statusTag(status, "Regular")}
-            accessories={countdown ? [{ text: countdown }] : undefined}
             actions={<WidgetActions primary="list" />}
           />
         );

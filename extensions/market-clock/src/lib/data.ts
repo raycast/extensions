@@ -1,10 +1,11 @@
 import { isMarketsFile, isHolidaysFile } from "./validation";
-import { getPreferenceValues } from "@raycast/api";
-import { useFetch, useLocalStorage } from "@raycast/utils";
+import { Cache, getPreferenceValues } from "@raycast/api";
+import { usePromise, useLocalStorage } from "@raycast/utils";
 import { useEffect, useMemo, useState } from "react";
 import bundledHolidays from "../../data/holidays.json";
 import bundledMarkets from "../../data/markets.json";
-import { MarketEntry, marketsById, toEntries, selectDataVersion } from "./markets";
+import { MarketEntry, marketsById, toEntries } from "./markets";
+import { scheduleLoader } from "./refresh";
 import { HourFormat } from "./time";
 import { HolidaysFile, MarketsFile } from "./types";
 
@@ -21,62 +22,33 @@ export function usePreferences(): Preferences {
   return getPreferenceValues<Preferences>();
 }
 
-async function parseJson<T>(response: Response, guard: (value: unknown) => value is T): Promise<T> {
+async function download(file: string): Promise<unknown> {
+  const response = await fetch(`${DATA_URL}/${file}.json`, { signal: AbortSignal.timeout(10000) });
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
-  const json: unknown = await response.json();
-  if (!guard(json)) throw new Error("Unexpected data format");
-  return json;
+  return response.json();
 }
 
-const BUNDLED_MARKETS = bundledMarkets as MarketsFile;
-const BUNDLED_HOLIDAYS = bundledHolidays as HolidaysFile;
+const cache = new Cache({ namespace: "schedules" });
+const loadMarkets = scheduleLoader(cache, "markets", bundledMarkets as MarketsFile, isMarketsFile, () =>
+  download("markets"),
+);
+const loadHolidays = scheduleLoader(cache, "holidays", bundledHolidays as HolidaysFile, isHolidaysFile, () =>
+  download("holidays"),
+);
 
-// Defined once, so the fetch options keep the same identity between renders and a re-render
-// (such as typing in the search bar) never starts a new download.
-const parseMarkets = (response: Response) => parseJson(response, isMarketsFile);
-const parseHolidays = (response: Response) => parseJson(response, isHolidaysFile);
-const ignoreError = () => undefined; // stay quiet and keep the cached or bundled data
-const MARKETS_OPTIONS = {
-  parseResponse: parseMarkets,
-  initialData: BUNDLED_MARKETS,
-  keepPreviousData: true,
-  onError: ignoreError,
-};
-const HOLIDAYS_OPTIONS = {
-  parseResponse: parseHolidays,
-  initialData: BUNDLED_HOLIDAYS,
-  keepPreviousData: true,
-  onError: ignoreError,
-};
+async function loadSchedules(revision: number) {
+  const [markets, holidays] = await Promise.all([loadMarkets(revision > 0), loadHolidays(revision > 0)]);
+  return { markets: markets.markets, calendars: holidays.calendars };
+}
 
-/**
- * Loads data/markets.json and data/holidays.json from GitHub. Results are cached on disk, and the copy
- * bundled with the extension is used until the first download succeeds, when offline, or whenever the
- * downloaded data is empty.
- */
 export function useMarketData() {
-  const markets = useFetch<MarketsFile, MarketsFile>(`${DATA_URL}/markets.json`, MARKETS_OPTIONS);
-  const holidays = useFetch<HolidaysFile, HolidaysFile>(`${DATA_URL}/holidays.json`, HOLIDAYS_OPTIONS);
-
-  // The default feed (including a cached response) can lag behind the installed bundle.
-  const marketFile = useMemo(
-    () => selectDataVersion(isMarketsFile(markets.data) ? markets.data : undefined, BUNDLED_MARKETS),
-    [markets.data],
-  );
-  const holidayFile = useMemo(
-    () => selectDataVersion(isHolidaysFile(holidays.data) ? holidays.data : undefined, BUNDLED_HOLIDAYS),
-    [holidays.data],
-  );
-
+  const [revision, setRevision] = useState(0);
+  const { data, isLoading } = usePromise(loadSchedules, [revision]);
   return {
-    markets: marketFile.markets,
-    calendars: holidayFile.calendars,
-    isLoading: markets.isLoading || holidays.isLoading,
-    error: markets.error ?? holidays.error,
-    revalidate: () => {
-      markets.revalidate();
-      holidays.revalidate();
-    },
+    markets: data?.markets ?? (bundledMarkets as MarketsFile).markets,
+    calendars: data?.calendars ?? (bundledHolidays as HolidaysFile).calendars,
+    isLoading,
+    revalidate: () => setRevision((n) => n + 1),
   };
 }
 

@@ -6,6 +6,7 @@ export interface SessionDef {
   end: string; // HH:MM market-local; earlier than start means it ends the next day
   /** Days relative to the trading day on which the session starts (-1: the evening before). */
   startDayOffset?: number;
+  firstTradingDate?: string; // YYYY-MM-DD, including sessions starting the previous evening
   label?: string;
 }
 

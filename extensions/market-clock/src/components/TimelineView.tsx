@@ -23,6 +23,7 @@ import { ExchangeDetail } from "./ExchangeDetail";
 interface Props {
   /** Show this moment instead of now, such as a holiday. */
   at?: Date;
+  marketIds?: string[];
 }
 
 const MINUTE = 60000;
@@ -57,7 +58,7 @@ function eventText(event: MarketEvent, at: Date, hourFormat: HourFormat, timeZon
 const NUMBER_WORDS = ["No", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten"];
 const countWord = (n: number) => NUMBER_WORDS[n] ?? String(n);
 
-export function TimelineView({ at: initialAt }: Props) {
+export function TimelineView({ at: initialAt, marketIds }: Props) {
   const { markets, calendars, isLoading, revalidate } = useMarketData();
   const favorites = useFavorites();
   const { hourFormat } = usePreferences();
@@ -74,7 +75,7 @@ export function TimelineView({ at: initialAt }: Props) {
 
   const view = useMemo(() => {
     const { start, end } = dayBounds(at, localTimeZone);
-    const entries = toEntries(marketsById(favorites.ids, markets), calendars, at).map((entry) => ({
+    const entries = toEntries(marketsById(marketIds ?? favorites.ids, markets), calendars, at).map((entry) => ({
       ...entry,
       holiday:
         entry.status.kind === "closed" && entry.status.today.isHoliday ? entry.status.today.closedReason : undefined,
@@ -153,9 +154,9 @@ export function TimelineView({ at: initialAt }: Props) {
       ...marketOverview(entries),
       markdown: entries.length
         ? [`# ${title}`, lines.join(" "), svgToMarkdownImage(svg, "Market timeline")].join("\n\n")
-        : "# Markets today\n\nNo pinned exchanges yet. Pin exchanges in Market Clock with ⌘P to see them here.",
+        : "# Markets today\n\nNo pinned exchanges yet. Use Pin Exchange in Search Market Hours to see them here.",
     };
-  }, [markets, calendars, favorites.ids, at, isPreview, hourFormat, localTimeZone]);
+  }, [markets, calendars, marketIds, favorites.ids, at, isPreview, hourFormat, localTimeZone]);
 
   const { open } = view;
 
@@ -266,7 +267,7 @@ export function TimelineView({ at: initialAt }: Props) {
             )}
           </ActionPanel.Section>
           <ActionPanel.Section>
-            <Action title="Open Market Clock" icon={Icon.List} onAction={() => openCommand("market-clock")} />
+            <Action title="Search Market Hours" icon={Icon.List} onAction={() => openCommand("market-clock")} />
             <Action title="Open Market Holidays" icon={Icon.Calendar} onAction={() => openCommand("market-holidays")} />
             <Action
               title="Refresh Market Data"
