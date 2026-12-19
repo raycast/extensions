@@ -75,6 +75,8 @@
     {
       "name": "apiKey",
       "description": "Your personal access token from Addy. Generate one at Settings → API Keys.",
+      "link": "https://app.addy.io/settings/api-keys",
+      "placeholder": "ak_xxxxxxxxxxxxxxxx",
       "type": "password",
       "required": true,
       "title": "Addy API Key"
