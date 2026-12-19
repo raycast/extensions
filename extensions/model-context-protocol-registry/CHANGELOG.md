@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add Marchés du Maroc MCP Server] - {PR_MERGE_DATE}
+## [Add Marchés du Maroc MCP Server] - 2026-12-19
 
 - Add Marchés du Maroc to the official registry: Moroccan public tenders, purchase orders, buyers, winning companies and price benchmarks, 14 read only tools. Hosted Streamable HTTP server at https://marchesdumaroc.com/mcp with OAuth sign-in or a free personal key, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
 
