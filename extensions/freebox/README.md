@@ -16,6 +16,8 @@ The extension stores the pairing token locally in Raycast for that server. An ex
 
 Open **Manage Widgets** in Raycast and add **Aperçu Freebox** to root search. It shows the Internet connection state and current download and upload rates. Open the widget’s actions to view connection details, refresh, or pair your Mac. Raycast refreshes the widget every minute in the background. Live readings update every five seconds while visible.
 
+![Freebox widget in Raycast Root Search showing Internet status and transfer rates](media/freebox-widget.png)
+
 ## Commands
 
 | Command | What it does |
