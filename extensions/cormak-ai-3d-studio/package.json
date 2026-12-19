@@ -1,0 +1,71 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "cormak-ai-3d-studio",
+  "title": "Cormak AI 3D Studio",
+  "description": "Generate GLB models from photos, multiple views, or text with a Cormak account and purchased AI credits.",
+  "icon": "extension-icon.png",
+  "author": "ecab_pro",
+  "license": "MIT",
+  "categories": [
+    "Design Tools",
+    "Media"
+  ],
+  "platforms": [
+    "macOS"
+  ],
+  "commands": [
+    {
+      "name": "image-to-3d",
+      "title": "Image to 3D",
+      "description": "Build a 3D model from one photo.",
+      "mode": "view",
+      "subtitle": "Cormak"
+    },
+    {
+      "name": "multi-view-to-3d",
+      "title": "Multi-View to 3D",
+      "description": "Build a 3D model from two to four views of an object.",
+      "mode": "view",
+      "subtitle": "Cormak"
+    },
+    {
+      "name": "text-to-3d",
+      "title": "Text to 3D",
+      "description": "Build a 3D model from a written description.",
+      "mode": "view",
+      "subtitle": "Cormak"
+    },
+    {
+      "name": "my-3d-models",
+      "title": "My 3D Models",
+      "description": "Track your Cormak models and download finished GLB files.",
+      "mode": "view",
+      "subtitle": "Cormak"
+    },
+    {
+      "name": "credits-and-balance",
+      "title": "Credits & Balance",
+      "description": "Check your Cormak account, balance, and generation charges.",
+      "mode": "view",
+      "subtitle": "Cormak"
+    }
+  ],
+  "scripts": {
+    "dev": "ray develop",
+    "build": "ray build",
+    "typecheck": "tsc --noEmit",
+    "lint": "ray lint",
+    "publish": "ray publish"
+  },
+  "dependencies": {
+    "@raycast/api": "2.15.1",
+    "@raycast/utils": "2.3.3"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "2.2.0",
+    "@types/node": "26.6.5",
+    "@types/react": "19.3.0",
+    "eslint": "9.39.4",
+    "typescript": "5.9.3"
+  }
+}
