@@ -17,11 +17,16 @@ import { agentIcon, agentName } from "../lib/agent-appearance";
 import { addPromptHistory, clearPromptHistory, getPromptHistory } from "../lib/prompt-history";
 import { getAgentTarget, sendAgentPrompt } from "../lib/herdr";
 import { getHerdrPreferences } from "../lib/preferences";
-import type { AgentInfo, PromptHistoryItem } from "../lib/types";
+import type { AgentInfo, HerdrTarget, PromptHistoryItem } from "../lib/types";
 import { runAction, statusTitle } from "../lib/ui";
 
+interface TargetedAgent extends AgentInfo {
+  target?: HerdrTarget;
+  rawId?: string;
+}
+
 interface PromptAgentFormProps {
-  agents: AgentInfo[];
+  agents: TargetedAgent[];
   initialAgentId?: string;
   initialPrompt?: string;
   onSent?: () => void | Promise<void>;
@@ -47,9 +52,9 @@ function PromptHistory({ onUse }: { onUse: (text: string) => void }) {
           key={item.id}
           icon={agentIcon(item.kind || item.agent)}
           title={item.text.split("\n")[0] || "Prompt"}
-          subtitle={item.agent}
+          subtitle={[item.targetLabel, item.agent].filter(Boolean).join(" · ")}
           accessories={[{ date: new Date(item.createdAt) }]}
-          keywords={[item.text, item.target, item.agent]}
+          keywords={[item.text, item.target, item.agent, item.targetLabel || ""]}
           actions={
             <ActionPanel>
               <Action
@@ -93,7 +98,7 @@ function PromptHistory({ onUse }: { onUse: (text: string) => void }) {
 
 export function PromptAgentForm({ agents, initialAgentId, initialPrompt = "", onSent }: PromptAgentFormProps) {
   const initial = useMemo(
-    () => agents.find((agent) => agent.pane_id === initialAgentId)?.pane_id || agents[0]?.pane_id || "",
+    () => agents.find((agent) => agent.pane_id === initialAgentId)?.pane_id || "",
     [agents, initialAgentId],
   );
   // Derived at render: the agents list refreshes while the form is open, and
@@ -115,14 +120,15 @@ export function PromptAgentForm({ agents, initialAgentId, initialPrompt = "", on
       await showToast({ style: Toast.Style.Failure, title: "Choose a live agent" });
       return;
     }
-    const target = getAgentTarget(agent);
-    const sent = await runAction(`Prompting ${agentName(agent)}`, () => sendAgentPrompt(target, text), {
+    const target = agent.rawId ?? getAgentTarget(agent);
+    const targetRef = agent.target;
+    const sent = await runAction(`Prompting ${agentName(agent)}`, () => sendAgentPrompt(target, text, targetRef), {
       success: "Prompt Sent",
       onSuccess: onSent,
     });
     if (!sent) return;
     // A history write failure must not report the delivered prompt as failed.
-    await addPromptHistory(agent, target, text).catch(() => undefined);
+    await addPromptHistory(agent, target, text, targetRef).catch(() => undefined);
 
     if (getHerdrPreferences().closeAfterPrompt !== false) {
       await closeMainWindow({ clearRootSearch: true });
@@ -179,7 +185,7 @@ export function PromptAgentForm({ agents, initialAgentId, initialPrompt = "", on
           <Form.Dropdown.Item
             key={agent.pane_id}
             value={agent.pane_id}
-            title={`${agentName(agent)} — ${statusTitle(agent.agent_status)}`}
+            title={`${agentName(agent)} — ${statusTitle(agent.agent_status)}${agent.target ? ` · ${agent.target.label}` : ""}`}
             icon={agentIcon(agent.agent)}
           />
         ))}

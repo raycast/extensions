@@ -4,13 +4,18 @@ import { delimiter, join } from "node:path";
 import { homedir } from "node:os";
 import { execFile } from "node:child_process";
 import { getHerdrPreferences } from "./preferences";
-import { resolveSession } from "./session-selection";
-import type { HerdrSession, HerdrSnapshot, PaneInfo } from "./types";
+import { resolveSession, resolveStoredSession } from "./session-selection";
+import { aggregateSnapshots, localTarget, machineTarget, type AggregateSnapshot } from "./aggregate";
+import type { HerdrMachine, HerdrSession, HerdrSnapshot, HerdrTarget, PaneInfo } from "./types";
 
-interface RunOptions {
+export interface RunOptions {
   timeout?: number;
   session?: string;
   signal?: AbortSignal;
+  /** Run against the local Herdr install even when a saved machine is selected. */
+  local?: boolean;
+  /** Run against a specific local session or saved machine target. */
+  target?: HerdrTarget;
 }
 
 interface CliEnvelope<T> {
@@ -116,18 +121,118 @@ function stoppedSessionError(session: string, detail: string): HerdrError {
   return new HerdrError(`Herdr session “${session}” is stopped`, "session_not_running", detail, session);
 }
 
+/** The saved Herdr machine selected in preferences, or undefined for Local. */
+export function selectedMachine(): string | undefined {
+  return getHerdrPreferences().machine?.trim() || undefined;
+}
+
+/** Human-readable target for titles and search placeholders. */
+export function targetLabel(session?: string): string {
+  return selectedMachine() || session || "default";
+}
+
+/** A cache-safe identity for the active target. */
+export function targetId(session?: string): string {
+  const machine = selectedMachine();
+  return machine ? `machine:${machine}` : `session:${session || "default"}`;
+}
+
+/** Whether local-only session/install actions are available. */
+export function machineMode(): boolean {
+  return Boolean(selectedMachine());
+}
+
+/**
+ * Global CLI args for the current target. A saved machine owns exactly one
+ * remote session, so --machine replaces --session rather than combining with
+ * it. Local commands retain the explicit session guard against HERDR_SESSION
+ * leaking into Raycast's environment.
+ */
+export function targetArgs(session: string, local = false, target?: HerdrTarget): string[] {
+  if (target?.kind === "machine") return ["--machine", target.machineId];
+  if (target?.kind === "local") return target.session ? ["--session", target.session] : [];
+  const machine = local ? undefined : selectedMachine();
+  if (machine) return ["--machine", machine];
+  return session ? ["--session", session] : [];
+}
+
+const MACHINE_COMMAND_GROUPS = new Set(["workspace", "worktree", "tab", "pane", "notification"]);
+const MACHINE_PLUGIN_COMMANDS = new Set(["enable", "disable", "list", "action", "log", "pane"]);
+const MACHINE_SERVER_COMMANDS = new Set(["stop", "reload-config", "agent-manifests", "reload-agent-manifests"]);
+
+/** Whether Herdr forwards this command to a saved machine's API. */
+export function isMachineCommand(args: string[]): boolean {
+  const [group, command] = args;
+  if (MACHINE_COMMAND_GROUPS.has(group)) return true;
+  if (group === "agent") {
+    if (command === "attach") return false;
+    if (command !== "explain") return true;
+    return !args.some((arg) => arg === "--file" || arg.startsWith("--file="));
+  }
+  if (group === "api") return command === "snapshot";
+  if (group === "status") return command === "server";
+  if (group === "plugin") return MACHINE_PLUGIN_COMMANDS.has(command);
+  if (group === "server") return MACHINE_SERVER_COMMANDS.has(command);
+  return false;
+}
+
+export async function getMachines(): Promise<HerdrMachine[]> {
+  return runHerdrJson<HerdrMachine[]>(["machine", "list", "--json"], { session: "", local: true });
+}
+
+export async function resolveMachine(label = selectedMachine()): Promise<HerdrMachine | undefined> {
+  if (!label) return undefined;
+  const machines = await getMachines();
+  const machine = machines.find((item) => item.id === label || item.label === label);
+  if (!machine) {
+    throw new HerdrError(
+      `Saved machine “${label}” was not found`,
+      "machine_not_found",
+      "Run `herdr machine list` and use an enabled saved-machine label or ID in the extension preferences.",
+    );
+  }
+  if (!machine.enabled) {
+    throw new HerdrError(
+      `Saved machine “${label}” is disabled`,
+      "machine_disabled",
+      "Enable it with `herdr machine enable`.",
+    );
+  }
+  return machine;
+}
+
+/** The target selected by the legacy preference, for single-target commands. */
+export async function resolveSelectedTarget(): Promise<HerdrTarget> {
+  const machine = await resolveMachine();
+  if (machine) return machineTarget(machine);
+  return localTarget(await resolveStoredSession());
+}
+
 export async function runHerdr(args: string[], options: RunOptions = {}): Promise<string> {
   const binary = await resolveHerdrBinary();
-  const session = await resolveSession(options.session);
-  // Without --session the CLI falls back to an inherited HERDR_SESSION, so the
-  // session is always named explicitly. An empty session opts out for
-  // commands that span sessions.
-  const sessionArgs = session ? ["--session", session] : [];
+  const session = options.target?.session ?? (await resolveSession(options.session));
+  const machine =
+    options.target !== undefined
+      ? options.target.kind === "machine"
+        ? options.target.machineId
+        : undefined
+      : options.local
+        ? undefined
+        : selectedMachine();
+  const routingArgs = targetArgs(session, options.local, options.target);
+
+  if (machine && !isMachineCommand(args)) {
+    throw new HerdrError(
+      `“${args.join(" ")}” is local-only`,
+      "machine_command_unsupported",
+      `The saved machine “${machine}” only accepts Herdr commands that support --machine. Choose Local in the extension preferences for session and installation management.`,
+    );
+  }
 
   return new Promise<string>((resolve, reject) => {
     execFile(
       binary,
-      [...sessionArgs, ...args],
+      [...routingArgs, ...args],
       {
         timeout: options.timeout ?? 30_000,
         maxBuffer: 16 * 1024 * 1024,
@@ -137,7 +242,7 @@ export async function runHerdr(args: string[], options: RunOptions = {}): Promis
       (error, stdout, stderr) => {
         const cliError = extractCliError(stderr);
         if (cliError) {
-          if (session && cliError.code === STOPPED_SESSION_CODE)
+          if (session && !machine && cliError.code === STOPPED_SESSION_CODE)
             return reject(stoppedSessionError(session, cliError.detail ?? ""));
           return reject(cliError);
         }
@@ -146,8 +251,9 @@ export async function runHerdr(args: string[], options: RunOptions = {}): Promis
           const timedOut = "killed" in error && error.killed;
           // Read from stderr alone, and only when the command ran to
           // completion: `pane read` puts raw terminal text on stdout, which can
-          // quote a refused connection of its own.
-          if (session && !timedOut && isStoppedSessionStderr(stderr))
+          // quote a refused connection of its own. A remote SSH failure is not
+          // a local session's state, even when its saved session is `default`.
+          if (session && !machine && !timedOut && isStoppedSessionStderr(stderr))
             return reject(stoppedSessionError(session, detail));
           return reject(
             new HerdrError(
@@ -176,30 +282,102 @@ export async function runHerdrJson<T>(args: string[], options: RunOptions = {}):
 }
 
 export async function getSnapshot(signal?: AbortSignal, session?: string): Promise<HerdrSnapshot> {
-  const result = await runHerdrJson<{ snapshot: HerdrSnapshot }>(["api", "snapshot"], { signal, session });
+  const machine = selectedMachine();
+  const result = await runHerdrJson<{ snapshot: HerdrSnapshot }>(["api", "snapshot"], {
+    signal,
+    session: machine ? "" : session,
+  });
   if (!result.snapshot) throw new HerdrError("Herdr did not return a session snapshot", "invalid_snapshot");
   return result.snapshot;
 }
 
+/** Read one explicit local or saved-machine target. */
+export async function getSnapshotForTarget(target: HerdrTarget, signal?: AbortSignal): Promise<HerdrSnapshot> {
+  const result = await runHerdrJson<{ snapshot: HerdrSnapshot }>(["api", "snapshot"], {
+    signal,
+    target,
+  });
+  if (!result.snapshot) throw new HerdrError("Herdr did not return a session snapshot", "invalid_snapshot");
+  return result.snapshot;
+}
+
+/**
+ * Fetch Local plus every enabled saved machine. A slow or unreachable machine
+ * becomes an error row rather than taking down the whole aggregate dashboard.
+ * `localSession` lets callers resolve the local session once and include it in
+ * their cache key; omitted callers read the persisted selection directly.
+ */
+export async function getAggregateSnapshot(signal?: AbortSignal, localSession?: string): Promise<AggregateSnapshot> {
+  // Aggregate Local must not inherit a session pinned by a single-target view.
+  const local = localTarget(localSession ?? (await resolveStoredSession()));
+  const snapshotErrors: AggregateSnapshot["errors"] = [];
+  let machineListError: AggregateSnapshot["errors"][number] | undefined;
+  let machines: HerdrMachine[] = [];
+  try {
+    machines = (await getMachines()).filter((machine) => machine.enabled);
+  } catch (error) {
+    // A machine-list failure (including an older Herdr without `machine`) must
+    // not hide the local server, which the user can still control.
+    machineListError = {
+      target: local,
+      label: "Saved Machines",
+      error: error instanceof Error ? error.message : String(error),
+      cause: error,
+    };
+  }
+  const targets = [local, ...machines.map(machineTarget)];
+
+  const settled = await Promise.allSettled(targets.map((target) => getSnapshotForTarget(target, signal)));
+  const snapshots: Array<{ target: HerdrTarget; snapshot: HerdrSnapshot }> = [];
+  settled.forEach((result, index) => {
+    const target = targets[index];
+    if (result.status === "fulfilled") snapshots.push({ target, snapshot: result.value });
+    else {
+      snapshotErrors.push({
+        target,
+        error: result.reason instanceof Error ? result.reason.message : String(result.reason),
+        cause: result.reason,
+      });
+    }
+  });
+  return {
+    ...aggregateSnapshots(snapshots),
+    // Keep attempted targets, including a failed one, so callers can show an
+    // explicit unavailable row and resolve a targeted action to its owner.
+    targets,
+    // Snapshot failures come first: when Local is stopped, its actionable
+    // session error must not be masked by a simultaneous machine-list failure.
+    errors: machineListError ? [...snapshotErrors, machineListError] : snapshotErrors,
+  };
+}
+
 export async function getSessions(): Promise<HerdrSession[]> {
-  const response = await runHerdrJson<{ sessions: HerdrSession[] }>(["session", "list", "--json"], { session: "" });
+  const response = await runHerdrJson<{ sessions: HerdrSession[] }>(["session", "list", "--json"], {
+    session: "",
+    local: true,
+  });
   return response.sessions ?? [];
 }
 
-export async function focusResource(kind: "workspace" | "tab" | "pane" | "agent", id: string): Promise<void> {
+export async function focusResource(
+  kind: "workspace" | "tab" | "pane" | "agent",
+  id: string,
+  target?: HerdrTarget,
+): Promise<void> {
+  const options = target ? { target } : {};
   if (kind === "pane") {
-    await focusPane(id);
+    await focusPane(id, target);
     return;
   }
   // `agent focus` moves the server's focus but leaves the attached client on
   // the tab it is drawing, so the agent's pane is focused again through the
   // tab-switching path. The call answers with the agent, naming that pane.
   if (kind === "agent") {
-    const focused = await runHerdrJson<{ agent: PaneInfo }>(["agent", "focus", id]);
-    if (focused.agent?.pane_id) await focusPane(focused.agent.pane_id);
+    const focused = await runHerdrJson<{ agent: PaneInfo }>(["agent", "focus", id], options);
+    if (focused.agent?.pane_id) await focusPane(focused.agent.pane_id, target);
     return;
   }
-  await runHerdr([kind, "focus", id]);
+  await runHerdr([kind, "focus", id], options);
 }
 
 type PaneDirection = "left" | "right" | "up" | "down";
@@ -212,15 +390,14 @@ interface PaneNeighborResponse {
   };
 }
 
-export async function focusPane(paneId: string): Promise<void> {
-  const target = await runHerdrJson<{ pane: PaneInfo }>(["pane", "get", paneId]);
-  await runHerdr(["tab", "focus", target.pane.tab_id]);
-  const layout = await runHerdrJson<{ layout: { focused_pane_id: string; panes: Array<{ pane_id: string }> } }>([
-    "pane",
-    "layout",
-    "--pane",
-    paneId,
-  ]);
+export async function focusPane(paneId: string, target?: HerdrTarget): Promise<void> {
+  const options = target ? { target } : {};
+  const pane = await runHerdrJson<{ pane: PaneInfo }>(["pane", "get", paneId], options);
+  await runHerdr(["tab", "focus", pane.pane.tab_id], options);
+  const layout = await runHerdrJson<{ layout: { focused_pane_id: string; panes: Array<{ pane_id: string }> } }>(
+    ["pane", "layout", "--pane", paneId],
+    options,
+  );
   const start = layout.layout.focused_pane_id;
   if (start === paneId) return;
 
@@ -233,14 +410,10 @@ export async function focusPane(paneId: string): Promise<void> {
     const source = queue.shift()!;
     const neighbors = await Promise.all(
       directions.map(async (direction) => {
-        const result = await runHerdrJson<PaneNeighborResponse>([
-          "pane",
-          "neighbor",
-          "--direction",
-          direction,
-          "--pane",
-          source,
-        ]);
+        const result = await runHerdrJson<PaneNeighborResponse>(
+          ["pane", "neighbor", "--direction", direction, "--pane", source],
+          options,
+        );
         return { direction, paneId: result.neighbor.neighbor_pane_id };
       }),
     );
@@ -265,28 +438,31 @@ export async function focusPane(paneId: string): Promise<void> {
     current = edge.from;
   }
   for (const edge of path) {
-    await runHerdr(["pane", "focus", "--direction", edge.direction, "--pane", edge.from]);
+    await runHerdr(["pane", "focus", "--direction", edge.direction, "--pane", edge.from], options);
   }
 }
 
-export async function readPane(target: string, lines: number, agent = false): Promise<string> {
-  return runHerdr([agent ? "agent" : "pane", "read", target, "--source", "recent-unwrapped", "--lines", String(lines)]);
+export async function readPane(target: string, lines: number, agent = false, targetRef?: HerdrTarget): Promise<string> {
+  return runHerdr(
+    [agent ? "agent" : "pane", "read", target, "--source", "recent-unwrapped", "--lines", String(lines)],
+    targetRef ? { target: targetRef } : {},
+  );
 }
 
-export async function sendAgentPrompt(target: string, prompt: string): Promise<void> {
-  await runHerdr(["agent", "prompt", target, prompt]);
+export async function sendAgentPrompt(target: string, prompt: string, targetRef?: HerdrTarget): Promise<void> {
+  await runHerdr(["agent", "prompt", target, prompt], targetRef ? { target: targetRef } : {});
 }
 
-export async function sendAgentKeys(target: string, keys: string[]): Promise<void> {
-  await runHerdr(["agent", "send-keys", target, ...keys]);
+export async function sendAgentKeys(target: string, keys: string[], targetRef?: HerdrTarget): Promise<void> {
+  await runHerdr(["agent", "send-keys", target, ...keys], targetRef ? { target: targetRef } : {});
 }
 
-export async function sendPaneKeys(target: string, keys: string[]): Promise<void> {
-  await runHerdr(["pane", "send-keys", target, ...keys]);
+export async function sendPaneKeys(target: string, keys: string[], targetRef?: HerdrTarget): Promise<void> {
+  await runHerdr(["pane", "send-keys", target, ...keys], targetRef ? { target: targetRef } : {});
 }
 
-export async function runInPane(target: string, command: string): Promise<void> {
-  await runHerdr(["pane", "run", target, command]);
+export async function runInPane(target: string, command: string, targetRef?: HerdrTarget): Promise<void> {
+  await runHerdr(["pane", "run", target, command], targetRef ? { target: targetRef } : {});
 }
 
 export function getAgentTarget(agent: { name?: string; pane_id: string }): string {
