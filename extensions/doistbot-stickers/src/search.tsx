@@ -5,7 +5,6 @@ import {
   Clipboard,
   Grid,
   Icon,
-  Keyboard,
   LocalStorage,
   Toast,
   environment,
@@ -147,7 +146,7 @@ export default function Search() {
             <Action
               title="Copy Sticker"
               icon={Icon.CopyClipboard}
-              shortcut={Keyboard.Shortcut.Common.Copy}
+              shortcut={{ modifiers: ["cmd"], key: "c" }}
               onAction={() => placeSticker(sticker, "copy")}
             />
           </ActionPanel>

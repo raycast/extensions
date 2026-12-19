@@ -5,8 +5,6 @@
   "description": "Find a Doistbot sticker and paste it into a chat.",
   "icon": "doistbot-stickers.png",
   "author": "hackertronix",
-  "owner": "doist",
-  "access": "public",
   "private": true,
   "type": "module",
   "license": "MIT",
