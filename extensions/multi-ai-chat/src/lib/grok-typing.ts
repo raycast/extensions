@@ -78,20 +78,21 @@ export async function startGrokTyping(
     const grokRequests = openedRequests.filter(isGrok);
     if (grokRequests.length === 0) return undefined;
     const deadline = Date.now() + timeoutMs;
-    // The page stops before the poller gives up, so a late click can't race
-    // the clipboard fallback.
+    // The page never clicks after the deadline, and the last poll starts after
+    // it, so a late click can't race the clipboard fallback.
     const pageScript = buildGrokTypingScript(
       prompt,
       grokRequests.map(({ url }) => url),
       send,
       randomUUID(),
-      deadline - 2 * POLL_INTERVAL_MS,
+      deadline,
     );
     const settledByTab = new Map<string, string>();
     const claimed = new Set<string>();
 
     try {
       for (;;) {
+        const polledAt = Date.now();
         const { statuses } = await runScript(browser, pageScript, {
           origin: ORIGIN,
           skip: existingTabIds,
@@ -106,7 +107,7 @@ export async function startGrokTyping(
           }
         }
         if (settledByTab.size >= grokRequests.length) break;
-        if (Date.now() >= deadline) break;
+        if (polledAt >= deadline) break;
         await new Promise((resolve) => setTimeout(resolve, POLL_INTERVAL_MS));
       }
     } catch (error) {
@@ -157,25 +158,31 @@ export function buildGrokTypingScript(
   // Grok keeps the address, but the navigation entry is checked so a tab only
   // counts if it was loaded from the URL, with its unique fragment, opened here.
   const loadedFrom = performance.getEntriesByType("navigation")[0]?.name ?? "";
-  const editor = document.querySelector("[data-query-bar-editor]");
+  // Looked up each time: Grok can replace the composer while it loads.
+  const findEditor = () => document.querySelector("[data-query-bar-editor]");
   const beforeDeadline = () => Date.now() < ${deadline};
-  if (!${JSON.stringify(urls)}.includes(loadedFrom) || !beforeDeadline() || !editor) return "";
+  if (!${JSON.stringify(urls)}.includes(loadedFrom) || !beforeDeadline() || !findEditor()) return "";
   runs[runId] = "pending";
   const prompt = ${JSON.stringify(prompt)};
   const collapse = (text) => text.replace(/\\s+/g, " ").trim();
   const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+  const hasPrompt = (editor) => collapse(editor.innerText) === collapse(prompt);
   // insertText keeps Markdown literal, where a paste would format it. Retyping
   // also covers a draft the page restores or clears while it loads.
-  const typePrompt = () => {
+  const typePrompt = (editor) => {
     editor.focus();
     document.execCommand("selectAll");
     document.execCommand("insertText", false, prompt);
   };
   (async () => {
     while (beforeDeadline()) {
-      if (collapse(editor.innerText) !== collapse(prompt)) typePrompt();
+      const editor = findEditor();
+      if (editor && !hasPrompt(editor)) typePrompt(editor);
       await sleep(300);
-      if (collapse(editor.innerText) !== collapse(prompt)) continue;
+      // A throttled background tab can wake after the deadline.
+      if (!beforeDeadline()) break;
+      const liveEditor = findEditor();
+      if (!liveEditor || !hasPrompt(liveEditor)) continue;
       if (!${send}) {
         runs[runId] = "typed";
         return;

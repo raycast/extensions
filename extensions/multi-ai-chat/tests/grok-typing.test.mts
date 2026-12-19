@@ -142,6 +142,30 @@ test("copies the prompt when tabs can't be typed in", async () => {
   );
 });
 
+test("polls once more when a poll ends after the deadline", async () => {
+  const requests = buildPromptUrlRequests(PROMPT, { grok: 1 });
+  // The first poll starts before the deadline and returns after it, so a
+  // click that landed while it ran must still be read.
+  const polls = [{ a: "pending" }, { a: "sent" }];
+  const { copied, copy } = clipboard();
+  const type = await startGrokTyping(
+    requests,
+    PROMPT,
+    true,
+    VIVALDI,
+    async (_bundleId, script) => {
+      if (!script) return { tabIds: [], statuses: {} };
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      return { tabIds: [], statuses: polls.shift() ?? {} };
+    },
+    50,
+    undefined,
+    copy,
+  );
+  assert.equal(await type(requests), undefined);
+  assert.deepEqual(copied, []);
+});
+
 test("uses the system default browser when no browser is selected", async () => {
   const requests = buildPromptUrlRequests("hi", { grok: 1 });
   const browsers: string[] = [];

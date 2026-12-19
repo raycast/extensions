@@ -26,7 +26,7 @@ Tabs open sequentially in this order:
 
 If one tab fails to open, the extension records the failure and continues with the remaining tabs.
 
-Gemini can't take a prompt from its URL, so after a Gemini tab opens, the extension types the prompt and sends it. Grok works the same way. This requires Google Chrome, Vivaldi, Brave, or Microsoft Edge with **Allow JavaScript from Apple Events** enabled (see [Grok](#grok)). In other browsers, the Gemini tab opens and you paste the prompt yourself.
+Gemini can't take a prompt from its URL, so after a Gemini tab opens, the extension types the prompt and sends it. Grok gets the prompt typed too, but sends it only when **Auto-send Grok prompts** is enabled. This requires Google Chrome, Vivaldi, Brave, or Microsoft Edge with **Allow JavaScript from Apple Events** enabled (see [Grok](#grok)). In other browsers, the Gemini tab opens and you paste the prompt yourself, and the Grok prompt is copied to the clipboard for you to paste.
 
 ### Saved Prompts
 
