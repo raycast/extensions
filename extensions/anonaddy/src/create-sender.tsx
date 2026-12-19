@@ -90,13 +90,14 @@ const CreateSender = () => {
   const senders = (aliases.data ?? []).filter((alias) => !isDeletedAlias(alias) && alias.active);
   const hasSenders = senders.length > 0;
   const firstSender = senders[0]?.email;
+  const senderKey = senders.map((alias) => alias.email).join("\n");
 
   // A controlled dropdown shows its first item when the value matches none, so make the value match
   useEffect(() => {
     if (firstSender && !senders.some((alias) => alias.email === values.sender)) {
       setValue("sender", firstSender);
     }
-  }, [firstSender, values.sender]);
+  }, [firstSender, senderKey, values.sender]);
 
   const preview = composeSendFrom(values.sender, values.recipient);
 
@@ -132,6 +133,8 @@ const CreateSender = () => {
                 />
               ))}
             </Form.Dropdown>
+          ) : aliases.error && !aliases.data ? (
+            <Form.Description text="Couldn't load your aliases — close this form and try again." />
           ) : (
             <Form.Description text="You don't have any active aliases yet — create one with the Create Alias command." />
           )}
