@@ -151,8 +151,8 @@ export function setupMarkdown(issue: SetupIssue): string {
     "   - **API Token**: the token from step 1",
     "3. Come back here and **Check Connection** (⌘R).",
     "",
-    "Playing a file mounts its SMB share with the credentials saved in your Keychain, so connect",
-    "to each share once in Finder (⌘K) and tick *Remember this password in my keychain*.",
+    "Playing a file mounts its SMB share with the login macOS saved for it, so connect to each",
+    "share once in Finder (⌘K) and let macOS remember the password.",
   ].join("\n");
 }
 

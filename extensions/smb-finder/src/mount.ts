@@ -24,7 +24,7 @@ async function smbMounts() {
 /**
  * Where a file or folder of a source is on this Mac. The share's real mount point comes from
  * `mount` (it can be /Volumes/name-1 if another volume took the name); if it isn't mounted, it's
- * mounted with the Keychain credentials first. `fallback` (the server's mountPath) is a last resort.
+ * mounted first (macOS uses the login saved for that share). `fallback` (the server's mountPath) is a last resort.
  */
 export async function localPath(
   sourceName: string,

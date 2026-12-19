@@ -9,11 +9,13 @@
   "categories": [
     "Media"
   ],
+  "platforms": [
+    "macOS"
+  ],
   "commands": [
     {
       "name": "search-videos",
       "title": "Search Files",
-      "subtitle": "SMB Finder",
       "description": "Typo-tolerant search for videos and e-books/documents across your indexed SMB shares.",
       "mode": "view"
     },
@@ -30,7 +32,7 @@
       "title": "API URL",
       "description": "Base URL of your smb-finder server.",
       "type": "textfield",
-      "required": false,
+      "required": true,
       "placeholder": "http://nas.local:8787"
     },
     {
@@ -38,12 +40,12 @@
       "title": "API Token",
       "description": "SMB_FINDER_API_TOKEN from the server's deploy/.env.",
       "type": "password",
-      "required": false,
+      "required": true,
       "placeholder": "Bearer token"
     }
   ],
   "dependencies": {
-    "@raycast/api": "2.18.0",
+    "@raycast/api": "2.18.1",
     "@raycast/utils": "2.3.3"
   },
   "devDependencies": {

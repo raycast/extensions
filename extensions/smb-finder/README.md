@@ -15,11 +15,11 @@ extension only talks to that server; it never scans your shares itself.
 
 1. Start the smb-finder server ([find.ahtang.com](https://find.ahtang.com)) and copy the API token from
    its log (`docker logs smb-finder`).
-2. Open **Search Files**: a setup screen walks you through the preferences and checks the connection:
+2. Open **Search Files**. Raycast asks for the two preferences first (with these steps beside the form):
    - **API URL**: e.g. `http://nas.local:8787`
    - **API Token**: the server's `SMB_FINDER_API_TOKEN`
 3. Search; filter by Videos, Documents or source. ↵ plays or opens the file with its default app, mounting the share first if needed
-   (using the credentials saved in your Keychain); ⌘↵ shows it in Finder.
+   (with the login macOS saved for that share); ⌘↵ shows it in Finder.
 
 ## Actions
 
