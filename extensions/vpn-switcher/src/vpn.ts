@@ -71,15 +71,25 @@ export const flag = (code: string) =>
 
 export const bestServers = () => provider().bestServers();
 
-/** Round trip to `ip` in ms, measured outside the tunnel; Infinity when it doesn't answer. */
+/**
+ * Shortest round trip to `ip` in ms, measured outside the tunnel; Infinity when it doesn't answer. By ping, or
+ * where a server drops ping (about 2 in 3, 2026-12-19), by the time a TCP connect to its port 443 takes
+ * (some 15 ms more, nc's start included).
+ */
 async function ping(ip: string, ifname?: string) {
-  const args = ["-c", "3", "-i", "0.2", "-t", "1", "-q", ip];
+  const bound = (args: string[]) => (ifname ? ["-b", ifname, ...args] : args);
   const { stdout } = await run(
     "/sbin/ping",
-    ifname ? ["-b", ifname, ...args] : args,
+    bound(["-c", "3", "-i", "0.2", "-t", "1", "-q", ip]),
   ).catch((error) => ({ stdout: String(error.stdout ?? "") }));
-  const avg = stdout.match(/= [\d.]+\/([\d.]+)\//)?.[1];
-  return avg ? Number(avg) : Infinity;
+  // The fastest of the 3 replies: a late one says nothing about the route (Proton's: 18, 78, 90 ms).
+  const min = stdout.match(/= ([\d.]+)\//)?.[1];
+  if (min) return Number(min);
+  const start = performance.now();
+  return run("/usr/bin/nc", bound(["-z", "-G", "1", ip, "443"])).then(
+    () => performance.now() - start,
+    () => Infinity,
+  );
 }
 
 /** The interface of the real default route, so pings skip the tunnel's routes. */
@@ -94,9 +104,12 @@ const physicalInterface = () =>
     )
     .catch(() => undefined);
 
+/** Under 80% load (yellow or green in the lists): busier servers slow you down whatever their ping. */
+const roomy = (s: Server) => s.load < 80 && Number.isFinite(s.ms);
+
 /**
  * The server with the lowest ping from here among the provider's candidates in `country`, skipping
- * `exclude`. Undefined when the country has no other server.
+ * `exclude`, those under 80% load first. Undefined when the country has no other server.
  */
 async function fastestIn(country: string, exclude?: string) {
   const candidates = await provider().candidates(country, exclude);
@@ -105,8 +118,54 @@ async function fastestIn(country: string, exclude?: string) {
     candidates.map(async (s) => ({ ...s, ms: await ping(s.ip, ifname) })),
   );
   // Stable sort: servers that don't answer keep the provider's order.
-  return timed.sort((a, b) => (a.ms === b.ms ? 0 : a.ms < b.ms ? -1 : 1))[0];
+  return timed.sort(
+    (a, b) =>
+      Number(roomy(b)) - Number(roomy(a)) ||
+      (a.ms === b.ms ? 0 : a.ms < b.ms ? -1 : 1),
+  )[0];
 }
+
+const PINGED = 600000;
+/** Pings at once: more crowd each other out (2026-12-19: 150 at once read Germany 127 ms, 20 at once 17 ms). */
+const AT_ONCE = 20;
+
+/**
+ * The ping to each server, by IP, measured outside the tunnel at most every 10 minutes (Infinity when
+ * it doesn't answer), 20 at a time in the given order; `progress` gets them after each 20. For showing:
+ * connect() still pings the whole country.
+ */
+export async function pings(
+  servers: Server[],
+  progress?: (ms: Record<string, number>) => void,
+) {
+  const saved = JSON.parse(
+    (await LocalStorage.getItem<string>("pings")) ?? "{}",
+  ) as Record<string, [ms: number | null, at: number]>;
+  const all = Object.fromEntries(
+    Object.entries(saved).filter(([, [, at]]) => Date.now() - at < PINGED),
+  );
+  // (JSON keeps Infinity as null.)
+  const read = () =>
+    Object.fromEntries(
+      Object.entries(all).map(([ip, [ms]]) => [ip, ms ?? Infinity]),
+    );
+  const ifname = await physicalInterface();
+  const todo = servers.filter((s) => !all[s.ip]);
+  for (let i = 0; i < todo.length; i += AT_ONCE) {
+    await Promise.all(
+      todo.slice(i, i + AT_ONCE).map(async (s) => {
+        all[s.ip] = [await ping(s.ip, ifname), Date.now()];
+      }),
+    );
+    await LocalStorage.setItem("pings", JSON.stringify(all));
+    progress?.(read());
+  }
+  return read();
+}
+
+/** "42 ms", once pinged and answered. */
+export const msText = (ms?: number) =>
+  ms !== undefined && Number.isFinite(ms) ? `${Math.round(ms)} ms` : undefined;
 
 /** Switches to the fastest other server in the connected country, for when this one is slow or full. */
 export async function switchServer(ip: string, country: string) {

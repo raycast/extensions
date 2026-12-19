@@ -7,6 +7,7 @@ import {
   popToRoot,
 } from "@raycast/api";
 import { useFrecencySorting, usePromise } from "@raycast/utils";
+import { useEffect, useMemo, useState } from "react";
 import { SetupView } from "./setup";
 import {
   Server,
@@ -18,6 +19,8 @@ import {
   disconnect,
   flag,
   loadColor,
+  msText,
+  pings,
   provider,
   switchServer,
   serverByIp,
@@ -40,11 +43,25 @@ function Countries() {
     };
   });
   const servers = data?.servers ?? [];
-  const { data: sorted, visitItem } = useFrecencySorting(servers, {
+  const best = servers[0];
+  // Countries you never picked come alphabetically, as you look them up by name.
+  const alphabetical = useMemo(
+    () =>
+      [...(data?.servers ?? [])].sort((a, b) =>
+        countryName(a.country).localeCompare(countryName(b.country)),
+      ),
+    [data?.servers],
+  );
+  const { data: sorted, visitItem } = useFrecencySorting(alphabetical, {
     key: (s) => s.country,
     namespace: "countries",
   });
   const connectedCountry = data?.current?.country;
+  // Each country's ping, in the list's order, filled in as they come (at most every 10 minutes).
+  const [ms, setMs] = useState<Record<string, number>>();
+  useEffect(() => {
+    if (sorted.length) pings(sorted, setMs).then(setMs);
+  }, [data]);
 
   const go = (server: Server) => async () => {
     if (await connect(server)) visitItem(server);
@@ -148,24 +165,12 @@ function Countries() {
           )}
           <List.Item
             title="Fastest Server"
-            subtitle={`${countryName(servers[0].country)} · ${servers[0].name}`}
+            subtitle={`${countryName(best.country)} · ${best.name}`}
             icon={Icon.Bolt}
-            accessories={[
-              {
-                tag: {
-                  value: `${servers[0].load}%`,
-                  color: loadColor(servers[0].load),
-                },
-                tooltip: "Load",
-              },
-            ]}
+            accessories={speed(best, ms)}
             actions={
               <ActionPanel>
-                <Action
-                  title="Connect"
-                  icon={Icon.Bolt}
-                  onAction={go(servers[0])}
-                />
+                <Action title="Connect" icon={Icon.Bolt} onAction={go(best)} />
                 {common}
               </ActionPanel>
             }
@@ -184,10 +189,7 @@ function Countries() {
               ...(s.country === connectedCountry
                 ? [{ tag: { value: "Connected", color: Color.Green } }]
                 : []),
-              {
-                tag: { value: `${s.load}%`, color: loadColor(s.load) },
-                tooltip: "Load of the fastest server",
-              },
+              ...speed(s, ms),
             ]}
             actions={
               <ActionPanel>
@@ -204,4 +206,20 @@ function Countries() {
       </List.Section>
     </List>
   );
+}
+
+/** The server's ping; its load too when high enough to slow you down, or not pinged yet. */
+function speed(s: Server, ms?: Record<string, number>): List.Item.Accessory[] {
+  const text = msText(ms?.[s.ip]);
+  return [
+    ...(text ? [{ text, tooltip: "Ping" }] : []),
+    ...(s.load >= 80 || !text
+      ? [
+          {
+            tag: { value: `${s.load}%`, color: loadColor(s.load) },
+            tooltip: "Load",
+          },
+        ]
+      : []),
+  ];
 }

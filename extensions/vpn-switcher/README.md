@@ -6,12 +6,14 @@ Unofficial: not made by or affiliated with Proton AG or Nord Security.
 
 ## Commands
 
-- **Connect VPN**: countries, most used first, each with its fastest server and load.
+- **Connect VPN**: countries, most used first, then A to Z, each with its ping (and its load when it's over 80%).
 - **Quick Connect VPN**: the fastest server in your last country, or off if you're connected. Give it a hotkey.
 - **VPN Menu Bar**: the current country's flag, your recent countries, and Disconnect.
 - **Switch Server**: in Connect VPN or the menu bar (⌘]), move to the fastest other server in the same country when yours is slow or full.
 
-Every connect pings the country's best servers and takes the one with the lowest ping from your Mac: Proton's 8 best by its score, which weighs load, or Nord's 24 least loaded, one city at a time.
+Every connect pings the country's best servers and takes the one with the lowest ping from your Mac among those under 80% load: Proton's 8 best by its score, which weighs load, or Nord's 24 least loaded, one city at a time. A server that drops ping is timed by a TCP connect instead.
+
+With NordVPN, a connect first reuses a server in the country your key connected to in the last 12 hours, while it's under 80% load. NordVPN ties a key to each server it connects to for hours and refuses new ones once it holds about 10, counting every device that uses the key.
 
 ## Providers
 

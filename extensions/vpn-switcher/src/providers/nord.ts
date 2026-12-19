@@ -141,7 +141,7 @@ export const nord: Provider = {
   },
 
   /**
-   * The servers in the country your key already holds, skipping `exclude`, so a connect takes no new one
+   * The servers in the country your key already holds, under 80% load, skipping `exclude`, so a connect takes no new one
    * of NordVPN's 10. With none, the country's 24 least loaded, each city's least loaded first, so a
    * country with many cities has its nearest one pinged.
    */
@@ -151,7 +151,8 @@ export const nord: Provider = {
       (s) => s.country === country && s.ip !== exclude,
     );
     const mine = held();
-    const kept = inCountry.filter((s) => mine[s.ip]);
+    // (One past 80% load is let go: a new server beats a slow one.)
+    const kept = inCountry.filter((s) => mine[s.ip] && s.load < 80);
     if (kept.length) return kept;
     return inCountry
       .map((s) => {

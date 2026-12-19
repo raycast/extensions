@@ -17,8 +17,10 @@ import {
   flag,
   flagIcon,
   loadColor,
+  msText,
   onMenuBarChange,
   openConnect,
+  pings,
   provider,
   recentCountries,
   switchServer,
@@ -65,6 +67,7 @@ export default function Command() {
   });
   const servers = data?.servers ?? [];
   const current = data?.current;
+  const best = servers[0];
   // Your most recent countries first, then the ones you use most.
   const byCountry = new Map(sorted.map((s) => [s.country, s]));
   const shown = [
@@ -76,6 +79,10 @@ export default function Command() {
     .filter((c) => c !== current?.country)
     .slice(0, 6)
     .map((c) => byCountry.get(c)!);
+  // The shown countries' pings (at most every 10 minutes); All Countries shows load.
+  const { data: ms, isLoading: pinging } = useCachedPromise(pings, [shown], {
+    execute: shown.length > 0,
+  });
   const alphabetical = [...servers].sort((a, b) =>
     countryName(a.country).localeCompare(countryName(b.country)),
   );
@@ -87,7 +94,13 @@ export default function Command() {
       key={s.country}
       icon={dot(s.load)}
       title={`${flag(s.country)}  ${countryName(s.country)}`}
-      subtitle={`${s.load}%`}
+      // Ping; load too when it's high enough to slow you down.
+      subtitle={[
+        msText(ms?.[s.ip]) ?? `${s.load}%`,
+        s.load >= 80 && msText(ms?.[s.ip]) && `${s.load}%`,
+      ]
+        .filter(Boolean)
+        .join(" · ")}
       tooltip={`${s.name}${s.city ? ` · ${s.city}` : ""}`}
       shortcut={shortcut}
       onAction={go(s)}
@@ -110,7 +123,7 @@ export default function Command() {
           ? `${provider().name}: ${countryName(current.country)} · ${current.name}`
           : `${provider().name}: off`
       }
-      isLoading={isLoading}
+      isLoading={isLoading || pinging}
     >
       <MenuBarExtra.Section>
         {data?.ip ? (
@@ -157,9 +170,14 @@ export default function Command() {
           <MenuBarExtra.Item
             icon={{ source: Icon.Bolt, tintColor: Color.Yellow }}
             title="Fastest Server"
-            subtitle={`${flag(servers[0].country)} ${countryName(servers[0].country)}`}
+            subtitle={[
+              `${flag(best.country)} ${countryName(best.country)}`,
+              msText(ms?.[best.ip]),
+            ]
+              .filter(Boolean)
+              .join(" · ")}
             shortcut={{ modifiers: ["cmd"], key: "0" }}
-            onAction={go(servers[0])}
+            onAction={go(best)}
           />
           {shown.map((s, i) =>
             countryItem(s, {
