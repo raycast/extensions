@@ -1,6 +1,7 @@
 import { encodeChannelMessage, encodeTransport, parseHex } from "./encoding";
+import { describe } from "./errors";
 import type { ChannelMessage, Device, Preset, Step, TransportAction, TransportProfile } from "./model";
-import { encodePreset } from "./preset";
+import { macroLengthError, stepError } from "./preset";
 import { migrateStore, type Store } from "./storage";
 
 /** The marker that tells an import this JSON is one of our exports, not some other store envelope. */
@@ -25,6 +26,18 @@ export function serializeExport(store: Store): string {
     presets: store.presets,
   };
   return JSON.stringify(envelope, null, 2);
+}
+
+/**
+ * The export file name for a given moment, in local time so it matches the clock the user sees.
+ * Seconds make a clash unlikely; `attempt` 2, 3, ... adds a suffix for when one still happens, so
+ * the caller can retry with an exclusive write and never overwrite an earlier backup.
+ */
+export function exportFileName(date: Date, attempt: number): string {
+  const pad = (value: number) => String(value).padStart(2, "0");
+  const day = `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+  const time = `${pad(date.getHours())}${pad(date.getMinutes())}${pad(date.getSeconds())}`;
+  return `${FORMAT}-${day}-${time}${attempt > 1 ? `-${attempt}` : ""}.json`;
 }
 
 /**
@@ -124,6 +137,11 @@ function validateTransport(transport: TransportProfile, device: Device, where: s
             `${where}: custom transport "${action}" has unknown message type "${String((message as { type?: unknown }).type)}"`,
           );
         }
+        try {
+          requireChannelMessageShape(message);
+        } catch (error) {
+          throw new Error(`${where}: custom transport "${action}": ${describe(error)}`);
+        }
         // Encode exactly as the send path does: encodeTransport uses base 0 and no device bank for
         // custom actions, so validation accepts the same messages the device will actually fire.
         encodeTransport(transport, action, device.channel);
@@ -149,68 +167,114 @@ function validatePreset(preset: Preset, devices: Device[]): void {
   if (typeof preset.pinned !== "boolean") {
     throw new Error(`Macro "${preset.name}": pinned must be true or false`);
   }
-  const deviceIds = new Set(devices.map((device) => device.id));
-  preset.steps.forEach((step, index) => {
-    const where = `Macro "${preset.name}": step ${index + 1}`;
-    if (!STEP_TYPES.includes(step?.type)) {
-      throw new Error(`${where} has unknown type "${String(step?.type)}"`);
-    }
-    if (step.type === "wait") return;
-    if (typeof step.deviceId !== "string") {
-      throw new Error(`${where} has a missing or invalid device id`);
-    }
-    // A step whose deviceId resolves to no device is NOT rejected: an export taken after a device was
-    // deleted must still restore, and the step simply becomes unavailable ("Missing device") when the
-    // macro fires. encodePreset skips such steps without looking inside them, so their contents are
-    // checked here instead, or a malformed step would be saved and crash the editor later.
-    if (!deviceIds.has(step.deviceId)) {
-      validateOrphanStep(step, where);
-    }
-  });
+  preset.steps.forEach((step, index) => validateStep(step, index, preset, devices));
 
-  // encodePreset validates every resolvable step (values, timing, hex, transport support)
-  // all-or-nothing, while skipping steps whose device is missing.
-  encodePreset(preset, devices, []);
+  const lengthError = macroLengthError(preset, devices);
+  if (lengthError !== undefined) {
+    throw new Error(`Macro "${preset.name}": ${lengthError}`);
+  }
 }
 
 /**
- * Checks the contents of a step whose device is unknown. Without the device, its program numbering,
- * bank select and transport profile are unknown too, so this checks only what holds for any device:
- * the message is well-formed (a program valid on either base passes), the hex parses, and the
- * transport action is one the app knows.
+ * Checks one step in three passes. The shape check runs on every step, because the encoders only
+ * range-check numbers and would let a mistyped field through: `program: null` encodes as program 0
+ * (`null - 0 === 0`), and a transport action like "toString" resolves to a function on a custom
+ * profile. Then a step whose device is known is encoded exactly as a send would (`stepError`), and
+ * one whose device is missing gets the checks that hold for any device.
  */
-function validateOrphanStep(step: Exclude<Step, { type: "wait" }>, where: string): void {
+function validateStep(step: Step, index: number, preset: Preset, devices: Device[]): void {
+  const where = `Macro "${preset.name}": step ${index + 1}`;
+  if (!STEP_TYPES.includes(step?.type)) {
+    throw new Error(`${where} has unknown type "${String(step?.type)}"`);
+  }
+  if (step.type !== "wait" && typeof step.deviceId !== "string") {
+    throw new Error(`${where} has a missing or invalid device id`);
+  }
   try {
-    switch (step.type) {
-      case "message": {
-        const message = step.message as ChannelMessage | undefined;
-        if (typeof message !== "object" || message === null || !CHANNEL_MESSAGE_TYPES.includes(message.type)) {
-          throw new Error(`message type must be one of ${CHANNEL_MESSAGE_TYPES.join(", ")}`);
-        }
-        const encode = (programBase: Device["programBase"]) =>
-          encodeChannelMessage(message, { channel: 1, programBase, bankSelect: "both" });
-        try {
-          encode(0);
-        } catch (error) {
-          if (message.type !== "program") throw error;
-          encode(1);
-        }
-        break;
-      }
-      case "transport":
-        if (!TRANSPORT_ACTIONS.includes(step.action)) {
-          throw new Error(`transport action must be one of ${TRANSPORT_ACTIONS.join(", ")}`);
-        }
-        break;
-      case "raw":
-        if (typeof step.hex !== "string") {
-          throw new Error("hex must be a string");
-        }
-        parseHex(step.hex);
-        break;
+    requireStepShape(step);
+    // A step whose deviceId resolves to no device is NOT rejected: an export taken after a device
+    // was deleted must still restore, and the step simply becomes unavailable ("Missing device")
+    // when the macro fires. Its contents are still checked, or it would crash the editor later.
+    const device = step.type === "wait" ? undefined : devices.find(({ id }) => id === step.deviceId);
+    if (step.type !== "wait" && device === undefined) {
+      validateOrphanStep(step);
+      return;
+    }
+    const error = stepError(step, devices);
+    if (error !== undefined) {
+      throw new Error(error);
     }
   } catch (error) {
-    throw new Error(`${where}: ${error instanceof Error ? error.message : String(error)}`);
+    throw new Error(`${where}: ${describe(error)}`);
+  }
+}
+
+/** Throws unless every field the step's type needs is present with the right JavaScript type. */
+function requireStepShape(step: Step): void {
+  switch (step.type) {
+    case "wait":
+      if (typeof step.ms !== "number" || !Number.isFinite(step.ms)) {
+        throw new Error("ms must be a number");
+      }
+      break;
+    case "message":
+      requireChannelMessageShape(step.message);
+      break;
+    case "transport":
+      if (!TRANSPORT_ACTIONS.includes(step.action)) {
+        throw new Error(`transport action must be one of ${TRANSPORT_ACTIONS.join(", ")}`);
+      }
+      break;
+    case "raw":
+      if (typeof step.hex !== "string") {
+        throw new Error("hex must be a string");
+      }
+      break;
+  }
+}
+
+/** Throws unless `message` is a known channel message whose numeric fields are all whole numbers. */
+function requireChannelMessageShape(message: ChannelMessage | undefined): void {
+  if (typeof message !== "object" || message === null || !CHANNEL_MESSAGE_TYPES.includes(message.type)) {
+    throw new Error(`message type must be one of ${CHANNEL_MESSAGE_TYPES.join(", ")}`);
+  }
+  const fields: Record<ChannelMessage["type"], string[]> = {
+    cc: ["controller", "value"],
+    note: ["note", "velocity", "durationMs"],
+    program: ["program"],
+  };
+  const values = message as unknown as Record<string, unknown>;
+  for (const field of fields[message.type]) {
+    if (!Number.isInteger(values[field])) {
+      throw new Error(`${field} must be a whole number, got ${JSON.stringify(values[field])}`);
+    }
+  }
+  if (message.type === "program" && message.bank !== undefined && !Number.isInteger(message.bank)) {
+    throw new Error(`bank must be a whole number when set, got ${JSON.stringify(message.bank)}`);
+  }
+}
+
+/**
+ * Checks the values of a step whose device is unknown, after its shape has passed. Without the
+ * device, its program numbering and bank select are unknown too, so this checks only what holds for
+ * any device: the message is in range (a program valid on either base passes) and the hex parses.
+ */
+function validateOrphanStep(step: Exclude<Step, { type: "wait" }>): void {
+  switch (step.type) {
+    case "message": {
+      const encode = (programBase: Device["programBase"]) =>
+        encodeChannelMessage(step.message, { channel: 1, programBase, bankSelect: "both" });
+      try {
+        encode(0);
+      } catch (error) {
+        if (step.message.type !== "program") throw error;
+        encode(1);
+      }
+      break;
+    }
+    case "raw":
+      parseHex(step.hex);
+      break;
   }
 }
 
@@ -256,7 +320,12 @@ export function mergeStores(current: Store, incoming: Store, mode: MergeMode): M
  */
 export function importStore(raw: string, current: Store, mode: MergeMode): MergeResult {
   const incoming = parseImport(raw, mode === "merge" ? current.devices : []);
-  return mergeStores(current, incoming, mode);
+  const result = mergeStores(current, incoming, mode);
+  // The file's macros were checked against its devices, but a merge can also change devices that
+  // saved macros use (an updated device with no transport, a new program base). Check what would
+  // actually be saved, so an import can never leave a macro that fails to send.
+  result.store.presets.forEach((preset) => validatePreset(preset, result.store.devices));
+  return result;
 }
 
 /**

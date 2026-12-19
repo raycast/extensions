@@ -17,7 +17,7 @@ import { readFile, writeFile } from "fs/promises";
 import { homedir } from "os";
 import { join } from "path";
 import { useState } from "react";
-import { importStore, serializeExport, type MergeCounts, type MergeMode } from "../core/transfer";
+import { exportFileName, importStore, serializeExport, type MergeCounts, type MergeMode } from "../core/transfer";
 import { loadStore, saveStore } from "../storage";
 
 /**
@@ -59,18 +59,35 @@ async function copyJson() {
   }
 }
 
-/** Writes the store to ~/Downloads with a dated filename and reveals it in Finder. */
+/** How many suffixed names to try before giving up, so a broken folder cannot loop forever. */
+const MAX_EXPORT_ATTEMPTS = 20;
+
+/**
+ * Writes the store to ~/Downloads with a timestamped filename and reveals it in Finder. The write is
+ * exclusive (`wx`), so an existing file is never overwritten: a clash retries with the next suffix.
+ */
 async function exportToFile() {
   try {
     const store = await loadStore();
-    const date = new Date().toISOString().slice(0, 10); // YYYY-MM-DD
-    const path = join(homedir(), "Downloads", `midi-macros-${date}.json`);
-    await writeFile(path, serializeExport(store), "utf8");
+    const path = await writeNewFile(join(homedir(), "Downloads"), new Date(), serializeExport(store));
     await showInFinder(path);
     await showToast({ style: Toast.Style.Success, title: "Exported", message: path });
   } catch (error) {
     await showFailureToast(error, { title: "Export failed" });
   }
+}
+
+async function writeNewFile(folder: string, date: Date, contents: string): Promise<string> {
+  for (let attempt = 1; attempt <= MAX_EXPORT_ATTEMPTS; attempt++) {
+    const path = join(folder, exportFileName(date, attempt));
+    try {
+      await writeFile(path, contents, { encoding: "utf8", flag: "wx" });
+      return path;
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
+    }
+  }
+  throw new Error(`Could not find a free file name in ${folder}`);
 }
 
 function describeCounts(counts: MergeCounts): string {

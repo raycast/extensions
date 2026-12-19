@@ -16,9 +16,10 @@ import { useEffect } from "react";
 import CreateMacro from "./create-macro";
 import { describe } from "./core/errors";
 import type { Device, Preset } from "./core/model";
-import { encodePreset, summarizeSend } from "./core/preset";
+import { portRemaps } from "./core/matching";
+import { devicesSentTo, encodePreset, summarizeSend } from "./core/preset";
 import { listDestinations, send } from "./midi-bridge";
-import { deletePreset, loadStore, upsertPreset } from "./storage";
+import { deletePreset, loadStore, savePortRemaps, upsertPreset } from "./storage";
 
 /**
  * Search Macros: the primary stage view. Pinned macros sort to the top, and the default
@@ -100,6 +101,7 @@ export default function Command() {
             />
             <Action.CreateQuicklink
               title="Create Quicklink"
+              icon={Icon.Link}
               quicklink={{
                 name: `Fire ${preset.name}`,
                 link: createDeeplink({
@@ -142,7 +144,8 @@ export default function Command() {
             </ActionPanel>
           }
         />
-      ) : (
+      ) : isLoading ? null : (
+        // Only once loaded, so "No macros yet" never flashes before the saved data arrives.
         <List.EmptyView
           title="No macros yet"
           description="Build a macro from a list of MIDI steps."
@@ -172,6 +175,7 @@ async function firePreset(preset: Preset, devices: Device[]) {
     const destinations = await listDestinations();
     const encoded = encodePreset(preset, devices, destinations);
     const results = await send(encoded.messages);
+    await savePortRemaps(portRemaps(devicesSentTo(devices, encoded), destinations));
     await showHUD(summarizeSend(preset.name, encoded, results));
   } catch (error) {
     await showHUD(`${preset.name}: failed. ${describe(error)}`);

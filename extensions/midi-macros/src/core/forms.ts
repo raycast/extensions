@@ -84,14 +84,13 @@ export function nameFieldValue(name: string): string {
 }
 
 /**
- * The macro editor's navigation title. The editor saves every change as it is made, so this is
- * where the user sees that nothing is waiting to be saved. `saved` is false only for a new macro
- * nobody has changed yet, which isn't written until its first change.
+ * The macro editor's save status, shown as the "Macro" section's subtitle. The editor saves every
+ * change as it is made, so this is where the user sees that nothing is waiting to be saved. `saved`
+ * is false only for a new macro nobody has changed yet, which isn't written until its first change.
+ * The step count is left to the Steps section's own subtitle.
  */
-export function saveStatus(saved: boolean, stepCount: number): string {
-  if (!saved) return "Saves as you edit";
-  if (stepCount === 0) return "Saved · no steps";
-  return `Saved · ${stepCount} ${stepCount === 1 ? "step" : "steps"}`;
+export function saveStatus(saved: boolean): string {
+  return saved ? "Saved" : "Saves as you edit";
 }
 
 /** What one row of the macro editor's step list shows. `kind` picks the icon. */

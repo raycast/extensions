@@ -71,26 +71,28 @@ const TRANSPORT_ACTIONS: TransportAction[] = ["play", "stop", "continue", "recor
  * rather than passed in: a pushed view keeps the props it was pushed with, so a list handed down
  * while the caller was still loading would stay empty. The shared `loadDevices` cache makes this
  * instant once any view has loaded them. `onSubmit` appends (or replaces) the step; `step` prefills
- * the fields when editing an existing step.
+ * the fields when editing an existing step. The form closes only once `onSubmit` reports the step
+ * was saved, so a failed save leaves the user's input in place.
  *
  * Hex is never parsed here — the `raw` branch hands the string to core `parseHex`, so the UI and the
  * send path agree on exactly what counts as a valid message.
  */
-export function StepForm({ onSubmit, step }: { onSubmit: (step: Step) => void; step?: Step }) {
+export function StepForm({ onSubmit, step }: { onSubmit: (step: Step) => Promise<boolean> | boolean; step?: Step }) {
   const { pop } = useNavigation();
   const { data: devices = [], isLoading } = useCachedPromise(loadDevices);
 
   const messageStep = step?.type === "message" ? step.message : undefined;
 
   const { handleSubmit, itemProps, values } = useForm<StepFormValues>({
-    onSubmit(form) {
+    async onSubmit(form) {
       // Validation has already passed for every active field, so building the step here cannot throw
       // on a value the user can see. `resolveDeviceId` reproduces the old fallback: a new step
       // targets the first device until one is picked; an edited step keeps a deleted device visible.
       const deviceId = resolveDeviceId(form.device, devices, step === undefined);
       const built = buildStep(form, deviceId);
-      onSubmit(built);
-      pop();
+      if (await onSubmit(built)) {
+        pop();
+      }
     },
     // Number fields start empty on a new step, showing their placeholder, so there is no default to
     // delete before typing (a focused Raycast text field does not select its contents).

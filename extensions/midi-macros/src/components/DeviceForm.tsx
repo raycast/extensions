@@ -1,9 +1,10 @@
-import { Action, ActionPanel, Alert, confirmAlert, Form, Icon, useNavigation } from "@raycast/api";
+import { Action, ActionPanel, Alert, confirmAlert, Form, Icon, showToast, Toast, useNavigation } from "@raycast/api";
 import { FormValidation, showFailureToast, useCachedPromise, useForm } from "@raycast/utils";
 import type { Destination } from "../core/destinations";
 import { nameError } from "../core/forms";
 import type { ChannelMessage, Device, Preset, TransportAction, TransportProfile } from "../core/model";
-import { deleteDevice, upsertDevice } from "../storage";
+import { macrosBrokenByDevice } from "../core/preset";
+import { deleteDevice, loadStore, upsertDevice } from "../storage";
 import { listDestinations } from "../midi-bridge";
 
 interface DeviceFormValues {
@@ -71,6 +72,18 @@ export function DeviceForm({ device, onSaved }: { device?: Device; onSaved?: () 
       };
 
       try {
+        // An edit that would leave saved macros unsendable (transport set to none, a program or bank
+        // the new settings can't reach) is refused, naming the macros, rather than saved.
+        const broken = macrosBrokenByDevice(next, await loadStore());
+        if (broken.length > 0) {
+          const names = broken.map(({ preset }) => `"${preset.name}"`).join(", ");
+          await showToast({
+            style: Toast.Style.Failure,
+            title: `Would break ${broken.length === 1 ? "a macro" : `${broken.length} macros`}`,
+            message: `${names}. ${broken[0].preset.name}: ${broken[0].error}. Edit or delete those steps first.`,
+          });
+          return;
+        }
         await upsertDevice(next);
       } catch (error) {
         await showFailureToast(error, { title: "Could not save device" });

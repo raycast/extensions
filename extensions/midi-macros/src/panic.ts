@@ -1,10 +1,10 @@
 import { showHUD } from "@raycast/api";
 import { CC_ALL_NOTES_OFF, CC_ALL_SOUND_OFF, encodeControlChange } from "./core/encoding";
 import { describe } from "./core/errors";
-import { matchDevicePort } from "./core/matching";
+import { matchDevicePort, portRemaps } from "./core/matching";
 import type { ScheduledMessage } from "./core/sending";
 import { listDestinations, send } from "./midi-bridge";
-import { loadStore } from "./storage";
+import { loadStore, savePortRemaps } from "./storage";
 
 /** The controllers sent to each device, in order, to silence it. */
 const PANIC_CONTROLLERS = [CC_ALL_SOUND_OFF, CC_ALL_NOTES_OFF] as const;
@@ -51,6 +51,7 @@ async function panic(): Promise<string> {
       return "Panic: no devices connected";
     }
     const results = await send(messages);
+    await savePortRemaps(portRemaps(store.devices, destinations));
     // A device counts as failed if any of its messages failed to send.
     let failedDevices = 0;
     for (let i = 0; i < reachedDevices; i += 1) {

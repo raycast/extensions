@@ -1,9 +1,11 @@
 import { type LaunchProps, showHUD } from "@raycast/api";
 import { macroIdFromContext, NO_MACRO_ID_MESSAGE } from "./core/deeplink";
 import { describe } from "./core/errors";
-import { encodePreset, summarizeSend } from "./core/preset";
+import { portRemaps } from "./core/matching";
+import type { Device } from "./core/model";
+import { devicesSentTo, encodePreset, summarizeSend } from "./core/preset";
 import { listDestinations, send } from "./midi-bridge";
-import { loadStore } from "./storage";
+import { loadStore, savePortRemaps } from "./storage";
 
 /**
  * Fire Macro exists as the no-view target for Quicklinks (and the hotkeys assigned to them), which
@@ -21,6 +23,8 @@ async function fire(presetId: string | undefined): Promise<string> {
 
   let encoded: ReturnType<typeof encodePreset>;
   let presetName: string;
+  let devices: Device[];
+  let destinations: Awaited<ReturnType<typeof listDestinations>>;
   try {
     const store = await loadStore();
     const preset = store.presets.find(({ id }) => id === presetId);
@@ -28,7 +32,9 @@ async function fire(presetId: string | undefined): Promise<string> {
       return `nothing sent. No macro with id "${presetId}"`;
     }
     presetName = preset.name;
-    encoded = encodePreset(preset, store.devices, await listDestinations());
+    devices = store.devices;
+    destinations = await listDestinations();
+    encoded = encodePreset(preset, devices, destinations);
   } catch (error) {
     // A bad store, an invalid step, or a failed destination list all land here with nothing sent.
     return `nothing sent. ${describe(error)}`;
@@ -36,6 +42,7 @@ async function fire(presetId: string | undefined): Promise<string> {
 
   try {
     const results = await send(encoded.messages);
+    await savePortRemaps(portRemaps(devicesSentTo(devices, encoded), destinations));
     return summarizeSend(presetName, encoded, results);
   } catch (error) {
     // Swift stopped without reporting results, so the messages may or may not be out.

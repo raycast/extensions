@@ -26,7 +26,7 @@ import {
   UNTITLED_MACRO,
 } from "./core/forms";
 import type { Preset, Step } from "./core/model";
-import { encodePreset } from "./core/preset";
+import { macroLengthError, stepError } from "./core/preset";
 import { loadStore, upsertPreset } from "./storage";
 
 const STEP_ICONS: Record<Step["type"], Icon> = {
@@ -76,7 +76,8 @@ function useStoreData() {
 /**
  * The step editor: one selectable row per step, each with its device as a pill, plus a row for the
  * macro's name and tags. New steps go at the end and there is no reordering; any step can
- * be edited in place or deleted. Every change is validated and saved at once; there is no Save.
+ * be edited in place or deleted. Every change is saved at once, after checking any step it adds or
+ * edits; there is no Save. A step that can no longer be sent is flagged so it can be fixed or deleted.
  */
 function MacroEditor({
   initial,
@@ -87,7 +88,6 @@ function MacroEditor({
   isNew: boolean;
   onSaved?: (preset: Preset) => void;
 }) {
-  const { pop } = useNavigation();
   const { devices, isLoading, loaded } = useStoreData();
 
   const [macro, setMacro] = useState<Preset>(initial);
@@ -96,38 +96,52 @@ function MacroEditor({
   // The latest macro, for changes made from views pushed before the last render, and the chain of
   // writes: each read-modify-writes the whole store, so they run one at a time, in order.
   const latest = useRef(initial);
-  const writes = useRef<Promise<void>>(Promise.resolve());
+  const writes = useRef<Promise<unknown>>(Promise.resolve());
 
-  /** Applies a change to the macro and saves it, or leaves the macro as it was if it's invalid. */
-  async function change(update: (current: Preset) => Preset) {
-    if (!loaded) {
-      // Until the devices are read every step looks like it has a missing device, and encodePreset
-      // skips those without checking them, so saving now would bypass validation.
+  /**
+   * Applies a change to the macro and saves it. Resolves true once the change is stored, or false
+   * (after a failure toast) when it is invalid or the write fails, leaving the macro as it was.
+   *
+   * The whole change runs inside the writes chain, so `next` is built from the macro as the
+   * previous write left it, and the view only shows a change (and "Saved") after it is stored. A
+   * pushed form waits for this and stays open on false, so the user's input is never thrown away.
+   *
+   * `submitted` is the step being added or edited, if any. Only it and the macro's total length are
+   * checked, never the other steps, so one already-broken step (say, after its device's transport
+   * was changed) doesn't block fixing it or editing the rest. A delete or a rename passes no step
+   * and is not validated: removing a step can't make the others invalid.
+   */
+  async function change(update: (current: Preset) => Preset, submitted?: Step): Promise<boolean> {
+    if (submitted !== undefined && !loaded) {
+      // Until the devices are read every step looks like it has a missing device, which stepError
+      // skips without checking, so saving now would bypass validation.
       await showToast({ style: Toast.Style.Failure, title: "Still loading devices, try again in a moment" });
-      return;
+      return false;
     }
-    const next = update(latest.current);
-    try {
-      // Validate the whole macro before saving so a step that could never fire (bad value or
-      // timing, unsupported transport action, oversized program) can't be stored. Empty
-      // destinations validates values/timing/transport-support only, ignoring connectivity.
-      encodePreset(next, devices, []);
-    } catch (error) {
-      await showFailureToast(error, { title: "Could not save macro" });
-      return;
-    }
-    latest.current = next;
-    setMacro(next);
-    writes.current = writes.current.then(async () => {
+    const write = writes.current.then(async () => {
+      const next = update(latest.current);
       try {
+        if (submitted !== undefined) {
+          // Reject a step that could never fire (bad value or timing, unsupported transport action,
+          // oversized program), using the same encoders as a send.
+          const error = stepError(submitted, devices) ?? macroLengthError(next, devices);
+          if (error !== undefined) {
+            throw new Error(error);
+          }
+        }
         await upsertPreset(next);
-        setSaved(true);
-        onSaved?.(next);
       } catch (error) {
         await showFailureToast(error, { title: "Could not save macro" });
+        return false;
       }
+      latest.current = next;
+      setMacro(next);
+      setSaved(true);
+      onSaved?.(next);
+      return true;
     });
-    await writes.current;
+    writes.current = write;
+    return write;
   }
 
   async function deleteStep(index: number) {
@@ -147,7 +161,7 @@ function MacroEditor({
       icon={Icon.Plus}
       shortcut={Keyboard.Shortcut.Common.New}
       target={
-        <StepForm onSubmit={(step) => void change((current) => ({ ...current, steps: [...current.steps, step] }))} />
+        <StepForm onSubmit={(step) => change((current) => ({ ...current, steps: [...current.steps, step] }), step)} />
       }
     />
   );
@@ -161,22 +175,17 @@ function MacroEditor({
           name={nameFieldValue(macro.name)}
           tags={macro.tags}
           submitTitle="Save"
-          onSubmit={(name, tags) => {
-            pop();
-            void change((current) => ({ ...current, name, tags }));
-          }}
+          onSubmit={(name, tags) => change((current) => ({ ...current, name, tags }))}
         />
       }
     />
   );
 
   return (
-    <List
-      isLoading={isLoading}
-      navigationTitle={saveStatus(saved, macro.steps.length)}
-      searchBarPlaceholder="Filter steps"
-    >
-      <List.Section title="Macro">
+    // No navigationTitle: as a root command Raycast already shows the command's title, and the
+    // save status lives in the Macro section's subtitle instead.
+    <List isLoading={isLoading} searchBarPlaceholder="Filter steps">
+      <List.Section title="Macro" subtitle={saveStatus(saved)}>
         <List.Item
           icon={Icon.Music}
           title={macro.name}
@@ -205,23 +214,24 @@ function MacroEditor({
         ) : (
           macro.steps.map((step, index) => {
             const item = stepItem(step, devices);
+            // A step saved before its device changed (or imported) may no longer be sendable. It is
+            // flagged here, with the reason as the tooltip, so the user can edit or delete it.
+            const error = stepError(step, devices);
+            const accessories: List.Item.Accessory[] = [];
+            if (error !== undefined) {
+              accessories.push({ tag: { value: "Invalid", color: Color.Red }, tooltip: error });
+            }
+            if (item.device) {
+              accessories.push({
+                tag: { value: item.device, color: item.device === MISSING_DEVICE ? Color.Red : Color.SecondaryText },
+              });
+            }
             return (
               <List.Item
                 key={index}
                 icon={STEP_ICONS[item.kind]}
                 title={item.title}
-                accessories={
-                  item.device
-                    ? [
-                        {
-                          tag: {
-                            value: item.device,
-                            color: item.device === MISSING_DEVICE ? Color.Red : Color.SecondaryText,
-                          },
-                        },
-                      ]
-                    : []
-                }
+                accessories={accessories}
                 actions={
                   <ActionPanel>
                     <Action.Push
@@ -231,7 +241,10 @@ function MacroEditor({
                         <StepForm
                           step={step}
                           onSubmit={(edited) =>
-                            void change((current) => ({ ...current, steps: replaceStep(current.steps, index, edited) }))
+                            change(
+                              (current) => ({ ...current, steps: replaceStep(current.steps, index, edited) }),
+                              edited,
+                            )
                           }
                         />
                       }
@@ -258,7 +271,8 @@ function MacroEditor({
 
 /**
  * Name and tags, the macro's only non-step fields: edited from the step editor, and asked for when
- * an unnamed macro is saved.
+ * an unnamed macro is saved. `onSubmit` saves them; the form closes only once it reports success,
+ * so a failed save leaves the user's input in place.
  */
 function MacroDetailsForm({
   name: initialName = "",
@@ -269,13 +283,16 @@ function MacroDetailsForm({
   name?: string;
   tags?: string[];
   submitTitle: string;
-  onSubmit: (name: string, tags: string[]) => void;
+  onSubmit: (name: string, tags: string[]) => Promise<boolean> | boolean;
 }) {
+  const { pop } = useNavigation();
   // Every tag used by any macro, so the picker can offer them even on a brand-new macro.
   const { allTags, isLoading } = useStoreData();
   const { handleSubmit, itemProps, values } = useForm<{ name: string; tags: string[]; newTags: string }>({
-    onSubmit(form) {
-      onSubmit(form.name.trim(), mergeTags(form.tags, form.newTags));
+    async onSubmit(form) {
+      if (await onSubmit(form.name.trim(), mergeTags(form.tags, form.newTags))) {
+        pop();
+      }
     },
     initialValues: { name: initialName, tags: initialTags, newTags: "" },
     validation: { name: (value) => nameError(value, "macro") },

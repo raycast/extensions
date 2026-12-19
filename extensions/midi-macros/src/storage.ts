@@ -1,4 +1,5 @@
 import { LocalStorage } from "@raycast/api";
+import { applyPortRemaps, type PortRemap } from "./core/matching";
 import type { Device, Preset } from "./core/model";
 import { migrateStore, type Store } from "./core/storage";
 import { upsertById } from "./core/transfer";
@@ -60,6 +61,21 @@ export async function deleteDevice(id: string): Promise<void> {
 export async function upsertPreset(preset: Preset): Promise<void> {
   const store = await loadStore();
   await saveStore({ ...store, presets: upsertById(store.presets, preset) });
+}
+
+/**
+ * Saves the new ids of ports CoreMIDI renumbered, so later sends match them by id. Called after a
+ * send, where it must never turn a successful send into a failure, so any storage error is
+ * swallowed: the next send simply finds the port by name again.
+ */
+export async function savePortRemaps(remaps: PortRemap[]): Promise<void> {
+  if (remaps.length === 0) return;
+  try {
+    const store = await loadStore();
+    await saveStore({ ...store, devices: applyPortRemaps(store.devices, remaps) });
+  } catch {
+    // Best effort, see above.
+  }
 }
 
 /** Removes a preset by id and persists. */
