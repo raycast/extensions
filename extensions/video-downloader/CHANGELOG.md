@@ -1,6 +1,6 @@
 # Video Downloader Changelog
 
-## [Optional Local Transcription] - {PR_MERGE_DATE}
+## [Optional Local Transcription] - 2026-12-19
 
 - Extract Video Transcript can now use Desert Ant Voz on Apple Silicon when the requested subtitles are missing or empty. Enable it in preferences after installing the CLI.
 
