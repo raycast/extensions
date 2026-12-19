@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add Bitpont MCP Server] - {PR_MERGE_DATE}
+
+- Add Bitpont for token lookups and swap and bridge quotes. Raycast connects directly to https://www.bitpont.com/api/v1/mcp over Streamable HTTP. Other clients use the `mcp-remote` fallback.
+
 ## [Add TiHub MCP Server] - 2026-12-19
 
 - Add TiHub to the official registry: Databricks, Snowflake, Redshift, Glue and AWS cost estimates on public list prices. Hosted Streamable HTTP server at https://mcp.tihub.space/mcp with no authentication, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.

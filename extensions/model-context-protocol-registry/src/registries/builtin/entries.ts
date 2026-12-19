@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "bitpont",
+    title: "Bitpont",
+    description:
+      "Look up token contracts by network and compare swap or bridge quotes. For example, check which tokens share the USDC symbol on Arbitrum before choosing a contract. Public lookups require no wallet or API key. Keep approval enabled for actions that request signing.",
+    icon: "https://www.bitpont.com/assets/bitpont-mark.svg",
+    homepage: "https://www.bitpont.com/help/ai-agents/connect-bitpont-mcp/",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://www.bitpont.com/api/v1/mcp"],
+    },
+    remoteUrl: "https://www.bitpont.com/api/v1/mcp",
+  },
+  {
     name: "tihub",
     title: "TiHub",
     description:
