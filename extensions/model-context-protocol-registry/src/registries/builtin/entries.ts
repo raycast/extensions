@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "roam",
+    title: "Roam",
+    description:
+      "Roam is a virtual office for teams: find meetings and chat conversations, read Magic Minutes summaries and transcripts, post a message, create a calendar event, or create and update a meeting link. Official server run by Roam. Hosted Streamable HTTP server at https://api.ro.am/mcp with OAuth sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.",
+    icon: "https://ro.am/website/apple-touch-icon-180x180.png",
+    homepage: "https://ro.am",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://api.ro.am/mcp"],
+    },
+    remoteUrl: "https://api.ro.am/mcp",
+  },
+  {
     name: "tensorust-sanctions-screening",
     title: "Tensorust Sanctions Screening",
     description:
