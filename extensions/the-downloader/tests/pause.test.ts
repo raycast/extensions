@@ -1117,7 +1117,10 @@ describe("two pauses of a dead worker at once", () => {
     expect(fs.readFileSync(`${part}.part`, "utf8")).toBe("half");
     expect(await jobLiveness(readJob(dir)!)).toBe("paused");
     expect(stateOf(dir)!.cleanup).toEqual({ destinations: [part], mergeTargets: [], extras: [], touched: [], shield: [] });
-    expect(has(dir, "pausing")).toBe(false);
+    // Every claim taken on the way was released: a claim keeps its name and gains `.done`.
+    const claims = fs.readdirSync(dir).filter((name) => /^pausing\.\d+$/.test(name));
+    expect(claims.length).toBeGreaterThan(0);
+    expect(claims.every((name) => has(dir, `${name}.done`))).toBe(true);
   });
 });
 
