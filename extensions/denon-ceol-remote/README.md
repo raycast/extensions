@@ -20,9 +20,9 @@ This independent extension targets these two models. Discover may also list othe
 
 ## First-Time Setup
 
-Run **Discover** without any setup. Until you set **Host**, Remote, Set Input and Set Sleep Timer show a shortcut to extension preferences. The menu bar offers **Set Receiver Host**, and commands without a window open preferences directly.
+Open **Remote**, **Set Input** or **Set Sleep Timer** before setting **Host** and press Return to **Discover Receivers**. You can also run **Discover** directly. Select your receiver and press Return to copy its address and open preferences. Paste the address into **Host**.
 
-If you do not know the receiver IP address, run the Discover command first. It can run before Host is set, and it helps find Denon-like devices on your local network. Copy the host from the matching receiver, then paste it into the Host field in Raycast preferences.
+If you know the IP address or hostname, choose **Enter Host Manually** from the setup screen’s Actions menu (⌘K). The menu bar offers **Set Receiver Host**, and commands without a window open preferences directly.
 
 ## Preferences
 
