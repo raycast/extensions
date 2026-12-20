@@ -19,13 +19,13 @@
     {
       "name": "browse-posts",
       "title": "Browse Posts",
-      "subtitle": "Rlibra",
       "description": "Browse popular 2Libra posts, search posts across 2Libra, and view post and comment details.",
       "mode": "view"
     }
   ],
   "dependencies": {
     "@raycast/api": "^2.18.1",
+    "@raycast/utils": "^2.3.3",
     "undici": "^7.16.0"
   },
   "devDependencies": {

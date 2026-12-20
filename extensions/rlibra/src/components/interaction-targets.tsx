@@ -3,11 +3,13 @@ import {
   ActionPanel,
   Icon,
   Image,
+  Keyboard,
   List,
   showToast,
   Toast,
   useNavigation,
 } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { useEffect, useRef, useState } from "react";
 
 import {
@@ -18,7 +20,7 @@ import {
   type ReplyReactionPayload,
   type RewardRecord,
 } from "../lib/api";
-import { getCachedAvatar } from "../lib/avatars";
+import { getCachedAvatar, isAllowedAvatarUrl } from "../lib/avatars";
 import {
   authorLabel,
   commentFlatFloor,
@@ -50,9 +52,11 @@ interface InteractionTargetsViewProps {
   avatarSources: Record<string, string>;
   post: PostDetailData;
   comments: FlattenedComment[];
+  commentsError?: string;
   commentsLoading?: boolean;
   nodeEmojis: string[];
   onChanged?: () => void | Promise<void>;
+  onRetryComments?: () => void | Promise<void>;
   postAuthorId?: string;
   postPath: string;
   waitForComments?: () => Promise<FlattenedComment[]>;
@@ -61,8 +65,9 @@ interface InteractionTargetsViewProps {
 function postIcon(post: PostDetailData, avatarSources: Record<string, string>) {
   const avatarUrl = post.author?.avatar_url;
   if (!avatarUrl) return post.author ? Icon.Person : Icon.EyeDisabled;
-  const source =
-    avatarSources[avatarUrl] ?? getCachedAvatar(avatarUrl) ?? avatarUrl;
+  if (!isAllowedAvatarUrl(avatarUrl)) return Icon.Person;
+  const source = avatarSources[avatarUrl] ?? getCachedAvatar(avatarUrl);
+  if (!source) return Icon.Person;
   return {
     source,
     mask: Image.Mask.Circle,
@@ -77,8 +82,9 @@ function commentIcon(
   if (comment.is_deleted) return Icon.XMarkCircle;
   const avatarUrl = comment.author?.avatar_url;
   if (!avatarUrl) return comment.author ? Icon.Person : Icon.EyeDisabled;
-  const source =
-    avatarSources[avatarUrl] ?? getCachedAvatar(avatarUrl) ?? avatarUrl;
+  if (!isAllowedAvatarUrl(avatarUrl)) return Icon.Person;
+  const source = avatarSources[avatarUrl] ?? getCachedAvatar(avatarUrl);
+  if (!source) return Icon.Person;
   return {
     source,
     mask: Image.Mask.Circle,
@@ -101,9 +107,11 @@ export function InteractionTargetsView({
   avatarSources,
   post,
   comments,
+  commentsError,
   commentsLoading = false,
   nodeEmojis,
   onChanged,
+  onRetryComments,
   postAuthorId,
   postPath,
   waitForComments,
@@ -114,28 +122,49 @@ export function InteractionTargetsView({
   const [isLoadingComments, setIsLoadingComments] = useState(
     Boolean(commentsLoading && comments.length === 0),
   );
+  const [loadCommentsError, setLoadCommentsError] = useState<string>();
+  const commentsRequestId = useRef(0);
   const actionLock = useRef(false);
+
+  useEffect(
+    () => () => {
+      commentsRequestId.current += 1;
+    },
+    [],
+  );
+
+  const loadComments = async (): Promise<void> => {
+    if (!waitForComments) return;
+    const requestId = ++commentsRequestId.current;
+    setIsLoadingComments(true);
+    setLoadCommentsError(undefined);
+
+    try {
+      const loaded = await waitForComments();
+      if (requestId === commentsRequestId.current && loaded.length > 0) {
+        setItems(loaded);
+      }
+    } catch (error) {
+      if (requestId !== commentsRequestId.current) return;
+      const message = describeActionError(error);
+      setLoadCommentsError(message);
+      void showFailureToast(error, {
+        title: UI.comments.loadFailedTitle,
+        message,
+      });
+    } finally {
+      if (requestId === commentsRequestId.current) {
+        setIsLoadingComments(false);
+      }
+    }
+  };
 
   useEffect(() => {
     if (!commentsLoading || items.length > 0 || !waitForComments) {
       setIsLoadingComments(false);
       return;
     }
-
-    let cancelled = false;
-    setIsLoadingComments(true);
-    waitForComments()
-      .then((loaded) => {
-        if (!cancelled && loaded.length > 0) setItems(loaded);
-      })
-      .catch(() => undefined)
-      .finally(() => {
-        if (!cancelled) setIsLoadingComments(false);
-      });
-
-    return () => {
-      cancelled = true;
-    };
+    void loadComments();
   }, [commentsLoading, items.length, waitForComments]);
 
   useEffect(() => {
@@ -189,6 +218,22 @@ export function InteractionTargetsView({
 
   const notifyChanged = () => {
     void Promise.resolve(onChanged?.()).catch(() => undefined);
+  };
+
+  const retryComments = () => {
+    setLoadCommentsError(undefined);
+    if (onRetryComments) {
+      void Promise.resolve(onRetryComments()).catch((error) => {
+        const message = describeActionError(error);
+        setLoadCommentsError(message);
+        void showFailureToast(error, {
+          title: UI.comments.loadFailedTitle,
+          message,
+        });
+      });
+      return;
+    }
+    void loadComments();
   };
 
   const handlePostRewarded = (record: RewardRecord | null): void => {
@@ -429,11 +474,13 @@ export function InteractionTargetsView({
   };
 
   const postReactionBadge = reactionSummary(postState.reactions_summary);
+  const resolvedCommentsError = commentsError ?? loadCommentsError;
 
   return (
     <List
       navigationTitle={UI.interactions.navigationTitle}
       searchBarPlaceholder={UI.interactions.searchPlaceholder}
+      isLoading={isLoadingComments}
     >
       <List.Item
         key="post"
@@ -517,6 +564,25 @@ export function InteractionTargetsView({
           id="comments-loading"
           icon={Icon.CircleProgress}
           title={UI.comments.loading}
+        />
+      ) : null}
+      {resolvedCommentsError && !isLoadingComments ? (
+        <List.Item
+          key="comments-error"
+          id="comments-error"
+          icon={Icon.Warning}
+          title={UI.comments.loadFailedTitle}
+          subtitle={resolvedCommentsError}
+          actions={
+            <ActionPanel>
+              <Action
+                title={UI.common.retry}
+                icon={Icon.ArrowClockwise}
+                shortcut={Keyboard.Shortcut.Common.Refresh}
+                onAction={retryComments}
+              />
+            </ActionPanel>
+          }
         />
       ) : null}
       {items.map((item) => {

@@ -41,6 +41,7 @@ export function FullscreenLoadingView({
     <Detail
       navigationTitle={navigationTitle}
       markdown={buildLoadingMarkdown(title)}
+      isLoading={true}
     />
   );
 }

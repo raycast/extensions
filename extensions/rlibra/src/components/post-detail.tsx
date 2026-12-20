@@ -7,6 +7,7 @@ import {
   showToast,
   Toast,
 } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { getCachedAvatar, loadCircularAvatars } from "../lib/avatars";
@@ -385,8 +386,7 @@ export function PostDetailView({
           commentsRef.current.items.length > 0 ||
           commentsRef.current.pinned.length > 0;
         if (hasExistingComments) {
-          void showToast({
-            style: Toast.Style.Failure,
+          void showFailureToast(reason, {
             title: UI.comments.refreshFailed,
             message,
           });
@@ -630,6 +630,8 @@ export function PostDetailView({
                   postPath={path}
                   postAuthorId={postAuthorId}
                   waitForComments={waitForComments}
+                  commentsError={commentsError}
+                  onRetryComments={refresh}
                   onChanged={refresh}
                 />
               }
@@ -680,12 +682,14 @@ export function PostDetailView({
               icon={Icon.CopyClipboard}
             />
           ) : null}
-          <Action
-            title={UI.common.refresh}
-            icon={Icon.ArrowClockwise}
-            shortcut={Keyboard.Shortcut.Common.Refresh}
-            onAction={refresh}
-          />
+          {!error ? (
+            <Action
+              title={UI.common.refresh}
+              icon={Icon.ArrowClockwise}
+              shortcut={Keyboard.Shortcut.Common.Refresh}
+              onAction={refresh}
+            />
+          ) : null}
           <Action.Push
             title={UI.common.about}
             icon={Icon.Info}

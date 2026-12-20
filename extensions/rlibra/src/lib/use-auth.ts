@@ -1,4 +1,5 @@
 import { showToast, Toast } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { useCallback, useEffect, useState } from "react";
 
 import {
@@ -38,15 +39,13 @@ export function useAuth(): AuthState {
         if (cancelled) return;
         if (error instanceof AuthExpiredError) {
           setUser(undefined);
-          void showToast({
-            style: Toast.Style.Failure,
+          void showFailureToast(error, {
             title: UI.auth.expiredTitle,
             message: UI.auth.expiredToastMessage,
           });
           return;
         }
-        void showToast({
-          style: Toast.Style.Failure,
+        void showFailureToast(error, {
           title: UI.auth.checkFailedTitle,
           message: error instanceof Error ? error.message : UI.auth.tryLater,
         });
@@ -95,8 +94,7 @@ export function useAuth(): AuthState {
         title: UI.auth.signedOutTitle,
       });
     } catch (error) {
-      await showToast({
-        style: Toast.Style.Failure,
+      await showFailureToast(error, {
         title: UI.auth.logoutFailedTitle,
         message: error instanceof Error ? error.message : UI.auth.tryLater,
       });

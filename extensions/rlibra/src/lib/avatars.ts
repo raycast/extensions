@@ -59,7 +59,7 @@ function memoryKey(url: string, size: number): string {
   return size === AVATAR_SIZE ? url : `${size}:${url}`;
 }
 
-function isAllowedAvatarUrl(url: string): boolean {
+export function isAllowedAvatarUrl(url: string): boolean {
   try {
     const parsed = new URL(url);
     return (

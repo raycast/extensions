@@ -117,6 +117,7 @@ export const UI = {
     noneMarkdown: "_No comments_",
     pinnedPrefix: "[Pinned] ",
     loadFailed: (error: string) => `**Failed to Load Comments**\n\n${error}`,
+    loadFailedTitle: "Failed to Load Comments",
     refreshFailed: "Failed to Refresh Comments",
     loading: "Loading comments...",
     copyAll: "Copy All Comments",
@@ -170,7 +171,7 @@ export const UI = {
     amountLabel: "Reward Amount",
     randomAmountLabel: "Random Amount",
     randomAmountInfo: (min: number, max: number) =>
-      `A random whole number from ${min} to ${max} coins will be picked on submit.`,
+      `A random whole number from ${min} to ${max} coins will be picked and rewarded immediately when submitted. The success toast shows the exact amount.`,
     limitsLabel: "Limits",
     amountPlaceholder: (min: number, max: number) => `${min}–${max}`,
     amountInfo:

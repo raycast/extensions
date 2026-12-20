@@ -6,9 +6,8 @@ import {
   Image,
   Keyboard,
   List,
-  showToast,
-  Toast,
 } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { AboutView } from "./components/about";
@@ -25,7 +24,11 @@ import {
   getLatestPosts,
   searchPosts,
 } from "./lib/api";
-import { getCachedAvatar, loadCircularAvatars } from "./lib/avatars";
+import {
+  getCachedAvatar,
+  isAllowedAvatarUrl,
+  loadCircularAvatars,
+} from "./lib/avatars";
 import { SITE_URL } from "./lib/constants";
 import { authorLabel, formatRelativeTime, postUrl } from "./lib/format";
 import { UI } from "./lib/strings";
@@ -94,9 +97,11 @@ function postKeywords(post: PostSummary): string[] {
 function postIcon(post: PostSummary, avatarSources: Record<string, string>) {
   const avatarUrl = post.author?.avatar_url;
   if (!avatarUrl) return post.author ? Icon.Person : Icon.EyeDisabled;
+  if (!isAllowedAvatarUrl(avatarUrl)) return Icon.Person;
   const source = avatarSources[avatarUrl] ?? getCachedAvatar(avatarUrl);
+  if (!source) return Icon.Person;
   return {
-    source: source ?? avatarUrl,
+    source,
     mask: Image.Mask.Circle,
     fallback: Icon.Person,
   };
@@ -402,8 +407,7 @@ export default function BrowsePostsCommand() {
             setSelectedItemId(nextSelectedId);
           }
           if (!isAbortError(reason)) {
-            void showToast({
-              style: Toast.Style.Failure,
+            void showFailureToast(reason, {
               title: UI.browse.loadMoreFailed,
               message: describeError(reason),
             });

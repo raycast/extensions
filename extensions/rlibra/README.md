@@ -19,7 +19,7 @@ Rlibra brings 2Libra into Raycast for fast, keyboard-driven reading and interact
 - **Profile**: signed-in users can open their 2Libra profile to view account details, attributes, introduction, and community counts.
 - **Optional 2Libra sign-in**: authenticate through OAuth 2.0 with PKCE using a local loopback callback. No backend service or client secret is required.
 - **Reactions**: react to posts and comments after signing in. Each action shows its coin cost and requires confirmation.
-- **Rewards**: reward posts and comments with 100 to 500 coins after reviewing the balance and confirming the amount.
+- **Rewards**: reward posts and comments with 100 to 500 coins after reviewing the balance. Fixed amounts are confirmed before submission; random mode rewards immediately and reports the chosen amount.
 - **Network compatibility**: supports direct connections, standard HTTP/HTTPS proxy environment variables, and system proxy settings on macOS and Windows.
 
 ## Commands
@@ -69,7 +69,7 @@ Rlibra does not create posts, publish comments, or run background coin operation
 
 ## Interactions and Coin Costs
 
-Every coin-spending action displays the cost and requires explicit confirmation before submission.
+Reactions and fixed-amount rewards display the cost and require explicit confirmation before submission. In random reward mode, Rlibra picks a random amount from 100 to 500 coins when you submit and rewards immediately; the success toast shows the exact amount. Coin spending is irreversible.
 
 | Action                                   | Cost             | Notes                                                                                |
 | ---------------------------------------- | ---------------- | ------------------------------------------------------------------------------------ |
@@ -80,7 +80,7 @@ Every coin-spending action displays the cost and requires explicit confirmation 
 
 Reacting to your own content does not generate an author reward.
 
-Daily spending limits are 3,000 coins per user and 20,000 coins per app. Current prices and limits follow 2Libra's published rules, and 2Libra remains the final authority for validation and balances. Coin spending is irreversible.
+Daily spending limits are 3,000 coins per user and 20,000 coins per app. Current prices and limits follow 2Libra's published rules, and 2Libra remains the final authority for validation and balances.
 
 ## Privacy and Security
 

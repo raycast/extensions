@@ -80,6 +80,7 @@ const oauthClient = new OAuth.PKCEClient({
 
 let loginPromise: Promise<CurrentUser> | null = null;
 let refreshPromise: Promise<string> | null = null;
+let authSessionVersion = 0;
 type AuthChangeListener = (user: CurrentUser | undefined) => void;
 const authChangeListeners = new Set<AuthChangeListener>();
 
@@ -153,17 +154,25 @@ export async function getValidAccessToken(): Promise<string | undefined> {
 
 export async function refreshAccessToken(): Promise<string> {
   if (!refreshPromise) {
-    refreshPromise = doRefreshAccessToken().finally(() => {
-      refreshPromise = null;
+    const sessionVersion = authSessionVersion;
+    const pending = doRefreshAccessToken(sessionVersion);
+    const tracked = pending.finally(() => {
+      if (refreshPromise === tracked) refreshPromise = null;
     });
+    refreshPromise = tracked;
   }
   return refreshPromise;
 }
 
-async function doRefreshAccessToken(): Promise<string> {
+async function doRefreshAccessToken(sessionVersion: number): Promise<string> {
   const current = await oauthClient.getTokens();
+  if (sessionVersion !== authSessionVersion) {
+    throw new AuthExpiredError();
+  }
   if (!current?.refreshToken) {
-    await clearTokensAndNotify();
+    if (sessionVersion === authSessionVersion) {
+      await clearTokensAndNotify();
+    }
     throw new AuthExpiredError();
   }
 
@@ -175,6 +184,9 @@ async function doRefreshAccessToken(): Promise<string> {
       client_id: OAUTH_CLIENT_ID,
     });
   } catch (error) {
+    if (sessionVersion !== authSessionVersion) {
+      throw new AuthExpiredError();
+    }
     if (
       error instanceof ApiError &&
       (error.status === 400 || error.status === 401)
@@ -191,7 +203,17 @@ async function doRefreshAccessToken(): Promise<string> {
     throw new AuthError(UI.auth.refreshFailed);
   }
 
+  if (sessionVersion !== authSessionVersion) {
+    throw new AuthExpiredError();
+  }
   await saveTokens(payload, current.refreshToken);
+  if (sessionVersion !== authSessionVersion) {
+    const stored = await oauthClient.getTokens();
+    if (stored?.accessToken === payload.access_token) {
+      await oauthClient.removeTokens();
+    }
+    throw new AuthExpiredError();
+  }
   return payload.access_token;
 }
 
@@ -248,6 +270,7 @@ export async function getCurrentUser(
 }
 
 async function doLogin(): Promise<CurrentUser> {
+  const sessionVersion = authSessionVersion;
   const state = createState();
   const pkce = createPkcePair();
   const loopback = await startLoopbackServer();
@@ -271,7 +294,19 @@ async function doLogin(): Promise<CurrentUser> {
       code_verifier: pkce.verifier,
     });
     const me = await fetchCurrentUser(tokens.access_token);
+    if (sessionVersion !== authSessionVersion) {
+      throw new AuthExpiredError();
+    }
+    authSessionVersion += 1;
+    const loginSessionVersion = authSessionVersion;
     await saveTokens(tokens);
+    if (loginSessionVersion !== authSessionVersion) {
+      const stored = await oauthClient.getTokens();
+      if (stored?.accessToken === tokens.access_token) {
+        await oauthClient.removeTokens();
+      }
+      throw new AuthExpiredError();
+    }
     notifyAuthChange(me);
     return me;
   } catch (error) {
@@ -292,5 +327,7 @@ export function login(): Promise<CurrentUser> {
 }
 
 export function logout(): Promise<void> {
+  authSessionVersion += 1;
+  refreshPromise = null;
   return clearTokensAndNotify();
 }
