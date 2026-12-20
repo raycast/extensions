@@ -1,5 +1,5 @@
 import { Action, ActionPanel, Icon, LaunchProps, List, Toast, popToRoot, showToast, useNavigation } from "@raycast/api";
-import { useEffect } from "react";
+import useRefresh from "./hooks/useRefresh";
 import useTimers from "./hooks/useTimers";
 import CustomTimerView from "./startCustomTimer";
 import { CommandLinkParams } from "./backend/types";
@@ -29,17 +29,14 @@ export default function Command(props: LaunchProps<{ launchContext: CommandLinkP
   const { timers, customTimers, isLoading, refreshTimers } = useTimers();
   const { push } = useNavigation();
 
-  useEffect(() => {
-    refreshTimers();
-    setInterval(() => {
-      refreshTimers();
-    }, 1000);
-  }, []);
+  useRefresh(refreshTimers);
 
   return (
     <List isLoading={isLoading}>
       <List.Section title={timers?.length !== 0 && timers != null ? "Currently Running" : "No Timers Running"}>
-        {timers?.map((timer) => <RunningTimerListItem key={timer.originalFile} timer={timer} />)}
+        {timers?.map((timer) => (
+          <RunningTimerListItem key={timer.originalFile} timer={timer} />
+        ))}
         <List.Item
           key={0}
           icon={Icon.Clock}
@@ -61,7 +58,9 @@ export default function Command(props: LaunchProps<{ launchContext: CommandLinkP
           ?.sort((a, b) => {
             return customTimers[a].timeInSeconds - customTimers[b].timeInSeconds;
           })
-          .map((ctID) => <CustomTimerListItem key={ctID} customTimer={customTimers[ctID]} id={ctID} />)}
+          .map((ctID) => (
+            <CustomTimerListItem key={ctID} customTimer={customTimers[ctID]} id={ctID} />
+          ))}
       </List.Section>
     </List>
   );
