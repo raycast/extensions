@@ -1,6 +1,6 @@
 # Apollo GraphOS Changelog
 
-## [Favorites and clearer request results] - {PR_MERGE_DATE}
+## [Favorites and clearer request results] - 2026-12-20
 
 - Pin variants to Favorites at the top of Search Graphs.
 - Review the destination before sending a request to a different scheme, host, or port. Variant headers stay behind unless you include them for that run.
