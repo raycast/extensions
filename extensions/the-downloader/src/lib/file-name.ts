@@ -151,8 +151,9 @@ export const DEFAULT_FILE_NAME: FileName = { text: DEFAULT_FILE_NAME_TEXT, piece
  * Read the preference's text. Empty is the default. Tokens are matched without regard to case (`{Title}`); any other
  * `{…}` makes the template unusable, while a `{` or `}` standing alone is text. The text is cleaned: characters
  * Windows forbids in names and control characters are removed everywhere, and a leading dot (a hidden file) is
- * dropped. Unusable: nothing but spaces, a `/` or `\` (a name can't make folders), no token at all (every video would
- * get one name), an unknown token, or so much text that the title would have too little room.
+ * dropped. Unusable: nothing but spaces, a `/` or `\` (a name can't make folders), an unknown token, neither `{title}`
+ * nor `{id}` (the only tokens every video has: a template of the others alone can render to nothing, a hidden `.mp4`
+ * that every such video would share), or so much text that the title would have too little room.
  */
 export function readFileName(raw: unknown): FileNameRead {
   const typed = typeof raw === "string" ? raw : "";
@@ -172,7 +173,9 @@ export function readFileName(raw: unknown): FileNameRead {
     at = m.index + m[0].length;
   }
   pieces.push({ kind: "text", text: trimmed.slice(at) });
-  if (!pieces.some((p) => p.kind === "token")) return refuse("it has no token, so every video would get one name");
+  if (!pieces.some((p) => p.kind === "token" && (p.token === "title" || p.token === "id"))) {
+    return refuse("it has neither {title} nor {id}, so a video could get an empty name");
+  }
   for (const p of pieces) if (p.kind === "text") p.text = p.text.replace(FORBIDDEN_RE, "");
   // No hidden file, no name that starts with a space.
   if (pieces[0].kind === "text") pieces[0].text = pieces[0].text.replace(/^[.\s]+/, "");
@@ -184,10 +187,9 @@ export function readFileName(raw: unknown): FileNameRead {
   if (isDefault) return { ok: true, fileName: DEFAULT_FILE_NAME };
   const absorbed = absorbSeparators(cleaned);
   // The tightest kinds of download decide: a template is usable for all of them or for none.
-  const withoutId = !absorbed.some((p) => p.kind === "token" && p.token === "id");
   const fits =
     (["plain", "suffix", "live"] as const).every((v) => budgets(absorbed, v)) &&
-    budgets(absorbed, "playlist", withoutId);
+    budgets(absorbed, "playlist", !endsWithBracketedId(text));
   if (!fits) return refuse("its text is too long to leave room for the title");
   return { ok: true, fileName: { text, pieces: absorbed, isDefault: false } };
 }
@@ -198,29 +200,43 @@ export function fileNameOrDefault(raw: unknown): FileName {
   return read.ok ? read.fileName : DEFAULT_FILE_NAME;
 }
 
+/**
+ * True when `fileName` is a template of the person's, not the default: a download named by it fetches the cover it
+ * embeds in a folder of its own (`VideoDownloadArgs.customName`).
+ */
+export function customName(fileName: FileName | undefined): boolean {
+  return Boolean(fileName && !fileName.isDefault);
+}
+
 /** The same template for an audio download (no `{resolution}`), or for a video. */
 export function forMedia(fileName: FileName | undefined, audio: boolean): FileName {
   const base = fileName ?? DEFAULT_FILE_NAME;
   return Boolean(base.audio) === audio ? base : { ...base, audio };
 }
 
-/** True when the template names the video's id (a playlist adds one when it doesn't). */
-export function hasIdToken(fileName: FileName): boolean {
-  return fileName.pieces.some((p) => p.kind === "token" && p.token === "id");
+/**
+ * True when the template's text ends with `({id})`: a playlist's name then already ends the way the playlist archive
+ * reads ids (`… (id).ext`), and ` (id)` isn't added a second time.
+ */
+function endsWithBracketedId(text: string): boolean {
+  return text.endsWith("({id})");
 }
 
 /** A `str.format` replacement text for yt-dlp's `&`: braces doubled (separators never hold one, but safe). */
 const formatText = (text: string) => text.replace(/[{}]/g, (c) => c + c);
 
 /**
- * A field that may be missing: nothing at all then, separators included, and with them when it is there. yt-dlp
- * cuts after the replacement, so the bytes of the separators are added to the field's budget.
+ * A field that may be missing: nothing at all then, separators included, and with them when it is there. A field
+ * that is cut (`budget`) is three expressions: the separator before, the value cut, the separator after. yt-dlp cuts
+ * after a `&` replacement, so a value and its separators in one expression would lose the separator after a long
+ * value (`UUUU…UMy Video` for `{uploader} - {title}`).
  */
 function optionalField(field: string, value: string, p: { before: string; after: string }, budget?: number): string {
+  const around = (text: string) => (text ? `%(${field}&${formatText(text)}|)s` : "");
+  if (budget !== undefined) return `${around(p.before)}%(${field}|).${budget}B${around(p.after)}`;
   const plain = !p.before && !p.after && value === "{}";
   const body = plain ? "|" : `&${formatText(p.before)}${value}${formatText(p.after)}|`;
-  const cut = budget !== undefined ? `.${budget + utf8(p.before) + utf8(p.after)}B` : "s";
-  return `%(${field}${body})${cut}`;
+  return `%(${field}${body})s`;
 }
 
 function render(fileName: FileName, variant: Variant, b: Budgets): string {
@@ -266,12 +282,14 @@ export function suffixedName(fileName: FileName = DEFAULT_FILE_NAME, suffix: str
 }
 
 /**
- * A playlist's video: its number first, so the folder lists them in playlist order, and always its id, which the
- * download archive finds saved videos by (` (id)` is added when the template has none).
+ * A playlist's video: its number first, so the folder lists them in playlist order, and always ` (id)` right before
+ * the extension, the one shape the download archive reads ids from (`pruneArchive`): added unless the template
+ * already ends with `({id})`, even when it has `{id}` elsewhere. A template's own `{id}` next to `_` or `-` can't be
+ * told apart from the rest of the name.
  */
 export function playlistName(fileName: FileName = DEFAULT_FILE_NAME): string {
   if (fileName.isDefault) return "%(playlist_index)03d - %(title).170B (%(id)s).%(ext)s";
-  const appendId = !hasIdToken(fileName);
+  const appendId = !endsWithBracketedId(fileName.text);
   const name = render(fileName, "playlist", customBudgets(fileName, "playlist", appendId));
   return `%(playlist_index)03d - ${name}${appendId ? " (%(id)s)" : ""}.%(ext)s`;
 }

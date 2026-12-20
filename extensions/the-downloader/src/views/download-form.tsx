@@ -80,8 +80,9 @@ import { audioLanguages, languageSuffix, takesAudioLanguage } from "../lib/audio
 import { parseSubtitleValue, subtitleTracks, subtitleValue } from "../lib/subtitles.js";
 import { getVideoExtras, ytdlpConfigUsed } from "../lib/config.js";
 import { mediaUrlCopied } from "../lib/media-url.js";
+import { copyMediaUrls } from "../lib/media-url-copy.js";
 import { SITE_BLOCK_MESSAGE, isSiteBlock } from "../lib/site-block.js";
-import { forMedia } from "../lib/file-name.js";
+import { customName, forMedia } from "../lib/file-name.js";
 import {
   allowChannelDownload,
   galleryLimits,
@@ -1410,6 +1411,7 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
               : suffix
                 ? suffixedTemplateIn(folder, suffix, fileName)
                 : outputTemplateIn(folder, fileName),
+            customName: customName(fileName),
             clip: cut,
             // The original is asked for by name too, where the format has an audio stream
             // of its own: what yt-dlp takes unasked depends on the selector (see `videoFormatSelector`).
@@ -1808,7 +1810,7 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
           timeoutMs: getIdleTimeoutMs(),
           signal: controller.signal,
         });
-        await Clipboard.copy(urls.join("\n"));
+        await copyMediaUrls(urls);
         const said = mediaUrlCopied(urls.length);
         toast.style = Toast.Style.Success;
         toast.title = said.title;

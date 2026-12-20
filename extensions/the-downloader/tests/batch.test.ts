@@ -65,6 +65,7 @@ import {
 import { batchMaxLinks, limitLines } from "../src/lib/limits";
 import type { RateLimitCheck } from "../src/lib/rate-limit";
 import { composeVideoFormat } from "../src/lib/video-format";
+import { DEFAULT_FILE_NAME, FileName, fileNameOrDefault } from "../src/lib/file-name";
 import { describeVideoOutcome } from "../src/lib/video-outcome";
 import { buildVideoDownloadArgs, runVideoDownload } from "../src/lib/ytdlp";
 import { runJob } from "../src/worker/run-job";
@@ -252,6 +253,21 @@ describe("batchJob", () => {
     const args = buildVideoDownloadArgs({ ...video.options });
     expect(args.join(" ")).toContain("--max-downloads 1");
     expect(args).not.toContain("--playlist-items");
+  });
+  it("marks a video named by a template of the person's, so its cover is fetched in a folder of its own", () => {
+    const link = classify("https://www.youtube.com/watch?v=abc");
+    const named = (fileName?: FileName) => {
+      const s = settings({ extrasOf: () => ({ embedMetadata: true, sponsorCut: [], forceIpv4: false, fileName }) as never });
+      return batchJob({ link, settings: s, media: "prefs", rateCheck: allowed(), tag: tagFor(s, link.site) }) as Extract<
+        NewJob,
+        { kind: "video" }
+      >;
+    };
+    const custom = fileNameOrDefault("{title}");
+    expect(named(custom).options.customName).toBe(true);
+    expect(buildVideoDownloadArgs({ ...named(custom).options })).toContain("pl_thumbnail:");
+    expect(named(DEFAULT_FILE_NAME).options.customName).toBe(false);
+    expect(named(undefined).options.customName).toBe(false);
   });
   it("takes the media choice for video links only", () => {
     const s = settings();

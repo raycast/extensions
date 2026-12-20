@@ -85,3 +85,11 @@ export enum LaunchType {
 }
 export async function launchCommand(): Promise<void> {}
 export async function showHUD(): Promise<void> {}
+
+// The clipboard: each copy is recorded with its options, so a test can see what was copied and how.
+export const copiedToClipboard: { content: unknown; options?: { concealed?: boolean } }[] = [];
+export const Clipboard = {
+  async copy(content: unknown, options?: { concealed?: boolean }): Promise<void> {
+    copiedToClipboard.push({ content, options });
+  },
+};

@@ -4,7 +4,7 @@ import { galleryVideoExtractors, isYouTube } from "../detect.js";
 import { videoFormatLabel, webpageSave } from "../download-parts.js";
 import { isMarkdownMode, saveModeLabel } from "../filetype.js";
 import type { RateLimitCheck } from "../rate-limit.js";
-import { forMedia } from "../file-name.js";
+import { customName, forMedia } from "../file-name.js";
 import { composeVideoFormat } from "../video-format.js";
 import { outputTemplateIn } from "../ytdlp.js";
 import { AlreadyRunningError, NewJob, RivalState } from "./client.js";
@@ -126,6 +126,7 @@ export function batchJob(o: {
         url,
         format: composeVideoFormat(formatParts),
         outputTemplate: outputTemplateIn(settings.folder, forMedia(extras.fileName, mediaType === "audio")),
+        customName: customName(extras.fileName),
         ffmpegPath: settings.tools.ffmpeg,
         denoPath: settings.tools.deno,
         idleMs: settings.idleMs,

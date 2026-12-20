@@ -11135,10 +11135,11 @@ var DEFAULT_PIECES = [
 var DEFAULT_FILE_NAME = { text: DEFAULT_FILE_NAME_TEXT, pieces: DEFAULT_PIECES, isDefault: true };
 var formatText = (text) => text.replace(/[{}]/g, (c3) => c3 + c3);
 function optionalField(field, value, p, budget) {
+  const around = (text) => text ? `%(${field}&${formatText(text)}|)s` : "";
+  if (budget !== void 0) return `${around(p.before)}%(${field}|).${budget}B${around(p.after)}`;
   const plain2 = !p.before && !p.after && value === "{}";
   const body = plain2 ? "|" : `&${formatText(p.before)}${value}${formatText(p.after)}|`;
-  const cut = budget !== void 0 ? `.${budget + utf8(p.before) + utf8(p.after)}B` : "s";
-  return `%(${field}${body})${cut}`;
+  return `%(${field}${body})s`;
 }
 function render(fileName, variant, b) {
   return fileName.pieces.map((p) => {
@@ -11540,10 +11541,12 @@ function downloadCap(a2) {
 var MAX_DOWNLOADS_EXIT = 101;
 function buildVideoDownloadArgs(a2) {
   if (a2.live) return liveArgs(a2, a2.live);
+  const [downloadFormat, target] = a2.format.split("#");
+  const cover = Boolean(a2.embedMetadata) && THUMBNAIL_TARGETS.has(target);
+  const coverFolder = cover && a2.customName ? coverFolderArgs(a2) : void 0;
   const args = [
     ...ytDlpLead(a2.useConfig),
-    "-o",
-    a2.outputTemplate,
+    ...coverFolder ?? ["-o", a2.outputTemplate],
     "--ffmpeg-location",
     a2.ffmpegPath,
     "--no-playlist",
@@ -11556,10 +11559,9 @@ function buildVideoDownloadArgs(a2) {
   if (a2.denoPath) {
     args.push("--js-runtimes", `deno:${a2.denoPath}`);
   }
-  const [downloadFormat, target] = a2.format.split("#");
   if (a2.embedMetadata) {
     args.push("--embed-metadata");
-    if (THUMBNAIL_TARGETS.has(target)) args.push("--embed-thumbnail");
+    if (cover && (coverFolder || !a2.customName)) args.push("--embed-thumbnail");
     if (a2.clip) args.push("--no-embed-chapters");
   }
   const removed = a2.clip ? [] : sponsorCategories(a2.sponsorCut);
@@ -11643,6 +11645,62 @@ function liveArgs(a2, live) {
   );
   return args;
 }
+var COVER_FOLDER_PREFIX = ".the-downloader-";
+var COVER_FOLDER_RE = /^\.the-downloader-[0-9a-f]{12}$/;
+function pathsValue(folder, platform2 = process.platform) {
+  return platform2 === "win32" ? folder.replace(/%/g, "%%").replace(/\$/g, "$$$$") : folder;
+}
+function coverFolderArgs(a2, platform2 = process.platform) {
+  const p = platform2 === "win32" ? import_node_path11.default.win32 : import_node_path11.default.posix;
+  const parts = a2.outputTemplate.split(platform2 === "win32" ? /[\\/]/ : "/");
+  const firstField = parts.findIndex((part) => part.replace(/%%/g, "").includes("%"));
+  if (firstField <= 0) return void 0;
+  const home = parts.slice(0, firstField).join(p.sep).replace(/%%/g, "%");
+  const name = parts.slice(firstField).join(p.sep);
+  if (!p.isAbsolute(home)) return void 0;
+  const key2 = (0, import_node_crypto3.createHash)("sha1").update(`${a2.url}
+${a2.outputTemplate}
+${a2.format}`).digest("hex").slice(0, 12);
+  const folder = `${COVER_FOLDER_PREFIX}${key2}`;
+  return [
+    "-P",
+    `home:${pathsValue(home, platform2)}`,
+    "-P",
+    `temp:${folder}`,
+    "-o",
+    name,
+    "-o",
+    `thumbnail:${folder}${p.sep}%(id)s.cover.%(ext)s`,
+    "-o",
+    "pl_thumbnail:"
+  ];
+}
+function coverFolderOf(args) {
+  const home = args.find((arg, i2) => args[i2 - 1] === "-P" && arg.startsWith("home:"));
+  const temp = args.find((arg, i2) => args[i2 - 1] === "-P" && arg.startsWith("temp:"));
+  if (!home || !temp) return void 0;
+  const folder = process.platform === "win32" ? home.slice(5).replace(/%%/g, "%").replace(/\$\$/g, "$") : home.slice(5);
+  return import_node_path11.default.join(folder, temp.slice(5));
+}
+function coverFoldersOf(files) {
+  const folders = /* @__PURE__ */ new Set();
+  for (const file of files) {
+    const parent = import_node_path11.default.dirname(file);
+    for (const dir2 of [parent, import_node_path11.default.dirname(parent)]) {
+      if (COVER_FOLDER_RE.test(import_node_path11.default.basename(dir2))) folders.add(dir2);
+    }
+  }
+  return folders;
+}
+function removeEmptyFolders(folder) {
+  try {
+    for (const entry of import_node_fs11.default.readdirSync(folder, { withFileTypes: true })) {
+      if (entry.isDirectory()) removeEmptyFolders(import_node_path11.default.join(folder, entry.name));
+    }
+    import_node_fs11.default.rmdirSync(folder);
+  } catch {
+  }
+}
 var ARCHIVED_RE = /has already been recorded in the archive/;
 var GONE_RE = /private|video unavailable|no longer available|been removed|been deleted|been terminated|members[- ]only|join this channel|not available in your country|copyright/i;
 var FOR_NOW_RE = /try again later|timed? ?out|connection/i;
@@ -11660,21 +11718,16 @@ var DELETED_RE = /^Deleting existing file\s+(.+)$/;
 var THUMBNAIL_CONVERT_RE = /^\[ThumbnailsConvertor\] Converting thumbnail "(.+)" to (\w+)$/;
 var INTERMEDIATE_RE = /\.f[0-9A-Za-z_-]+\.[0-9A-Za-z]+$/;
 var SAVED_IMAGE_RE = / \([^()]+\)\.(?:webp|jpe?g|png)$/i;
-var ANY_IMAGE_RE = /\.(?:webp|jpe?g|png)$/i;
-var DEFAULT_NAME_RE = /^(?:%\(playlist_index\)03d - )?%\(title\)\.1[678]0B \(%\(id\)s\)/;
-function coverMayTake(outputTemplate) {
-  return DEFAULT_NAME_RE.test(import_node_path11.default.basename(outputTemplate)) ? SAVED_IMAGE_RE : ANY_IMAGE_RE;
-}
 var MAX_SHIELDED_IMAGES = 200;
 var MAX_COPIED_IMAGE_BYTES = 3 * 1024 * 1024;
 var MAX_COPIED_IMAGES_BYTES = 100 * 1024 * 1024;
 var samePath = (file) => import_node_path11.default.normalize(file).normalize("NFC");
-function shieldSavedImages(folder, onShield, pictures = SAVED_IMAGE_RE) {
+function shieldSavedImages(folder, onShield) {
   const kept = [];
   let names2 = [];
   let copied = 0;
   try {
-    names2 = import_node_fs11.default.readdirSync(folder).filter((name) => pictures.test(name) && !name.startsWith("."));
+    names2 = import_node_fs11.default.readdirSync(folder).filter((name) => SAVED_IMAGE_RE.test(name) && !name.startsWith("."));
   } catch {
   }
   for (const [n2, name] of names2.slice(0, MAX_SHIELDED_IMAGES).entries()) {
@@ -11743,6 +11796,7 @@ function removePartialDownloads(destinations, mergeTargets = [], extras = []) {
       }
     }
   }
+  for (const folder of coverFoldersOf([...destinations, ...mergeTargets, ...extras])) removeEmptyFolders(folder);
 }
 async function runVideoDownload(binaryPath, options, onProgress, onEvent) {
   if (options.live) return runLiveRecording(binaryPath, options, options.live, onEvent);
@@ -11834,15 +11888,12 @@ async function runVideoDownload(binaryPath, options, onProgress, onEvent) {
   let result;
   let paused = false;
   const args = buildVideoDownloadArgs(options);
-  const restoreImages = args.includes("--embed-thumbnail") ? shieldSavedImages(
-    import_node_path11.default.dirname(options.outputTemplate).replace(/%%/g, "%"),
-    (kept) => {
-      if (kept.length === 0) return;
-      shield = kept;
-      reportCleanup();
-    },
-    coverMayTake(options.outputTemplate)
-  ) : void 0;
+  const coverFolder = coverFolderOf(args);
+  const restoreImages = args.includes("--embed-thumbnail") && !coverFolder ? shieldSavedImages(import_node_path11.default.dirname(options.outputTemplate).replace(/%%/g, "%"), (kept) => {
+    if (kept.length === 0) return;
+    shield = kept;
+    reportCleanup();
+  }) : void 0;
   try {
     result = await runWithWatchdog(binaryPath, args, {
       idleMs: options.idleMs ?? DEFAULT_IDLE_MS,
@@ -11890,6 +11941,7 @@ async function runVideoDownload(binaryPath, options, onProgress, onEvent) {
     throw error;
   } finally {
     restoreImages?.([...deleted, ...thumbnails]);
+    if (coverFolder && !paused) removeEmptyFolders(coverFolder);
     if (options.onCleanupState) {
       try {
         options.onCleanupState(

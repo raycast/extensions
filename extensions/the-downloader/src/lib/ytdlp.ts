@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { StringDecoder } from "node:string_decoder";
@@ -602,6 +602,12 @@ export type VideoDownloadArgs = {
    * an older version included, ignores the file.
    */
   useConfig?: boolean;
+  /**
+   * `outputTemplate` names the file with a Video: File Name template other than the default (`customName` of
+   * `file-name.ts`): a cover to embed is then fetched in a folder of its own (`coverFolderArgs`), since the name it
+   * would get beside the video can be any picture's. Not given: the default's name and its cover, as always.
+   */
+  customName?: boolean;
 };
 
 export type ShieldedImage = { file: string; keep: string; size: number; mtimeMs: number };
@@ -704,10 +710,14 @@ const MAX_DOWNLOADS_EXIT = 101;
 
 export function buildVideoDownloadArgs(a: VideoDownloadArgs): string[] {
   if (a.live) return liveArgs(a, a.live);
+  const [downloadFormat, target] = a.format.split("#");
+  // WebM and WAV have no cover image; asking for one there fails the whole download.
+  const cover = Boolean(a.embedMetadata) && THUMBNAIL_TARGETS.has(target);
+  // A name of the Video: File Name template: its cover can't be fetched beside the video (see `coverFolderArgs`).
+  const coverFolder = cover && a.customName ? coverFolderArgs(a) : undefined;
   const args = [
     ...ytDlpLead(a.useConfig),
-    "-o",
-    a.outputTemplate,
+    ...(coverFolder ?? ["-o", a.outputTemplate]),
     "--ffmpeg-location",
     a.ffmpegPath,
     "--no-playlist",
@@ -720,11 +730,10 @@ export function buildVideoDownloadArgs(a: VideoDownloadArgs): string[] {
   if (a.denoPath) {
     args.push("--js-runtimes", `deno:${a.denoPath}`);
   }
-  const [downloadFormat, target] = a.format.split("#");
   if (a.embedMetadata) {
     args.push("--embed-metadata");
-    // WebM and WAV have no cover image; asking for one there fails the whole download.
-    if (THUMBNAIL_TARGETS.has(target)) args.push("--embed-thumbnail");
+    // Without a folder of its own for a custom name's cover, no cover: it would take a picture's name (see above).
+    if (cover && (coverFolder || !a.customName)) args.push("--embed-thumbnail");
     // A clip has its own clock: the whole video's chapters would go in as a
     // track as long as the video, and players would show that as its length.
     if (a.clip) args.push("--no-embed-chapters");
@@ -835,6 +844,89 @@ function liveArgs(a: VideoDownloadArgs, live: LiveOptions): string[] {
   return args;
 }
 
+/** The start of a cover folder's name (`coverFolderArgs`): no file name the extension or a person gives looks so. */
+const COVER_FOLDER_PREFIX = ".the-downloader-";
+const COVER_FOLDER_RE = /^\.the-downloader-[0-9a-f]{12}$/;
+
+/** A folder for `-P`: yt-dlp expands `$VAR` in it, and on Windows `%VAR%`, where `%%` and `$$` are kept as one. */
+function pathsValue(folder: string, platform = process.platform): string {
+  return platform === "win32" ? folder.replace(/%/g, "%%").replace(/\$/g, "$$$$") : folder;
+}
+
+/**
+ * The output arguments of a download named by a Video: File Name template whose cover is embedded. yt-dlp writes
+ * the cover it fetches as the video's name with the picture's extension (`Holiday.jpg` for `Holiday.mp4`), deleting
+ * a file of that name first, and with a custom name that can be any picture of the person's (`{title}` gives
+ * `Holiday`). It writes it in its temporary folder (`-P temp:`), and checks and deletes the cover's final name as
+ * well, which the typed `thumbnail:` template sets. So the download is written in a folder of its own inside the
+ * folder (`.the-downloader-<hash>`, named after the download so a pause and resume find its `.part`), the cover's
+ * final name is in it too, and yt-dlp moves only the finished video out (`[MoveFiles]`): nothing the person keeps
+ * there can be touched. `-P` needs a relative `-o`, so the template is split at its first field. A playlist's own
+ * picture, which yt-dlp would write beside its videos and leave there, is not written (`pl_thumbnail:`). Undefined
+ * when the template has no folder of plain text to split off (no name this extension builds).
+ */
+export function coverFolderArgs(
+  a: Pick<VideoDownloadArgs, "url" | "outputTemplate" | "format">,
+  platform = process.platform,
+): string[] | undefined {
+  const p = platform === "win32" ? path.win32 : path.posix;
+  const parts = a.outputTemplate.split(platform === "win32" ? /[\\/]/ : "/");
+  // The folder is the parts before the first field (a `%` left once the doubled ones are taken out).
+  const firstField = parts.findIndex((part) => part.replace(/%%/g, "").includes("%"));
+  if (firstField <= 0) return undefined;
+  const home = parts.slice(0, firstField).join(p.sep).replace(/%%/g, "%");
+  const name = parts.slice(firstField).join(p.sep);
+  if (!p.isAbsolute(home)) return undefined;
+  const key = createHash("sha1").update(`${a.url}\n${a.outputTemplate}\n${a.format}`).digest("hex").slice(0, 12);
+  const folder = `${COVER_FOLDER_PREFIX}${key}`;
+  return [
+    "-P",
+    `home:${pathsValue(home, platform)}`,
+    "-P",
+    `temp:${folder}`,
+    "-o",
+    name,
+    "-o",
+    `thumbnail:${folder}${p.sep}%(id)s.cover.%(ext)s`,
+    "-o",
+    "pl_thumbnail:",
+  ];
+}
+
+/** The cover folder `coverFolderArgs` put in `args`, as a path, or undefined. */
+function coverFolderOf(args: string[]): string | undefined {
+  const home = args.find((arg, i) => args[i - 1] === "-P" && arg.startsWith("home:"));
+  const temp = args.find((arg, i) => args[i - 1] === "-P" && arg.startsWith("temp:"));
+  if (!home || !temp) return undefined;
+  // `-P` takes the folder as yt-dlp reads it: the `%%` and `$$` doubled for Windows are one again.
+  const folder = process.platform === "win32" ? home.slice(5).replace(/%%/g, "%").replace(/\$\$/g, "$") : home.slice(5);
+  return path.join(folder, temp.slice(5));
+}
+
+/** The cover folders (`coverFolderArgs`) that `files` are in, directly or in a playlist's folder inside one. */
+function coverFoldersOf(files: string[]): Set<string> {
+  const folders = new Set<string>();
+  for (const file of files) {
+    const parent = path.dirname(file);
+    for (const dir of [parent, path.dirname(parent)]) {
+      if (COVER_FOLDER_RE.test(path.basename(dir))) folders.add(dir);
+    }
+  }
+  return folders;
+}
+
+/** Remove `folder` and the folders inside it when no file is left in them; a file keeps its folder. */
+function removeEmptyFolders(folder: string): void {
+  try {
+    for (const entry of fs.readdirSync(folder, { withFileTypes: true })) {
+      if (entry.isDirectory()) removeEmptyFolders(path.join(folder, entry.name));
+    }
+    fs.rmdirSync(folder);
+  } catch {
+    /* not empty, or already gone */
+  }
+}
+
 export type VideoDownloadResult = {
   /** The file saved; for a playlist, the last one. Empty when yt-dlp didn't report it. */
   filePath: string;
@@ -896,19 +988,6 @@ const INTERMEDIATE_RE = /\.f[0-9A-Za-z_-]+\.[0-9A-Za-z]+$/;
 
 /** A picture saved the way the Image filetype names it: `Title (id).webp`. */
 const SAVED_IMAGE_RE = / \([^()]+\)\.(?:webp|jpe?g|png)$/i;
-/** Any picture: what a cover may take the name of when the video's name isn't `Title (id)`. */
-const ANY_IMAGE_RE = /\.(?:webp|jpe?g|png)$/i;
-/** The names the default file name template gives (`plainName`, `suffixedName`, `playlistName`): `Title (id)…`. */
-const DEFAULT_NAME_RE = /^(?:%\(playlist_index\)03d - )?%\(title\)\.1[678]0B \(%\(id\)s\)/;
-
-/**
- * Which pictures of the folder a cover fetched for `outputTemplate` may take the name of (see `shieldSavedImages`).
- * The default name is `Title (id)`, which only a thumbnail saved with the Image filetype shares; a Video: File Name
- * template can give any name (`{title}` is `Title`), so then every picture there is kept safe.
- */
-export function coverMayTake(outputTemplate: string): RegExp {
-  return DEFAULT_NAME_RE.test(path.basename(outputTemplate)) ? SAVED_IMAGE_RE : ANY_IMAGE_RE;
-}
 /** Most pictures of a folder that are kept safe during one download. */
 const MAX_SHIELDED_IMAGES = 200;
 /** A picture up to this size is kept as a copy of its own (a thumbnail is far smaller), and so many bytes of them in all. */
@@ -938,13 +1017,12 @@ const samePath = (file: string) => path.normalize(file).normalize("NFC");
 export function shieldSavedImages(
   folder: string,
   onShield?: (kept: ShieldedImage[]) => void,
-  pictures: RegExp = SAVED_IMAGE_RE,
 ): (touched: Iterable<string>) => void {
   const kept: ShieldedImage[] = [];
   let names: string[] = [];
   let copied = 0;
   try {
-    names = fs.readdirSync(folder).filter((name) => pictures.test(name) && !name.startsWith("."));
+    names = fs.readdirSync(folder).filter((name) => SAVED_IMAGE_RE.test(name) && !name.startsWith("."));
   } catch {
     /* not a folder that exists yet (a playlist's own): nothing saved in it */
   }
@@ -1045,6 +1123,9 @@ export function removePartialDownloads(
       }
     }
   }
+  // A Video: File Name template's download is written in a cover folder of its own (`coverFolderArgs`): once its
+  // leftovers are gone, so is that folder. It is found from the files, so a recovered run's cleanup finds it too.
+  for (const folder of coverFoldersOf([...destinations, ...mergeTargets, ...extras])) removeEmptyFolders(folder);
 }
 
 /** Undo a run from its recorded state: partial files, then shielded images. */
@@ -1189,18 +1270,17 @@ export async function runVideoDownload(
   // Ended by its pause signal: its partial files are kept (see the catch below).
   let paused = false;
   const args = buildVideoDownloadArgs(options);
-  // The cover yt-dlp fetches to embed takes the name of a thumbnail saved earlier (see `shieldSavedImages`).
-  const restoreImages = args.includes("--embed-thumbnail")
-    ? shieldSavedImages(
-        path.dirname(options.outputTemplate).replace(/%%/g, "%"),
-        (kept) => {
+  // The cover yt-dlp fetches to embed takes the name of a thumbnail saved earlier (see `shieldSavedImages`). Not with
+  // a Video: File Name template: its cover is fetched into a folder of its own (see `coverFolderArgs`).
+  const coverFolder = coverFolderOf(args);
+  const restoreImages =
+    args.includes("--embed-thumbnail") && !coverFolder
+      ? shieldSavedImages(path.dirname(options.outputTemplate).replace(/%%/g, "%"), (kept) => {
           if (kept.length === 0) return;
           shield = kept;
           reportCleanup();
-        },
-        coverMayTake(options.outputTemplate),
-      )
-    : undefined;
+        })
+      : undefined;
   try {
     result = await runWithWatchdog(binaryPath, args, {
       idleMs: options.idleMs ?? DEFAULT_IDLE_MS,
@@ -1255,6 +1335,8 @@ export async function runVideoDownload(
   } finally {
     // Only what yt-dlp itself took: a picture someone else changed meanwhile is theirs.
     restoreImages?.([...deleted, ...thumbnails]);
+    // The cover folder is empty once the video is in place or its leftovers are removed; a pause keeps its `.part`.
+    if (coverFolder && !paused) removeEmptyFolders(coverFolder);
     // The run is over and its pictures are back: nothing is left to undo. A listener that kept the last state
     // and ran `cleanUpRun` on it would otherwise move a restored picture again or delete it. A paused run still
     // names its partial files, so that a stop of the paused download can remove them.

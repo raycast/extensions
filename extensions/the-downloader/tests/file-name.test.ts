@@ -14,17 +14,22 @@ import {
   suffixedName,
 } from "../src/lib/file-name";
 import {
+  buildVideoDownloadArgs,
   clipTemplateIn,
-  coverMayTake,
+  coverFolderArgs,
   outputTemplateIn,
   playlistTemplateIn,
-  shieldSavedImages,
+  removePartialDownloads,
+  runVideoDownload,
+  CleanupState,
   suffixedTemplateIn,
 } from "../src/lib/ytdlp";
 import { liveTemplateIn } from "../src/lib/live";
 import { clipSuffix } from "../src/lib/clip";
 import { recordingParts } from "../src/lib/live-form";
-import { idsInNames, pruneArchive } from "../src/lib/playlist-archive";
+import { pruneArchive } from "../src/lib/playlist-archive";
+import { copiedToClipboard } from "./stubs/raycast-api";
+import { copyMediaUrls } from "../src/lib/media-url-copy";
 
 const read = (text: string) => {
   const r = readFileName(text);
@@ -110,10 +115,18 @@ describe("readFileName", () => {
     expect(reasons("{title} {views}")).toMatch(/\{views\} isn't a token/);
     expect(reasons("{title} {}")).toMatch(/isn't a token/);
     expect(reasons("   ")).toMatch(/only spaces/);
-    expect(reasons("My Video")).toMatch(/no token/);
+    expect(reasons("My Video")).toMatch(/neither \{title\} nor \{id\}/);
+    // Only tokens a site may not give: a video without them would be named `.mp4`, hidden, one name for all of them.
+    for (const text of ["{date}", "{resolution}", "{uploader} {site}", "[{date}] {uploader}"]) {
+      expect(reasons(text), text).toMatch(/neither \{title\} nor \{id\}/);
+    }
+    expect(readFileName("{id}").ok).toBe(true);
+    expect(readFileName("{date} {title}").ok).toBe(true);
     expect(reasons("{uploader}/{title}")).toMatch(/\//);
     expect(reasons("..\\{title}")).toMatch(/\\/);
     expect(reasons(`${"x".repeat(170)} {title}`)).toMatch(/too long/);
+    // A playlist's file always gets ` (id)` at the end as well: a template that leaves no room for it is refused.
+    expect(reasons("{site} {uploader} {title} {title} {id}")).toMatch(/too long/);
     // Empty is the default, without a complaint.
     expect(readFileName("")).toEqual({ ok: true, fileName: DEFAULT_FILE_NAME });
     expect(readFileName(undefined)).toEqual({ ok: true, fileName: DEFAULT_FILE_NAME });
@@ -138,13 +151,28 @@ describe("readFileName", () => {
 describe("a custom template", () => {
   it("renders every token, with missing ones and their separators leaving nothing", () => {
     expect(plainName(read("{uploader} - {title} [{date}]"))).toBe(
-      "%(uploader,channel&{} - |).49B%(title).138B%(upload_date>%Y-%m-%d& [{}]|)s.%(ext)s",
+      "%(uploader,channel|).46B%(uploader,channel& - |)s%(title).138B%(upload_date>%Y-%m-%d& [{}]|)s.%(ext)s",
     );
     expect(plainName(read("{title} - {site} - {resolution} ({id})"))).toBe(
-      "%(title).121B%(webpage_url_domain& - {}|).43B%(height& - {}p|)s (%(id)s).%(ext)s",
+      "%(title).121B%(webpage_url_domain& - |)s%(webpage_url_domain|).40B%(height& - {}p|)s (%(id)s).%(ext)s",
     );
     // At the start, a bracket pair takes the separator after it.
     expect(plainName(read("[{date}] {title}"))).toBe("%(upload_date>%Y-%m-%d&[{}] |)s%(title).180B.%(ext)s");
+  });
+
+  it("cuts a long field's value apart from its separators, so they stay", () => {
+    // One expression cut after the `&` replacement would lose ` - ` after a long uploader (`UUU…UMy Video`).
+    expect(plainName(read("{uploader} - {title}"))).toMatch(/^%\(uploader,channel\|\)\.\d+B%\(uploader,channel& - \|\)s%\(title\)/);
+    expect(plainName(read("{title} [{uploader}]"))).toMatch(
+      /%\(uploader,channel& \[\|\)s%\(uploader,channel\|\)\.\d+B%\(uploader,channel&\]\|\)s\.%\(ext\)s$/,
+    );
+    expect(plainName(read("[{site}] {title}"))).toMatch(
+      /^%\(webpage_url_domain&\[\|\)s%\(webpage_url_domain\|\)\.40B%\(webpage_url_domain&\] \|\)s%\(title\)/,
+    );
+  });
+
+  it("leaves round brackets as text: yt-dlp can't take them in a field's expression", () => {
+    expect(plainName(read("{title} ({uploader})"))).toMatch(/ \(%\(uploader,channel\|\)\.\d+B\)\.%\(ext\)s$/);
   });
 
   it("leaves {resolution} out of an audio file, with its separator", () => {
@@ -153,15 +181,22 @@ describe("a custom template", () => {
     expect(plainName(forMedia(fileName, true))).toBe("%(title).166B (%(id)s).%(ext)s");
   });
 
-  it("keeps the playlist number, and adds the id a playlist's archive needs", () => {
+  it("keeps the playlist number, and always ends a playlist's name with ` (id)`, the shape its archive reads", () => {
     expect(playlistName(read("{title}"))).toBe("%(playlist_index)03d - %(title).158B (%(id)s).%(ext)s");
-    expect(playlistName(read("{id} {title}"))).toBe("%(playlist_index)03d - %(id)s %(title).160B.%(ext)s");
+    // `{id}` at the start, in the middle or next to `_` / `-`: the id is still added at the end.
+    expect(playlistName(read("{id} {title}"))).toBe("%(playlist_index)03d - %(id)s %(title).133B (%(id)s).%(ext)s");
+    expect(playlistName(read("{title}_{id}"))).toBe("%(playlist_index)03d - %(title).133B_%(id)s (%(id)s).%(ext)s");
+    expect(playlistName(read("{id}-{title}"))).toMatch(/^%\(playlist_index\)03d - %\(id\)s-%\(title\)\.\d+B \(%\(id\)s\)\.%\(ext\)s$/);
+    expect(playlistName(read("{title} ({id}) x"))).toMatch(/\) x \(%\(id\)s\)\.%\(ext\)s$/);
+    // Already that shape: not added twice.
+    expect(playlistName(read("{uploader} - {title} ({id})"))).toMatch(/%\(title\)\.\d+B \(%\(id\)s\)\.%\(ext\)s$/);
+    expect(playlistName(read("{uploader} - {title} ({id})"))).not.toMatch(/\(%\(id\)s\).*\(%\(id\)s\)/);
   });
 
   it("puts a clip's or a dub's suffix and a recording's start time last; a recording's title is fulltitle", () => {
     expect(suffixedName(read("{title}"), " [de]")).toBe("%(title).160B [de].%(ext)s");
     expect(liveName(read("{uploader} - {title}"), "2026-12-20 05.02.07")).toBe(
-      "%(uploader,channel&{} - |).47B%(fulltitle,title).133B 2026-12-20 05.02.07.%(ext)s",
+      "%(uploader,channel|).44B%(uploader,channel& - |)s%(fulltitle,title).133B 2026-12-20 05.02.07.%(ext)s",
     );
   });
 
@@ -170,14 +205,25 @@ describe("a custom template", () => {
     // (an id of 24 bytes, a date, a resolution, a playlist number of five digits) and for `.f137.webm.part-Frag12345.part`.
     const FIELD = /%\(([^()&|]*)(?:&([^|()]*))?\|?\)(?:\.(\d+)B|s|03d)/g;
     const UNCUT: Record<string, number> = { id: 24, ext: 4, playlist_index: 5, "upload_date>%Y-%m-%d": 10, height: 6 };
+    // A cut field is its budget; a `&` text is its own bytes, and the field's where it holds `{}`; any other field
+    // is the room kept for it.
+    const bytesOf = (m: RegExpMatchArray) => {
+      if (m[3]) return Number(m[3]);
+      if (m[2] === undefined) return UNCUT[m[1]];
+      return Buffer.byteLength(m[2].replace("{}", "")) + (m[2].includes("{}") ? UNCUT[m[1]] : 0);
+    };
     const most = (name: string) =>
-      [...name.matchAll(FIELD)].reduce(
-        (sum, m) => sum + (m[3] ? Number(m[3]) : UNCUT[m[1]] + Buffer.byteLength((m[2] ?? "{}").replace("{}", ""))),
-        0,
-      ) +
+      [...name.matchAll(FIELD)].reduce((sum, m) => sum + bytesOf(m), 0) +
       Buffer.byteLength(name.replace(FIELD, "").replace(/%%/g, "%")) +
       26;
-    for (const text of ["{uploader} - {title} [{date}]", "{title}", "{site} {uploader} {title} {title} {id}", "{id}"]) {
+    for (const text of [
+      "{uploader} - {title} [{date}]",
+      "{title}",
+      "{site} {uploader} {title} {id}",
+      "{id}",
+      "{id} - {title}",
+      "[{site}] {uploader} - {title} {id}",
+    ]) {
       const fileName = read(text);
       for (const name of [
         plainName(fileName),
@@ -191,65 +237,180 @@ describe("a custom template", () => {
   });
 });
 
-describe("the playlist archive with any template", () => {
-  it("finds an id as a whole word of a finished file of the kind", () => {
-    const names = [
-      "001 - Title (aaaaaaaaaaa).mp4",
-      "002 - bbbbbbbbbbb - Other.mkv",
-      "003 - xccccccccccc.mp4",
-      "004 - Song dddddddddd.mp3",
-      "005 - eeeeeeeeeee.f137.mp4",
-      "006 - fffffffffff.mp4.part",
-      "007 - g.g (1:2).webm",
-    ];
-    const ids = ["aaaaaaaaaaa", "bbbbbbbbbbb", "ccccccccccc", "dddddddddd", "eeeeeeeeeee", "fffffffffff", "g.g", "1:2"];
-    expect([...idsInNames(ids, names, "video")].sort()).toEqual(["1:2", "aaaaaaaaaaa", "bbbbbbbbbbb", "g.g"]);
-    expect([...idsInNames(ids, names, "audio")]).toEqual(["dddddddddd"]);
-  });
-
-  it("prunes only the videos whose files are gone, as before for the default shape", () => {
+describe("the playlist archive reads ids only from the end of a name", () => {
+  const withArchive = (files: string[], ids: string[], check: (kept: string) => void) => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "td-archive-"));
     try {
       const list = path.join(dir, "List");
       fs.mkdirSync(list);
-      fs.writeFileSync(path.join(list, "001 - A (id1).mp4"), "");
-      fs.writeFileSync(path.join(list, "002 - id2 - B.mp4"), "");
-      fs.writeFileSync(path.join(list, "003 - C (id3).f137.mp4"), "");
+      for (const file of files) fs.writeFileSync(path.join(list, file), "");
       const archive = path.join(dir, "archive.txt");
-      fs.writeFileSync(archive, "youtube id1\r\nyoutube id2\nyoutube id3\nyoutube id4\n");
+      fs.writeFileSync(archive, ids.map((id) => `youtube ${id}\r\n`).join(""));
       pruneArchive(archive, dir, "video");
-      expect(fs.readFileSync(archive, "utf8")).toBe("youtube id1\nyoutube id2\n");
+      check(fs.readFileSync(archive, "utf8"));
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  };
+
+  it("keeps the videos of names a template with {id} anywhere gives, since they end with ` (id)`", () => {
+    // What `playlistName` gives for `{title}_{id}`, `{id}-{title}` and `{id} {title}`.
+    const files = [
+      "001 - My Video_dQw4w9WgXcQ (dQw4w9WgXcQ).mp4",
+      "002 - aaaaaaaaaaa-Other (aaaaaaaaaaa).mkv",
+      "003 - bbbbbbbbbbb Third (bbbbbbbbbbb).webm",
+    ];
+    withArchive(files, ["dQw4w9WgXcQ", "aaaaaaaaaaa", "bbbbbbbbbbb"], (kept) =>
+      expect(kept).toBe("youtube dQw4w9WgXcQ\r\nyoutube aaaaaaaaaaa\r\nyoutube bbbbbbbbbbb\r\n"),
+    );
+  });
+
+  it("drops a video whose id is only somewhere else in a name, a stream waiting for its merge, or a .part", () => {
+    const files = [
+      "001 - Song 123 remix (ccccccccccc).mp4",
+      "002 - ddddddddddd - Other.mp4",
+      "003 - T (eeeeeeeeeee).f137.mp4",
+      "004 - T (fffffffffff).mp4.part",
+    ];
+    withArchive(files, ["123", "ddddddddddd", "eeeeeeeeeee", "fffffffffff", "ccccccccccc"], (kept) =>
+      expect(kept).toBe("youtube ccccccccccc\n"),
+    );
+  });
+});
+
+describe("the cover of a download named by a template of the person's", () => {
+  const folder = "/out/100% Legal";
+  const base = {
+    url: "https://e.com/v",
+    format: "best#mp4",
+    ffmpegPath: "/bin/ffmpeg",
+    embedMetadata: true,
+  };
+
+  it("is fetched in a folder of its own, under a name of its own; the video's name is relative to that folder", () => {
+    const outputTemplate = outputTemplateIn(folder, read("{title}"));
+    const args = buildVideoDownloadArgs({ ...base, outputTemplate, customName: true });
+    const own = coverFolderArgs({ ...base, outputTemplate }, "darwin")!;
+    expect(own).toEqual([
+      "-P",
+      "home:/out/100% Legal",
+      "-P",
+      expect.stringMatching(/^temp:\.the-downloader-[0-9a-f]{12}$/),
+      "-o",
+      "%(title).180B.%(ext)s",
+      "-o",
+      expect.stringMatching(/^thumbnail:\.the-downloader-[0-9a-f]{12}\/%\(id\)s\.cover\.%\(ext\)s$/),
+      "-o",
+      "pl_thumbnail:",
+    ]);
+    expect(own[3].slice(5)).toBe(own[7].slice("thumbnail:".length).split("/")[0]);
+    expect(args).toContain("--embed-thumbnail");
+    expect(args).not.toContain(outputTemplate);
+    expect(args.slice(args.indexOf("--ignore-config") + 1, args.indexOf("--ffmpeg-location"))).toEqual(own);
+    // The same download gets the same folder, so a resumed one finds its `.part`; another gets another.
+    expect(coverFolderArgs({ ...base, outputTemplate }, "darwin")).toEqual(own);
+    expect(coverFolderArgs({ ...base, url: "https://e.com/w", outputTemplate }, "darwin")![3]).not.toBe(own[3]);
+  });
+
+  it("keeps a playlist's own folder in the relative name", () => {
+    const own = coverFolderArgs({ ...base, outputTemplate: playlistTemplateIn(folder, read("{title}")) }, "darwin")!;
+    expect(own[1]).toBe("home:/out/100% Legal");
+    expect(own[5]).toBe("%(playlist_title,playlist|Playlist).120B/%(playlist_index)03d - %(title).158B (%(id)s).%(ext)s");
+  });
+
+  it("doubles what Windows' expansion of -P would take, and splits at backslashes", () => {
+    const own = coverFolderArgs(
+      { ...base, outputTemplate: "C:\\Users\\me\\100%% $HOME\\%(title).180B.%(ext)s" },
+      "win32",
+    )!;
+    expect(own[1]).toBe("home:C:\\Users\\me\\100%% $$HOME");
+    expect(own[5]).toBe("%(title).180B.%(ext)s");
+    expect(own[7]).toMatch(/^thumbnail:\.the-downloader-[0-9a-f]{12}\\%\(id\)s\.cover\.%\(ext\)s$/);
+  });
+
+  it("is not embedded where it can't have a folder of its own, and the default name is left as it always was", () => {
+    const relative = buildVideoDownloadArgs({ ...base, outputTemplate: "%(title)s.%(ext)s", customName: true });
+    expect(relative).not.toContain("--embed-thumbnail");
+    expect(relative.slice(0, 3)).toEqual(["--ignore-config", "-o", "%(title)s.%(ext)s"]);
+    const plain = outputTemplateIn(folder);
+    const def = buildVideoDownloadArgs({ ...base, outputTemplate: plain });
+    expect(def.slice(0, 3)).toEqual(["--ignore-config", "-o", plain]);
+    expect(def).toContain("--embed-thumbnail");
+    expect(def).not.toContain("-P");
+    // No cover asked for (no Video: Metadata, or WebM): a custom name keeps its plain `-o`.
+    const custom = outputTemplateIn(folder, read("{title}"));
+    expect(buildVideoDownloadArgs({ ...base, embedMetadata: false, outputTemplate: custom, customName: true })).toContain(custom);
+    expect(buildVideoDownloadArgs({ ...base, format: "best#webm", outputTemplate: custom, customName: true })).toContain(
+      custom,
+    );
+  });
+
+  it("shields no picture of the folder, and a stop removes the cover, the partial files and the folder", async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "td-cover-"));
+    const keys = ["FAKE_TOUCH", "FAKE_STDOUT", "FAKE_HANG_MS"] as const;
+    const saved = keys.map((k) => process.env[k]);
+    try {
+      const mine = path.join(dir, "Holiday.jpg");
+      fs.writeFileSync(mine, "mine");
+      // The shape the default's shield keeps a second name of: not here, where no cover can take it.
+      fs.writeFileSync(path.join(dir, "Holiday (abc).jpg"), "saved");
+      const outputTemplate = outputTemplateIn(dir, read("{title}"));
+      const own = path.join(dir, coverFolderArgs({ ...base, outputTemplate })![3].slice(5));
+      fs.mkdirSync(own);
+      const cover = path.join(own, "Holiday.webp");
+      const stream = path.join(own, "Holiday.f137.mp4");
+      process.env.FAKE_TOUCH = JSON.stringify([cover, `${stream}.part`]);
+      process.env.FAKE_STDOUT = [
+        `[info] Writing video thumbnail 0 to: ${cover}`,
+        `[download] Destination: ${stream}`,
+      ].join("\n");
+      process.env.FAKE_HANG_MS = "30000";
+      const stop = new AbortController();
+      const states: CleanupState[] = [];
+      const running = runVideoDownload(
+        path.resolve("tests/fixtures/fake-ytdlp.mjs"),
+        { ...base, outputTemplate, customName: true, abortSignal: stop.signal, onCleanupState: (s) => states.push(s) },
+        () => undefined,
+      );
+      const until = Date.now() + 10_000;
+      while (!states.some((s) => s.destinations.length === 1) && Date.now() < until) {
+        await new Promise((r) => setTimeout(r, 20));
+      }
+      expect(fs.readdirSync(dir).filter((f) => f.endsWith(".keep"))).toEqual([]);
+      expect(states.every((s) => s.shield.length === 0)).toBe(true);
+      expect(states.at(-1)?.extras).toEqual([cover]);
+      stop.abort();
+      await expect(running).rejects.toThrow();
+      expect(fs.readdirSync(dir).sort()).toEqual(["Holiday (abc).jpg", "Holiday.jpg"]);
+      expect(fs.readFileSync(mine, "utf8")).toBe("mine");
+    } finally {
+      keys.forEach((k, i) => (saved[i] === undefined ? delete process.env[k] : (process.env[k] = saved[i])));
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  }, 15000);
+
+  it("a recovered run's cleanup removes the folder once it is empty, and never a folder of the person's", () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "td-cover-"));
+    try {
+      const own = path.join(dir, ".the-downloader-0123456789ab");
+      const list = path.join(own, "My List");
+      fs.mkdirSync(list, { recursive: true });
+      const part = path.join(list, "001 - T (id).f137.mp4");
+      fs.writeFileSync(`${part}.part`, "");
+      const theirs = path.join(dir, "Mine");
+      fs.mkdirSync(theirs);
+      removePartialDownloads([part, path.join(theirs, "x.mp4")]);
+      expect(fs.readdirSync(dir)).toEqual(["Mine"]);
     } finally {
       fs.rmSync(dir, { recursive: true, force: true });
     }
   });
 });
 
-describe("pictures a cover may take the name of", () => {
-  it("only `Title (id)` pictures with the default name, every picture with a custom one", () => {
-    const def = coverMayTake(outputTemplateIn("/out"));
-    expect(def.test("Video (abc).webp")).toBe(true);
-    expect(def.test("Video.webp")).toBe(false);
-    expect(coverMayTake(playlistTemplateIn("/out")).test("Video.jpg")).toBe(false);
-    expect(coverMayTake(suffixedTemplateIn("/out", " [de]")).test("Video.jpg")).toBe(false);
-    const custom = coverMayTake(outputTemplateIn("/out", read("{title}")));
-    expect(custom.test("Video.webp")).toBe(true);
-    expect(custom.test("Video.mp4")).toBe(false);
-  });
-
-  it("keeps a picture a custom name's cover would take", () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "td-shield-"));
-    try {
-      const picture = path.join(dir, "Video.webp");
-      fs.writeFileSync(picture, "mine");
-      const restore = shieldSavedImages(dir, undefined, coverMayTake(outputTemplateIn(dir, read("{title}"))));
-      // What yt-dlp does with an existing file of the cover's name: deletes it, then writes its own and embeds it.
-      fs.rmSync(picture);
-      restore([picture]);
-      expect(fs.readFileSync(picture, "utf8")).toBe("mine");
-      expect(fs.readdirSync(dir)).toEqual(["Video.webp"]);
-    } finally {
-      fs.rmSync(dir, { recursive: true, force: true });
-    }
+describe("Copy Media URL", () => {
+  it("copies concealed, one URL per line, so Clipboard History doesn't keep it", async () => {
+    copiedToClipboard.length = 0;
+    await copyMediaUrls(["https://a/v", "https://a/a"]);
+    expect(copiedToClipboard).toEqual([{ content: "https://a/v\nhttps://a/a", options: { concealed: true } }]);
   });
 });

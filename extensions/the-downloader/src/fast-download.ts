@@ -37,7 +37,7 @@ import { removeSpotdlLeftovers } from "./lib/removed-spotdl.js";
 import { preparePlaylistArchive } from "./lib/playlist-archive.js";
 import { playlistOutcome } from "./lib/playlist-outcome.js";
 import { DownloaderConfig, VideoExtras, getConfig, getVideoExtras } from "./lib/config.js";
-import { forMedia } from "./lib/file-name.js";
+import { customName, forMedia } from "./lib/file-name.js";
 import { destinationIssue, freeBytes } from "./lib/destination.js";
 import { failureActions, openCommand } from "./lib/command-actions.js";
 import { composeVideoFormat } from "./lib/video-format.js";
@@ -644,6 +644,7 @@ async function downloadWith(
           outputTemplate: knownList
             ? playlistTemplateIn(downloadPath, forMedia(extras.fileName, kind === "audio"))
             : outputTemplateIn(downloadPath, forMedia(extras.fileName, kind === "audio")),
+          customName: customName(extras.fileName),
           ffmpegPath,
           denoPath: deno,
           idleMs: getIdleTimeoutMs(),
