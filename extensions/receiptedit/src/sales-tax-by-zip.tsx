@@ -42,13 +42,23 @@ function markdownFor(data: ZipSalesTax): string {
 
 export default function Command(props: LaunchProps<{ arguments: Arguments.SalesTaxByZip }>) {
   const zip = props.arguments.zip.trim();
-  const { data, isLoading, error } = usePromise(getZipSalesTax, [zip], {
+  const { data, isLoading, error, revalidate } = usePromise(getZipSalesTax, [zip], {
     failureToastOptions: { title: "Could not look up this ZIP" },
   });
 
-  if (error) {
-    const message = error instanceof ApiError ? error.message : String(error);
-    return <Detail markdown={`# No rate for ${zip}\n\n${message}`} />;
+  if (error && !data) {
+    const message = error instanceof ApiError ? error.message : error.message || String(error);
+    return (
+      <Detail
+        isLoading={isLoading}
+        markdown={`# No rate for ${zip}\n\n${message}`}
+        actions={
+          <ActionPanel>
+            <Action title="Retry" icon={Icon.ArrowClockwise} onAction={revalidate} />
+          </ActionPanel>
+        }
+      />
+    );
   }
 
   return (

@@ -55,14 +55,19 @@ function remember(values: FormValues) {
   cache.set("business", JSON.stringify(kept));
 }
 
+/** A free path in the folder. The name always ends in .pdf, whatever name the server suggests. */
 function freePath(folder: string, fileName: string): string {
-  const safe = fileName.replace(/[/\\:*?"<>|]/g, "-");
+  const safe = fileName.replace(/[^\w .()-]+/g, "-").trim();
   const dot = safe.lastIndexOf(".");
-  const base = dot > 0 ? safe.slice(0, dot) : safe;
-  const ext = dot > 0 ? safe.slice(dot) : ".pdf";
-  let candidate = join(folder, `${base}${ext}`);
-  for (let n = 2; existsSync(candidate); n += 1) candidate = join(folder, `${base} (${n})${ext}`);
+  const base = (dot > 0 ? safe.slice(0, dot) : safe).replace(/^\.+/, "") || "document";
+  let candidate = join(folder, `${base}.pdf`);
+  for (let n = 2; existsSync(candidate); n += 1) candidate = join(folder, `${base} (${n}).pdf`);
   return candidate;
+}
+
+/** True only when the reply really is a PDF: a PDF content type and the %PDF- signature. */
+function isPdf(data: Buffer, contentType: string): boolean {
+  return /application\/pdf/i.test(contentType) && data.subarray(0, 5).toString("latin1") === "%PDF-";
 }
 
 export default function Command() {
@@ -97,6 +102,9 @@ export default function Command() {
       try {
         const body = buildBody(values);
         const file = await createInvoice(apiKey, body);
+        if (!isPdf(file.data, file.contentType)) {
+          throw new Error("The server did not send a PDF, so nothing was saved. Please try again.");
+        }
         const folder = join(homedir(), "Downloads");
         await mkdir(folder, { recursive: true });
         const fallback = `${values.documentType}-${text(values.number) || isoDate(new Date())}.pdf`;

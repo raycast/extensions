@@ -2,6 +2,8 @@
 
 Look up US sales tax, make invoice PDFs and check EU e-invoices with the free [ReceiptEdit API](https://receiptedit.com/developers).
 
+A free ReceiptEdit account and API key are needed only to make PDFs (**Create Invoice**). Sales tax lookups and e-invoice checks work without an account.
+
 ## Commands
 
 - **Look up Sales Tax by ZIP**: type a ZIP code (like `98101`) to see the combined rate with its state, county, city and district parts. When a ZIP crosses a tax boundary, each rate shows the part of the ZIP it covers. No key needed.

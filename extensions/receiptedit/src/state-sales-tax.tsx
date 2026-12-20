@@ -1,6 +1,10 @@
 import { Action, ActionPanel, Detail, Icon, List } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
-import { ATTRIBUTION, BASE_URL, SalesTaxState, StateSummary, formatPct, getState, listStates } from "./api";
+import { ATTRIBUTION, ApiError, BASE_URL, SalesTaxState, StateSummary, formatPct, getState, listStates } from "./api";
+
+function errorText(error: Error): string {
+  return error instanceof ApiError ? error.message : error.message || String(error);
+}
 
 function stateMarkdown(data: SalesTaxState): string {
   const lines = [
@@ -19,15 +23,20 @@ function stateMarkdown(data: SalesTaxState): string {
 }
 
 function StateDetail({ summary }: { summary: StateSummary }) {
-  const { data, isLoading } = usePromise(getState, [summary.slug], {
+  const { data, isLoading, error, revalidate } = usePromise(getState, [summary.slug], {
     failureToastOptions: { title: `Could not load ${summary.name}` },
   });
   const pageUrl = data?.source || `${BASE_URL}/sales-tax/${summary.slug}`;
+  const markdown = data
+    ? stateMarkdown(data)
+    : error && !isLoading
+      ? `# Could not load ${summary.name}\n\n${errorText(error)}\n\nPress Retry to try again.`
+      : "";
   return (
     <Detail
       navigationTitle={summary.name}
       isLoading={isLoading}
-      markdown={data ? stateMarkdown(data) : ""}
+      markdown={markdown}
       metadata={
         data ? (
           <Detail.Metadata>
@@ -54,6 +63,7 @@ function StateDetail({ summary }: { summary: StateSummary }) {
       }
       actions={
         <ActionPanel>
+          {error && !data ? <Action title="Retry" icon={Icon.ArrowClockwise} onAction={revalidate} /> : null}
           <Action.CopyToClipboard title="Copy State Rate" content={String(summary.state_sales_tax_pct)} />
           <Action.CopyToClipboard
             title="Copy Average Combined Rate"
@@ -68,12 +78,24 @@ function StateDetail({ summary }: { summary: StateSummary }) {
 }
 
 export default function Command() {
-  const { data, isLoading } = usePromise(listStates, [], {
+  const { data, isLoading, error, revalidate } = usePromise(listStates, [], {
     failureToastOptions: { title: "Could not load sales tax rates" },
   });
 
   return (
     <List isLoading={isLoading} searchBarPlaceholder="Search states by name or code">
+      {error && !isLoading && !data ? (
+        <List.EmptyView
+          icon={Icon.Warning}
+          title="Could not load sales tax rates"
+          description={errorText(error)}
+          actions={
+            <ActionPanel>
+              <Action title="Retry" icon={Icon.ArrowClockwise} onAction={revalidate} />
+            </ActionPanel>
+          }
+        />
+      ) : null}
       <List.Section title="2026 Sales Tax by State" subtitle="Data by ReceiptEdit">
         {(data?.states || []).map((state) => (
           <List.Item
