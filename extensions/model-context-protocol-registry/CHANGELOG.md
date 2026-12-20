@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add Rewuu Feedback Forms MCP Server] - 2026-12-20
+
+- Add Rewuu Feedback Forms to the official registry: create feedback forms and read the original conversations your customers write, from your assistant. Hosted Streamable HTTP server at https://rewuu.com/mcp with OAuth 2.1 sign-in as the Rewuu business owner, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. No API key is required.
+
 ## [Add Multi Drive MCP Server] - 2026-12-20
 
 - Add Multi Drive, Lumman's hosted server for a person's Google Drive, OneDrive and Dropbox accounts: Streamable HTTP at https://drive.lumman.co/mcp with OAuth 2.1 sign-in, connected over HTTP in Raycast.
