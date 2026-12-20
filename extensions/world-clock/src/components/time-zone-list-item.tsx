@@ -5,6 +5,7 @@ import {
   buildDayAndNightIcon,
   buildFullDateTime,
   buildIntervalTime,
+  formatClockTime,
   formatMenubarDate,
   getCurrentTime,
   getInitialsIcon,
@@ -37,7 +38,7 @@ export function TimeZoneListItem(props: {
       keywords={city ? city.keywords : getTimezoneKeywords(timezone)}
       accessories={[
         {
-          text: currentTime.time,
+          text: formatClockTime(currentTime),
           tooltip: formatMenubarDate(new Date(currentTime.dateTime)) + buildIntervalTime(currentTime.dateTime),
         },
       ]}

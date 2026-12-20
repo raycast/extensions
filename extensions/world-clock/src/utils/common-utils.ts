@@ -143,6 +143,16 @@ export const getCurrentTime = (timezone: string): CurrentTime => {
   };
 };
 
+const clockTimeFormatter = new Intl.DateTimeFormat("en-US", {
+  timeZone: "UTC",
+  hourCycle: hour24 ? "h23" : "h12",
+  hour: "2-digit",
+  minute: "2-digit",
+});
+
+export const formatClockTime = ({ hour, minute }: Pick<CurrentTime, "hour" | "minute">) =>
+  clockTimeFormatter.format(Date.UTC(2000, 0, 1, hour, minute));
+
 // `unixtime` is shifted so that its local fields show the time in `timezone`.
 export const calculateDateTimeByTimezone = (timezone: string) => {
   const targetDate = new Date(getCurrentTime(timezone).dateTime);
