@@ -6,7 +6,7 @@ import { CashAccount, cashAccounts, loadLoginStates, LoginState, readLoginStates
 import { formatCurrency, formatTime } from "./format";
 import { loadClosings } from "./history";
 import { readExcluded, readHidden, setHidden as saveHidden, TOTAL } from "./included";
-import { log, MercuryAuthError, openCommand, toError } from "./mercury";
+import { log, MercuryAuthError, openCommand } from "./mercury";
 import { Closings, DAY_MS } from "./trend";
 
 /** Raycast starts a widget each time its card appears, so saved balances this recent are reused. */
@@ -65,14 +65,8 @@ export function useWidgetData({ selectionKey, withHistory = false }: Options = {
     const maxAge = withHistory ? Math.min(BALANCES_FRESH_MS, Date.now() % DAY_MS) : BALANCES_FRESH_MS;
     const states = await loadLoginStates({ force: isForced, maxAge, timeoutMs: BALANCES_TIMEOUT_MS });
     if (!withHistory) return { states, closings: {} };
-    try {
-      const closings = loadClosings(states, { force: isForced, savedOnly: false });
-      return { states, closings: await withTimeout(closings, HISTORY_BY_MS - (performance.now() - startedAt)) };
-    } catch (failure) {
-      // The balance is still right without the line, so the card keeps it.
-      log.log("Balance history unavailable", { reason: toError(failure).message });
-      return { states, closings: savedClosings };
-    }
+    const timeoutMs = HISTORY_BY_MS - (performance.now() - startedAt);
+    return { states, closings: await loadClosings(states, { force: isForced, savedOnly: false, timeoutMs }) };
   }
 
   const { data, isLoading, error, revalidate } = usePromise(() => withTimeout(load(), RUN_MS), [], {
@@ -98,6 +92,7 @@ export function useWidgetData({ selectionKey, withHistory = false }: Options = {
   const accounts = states.flatMap(cashAccounts).filter((account) => !settings?.excluded.includes(account.id));
   // Every balance is masked until the choice is read, so this card never draws a hidden one while loading.
   const isHidden = (id: string) => settings?.hidden.includes(id) ?? true;
+  const selected = accounts.find((account) => account.id === settings?.selected);
 
   return {
     isLoading,
@@ -105,7 +100,10 @@ export function useWidgetData({ selectionKey, withHistory = false }: Options = {
     states,
     closings,
     accounts,
-    selected: accounts.find((account) => account.id === settings?.selected),
+    selected,
+    /** The chosen account was excluded, closed, or removed. The card says so instead of showing the total. */
+    isSelectionMissing: settings !== undefined && settings.selected !== TOTAL && !selected,
+    isSelectionExcluded: settings?.excluded.includes(settings.selected) ?? false,
     isHidden,
     /** A total missing an account would read as the whole balance. */
     isComplete: states.length > 0 && states.every((state) => state.snapshot?.treasury !== undefined),
@@ -163,11 +161,12 @@ function openTransactions(account?: CashAccount) {
 interface Problem {
   title: string;
   subtitle: string;
-  fix: "manage" | "refresh";
+  fix: "manage" | "refresh" | "total";
 }
 
 /** Why a card has nothing to show, and what its first action does about it. */
-function problem({ states, accounts, isComplete, error }: WidgetData): Problem {
+function problem(widget: WidgetData): Problem {
+  const { states, accounts, isComplete, isSelectionMissing, isSelectionExcluded, error } = widget;
   if (error) return { title: "Couldn't load balances", subtitle: "Press Return to try again", fix: "refresh" };
   if (states.length === 0)
     return { title: "No Mercury account connected", subtitle: "Press Return to add one", fix: "manage" };
@@ -181,8 +180,16 @@ function problem({ states, accounts, isComplete, error }: WidgetData): Problem {
     };
   if (failed.length > 0)
     return { title: "Couldn't reach Mercury", subtitle: "Press Return to try again", fix: "refresh" };
+  if (accounts.length > 0 && isSelectionExcluded)
+    return { title: "Account isn't included", subtitle: "Press Return to show the total", fix: "total" };
   if (accounts.length > 0 && !isComplete)
-    return { title: "Total isn't ready", subtitle: "Treasury didn't answer", fix: "refresh" };
+    return {
+      title: isSelectionMissing ? "Balance isn't ready" : "Total isn't ready",
+      subtitle: "Treasury didn't answer",
+      fix: "refresh",
+    };
+  if (accounts.length > 0 && isSelectionMissing)
+    return { title: "Account isn't available", subtitle: "Press Return to show the total", fix: "total" };
   return { title: "No accounts included", subtitle: "Press Return to choose some", fix: "manage" };
 }
 
@@ -194,10 +201,10 @@ export function WidgetEmptyState({ widget }: { widget: WidgetData }) {
 
 /** What a single-balance card shows: the chosen account, or the total once every part of it is known. */
 export function shownBalance(widget: WidgetData) {
-  const { selected, accounts, isComplete, states } = widget;
+  const { selected, isSelectionMissing, accounts, isComplete, states } = widget;
   if (selected)
     return { id: selected.id, title: accountTitle(selected, states), balance: selected.balance, accounts: [selected] };
-  if (!isComplete || accounts.length === 0) return undefined;
+  if (isSelectionMissing || !isComplete || accounts.length === 0) return undefined;
   return {
     id: TOTAL,
     title: "Total Balance",
@@ -242,10 +249,12 @@ export function WidgetActions({
   /** A Hide Balances submenu with each account, for a card that shows several. */
   canHideEach?: boolean;
 }) {
-  const { states, accounts, selected, isHidden } = widget;
+  const { states, accounts, selected, isSelectionMissing, isHidden } = widget;
   const fix = !shown && !widget.isLoading ? problem(widget).fix : undefined;
   const refresh = <Action title="Refresh" icon={Icon.ArrowClockwise} onAction={widget.refresh} />;
   const manage = <Action title="Manage Accounts" icon={Icon.Gear} onAction={openManageAccounts} />;
+  const showTotal = <Action title="Show Total Balance" icon={Icon.BankNote} onAction={() => widget.select(TOTAL)} />;
+  const fixes = { refresh, manage, total: showTotal };
   const isTreasury = account !== undefined && !account.filter;
   // "All" covers the total too, so Hide All leaves no balance on any card.
   const allIds = [...accounts.map(({ id }) => id), TOTAL];
@@ -253,7 +262,7 @@ export function WidgetActions({
 
   return (
     <ActionPanel>
-      {fix && <ActionPanel.Section>{fix === "refresh" ? refresh : manage}</ActionPanel.Section>}
+      {fix && <ActionPanel.Section>{fixes[fix]}</ActionPanel.Section>}
       {shown && (
         <ActionPanel.Section>
           <Action
@@ -271,7 +280,7 @@ export function WidgetActions({
           <ActionPanel.Submenu title="Choose Account" icon={Icon.BankNote}>
             <Action
               title="Total Balance"
-              icon={selected ? Icon.Circle : Icon.CheckCircle}
+              icon={selected || isSelectionMissing ? Icon.Circle : Icon.CheckCircle}
               onAction={() => widget.select(TOTAL)}
             />
             {accounts.map((option) => (
