@@ -60,9 +60,7 @@ export default function SearchGraphs() {
   const [organizationId, setOrganizationId] = useState("");
   const updatingFavorites = useRef(false);
   const favorites = usePromise(loadFavorites, [], {
-    onError: async (error) => {
-      await showFailureToast(error, { title: "Couldn't load favorites" });
-    },
+    failureToastOptions: { title: "Couldn't load favorites" },
   });
   const {
     data = [],
