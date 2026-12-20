@@ -4,6 +4,7 @@ import { DownloadSession, DownloadSnapshot } from "../lib/download-session.js";
 import {
   CLAIMED_FILE,
   JOB_FILE,
+  JOB_KINDS,
   JobError,
   JobResult,
   JobSpec,
@@ -13,20 +14,22 @@ import {
   STATE_FILE,
   STOP_FILE,
   VIEW_FILE,
-  VideoJobSpec,
   WATCH_FILE,
   ageMs,
   publishJsonExclusive,
   readJson,
   writeJsonAtomic,
 } from "../lib/jobs/files.js";
+import { GalleryDownloadError } from "../lib/gallerydl.js";
+import { describeJobOutcome } from "../lib/job-outcome.js";
 import { processStartTime } from "../lib/jobs/process.js";
 import { AbortError, killProcessTree } from "../lib/run.js";
-import { VideoJobOutcome, describeVideoOutcome } from "../lib/video-outcome.js";
-import { CleanupState, EMPTY_CLEANUP, LiveStreamError, runVideoDownload } from "../lib/ytdlp.js";
+import { NoTranscriptError } from "../lib/transcript-core.js";
+import { LiveStreamError } from "../lib/ytdlp.js";
 import { notify as systemNotify } from "./notify.js";
+import { RunnerDeps, emptyCleanup, runSpec, savedOf } from "./runners.js";
 
-// The worker runs a video job after Raycast has closed. Nothing may assume it is alive, so what it writes to the job
+// The worker runs a download job after Raycast has closed. Nothing may assume it is alive, so what it writes to the job
 // folder is its whole contract: state.json while it runs (progress, heartbeat, the tool's pid, what a stop would have
 // to undo) and result.json once it is done.
 
@@ -39,21 +42,15 @@ const RESULT_ATTEMPTS = 5;
 const RESULT_RETRY_MS = 200;
 const NOTIFY_TITLE = "The Downloader";
 
-/** A copy: `EMPTY_CLEANUP` is shared and its arrays must never be handed out. */
-function emptyCleanup(): CleanupState {
-  return {
-    destinations: [...EMPTY_CLEANUP.destinations],
-    mergeTargets: [...EMPTY_CLEANUP.mergeTargets],
-    extras: [...EMPTY_CLEANUP.extras],
-    touched: [...EMPTY_CLEANUP.touched],
-    shield: EMPTY_CLEANUP.shield.map((image) => ({ ...image })),
-  };
-}
-
 function jobError(error: unknown): JobError {
-  const name =
-    error instanceof AbortError ? "AbortError" : error instanceof LiveStreamError ? "LiveStreamError" : "Error";
-  return { name, message: error instanceof Error ? error.message : String(error) };
+  const message = error instanceof Error ? error.message : String(error);
+  if (error instanceof AbortError) return { name: "AbortError", message };
+  if (error instanceof LiveStreamError) return { name: "LiveStreamError", message };
+  // The files saved before it failed are part of what the outcome says.
+  if (error instanceof GalleryDownloadError) return { name: "GalleryDownloadError", message, files: error.files };
+  // No captions is worded apart from a failed download, by why there are none.
+  if (error instanceof NoTranscriptError) return { name: "NoTranscriptError", message, reason: error.reason };
+  return { name: "Error", message };
 }
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -101,13 +98,14 @@ export async function runJob(
   deps?: {
     notify?: (title: string, message: string) => Promise<void>;
     processStartTime?: (pid: number) => Promise<string | undefined>;
+    runners?: RunnerDeps;
   },
 ): Promise<void> {
   const startTime = deps?.processStartTime ?? processStartTime;
   const spec = readJson<JobSpec>(path.join(dir, JOB_FILE));
   if (!spec) throw new Error(`No readable ${JOB_FILE} in ${dir}`);
-  // The runners for the other kinds come later; a job this worker cannot run is not run as a video.
-  if (spec.kind !== "video") throw new Error("Unsupported job kind");
+  // An order from a newer version, or a broken one, is not guessed at: nothing is run and nothing is written.
+  if (!(JOB_KINDS as readonly string[]).includes(spec.kind)) throw new Error(`Unsupported job kind in ${dir}`);
   // A second worker on a finished job must neither run the download again nor overwrite its result.
   if (fs.existsSync(path.join(dir, RESULT_FILE)) || fs.existsSync(path.join(dir, CLAIMED_FILE))) return;
 
@@ -214,7 +212,7 @@ export async function runJob(
     }
   };
 
-  let outcome: VideoJobOutcome;
+  let outcome: JobResult["outcome"];
   let savedCount = 0;
   let published = false;
   try {
@@ -232,13 +230,13 @@ export async function runJob(
       stopPoll = setInterval(checkStop, STOP_POLL_MS);
       checkStop();
 
-      const events = session;
       try {
-        const value = await runVideoDownload(
-          spec.binaryPath,
+        const value = await runSpec(
+          spec,
           {
-            ...spec.options,
-            abortSignal: controller.signal,
+            session,
+            signal: controller.signal,
+            dir,
             onFileSaved: (count) => {
               fileSavedCount = count;
             },
@@ -258,14 +256,13 @@ export async function runJob(
               writeState();
             },
           },
-          () => undefined,
-          (event) => events.ytdlp(event),
+          deps?.runners,
         );
         outcome = { ok: true, value };
       } catch (error) {
         outcome = { ok: false, error: jobError(error) };
       } finally {
-        // runVideoDownload settles once its tool has exited.
+        // Every runner settles once its tool has exited.
         tools.clear();
       }
     } catch (error) {
@@ -291,8 +288,7 @@ export async function runJob(
     writeState();
 
     const snapshot: DownloadSnapshot = finalSnapshot(session, spec);
-    const value = outcome.ok ? outcome.value : undefined;
-    savedCount = Math.max(fileSavedCount, value?.files.length ?? 0, value?.filePath ? 1 : 0);
+    savedCount = Math.max(fileSavedCount, savedOf(spec, outcome));
     published = await writeResult(dir, {
       schema: 1,
       runId: spec.runId,
@@ -318,14 +314,7 @@ export async function runJob(
     };
     if (fresh(WATCH_FILE) || fresh(VIEW_FILE)) return;
     // The same words the history entry gets: a list cut short or a file followed by an error is no plain success.
-    const said = describeVideoOutcome({
-      outcome,
-      savedCount,
-      list: spec.list,
-      noun: spec.noun,
-      verb: spec.verb,
-      folder: spec.init.folder,
-    });
+    const said = describeJobOutcome(spec, { outcome, savedCount });
     // The person stopped it; they know.
     if (said.status === "cancelled") return;
     await (deps?.notify ?? systemNotify)(NOTIFY_TITLE, said.message ? `${said.title} · ${said.message}` : said.title);
@@ -335,7 +324,7 @@ export async function runJob(
 }
 
 /** The session's last frame; when the session never came to be, a fresh one's, and failing that the order itself. */
-function finalSnapshot(session: DownloadSession | undefined, spec: VideoJobSpec): DownloadSnapshot {
+function finalSnapshot(session: DownloadSession | undefined, spec: JobSpec): DownloadSnapshot {
   try {
     return (session ?? new DownloadSession(spec.init, spec.createdAt)).getSnapshot();
   } catch {

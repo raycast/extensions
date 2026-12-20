@@ -235,6 +235,14 @@ describe("runJob", () => {
   it("rejects a folder without a job", async () => {
     await expect(runJob(fs.mkdtempSync(path.join(os.tmpdir(), "empty-")), deps)).rejects.toThrow();
   });
+  it("rejects an order of a kind it does not know, and writes nothing", async () => {
+    const { dir } = job();
+    const spec = readJson<VideoJobSpec>(path.join(dir, "job.json"))!;
+    writeJsonAtomic(path.join(dir, "job.json"), { ...spec, kind: "torrent" });
+    await expect(runJob(dir, deps)).rejects.toThrow();
+    expect(fs.existsSync(path.join(dir, "result.json"))).toBe(false);
+    expect(fs.existsSync(path.join(dir, "state.json"))).toBe(false);
+  });
   it("tries a failed start-time lookup again on the next heartbeat", async () => {
     const { dir, out } = job();
     const stream = path.join(out, "Clip (a).f137.mp4");

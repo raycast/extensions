@@ -12,5 +12,7 @@ if (args.includes("--dump-json")) {
 } else if (args.includes("--write-sub")) {
   const template = args[args.lastIndexOf("-o") + 1];
   fs.writeFileSync(path.join(path.dirname(template), "abc.en.srt"), "1\n00:00:00,000 --> 00:00:02,000\nhello world\n\n");
+  // FAKE_SEEN names a file that learns where the captions went, for a test to check the scratch folder.
+  if (process.env.FAKE_SEEN) fs.writeFileSync(process.env.FAKE_SEEN, path.dirname(template));
 }
 process.exit(0);

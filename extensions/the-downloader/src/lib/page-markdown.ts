@@ -104,10 +104,7 @@ export type PageMarkdown = {
   archive?: { viewUrl: string; savedOn: string };
 };
 
-/** What a toast adds for a page that came from the Internet Archive; empty for a live page. */
-export function archiveNote(archive: PageMarkdown["archive"]): string {
-  return archive ? `From the Internet Archive's copy saved ${archive.savedOn}.` : "";
-}
+export { archiveNote, imagesNote } from "./save-notes.js";
 
 /** The page's live error without its advice to try the archive, for when the archive was tried too. */
 function withoutArchiveAdvice(message: string): string {
@@ -236,15 +233,6 @@ export type MarkdownSaveResult = {
   /** The folder this save made for the note's images, and the files it put there. */
   assets?: { dir: string; name: string; files: string[] };
 };
-
-/** What a toast adds about the saved images: `12 images saved`, `9 of 12 images saved`; empty when none were asked for. */
-export function imagesNote(images: MarkdownSaveResult["images"]): string {
-  if (!images || images.total === 0) return "";
-  const noun = `image${images.total === 1 ? "" : "s"}`;
-  return images.saved === images.total
-    ? `${images.total} ${noun} saved`
-    : `${images.saved} of ${images.total} ${noun} saved`;
-}
 
 /**
  * Fetch `url` and save its article as Markdown in `folder` (see

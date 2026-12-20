@@ -1,0 +1,19 @@
+#!/usr/bin/env node
+// A stand-in for gallery-dl in tests, driven by the environment: it prints FAKE_FILES (a count, default 0) file paths
+// one per line, FAKE_DELAY_MS apart (default 20), then writes FAKE_STDERR to stderr and exits FAKE_EXIT (default 0).
+
+// A stop arrives as SIGTERM to the process group; exit at once the way a killed tool does.
+process.on("SIGTERM", () => process.exit(143));
+
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+// Waits until the text has been handed to the pipe, so the reader sees it even while this process waits.
+const write = (stream, text) => new Promise((resolve) => stream.write(text, () => resolve()));
+
+const files = Number(process.env.FAKE_FILES || 0);
+const delay = Number(process.env.FAKE_DELAY_MS || 20);
+for (let i = 1; i <= files; i++) {
+  await write(process.stdout, `/gallery/site/${i}.jpg\n`);
+  await sleep(delay);
+}
+if (process.env.FAKE_STDERR) await write(process.stderr, `${process.env.FAKE_STDERR}\n`);
+process.exit(Number(process.env.FAKE_EXIT || 0));

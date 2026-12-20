@@ -9,8 +9,7 @@ import type {
   TranscriptValue,
   WebsiteValue,
 } from "./jobs/files.js";
-import { linkedFilesNote } from "./linked-files.js";
-import { archiveNote, imagesNote } from "./page-markdown.js";
+import { archiveNote, imagesNote, linkedFilesNote } from "./save-notes.js";
 import { errorSummary } from "./run.js";
 import type { VideoDownloadResult } from "./ytdlp.js";
 import { VideoOutcome, describeVideoOutcome } from "./video-outcome.js";

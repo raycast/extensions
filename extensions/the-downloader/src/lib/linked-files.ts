@@ -366,22 +366,4 @@ export async function attachLinkedFiles(
   }
 }
 
-/**
- * What a toast adds about the linked files: `4 linked files saved`, or `3 of 4
- * linked files saved` followed by the first one that wasn't and why (it stays
- * a link to the web); empty when none were asked for.
- */
-export function linkedFilesNote(
-  result:
-    (Pick<LinkedFilesResult, "saved" | "total" | "unlisted"> & Partial<Pick<LinkedFilesResult, "failed">>) | undefined,
-): string {
-  if (result?.unlisted) return `linked files couldn't be listed (${result.unlisted})`;
-  if (!result || result.total === 0) return "";
-  const noun = `linked file${result.total === 1 ? "" : "s"}`;
-  if (result.saved === result.total) return `${result.total} ${noun} saved`;
-  const [first, ...others] = result.failed ?? [];
-  const why = first
-    ? ` · not saved: ${first.name} (${first.reason.replace(/\.$/, "")})${others.length ? ` and ${others.length} more` : ""}`
-    : "";
-  return `${result.saved} of ${result.total} ${noun} saved${why}`;
-}
+export { linkedFilesNote } from "./save-notes.js";
