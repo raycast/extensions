@@ -61,6 +61,8 @@ function encodeId(value: string): string | null {
   return encodeURIComponent(value);
 }
 
+const REQUEST_TIMEOUT_MS = 15_000;
+
 async function defaultFetch(url: string, init: FetchInit): Promise<FetchResponse> {
   const response = await fetch(url, {
     method: init.method,
@@ -68,6 +70,7 @@ async function defaultFetch(url: string, init: FetchInit): Promise<FetchResponse
     body: init.body,
     redirect: "error",
     cache: "no-store",
+    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
   });
   return { status: response.status, text: () => response.text() };
 }

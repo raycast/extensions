@@ -1,5 +1,5 @@
 import { Action, ActionPanel, Color, Icon, Keyboard, LaunchProps, List, useNavigation } from "@raycast/api";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { PendingRequests } from "./components/pending-requests";
 import { SendMessage, sendAndPresent } from "./components/send-message";
 import { SentMessages } from "./components/sent-messages";
@@ -31,6 +31,7 @@ function AgentActions(props: {
   waitForReply: boolean;
   draft: string;
   onReload: () => void;
+  sendInFlight: { current: boolean };
 }) {
   const { push, pop } = useNavigation();
   const trimmedDraft = props.draft.trim();
@@ -41,7 +42,9 @@ function AgentActions(props: {
         <Action
           title="Send Message"
           icon={Icon.Message}
-          onAction={() =>
+          onAction={() => {
+            if (props.sendInFlight.current) return;
+            props.sendInFlight.current = true;
             void sendAndPresent({
               agent: props.agent,
               text: trimmedDraft,
@@ -51,8 +54,10 @@ function AgentActions(props: {
               push,
               pop,
               shouldContinue: () => true,
-            })
-          }
+            }).finally(() => {
+              props.sendInFlight.current = false;
+            });
+          }}
         />
       ) : (
         <Action.Push
@@ -104,6 +109,7 @@ export default function Command(props: LaunchProps<{ arguments: ChatArguments }>
   const client = useMemo(() => createProductionClient(preferences.automationFolder), [preferences.automationFolder]);
   const [searchText, setSearchText] = useState(props.arguments.agent ?? "");
   const [state, setState] = useState<LoadState>({ phase: "loading" });
+  const sendInFlight = useRef(false);
 
   const load = useCallback(async () => {
     setState({ phase: "loading" });
@@ -187,6 +193,7 @@ export default function Command(props: LaunchProps<{ arguments: ChatArguments }>
                   waitForReply={preferences.waitForReply}
                   draft={draft}
                   onReload={() => void load()}
+                  sendInFlight={sendInFlight}
                 />
               }
             />
