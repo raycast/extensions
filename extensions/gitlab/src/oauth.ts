@@ -37,6 +37,11 @@ export async function authorize(): Promise<string> {
   return runAuthorizationFlow();
 }
 
+export async function hasStoredOAuthTokens(): Promise<boolean> {
+  const tokenSet = await client.getTokens();
+  return Boolean(tokenSet?.accessToken || tokenSet?.refreshToken);
+}
+
 /**
  * Force-refresh and return a fresh access token. Used by the 401 auto-retry
  * path when the cached token has been rejected mid-request.

@@ -1,5 +1,19 @@
 # Bitwarden Changelog
 
+## [Faster Vault Search and Item Details] - 2026-12-20
+
+- **Vault search** – Search large vaults as you type and scroll through results in batches. The search covers all entries in the selected folder.
+- **Item details** – See available fields immediately while protected values load. Copying a password during loading waits for the current value.
+- **Bitwarden CLI** – The bundled CLI now finishes commands faster. You may need to sign in again after the update.
+
+## [Edit Vault Items] - 2026-12-16
+
+- Add an `Edit Item` action (⌘ + E) to edit any item type: name, folder, notes, favorite, master password re-prompt and the values of existing custom fields, plus login (username, password, TOTP secret, URIs), card and identity fields
+- SSH keys can be renamed, moved and annotated; their key material stays read-only
+- Add a `Move to Trash` action (⌃ + X) to the edit form, with a confirmation, that keeps the item restorable from the Bitwarden trash
+- Show indicators in the vault list for items that have a TOTP secret or a passkey
+- Keep passkeys in the cached vault with every value hidden, so the indicator shows before the vault reloads
+
 ## [Unlock Form Improvements] - 2026-10-19
 
 - Press Enter to submit the master password (⌘ + Enter still works)

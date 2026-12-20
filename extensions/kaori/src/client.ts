@@ -1,27 +1,26 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import {
-  isSearchMode,
-  parseDisplayItems,
-  requestSearch,
-  type DisplayItem,
-  type SearchMode,
-} from "./contract/search-client";
+import { isSearchMode, parseDisplayItems, type DisplayItem, type SearchMode } from "./contract/search-client";
 import { DEFAULT_INBOX_PATH } from "./contract/local";
 import { boundedUncacheableQuery, normalizeQuery, scrubTelemetryQuery } from "./contract/query";
 
 export const DEFAULT_API_URL = "https://kaori.byungi.dev";
 export const DEBOUNCE_MS = 250;
 export const CACHE_TTL_MS = 24 * 60 * 60 * 1000;
-export const SEARCH_LIMIT = 16;
-const MEME_LIMIT = 3;
 const HOME_TTL_MS = 60 * 60 * 1000;
+
+export interface SearchSection {
+  title: string;
+  items: DisplayItem[];
+}
 
 export interface SearchPayload {
   query: string;
   mode: SearchMode;
-  items: DisplayItem[];
+  sections: SearchSection[];
+  /** Cursor for the following page, absent at the end of the list. */
+  next?: string;
   fromCache: boolean;
 }
 
@@ -34,7 +33,8 @@ export interface CacheLike {
 interface StoredEntry {
   expiresAt: number;
   mode: SearchMode;
-  items: DisplayItem[];
+  sections: SearchSection[];
+  next?: string;
 }
 
 export function resolveApiUrl(raw: string | undefined): string {
@@ -56,67 +56,89 @@ export function readCached(cache: CacheLike, key: string, now = Date.now()): Sto
       cache.remove(key);
       return null;
     }
-    return { expiresAt: parsed.expiresAt, mode: parsed.mode, items: parseDisplayItems(parsed.items) };
+    return {
+      expiresAt: parsed.expiresAt,
+      mode: parsed.mode,
+      sections: parseSections(parsed.sections),
+      next: parseNext(parsed.next),
+    };
   } catch {
     cache.remove(key);
     return null;
   }
 }
 
+function parseSections(value: unknown): SearchSection[] {
+  if (!Array.isArray(value)) throw new Error("Invalid search response");
+  return value.map((section) => {
+    if (typeof section?.title !== "string") throw new Error("Invalid search response");
+    return { title: section.title, items: parseDisplayItems(section.items) };
+  });
+}
+
+const parseNext = (value: unknown) => (typeof value === "string" && value ? value : undefined);
+
+/** Join pages by section title. A catalog update between pages can repeat a face, so keep its first place. */
+export function joinPages(pages: readonly { sections: SearchSection[] }[]): SearchSection[] {
+  const seen = new Set<string>();
+  const joined = new Map<string, DisplayItem[]>();
+  for (const { title, items } of pages.flatMap((page) => page.sections)) {
+    const list = joined.get(title) ?? [];
+    for (const item of items) {
+      if (seen.has(item.id)) continue;
+      seen.add(item.id);
+      list.push(item);
+    }
+    joined.set(title, list);
+  }
+  return [...joined].map(([title, items]) => ({ title, items }));
+}
+
 export async function fetchSearch(opts: {
   baseUrl?: string;
   rawQuery: string;
+  cursor?: string;
   lang: string;
   locale?: string;
-  limit?: number;
   cache: CacheLike;
   signal?: AbortSignal;
   fetchImpl?: typeof fetch;
   now?: () => number;
 }): Promise<SearchPayload> {
-  const now = opts.now ?? Date.now;
-  const limit = opts.limit ?? SEARCH_LIMIT;
+  const { cache, cursor, signal, fetchImpl = fetch, now = Date.now } = opts;
   const baseUrl = resolveApiUrl(opts.baseUrl);
   const lang = opts.lang || "auto";
   const locale = opts.locale ?? Intl.DateTimeFormat().resolvedOptions().locale;
   const q = normalizeQuery(opts.rawQuery);
   const safe = q === "" || scrubTelemetryQuery(opts.rawQuery) !== null;
-  const key = `kaori:${q ? "v2" : "home"}:${baseUrl}:${lang}:${locale}:${limit}:${q}`;
+  const key = `kaori:v3:${baseUrl}:${lang}:${locale}:${cursor ?? ""}:${q}`;
 
   if (safe) {
-    const hit = readCached(opts.cache, key, now());
-    if (hit) return { query: q, mode: hit.mode, items: hit.items, fromCache: true };
+    const hit = readCached(cache, key, now());
+    if (hit) return { query: q, mode: hit.mode, sections: hit.sections, next: hit.next, fromCache: true };
   }
 
   // Forward rawQuery when scrub fails so the Worker applies its identical PII/obfuscation short-circuit.
-  const wireQuery = safe ? q : boundedUncacheableQuery(opts.rawQuery);
-  const options = { ...opts, baseUrl, locale, doNotTrack: true };
-  // A release can fill the entire home feed. Fetch a short preview alongside the regular picks.
-  const [results, preview] = await Promise.all([
-    requestSearch(wireQuery, lang, limit, options),
-    q
-      ? undefined
-      : requestSearch("", lang, MEME_LIMIT, {
-          ...options,
-          home: true,
-          signal: AbortSignal.any([...(opts.signal ? [opts.signal] : []), AbortSignal.timeout(1500)]),
-        }).catch(() => undefined),
-  ]);
-  opts.signal?.throwIfAborted();
-  const { mode } = results;
-  // The home endpoint fills unused slots with ordinary picks. Only named memes belong at the top.
-  const recent = preview?.items.filter((item) => item.meme).slice(0, MEME_LIMIT) ?? [];
-  const items = recent.length
-    ? [
-        ...recent,
-        ...results.items.filter((item) => !recent.some((m) => m.id === item.id || m.text === item.text)),
-      ].slice(0, limit)
-    : results.items;
-  if (safe && results.cacheable && (q || preview?.cacheable)) {
+  const params = new URLSearchParams({ q: safe ? q : boundedUncacheableQuery(opts.rawQuery), lang, locale });
+  if (cursor) params.set("cursor", cursor);
+  const res = await fetchImpl(`${baseUrl}/v1/raycast?${params}`, {
+    signal,
+    redirect: "error",
+    headers: { DNT: "1", "X-Kaori-Client": "raycast" },
+  });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const body = (await res.json()) as { mode?: unknown; sections?: unknown; next?: unknown };
+  if (!isSearchMode(body.mode)) throw new Error("Invalid search mode");
+  const { mode } = body;
+  const sections = parseSections(body.sections);
+  const next = parseNext(body.next);
+  signal?.throwIfAborted();
+  const noStore = res.headers.get("Cache-Control")?.toLowerCase().includes("no-store");
+  if (safe && mode !== "lexical-fallback" && !noStore) {
     const expiresAt = now() + (q ? CACHE_TTL_MS : HOME_TTL_MS);
-    opts.cache.set(key, JSON.stringify({ expiresAt, mode, items } satisfies StoredEntry));
+    cache.set(key, JSON.stringify({ expiresAt, mode, sections, next } satisfies StoredEntry));
   }
-  return { query: q, mode, items, fromCache: false };
+  return { query: q, mode, sections, next, fromCache: false };
 }
 
 export function resolveInboxPath(targetPath?: string): string {

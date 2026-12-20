@@ -9,7 +9,7 @@ import { executeFFmpegCommandAsync, executeFFprobeCommandAsync } from "../utils/
 export default async function ({ program }: Input) {
   let output = "";
   const execute = program === "ffmpeg" ? executeFFmpegCommandAsync : executeFFprobeCommandAsync;
-  const code = await execute({ command: "-h long", onContent: (content) => (output += content) });
+  const code = await execute({ args: ["-h", "long"], onContent: (content) => (output += content) });
   if (code === 0) {
     return { output };
   }

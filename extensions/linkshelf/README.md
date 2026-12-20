@@ -1,12 +1,15 @@
 # LinkShelf
 
-Search, open, and save bookmarks from Raycast on macOS and Windows. A free LinkShelf account supports 50 bookmarks. All four commands work on the free Raycast plan.
+Search your LinkShelf library, open a collection, or save a link from Raycast on macOS and Windows. All four commands work with a free Raycast account and a [free LinkShelf account](https://www.linkshelf.tech/pricing).
 
 ## Connect your account
 
-1. Sign in to [LinkShelf](https://www.linkshelf.tech/dashboard). Open the dashboard account menu and select **Raycast**.
-2. Generate a token, copy it, and paste it into **Raycast Settings → Extensions → LinkShelf → LinkShelf API Token**. A token created for the iOS Shortcut needs to be replaced with a Raycast token.
-3. Run **Search Bookmarks**. To disconnect a device, revoke its token in the same dashboard menu and clear its token preference.
+1. Sign in to the [LinkShelf dashboard](https://www.linkshelf.tech/dashboard). Click your name at the bottom of the sidebar and choose **Integrations → Raycast**.
+2. Give this computer a name, such as **Work Mac**. Select **Generate**, then **Copy**. LinkShelf shows the full token only once.
+3. In Raycast, open **Settings → Extensions → LinkShelf** and paste the token into **LinkShelf API Token**.
+4. Run **Search Bookmarks**. If your library is empty, copy a web address and run **Save Clipboard URL**, then search for the domain.
+
+Use a separate Raycast token for each computer. You can add another without removing an existing one. To disconnect a computer, revoke its named token under **Integrations → Raycast** and clear the token in that computer's Raycast settings.
 
 ## Commands
 
@@ -23,6 +26,8 @@ Search, open, and save bookmarks from Raycast on macOS and Windows. A free LinkS
 | Toggle details | ⌘ D | Ctrl D |
 | Open LinkShelf | ⌘ Shift O | Ctrl Shift O |
 
-Bookmark requests send your password preference in a bearer header to the LinkShelf HTTPS API. Raycast caches the first page of recent searches and collection data locally per token. Favicons use Raycast’s configured favicon provider and receive only the site origin. You can browse cached results during a connection failure. Saving and deleting require a connection.
+## Access and privacy
+
+The extension sends your Raycast token to the LinkShelf API over HTTPS. It can read your collections and search, save, and delete bookmarks. Keep the token private. Raycast caches recent results and collections locally per token. Saving and deleting require a connection. Raycast’s configured favicon provider receives the site origin.
 
 Developed by Mohd Kaif ([btwitskaif69](https://www.raycast.com/btwitskaif69)).
