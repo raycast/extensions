@@ -25,12 +25,14 @@ import { SleepTimerPicker } from "./set-sleep-timer";
 
 type Receiver = ReturnType<typeof useReceiver>;
 
-function VolumeForm({ receiver }: { receiver: Receiver }) {
+export function VolumeForm({ receiver }: { receiver: Receiver }) {
   const { pop } = useNavigation();
   const [error, setError] = useState<string>();
+  const [sending, setSending] = useState(false);
   const limit = receiver.limit ?? 25;
   return (
     <Form
+      isLoading={sending}
       navigationTitle="Set Volume"
       actions={
         <ActionPanel>
@@ -38,15 +40,18 @@ function VolumeForm({ receiver }: { receiver: Receiver }) {
             title="Set Volume"
             icon={Icon.SpeakerHigh}
             onSubmit={async ({ level }: { level: string }) => {
+              if (sending) return;
               try {
                 const command = formatSetVolumeCommand(
                   parseSetVolumeInput(level),
                   limit,
                 );
-                pop();
-                await receiver.run(command);
+                setSending(true);
+                if (await receiver.run(command)) pop();
               } catch (e) {
                 setError(e instanceof Error ? e.message : "Invalid volume");
+              } finally {
+                setSending(false);
               }
             }}
           />

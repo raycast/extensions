@@ -85,7 +85,7 @@ export function useReceiver({ menu = false, snapshot = false } = {}) {
           setStatus(null);
           setError(message);
         }
-        if (menu && !action) return;
+        if (menu && !action) return false;
         await reportFailure(
           sent
             ? "Sent, but status unavailable"
@@ -95,13 +95,15 @@ export function useReceiver({ menu = false, snapshot = false } = {}) {
           message,
         );
       }
+      // A failed status refresh does not undo a successful write.
+      return sent;
     },
     [menu, reportFailure],
   );
 
   const pending = useRef(0);
   const request = useCallback(
-    (work: () => Promise<void>) => {
+    <T>(work: () => Promise<T>) => {
       pending.current++;
       setLoading(true);
       return enqueue(work).finally(() => {

@@ -31,9 +31,12 @@ export function createVolumeBatch(schedule: (take: () => number) => void) {
 
 export function createReceiverQueue() {
   let tail = Promise.resolve();
-  return (work: () => Promise<void>) => {
+  return <T>(work: () => Promise<T>) => {
     const result = tail.then(work);
-    tail = result.catch(() => {});
+    tail = result.then(
+      () => {},
+      () => {},
+    );
     return result;
   };
 }
