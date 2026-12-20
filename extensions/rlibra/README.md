@@ -1,6 +1,6 @@
 English | [简体中文](README.zh-CN.md)
 
-# Rlibra - 2Libra Reader
+# Rlibra
 
 Browse 2Libra posts, comments, reactions, and rewards from Raycast.
 

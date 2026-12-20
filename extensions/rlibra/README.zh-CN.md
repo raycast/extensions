@@ -1,6 +1,6 @@
 [English](README.md) | 简体中文
 
-# Rlibra - 2Libra Reader
+# Rlibra
 
 在 Raycast 中浏览 2Libra 帖子、评论、表态与打赏。
 

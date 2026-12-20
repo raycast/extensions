@@ -1,4 +1,4 @@
-# Rlibra - 2Libra Reader Changelog
+# Rlibra Changelog
 
 ## [Initial Version] - {PR_MERGE_DATE}
 

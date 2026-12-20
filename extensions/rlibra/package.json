@@ -1,7 +1,7 @@
 {
   "$schema": "https://www.raycast.com/schemas/extension.json",
-  "name": "rlibra-2libra-reader",
-  "title": "Rlibra - 2Libra Reader",
+  "name": "rlibra",
+  "title": "Rlibra",
   "description": "Browse 2Libra posts and comments, search posts across 2Libra, and react or reward content after signing in.",
   "icon": "icon.png",
   "author": "Aboceder",
