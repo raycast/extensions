@@ -3,7 +3,10 @@ const { test } = require("node:test");
 const { createHarness } = require("./helpers.cjs");
 
 async function menu(options = {}) {
-  const h = createHarness({ preferences: { icon: "pot", hidenWhenDecaffeinated: true, ...options.preferences } });
+  const h = createHarness({
+    platform: options.platform,
+    preferences: { icon: "pot", hidenWhenDecaffeinated: true, ...options.preferences },
+  });
   if (options.external) h.addProcess(900);
   if (options.legacy) h.addProcess(901, { createdAt: "Mon Jan 5 10:00:00 2026", args: "/usr/bin/caffeinate -u -dim" });
   if (options.coffee)
@@ -20,6 +23,7 @@ async function menu(options = {}) {
     error: options.error,
   };
   const optimisticStates = [];
+  const sleepOptions = await h.load("sleepOptions.ts").getSleepOptions();
   let cached = options.cached ?? false;
   const react = {
     createElement: (type, props, ...children) => ({ type, props: props || {}, children }),
@@ -29,10 +33,16 @@ async function menu(options = {}) {
   function MenuBarExtra() {}
   MenuBarExtra.Item = "MenuBarExtra.Item";
   MenuBarExtra.Section = "MenuBarExtra.Section";
+  MenuBarExtra.Submenu = "MenuBarExtra.Submenu";
   const Component = h.load("index.tsx", {
     react,
     "@raycast/api": { ...h.api, MenuBarExtra, Color: { PrimaryText: "primary" }, Icon: { Checkmark: "check" } },
     "@raycast/utils": {
+      usePromise: (read) => ({
+        data: sleepOptions,
+        isLoading: false,
+        revalidate: async () => Object.assign(sleepOptions, await read()),
+      }),
       useCachedState: () => [cached, (value) => (cached = value)],
       useCachedPromise: () => ({
         ...state,
@@ -63,10 +73,69 @@ async function menu(options = {}) {
   const items = (tree) => {
     if (Array.isArray(tree)) return tree.flatMap(items);
     if (!tree || typeof tree !== "object") return [];
+    if (tree.type === MenuBarExtra.Submenu) return [{ ...tree.props, items: tree.children.flatMap(items) }];
     return [...(tree.type === MenuBarExtra.Item ? [tree.props] : []), ...tree.children.flatMap(items)];
   };
   return { ...h, render, items, state, optimisticStates };
 }
+
+function futureOptions(h) {
+  return h.items(h.render()).find(({ title }) => title === "Options for Future Sessions").items;
+}
+
+test("the four sleep toggles configure the next session without replacing the running one", async () => {
+  const h = await menu({ coffee: true, duration: 600, preferences: { preventSleepOnAC: true } });
+  const option = (name) => futureOptions(h).find(({ title }) => title === name);
+  const rows = h.items(h.render()).map(({ title }) => title);
+  assert.deepEqual(rows.slice(0, 3), ["External caffeination", "Options for Future Sessions", "Indefinitely"]);
+  assert.deepEqual(rows.slice(-2), ["Until…", "Stop Coffee Caffeination"]);
+  assert.deepEqual(
+    futureOptions(h).map(({ title }) => title),
+    ["Prevent Display Sleep", "Allow Screen Saver", "Prevent System Sleep", "Prevent Disk Sleep"],
+  );
+  const utils = h.load("utils.ts");
+  const before = await utils.getCaffeinationState();
+  assert.equal(option("Allow Screen Saver").icon, "switch-off.svg");
+  await option("Allow Screen Saver").onAction();
+  await option("Prevent Display Sleep").onAction();
+  await option("Prevent System Sleep").onAction();
+  await option("Prevent Disk Sleep").onAction();
+  assert.equal(option("Allow Screen Saver").onAction, undefined);
+  assert.equal(option("Allow Screen Saver").subtitle, "Requires Prevent Display Sleep");
+  assert.equal(option("Prevent Display Sleep").icon, "switch-off.svg");
+  assert.equal((await utils.getCaffeinationState()).sessionId, before.sessionId);
+  assert.equal(h.processes.spawn.mock.callCount(), 1);
+
+  await utils.startCaffeinate({ menubar: false, status: false });
+  assert.deepEqual([...h.processes.spawn.mock.calls.at(-1).arguments[1]], ["-s"]);
+  await option("Prevent Display Sleep").onAction();
+  assert.equal(option("Allow Screen Saver").icon, "switch-on.svg");
+  assert.equal(option("Allow Screen Saver").subtitle, undefined);
+  await utils.startCaffeinate({ menubar: false, status: false });
+  assert.deepEqual([...h.processes.spawn.mock.calls.at(-2).arguments[1]], ["-ds"]);
+  assert.equal(h.processes.spawn.mock.calls.at(-1).arguments[0], "/bin/sh");
+  h.preferences.preventDisplay = false;
+  assert.equal((await h.load("sleepOptions.ts").getSleepOptions()).preventDisplay, false);
+});
+
+test("Windows offers only display and system sleep and passes menu choices to the next worker", async () => {
+  const h = await menu({ platform: "win32", preferences: { hidenWhenDecaffeinated: false } });
+  const options = futureOptions(h);
+  assert.deepEqual(
+    options.map(({ title }) => title),
+    ["Prevent Display Sleep", "Prevent System Sleep"],
+  );
+  await options[0].onAction();
+  const adapter = h.load("windowsApi.ts", {
+    "rust:../rust": {
+      start_caffeinate: async ({ preventDisplay, preventSystem }) => {
+        assert.deepEqual([preventDisplay, preventSystem], [false, true]);
+        return "session";
+      },
+    },
+  });
+  assert.equal((await adapter.windowsStartCaffeinate()).sessionId, "session");
+});
 
 test("hide when decaffeinated hides only when no caffeination is detected", async () => {
   const empty = await menu();

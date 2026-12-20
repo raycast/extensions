@@ -1,17 +1,17 @@
 import { EntryDropdown } from "./entry-dropdown";
-import { EntryRowActionPanel } from "./entry-actions";
+import { BrowseEntryRow } from "./entry-actions";
 import { EntryRow } from "./entry-row";
 import { EntryListRoot } from "./entry-list";
 
 type EntryListComponent = typeof EntryListRoot & {
   Row: typeof EntryRow;
-  RowActionPanel: typeof EntryRowActionPanel;
+  BrowseRow: typeof BrowseEntryRow;
   Dropdown: typeof EntryDropdown;
 };
 
 const EntryList: EntryListComponent = Object.assign(EntryListRoot, {
   Row: EntryRow,
-  RowActionPanel: EntryRowActionPanel,
+  BrowseRow: BrowseEntryRow,
   Dropdown: EntryDropdown,
 });
 

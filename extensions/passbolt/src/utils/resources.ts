@@ -12,6 +12,8 @@ function searchBlobs(resources: Resource[]): string[] {
     blobs = resources.map((resource) =>
       [
         resource.name,
+        resource.passkey?.domain,
+        resource.passkey && "passkey",
         resource.username,
         resource.uri,
         ...(resource.uris ?? []),

@@ -115,7 +115,7 @@ export default function ShowPinsCommand() {
    * @param groups The list of all groups.
    * @returns A submenu containing the group's subsections and pins.
    */
-  const getSubsections = (group: Group, groups: Group[]): JSX.Element | null => {
+  const getSubsections = (group: Group, groups: Group[]): React.JSX.Element | null => {
     const parent = groups.find((g) => g.id == group.parent);
     const allSubgroups = getSubgroups(group, groups, true);
     const children = groups.filter((g) => g.parent == group.id);

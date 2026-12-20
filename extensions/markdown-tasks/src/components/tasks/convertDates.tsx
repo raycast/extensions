@@ -6,7 +6,7 @@ import { convertAllDates } from "../../api/tasks.service";
 import { TaskSettings } from "../../api/taskSettings";
 import { runUndoable } from "./undoUi";
 
-export const FORMAT_NAMES: Record<DateFormat, string> = { emoji: "Emoji", dataview: "Dataview" };
+export const FORMAT_NAMES: Record<DateFormat, string> = { emoji: "Emoji", dataview: "Inline Fields" };
 
 export const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 

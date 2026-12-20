@@ -1,6 +1,6 @@
 /**
  * Drill-down view listing every live process of one application.
- * Refreshes on the same cadence as the main views and offers per-process actions.
+ * Refreshes on the same cadence as the main views and offers per-process actions
  */
 
 import {
@@ -17,21 +17,20 @@ import {
   Toast,
 } from "@raycast/api";
 import { showFailureToast, usePromise } from "@raycast/utils";
-import { getAppSubprocesses } from "../data/queries";
+import { getAppSubprocesses } from "../data/apps";
 import { SubprocessItem } from "../data/types";
-import { cadenceToMs } from "../hooks/useLiveStats";
-import { usePolling } from "../hooks/usePolling";
+import { cadenceToMs, usePolling } from "../hooks/usePolling";
 import { formatBytes, formatPercent, formatRate } from "../utils/formatting";
 import { killProcess } from "../utils/processControl";
 import { OpenMonitorAction } from "./Actions";
 
-/** Copies text to the clipboard and confirms with a toast. */
+/** Copies text to the clipboard and confirms with a toast */
 async function copyWithToast(text: string, toastTitle: string): Promise<void> {
   await Clipboard.copy(text);
   await showToast({ style: Toast.Style.Success, title: toastTitle });
 }
 
-/** Shows a file in Finder, with a toast if it no longer exists. */
+/** Shows a file in Finder, with a toast if it no longer exists */
 async function revealPath(path: string): Promise<void> {
   try {
     await showInFinder(path);
@@ -48,34 +47,30 @@ export function SubprocessList(props: SubprocessListProps) {
   const appName = props.appName;
   const cadenceMs = cadenceToMs(getPreferenceValues<Preferences>().refreshCadence);
 
-  // See useLiveStats: usePromise loads the list and shows a failure toast on error,
-  // and usePolling refreshes it while the view is open.
-  const { data, error, revalidate } = usePromise(getAppSubprocesses, [appName], {
+  // Same as useLiveStats: usePromise loads the list and shows a failure toast on error,
+  // and usePolling refreshes it while the view is open
+  const loader = usePromise(getAppSubprocesses, [appName], {
     failureToastOptions: { title: "Could not read performance data" },
   });
-
-  usePolling(revalidate, cadenceMs);
+  usePolling(loader.revalidate, cadenceMs);
 
   let items: SubprocessItem[] = [];
-  if (data !== undefined) {
-    items = data;
+  if (loader.data !== undefined) {
+    items = loader.data;
   }
-  let isLoading = false;
-  if (data === undefined && error === undefined) {
-    isLoading = true;
-  }
+  const isLoading = loader.data === undefined && loader.error === undefined;
 
-  // The empty view tells apart "still loading", "the read failed" and "the app has no processes".
+  // The empty view tells apart "still loading", "the read failed" and "the app has no processes"
   let emptyIcon = Icon.CheckCircle;
   let emptyTitle = appName + " has no running processes";
   let emptyDescription: string | undefined = "It may have just quit. Go back to see the updated list.";
   if (isLoading) {
     emptyTitle = "Loading...";
     emptyDescription = undefined;
-  } else if (error !== undefined) {
+  } else if (loader.error !== undefined) {
     emptyIcon = Icon.ExclamationMark;
     emptyTitle = "Could not read performance data";
-    emptyDescription = error.message;
+    emptyDescription = loader.error.message;
   }
 
   let totalMemory = 0;
@@ -96,13 +91,13 @@ export function SubprocessList(props: SubprocessListProps) {
         description={emptyDescription}
         actions={
           <ActionPanel>
-            <Action title="Retry" icon={Icon.ArrowClockwise} onAction={revalidate} />
+            <Action title="Retry" icon={Icon.ArrowClockwise} onAction={loader.revalidate} />
           </ActionPanel>
         }
       />
       <List.Section title={sectionTitle} subtitle={sectionSubtitle}>
         {items.map((proc) => (
-          <ProcessRow key={proc.pid} proc={proc} onRefresh={revalidate} />
+          <ProcessRow key={proc.pid} proc={proc} onRefresh={loader.revalidate} />
         ))}
       </List.Section>
     </List>
@@ -114,13 +109,13 @@ interface ProcessRowProps {
   onRefresh: () => void;
 }
 
-/** One row of the process list, with its accessories and actions. */
+/** One row of the process list, with its accessories and actions */
 function ProcessRow(props: ProcessRowProps) {
   const proc = props.proc;
   const hasPath = proc.executablePath.length > 0;
   const diskRate = proc.diskReadBytes + proc.diskWrittenBytes;
 
-  // Accessories show right-aligned in the row. Disk rate is only shown when there is any.
+  // Accessories show right-aligned in the row. Disk rate is only shown when there is any
   const accessories: List.Item.Accessory[] = [];
   if (diskRate > 0) {
     accessories.push({ text: formatRate(diskRate), tooltip: "Disk read + write rate" });

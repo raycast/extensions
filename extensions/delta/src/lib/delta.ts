@@ -5,8 +5,10 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import {
   buildCreateThreadArgs,
+  buildMessageSearchQuery,
   buildQueryArgs,
   DeltaError,
+  extractKeywords,
   findThreadId,
   ModelUsage,
   ModelUseScanner,
@@ -18,7 +20,16 @@ import {
   withJsonFlag,
 } from "./cli";
 import { demoThreadData, isDemoMode, runDemoCommand } from "./demo";
-import { DeltaUpdateCheck, Organization, QueryResult, Thread, ThreadSummary, Visibility } from "./types";
+import { addSearchDetails, pickThreadsForQuestion, sortThreadsByActivity, THREADS_PER_QUESTION } from "./threads";
+import {
+  DeltaUpdateCheck,
+  Organization,
+  QueryResult,
+  Thread,
+  ThreadSearchResult,
+  ThreadSummary,
+  Visibility,
+} from "./types";
 
 const DELTA_BUNDLE_ID = "com.zed-industries.delta";
 export const DELTA_DOWNLOAD_URL = "https://delta.dev/download";
@@ -146,8 +157,44 @@ async function runDeltaJson<T>(args: string[], options?: RunOptions): Promise<T>
   }
 }
 
-export function listThreads(): Promise<Thread[]> {
-  return runDeltaJson<Thread[]>(["thread", "list"]);
+/** Searches only this Mac's threads; without a query it returns all of them. */
+async function searchLocalThreads(query?: string): Promise<ThreadSearchResult["hits"]> {
+  const args = ["thread", "search", "--local", "--limit", "all", ...(query ? ["--", query] : [])];
+  // Reading every conversation takes about a second on a small history, so allow for large ones.
+  const result = await runDeltaJson<ThreadSearchResult>(args, { timeout: query ? TIMEOUT.network : TIMEOUT.local });
+  if (!Array.isArray(result?.hits)) {
+    throw new DeltaError("unexpected-output");
+  }
+  return result.hits;
+}
+
+/**
+ * All local threads, with their last activity and repositories. If those can't be loaded, threads
+ * still list, ordered by when they were created; pass `requireActivity` where that would give a
+ * wrong answer, to fail instead.
+ */
+export async function listThreads({ requireActivity = false } = {}): Promise<Thread[]> {
+  const details = searchLocalThreads();
+  const [threads, hits] = await Promise.all([
+    runDeltaJson<Thread[]>(["thread", "list"]),
+    requireActivity ? details : details.catch(() => []),
+  ]);
+  return addSearchDetails(threads, hits);
+}
+
+/**
+ * The threads to answer a question across all threads from, best first. Titles, summaries and the
+ * like are matched first; only when none match are the messages searched, which is slower.
+ */
+export async function findThreadsForQuestion(question: string): Promise<Thread[]> {
+  const threads = await listThreads();
+  const picked = pickThreadsForQuestion(threads, extractKeywords(question));
+  const messageQuery = buildMessageSearchQuery(question);
+  if (picked.length > 0 || !messageQuery) {
+    return picked;
+  }
+  const matchingIds = new Set((await searchLocalThreads(messageQuery)).map((hit) => hit.id));
+  return sortThreadsByActivity(threads.filter((thread) => matchingIds.has(thread.id))).slice(0, THREADS_PER_QUESTION);
 }
 
 /** Compact transcript and metadata of one thread. */

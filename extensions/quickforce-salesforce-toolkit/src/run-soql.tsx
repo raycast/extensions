@@ -12,7 +12,7 @@ import {
   Keyboard,
 } from "@raycast/api";
 import { useState, useEffect } from "react";
-import { useCachedPromise } from "@raycast/utils";
+import { showFailureToast, useCachedPromise } from "@raycast/utils";
 import fs from "fs";
 import os from "os";
 import path from "path";
@@ -42,7 +42,7 @@ async function exportCsvToDownloads(records: Record<string, unknown>[]) {
       primaryAction: { title: "Show in Finder", onAction: () => showInFinder(filePath) },
     });
   } catch (error) {
-    await showToast({ style: Toast.Style.Failure, title: "Failed to export CSV", message: String(error) });
+    await showFailureToast(error, { title: "Failed to export CSV" });
   }
 }
 
@@ -58,7 +58,7 @@ function QueryResults({ query, org }: { query: string; org: string }) {
 
   useEffect(() => {
     if (error) {
-      showToast({ style: Toast.Style.Failure, title: "Query Error", message: String(error) });
+      showFailureToast(error, { title: "Query Error" });
     }
   }, [error]);
 
@@ -168,7 +168,7 @@ function AddQueryLabelForm({ query, org, onSave }: { query: string; org: string;
       onSave();
       pop();
     } catch (error) {
-      await showToast({ style: Toast.Style.Failure, title: "Failed to save", message: String(error) });
+      await showFailureToast(error, { title: "Failed to save" });
     }
   };
 
