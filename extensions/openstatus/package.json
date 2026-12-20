@@ -66,6 +66,11 @@
       "description": "View all your status pages from your OpenStatus account"
     },
     {
+      "name": "show-page-components",
+      "title": "Show Page Components",
+      "description": "View the components of a status page"
+    },
+    {
       "name": "create-status-report",
       "title": "Create Status Report",
       "description": "Create a new status report for your status page"
@@ -89,12 +94,15 @@
           "show-monitors": [
             {
               "active": true,
+              "description": "",
+              "id": "1",
               "jobType": "http",
-              "name": "",
-              "public": false,
+              "name": "OpenStatus",
+              "periodicity": "5m",
               "regions": [
                 "ams"
-              ]
+              ],
+              "url": "https://www.openstatus.dev"
             }
           ]
         },
@@ -112,10 +120,11 @@
         "mocks": {
           "show-status-pages": [
             {
-              "description": "Description",
-              "id": 1457,
+              "customDomain": "",
+              "id": "1457",
+              "published": true,
               "slug": "prickly-wolf",
-              "title": ""
+              "title": "Prickly Wolf"
             }
           ]
         },
@@ -133,7 +142,9 @@
         "mocks": {
           "show-status-pages": [
             {
-              "description": "Description",
+              "customDomain": "",
+              "id": "1",
+              "published": true,
               "slug": "slug",
               "title": "Title"
             }
@@ -153,20 +164,27 @@
         "mocks": {
           "show-status-pages": [
             {
-              "description": "Description",
-              "id": 0,
+              "customDomain": "",
+              "id": "1",
+              "published": true,
               "slug": "raycast",
               "title": "Raycast"
             }
           ],
+          "show-page-components": [
+            {
+              "description": "",
+              "id": "1",
+              "name": "API"
+            }
+          ],
           "create-status-report": {
-            "id": 0,
-            "pageId": 0,
+            "createdAt": "2026-01-05T09:00:00.000Z",
+            "id": "1",
+            "pageComponentIds": [],
             "status": "investigating",
-            "statusReportUpdateIds": [
-              2
-            ],
-            "title": "Investigation Ongoing"
+            "title": "Investigation Ongoing",
+            "updatedAt": "2026-01-05T09:00:00.000Z"
           }
         },
         "expected": [
@@ -179,7 +197,74 @@
           {
             "callsTool": {
               "arguments": {
-                "pageId": "0",
+                "pageId": "1",
+                "status": "investigating"
+              },
+              "name": "create-status-report"
+            }
+          }
+        ]
+      },
+      {
+        "input": "@openstatus create a status report for the raycast page titled \"API outage\" with the message \"We are investigating an outage of the API\". The API component has a major outage and we are investigating.",
+        "mocks": {
+          "show-status-pages": [
+            {
+              "customDomain": "",
+              "id": "1",
+              "published": true,
+              "slug": "raycast",
+              "title": "Raycast"
+            }
+          ],
+          "show-page-components": [
+            {
+              "description": "",
+              "id": "7",
+              "name": "API"
+            },
+            {
+              "description": "",
+              "id": "8",
+              "name": "Website"
+            }
+          ],
+          "create-status-report": {
+            "createdAt": "2026-01-05T09:00:00.000Z",
+            "id": "1",
+            "pageComponentIds": [
+              "7"
+            ],
+            "status": "investigating",
+            "title": "API outage",
+            "updatedAt": "2026-01-05T09:00:00.000Z"
+          }
+        },
+        "expected": [
+          {
+            "callsTool": {
+              "arguments": {},
+              "name": "show-status-pages"
+            }
+          },
+          {
+            "callsTool": {
+              "arguments": {
+                "pageId": "1"
+              },
+              "name": "show-page-components"
+            }
+          },
+          {
+            "callsTool": {
+              "arguments": {
+                "componentImpacts": [
+                  {
+                    "impact": "major_outage",
+                    "pageComponentId": "7"
+                  }
+                ],
+                "pageId": "1",
                 "status": "investigating"
               },
               "name": "create-status-report"
@@ -219,5 +304,8 @@
     "lint": "ray lint",
     "prepublishOnly": "echo \"\\n\\nIt seems like you are trying to publish the Raycast extension to npm.\\n\\nIf you did intend to publish it to npm, remove the \\`prepublishOnly\\` script and rerun \\`npm publish\\` again.\\nIf you wanted to publish it to the Raycast Store instead, use \\`npm run publish\\` instead.\\n\\n\" && exit 1",
     "publish": "npx @raycast/api@latest publish"
-  }
+  },
+  "platforms": [
+    "macOS"
+  ]
 }

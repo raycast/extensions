@@ -1,6 +1,8 @@
 # Grokcast
 
-Grokcast lets you use Grok in [Raycast](https://www.raycast.com) and Tinycast with your own Grok or X subscription. You do not need an xAI API key, and nothing is billed separately. The extension is built on xAI's official TypeScript SDK, so it can offer any native Grok feature. Voice comes first: dictation and reading text aloud.
+Grokcast lets you use Grok in [Raycast](https://www.raycast.com) and Tinycast with your own Grok or X subscription. Subscription commands do not need an xAI API key, and that usage is not billed separately. The extension is built on xAI's official TypeScript SDK, so it can offer any native Grok feature. Voice comes first: dictation and reading text aloud.
+
+Grokcast's models can also be used in Raycast AI Chat, Quick AI, and AI Commands. That requires a [Raycast Pro](https://www.raycast.com/pro) plan. Those requests use an xAI API key, and xAI bills that usage per token to your account. See [Grok models and pricing ↗](https://docs.x.ai/developers/models).
 
 ## Status
 
@@ -18,6 +20,19 @@ Grokcast lets you use Grok in [Raycast](https://www.raycast.com) and Tinycast wi
 | Grok Models and Count Tokens                     | Done  |
 | Grok Files                                       | Done  |
 | Grok Voices and custom voices                    | Done  |
+| Grokcast models in AI Chat and Quick AI          | Done  |
+
+## Raycast AI
+
+Pick a Grokcast model in Raycast AI Chat, Quick AI, or AI Commands, the same way you pick any other model. This needs a Raycast Pro plan. The models come from an xAI API key, and xAI bills that usage per token to your account. Prices are not copied into the extension, because they change. See [Grok models and pricing ↗](https://docs.x.ai/developers/models).
+
+Subscription commands do not use this key, and that usage is not billed separately.
+
+1. Create an API key at [console.x.ai](https://console.x.ai).
+2. Paste it into the **xAI API Key** preference. Leave it empty if you only use the subscription commands.
+3. Allow the extension to provide AI models, then pick a Grok model from the model picker. Titles end with (API) so they stay distinct from Raycast's built-in Grok models.
+
+The extension lists only the chat models that key can use. Requests go directly to `https://api.x.ai/v1`. If you change keys, or xAI adds models, run **Refresh API Models**.
 
 ## Microphone
 
@@ -107,6 +122,6 @@ The list shows up to the newest 500 files.
 
 **Grok Account** shows who is signed in. **Sign In** starts the xAI device-code sign-in. It copies a short code to your clipboard and opens `accounts.x.ai` in your browser. Approve the code there and the command finishes on its own. **Sign Out** revokes the sign-in at xAI and removes it from this Mac.
 
-The tokens stay in Raycast's encrypted token store on your Mac. Grokcast has no server. Requests go straight to `api.x.ai` and count against your subscription's weekly usage.
+The tokens stay in Raycast's encrypted token store on your Mac. Grokcast has no server. Subscription requests go straight to `api.x.ai` and count against your subscription's weekly usage. Raycast AI requests that use an xAI API key are billed per token instead, and do not use this sign-in.
 
 xAI does not yet offer client registration for third-party apps. Grokcast reuses Grok Build's public OAuth client, the same way Hermes Agent, OpenCode, and others do. If xAI gives this extension its own client ID, set it in the extension preferences.

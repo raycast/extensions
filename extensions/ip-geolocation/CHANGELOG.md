@@ -1,5 +1,13 @@
 # IP Geolocation Changelog
 
+## [Look up hosts from pasted URLs] - 2026-12-20
+
+- Remove ports and paths from queries, accept bracketed IPv6 addresses and distinguish service failures from invalid input.
+
+## [Add IP2Location.io Provider] - 2026-12-16
+
+- Add IP2Location.io to Compare IP Providers
+
 ## [Add InternetData Provider] - 2026-11-25
 
 - Add InternetData to Compare IP Providers

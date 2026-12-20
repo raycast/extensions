@@ -11,15 +11,15 @@ interface SetupViewProps {
 function getDiagnosis(catalog: CatalogResult): { title: string; detail: string } {
   if (catalog.status === "parse-error") {
     return {
-      title: "Invalid configuration",
+      title: "Invalid config",
       detail:
-        "`providers.yaml` contains invalid YAML. Fix it manually and press Retry, or start over with an empty configuration.",
+        "`providers.yaml` contains invalid YAML. Fix it manually and press Retry, or start over with an empty config.",
     };
   }
   return {
-    title: "Cannot read configuration",
+    title: "Cannot read config",
     detail:
-      "`providers.yaml` could not be read. Check file permissions and press Retry, or start over with an empty configuration.",
+      "`providers.yaml` could not be read. Check file permissions and press Retry, or start over with an empty config.",
   };
 }
 
@@ -53,7 +53,7 @@ export function SetupView({ catalog, onRetry, onStartOver }: SetupViewProps) {
             shortcut={Keyboard.Shortcut.Common.Open}
             onAction={() =>
               void open(configPath).catch((error: unknown) => {
-                void showFailureToast(error, { title: "Could not open the configuration file" });
+                void showFailureToast(error, { title: "Failed to open config file" });
               })
             }
           />

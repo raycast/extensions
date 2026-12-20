@@ -7,6 +7,7 @@ import {
   getFocusWindowTitle,
   getQSpacePathUrls,
   getArcFocusedPageUrl,
+  getCrestFocusedPageUrl,
   getNotionPageUrl,
   getVSCodeActiveFilePath,
   getWebkitBrowserPath,
@@ -36,7 +37,7 @@ import parseUrl from "parse-url";
 import { formatHomePath, formatPathHUD } from "./path-format";
 import { getSelectedPickerPaths } from "./picker-selection";
 import * as os from "node:os";
-import { arcBundleId, firefoxBrowsers, notionBundleId, vsCodeBundleIds } from "./constants";
+import { arcBundleId, crestBundleId, firefoxBrowsers, notionBundleId, vsCodeBundleIds } from "./constants";
 
 export const isEmpty = (string: string | null | undefined) => {
   return !(string != null && String(string).length > 0);
@@ -54,6 +55,7 @@ const createReads = (app: Application) => ({
   pickerPaths: once(() => getSelectedPickerPaths(app)),
   windowPath: once(() => getFocusWindowPath(app)),
   arcUrl: once(() => getArcFocusedPageUrl()),
+  crestUrl: once(() => getCrestFocusedPageUrl()),
   chromiumUrl: once(() => getChromiumBrowserPath(app)),
   webkitUrl: once(() => getWebkitBrowserPath(app.name)),
   windowTitle: once(() => getFocusWindowTitle(app)),
@@ -77,19 +79,36 @@ export const startReads = (app: Application) => {
   const reads = readsFor(app);
   // VS Code and Notion are asked in their own way, so a browser script is rarely needed.
   if (!vsCodeBundleIds.includes(app.bundleId ?? "") && app.bundleId !== notionBundleId) {
-    if (app.bundleId === arcBundleId) {
-      reads.arcUrl();
-    }
-    // The scripts compete for the app's attention, so the ones that are only needed
-    // when the app is not a Chromium browser wait until that is known.
-    reads.chromiumUrl().then((url) => {
-      if (isEmpty(url)) {
-        reads.webkitUrl();
-        if (copyWhenUnSupported === "windowTitle") {
-          reads.windowTitle();
+    if (app.bundleId === crestBundleId) {
+      // Crest exposes its active Chromium or WebKit tab via the accessibility tree and has no
+      // AppleScript scripting dictionary by default; fall back to Chromium/WebKit scripts only if empty.
+      reads.crestUrl().then((url) => {
+        if (isEmpty(url)) {
+          reads.chromiumUrl().then((chromiumUrl) => {
+            if (isEmpty(chromiumUrl)) {
+              reads.webkitUrl();
+              if (copyWhenUnSupported === "windowTitle") {
+                reads.windowTitle();
+              }
+            }
+          });
         }
+      });
+    } else {
+      if (app.bundleId === arcBundleId) {
+        reads.arcUrl();
       }
-    });
+      // The scripts compete for the app's attention, so the ones that are only needed
+      // when the app is not a Chromium browser wait until that is known.
+      reads.chromiumUrl().then((url) => {
+        if (isEmpty(url)) {
+          reads.webkitUrl();
+          if (copyWhenUnSupported === "windowTitle") {
+            reads.windowTitle();
+          }
+        }
+      });
+    }
     if (showTabTitle) {
       reads.windowTitle();
     }
@@ -188,7 +207,12 @@ const tryCopyBrowserUrl = async (app: Application) => {
   // Arc: Little Arc windows and Peek previews are not reachable through Arc's
   // scripting dictionary, so read the focused web area first; otherwise the
   // underlying tab of the main window would be copied.
-  let url = app.bundleId === arcBundleId ? await readsFor(app).arcUrl() : "";
+  let url = "";
+  if (app.bundleId === arcBundleId) {
+    url = await readsFor(app).arcUrl();
+  } else if (app.bundleId === crestBundleId) {
+    url = await readsFor(app).crestUrl();
+  }
   // Notion: the desktop app is not a browser, so ask it to copy the page link.
   if (app.bundleId === notionBundleId) {
     url = await getNotionPageUrl(app);

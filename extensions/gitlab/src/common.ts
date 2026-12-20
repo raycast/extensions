@@ -6,7 +6,7 @@ import fetch from "node-fetch";
 import os from "os";
 import path from "path";
 import { Credential, getHttpAgent, GitLab } from "./gitlabapi";
-import { authorize, refreshToken } from "./oauth";
+import { authorize, hasStoredOAuthTokens, refreshToken } from "./oauth";
 import { getInstance, getPersonalAccessToken, getPreferences, parseCommaSeparatedPreference } from "./utils";
 
 let gitlabClient: GitLab | undefined;
@@ -14,6 +14,10 @@ let gitlabClient: GitLab | undefined;
 export async function resolveCredential(): Promise<Credential> {
   const token = getPersonalAccessToken();
   return token === undefined ? { authType: "oauth", token: await authorize() } : { authType: "pat", token };
+}
+
+export async function hasStoredCredential(): Promise<boolean> {
+  return getPersonalAccessToken() !== undefined || (await hasStoredOAuthTokens());
 }
 
 function createGitLabClient(): GitLab {
