@@ -9,6 +9,7 @@ import {
 import { useEffect, useState } from "react";
 import { connect, send, close } from "./tv";
 import Manage from "./manage";
+import { activeName, devices } from "./devices";
 import buttons from "../buttons.json";
 const shortcuts: Record<string, Keyboard.KeyEquivalent> = {
   HOME: "h",
@@ -24,9 +25,14 @@ const shortcuts: Record<string, Keyboard.KeyEquivalent> = {
   MUTE: "m",
 };
 export default function Remote() {
+  const [name, setName] = useState("Samsung TV");
+  const [revision, reload] = useState(0);
   const [status, setStatus] = useState("Connecting…");
   useEffect(() => {
     let active = true;
+    devices().then((list) => {
+      if (active) setName(activeName(list));
+    });
     connect()
       .then((s) => {
         if (active) {
@@ -43,7 +49,7 @@ export default function Remote() {
       active = false;
       close();
     };
-  }, []);
+  }, [revision]);
   async function press(key: string) {
     try {
       await send(key);
@@ -61,7 +67,7 @@ export default function Remote() {
       columns={5}
       aspectRatio="16/9"
       inset={Grid.Inset.Zero}
-      navigationTitle={"Samsung TV · " + status}
+      navigationTitle={name + " · " + status}
       searchBarPlaceholder="Find a button · ⌘ + arrows to navigate the TV"
     >
       {buttons.map(([title, key]) => (
@@ -73,7 +79,10 @@ export default function Remote() {
           actions={
             <ActionPanel>
               <Action title={title} onAction={() => press(key)} />
-              <Action.Push title="Manage Samsung TVs" target={<Manage />} />
+              <Action.Push
+                title="Manage Samsung TVs"
+                target={<Manage onChange={() => reload((v) => v + 1)} />}
+              />
               {buttons
                 .filter(([, k]) => shortcuts[k])
                 .map(([label, k]) => (

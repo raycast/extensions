@@ -7,9 +7,9 @@ Control a Samsung TV from Raycast on macOS over your home network. Use the direc
 ## Pair a TV
 
 1. Turn on the TV and connect it and your Mac to the same trusted network. Enable IP Remote on the TV if available. Allow Raycast local network access if macOS asks.
-2. Run **Manage Samsung TVs**. Choose a discovered address or **Enter IP Address**. You can also set **Manual TV Address** in extension preferences.
+2. Run **Manage Samsung TVs**. Look for the advertised TV name and verify its IP address. Choose a discovered address or **Enter IP Address**. You can also set **Manual TV Address** in extension preferences.
 3. Verify the address in the TV's network settings, optionally give it a nickname, and choose **Pair TV**. Approve **Raycast TV Remote** on the TV within one minute. A USB keyboard may help if the remote is missing.
-4. Open **Samsung TV Remote**. Select a button and press Return. Use **Manage Samsung TVs** to change the active TV, pair again or forget a device. Reopen the remote after switching.
+4. Open **Samsung TV Remote**. Select a button and press Return. Use **Manage Samsung TVs** to change the active TV, pair again or forget a device. Use **Rename TV** in the actions menu to assign room names without pairing again. Clearing a nickname restores the network name. Identical active names include an IP address.
 
 ## Shortcuts
 

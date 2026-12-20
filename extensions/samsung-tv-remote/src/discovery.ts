@@ -30,3 +30,25 @@ export function discover() {
     socket.send(request, 1900, "239.255.255.250");
   });
 }
+
+// Read public metadata only from the responding address, never a redirect.
+export async function tvName(ip: string) {
+  if (!local(ip)) return ip;
+  try {
+    const response = await fetch("http://" + ip + ":8001/api/v2/", {
+      redirect: "error",
+      signal: AbortSignal.timeout(1800),
+    });
+    if (!response.ok) return ip;
+    const info = await response.json();
+    const clean = (v: unknown) =>
+      typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, 80) : "";
+    const model = clean(info.device?.modelName);
+    const name = [info.device?.name, info.name]
+      .map(clean)
+      .find((n) => n && !/^(samsung( smart)? tv|tv)$/i.test(n));
+    return name || (model ? "Samsung " + model : ip);
+  } catch {
+    return ip;
+  }
+}

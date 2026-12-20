@@ -10,9 +10,9 @@ import {
   useNavigation,
 } from "@raycast/api";
 import { useEffect, useState } from "react";
-import { devices, select, TV } from "./devices";
+import { devices, select, TV, rename } from "./devices";
 import { pair, close } from "./tv";
-import { discover, local } from "./discovery";
+import { discover, local, tvName } from "./discovery";
 function Add({
   ip = "",
   refresh,
@@ -37,7 +37,7 @@ function Add({
       message: "Look for Raycast TV Remote",
     });
     try {
-      const tv = await pair(host, values.name.trim() || host);
+      const tv = await pair(host, values.name.trim() || (await tvName(host)));
       await select(tv);
       close();
       await refresh();
@@ -68,20 +68,57 @@ function Add({
     </Form>
   );
 }
-export default function Manage() {
+function Rename({ tv, refresh }: { tv: TV; refresh: () => Promise<void> }) {
+  const { pop } = useNavigation();
+  return (
+    <Form
+      actions={
+        <ActionPanel>
+          <Action.SubmitForm
+            title="Save Name"
+            onSubmit={async ({ name }: { name: string }) => {
+              await rename(tv.ip, name.trim() || (await tvName(tv.ip)));
+              await refresh();
+              pop();
+            }}
+          />
+        </ActionPanel>
+      }
+    >
+      <Form.TextField
+        id="name"
+        title="TV Name"
+        defaultValue={tv.name}
+        placeholder="Living Room"
+      />
+      <Form.Description text="Leave blank to restore the network name. This changes the label in Raycast only." />
+    </Form>
+  );
+}
+export default function Manage({ onChange }: { onChange?: () => void } = {}) {
+  const [names, setNames] = useState<Record<string, string>>({});
   const [saved, setSaved] = useState<TV[]>([]),
     [found, setFound] = useState<string[]>([]),
     [busy, setBusy] = useState(true);
   const manual = getPreferenceValues<{ address?: string }>().address?.trim();
   async function refresh() {
     setSaved(await devices());
+    onChange?.();
   }
   useEffect(() => {
-    refresh();
+    devices().then(setSaved);
     discover()
-      .then(setFound)
+      .then(async (ips) => {
+        setFound(ips);
+        await Promise.all(
+          [...new Set(manual ? [manual, ...ips] : ips)].map(async (ip) => {
+            const name = await tvName(ip);
+            setNames((prev) => ({ ...prev, [ip]: name }));
+          }),
+        );
+      })
       .finally(() => setBusy(false));
-  }, []);
+  }, [manual]);
   const addresses = [
     ...new Set([...(manual ? [manual] : []), ...found]),
   ].filter((ip) => !saved.some((t) => t.ip === ip));
@@ -91,7 +128,11 @@ export default function Manage() {
         {saved.map((tv, i) => (
           <List.Item
             key={tv.ip}
-            title={tv.name}
+            title={
+              tv.name === tv.ip || tv.name === "Samsung TV"
+                ? names[tv.ip] || tv.name
+                : tv.name
+            }
             subtitle={tv.ip}
             accessories={i ? [] : [{ text: "Active" }]}
             actions={
@@ -104,6 +145,10 @@ export default function Manage() {
                     await refresh();
                     await showToast({ title: "Selected " + tv.name });
                   }}
+                />
+                <Action.Push
+                  title="Rename TV"
+                  target={<Rename tv={tv} refresh={refresh} />}
                 />
                 <Action.Push
                   title="Pair Again"
@@ -131,14 +176,14 @@ export default function Manage() {
         {[...addresses, ""].map((ip) => (
           <List.Item
             key={ip}
-            title={ip || "Enter IP Address"}
-            subtitle={
+            title={
               ip
-                ? ip === manual
-                  ? "From preferences"
-                  : "Samsung device"
-                : undefined
+                ? names[ip] && names[ip] !== ip
+                  ? names[ip]
+                  : "Samsung TV"
+                : "Enter IP Address"
             }
+            subtitle={ip || undefined}
             actions={
               <ActionPanel>
                 <Action.Push
