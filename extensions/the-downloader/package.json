@@ -643,6 +643,15 @@
       "required": false
     },
     {
+      "name": "videoFileName",
+      "title": "Video: File Name",
+      "description": "How video and audio files are named. Tokens: {title}, {id}, {uploader}, {date} (2026-12-20), {site}, {resolution} (1080p; nothing for audio). Example: {uploader} - {title} [{date}]. Without {id}, two videos with the same title get one name and the second is skipped. A token a site doesn't give is left out with the separator next to it. Not for galleries, webpages, transcripts or thumbnails. Text that can't be used (an unknown token, a / or no token) falls back to the default; Check Tools shows which applies.",
+      "placeholder": "{title} ({id})",
+      "type": "textfield",
+      "default": "{title} ({id})",
+      "required": false
+    },
+    {
       "name": "liveMaxRecordingLength",
       "title": "Live: Maximum Recording Length",
       "description": "Most of a live stream one recording keeps, counted in recorded time. The recording is saved when it reaches it. With No Limit a recording runs until the stream ends or you stop it, and can fill the disk.",

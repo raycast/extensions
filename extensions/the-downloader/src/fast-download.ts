@@ -37,6 +37,7 @@ import { removeSpotdlLeftovers } from "./lib/removed-spotdl.js";
 import { preparePlaylistArchive } from "./lib/playlist-archive.js";
 import { playlistOutcome } from "./lib/playlist-outcome.js";
 import { DownloaderConfig, VideoExtras, getConfig, getVideoExtras } from "./lib/config.js";
+import { forMedia } from "./lib/file-name.js";
 import { destinationIssue, freeBytes } from "./lib/destination.js";
 import { failureActions, openCommand } from "./lib/command-actions.js";
 import { composeVideoFormat } from "./lib/video-format.js";
@@ -639,7 +640,9 @@ async function downloadWith(
         options: {
           url,
           format,
-          outputTemplate: knownList ? playlistTemplateIn(downloadPath) : outputTemplateIn(downloadPath),
+          outputTemplate: knownList
+            ? playlistTemplateIn(downloadPath, forMedia(extras.fileName, kind === "audio"))
+            : outputTemplateIn(downloadPath, forMedia(extras.fileName, kind === "audio")),
           ffmpegPath,
           denoPath: deno,
           idleMs: getIdleTimeoutMs(),
@@ -845,6 +848,7 @@ async function recordStream(o: {
     maxSeconds: liveMaxSeconds(),
     ffmpegPath: o.ffmpegPath,
     startedAt: new Date(),
+    fileName: forMedia(extras.fileName, audio),
   });
   const session = new DownloadSession({
     kind: audio ? "audio" : "video",

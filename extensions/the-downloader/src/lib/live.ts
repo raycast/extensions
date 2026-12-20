@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import { DEFAULT_FILE_NAME, FileName, liveName } from "./file-name.js";
 import { PROGRESS_TAG, PROGRESS_TEMPLATE } from "./progress.js";
 
 /** How a live stream is recorded (`VideoDownloadArgs.live`). */
@@ -51,12 +52,13 @@ const two = (n: number) => String(n).padStart(2, "0");
  * minute: a recording stopped and started again within a minute would otherwise write over the first one's
  * `.part`. Local time, as the person reads the clock. The title is cut shorter than a video's to make room.
  * `fulltitle` first: recording from now, yt-dlp adds the date and minute to `title` (`… 2026-12-20 07:05`), which
- * would put two times in the name; `title` where a site gives no `fulltitle`.
+ * would put two times in the name; `title` where a site gives no `fulltitle`. With a Video: File Name template the
+ * name is that template's (`liveName`), and the start time still comes last.
  */
-export function liveTemplateIn(folder: string, startedAt: Date): string {
+export function liveTemplateIn(folder: string, startedAt: Date, fileName: FileName = DEFAULT_FILE_NAME): string {
   const d = startedAt;
   const stamp = `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())} ${two(d.getHours())}.${two(d.getMinutes())}.${two(d.getSeconds())}`;
-  return path.join(folder.replace(/%/g, "%%"), `%(fulltitle,title).160B (%(id)s) ${stamp}.%(ext)s`);
+  return path.join(folder.replace(/%/g, "%%"), liveName(fileName, stamp));
 }
 
 /**

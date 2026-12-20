@@ -1,5 +1,9 @@
 # The Downloader Changelog
 
+## [File Names, Media URL and yt-dlp Config] - {PR_MERGE_DATE}
+
+- **File names** — a new preference, Video: File Name, sets how video and audio files are named, with the tokens `{title}`, `{id}`, `{uploader}`, `{date}`, `{site}` and `{resolution}`. The default, `{title} ({id})`, names files exactly as before. It applies to single downloads, clips and dubbed soundtracks, a playlist's videos (which always keep their id, so a playlist downloaded again still skips what it saved) and live recordings. A template that can't be used falls back to the default, and Check Tools says why.
+
 ## [Menu Bar Downloads] - {PR_MERGE_DATE}
 
 - **Menu Bar Downloads** — a new command for macOS that shows your downloads in the menu bar: the percentage of the one download running, or how many run and wait, next to the icon, and how many download, wait and are paused in its tooltip. Its menu lists them under Downloading, Queued and Paused, each with the actions Download History offers it (Pause, Resume, Start Now, Stop or Remove from Queue; Stop and Save for a live recording), then Pause All and Resume All, your last five finished files (⌥ shows one in Finder), and Fast Download from Clipboard, Download, Download Links and Download History. A HUD says how each action went.

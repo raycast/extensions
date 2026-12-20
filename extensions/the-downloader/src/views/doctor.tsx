@@ -33,6 +33,8 @@ import { displayVersion } from "../lib/tool-status.js";
 import { fetchVideoInfo } from "../lib/ytdlp.js";
 import { saveModeLabel } from "../lib/filetype.js";
 import { limitLines } from "../lib/limits.js";
+import { fileNameSetting } from "../lib/config.js";
+import { fileNameLine } from "../lib/file-name.js";
 import { managerSetup, packageManagerPath } from "../lib/package-manager.js";
 import { destinationIssue } from "../lib/destination.js";
 import { resetWingetPackagesCache } from "../lib/binary.js";
@@ -112,6 +114,7 @@ function settings(): Diagnostics["settings"] {
     { label: "Video: Browser Cookies", value: onOff(prefs.videoCookies) },
     { label: "Video: Metadata", value: onOff(prefs.videoEmbedMetadata) },
     { label: "Video: SponsorBlock", value: sponsorCutTitle(parseSponsorCut(prefs.videoSponsorBlock)) },
+    { label: "Video: File Name", value: fileNameText() },
     { label: "Webpage: Save Mode", value: saveModeLabel(prefs.webpageSaveMode) },
     { label: "Force IPv4", value: onOff(prefs.forceIpv4) },
     { label: "Network Idle Timeout", value: `${Math.round(getIdleTimeoutMs() / 1000)}s` },
@@ -121,6 +124,14 @@ function settings(): Diagnostics["settings"] {
       value: line.unreadable ? `${line.value} (default: the preference isn't a number)` : line.value,
     })),
   ];
+}
+
+/** The file name template in force, and the typed text when it couldn't be used (as a limit's is). */
+function fileNameText(): string {
+  const line = fileNameLine(fileNameSetting());
+  return line.unusable
+    ? `${line.value} (default: “${line.unusable.typed}” can't be used: ${line.unusable.reason})`
+    : line.value;
 }
 
 const STATE_COLOR = {
@@ -275,6 +286,8 @@ export function Doctor() {
     </>
   );
 
+  const fileNameNow = fileNameLine(fileNameSetting());
+
   const testIcon: Image.ImageLike = testing
     ? { source: Icon.CircleProgress, tintColor: Color.Blue }
     : linkTest
@@ -368,6 +381,30 @@ export function Doctor() {
             }
           />
         ))}
+      </List.Section>
+      <List.Section title="Downloads" subtitle="What other preferences come to">
+        <List.Item
+          title="File Name"
+          subtitle={
+            fileNameNow.unusable
+              ? `“${fileNameNow.unusable.typed}” can't be used (${fileNameNow.unusable.reason}), so the default applies`
+              : "Video: File Name"
+          }
+          icon={
+            fileNameNow.unusable
+              ? { source: Icon.ExclamationMark, tintColor: Color.Yellow }
+              : { source: Icon.Document, tintColor: Color.SecondaryText }
+          }
+          accessories={[
+            { tag: { value: fileNameNow.value, color: fileNameNow.unusable ? Color.Yellow : Color.SecondaryText } },
+          ]}
+          actions={
+            <ActionPanel>
+              <Action title="Open Extension Preferences" icon={Icon.Gear} onAction={openExtensionPreferences} />
+              {shared}
+            </ActionPanel>
+          }
+        />
       </List.Section>
       <List.Section title="This Computer">
         <List.Item

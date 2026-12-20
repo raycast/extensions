@@ -1,6 +1,7 @@
 import { getPreferenceValues } from "@raycast/api";
 import { resolveVideoBrowser } from "./browsers.js";
 import { usesGalleryLogin } from "./detect.js";
+import { FileName, FileNameRead, fileNameOrDefault, forMedia, readFileName } from "./file-name.js";
 import { SponsorCut, parseSponsorCut } from "./sponsorblock.js";
 
 export { videoFormatSelector } from "./video-format.js";
@@ -38,6 +39,11 @@ export type VideoExtras = {
   /** Which SponsorBlock segments are cut out of YouTube downloads. */
   sponsorCut: SponsorCut;
   forceIpv4: boolean;
+  /**
+   * The Video: File Name template, for a video (see `forMedia` for audio). Optional so that a caller which builds
+   * extras by hand gets the default.
+   */
+  fileName?: FileName;
 };
 
 /**
@@ -57,5 +63,16 @@ export function getVideoExtras(url?: string): VideoExtras {
     embedMetadata: !!prefs.videoEmbedMetadata,
     sponsorCut: parseSponsorCut(prefs.videoSponsorBlock),
     forceIpv4: !!prefs.forceIpv4,
+    fileName: fileNameOrDefault(prefs.videoFileName),
   };
+}
+
+/** The Video: File Name preference as read: the template, or the text that couldn't be one (for Check Tools). */
+export function fileNameSetting(): FileNameRead {
+  return readFileName(getPreferenceValues<ExtensionPreferences>().videoFileName);
+}
+
+/** The Video: File Name template for a download of `audio` or video. */
+export function videoFileName(audio: boolean): FileName {
+  return forMedia(fileNameOrDefault(getPreferenceValues<ExtensionPreferences>().videoFileName), audio);
 }

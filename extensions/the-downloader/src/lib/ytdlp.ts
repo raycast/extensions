@@ -38,6 +38,7 @@ import {
 import { SponsorCut, sponsorCategories } from "./sponsorblock.js";
 import { PLAYLIST_PICK_LIMIT } from "./limit-constants.js";
 import { isSiteBlock, isSiteBlockError } from "./site-block.js";
+import { DEFAULT_FILE_NAME, FileName, playlistName, plainName, suffixedName } from "./file-name.js";
 import { ytdlpTarget } from "./url.js";
 
 export { PLAYLIST_PICK_LIMIT };
@@ -69,10 +70,12 @@ export function extractDumpJson<T = Video>(stdout: string): T {
  * The `-o` template for a download into `folder`. A `%` in the folder's own
  * name is doubled so yt-dlp doesn't read it as a field (`100% Legal`), and the
  * title is cut to 180 bytes: file names top out at 255 bytes, which a long
- * CJK or Cyrillic title plus `.f137.mp4.part` would pass.
+ * CJK or Cyrillic title plus `.f137.mp4.part` would pass. `name` is yt-dlp's
+ * own template text, or the Video: File Name template (`file-name.ts`), whose
+ * default gives exactly the name this always gave.
  */
-export function outputTemplateIn(folder: string, name = "%(title).180B (%(id)s).%(ext)s"): string {
-  return path.join(folder.replace(/%/g, "%%"), name);
+export function outputTemplateIn(folder: string, name: string | FileName = DEFAULT_FILE_NAME): string {
+  return path.join(folder.replace(/%/g, "%%"), typeof name === "string" ? name : plainName(name));
 }
 
 /**
@@ -80,26 +83,22 @@ export function outputTemplateIn(folder: string, name = "%(title).180B (%(id)s).
  * name plus `suffix` (a clip's times, a dubbed soundtrack's language), so it
  * doesn't replace (or get skipped as) the video saved in the same folder.
  */
-export function suffixedTemplateIn(folder: string, suffix: string): string {
-  return outputTemplateIn(folder, `%(title).160B (%(id)s)${suffix.replace(/%/g, "%%")}.%(ext)s`);
+export function suffixedTemplateIn(folder: string, suffix: string, fileName: FileName = DEFAULT_FILE_NAME): string {
+  return outputTemplateIn(folder, suffixedName(fileName, suffix));
 }
 
 /** The `-o` template for a clip (see `suffixedTemplateIn`). */
-export function clipTemplateIn(folder: string, clip: Clip): string {
-  return suffixedTemplateIn(folder, clipSuffix(clip));
+export function clipTemplateIn(folder: string, clip: Clip, fileName: FileName = DEFAULT_FILE_NAME): string {
+  return suffixedTemplateIn(folder, clipSuffix(clip), fileName);
 }
 
 /**
  * The `-o` template for a playlist: a folder named after it inside `folder`,
- * and its videos numbered in playlist order. yt-dlp cleans every field's value
+ * and its videos numbered in playlist order (`playlistName`). yt-dlp cleans every field's value
  * for a file name, so a title can't add a path of its own.
  */
-export function playlistTemplateIn(folder: string): string {
-  return path.join(
-    folder.replace(/%/g, "%%"),
-    "%(playlist_title,playlist|Playlist).120B",
-    "%(playlist_index)03d - %(title).170B (%(id)s).%(ext)s",
-  );
+export function playlistTemplateIn(folder: string, fileName: FileName = DEFAULT_FILE_NAME): string {
+  return path.join(folder.replace(/%/g, "%%"), "%(playlist_title,playlist|Playlist).120B", playlistName(fileName));
 }
 
 /** What a probe fails with when yt-dlp answers without any video; `isNoMediaError` knows it. */
@@ -796,6 +795,19 @@ const INTERMEDIATE_RE = /\.f[0-9A-Za-z_-]+\.[0-9A-Za-z]+$/;
 
 /** A picture saved the way the Image filetype names it: `Title (id).webp`. */
 const SAVED_IMAGE_RE = / \([^()]+\)\.(?:webp|jpe?g|png)$/i;
+/** Any picture: what a cover may take the name of when the video's name isn't `Title (id)`. */
+const ANY_IMAGE_RE = /\.(?:webp|jpe?g|png)$/i;
+/** The names the default file name template gives (`plainName`, `suffixedName`, `playlistName`): `Title (id)…`. */
+const DEFAULT_NAME_RE = /^(?:%\(playlist_index\)03d - )?%\(title\)\.1[678]0B \(%\(id\)s\)/;
+
+/**
+ * Which pictures of the folder a cover fetched for `outputTemplate` may take the name of (see `shieldSavedImages`).
+ * The default name is `Title (id)`, which only a thumbnail saved with the Image filetype shares; a Video: File Name
+ * template can give any name (`{title}` is `Title`), so then every picture there is kept safe.
+ */
+export function coverMayTake(outputTemplate: string): RegExp {
+  return DEFAULT_NAME_RE.test(path.basename(outputTemplate)) ? SAVED_IMAGE_RE : ANY_IMAGE_RE;
+}
 /** Most pictures of a folder that are kept safe during one download. */
 const MAX_SHIELDED_IMAGES = 200;
 /** A picture up to this size is kept as a copy of its own (a thumbnail is far smaller), and so many bytes of them in all. */
@@ -825,12 +837,13 @@ const samePath = (file: string) => path.normalize(file).normalize("NFC");
 export function shieldSavedImages(
   folder: string,
   onShield?: (kept: ShieldedImage[]) => void,
+  pictures: RegExp = SAVED_IMAGE_RE,
 ): (touched: Iterable<string>) => void {
   const kept: ShieldedImage[] = [];
   let names: string[] = [];
   let copied = 0;
   try {
-    names = fs.readdirSync(folder).filter((name) => SAVED_IMAGE_RE.test(name) && !name.startsWith("."));
+    names = fs.readdirSync(folder).filter((name) => pictures.test(name) && !name.startsWith("."));
   } catch {
     /* not a folder that exists yet (a playlist's own): nothing saved in it */
   }
@@ -1077,11 +1090,15 @@ export async function runVideoDownload(
   const args = buildVideoDownloadArgs(options);
   // The cover yt-dlp fetches to embed takes the name of a thumbnail saved earlier (see `shieldSavedImages`).
   const restoreImages = args.includes("--embed-thumbnail")
-    ? shieldSavedImages(path.dirname(options.outputTemplate).replace(/%%/g, "%"), (kept) => {
-        if (kept.length === 0) return;
-        shield = kept;
-        reportCleanup();
-      })
+    ? shieldSavedImages(
+        path.dirname(options.outputTemplate).replace(/%%/g, "%"),
+        (kept) => {
+          if (kept.length === 0) return;
+          shield = kept;
+          reportCleanup();
+        },
+        coverMayTake(options.outputTemplate),
+      )
     : undefined;
   try {
     result = await runWithWatchdog(binaryPath, args, {

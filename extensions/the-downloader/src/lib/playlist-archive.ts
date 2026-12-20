@@ -18,7 +18,7 @@ const EXTENSIONS: Record<ArchiveKind, string[]> = {
   audio: ["mp3", "m4a", "opus", "flac", "wav", "ogg", "aac"],
 };
 
-/** `… (id).mp4`, as `playlistTemplateIn` names a playlist's files. */
+/** `… (id).mp4`, as the default template names a playlist's files: for seeding an archive from such files. */
 function idsOfFiles(names: string[], kind: ArchiveKind): Set<string> {
   const ext = EXTENSIONS[kind].join("|");
   const re = new RegExp(`\\(([^()]+)\\)\\.(?:${ext})$`, "i");
@@ -28,6 +28,41 @@ function idsOfFiles(names: string[], kind: ArchiveKind): Set<string> {
     if (match) ids.add(match[1]);
   }
   return ids;
+}
+
+/** A character an id is made of on most sites (YouTube's `dQw4w9WgXcQ`, a number); anything else ends one. */
+const ID_CHAR = "[\\p{L}\\p{N}_-]";
+/** A stream waiting for its merge (`….f137.mp4`) or a merge being written (`….temp.mp4`): never a saved video. */
+const UNFINISHED_STEM_RE = /\.(?:f[0-9A-Za-z_-]+|temp)$/;
+
+/**
+ * Which of `ids` a finished file of `kind` in `names` carries, wherever the file name template put it: whole, between
+ * characters that can't be part of an id (`Title (id).mp4`, `001 - id - Title.mp4`), never inside a longer word. A
+ * playlist's files always carry their id (`playlistName`), so this finds them whatever the Video: File Name template
+ * was when they were saved.
+ */
+export function idsInNames(ids: Iterable<string>, names: string[], kind: ArchiveKind): Set<string> {
+  const ext = new RegExp(`\\.(?:${EXTENSIONS[kind].join("|")})$`, "i");
+  const stems = names
+    .filter((name) => ext.test(name))
+    .map((name) => name.slice(0, name.lastIndexOf(".")))
+    .filter((stem) => !UNFINISHED_STEM_RE.test(stem));
+  // The usual id is one word of the name: looked up among the words, not searched for in every name.
+  const words = new Set(stems.flatMap((stem) => stem.split(new RegExp(`(?!${ID_CHAR}).`, "u"))));
+  const found = new Set<string>();
+  for (const id of ids) {
+    if (!id) continue;
+    if (words.has(id)) {
+      found.add(id);
+      continue;
+    }
+    // An id with other characters in it (`a.b`, `123:456` cleaned by yt-dlp): searched for, at the same boundaries.
+    if (new RegExp(`^${ID_CHAR}+$`, "u").test(id)) continue;
+    const escaped = id.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const re = new RegExp(`(?<!${ID_CHAR})${escaped}(?!${ID_CHAR})`, "u");
+    if (stems.some((stem) => re.test(stem))) found.add(id);
+  }
+  return found;
 }
 
 /** The archive's entries. On Windows yt-dlp ends its lines with `\r\n`. */
@@ -64,9 +99,10 @@ export function pruneArchive(archivePath: string, folder: string, kind: ArchiveK
     return;
   }
   const names = listFolder ? [...listNames(folder), ...listNames(listFolder)] : listNames(folder, true);
-  const present = idsOfFiles(names, kind);
   const lines = archiveLines(text);
-  const kept = lines.filter((line) => present.has(line.slice(line.indexOf(" ") + 1)));
+  const idOf = (line: string) => line.slice(line.indexOf(" ") + 1);
+  const present = idsInNames(lines.map(idOf), names, kind);
+  const kept = lines.filter((line) => present.has(idOf(line)));
   if (kept.length !== lines.length) fs.writeFileSync(archivePath, kept.map((line) => `${line}\n`).join(""));
 }
 

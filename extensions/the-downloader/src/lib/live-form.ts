@@ -10,6 +10,7 @@ import {
   LIVE_WAIT_GIVE_UP_MS,
   LIVE_WAIT_RANGE_SEC,
 } from "./limit-constants.js";
+import type { FileName } from "./file-name.js";
 import type { FinishTarget } from "./live-finish.js";
 import { type LiveOptions, isUpcomingStreamError, liveTemplateIn } from "./live.js";
 
@@ -168,13 +169,15 @@ export function recordingParts(o: {
   ffmpegPath: string;
   title?: string;
   startedAt: Date;
+  /** The Video: File Name template (for audio or video already); the default when unset. */
+  fileName?: FileName;
 }): RecordingParts {
   const live: LiveOptions = {};
   if (o.fromStart && offersFromStart(o.url)) live.fromStart = true;
   if (o.status === "upcoming") live.wait = { min: LIVE_WAIT_RANGE_SEC.min, max: LIVE_WAIT_RANGE_SEC.max };
   if (o.maxSeconds !== undefined) live.maxSeconds = o.maxSeconds;
   return {
-    outputTemplate: liveTemplateIn(o.folder, o.startedAt),
+    outputTemplate: liveTemplateIn(o.folder, o.startedAt, o.fileName),
     live,
     spec: {
       finish: {

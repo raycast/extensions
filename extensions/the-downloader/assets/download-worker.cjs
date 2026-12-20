@@ -11091,6 +11091,83 @@ function isSubtitleFile(file) {
 
 // src/lib/live.ts
 var import_node_fs10 = __toESM(require("node:fs"), 1);
+
+// src/lib/file-name.ts
+var DEFAULT_FILE_NAME_TEXT = "{title} ({id})";
+var SEPARATOR = "[ \\-\u2013\u2014_.,;\xB7~+\u2022]";
+var TRAILING_SEPARATOR_RE = new RegExp(`${SEPARATOR}+$`);
+var LEADING_SEPARATOR_RE = new RegExp(`^${SEPARATOR}+`);
+var TRAILING_OPEN_BRACKET_RE = new RegExp(`${SEPARATOR}*\\[$`);
+var LEADING_CLOSE_BRACKET_RE = new RegExp(`^\\]${SEPARATOR}*`);
+var utf8 = (text) => Buffer.byteLength(text, "utf8");
+var TOTAL = { plain: 200, suffix: 180, playlist: 185, live: 180 };
+var DEFAULT_TITLE = { plain: 180, suffix: 160, playlist: 170, live: 160 };
+var RESERVE = { id: 24, date: 10, resolution: 6, site: 40 };
+var MAX_UPLOADER = 60;
+var MIN_TITLE = 40;
+var MIN_UPLOADER = 16;
+function budgets(pieces, variant, appendId = false) {
+  let fixed = appendId ? utf8(" ()") + (RESERVE.id ?? 0) : 0;
+  let titles = 0;
+  let uploaders = 0;
+  for (const p of pieces) {
+    if (p.kind === "text") {
+      fixed += utf8(p.text);
+      continue;
+    }
+    fixed += utf8(p.before) + utf8(p.after) + (RESERVE[p.token] ?? 0);
+    if (p.token === "title") titles++;
+    if (p.token === "uploader") uploaders++;
+  }
+  const room = TOTAL[variant] - fixed;
+  const unit = titles * 3 + uploaders > 0 ? Math.floor(room / (titles * 3 + uploaders)) : 0;
+  const uploader = Math.min(MAX_UPLOADER, unit);
+  const title = titles > 0 ? Math.min(DEFAULT_TITLE[variant], Math.floor((room - uploader * uploaders) / titles)) : 0;
+  if (room < 0 || titles > 0 && title < MIN_TITLE || uploaders > 0 && uploader < MIN_UPLOADER) return void 0;
+  return { title, uploader, fixed };
+}
+var DEFAULT_PIECES = [
+  { kind: "token", token: "title", before: "", after: "" },
+  { kind: "text", text: " (" },
+  { kind: "token", token: "id", before: "", after: "" },
+  { kind: "text", text: ")" }
+];
+var DEFAULT_FILE_NAME = { text: DEFAULT_FILE_NAME_TEXT, pieces: DEFAULT_PIECES, isDefault: true };
+var formatText = (text) => text.replace(/[{}]/g, (c3) => c3 + c3);
+function optionalField(field, value, p, budget) {
+  const plain2 = !p.before && !p.after && value === "{}";
+  const body = plain2 ? "|" : `&${formatText(p.before)}${value}${formatText(p.after)}|`;
+  const cut = budget !== void 0 ? `.${budget + utf8(p.before) + utf8(p.after)}B` : "s";
+  return `%(${field}${body})${cut}`;
+}
+function render(fileName, variant, b) {
+  return fileName.pieces.map((p) => {
+    if (p.kind === "text") return p.text.replace(/%/g, "%%");
+    switch (p.token) {
+      case "title":
+        return `%(${variant === "live" ? "fulltitle,title" : "title"}).${b.title}B`;
+      case "id":
+        return "%(id)s";
+      case "uploader":
+        return optionalField("uploader,channel", "{}", p, b.uploader);
+      case "date":
+        return optionalField("upload_date>%Y-%m-%d", "{}", p);
+      case "site":
+        return optionalField("webpage_url_domain", "{}", p, RESERVE.site);
+      case "resolution":
+        return fileName.audio ? "" : optionalField("height", "{}p", p);
+    }
+  }).join("");
+}
+function customBudgets(fileName, variant, appendId = false) {
+  return budgets(fileName.pieces, variant, appendId) ?? { title: DEFAULT_TITLE[variant], uploader: 0, fixed: 0 };
+}
+function plainName(fileName = DEFAULT_FILE_NAME) {
+  if (fileName.isDefault) return "%(title).180B (%(id)s).%(ext)s";
+  return `${render(fileName, "plain", customBudgets(fileName, "plain"))}.%(ext)s`;
+}
+
+// src/lib/live.ts
 var StreamNotStartedError = class extends Error {
   constructor(waitedMs) {
     const hours = waitedMs / 36e5;
@@ -11300,8 +11377,8 @@ function extractDumpJson(stdout) {
     return JSON.parse(lines.slice(jsonStart).join("\n"));
   }
 }
-function outputTemplateIn(folder, name = "%(title).180B (%(id)s).%(ext)s") {
-  return import_node_path11.default.join(folder.replace(/%/g, "%%"), name);
+function outputTemplateIn(folder, name = DEFAULT_FILE_NAME) {
+  return import_node_path11.default.join(folder.replace(/%/g, "%%"), typeof name === "string" ? name : plainName(name));
 }
 var NO_MEDIA_FOUND = "No media found at this link.";
 async function runForJson(ytdlPath, args, opts, stopOn) {
@@ -11574,16 +11651,21 @@ var DELETED_RE = /^Deleting existing file\s+(.+)$/;
 var THUMBNAIL_CONVERT_RE = /^\[ThumbnailsConvertor\] Converting thumbnail "(.+)" to (\w+)$/;
 var INTERMEDIATE_RE = /\.f[0-9A-Za-z_-]+\.[0-9A-Za-z]+$/;
 var SAVED_IMAGE_RE = / \([^()]+\)\.(?:webp|jpe?g|png)$/i;
+var ANY_IMAGE_RE = /\.(?:webp|jpe?g|png)$/i;
+var DEFAULT_NAME_RE = /^(?:%\(playlist_index\)03d - )?%\(title\)\.1[678]0B \(%\(id\)s\)/;
+function coverMayTake(outputTemplate) {
+  return DEFAULT_NAME_RE.test(import_node_path11.default.basename(outputTemplate)) ? SAVED_IMAGE_RE : ANY_IMAGE_RE;
+}
 var MAX_SHIELDED_IMAGES = 200;
 var MAX_COPIED_IMAGE_BYTES = 3 * 1024 * 1024;
 var MAX_COPIED_IMAGES_BYTES = 100 * 1024 * 1024;
 var samePath = (file) => import_node_path11.default.normalize(file).normalize("NFC");
-function shieldSavedImages(folder, onShield) {
+function shieldSavedImages(folder, onShield, pictures = SAVED_IMAGE_RE) {
   const kept = [];
   let names2 = [];
   let copied = 0;
   try {
-    names2 = import_node_fs11.default.readdirSync(folder).filter((name) => SAVED_IMAGE_RE.test(name) && !name.startsWith("."));
+    names2 = import_node_fs11.default.readdirSync(folder).filter((name) => pictures.test(name) && !name.startsWith("."));
   } catch {
   }
   for (const [n2, name] of names2.slice(0, MAX_SHIELDED_IMAGES).entries()) {
@@ -11743,11 +11825,15 @@ async function runVideoDownload(binaryPath, options, onProgress, onEvent) {
   let result;
   let paused = false;
   const args = buildVideoDownloadArgs(options);
-  const restoreImages = args.includes("--embed-thumbnail") ? shieldSavedImages(import_node_path11.default.dirname(options.outputTemplate).replace(/%%/g, "%"), (kept) => {
-    if (kept.length === 0) return;
-    shield = kept;
-    reportCleanup();
-  }) : void 0;
+  const restoreImages = args.includes("--embed-thumbnail") ? shieldSavedImages(
+    import_node_path11.default.dirname(options.outputTemplate).replace(/%%/g, "%"),
+    (kept) => {
+      if (kept.length === 0) return;
+      shield = kept;
+      reportCleanup();
+    },
+    coverMayTake(options.outputTemplate)
+  ) : void 0;
   try {
     result = await runWithWatchdog(binaryPath, args, {
       idleMs: options.idleMs ?? DEFAULT_IDLE_MS,
@@ -15883,7 +15969,7 @@ var singleTag = /* @__PURE__ */ new Set([
   "track",
   "wbr"
 ]);
-function render(node, options = {}) {
+function render2(node, options = {}) {
   const nodes = "length" in node ? node : [node];
   let output = "";
   for (let i2 = 0; i2 < nodes.length; i2++) {
@@ -15891,11 +15977,11 @@ function render(node, options = {}) {
   }
   return output;
 }
-var esm_default = render;
+var esm_default = render2;
 function renderNode(node, options) {
   switch (node.type) {
     case Root:
-      return render(node.children, options);
+      return render2(node.children, options);
     // @ts-expect-error We don't use `Doctype` yet
     case Doctype:
     case Directive:
@@ -15953,7 +16039,7 @@ function renderTag(elem, opts) {
   } else {
     tag += ">";
     if (elem.children.length > 0) {
-      tag += render(elem.children, opts);
+      tag += render2(elem.children, opts);
     }
     if (opts.xmlMode || !singleTag.has(elem.name)) {
       tag += `</${elem.name}>`;
@@ -18488,7 +18574,7 @@ var unencodedElements2 = new Set("style script xmp iframe noembed noframes plain
 var voidElements2 = new Set("area base basefont br col command embed frame hr img input isindex keygen link meta param source track wbr".split(" "));
 var foreignElements2 = /* @__PURE__ */ new Set(["svg", "math"]);
 var foreignModeIntegrationPoints2 = new Set("mi mo mn ms mtext annotation-xml foreignObject desc title".split(" "));
-function render2(node, options = {}) {
+function render3(node, options = {}) {
   const nodes = "length" in node ? node : [node];
   const xmlMode = options.xmlMode ?? false;
   let output = "";
@@ -18497,7 +18583,7 @@ function render2(node, options = {}) {
   }
   return output;
 }
-var dist_default2 = render2;
+var dist_default2 = render3;
 function renderChildren(children, options, xmlMode) {
   let output = "";
   for (let index = 0; index < children.length; index++) {

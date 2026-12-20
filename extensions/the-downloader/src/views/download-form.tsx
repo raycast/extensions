@@ -78,6 +78,7 @@ import { playlistOutcome } from "../lib/playlist-outcome.js";
 import { audioLanguages, languageSuffix, takesAudioLanguage } from "../lib/audio-language.js";
 import { parseSubtitleValue, subtitleTracks, subtitleValue } from "../lib/subtitles.js";
 import { getVideoExtras } from "../lib/config.js";
+import { forMedia } from "../lib/file-name.js";
 import {
   allowChannelDownload,
   galleryLimits,
@@ -1322,6 +1323,8 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
     // A playlist left to download by itself stops at the videos the hourly YouTube limit had left for it.
     if (list && picked.length === 0) list.maxItems = listMaxItems(maxItems, rateCheck.granted);
     const suffix = `${cut ? clipSuffix(cut) : ""}${dub ? languageSuffix(dub) : ""}`;
+    // The Video: File Name template, as this download's kind uses it.
+    const fileName = forMedia(extras.fileName, ft === "audio");
     const wanted = ft === "video" && !list && !cut ? parseSubtitleValue(values.subtitles) : undefined;
     // Only a track this link offered: the dropdown's value could be an earlier link's.
     const subtitles =
@@ -1388,10 +1391,10 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
             url: submitUrl,
             format,
             outputTemplate: list
-              ? playlistTemplateIn(folder)
+              ? playlistTemplateIn(folder, fileName)
               : suffix
-                ? suffixedTemplateIn(folder, suffix)
-                : outputTemplateIn(folder),
+                ? suffixedTemplateIn(folder, suffix, fileName)
+                : outputTemplateIn(folder, fileName),
             clip: cut,
             // The original is asked for by name too, where the format has an audio stream
             // of its own: what yt-dlp takes unasked depends on the selector (see `videoFormatSelector`).
@@ -1608,6 +1611,7 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
       ffmpegPath: getffmpegPath(),
       title: stream.title,
       startedAt: new Date(),
+      fileName: forMedia(extras.fileName, ft === "audio"),
     });
     // The soundtrack picked, where the stream offers several.
     const track = soundtracks.find((s) => s.code === values.audioLanguage) ?? soundtracks[0];

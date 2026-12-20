@@ -22,6 +22,7 @@ import { jobEnv, settleOnStart } from "../lib/jobs/env.js";
 import { settledOutcome } from "../lib/jobs/settle.js";
 import { markSettledAfter, videoJob } from "../lib/jobs/video-job.js";
 import { getConfig, getVideoExtras } from "../lib/config.js";
+import { forMedia } from "../lib/file-name.js";
 import { composeVideoFormat } from "../lib/video-format.js";
 import {
   detectSource,
@@ -253,7 +254,7 @@ async function run(input: Input) {
         options: {
           url,
           format,
-          outputTemplate: outputTemplateIn(downloadPath),
+          outputTemplate: outputTemplateIn(downloadPath, forMedia(extras.fileName, kind === "audio")),
           forceIpv4,
           ffmpegPath,
           denoPath: deno,
