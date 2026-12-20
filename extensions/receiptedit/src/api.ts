@@ -1,4 +1,15 @@
 import { randomUUID } from "node:crypto";
+import * as net from "node:net";
+
+// Node gives each server address only 250 ms to connect. Users far from the server need longer,
+// or every request ends in "fetch failed". Allow 1 second per address where Node supports it.
+try {
+  if (typeof net.setDefaultAutoSelectFamilyAttemptTimeout === "function") {
+    net.setDefaultAutoSelectFamilyAttemptTimeout(1000);
+  }
+} catch {
+  // Older Node: keep its default.
+}
 
 export const BASE_URL = "https://receiptedit.com";
 export const KEY_URL = "https://receiptedit.com/account/developer";
