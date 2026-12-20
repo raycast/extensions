@@ -1,6 +1,6 @@
 # Quick Event Changelog
 
-## [Fix daylight saving time conversions] - {PR_MERGE_DATE}
+## [Fix daylight saving time conversions] - 2026-12-20
 
 - Use the time zone offset at the event time, even when the clocks change that day. Keep the default duration at one hour.
 
