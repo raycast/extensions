@@ -399,7 +399,44 @@ d("the worker, letting go of a recording", () => {
     expect(Date.now() - started).toBeLessThan(15_000);
     expect(fs.readdirSync(out)).toEqual(["ISS (abc).mp4.part"]);
   }, 30000);
+
+  it.skipIf(process.platform === "win32")(
+    "does not leave while a member of a released tool's group still runs",
+    async () => {
+      const { dir, out } = job();
+      fromNow(out);
+      process.env.FAKE_TICKS = "3000";
+      // yt-dlp leaves at once on SIGTERM; its ffmpeg does not, and holds none of our pipes.
+      const pidFile = path.join(out, "..", `${path.basename(out)}.child`);
+      process.env.FAKE_CHILD_PIDFILE = pidFile;
+      let member = 0;
+      try {
+        const declare = (async () => {
+          await stateWhen(dir, recording);
+          member = Number(fs.readFileSync(pidFile, "utf8"));
+          fs.writeFileSync(recoveryFile(dir, 1), "{}");
+        })();
+        await runJob(dir);
+        await declare;
+        expect(member).toBeGreaterThan(0);
+        expect(alive(member)).toBe(false);
+      } finally {
+        if (member && alive(member)) process.kill(member, "SIGKILL");
+        fs.rmSync(pidFile, { force: true });
+      }
+    },
+    30000,
+  );
 });
+
+function alive(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error) {
+    return (error as NodeJS.ErrnoException).code !== "ESRCH";
+  }
+}
 
 d("the worker's disk floor", () => {
   it("stops while the free space still holds a second copy of what was recorded, measured on disk", async () => {

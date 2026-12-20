@@ -2,6 +2,7 @@
 import { describe, it, expect } from "vitest";
 import { spawn } from "node:child_process";
 import { isSameProcess, killIdentified, processStartTime, selfRef } from "../src/lib/jobs/process";
+import { AbortError, runWithWatchdog } from "../src/lib/run";
 
 const sleeper = () =>
   spawn(process.execPath, ["-e", "setTimeout(() => {}, 60000)"], {
@@ -70,4 +71,73 @@ describe("process identity", () => {
     await gone;
     expect(child.signalCode).toBe("SIGKILL");
   });
+  it.skipIf(process.platform === "win32")(
+    "does not return while a member of the tool's group that ignores SIGTERM is still alive",
+    async () => {
+      const { tool, member } = await toolWithStubbornChild();
+      try {
+        const startedAt = (await processStartTime(tool.pid!))!;
+        expect(await killIdentified({ pid: tool.pid!, startedAt }, { graceMs: 300 })).toBe(true);
+        // yt-dlp's ffmpeg after yt-dlp itself has gone: it must be gone too by now.
+        expect(alive(member)).toBe(false);
+      } finally {
+        if (alive(member)) process.kill(member, "SIGKILL");
+      }
+    },
+    10_000,
+  );
 });
+
+describe.skipIf(process.platform === "win32")("runWithWatchdog ends the tool's whole group", () => {
+  it("does not settle a cancel while a member of the tool's group that ignores SIGTERM is still alive", async () => {
+    const abort = new AbortController();
+    let member = 0;
+    const run = runWithWatchdog(process.execPath, ["-e", STUBBORN_TOOL], {
+      idleMs: 60_000,
+      abortSignal: abort.signal,
+      onStdoutLine: (line) => {
+        if (!member && /^\d+$/.test(line)) {
+          member = Number(line);
+          abort.abort();
+        }
+      },
+    });
+    try {
+      await expect(run).rejects.toBeInstanceOf(AbortError);
+      // A merge's ffmpeg holds yt-dlp's pipes, not ours: the run must not settle, and the caller go on to remove the
+      // partial files, while it is still writing.
+      expect(member).toBeGreaterThan(0);
+      expect(alive(member)).toBe(false);
+    } finally {
+      if (member && alive(member)) process.kill(member, "SIGKILL");
+    }
+  }, 15_000);
+});
+
+const alive = (pid: number) => {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error) {
+    return (error as NodeJS.ErrnoException).code !== "ESRCH";
+  }
+};
+
+/**
+ * A tool in its own process group (as the worker starts every tool) that leaves at once on SIGTERM, with a child in the
+ * same group that ignores it: yt-dlp and an ffmpeg slow to act on it. Resolves once both run, with the child's pid.
+ */
+const STUBBORN_MEMBER = "process.on('SIGTERM', () => {}); process.stdout.write('up'); setInterval(() => {}, 1000);";
+const STUBBORN_TOOL = [
+  "const { spawn } = require('node:child_process');",
+  `const c = spawn(process.execPath, ['-e', ${JSON.stringify(STUBBORN_MEMBER)}], { stdio: ['ignore', 'pipe', 'ignore'] });`,
+  "c.stdout.once('data', () => process.stdout.write(String(c.pid) + '\\n'));",
+  "process.on('SIGTERM', () => process.exit(0));",
+  "setInterval(() => {}, 1000);",
+].join("\n");
+
+async function toolWithStubbornChild() {
+  const tool = spawn(process.execPath, ["-e", STUBBORN_TOOL], { stdio: ["ignore", "pipe", "ignore"], detached: true });
+  const member = await new Promise<number>((resolve) => tool.stdout.once("data", (d) => resolve(Number(String(d)))));
+  return { tool, member };
+}

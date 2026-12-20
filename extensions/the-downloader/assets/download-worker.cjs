@@ -2623,6 +2623,32 @@ function killProcessTree(child, signal) {
   } catch {
   }
 }
+var GROUP_POLL_MS = 100;
+function processGroupAlive(pgid) {
+  if (process.platform === "win32" || !Number.isSafeInteger(pgid) || pgid <= 1) return false;
+  try {
+    process.kill(-pgid, 0);
+    return true;
+  } catch (error) {
+    return error?.code === "EPERM";
+  }
+}
+function killProcessGroup(pgid) {
+  if (!processGroupAlive(pgid)) return;
+  try {
+    process.kill(-pgid, "SIGKILL");
+  } catch {
+  }
+}
+async function waitForGroupGone(pgid, ms) {
+  const deadline = Date.now() + ms;
+  while (processGroupAlive(pgid)) {
+    const left = deadline - Date.now();
+    if (left <= 0) return false;
+    await new Promise((resolve3) => setTimeout(resolve3, Math.min(GROUP_POLL_MS, left)));
+  }
+  return true;
+}
 function runWithWatchdog(binary, args, options) {
   return new Promise((resolve3, reject) => {
     if (options.abortSignal?.aborted) {
@@ -2657,6 +2683,7 @@ function runWithWatchdog(binary, args, options) {
     let killTimer;
     let termination = null;
     let graceTimer;
+    let killAt = 0;
     const cleanup = () => {
       if (idleTimer) clearTimeout(idleTimer);
       if (killTimer) clearTimeout(killTimer);
@@ -2687,6 +2714,7 @@ function runWithWatchdog(binary, args, options) {
       termination = reason;
       if (idleTimer) clearTimeout(idleTimer);
       if (graceTimer) clearTimeout(graceTimer);
+      killAt = Date.now() + KILL_GRACE_MS;
       killTimer = setTimeout(() => killGroup("SIGKILL"), KILL_GRACE_MS);
       killGroup();
     };
@@ -2740,6 +2768,22 @@ function runWithWatchdog(binary, args, options) {
         options.onStdoutLine(stdoutLineBuffer);
         stdoutLineBuffer = "";
       }
+      const pgid = child.pid;
+      if (termination !== null && isPosix && typeof pgid === "number" && processGroupAlive(pgid)) {
+        if (killTimer) clearTimeout(killTimer);
+        killTimer = void 0;
+        void (async () => {
+          if (!await waitForGroupGone(pgid, killAt - Date.now())) {
+            killProcessGroup(pgid);
+            await waitForGroupGone(pgid, KILL_GRACE_MS);
+          }
+          settleClosed(code);
+        })();
+        return;
+      }
+      settleClosed(code);
+    });
+    const settleClosed = (code) => {
       if (termination === "abort") {
         settleReject(new AbortError());
       } else if (termination === "idle") {
@@ -2752,7 +2796,7 @@ function runWithWatchdog(binary, args, options) {
       } else {
         settleResolve({ code, stdout, stderr });
       }
-    });
+    };
   });
 }
 
@@ -34532,12 +34576,24 @@ async function runJob(dir2, deps) {
     else stateTimer = setTimeout(writeState, wait);
   };
   let releaseKill;
+  let releasing;
   const release = () => {
     if (releaser.signal.aborted) return;
     releaser.abort();
+    const groups = [...tools];
     endTools(tools);
-    releaseKill = setTimeout(() => endTools(tools, "SIGKILL"), KILL_GRACE_MS);
-    releaseKill.unref?.();
+    if (process.platform === "win32") {
+      releaseKill = setTimeout(() => endTools(tools, "SIGKILL"), KILL_GRACE_MS);
+      releaseKill.unref?.();
+      return;
+    }
+    releasing = Promise.all(
+      groups.map(async (pgid) => {
+        if (await waitForGroupGone(pgid, KILL_GRACE_MS)) return;
+        killProcessGroup(pgid);
+        await waitForGroupGone(pgid, KILL_GRACE_MS);
+      })
+    ).then(() => void 0);
   };
   const stopMode = () => {
     let text;
@@ -34680,6 +34736,7 @@ async function runJob(dir2, deps) {
       snapshot
     });
   } finally {
+    await releasing;
     process.off("SIGTERM", onSignal);
     process.off("SIGINT", onSignal);
     process.off("exit", onExit2);

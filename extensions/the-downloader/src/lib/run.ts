@@ -268,6 +268,51 @@ export function killProcessTree(child: Pick<ChildProcess, "pid" | "kill">, signa
   }
 }
 
+/** How often a process group is looked at while it is being waited for. */
+export const GROUP_POLL_MS = 100;
+
+/**
+ * POSIX: whether the process group with this id still has a member. EPERM means a member exists that belongs to
+ * someone else; only ESRCH means the group is empty. Never true for an id that cannot name a group of its own (0 and
+ * 1 would address the caller's group or every process).
+ */
+export function processGroupAlive(pgid: number): boolean {
+  if (process.platform === "win32" || !Number.isSafeInteger(pgid) || pgid <= 1) return false;
+  try {
+    process.kill(-pgid, 0);
+    return true;
+  } catch (error) {
+    return (error as NodeJS.ErrnoException)?.code === "EPERM";
+  }
+}
+
+/**
+ * POSIX: SIGKILL to the process group, but only while it has a member. Safe after its leader has exited and been
+ * reaped: a pid is never given to a new process while a process group with that id still has a member, so a group
+ * that was the tool's stays the tool's until it is empty, and an empty one makes the signal fail (ESRCH). Between the
+ * group emptying and this call the pid would have to be handed out again, which takes the system's pid counter going
+ * round in between.
+ */
+export function killProcessGroup(pgid: number): void {
+  if (!processGroupAlive(pgid)) return;
+  try {
+    process.kill(-pgid, "SIGKILL");
+  } catch {
+    /* emptied in between */
+  }
+}
+
+/** POSIX: resolves true once the process group is empty, false when `ms` passed with a member still in it. */
+export async function waitForGroupGone(pgid: number, ms: number): Promise<boolean> {
+  const deadline = Date.now() + ms;
+  while (processGroupAlive(pgid)) {
+    const left = deadline - Date.now();
+    if (left <= 0) return false;
+    await new Promise((resolve) => setTimeout(resolve, Math.min(GROUP_POLL_MS, left)));
+  }
+  return true;
+}
+
 export type RunResult = {
   code: number | null;
   stdout: string;
@@ -330,6 +375,8 @@ export function runWithWatchdog(binary: string, args: string[], options: RunOpti
     // that had to be ended) or reject (abort/idle).
     let termination: "abort" | "idle" | "interrupt" | null = null;
     let graceTimer: ReturnType<typeof setTimeout> | undefined;
+    // When the SIGKILL of a termination is (or was) due.
+    let killAt = 0;
 
     const cleanup = () => {
       if (idleTimer) clearTimeout(idleTimer);
@@ -372,6 +419,7 @@ export function runWithWatchdog(binary: string, args: string[], options: RunOpti
       // Escalate to SIGKILL if the child ignores SIGTERM, so `close` is
       // guaranteed to fire and the promise can settle. Set the timer before
       // the first signal so a synchronous close (in tests) can clear it.
+      killAt = Date.now() + KILL_GRACE_MS;
       killTimer = setTimeout(() => killGroup("SIGKILL"), KILL_GRACE_MS);
       killGroup();
     };
@@ -441,6 +489,26 @@ export function runWithWatchdog(binary: string, args: string[], options: RunOpti
         options.onStdoutLine(stdoutLineBuffer);
         stdoutLineBuffer = "";
       }
+      // `close` only says the tool and whatever held our pipes are gone. A member of its group that holds other pipes
+      // (a merge's ffmpeg talks to yt-dlp, not to us) can still be writing the files a caller is about to remove or
+      // finish, so a run that ended its tool settles only once the whole group is gone, SIGKILL after the grace.
+      const pgid = child.pid;
+      if (termination !== null && isPosix && typeof pgid === "number" && processGroupAlive(pgid)) {
+        if (killTimer) clearTimeout(killTimer);
+        killTimer = undefined;
+        void (async () => {
+          if (!(await waitForGroupGone(pgid, killAt - Date.now()))) {
+            // Safe without the leader: see killProcessGroup.
+            killProcessGroup(pgid);
+            await waitForGroupGone(pgid, KILL_GRACE_MS);
+          }
+          settleClosed(code);
+        })();
+        return;
+      }
+      settleClosed(code);
+    });
+    const settleClosed = (code: number | null) => {
       if (termination === "abort") {
         settleReject(new AbortError());
       } else if (termination === "idle") {
@@ -454,7 +522,7 @@ export function runWithWatchdog(binary: string, args: string[], options: RunOpti
       } else {
         settleResolve({ code, stdout, stderr });
       }
-    });
+    };
   });
 }
 

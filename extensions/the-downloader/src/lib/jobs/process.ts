@@ -1,5 +1,5 @@
 import { execFile } from "node:child_process";
-import { KILL_GRACE_MS, killProcessTree } from "../run.js";
+import { KILL_GRACE_MS, killProcessGroup, killProcessTree, processGroupAlive, waitForGroupGone } from "../run.js";
 import type { ProcessRef } from "./files.js";
 
 // This module ends up in the worker bundle, so it reaches nothing from Raycast or React. It is the only code allowed to
@@ -106,9 +106,10 @@ async function waitForExit(pid: number, graceMs: number): Promise<boolean> {
 }
 
 /**
- * Ends the process tree, but only when `isSameProcess` says "same": SIGTERM first, then, if the process is still there
- * after the grace period and is still proven to be the same process, SIGKILL. Resolves to true when a signal was sent
- * (once the process is gone, or right after the SIGKILL), false when identity was not proven and nothing was sent.
+ * Ends the process tree, but only when `isSameProcess` says "same": SIGTERM first, then, if anything of it is still
+ * there after the grace period, SIGKILL. Resolves to true when a signal was sent, false when identity was not proven
+ * and nothing was sent. On POSIX it resolves once nothing of the process's group is left (or, should a member not die
+ * even of SIGKILL, after a second grace), so a caller never goes on while a tool's ffmpeg still writes.
  */
 export async function killIdentified(ref: ProcessRef, o?: { graceMs?: number }): Promise<boolean> {
   try {
@@ -117,11 +118,25 @@ export async function killIdentified(ref: ProcessRef, o?: { graceMs?: number }):
     return false;
   }
   const pid = ref.pid;
+  const graceMs = o?.graceMs ?? KILL_GRACE_MS;
   try {
+    // Read while the process is proven alive: a group with its pid as id exists then only if the process leads it
+    // (every tool and every worker is started as the leader of a group of its own; a worker's tools each lead
+    // another group, so a worker's group holds the worker and nothing that writes a download).
+    const group = processGroupAlive(pid);
     signalTree(pid);
     // On Windows taskkill /F is already forceful, so there is no second step.
     if (process.platform === "win32") return true;
-    if (await waitForExit(pid, o?.graceMs ?? KILL_GRACE_MS)) return true;
+    if (group) {
+      // Waits for every member, not the leader alone: yt-dlp leaves at once on SIGTERM while its ffmpeg may not.
+      if (await waitForGroupGone(pid, graceMs)) return true;
+      // The group has had a member all along since its leader was proven, and a pid is never handed out again while
+      // a group with that id has a member, so it is still the tool's group (see killProcessGroup).
+      killProcessGroup(pid);
+      await waitForGroupGone(pid, graceMs);
+      return true;
+    }
+    if (await waitForExit(pid, graceMs)) return true;
     // A frozen or stopped process cannot act on SIGTERM. Prove identity again: the pid could have been reused while we
     // waited.
     if ((await isSameProcess(ref)) === "same") signalTree(pid, "SIGKILL");

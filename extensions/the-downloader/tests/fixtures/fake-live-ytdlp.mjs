@@ -9,6 +9,9 @@
 // FAKE_INT_TRUNCATE ([path, size]) sets that file's size after the rename, as the tool closing the file.
 // SIGTERM ends it at once, as a killed tool ends, after printing FAKE_TERM_STDOUT lines (output already on its way);
 // FAKE_TERM="ignore" ignores it, so only SIGKILL ends it.
+// FAKE_CHILD_PIDFILE: first starts a child in its process group that ignores SIGTERM and holds none of its pipes
+// (an ffmpeg slow to act on it), and writes the child's pid there.
+import { spawn } from "node:child_process";
 import fs from "node:fs";
 
 const lines = (value) => (value ? value.split("\n") : []);
@@ -38,6 +41,13 @@ process.on("SIGINT", async () => {
   process.exit(Number(process.env.FAKE_INT_EXIT || 0));
 });
 
+if (process.env.FAKE_CHILD_PIDFILE) {
+  const child = spawn(process.execPath, ["-e", "process.on('SIGTERM', () => {}); setInterval(() => {}, 1000);"], {
+    stdio: "ignore",
+  });
+  fs.writeFileSync(process.env.FAKE_CHILD_PIDFILE, String(child.pid));
+  child.unref();
+}
 for (const file of JSON.parse(process.env.FAKE_TOUCH || "[]")) fs.writeFileSync(file, "recorded");
 for (const line of lines(process.env.FAKE_STDOUT)) {
   await write(process.stdout, `${line}\n`);

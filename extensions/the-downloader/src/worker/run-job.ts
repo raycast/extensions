@@ -29,7 +29,7 @@ import { StreamNotStartedError } from "../lib/live.js";
 import { FinishError } from "../lib/live-finish.js";
 import { describeJobOutcome } from "../lib/job-outcome.js";
 import { processStartTime } from "../lib/jobs/process.js";
-import { AbortError, KILL_GRACE_MS, killProcessTree } from "../lib/run.js";
+import { AbortError, KILL_GRACE_MS, killProcessGroup, killProcessTree, waitForGroupGone } from "../lib/run.js";
 import { NoTranscriptError } from "../lib/transcript-core.js";
 import { LiveStreamError, emptyCleanup } from "../lib/ytdlp.js";
 import { notify as systemNotify } from "./notify.js";
@@ -214,12 +214,28 @@ export async function runJob(
   // A tool that ignores the SIGTERM (a wait, a stuck network call) gets SIGKILL after the grace, as a stop's does:
   // otherwise it would keep the worker, and the files, busy. Only tools that have not exited are still in `tools`.
   let releaseKill: ReturnType<typeof setTimeout> | undefined;
+  // On POSIX, until every group of the released tools is empty: the worker does not leave before.
+  let releasing: Promise<void> | undefined;
   const release = () => {
     if (releaser.signal.aborted) return;
     releaser.abort();
+    const groups = [...tools];
     endTools(tools);
-    releaseKill = setTimeout(() => endTools(tools, "SIGKILL"), KILL_GRACE_MS);
-    releaseKill.unref?.();
+    if (process.platform === "win32") {
+      releaseKill = setTimeout(() => endTools(tools, "SIGKILL"), KILL_GRACE_MS);
+      releaseKill.unref?.();
+      return;
+    }
+    // By group, not by the tools that have not exited: yt-dlp leaves at once while its ffmpeg may go on writing the
+    // files whoever took the recording over is finishing. Each group is looked at every GROUP_POLL_MS from the moment
+    // it was signalled, so the SIGKILL goes to a group that has had a member all along (see killProcessGroup).
+    releasing = Promise.all(
+      groups.map(async (pgid) => {
+        if (await waitForGroupGone(pgid, KILL_GRACE_MS)) return;
+        killProcessGroup(pgid);
+        await waitForGroupGone(pgid, KILL_GRACE_MS);
+      }),
+    ).then(() => undefined);
   };
   /**
    * What a recording's stop file asks for: `finish` (Stop and Save) or a cancel (Discard Recording, and anything else
@@ -402,6 +418,8 @@ export async function runJob(
         snapshot,
       }));
   } finally {
+    // A worker that let go does not leave its tools' groups behind.
+    await releasing;
     process.off("SIGTERM", onSignal);
     process.off("SIGINT", onSignal);
     process.off("exit", onExit);
