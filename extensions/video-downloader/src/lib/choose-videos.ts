@@ -22,7 +22,7 @@ export function downloadedKeys(results: ReadResult[], downloadFolder: string): S
   for (const { playlist, entries } of results) {
     if (!playlist) continue;
     const ids = downloadedIds(
-      playlistFolder(downloadFolder, playlist.title),
+      playlistFolder(downloadFolder, playlist.title, { url: playlist.url }),
       entries.map(({ id }) => id),
     );
     for (const { id, key } of entries) if (ids.has(id)) keys.add(key);
@@ -58,9 +58,9 @@ export function withoutSubmitted(ticked: ReadonlySet<string>, picks: BatchPick[]
   return new Set([...ticked].filter((key) => !submitted.has(key)));
 }
 
-export function chooserTitle(selected: number, selectable: number, keys: string): string {
-  if (selectable === 0) return "No videos can be downloaded";
-  if (selected === 0) return `No videos selected · ${keys} to select all`;
+export function chooserTitle(selected: number, selectable: number, keys: string, noun = "videos"): string {
+  if (selectable === 0) return `No ${noun} can be downloaded`;
+  if (selected === 0) return `No ${noun} selected · ${keys} to select all`;
   if (selected > BATCH_LIMIT) return `${selected} selected · first ${BATCH_LIMIT} download · ${keys}`;
   return `${selected} selected · ${keys} to download`;
 }
@@ -73,21 +73,30 @@ export function sectionSubtitle(section: Section, ticked: ReadonlySet<string>): 
   return total > PLAYLIST_LIMIT ? `${count} · First ${PLAYLIST_LIMIT} of ${total}` : count;
 }
 
-export function startedToast(counts: { started: number; conflicts: number; total: number }): {
+// "audio files" when every entry is known to have no video, else "videos".
+export function mediaNoun(entries: Entry[]): "audio files" | "videos" {
+  return entries.length > 0 && entries.every(({ audio }) => audio) ? "audio files" : "videos";
+}
+
+export function startedToast(counts: { started: number; conflicts: number; total: number; audio?: boolean }): {
   title: string;
   message?: string;
 } {
-  const { started, conflicts, total } = counts;
+  const { started, conflicts, total, audio } = counts;
   const running = conflicts ? `${conflicts} Already Running` : undefined;
   if (total > BATCH_LIMIT) {
-    return { title: `Downloading the first ${BATCH_LIMIT} of ${total} videos`, message: running };
+    return {
+      title: `Downloading the first ${BATCH_LIMIT} of ${total} ${audio ? "audio files" : "videos"}`,
+      message: running,
+    };
   }
-  return { title: [`Started ${plural(started, "Video")}`, running].filter(Boolean).join(", ") };
+  return { title: [`Started ${plural(started, audio ? "Audio File" : "Video")}`, running].filter(Boolean).join(", ") };
 }
 
-export function alreadyRunningMessage(total: number): string {
-  if (total > BATCH_LIMIT) return `The first ${BATCH_LIMIT} of ${total} videos are already running.`;
-  return total === 1 ? "This video is already running." : `All ${total} videos are already running.`;
+export function alreadyRunningMessage(total: number, audio = false): string {
+  const [one, many] = audio ? ["audio file", "audio files"] : ["video", "videos"];
+  if (total > BATCH_LIMIT) return `The first ${BATCH_LIMIT} of ${total} ${many} are already running.`;
+  return total === 1 ? `This ${one} is already running.` : `All ${total} ${many} are already running.`;
 }
 
 export function readingTitle(done: number, total: number): string {
@@ -143,6 +152,14 @@ function linkName(url: string): string | undefined {
   } catch {
     return undefined;
   }
+}
+
+export function selectActionTitle({ audio }: Entry, isTicked: boolean): string {
+  return `${isTicked ? "Deselect" : "Select"} ${audio ? "Audio File" : "Video"}`;
+}
+
+export function downloadActionTitle(ticked: number, selectable: number): string {
+  return ticked === selectable ? "Download All" : "Download Selected";
 }
 
 export function entryTitle({ title, name, id, url }: Entry): string {

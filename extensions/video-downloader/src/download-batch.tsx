@@ -269,7 +269,7 @@ export default function DownloadMultiple() {
       isLoading={isBusy}
       actions={
         <ActionPanel>
-          <Action.SubmitForm title="Download Videos" icon={Icon.Download} onSubmit={handleSubmit} />
+          <Action.SubmitForm title="Download Batch" icon={Icon.Download} onSubmit={handleSubmit} />
           {/* Not during a read, as its toast would replace the one with Cancel. */}
           {!isBusy && environment.canAccess(BrowserExtension) && (
             <Action

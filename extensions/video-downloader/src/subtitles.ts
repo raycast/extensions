@@ -8,6 +8,7 @@ import { logger } from "@chrismessina/raycast-logger";
 import { POST_CHANGED } from "./lib/batch-entries.js";
 import type { DownloadMeta } from "./lib/download-status.js";
 import { downloadTargetArgs, type LoadedVideo, loadVideoInfo } from "./lib/embedded-video.js";
+import { errorForLog, redactUrlSecrets } from "./lib/log-text.js";
 import { PATHS_HERE } from "./lib/output-name.js";
 import { parseVideoInfo } from "./lib/video-info.js";
 import {
@@ -83,7 +84,7 @@ async function writeSubtitles({ video, url, batch, choice, base }: SubtitleDownl
       "subtitles.%(ext)s",
       ...downloadTargetArgs(video, normalizeVideoUrl(url)),
     ];
-    log.log("Downloading subtitles", { args });
+    log.log("Downloading subtitles", { args: args.map(redactUrlSecrets) });
     const { stdout } = await execa(ytdlPath, args, { env: getYtdlpEnv(ytdlPath), cwd: tmpDir });
     if (batch?.playlistItem && !(batch.videoId && stdout.split(/\r?\n/).includes(batch.videoId))) {
       throw new Error(POST_CHANGED);
@@ -159,7 +160,7 @@ export async function downloadSubtitles({ name, ...subtitles }: SubtitleDownload
       onAction: () => open(file),
     };
   } catch (error) {
-    log.error("Subtitle download failed", error);
+    log.error("Subtitle download failed", errorForLog(error));
     const friendly = describeYtdlpError(error);
     const raw = error instanceof Error ? error.message : String(error);
     toast.style = Toast.Style.Failure;

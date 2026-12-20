@@ -97,11 +97,18 @@ export function batchProgress(statuses: Download[]): {
   };
 }
 
+// "Audio File" when every download is audio, else "Video".
+function mediaWord(statuses: Download[]): "Audio File" | "Video" {
+  return statuses.length > 0 && statuses.every((status) => downloadMeta(status).medium === "Audio")
+    ? "Audio File"
+    : "Video";
+}
+
 export function batchTitle(statuses: Download[]): string {
   const { done, total } = batchProgress(statuses);
   const [first, ...rest] = statuses.map((status) => downloadMeta(status).playlist);
   const isOnePlaylist = first && rest.every((other) => other?.title === first.title && other.url === first.url);
-  return `${isOnePlaylist ? first.title : plural(total, "video")} · ${done} of ${total} downloaded`;
+  return `${isOnePlaylist ? first.title : plural(total, mediaWord(statuses).toLowerCase())} · ${done} of ${total} downloaded`;
 }
 
 export function cancelAllQuestion(active: Download[]): { title: string; message: string } {
@@ -165,10 +172,11 @@ export function retryOutcome(
   const conflicts = result.conflicts.length;
   const failed = result.failed.length;
   const titles = new Map(rows.map((row) => [row.id, downloadMeta(row).title]));
+  const word = mediaWord(rows);
   const title = failed
-    ? `Couldn't Read ${plural(failed, "Video")}`
+    ? `Couldn't Read ${plural(failed, word)}`
     : started
-      ? `Started ${plural(started, "Video")}`
+      ? `Started ${plural(started, word)}`
       : "Already Running";
   return {
     title,

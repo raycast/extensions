@@ -2,12 +2,14 @@
 
 ## [Batch Downloads] - {PR_MERGE_DATE}
 
-- A new **Download Multiple Videos** command downloads several links at once. Paste links, or any text with links in it, pick a quality and press Download Videos. **Import URLs from Browser Tabs** (⌘⇧B) adds your open tabs
+- A new **Download Batch** command downloads several links at once. Paste links, or any text with links in it, pick a quality and press Download Batch. **Import URLs from Browser Tabs** (⌘⇧B) adds your open tabs
 - A batch downloads up to 100 videos, three at a time, and keeps going after you close Raycast. Links that can't be read are skipped: the toast counts them, and **Copy Error** lists each one with its reason
 - A playlist link opens a chooser: tick the videos you want, search by title and press ⌘↵ to download. A playlist is read up to 500 videos. Videos already in the playlist's folder are tagged "Downloaded" and start unticked
 - Sites that list a playlist without its tracks' names, such as SoundCloud, show each track's name from its link at once, then fill in the real title, artist and length as they load
+- Audio tracks are called audio files throughout, from Select Audio File to Download History, and Download History shows each track's artwork. **Download All** in the Actions panel downloads every track, ticked or not
 - In Download Video, **Choose Videos…** replaces the "Download entire playlist" checkbox for a link to a playlist or to a video inside one. Download Video now always downloads only the video shown
-- Videos from a playlist, or from a post with several videos, are saved in a folder named for it, inside your download folder. Other links are saved in the download folder itself
+- Videos from a playlist, or from a post with several videos, are saved in a folder named for it, inside your download folder
+- A playlist with no name goes in Playlist, or Playlist-1 and so on, and returns to its own folder when downloaded again. Other links are saved in the download folder itself
 - After a batch starts, Download History shows just that batch, with waiting videos listed in the order they start. **Retry Failed Downloads** restarts what failed, and the red **Cancel All Downloads** asks before it stops everything
 - **Download Again** appears when a finished download's file has been moved or deleted. A video from a batch restarts right away; any other opens Download Video with its link filled in
 - Download History tags each video with its file format, such as MP4 or MP3, and shows a playlist's name beside it when the sidebar is hidden

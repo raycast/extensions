@@ -8,6 +8,7 @@ import { homedir } from "os";
 import { delimiter, dirname } from "path";
 import { isOutdatedYtdlpError } from "./lib/doctor.js";
 import { isVideoLink } from "./lib/tool-url.js";
+import { AUDIO_EXTENSIONS } from "./lib/thumbnail-files.js";
 import { configArgs } from "./lib/ytdlp-config.js";
 import {
   fetchPageHtml,
@@ -464,8 +465,6 @@ const hasCodec = ({ vcodec, acodec }: Format) => {
 // when it can't name it, so unset means unknown, not absent.
 const codecState = (codec?: string | null) => (codec === "none" ? "none" : codec ? "named" : "unknown");
 
-const audioExtensions = new Set(["mp3", "m4a", "aac", "opus", "ogg", "oga", "wav", "flac", "weba", "mka"]);
-
 // Whether a format is video or audio, or undefined for one with neither
 // (storyboards). With both codecs unknown, yt-dlp's DASH parser still notes the
 // stream type; failing that, an audio file extension decides.
@@ -478,7 +477,7 @@ export const formatKind = (format: Format): "video" | "audio" | undefined => {
   if (audio === "none") return "video";
   const dashType = /\bDASH (audio|video)\b/.exec(format.format_note ?? "")?.[1];
   if (dashType === "audio" || dashType === "video") return dashType;
-  return audioExtensions.has(format.ext) ? "audio" : "video";
+  return AUDIO_EXTENSIONS.has(format.ext) ? "audio" : "video";
 };
 
 // Whether the source has audio of its own, apart from any video format.

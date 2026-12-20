@@ -30,6 +30,8 @@ export type Entry = {
   duration?: number; // seconds
   name?: string; // read after the list opens, for an entry listed without a title; shown, never the file name
   uploader?: string; // read with name
+  audio?: true; // read with name: the track has no video
+  thumbnail?: string; // read with name: artwork for Download History
   playlistItem?: number; // 1-based, carousel items only
   unavailable?: "Private" | "Deleted" | "Unavailable" | "Live";
   referer?: string; // the page that plays an embedded stream
@@ -141,7 +143,7 @@ export function parseFlat(json: unknown, source: string): ReadResult {
   return {
     source,
     playlist: {
-      title: info.title || info.id || source,
+      title: info.title || "Playlist",
       url: info.webpage_url ?? url,
       // With tabs, playlist_count is the number of tabs.
       total: hasTabs ? undefined : (info.playlist_count ?? undefined),

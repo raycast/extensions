@@ -43,10 +43,10 @@
       "mode": "view"
     },
     {
-      "name": "download-multiple",
-      "title": "Download Multiple Videos",
+      "name": "download-batch",
+      "title": "Download Batch",
       "subtitle": "Video Downloader",
-      "description": "Download several videos, or videos from a playlist, in the background",
+      "description": "Download a batch of links, or videos from a playlist, in the background",
       "mode": "view"
     },
     {

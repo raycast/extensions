@@ -6,7 +6,6 @@ import { sanitizeFilename } from "@chrismessina/raycast-downloader/paths";
 import { logger } from "@chrismessina/raycast-logger";
 import {
   describeYtdlpError,
-  downloadPath,
   getCommonArgs,
   getffmpegPath,
   getytdlPath,
@@ -31,11 +30,77 @@ type QueueItem = StartCommandOptions & { id: string; cwd: string };
 
 const log = logger.child("[batch]");
 
-export function playlistFolder(downloadFolder: string, playlistTitle: string): string {
+const FOLDER_CHANGED = "Its folder has changed. Open the playlist and download it again.";
+const ROOT_GONE = "Its download folder can't be found. Download it again.";
+
+// Names the folder of the playlist whose link is in it.
+export const PLAYLIST_MARKER = ".playlist-url";
+
+// Playlist, Playlist-1, …: the folders of playlists with no name, or named so.
+const SHARED_NAME = /^playlist(-\d+)?$/i;
+
+// Where each playlist goes in one pass of starting downloads, by lowercased
+// folder: the folders of a case-insensitive disk, picked before they exist.
+type Claimed = Map<string, { url: string; name: string }>;
+
+// A playlist's folder is named after it. One with no name, or a name of the
+// Playlist, Playlist-1, … kind, goes in the first of: the folder this pass
+// picked for it, a folder marked as its own, the folder it had before if that
+// is gone (`stored`), the first new one. Deciding and making the folder happen
+// with no wait in between, so nothing else can take it.
+export function playlistFolder(
+  downloadFolder: string,
+  playlistTitle: string,
+  place?: { url: string; stored?: string; claimed?: Claimed },
+): string {
   // sanitizeFilename answers "download" when nothing usable is left, which is
   // also a title a playlist can have. The added letter tells the two apart.
   const isEmpty = sanitizeFilename(`${playlistTitle}x`) === "x";
-  return path.join(downloadFolder, isEmpty ? "Playlist" : sanitizeFilename(playlistTitle));
+  const name = isEmpty ? "Playlist" : sanitizeFilename(playlistTitle);
+  if (!place?.url || !SHARED_NAME.test(name)) return path.join(downloadFolder, name);
+  return sharedPlaylistFolder(downloadFolder, place.url, place.stored, place.claimed ?? new Map());
+}
+
+function sharedPlaylistFolder(
+  downloadFolder: string,
+  url: string,
+  stored: string | undefined,
+  claimed: Claimed,
+): string {
+  let names: string[] = [];
+  try {
+    names = fs.readdirSync(downloadFolder).filter((name) => SHARED_NAME.test(name));
+  } catch {
+    // No download folder yet.
+  }
+  const taken = new Set(names.map((name) => name.toLowerCase()));
+  const isFree = (name: string) => !taken.has(name.toLowerCase()) && !claimed.has(name.toLowerCase());
+  const pick = (name: string) => {
+    claimed.set(name.toLowerCase(), { url, name });
+    return path.join(downloadFolder, name);
+  };
+  const picked = [...claimed.values()].find((holder) => holder.url === url)?.name;
+  if (picked) return pick(picked);
+  const marked = names.find((name) => markedUrl(path.join(downloadFolder, name)) === url);
+  if (marked) return pick(marked);
+  if (stored && SHARED_NAME.test(stored) && isFree(stored)) return pick(stored);
+  for (let count = 0; ; count++) {
+    const name = count ? `Playlist-${count}` : "Playlist";
+    if (isFree(name)) return pick(name);
+  }
+}
+
+function markedUrl(folder: string): string | undefined {
+  try {
+    return fs.readFileSync(path.join(folder, PLAYLIST_MARKER), "utf8").trim();
+  } catch {
+    return undefined;
+  }
+}
+
+function folderOf(downloadFolder: string, playlist: BatchPick["playlist"], claimed: Claimed, stored?: string): string {
+  if (!playlist) return path.resolve(downloadFolder);
+  return playlistFolder(downloadFolder, playlist.title, { url: playlist.url, stored, claimed });
 }
 
 // Only these count as the video. Subtitles, thumbnails, descriptions and
@@ -73,8 +138,14 @@ export function isAlreadyDownloaded(folder: string, entryId: string): boolean {
   return downloadedIds(folder, [entryId]).has(entryId);
 }
 
-function queueItem({ entry, playlist }: BatchPick, quality: Quality, ctx: BatchContext, index?: number): QueueItem {
-  const folder = playlist ? playlistFolder(ctx.downloadFolder, playlist.title) : ctx.downloadFolder;
+// `folder` is already decided: see playlistFolder.
+function queueItem(
+  { entry, playlist }: BatchPick,
+  quality: Quality,
+  ctx: BatchContext,
+  folder: string,
+  index?: number,
+): QueueItem {
   const untitled = entry.title === UNTITLED;
   // The template keeps an untitled video's id the same once its name arrives.
   const title = untitled ? (entry.name ?? entry.id) : entry.title;
@@ -94,7 +165,8 @@ function queueItem({ entry, playlist }: BatchPick, quality: Quality, ctx: BatchC
   const meta: DownloadMeta = {
     url: entry.pageUrl ?? entry.url,
     title,
-    medium: quality === "mp3" ? "Audio" : "Video",
+    medium: quality === "mp3" || entry.audio ? "Audio" : "Video",
+    ...(entry.thumbnail && { thumbnail: entry.thumbnail }),
     playlist: playlist && { title: playlist.title, url: playlist.url },
     batch: {
       id: ctx.batchId,
@@ -104,6 +176,8 @@ function queueItem({ entry, playlist }: BatchPick, quality: Quality, ctx: BatchC
       untitled: untitled || undefined,
       embedded: entry.referer ? true : undefined,
       videoId: entry.playlistItem || untitled ? entry.id : undefined,
+      folder: path.relative(ctx.downloadFolder, folder),
+      root: path.resolve(ctx.downloadFolder),
     },
   };
   return {
@@ -122,12 +196,14 @@ function queueItem({ entry, playlist }: BatchPick, quality: Quality, ctx: BatchC
 }
 
 export function buildQueueItems(picks: BatchPick[], quality: Quality, ctx: BatchContext): QueueItem[] {
+  const claimed: Claimed = new Map();
   // An id stands for one output file, and the package refuses a whole queue that repeats one.
   const items = new Map<string, QueueItem>();
   for (const { entry, playlist } of picks) {
     // Cleaned as in Download Video, so both give one video the same id and file name.
     const title = entry.title === UNTITLED ? UNTITLED : sanitizeVideoTitle(entry.title);
-    const item = queueItem({ entry: { ...entry, title }, playlist }, quality, ctx, items.size);
+    const folder = folderOf(ctx.downloadFolder, playlist, claimed);
+    const item = queueItem({ entry: { ...entry, title }, playlist }, quality, ctx, folder, items.size);
     if (!items.has(item.id)) items.set(item.id, item);
   }
   return [...items.values()];
@@ -135,7 +211,14 @@ export function buildQueueItems(picks: BatchPick[], quality: Quality, ctx: Batch
 
 async function startQueue(items: QueueItem[]): Promise<{ started: string[]; conflicts: string[] }> {
   if (items.length === 0) return { started: [], conflicts: [] };
-  for (const folder of new Set(items.map(({ cwd }) => cwd))) fs.mkdirSync(folder, { recursive: true });
+  for (const { cwd, meta } of items) {
+    fs.mkdirSync(cwd, { recursive: true });
+    const playlist = (meta as DownloadMeta | undefined)?.playlist;
+    const marker = path.join(cwd, PLAYLIST_MARKER);
+    if (playlist?.url && SHARED_NAME.test(path.basename(cwd)) && !fs.existsSync(marker)) {
+      fs.writeFileSync(marker, playlist.url);
+    }
+  }
   // Only ids and masked links: a folder or file name can be built from a link
   // whose parameters are secret, after the "?" that masking looks for is gone.
   log.log("Starting downloads", {
@@ -166,11 +249,15 @@ export async function startBatch(
 }
 
 async function storedEntry(
-  { url, title, batch }: DownloadMeta & { batch: NonNullable<DownloadMeta["batch"]> },
+  { url, title, thumbnail, medium, batch }: DownloadMeta & { batch: NonNullable<DownloadMeta["batch"]> },
   ytdlPath: string,
 ): Promise<Entry> {
   // An untitled row's title is the name shown, or the id.
-  const stored = batch.untitled ? { title: UNTITLED, name: title } : { title };
+  const stored = {
+    ...(batch.untitled ? { title: UNTITLED, name: title } : { title }),
+    ...(thumbnail && { thumbnail }),
+    ...(medium === "Audio" && { audio: true as const }),
+  };
   if (batch.embedded) {
     // Whatever the page plays now: the id can come from the stream's address, which expires.
     const { entries } = await readLink(url, ytdlPath);
@@ -194,16 +281,15 @@ export async function retryDownloads(
 ): Promise<{ started: string[]; conflicts: string[]; failed: { id: string; message: string }[] }> {
   const ytdlPath = getytdlPath();
   const ffmpegPath = getffmpegPath();
-  const items: QueueItem[] = [];
   const failed: { id: string; message: string }[] = [];
+  type Rebuilt = { id: string; entry: Entry; meta: DownloadMeta; batch: NonNullable<DownloadMeta["batch"]> };
 
-  const rebuild = async (status: Download): Promise<QueueItem | undefined> => {
-    const { batch, playlist, ...rest } = downloadMeta(status);
+  const rebuild = async (status: Download): Promise<Rebuilt | undefined> => {
+    const meta = downloadMeta(status);
+    const { batch } = meta;
     if (!batch) return undefined;
     try {
-      const entry = await storedEntry({ ...rest, batch }, ytdlPath);
-      const ctx = { batchId: batch.id, downloadFolder: downloadPath, ytdlPath, ffmpegPath };
-      return { ...queueItem({ entry, playlist }, batch.quality, ctx, batch.index), id: status.id };
+      return { id: status.id, entry: await storedEntry({ ...meta, batch }, ytdlPath), meta, batch };
     } catch (error) {
       log.warn("Couldn't retry a download", { id: status.id, error: errorForLog(error) });
       failed.push({ id: status.id, message: describeYtdlpError(error).message });
@@ -212,9 +298,38 @@ export async function retryDownloads(
   };
 
   // A few at a time, as reading a post or page again runs yt-dlp.
+  const rebuilt: Rebuilt[] = [];
   for (let at = 0; at < statuses.length; at += CONCURRENCY) {
-    const rebuilt = await Promise.all(statuses.slice(at, at + CONCURRENCY).map(rebuild));
-    items.push(...rebuilt.filter((item) => item !== undefined));
+    const chunk = await Promise.all(statuses.slice(at, at + CONCURRENCY).map(rebuild));
+    rebuilt.push(...chunk.filter((row) => row !== undefined));
+  }
+  // Every page is read: from here to making the folders nothing waits.
+  const claimed: Claimed = new Map();
+  const items: QueueItem[] = [];
+  for (const {
+    id,
+    entry,
+    meta: { playlist },
+    batch,
+  } of rebuilt) {
+    // The download folder it was saved under, even if Download Path changed since.
+    const base = batch.root;
+    if (!base || !fs.existsSync(base)) {
+      failed.push({ id, message: ROOT_GONE });
+      continue;
+    }
+    const ctx = { batchId: batch.id, downloadFolder: base, ytdlPath, ffmpegPath };
+    // Picked on a copy, so a download refused below takes no folder from the others.
+    const trial: Claimed = new Map(claimed);
+    const folder = folderOf(base, playlist, trial, batch.folder);
+    // The id stands for the file, so a download never moves to another folder:
+    // there it could run beside a fresh start of the same video.
+    if (batch.folder !== undefined && path.resolve(base, batch.folder) !== path.resolve(folder)) {
+      failed.push({ id, message: FOLDER_CHANGED });
+      continue;
+    }
+    for (const [name, holder] of trial) claimed.set(name, holder);
+    items.push({ ...queueItem({ entry, playlist }, batch.quality, ctx, folder, batch.index), id });
   }
   return { ...(await startQueue(items)), failed };
 }

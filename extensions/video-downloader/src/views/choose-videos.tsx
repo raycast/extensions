@@ -3,13 +3,16 @@ import { showFailureToast } from "@raycast/utils";
 import { useEffect, useRef, useState } from "react";
 import { dedupeEntries, readLink, type Entry, type ReadResult } from "../lib/batch-entries.js";
 import { QUALITIES, QUALITY_TITLES, type Quality } from "../lib/batch-quality.js";
-import { BATCH_LIMIT, startBatch } from "../lib/batch-start.js";
+import { BATCH_LIMIT, startBatch, type BatchPick } from "../lib/batch-start.js";
 import {
   alreadyRunningMessage,
   chooserTitle,
   downloadedKeys,
+  downloadActionTitle,
   durationText,
   entryTitle,
+  mediaNoun,
+  selectActionTitle,
   initialTicks,
   readingTitle,
   readProblems,
@@ -73,6 +76,7 @@ export function ChooseVideos(props: {
   const sections = toSections(results);
   const selectable = selectableKeys(sections);
   const picks = tickedPicks(sections, ticked);
+  const listed = mediaNoun(sections.flatMap(({ entries }) => entries));
 
   const setTicked = (ticked: ReadonlySet<string>) => setChooser((current) => ({ ...current, ticked }));
   const toggle = (key: string) =>
@@ -164,26 +168,28 @@ export function ChooseVideos(props: {
     if (readFailedRef.current) tryAgain();
   };
 
-  const downloadSelected = async () => {
+  const download = async (targets: BatchPick[]) => {
     if (isStartingRef.current) return;
     isStartingRef.current = true;
-    const count = plural(Math.min(picks.length, BATCH_LIMIT), "Download");
+    const audio = mediaNoun(targets.map(({ entry }) => entry)) === "audio files";
+    const count = plural(Math.min(targets.length, BATCH_LIMIT), "Download");
     try {
       const toast = await showToast({ style: Toast.Style.Animated, title: `Starting ${count}` });
-      const { batchId, started, conflicts, total } = await startBatch(picks, quality, {
+      const { batchId, started, conflicts, total } = await startBatch(targets, quality, {
         downloadFolder: downloadPath,
         ytdlPath: getytdlPath(),
         ffmpegPath: getffmpegPath(),
       });
       // Downloading again then takes the next ones.
-      setChooser((current) => ({ ...current, ticked: withoutSubmitted(current.ticked, picks) }));
+      setChooser((current) => ({ ...current, ticked: withoutSubmitted(current.ticked, targets) }));
       if (started.length === 0) {
-        const message = alreadyRunningMessage(total);
+        const message = alreadyRunningMessage(total, audio);
         await showFailureToast(message, { title: "Already Running", primaryAction: copyErrorAction(message) });
         return;
       }
       await toast.hide().catch(() => undefined);
-      props.onStarted(batchId, startedToast({ started: started.length, conflicts: conflicts.length, total }));
+      const counts = { started: started.length, conflicts: conflicts.length, total, audio };
+      props.onStarted(batchId, startedToast(counts));
     } catch (error) {
       await showFailureToast(error, {
         title: `Could Not Start ${count}`,
@@ -194,10 +200,20 @@ export function ChooseVideos(props: {
     }
   };
 
+  const downloadSelected = () => download(picks);
   const selectAllAction = <Action title="Select All" icon={Icon.CheckList} onAction={() => setTicked(selectable)} />;
+  // Every video that can be downloaded, ticked or not. When all are ticked,
+  // Download Selected already reads Download All.
+  const downloadAllAction = selectable.size > 0 && picks.length < selectable.size && (
+    <Action title="Download All" icon={Icon.Download} onAction={() => download(tickedPicks(sections, selectable))} />
+  );
   const downloadOrSelectAll =
     picks.length > 0 ? (
-      <Action title="Download Selected" icon={Icon.Download} onAction={downloadSelected} />
+      <Action
+        title={downloadActionTitle(picks.length, selectable.size)}
+        icon={Icon.Download}
+        onAction={downloadSelected}
+      />
     ) : (
       selectable.size > 0 && selectAllAction
     );
@@ -238,16 +254,18 @@ export function ChooseVideos(props: {
             <ActionPanel>
               {openUrl}
               {downloadOrSelectAll}
+              {downloadAllAction}
             </ActionPanel>
           ) : (
             <ActionPanel>
               <Action
-                title={isTicked ? "Deselect Video" : "Select Video"}
+                title={selectActionTitle(entry, isTicked)}
                 icon={isTicked ? Icon.Circle : Icon.CheckCircle}
                 onAction={() => toggle(key)}
               />
               {downloadOrSelectAll}
-              {picks.length > 0 && selectAllAction}
+              {downloadAllAction}
+              {picks.length > 0 && picks.length < selectable.size && selectAllAction}
               {picks.length > 0 && (
                 <Action title="Deselect All" icon={Icon.Circle} onAction={() => setTicked(new Set())} />
               )}
@@ -284,12 +302,18 @@ export function ChooseVideos(props: {
         />
       );
     }
-    if (sections.length === 0) return <List.EmptyView title="No videos can be downloaded" />;
+    if (sections.length === 0) return <List.EmptyView title={`No ${listed} can be downloaded`} />;
     return (
       <List.EmptyView
-        title={`No videos match “${query}”`}
+        title={`No ${listed} match “${query}”`}
         description="Try part of a title."
-        actions={<ActionPanel>{downloadOrSelectAll}</ActionPanel>}
+        actions={
+          // Clear Search comes first so the download keeps the ⌘↵ the title names.
+          <ActionPanel>
+            <Action title="Clear Search" icon={Icon.XMarkCircle} onAction={() => setQuery("")} />
+            {downloadOrSelectAll}
+          </ActionPanel>
+        }
       />
     );
   };
@@ -298,10 +322,11 @@ export function ChooseVideos(props: {
     <List
       isLoading={isLoading || isFilling}
       navigationTitle={
-        isLoading || failure ? "Choose Videos" : chooserTitle(picks.length, selectable.size, SECOND_ACTION_KEYS)
+        isLoading || failure ? "Choose Videos" : chooserTitle(picks.length, selectable.size, SECOND_ACTION_KEYS, listed)
       }
-      searchBarPlaceholder="Search videos..."
+      searchBarPlaceholder={`Search ${listed}...`}
       filtering={{ keepSectionOrder: true }}
+      searchText={query}
       onSearchTextChange={setQuery}
       searchBarAccessory={
         <List.Dropdown tooltip="Quality" value={quality} onChange={(value) => setQuality(value as Quality)}>

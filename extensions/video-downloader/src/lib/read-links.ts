@@ -5,7 +5,7 @@ import { readingTitle, readProblems, startedToast, totalReadFailure } from "./ch
 import { isWebUrl, plural } from "./history-labels.js";
 import { extractLinks } from "./links.js";
 
-// What Download Multiple Videos does with its links before anything downloads,
+// What Download Batch does with its links before anything downloads,
 // and what it says about it. Nothing here touches Raycast's UI.
 
 const SINGLES_AT_ONCE = 3;

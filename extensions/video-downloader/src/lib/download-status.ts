@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import path from "node:path";
 import { formatProgressLine, ytdlpProgressArgs, type CommandStatus } from "@chrismessina/raycast-downloader";
 import { QUALITIES, type Quality } from "./batch-quality.js";
 
@@ -11,6 +12,7 @@ export type DownloadMeta = {
   url: string;
   title: string;
   medium: string;
+  thumbnail?: string; // the site's artwork, for a download with no frame to show
   playlist?: { title: string; url: string }; // url is empty when none was stored
   batch?: {
     id: string;
@@ -20,6 +22,8 @@ export type DownloadMeta = {
     untitled?: true; // yt-dlp names the file, and `title` is the video's name, or its id
     embedded?: true; // `url` is the page, as the stream's own address expires
     videoId?: string; // with playlistItem, as the post can come to hold other videos; with untitled, for the file name
+    folder?: string; // inside the download folder, "" for the folder itself: where a retry goes back to
+    root?: string; // the download folder it was saved under, as Download Path can change
   };
 };
 
@@ -50,7 +54,10 @@ function storedPlaylist(value: unknown): DownloadMeta["playlist"] {
 // All or nothing, except the index: a retry that lost another detail would
 // download something else.
 function storedBatch(value: unknown): DownloadMeta["batch"] {
-  const { id, quality, index, playlistItem, untitled, embedded, videoId } = (value ?? {}) as Record<string, unknown>;
+  const { id, quality, index, playlistItem, untitled, embedded, videoId, folder, root } = (value ?? {}) as Record<
+    string,
+    unknown
+  >;
   const isFlag = (flag: unknown) => flag === undefined || flag === true;
   const isItem = playlistItem === undefined || (Number.isInteger(playlistItem) && (playlistItem as number) > 0);
   if (!text(id) || !QUALITIES.includes(quality as Quality) || !isItem || !isFlag(untitled) || !isFlag(embedded)) {
@@ -65,7 +72,15 @@ function storedBatch(value: unknown): DownloadMeta["batch"] {
     untitled,
     embedded,
     videoId: text(videoId),
+    folder: storedFolder(folder),
+    root: typeof root === "string" && path.isAbsolute(root) ? root : undefined,
   } as DownloadMeta["batch"];
+}
+
+// One folder directly inside the download folder, or the download folder itself.
+function storedFolder(value: unknown): string | undefined {
+  if (typeof value !== "string") return undefined;
+  return value === "" || (!/[/\\]/.test(value) && value !== "." && value !== "..") ? value : undefined;
 }
 
 export function downloadMeta(status: Download): DownloadMeta {
@@ -73,6 +88,7 @@ export function downloadMeta(status: Download): DownloadMeta {
     url: text(status.meta?.url) ?? "",
     title: text(status.meta?.title) ?? status.filename,
     medium: text(status.meta?.medium) ?? "Video",
+    thumbnail: text(status.meta?.thumbnail),
     playlist: storedPlaylist(status.meta?.playlist),
     batch: storedBatch(status.meta?.batch),
   };
@@ -82,7 +98,7 @@ export function downloadMeta(status: Download): DownloadMeta {
 // refusing an album, but a limit in the user's own yt-dlp config ends in it too.
 export function failureText(status: Download): string | undefined {
   if (status.state === "failed" && status.exitCode === 101 && downloadMeta(status).batch) {
-    return "yt-dlp stopped early. If this is an album, use Download Multiple Videos.";
+    return "yt-dlp stopped early. If this is an album, use Download Batch.";
   }
   return status.error?.message;
 }

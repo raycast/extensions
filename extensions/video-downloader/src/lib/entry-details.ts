@@ -6,7 +6,26 @@ import { errorForLog, redactUrlSecrets } from "./log-text.js";
 
 // Some sites, SoundCloud among them, list a playlist without its tracks' titles.
 // The chooser reads each one after the list opens.
-export type EntryDetails = { name: string; duration?: number; uploader?: string };
+export type EntryDetails = {
+  name: string;
+  duration?: number;
+  uploader?: string;
+  audio?: true;
+  thumbnail?: string;
+  url?: string; // the track's own page, as a listing can give an API address
+};
+
+type Thumbnail = { url?: unknown; width?: unknown };
+
+// Artwork for the history sidebar: the smallest at least 300 pixels wide, as
+// the main thumbnail can be the full-size original.
+function pickThumbnail(main: unknown, all: unknown): string | undefined {
+  const sized = (Array.isArray(all) ? (all as Thumbnail[]) : [])
+    .filter((t): t is { url: string; width: number } => typeof t.url === "string" && typeof t.width === "number")
+    .filter(({ width }) => width >= 300)
+    .sort((a, b) => a.width - b.width);
+  return sized[0]?.url ?? (typeof main === "string" && main ? main : undefined);
+}
 
 const AT_ONCE = 3;
 
@@ -18,17 +37,30 @@ export function needsDetails({ title, unavailable, playlistItem, referer }: Entr
 }
 
 export function parseDetails(stdout: string): EntryDetails | undefined {
-  let info: { title?: unknown; duration?: unknown; uploader?: unknown } | null;
+  let info: {
+    title?: unknown;
+    duration?: unknown;
+    uploader?: unknown;
+    vcodec?: unknown;
+    thumbnail?: unknown;
+    thumbnails?: unknown;
+    webpage_url?: unknown;
+  } | null;
   try {
     info = JSON.parse(stdout);
   } catch {
     return undefined;
   }
   if (!info || typeof info.title !== "string" || !info.title) return undefined;
+  const thumbnail = pickThumbnail(info.thumbnail, info.thumbnails);
   return {
     name: info.title,
     ...(typeof info.duration === "number" && { duration: info.duration }),
     ...(typeof info.uploader === "string" && info.uploader && { uploader: info.uploader }),
+    // yt-dlp writes "none" for a stream the track lacks.
+    ...(info.vcodec === "none" && { audio: true as const }),
+    ...(thumbnail && { thumbnail }),
+    ...(typeof info.webpage_url === "string" && /^https?:\/\//.test(info.webpage_url) && { url: info.webpage_url }),
   };
 }
 

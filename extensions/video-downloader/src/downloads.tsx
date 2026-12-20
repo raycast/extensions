@@ -522,8 +522,8 @@ export default function Downloads({ onNewDownload, batchId }: { onNewDownload?: 
           title={batchFilter ? "No Downloads in This Batch" : "No Downloads"}
           description={
             batchFilter
-              ? "Its videos were removed from Download History."
-              : "Downloads you start in Download Video or Download Multiple Videos appear here."
+              ? "Its downloads were removed from Download History."
+              : "Downloads you start in Download Video or Download Batch appear here."
           }
           actions={
             <ActionPanel>
