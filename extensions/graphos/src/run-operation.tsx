@@ -19,7 +19,13 @@ import { publishedSchema } from "./variant";
 import { GraphQLError } from "graphql/error";
 import { useMemo, useRef, useState } from "react";
 import { useHeaderRows, VariantHeadersAction } from "./headers";
-import { operationNames, sendOperation, UnsupportedOperationError, type OperationHeader } from "./operation";
+import {
+  operationNames,
+  overrideOrigin,
+  sendOperation,
+  UnsupportedOperationError,
+  type OperationHeader,
+} from "./operation";
 import { fillDocument, mergeHeaders, placeholderNames, resolvePlaceholders } from "./placeholders";
 import { clearPlaceholders, loadRunSettings, rememberPlaceholders } from "./variant-settings";
 import { queryPlatformApi } from "./platform-api";
@@ -150,11 +156,19 @@ function RunForm({
   const revision = savedOperation?.currentOperationRevision;
   const [query, setQuery] = useState(revision?.body ?? starter?.query ?? "");
   const [variables, setVariables] = useState(revision?.variables ?? starter?.variables ?? "");
+  const [endpoint, setEndpoint] = useState(target.endpoint);
+  const [approvedEndpoint, setApprovedEndpoint] = useState<string>();
   const [variantHeaders, setVariantHeaders] = useState(settings.headers);
   const [values, setValues] = useState(settings.placeholders);
   const rows = useHeaderRows(revision?.headers ?? []);
-  const headers = mergeHeaders(variantHeaders, rows.headers);
-  const placeholders = placeholderNames({ query, variables, headers });
+  const destination = overrideOrigin(endpoint, target.endpoint);
+
+  function headersFor(address: string) {
+    const includeVariantHeaders = !overrideOrigin(address, target.endpoint) || approvedEndpoint === address;
+    return mergeHeaders(includeVariantHeaders ? variantHeaders : [], rows.headers);
+  }
+
+  const placeholders = placeholderNames({ query, variables, headers: headersFor(endpoint) });
   const names = useMemo(() => {
     try {
       return operationNames(fillDocument(query, values));
@@ -225,10 +239,13 @@ function RunForm({
       return;
     }
     busy.current = true;
+    const template = { endpoint, operationName, query, variables, headers: headersFor(endpoint) };
+    const placeholders = placeholderNames(template);
+    setApprovedEndpoint(undefined);
     const toast = new Toast({ style: Toast.Style.Animated, title: "Running operation…" });
     try {
       await toast.show();
-      const request = resolvePlaceholders({ endpoint, operationName, query, variables, headers }, values);
+      const request = resolvePlaceholders(template, values);
       const response = await sendOperation(request);
       await toast.hide();
       push(<ResponseView response={response} />);
@@ -292,9 +309,30 @@ function RunForm({
       <Form.TextField
         id="endpoint"
         title="Endpoint"
-        defaultValue={target.endpoint}
+        value={endpoint}
+        onChange={(value) => {
+          setEndpoint(value);
+          setApprovedEndpoint(undefined);
+        }}
         placeholder="https://example.com/graphql"
       />
+      {destination && (
+        <>
+          <Form.Description
+            title="Request Destination"
+            text={`${destination} receives the operation, variables, and headers from this form.`}
+          />
+          {variantHeaders.length > 0 && (
+            <Form.Checkbox
+              id="includeVariantHeaders"
+              label="Send variant headers to this destination for this run"
+              value={approvedEndpoint === endpoint}
+              onChange={(include) => setApprovedEndpoint(include ? endpoint : undefined)}
+              storeValue={false}
+            />
+          )}
+        </>
+      )}
       <Form.TextArea
         id="query"
         title="Operation"
@@ -341,10 +379,10 @@ function RunForm({
         </>
       )}
       <Form.Separator />
-      {variantHeaders.length > 0 && (
+      {variantHeaders.length > 0 && (!destination || approvedEndpoint === endpoint) && (
         <Form.Description title="Variant headers" text={variantHeaders.map(({ name }) => name).join(", ")} />
       )}
-      <Form.Description title="Headers" text="These override variant headers for this run." />
+      <Form.Description title="Headers" text="These are sent to the endpoint and override any variant headers." />
       {rows.fields}
     </Form>
   );

@@ -1,5 +1,5 @@
 import { Action, ActionPanel, Color, Icon, List } from "@raycast/api";
-import type { ReactElement } from "react";
+import type { ReactElement, ReactNode } from "react";
 import { BrowseOperations } from "./browse-operations";
 import { BrowseSchema } from "./browse-schema";
 import { CompareSchemas } from "./compare-schemas";
@@ -16,7 +16,17 @@ type VariantProps = {
   variants: { name: string }[];
 };
 
-function VariantActions({ graphRef, title, target }: { graphRef: string; title: string; target: ReactElement }) {
+function VariantActions({
+  graphRef,
+  title,
+  target,
+  children,
+}: {
+  graphRef: string;
+  title: string;
+  target: ReactElement;
+  children?: ReactNode;
+}) {
   return (
     <ActionPanel>
       <Action.Push title={title} icon={Icon.ArrowRight} target={target} />
@@ -36,12 +46,17 @@ function VariantActions({ graphRef, title, target }: { graphRef: string; title: 
         content={graphRef}
         shortcut={{ macOS: { modifiers: ["cmd"], key: "c" }, Windows: { modifiers: ["ctrl"], key: "c" } }}
       />
+      {children}
     </ActionPanel>
   );
 }
 
-export function ExploreVariantActions(props: VariantProps) {
-  return <VariantActions graphRef={props.graphRef} title="Explore Variant" target={<ExploreVariant {...props} />} />;
+export function ExploreVariantActions({ children, ...props }: VariantProps & { children?: ReactNode }) {
+  return (
+    <VariantActions graphRef={props.graphRef} title="Explore Variant" target={<ExploreVariant {...props} />}>
+      {children}
+    </VariantActions>
+  );
 }
 
 function ExploreVariant({ graphRef, variants }: VariantProps) {
@@ -140,7 +155,7 @@ function ExploreVariant({ graphRef, variants }: VariantProps) {
       items: [
         {
           title: "Manage Variant Headers",
-          subtitle: "Default headers for requests",
+          subtitle: "Headers for the variant's endpoint",
           icon: Icon.Gear,
           target: <VariantHeaders graphRef={graphRef} />,
         },

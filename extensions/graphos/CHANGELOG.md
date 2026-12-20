@@ -1,5 +1,12 @@
 # Apollo GraphOS Changelog
 
+## [Favorites and clearer request results] - 2026-12-20
+
+- Pin variants to Favorites at the top of Search Graphs.
+- Review the destination before sending a request to a different scheme, host, or port. Variant headers stay behind unless you include them for that run.
+- Read and copy available errors from failed checks and launches.
+- See whether a response contains an HTTP error, GraphQL errors, or partial data. Requests time out after 30 seconds without a retry.
+
 ## [Schema, delivery, and insights] - 2026-12-20
 
 - Filter graphs by organization. Press Enter on a variant to explore it in Raycast, or use ⌘ Enter on macOS or Ctrl Enter on Windows to open Studio.
