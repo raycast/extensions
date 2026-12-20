@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add Nano Studio Pro MCP Server] - 2026-12-20
+
+- Add Nano Studio Pro to the official registry: search your own images and videos by what is inside them, and make pictures, video, sprite sheets, 3D models, fonts, sounds and short films. Hosted Streamable HTTP server at https://nanostudiopro.com/api/mcp with OAuth 2.1 sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
 ## [Add Actimate MCP Server] - 2026-12-20
 
 - Add Actimate to the official registry: manage tasks, habits, goals, notes, schedules, reminders and focus sessions. Hosted Streamable HTTP server at https://app.actimateai.io/mcp with OAuth sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Requires an Actimate Pro subscription.
