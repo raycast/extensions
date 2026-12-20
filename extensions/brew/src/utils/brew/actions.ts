@@ -403,11 +403,11 @@ export const brewCleanupCommand = (pruneAll: boolean) =>
  * extension's own dialog. Success is read off the disk, not an exit code.
  */
 export async function brewFixKegs(kegs: BlockedKeg[], cancel?: AbortSignal): Promise<void> {
-  const [chown] = brewKegFixCommands(kegs);
+  const [fix] = brewKegFixCommands(kegs);
   const [{ name, dependency }] = kegs;
   actionsLogger.log("Taking ownership of blocked versions", { paths: kegs.map((keg) => keg.path) });
   await changingHomebrew(async () => {
-    await execBrew(chown.replace(/^sudo /, "sudo -A "), { signal: cancel, raw: true });
+    await execBrew(fix.replace(/^sudo /, "sudo -A "), { signal: cancel, raw: true });
     if (!dependency) await brewCleanup({ pruneAll: false, exempt: [], only: name, cancel });
     for (const keg of kegs) {
       if (dependency ? await inspectKeg(keg.path) : existsSync(keg.path)) {

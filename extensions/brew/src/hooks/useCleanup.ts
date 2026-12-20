@@ -12,6 +12,7 @@ import { usePromise } from "@raycast/utils";
 import {
   actionsLogger,
   brewCleanup,
+  brewIdentifier,
   brewCleanupScan,
   confirmAndRun,
   copyLogsAction,
@@ -21,6 +22,7 @@ import {
   isAbortError,
   isBrewLockError,
   itemsOfPackage,
+  kegTap,
   markOutdatedSnapshotDirty,
   planCleanup,
   showActionToast,
@@ -212,7 +214,8 @@ export function useCleanup(pruneAll: boolean) {
       runAbort.current = controller;
       let started = false;
       try {
-        await confirmAndRun([`brew upgrade --formula ${skip.name}`], {
+        const target = brewIdentifier({ name: skip.name, tap: await kegTap(skip.path) });
+        await confirmAndRun([`brew upgrade --formula ${target}`], {
           title: `Upgrade ${skip.name}?`,
           confirmTitle: "Upgrade",
           showCommands: false,
@@ -228,7 +231,7 @@ export function useCleanup(pruneAll: boolean) {
             started = true;
             setUpgrading(true);
             const result = await execBrewWithProgress(
-              ["upgrade", "--formula", skip.name],
+              ["upgrade", "--formula", target],
               (progress) => report(progress.message),
               signal,
               // brew cleans up after an upgrade, and would not know what this view holds back.

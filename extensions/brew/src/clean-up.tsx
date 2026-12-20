@@ -86,6 +86,7 @@ function CleanUpContent() {
     <Action
       title={`Clean up ${formatCount(plan.items.length, "Item")}…`}
       icon={Icon.Trash}
+      style={Action.Style.Destructive}
       onAction={() => cleanup.cleanUp()}
     />
   );
@@ -93,6 +94,7 @@ function CleanUpContent() {
     <Action
       title={`Run Cleanup in ${terminalName}…`}
       icon={terminalIcon}
+      style={Action.Style.Destructive}
       shortcut={Keyboard.Shortcut.Common.OpenWith}
       onAction={async () => {
         if (!(await cleanup.confirmAll())) return;
@@ -142,10 +144,10 @@ function CleanUpContent() {
               icon={Icon.Hammer}
               target={<FixKeg kegs={fixGroup(keg, blocked)} onChanged={() => rescan(true)} />}
             />
-            {cleanUpAll}
           </ActionPanel.Section>
           {fileActions(keg.path)}
           <ActionPanel.Section>
+            {cleanUpAll}
             {skipAction(keg.name)}
             {copyLogs}
             {refresh}
@@ -229,8 +231,14 @@ function CleanUpContent() {
       PENDING_ICON,
       undefined,
       <>
+        <ActionPanel.Section>{cleanUpAll}</ActionPanel.Section>
+        {/* Second, under ⌘⏎, goes an action that changes nothing. A dependency brew would autoremove has no path. */}
+        {fileActions(item.path) || (
+          <ActionPanel.Section>
+            <Action.CopyToClipboard title="Copy Name" content={item.name} />
+          </ActionPanel.Section>
+        )}
         <ActionPanel.Section>
-          {cleanUpAll}
           {ready &&
             item.kind === "keg" &&
             !blocked.some((keg) => keg.name === item.name) &&
@@ -238,12 +246,12 @@ function CleanUpContent() {
               <Action
                 title={`Clean up ${item.name} Only…`}
                 icon={Icon.Trash}
+                style={Action.Style.Destructive}
                 onAction={() => cleanup.cleanUp(item.name)}
               />
             )}
           {runInTerminal}
         </ActionPanel.Section>
-        {fileActions(item.path)}
         <ActionPanel.Section>
           {(item.kind === "keg" || item.kind === "dependency") && skipAction(item.name)}
           {otherMode}

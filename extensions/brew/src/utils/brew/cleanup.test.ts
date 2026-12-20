@@ -5,6 +5,7 @@
  * word for word.
  */
 
+import { execSync } from "node:child_process";
 import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
@@ -15,6 +16,7 @@ import {
   fixCommands,
   fixGroup,
   inspectKeg,
+  kegTap,
   isCellarKeg,
   itemsOfPackage,
   planCleanup,
@@ -173,7 +175,10 @@ describe("isCellarKeg", () => {
         roots.cellar,
         "/opt/homebrew/bin/brew",
       ),
-    ).toEqual(["sudo chown -R 'o'\\''me' /opt/homebrew/Cellar/caddy/2.11.4", "/opt/homebrew/bin/brew cleanup caddy"]);
+    ).toEqual([
+      "sudo chown -R 'o'\\''me' /opt/homebrew/Cellar/caddy/2.11.4 && chmod -R u+rwX /opt/homebrew/Cellar/caddy/2.11.4",
+      "/opt/homebrew/bin/brew cleanup caddy",
+    ]);
   });
 });
 
@@ -214,7 +219,7 @@ describe("fixGroup", () => {
     const group = fixGroup(older, [old, older, other, inUse]);
     expect(group).toEqual([older, old]);
     expect(fixCommands(group, "me", roots.cellar, "/opt/homebrew/bin/brew")).toEqual([
-      "sudo chown -R me /opt/homebrew/Cellar/caddy/2.11.3 /opt/homebrew/Cellar/caddy/2.11.4",
+      "sudo chown -R me /opt/homebrew/Cellar/caddy/2.11.3 /opt/homebrew/Cellar/caddy/2.11.4 && chmod -R u+rwX /opt/homebrew/Cellar/caddy/2.11.3 /opt/homebrew/Cellar/caddy/2.11.4",
       "/opt/homebrew/bin/brew cleanup caddy",
     ]);
   });
@@ -250,7 +255,16 @@ describe("inspectKeg", () => {
     const [blocked] = await findBlocked(items, disk);
     expect(blocked).toMatchObject({ path, name: "caddy", dependency: true });
     expect(planCleanup(items, [blocked]).items).toEqual([]);
-    expect(fixCommands([blocked], "me", disk.cellar, "/opt/homebrew/bin/brew")).toEqual([`sudo chown -R me ${path}`]);
+    expect(fixCommands([blocked], "me", disk.cellar, "/opt/homebrew/bin/brew")).toEqual([
+      `sudo chown -R me ${path} && chmod -R u+rwX ${path}`,
+    ]);
+  });
+
+  it("gives write access back to a folder you already own, which chown alone leaves read-only", async () => {
+    const path = keg(0o555);
+    const [fix] = fixCommands([{ path, name: "caddy" } as BlockedKeg], "me", join(path, "../.."), "brew");
+    execSync(fix.split(" && ")[1]); // the half that needs no sudo: the folder is already ours
+    expect(await inspectKeg(path)).toBeUndefined();
   });
 
   it("lists a version once when it is both old and part of an unused dependency", async () => {
@@ -268,5 +282,26 @@ describe("inspectKeg", () => {
 
   it("passes a keg that is already gone", async () => {
     expect(await inspectKeg("/nonexistent/Cellar/caddy/2.11.4")).toBeUndefined();
+  });
+});
+
+describe("kegTap", () => {
+  const receipt = (body: string) => {
+    const path = join(mkdtempSync(join(tmpdir(), "keg-")), "axe/2.3.0");
+    mkdirSync(path, { recursive: true });
+    writeFileSync(join(path, "INSTALL_RECEIPT.json"), body);
+    return path;
+  };
+
+  it("reads the tap a version was installed from", async () => {
+    expect(await kegTap(receipt('{"source":{"tap":"cameroncooke/axe"}}'))).toBe("cameroncooke/axe");
+  });
+
+  it.each(["", "{}", '{"source":{"tap":7}}', "not json"])("has no tap for receipt %j", async (body) => {
+    expect(await kegTap(receipt(body))).toBeUndefined();
+  });
+
+  it("has no tap without a receipt", async () => {
+    expect(await kegTap(join(tmpdir(), "no-such-keg"))).toBeUndefined();
   });
 });

@@ -5,7 +5,7 @@
  */
 
 import { constants, lstatSync, readdirSync, type Stats } from "node:fs";
-import { access, lstat, readdir } from "node:fs/promises";
+import { access, lstat, readdir, readFile } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
 import { DRY_RUN_ENV } from "./dry-run";
 import { shellQuote } from "./helpers";
@@ -157,8 +157,10 @@ export const fixGroup = (keg: BlockedKeg, blocked: BlockedKeg[]): BlockedKeg[] =
 export function fixCommands(kegs: BlockedKeg[], username: string, cellar: string, brew: string): string[] {
   const stray = kegs.find((keg) => !isCellarKeg(keg.path, cellar));
   if (stray || kegs.length === 0) throw new Error(`Not an installed version: ${stray?.path}`);
-  const chown = ["sudo chown -R", shellQuote(username), ...kegs.map((keg) => shellQuote(keg.path))].join(" ");
-  return kegs[0].dependency ? [chown] : [chown, `${shellQuote(brew)} cleanup ${shellQuote(kegs[0].name)}`];
+  const paths = kegs.map((keg) => shellQuote(keg.path));
+  // chown alone leaves a folder you already own read-only (mode 0555); chmod needs no sudo once it is yours.
+  const fix = `sudo chown -R ${shellQuote(username)} ${paths.join(" ")} && chmod -R u+rwX ${paths.join(" ")}`;
+  return kegs[0].dependency ? [fix] : [fix, `${shellQuote(brew)} cleanup ${shellQuote(kegs[0].name)}`];
 }
 
 /** Every version in `items` that brew would fail to delete, which it only discovers halfway through. */
@@ -213,4 +215,17 @@ export async function inspectKeg(path: string): Promise<BlockedKeg | undefined> 
     }
   }
   return undefined;
+}
+
+/**
+ * The tap a version was installed from, from its INSTALL_RECEIPT.json. A Cellar
+ * folder name has none, and a bare name resolves to homebrew/core first.
+ */
+export async function kegTap(path: string): Promise<string | undefined> {
+  try {
+    const tap = JSON.parse(await readFile(join(path, "INSTALL_RECEIPT.json"), "utf8"))?.source?.tap;
+    return typeof tap === "string" ? tap : undefined;
+  } catch {
+    return undefined;
+  }
 }

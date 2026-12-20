@@ -117,19 +117,16 @@ export function FixKeg(props: { kegs: BlockedKeg[]; onChanged: () => void }) {
       actions={
         <ActionPanel>
           <ActionPanel.Section>
-            {!isFixing && <Action title={words.action} icon={Icon.Hammer} onAction={fix} />}
             {!isFixing && (
               <Action
-                title={`Run Fix in ${terminalName}`}
-                icon={terminalIcon}
-                shortcut={Keyboard.Shortcut.Common.OpenWith}
-                onAction={async () => {
-                  await runCommandInTerminal(commands.join(" && "));
-                  await popToRoot(); // the list underneath is out of date from here on
-                }}
+                title={words.action}
+                icon={Icon.Hammer}
+                style={keg.dependency ? undefined : Action.Style.Destructive}
+                onAction={fix}
               />
             )}
           </ActionPanel.Section>
+          {/* Second, under ⌘⏎, goes an action that changes nothing. */}
           <ActionPanel.Section>
             <Action.CopyToClipboard
               title="Copy Commands"
@@ -138,6 +135,20 @@ export function FixKeg(props: { kegs: BlockedKeg[]; onChanged: () => void }) {
             />
             <Action.ShowInFinder path={keg.path} shortcut={Keyboard.Shortcut.Common.Open} />
           </ActionPanel.Section>
+          {!isFixing && (
+            <ActionPanel.Section>
+              <Action
+                title={`Run Fix in ${terminalName}`}
+                icon={terminalIcon}
+                style={keg.dependency ? undefined : Action.Style.Destructive}
+                shortcut={Keyboard.Shortcut.Common.OpenWith}
+                onAction={async () => {
+                  await runCommandInTerminal(commands.join(" && "));
+                  await popToRoot(); // the list underneath is out of date from here on
+                }}
+              />
+            </ActionPanel.Section>
+          )}
         </ActionPanel>
       }
     />

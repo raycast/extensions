@@ -93,7 +93,7 @@ export {
 } from "./actions";
 
 export type { CleanupResult, CleanupScan } from "./actions";
-export { fixGroup, itemsOfPackage, planCleanup } from "./cleanup";
+export { fixGroup, itemsOfPackage, kegTap, planCleanup } from "./cleanup";
 export type { BlockedKeg } from "./cleanup";
 export type { CleanupItem, CleanupSkip } from "./cleanup-output";
 
