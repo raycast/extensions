@@ -46,8 +46,8 @@ To start a query or mutation, select a root field and choose Create Starter Oper
 
 In Explore Variant, look under Schema Delivery.
 
-- **Schema Checks** show the latest 25 checks. Choose Filter by Branch to narrow the list. Select a check to see failed tasks and how many operations the change affects.
-- **Launches** show recent builds and publications. Open a failed launch to read build errors. For a published launch, choose View Schema Changes to compare it with the previous publication.
+- **Schema Checks** show the latest 25 checks. Choose Filter by Branch to narrow the list. On a failed check, choose View Check Errors to see the available details. Choose Copy Errors to copy them.
+- **Launches** show recent builds and publications. Open a failed launch to read or copy build errors. For a published launch, choose View Schema Changes to compare it with the previous publication.
 - **Schema Changelog** shows changes in the latest publication, grouped by severity.
 - **Compare Schemas** compares the selected variant with another variant of the same graph. Raycast compares type definitions locally. It does not check changes against production traffic.
 - **Proposals** show proposals for the selected source variant, their revisions, and active reviews.
