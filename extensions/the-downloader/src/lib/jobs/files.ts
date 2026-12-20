@@ -5,6 +5,7 @@ import type { DownloadInit, DownloadSnapshot } from "../download-session.js";
 import type { GalleryDownloadOptions } from "../gallerydl.js";
 import type { YouTubeSessionKind } from "../limit-constants.js";
 import type { LinkedFile, LinkedFilesResult } from "../linked-files.js";
+import type { FinishTarget } from "../live-finish.js";
 import type { MarkdownSaveResult, PageMarkdown } from "../page-markdown.js";
 import type { NoTranscriptReason, TranscriptTools } from "../transcript-core.js";
 import type { CleanupState, ThumbnailDownloadArgs, VideoDownloadArgs, VideoDownloadResult } from "../ytdlp.js";
@@ -36,7 +37,20 @@ type JobSpecBase = {
 export type VideoJobSpec = JobSpecBase & {
   kind: "video";
   binaryPath: string;
-  options: Omit<VideoDownloadArgs, "abortSignal" | "onFileSaved" | "onSpawn" | "onCleanupState">;
+  options: Omit<
+    VideoDownloadArgs,
+    "abortSignal" | "onFileSaved" | "onSpawn" | "onCleanupState" | "finishSignal" | "onRecordingFiles"
+  >;
+  /**
+   * A live recording (with `options.live`): how the worker finishes it once the tool has stopped (the ffmpeg is
+   * also what a settle after a crash finishes it with), the free space below which it stops and saves, and how
+   * long it waits for a stream that hasn't started.
+   */
+  live?: {
+    finish: { ffmpegPath: string; target: FinishTarget; title?: string };
+    minFreeBytes: number;
+    waitGiveUpMs?: number;
+  };
   /** The link is downloaded as a list (changes the headless outcome wording). */
   list: boolean;
   noun: "video" | "file";
@@ -110,14 +124,31 @@ export type JobState = {
   savedCount: number;
   children: ProcessRef[];
   cleanup: CleanupState;
+  /**
+   * A live recording: what it is doing, and the files that hold it, which a settle after a crash finishes instead
+   * of deleting (they need not all exist). While recording, every file yt-dlp may be writing it to; while
+   * finishing, what is being finished; after a finish that failed, what was kept.
+   */
+  live?: LiveState;
 };
+export type LiveState = { phase: "waiting" | "recording" | "finishing"; leftovers: string[] };
 export type JobError = {
-  name: "AbortError" | "LiveStreamError" | "InterruptedError" | "GalleryDownloadError" | "NoTranscriptError" | "Error";
+  name:
+    | "AbortError"
+    | "LiveStreamError"
+    | "InterruptedError"
+    | "GalleryDownloadError"
+    | "NoTranscriptError"
+    | "FinishError"
+    | "StreamNotStartedError"
+    | "Error";
   message: string;
   /** GalleryDownloadError: the files saved before it failed. */
   files?: number;
   /** NoTranscriptError: why there is none. */
   reason?: NoTranscriptReason;
+  /** FinishError: the files that hold the recording, left where they are. */
+  kept?: string[];
 };
 export type JobResult = {
   schema: 1;

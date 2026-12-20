@@ -1,11 +1,18 @@
+import fs from "node:fs";
+import fsp from "node:fs/promises";
+import path from "node:path";
 import { DownloadSession } from "../lib/download-session.js";
 import { runGalleryDownload } from "../lib/gallerydl.js";
+import { LiveEnd, LiveOptions, LiveResult, StreamNotStartedError } from "../lib/live.js";
+import { FinishError, finishRecording } from "../lib/live-finish.js";
+import { AbortError } from "../lib/run.js";
 import type {
   GalleryJobSpec,
   GalleryValue,
   JobResult,
   JobSpec,
   JobValue,
+  LiveState,
   ThumbnailJobSpec,
   ThumbnailValue,
   TranscriptJobSpec,
@@ -32,6 +39,7 @@ import {
 
 export type RunnerContext = {
   session: DownloadSession;
+  /** A stop: the download is ended and what it left is removed (for a recording, Discard Recording). */
   signal: AbortSignal;
   /** The job folder: scratch space that goes away with the job. */
   dir: string;
@@ -39,6 +47,18 @@ export type RunnerContext = {
   /** How many files are saved so far, for a job that is stopped or dies. */
   onFileSaved: (count: number) => void;
   onCleanupState: (state: CleanupState) => void;
+  /**
+   * Only a live recording listens: aborted to end it and keep it, with the reason as the signal's reason
+   * (`"finish"`, Stop and Save; `"stopped"`, a signal to the worker).
+   */
+  finishSignal?: AbortSignal;
+  /**
+   * Only a live recording listens: the job was declared over elsewhere and its tools were ended. Whoever declared
+   * it finishes the recording from what is on disk, so the runner finishes nothing and deletes nothing.
+   */
+  releaseSignal?: AbortSignal;
+  /** A live recording's phase and files, to be written at once (see `JobState.live`). */
+  onLive?: (state: LiveState) => void;
 };
 
 /** The page savers, replaceable in tests (they need the network). */
@@ -47,7 +67,198 @@ export type RunnerDeps = {
   attachLinkedFiles?: typeof attachLinkedFiles;
 };
 
+/** How often a recording checks the free space where it writes. */
+export const DISK_CHECK_MS = 30_000;
+
+/**
+ * The name a finished recording gets, without its extension: the file's own, less `.part` and the format a
+ * from-start stream was fetched as (`….f394.mp4.part`). A recording's name ends with the time it started
+ * (`liveTemplateIn`), so no title is cut by this.
+ */
+export function finishedBase(file: string): string {
+  const name = file.endsWith(".part") ? file.slice(0, -".part".length) : file;
+  const ext = path.extname(name);
+  return (ext ? name.slice(0, -ext.length) : name).replace(/\.f[\w-]+$/, "");
+}
+
+const existing = (files: string[]) =>
+  files.filter((file) => {
+    try {
+      return fs.statSync(file).isFile();
+    } catch {
+      return false;
+    }
+  });
+
+/** Discard Recording after the tool had stopped: what it left, finished or not. */
+function discard(files: string[]): void {
+  for (const file of files) {
+    try {
+      fs.rmSync(file, { force: true });
+    } catch {
+      /* still locked or already gone */
+    }
+  }
+}
+
+/**
+ * Record a live stream and finish it into the asked file. The tool is asked to finish (`finishSignal`) on Stop and
+ * Save, a signal to the worker, a disk that is almost full, or a wait that has gone on too long; it ends by itself
+ * at the length cap or when the stream ends. Whatever ended it, what is on disk is then finished with ffmpeg, from
+ * the file yt-dlp reported or the `.part` files it left.
+ *
+ * Only a cancel (`signal`) deletes the recording. A finish that fails keeps every file it was finishing and fails
+ * the job with a `FinishError` naming them: the job is a success only when there is one playable file. A finish
+ * before anything was recorded is a cancel (there is nothing to keep); a wait that is given up is a
+ * `StreamNotStartedError`.
+ */
+async function runLiveVideo(spec: VideoJobSpec, live: LiveOptions, ctx: RunnerContext): Promise<VideoDownloadResult> {
+  let phase: LiveState["phase"] = live.wait ? "waiting" : "recording";
+  let files: string[] = [];
+  const report = () => ctx.onLive?.({ phase, leftovers: [...files] });
+  const enter = (next: LiveState["phase"]) => {
+    if (phase === next) return;
+    phase = next;
+    report();
+  };
+  report();
+
+  // The runner's own finishes, and the person's, into the one signal the recording listens to. The first reason
+  // stands: a disk that filled up while the person pressed Stop and Save is still a full disk.
+  const finish = new AbortController();
+  let reason: LiveEnd | "gave-up" | undefined;
+  const finishFor = (why: LiveEnd | "gave-up") => {
+    if (reason) return;
+    reason = why;
+    finish.abort();
+  };
+  const onFinish = () => finishFor(ctx.finishSignal?.reason === "stopped" ? "stopped" : "finish");
+  if (ctx.finishSignal?.aborted) onFinish();
+  else ctx.finishSignal?.addEventListener("abort", onFinish, { once: true });
+
+  const settings = spec.live;
+  const waitGiveUpMs = settings?.waitGiveUpMs;
+  let giveUp: ReturnType<typeof setTimeout> | undefined =
+    live.wait && waitGiveUpMs !== undefined ? setTimeout(() => finishFor("gave-up"), waitGiveUpMs) : undefined;
+
+  // Hours of recording can fill a disk; below the floor the recording stops and is saved while there is room to
+  // finish it.
+  let diskTimer: ReturnType<typeof setInterval> | undefined;
+  let checking = false;
+  const checkDisk = async () => {
+    const floor = settings?.minFreeBytes ?? 0;
+    if (checking || reason || floor <= 0) return;
+    checking = true;
+    try {
+      const folder = files.length > 0 ? path.dirname(files[0]) : spec.init.folder;
+      const disk = await fsp.statfs(folder);
+      if (disk.blocks > 0 && disk.bavail * disk.bsize < floor) finishFor("disk");
+    } catch {
+      /* unreadable now; the next check tries again */
+    } finally {
+      checking = false;
+    }
+  };
+  const recordingStarted = () => {
+    if (giveUp) clearTimeout(giveUp);
+    giveUp = undefined;
+    if (diskTimer) return;
+    diskTimer = setInterval(() => void checkDisk(), DISK_CHECK_MS);
+    void checkDisk();
+  };
+
+  let value: VideoDownloadResult;
+  try {
+    value = await runVideoDownload(
+      spec.binaryPath,
+      {
+        ...spec.options,
+        abortSignal: ctx.signal,
+        finishSignal: finish.signal,
+        onFileSaved: ctx.onFileSaved,
+        onSpawn: ctx.onSpawn,
+        onCleanupState: ctx.onCleanupState,
+        onRecordingFiles: (named) => {
+          files = named;
+          phase = phase === "finishing" ? phase : "recording";
+          // At once, like a spawned tool: a worker killed before this write would leave a recording nobody finds.
+          report();
+          recordingStarted();
+        },
+      },
+      () => undefined,
+      (event) => {
+        if (event.type === "waiting") enter("waiting");
+        else if (event.type === "recording") {
+          enter("recording");
+          recordingStarted();
+        } else if (event.type === "postprocess") enter("finishing");
+        // The session ignores what it does not know yet (`recording`, `waiting`); `state.live` tells the phase.
+        ctx.session.ytdlp(event);
+      },
+    );
+  } catch (error) {
+    if (error instanceof AbortError && reason === "gave-up" && !ctx.signal.aborted) {
+      throw new StreamNotStartedError(waitGiveUpMs ?? 0);
+    }
+    throw error;
+  } finally {
+    if (giveUp) clearTimeout(giveUp);
+    if (diskTimer) clearInterval(diskTimer);
+    ctx.finishSignal?.removeEventListener("abort", onFinish);
+  }
+
+  const result: LiveResult = value.live ?? { endedBy: "ended", leftovers: [] };
+  const inputs = value.filePath ? [value.filePath] : result.leftovers;
+  // Declared over elsewhere: whoever did finishes what is on disk. Two finishes of one recording would race.
+  if (ctx.releaseSignal?.aborted) return value;
+  // A Discard Recording that came as the tool was closing the file.
+  if (ctx.signal.aborted) {
+    discard([...inputs, ...result.leftovers]);
+    throw new AbortError();
+  }
+  // The finish asked for, by whom: `runVideoDownload` only knows that one was.
+  const endedBy: LiveEnd = result.endedBy === "finish" && reason && reason !== "gave-up" ? reason : result.endedBy;
+  if (!settings) return { ...value, live: { ...result, endedBy } };
+
+  files = inputs;
+  phase = "finishing";
+  report();
+  let filePath: string;
+  try {
+    ({ filePath } = await finishRecording({
+      ffmpegPath: settings.finish.ffmpegPath,
+      inputs,
+      target: settings.finish.target,
+      outputBase: finishedBase(inputs[0]),
+      title: settings.finish.title,
+      url: spec.options.url,
+      signal: ctx.signal,
+      onSpawn: ctx.onSpawn,
+    }));
+  } catch (error) {
+    if (error instanceof AbortError) {
+      discard(inputs);
+      throw error;
+    }
+    const failed = error instanceof FinishError ? error : new FinishError(String(error), existing(inputs));
+    files = failed.kept;
+    report();
+    throw failed;
+  }
+  files = [];
+  report();
+  ctx.onFileSaved(1);
+  return {
+    ...value,
+    filePath,
+    files: [filePath],
+    live: { ...result, endedBy, leftovers: existing(result.leftovers) },
+  };
+}
+
 function runVideo(spec: VideoJobSpec, ctx: RunnerContext): Promise<VideoDownloadResult> {
+  if (spec.options.live) return runLiveVideo(spec, spec.options.live, ctx);
   return runVideoDownload(
     spec.binaryPath,
     {

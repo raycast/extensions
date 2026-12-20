@@ -32,6 +32,16 @@ describe("videoJob", () => {
     expect(job.options).not.toHaveProperty("onFileSaved");
     expect(JSON.parse(JSON.stringify(job))).toEqual(job);
   });
+  it("keeps a recording's options and drops its finish signal", () => {
+    const job = videoJob({
+      ...base,
+      options: { ...base.options, live: { maxSeconds: 3600 }, finishSignal: new AbortController().signal },
+      rateCheck: { allowed: true, session: "guest" } as never,
+    });
+    expect(job.options.live).toEqual({ maxSeconds: 3600 });
+    expect(job.options).not.toHaveProperty("finishSignal");
+    expect(JSON.parse(JSON.stringify(job))).toEqual(job);
+  });
   it("reserves what the hour had left for a list", () => {
     const job = videoJob({
       ...base,

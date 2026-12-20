@@ -10,7 +10,14 @@ import type { VideoJobSpec } from "./files.js";
 // plain data survives that file, so everything that lives in the command (the abort signal, the callbacks) stays here;
 // the worker sets up its own.
 
-const COMMAND_ONLY = new Set(["abortSignal", "onFileSaved", "onSpawn", "onCleanupState"]);
+const COMMAND_ONLY = new Set([
+  "abortSignal",
+  "onFileSaved",
+  "onSpawn",
+  "onCleanupState",
+  "finishSignal",
+  "onRecordingFiles",
+]);
 
 function plainOptions(options: VideoDownloadArgs): VideoJobSpec["options"] {
   const kept: Record<string, unknown> = {};

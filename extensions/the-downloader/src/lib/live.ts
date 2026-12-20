@@ -15,8 +15,23 @@ export type LiveOptions = {
 /**
  * What ended a recording: the stream itself (`ended`), a finish asked for (`finish`), the length cap (`cap`),
  * the idle watchdog (`idle`), a failure of the tool (`error`), the site refusing further requests (`blocked`).
+ * The worker adds its own reasons for a finish: a signal to the worker itself, such as a logout (`stopped`), and
+ * a disk that is almost full (`disk`). `runVideoDownload` never gives those two.
  */
-export type LiveEnd = "ended" | "finish" | "cap" | "idle" | "error" | "blocked";
+export type LiveEnd = "ended" | "finish" | "cap" | "idle" | "error" | "blocked" | "stopped" | "disk";
+
+/** A wait for a stream that never started, given up after `waitedMs`. */
+export class StreamNotStartedError extends Error {
+  constructor(waitedMs: number) {
+    const hours = waitedMs / 3_600_000;
+    const span =
+      hours >= 1
+        ? `${Math.round(hours)} hour${Math.round(hours) === 1 ? "" : "s"}`
+        : `${Math.max(1, Math.round(waitedMs / 60_000))} minute${Math.round(waitedMs / 60_000) === 1 ? "" : "s"}`;
+    super(`The stream didn't start within ${span}.`);
+    this.name = "StreamNotStartedError";
+  }
+}
 
 export type LiveResult = {
   endedBy: LiveEnd;
@@ -210,6 +225,15 @@ export class RecordingMeter {
     const bitrate = bytes !== undefined && seconds ? Math.round((bytes * 8) / seconds) : undefined;
     return { bytes, seconds, bitrate };
   }
+}
+
+/**
+ * Every file that may hold a recording being written to `destinations`, whether it exists yet or not: each
+ * stream's `.part`, and the stream under its own name (a from-now recording yt-dlp has closed, or a from-start
+ * stream it finished but has not merged yet). What a crashed worker's job is finished from.
+ */
+export function recordingFiles(destinations: string[]): string[] {
+  return [...new Set(destinations.flatMap((destination) => [`${destination}.part`, destination]))];
 }
 
 /**

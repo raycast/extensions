@@ -9,6 +9,7 @@ import {
   JobResult,
   JobSpec,
   JobState,
+  LiveState,
   ProcessRef,
   RESULT_FILE,
   STATE_FILE,
@@ -21,6 +22,8 @@ import {
   writeJsonAtomic,
 } from "../lib/jobs/files.js";
 import { GalleryDownloadError } from "../lib/gallerydl.js";
+import { StreamNotStartedError } from "../lib/live.js";
+import { FinishError } from "../lib/live-finish.js";
 import { describeJobOutcome } from "../lib/job-outcome.js";
 import { processStartTime } from "../lib/jobs/process.js";
 import { AbortError, killProcessTree } from "../lib/run.js";
@@ -46,6 +49,9 @@ function jobError(error: unknown): JobError {
   const message = error instanceof Error ? error.message : String(error);
   if (error instanceof AbortError) return { name: "AbortError", message };
   if (error instanceof LiveStreamError) return { name: "LiveStreamError", message };
+  // A recording that could not be finished: the files that hold it are named, and nothing was deleted.
+  if (error instanceof FinishError) return { name: "FinishError", message, kept: error.kept };
+  if (error instanceof StreamNotStartedError) return { name: "StreamNotStartedError", message };
   // The files saved before it failed are part of what the outcome says.
   if (error instanceof GalleryDownloadError) return { name: "GalleryDownloadError", message, files: error.files };
   // No captions is worded apart from a failed download, by why there are none.
@@ -111,6 +117,12 @@ export async function runJob(
 
   let session: DownloadSession | undefined;
   const controller = new AbortController();
+  // A live recording is ended in two ways: a finish keeps it, a cancel (`controller`) discards it.
+  const isLive = spec.kind === "video" && spec.options.live !== undefined;
+  const finisher = new AbortController();
+  const releaser = new AbortController();
+  let live: LiveState | undefined;
+  let emptyStopSeen = false;
   const stateFile = path.join(dir, STATE_FILE);
   const stopFile = path.join(dir, STOP_FILE);
   const resultFile = path.join(dir, RESULT_FILE);
@@ -152,6 +164,7 @@ export async function runJob(
         savedCount: fileSavedCount,
         children,
         cleanup,
+        ...(live ? { live } : {}),
       };
       writeJsonAtomic(stateFile, state);
     } catch {
@@ -165,15 +178,54 @@ export async function runJob(
     if (wait <= 0) writeState();
     else stateTimer = setTimeout(writeState, wait);
   };
+  // A recording declared over elsewhere: its tools end at once and nothing is finished or deleted here, since whoever
+  // declared it finishes it from what is on disk.
+  const release = () => {
+    if (releaser.signal.aborted) return;
+    releaser.abort();
+    endTools(tools);
+  };
+  /**
+   * What a recording's stop file asks for: `finish` (Stop and Save) or a cancel (Discard Recording, and anything else
+   * it may say). An empty file may be one caught between its creation and its write, and taking that for a cancel
+   * would discard the recording, so an empty file counts only when it is still empty at the next poll.
+   */
+  const stopMode = (): "finish" | "cancel" | undefined => {
+    let text: string;
+    try {
+      text = fs.readFileSync(stopFile, "utf8").trim();
+    } catch {
+      return undefined;
+    }
+    if (text === "finish") return "finish";
+    if (text === "" && !emptyStopSeen) {
+      emptyStopSeen = true;
+      return undefined;
+    }
+    return "cancel";
+  };
   // A result written by someone else means the job was declared over (its worker was judged dead): stop as for a stop
-  // file, so the tool does not run on unseen.
+  // file, so the tool does not run on unseen. Any stop of a download is a cancel, whatever the file says.
   const checkStop = () => {
-    if (fs.existsSync(stopFile) || fs.existsSync(resultFile) || fs.existsSync(claimedFile)) controller.abort();
+    if (fs.existsSync(resultFile) || fs.existsSync(claimedFile)) {
+      if (isLive) release();
+      else controller.abort();
+      return;
+    }
+    if (!fs.existsSync(stopFile)) return;
+    if (!isLive) return controller.abort();
+    const mode = stopMode();
+    if (mode === "finish") finisher.abort("finish");
+    else if (mode === "cancel") controller.abort();
   };
   // Once the download has ended a signal has nothing left to stop, but the handler stays until result.json is
-  // written: without one, SIGTERM or SIGINT would end the worker between its final state and its result.
+  // written: without one, SIGTERM or SIGINT would end the worker between its final state and its result. A signal to
+  // the worker of a recording (a logout, or a stop that had to end a worker) saves it, unless a cancel is asked for.
   const onSignal = () => {
-    if (!ended) controller.abort();
+    if (ended) return;
+    if (!isLive) return controller.abort();
+    checkStop();
+    if (!controller.signal.aborted) finisher.abort("stopped");
   };
   // Installed before the first await, so there is no moment in which a signal ends the worker without a result.
   process.on("SIGTERM", onSignal);
@@ -226,7 +278,6 @@ export async function runJob(
         writeState();
         void retryLookups();
       }, HEARTBEAT_MS);
-      // Any stop file is a request to cancel, whatever it holds.
       stopPoll = setInterval(checkStop, STOP_POLL_MS);
       checkStop();
 
@@ -255,6 +306,18 @@ export async function runJob(
               cleanup = state;
               writeState();
             },
+            ...(isLive
+              ? {
+                  finishSignal: finisher.signal,
+                  releaseSignal: releaser.signal,
+                  onLive: (state: LiveState) => {
+                    if (ended) return;
+                    live = state;
+                    // At once: a settle after a crash finds the recording by these files.
+                    writeState();
+                  },
+                }
+              : {}),
           },
           deps?.runners,
         );

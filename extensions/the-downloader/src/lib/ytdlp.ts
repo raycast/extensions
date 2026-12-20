@@ -28,6 +28,7 @@ import {
   parseFfmpegStats,
   parseLiveProgress,
   parseWaitLine,
+  recordingFiles,
 } from "./live.js";
 import { SponsorCut, sponsorCategories } from "./sponsorblock.js";
 import { PLAYLIST_PICK_LIMIT } from "./limit-constants.js";
@@ -439,6 +440,11 @@ export type VideoDownloadArgs = {
   live?: LiveOptions;
   /** Aborting it ends a recording and keeps it (Stop and Save); `abortSignal` ends it and discards it. Only with `live`. */
   finishSignal?: AbortSignal;
+  /**
+   * Only with `live`: called with every file that may hold the recording (`recordingFiles`), existing or not,
+   * each time yt-dlp names a new one, so a recording whose worker dies can be found and finished.
+   */
+  onRecordingFiles?: (files: string[]) => void;
 };
 
 export type ShieldedImage = { file: string; keep: string; size: number; mtimeMs: number };
@@ -1179,6 +1185,11 @@ async function runLiveRecording(
     if (destination) {
       waiting = false;
       destinations.push(destination[1].trim());
+      try {
+        options.onRecordingFiles?.(recordingFiles(destinations));
+      } catch {
+        /* a listener that fails must not take the recording down with it */
+      }
     }
     const mergeTarget = MERGE_TARGET_RE.exec(line.trim());
     if (mergeTarget) mergeTargets.push(mergeTarget[1]);
