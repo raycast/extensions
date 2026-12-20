@@ -17,7 +17,16 @@ import {
 } from "@raycast/api";
 import { errorText } from "./lib/format.js";
 import { loadHistory } from "./lib/history.js";
-import { Job, Liveness, jobLiveness, listJobs, pauseJob, pumpQueue, requestStop } from "./lib/jobs/client.js";
+import {
+  Job,
+  Liveness,
+  STOP_GRACE_MS,
+  jobLiveness,
+  listJobs,
+  pauseJob,
+  pumpQueue,
+  requestStop,
+} from "./lib/jobs/client.js";
 import { jobEnv, settleOnStart } from "./lib/jobs/env.js";
 import { jobsRoot } from "./lib/jobs/files.js";
 import { Said, pauseOutcome, resumeOne, resumeOutcome, startNowOutcome } from "./lib/jobs/queue-ops.js";
@@ -32,6 +41,7 @@ import {
   pauseAllText,
   pauseEverything,
   resumeAllText,
+  resumeGated,
   resumeInTurn,
 } from "./lib/jobs/queue-view.js";
 import { stopJobSaying } from "./lib/jobs/use-running-jobs.js";
@@ -39,14 +49,17 @@ import { KIND_ICON } from "./lib/kinds.js";
 import {
   FIXED_TITLES,
   JobAction,
+  LIVENESS_BUDGET_MS,
   MenuJob,
   MenuModel,
+  actionGuardKey,
+  firstReadPlan,
   hudText,
   menuModel,
-  nothingOnDisk,
   pickRecent,
   recentCandidates,
 } from "./lib/menu-bar-model.js";
+import { nothingOnDisk } from "./lib/menu-bar-disk.js";
 import { markMenuBarActive, refreshMenuBar } from "./lib/menu-bar-refresh.js";
 
 // Menu Bar Downloads (macOS only: Raycast has no menu bar commands on Windows). Raycast runs it about every ten seconds
@@ -56,14 +69,6 @@ import { markMenuBarActive, refreshMenuBar } from "./lib/menu-bar-refresh.js";
 //
 // It imports no view: it is loaded every ten seconds, and the views pull in the Download form and everything behind it.
 
-/** The settle a run starts with may take this long before the run goes on without it (it goes on in the background). */
-const SETTLE_BUDGET_MS = 2500;
-/**
- * A job whose heartbeat is stale is looked up as a process, which can take seconds (a Mac that just woke has every
- * heartbeat stale). Not yet known after this long, it is shown as running: the lookup's own answer for a worker it
- * cannot tell, and what Download History shows on its next poll.
- */
-const LIVENESS_BUDGET_MS = 2500;
 /** How long a run reads Recent's files before it shows the menu without them. */
 const RECENT_BUDGET_MS = 1500;
 /** How many of the newest finished downloads Recent looks at for five whose files are there. */
@@ -71,6 +76,12 @@ const RECENT_LOOK_AT = 25;
 const POLL_MS = 1000;
 /** An action that has not ended after this long says that it is under way; most end before, and say only how. */
 const SLOW_ACTION_MS = 1200;
+/**
+ * How long an action keeps the command loaded (`isLoading`) at most. Raycast unloads a menu bar command once an item
+ * was clicked unless it is loading; a pause of a worker that does not answer takes up to STOP_GRACE_MS, a resume a
+ * settle first. Past this the action goes on only as long as Raycast keeps the command: what it asked on disk stands.
+ */
+const ACTION_HOLD_MS = STOP_GRACE_MS + 5000;
 
 type ItemCache = { title?: string; tooltip: string };
 
@@ -120,12 +131,16 @@ function within<T>(work: Promise<T>, ms: number, fallback: T): Promise<T> {
   ]).finally(() => clearTimeout(timer));
 }
 
-/** The running, waiting and paused jobs as Download History lists them, each liveness given LIVENESS_BUDGET_MS. */
-async function readLists(root: string, shown: ReadonlySet<string>): Promise<{ lists: JobLists; hidden: boolean }> {
+/** The running, waiting and paused jobs as Download History lists them, each liveness given `livenessMs`. */
+async function readLists(
+  root: string,
+  shown: ReadonlySet<string>,
+  livenessMs: number = LIVENESS_BUDGET_MS,
+): Promise<{ lists: JobLists; hidden: boolean }> {
   const checked = await Promise.all(
     listJobs(root).map(async (job: Job) => ({
       job,
-      liveness: await within<Liveness>(jobLiveness(job), LIVENESS_BUDGET_MS, "running"),
+      liveness: await within<Liveness>(jobLiveness(job), livenessMs, "running"),
     })),
   );
   const lists = listJobsForView(checked, { shown });
@@ -168,22 +183,30 @@ async function hud(text: string): Promise<void> {
  * the menu has closed, before a slow action ends: the action is then left to what it already asked on disk, and the
  * HUD has said only what was asked, never a result nobody waited for.
  */
-function slowHud(pending: string): (ended: string) => void {
+function slowHud(pending: string): (ended: string) => Promise<void> {
   let done = false;
+  // The result that comes first is said alone: no "Pausing…" after the pause has answered.
   const timer = setTimeout(() => {
     if (!done) void hud(pending);
   }, SLOW_ACTION_MS);
   return (ended) => {
     done = true;
     clearTimeout(timer);
-    void hud(ended);
+    return hud(ended);
   };
 }
 
-/** Actions under way in this process, by job folder (or "all"), so a second click does not start another. */
+/**
+ * Actions under way in this process, by action and job folder (see `actionGuardKey`; "all:…" for the menu's own), so
+ * a second click on the same action does not start another. A stop has no key: it always goes through.
+ */
 const busy = new Set<string>();
 
-async function once(key: string, work: () => Promise<void>): Promise<void> {
+async function once(key: string | undefined, work: () => Promise<void>): Promise<void> {
+  if (key === undefined) {
+    await work().catch(() => undefined);
+    return;
+  }
   if (busy.has(key)) return;
   busy.add(key);
   try {
@@ -198,14 +221,15 @@ async function once(key: string, work: () => Promise<void>): Promise<void> {
 async function say(pending: string, work: Promise<Said>, o: { always?: boolean } = {}): Promise<void> {
   const end = slowHud(pending);
   const said = await work;
-  end(hudText(said, { always: o.always && said.ok }));
+  await end(hudText(said, { always: o.always && said.ok }));
 }
 
 function runJobAction(job: MenuJob, action: JobAction): Promise<void> {
   const { dir } = job;
+  const key = actionGuardKey(action.kind, dir);
   switch (action.kind) {
     case "pause":
-      return once(dir, async () => {
+      return once(key, async () => {
         // Asked on disk before anything is awaited, so the pause happens even if the command is unloaded at once: a
         // running worker reads it and pauses, a waiting job's worker pauses as it starts, a dead one is paused by the
         // next settle (see `reconcileDeadJob`). `pauseJob` then waits for it, and ends a worker that does not answer.
@@ -217,14 +241,18 @@ function runJobAction(job: MenuJob, action: JobAction): Promise<void> {
         await say("Pausing…", pauseOutcome(dir));
       });
     case "resume":
-      // A resume is judged first (the settle, the YouTube cooldown): nothing can be asked before that.
-      return once(dir, () => say("Resuming…", resumeOutcome(dir), { always: true }));
+      // A YouTube video's resume is judged first (the settle, the cooldown); any other is resumed at once and settled
+      // after (see `resumeOutcome`).
+      return once(key, () => say("Resuming…", resumeOutcome(dir), { always: true }));
     case "startNow":
-      return once(dir, () => say("Starting…", startNowOutcome(dir)));
+      // Claimed and started at once: its only check before the claim reads markers on disk.
+      return once(key, () => say("Starting…", startNowOutcome(dir)));
     case "stop":
     case "cancelWaiting":
     case "stopAndSave":
-      return once(dir, async () => {
+      // No guard of its own: a Stop goes through while a pause of the same job waits (`stopJobSaying` keeps a second
+      // press of the same stop from starting another).
+      return once(key, async () => {
         const mode = action.kind === "stopAndSave" ? "finish" : "cancel";
         // Asked on disk at once, as for a pause: a worker ends (or a recording is saved) by itself.
         try {
@@ -234,7 +262,7 @@ function runJobAction(job: MenuJob, action: JobAction): Promise<void> {
         }
         await stopJobSaying(dir, mode, async (stopping) => {
           const end = slowHud(stopping);
-          return (ended) => end(hudText(ended));
+          return (ended) => void end(hudText(ended));
         });
       });
   }
@@ -253,22 +281,24 @@ function pauseAll(lists: JobLists): Promise<void> {
     }
     const end = slowHud("Pausing Downloads…");
     const { paused, failed, tried } = await pauseEverything(jobEnv().jobsRoot, {
-      skip: (dir) => busy.has(dir),
+      skip: (dir) => busy.has(actionGuardKey("pause", dir) ?? ""),
       pause: (dir) => pauseJob(dir),
     });
-    if (tried === 0) end("Nothing to Pause");
-    else end(hudText(pauseAllText(paused, failed)));
+    if (tried === 0) await end("Nothing to Pause");
+    else await end(hudText(pauseAllText(paused, failed)));
   });
 }
 
 /** Resume All Downloads, oldest first: settled once first, each through the resume's own gate. */
 function resumeAll(lists: JobLists): Promise<void> {
   return once("all:resume", async () => {
-    const targets = lists.paused.filter((j) => !busy.has(j.job.dir));
+    const targets = lists.paused.filter((j) => !busy.has(actionGuardKey("resume", j.job.dir) ?? ""));
     if (targets.length === 0) return;
     const end = slowHud("Resuming Downloads…");
     const { resumed, refused } = await resumeInTurn(targets, {
       settle: () => settleOnStart(),
+      // A job no cooldown judges is resumed before the settle (see the single resume).
+      gated: (j) => resumeGated(j.job.spec),
       resumeOne: async (j) => {
         try {
           return await resumeOne(j.job);
@@ -277,7 +307,7 @@ function resumeAll(lists: JobLists): Promise<void> {
         }
       },
     });
-    end(hudText(resumeAllText(resumed, refused), { always: true }));
+    await end(hudText(resumeAllText(resumed, refused), { always: true }));
   });
 }
 
@@ -337,6 +367,9 @@ export default function Command(props: LaunchProps) {
     run.idle ? { lists: EMPTY_LISTS, model: idleModel() } : undefined,
   );
   const [isLoading, setIsLoading] = useState(!run.idle);
+  // Actions under way: the command stays loaded (Raycast unloads a menu bar command after a click unless it is
+  // loading) until each has done its work, said how it ended and refreshed the item, or ACTION_HOLD_MS has passed.
+  const [working, setWorking] = useState(0);
   const recentRef = useRef<Awaited<ReturnType<typeof readRecent>>>([]);
   const listsRef = useRef<JobLists>(EMPTY_LISTS);
   const lookRef = useRef<() => Promise<void>>(async () => undefined);
@@ -397,13 +430,16 @@ export default function Command(props: LaunchProps) {
 
     const first = async () => {
       try {
-        await within(settleOnStart(), SETTLE_BUDGET_MS, undefined);
+        // A background run has one budget for the whole read and waits for nothing (see `firstReadPlan`).
+        const plan = firstReadPlan(run.background);
+        const startedAt = Date.now();
+        await within(settleOnStart(), plan.settleMs, undefined);
         const root = jobEnv().jobsRoot;
-        const read = await readLists(root, new Set());
+        const read = await readLists(root, new Set(), plan.livenessMs(Date.now() - startedAt));
         let { lists } = read;
         // A job queued a moment ago, which would be listed in a second: waited for once, so the count is not short
-        // by it until the next refresh.
-        if (read.hidden) {
+        // by it while the menu is open.
+        if (read.hidden && plan.waitForJustQueued) {
           await sleep(QUEUED_SHOW_AFTER_MS);
           ({ lists } = await readLists(root, new Set()));
         }
@@ -428,12 +464,17 @@ export default function Command(props: LaunchProps) {
     };
   }, []);
 
-  /** After one of the menu's own actions: this run looks again, and the item is refreshed by a run of its own. */
+  /**
+   * One of the menu's own actions, holding the command loaded while it works. After it, this run looks again, and the
+   * item is refreshed by a run of its own.
+   */
   const act = (work: () => Promise<void>) => () => {
-    void work()
+    setWorking((n) => n + 1);
+    const done = work()
       .catch(() => undefined)
       .then(() => lookRef.current().catch(() => undefined))
       .then(() => refreshMenuBar({ self: true }));
+    void within(done, ACTION_HOLD_MS, undefined).finally(() => setWorking((n) => Math.max(0, n - 1)));
   };
 
   if (shown && !("failed" in shown) && !shown.model.item) return null;
@@ -447,7 +488,7 @@ export default function Command(props: LaunchProps) {
       icon={Icon.Download}
       title={item?.title}
       tooltip={item?.tooltip ?? "The Downloader"}
-      isLoading={isLoading}
+      isLoading={isLoading || working > 0}
     >
       {shown && "failed" in shown && <MenuBarExtra.Item title="Couldn't Read the Downloads" />}
       {model?.sections.map((section) => (

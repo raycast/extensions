@@ -7,10 +7,13 @@ import type { HistoryEntry } from "../src/lib/history";
 import type { Job, Liveness } from "../src/lib/jobs/client";
 import type { JobLists, ListedJob } from "../src/lib/jobs/queue-view";
 import {
+  BACKGROUND_READ_BUDGET_MS,
   FIXED_TITLES,
   MENU_TITLE_MAX,
+  actionGuardKey,
   distinct,
   entryTitle,
+  firstReadPlan,
   hidesItem,
   hudText,
   jobActions,
@@ -18,11 +21,11 @@ import {
   menuBarTitle,
   menuBarTooltip,
   menuModel,
-  nothingOnDisk,
   pickRecent,
   recentCandidates,
   shorten,
 } from "../src/lib/menu-bar-model";
+import { nothingOnDisk } from "../src/lib/menu-bar-disk";
 
 const init = { kind: "video" as const, url: "https://www.e.com/v", folder: "/out", title: "Talk" };
 
@@ -321,5 +324,36 @@ describe("nothingOnDisk", () => {
     const b = root();
     fs.mkdirSync(path.join(b, "batch-1"));
     expect(nothingOnDisk(b)).toBe(false);
+  });
+});
+
+describe("the model's imports", () => {
+  it("reach neither Raycast nor React", async () => {
+    const { buildWorker } = await import("../scripts/build-worker.mjs");
+    await expect(
+      buildWorker({ entry: path.resolve("src/lib/menu-bar-model.ts"), write: false }),
+    ).resolves.toBeDefined();
+  });
+});
+
+describe("actionGuardKey", () => {
+  it("guards each action of each job apart, and never a stop", () => {
+    expect(actionGuardKey("pause", "/j/a")).not.toBe(actionGuardKey("resume", "/j/a"));
+    expect(actionGuardKey("pause", "/j/a")).not.toBe(actionGuardKey("pause", "/j/b"));
+    expect(actionGuardKey("pause", "/j/a")).toBe(actionGuardKey("pause", "/j/a"));
+    for (const kind of ["stop", "cancelWaiting", "stopAndSave"] as const) expect(actionGuardKey(kind, "/j/a")).toBeUndefined();
+  });
+});
+
+describe("firstReadPlan", () => {
+  it("keeps a background run's whole first read within its budget, and waits for nothing", () => {
+    const plan = firstReadPlan(true);
+    expect(plan.waitForJustQueued).toBe(false);
+    expect(plan.settleMs + plan.livenessMs(plan.settleMs)).toBeLessThanOrEqual(BACKGROUND_READ_BUDGET_MS);
+    expect(plan.livenessMs(BACKGROUND_READ_BUDGET_MS + 500)).toBe(0);
+    expect(BACKGROUND_READ_BUDGET_MS).toBeLessThanOrEqual(4500);
+  });
+  it("lets a run with the menu open wait for a job queued a moment ago", () => {
+    expect(firstReadPlan(false).waitForJustQueued).toBe(true);
   });
 });

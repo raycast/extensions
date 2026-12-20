@@ -2,7 +2,7 @@ import { errorText } from "../format.js";
 import { checkYouTubeCooldown, renewReservation } from "../rate-limit.js";
 import { Job, jobLiveness, listJobs, pauseJob, queueOverlay, readJob, resumeJob, startQueuedNow } from "./client.js";
 import { jobEnv, settleOnStart } from "./env.js";
-import { queueText, resumeInTurn, resumeOrRaced, resumeVerdict } from "./queue-view.js";
+import { queueText, resumeGated, resumeInTurn, resumeOrRaced, resumeVerdict } from "./queue-view.js";
 
 // Pause Download, Resume Download and Start Now as operations that end in words: Download History and a download's
 // view say them in a toast, the menu bar in a HUD. The words are the same everywhere.
@@ -61,10 +61,15 @@ export async function resumeOutcome(dir: string): Promise<Said> {
   try {
     const job = readJob(dir);
     if (!job) throw new Error("This download is gone.");
-    // Settled first: a block that ended a download a moment ago starts its cooldown before this resume is judged.
+    // Settled first when the YouTube cooldown judges it: a block that ended a download a moment ago starts its
+    // cooldown before this resume is judged. Any other job is resumed at once and settled after (see `resumeInTurn`).
     // Not as a look at the batches: this action is also in a download's own view, which shows one download, so a
     // batch found over here gets its notification (Download History's own settle marks what it lists as seen).
-    const said = await resumeInTurn([job], { settle: () => settleOnStart(), resumeOne });
+    const said = await resumeInTurn([job], {
+      settle: () => settleOnStart(),
+      resumeOne,
+      gated: (j) => resumeGated(j.spec),
+    });
     const refused = said.refused[0];
     if (refused) return { ok: false, title: refused.title, message: refused.message };
     return { ok: true, title: "Download Resumed", message: await placeAfterResume(dir).catch(() => undefined) };

@@ -98,6 +98,7 @@ import {
   markdownPath,
   normalizeUrl,
 } from "./utils.js";
+import { flushMenuBarRefresh } from "./lib/menu-bar-refresh.js";
 
 /** What a video or audio download from the preferences is called in the history. */
 function formatLabelOf(config: DownloaderConfig): string {
@@ -290,7 +291,10 @@ async function keepToastActionsAlive(toast: Toast | undefined): Promise<void> {
 }
 
 export default async function FastDownload(props: LaunchProps<{ arguments: Arguments.FastDownload }>): Promise<void> {
-  await keepToastActionsAlive(await download(props));
+  const toast = await download(props);
+  // After the toast: a download that ended a moment after it started asked the menu bar for a refresh that would
+  // otherwise be dropped with the command, leaving the item showing it as running until the menu bar's next own run.
+  await Promise.all([flushMenuBarRefresh(), keepToastActionsAlive(toast)]);
 }
 
 /**

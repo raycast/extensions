@@ -975,4 +975,19 @@ describe("Pause All and Resume from what is on disk", () => {
     expect(said.resumed).toBe(0);
     expect(said.refused).toHaveLength(2);
   });
+  it("resumes a job no cooldown judges before the settle, and settles once, before the first one it judges", async () => {
+    const steps: string[] = [];
+    const run = (jobs: string[]) =>
+      resumeInTurn(jobs, {
+        settle: async () => void steps.push("settle"),
+        resumeOne: async (job) => void steps.push(job),
+        gated: (job) => job.startsWith("yt"),
+      });
+    await run(["page", "yt-a", "yt-b"]);
+    expect(steps).toEqual(["page", "settle", "yt-a", "yt-b"]);
+    steps.length = 0;
+    // Nothing judged: the settle still comes, after the resumes.
+    await run(["page", "gallery"]);
+    expect(steps).toEqual(["page", "gallery", "settle"]);
+  });
 });

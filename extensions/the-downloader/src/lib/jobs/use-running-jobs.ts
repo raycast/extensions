@@ -1,35 +1,16 @@
 import { useEffect, useRef, useState } from "react";
 import { Toast, showToast } from "@raycast/api";
-import { DownloadSnapshot, EndMode, recordedText } from "../download-session.js";
-import { statusLine } from "../download-status.js";
-import { errorText, formatScheduled, formatSpeed } from "../format.js";
+import { DownloadSnapshot, EndMode } from "../download-session.js";
+import { errorText } from "../format.js";
 import { describeJobOutcome } from "../job-outcome.js";
 import { errorSummary } from "../run.js";
-import {
-  Job,
-  JobEnv,
-  Liveness,
-  jobLiveness,
-  jobSnapshot,
-  listJobs,
-  pumpQueue,
-  readJob,
-  stopJob,
-  stopModeOf,
-} from "./client.js";
+import { Job, Liveness, jobLiveness, jobSnapshot, readJob, stopJob, stopModeOf } from "./client.js";
 import { refreshMenuBar } from "../menu-bar-refresh.js";
 import { jobEnv, settleOnStart } from "./env.js";
 import { type JobResult, type JobSpec, isLiveSpec } from "./files.js";
-import {
-  JobCounts,
-  JobLists,
-  countsOf,
-  endedSince,
-  listJobsForView,
-  listedIds,
-  listsChanged,
-  stillSnapshot,
-} from "./queue-view.js";
+import { EMPTY_LISTS, RunningMode, VIEW_REFRESH_MS, createJobPoller } from "./job-poll.js";
+import { JobCounts, JobLists, countsOf } from "./queue-view.js";
+import { runningRow, runningSubtitle } from "./running-row.js";
 
 // The background downloads still running, waiting in the queue or paused, for the views that show them: Download
 // History lists them, the Download form says how many there are.
@@ -44,50 +25,9 @@ export function runningJobs(jobs: { job: Job; liveness: Liveness }[]): Job[] {
     .sort((a, b) => a.spec.createdAt - b.spec.createdAt || (a.spec.runId < b.spec.runId ? -1 : 1));
 }
 
-/** What a running job's row says: "4 of 12 · Downloading 61%", "Finishing…". */
-export function runningSubtitle(snapshot: DownloadSnapshot): string {
-  return statusLine(snapshot).text;
-}
+export { jobSnapshot, runningRow, runningSubtitle };
 
-export { jobSnapshot };
-
-/**
- * A running job's row in Download History. A download: its title, its status ("Downloading 61%") and its speed. A
- * recording leads its title with what it does (`Recording · Title`, `Waiting · Title`, `Saving · Title`), and its
- * accessory says what it has recorded (`1:23:45 · 512 MB`) or when the stream is scheduled to start.
- */
-export function runningRow(
-  snapshot: DownloadSnapshot,
-  fallbackTitle: string,
-): { title: string; subtitle?: string; accessory?: string } {
-  const title = snapshot.title ?? fallbackTitle;
-  const { live } = snapshot;
-  // Waiting or paused: what it waits for, and no speed, which would be the last run's.
-  if (snapshot.queue) return { title, subtitle: runningSubtitle(stillSnapshot(snapshot)) };
-  if (!live) {
-    return {
-      title,
-      subtitle: runningSubtitle(snapshot),
-      accessory: snapshot.speed !== undefined ? formatSpeed(snapshot.speed) : undefined,
-    };
-  }
-  switch (live.phase) {
-    case "waiting":
-      return {
-        title: `Waiting · ${title}`,
-        accessory: snapshot.meta?.startsAt ? formatScheduled(snapshot.meta.startsAt) : undefined,
-      };
-    case "finishing":
-      return { title: `Saving · ${title}`, accessory: "Saving the recording…" };
-    default:
-      return snapshot.stage === "prepare"
-        ? { title: `Recording · ${title}`, accessory: "Preparing…" }
-        : { title: `Recording · ${title}`, accessory: recordedText(snapshot) };
-  }
-}
-
-/** What a view follows: every job's progress (`full`), or only how many jobs run (`count`). */
-export type RunningMode = "full" | "count";
+export type { RunningMode };
 
 /**
  * Whether a poll that found `next` after `prev` changes what the view shows. `count` ignores progress, so a view that
@@ -100,10 +40,9 @@ export function runningChanged(prev: Job[], next: Job[], mode: RunningMode): boo
 }
 
 /**
- * The one poll behind every hook here: the running, waiting and paused jobs, every RUNNING_POLL_MS while mounted. It
- * moves the queue while a job waits (an open view is one of the things that keeps it moving, in case the worker that
- * would have started the next job was killed), and a job that ends triggers settleFinishedJobs (which pumps as well)
- * and `onSettled`.
+ * The one poll behind every hook here (see `createJobPoller`): the running, waiting and paused jobs, every
+ * RUNNING_POLL_MS while mounted. A job that ends triggers settleFinishedJobs (which pumps as well) and `onSettled`.
+ * In `full` mode the jobs listed are kept marked as viewed while mounted, and no longer once the view is gone.
  */
 function usePolledJobs(mode: RunningMode, onSettled?: () => void): JobLists {
   // Empty until the first poll, so nothing that depends on it flashes in and out as the view opens.
@@ -114,31 +53,18 @@ function usePolledJobs(mode: RunningMode, onSettled?: () => void): JobLists {
   useEffect(() => {
     let active = true;
     let timer: ReturnType<typeof setTimeout> | undefined;
-    let last: JobLists = EMPTY_LISTS;
-
-    const look = async (env: JobEnv) => {
-      const all = listJobs(env.jobsRoot);
-      const checked = await Promise.all(all.map(async (job) => ({ job, liveness: await jobLiveness(job) })));
-      return listJobsForView(checked, { shown: listedIds(last) });
-    };
+    const poller = createJobPoller(mode, { env: jobEnv, settle: (o) => settleOnStart(o) });
+    // A poll slowed by process lookups must not let the viewing files go stale meanwhile.
+    const viewed = mode === "full" ? setInterval(poller.keepViewed, VIEW_REFRESH_MS) : undefined;
 
     // One poll at a time: the next is scheduled only once this one ended, however long its process lookups took.
     const poll = async () => {
       try {
-        const env = jobEnv();
-        let lists = await look(env);
-        if (lists.queued.length > 0 && (await pumpQueue(env)).length > 0) lists = await look(env);
-        if (!active) return;
-        const ended = endedSince(last, lists);
-        const changed = listsChanged(last, lists, mode);
-        last = lists;
-        if (changed) setLists(lists);
-        if (ended) {
-          // Recorded in the history (unless the command watching it does that), then shown there.
-          // Download History (`full`) shows what ended; the Download form's count does not.
-          await settleOnStart({ viewing: mode === "full" });
-          if (active) settledRef.current?.();
-        }
+        await poller.poll({
+          active: () => active,
+          onLists: setLists,
+          onSettled: () => settledRef.current?.(),
+        });
       } catch {
         /* the last lists stay until a poll works */
       } finally {
@@ -149,13 +75,12 @@ function usePolledJobs(mode: RunningMode, onSettled?: () => void): JobLists {
     return () => {
       active = false;
       if (timer) clearTimeout(timer);
+      if (viewed) clearInterval(viewed);
     };
   }, [mode]);
 
   return lists;
 }
-
-const EMPTY_LISTS: JobLists = { running: [], queued: [], paused: [] };
 
 /**
  * The running, waiting and paused jobs, each with its liveness and its snapshot (the place in the queue overlaid),

@@ -1,37 +1,16 @@
-import fs from "node:fs";
 import path from "node:path";
 import type { HistoryEntry } from "./history.js";
-import { SETTLED_FILE, isLiveSpec } from "./jobs/files.js";
+import { isLiveSpec } from "./jobs/files.js";
 import type { LivePhase } from "./download-session.js";
 import { canPause } from "./jobs/client.js";
 import { JobLists, ListedJob, countsLine, countsOf, pauseAllTargets, stopTitleFor } from "./jobs/queue-view.js";
-import { runningRow } from "./jobs/use-running-jobs.js";
-import { hostOf } from "./kinds.js";
+import { runningRow } from "./jobs/running-row.js";
+import { hostOf } from "./host.js";
 
 // What Menu Bar Downloads shows, from the job lists and the history: the text next to its icon, the tooltip, and the
-// menu. No I/O here but `nothingOnDisk`'s look at one folder, so all of it is tested; menu-bar.tsx reads and paints.
-
-/**
- * True when the jobs folder holds nothing to show and nothing to settle: every job folder in it is settled, and every
- * batch has had its notification. A background run then renders at once and does nothing else, which is what it does
- * every ten seconds while nothing downloads. Anything it cannot tell (a folder that cannot be read, a job folder
- * still being made) is something to look at.
- */
-export function nothingOnDisk(root: string): boolean {
-  let entries: fs.Dirent[];
-  try {
-    entries = fs.readdirSync(root, { withFileTypes: true });
-  } catch (error) {
-    return (error as NodeJS.ErrnoException).code === "ENOENT";
-  }
-  return entries.every((e) => {
-    if (!e.isDirectory()) return true;
-    const dir = path.join(root, e.name);
-    return fs.existsSync(path.join(dir, e.name.startsWith(BATCH_PREFIX) ? "notified" : SETTLED_FILE));
-  });
-}
-/** The batch folders' prefix in the jobs root (see batch-notify.ts); their `notified` mark says they were told. */
-const BATCH_PREFIX = "batch-";
+// menu. No I/O, no Raycast and no React here (the helpers it takes from the jobs modules are pure functions; a test
+// bundles it to prove nothing reaches Raycast), so all of it is tested; menu-bar.tsx and menu-bar-disk.ts read the
+// disk, and menu-bar.tsx paints.
 
 /** Longer titles are cut: a menu is as wide as its widest item, and a video title can be a paragraph. */
 export const MENU_TITLE_MAX = 40;
@@ -226,4 +205,58 @@ export function menuModel(input: {
 /** A HUD is one line: the title, and the reason when something did not work (or a short word that matters). */
 export function hudText(said: { ok: boolean; title: string; message?: string }, o: { always?: boolean } = {}): string {
   return said.message && (!said.ok || o.always) ? `${said.title} · ${said.message}` : said.title;
+}
+
+/**
+ * The key that keeps a second click on the same action of the same job from starting another, or undefined for a stop:
+ * a stop always goes through (`stopJobSaying` keeps its own double-press guard), also while a pause of the same job
+ * waits on a worker that does not answer, as it does in Download History.
+ */
+export function actionGuardKey(kind: JobActionKind, dir: string): string | undefined {
+  switch (kind) {
+    case "pause":
+    case "resume":
+    case "startNow":
+      return `${kind}:${dir}`;
+    default:
+      return undefined;
+  }
+}
+
+/**
+ * A job's process is looked up when its heartbeat is stale, which can take seconds (a Mac that just woke has every
+ * heartbeat stale). Not yet known after this long, it is shown as running: the lookup's own answer for a worker it
+ * cannot tell, and what Download History shows on its next poll.
+ */
+export const LIVENESS_BUDGET_MS = 2500;
+/** How long the settle a run with the menu open starts with may take before the run goes on without it. */
+export const SETTLE_BUDGET_MS = 2500;
+/**
+ * A background run's whole first read (its settle and the jobs' liveness) ends within this: Raycast ends a background
+ * run after a timeout tied to the 10-second interval, and the next run is ten seconds away.
+ */
+export const BACKGROUND_READ_BUDGET_MS = 4000;
+
+export type FirstReadPlan = {
+  /** How long the settle may take before the read goes on without it (it goes on in the background). */
+  settleMs: number;
+  /** How long the jobs' liveness may take, given how long the read has taken so far. */
+  livenessMs: (elapsedMs: number) => number;
+  /** Whether a job queued a moment ago (listed a second later) is waited for once and the jobs read again. */
+  waitForJustQueued: boolean;
+};
+
+/**
+ * How a run's first read is paced. A background run has one budget for all of it, and waits for nothing: what it
+ * misses, the next run shows. A run with the menu open waits for a job queued a moment ago, so the count is not short.
+ */
+export function firstReadPlan(background: boolean): FirstReadPlan {
+  if (!background) {
+    return { settleMs: SETTLE_BUDGET_MS, livenessMs: () => LIVENESS_BUDGET_MS, waitForJustQueued: true };
+  }
+  return {
+    settleMs: BACKGROUND_READ_BUDGET_MS - LIVENESS_BUDGET_MS,
+    livenessMs: (elapsed) => Math.max(0, Math.min(LIVENESS_BUDGET_MS, BACKGROUND_READ_BUDGET_MS - elapsed)),
+    waitForJustQueued: false,
+  };
 }

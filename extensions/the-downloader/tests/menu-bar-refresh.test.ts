@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { LaunchType } from "@raycast/api";
-import { ACTIVE_FOR_MS, REFRESH_GAP_MS, RefreshDeps, createRefresher, mayRefresh } from "../src/lib/menu-bar-refresh";
+import { OWN_RUN_RECENT_MS, REFRESH_GAP_MS, RefreshDeps, createRefresher, mayRefresh } from "../src/lib/menu-bar-refresh";
 
 /** A refresher over a fake clock; `timers` run only when the test says so. */
 function setup(o: Partial<RefreshDeps> = {}) {
@@ -46,7 +46,11 @@ describe("mayRefresh", () => {
   });
   it("never refreshes while the menu bar has not run on its own lately (off, deactivated, never added)", () => {
     expect(mayRefresh({ ...ok, activeAge: () => undefined, current: cmd("index") }, false)).toBe(false);
-    expect(mayRefresh({ ...ok, activeAge: () => ACTIVE_FOR_MS + 1, current: cmd("index") }, false)).toBe(false);
+    expect(mayRefresh({ ...ok, activeAge: () => OWN_RUN_RECENT_MS + 1, current: cmd("index") }, false)).toBe(false);
+  });
+  it("stops refreshing within about four intervals of the menu bar's last own run (it was deactivated)", () => {
+    expect(mayRefresh({ ...ok, activeAge: () => 30_000, current: cmd("index") }, false)).toBe(true);
+    expect(mayRefresh({ ...ok, activeAge: () => 50_000, current: cmd("index") }, false)).toBe(false);
   });
   it("never refreshes from the menu bar's own runs, but after its own action while open", () => {
     expect(mayRefresh({ ...ok, current: cmd("menu-bar", LaunchType.Background) }, false)).toBe(false);
@@ -104,6 +108,49 @@ describe("createRefresher", () => {
   it("swallows a rejected launch", async () => {
     const t = setup({ launch: () => Promise.reject(new Error("No such command")) });
     await expect(t.refresh()).resolves.toBeUndefined();
+  });
+  it("launches the request still waiting for its turn at once when flushed, and waits for it", async () => {
+    const t = setup();
+    await t.refresh();
+    // The end of a short download, within the gap: left for later.
+    await t.refresh();
+    expect(t.launches).toHaveLength(1);
+    await t.refresh.flush();
+    expect(t.launches).toHaveLength(2);
+    // The timer it overtook launches nothing more.
+    await t.advance(REFRESH_GAP_MS);
+    expect(t.launches).toHaveLength(2);
+  });
+  it("waits on flush for a launch under way and the one asked for after it", async () => {
+    const releases: (() => void)[] = [];
+    let launched = 0;
+    const t = setup({
+      launch: () =>
+        new Promise<void>((resolve) => {
+          launched++;
+          releases.push(resolve);
+        }),
+    });
+    void t.refresh();
+    void t.refresh();
+    const flushed = t.refresh.flush(10_000);
+    let done = false;
+    void flushed.then(() => (done = true));
+    releases.shift()?.();
+    await new Promise((r) => setTimeout(r, 0));
+    expect(launched).toBe(2);
+    expect(done).toBe(false);
+    releases.shift()?.();
+    await flushed;
+    expect(launched).toBe(2);
+  });
+  it("gives up on a flush after its cap, and resolves at once with nothing to do", async () => {
+    const t = setup({ launch: () => new Promise<void>(() => undefined) });
+    void t.refresh();
+    const started = Date.now();
+    await t.refresh.flush(50);
+    expect(Date.now() - started).toBeLessThan(1000);
+    await expect(setup().refresh.flush()).resolves.toBeUndefined();
   });
   it("does nothing where it may not refresh", async () => {
     const t = setup({ platform: "win32" });

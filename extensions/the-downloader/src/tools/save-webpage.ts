@@ -14,6 +14,7 @@ import type { WebsiteValue } from "../lib/jobs/files.js";
 import { websiteJob } from "../lib/jobs/other-jobs.js";
 import { settleFailed, settledOutcome } from "../lib/jobs/settle.js";
 import { markSettledAfter } from "../lib/jobs/video-job.js";
+import { flushMenuBarRefresh } from "../lib/menu-bar-refresh.js";
 
 type Input = {
   /**
@@ -49,6 +50,15 @@ export const confirmation: Tool.Confirmation<Input> = async (input) => {
  * private network addresses.
  */
 export default async function tool(input: Input) {
+  try {
+    return await run(input);
+  } finally {
+    // The download it started may have ended a moment ago: the menu bar's last refresh is launched before the tool ends.
+    await flushMenuBarRefresh();
+  }
+}
+
+async function run(input: Input) {
   // Downloads that finished while no command was open: recorded and counted now, without holding up this tool.
   void settleOnStart();
   requireMarkdown(input);

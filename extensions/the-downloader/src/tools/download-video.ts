@@ -49,6 +49,7 @@ import { runtimeFor } from "../lib/tool-setup.js";
 import { requireDestination } from "../lib/destination.js";
 import { errorSummary, isNoMediaError } from "../lib/run.js";
 import { isSiteBlock } from "../lib/site-block.js";
+import { flushMenuBarRefresh } from "../lib/menu-bar-refresh.js";
 
 type Input = {
   /**
@@ -88,6 +89,15 @@ export const confirmation: Tool.Confirmation<Input> = async (input) => {
 };
 
 export default async function tool(input: Input) {
+  try {
+    return await run(input);
+  } finally {
+    // The download it started may have ended a moment ago: the menu bar's last refresh is launched before the tool ends.
+    await flushMenuBarRefresh();
+  }
+}
+
+async function run(input: Input) {
   // This tool only does video and its audio (yt-dlp). A link on a gallery site
   // is asked about first, since a Reddit or Instagram post can be a video; one
   // that isn't goes to download-images instead of failing with yt-dlp's raw

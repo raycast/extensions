@@ -13,7 +13,7 @@ import {
   listJobs,
   queueOverlay,
 } from "./client.js";
-import { JobSpec, MarkerFile, QUEUED_FILE, isLiveSpec, readJson } from "./files.js";
+import { JobSpec, MarkerFile, QUEUED_FILE, VideoJobSpec, isLiveSpec, readJson } from "./files.js";
 
 // How the views show the queue: the words for a waiting or paused job, the lists Download History groups them in,
 // and the decisions its actions make. No Raycast here, so all of it is tested; the views only paint it.
@@ -212,25 +212,36 @@ export async function pauseEverything(
 }
 
 /**
- * Resume Download and Resume All Downloads: the downloads that finished while no command was open are settled first,
- * once, so that a YouTube block one of them ended with has started its cooldown before any resume is judged by it.
- * Then each job is resumed in turn (`resumeOne` says why one was not). `settle` is `settleOnStart`.
+ * Resume Download and Resume All Downloads: the downloads that finished while no command was open are settled once,
+ * before the first resume the YouTube cooldown judges (`gated`), so that a block one of them ended with has started
+ * its cooldown before that resume is judged by it. Each job is resumed in turn (`resumeOne` says why one was not); a
+ * job no cooldown judges is resumed without waiting for the settle, which then comes after (the menu bar may be
+ * unloaded at any moment, and the resume is what the person asked for). `gated` defaults to every job: settled first.
+ * `settle` is `settleOnStart`.
  */
 export async function resumeInTurn<T>(
   jobs: T[],
   o: {
     settle: () => Promise<void>;
     resumeOne: (job: T) => Promise<{ title: string; message: string } | undefined>;
+    gated?: (job: T) => boolean;
   },
 ): Promise<{ resumed: number; refused: { title: string; message: string }[] }> {
-  await o.settle();
+  let settled = false;
+  const settleOnce = async () => {
+    if (settled) return;
+    settled = true;
+    await o.settle();
+  };
   let resumed = 0;
   const refused: { title: string; message: string }[] = [];
   for (const job of jobs) {
+    if (o.gated?.(job) ?? true) await settleOnce();
     const why = await o.resumeOne(job);
     if (why) refused.push(why);
     else resumed++;
   }
+  await settleOnce();
   return { resumed, refused };
 }
 
@@ -276,9 +287,15 @@ export async function resumeVerdict(
     cookiesFromBrowser?: string;
   }) => Promise<{ blocked: false } | { blocked: true; title: string; message: string }>,
 ): Promise<ResumeVerdict> {
-  if (spec.kind !== "video" || !spec.youtube || isLiveSpec(spec)) return { ok: true };
+  if (!resumeGated(spec)) return { ok: true };
   const check = await checkCooldown({ url: spec.init.url, cookiesFromBrowser: spec.youtube.cookiesFromBrowser });
   return check.blocked ? { ok: false, title: check.title, message: check.message } : { ok: true };
+}
+
+/** Whether the YouTube cooldown judges this job's resume (see `resumeVerdict`): a YouTube video that is no recording. */
+export function resumeGated(spec: JobSpec): spec is VideoJobSpec & { youtube: NonNullable<VideoJobSpec["youtube"]> } {
+  if (spec.kind !== "video" || !spec.youtube) return false;
+  return !isLiveSpec(spec);
 }
 
 /** What Resume All Downloads says: how many were resumed, how many were not and why (the first reason). */

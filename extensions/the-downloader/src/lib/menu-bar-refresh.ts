@@ -14,10 +14,11 @@ export const REFRESH_CONTEXT = { menuBarRefresh: true } as const;
 export const REFRESH_GAP_MS = 1000;
 /**
  * The menu bar command is taken as active while one of its own runs (Raycast's interval, or the person opening it) is
- * this recent. A launch from here could otherwise put the item into the menu bar of someone who never added it, or
- * who deactivated it; once nothing runs it, the mark goes stale and no command launches it any more.
+ * this recent: four of its 10-second intervals, so a run Raycast is late with does not count it out. A launch from here
+ * could otherwise put the item back into the menu bar of someone who just deactivated it (a launch activates it);
+ * once nothing runs it, the mark goes stale within this time and no command launches it any more.
  */
-export const ACTIVE_FOR_MS = 2 * 60_000;
+export const OWN_RUN_RECENT_MS = 40_000;
 const ACTIVE_MARK = "menu-bar-active";
 
 export type RefreshDeps = {
@@ -47,20 +48,33 @@ export function mayRefresh(deps: Pick<RefreshDeps, "platform" | "current" | "act
     return false;
   }
   const age = deps.activeAge();
-  return age !== undefined && age >= 0 && age <= ACTIVE_FOR_MS;
+  return age !== undefined && age >= 0 && age <= OWN_RUN_RECENT_MS;
 }
 
+/** How long a command on its way out waits for its last refresh to be launched (see `flushMenuBarRefresh`). */
+export const FLUSH_MAX_MS = 2000;
+
+export type Refresher = ((o?: { self?: boolean }) => Promise<void>) & {
+  /** Launch a refresh still waiting for its turn now, and wait for every launch under way; at most `maxMs`. */
+  flush: (maxMs?: number) => Promise<void>;
+};
+
 /**
- * A refresher: launches the menu bar in the background, at most once per REFRESH_GAP_MS (a call within the gap is
- * folded into one launch at its end), never two launches at once. Never throws. Exported for tests.
+ * A refresher: launches the menu bar in the background, never two launches at once. The first call launches at once
+ * (when none was launched within REFRESH_GAP_MS); calls within the gap are folded into one more launch at its end,
+ * which `flush` launches at once for a command about to end: the last change is the one the item must show, and a
+ * timer would be dropped with the command. Never throws. Exported for tests.
  */
-export function createRefresher(deps: RefreshDeps): (o?: { self?: boolean }) => Promise<void> {
+export function createRefresher(deps: RefreshDeps): Refresher {
   let lastAt = -Infinity;
   let launching = false;
-  let waiting = false;
   let pending = false;
+  /** The trailing launch waiting for its turn: its timer's token, so a timer `flush` overtook does nothing. */
+  let waiting: number | undefined;
+  let tokens = 0;
+  const underWay = new Set<Promise<void>>();
 
-  const fire = async (): Promise<void> => {
+  const launchOnce = async (): Promise<void> => {
     launching = true;
     lastAt = deps.now();
     try {
@@ -76,24 +90,60 @@ export function createRefresher(deps: RefreshDeps): (o?: { self?: boolean }) => 
     }
   };
 
+  const fire = (): Promise<void> => {
+    const run = launchOnce();
+    underWay.add(run);
+    void run.finally(() => underWay.delete(run));
+    return run;
+  };
+
   // A call while a launch waits for its turn is folded into it; one while a launch is under way asks for one more
   // after it, since the downloads may have changed after that launch read them.
   const schedule = async (): Promise<void> => {
-    if (waiting) return;
+    if (waiting !== undefined) return;
     if (launching) {
       pending = true;
       return;
     }
     const wait = lastAt + REFRESH_GAP_MS - deps.now();
     if (wait <= 0) return fire();
-    waiting = true;
+    const token = ++tokens;
+    waiting = token;
     deps.setTimer(() => {
-      waiting = false;
+      if (waiting !== token) return;
+      waiting = undefined;
       void fire();
     }, wait);
   };
 
-  return async (o = {}) => {
+  const flush = async (maxMs: number = FLUSH_MAX_MS): Promise<void> => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const drain = async () => {
+      // A launch under way may ask for one more after it: looked at again until nothing launches or waits.
+      for (let round = 0; round < 3; round++) {
+        if (waiting !== undefined && !launching) {
+          waiting = undefined;
+          void fire();
+        }
+        if (underWay.size === 0 && waiting === undefined) return;
+        await Promise.all([...underWay]);
+      }
+    };
+    try {
+      await Promise.race([
+        drain(),
+        new Promise<void>((resolve) => {
+          timer = setTimeout(resolve, maxMs);
+        }),
+      ]);
+    } catch {
+      /* never a reason for a command to fail */
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  };
+
+  const refresh = async (o: { self?: boolean } = {}) => {
     try {
       if (!mayRefresh(deps, o.self === true)) return;
       await schedule();
@@ -101,6 +151,7 @@ export function createRefresher(deps: RefreshDeps): (o?: { self?: boolean }) => 
       /* never a reason for anything else to fail */
     }
   };
+  return Object.assign(refresh, { flush });
 }
 
 function activeMarkPath(): string | undefined {
@@ -155,10 +206,21 @@ const refresher = createRefresher({
 });
 
 /**
- * Ask Menu Bar Downloads to look at the downloads again now. Never throws, and callers do not wait for it. A no-op on
+ * Ask Menu Bar Downloads to look at the downloads again now. Never throws; it resolves once a launch due now is made,
+ * and most callers do not wait for it (see `flushMenuBarRefresh` for one about to end). A no-op on
  * Windows, in a widget, from the menu bar's own runs (but `self` after one of its own actions while it is open),
  * and while the menu bar command has not run on its own lately (off, deactivated, or never added).
  */
 export function refreshMenuBar(o?: { self?: boolean }): Promise<void> {
   return refresher(o);
+}
+
+/**
+ * For a command about to end (Fast Download, the AI tools): launch the refresh still waiting for its turn now, and
+ * wait for it, at most FLUSH_MAX_MS. The end of a short download often comes within a second of its start, and that
+ * last refresh would otherwise be dropped with the command, leaving the item showing the download as running until
+ * the menu bar's next own run. Never throws; nothing to wait for (the usual case) resolves at once.
+ */
+export function flushMenuBarRefresh(): Promise<void> {
+  return refresher.flush();
 }
