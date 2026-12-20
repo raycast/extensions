@@ -1,5 +1,5 @@
 // tests/pause.test.ts
-import { describe, it, expect, beforeAll, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, beforeAll, beforeEach, afterEach, vi } from "vitest";
 import { spawn, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
@@ -34,6 +34,7 @@ import {
   NotPausableError,
   PausedJobError,
   canPause,
+  claimWithoutWorker,
   jobLiveness,
   listJobs,
   pauseJob,
@@ -48,6 +49,7 @@ import {
   startQueuedNow,
   stopJob,
   stopModeOf,
+  takeResume,
   watchJob,
 } from "../src/lib/jobs/client";
 import { settleFinishedJobs } from "../src/lib/jobs/settle";
@@ -941,6 +943,42 @@ describe("a resumed list with a per-run limit", () => {
   }, 30000);
 });
 
+describe("a resumed single video whose file the paused run saved", () => {
+  it("is a plain download of that file, with no list's next ones", async () => {
+    // A batch's one video: capped at one, with an archive, and no list.
+    const { dir, folder } = inProcessJob({ list: false, binaryPath: capped });
+    const spec = readJson<VideoJobSpec>(path.join(dir, JOB_FILE))!;
+    writeJsonAtomic(path.join(dir, JOB_FILE), {
+      ...spec,
+      options: { ...spec.options, playlist: { maxItems: 1 }, downloadArchive: `${folder}.archive` },
+    });
+    process.env.CAP_LOG = `${folder}.log`;
+    process.env.CAP_HOLD_AFTER = "1";
+    const pausing = (async () => {
+      await waitFor(() => stateOf(dir)?.savedCount === 1);
+      requestStop(dir, "pause");
+    })();
+    await runJob(dir, quiet);
+    await pausing;
+    delete process.env.CAP_HOLD_AFTER;
+    expect(has(dir, PAUSED_FILE)).toBe(true);
+    resumeByHand(dir);
+    await runJob(dir, quiet);
+    // No second run of the tool.
+    expect(fs.readFileSync(`${folder}.log`, "utf8").trim().split("\n")).toEqual(["start 1"]);
+    const result = resultOf(dir)!;
+    const file = path.join(folder, "v1.mp4");
+    expect(result.outcome).toEqual({ ok: true, value: { filePath: file, files: [file] } });
+    const ended = readJson<VideoJobSpec>(path.join(dir, JOB_FILE))!;
+    expect(describeJobOutcome(ended, result)).toMatchObject({
+      status: "done",
+      title: "Downloaded",
+      message: "v1.mp4",
+      filePath: file,
+    });
+  }, 30000);
+});
+
 describe("a file saved as the pause came", () => {
   it("is counted once when the resumed run reports it again", async () => {
     const { dir, folder } = inProcessJob({ list: true });
@@ -1185,4 +1223,140 @@ describe("a worker whose start is over", () => {
     expect(has(dir, PAUSED_FILE)).toBe(false);
     expect(has(dir, STOP_FILE)).toBe(false);
   }, 20000);
+});
+
+describe("a stale resume claim", () => {
+  it("is taken over by only one of two resumes that judged it stale at once", () => {
+    const dir = handMade("stale", { markers: ["started"] });
+    // A resume that died part way left its claim (under the plain name earlier versions used).
+    writeJsonAtomic(path.join(dir, RESUMING_FILE), { schema: 1, at: Date.now(), reason: "user" });
+    // Both look half a minute later, when the claim is stale.
+    const later = () => Date.now() + 60_000;
+    const realStat = fs.statSync;
+    let other: string | undefined;
+    let inside = false;
+    // Another command takes the claim over between this resume's look at it and its move of it.
+    const spy = vi.spyOn(fs, "statSync").mockImplementation(((file: fs.PathLike, opts?: fs.StatSyncOptions) => {
+      const stat = realStat(file, opts as never);
+      if (!inside && typeof file === "string" && path.basename(file) === RESUMING_FILE) {
+        inside = true;
+        other = takeResume(dir, later);
+      }
+      return stat;
+    }) as typeof fs.statSync);
+    let mine: string | undefined;
+    try {
+      mine = takeResume(dir, later);
+    } finally {
+      spy.mockRestore();
+    }
+    expect(other).toEqual(expect.any(String));
+    expect(mine).toBeUndefined();
+    // The other command's claim is where it put it.
+    expect(fs.existsSync(other!)).toBe(true);
+  });
+});
+
+describe("a pause that catches a job still being started", () => {
+  it("holds it as a waiting job once it lands in the queue, without waiting for a slot", async () => {
+    // Inside another command's start: no marker yet, which reads as running for a moment.
+    const dir = handMade("landing", { markers: [] });
+    expect(await jobLiveness(readJob(dir)!)).toBe("running");
+    const pausing = pauseJob(dir, { graceMs: 60_000 });
+    await sleepMs(300);
+    // The start found no free slot and queued it.
+    writeJsonAtomic(path.join(dir, QUEUED_FILE), { schema: 1, at: Date.now() } satisfies MarkerFile);
+    const said = await Promise.race([pausing, sleepMs(5000).then(() => "still waiting")]);
+    expect(said).toBe("paused");
+    expect(await jobLiveness(readJob(dir)!)).toBe("paused");
+    expect(has(dir, QUEUED_FILE)).toBe(false);
+    expect(has(dir, STARTED_FILE)).toBe(true);
+    expect(logLines()).not.toContain("worker landing");
+  }, 20000);
+});
+
+describe("a cancel of a dead job that a pause is putting back", () => {
+  function deadWithPicture(name: string) {
+    const dir = handMade(name, { markers: ["started"] });
+    writeJsonAtomic(path.join(dir, STARTED_FILE), { schema: 1, at: Date.now() - 120_000 });
+    const folder = out(name);
+    const part = path.join(folder, "Clip (a).f137.mp4");
+    fs.writeFileSync(`${part}.part`, "half");
+    const picture = path.join(folder, "Clip (a).webp");
+    // The pause has just put the person's picture back under its name; the state still names it as the cover.
+    fs.writeFileSync(picture, "mine");
+    writeJsonAtomic(path.join(dir, STATE_FILE), {
+      schema: 1,
+      runId: name,
+      worker: { pid: 999_999, startedAt: "gone" },
+      heartbeatAt: Date.now() - 60_000,
+      snapshot: { kind: "video", url: `https://${name}.example/watch`, folder, status: "running" },
+      savedCount: 0,
+      children: [],
+      cleanup: { destinations: [part], mergeTargets: [], extras: [picture], touched: [picture], shield: [] },
+    });
+    // The cancel replaced the pause in the stop file.
+    requestStop(dir, "cancel");
+    return { dir, picture, part };
+  }
+
+  it("waits for the pause's claim, and then leaves the paused job to the stop", async () => {
+    const { dir, picture } = deadWithPicture("racing");
+    // The pause holds its claim (see claimWithoutWorker).
+    writeJsonAtomic(path.join(dir, "pausing.1"), { schema: 1, at: Date.now() } satisfies MarkerFile);
+    expect(await reconcileDeadJob(readJob(dir)!)).toBeUndefined();
+    expect(fs.readFileSync(picture, "utf8")).toBe("mine");
+    expect(has(dir, RESULT_FILE)).toBe(false);
+    // The pause ends: the job is paused, and a cleanup of a dead job is no longer this one's to do.
+    writeJsonAtomic(path.join(dir, PAUSED_FILE), { schema: 1, at: Date.now(), reason: "user" } satisfies PausedMarker);
+    writeJsonAtomic(path.join(dir, "pausing.1.done"), { schema: 1, at: Date.now() } satisfies MarkerFile);
+    expect(await reconcileDeadJob(readJob(dir)!)).toBeUndefined();
+    expect(fs.readFileSync(picture, "utf8")).toBe("mine");
+    expect(has(dir, RESULT_FILE)).toBe(false);
+  });
+
+  it("is not blocked by a claim a dead command left", async () => {
+    const { dir, part } = deadWithPicture("leftover");
+    const claim = path.join(dir, "pausing.1");
+    writeJsonAtomic(claim, { schema: 1, at: Date.now() } satisfies MarkerFile);
+    const old = (Date.now() - 60_000) / 1000;
+    fs.utimesSync(claim, old, old);
+    const result = await reconcileDeadJob(readJob(dir)!);
+    expect(result?.outcome).toMatchObject({ ok: false, error: { name: "InterruptedError" } });
+    expect(fs.existsSync(`${part}.part`)).toBe(false);
+  });
+});
+
+describe("a stale claim on a job without a worker", () => {
+  it("is taken over by only one of two commands that judged it stale at once", () => {
+    const dir = handMade("stale-pause", { markers: ["started"] });
+    // A command that died while it paused the job left its claim (the plain name earlier versions used).
+    const claim = path.join(dir, "pausing");
+    writeJsonAtomic(claim, { schema: 1, at: Date.now() } satisfies MarkerFile);
+    const old = (Date.now() - 60_000) / 1000;
+    fs.utimesSync(claim, old, old);
+    const realStat = fs.statSync;
+    let other: (() => void) | undefined;
+    let inside = false;
+    // Another command takes the claim over between this one's look at it and its own take.
+    const spy = vi.spyOn(fs, "statSync").mockImplementation(((file: fs.PathLike, opts?: fs.StatSyncOptions) => {
+      const stat = realStat(file, opts as never);
+      if (!inside && typeof file === "string" && path.basename(file).startsWith("pausing")) {
+        inside = true;
+        other = claimWithoutWorker(dir);
+      }
+      return stat;
+    }) as typeof fs.statSync);
+    let mine: (() => void) | undefined;
+    try {
+      mine = claimWithoutWorker(dir);
+    } finally {
+      spy.mockRestore();
+    }
+    expect(other).toEqual(expect.any(Function));
+    expect(mine).toBeUndefined();
+    // Released, the next command takes it at once.
+    other!();
+    expect(claimWithoutWorker(dir)).toEqual(expect.any(Function));
+  });
 });

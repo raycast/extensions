@@ -404,9 +404,12 @@ function runVideo(spec: VideoJobSpec, ctx: RunnerContext): Promise<VideoDownload
   const options = resumedOptions(spec, ctx);
   if (!options) {
     // The paused runs saved the whole limit (the pause came as the tool was leaving): the list is done as a run that
-    // reached its limit is, with the files they saved, and the next videos are for another download.
+    // reached its limit is, with the files they saved, and the next videos are for another download. A job that is
+    // no list (a batch's one video, capped at one so that a link to a list takes one) is a plain download of its file:
+    // there is no "next ones" to speak of.
     const files = [...(ctx.earlier?.files ?? [])];
-    return Promise.resolve({ filePath: files.at(-1) ?? "", files, more: true });
+    const value = { filePath: files.at(-1) ?? "", files };
+    return Promise.resolve(spec.list ? { ...value, more: true } : value);
   }
   return runVideoDownload(
     spec.binaryPath,

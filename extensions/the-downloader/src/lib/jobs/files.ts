@@ -38,13 +38,28 @@ export const STARTED_FILE = "started";
 /** `{ schema: 1, at, reason: "user" | "blocked" }`: the job is paused and waits for a resume, not for a slot. */
 export const PAUSED_FILE = "paused";
 /**
- * The paused marker under another name while one command resumes the job: renaming `paused` to it is how a resume
- * takes the job, so only one of two resumes goes on. The job still reads as paused until the resume is done.
+ * The paused marker under another name while one command resumes the job: renaming `paused` to `resuming.<id>` (an id
+ * of that resume's own) is how a resume takes the job, so only one of two resumes goes on. The job still reads as
+ * paused until the resume is done. Each claim has a name no other claim ever gets, so a command that found a claim
+ * stale and renames it a moment later can only ever move that claim, never a fresh one made since (see `resumeJob`).
+ * Plain `resuming` is the one claim earlier versions made.
  */
 export const RESUMING_FILE = "resuming";
+
+/** The resume claims in a job folder (see RESUMING_FILE), by name. */
+export function resumeClaims(dir: string): string[] {
+  let names: string[];
+  try {
+    names = fs.readdirSync(dir);
+  } catch {
+    return [];
+  }
+  return names.filter((name) => name === RESUMING_FILE || name.startsWith(`${RESUMING_FILE}.`));
+}
 /**
- * `{ schema: 1, at }`: one command is pausing a job whose worker is gone (putting its pictures back, rewriting its
- * state). Made exclusively, so two such pauses never undo each other's work.
+ * `{ schema: 1, at, run }`: one command is pausing a job whose worker is gone (putting its pictures back, rewriting its
+ * state), or cleaning up a dead one. Made exclusively, so two such never undo each other's work; `run` is an id of the
+ * holder's own, which tells its claim from any other.
  */
 export const PAUSING_FILE = "pausing";
 /** In the jobs root: `{ schema: 1, max: number | null }`, how many downloads run at once (null: no cap). */

@@ -20,6 +20,7 @@ import {
   queueText,
   resumeAllText,
   resumeInTurn,
+  resumeOrRaced,
   resumeVerdict,
 } from "../lib/jobs/queue-view.js";
 
@@ -53,9 +54,6 @@ const resuming = new Set<string>();
 let pausingAll = false;
 let resumingAll = false;
 
-/** What `resumeJob` says when the job is not paused, also when another resume took it first. */
-const NOT_PAUSED = "This download is not paused.";
-
 /** Pause one download, as Pause Download does, with a toast that says it is pausing and then how it ended. */
 export async function pauseDownload(dir: string): Promise<void> {
   if (pausing.has(dir)) return;
@@ -86,7 +84,7 @@ export async function pauseDownload(dir: string): Promise<void> {
 /**
  * Queue a paused job again once the YouTube cooldown allows it: its reservation is held again first (it was counted
  * when it was queued, and is counted once, at its real end), then the job resumed. A resume that another command won
- * is taken as done. Undefined when resumed, or why not.
+ * is taken as done, one that finds the job still held is not (see `resumeOrRaced`). Undefined when resumed, or why not.
  */
 async function resumeOne(job: Job): Promise<{ title: string; message: string } | undefined> {
   const verdict = await resumeVerdict(job.spec, checkYouTubeCooldown);
@@ -94,12 +92,13 @@ async function resumeOne(job: Job): Promise<{ title: string; message: string } |
   if (job.spec.kind === "video" && job.spec.reservation) {
     await renewReservation(job.spec.reservation).catch(() => undefined);
   }
-  try {
-    await resumeJob(jobEnv(), job.dir);
-  } catch (error) {
-    if (!(error instanceof Error && error.message === NOT_PAUSED)) throw error;
-  }
-  return undefined;
+  return resumeOrRaced(
+    () => resumeJob(jobEnv(), job.dir),
+    async () => {
+      const now = readJob(job.dir);
+      return now ? jobLiveness(now) : "finished";
+    },
+  );
 }
 
 /** Where a job stands right after a resume: its place in the queue when it waits, nothing when it runs. */
@@ -125,7 +124,9 @@ export async function resumeDownload(dir: string): Promise<void> {
       const job = readJob(dir);
       if (!job) throw new Error("This download is gone.");
       // Settled first: a block that ended a download a moment ago starts its cooldown before this resume is judged.
-      const said = await resumeInTurn([job], { settle: () => settleOnStart({ viewing: true }), resumeOne });
+      // Not as a look at the batches: this action is also in a download's own view, which shows one download, so a
+      // batch found over here gets its notification (Download History's own settle marks what it lists as seen).
+      const said = await resumeInTurn([job], { settle: () => settleOnStart(), resumeOne });
       const refused = said.refused[0];
       if (refused) {
         toast.style = Toast.Style.Failure;
@@ -223,9 +224,10 @@ export async function resumeAllDownloads(lists: JobLists): Promise<void> {
     const targets = lists.paused.filter((j) => !resuming.has(j.job.dir));
     if (targets.length === 0) return;
     const toast = await showToast({ style: Toast.Style.Animated, title: "Resuming Downloads…" });
-    // Settled once for all of them first: a cooldown a block has just started holds back the YouTube ones.
+    // Settled once for all of them first: a cooldown a block has just started holds back the YouTube ones. Not as a
+    // look at the batches either (see `resumeDownload`).
     const { resumed, refused } = await resumeInTurn(targets, {
-      settle: () => settleOnStart({ viewing: true }),
+      settle: () => settleOnStart(),
       resumeOne: async (j) => {
         resuming.add(j.job.dir);
         try {

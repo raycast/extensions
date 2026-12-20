@@ -55,6 +55,7 @@ import {
   readJson,
   readStopMode,
   recoveryFile,
+  resumeClaims,
   touch,
   writeJsonAtomic,
 } from "./files.js";
@@ -77,6 +78,8 @@ export const UNKNOWN_DEAD_AFTER_MS = 10 * 60_000;
 export const POLL_MS = 250;
 export const STOP_GRACE_MS = 15_000;
 export const INTERRUPTED_MESSAGE = "The download stopped before it finished. Start it again.";
+/** What `resumeJob` throws when the job is not paused, also when another resume took it first. */
+export const NOT_PAUSED_MESSAGE = "This download is not paused.";
 
 /** A job without a state file is still starting for this long; after that its worker never came up. */
 const START_GRACE_MS = 10_000;
@@ -282,7 +285,7 @@ export async function jobLiveness(job: Job, now: number = Date.now()): Promise<L
 
 /** A `paused` marker, or the one a resume under way took (see RESUMING_FILE): the job is still paused. */
 function isPausedOnDisk(dir: string): boolean {
-  return fs.existsSync(path.join(dir, PAUSED_FILE)) || fs.existsSync(path.join(dir, RESUMING_FILE));
+  return fs.existsSync(path.join(dir, PAUSED_FILE)) || resumeClaims(dir).length > 0;
 }
 
 /**
@@ -824,6 +827,54 @@ function pauseWaiting(dir: string, reason: PausedMarker["reason"]): boolean {
 }
 
 /**
+ * The claim on a job whose worker is gone (PAUSING_FILE): one command at a time pauses it from its last state or cleans
+ * it up, since two that both worked from the same state would undo each other (see `pauseWithoutWorker`). A release,
+ * or undefined while another command holds it.
+ *
+ * Claims are numbered and a number is never used twice in a folder: the claim is `pausing.<n>` made exclusively, and
+ * its release adds `pausing.<n>.done` and keeps the name. A command takes number n+1 only after it found claim n
+ * released or stale (older than PAUSING_STALE_MS: its holder died during synchronous steps), so of any number of
+ * commands that judged claim n at once, only the one whose exclusive create of n+1 succeeds goes on, and one that
+ * judged n a while ago cannot take a claim made since: n+1 is taken then. (A claim named once and removed on release
+ * would be judged stale by one command and taken over by two, the second undoing the first's fresh claim.) Plain
+ * `pausing` is the one claim earlier versions made, number 0. Exported for tests.
+ */
+export function claimWithoutWorker(dir: string, now: number = Date.now()): (() => void) | undefined {
+  let names: string[];
+  try {
+    names = fs.readdirSync(dir);
+  } catch {
+    return undefined;
+  }
+  let last = -1;
+  for (const name of names) {
+    const n = name === PAUSING_FILE ? 0 : Number(/^pausing\.(\d+)$/.exec(name)?.[1] ?? -1);
+    if (n > last) last = n;
+  }
+  const file = (n: number) => path.join(dir, n === 0 ? PAUSING_FILE : `${PAUSING_FILE}.${n}`);
+  if (last >= 0) {
+    const released = fs.existsSync(`${file(last)}.done`);
+    const age = ageMs(file(last), now);
+    if (!released && age !== undefined && age < PAUSING_STALE_MS) return undefined;
+  }
+  const mine = last + 1 === 0 ? 1 : last + 1;
+  if (!publishJsonExclusive(file(mine), { schema: 1, at: now } satisfies MarkerFile)) return undefined;
+  // The claims before the one before it are of no use to anyone: a command that judged one of them took a later
+  // number, or failed to.
+  for (let n = 0; n < last; n++) {
+    removeQuietly(file(n));
+    removeQuietly(`${file(n)}.done`);
+  }
+  return () => {
+    try {
+      publishJsonExclusive(`${file(mine)}.done`, { schema: 1, at: Date.now() } satisfies MarkerFile);
+    } catch {
+      /* the claim goes stale instead */
+    }
+  };
+}
+
+/**
  * Pause a job whose worker is gone (ended after it did not answer a pause, or found dead with a pause asked of it):
  * its recorded tools are ended (identity proven), the cover and captions it wrote for an unfinished video go, the
  * pictures it shielded are put back, and its last state is left naming its partial files, which stay for a resume.
@@ -836,15 +887,9 @@ async function pauseWithoutWorker(dir: string, reason: PausedMarker["reason"]): 
   // One pause at a time does the rest. Two that both worked from the state read above would undo each other: the
   // first removes the cover written under a saved picture's name and puts the picture back, and the second would
   // then remove the picture itself as that cover. The claim is held only for the synchronous steps below, so one
-  // that is old was left by a command that died during them, and is taken over.
-  const claim = path.join(dir, PAUSING_FILE);
-  const marker: MarkerFile = { schema: 1, at: Date.now() };
-  if (!publishJsonExclusive(claim, marker)) {
-    const age = ageMs(claim);
-    if (age === undefined || age < PAUSING_STALE_MS) return;
-    removeQuietly(claim);
-    if (!publishJsonExclusive(claim, marker)) return;
-  }
+  // that is old was left by a command that died during them, and is taken over (see `claimWithoutWorker`).
+  const release = claimWithoutWorker(dir);
+  if (!release) return;
   try {
     // Read again under the claim: a pause that came first has put the pictures back and said so in the state.
     if (isPausedOnDisk(dir) || hasResultFile(dir)) return;
@@ -870,7 +915,7 @@ async function pauseWithoutWorker(dir: string, reason: PausedMarker["reason"]): 
     }
     publishPaused(dir, reason);
   } finally {
-    removeQuietly(claim);
+    release();
   }
 }
 
@@ -927,9 +972,17 @@ export async function pauseJob(
     return "finished";
   }
   const deadline = dead ? 0 : Date.now() + (o?.graceMs ?? STOP_GRACE_MS);
+  // Caught inside another command's `startJob` (no marker yet, which reads as running), the job may land in the queue:
+  // no worker comes to answer the stop file until a slot frees, so it is held as a waiting job is.
+  // Looked at by its markers first, so that a running job is not looked up as a process on every poll.
+  const heldWaiting = async (): Promise<boolean> => {
+    if (!fs.existsSync(path.join(dir, QUEUED_FILE)) || fs.existsSync(path.join(dir, STARTED_FILE))) return false;
+    return (await jobLiveness(requireJob(dir))) === "queued" && pauseWaiting(dir, reason);
+  };
   for (;;) {
     const said = answered();
     if (said) return said;
+    if (await heldWaiting()) return "paused";
     const left = deadline - Date.now();
     if (left <= 0) break;
     await sleep(Math.min(POLL_MS, left));
@@ -945,6 +998,7 @@ export async function pauseJob(
   for (;;) {
     const said = answered();
     if (said) return said;
+    if (await heldWaiting()) return "paused";
     // Gone: this run's worker is no longer there (its heartbeat may look fresh for a while yet), or the job reads as
     // dead. Its tools are ended (again) before anything is put back.
     const gone =
@@ -961,38 +1015,46 @@ export async function pauseJob(
 }
 
 /**
- * Resume Download: a paused job is queued again and the queue moved, so it starts now if a slot is free. The job is
- * taken by renaming its `paused` marker to `resuming` (which still reads as paused), so of two resumes at once only
- * one goes on; its `stop` and `started` go next and the marker is turned into `queued` last, so no pump can start it
- * with the pause's stop file still there. The new worker goes on from the files on disk and from the paused run's last
- * state. Throws when the job is not paused, or another command is resuming it.
+ * Take a paused job for a resume: its `paused` marker is renamed to a claim of this resume's own (see RESUMING_FILE),
+ * which still reads as paused. The claim's path, or undefined when the job is not paused or another resume has it.
+ * Synchronous, so a test can put another command's takeover between its steps.
  */
-export async function resumeJob(env: JobEnv, dir: string): Promise<void> {
-  const job = requireJob(dir);
-  const notPaused = () => new Error("This download is not paused.");
-  if ((await jobLiveness(job)) !== "paused") throw notPaused();
-  const paused = path.join(dir, PAUSED_FILE);
-  const resuming = path.join(dir, RESUMING_FILE);
-  const take = () => {
+export function takeResume(dir: string, now: () => number = Date.now): string | undefined {
+  // This resume's own name for the claim: no other claim ever has it.
+  const resuming = path.join(dir, `${RESUMING_FILE}.${randomUUID()}`);
+  const take = (from: string) => {
     try {
-      fs.renameSync(paused, resuming);
+      fs.renameSync(from, resuming);
       return true;
     } catch {
       return false;
     }
   };
-  if (!take()) {
-    // A resume that died part way left the job taken; after a while it is paused again and can be taken anew. Its
-    // age is the rename's (the change time): the marker's own time is when the job was paused.
-    const taken = fs.statSync(resuming, { throwIfNoEntry: false });
-    if (!taken || Date.now() - taken.ctimeMs < RESUMING_STALE_MS) throw notPaused();
-    try {
-      fs.renameSync(resuming, paused);
-    } catch {
-      /* another command put it back first */
-    }
-    if (!take()) throw notPaused();
-  }
+  if (take(path.join(dir, PAUSED_FILE))) return resuming;
+  // A resume that died part way left the job taken; after a while its claim is taken over, renamed straight to this
+  // resume's name. A claim's name is never given to another claim, so the one judged stale is the one renamed: of two
+  // resumes that judged it at once only one rename succeeds, and neither can move a fresh claim made since. Its age
+  // is the rename's (the change time): the marker's own time is when the job was paused.
+  const stale = resumeClaims(dir).find((name) => {
+    const taken = fs.statSync(path.join(dir, name), { throwIfNoEntry: false });
+    return taken !== undefined && now() - taken.ctimeMs >= RESUMING_STALE_MS;
+  });
+  return stale && take(path.join(dir, stale)) ? resuming : undefined;
+}
+
+/**
+ * Resume Download: a paused job is queued again and the queue moved, so it starts now if a slot is free. The job is
+ * taken first (`takeResume`), so of two resumes at once only one goes on; its `stop` and `started` go next and the
+ * claim is turned into `queued` last, so no pump can start it with the pause's stop file still there. The new worker
+ * goes on from the files on disk and from the paused run's last state. Throws when the job is not paused, or another
+ * command is resuming it.
+ */
+export async function resumeJob(env: JobEnv, dir: string): Promise<void> {
+  const job = requireJob(dir);
+  const notPaused = () => new Error(NOT_PAUSED_MESSAGE);
+  if ((await jobLiveness(job)) !== "paused") throw notPaused();
+  const resuming = takeResume(dir);
+  if (!resuming) throw notPaused();
   // A cancel that ended it as it was taken has the last word.
   if (hasResultFile(dir)) {
     removeQuietly(resuming);
@@ -1040,7 +1102,8 @@ function existingResult(dir: string): JobResult | undefined {
 
 /**
  * A dead job gets a result: its recorded children are stopped (identity proven), its files cleaned up, and an
- * InterruptedError written. Returns the result now on disk.
+ * InterruptedError written. Returns the result now on disk. Undefined while another command pauses or cleans up the
+ * job (see `claimWithoutWorker`), and when that pause won: the caller looks again.
  *
  * A live recording with files on disk is never cleaned up: it is finished instead (`reconcileDeadRecording`), by a
  * worker started for it, and this resolves with undefined while that runs. Its result comes later, as any worker's.
@@ -1076,20 +1139,32 @@ export async function reconcileDeadJob(job: Job): Promise<JobResult | undefined>
     return publishResult(job, state, { ok: false, error: { name: "AbortError", message: "aborted" } });
   }
 
-  if (state) {
-    // The tool outlives its worker; it would keep writing into the files the cleanup removes.
-    await Promise.all(state.children.map((child) => killIdentified(child)));
-    // Stopping the children takes seconds; another command may have settled the job meanwhile.
+  // The tool outlives its worker; it would keep writing into the files the cleanup removes. Stopping it takes
+  // seconds, so it is done before the claim below, which is held for synchronous steps only.
+  if (state) await Promise.all(state.children.map((child) => killIdentified(child)));
+  // A pause of the same dead job (asked just before this cancel replaced it in the stop file) may be putting a shielded
+  // picture back: a cleanup from the state read above would remove that picture as the cover. One of the two goes at
+  // a time, and this one works from what is on disk once it has the claim.
+  const release = claimWithoutWorker(dir);
+  if (!release) return undefined;
+  try {
+    // Another command may have settled the job meanwhile, or the pause have finished: a paused job is not dead, and
+    // the stop that asked for the cancel ends it as a paused one.
     const meanwhile = existingResult(dir);
     if (meanwhile) return meanwhile;
-    try {
-      cleanUpRun(state.cleanup);
-    } catch {
-      /* what could not be removed stays; the result matters more */
+    if (isPausedOnDisk(dir)) return undefined;
+    const now = readJson<JobState>(path.join(dir, STATE_FILE)) ?? state;
+    if (now) {
+      try {
+        cleanUpRun(now.cleanup);
+      } catch {
+        /* what could not be removed stays; the result matters more */
+      }
     }
+    return publishResult(job, now, { ok: false, error: { name: "InterruptedError", message: INTERRUPTED_MESSAGE } });
+  } finally {
+    release();
   }
-
-  return publishResult(job, state, { ok: false, error: { name: "InterruptedError", message: INTERRUPTED_MESSAGE } });
 }
 
 function removeQuietly(file: string): void {

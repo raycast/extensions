@@ -19,7 +19,9 @@ import {
   pauseAllText,
   queueText,
   queueToastTitle,
+  STILL_PAUSED,
   resumeAllText,
+  resumeOrRaced,
   resumeVerdict,
   stillSnapshot,
   stopTitleFor,
@@ -371,5 +373,31 @@ describe("parseDownloadsAtOnce", () => {
     expect(parseDownloadsAtOnce("")).toBe(3);
     expect(parseDownloadsAtOnce("0")).toBe(3);
     expect(parseDownloadsAtOnce("lots")).toBe(3);
+  });
+});
+
+describe("resumeOrRaced", () => {
+  const notPaused = async () => {
+    throw new Error("This download is not paused.");
+  };
+  it("takes a resume another command won as done", async () => {
+    for (const now of ["queued", "running", "finished"] as Liveness[]) {
+      expect(await resumeOrRaced(notPaused, async () => now)).toBeUndefined();
+    }
+  });
+  it("says a job still held by another resume was not resumed", async () => {
+    expect(await resumeOrRaced(notPaused, async () => "paused")).toEqual(STILL_PAUSED);
+    expect(await resumeOrRaced(notPaused, async () => "dead")).toEqual(STILL_PAUSED);
+  });
+  it("resumes, and throws any other error", async () => {
+    expect(await resumeOrRaced(async () => undefined, async () => "paused")).toBeUndefined();
+    await expect(
+      resumeOrRaced(
+        async () => {
+          throw new Error("disk full");
+        },
+        async () => "queued",
+      ),
+    ).rejects.toThrow("disk full");
   });
 });

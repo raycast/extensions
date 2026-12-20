@@ -24,7 +24,8 @@ export function jobEnv(): JobEnv {
 export async function settleOnStart(o: { viewing?: boolean } = {}): Promise<void> {
   try {
     if (typeof environment?.supportPath !== "string" || typeof environment?.assetsPath !== "string") return;
-    // `viewing`: called from a view that shows the downloads' outcomes (see `settleFinishedJobs`).
+    // `viewing`: Download History only, which lists every job: a batch found over is shown there, and is marked as
+    // told without a notification (see `settleFinishedJobs`). Nothing else shows every batch's downloads.
     await settleFinishedJobs(jobEnv(), Date.now(), { seen: o.viewing ? () => true : undefined });
   } catch {
     /* tried again at the next start */

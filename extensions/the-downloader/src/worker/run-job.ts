@@ -14,7 +14,7 @@ import {
   PAUSED_FILE,
   ProcessRef,
   RESULT_FILE,
-  RESUMING_FILE,
+  resumeClaims,
   STATE_FILE,
   VIEW_FILE,
   WATCH_FILE,
@@ -236,8 +236,7 @@ export async function runJob(
   // Paused before this worker came up (a pump started it as the job was paused): nothing is run and nothing deleted,
   // and the job stays paused. A pause asked of a job whose worker had not started yet is marked here.
   // A job a resume has taken (RESUMING_FILE) is still paused until that resume has queued it.
-  if (!isLive && (fs.existsSync(path.join(dir, PAUSED_FILE)) || fs.existsSync(path.join(dir, RESUMING_FILE))))
-    return {};
+  if (!isLive && (fs.existsSync(path.join(dir, PAUSED_FILE)) || resumeClaims(dir).length > 0)) return {};
   if (pausable && readStopMode(dir) === "pause") {
     publishPaused(dir, "user");
     return {};

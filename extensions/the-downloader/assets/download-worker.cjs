@@ -2148,6 +2148,15 @@ var QUEUED_FILE = "queued";
 var STARTED_FILE = "started";
 var PAUSED_FILE = "paused";
 var RESUMING_FILE = "resuming";
+function resumeClaims(dir2) {
+  let names2;
+  try {
+    names2 = import_node_fs.default.readdirSync(dir2);
+  } catch {
+    return [];
+  }
+  return names2.filter((name) => name === RESUMING_FILE || name.startsWith(`${RESUMING_FILE}.`));
+}
 var QUEUE_FILE = "queue.json";
 function readStopMode(dir2) {
   let text;
@@ -12132,7 +12141,7 @@ async function jobLiveness(job, now = Date.now()) {
   return "dead";
 }
 function isPausedOnDisk(dir2) {
-  return import_node_fs12.default.existsSync(import_node_path12.default.join(dir2, PAUSED_FILE)) || import_node_fs12.default.existsSync(import_node_path12.default.join(dir2, RESUMING_FILE));
+  return import_node_fs12.default.existsSync(import_node_path12.default.join(dir2, PAUSED_FILE)) || resumeClaims(dir2).length > 0;
 }
 function claimStart(dir2) {
   const run3 = (0, import_node_crypto4.randomUUID)();
@@ -34801,7 +34810,8 @@ function runVideo(spec, ctx) {
   const options = resumedOptions(spec, ctx);
   if (!options) {
     const files = [...ctx.earlier?.files ?? []];
-    return Promise.resolve({ filePath: files.at(-1) ?? "", files, more: true });
+    const value = { filePath: files.at(-1) ?? "", files };
+    return Promise.resolve(spec.list ? { ...value, more: true } : value);
   }
   return runVideoDownload(
     spec.binaryPath,
@@ -35010,8 +35020,7 @@ async function runJob(dir2, deps) {
   const lostRun = () => run3 !== void 0 && startOwner(dir2, run3) === "other";
   if (lostRun()) return {};
   const pausable = isPausableSpec(spec);
-  if (!isLive && (import_node_fs20.default.existsSync(import_node_path21.default.join(dir2, PAUSED_FILE)) || import_node_fs20.default.existsSync(import_node_path21.default.join(dir2, RESUMING_FILE))))
-    return {};
+  if (!isLive && (import_node_fs20.default.existsSync(import_node_path21.default.join(dir2, PAUSED_FILE)) || resumeClaims(dir2).length > 0)) return {};
   if (pausable && readStopMode(dir2) === "pause") {
     publishPaused(dir2, "user");
     return {};

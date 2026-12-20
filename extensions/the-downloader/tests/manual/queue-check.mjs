@@ -19,7 +19,9 @@
 //   4  pause a waiting job, then resume it: it waits through the running one's end and then completes
 //   5  SIGKILL the running worker with jobs waiting: a watcher of the waiting job starts it, then (killing that one
 //      too) a command's pump starts the next; the killed ones are settled as interrupted
-//   6  a site that answers HTTP 429 holds its waiting jobs as paused ("blocked"); another site's job runs
+//   6  a site that answers HTTP 429 holds its waiting jobs as paused ("blocked") before its result is written: the
+//      check pumps the queue in a tight loop all the while the refused job ends (as another command would), and the
+//      same site's waiting job is never started nor asked for; another site's job runs
 //
 // --youtube runs one real download instead (Node only): one NASA video on YouTube at the lowest quality, paused once
 // mid-way and resumed. It makes one listing request (unless --video is given) and one download, and never retries.
@@ -825,7 +827,28 @@ async function scenario6(m, c, server, sourceInfo, r) {
   const x = await m.startJob(c.env, c.job(blocked));
   const y = await m.startJob(c.env, c.job(sameSite));
   const z = await m.startJob(c.env, c.job(otherSite));
+  // Another command's pump, as fast as it can go, from before the refused job ends until well after its result is
+  // there: once that result is written its slot is free, and a job not held by then would be started by one of these
+  // pumps (a pump's own start names its run in the `started` marker; the hold's claim names none).
+  let pumping = true;
+  let pumps = 0;
+  let resultAt;
+  const startedByPump = [];
+  const pumper = (async () => {
+    while (pumping) {
+      const startedNow = await m.pumpQueue({ jobsRoot: c.jobsRoot, maxAtOnce: 1 });
+      pumps++;
+      if (startedNow.includes(y.dir)) startedByPump.push(`pump #${pumps}`);
+      const marker = markerIn(y.dir, "started");
+      if (marker?.run && !startedByPump.includes("marker")) startedByPump.push("marker");
+      if (resultAt === undefined && hasResult(x.dir)) resultAt = Date.now();
+      if (resultAt !== undefined && Date.now() - resultAt > 2000) break;
+      await new Promise((resolve) => setImmediate(resolve));
+    }
+  })();
   const xResult = await c.result(x.dir);
+  await pumper;
+  pumping = false;
   const message = xResult.outcome.ok ? (xResult.outcome.value.failure ?? "") : xResult.outcome.error.message;
   r.note(
     `the blocked job's result: ${JSON.stringify(xResult.outcome.ok ? xResult.outcome.value : xResult.outcome.error)}`,
@@ -843,12 +866,18 @@ async function scenario6(m, c, server, sourceInfo, r) {
   r.check((await m.jobLiveness(yJob)) === "paused", "the same site's waiting job is paused");
   r.check(yJob.paused?.reason === "blocked", `with reason ${yJob.paused?.reason}`);
   const aPath = new URL(sameSite).pathname;
+  r.check(
+    pumps > 0 && startedByPump.length === 0,
+    `${pumps} pumps while the refused job ended and 2 s after its result: none started the same site's job (${startedByPump.join(", ") || "no start"})`,
+  );
   r.check(server.requests(aPath).length === 0, `the server never saw ${aPath}`);
   checkFile(r, sourceInfo, zResult, "the other site's job");
   // Removed from the queue as Stop Download would: it has no worker.
   const yEnd = await m.stopJob(y.dir);
   r.check(yEnd.outcome.error?.name === "AbortError", `the held job is removed (${yEnd.outcome.error?.name})`);
-  r.evidence(`x: ${message.slice(0, 90)}; y paused (${yJob.paused?.reason}); z (localhost) completed`);
+  r.evidence(
+    `x: ${message.slice(0, 90)}; ${pumps} pumps around its end started nothing of the site; y paused (${yJob.paused?.reason}); z (localhost) completed`,
+  );
 }
 
 // ---------------------------------------------------------------------------------------------------------------

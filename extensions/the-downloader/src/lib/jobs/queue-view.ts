@@ -2,7 +2,17 @@ import fs from "node:fs";
 import path from "node:path";
 import type { DownloadSnapshot, QueueSnapshot } from "../download-session.js";
 import { plural } from "../format.js";
-import { Job, Liveness, RivalState, canPause, jobLiveness, jobSnapshot, listJobs, queueOverlay } from "./client.js";
+import {
+  Job,
+  Liveness,
+  NOT_PAUSED_MESSAGE,
+  RivalState,
+  canPause,
+  jobLiveness,
+  jobSnapshot,
+  listJobs,
+  queueOverlay,
+} from "./client.js";
 import { JobSpec, MarkerFile, QUEUED_FILE, isLiveSpec, readJson } from "./files.js";
 
 // How the views show the queue: the words for a waiting or paused job, the lists Download History groups them in,
@@ -222,6 +232,32 @@ export async function resumeInTurn<T>(
     else resumed++;
   }
   return { resumed, refused };
+}
+
+/** What a resume says when the job is still paused after it: another resume holds it, or one was cut short. */
+export const STILL_PAUSED = {
+  title: "Couldn't Resume Download",
+  message: "It is still paused. Try again in a moment.",
+};
+
+/**
+ * Resume one job (`resume` is `resumeJob`). One that is not paused any more when the resume comes was resumed by
+ * another command, which is as good: undefined (resumed) when it now waits, runs or has ended. One that still reads as
+ * paused is held by a resume under way, or by one cut short (its claim is taken over once stale): STILL_PAUSED.
+ * Any other error is thrown.
+ */
+export async function resumeOrRaced(
+  resume: () => Promise<void>,
+  liveness: () => Promise<Liveness>,
+): Promise<{ title: string; message: string } | undefined> {
+  try {
+    await resume();
+    return undefined;
+  } catch (error) {
+    if (!(error instanceof Error && error.message === NOT_PAUSED_MESSAGE)) throw error;
+  }
+  const now = await liveness();
+  return now === "queued" || now === "running" || now === "finished" ? undefined : STILL_PAUSED;
 }
 
 /** A resume's verdict: go ahead, or the reason it is refused (in the cooldown's own words). */
