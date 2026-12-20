@@ -446,6 +446,31 @@ describe("settleFinishedJobs", () => {
     expect(after.get("res-young")).not.toBe(before.get("res-young"));
     expect(after.get("res-old")).toBe(before.get("res-old"));
   });
+
+  it("renews a waiting job's reservation, leaves a paused one's, and reconciles neither", async () => {
+    const now = Date.now();
+    /** A job with a long dead worker from an earlier run and the given marker. */
+    const marked = (runId: string, reservation: JobReservation, marker: "queued" | "paused") => {
+      const dir = finished(root, { ...guestJob(runId, reservation), finishedAt: now - 60_000 });
+      fs.rmSync(path.join(dir, RESULT_FILE));
+      writeJsonAtomic(
+        path.join(dir, marker),
+        marker === "paused" ? { schema: 1, at: now, reason: "user" } : { schema: 1, at: now },
+      );
+      return dir;
+    };
+    await seedReservation({ id: "res-waiting", bucket: "guest", count: 1 });
+    await seedReservation({ id: "res-paused", bucket: "guest", count: 1 });
+    const before = new Map((await readRateState()).reservations?.map((r) => [r.id, r.expiresAt]));
+    const waiting = marked("run-waiting", { id: "res-waiting", bucket: "guest", count: 1 }, "queued");
+    const paused = marked("run-paused", { id: "res-paused", bucket: "guest", count: 1 }, "paused");
+    expect(await settleFinishedJobs(env, now + 1000)).toEqual([]);
+    const after = new Map((await readRateState()).reservations?.map((r) => [r.id, r.expiresAt]));
+    expect(after.get("res-waiting")).not.toBe(before.get("res-waiting"));
+    expect(after.get("res-paused")).toBe(before.get("res-paused"));
+    expect(readJob(waiting)!.result).toBeUndefined();
+    expect(readJob(paused)!.result).toBeUndefined();
+  });
 });
 
 type OtherKind = Exclude<JobSpec, VideoJobSpec>;

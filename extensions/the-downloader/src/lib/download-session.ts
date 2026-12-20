@@ -58,7 +58,15 @@ export type DownloadInit = {
   live?: LiveSnapshot;
 };
 
+/**
+ * A background job that waits in the queue (`ahead`: waiting jobs that start before it) or is paused (`blocked`: held
+ * because its site refused a download).
+ */
+export type QueueSnapshot = { state: "queued"; ahead: number } | { state: "paused"; reason?: "blocked" };
+
 export type DownloadSnapshot = DownloadInit & {
+  /** Set only by a command's view of a job (see `queueOverlay`), never by a worker. */
+  queue?: QueueSnapshot;
   status: DownloadStatus;
   stage: StageKey;
   /** Streams yt-dlp will fetch (2 when video and audio are downloaded separately and merged). */

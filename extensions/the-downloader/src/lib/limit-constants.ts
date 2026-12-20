@@ -91,5 +91,11 @@ export const LIVE_MIN_FREE_BYTES = 1_000_000_000;
 /** Default for the most recorded content, in hours (the `Live: Maximum Recording Length` preference). */
 export const LIVE_MAX_HOURS = 4;
 
+/**
+ * Default for the most downloads that run at once (`Limits: Downloads at Once`); the rest wait in the queue. Live
+ * recordings are not counted: they have their own limit.
+ */
+export const DOWNLOADS_AT_ONCE = 3;
+
 /** Default for the most live recordings, waiting ones included, that run at once (`Limits: Live Recordings at Once`). */
 export const LIVE_RECORDINGS_AT_ONCE = 1;

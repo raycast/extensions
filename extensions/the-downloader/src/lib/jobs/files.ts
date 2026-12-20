@@ -24,6 +24,21 @@ export const WATCH_FILE = "watching";
 /** Kept fresh by a command that shows a job it does not own: no notification then, but it settles nothing. */
 export const VIEW_FILE = "viewing";
 export const LOG_FILE = "worker.log";
+/** `{ schema: 1, at }`: the job waits for a free slot. Written once a start has won its election. */
+export const QUEUED_FILE = "queued";
+/**
+ * `{ schema: 1, at }`: somebody started (or is starting) the job's worker. Made exclusively, so a waiting job is
+ * started by exactly one pump; `at` is when its worker's start began, which the start grace counts from.
+ */
+export const STARTED_FILE = "started";
+/** `{ schema: 1, at, reason: "user" | "blocked" }`: the job is paused and waits for a resume, not for a slot. */
+export const PAUSED_FILE = "paused";
+/** In the jobs root: `{ schema: 1, max: number | null }`, how many downloads run at once (null: no cap). */
+export const QUEUE_FILE = "queue.json";
+
+export type MarkerFile = { schema: 1; at: number };
+export type PausedMarker = MarkerFile & { reason: "user" | "blocked" };
+export type QueueFile = { schema: 1; max: number | null };
 /**
  * `recovering.<n>`: a command found a live recording's worker dead and started worker number n to finish it. Made
  * exclusively, so one command starts each attempt; a worker that sees a number above the one it started with lets
@@ -55,6 +70,16 @@ type JobSpecBase = {
   createdAt: number;
   init: DownloadInit;
   notify: boolean;
+  /**
+   * The worker that runs it, set by `startJob` for every job: a pump in another process (a finishing worker, another
+   * command) starts it with this, since a waiting job may start long after its command has gone.
+   */
+  worker?: { path: string; execPath?: string };
+  /**
+   * One of several links queued together (Download Links). With `oneAtATime`, a pump starts it only while no other
+   * job of the same batch for the same site runs.
+   */
+  batch?: { id: string; size: number; site: string; oneAtATime: boolean };
 };
 export type VideoJobSpec = JobSpecBase & {
   kind: "video";

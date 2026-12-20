@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import { pumpQueue } from "../lib/jobs/client.js";
 import { LOG_FILE } from "../lib/jobs/files.js";
 import { runJob } from "./run-job.js";
 
@@ -41,6 +42,25 @@ if (!dir || !Number.isInteger(recovery) || recovery < 0) {
   process.exit(2);
 }
 
+/**
+ * Move the queue before leaving, whichever way the job ended: this worker's slot is free now, and with Raycast closed
+ * nobody else would start the next waiting job. pumpQueue never throws; the catch is for anything around it.
+ */
+async function pumpThenExit(code: number): Promise<never> {
+  try {
+    await pumpQueue({ jobsRoot: path.dirname(path.resolve(dir)) });
+  } catch (error) {
+    log(dir, error);
+  }
+  process.exit(code);
+}
+
 process.on("uncaughtException", fail);
 process.on("unhandledRejection", fail);
-runJob(dir, { recovery }).then(() => process.exit(0), fail);
+runJob(dir, { recovery }).then(
+  () => pumpThenExit(0),
+  (error: unknown) => {
+    log(dir, error);
+    return pumpThenExit(2);
+  },
+);

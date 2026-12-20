@@ -23,7 +23,17 @@ import {
   ageMs,
   listJobDirs,
 } from "./files.js";
-import { Job, JobEnv, claimResult, jobLiveness, jobOf, markSettled, readJob, reconcileDeadJob } from "./client.js";
+import {
+  Job,
+  JobEnv,
+  claimResult,
+  jobLiveness,
+  jobOf,
+  markSettled,
+  pumpQueue,
+  readJob,
+  reconcileDeadJob,
+} from "./client.js";
 
 // The bookkeeping a download's command would have done had it been open when the download finished: the history entry,
 // the YouTube cooldown and the hourly count. The worker cannot reach LocalStorage, so whichever command starts next
@@ -180,9 +190,10 @@ async function settleJob(job: Job, now: number): Promise<SettledJob | undefined>
     return claimed ? settleClaimed(job, claimed) : undefined;
   }
   // Renewed no longer than the command that started it would have held it: a job that runs for days must not keep
-  // its slots from every other download all that time.
+  // its slots from every other download all that time. A waiting job holds its reservation as a running one does: it
+  // was counted when it was queued. A paused one is not renewed; it is counted at its real end all the same.
   if (
-    liveness === "running" &&
+    (liveness === "running" || liveness === "queued") &&
     job.spec.kind === "video" &&
     job.spec.reservation &&
     now - job.spec.createdAt <= RESERVATION_MAX_HOLD_MS
@@ -193,8 +204,9 @@ async function settleJob(job: Job, now: number): Promise<SettledJob | undefined>
 }
 
 /**
- * Settle every finished job no command is watching, reconcile dead ones, renew running ones' reservations, delete
- * settled folders older than KEEP_SETTLED_MS. Never throws.
+ * Settle every finished job no command is watching, reconcile dead ones, renew running and waiting ones'
+ * reservations, delete settled folders older than KEEP_SETTLED_MS, and then move the queue: the slots of jobs that
+ * ended while nothing was open are free now. A waiting or paused job is never reconciled. Never throws.
  */
 export async function settleFinishedJobs(env: JobEnv, now: number = Date.now()): Promise<SettledJob[]> {
   const settled: SettledJob[] = [];
@@ -221,5 +233,6 @@ export async function settleFinishedJobs(env: JobEnv, now: number = Date.now()):
       /* tried again at the next start */
     }
   }
+  await pumpQueue({ jobsRoot: env.jobsRoot, maxAtOnce: env.maxAtOnce });
   return settled;
 }
