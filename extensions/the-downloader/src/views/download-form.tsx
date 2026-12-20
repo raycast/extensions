@@ -86,6 +86,7 @@ import { customName, forMedia } from "../lib/file-name.js";
 import {
   allowChannelDownload,
   galleryLimits,
+  galleryPickLimit,
   liveMaxSeconds,
   liveRecordingsLimit,
   playlistMaxItems,
@@ -164,6 +165,7 @@ import {
 } from "../utils.js";
 import { DownloadView } from "./download-view.js";
 import { BatchView } from "./batch-view.js";
+import { GalleryPick, GalleryPicker } from "./gallery-picker.js";
 import { DownloadHistory, HISTORY_SHORTCUT } from "./history-view.js";
 import { ChatAboutLinkAction, openLinkChat } from "./chat-action.js";
 import { JobView } from "./job-view.js";
@@ -372,7 +374,7 @@ type DownloadFormProps = {
 
 export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
   const audioPreferred = prefs.videoMediaType === "audio";
-  const { push } = useNavigation();
+  const { push, pop } = useNavigation();
   // Background downloads running, waiting or paused, from this form or an earlier one: the form says so above the link.
   const jobCounts = useJobCounts();
   const backgroundLine = countsLine(jobCounts);
@@ -402,6 +404,8 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
   // The running download's live view, so a second submit can bring it back
   // (with its Stop action) instead of covering its toast with an error.
   const activeSession = useRef<DownloadSession | null>(null);
+  // The latest render's submit, for a pick that comes back from Pick Items after the form has rendered again.
+  const latestSubmit = useRef<((values: Form.Values, pick?: GalleryPick) => Promise<void>) | null>(null);
   // Controller for the metadata (--dump-json) fetch. usePromise replaces this on
   // every re-run and aborts the prior one, so editing the URL or dismissing the
   // form kills the in-flight yt-dlp metadata child instead of orphaning it.
@@ -851,6 +855,9 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
   const mediaUrlOffered =
     metaReady && !!video && mediaFiletype && !playlistLink && liveStatus !== "upcoming" && liveStatus !== "ended";
 
+  // Pick Items: the files of a gallery link that gallery-dl downloads, chosen one by one (Download takes them all).
+  const galleryPickOffered = validUrl && source === "gallery" && filetype === "image" && !missingTool;
+
   const urlError = spotifyLink
     ? SPOTIFY_REFUSAL.title
     : url && !validUrl
@@ -859,7 +866,11 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
         ? liveRefusal(liveStatus, filetype)?.title
         : undefined;
 
-  async function handleSubmit(values: Form.Values) {
+  /**
+   * `pick`: Pick Items' choice for a gallery link, downloaded through the gallery branch below like the whole gallery
+   * (same checks, toast, history and limits), only with its link and positions.
+   */
+  async function handleSubmit(values: Form.Values, pick?: GalleryPick) {
     if (missingTool) {
       setEditingUrl(false);
       return;
@@ -898,6 +909,11 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
       return;
     }
     const src = detectSource(submitUrl);
+    // A pick belongs to a gallery link's pictures: anything else would download what wasn't picked.
+    if (pick && !(ft === "image" && src === "gallery")) {
+      await showToast({ style: Toast.Style.Failure, title: "Pick Items Is for Gallery Links" });
+      return;
+    }
     const markdown = ft === "website" && isMarkdownMode(saveMode);
     const folder = (values.destination as string[] | undefined)?.[0] ?? (markdown ? markdownPath : downloadPath);
 
@@ -949,12 +965,70 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
         });
         return;
       }
-      await runSubmit(submitUrl, ft, src, folder, values);
+      await runSubmit(submitUrl, ft, src, folder, values, pick);
     } finally {
       submitInFlight.current = false;
       activeSession.current = null;
       refreshBudget();
     }
+  }
+
+  latestSubmit.current = handleSubmit;
+
+  /**
+   * Pick Items, for a gallery link as Image: refuses what Download refuses before anything is asked of the site (a
+   * download already running from this form, a Cookies from Browser setting that can't work, a folder it can't save
+   * to), then lists the gallery in a grid. The pick comes back here and starts as Download does.
+   */
+  async function pickGalleryItems(values: Form.Values) {
+    if (missingTool) return;
+    if (submitInFlight.current) {
+      if (activeSession.current) push(<DownloadView session={activeSession.current} />);
+      else await showToast({ style: Toast.Style.Failure, title: "A download is already running" });
+      return;
+    }
+    const rawUrl = String(values.url ?? "").trim();
+    if (!isValidUrl(rawUrl) || values.filetype !== "image" || detectSource(normalizeUrl(rawUrl)) !== "gallery") {
+      await showToast({ style: Toast.Style.Failure, title: "Pick Items Is for Gallery Links" });
+      return;
+    }
+    const link = normalizeUrl(rawUrl);
+    const browser = resolveBrowser(prefs.cookiesFromBrowser, prefs.cookiesFromBrowserCustom);
+    if (browser.warning) {
+      await showToast({
+        style: Toast.Style.Failure,
+        title: "Cookies from Browser",
+        message: browser.warning,
+        primaryAction: { title: "Open Extension Preferences", onAction: () => openExtensionPreferences() },
+      });
+      return;
+    }
+    const folder = (values.destination as string[] | undefined)?.[0] ?? downloadPath;
+    const issue = await destinationIssue(folder, undefined, false);
+    if (issue) {
+      await showToast({
+        style: Toast.Style.Failure,
+        title: "Check Download Folder",
+        message: issue,
+        primaryAction: { title: "Open Extension Preferences", onAction: openExtensionPreferences },
+      });
+      return;
+    }
+    push(
+      <GalleryPicker
+        url={link}
+        binaryPath={getGalleryDlPath()}
+        limit={galleryPickLimit()}
+        sleepRequest={galleryLimits().sleepRequest}
+        cookiesFromBrowser={browser.spec || undefined}
+        idleMs={getIdleTimeoutMs()}
+        loginHint={galleryLoginHint(browser.label)}
+        onDownload={(pick) => {
+          pop();
+          void latestSubmit.current?.(values, pick);
+        }}
+      />,
+    );
   }
 
   async function runSubmit(
@@ -963,6 +1037,7 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
     src: ReturnType<typeof detectSource>,
     folder: string,
     values: Form.Values,
+    pick?: GalleryPick,
   ) {
     if (ft === "website") {
       const mode = String(values.saveMode ?? prefs.webpageSaveMode);
@@ -1111,7 +1186,14 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
 
     if (ft === "image" && src === "gallery") {
       const browser = resolveBrowser(prefs.cookiesFromBrowser, prefs.cookiesFromBrowserCustom);
-      const toast = await showToast({ style: Toast.Style.Animated, title: "Downloading Gallery", message: "0 files" });
+      const toast = await showToast({
+        style: Toast.Style.Animated,
+        title: "Downloading Gallery",
+        message: pick ? `0 of ${pick.items.length} picked files` : "0 files",
+      });
+      // A pick downloads the link its listing read (a short link's target): the short link, with linked galleries
+      // left out, would save nothing.
+      const galleryUrl = pick?.url ?? submitUrl;
 
       if (browser.warning) {
         toast.style = Toast.Style.Failure;
@@ -1121,7 +1203,7 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
         return;
       }
 
-      const session = openSession({ kind: "gallery", url: submitUrl, folder }, false);
+      const session = openSession({ kind: "gallery", url: galleryUrl, folder }, false);
       const signal = startAbortable(toast, session);
       let job: { runId: string; dir: string } | undefined;
       let recorded: Promise<void> | undefined;
@@ -1133,11 +1215,12 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
             init: session.getSnapshot(),
             binaryPath: getGalleryDlPath(),
             options: {
-              url: submitUrl,
+              url: galleryUrl,
               destination: folder,
               cookiesFromBrowser: browser.spec || undefined,
               ...galleryLimits(),
               idleMs: getIdleTimeoutMs(),
+              ...(pick ? { items: pick.items } : {}),
             },
             titles: { done: "Gallery Downloaded", failed: "Download Failed" },
             loginHint: galleryLoginHint(browser.label),
@@ -1865,6 +1948,17 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
                 title="Preview Media"
                 shortcut={Keyboard.Shortcut.Common.ToggleQuickLook}
                 target={<MediaPreview video={video} url={normalizeUrl(url)} />}
+              />
+            )}
+            {galleryPickOffered && (
+              <Action.SubmitForm
+                icon={Icon.CheckList}
+                title="Pick Items…"
+                shortcut={{
+                  macOS: { modifiers: ["cmd", "shift"], key: "i" },
+                  Windows: { modifiers: ["ctrl", "shift"], key: "i" },
+                }}
+                onSubmit={pickGalleryItems}
               />
             )}
             {mediaUrlOffered && (

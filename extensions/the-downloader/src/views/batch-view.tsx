@@ -6,7 +6,6 @@ import {
   Clipboard,
   Color,
   Icon,
-  Keyboard,
   List,
   Toast,
   environment,
@@ -31,6 +30,7 @@ import { settleOnStart } from "../lib/jobs/env.js";
 import type { MediaChoice } from "../lib/jobs/batch-jobs.js";
 import { batchMaxLinks } from "../lib/limits.js";
 import { DownloadHistory, HISTORY_SHORTCUT } from "./history-view.js";
+import { DESELECT_ALL, SELECT_ALL } from "./selection-shortcuts.js";
 
 // Download Links: the links in the clipboard, the selected text, the browser's tabs and the search bar, to pick from
 // and queue as one batch. Each picked link becomes its own download (see `startBatch`).
@@ -50,15 +50,6 @@ const TYPE_TAGS: Record<BatchLink["type"], { value: string; color: Color }> = {
   video: { value: "Video", color: Color.Blue },
   gallery: { value: "Gallery", color: Color.Purple },
   webpage: { value: "Webpage", color: Color.Orange },
-};
-
-const SELECT_ALL: Keyboard.Shortcut = {
-  macOS: { modifiers: ["cmd", "shift"], key: "a" },
-  Windows: { modifiers: ["ctrl", "shift"], key: "a" },
-};
-const DESELECT_ALL: Keyboard.Shortcut = {
-  macOS: { modifiers: ["cmd", "shift"], key: "d" },
-  Windows: { modifiers: ["ctrl", "shift"], key: "d" },
 };
 
 /** Every link of every source once, in the order of the sections: a link found twice is listed where it came first. */
