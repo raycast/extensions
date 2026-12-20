@@ -238,7 +238,7 @@ function CleanUpContent() {
             <Action.CopyToClipboard title="Copy Name" content={item.name} />
           </ActionPanel.Section>
         )}
-        <ActionPanel.Section>
+        <ActionPanel.Section title="Clean up">
           {ready &&
             (item.kind === "keg" || item.kind === "download") &&
             !blocked.some((keg) => keg.name === item.name) &&
