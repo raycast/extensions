@@ -14,7 +14,9 @@ You need a Polar Rank account with a [paid plan](https://polarrank.ai/#pricing) 
 ## Setup
 
 1. Sign in at [polarrank.ai](https://polarrank.ai) and add your site.
-2. Open [Settings](https://polarrank.ai/app/settings) and create an API key (it starts with `rp_live_`).
-3. Paste the key into the extension's **API Key** preference the first time you run a command.
+2. Open [Settings](https://polarrank.ai/app/settings) and name the key **Raycast**. Choose **Read only** for Search Articles or **No publishing** for all four commands. The extension does not need **Full access**.
+3. Select **Create key**. Copy the key starting with `rp_live_` into the extension's **API Key** preference the first time you run a command.
+
+Keys cover the whole workspace. For testing, use a separate workspace with sample data and check its publishing schedule before using Write Article.
 
 The extension calls the Polar Rank REST API at `https://polarrank.ai/api/v1`. Writing an article uses one article from your monthly quota and takes a few minutes.
