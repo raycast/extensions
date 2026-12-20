@@ -1,5 +1,25 @@
 # Mint Changelog
 
+## [Nine commands, and Mac Status as a list] - 2026-12-20
+
+- **Nine commands instead of 14**, so each one is a thing you came to do. Your hotkeys for the ones that stay keep working.
+- **Mac Status** is now a list of what can come back: Optimizable and Safe to clean, idle apps, and each organized folder, each with its Auto Care on or off. ↵ opens it where you act on it; ⌘⇧A turns its Auto Care on or off.
+- **Free Disk** works like Mint's Disk page: Optimizable, Safe to clean, Yours and Keep on the left, and the items of the one you pick on the right, each with its app's icon and its tick first. Everything in Safe to clean that can go now starts ticked, nothing in Yours. ↵ frees what you chose; Choose Items… (⌘T) lets you pick item by item; ⌘R scans again.
+- **Get Back Space** gets space back from caches and duplicate copies in one step. Your files and apps stay.
+- **Free Memory** lists every app, idle ones already chosen, so you pick exactly what quits.
+- **Show Disk Growth** sorts what grew into Optimizable, Safe to clean, Yours and Keep, each with its line over 30 days; ⌘D opens it in Free Disk. @mint answers what grew the same way.
+- **Uninstall App** sends an app that only your Mac password can remove, such as GarageBand, to Mint's own Uninstall page.
+- **Mint History** shows what Mint can still put back, each with Put It Back, as Undo Mint Action did.
+- **Auto Care** is set from Mac Status, beside the numbers it acts on.
+- In **AI Conversations**, Optimize is now ⌘⇧M.
+- **Empty Trash** and **File Handling** leave Raycast. Raycast has its own Empty Trash command, and the places Mint never touches are set in Mint's Settings.
+- **Cleanup Rules** leaves Raycast. A rule you made with it stays in Mint and keeps working; `mint-cli rules list` shows it and `mint-cli rules remove --rule ID --confirm` removes it.
+- Free Disk opens instantly with what you can get back.
+- Uninstalling is faster, and an app you removed is one step from coming back.
+- **No Mint yet?** Press ↵ to get it, with Homebrew or from your browser, and your command opens as soon as Mint is ready.
+- Where a step needs Mint itself, ↵ opens Mint right there.
+- Reliability improvements and bug fixes.
+
 ## [Everything Mint does, from Raycast] - 2026-11-11
 
 - New commands:

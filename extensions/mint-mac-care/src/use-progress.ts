@@ -29,7 +29,13 @@ export function progressFile(token: string): string {
  * count. The bar is forecast from how long the same scan took on its recent
  * runs, because Mint's weighted stages do not measure the share done.
  */
-export function useMintProgress(token: string | undefined, active: boolean, durationKey: string): Progress | undefined {
+export function useMintProgress(
+  token: string | undefined,
+  active: boolean,
+  durationKey: string,
+  /** When the request started, for one an earlier opening started (2026-11-23): its bar goes on where it was. */
+  startedAt?: number,
+): Progress | undefined {
   const [report, setReport] = useState<{ token: string; progress: Progress } | undefined>();
   useEffect(() => {
     if (!active || !token) {
@@ -37,7 +43,7 @@ export function useMintProgress(token: string | undefined, active: boolean, dura
       return;
     }
     const setProgress = (progress: Progress) => setReport({ token, progress });
-    const started = Date.now();
+    const started = startedAt ?? Date.now();
     const expected = expectedDuration(durationKey);
     let step: ProgressStep = { fraction: 0 };
     const tick = () => {
@@ -54,7 +60,7 @@ export function useMintProgress(token: string | undefined, active: boolean, dura
     tick();
     const timer = setInterval(tick, 250);
     return () => clearInterval(timer);
-  }, [token, active, durationKey]);
+  }, [token, active, durationKey, startedAt]);
   // A new request must not flash the preceding request's progress before its
   // first effect/tick, or keep it when the authoritative response arrives.
   return active && report && report.token === token ? report.progress : undefined;
