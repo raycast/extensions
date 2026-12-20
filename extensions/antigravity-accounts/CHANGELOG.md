@@ -1,6 +1,6 @@
 # Antigravity Accounts Changelog
 
-## [Initial Version] - {PR_MERGE_DATE}
+## [Initial Version] - 2026-12-20
 
 - Switch Antigravity accounts from Raycast.
 - Show 5-hour and 7-day quota with reset countdowns.
