@@ -1,5 +1,13 @@
 # The Downloader Changelog
 
+## [Background Downloads] - {PR_MERGE_DATE}
+
+- **Downloads keep running** — video, audio and playlist downloads continue after you leave the command or quit Raycast. Leaving the download view no longer stops them; Stop Download does.
+- **Download History** — running downloads are listed first, under Downloading, with their progress and a Stop Download action. Opening one shows the full download view.
+- **Notification** — on macOS, a notification says when a download you left has finished or failed. Turn it off with Advanced: Notify When Finished.
+- **Limits** — a download that finishes while Raycast is closed is added to Download History and counted toward the hourly YouTube limit at the time it finished.
+- Starting a download that is already running says "Already Downloading" instead of saving a second copy.
+
 ## [Adjustable Limits, Video Numbers and Gallery Videos] - 2026-12-14
 
 - **Troubleshooting** — Check Tools distinguishes timeouts from launch and exit errors and offers a retry. Automatic and manual Ollama selection check the configured chat model. Fast Download explains when it can't verify a playlist limit and offers to reopen the link in Download.
