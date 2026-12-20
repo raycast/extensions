@@ -2,7 +2,11 @@ import { Action, ActionPanel, Icon, List } from '@raycast/api';
 import { useCachedPromise } from '@raycast/utils';
 import { useState } from 'react';
 import { getCloudflareService, withCloudflareAccessToken } from './oauth';
-import { Deployment, WorkerDeployment } from './service';
+import {
+  loadRecentDeployments,
+  PageDeploymentResult,
+  WorkerDeploymentResult,
+} from './recent-deployments';
 import {
   getCommitUrl,
   getDeploymentStatusIcon,
@@ -15,22 +19,6 @@ import { WorkerDeploymentsView, WorkerVersionsView } from './view-workers';
 
 type ProductFilter = 'all' | 'pages' | 'workers';
 
-interface PageDeploymentResult {
-  product: 'pages';
-  accountId: string;
-  accountName: string;
-  projectName: string;
-  deployment: Deployment;
-}
-
-interface WorkerDeploymentResult {
-  product: 'workers';
-  accountId: string;
-  accountName: string;
-  workerName: string;
-  deployment: WorkerDeployment;
-}
-
 function Command() {
   const [productFilter, setProductFilter] = useState<ProductFilter>('all');
   const {
@@ -38,67 +26,7 @@ function Command() {
     data: deployments = [],
     revalidate,
   } = useCachedPromise(
-    async () => {
-      const accounts = await getCloudflareService().listAccounts();
-      const results = await Promise.all(
-        accounts.map(async (account) => {
-          const [pages, workers] = await Promise.all([
-            getCloudflareService().listPages(account.id),
-            getCloudflareService().listWorkers(account.id),
-          ]);
-          const [pageDeployments, workerDeployments] = await Promise.all([
-            Promise.all(
-              pages.map(async (page) =>
-                (
-                  await getCloudflareService().listDeployments(
-                    account.id,
-                    page.name,
-                    5,
-                  )
-                ).map(
-                  (deployment): PageDeploymentResult => ({
-                    product: 'pages',
-                    accountId: account.id,
-                    accountName: account.name,
-                    projectName: page.name,
-                    deployment,
-                  }),
-                ),
-              ),
-            ),
-            Promise.all(
-              workers.map(async (worker) =>
-                (
-                  await getCloudflareService().listWorkerDeployments(
-                    account.id,
-                    worker.id,
-                  )
-                )
-                  .slice(0, 5)
-                  .map(
-                    (deployment): WorkerDeploymentResult => ({
-                      product: 'workers',
-                      accountId: account.id,
-                      accountName: account.name,
-                      workerName: worker.id,
-                      deployment,
-                    }),
-                  ),
-              ),
-            ),
-          ]);
-          return [...pageDeployments.flat(), ...workerDeployments.flat()];
-        }),
-      );
-
-      return results
-        .flat()
-        .sort(
-          (a, b) =>
-            new Date(b.deployment.createdOn).getTime() -
-            new Date(a.deployment.createdOn).getTime(),
-        );
-    },
+    async () => loadRecentDeployments(getCloudflareService()),
     [],
     { onError: handleNetworkError },
   );

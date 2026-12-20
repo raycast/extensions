@@ -3,9 +3,9 @@ import * as os from "node:os";
 import { join } from "node:path";
 import { getPreferenceValues } from "@raycast/api";
 import { Format, Video } from "./types.js";
-import { execSync } from "child_process";
+import { execa } from "execa";
 import { findHomebrewPath, resolveBinary, isWindows, isMac } from "./lib/binary.js";
-import { windowsWingetPath } from "./lib/platform-paths.js";
+import { safeDeviceName, windowsWingetPath } from "./lib/platform-paths.js";
 import { DEFAULT_IDLE_MS, MAX_TIMER_MS } from "./lib/run.js";
 import { isValidUrl, normalizeUrl } from "./lib/url.js";
 
@@ -100,8 +100,8 @@ export async function getWingetPath() {
   // (e.g. stable + preview winget), so split before cleaning each line: the
   // cleanup strips newlines and would otherwise glue the paths together.
   try {
-    const found = execSync("where winget")
-      .toString()
+    const { stdout } = await execa("where", ["winget"], { windowsHide: true, timeout: 5_000 });
+    const found = stdout
       .split("\n")
       .map(sanitizeWindowsPath)
       .find((line) => line && isOnDisk(line));
@@ -221,5 +221,5 @@ export function sanitizeVideoTitle(name: string): string {
     }
   }
 
-  return safe.trim() || "untitled";
+  return safeDeviceName(safe.trim() || "untitled");
 }

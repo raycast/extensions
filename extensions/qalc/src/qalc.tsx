@@ -8,13 +8,11 @@ import {
   openExtensionPreferences,
   Keyboard,
 } from "@raycast/api";
-import extractZip from "extract-zip";
+import { installQalc } from "./install";
 import { ChildProcess, ChildProcessWithoutNullStreams, spawn } from "node:child_process";
-import { createHash } from "node:crypto";
-import { accessSync, copyFileSync, createWriteStream } from "node:fs";
-import { mkdir, readFile, rm } from "node:fs/promises";
+import { accessSync, copyFileSync } from "node:fs";
+import { readFile } from "node:fs/promises";
 import path from "node:path";
-import { Transform, Writable } from "node:stream";
 import { useEffect, useRef, useState } from "react";
 
 // TODO
@@ -296,47 +294,19 @@ function Qalc404Windows(props: { rerender: () => void }) {
       const connection = await fetch(
         "https://github.com/Qalculate/libqalculate/releases/download/v5.12.0/qalculate-5.12.0-x64.zip",
       );
-      const sha256exp = "baf4f9612277c7e4ec5e4bdf0ff0a0487b25b5b7c159224bd910fe6f2957d4a2";
-      if (!connection?.body) {
-        setMsg("");
-        setErr("Failed to connect to github.com");
-        return;
-      }
-      const [stream1, stream2] = connection.body.tee();
-      const zipPath = path.join(environment.supportPath, "qalc.zip");
-      const unzipDir = path.join(environment.supportPath, "qalc");
-
+      if (!connection.ok) throw new Error("Failed to download qalc from github.com");
       setMsg("Downloading...");
-      const sha256act = (
-        await Promise.all([
-          stream1.pipeTo(Writable.toWeb(createWriteStream(zipPath))),
-          stream2
-            .pipeThrough(Transform.toWeb(createHash("sha256")))
-            .getReader()
-            .read(),
-        ])
-      )[1];
-
-      const sha256actHex = Buffer.from(sha256act.value).toString("hex");
-      if (sha256actHex != sha256exp) {
-        setMsg("");
-        setErr("Failed to verify file integrity: expected " + sha256exp + " got " + sha256actHex);
-        return;
-      }
-
+      const archive = new Uint8Array(await connection.arrayBuffer());
       setMsg("Extracting...");
-      await mkdir(unzipDir, { recursive: true });
-      await extractZip(zipPath, { dir: unzipDir });
-
-      setMsg("Cleaning up...");
-      await rm(zipPath);
-
+      await installQalc(archive, environment.supportPath);
       setMsg("Done");
       props.rerender();
     } catch (e: unknown) {
+      setMsg("");
       setErr((e as Error)?.message ?? "");
+    } finally {
+      setLock(false);
     }
-    setLock(false);
   }
   let message = "You are seing this because you ran the extension for the first time.";
   if (msg) message += "\n\n" + msg;

@@ -45,6 +45,7 @@ import {
   brewIsTapped,
   brewPackageTrust,
   brewTapCommand,
+  changingHomebrew,
   execBrew,
   tapPackageKind,
   untrustedLoadTarget,
@@ -459,7 +460,7 @@ async function installFromTapOnce(
     const tap = await brewFetchTap(target.tap);
     const trust = async (kind: "formula" | "cask", fullName: string) => {
       if ((await brewPackageTrust(target.tap, fullName, kind === "cask", tap)) !== "untrusted") return;
-      await execBrew(brewTapCommand("trust", `--${kind}`, fullName), { raw: true });
+      await changingHomebrew(() => execBrew(brewTapCommand("trust", `--${kind}`, fullName), { raw: true }));
       actionsLogger.log("Trusted package for install", { package: fullName, kind });
     };
     // An unflagged name listed only as a cask may still be a formula alias,

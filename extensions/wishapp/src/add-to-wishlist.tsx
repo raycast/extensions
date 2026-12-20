@@ -1,16 +1,19 @@
-import { Action, ActionPanel, Detail, Form, Icon, PopToRootType, Toast, showHUD, showToast } from "@raycast/api";
+import { Action, ActionPanel, Form, Icon, PopToRootType, Toast, showHUD, showToast, useNavigation } from "@raycast/api";
 import { showFailureToast } from "@raycast/utils";
 import { useEffect, useRef, useState } from "react";
 import { InvalidApiKeyView } from "./components/invalid-api-key";
 import { NoWishlistsView } from "./components/no-wishlists";
+import { WishPreview } from "./components/wish-preview";
 import { UnauthorizedError, apiFetch, useWishlists } from "./lib/api";
 import { CURRENCIES } from "./lib/currencies";
-import { FETCH_DETAILS, PREVIEW_IMAGE, PREVIEW_IMAGE_HINT, SUBMIT_FORM, SUBMIT_HINT } from "./lib/shortcuts";
+import { productImageUrl } from "./lib/image";
+import { FETCH_DETAILS, PREVIEW_WISH, PREVIEW_WISH_HINT, SUBMIT_FORM, SUBMIT_HINT } from "./lib/shortcuts";
 import type { CreateItemInput, ProductInfoResponse, Wishlist } from "./lib/types";
 import { ALLOWED_IMAGE_EXTENSIONS, isAllowedImagePath, uploadItemImage } from "./lib/upload";
 
 type FormState = {
   wishlistId: string;
+  categoryId: string; // "" is None
   url: string;
   title: string;
   description: string;
@@ -24,6 +27,7 @@ type FormState = {
 
 const EMPTY_FORM: FormState = {
   wishlistId: "",
+  categoryId: "",
   url: "",
   title: "",
   description: "",
@@ -64,12 +68,16 @@ export default function Command() {
 
 function AddForm({ onUnauthorized }: { onUnauthorized: () => void }) {
   const { sections, wishlists, isLoading, revalidate } = useWishlists(onUnauthorized);
+  const { push, pop } = useNavigation();
   const [values, setValues] = useState<FormState>(EMPTY_FORM);
   const [submitting, setSubmitting] = useState(false);
   const [fetchingDetails, setFetchingDetails] = useState(false);
-  // Synchronous re-entry guard: `submitting` state isn't observable within the
-  // same keypress tick, so a fast double submit could create the item twice.
-  const submittingRef = useRef(false);
+  const busy = useRef(false);
+  const previewOpen = useRef(false);
+  const latest = useRef({ values, wishlists });
+  useEffect(() => {
+    latest.current = { values, wishlists };
+  }, [values, wishlists]);
 
   // Seed the first wishlist as the default once data arrives.
   const first = wishlists[0];
@@ -87,6 +95,8 @@ function AddForm({ onUnauthorized }: { onUnauthorized: () => void }) {
     setValues((previous) => ({
       ...previous,
       wishlistId,
+      // Categories belong to one wishlist, so the choice doesn't carry over.
+      categoryId: "",
       currency: wishlist ? wishlist.defaultCurrency : previous.currency,
     }));
   };
@@ -98,6 +108,8 @@ function AddForm({ onUnauthorized }: { onUnauthorized: () => void }) {
       return;
     }
 
+    if (busy.current) return;
+    busy.current = true;
     setFetchingDetails(true);
     const toast = await showToast({ style: Toast.Style.Animated, title: "Fetching product details…" });
     try {
@@ -105,51 +117,63 @@ function AddForm({ onUnauthorized }: { onUnauthorized: () => void }) {
         method: "POST",
         body: JSON.stringify({ url }),
       });
+      await toast.hide();
+      const current = latest.current.values;
+      if (httpsUrl(current.url) !== url) return;
       const { title, price, currency, image } = product;
-      setValues((previous) => ({
-        ...previous,
-        ...(title && { title }),
-        ...(price != null && { price: String(price) }),
-        ...(currency && { currency }),
-        ...(image && { image }),
-      }));
+      if (!title && price == null && !currency && !image) {
+        await showToast({ style: Toast.Style.Failure, title: "Couldn't read anything from that page" });
+        return;
+      }
 
-      const filled: string[] = [];
-      if (title) filled.push("title");
-      if (price != null) filled.push("price");
-      if (currency) filled.push("currency");
-      if (image) filled.push("image");
-
-      toast.style = filled.length > 0 ? Toast.Style.Success : Toast.Style.Failure;
-      toast.title = filled.length > 0 ? `Filled ${filled.join(", ")}` : "Couldn't read anything from that page";
+      const draft = {
+        ...current,
+        ...(title && current.title === values.title && { title }),
+        ...(price != null && current.price === values.price && { price: String(price) }),
+        ...(currency && current.currency === values.currency && { currency }),
+        ...(image && current.image === values.image && { image }),
+      };
+      setValues(draft);
+      previewWish(draft);
     } catch (error) {
       await toast.hide();
       if (error instanceof UnauthorizedError) onUnauthorized();
       else showFailureToast(error, { title: "Could not fetch details" });
     } finally {
+      busy.current = false;
       setFetchingDetails(false);
     }
   };
 
-  const addItem = async () => {
-    const wishlist = wishlists.find((candidate) => candidate.id === values.wishlistId);
-    if (!wishlist) {
-      await showToast({ style: Toast.Style.Failure, title: "Pick a wishlist" });
-      return;
-    }
+  const previewWish = (draft: FormState) => {
+    const wishlist = latest.current.wishlists.find((candidate) => candidate.id === draft.wishlistId);
+    if (!wishlist || previewOpen.current) return;
+    previewOpen.current = true;
+    const item = buildItem(draft, wishlist);
+    push(
+      <WishPreview
+        wishlist={wishlist}
+        item={item}
+        localFile={draft.imageFile[0]}
+        error={validate(item)}
+        onAdd={() => addItem(wishlist, item, draft.imageFile[0])}
+      />,
+      () => {
+        previewOpen.current = false;
+      },
+    );
+  };
 
-    const price = values.price.trim() ? Number(values.price) : undefined;
-    const quantity = values.quantity.trim() ? Number(values.quantity) : 1;
-    const invalid = validate(values, price, quantity);
+  const addItem = async (wishlist: Wishlist, item: CreateItemInput, localFile?: string) => {
+    const invalid = validate(item);
     if (invalid) {
       await showToast({ style: Toast.Style.Failure, title: invalid });
       return;
     }
-    if (submittingRef.current) return;
-    submittingRef.current = true;
+    if (busy.current) return;
+    busy.current = true;
     setSubmitting(true);
 
-    const localFile = values.imageFile[0];
     const toast = await showToast({
       style: Toast.Style.Animated,
       title: localFile ? "Uploading image…" : "Adding to wishlist…",
@@ -163,7 +187,7 @@ function AddForm({ onUnauthorized }: { onUnauthorized: () => void }) {
 
       await apiFetch(`/api/v1/wishlists/${wishlist.id}/items`, {
         method: "POST",
-        body: JSON.stringify(buildItem(values, wishlist, { price, quantity, imageKey })),
+        body: JSON.stringify({ ...item, imageKey }),
       });
 
       // Tear down the animated toast, then close with an immediate pop-to-root.
@@ -174,14 +198,20 @@ function AddForm({ onUnauthorized }: { onUnauthorized: () => void }) {
       await showHUD("Added to WishApp ✓", { clearRootSearch: true, popToRootType: PopToRootType.Immediate });
     } catch (error) {
       await toast.hide();
-      if (error instanceof UnauthorizedError) onUnauthorized();
-      else showFailureToast(error, { title: uploaded ? "Could not add item" : "Could not upload image" });
+      if (error instanceof UnauthorizedError) {
+        if (previewOpen.current) pop();
+        onUnauthorized();
+        return;
+      }
+      showFailureToast(error, { title: uploaded ? "Could not add item" : "Could not upload image" });
     } finally {
-      submittingRef.current = false;
+      busy.current = false;
       setSubmitting(false);
     }
   };
 
+  const wishlist = wishlists.find((candidate) => candidate.id === values.wishlistId);
+  const categories = wishlist?.categories ?? [];
   const hasUrl = httpsUrl(values.url) !== undefined;
   const titleEmpty = values.title.trim().length === 0;
   // When the user pasted a URL but hasn't set a title, promote "Fetch Details"
@@ -201,7 +231,13 @@ function AddForm({ onUnauthorized }: { onUnauthorized: () => void }) {
       title="Add to Wishlist"
       icon={Icon.Plus}
       shortcut={fetchIsPrimary ? SUBMIT_FORM : undefined}
-      onSubmit={addItem}
+      onSubmit={async () => {
+        if (!wishlist) {
+          await showToast({ style: Toast.Style.Failure, title: "Pick a wishlist" });
+          return;
+        }
+        return addItem(wishlist, buildItem(values, wishlist), values.imageFile[0]);
+      }}
     />
   );
 
@@ -216,13 +252,8 @@ function AddForm({ onUnauthorized }: { onUnauthorized: () => void }) {
         <ActionPanel>
           {fetchIsPrimary ? fetchAction : submitAction}
           {fetchIsPrimary ? submitAction : hasUrl && fetchAction}
-          {values.image.trim() && (
-            <Action.Push
-              title="Preview Image"
-              icon={Icon.Eye}
-              shortcut={PREVIEW_IMAGE}
-              target={<ImagePreview imageUrl={values.image.trim()} title={values.title || "Preview"} />}
-            />
+          {wishlist && !fetchingDetails && !submitting && (
+            <Action title="Preview Wish" icon={Icon.Eye} shortcut={PREVIEW_WISH} onAction={() => previewWish(values)} />
           )}
         </ActionPanel>
       }
@@ -238,6 +269,24 @@ function AddForm({ onUnauthorized }: { onUnauthorized: () => void }) {
             </Form.Dropdown.Section>
           ))}
       </Form.Dropdown>
+      {categories.length > 0 && (
+        <Form.Dropdown
+          id="categoryId"
+          title="Category"
+          value={values.categoryId}
+          onChange={(categoryId) => setValues((previous) => ({ ...previous, categoryId }))}
+        >
+          <Form.Dropdown.Item value="" title="None" />
+          {categories.map((category) => (
+            <Form.Dropdown.Item
+              key={category.id}
+              value={category.id}
+              title={category.name}
+              icon={category.icon ?? undefined}
+            />
+          ))}
+        </Form.Dropdown>
+      )}
       <Form.TextField
         id="url"
         title="URL"
@@ -265,7 +314,7 @@ function AddForm({ onUnauthorized }: { onUnauthorized: () => void }) {
         id="image"
         title="Image URL"
         placeholder="https://…"
-        info={values.image ? `Press ${PREVIEW_IMAGE_HINT} to preview` : undefined}
+        info={`Press ${PREVIEW_WISH_HINT} to preview this wish`}
         value={values.image}
         onChange={(image) => setValues((previous) => ({ ...previous, image }))}
       />
@@ -337,45 +386,28 @@ function AddForm({ onUnauthorized }: { onUnauthorized: () => void }) {
   );
 }
 
-function validate(values: FormState, price: number | undefined, quantity: number): string | undefined {
-  if (!values.title.trim()) return "Title is required";
+function validate({ title, image, price, quantity }: CreateItemInput): string | undefined {
+  if (!title) return "Title is required";
+  if (image && !productImageUrl(image)) return "Enter a valid image URL or clear it";
   if (price !== undefined && (!Number.isFinite(price) || price < 0)) return "Price must be a positive number";
   if (!Number.isInteger(quantity) || quantity < 1) return "Quantity must be a whole number of 1 or more";
   return undefined;
 }
 
-function buildItem(
-  values: FormState,
-  wishlist: Wishlist,
-  extras: { price: number | undefined; quantity: number; imageKey: string | undefined },
-): CreateItemInput {
+function buildItem(values: FormState, wishlist: Wishlist): CreateItemInput {
   const item: CreateItemInput = {
     title: values.title.trim().slice(0, 255),
     currency: (values.currency || wishlist.defaultCurrency).trim(),
     priorityWish: values.priorityWish,
-    quantity: extras.quantity,
+    quantity: values.quantity.trim() ? Number(values.quantity) : 1,
   };
   if (values.description.trim()) item.description = values.description.trim();
   // Store the same canonical href we scraped. An http link is valid to save
   // even though it can't be scraped, so it passes through untouched.
   if (values.url.trim()) item.link = httpsUrl(values.url) ?? values.url.trim();
-  if (extras.imageKey) item.imageKey = extras.imageKey;
-  else if (values.image.trim()) item.image = values.image.trim();
-  if (extras.price !== undefined) item.price = extras.price;
+  if (!values.imageFile.length && values.image.trim()) item.image = values.image.trim();
+  if (values.price.trim()) item.price = Number(values.price);
+  // Sent only for a category this wishlist still has; never null or "".
+  if (wishlist.categories?.some((category) => category.id === values.categoryId)) item.categoryId = values.categoryId;
   return item;
-}
-
-function ImagePreview({ imageUrl, title }: { imageUrl: string; title: string }) {
-  return (
-    <Detail
-      markdown={`# ${title}\n\n![${title}](${imageUrl})`}
-      navigationTitle="Image Preview"
-      actions={
-        <ActionPanel>
-          <Action.OpenInBrowser title="Open Image in Browser" url={imageUrl} />
-          <Action.CopyToClipboard title="Copy Image URL" content={imageUrl} />
-        </ActionPanel>
-      }
-    />
-  );
 }

@@ -182,7 +182,7 @@ export default function ControlGoveeLightsPage({
       />
     ));
 
-  const sections: Record<SectionKey, (hidden: boolean) => JSX.Element> = {
+  const sections: Record<SectionKey, (hidden: boolean) => React.JSX.Element> = {
     devices: (hidden) => (
       <List.Section key={`devices-${hidden}`} title={hidden ? "Hidden Devices" : "Devices"}>
         {renderDevices(split(sortedDevices, hidden))}
