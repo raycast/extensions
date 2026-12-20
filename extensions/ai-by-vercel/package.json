@@ -5,6 +5,9 @@
   "description": "Ask AI models through the Vercel AI Gateway, compare answers from multiple models, and save your conversations.",
   "icon": "extension-icon.png",
   "author": "ridemountainpig",
+  "contributors": [
+    "carneiro"
+  ],
   "platforms": [
     "macOS",
     "Windows"
