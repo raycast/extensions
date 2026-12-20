@@ -1335,7 +1335,13 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
         toast.style = Toast.Style.Failure;
         toast.title = "Already Downloading";
         toast.message = "This download is still running. See it in Download History.";
-        toast.primaryAction = { title: "Open Download History", onAction: () => openCommand("history") };
+        toast.primaryAction = {
+          title: "Open Download History",
+          // Opening History replaces this command: a download running in it (a gallery) is asked about first.
+          onAction: async () => {
+            if (await confirmCommandChange("Download History")) await openCommand("history");
+          },
+        };
         toast.secondaryAction = undefined;
         session.fail({ title: "Already Downloading", cancelled: true });
         // The running download itself, on top of this submit's view, which has nothing to show.

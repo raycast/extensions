@@ -84,7 +84,7 @@ export function DownloadView({ session }: { session: DownloadSession }) {
           <Detail.Metadata.Label title="Title" text={title} />
           {s.meta?.uploader && <Detail.Metadata.Label title="Channel" text={s.meta.uploader} />}
           {s.meta?.duration ? <Detail.Metadata.Label title="Duration" text={formatClock(s.meta.duration)} /> : null}
-          <Detail.Metadata.Label title="Source" text={siteName(s.meta?.source) ?? hostOf(s.url)} />
+          {hasUrl && <Detail.Metadata.Label title="Source" text={siteName(s.meta?.source) ?? hostOf(s.url)} />}
           <Detail.Metadata.Separator />
           <Detail.Metadata.TagList title="Type">
             <Detail.Metadata.TagList.Item
