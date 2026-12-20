@@ -20,6 +20,13 @@
   ],
   "commands": [
     {
+      "name": "find-files",
+      "title": "Find Files",
+      "subtitle": "Trawler",
+      "description": "Search every folder, drive and network share with Trawler and see the matches in Raycast.",
+      "mode": "view"
+    },
+    {
       "name": "search-with-trawler",
       "title": "Search with Trawler",
       "subtitle": "Trawler",
@@ -33,6 +40,28 @@
           "required": true
         }
       ]
+    },
+    {
+      "name": "search-in-selected-folder",
+      "title": "Search in Selected Folder",
+      "subtitle": "Trawler",
+      "description": "Open Trawler searching only inside the folder selected in Finder.",
+      "mode": "no-view",
+      "arguments": [
+        {
+          "name": "query",
+          "placeholder": "Search (optional)",
+          "type": "text",
+          "required": false
+        }
+      ]
+    },
+    {
+      "name": "search-selected-text",
+      "title": "Search Selected Text",
+      "subtitle": "Trawler",
+      "description": "Open Trawler searching for the text selected in any app.",
+      "mode": "no-view"
     },
     {
       "name": "open-trawler",

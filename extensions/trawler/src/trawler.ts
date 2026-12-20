@@ -1,4 +1,4 @@
-import { Application, getApplications, open, showToast, Toast } from "@raycast/api";
+import { Application, closeMainWindow, getApplications, open, showToast, Toast } from "@raycast/api";
 
 const MAC_APP_STORE = "https://apps.apple.com/app/id6839450548";
 const WEBSITE = "https://gettrawler.app";
@@ -32,4 +32,28 @@ export async function showNotInstalled(): Promise<void> {
       onAction: () => open(WEBSITE),
     },
   });
+}
+
+/** Trawler's own syntax for "only inside this folder". A quote in the path is written twice. */
+export function inFolder(folder: string): string {
+  return `in:"${folder.replace(/"/g, '""')}"`;
+}
+
+/** Opens Trawler at a search and closes Raycast, or explains what went wrong. */
+export async function openTrawlerSearch(query: string): Promise<void> {
+  const trawler = await findTrawler();
+  if (!trawler) {
+    await showNotInstalled();
+    return;
+  }
+  try {
+    await open(searchLink(query), trawler);
+    await closeMainWindow();
+  } catch (error) {
+    await showToast({
+      style: Toast.Style.Failure,
+      title: "Could not open Trawler",
+      message: error instanceof Error ? error.message : String(error),
+    });
+  }
 }
