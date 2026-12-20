@@ -77,3 +77,11 @@ export async function showToast(options: { style: string; title: string; message
   shownToasts.push(toast);
   return toast;
 }
+
+// Launching another command, for the menu bar's refresh (its own tests inject the launcher; this one does nothing).
+export enum LaunchType {
+  UserInitiated = "userInitiated",
+  Background = "background",
+}
+export async function launchCommand(): Promise<void> {}
+export async function showHUD(): Promise<void> {}

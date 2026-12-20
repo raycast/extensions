@@ -97,6 +97,41 @@
       ]
     },
     {
+      "name": "menu-bar",
+      "title": "Menu Bar Downloads",
+      "subtitle": "The Downloader",
+      "description": "macOS only: your downloads in the menu bar. Shows what downloads, waits and is paused, pauses, resumes and stops them, and opens your latest files.",
+      "mode": "menu-bar",
+      "interval": "10s",
+      "keywords": [
+        "menu bar",
+        "menubar",
+        "progress",
+        "queue",
+        "status"
+      ],
+      "preferences": [
+        {
+          "name": "hideWhenIdle",
+          "title": "Hide When Idle",
+          "description": "Take the icon out of the menu bar while nothing downloads, waits or is paused.",
+          "type": "checkbox",
+          "label": "Hide the icon while nothing downloads",
+          "default": false,
+          "required": false
+        },
+        {
+          "name": "showProgress",
+          "title": "Show Progress in Menu Bar",
+          "description": "Next to the icon, the percentage of the one download running, or how many run and wait. Off: the icon only.",
+          "type": "checkbox",
+          "label": "Show progress next to the icon",
+          "default": true,
+          "required": false
+        }
+      ]
+    },
+    {
       "name": "doctor",
       "title": "Check Tools",
       "subtitle": "The Downloader",

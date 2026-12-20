@@ -1,28 +1,17 @@
 import { Action, Icon, Keyboard, Toast, showToast } from "@raycast/api";
 import { errorText } from "../lib/format.js";
-import { checkYouTubeCooldown, renewReservation } from "../lib/rate-limit.js";
-import {
-  Job,
-  jobLiveness,
-  listJobs,
-  pauseJob,
-  queueOverlay,
-  readJob,
-  resumeJob,
-  startQueuedNow,
-} from "../lib/jobs/client.js";
+import { pauseJob } from "../lib/jobs/client.js";
 import { jobEnv, settleOnStart } from "../lib/jobs/env.js";
+import { Said, pauseOutcome, resumeOne, resumeOutcome, startNowOutcome } from "../lib/jobs/queue-ops.js";
 import {
   JobLists,
   pauseAllTargets,
   pauseAllText,
   pauseEverything,
-  queueText,
   resumeAllText,
   resumeInTurn,
-  resumeOrRaced,
-  resumeVerdict,
 } from "../lib/jobs/queue-view.js";
+import { refreshMenuBar } from "../lib/menu-bar-refresh.js";
 
 // Pause, Resume, Start Now and their All forms, the same in Download History and in a download's own view. Each one
 // says in a toast what it did, and a failure in words.
@@ -54,64 +43,24 @@ const resuming = new Set<string>();
 let pausingAll = false;
 let resumingAll = false;
 
+/** Ends an animated toast with what an operation said. */
+function endToast(toast: Toast, said: Said): void {
+  toast.style = said.ok ? Toast.Style.Success : Toast.Style.Failure;
+  toast.title = said.title;
+  toast.message = said.message;
+}
+
 /** Pause one download, as Pause Download does, with a toast that says it is pausing and then how it ended. */
 export async function pauseDownload(dir: string): Promise<void> {
   if (pausing.has(dir)) return;
   pausing.add(dir);
   try {
     const toast = await showToast({ style: Toast.Style.Animated, title: "Pausing…" });
-    try {
-      const said = await pauseJob(dir);
-      toast.style = Toast.Style.Success;
-      if (said === "paused") {
-        toast.title = "Download Paused";
-        toast.message = "Its partial files are kept for the resume.";
-      } else {
-        toast.title = "Download Ended";
-        toast.message = "It ended before it could be paused.";
-      }
-    } catch (error) {
-      toast.style = Toast.Style.Failure;
-      toast.title = "Couldn't Pause Download";
-      // NotPausableError's own words: "This download can't be paused."
-      toast.message = errorText(error);
-    }
+    endToast(toast, await pauseOutcome(dir));
   } finally {
     pausing.delete(dir);
+    void refreshMenuBar();
   }
-}
-
-/**
- * Queue a paused job again once the YouTube cooldown allows it: its reservation is held again first (it was counted
- * when it was queued, and is counted once, at its real end), then the job resumed. A resume that another command won
- * is taken as done, one that finds the job still held is not (see `resumeOrRaced`). Undefined when resumed, or why not.
- */
-async function resumeOne(job: Job): Promise<{ title: string; message: string } | undefined> {
-  const verdict = await resumeVerdict(job.spec, checkYouTubeCooldown);
-  if (!verdict.ok) return { title: verdict.title, message: verdict.message };
-  if (job.spec.kind === "video" && job.spec.reservation) {
-    await renewReservation(job.spec.reservation).catch(() => undefined);
-  }
-  return resumeOrRaced(
-    () => resumeJob(jobEnv(), job.dir),
-    async () => {
-      const now = readJob(job.dir);
-      return now ? jobLiveness(now) : "finished";
-    },
-  );
-}
-
-/** Where a job stands right after a resume: its place in the queue when it waits, nothing when it runs. */
-async function placeAfterResume(dir: string): Promise<string | undefined> {
-  const job = readJob(dir);
-  if (!job) return undefined;
-  const liveness = await jobLiveness(job);
-  if (liveness !== "queued") return undefined;
-  const all = await Promise.all(
-    listJobs(jobEnv().jobsRoot).map(async (other) => ({ job: other, liveness: await jobLiveness(other) })),
-  );
-  const queue = queueOverlay(job, liveness, all);
-  return queue ? queueText(queue) : undefined;
 }
 
 /** Resume one paused download, as Resume Download does. */
@@ -120,62 +69,20 @@ export async function resumeDownload(dir: string): Promise<void> {
   resuming.add(dir);
   try {
     const toast = await showToast({ style: Toast.Style.Animated, title: "Resuming…" });
-    try {
-      const job = readJob(dir);
-      if (!job) throw new Error("This download is gone.");
-      // Settled first: a block that ended a download a moment ago starts its cooldown before this resume is judged.
-      // Not as a look at the batches: this action is also in a download's own view, which shows one download, so a
-      // batch found over here gets its notification (Download History's own settle marks what it lists as seen).
-      const said = await resumeInTurn([job], { settle: () => settleOnStart(), resumeOne });
-      const refused = said.refused[0];
-      if (refused) {
-        toast.style = Toast.Style.Failure;
-        toast.title = refused.title;
-        toast.message = refused.message;
-        return;
-      }
-      toast.style = Toast.Style.Success;
-      toast.title = "Download Resumed";
-      toast.message = await placeAfterResume(dir).catch(() => undefined);
-    } catch (error) {
-      toast.style = Toast.Style.Failure;
-      toast.title = "Couldn't Resume Download";
-      toast.message = errorText(error);
-    }
+    endToast(toast, await resumeOutcome(dir));
   } finally {
     resuming.delete(dir);
+    void refreshMenuBar();
   }
 }
 
 /** Start a waiting download now, past the cap, as Start Now does. */
 export async function startDownloadNow(dir: string): Promise<void> {
-  const toast = await showToast({ style: Toast.Style.Animated, title: "Starting…" });
   try {
-    if (await startQueuedNow(dir)) {
-      toast.style = Toast.Style.Success;
-      toast.title = "Download Started";
-      return;
-    }
-    // No longer waiting: a pump started it a moment ago, or it was paused or stopped meanwhile.
-    const job = readJob(dir);
-    const liveness = job ? await jobLiveness(job) : "finished";
-    if (liveness === "running") {
-      toast.style = Toast.Style.Success;
-      toast.title = "Download Started";
-      return;
-    }
-    toast.style = Toast.Style.Failure;
-    toast.title = "Couldn't Start Download";
-    toast.message =
-      liveness === "paused"
-        ? "It is paused. Resume it instead."
-        : liveness === "finished"
-          ? "It is no longer in the queue."
-          : "Its download could not be started.";
-  } catch (error) {
-    toast.style = Toast.Style.Failure;
-    toast.title = "Couldn't Start Download";
-    toast.message = errorText(error);
+    const toast = await showToast({ style: Toast.Style.Animated, title: "Starting…" });
+    endToast(toast, await startNowOutcome(dir));
+  } finally {
+    void refreshMenuBar();
   }
 }
 
@@ -204,10 +111,8 @@ export async function pauseAllDownloads(): Promise<void> {
       },
     });
     if (!toast) return;
-    const said = pauseAllText(paused, failed);
-    toast.style = said.ok ? Toast.Style.Success : Toast.Style.Failure;
-    toast.title = said.title;
-    toast.message = said.message;
+    endToast(toast, pauseAllText(paused, failed));
+    void refreshMenuBar();
   } finally {
     pausingAll = false;
   }
@@ -239,10 +144,8 @@ export async function resumeAllDownloads(lists: JobLists): Promise<void> {
         }
       },
     });
-    const said = resumeAllText(resumed, refused);
-    toast.style = said.ok ? Toast.Style.Success : Toast.Style.Failure;
-    toast.title = said.title;
-    toast.message = said.message;
+    endToast(toast, resumeAllText(resumed, refused));
+    void refreshMenuBar();
   } finally {
     resumingAll = false;
   }

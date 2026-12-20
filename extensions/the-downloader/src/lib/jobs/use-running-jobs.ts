@@ -17,6 +17,7 @@ import {
   stopJob,
   stopModeOf,
 } from "./client.js";
+import { refreshMenuBar } from "../menu-bar-refresh.js";
 import { jobEnv, settleOnStart } from "./env.js";
 import { type JobResult, type JobSpec, isLiveSpec } from "./files.js";
 import {
@@ -215,12 +216,33 @@ function stoppingTitle(
 }
 
 /**
+ * Where a stop says what it does: called with what it is doing (`Stopping…`), it returns what says how it ended.
+ * Download History and a download's view say it in a toast, the menu bar in a HUD.
+ */
+export type StopReport = (
+  stopping: string,
+) => Promise<(ended: { ok: boolean; title: string; message?: string }) => void>;
+
+/**
  * Stop a background job, from the history or its view: Stop Download and Discard Recording are a `cancel`, a
  * recording's Stop and Save a `finish`. Stopping can take many seconds (a worker that does not answer is waited for,
  * then ended; a recording is converted), so it says at once that it is stopping and reports how the job ended. A
  * Discard Recording still goes through while a Stop and Save of the same job is saving.
  */
 export async function stopRunningJob(dir: string, requested: EndMode = "cancel"): Promise<void> {
+  await stopJobSaying(dir, requested, async (stopping) => {
+    const toast = await showToast({ style: Toast.Style.Animated, title: stopping });
+    return (ended) => {
+      toast.style = ended.ok ? Toast.Style.Success : Toast.Style.Failure;
+      toast.title = ended.title;
+      toast.message = ended.message;
+    };
+  });
+  void refreshMenuBar();
+}
+
+/** `stopRunningJob`, saying what it does through `report`. Never throws but for what `report` throws. */
+export async function stopJobSaying(dir: string, requested: EndMode, report: StopReport): Promise<void> {
   // Nothing is saved once a discard is under way, from here or from another command (the worker keeps a cancel over
   // a later finish): a Stop and Save then is that discard, and says so, or adds nothing to the discard's own toast.
   const mode: EndMode =
@@ -233,19 +255,16 @@ export async function stopRunningJob(dir: string, requested: EndMode = "cancel")
     const live = job ? isLiveSpec(job.spec) : false;
     // A waiting job is only taken out of the queue, and says so.
     const queued = job ? (await jobLiveness(job).catch(() => undefined)) === "queued" : false;
-    const toast = await showToast({
-      style: Toast.Style.Animated,
-      title: stoppingTitle(job?.spec, job ? jobSnapshot(job) : undefined, mode, queued),
-    });
+    const end = await report(stoppingTitle(job?.spec, job ? jobSnapshot(job) : undefined, mode, queued));
     try {
       const final = stopToast(await stopJob(dir, { mode }), job?.spec, { queued });
-      toast.style = final.style;
-      toast.title = final.title;
-      toast.message = final.message;
+      end({ ok: final.style !== Toast.Style.Failure, title: final.title, message: final.message });
     } catch (error) {
-      toast.style = Toast.Style.Failure;
-      toast.title = live ? "Could Not Stop Recording" : "Could Not Stop Download";
-      toast.message = errorText(error);
+      end({
+        ok: false,
+        title: live ? "Could Not Stop Recording" : "Could Not Stop Download",
+        message: errorText(error),
+      });
     }
   } finally {
     stopping.delete(key);

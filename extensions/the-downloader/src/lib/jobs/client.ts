@@ -69,7 +69,26 @@ import { isSameProcess, killIdentified } from "./process.js";
  * `maxAtOnce`: how many downloads run at once. A number is the cap and null is no cap, and either is written to the
  * jobs folder's queue.json for the pumps that have no preferences (a worker's); undefined uses queue.json as it is.
  */
-export type JobEnv = { jobsRoot: string; workerPath: string; execPath?: string; maxAtOnce?: number | null };
+export type JobEnv = {
+  jobsRoot: string;
+  workerPath: string;
+  execPath?: string;
+  maxAtOnce?: number | null;
+  /**
+   * Told when a job this command started was queued or started, was stopped, or is no longer watched (it ended or was
+   * paused): the commands use it to have the menu bar show it at once. Never awaited, and what it throws is ignored.
+   */
+  onChange?: () => void;
+};
+
+/** Tell `env` that a job changed; a listener's failure is never the job's. */
+function changed(env: { onChange?: () => void }): void {
+  try {
+    env.onChange?.();
+  } catch {
+    /* only the menu bar's freshness depends on it */
+  }
+}
 /** What a pump needs: the jobs folder, and the cap as in JobEnv. */
 export type QueueEnv = { jobsRoot: string; maxAtOnce?: number | null };
 
@@ -426,6 +445,7 @@ export async function startJob(env: JobEnv, job: NewJob): Promise<{ runId: strin
     } catch (error) {
       throw couldNotStart(error);
     }
+    changed(env);
     return { runId, dir };
   }
 
@@ -446,6 +466,7 @@ export async function startJob(env: JobEnv, job: NewJob): Promise<{ runId: strin
   }
   // This start's own pump could not start its worker: as before there was a queue, the start fails and leaves nothing.
   if (spawnFailure) throw couldNotStart(spawnFailure.error);
+  changed(env);
   return { runId, dir };
 }
 
@@ -1505,7 +1526,9 @@ export async function runBackgroundJob<K extends keyof JobValues>(
   o.onStart?.({ runId, dir });
   // stopJob, not only the stop file: a frozen worker would otherwise keep this command waiting for good.
   const onStop = (mode: EndMode) => () => {
-    stopJob(dir, { mode }).catch(() => undefined);
+    stopJob(dir, { mode })
+      .catch(() => undefined)
+      .finally(() => changed(env));
   };
   const onCancel = onStop("cancel");
   const onFinish = onStop("finish");
@@ -1521,6 +1544,8 @@ export async function runBackgroundJob<K extends keyof JobValues>(
   } finally {
     o.stopSignal?.removeEventListener("abort", onCancel);
     o.finishSignal?.removeEventListener("abort", onFinish);
+    // It ended, was paused, or is no longer watched: whatever shows it in the menu bar should look again.
+    changed(env);
   }
   const result = claimResult(dir);
   if (!result) throw Object.assign(new SettledElsewhereError(runId, dir), { savedCount: 0 });

@@ -1,5 +1,11 @@
 # The Downloader Changelog
 
+## [Menu Bar Downloads] - {PR_MERGE_DATE}
+
+- **Menu Bar Downloads** — a new command for macOS that shows your downloads in the menu bar: the percentage of the one download running, or how many run and wait, next to the icon, and how many download, wait and are paused in its tooltip. Its menu lists them under Downloading, Queued and Paused, each with the actions Download History offers it (Pause, Resume, Start Now, Stop or Remove from Queue; Stop and Save for a live recording), then Pause All and Resume All, your last five finished files (⌥ shows one in Finder), and Fast Download from Clipboard, Download, Download Links and Download History. A HUD says how each action went.
+- **Preferences** — Hide When Idle takes the icon away while nothing downloads, waits or is paused; Show Progress in Menu Bar off leaves the icon alone.
+- **Refresh** — the item refreshes about every 10 seconds while Raycast's background refresh is on for the command, and at once when another command of The Downloader starts, pauses, resumes or stops a download. With it on, a finished download reaches Download History without opening a command. Menu bar commands don't exist on Windows; nothing else changes there.
+
 ## [Queue, Pause and Batch Links] - {PR_MERGE_DATE}
 
 - **Queue** — up to three downloads run at once; the others wait and start by themselves, oldest first, also with Raycast closed. Change the number under Limits: Downloads at Once (1, 2, 3, 5 or No Limit). Live recordings aren't queued and don't take a slot. Download History lists waiting downloads under Queued and paused ones under Paused, with Start Now and Remove from Queue.
