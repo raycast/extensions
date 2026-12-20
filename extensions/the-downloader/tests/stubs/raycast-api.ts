@@ -68,3 +68,12 @@ export class Cache {
     this.store.clear();
   }
 }
+
+// Toasts: each call is recorded with the object the code goes on to change, as the real Toast is.
+export const Toast = { Style: { Animated: "Animated", Success: "Success", Failure: "Failure" } };
+export const shownToasts: { style: string; title: string; message?: string }[] = [];
+export async function showToast(options: { style: string; title: string; message?: string }) {
+  const toast = { ...options };
+  shownToasts.push(toast);
+  return toast;
+}

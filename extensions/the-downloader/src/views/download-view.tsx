@@ -67,7 +67,9 @@ export function DownloadView({ session }: { session: DownloadSession }) {
   const total = knownTotalBytes(s);
   const filePath = s.filePath;
   const fileName = filePath ? path.basename(filePath) : undefined;
-  const title = s.title ?? fileName ?? hostOf(s.url);
+  // A job view whose folder could not be read has no link: it says what happened instead.
+  const hasUrl = s.url !== "";
+  const title = s.title ?? fileName ?? (hasUrl ? hostOf(s.url) : (s.resultTitle ?? "Download"));
 
   return (
     <Detail
@@ -97,7 +99,7 @@ export function DownloadView({ session }: { session: DownloadSession }) {
           <Detail.Metadata.Separator />
           <Detail.Metadata.Label title="Folder" text={tildify(s.folder)} icon={Icon.Folder} />
           {fileName && <Detail.Metadata.Label title="File" text={fileName} icon={Icon.Document} />}
-          <Detail.Metadata.Link title="Original" text={hostOf(s.url)} target={s.url} />
+          {hasUrl && <Detail.Metadata.Link title="Original" text={hostOf(s.url)} target={s.url} />}
         </Detail.Metadata>
       }
       actions={
@@ -171,9 +173,11 @@ export function DownloadView({ session }: { session: DownloadSession }) {
               shortcut={HISTORY_SHORTCUT}
               target={<DownloadHistory />}
             />
-            {canChat(s.url) && <ChatAboutLinkAction url={s.url} />}
-            <Action.OpenInBrowser title="Open Original" url={s.url} shortcut={Keyboard.Shortcut.Common.Open} />
-            <Action.CopyToClipboard title="Copy Original URL" content={s.url} />
+            {hasUrl && canChat(s.url) && <ChatAboutLinkAction url={s.url} />}
+            {hasUrl && (
+              <Action.OpenInBrowser title="Open Original" url={s.url} shortcut={Keyboard.Shortcut.Common.Open} />
+            )}
+            {hasUrl && <Action.CopyToClipboard title="Copy Original URL" content={s.url} />}
           </ActionPanel.Section>
         </ActionPanel>
       }

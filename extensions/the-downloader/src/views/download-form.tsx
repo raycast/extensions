@@ -105,7 +105,7 @@ import {
 import { DownloadInit, DownloadSession, trackRunningDownload } from "../lib/download-session.js";
 import { AlreadyRunningError, SettledElsewhereError, runVideoJob } from "../lib/jobs/client.js";
 import { jobEnv, settleOnStart } from "../lib/jobs/env.js";
-import { useRunningJobs } from "../lib/jobs/use-running-jobs.js";
+import { useRunningJobCount } from "../lib/jobs/use-running-jobs.js";
 import { markSettledAfter, videoJob } from "../lib/jobs/video-job.js";
 import { entryFromSnapshot, recordDownload } from "../lib/history.js";
 import {
@@ -305,7 +305,7 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
   const audioPreferred = prefs.videoMediaType === "audio";
   const { push } = useNavigation();
   // Background downloads still running, from this form or an earlier one: the form says so above the link.
-  const runningJobs = useRunningJobs();
+  const runningCount = useRunningJobCount();
 
   const [url, setUrl] = useState(initialUrl);
   const [pickedFiletype, setFiletype] = useState<Filetype>(() =>
@@ -1439,7 +1439,7 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
               shortcut={HISTORY_SHORTCUT}
               target={<DownloadHistory />}
             />
-            {runningJobs.length > 0 && (
+            {runningCount > 0 && (
               <Action
                 icon={Icon.Download}
                 title="Show Running Downloads"
@@ -1487,8 +1487,8 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
       <Form.Description title={statusLabel} text={statusText} />
       {detailsText && <Form.Description title="Details" text={detailsText} />}
       {budgetText && <Form.Description title="Limit" text={budgetText} />}
-      {runningJobs.length > 0 && (
-        <Form.Description title="Running" text={`${plural(runningJobs.length, "download")} in the background.`} />
+      {runningCount > 0 && (
+        <Form.Description title="Running" text={`${plural(runningCount, "download")} in the background.`} />
       )}
       <Form.TextField
         id="url"
