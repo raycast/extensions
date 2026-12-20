@@ -90,19 +90,53 @@ function dedupeCandidates(
   });
 }
 
+const MAX_DESCRIPTIONS = 24;
+const MAX_CONCURRENT = 4;
+const MAX_DESCRIPTION_BYTES = 128 * 1024;
+const FETCH_TIMEOUT_MS = 1500;
+
+async function readDescription(response: Response) {
+  if (!response.body) return;
+  if (
+    !response.ok ||
+    Number(response.headers.get("content-length")) > MAX_DESCRIPTION_BYTES
+  ) {
+    await response.body.cancel();
+    return;
+  }
+
+  // Also count decoded bytes for compressed or chunked responses.
+  const reader = response.body.getReader();
+  const buffer = Buffer.alloc(MAX_DESCRIPTION_BYTES);
+  let length = 0;
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) return buffer.toString("utf8", 0, length);
+    if (length + value.byteLength > MAX_DESCRIPTION_BYTES) {
+      await reader.cancel();
+      return;
+    }
+    buffer.set(value, length);
+    length += value.byteLength;
+  }
+}
+
 async function addSsdpCandidateFromLocation(
   location: string,
   candidates: DiscoveryCandidate[],
+  deadline: AbortSignal,
 ) {
   try {
     const response = await fetch(location, {
       redirect: "error",
-      signal: AbortSignal.timeout(1500),
+      signal: AbortSignal.any([
+        deadline,
+        AbortSignal.timeout(FETCH_TIMEOUT_MS),
+      ]),
     });
 
-    if (!response.ok) return;
-
-    const xml = await response.text();
+    const xml = await readDescription(response);
+    if (!xml) return;
     const candidate = parseDeviceDescription(location, xml);
 
     if (isLikelyDenonDevice(candidate)) {
@@ -119,7 +153,22 @@ export async function discoverViaSsdp(
   const socket = dgram.createSocket("udp4");
   const candidates: DiscoveryCandidate[] = [];
   const seenLocations = new Set<string>();
-  const pendingDescriptionFetches = new Set<Promise<void>>();
+  const deadline = AbortSignal.timeout(timeoutMs + FETCH_TIMEOUT_MS);
+  const queued: string[] = [];
+  const workers: Promise<void>[] = [];
+  let active = 0;
+
+  async function drainQueue() {
+    active++;
+    try {
+      while (queued.length && !deadline.aborted) {
+        const location = queued.shift()!;
+        await addSsdpCandidateFromLocation(location, candidates, deadline);
+      }
+    } finally {
+      active--;
+    }
+  }
 
   await new Promise<void>((resolve, reject) => {
     const timeout = setTimeout(() => {
@@ -134,6 +183,7 @@ export async function discoverViaSsdp(
     });
 
     socket.on("message", (message, sender) => {
+      if (seenLocations.size >= MAX_DESCRIPTIONS) return;
       const location = extractSsdpLocation(message.toString("utf8"));
 
       if (!location || seenLocations.has(location)) {
@@ -157,15 +207,8 @@ export async function discoverViaSsdp(
 
       seenLocations.add(location);
 
-      const descriptionFetch = addSsdpCandidateFromLocation(
-        location,
-        candidates,
-      );
-      descriptionFetch.finally(() =>
-        pendingDescriptionFetches.delete(descriptionFetch),
-      );
-
-      pendingDescriptionFetches.add(descriptionFetch);
+      queued.push(location);
+      if (active < MAX_CONCURRENT) workers.push(drainQueue());
     });
 
     socket.bind(0, () => {
@@ -195,7 +238,7 @@ export async function discoverViaSsdp(
     });
   });
 
-  await Promise.allSettled(pendingDescriptionFetches);
+  await Promise.all(workers);
 
   return dedupeCandidates(candidates);
 }
