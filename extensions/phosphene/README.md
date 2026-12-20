@@ -2,7 +2,7 @@
 
 Generate offline AI video with synchronized sound, **Ideogram 4.6** typography & photo edits, **Ming-Image 0.2** transparent RGBA stills, **P-H3-Image** posters, **FLUX 3 Klein** pictures, **Qwen3-TTS** spoken WAV lines, and **ACE Music V1.5** / **YuE2** songs locally on your Apple Silicon Mac with [Phosphene](https://phosphene.video/).
 
-Nothing is uploaded to the cloud. No API keys, no credit subscriptions, and no NVIDIA GPU required. Every command connects directly over `127.0.0.1` to the Phosphene Studio already running on your Mac.
+Nothing is uploaded to the cloud. No API keys, no credit subscriptions, and no NVIDIA GPU required. Requires the Phosphene app (or Phosphene in Pinokio) running locally on your Mac; every command connects directly over `127.0.0.1` to your local Phosphene Studio.
 
 ## Free vs Pro
 

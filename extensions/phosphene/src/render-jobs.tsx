@@ -12,9 +12,10 @@ import {
   showToast,
   Toast,
 } from "@raycast/api";
+import { showFailureToast, usePromise } from "@raycast/utils";
 import * as fs from "node:fs";
 import * as path from "node:path";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { NotRunningView } from "./components/NotRunningView";
 import {
   describeJobKind,
@@ -90,64 +91,39 @@ function buildJobDetailMarkdown(row: PhospheneJobRow, files: string[]): string {
 }
 
 export function RenderJobsView({ highlightJobId }: { highlightJobId?: string }) {
-  const [snapshot, setSnapshot] = useState<PhospheneJobsSnapshot | null>(null);
-  const [notRunningMsg, setNotRunningMsg] = useState<string | null>(null);
-  const [isLoading, setIsLoading] = useState<boolean>(true);
   const [showDetail, setShowDetail] = useState<boolean>(true);
-  const mountedRef = useRef<boolean>(true);
+  const [cachedSnapshot, setCachedSnapshot] = useState<PhospheneJobsSnapshot | undefined>(undefined);
 
-  const refresh = useCallback(async (quiet = false) => {
-    if (!quiet) {
-      setIsLoading(true);
-    }
-    try {
-      const next = await listStudioJobs();
-      if (!mountedRef.current) return;
-      setSnapshot(next);
-      setNotRunningMsg(null);
-    } catch (err) {
-      if (!mountedRef.current) return;
+  const { data, error, isLoading, revalidate } = usePromise(listStudioJobs, [], {
+    onData: (next) => {
+      setCachedSnapshot(next);
+    },
+    onError: async (err) => {
       if (err instanceof PhospheneNotRunningError) {
-        setSnapshot(null);
-        setNotRunningMsg(err.message);
-      } else {
-        await showToast({
-          style: Toast.Style.Failure,
-          title: "Could not read Phosphene jobs",
-          message: err instanceof Error ? err.message : String(err),
-        });
+        setCachedSnapshot(undefined);
+        return;
       }
-    } finally {
-      if (mountedRef.current) {
-        setIsLoading(false);
-      }
-    }
-  }, []);
+      await showFailureToast(err, { title: "Could not read Phosphene jobs" });
+    },
+  });
+
+  const isNotRunning = error instanceof PhospheneNotRunningError;
+  const snapshot = data ?? (isNotRunning ? undefined : cachedSnapshot);
+  const hasActive = Boolean(snapshot && (snapshot.running.length > 0 || snapshot.queued.length > 0));
 
   useEffect(() => {
-    mountedRef.current = true;
-    void refresh(false);
-    return () => {
-      mountedRef.current = false;
-    };
-  }, [refresh]);
-
-  useEffect(() => {
-    if (!snapshot) {
+    if (isNotRunning) {
       return;
     }
-    const hasActive = snapshot.running.length > 0 || snapshot.queued.length > 0;
-    if (!hasActive) {
-      return;
-    }
+    const pollMs = hasActive ? 3000 : 10000;
     const timer = setInterval(() => {
-      void refresh(true);
-    }, 3000);
+      void revalidate();
+    }, pollMs);
     return () => clearInterval(timer);
-  }, [snapshot, refresh]);
+  }, [hasActive, isNotRunning, revalidate]);
 
-  if (notRunningMsg !== null) {
-    return <NotRunningView errorMessage={notRunningMsg} onRetry={() => void refresh(false)} />;
+  if (isNotRunning) {
+    return <NotRunningView errorMessage={error.message} onRetry={() => void revalidate()} />;
   }
 
   const appPath = findInstalledPhospheneApp();
@@ -163,11 +139,7 @@ export function RenderJobsView({ highlightJobId }: { highlightJobId?: string }) 
         await open(studioUrl);
       }
     } catch (err) {
-      await showToast({
-        style: Toast.Style.Failure,
-        title: "Could not open Phosphene Studio",
-        message: err instanceof Error ? err.message : String(err),
-      });
+      await showFailureToast(err, { title: "Could not open Phosphene Studio" });
     }
   }
 
@@ -192,13 +164,9 @@ export function RenderJobsView({ highlightJobId }: { highlightJobId?: string }) 
         title: "Requested render stop",
         message: jobId,
       });
-      await refresh(true);
+      await revalidate();
     } catch (err) {
-      await showToast({
-        style: Toast.Style.Failure,
-        title: "Could not stop render",
-        message: err instanceof Error ? err.message : String(err),
-      });
+      await showFailureToast(err, { title: "Could not stop render" });
     }
   }
 
@@ -280,7 +248,7 @@ export function RenderJobsView({ highlightJobId }: { highlightJobId?: string }) 
               <Action
                 title="Refresh Jobs"
                 icon={Icon.ArrowClockwise}
-                onAction={() => void refresh(false)}
+                onAction={() => void revalidate()}
                 shortcut={Keyboard.Shortcut.Common.Refresh}
               />
             </ActionPanel.Section>
@@ -306,7 +274,20 @@ export function RenderJobsView({ highlightJobId }: { highlightJobId?: string }) 
       selectedItemId={highlightJobId}
       searchBarPlaceholder={`Filter local Phosphene renders (${studioVersion} · ${planBadge})`}
     >
-      {snapshot && totalCount === 0 ? (
+      {error && !snapshot ? (
+        <List.EmptyView
+          icon={Icon.ExclamationMark}
+          title="Could Not Load Phosphene Jobs"
+          description={error.message}
+          actions={
+            <ActionPanel>
+              <Action title="Retry" icon={Icon.ArrowClockwise} onAction={() => void revalidate()} />
+              <Action title="Open Phosphene Studio" icon={Icon.AppWindow} onAction={handleOpenStudio} />
+              <Action title="Extension Preferences" icon={Icon.Gear} onAction={openExtensionPreferences} />
+            </ActionPanel>
+          }
+        />
+      ) : snapshot && totalCount === 0 ? (
         <List.EmptyView
           icon={Icon.Stars}
           title="No Local Renders Queued Yet"
@@ -315,7 +296,7 @@ export function RenderJobsView({ highlightJobId }: { highlightJobId?: string }) 
             <ActionPanel>
               <Action title="Open Phosphene Studio" icon={Icon.AppWindow} onAction={handleOpenStudio} />
               {studioUrl && <Action.OpenInBrowser title="Open Studio in Browser" url={studioUrl} />}
-              <Action title="Refresh Jobs" icon={Icon.ArrowClockwise} onAction={() => void refresh(false)} />
+              <Action title="Refresh Jobs" icon={Icon.ArrowClockwise} onAction={() => void revalidate()} />
             </ActionPanel>
           }
         />

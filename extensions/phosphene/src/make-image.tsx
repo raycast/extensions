@@ -10,6 +10,7 @@ import {
   Toast,
   useNavigation,
 } from "@raycast/api";
+import { showFailureToast, usePromise } from "@raycast/utils";
 import { useEffect, useRef, useState } from "react";
 import { NotRunningView } from "./components/NotRunningView";
 import {
@@ -38,39 +39,40 @@ export default function MakeImageCommand() {
   const { push } = useNavigation();
   const [engine, setEngine] = useState<string>("ideogram46");
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
-  const [notRunningMsg, setNotRunningMsg] = useState<string | null>(null);
+  const [submitNotRunningMsg, setSubmitNotRunningMsg] = useState<string | null>(null);
   const abortRef = useRef<AbortController | null>(null);
 
+  const {
+    error: discoveryError,
+    isLoading: isDiscovering,
+    revalidate: revalidateStudio,
+  } = usePromise(discoverStudio, [], {
+    onError: async (err) => {
+      if (!(err instanceof PhospheneNotRunningError)) {
+        await showFailureToast(err, { title: "Could not connect to Phosphene" });
+      }
+    },
+  });
+
   useEffect(() => {
-    let active = true;
-    discoverStudio()
-      .then(() => {
-        if (active) setNotRunningMsg(null);
-      })
-      .catch((err) => {
-        if (active && err instanceof PhospheneNotRunningError) {
-          setNotRunningMsg(err.message);
-        }
-      });
     return () => {
-      active = false;
       abortRef.current?.abort();
     };
   }, []);
 
-  async function retryConnection() {
-    try {
-      await discoverStudio();
-      setNotRunningMsg(null);
-    } catch (err) {
-      if (err instanceof PhospheneNotRunningError) {
-        setNotRunningMsg(err.message);
-      }
-    }
-  }
+  const notRunningMsg =
+    submitNotRunningMsg ?? (discoveryError instanceof PhospheneNotRunningError ? discoveryError.message : null);
 
   if (notRunningMsg !== null) {
-    return <NotRunningView errorMessage={notRunningMsg} onRetry={() => void retryConnection()} />;
+    return (
+      <NotRunningView
+        errorMessage={notRunningMsg}
+        onRetry={async () => {
+          await revalidateStudio();
+          setSubmitNotRunningMsg(null);
+        }}
+      />
+    );
   }
 
   const isIdeogram46 = engine.startsWith("ideogram46");
@@ -162,7 +164,7 @@ export default function MakeImageCommand() {
     } catch (err) {
       if (err instanceof PhospheneNotRunningError) {
         toast.hide();
-        setNotRunningMsg(err.message);
+        setSubmitNotRunningMsg(err.message);
       } else if (err instanceof PhospheneLicenceRequiredError) {
         toast.style = Toast.Style.Failure;
         toast.title = "Model license acceptance needed";
@@ -185,7 +187,7 @@ export default function MakeImageCommand() {
 
   return (
     <Form
-      isLoading={isSubmitting}
+      isLoading={isSubmitting || isDiscovering}
       actions={
         <ActionPanel>
           <Action.SubmitForm title="Generate Offline Image" icon={Icon.Image} onSubmit={handleSubmit} />

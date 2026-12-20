@@ -825,6 +825,51 @@ export function extractJobOutputFiles(row: PhospheneJobRow): string[] {
   return Array.from(new Set(collected));
 }
 
+function allocateUniqueFilePath(destDir: string, rawFilename: string): string {
+  const safeBase = path.basename(rawFilename) || `phosphene-output-${Date.now()}`;
+  const ext = path.extname(safeBase);
+  const stem = ext ? safeBase.slice(0, -ext.length) : safeBase;
+  let candidate = path.join(destDir, safeBase);
+  let counter = 1;
+  while (fs.existsSync(candidate)) {
+    candidate = path.join(destDir, `${stem}-${counter}${ext}`);
+    counter += 1;
+  }
+  return candidate;
+}
+
+function writeUniqueCopy(src: string, destDir: string, rawFilename: string): string {
+  for (let attempt = 0; attempt < 16; attempt += 1) {
+    const target = allocateUniqueFilePath(destDir, rawFilename);
+    try {
+      fs.copyFileSync(src, target, fs.constants.COPYFILE_EXCL);
+      return target;
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException)?.code === "EEXIST") {
+        continue;
+      }
+      throw err;
+    }
+  }
+  throw new PhospheneApiError(`Could not allocate a unique export filename for ${path.basename(rawFilename)}.`);
+}
+
+function writeUniqueBuffer(buf: Buffer, destDir: string, rawFilename: string): string {
+  for (let attempt = 0; attempt < 16; attempt += 1) {
+    const target = allocateUniqueFilePath(destDir, rawFilename);
+    try {
+      fs.writeFileSync(target, buf, { flag: "wx" });
+      return target;
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException)?.code === "EEXIST") {
+        continue;
+      }
+      throw err;
+    }
+  }
+  throw new PhospheneApiError(`Could not allocate a unique export filename for ${path.basename(rawFilename)}.`);
+}
+
 export async function materializeOutputs(baseUrl: string, files: string[], exportDir?: string): Promise<string[]> {
   if (files.length === 0) {
     return [];
@@ -844,24 +889,43 @@ export async function materializeOutputs(baseUrl: string, files: string[], expor
 
     const destDir = cleanExportDir || path.join(os.tmpdir(), "phosphene-raycast");
     fs.mkdirSync(destDir, { recursive: true });
-    const target = path.join(destDir, path.basename(src));
 
     if (srcExists) {
-      if (path.resolve(src) !== path.resolve(target)) {
-        fs.copyFileSync(src, target);
+      const directTarget = path.join(destDir, path.basename(src));
+      if (path.resolve(src) === path.resolve(directTarget)) {
+        resolved.push(directTarget);
+        continue;
       }
-      resolved.push(target);
+      resolved.push(writeUniqueCopy(src, destDir, path.basename(src)));
     } else {
       const res = await fetch(`${baseUrl}/file?path=${encodeURIComponent(src)}`);
       if (!res.ok) {
         throw new PhospheneApiError(`Could not fetch rendered file ${path.basename(src)} from Phosphene.`);
       }
       const buf = Buffer.from(await res.arrayBuffer());
-      fs.writeFileSync(target, buf);
-      resolved.push(target);
+      resolved.push(writeUniqueBuffer(buf, destDir, path.basename(src)));
     }
   }
   return resolved;
+}
+
+function delayWithSignal(ms: number, signal?: AbortSignal): Promise<void> {
+  return new Promise<void>((resolve, reject) => {
+    if (signal?.aborted) {
+      reject(new PhospheneApiError("Stopped waiting in Raycast. Your render continues running in Phosphene."));
+      return;
+    }
+    const onAbort = () => {
+      clearTimeout(timer);
+      signal?.removeEventListener("abort", onAbort);
+      reject(new PhospheneApiError("Stopped waiting in Raycast. Your render continues running in Phosphene."));
+    };
+    const timer = setTimeout(() => {
+      signal?.removeEventListener("abort", onAbort);
+      resolve();
+    }, ms);
+    signal?.addEventListener("abort", onAbort, { once: true });
+  });
 }
 
 export async function waitForJobCompletion(
@@ -916,19 +980,7 @@ export async function waitForJobCompletion(
       throw new PhospheneApiError(`Job ${jobId} is still ${status}. Monitor its progress in Render Jobs.`);
     }
 
-    await new Promise<void>((resolve, reject) => {
-      const timer = setTimeout(resolve, pollMs);
-      if (options.signal) {
-        options.signal.addEventListener(
-          "abort",
-          () => {
-            clearTimeout(timer);
-            reject(new PhospheneApiError("Stopped waiting in Raycast. Your render continues running in Phosphene."));
-          },
-          { once: true },
-        );
-      }
-    });
+    await delayWithSignal(pollMs, options.signal);
   }
 }
 
