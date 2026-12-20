@@ -105,6 +105,7 @@ import {
 import { DownloadInit, DownloadSession, trackRunningDownload } from "../lib/download-session.js";
 import { AlreadyRunningError, SettledElsewhereError, runVideoJob } from "../lib/jobs/client.js";
 import { jobEnv, settleOnStart } from "../lib/jobs/env.js";
+import { useRunningJobs } from "../lib/jobs/use-running-jobs.js";
 import { markSettledAfter, videoJob } from "../lib/jobs/video-job.js";
 import { entryFromSnapshot, recordDownload } from "../lib/history.js";
 import {
@@ -137,7 +138,8 @@ import {
 } from "../utils.js";
 import { DownloadView } from "./download-view.js";
 import { DownloadHistory, HISTORY_SHORTCUT } from "./history-view.js";
-import { ChatAboutLinkAction, openLinkChat } from "./chat-action.js";
+import { ChatAboutLinkAction, confirmCommandChange, openLinkChat } from "./chat-action.js";
+import { JobView } from "./job-view.js";
 import { MediaPreview } from "./media-preview.js";
 import Installer from "./installer.js";
 import { installed, missingTools } from "../lib/tool-setup.js";
@@ -302,6 +304,8 @@ type DownloadFormProps = {
 export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
   const audioPreferred = prefs.videoMediaType === "audio";
   const { push } = useNavigation();
+  // Background downloads still running, from this form or an earlier one: the form says so above the link.
+  const runningJobs = useRunningJobs();
 
   const [url, setUrl] = useState(initialUrl);
   const [pickedFiletype, setFiletype] = useState<Filetype>(() =>
@@ -1333,6 +1337,8 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
         toast.primaryAction = { title: "Open Download History", onAction: () => openCommand("history") };
         toast.secondaryAction = undefined;
         session.fail({ title: "Already Downloading", cancelled: true });
+        // The running download itself, on top of this submit's view, which has nothing to show.
+        push(<JobView dir={error.dir} />);
         return;
       }
       if (error instanceof SettledElsewhereError) {
@@ -1347,7 +1353,8 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
       }
       const { runId, dir, savedCount: saved } = error as { runId?: string; dir?: string; savedCount?: number };
       if (runId && dir) job = { runId, dir };
-      savedCount = saved ?? 0;
+      // An error after the job finished (storage, right after a playlist saved files) keeps the count it reported.
+      savedCount = saved ?? savedCount;
       if (error instanceof Error && error.name === "InterruptedError") {
         toast.style = Toast.Style.Failure;
         toast.title = "Download Interrupted";
@@ -1432,6 +1439,20 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
               shortcut={HISTORY_SHORTCUT}
               target={<DownloadHistory />}
             />
+            {runningJobs.length > 0 && (
+              <Action
+                icon={Icon.Download}
+                title="Show Running Downloads"
+                shortcut={{
+                  macOS: { modifiers: ["cmd", "shift"], key: "r" },
+                  Windows: { modifiers: ["ctrl", "shift"], key: "r" },
+                }}
+                onAction={async () => {
+                  // Opening History replaces this command: a download running in it (a gallery) is asked about first.
+                  if (await confirmCommandChange("Download History")) await openCommand("history");
+                }}
+              />
+            )}
             {validUrl && (
               <Action.OpenInBrowser
                 title="Open URL in Browser"
@@ -1466,6 +1487,9 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
       <Form.Description title={statusLabel} text={statusText} />
       {detailsText && <Form.Description title="Details" text={detailsText} />}
       {budgetText && <Form.Description title="Limit" text={budgetText} />}
+      {runningJobs.length > 0 && (
+        <Form.Description title="Running" text={`${plural(runningJobs.length, "download")} in the background.`} />
+      )}
       <Form.TextField
         id="url"
         title="URL"

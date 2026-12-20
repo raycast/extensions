@@ -23,7 +23,7 @@ import {
 } from "@raycast/api";
 import { showFailureToast } from "@raycast/utils";
 import { CARD_W, historyCardSvg } from "../lib/charts.js";
-import { errorText, escapeMarkdown, formatBytes, formatClock, plural } from "../lib/format.js";
+import { errorText, escapeMarkdown, formatBytes, formatClock, formatSpeed, plural } from "../lib/format.js";
 import {
   HistoryEntry,
   HistoryFilter,
@@ -43,7 +43,9 @@ import { markdownImage } from "../lib/svg.js";
 import { uniqueFilePath } from "../lib/unique-path.js";
 import { downloadPath } from "../utils.js";
 import { settleOnStart } from "../lib/jobs/env.js";
+import { jobSnapshot, runningSubtitle, stopRunningJob, useRunningJobs } from "../lib/jobs/use-running-jobs.js";
 import { ChatAboutLinkAction, confirmCommandChange } from "./chat-action.js";
+import { JobView } from "./job-view.js";
 
 const FILTERS: { value: HistoryFilter; title: string; icon: Icon }[] = [
   { value: "all", title: "All Downloads", icon: Icon.Download },
@@ -250,6 +252,18 @@ export function DownloadHistory() {
     };
   }, []);
 
+  // Background downloads still running, above the finished ones. One that ends is settled into the history, which is
+  // read again to show it there.
+  const running = useRunningJobs(() => void reload.current());
+  const runningRows = running
+    .map((job) => ({ job, snapshot: jobSnapshot(job) }))
+    .filter(
+      ({ job, snapshot }) =>
+        // Its kind decides, as for an entry; a running download has not failed, so the Failed filter shows none.
+        matchesFilter({ kind: job.spec.init.kind, status: "done" }, filter) &&
+        matchesSearch(searchText, [snapshot.title ?? hostOf(job.spec.init.url), job.spec.init.url]),
+    );
+
   // The filter's entries, narrowed by the words typed in the search. The list is
   // searched here rather than by Raycast, so an export holds exactly the rows shown.
   const visible = (entries ?? []).filter(
@@ -359,6 +373,30 @@ export function DownloadHistory() {
           description="Try another search or filter."
           actions={<ActionPanel>{newDownload}</ActionPanel>}
         />
+      )}
+      {runningRows.length > 0 && (
+        <List.Section title="Downloading">
+          {runningRows.map(({ job, snapshot }) => (
+            <List.Item
+              key={job.spec.runId}
+              title={snapshot.title ?? hostOf(job.spec.init.url)}
+              subtitle={runningSubtitle(snapshot)}
+              icon={{ source: Icon.CircleProgress, tintColor: Color.Blue }}
+              accessories={snapshot.speed !== undefined ? [{ text: formatSpeed(snapshot.speed) }] : []}
+              actions={
+                <ActionPanel>
+                  <Action.Push title="Show Download" icon={Icon.Eye} target={<JobView dir={job.dir} />} />
+                  <Action
+                    title="Stop Download"
+                    icon={Icon.Stop}
+                    shortcut={Keyboard.Shortcut.Common.Remove}
+                    onAction={() => void stopRunningJob(job.dir)}
+                  />
+                </ActionPanel>
+              }
+            />
+          ))}
+        </List.Section>
       )}
       {groups.map((group) => (
         <List.Section

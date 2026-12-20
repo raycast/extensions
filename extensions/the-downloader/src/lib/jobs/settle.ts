@@ -3,6 +3,7 @@ import path from "node:path";
 import { DownloadSession, DownloadSnapshot } from "../download-session.js";
 import { entryFromSnapshot, recordDownload } from "../history.js";
 import {
+  RESERVATION_MAX_HOLD_MS,
   isYouTubeRateLimitError,
   recordYouTubeRateLimitHit,
   renewReservation,
@@ -102,7 +103,12 @@ async function settleJob(job: Job, now: number): Promise<SettledJob | undefined>
   if (job.claimed) {
     // A fresh claim belongs to a command that is settling the job right now.
     const age = ageMs(path.join(dir, CLAIMED_FILE), now);
-    if (age === undefined || age <= CLAIM_STALE_MS || !job.result) return undefined;
+    if (!job.result) {
+      // A claimed result nobody can read (damaged, or another schema) is never settled, so nothing else removes it.
+      if (age !== undefined && age > KEEP_SETTLED_MS) removeDir(dir);
+      return undefined;
+    }
+    if (age === undefined || age <= CLAIM_STALE_MS) return undefined;
     return settleClaimed(job, job.result);
   }
   if (job.result) {
@@ -118,7 +124,11 @@ async function settleJob(job: Job, now: number): Promise<SettledJob | undefined>
     const claimed = claimResult(dir);
     return claimed ? settleClaimed(job, claimed) : undefined;
   }
-  if (liveness === "running" && job.spec.reservation) await renewReservation(job.spec.reservation, now);
+  // Renewed no longer than the command that started it would have held it: a job that runs for days must not keep
+  // its slots from every other download all that time.
+  if (liveness === "running" && job.spec.reservation && now - job.spec.createdAt <= RESERVATION_MAX_HOLD_MS) {
+    await renewReservation(job.spec.reservation, now);
+  }
   return undefined;
 }
 

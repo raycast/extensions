@@ -28,7 +28,7 @@ export const RESERVATION_TTL_MS = 20 * 60 * 1000;
 const RESERVATION_RENEW_MS = RESERVATION_TTL_MS / 4;
 
 /** A reservation nobody settled stops being renewed after this long. Its files still count when it is settled. */
-const RESERVATION_MAX_HOLD_MS = 6 * 60 * 60 * 1000;
+export const RESERVATION_MAX_HOLD_MS = 6 * 60 * 60 * 1000;
 
 /** How long positive login evidence for a browser spec is remembered before requiring fresh confirmation. */
 export const SESSION_TTL_MS = 24 * 60 * 60 * 1000;

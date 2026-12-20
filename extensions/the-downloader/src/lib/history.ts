@@ -99,7 +99,7 @@ export function removeEntry(list: HistoryEntry[], id: string): HistoryEntry[] {
   return list.filter((e) => e.id !== id);
 }
 
-export function matchesFilter(entry: HistoryEntry, filter: HistoryFilter): boolean {
+export function matchesFilter(entry: Pick<HistoryEntry, "kind" | "status">, filter: HistoryFilter): boolean {
   switch (filter) {
     case "all":
       return true;

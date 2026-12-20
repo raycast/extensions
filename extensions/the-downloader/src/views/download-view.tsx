@@ -5,7 +5,6 @@ import {
   Action,
   ActionPanel,
   Clipboard,
-  Color,
   Detail,
   Icon,
   Keyboard,
@@ -15,7 +14,8 @@ import {
   useNavigation,
 } from "@raycast/api";
 import { HERO_W, downloadHeroSvg, heroFrameKey } from "../lib/charts.js";
-import { DownloadSession, DownloadSnapshot, knownTotalBytes } from "../lib/download-session.js";
+import { DownloadSession, knownTotalBytes } from "../lib/download-session.js";
+import { statusLine } from "../lib/download-status.js";
 import { useDownloadSession } from "../lib/use-download-session.js";
 import { KIND_COLOR, KIND_ICON, canChat, hostOf, itemNoun, kindTitle, safeImageUrl } from "../lib/kinds.js";
 import { siteName } from "../lib/media-info.js";
@@ -23,33 +23,6 @@ import { formatBytes, formatClock, plural } from "../lib/format.js";
 import { markdownImage } from "../lib/svg.js";
 import { DownloadHistory, HISTORY_SHORTCUT } from "./history-view.js";
 import { ChatAboutLinkAction } from "./chat-action.js";
-
-function statusLabel(s: DownloadSnapshot): { text: string; icon: { source: Icon; tintColor: Color } } {
-  switch (s.status) {
-    case "done":
-      return { text: s.resultTitle ?? "Downloaded", icon: { source: Icon.CheckCircle, tintColor: Color.Green } };
-    case "failed":
-      return { text: s.resultTitle ?? "Failed", icon: { source: Icon.XMarkCircle, tintColor: Color.Red } };
-    case "cancelled":
-      return { text: "Stopped", icon: { source: Icon.Stop, tintColor: Color.SecondaryText } };
-    default: {
-      const percent = s.percent !== undefined && s.stage !== "process" ? ` ${Math.floor(s.percent)}%` : "";
-      const step =
-        s.stage === "prepare"
-          ? "Preparing…"
-          : s.stage === "process"
-            ? "Finishing…"
-            : s.items > 0
-              ? `Downloading · ${s.items}`
-              : s.cutting && !percent
-                ? "Cutting the clip…"
-                : `Downloading${percent}`;
-      // A playlist leads with the video it is on.
-      const text = s.listIndex && s.listTotal && s.listTotal > 1 ? `${s.listIndex} of ${s.listTotal} · ${step}` : step;
-      return { text, icon: { source: Icon.CircleProgress, tintColor: Color.Blue } };
-    }
-  }
-}
 
 function tildify(p: string): string {
   const home = os.homedir();
@@ -90,7 +63,7 @@ export function DownloadView({ session }: { session: DownloadSession }) {
   const thumbnail = s.meta?.thumbnail ? thumbnailMarkdown(s.meta.thumbnail, s.title ?? "Thumbnail") : "";
   const markdown = [hero, thumbnail].filter(Boolean).join("\n\n");
 
-  const status = statusLabel(s);
+  const status = statusLine(s);
   const total = knownTotalBytes(s);
   const filePath = s.filePath;
   const fileName = filePath ? path.basename(filePath) : undefined;

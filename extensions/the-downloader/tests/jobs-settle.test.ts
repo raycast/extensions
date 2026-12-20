@@ -8,7 +8,12 @@ import { DownloadSession } from "../src/lib/download-session";
 import { loadHistory } from "../src/lib/history";
 import { EMPTY_CLEANUP } from "../src/lib/ytdlp";
 import { YOUTUBE_COOLDOWN_MS } from "../src/lib/limit-constants";
-import { RATE_LIMIT_STORAGE_KEY, settleReservation, settleYouTubeReservation } from "../src/lib/rate-limit";
+import {
+  RATE_LIMIT_STORAGE_KEY,
+  RESERVATION_MAX_HOLD_MS,
+  settleReservation,
+  settleYouTubeReservation,
+} from "../src/lib/rate-limit";
 import {
   CLAIMED_FILE,
   JOB_FILE,
@@ -355,6 +360,41 @@ describe("settleFinishedJobs", () => {
     expect(fs.existsSync(dir)).toBe(true);
     await settleFinishedJobs(env, Date.now() + KEEP_SETTLED_MS + 1000);
     expect(fs.existsSync(dir)).toBe(false);
+  });
+
+  it("deletes a folder whose claimed result cannot be read after three days", async () => {
+    const dir = finished(root, {
+      runId: "run-1",
+      outcome: okFile("/out/Clip (a).mp4"),
+      savedCount: 1,
+      finishedAt: Date.now(),
+    });
+    claimResult(dir);
+    fs.writeFileSync(path.join(dir, CLAIMED_FILE), "{not json");
+    expect(await settleFinishedJobs(env, Date.now() + CLAIM_STALE_MS + 1000)).toEqual([]);
+    expect(fs.existsSync(dir)).toBe(true);
+    expect(await settleFinishedJobs(env, Date.now() + KEEP_SETTLED_MS + 1000)).toEqual([]);
+    expect(fs.existsSync(dir)).toBe(false);
+  });
+
+  it("renews a running job's reservation only while the owner would still hold it", async () => {
+    const now = Date.now();
+    /** A job whose worker is alive (fresh heartbeat), started `age` ago. */
+    const running = (runId: string, reservation: JobReservation, age: number) => {
+      const dir = finished(root, { ...guestJob(runId, reservation), finishedAt: now });
+      fs.rmSync(path.join(dir, RESULT_FILE));
+      const spec = JSON.parse(fs.readFileSync(path.join(dir, JOB_FILE), "utf8")) as VideoJobSpec;
+      writeJsonAtomic(path.join(dir, JOB_FILE), { ...spec, createdAt: now - age });
+    };
+    await seedReservation({ id: "res-young", bucket: "guest", count: 1 });
+    await seedReservation({ id: "res-old", bucket: "guest", count: 1 });
+    const before = new Map((await readRateState()).reservations?.map((r) => [r.id, r.expiresAt]));
+    running("run-young", { id: "res-young", bucket: "guest", count: 1 }, 60_000);
+    running("run-old", { id: "res-old", bucket: "guest", count: 1 }, RESERVATION_MAX_HOLD_MS + 60_000);
+    expect(await settleFinishedJobs(env, now + 1000)).toEqual([]);
+    const after = new Map((await readRateState()).reservations?.map((r) => [r.id, r.expiresAt]));
+    expect(after.get("res-young")).not.toBe(before.get("res-young"));
+    expect(after.get("res-old")).toBe(before.get("res-old"));
   });
 });
 
