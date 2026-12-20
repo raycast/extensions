@@ -401,6 +401,33 @@ d("the worker, letting go of a recording", () => {
   }, 30000);
 });
 
+d("the worker's disk floor", () => {
+  it("stops while the free space still holds a second copy of what was recorded, measured on disk", async () => {
+    // A floor of one byte, which alone would never stop it.
+    const { dir, out } = job({ spec: { minFreeBytes: 1 } });
+    const file = fromNow(out);
+    // The recording takes as much as is free (a sparse file, so nothing is written): no room to convert it. It is
+    // its real size again once yt-dlp closes it.
+    const real = fs.statSync(`${file}.part`).size;
+    const disk = fs.statfsSync(out);
+    fs.truncateSync(`${file}.part`, disk.bavail * disk.bsize);
+    process.env.FAKE_INT_TRUNCATE = JSON.stringify([file, real]);
+    await runJob(dir);
+    const value = valueOf(dir);
+    expect(value.live?.endedBy).toBe("disk");
+    expect(value.filePath).toBe(file);
+    expect(formatOf(file)).toContain("mp4");
+  }, 30000);
+
+  it("records on when there is room for the copy", async () => {
+    const { dir, out } = job({ live: { maxSeconds: 2 }, spec: { minFreeBytes: 1 } });
+    const file = fromNow(out);
+    await runJob(dir);
+    expect(valueOf(dir).live?.endedBy).toBe("cap");
+    expect(formatOf(file)).toContain("mp4");
+  }, 20000);
+});
+
 describe("the worker, waiting for a live stream", () => {
   const waitLines = ["[wait] Waiting for 00:05:00 - Press Ctrl+C to try now"];
 

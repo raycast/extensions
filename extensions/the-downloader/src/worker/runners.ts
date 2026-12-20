@@ -73,6 +73,25 @@ export type RunnerDeps = {
 export const DISK_CHECK_MS = 30_000;
 
 /**
+ * Finishing writes a second copy of the recording next to it, so a recording stops while the free space still holds
+ * what was recorded and this much more (ffmpeg's container overhead, a margin).
+ */
+export const FINISH_ROOM_FACTOR = 1.05;
+
+/** The bytes on disk of these files (each counted once; one that is not there counts nothing). */
+async function sizeOnDisk(files: string[]): Promise<number> {
+  const sizes = await Promise.all(
+    [...new Set(files)].map((file) =>
+      fsp.stat(file).then(
+        (stat) => (stat.isFile() ? stat.size : 0),
+        () => 0,
+      ),
+    ),
+  );
+  return sizes.reduce((sum, size) => sum + size, 0);
+}
+
+/**
  * The name a finished recording gets, without its extension: the file's own, less `.part` and the format a
  * from-start stream was fetched as (`….f394.mp4.part`). A recording's name ends with the time it started
  * (`liveTemplateIn`), so no title is cut by this.
@@ -153,15 +172,18 @@ async function runLiveVideo(spec: VideoJobSpec, live: LiveOptions, ctx: RunnerCo
     ? setTimeout(() => finishFor("gave-up"), Math.min(waitGiveUpMs, MAX_TIMER_MS))
     : undefined;
 
-  // Hours of recording can fill a disk; below the floor the recording stops and is saved while there is room to
-  // finish it.
+  // Hours of recording can fill a disk. Finishing writes a second copy next to the recording, so the recording stops
+  // and is saved while the free space still holds that copy, and never below the floor the job was given. What was
+  // recorded is measured on disk, where the copy is made from.
   let diskTimer: ReturnType<typeof setInterval> | undefined;
   let checking = false;
   const checkDisk = async () => {
-    const floor = settings?.minFreeBytes ?? 0;
-    if (checking || reason || floor <= 0) return;
+    if (checking || reason) return;
     checking = true;
     try {
+      const recorded = await sizeOnDisk(files);
+      const floor = Math.max(settings?.minFreeBytes ?? 0, recorded * FINISH_ROOM_FACTOR);
+      if (floor <= 0) return;
       const folder = files.length > 0 ? path.dirname(files[0]) : spec.init.folder;
       const disk = await fsp.statfs(folder);
       if (disk.blocks > 0 && disk.bavail * disk.bsize < floor) finishFor("disk");

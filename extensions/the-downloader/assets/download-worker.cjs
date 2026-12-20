@@ -33999,6 +33999,18 @@ function saveTranscript(folder, title, transcript) {
 
 // src/worker/runners.ts
 var DISK_CHECK_MS = 3e4;
+var FINISH_ROOM_FACTOR = 1.05;
+async function sizeOnDisk(files) {
+  const sizes = await Promise.all(
+    [...new Set(files)].map(
+      (file) => import_promises12.default.stat(file).then(
+        (stat) => stat.isFile() ? stat.size : 0,
+        () => 0
+      )
+    )
+  );
+  return sizes.reduce((sum, size) => sum + size, 0);
+}
 function finishedBase(file) {
   const name = file.endsWith(".part") ? file.slice(0, -".part".length) : file;
   const ext = import_node_path18.default.extname(name);
@@ -34051,10 +34063,12 @@ async function runLiveVideo(spec, live, ctx) {
   let diskTimer;
   let checking = false;
   const checkDisk = async () => {
-    const floor = settings?.minFreeBytes ?? 0;
-    if (checking || reason || floor <= 0) return;
+    if (checking || reason) return;
     checking = true;
     try {
+      const recorded = await sizeOnDisk(files);
+      const floor = Math.max(settings?.minFreeBytes ?? 0, recorded * FINISH_ROOM_FACTOR);
+      if (floor <= 0) return;
       const folder = files.length > 0 ? import_node_path18.default.dirname(files[0]) : spec.init.folder;
       const disk = await import_promises12.default.statfs(folder);
       if (disk.blocks > 0 && disk.bavail * disk.bsize < floor) finishFor("disk");
