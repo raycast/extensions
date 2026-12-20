@@ -1,6 +1,6 @@
 # Opportunity Radar Changelog
 
-## [Initial Release] - {PR_MERGE_DATE}
+## [Initial Release] - 2026-12-20
 
 - Browse five public channels covering Reddit, X, GitHub, and Product Hunt.
 - Compare related posts and open the original sources.
