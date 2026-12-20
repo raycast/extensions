@@ -61,24 +61,6 @@
       "type": "checkbox",
       "required": false,
       "default": false
-    },
-    {
-      "name": "shortcuts",
-      "title": "Keyboard Shortcuts",
-      "description": "Tmux Sessioner is for people coming from that extension: ⌘⌥R renames a session and ⌘⌥X closes it.",
-      "type": "dropdown",
-      "required": false,
-      "default": "rex",
-      "data": [
-        {
-          "title": "Rex Mission Control",
-          "value": "rex"
-        },
-        {
-          "title": "Tmux Sessioner",
-          "value": "tmux-sessioner"
-        }
-      ]
     }
   ],
   "license": "MIT",

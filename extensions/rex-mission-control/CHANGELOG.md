@@ -1,5 +1,9 @@
 # Rex Mission Control Changelog
 
+## [Remove the Keyboard Shortcuts Preference] - {PR_MERGE_DATE}
+
+- Remove the Keyboard Shortcuts preference: Rename Session is `⌘⇧E` and Close Session `⌃⇧X` for everyone again.
+
 ## [Session Folders, Command Presets, and Search Rex Session Output] - 2026-12-20
 
 - New Session takes the session name from root search.

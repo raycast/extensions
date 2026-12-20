@@ -25,8 +25,6 @@ Also: copy the tab name, folder or session name, **Refresh**, **Hide/Show Tabs**
 
 A new tab opens in the selected tab's folder. Set **New Tab Commands** in the preferences, such as `claude` or `nvim`, to have it typed into each new tab. With several commands separated by `;;`, such as `claude ;; nvim`, new tabs get the first and the New Session form lets you choose one and edit it for that session. When the command in the form isn't one of yours yet, **Save Command in Preferences** (⌘S) copies your commands with it added and opens the preferences to paste them.
 
-Coming from Tmux Sessioner? Set **Keyboard Shortcuts** to Tmux Sessioner in the preferences: `⌘⌥R` renames a session and `⌘⌥X` closes it.
-
 ## Rex Projects
 
 Lists the git repos in your projects folders. Choosing one opens a new tab in the project's Rex session, and creates the session first if there isn't one. Projects that already have a session are listed first.

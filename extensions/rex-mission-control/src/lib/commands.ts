@@ -1,4 +1,4 @@
-import { getPreferenceValues, Keyboard } from "@raycast/api";
+import { getPreferenceValues } from "@raycast/api";
 
 // Raycast preferences have no lists, so the New Tab Commands preference holds several on its one line
 const SEPARATOR = ";;";
@@ -17,19 +17,4 @@ export function withCommand(command: string, preference?: string) {
   const known = commands(preference);
   if (command.includes(SEPARATOR) || known.includes(command)) return;
   return [...known, command].join(` ${SEPARATOR} `);
-}
-
-type Shortcuts = { rename: Keyboard.Shortcut; closeSession: Keyboard.Shortcut };
-
-/** The keys of the Keyboard Shortcuts preference: this extension's, or those people coming from Tmux Sessioner know */
-export function shortcuts(): Shortcuts {
-  return getPreferenceValues<Preferences>().shortcuts === "tmux-sessioner"
-    ? {
-        rename: { modifiers: ["cmd", "opt"], key: "r" },
-        closeSession: { modifiers: ["cmd", "opt"], key: "x" },
-      }
-    : {
-        rename: { modifiers: ["cmd", "shift"], key: "e" },
-        closeSession: Keyboard.Shortcut.Common.RemoveAll,
-      };
 }
