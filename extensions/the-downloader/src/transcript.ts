@@ -1,6 +1,7 @@
 import os from "node:os";
 import { environment } from "@raycast/api";
 import { forceIpv4, getDenoPath, getffmpegPath, getIdleTimeoutMs, getytdlPath } from "./utils.js";
+import { ytdlpConfigUsed } from "./lib/config.js";
 import { NoTranscriptError, TranscriptTools, fetchSubtitlesWith, srtToSegments } from "./lib/transcript-core.js";
 import { Video } from "./types.js";
 
@@ -35,6 +36,7 @@ export function transcriptJobTools(): Omit<TranscriptTools, "scratchRoot"> {
     denoPath: getDenoPath(),
     forceIpv4,
     idleMs: getIdleTimeoutMs(),
+    useConfig: ytdlpConfigUsed(),
   };
 }
 

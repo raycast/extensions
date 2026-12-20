@@ -44,6 +44,11 @@ export type VideoExtras = {
    * extras by hand gets the default.
    */
   fileName?: FileName;
+  /**
+   * Advanced: Use yt-dlp Config File: let yt-dlp read its own configuration file. Optional, and absent means ignored
+   * (`ytDlpLead`).
+   */
+  useConfig?: boolean;
 };
 
 /**
@@ -64,7 +69,16 @@ export function getVideoExtras(url?: string): VideoExtras {
     sponsorCut: parseSponsorCut(prefs.videoSponsorBlock),
     forceIpv4: !!prefs.forceIpv4,
     fileName: fileNameOrDefault(prefs.videoFileName),
+    useConfig: ytdlpConfigUsed(),
   };
+}
+
+/**
+ * Whether yt-dlp may read its configuration file (Advanced: Use yt-dlp Config File). For the runs that take no other
+ * video options: link details, a playlist's listing, a transcript, Check Tools' test link.
+ */
+export function ytdlpConfigUsed(): boolean {
+  return getPreferenceValues<ExtensionPreferences>().useYtdlpConfig === true;
 }
 
 /** The Video: File Name preference as read: the template, or the text that couldn't be one (for Check Tools). */

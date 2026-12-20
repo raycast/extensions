@@ -826,6 +826,15 @@
       "required": false
     },
     {
+      "name": "useYtdlpConfig",
+      "title": "Advanced: Use yt-dlp Config File",
+      "label": "Let yt-dlp read its configuration file",
+      "description": "Off (the default): The Downloader ignores yt-dlp's own configuration file and uses only its own settings. On: yt-dlp also reads that file (yt-dlp.conf or ~/.config/yt-dlp/config) for every run. Options in it that change where files go, how they are named or which format is taken (-o, -P, --restrict-filenames, -f, --no-part and the like) can break downloads here.",
+      "type": "checkbox",
+      "default": false,
+      "required": false
+    },
+    {
       "name": "notifyWhenFinished",
       "title": "Advanced: Notify When Finished",
       "label": "Show a notification when a download finishes after you left it (macOS)",

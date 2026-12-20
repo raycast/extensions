@@ -24,6 +24,7 @@ const value = (args: string[], flag: string) => args[args.indexOf(flag) + 1];
 // fails here.
 const BEFORE_LIVE = {
   rich: [
+    "--ignore-config",
     "-o",
     "/out/%(title)s.%(ext)s",
     "--ffmpeg-location",
@@ -59,6 +60,7 @@ const BEFORE_LIVE = {
     "https://www.youtube.com/watch?v=abc",
   ],
   audioClip: [
+    "--ignore-config",
     "-o",
     "/out/%(title)s.%(ext)s",
     "--ffmpeg-location",

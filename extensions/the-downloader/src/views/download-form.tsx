@@ -77,7 +77,7 @@ import { playlistFolderIn, preparePlaylistArchive } from "../lib/playlist-archiv
 import { playlistOutcome } from "../lib/playlist-outcome.js";
 import { audioLanguages, languageSuffix, takesAudioLanguage } from "../lib/audio-language.js";
 import { parseSubtitleValue, subtitleTracks, subtitleValue } from "../lib/subtitles.js";
-import { getVideoExtras } from "../lib/config.js";
+import { getVideoExtras, ytdlpConfigUsed } from "../lib/config.js";
 import { forMedia } from "../lib/file-name.js";
 import {
   allowChannelDownload,
@@ -517,6 +517,7 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
             cookiesFromBrowser,
             // A gallery link is read by its own site's extractors (see `galleryVideoExtractors`).
             extractors: galleryVideoExtractors(u),
+            useConfig: ytdlpConfigUsed(),
           },
         );
         if (cookiesFromBrowser && isYouTube(u)) void rememberYouTubeSession(u, cookiesFromBrowser, data);
@@ -621,6 +622,7 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
             timeoutMs: getIdleTimeoutMs(),
             cookiesFromBrowser,
             limit: playlistPickLimit(),
+            useConfig: ytdlpConfigUsed(),
           },
         );
         return { url: u, list };
@@ -1196,6 +1198,7 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
               forceIpv4: extras.forceIpv4,
               denoPath: fs.existsSync(denoPath) ? denoPath : undefined,
               idleMs: getIdleTimeoutMs(),
+              useConfig: extras.useConfig,
             },
           }),
           {
@@ -1413,6 +1416,7 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
             // The form's own choice for this download; the preference where the field isn't shown.
             sponsorCut: parseSponsorCut(values.sponsorBlock ?? extras.sponsorCut),
             forceIpv4: extras.forceIpv4,
+            useConfig: extras.useConfig,
           },
           list: !!list,
           noun,
@@ -1664,6 +1668,7 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
               idleMs: getIdleTimeoutMs(),
               cookiesFromBrowser: extras.cookiesFromBrowser,
               forceIpv4: extras.forceIpv4,
+              useConfig: extras.useConfig,
               live: parts.live,
             },
             live: parts.spec,

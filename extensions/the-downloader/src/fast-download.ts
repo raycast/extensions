@@ -622,6 +622,7 @@ async function downloadWith(
         timeoutMs: getIdleTimeoutMs(),
         cookiesFromBrowser: extras.cookiesFromBrowser,
         extractors: galleryVideoExtractors(url),
+        useConfig: extras.useConfig,
       });
       knownList = isPlaylistProbe(metadata);
       checkingPlaylist = false;
@@ -650,6 +651,7 @@ async function downloadWith(
           embedMetadata: extras.embedMetadata,
           sponsorCut: extras.sponsorCut,
           forceIpv4: extras.forceIpv4,
+          useConfig: extras.useConfig,
           playlist: knownList || maxItems ? { maxItems } : undefined,
           downloadArchive: archive,
           extractors: galleryVideoExtractors(url),
@@ -892,6 +894,7 @@ async function recordStream(o: {
             idleMs: getIdleTimeoutMs(),
             cookiesFromBrowser: extras.cookiesFromBrowser,
             forceIpv4: extras.forceIpv4,
+            useConfig: extras.useConfig,
             extractors: galleryVideoExtractors(url),
             live: parts.live,
           },

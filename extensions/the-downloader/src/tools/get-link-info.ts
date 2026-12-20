@@ -9,6 +9,7 @@ import { fetchVideoOrUpcomingInfo } from "../lib/ytdlp.js";
 import { liveStatusOf } from "../lib/live-form.js";
 import { forceIpv4, getDenoPath, getIdleTimeoutMs, getytdlPath } from "../utils.js";
 import { settleOnStart } from "../lib/jobs/env.js";
+import { ytdlpConfigUsed } from "../lib/config.js";
 
 type Input = {
   /**
@@ -41,6 +42,7 @@ export default async function tool(input: Input) {
   // A stream that hasn't started gets a second look, which tells when it is scheduled to.
   const video = await fetchVideoOrUpcomingInfo(ytdlPath, url, forceIpv4, runtimeFor(url, getDenoPath()), {
     timeoutMs: getIdleTimeoutMs(),
+    useConfig: ytdlpConfigUsed(),
   }).catch((error: unknown) => {
     throw new Error(
       errorSummary(error instanceof Error ? error.message : String(error), 500, {

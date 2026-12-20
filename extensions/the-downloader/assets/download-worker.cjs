@@ -11445,10 +11445,13 @@ var PROBE_ENTRIES = 25;
 function ytDlpEncoding(platform2 = process.platform) {
   return platform2 === "win32" ? ["--encoding", "utf-8"] : [];
 }
+function ytDlpLead(useConfig, platform2 = process.platform) {
+  return [...useConfig ? [] : ["--ignore-config"], ...ytDlpEncoding(platform2)];
+}
 async function fetchVideoInfo(ytdlPath, url, forceIpv4, denoPath, opts) {
   const target = ytdlpTarget(url, opts?.cookiesFromBrowser);
   const args = [
-    ...ytDlpEncoding(),
+    ...ytDlpLead(opts?.useConfig),
     forceIpv4 ? "--force-ipv4" : "",
     denoPath ? "--js-runtimes" : "",
     denoPath ? `deno:${denoPath}` : "",
@@ -11532,7 +11535,7 @@ var MAX_DOWNLOADS_EXIT = 101;
 function buildVideoDownloadArgs(a2) {
   if (a2.live) return liveArgs(a2, a2.live);
   const args = [
-    ...ytDlpEncoding(),
+    ...ytDlpLead(a2.useConfig),
     "-o",
     a2.outputTemplate,
     "--ffmpeg-location",
@@ -11602,7 +11605,7 @@ function buildVideoDownloadArgs(a2) {
 }
 function liveArgs(a2, live) {
   const args = [
-    ...ytDlpEncoding(),
+    ...ytDlpLead(a2.useConfig),
     "-o",
     a2.outputTemplate,
     "--ffmpeg-location",
@@ -12069,7 +12072,7 @@ async function runLiveRecording(binaryPath, options, live, onEvent) {
 }
 function buildThumbnailArgs(a2) {
   return [
-    ...ytDlpEncoding(),
+    ...ytDlpLead(a2.useConfig),
     "--write-thumbnail",
     "--skip-download",
     "--no-playlist",
@@ -12995,7 +12998,7 @@ function languageOf(file) {
 }
 function buildTranscriptArgs(o2) {
   return [
-    ...ytDlpEncoding(),
+    ...ytDlpLead(o2.useConfig),
     "--write-sub",
     // Uploaded captions
     "--write-auto-sub",
@@ -13037,7 +13040,8 @@ async function fetchSubtitlesWith(tools, url, requested, o2 = {}) {
     signal,
     timeoutMs: idleMs,
     cookiesFromBrowser,
-    onSpawn: o2.onSpawn
+    onSpawn: o2.onSpawn,
+    useConfig: tools.useConfig
   });
   if (isLiveStream(video)) {
     throw new LiveStreamError("A live stream has no transcript yet");
@@ -13062,6 +13066,7 @@ async function fetchSubtitlesWith(tools, url, requested, o2 = {}) {
       denoPath: deno,
       forceIpv4,
       cookiesFromBrowser,
+      useConfig: tools.useConfig,
       outputTemplate: outputTemplateIn(tmpDir, "%(id)s.%(ext)s")
     });
     const { code, stderr } = await runWithWatchdog(ytdlPath, args, {

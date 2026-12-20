@@ -33,7 +33,7 @@ import { displayVersion } from "../lib/tool-status.js";
 import { fetchVideoInfo } from "../lib/ytdlp.js";
 import { saveModeLabel } from "../lib/filetype.js";
 import { limitLines } from "../lib/limits.js";
-import { fileNameSetting } from "../lib/config.js";
+import { fileNameSetting, ytdlpConfigUsed } from "../lib/config.js";
 import { fileNameLine } from "../lib/file-name.js";
 import { managerSetup, packageManagerPath } from "../lib/package-manager.js";
 import { destinationIssue } from "../lib/destination.js";
@@ -117,6 +117,7 @@ function settings(): Diagnostics["settings"] {
     { label: "Video: File Name", value: fileNameText() },
     { label: "Webpage: Save Mode", value: saveModeLabel(prefs.webpageSaveMode) },
     { label: "Force IPv4", value: onOff(prefs.forceIpv4) },
+    { label: "yt-dlp Config", value: ytdlpConfigUsed() ? "Used" : "Ignored" },
     { label: "Network Idle Timeout", value: `${Math.round(getIdleTimeoutMs() / 1000)}s` },
     { label: "Check for Tool Updates", value: onOff(prefs.checkToolUpdates) },
     ...limitLines().map((line) => ({
@@ -220,6 +221,8 @@ export function Doctor() {
     try {
       const video = await fetchVideoInfo(ytdlPath, TEST_LINK, !!prefs.forceIpv4, runtimeFor(TEST_LINK, denoPath), {
         timeoutMs: getIdleTimeoutMs(),
+        // As a download reads it: a config file that breaks downloads breaks this test too.
+        useConfig: ytdlpConfigUsed(),
       });
       result = { ok: true, detail: `“${video.title}”, ${video.formats?.length ?? 0} formats`, seconds: 0 };
     } catch (error) {
@@ -398,6 +401,22 @@ export function Doctor() {
           accessories={[
             { tag: { value: fileNameNow.value, color: fileNameNow.unusable ? Color.Yellow : Color.SecondaryText } },
           ]}
+          actions={
+            <ActionPanel>
+              <Action title="Open Extension Preferences" icon={Icon.Gear} onAction={openExtensionPreferences} />
+              {shared}
+            </ActionPanel>
+          }
+        />
+        <List.Item
+          title="yt-dlp Config"
+          subtitle={
+            ytdlpConfigUsed()
+              ? "yt-dlp also reads its own configuration file"
+              : "yt-dlp's own configuration file is left out"
+          }
+          icon={{ source: Icon.Gear, tintColor: Color.SecondaryText }}
+          accessories={[{ tag: { value: ytdlpConfigUsed() ? "Used" : "Ignored", color: Color.SecondaryText } }]}
           actions={
             <ActionPanel>
               <Action title="Open Extension Preferences" icon={Icon.Gear} onAction={openExtensionPreferences} />

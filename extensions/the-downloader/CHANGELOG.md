@@ -3,6 +3,7 @@
 ## [File Names, Media URL and yt-dlp Config] - {PR_MERGE_DATE}
 
 - **File names** — a new preference, Video: File Name, sets how video and audio files are named, with the tokens `{title}`, `{id}`, `{uploader}`, `{date}`, `{site}` and `{resolution}`. The default, `{title} ({id})`, names files exactly as before. It applies to single downloads, clips and dubbed soundtracks, a playlist's videos (which always keep their id, so a playlist downloaded again still skips what it saved) and live recordings. A template that can't be used falls back to the default, and Check Tools says why.
+- **yt-dlp's configuration file is now ignored** — The Downloader runs yt-dlp with `--ignore-config`, so options in your own `yt-dlp.conf` or `~/.config/yt-dlp/config` no longer apply to its downloads, recordings, link details, playlists, thumbnails or transcripts. If you relied on them, turn on the new Advanced: Use yt-dlp Config File; options there that change file names, folders or formats can break downloads. gallery-dl's configuration is still read. Check Tools shows which applies.
 
 ## [Menu Bar Downloads] - {PR_MERGE_DATE}
 

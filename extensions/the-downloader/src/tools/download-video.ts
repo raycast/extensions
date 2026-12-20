@@ -159,6 +159,7 @@ async function run(input: Input) {
       knownSitesOnly: true,
       extractors,
       cookiesFromBrowser,
+      useConfig: extras.useConfig,
     });
   } catch (error) {
     if (isYouTube(url) && isYouTubeRateLimitError(error)) {
@@ -265,6 +266,7 @@ async function run(input: Input) {
           // As a download from the form does: the saved metadata and SponsorBlock choices.
           embedMetadata: extras.embedMetadata,
           sponsorCut: extras.sponsorCut,
+          useConfig: extras.useConfig,
         },
         list: false,
         noun: audioFormat ? "file" : "video",

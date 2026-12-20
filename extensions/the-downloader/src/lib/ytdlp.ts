@@ -119,6 +119,8 @@ type ProbeOptions = {
    * on every other link it would turn a refusal (a login, a region) into details with nothing to download.
    */
   allowNoFormats?: boolean;
+  /** Let yt-dlp read its configuration file (see `ytDlpLead`). */
+  useConfig?: boolean;
 };
 
 /**
@@ -212,6 +214,17 @@ export function ytDlpEncoding(platform = process.platform): string[] {
 }
 
 /**
+ * The arguments every yt-dlp run starts with. `--ignore-config` first, unless the person asked for their yt-dlp
+ * configuration file (Advanced: Use yt-dlp Config File): options in it (another output template, `--paths`,
+ * `--restrict-filenames`, a format, `--no-part`) would change what this extension asks for and where it looks for the
+ * result. Not given means ignored, so an order written before the preference existed, and any run that forgets to
+ * pass it, are on the safe side. Then the encoding Windows needs.
+ */
+export function ytDlpLead(useConfig?: boolean, platform = process.platform): string[] {
+  return [...(useConfig ? [] : ["--ignore-config"]), ...ytDlpEncoding(platform)];
+}
+
+/**
  * Fetch yt-dlp metadata for a URL via --dump-json. `denoPath`, when given,
  * points yt-dlp at its JS runtime. See `runForJson` for `opts`.
  */
@@ -224,7 +237,7 @@ export async function fetchVideoInfo(
 ): Promise<Video> {
   const target = ytdlpTarget(url, opts?.cookiesFromBrowser);
   const args = [
-    ...ytDlpEncoding(),
+    ...ytDlpLead(opts?.useConfig),
     forceIpv4 ? "--force-ipv4" : "",
     denoPath ? "--js-runtimes" : "",
     denoPath ? `deno:${denoPath}` : "",
@@ -323,10 +336,11 @@ export function buildPlaylistArgs(o: {
   denoPath?: string;
   cookiesFromBrowser?: string;
   limit?: number;
+  useConfig?: boolean;
 }): string[] {
   const limit = o.limit ?? PLAYLIST_PICK_LIMIT;
   return [
-    ...ytDlpEncoding(),
+    ...ytDlpLead(o.useConfig),
     "--flat-playlist",
     // One more than is listed, to know whether there are more.
     "--playlist-end",
@@ -379,7 +393,14 @@ export async function fetchPlaylist(
   opts?: ProbeOptions & { limit?: number },
 ): Promise<PlaylistInfo> {
   const limit = opts?.limit ?? PLAYLIST_PICK_LIMIT;
-  const args = buildPlaylistArgs({ url, forceIpv4, denoPath, cookiesFromBrowser: opts?.cookiesFromBrowser, limit });
+  const args = buildPlaylistArgs({
+    url,
+    forceIpv4,
+    denoPath,
+    cookiesFromBrowser: opts?.cookiesFromBrowser,
+    limit,
+    useConfig: opts?.useConfig,
+  });
   return parsePlaylist(extractDumpJson<unknown>(await runForJson(ytdlPath, args, opts)), limit);
 }
 
@@ -498,6 +519,11 @@ export type VideoDownloadArgs = {
    * recording whose worker dies can be found and finished.
    */
   onRecordingFiles?: (files: string[]) => void;
+  /**
+   * Let yt-dlp read its configuration file (see `ytDlpLead`). Travels in a job's order: one written without it, by
+   * an older version included, ignores the file.
+   */
+  useConfig?: boolean;
 };
 
 export type ShieldedImage = { file: string; keep: string; size: number; mtimeMs: number };
@@ -601,7 +627,7 @@ const MAX_DOWNLOADS_EXIT = 101;
 export function buildVideoDownloadArgs(a: VideoDownloadArgs): string[] {
   if (a.live) return liveArgs(a, a.live);
   const args = [
-    ...ytDlpEncoding(),
+    ...ytDlpLead(a.useConfig),
     "-o",
     a.outputTemplate,
     "--ffmpeg-location",
@@ -700,7 +726,7 @@ export function buildVideoDownloadArgs(a: VideoDownloadArgs): string[] {
  */
 function liveArgs(a: VideoDownloadArgs, live: LiveOptions): string[] {
   const args = [
-    ...ytDlpEncoding(),
+    ...ytDlpLead(a.useConfig),
     "-o",
     a.outputTemplate,
     "--ffmpeg-location",
@@ -1429,12 +1455,14 @@ export type ThumbnailDownloadArgs = {
   forceIpv4?: boolean;
   /** Called once with the tool's pid right after it is spawned, so the worker can end it later. */
   onSpawn?: (pid: number) => void;
+  /** Let yt-dlp read its configuration file (see `ytDlpLead`). */
+  useConfig?: boolean;
 };
 
 /** Build yt-dlp CLI args to fetch only a URL's thumbnail image; the video itself is skipped. */
 export function buildThumbnailArgs(a: ThumbnailDownloadArgs): string[] {
   return [
-    ...ytDlpEncoding(),
+    ...ytDlpLead(a.useConfig),
     "--write-thumbnail",
     "--skip-download",
     "--no-playlist",

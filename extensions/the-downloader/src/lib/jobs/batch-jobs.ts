@@ -133,6 +133,7 @@ export function batchJob(o: {
         embedMetadata: extras.embedMetadata,
         sponsorCut: extras.sponsorCut,
         forceIpv4: extras.forceIpv4,
+        useConfig: extras.useConfig,
         playlist: { maxItems: 1 },
         downloadArchive: archive,
         extractors: galleryVideoExtractors(url),

@@ -5,7 +5,7 @@ import SRTParser from "srt-parser-2";
 import { Video } from "../types.js";
 import { sanitizeVideoTitle } from "./video-title.js";
 import { runtimeFor } from "./js-runtime.js";
-import { LiveStreamError, fetchVideoInfo, isLiveStream, outputTemplateIn, ytDlpEncoding } from "./ytdlp.js";
+import { LiveStreamError, fetchVideoInfo, isLiveStream, outputTemplateIn, ytDlpLead } from "./ytdlp.js";
 import { OnSpawn, runWithWatchdog } from "./run.js";
 import { ytdlpTarget } from "./url.js";
 
@@ -21,6 +21,8 @@ export type TranscriptTools = {
   idleMs: number;
   /** Folder the caption files are fetched into; a fresh subfolder per call, removed afterwards. */
   scratchRoot: string;
+  /** Let yt-dlp read its configuration file (see `ytDlpLead`); a transcript job's order carries it. */
+  useConfig?: boolean;
 };
 
 export type TranscriptRunOptions = {
@@ -181,9 +183,10 @@ export function buildTranscriptArgs(o: {
   forceIpv4?: boolean;
   /** A browser spec whose logins yt-dlp uses (Video: Browser Cookies, in the Download form only). */
   cookiesFromBrowser?: string;
+  useConfig?: boolean;
 }): string[] {
   return [
-    ...ytDlpEncoding(),
+    ...ytDlpLead(o.useConfig),
     "--write-sub", // Uploaded captions
     "--write-auto-sub", // Automatic captions
     "--skip-download", // Captions only, no media
@@ -243,6 +246,7 @@ export async function fetchSubtitlesWith(
     timeoutMs: idleMs,
     cookiesFromBrowser,
     onSpawn: o.onSpawn,
+    useConfig: tools.useConfig,
   });
 
   // A stream has no captions to read until it is a video.
@@ -281,6 +285,7 @@ export async function fetchSubtitlesWith(
       denoPath: deno,
       forceIpv4,
       cookiesFromBrowser,
+      useConfig: tools.useConfig,
       outputTemplate: outputTemplateIn(tmpDir, "%(id)s.%(ext)s"),
     });
     const { code, stderr } = await runWithWatchdog(ytdlPath, args, {
