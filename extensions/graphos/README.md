@@ -18,6 +18,8 @@ A variant is a named environment for a graph, such as `staging` or `prod`. Searc
 
 If you belong to several organizations, use the menu beside the search field to filter by organization. You can also search for a graph ref such as `storefront@staging`.
 
+Choose Pin Variant from the Actions menu to move a variant to Favorites. Favorites stay on this device and respect the organization filter and search. Choose Unpin Variant to move it back.
+
 Select a variant and press Enter to explore it in Raycast. Type a few letters to find a tool. For example, type `checks` and press Enter to see schema checks.
 
 In Search Graphs and Explore Variant, you can also use these shortcuts:
