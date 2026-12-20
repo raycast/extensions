@@ -61,6 +61,7 @@ export function VolumeForm({ receiver }: { receiver: Receiver }) {
       <Form.TextField
         id="level"
         title="Volume"
+        placeholder={`0–${limit}`}
         defaultValue={String(receiver.status?.volume ?? "")}
         info={`Choose a whole number from 0 to ${limit}.`}
         error={error}

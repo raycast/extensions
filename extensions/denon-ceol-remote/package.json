@@ -136,6 +136,7 @@
       "description": "TCP control port. Supported Denon CEOL receivers use 23.",
       "type": "textfield",
       "required": false,
+      "placeholder": "23",
       "default": "23"
     },
     {
@@ -144,6 +145,7 @@
       "description": "Network timeout in milliseconds.",
       "type": "textfield",
       "required": false,
+      "placeholder": "1500",
       "default": "1500"
     },
     {
@@ -152,6 +154,7 @@
       "description": "Limit for Set Volume and Volume Up. Volume Down always works. Supported Denon CEOL receivers use 0-60.",
       "type": "textfield",
       "required": false,
+      "placeholder": "25",
       "default": "25"
     }
   ],
