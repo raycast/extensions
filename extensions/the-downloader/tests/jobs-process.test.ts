@@ -30,8 +30,10 @@ describe("process identity", () => {
     expect(await killIdentified({ pid: child.pid!, startedAt: "Thu Jan  1 00:00:00 1970" })).toBe(false);
     expect(child.exitCode).toBeNull();
     const startedAt = (await processStartTime(child.pid!))!;
+    // killIdentified now waits for the process to go away, so the exit event fires before it resolves.
+    const gone = exited(child);
     expect(await killIdentified({ pid: child.pid!, startedAt })).toBe(true);
-    await exited(child);
+    await gone;
   });
   it("treats an unrecorded start time as unknown, and does not signal", async () => {
     const child = sleeper();
@@ -39,5 +41,33 @@ describe("process identity", () => {
     expect(await killIdentified({ pid: child.pid!, startedAt: "" })).toBe(false);
     child.kill("SIGKILL");
     await exited(child);
+  });
+  it("reads the same start time whatever the time zone of the reader", async () => {
+    const saved = process.env.TZ;
+    try {
+      process.env.TZ = "America/Los_Angeles";
+      const west = await processStartTime(process.pid);
+      process.env.TZ = "Asia/Tokyo";
+      const east = await processStartTime(process.pid);
+      expect(west).toBeTruthy();
+      expect(east).toBe(west);
+    } finally {
+      if (saved === undefined) delete process.env.TZ;
+      else process.env.TZ = saved;
+    }
+  });
+  it.skipIf(process.platform === "win32")("ends a process that cannot act on SIGTERM", async () => {
+    // The child says when it runs: a process stopped before it has fully started can still die of SIGTERM.
+    const child = spawn(process.execPath, ["-e", "process.stdout.write('ready'); setTimeout(() => {}, 60000)"], {
+      stdio: ["ignore", "pipe", "ignore"],
+      detached: true,
+    });
+    await new Promise((resolve) => child.stdout.once("data", resolve));
+    const gone = exited(child);
+    const startedAt = (await processStartTime(child.pid!))!;
+    process.kill(child.pid!, "SIGSTOP");
+    expect(await killIdentified({ pid: child.pid!, startedAt }, { graceMs: 300 })).toBe(true);
+    await gone;
+    expect(child.signalCode).toBe("SIGKILL");
   });
 });

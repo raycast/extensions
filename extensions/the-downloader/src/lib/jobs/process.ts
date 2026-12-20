@@ -1,12 +1,14 @@
 import { execFile } from "node:child_process";
-import { killProcessTree } from "../run.js";
+import { KILL_GRACE_MS, killProcessTree } from "../run.js";
 import type { ProcessRef } from "./files.js";
 
 // This module ends up in the worker bundle, so it reaches nothing from Raycast or React. It is the only code allowed to
 // signal a process by pid, and only after proving the pid still names the process that was recorded: pids are reused,
-// and a stale pid in a job's state file could otherwise end a stranger's process.
+// and a stale pid in a job's state file could otherwise end a stranger's process. On POSIX the start time comes from
+// `ps -o lstart`, which has one-second resolution.
 
 const LOOKUP_TIMEOUT_MS = 5_000;
+const EXIT_POLL_MS = 100;
 
 export type Identity = "same" | "different" | "unknown";
 
@@ -39,10 +41,10 @@ export function processStartTime(pid: number): Promise<string | undefined> {
   if (process.platform === "win32") {
     return run("powershell", ["-NoProfile", "-Command", `(Get-Process -Id ${pid}).StartTime.ToFileTimeUtc()`]);
   }
-  // `lstart` is printed in the process's locale, so pin it: two reads of one process must give the same text whatever
-  // locale Raycast or a terminal started us with. The absolute path matters because a Raycast command's PATH is not a
-  // login shell's.
-  return run("/bin/ps", ["-o", "lstart=", "-p", String(pid)], { ...process.env, LC_ALL: "C", LANG: "C" });
+  // `lstart` is printed in the reader's locale and local time, so pin both: two reads of one process must give the same
+  // text whatever locale or time zone Raycast or a terminal started us with, and after the Mac's time zone changes. The
+  // absolute path matters because a Raycast command's PATH is not a login shell's.
+  return run("/bin/ps", ["-o", "lstart=", "-p", String(pid)], { ...process.env, LC_ALL: "C", LANG: "C", TZ: "UTC0" });
 }
 
 /** This process; startedAt "" when the lookup failed. */
@@ -74,21 +76,56 @@ export async function isSameProcess(ref: ProcessRef): Promise<Identity> {
   return startedAt === ref.startedAt ? "same" : "different";
 }
 
-/** Ends the process tree only when `isSameProcess` says "same". Resolves to whether a signal was sent. */
-export async function killIdentified(ref: ProcessRef): Promise<boolean> {
-  if ((await isSameProcess(ref)) !== "same") return false;
-  const pid = ref.pid;
-  // killProcessTree signals the process group on POSIX (falling back to the pid alone) and runs taskkill /T on Windows.
-  // It does not wait for the process to exit.
-  killProcessTree({
-    pid,
-    kill: (signal?: NodeJS.Signals | number) => {
-      try {
-        return process.kill(pid, signal);
-      } catch {
-        return false;
-      }
+function signalTree(pid: number, signal?: NodeJS.Signals): void {
+  // killProcessTree signals the process group on POSIX (falling back to the pid alone) and runs taskkill /T /F on
+  // Windows when no signal is given. It does not wait for the process to exit.
+  killProcessTree(
+    {
+      pid,
+      kill: (sig?: NodeJS.Signals | number) => {
+        try {
+          return process.kill(pid, sig);
+        } catch {
+          return false;
+        }
+      },
     },
-  });
+    signal,
+  );
+}
+
+async function waitForExit(pid: number, graceMs: number): Promise<boolean> {
+  const deadline = Date.now() + graceMs;
+  while (pidExists(pid)) {
+    const left = deadline - Date.now();
+    if (left <= 0) return false;
+    await new Promise((resolve) => setTimeout(resolve, Math.min(EXIT_POLL_MS, left)));
+  }
+  return true;
+}
+
+/**
+ * Ends the process tree, but only when `isSameProcess` says "same": SIGTERM first, then, if the process is still there
+ * after the grace period and is still proven to be the same process, SIGKILL. Resolves to true when a signal was sent
+ * (once the process is gone, or right after the SIGKILL), false when identity was not proven and nothing was sent.
+ */
+export async function killIdentified(ref: ProcessRef, o?: { graceMs?: number }): Promise<boolean> {
+  try {
+    if ((await isSameProcess(ref)) !== "same") return false;
+  } catch {
+    return false;
+  }
+  const pid = ref.pid;
+  try {
+    signalTree(pid);
+    // On Windows taskkill /F is already forceful, so there is no second step.
+    if (process.platform === "win32") return true;
+    if (await waitForExit(pid, o?.graceMs ?? KILL_GRACE_MS)) return true;
+    // A frozen or stopped process cannot act on SIGTERM. Prove identity again: the pid could have been reused while we
+    // waited.
+    if ((await isSameProcess(ref)) === "same") signalTree(pid, "SIGKILL");
+  } catch {
+    /* a signal was already sent; nothing more to report */
+  }
   return true;
 }
