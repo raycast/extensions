@@ -19,7 +19,7 @@ export default function Command() {
   const [nonce, setNonce] = useState(0);
   const state = useAsyncData(`${period}:${nonce}`, () => fetchLeaderboard(period));
   if (state.isLoading && !state.data) {
-    return <List isLoading navigationTitle="Leaderboard" searchBarPlaceholder="Search standings" />;
+    return <List isLoading searchBarPlaceholder="Search standings" />;
   }
   if (state.error) return <ErrorList error={state.error} onRetry={() => setNonce((value) => value + 1)} />;
 
@@ -30,7 +30,6 @@ export default function Command() {
   return (
     <List
       isLoading={state.isLoading}
-      navigationTitle="Leaderboard"
       searchBarPlaceholder="Search standings"
       searchBarAccessory={
         <List.Dropdown

@@ -80,7 +80,7 @@ export function AddSessionNoteForm({
   return (
     <Form
       isLoading={loading || busy}
-      navigationTitle="Add Session Note"
+      navigationTitle={embedded ? "Add Session Note" : undefined}
       actions={
         <ActionPanel>
           <Action.SubmitForm title="Add Note" onSubmit={() => submit()} />

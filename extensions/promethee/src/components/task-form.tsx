@@ -118,7 +118,7 @@ export function TaskForm({
   return (
     <Form
       isLoading={projects.isLoading || busy}
-      navigationTitle={task ? "Edit Task" : "Create Task"}
+      navigationTitle={embedded ? (task ? "Edit Task" : "Create Task") : undefined}
       actions={
         <ActionPanel>
           <Action.SubmitForm title={task ? "Save Task" : "Create Task"} onSubmit={() => submit()} />

@@ -17,12 +17,14 @@
     {
       "name": "my-tasks",
       "title": "My Tasks",
+      "subtitle": "Promethee",
       "description": "See open tasks grouped by project",
       "mode": "view"
     },
     {
       "name": "create-task",
       "title": "Create Task",
+      "subtitle": "Promethee",
       "description": "Add a task to Promethee",
       "mode": "view",
       "arguments": [
@@ -37,36 +39,42 @@
     {
       "name": "focus-status",
       "title": "Focus Status",
+      "subtitle": "Promethee",
       "description": "See the current session, today, and your streaks",
       "mode": "view"
     },
     {
       "name": "add-daily-note",
       "title": "Add Daily Note",
+      "subtitle": "Promethee",
       "description": "Add a note to a day",
       "mode": "view"
     },
     {
       "name": "add-session-note",
       "title": "Add Session Note",
+      "subtitle": "Promethee",
       "description": "Add a note to a focus session",
       "mode": "view"
     },
     {
       "name": "leaderboard",
       "title": "Leaderboard",
+      "subtitle": "Promethee",
       "description": "See your league, week, and month standings",
       "mode": "view"
     },
     {
       "name": "my-guilds",
       "title": "My Guilds",
+      "subtitle": "Promethee",
       "description": "See your guilds and weekly reports",
       "mode": "view"
     },
     {
       "name": "open-promethee",
       "title": "Open Promethee",
+      "subtitle": "Promethee",
       "description": "Open Promethee to start a focus session",
       "mode": "no-view",
       "arguments": [
@@ -137,7 +145,6 @@
     "@types/react": "^19.2.14",
     "eslint": "^10.2.0",
     "prettier": "^3.8.1",
-    "tsx": "^4.21.0",
     "typescript": "^6.0.2"
   },
   "scripts": {
@@ -146,7 +153,6 @@
     "fix-lint": "ray lint --fix",
     "lint": "ray lint",
     "prepublishOnly": "echo \"\\n\\nIt seems like you are trying to publish the Raycast extension to npm.\\n\\nIf you did intend to publish it to npm, remove the \\`prepublishOnly\\` script and rerun \\`npm publish\\` again.\\nIf you wanted to publish it to the Raycast Store instead, use \\`npm run publish\\` instead.\\n\\n\" && exit 1",
-    "publish": "npx @raycast/api@latest publish",
-    "test": "node --import tsx --test $(find src -name '*.test.ts' | sort)"
+    "publish": "npx @raycast/api@latest publish"
   }
 }

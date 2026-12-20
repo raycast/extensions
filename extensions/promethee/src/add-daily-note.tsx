@@ -52,7 +52,6 @@ export default function Command() {
   return (
     <Form
       isLoading={profile.isLoading || busy}
-      navigationTitle="Add Daily Note"
       actions={
         <ActionPanel>
           <Action.SubmitForm title={mode === "replace" ? "Replace Note" : "Add Note"} onSubmit={() => submit()} />

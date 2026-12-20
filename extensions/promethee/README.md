@@ -32,24 +32,3 @@ Disconnect from any command, or use the logout control Raycast adds after you co
 ## History limits
 
 Some accounts only receive history after a plan window. When Promethee sends `locked_before_window` or `window_start_ms`, the command shows: "History is limited by your Promethee plan."
-
-## Development
-
-Requirements: Node.js 22+, npm 10+.
-
-```bash
-cd extensions/promethee
-npm install
-npm test
-npm run lint
-npm run build
-npm run dev
-```
-
-## What to verify in Raycast on a Mac
-
-1. Import the extension and run **My Tasks**. Connect Promethee and confirm the browser returns to Raycast. If sign-in fails, read the redirect URI in the error.
-2. Confirm task text, projects, dates, and priorities match the app. Complete a task and create one. Retry a failed create and confirm you do not get a duplicate.
-3. Open **Focus Status** with a session running, and with none running. Confirm the 7-day report and the plan notice when history is limited.
-4. Add a daily note in Append mode, then Replace mode, and confirm Replace asks before overwriting.
-5. Open **My Guilds** and **Search Guilds**. Confirm there is no invite action.

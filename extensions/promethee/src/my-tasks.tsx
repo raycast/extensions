@@ -30,7 +30,6 @@ export default function Command() {
     <List
       isLoading={state.isLoading}
       searchBarPlaceholder="Search tasks"
-      navigationTitle="My Tasks"
       searchBarAccessory={
         <List.Dropdown tooltip="Filter Tasks" value={filter} onChange={(value) => setFilter(value as TaskFilter)}>
           {TASK_FILTERS.map((item) => (

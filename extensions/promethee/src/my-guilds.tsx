@@ -18,7 +18,7 @@ export default function Command() {
   const notice = state.data ? historyNotice(state.data.history, formatTimestamp) : undefined;
 
   return (
-    <List isLoading={state.isLoading} navigationTitle="My Guilds" searchBarPlaceholder="Search your guilds">
+    <List isLoading={state.isLoading} searchBarPlaceholder="Search your guilds">
       {notice ? (
         <List.Section title="Plan">
           <List.Item icon={Icon.Info} title={notice} />

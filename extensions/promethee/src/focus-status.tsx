@@ -26,7 +26,7 @@ interface FocusSnapshot {
 export default function Command() {
   const [nonce, setNonce] = useState(0);
   const state = useAsyncData(`focus:${nonce}`, loadFocus);
-  if (state.isLoading && !state.data) return <Detail isLoading navigationTitle="Focus Status" markdown="" />;
+  if (state.isLoading && !state.data) return <Detail isLoading markdown="" />;
   if (state.error) return <ErrorList error={state.error} onRetry={() => setNonce((value) => value + 1)} />;
 
   const profile = state.data?.profile;
@@ -82,7 +82,6 @@ export default function Command() {
   return (
     <Detail
       isLoading={state.isLoading}
-      navigationTitle="Focus Status"
       markdown={lines.join("\n")}
       actions={
         <ActionPanel>
