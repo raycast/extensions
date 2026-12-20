@@ -1,4 +1,7 @@
 import { describe, it, expect, vi } from "vitest";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import { shownToasts } from "@raycast/api";
 import { DownloadSession } from "../src/lib/download-session";
 import type { Job } from "../src/lib/jobs/client";
@@ -96,6 +99,30 @@ describe("stopRunningJob", () => {
     stops[1].resolve(result({ ok: false, error: { name: "AbortError", message: "Cancelled" } }));
     stops[0].resolve(result({ ok: false, error: { name: "AbortError", message: "Cancelled" } }));
     await Promise.all([saving, discarding]);
+  });
+
+  it("does not start saving once a discard is under way: that discard is what happens", async () => {
+    stops.length = 0;
+    const toasts = shownToasts.length;
+    const discarding = stopRunningJob("/jobs/c", "cancel");
+    await vi.waitFor(() => expect(stops).toHaveLength(1));
+    await stopRunningJob("/jobs/c", "finish");
+    // No save started, and no toast saying one is: the discard's own toast stays.
+    expect(stops).toHaveLength(1);
+    expect(shownToasts).toHaveLength(toasts + 1);
+    stops[0].resolve(result({ ok: false, error: { name: "AbortError", message: "aborted" } }));
+    await discarding;
+  });
+
+  it("takes a Stop and Save after a discard asked for elsewhere as that discard", async () => {
+    stops.length = 0;
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "job-"));
+    fs.writeFileSync(path.join(dir, "stop"), "cancel");
+    const saving = stopRunningJob(dir, "finish");
+    await vi.waitFor(() => expect(stops).toHaveLength(1));
+    expect(stops[0].mode).toBe("cancel");
+    stops[0].resolve(result({ ok: false, error: { name: "AbortError", message: "aborted" } }));
+    await saving;
   });
 });
 

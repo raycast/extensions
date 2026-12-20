@@ -9,7 +9,7 @@ import {
   renewReservation,
   settleReservation,
 } from "../rate-limit.js";
-import { JobOutcome, describeJobOutcome } from "../job-outcome.js";
+import { JobOutcome, describeJobOutcome, downloadsCounted } from "../job-outcome.js";
 import type { VideoDownloadResult } from "../ytdlp.js";
 import { WATCH_FRESH_MS } from "../../worker/run-job.js";
 import {
@@ -93,7 +93,7 @@ export async function settleClaimed(job: Job, result: JobResult): Promise<Settle
   // The count before the history entry, which takes about half a second: a command unloaded during that write leaves
   // the claim fresh for a minute, in which every other command skips the job, and its downloads must count meanwhile.
   if (spec.kind === "video" && spec.reservation)
-    await settleReservation(spec.reservation, result.savedCount, result.finishedAt);
+    await settleReservation(spec.reservation, downloadsCounted(spec, result), result.finishedAt);
   // A list that found everything saved already is not a download to list.
   if (outcome.list?.items !== 0) await recordDownload(entryFromSnapshot(snapshot, spec.runId));
   markSettled(job.dir);

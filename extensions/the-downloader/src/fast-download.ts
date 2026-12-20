@@ -52,8 +52,8 @@ import {
   interruptedToast,
   paintRecordingOutcome,
   recordingOutcome,
-  recordingStops,
-  recordingToastActions,
+  paintRecordingSettledElsewhere,
+  recordingControls,
 } from "./lib/jobs/job-toasts.js";
 import {
   LIVE_TEXT,
@@ -213,6 +213,7 @@ function foreignJob(error: unknown, toast: Toast, session: DownloadSession): boo
   if (error instanceof SettledElsewhereError) {
     // The other command recorded it; this one only says how it ended.
     const elsewhere = settledOutcome(error.dir);
+    if (paintRecordingSettledElsewhere(toast, session, elsewhere)) return true;
     const ended = elsewhere && elsewhere.outcome.status !== "done" ? elsewhere.outcome : undefined;
     toast.style = ended ? Toast.Style.Failure : Toast.Style.Success;
     toast.title = ended ? ended.title : "Download Finished";
@@ -800,9 +801,12 @@ async function recordStream(o: {
   toast.style = Toast.Style.Animated;
   toast.title = `${status === "upcoming" ? LIVE_TEXT.waitingToast : LIVE_TEXT.recordingToast}${from}`;
   toast.message = undefined;
-  const stops = recordingStops();
-  let phase = parts.phase;
-  recordingToastActions(toast, phase, stops.stop);
+  const stops = recordingControls({
+    toast,
+    phase: parts.phase,
+    snapshot: session.getSnapshot,
+    adopt: (s) => adoptSnapshot(session, toast, s, from),
+  });
 
   let job: { runId: string; dir: string } | undefined;
   let savedCount = 0;
@@ -843,12 +847,7 @@ async function recordStream(o: {
         {
           stopSignal: stops.cancel,
           finishSignal: stops.finish,
-          onSnapshot: (s) => {
-            adoptSnapshot(session, toast, s, from);
-            // A wait that turned into a recording stops with Stop and Save now; one being saved, not at all.
-            const now = s.live?.phase ?? phase;
-            if (now !== phase) recordingToastActions(toast, (phase = now), stops.stop);
-          },
+          onSnapshot: stops.onSnapshot,
         },
       );
       job = { runId: started.runId, dir: started.dir };
@@ -865,6 +864,8 @@ async function recordStream(o: {
     }
     const ended = job ? await recordingOutcome(job.dir, extras.cookiesFromBrowser) : undefined;
     if (ended) {
+      // Against the hour as the settle step counts it: a recording that began counts, a wait that never did not.
+      savedCount = ended.counted;
       paintRecordingOutcome(toast, ended.outcome, downloadPath);
       finishSession(session, ended.outcome, ended.finishedAt);
       await recordDownload(entryFromSnapshot(session.getSnapshot(), job?.runId));

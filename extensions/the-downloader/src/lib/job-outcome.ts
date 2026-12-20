@@ -1,13 +1,14 @@
 import path from "node:path";
 import { isLoginRequiredError } from "./gallerydl.js";
-import type {
-  GalleryValue,
-  JobError,
-  JobResult,
-  JobSpec,
-  ThumbnailValue,
-  TranscriptValue,
-  WebsiteValue,
+import {
+  type GalleryValue,
+  type JobError,
+  type JobResult,
+  type JobSpec,
+  type ThumbnailValue,
+  type TranscriptValue,
+  type WebsiteValue,
+  isLiveSpec,
 } from "./jobs/files.js";
 import { archiveNote, imagesNote, linkedFilesNote } from "./save-notes.js";
 import { errorSummary } from "./run.js";
@@ -31,6 +32,28 @@ function commonFailure(error: JobError): JobOutcome | undefined {
 /** A saved file's outcome: its name as the message, and the path when there is one. */
 function savedFile(title: string, filePath: string): JobOutcome {
   return filePath ? { status: "done", title, message: path.basename(filePath), filePath } : { status: "done", title };
+}
+
+/**
+ * How many downloads a finished job counts against YouTube's hourly limit, wherever its reservation is settled (the
+ * command that watched it, or the settle step). A download counts the files it saved. A recording that began (yt-dlp
+ * got to the stream itself) counts one whatever ended it, Discard Recording and a conversion that failed with the
+ * files kept included: it fetched from the site all the same. A wait that ended before the stream started counts
+ * none. `savedCount` itself stays the files saved: the outcome's wording reads it.
+ */
+export function downloadsCounted(
+  spec: JobSpec,
+  result: Pick<JobResult, "outcome" | "savedCount" | "snapshot">,
+): number {
+  if (!isLiveSpec(spec)) return result.savedCount;
+  if (result.savedCount > 0) return 1;
+  const { outcome, snapshot } = result;
+  if (outcome.ok && (outcome.value as VideoDownloadResult).filePath) return 1;
+  if (!outcome.ok && (outcome.error.kept?.length ?? 0) > 0) return 1;
+  // `record` once yt-dlp named the stream's file or ffmpeg reported what it recorded; `process` once it was being
+  // saved. A wait stays at `wait` (or `prepare`, stopped before yt-dlp said it waits) until the stream starts.
+  if (snapshot.stage === "record" || snapshot.stage === "process") return 1;
+  return (snapshot.live?.seconds ?? 0) > 0 || (snapshot.downloadedBytes ?? 0) > 0 ? 1 : 0;
 }
 
 /** What a finished job says in the history, in a notification and in a view that did not start it. */

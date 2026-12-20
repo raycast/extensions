@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { DownloadSession } from "../lib/download-session.js";
 import { errorText } from "../lib/format.js";
-import { readJob, watchJob } from "../lib/jobs/client.js";
+import { jobSnapshot, readJob, watchJob } from "../lib/jobs/client.js";
 import type { JobSpec } from "../lib/jobs/files.js";
 import { jobEnv } from "../lib/jobs/env.js";
 import { finishSession, settleFinishedJobs } from "../lib/jobs/settle.js";
@@ -18,7 +18,9 @@ function openJob(dir: string): { session: DownloadSession; spec?: JobSpec } {
     return { session };
   }
   const session = new DownloadSession(job.spec.init, job.spec.createdAt);
-  if (job.state) session.adopt(job.state.snapshot);
+  // As the watch below sees it: a recording being converted after its worker died reads as being saved, not as
+  // still recording with Stop and Save on offer.
+  if (job.state) session.adopt(jobSnapshot(job));
   // Set before the first render, so Stop Download is there from the start.
   session.onStop((mode) => void stopRunningJob(dir, mode));
   return { session, spec: job.spec };

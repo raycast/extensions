@@ -63,6 +63,7 @@ import {
   liveRefusal,
   liveStatusOf,
   liveStatusText,
+  liveStreamFailure,
   liveSubmitTitle,
   offersFromStart,
   recordingParts,
@@ -121,8 +122,8 @@ import {
   interruptedToast,
   paintRecordingOutcome,
   recordingOutcome,
-  recordingStops,
-  recordingToastActions,
+  paintRecordingSettledElsewhere,
+  recordingControls,
 } from "../lib/jobs/job-toasts.js";
 import { jobEnv, settleOnStart } from "../lib/jobs/env.js";
 import { jobToast } from "../lib/jobs/job-progress.js";
@@ -234,7 +235,7 @@ function failSession(session: DownloadSession, toast: Toast, error?: unknown, ru
  * failure (not a cancel or a specially handled error), where an outdated-tool
  * hint makes sense.
  */
-function failToast(toast: Toast, error: unknown): boolean {
+function failToast(toast: Toast, error: unknown, o?: { list?: boolean }): boolean {
   // Clear the in-flight "Stop" action up front — every failure path below
   // either sets its own actions or wants none, and a dead Stop button left
   // over from startAbortable would do nothing.
@@ -249,12 +250,13 @@ function failToast(toast: Toast, error: unknown): boolean {
   if (error instanceof LiveStreamError) {
     // Not a tool problem, so no "update yt-dlp" hint.
     toast.style = Toast.Style.Failure;
-    // yt-dlp skipped a stream the form didn't know was live yet: it can be recorded once the details are in.
-    const skipped = error.message === new LiveStreamError().message;
-    toast.title = skipped ? "This is a live stream" : error.message;
-    toast.message = skipped
-      ? `Wait for its details to load, then choose ${LIVE_TEXT.recordAction}.`
-      : "Try again once the stream has ended.";
+    const said = liveStreamFailure({
+      message: error.message,
+      skipped: error.message === new LiveStreamError().message,
+      list: Boolean(o?.list),
+    });
+    toast.title = said.title;
+    toast.message = said.message;
     return false;
   }
   const message = error instanceof Error ? error.message : "Unknown error";
@@ -419,6 +421,7 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
     if (error instanceof SettledElsewhereError) {
       // The other command recorded it; this one only says how it ended.
       const elsewhere = settledOutcome(error.dir);
+      if (paintRecordingSettledElsewhere(toast, session, elsewhere)) return true;
       if (elsewhere && elsewhere.outcome.status !== "done") {
         toast.style = Toast.Style.Failure;
         toast.title = elsewhere.outcome.title;
@@ -1485,7 +1488,7 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
           return;
         }
       }
-      if (failToast(toast, error)) await hintOutdatedTool(toast, "yt-dlp");
+      if (failToast(toast, error, { list: Boolean(list) })) await hintOutdatedTool(toast, "yt-dlp");
       // A stopped playlist keeps what it saved: say so, and how to get the rest.
       if (list && savedCount > 0) {
         toast.message = `${plural(savedCount, noun)} saved. Download it again for the rest: saved ones are skipped.${toast.message ? ` ${toast.message}` : ""}`;
@@ -1581,10 +1584,13 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
       true,
     );
     // Two stops, not one: the view's Stop and Save must save, its Discard Recording must not.
-    const stops = recordingStops();
+    const stops = recordingControls({
+      toast,
+      phase: parts.phase,
+      snapshot: session.getSnapshot,
+      adopt: (s) => adoptSnapshot(session, toast, s),
+    });
     session.onStop(stops.stop);
-    let phase = parts.phase;
-    recordingToastActions(toast, phase, stops.stop);
     const denoPath = getDenoPath();
     let job: { runId: string; dir: string } | undefined;
     let savedCount = 0;
@@ -1622,12 +1628,7 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
           {
             stopSignal: stops.cancel,
             finishSignal: stops.finish,
-            onSnapshot: (s) => {
-              adoptSnapshot(session, toast, s);
-              // A wait that turned into a recording stops with Stop and Save now; one being saved, not at all.
-              const now = s.live?.phase ?? phase;
-              if (now !== phase) recordingToastActions(toast, (phase = now), stops.stop);
-            },
+            onSnapshot: stops.onSnapshot,
           },
         );
         job = { runId: started.runId, dir: started.dir };
@@ -1644,6 +1645,8 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
       }
       const ended = job ? await recordingOutcome(job.dir, extras.cookiesFromBrowser) : undefined;
       if (ended) {
+        // Against the hour as the settle step counts it: a recording that began counts, a wait that never did not.
+        savedCount = ended.counted;
         paintRecordingOutcome(toast, ended.outcome, folder);
         finishSession(session, ended.outcome, ended.finishedAt);
         recorded = recordDownload(entryFromSnapshot(session.getSnapshot(), job?.runId));

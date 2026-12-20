@@ -63,9 +63,14 @@ export function liveTemplateIn(folder: string, startedAt: Date): string {
  * YouTube's refusal of a stream that has not started (`This live event will begin in 3 hours.`) or of a premiere
  * (`Premieres in 10 hours`, `Premiere will begin shortly`). yt-dlp fails on it, since there is nothing to download
  * yet, unless it is asked to wait or to answer without formats.
+ *
+ * Only as yt-dlp's own line, `ERROR: [extractor] id: ` followed by YouTube's words: the same words in a title or a
+ * path within some other failure would otherwise start a wait for a stream nobody asked to record.
  */
 export function isUpcomingStreamError(message: string): boolean {
-  return /\blive event will begin\b|\bPremieres? in\b|\bPremiere will begin\b/i.test(message);
+  return /^ERROR: \[[^\]\s]+\] [^\s:]+: (?:This )?(?:live event will begin|Premieres? in|Premiere will begin)\b/im.test(
+    message,
+  );
 }
 
 /**

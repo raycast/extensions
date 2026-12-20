@@ -190,6 +190,24 @@ export function recordingParts(o: {
 }
 
 /**
+ * What a download that failed on a live stream (`LiveStreamError`) says. `skipped`: yt-dlp skipped a stream the form
+ * did not know was live yet, which can be recorded once its details are in. Not for a playlist (`list`), every entry
+ * of which it reached was live: a playlist is never recorded, so it says what it always said.
+ */
+export function liveStreamFailure(o: { message: string; skipped: boolean; list: boolean }): {
+  title: string;
+  message: string;
+} {
+  if (o.skipped && !o.list) {
+    return {
+      title: "This is a live stream",
+      message: `Wait for its details to load, then choose ${LIVE_TEXT.recordAction}.`,
+    };
+  }
+  return { title: o.message, message: "Try again once the stream has ended." };
+}
+
+/**
  * A video start that found a stream instead (Fast Download reads no details first): yt-dlp skipped a live one
  * (`LiveStreamError`), or YouTube refused one that has not started. Undefined for any other failure.
  */

@@ -5,7 +5,7 @@ import { statusLine } from "../download-status.js";
 import { errorText, formatScheduled, formatSpeed } from "../format.js";
 import { describeJobOutcome } from "../job-outcome.js";
 import { errorSummary } from "../run.js";
-import { Job, Liveness, jobLiveness, jobSnapshot, listJobs, readJob, stopJob } from "./client.js";
+import { Job, Liveness, jobLiveness, jobSnapshot, listJobs, readJob, stopJob, stopModeOf } from "./client.js";
 import { jobEnv, settleOnStart } from "./env.js";
 import { type JobResult, type JobSpec, isLiveSpec } from "./files.js";
 
@@ -172,7 +172,11 @@ function stoppingTitle(spec: JobSpec | undefined, snapshot: DownloadSnapshot | u
  * then ended; a recording is converted), so it says at once that it is stopping and reports how the job ended. A
  * Discard Recording still goes through while a Stop and Save of the same job is saving.
  */
-export async function stopRunningJob(dir: string, mode: StopMode = "cancel"): Promise<void> {
+export async function stopRunningJob(dir: string, requested: StopMode = "cancel"): Promise<void> {
+  // Nothing is saved once a discard is under way, from here or from another command (the worker keeps a cancel over
+  // a later finish): a Stop and Save then is that discard, and says so, or adds nothing to the discard's own toast.
+  const mode: StopMode =
+    requested === "finish" && (stopping.has(`cancel:${dir}`) || stopModeOf(dir) === "cancel") ? "cancel" : requested;
   const key = `${mode}:${dir}`;
   if (stopping.has(key)) return;
   stopping.add(key);

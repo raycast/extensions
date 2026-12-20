@@ -11,6 +11,7 @@ import {
   liveRefusal,
   liveStatusOf,
   liveStatusText,
+  liveStreamFailure,
   liveSubmitTitle,
   maxRecordingSeconds,
   offersFromStart,
@@ -176,6 +177,25 @@ describe("a stream's details", () => {
     expect(isUpcomingStreamError("ERROR: [youtube] abc: Video unavailable")).toBe(false);
     expect(isUpcomingStreamError("Sign in to confirm you're not a bot")).toBe(false);
   });
+  it("knows that refusal only as yt-dlp's own error line, not words that merely appear in a failure", () => {
+    // As execa reports a failed probe: the command, then yt-dlp's output.
+    expect(
+      isUpcomingStreamError(
+        "Command failed with exit code 1: yt-dlp -J https://youtu.be/x\n\nWARNING: [youtube] x: a warning\nERROR: [youtube] -7rurBIgjgw: This live event will begin in 3 hours.",
+      ),
+    ).toBe(true);
+    expect(isUpcomingStreamError("ERROR: [youtube:tab] abc: Premieres in 2 days")).toBe(true);
+    // A title or a path holding the words.
+    expect(
+      isUpcomingStreamError("ERROR: unable to open for writing: /Users/me/Movies/Premiere in Cannes.mp4.part"),
+    ).toBe(false);
+    expect(isUpcomingStreamError("ERROR: [download] Premieres in May (abc).mp4 has already been recorded")).toBe(false);
+    expect(isUpcomingStreamError("ERROR: [youtube] abc: Video unavailable. Premieres in the Park was removed")).toBe(
+      false,
+    );
+    expect(isUpcomingStreamError("WARNING: [youtube] abc: This live event will begin in 3 hours.")).toBe(false);
+    expect(isUpcomingStreamError("Premiere will begin shortly")).toBe(false);
+  });
   it("tells a stream from a failed video start", () => {
     expect(streamFromFailure(new LiveStreamError())).toBe("live");
     expect(streamFromFailure(new Error("ERROR: [youtube] abc: This live event will begin in 2 days."))).toBe(
@@ -293,5 +313,21 @@ describe("freeBytes", () => {
     expect(here).toBeGreaterThan(0);
     expect(await freeBytes(path.join(dir, "not", "yet"))).toBeGreaterThan(0);
     fs.rmSync(dir, { recursive: true, force: true });
+  });
+});
+
+describe("a download that failed on a live stream", () => {
+  const skipped = new LiveStreamError().message;
+  it("offers recording for a single video the form did not know was live", () => {
+    expect(liveStreamFailure({ message: skipped, skipped: true, list: false })).toEqual({
+      title: "This is a live stream",
+      message: `Wait for its details to load, then choose ${LIVE_TEXT.recordAction}.`,
+    });
+  });
+  it("does not offer it for a playlist, which is never recorded", () => {
+    expect(liveStreamFailure({ message: skipped, skipped: true, list: true })).toEqual({
+      title: "Live streams are not supported",
+      message: "Try again once the stream has ended.",
+    });
   });
 });

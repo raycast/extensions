@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { describeJobOutcome } from "../src/lib/job-outcome";
+import { describeJobOutcome, downloadsCounted } from "../src/lib/job-outcome";
 import type { JobResult, JobSpec } from "../src/lib/jobs/files";
 import { errorSummary } from "../src/lib/run";
 import { describeVideoOutcome } from "../src/lib/video-outcome";
@@ -269,5 +269,84 @@ describe("describeJobOutcome", () => {
       message: "ISS.mp4 · 2:00:00 · Stopped at the 2-hour limit.",
       filePath: "/d/ISS.mp4",
     });
+  });
+});
+
+describe("downloadsCounted, against YouTube's hourly limit", () => {
+  const video = (live?: object) =>
+    spec("video", {
+      binaryPath: "yt-dlp",
+      options: {
+        url: "https://youtube.com/watch?v=x",
+        format: "b",
+        outputTemplate: "/d/%(title)s",
+        ...(live ? { live } : {}),
+      },
+      list: false,
+      noun: "video",
+      verb: "Download",
+    });
+  const snapshot = (stage: string, live?: object) =>
+    ({ kind: "video", url: "u", folder: "/d", status: "running", stage, live }) as unknown as JobResult["snapshot"];
+  const result = (o: Partial<JobResult>): JobResult => ({
+    schema: 1,
+    runId: "run-1",
+    finishedAt: 1,
+    savedCount: 0,
+    outcome: { ok: false, error: { name: "AbortError", message: "aborted" } },
+    snapshot: snapshot("prepare"),
+    ...o,
+  });
+  const aborted = { ok: false as const, error: { name: "AbortError" as const, message: "aborted" } };
+
+  it("counts a recording that began as one, whatever ended it", () => {
+    // Discard Recording.
+    expect(
+      downloadsCounted(
+        video({}),
+        result({ outcome: aborted, snapshot: snapshot("record", { phase: "recording", seconds: 30 }) }),
+      ),
+    ).toBe(1);
+    // A conversion that failed, with the files kept.
+    const kept = {
+      ok: false as const,
+      error: { name: "FinishError" as const, message: "x", kept: ["/d/ISS.mp4.part"] },
+    };
+    expect(
+      downloadsCounted(video({}), result({ outcome: kept, snapshot: snapshot("process", { phase: "finishing" }) })),
+    ).toBe(1);
+    // Saved.
+    expect(
+      downloadsCounted(
+        video({}),
+        result({ savedCount: 1, outcome: { ok: true, value: { files: ["/d/a.mp4"], filePath: "/d/a.mp4" } } }),
+      ),
+    ).toBe(1);
+  });
+
+  it("counts none for a wait that ended before the stream started", () => {
+    const wait = video({ wait: { min: 300, max: 3600 } });
+    expect(
+      downloadsCounted(
+        wait,
+        result({ outcome: aborted, snapshot: snapshot("wait", { phase: "waiting", wait: true }) }),
+      ),
+    ).toBe(0);
+    const gaveUp = { ok: false as const, error: { name: "StreamNotStartedError" as const, message: "gave up" } };
+    expect(
+      downloadsCounted(wait, result({ outcome: gaveUp, snapshot: snapshot("wait", { phase: "waiting", wait: true }) })),
+    ).toBe(0);
+    // Cancelled before yt-dlp even said it waits.
+    expect(
+      downloadsCounted(
+        wait,
+        result({ outcome: aborted, snapshot: snapshot("prepare", { phase: "waiting", wait: true }) }),
+      ),
+    ).toBe(0);
+  });
+
+  it("counts a download by the files it saved, as before", () => {
+    expect(downloadsCounted(video(), result({ savedCount: 3, snapshot: snapshot("video") }))).toBe(3);
+    expect(downloadsCounted(video(), result({ savedCount: 0, outcome: aborted, snapshot: snapshot("video") }))).toBe(0);
   });
 });
