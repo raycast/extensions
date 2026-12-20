@@ -1,15 +1,19 @@
 import { Grid } from "@raycast/api";
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { filterTag } from "../utils/costants";
-import { cardStyle, columns, rememberTag } from "../types/preferences";
+import { columns, rememberTag } from "../types/preferences";
 import { StarredTimeZoneGridItem, TimeZoneGridItem } from "./time-zone-grid-item";
 import { GridEmptyView } from "./grid-empty-view";
 import { useStarTimezones } from "../hooks/useStarTimezones";
 import { matchesStarred, searchCities, searchTimezones } from "../utils/city-timezones";
 
-export function QueryWorldGridLayout() {
-  const [tag, setTag] = useState<string>("");
-  const [searchText, setSearchText] = useState<string>("");
+export function QueryWorldGridLayout(props: {
+  tag: string;
+  setTag: (tag: string) => void;
+  searchText: string;
+  setSearchText: (searchText: string) => void;
+}) {
+  const { tag, setTag, searchText, setSearchText } = props;
   const cities = useMemo(() => searchCities(searchText), [searchText]);
   // Raw timezones only show when no city matches, such as for "UTC" or "Europe/Rome".
   const timezones = useMemo(() => (cities.length === 0 ? searchTimezones(searchText) : []), [cities, searchText]);
@@ -26,11 +30,13 @@ export function QueryWorldGridLayout() {
 
   return (
     <Grid
-      inset={Grid.Inset.Small}
+      aspectRatio={"4/3"}
+      inset={Grid.Inset.Zero}
       columns={parseInt(columns)}
       isLoading={starTimezonesLoading}
       searchBarPlaceholder={"Search timezones or cities"}
       filtering={false}
+      searchText={searchText}
       onSearchTextChange={setSearchText}
       searchBarAccessory={
         starTimezones.length !== 0 ? (
@@ -48,11 +54,7 @@ export function QueryWorldGridLayout() {
         extension={true}
       />
       {(tag === "All" || tag === "Starred") && (
-        <Grid.Section
-          title={"Starred"}
-          aspectRatio={cardStyle === "Icon" ? undefined : "4/3"}
-          inset={cardStyle === "Icon" ? undefined : Grid.Inset.Zero}
-        >
+        <Grid.Section title={"Starred"}>
           {starredIndexes.map((index) => {
             return (
               <StarredTimeZoneGridItem

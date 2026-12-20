@@ -89,3 +89,6 @@ export const matchesStarred = (timezone: Timezone, searchText: string) => {
   const query = normalize(searchText);
   return !query || [timezone.alias ?? "", timezone.timezone].some((text) => matches(normalize(text), query));
 };
+
+// "Asia/Kolkata" -> "Kolkata", "America/Argentina/Buenos_Aires" -> "Buenos Aires"
+export const timezoneCityName = (timezone: string) => (timezone.split("/").pop() ?? timezone).replaceAll("_", " ");
