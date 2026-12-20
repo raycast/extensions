@@ -1,6 +1,6 @@
 # Video Downloader Changelog
 
-## [Subtitles] - {PR_MERGE_DATE}
+## [Subtitles] - 2026-12-20
 
 - A new **Download Subtitles** action saves a video's subtitles as an `.srt` file, in any written or auto-generated language the site offers. It's in Download Video once the formats load, and on a finished download in Download History, where the file goes beside the video
 - A **Subtitles** checkbox in Download Video saves the chosen language's `.srt` beside every download, and stays on until you turn it off
