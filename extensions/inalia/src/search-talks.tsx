@@ -15,32 +15,23 @@ import {
 } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
 import { useEffect, useRef } from "react";
-import { control, getTalk, talks } from "./api";
-import { current, escapeText, groups, Talk } from "./model";
+import { control, getTalk, PresentationChange, talks } from "./api";
+import { current, deckUrl, escapeText, groups, schedule, Talk } from "./model";
 import { attempt, change, ErrorView, QR } from "./shared";
 import { Poll, Questions } from "./polls";
 import { Audience, Feedback } from "./results";
 import CreateTalk from "./create-talk";
 
-const commands: Record<string, string> = {
-  "current-talk": "Current Talk",
-  "copy-audience-link": "Copy Audience Link",
-  "copy-feedback-link": "Copy Feedback Link",
-  "show-qr": "Show QR Code",
-  "open-dashboard": "Open Dashboard",
-  "start-talk": "Start Talk",
-  "end-talk": "End Talk",
-  "toggle-demo": "Toggle Demo Mode",
-  questions: "Browse Questions",
-  audience: "Audience Questions",
-  "quick-poll": "Create Quick Poll",
-  feedback: "Feedback Inbox",
-  "generate-poll": "Generate Poll from Selection",
-};
+const features = {
+  audience_questions_enabled: "Audience Questions",
+  feedback_enabled: "Feedback",
+  live_reactions_enabled: "Live Reactions",
+} as const;
 const dashboard = (t: Talk) => `${t.urls.admin}/dashboard`;
-function update(t: Talk, action: string, title: string, refresh: () => unknown) {
+function update(t: Talk, action: PresentationChange, title: string, refresh: () => unknown) {
   const warning =
-    action === "enable_demo" || (t.demo_mode && action === "run")
+    (typeof action === "object" && "demo_mode" in action && action.demo_mode) ||
+    (t.demo_mode && action === "run")
       ? "\nDemo mode: responses will not be saved."
       : action === "finish"
         ? "\nThis ends participation for everyone."
@@ -50,83 +41,118 @@ function update(t: Talk, action: string, title: string, refresh: () => unknown) 
 function Actions({
   t,
   refresh,
-  primary,
+  command = "",
+  select,
 }: {
   t: Talk;
   refresh: () => unknown;
-  primary?: { title: string; run: () => void };
+  command?: string;
+  select?: () => void;
 }) {
   const toggle = t.demo_mode ? "Disable Demo Mode" : "Enable Demo Mode";
-  return (
-    <ActionPanel>
-      {primary && <Action icon={Icon.ArrowRight} title={primary.title} onAction={primary.run} />}
-      <Action.OpenInBrowser title="Open Dashboard" url={dashboard(t)} />
+  const actions = {
+    "open-dashboard": <Action.OpenInBrowser title="Open Dashboard" url={dashboard(t)} />,
+    "copy-audience-link": (
       <Action.CopyToClipboard
         title="Copy Audience Link"
         content={t.urls.tiny_overview}
         shortcut={{ modifiers: ["cmd"], key: "c" }}
       />
+    ),
+    "copy-feedback-link": (
       <Action.CopyToClipboard
         title="Copy Feedback Link"
         content={t.urls.tiny_feedback}
         shortcut={Keyboard.Shortcut.Common.Copy}
       />
+    ),
+    "show-qr": (
       <Action.Push
         icon={Icon.Image}
         title="Show QR Code"
         target={<QR talk={t} />}
         shortcut={{ modifiers: ["cmd", "opt"], key: "q" }}
       />
-      {t.deck_url && /^https?:\/\//i.test(t.deck_url) && (
+    ),
+    "end-talk": (
+      <Action icon={Icon.Stop} title="End Talk" onAction={() => update(t, "finish", "End Talk", refresh)} />
+    ),
+    "start-talk": (
+      <Action
+        icon={Icon.Play}
+        title="Start Talk"
+        shortcut={{ modifiers: ["cmd", "opt"], key: "s" }}
+        onAction={() => update(t, "run", "Start Talk", refresh)}
+      />
+    ),
+    "toggle-demo": (
+      <Action
+        icon={Icon.Switch}
+        title={toggle}
+        onAction={() => update(t, { demo_mode: !t.demo_mode }, toggle, refresh)}
+      />
+    ),
+    audience: (
+      <Action.Push
+        icon={Icon.SpeechBubble}
+        title="Audience Questions"
+        target={<Audience talk={t} />}
+        shortcut={{ modifiers: ["cmd"], key: "j" }}
+      />
+    ),
+    questions: <Action.Push icon={Icon.List} title="Browse Questions" target={<Questions talk={t} />} />,
+    "quick-poll": <Action.Push icon={Icon.BarChart} title="Create Quick Poll" target={<Poll talk={t} />} />,
+    feedback: <Action.Push icon={Icon.Heart} title="Feedback Inbox" target={<Feedback talk={t} />} />,
+    "current-talk": <Action icon={Icon.Microphone} title="Current Talk" onAction={select} />,
+    "generate-poll": (
+      <Action.Push
+        icon={Icon.Wand}
+        title="Generate Poll from Selection"
+        target={<Poll talk={t} generate />}
+      />
+    ),
+  };
+  const secondary = (name: keyof typeof actions) => (command === name ? null : actions[name]);
+  return (
+    <ActionPanel>
+      {Object.hasOwn(actions, command) && actions[command as keyof typeof actions]}
+      {secondary("open-dashboard")}
+      {secondary("copy-audience-link")}
+      {secondary("copy-feedback-link")}
+      {secondary("show-qr")}
+      {t.deck_url && deckUrl.safeParse(t.deck_url).success && (
         <Action.OpenInBrowser title="Open Slides" url={t.deck_url} shortcut={Keyboard.Shortcut.Common.Open} />
       )}
       <ActionPanel.Section title="Presentation">
-        {t.state === "running" ? (
-          <Action
-            icon={Icon.Stop}
-            title="End Talk"
-            onAction={() => update(t, "finish", "End Talk", refresh)}
-          />
-        ) : (
-          <Action
-            icon={Icon.Play}
-            title="Start Talk"
-            shortcut={{ modifiers: ["cmd", "opt"], key: "s" }}
-            onAction={() => update(t, "run", "Start Talk", refresh)}
-          />
-        )}
-        <Action
-          icon={Icon.Switch}
-          title={toggle}
-          onAction={() => update(t, t.demo_mode ? "disable_demo" : "enable_demo", toggle, refresh)}
-        />
-        {(["audience_questions", "feedback", "live_reactions"] as const).map((feature) => {
-          const enabled = t[`${feature}_enabled`];
-          const title = `${enabled ? "Disable" : "Enable"} ${feature.replaceAll("_", " ")}`;
+        {secondary(t.state === "running" ? "end-talk" : "start-talk")}
+        {secondary("toggle-demo")}
+        {(Object.keys(features) as (keyof typeof features)[]).map((feature) => {
+          const enabled = t[feature];
+          const title = `${enabled ? "Disable" : "Enable"} ${features[feature]}`;
           return (
             <Action
               key={feature}
               icon={Icon.Switch}
               title={title}
-              onAction={() => update(t, `${enabled ? "disable" : "enable"}_${feature}`, title, refresh)}
+              onAction={() => update(t, { [feature]: !enabled }, title, refresh)}
             />
           );
         })}
       </ActionPanel.Section>
       <ActionPanel.Section title="Audience">
-        <Action.Push
-          icon={Icon.SpeechBubble}
-          title="Audience Questions"
-          target={<Audience talk={t} />}
-          shortcut={{ modifiers: ["cmd"], key: "j" }}
-        />
-        <Action.Push icon={Icon.List} title="Browse Questions" target={<Questions talk={t} />} />
-        <Action.Push icon={Icon.BarChart} title="Create Quick Poll" target={<Poll talk={t} />} />
-        <Action.Push icon={Icon.Heart} title="Feedback Inbox" target={<Feedback talk={t} />} />
+        {secondary("audience")}
+        {secondary("questions")}
+        {secondary("quick-poll")}
+        {secondary("feedback")}
       </ActionPanel.Section>
       <ActionPanel.Section>
-        <Action.OpenInBrowser title="Edit Talk" url={t.urls.admin} />
-        <Action.Push icon={Icon.Plus} title="Create Talk" target={<CreateTalk />} />
+        <Action.Push
+          icon={Icon.Pencil}
+          title="Edit Talk"
+          target={<CreateTalk talk={t} refresh={refresh} />}
+        />
+        <Action.OpenInBrowser title="Open Talk in Browser" url={t.urls.admin} />
+        <Action.Push icon={Icon.Plus} title="Create Talk" target={<CreateTalk refresh={refresh} />} />
         <Action
           icon={Icon.TwoArrowsClockwise}
           title="Refresh"
@@ -139,7 +165,7 @@ function Actions({
     </ActionPanel>
   );
 }
-function SelectedTalk({ id, refreshList }: { id: number; refreshList: () => unknown }) {
+function SelectedTalk({ id, refreshList }: { id: string; refreshList: () => unknown }) {
   const { data, error, revalidate } = usePromise(getTalk, [id]);
   if (error) return <ErrorView error={error} retry={revalidate} />;
   if (!data) return <Detail isLoading />;
@@ -181,7 +207,7 @@ function Screen({
     default:
       return (
         <Detail
-          markdown={`# ${escapeText(t.title)}\n\n${escapeText([t.event_name, t.event_location, t.scheduled_at.slice(0, 10)].filter(Boolean).join(" · "))}\n\n**${t.state.toUpperCase()}** ${t.demo_mode ? " · Demo — responses are not saved" : ""}\n\nAudience questions: ${t.audience_questions_enabled ? "On" : "Off"}  \nFeedback: ${t.feedback_enabled ? "On" : "Off"}  \nLive reactions: ${t.live_reactions_enabled ? "On" : "Off"}\n\n${escapeText(t.urls.tiny_overview)}`}
+          markdown={`# ${escapeText(t.title)}\n\n${escapeText([t.event_name, t.event_location, schedule(t)].filter(Boolean).join(" · "))}\n\n**${t.state.toUpperCase()}** ${t.demo_mode ? " · Demo — responses are not saved" : ""}\n\nAudience questions: ${t.audience_questions_enabled ? "On" : "Off"}  \nFeedback: ${t.feedback_enabled ? "On" : "Off"}  \nLive reactions: ${t.live_reactions_enabled ? "On" : "Off"}\n\n${escapeText(t.urls.tiny_overview)}`}
           actions={<Actions t={t} refresh={refresh} />}
         />
       );
@@ -195,7 +221,7 @@ const instant = [
   "end-talk",
   "toggle-demo",
 ];
-export default function Search(props: LaunchProps<{ launchContext: { talkId?: number } }>) {
+export default function Search(props: LaunchProps<{ launchContext: { talkId?: string } }>) {
   const command = environment.entryPointName;
   const { data, error, isLoading, revalidate } = usePromise(talks, []);
   const { push } = useNavigation();
@@ -203,11 +229,9 @@ export default function Search(props: LaunchProps<{ launchContext: { talkId?: nu
   const items = (data ?? []).filter((t) =>
     command === "start-talk" ? t.state !== "running" : command === "end-talk" ? t.state === "running" : true,
   );
-  const target = props.launchContext?.talkId
-    ? items.find((t) => t.id === props.launchContext?.talkId)
-    : ["search-talks", "start-talk", "feedback"].includes(command)
-      ? undefined
-      : current(items);
+  const autoSelect = !["search-talks", "start-talk", "feedback"].includes(command);
+  const targetId = props.launchContext?.talkId ?? (autoSelect ? current(data ?? [])?.id : undefined);
+  const target = targetId ? items.find((t) => t.id === targetId) : undefined;
   async function run(t: Talk) {
     switch (command) {
       case "open-dashboard":
@@ -223,15 +247,10 @@ export default function Search(props: LaunchProps<{ launchContext: { talkId?: nu
       case "toggle-demo":
         return update(
           t,
-          t.demo_mode ? "disable_demo" : "enable_demo",
+          { demo_mode: !t.demo_mode },
           t.demo_mode ? "Disable Demo Mode" : "Enable Demo Mode",
           revalidate,
         );
-      case "current-talk":
-        push(<SelectedTalk id={t.id} refreshList={revalidate} />);
-        break;
-      default:
-        push(<Screen command={command} t={t} refresh={revalidate} />);
     }
   }
   useEffect(() => {
@@ -240,7 +259,7 @@ export default function Search(props: LaunchProps<{ launchContext: { talkId?: nu
       void attempt(() => run(target));
     }
   }, [target, command]);
-  if (error && !data) return <ErrorView error={error} retry={revalidate} />;
+  if (error) return <ErrorView error={error} retry={revalidate} />;
   if (target && !instant.includes(command))
     return <Screen root command={command} t={target} refresh={revalidate} />;
   return (
@@ -250,14 +269,10 @@ export default function Search(props: LaunchProps<{ launchContext: { talkId?: nu
     >
       <List.EmptyView
         title={isLoading ? "Connecting to Inalia…" : "No matching talks"}
-        description={
-          isLoading
-            ? "If prompted, complete sign-in in your browser."
-            : "Create a talk or try another search."
-        }
+        description={isLoading ? undefined : "Create a talk or try another search."}
         actions={
           <ActionPanel>
-            <Action.Push icon={Icon.Plus} title="Create Talk" target={<CreateTalk />} />
+            <Action.Push icon={Icon.Plus} title="Create Talk" target={<CreateTalk refresh={revalidate} />} />
             <Action
               icon={Icon.TwoArrowsClockwise}
               title="Refresh"
@@ -289,22 +304,14 @@ export default function Search(props: LaunchProps<{ launchContext: { talkId?: nu
                 ...(t.demo_mode ? [{ tag: "Demo" }] : []),
                 t.state === "running"
                   ? { tag: { value: "Live", color: Color.Green } }
-                  : { text: t.scheduled_at.slice(0, 10) },
+                  : { text: schedule(t) },
               ]}
               actions={
                 <Actions
                   t={t}
                   refresh={revalidate}
-                  primary={
-                    commands[command]
-                      ? {
-                          title: commands[command],
-                          run: () => {
-                            void attempt(() => run(t));
-                          },
-                        }
-                      : undefined
-                  }
+                  command={command}
+                  select={() => push(<SelectedTalk id={t.id} refreshList={revalidate} />)}
                 />
               }
             />

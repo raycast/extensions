@@ -17,22 +17,26 @@ import {
 import { showFailureToast, useAI, useForm, usePromise } from "@raycast/utils";
 import { useEffect, useState } from "react";
 import { z } from "zod";
-import { answers, call, questions } from "./api";
-import {
-  choicesError,
-  counts,
-  escapeText,
-  promptError,
-  pollInput,
-  pollLink,
-  question,
-  Question,
-  Talk,
-} from "./model";
+import { answers, createPoll, questions, renamePoll, slidev } from "./api";
+import { choicesError, counts, escapeText, promptError, Question, Talk } from "./model";
 import { attempt, ErrorView, QR, TalkViewProps } from "./shared";
 
 function Results({ talk, q }: { talk: Talk; q: Question }) {
-  const { data, error, isLoading, revalidate } = usePromise(answers, [talk.id, q.id]);
+  return (
+    <PollResults q={q} load={() => answers(q.id)} url={`${talk.urls.admin}/questions/${q.number}/results`} />
+  );
+}
+
+export function PollResults({
+  q,
+  load,
+  url,
+}: {
+  q: Pick<Question, "question" | "options" | "type">;
+  load: () => ReturnType<typeof answers>;
+  url?: string;
+}) {
+  const { data, error, isLoading, revalidate } = usePromise(load);
   const [words, setWords] = useState(false);
   if (error) return <ErrorView error={error} retry={revalidate} />;
   const entries = counts(data?.map((a) => a.value) ?? [], words);
@@ -67,10 +71,7 @@ function Results({ talk, q }: { talk: Talk; q: Question }) {
             />
           )}
           <Action.CopyToClipboard content={text} />
-          <Action.OpenInBrowser
-            title="Open Results"
-            url={`${talk.urls.admin}/questions/${q.number}/results`}
-          />
+          {url && <Action.OpenInBrowser title="Open Results" url={url} />}
         </ActionPanel>
       }
     />
@@ -109,13 +110,16 @@ export function Questions({ talk, root }: TalkViewProps) {
           actions={
             <ActionPanel>
               <Action.Push icon={Icon.BarChart} title="Show Results" target={<Results talk={talk} q={q} />} />
+              <Action.Push
+                icon={Icon.Pencil}
+                title="Edit Question"
+                target={<EditQuestion question={q} refresh={revalidate} />}
+              />
               <Action
                 icon={Icon.Image}
                 title="Show Poll QR Code"
                 onAction={() =>
-                  attempt(async () =>
-                    push(<QR talk={talk} poll={{ title: q.question, url: pollLink(talk, q) }} />),
-                  )
+                  attempt(async () => push(<QR talk={talk} poll={{ title: q.question, url: q.tiny_url }} />))
                 }
               />
               <Action
@@ -123,7 +127,7 @@ export function Questions({ talk, root }: TalkViewProps) {
                 title="Copy Poll Link"
                 onAction={() =>
                   attempt(async () => {
-                    await Clipboard.copy(pollLink(talk, q));
+                    await Clipboard.copy(q.tiny_url);
                     await showToast(Toast.Style.Success, "Copied poll link");
                   })
                 }
@@ -133,13 +137,7 @@ export function Questions({ talk, root }: TalkViewProps) {
                 title="Copy Slidev Component"
                 onAction={() =>
                   attempt(async () => {
-                    const result = await call("query_presentation", {
-                      action: "slidev",
-                      talk_id: talk.id,
-                      question_id: q.id,
-                      format: "html",
-                    });
-                    await Clipboard.copy(z.string().parse(result.component));
+                    await Clipboard.copy(await slidev(q.id));
                     await showToast(Toast.Style.Success, "Copied component");
                   })
                 }
@@ -152,7 +150,43 @@ export function Questions({ talk, root }: TalkViewProps) {
   );
 }
 
+function EditQuestion({ question, refresh }: { question: Question; refresh: () => unknown }) {
+  const { pop } = useNavigation();
+  const { handleSubmit, itemProps, values } = usePollForm(async ({ prompt }) => {
+    if (!(await confirmAlert({ title: "Save question?", message: prompt }))) return;
+    await renamePoll(question.id, prompt);
+    pop();
+    refresh();
+    await showToast(Toast.Style.Success, "Question updated");
+  }, question.question);
+  return (
+    <Form
+      actions={
+        <ActionPanel>
+          <Action.SubmitForm title="Save Question" onSubmit={handleSubmit} />
+        </ActionPanel>
+      }
+    >
+      <PollInputs itemProps={itemProps} kind={values.kind} rename />
+    </Form>
+  );
+}
+
 type PollFields = { kind: string; prompt: string; options: string };
+export function usePollForm(submit: (fields: PollFields) => Promise<void>, prompt = "") {
+  const form = useForm<PollFields>({
+    initialValues: { kind: prompt ? "text" : "single_select", prompt, options: "" },
+    validation: {
+      prompt: (value) => promptError(value ?? ""),
+      options: (value): string | undefined =>
+        form.values.kind.endsWith("select") ? choicesError(value ?? "") : undefined,
+    },
+    onSubmit: async (fields) => {
+      await attempt(() => submit(fields));
+    },
+  });
+  return form;
+}
 export function Poll({
   talk,
   root,
@@ -162,17 +196,7 @@ export function Poll({
   generate?: boolean;
   refresh?: () => unknown;
 }) {
-  const { values, itemProps, handleSubmit, reset } = useForm<PollFields>({
-    initialValues: { kind: "single_select", prompt: "", options: "" },
-    validation: {
-      prompt: (value) => promptError(value ?? ""),
-      options: (value): string | undefined =>
-        values.kind.endsWith("select") ? choicesError(value ?? "") : undefined,
-    },
-    onSubmit: async (fields) => {
-      await attempt(() => submit(fields));
-    },
-  });
+  const { values, itemProps, handleSubmit, reset } = usePollForm(submit);
   const [request, setRequest] = useState("");
   const [busy, setBusy] = useState(false);
   const [draftReady, setDraftReady] = useState(false);
@@ -216,7 +240,6 @@ export function Poll({
   }
   async function submit({ prompt, kind, options }: PollFields) {
     if (busy || request) return;
-    const data = pollInput(prompt, kind, options);
     if (
       !(await confirmAlert({
         title: `Create poll in ${talk.title}?`,
@@ -226,18 +249,17 @@ export function Poll({
       return;
     setBusy(true);
     try {
-      const result = await call("manage_questions", { action: "create", talk_id: talk.id, data });
-      const q = question.parse(result.question);
+      const q = await createPoll(talk.id, prompt, kind, options);
       setCreated(q);
       refresh?.();
       await showToast(Toast.Style.Success, "Poll created");
-      push(<QR talk={talk} poll={{ title: q.question, url: pollLink(talk, q) }} />);
+      push(<QR talk={talk} poll={{ title: q.question, url: q.tiny_url }} />);
     } finally {
       setBusy(false);
     }
   }
   if (created) return <Results talk={talk} q={created} />;
-  const { prompt, kind } = values;
+  const { prompt } = values;
   const ai = (
     <Action icon={Icon.Wand} title="Draft from Selected Text with AI" onAction={() => attempt(draft)} />
   );
@@ -254,20 +276,38 @@ export function Poll({
       }
     >
       <Form.Description title="Talk" text={`${talk.title} · ${talk.state}`} />
+      <PollInputs itemProps={itemProps} kind={values.kind} />
+    </Form>
+  );
+}
+
+export function PollInputs({
+  itemProps,
+  kind,
+  rename,
+}: {
+  itemProps: ReturnType<typeof useForm<PollFields>>["itemProps"];
+  kind: string;
+  rename?: boolean;
+}) {
+  return (
+    <>
       <Form.TextField
         {...itemProps.prompt}
         title="Question"
         placeholder="Which topic should we cover next?"
       />
-      <Form.Dropdown {...itemProps.kind} title="Type">
-        <Form.Dropdown.Item value="single_select" title="Single Choice" />
-        <Form.Dropdown.Item value="multiple_select" title="Multiple Choice" />
-        <Form.Dropdown.Item value="yes" title="Yes / No" />
-        <Form.Dropdown.Item value="text" title="Open Text / Word Cloud" />
-      </Form.Dropdown>
-      {kind.endsWith("select") && (
+      {!rename && (
+        <Form.Dropdown {...itemProps.kind} title="Type">
+          <Form.Dropdown.Item value="single_select" title="Single Choice" />
+          <Form.Dropdown.Item value="multiple_select" title="Multiple Choice" />
+          <Form.Dropdown.Item value="yes" title="Yes / No" />
+          <Form.Dropdown.Item value="text" title="Open Text / Word Cloud" />
+        </Form.Dropdown>
+      )}
+      {!rename && kind.endsWith("select") && (
         <Form.TextArea {...itemProps.options} title="Choices" placeholder="One per line" />
       )}
-    </Form>
+    </>
   );
 }

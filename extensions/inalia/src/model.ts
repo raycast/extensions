@@ -1,27 +1,38 @@
 import { z } from "zod";
-import Sqids from "sqids";
 
-const id = z.number().int().positive();
+export const id = z.string().regex(/^[1-9]\d{0,17}$/);
+const number = z.number().int().positive();
 const link = z.url({ protocol: /^https$/ });
-export const talk = z.object({
-  id,
-  number: id,
-  title: z.string(),
-  scheduled_at: z.string(),
-  state: z.enum(["running", "finished", "disabled"]),
-  demo_mode: z.boolean(),
-  event_name: z.string().nullish(),
-  event_location: z.string().nullish(),
-  deck_url: z.string().nullish(),
-  audience_questions_enabled: z.boolean(),
-  live_reactions_enabled: z.boolean(),
-  feedback_enabled: z.boolean(),
-  urls: z.object({ admin: link, tiny_feedback: link, tiny_overview: link }),
-});
+export const deckUrl = z.url({ protocol: /^https?$/ }).max(255);
+export const talk = z
+  .object({
+    id,
+    number,
+    title: z.string(),
+    description: z.string().nullish(),
+    scheduled_at: z.iso.datetime(),
+    timezone: z.string().nullish(),
+    status: z.enum(["running", "finished", "disabled"]),
+    demo_mode: z.boolean(),
+    event_name: z.string().nullish(),
+    event_location: z.string().nullish(),
+    deck_url: z.string().nullish(),
+    audience_questions_enabled: z.boolean(),
+    live_reactions_enabled: z.boolean(),
+    feedback_enabled: z.boolean(),
+    urls: z.object({ admin: link, tiny_feedback: link, tiny_overview: link }),
+  })
+  .transform(({ status, scheduled_at, ...data }) => ({
+    ...data,
+    state: status,
+    scheduled_at: day(new Date(scheduled_at)),
+    instant: scheduled_at,
+  }));
 export type Talk = z.infer<typeof talk>;
 export const question = z.object({
   id,
-  number: id,
+  number,
+  tiny_url: link,
   question: z.string(),
   type: z.string(),
   options: z
@@ -45,19 +56,27 @@ export function day(date = new Date()) {
     String(date.getDate()).padStart(2, "0"),
   ].join("-");
 }
+export function schedule(t: Talk) {
+  const date = new Date(t.instant);
+  const label = t.scheduled_at === day() ? "Today" : date.toLocaleDateString();
+  return `${label} · ${date.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`;
+}
+export function byTime(a: Talk, b: Talk) {
+  return Date.parse(a.instant) - Date.parse(b.instant);
+}
+// Use the same target in shortcuts, the menu bar and Talk Companion. A talk
+// left running on a previous date must not displace today's presentation.
+function currentCandidates(talks: Talk[], today: string) {
+  const scheduled = talks.filter((t) => t.state !== "finished" && t.scheduled_at === today);
+  const live = (scheduled.length ? scheduled : talks).filter((t) => t.state === "running");
+  return live.length ? live : scheduled;
+}
 export function current(talks: Talk[], today = day()) {
-  const live = talks.filter((t) => t.state === "running");
-  const candidates = live.length
-    ? live
-    : talks.filter((t) => t.state === "disabled" && t.scheduled_at.startsWith(today));
+  const candidates = currentCandidates(talks, today);
   return candidates.length === 1 ? candidates[0] : undefined;
 }
-export function menuBarTalk(talks: Talk[], today = day()) {
-  const scheduled = talks.filter((t) => t.state !== "finished" && t.scheduled_at.startsWith(today));
-  return current(scheduled.length ? scheduled : talks, today);
-}
 export function groups(talks: Talk[], today = day()) {
-  const sorted = [...talks].sort((a, b) => a.scheduled_at.localeCompare(b.scheduled_at));
+  const sorted = [...talks].sort(byTime);
   return [
     { title: "Live", items: sorted.filter((t) => t.state === "running") },
     {
@@ -73,6 +92,15 @@ export function groups(talks: Talk[], today = day()) {
         .reverse(),
     },
   ];
+}
+export function companionTalk(talks: Talk[], today = day()) {
+  const active = currentCandidates(talks, today);
+  if (active.length) return active.length === 1 ? active[0] : "multiple";
+  const [, upcoming, previous] = groups(talks, today);
+  const finished = previous.items.filter((t) => t.scheduled_at === today);
+  if (finished.length) return finished.length === 1 ? finished[0] : "multiple";
+  const [next, second] = upcoming.items;
+  return next && next.scheduled_at === second?.scheduled_at ? "multiple" : next;
 }
 export function promptError(prompt: string) {
   const length = prompt.trim().length;
@@ -97,13 +125,6 @@ export function pollInput(prompt: string, type: string, options: string) {
   const choices = type === "yes" ? ["Yes", "No"] : parseChoices(options);
   return { question, type: type === "yes" ? "single_select" : type, choices };
 }
-const codes = new Sqids({ minLength: 6 });
-export function pollLink(t: Talk, q: Question) {
-  const url = new URL(t.urls.tiny_overview);
-  if (url.pathname !== `/o/${codes.encode([t.id])}`)
-    throw new Error("Short link format changed. Open the dashboard instead.");
-  return new URL(`/q/${codes.encode([q.id])}`, url).href;
-}
 export function counts(values: unknown[], words = false) {
   const result = new Map<string, number>();
   for (const value of values.flat()) {
@@ -118,23 +139,4 @@ export function counts(values: unknown[], words = false) {
 }
 export function escapeText(text: string) {
   return text.replace(/[\\`*_{}[\]()#+.!|<>~-]/g, "\\$&");
-}
-export function readResult(payload: unknown) {
-  const response = z
-    .object({
-      error: z.object({ message: z.string() }).optional(),
-      result: z
-        .object({
-          isError: z.boolean().optional(),
-          content: z.array(z.object({ text: z.string().optional() })).optional(),
-          structuredContent: z.unknown().optional(),
-        })
-        .optional(),
-    })
-    .parse(payload);
-  if (!response.result || response.result.isError)
-    throw new Error(
-      response.error?.message ?? response.result?.content?.[0]?.text ?? "Inalia declined the request.",
-    );
-  return response.result.structuredContent ?? JSON.parse(response.result.content?.[0]?.text ?? "{}");
 }

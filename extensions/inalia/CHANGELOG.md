@@ -2,8 +2,10 @@
 
 ## [Initial Version] - {PR_MERGE_DATE}
 
-- Find, schedule, start and end presentations from Raycast.
-- Share audience and feedback links or display QR codes.
-- Create polls, review results and highlight audience questions.
-- Monitor new questions and feedback from the menu bar.
-- Review feedback and optionally use Raycast AI to summarize messages or draft polls.
+- Find, create and edit talks, including scheduling from Calendar.
+- Start and end presentations, control demo mode and manage audience features.
+- Share audience, feedback and poll links or QR codes.
+- Create and edit polls, review results and copy Slidev components.
+- Highlight audience questions and track answered or hidden questions locally.
+- Review feedback and reactions, monitor the menu bar and add Talk Companion or Upcoming Talks widgets.
+- Optionally use Raycast AI to draft polls, summarize feedback or manage talks with Ask Inalia.
