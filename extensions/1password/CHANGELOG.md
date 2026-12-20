@@ -1,6 +1,6 @@
 # 1Password Changelog
 
-## [Faster Loading and Reliable Auto Renew] - {PR_MERGE_DATE}
+## [Faster Loading and Reliable Auto Renew] - 2026-12-20
 
 ### 💎 Improvements
 
