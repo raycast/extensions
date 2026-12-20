@@ -126,7 +126,6 @@ function RecordListContent({ config, initialQuery, pushed, profile, client, relo
               record={record}
               meta={meta}
               profile={profile}
-              client={client}
               reload={reload}
               onRefresh={() => recordsState.revalidate()}
             />

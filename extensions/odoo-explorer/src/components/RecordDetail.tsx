@@ -1,9 +1,11 @@
 import { Action, ActionPanel, Detail, Icon, openExtensionPreferences, Keyboard } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
-import { useRef } from "react";
-import { OdooClient } from "../lib/client";
+import { useCallback, useRef } from "react";
 import { buildDetailMarkdown, pickDetailFields } from "../lib/detail";
-import { isAbortError } from "../lib/errors";
+import { isAbortError, OdooError } from "../lib/errors";
+import { getProfileById } from "../lib/profiles";
+import { raycastStore } from "../lib/raycast-storage";
+import { createClientForProfile } from "../lib/runtime";
 import { ModelConfig, OdooRecord, Profile } from "../lib/types";
 import { buildRecordUrl } from "../lib/url";
 import ErrorView from "./ErrorView";
@@ -12,16 +14,23 @@ import ProfileSwitcher from "./ProfileSwitcher";
 interface Props {
   config: ModelConfig;
   recordId: number;
-  profile: Profile;
-  client: OdooClient;
+  profileId: string;
   onProfilesChanged?: () => void;
 }
 
-export default function RecordDetail({ config, recordId, profile, client, onProfilesChanged }: Props) {
+export default function RecordDetail({ config, recordId, profileId, onProfilesChanged }: Props) {
   const abortable = useRef<AbortController>(null);
-  const { data, isLoading, error, revalidate } = usePromise(
-    async (model: string, id: number, profileId: string) => {
-      void profileId;
+  const profileState = usePromise(async (id: string) => getProfileById(raycastStore, id), [profileId], {
+    onError: () => undefined,
+  });
+  const profile = profileState.data ?? undefined;
+
+  const recordState = usePromise(
+    async (model: string, id: number, sourceProfile: Profile | null) => {
+      if (!sourceProfile) {
+        throw new OdooError("not_found", "The Odoo profile for this record is no longer available.");
+      }
+      const client = createClientForProfile(sourceProfile);
       const meta = await client.fieldsGet(model).catch(() => ({}));
       const fields = pickDetailFields(config, meta);
       const record = await client.getRecord<OdooRecord>(
@@ -33,31 +42,49 @@ export default function RecordDetail({ config, recordId, profile, client, onProf
       );
       return { record, meta, fields };
     },
-    [config.model, recordId, profile.id],
-    { abortable, onError: () => undefined },
+    [config.model, recordId, profile ?? null],
+    { abortable, execute: profile !== undefined, onError: () => undefined },
   );
 
-  if (error && !isAbortError(error)) {
+  const reload = useCallback(() => {
+    void profileState.revalidate();
+    void recordState.revalidate();
+  }, [profileState.revalidate, recordState.revalidate]);
+
+  const handleProfilesChanged = useCallback(() => {
+    void profileState.revalidate();
+    onProfilesChanged?.();
+  }, [profileState.revalidate, onProfilesChanged]);
+
+  const missingProfile = !profileState.isLoading && !profileState.error && profileState.data === null;
+  const profileError = profileState.error && !isAbortError(profileState.error) ? profileState.error : undefined;
+  const recordError = recordState.error && !isAbortError(recordState.error) ? recordState.error : undefined;
+
+  if (profileError || recordError || missingProfile) {
     return (
       <ErrorView
-        error={error}
+        error={
+          recordError ??
+          profileError ??
+          new OdooError("not_found", "The Odoo profile for this record is no longer available.")
+        }
         context={{ model: config.model, notInstalledHint: config.notInstalledHint }}
         profile={profile}
-        onRetry={() => revalidate()}
-        onProfilesChanged={onProfilesChanged}
+        onRetry={reload}
+        onProfilesChanged={handleProfilesChanged}
       />
     );
   }
 
-  const record = data?.record;
-  const meta = data?.meta ?? {};
-  const fields = data?.fields ?? pickDetailFields(config, {});
+  const record = recordState.data?.record;
+  const meta = recordState.data?.meta ?? {};
+  const fields = recordState.data?.fields ?? pickDetailFields(config, {});
   const { title, markdown } = record ? buildDetailMarkdown(record, fields, meta, config) : { title: "", markdown: "" };
-  const url = buildRecordUrl(profile.url, config.model, recordId);
+  const url = profile ? buildRecordUrl(profile.url, config.model, recordId) : "";
 
   return (
     <Detail
-      isLoading={isLoading}
+      isLoading={profileState.isLoading || recordState.isLoading}
       navigationTitle={title || `${config.title} #${recordId}`}
       markdown={record ? markdown : ""}
       actions={
@@ -77,12 +104,12 @@ export default function RecordDetail({ config, recordId, profile, client, onProf
               title="Refresh"
               icon={Icon.ArrowClockwise}
               shortcut={Keyboard.Shortcut.Common.Refresh}
-              onAction={() => revalidate()}
+              onAction={() => reload()}
             />
             <Action.Push
               title="Switch Profile"
               icon={Icon.Switch}
-              target={<ProfileSwitcher onChanged={onProfilesChanged} />}
+              target={<ProfileSwitcher onChanged={handleProfilesChanged} />}
             />
             <Action title="Open Extension Preferences" icon={Icon.Gear} onAction={openExtensionPreferences} />
           </ActionPanel.Section>

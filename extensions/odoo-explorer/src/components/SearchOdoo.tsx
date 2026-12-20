@@ -342,7 +342,6 @@ function SearchOdooContent({ profile, client, reload }: ConnectionContext) {
                     record={record}
                     meta={metaByModel[result.config.model] ?? {}}
                     profile={profile}
-                    client={client}
                     reload={reload}
                     onRefresh={retry}
                     onSearchInModel={() => openModel(result.config, query)}

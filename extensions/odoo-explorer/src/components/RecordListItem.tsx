@@ -1,5 +1,4 @@
 import { Action, ActionPanel, Color, Icon, List, Keyboard, openExtensionPreferences } from "@raycast/api";
-import { OdooClient } from "../lib/client";
 import { formatCell, formatFieldValue, recordTitle } from "../lib/format";
 import { FieldMeta, ModelConfig, OdooRecord, Profile } from "../lib/types";
 import { buildRecordUrl } from "../lib/url";
@@ -18,22 +17,12 @@ interface Props {
   record: OdooRecord;
   meta: Record<string, FieldMeta>;
   profile: Profile;
-  client: OdooClient;
   reload: () => void;
   onRefresh: () => void;
   onSearchInModel?: () => void;
 }
 
-export default function RecordListItem({
-  config,
-  record,
-  meta,
-  profile,
-  client,
-  reload,
-  onRefresh,
-  onSearchInModel,
-}: Props) {
+export default function RecordListItem({ config, record, meta, profile, reload, onRefresh, onSearchInModel }: Props) {
   const title = recordTitle(record, config, meta);
 
   const subtitle = (config.subtitleFields ?? [])
@@ -80,13 +69,7 @@ export default function RecordListItem({
               title="View Details"
               icon={Icon.Eye}
               target={
-                <RecordDetail
-                  config={config}
-                  recordId={record.id}
-                  profile={profile}
-                  client={client}
-                  onProfilesChanged={reload}
-                />
+                <RecordDetail config={config} recordId={record.id} profileId={profile.id} onProfilesChanged={reload} />
               }
             />
             {onSearchInModel ? (
