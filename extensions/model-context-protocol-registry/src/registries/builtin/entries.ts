@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "commentwatchdog",
+    title: "CommentWatchDog",
+    description:
+      "Moderate comments and DMs on your Instagram accounts and Facebook Pages by asking: hide or delete spam comments on posts and ads, build comment-to-DM automations and set up AI agents that answer comments and DMs. Going live, sending and deleting wait for your yes. Official server run by CommentWatchDog, working through the official Meta API. Hosted Streamable HTTP server at https://app.commentwatchdog.com/api/mcp with OAuth sign-in (dynamic client registration), a direct HTTP connection in Raycast and an mcp-remote fallback for other clients. A CommentWatchDog account (free trial available) with a connected Instagram professional account or Facebook Page is required.",
+    icon: "https://app.commentwatchdog.com/icons/icon-512.png",
+    homepage: "https://commentwatchdog.com/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://app.commentwatchdog.com/api/mcp"],
+    },
+    remoteUrl: "https://app.commentwatchdog.com/api/mcp",
+  },
+  {
     name: "thrivedesk",
     title: "ThriveDesk",
     description:

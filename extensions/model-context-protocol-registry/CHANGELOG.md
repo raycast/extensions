@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add CommentWatchDog MCP Server] - 2026-12-20
+
+- Add CommentWatchDog to the official registry: moderate Instagram and Facebook comments, build comment-to-DM automations and set up AI agents that answer comments and DMs. Hosted Streamable HTTP server at https://app.commentwatchdog.com/api/mcp with OAuth sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
 ## [Update Alexein AI description] - 2026-12-20
 
 - Alexein AI's description now leads with its line, "Memory layer for your AI agents, your apps, and you", and no longer mentions routines, which aren't available yet.
