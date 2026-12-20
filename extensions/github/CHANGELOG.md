@@ -1,6 +1,6 @@
 # GitHub Changelog
 
-## [Download files from branches with slashes] - {PR_MERGE_DATE}
+## [Download files from branches with slashes] - 2026-12-20
 
 - Resolve branch names such as `feature/search` before downloading a file, folder or branch archive.
 
