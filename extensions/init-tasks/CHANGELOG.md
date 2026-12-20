@@ -1,6 +1,6 @@
 # init.Tasks Changelog
 
-## [Initial Version] - {PR_MERGE_DATE}
+## [Initial Version] - 2026-12-20
 
 - Add Task, Add to Inbox, Save Browser Tab to Inbox, Add Note, Today, Upcoming, Inbox, Search Tasks, Search Notes, Projects and Filters commands
 - Add to Inbox takes the files selected in Finder
