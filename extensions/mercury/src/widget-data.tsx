@@ -167,23 +167,22 @@ interface Problem {
 /** Why a card has nothing to show, and what its first action does about it. */
 export function problem(widget: WidgetData): Problem {
   const { states, accounts, isComplete, isSelectionMissing, isSelectionExcluded, error } = widget;
-  if (error) return { title: "Couldn't load balances", subtitle: "Press Return to try again", fix: "refresh" };
+  if (error) return { title: "Couldn't load balances", subtitle: "Refresh to try again", fix: "refresh" };
   if (states.length === 0)
-    return { title: "No Mercury account connected", subtitle: "Press Return to add one", fix: "manage" };
+    return { title: "No Mercury account connected", subtitle: "Manage Accounts to add one", fix: "manage" };
   const failed = states.filter((state) => state.error && !state.snapshot);
   const rejected = failed.find((state) => state.error instanceof MercuryAuthError);
   if (rejected)
     return {
       title: `Mercury rejected the token for ${rejected.login.name}`,
-      subtitle: "Press Return to update it",
+      subtitle: "Manage Accounts to update it",
       fix: "manage",
     };
-  if (failed.length > 0)
-    return { title: "Couldn't reach Mercury", subtitle: "Press Return to try again", fix: "refresh" };
+  if (failed.length > 0) return { title: "Couldn't reach Mercury", subtitle: "Refresh to try again", fix: "refresh" };
   // With no account included, the total is empty too, so the card asks for accounts instead of offering it.
   const toTotal = accounts.length > 0;
   if (toTotal && isSelectionExcluded)
-    return { title: "Account isn't included", subtitle: "Press Return to show the total", fix: "total" };
+    return { title: "Account isn't included", subtitle: "Choose Account to change", fix: "total" };
   if (!isComplete && (toTotal || (isSelectionMissing && !isSelectionExcluded)))
     return {
       title: isSelectionMissing ? "Balance isn't ready" : "Total isn't ready",
@@ -191,8 +190,8 @@ export function problem(widget: WidgetData): Problem {
       fix: "refresh",
     };
   if (toTotal && isSelectionMissing)
-    return { title: "Account isn't available", subtitle: "Press Return to show the total", fix: "total" };
-  return { title: "No accounts visible", subtitle: "Press Return to show accounts", fix: "manage" };
+    return { title: "Account isn't available", subtitle: "Choose Account to change", fix: "total" };
+  return { title: "No accounts visible", subtitle: "Manage Accounts to change", fix: "manage" };
 }
 
 export function WidgetEmptyState({ widget }: { widget: WidgetData }) {
