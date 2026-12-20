@@ -310,10 +310,44 @@ function readDiscoveryRecords(): DiscoveryRecord[] {
   }
 }
 
+const LOOPBACK_HOSTS = new Set(["127.0.0.1", "localhost", "[::1]", "::1"]);
+
+export function isLoopbackHostname(hostname: string): boolean {
+  return LOOPBACK_HOSTS.has(hostname.trim().toLowerCase());
+}
+
+export function validateLocalStudioUrl(rawUrl: string, sourceLabel = "Custom Studio URL"): string {
+  const trimmed = rawUrl.trim().replace(/\/+$/, "");
+  let parsed: URL;
+  try {
+    parsed = new URL(trimmed);
+  } catch {
+    throw new PhospheneNotRunningError(
+      `Invalid ${sourceLabel} (${trimmed}). Enter a local loopback URL such as http://127.0.0.1:8198 or clear the preference for automatic discovery.`,
+    );
+  }
+
+  if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+    throw new PhospheneNotRunningError(
+      `${sourceLabel} must use http:// or https:// on local loopback (127.0.0.1, localhost, or [::1]).`,
+    );
+  }
+
+  if (parsed.username || parsed.password || !isLoopbackHostname(parsed.hostname)) {
+    throw new PhospheneNotRunningError(
+      `${sourceLabel} must point to a local loopback host (127.0.0.1, localhost, or [::1]) so prompts and media never leave your Mac.`,
+    );
+  }
+
+  const normalizedPath = parsed.pathname === "/" ? "" : parsed.pathname.replace(/\/+$/, "");
+  return `${parsed.protocol}//${parsed.host}${normalizedPath}`;
+}
+
 export async function discoverStudio(): Promise<DiscoveredStudio> {
   const prefs = getExtensionPreferences();
-  const prefUrl = (prefs.studioUrl || "").trim().replace(/\/+$/, "");
-  if (prefUrl) {
+  const rawPrefUrl = (prefs.studioUrl || "").trim();
+  if (rawPrefUrl) {
+    const prefUrl = validateLocalStudioUrl(rawPrefUrl, "Custom Studio URL");
     const info = await probeStudioUrl(prefUrl);
     if (!info) {
       throw new PhospheneNotRunningError(
@@ -323,8 +357,9 @@ export async function discoverStudio(): Promise<DiscoveredStudio> {
     return { url: prefUrl, source: "preference", info };
   }
 
-  const envUrl = (process.env.PHOSPHENE_URL || "").trim().replace(/\/+$/, "");
-  if (envUrl) {
+  const rawEnvUrl = (process.env.PHOSPHENE_URL || "").trim();
+  if (rawEnvUrl) {
+    const envUrl = validateLocalStudioUrl(rawEnvUrl, "PHOSPHENE_URL");
     const info = await probeStudioUrl(envUrl);
     if (!info) {
       throw new PhospheneNotRunningError(`No Phosphene Studio answered at PHOSPHENE_URL (${envUrl}).`);
@@ -337,11 +372,19 @@ export async function discoverStudio(): Promise<DiscoveredStudio> {
     if (!rec.url || seen.has(rec.url) || !isPidAlive(rec.pid)) {
       continue;
     }
-    const info = await probeStudioUrl(rec.url);
+    let localRecUrl: string;
+    try {
+      localRecUrl = validateLocalStudioUrl(rec.url, "Discovered Studio URL");
+    } catch {
+      seen.add(rec.url);
+      continue;
+    }
+    const info = await probeStudioUrl(localRecUrl);
     if (info) {
-      return { url: rec.url, source: "discovery", info };
+      return { url: localRecUrl, source: "discovery", info };
     }
     seen.add(rec.url);
+    seen.add(localRecUrl);
   }
 
   const candidatePorts: number[] = [PINOKIO_PORT, DEV_PORT];
@@ -898,6 +941,7 @@ export function describeJobKind(row: PhospheneJobRow): string {
   if (mode === "image") {
     if (override.startsWith("ideogram46")) return "Ideogram 4.6";
     if (override.startsWith("ming_")) return "Ming-Image 0.2 RGBA";
+    if (override.startsWith("ph3image")) return "P-H3-Image";
     if (override.includes("flux3")) return "FLUX 3 Klein";
     if (override.includes("flux2")) return "FLUX.2 [klein]";
     return "Image";

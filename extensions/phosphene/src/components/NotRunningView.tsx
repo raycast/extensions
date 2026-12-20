@@ -51,19 +51,19 @@ export function NotRunningView({ errorMessage, onRetry }: NotRunningViewProps) {
     if (!appPath) {
       return;
     }
+    const toast = await showToast({
+      style: Toast.Style.Animated,
+      title: "Launching Phosphene.app...",
+    });
     try {
       await open(appPath);
-      await showToast({
-        style: Toast.Style.Animated,
-        title: "Launching Phosphene.app...",
-        message: "Press Retry Connection once Studio opens.",
-      });
+      toast.style = Toast.Style.Success;
+      toast.title = "Launched Phosphene.app";
+      toast.message = "Press Retry Connection once Studio opens.";
     } catch (err) {
-      await showToast({
-        style: Toast.Style.Failure,
-        title: "Could not open Phosphene.app",
-        message: err instanceof Error ? err.message : String(err),
-      });
+      toast.style = Toast.Style.Failure;
+      toast.title = "Could not open Phosphene.app";
+      toast.message = err instanceof Error ? err.message : String(err);
     }
   }
 

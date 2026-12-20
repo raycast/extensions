@@ -20,7 +20,7 @@
       "type": "textfield",
       "required": false,
       "title": "Custom Studio URL",
-      "description": "Optional local Phosphene Studio URL override (for example http://127.0.0.1:8198). Leave empty to auto-discover your running Phosphene Mac app or Pinokio instance.",
+      "description": "Optional local loopback URL override (must use 127.0.0.1, localhost, or [::1], for example http://127.0.0.1:8198) so prompts and media never leave this Mac. Leave empty to auto-discover your running Phosphene Mac app or Pinokio instance.",
       "placeholder": "http://127.0.0.1:8198"
     },
     {
@@ -36,7 +36,7 @@
       "name": "make-image",
       "title": "Make Image",
       "subtitle": "Phosphene",
-      "description": "Generate an offline image (Ideogram 4.6, Ming-Image 0.2 RGBA, or FLUX 3 Klein) via your local Phosphene Studio and reveal it in Finder",
+      "description": "Generate an offline image (Ideogram 4.6, Ming-Image 0.2 RGBA, P-H3-Image, or FLUX 3 Klein) via your local Phosphene Studio and reveal it in Finder",
       "mode": "view"
     },
     {

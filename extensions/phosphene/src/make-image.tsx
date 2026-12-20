@@ -220,6 +220,13 @@ export default function MakeImageCommand() {
           />
           <Form.Dropdown.Item value="ming_high_inline" title="Ming-Image 0.2 Design · High 4 MP / RGBA (24 GB+ Mac)" />
         </Form.Dropdown.Section>
+        <Form.Dropdown.Section title="P-H3-Image (MiniMax H3 Typography & Design)">
+          <Form.Dropdown.Item
+            value="ph3image_standard_inline"
+            title="P-H3-Image · Standard 1.5 MP (32 GB+ Mac, Full H3 Pack)"
+          />
+          <Form.Dropdown.Item value="ph3image_inline" title="P-H3-Image · High Resolution (32 GB+ Mac, Full H3 Pack)" />
+        </Form.Dropdown.Section>
         <Form.Dropdown.Section title="FLUX Local Models">
           <Form.Dropdown.Item value="flux3" title="FLUX 3 Klein · Fast Photorealistic (16 GB+ Mac)" />
           <Form.Dropdown.Item value="flux2_klein_inline" title="FLUX.2 [klein] · Quick Starter Model" />
