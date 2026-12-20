@@ -25,6 +25,8 @@ Also: copy the tab name, folder or session name, **Refresh**, **Hide/Show Tabs**
 
 A new tab opens in the selected tab's folder. Set **New Tab Commands** in the preferences, such as `claude` or `nvim`, to have it typed into each new tab. With several commands separated by `;;`, such as `claude ;; nvim`, new tabs get the first and the New Session form lets you choose one and edit it for that session. When the command in the form isn't one of yours yet, **Save Command in Preferences** (⌘S) copies your commands with it added and opens the preferences to paste them.
 
+**Rename Session** (⌘⇧E) and **Close Session** (⌃⇧X) can have your own shortcuts: type them in the **Rename Session Shortcut** and **Close Session Shortcut** preferences as modifiers and a key, such as `cmd+opt+r`. Leave one empty to keep the default.
+
 ## Rex Projects
 
 Lists the git repos in your projects folders. Choosing one opens a new tab in the project's Rex session, and creates the session first if there isn't one. Projects that already have a session are listed first.

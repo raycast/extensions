@@ -61,6 +61,22 @@
       "type": "checkbox",
       "required": false,
       "default": false
+    },
+    {
+      "name": "renameShortcut",
+      "title": "Rename Session Shortcut",
+      "description": "Your own shortcut for Rename Session in Rex Sessions, typed as modifiers and a key, such as cmd+opt+r. Leave empty for ⌘⇧E.",
+      "type": "textfield",
+      "required": false,
+      "placeholder": "cmd+shift+e"
+    },
+    {
+      "name": "closeSessionShortcut",
+      "title": "Close Session Shortcut",
+      "description": "Your own shortcut for Close Session in Rex Sessions, typed as modifiers and a key, such as cmd+opt+x. Leave empty for ⌃⇧X.",
+      "type": "textfield",
+      "required": false,
+      "placeholder": "ctrl+shift+x"
     }
   ],
   "license": "MIT",
