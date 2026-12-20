@@ -3,9 +3,9 @@ import { Timezone } from "../types/types";
 
 const FONT = "-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', sans-serif";
 
-// Draws a starred timezone as a 4:3 card with a large digital or analog clock.
+// Draws a timezone's time as a 4:3 card with a large digital or analog clock, light by day and dark at night.
 // `unixtime` is already shifted so that its local fields show the timezone's time.
-export const buildClockCard = (timezone: Timezone, style: "Digital" | "Analog") => {
+export const buildClockCard = (timezone: Pick<Timezone, "date_time" | "unixtime">, style: "Digital" | "Analog") => {
   const date = new Date(timezone.unixtime);
   const hour = date.getHours();
   const minute = date.getMinutes();

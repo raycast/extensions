@@ -1,50 +1,54 @@
 import { Image, List } from "@raycast/api";
-import { CurrentTime, Timezone } from "../types/types";
+import { Timezone } from "../types/types";
 import { TimeInfoDetail } from "./time-info-detail";
 import {
   buildDayAndNightIcon,
   buildFullDateTime,
   buildIntervalTime,
+  formatClockTime,
   formatMenubarDate,
+  getCurrentTime,
+  getInitialsIcon,
   isEmpty,
 } from "../utils/common-utils";
 import { ActionOnTimezone } from "./action-on-timezone";
-import { getAvatarIcon, MutatePromise } from "@raycast/utils";
+import { MutatePromise } from "@raycast/utils";
 import { ActionOnStarredTimezone } from "./action-on-starred-timezone";
-import { getTimezoneKeywords } from "../utils/city-timezones";
+import { City, getTimezoneKeywords } from "../utils/city-timezones";
 import Mask = Image.Mask;
 
 export function TimeZoneListItem(props: {
   index: number;
   timezone: string;
-  currentTime: CurrentTime;
-  detailLoading: boolean;
+  city?: City;
   starTimezones: Timezone[];
   mutate: () => Promise<void>;
   showDetailMutate: MutatePromise<boolean | undefined, boolean | undefined>;
   showDetail: boolean;
 }) {
-  const { index, timezone, currentTime, detailLoading, starTimezones, mutate, showDetailMutate, showDetail } = props;
+  const { index, timezone, city, starTimezones, mutate, showDetailMutate, showDetail } = props;
+  const currentTime = getCurrentTime(timezone);
   return (
     <List.Item
-      id={JSON.stringify({ type: "all", index: index, region: timezone })}
-      icon={getAvatarIcon(timezone.replace("/", " "))}
-      title={timezone}
-      keywords={getTimezoneKeywords(timezone)}
+      id={JSON.stringify({ type: city ? "city" : "all", index: index, region: timezone })}
+      icon={getInitialsIcon(city ? city.name : timezone.replace("/", " "))}
+      title={city ? city.name : timezone}
+      // The detail panel shows the full region, so the narrow list only needs the state or province.
+      subtitle={showDetail ? city?.region.split(", ")[0] : city?.region}
+      keywords={city ? city.keywords : getTimezoneKeywords(timezone)}
       accessories={[
-        timezone === currentTime.timeZone
-          ? {
-              text: currentTime.time,
-              tooltip: formatMenubarDate(new Date(currentTime.dateTime)) + buildIntervalTime(currentTime.dateTime),
-            }
-          : {},
+        {
+          text: formatClockTime(currentTime),
+          tooltip: formatMenubarDate(new Date(currentTime.dateTime)) + buildIntervalTime(currentTime.dateTime),
+        },
       ]}
-      detail={<TimeInfoDetail currentTime={currentTime} detailLoading={detailLoading} />}
+      detail={<TimeInfoDetail currentTime={currentTime} city={city} />}
       actions={
         <ActionOnTimezone
           currentTime={currentTime}
           starTimezones={starTimezones}
           timezone={timezone}
+          alias={city?.name}
           mutate={mutate}
           showDetail={showDetail}
           showDetailMutate={showDetailMutate}
@@ -56,17 +60,16 @@ export function TimeZoneListItem(props: {
 
 export function StarredTimeZoneListItem(props: {
   index: number;
-  currentTime: CurrentTime;
   timezone: Timezone;
-  detailLoading: boolean;
   starTimezones: Timezone[];
   mutate: () => Promise<void>;
   showDetailMutate: MutatePromise<boolean | undefined, boolean | undefined>;
   showDetail: boolean;
 }) {
-  const { index, currentTime, timezone, detailLoading, starTimezones, mutate, showDetailMutate, showDetail } = props;
+  const { index, timezone, starTimezones, mutate, showDetailMutate, showDetail } = props;
   const keywords = getTimezoneKeywords(timezone.timezone);
   const starTimezone = starTimezones[index];
+  const currentTime = getCurrentTime(timezone.timezone);
 
   return (
     <List.Item
@@ -116,9 +119,7 @@ export function StarredTimeZoneListItem(props: {
             }
           : undefined
       }
-      detail={
-        <TimeInfoDetail timezone={starTimezones[index]} currentTime={currentTime} detailLoading={detailLoading} />
-      }
+      detail={<TimeInfoDetail timezone={starTimezones[index]} currentTime={currentTime} />}
       actions={
         <ActionOnStarredTimezone
           index={index}
