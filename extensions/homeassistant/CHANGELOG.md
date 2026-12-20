@@ -1,6 +1,6 @@
 # Home Assistant Changelog
 
-## [Root Search Widgets] - {PR_MERGE_DATE}
+## [Root Search Widgets] - 2026-12-20
 
 - Add Root Search widgets for climate devices, to-do lists, chosen entities, the media player, batteries, lights and covers, weather and calendar
 - Set the target temperature, operation, preset, fan and swing mode of climate devices, complete to-do items, control playback and toggle lights and covers from the widgets. Door, garage and gate covers ask for confirmation first
