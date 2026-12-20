@@ -3,6 +3,10 @@
 # dependencies
 /node_modules
 
+# The Store builds from package-lock.json; these come from running scripts with pnpm
+pnpm-lock.yaml
+pnpm-workspace.yaml
+
 # Raycast specific files
 raycast-env.d.ts
 .raycast-swift-build

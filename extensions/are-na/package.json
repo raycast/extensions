@@ -212,7 +212,7 @@
   ],
   "dependencies": {
     "@raycast/api": "^1.95.0",
-    "@raycast/utils": "^1.17.0"
+    "@raycast/utils": "^2.3.3"
   },
   "devDependencies": {
     "@raycast/eslint-config": "^2.0.4",
@@ -237,7 +237,8 @@
     "Windows"
   ],
   "overrides": {
-    "brace-expansion": "5.0.9",
-    "js-yaml@4": "4.3.2"
+    "brace-expansion": "5.0.13",
+    "js-yaml@4": "4.3.2",
+    "minimatch@>=9 <11": "^11.0.13"
   }
 }

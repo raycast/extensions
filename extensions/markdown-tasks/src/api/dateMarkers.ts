@@ -1,6 +1,6 @@
-/** Task date markers: Obsidian Tasks emoji (`📅 2026-12-15`) or Dataview fields (`[due:: 2026-12-15]`). */
+/** Task date markers: emoji (`📅 2026-12-15`) or inline fields (`[due:: 2026-12-15]`). */
 
-/** Obsidian Tasks emoji markers. */
+/** Emoji markers. */
 export const MARKERS = {
   start: "🛫",
   scheduled: "⏳",
@@ -11,7 +11,7 @@ export const MARKERS = {
 } as const;
 export type DateField = keyof typeof MARKERS;
 
-/** Dataview inline field names, as Obsidian Tasks writes them. */
+/** Inline field names. */
 export const DATAVIEW_KEYS: Record<DateField, string> = {
   start: "start",
   scheduled: "scheduled",
@@ -21,7 +21,7 @@ export const DATAVIEW_KEYS: Record<DateField, string> = {
   cancelled: "cancelled",
 };
 
-/** How new dates are written. Both formats are always read. */
+/** How new dates are written. Both formats are always read. "dataview" is inline fields (a stored preference value). */
 export type DateFormat = "emoji" | "dataview";
 let writeFormat: DateFormat = "emoji";
 

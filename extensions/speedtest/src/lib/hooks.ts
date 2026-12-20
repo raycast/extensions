@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { ensureCLI } from "./cli";
+import { saveToHistory } from "./history";
 import { SpeedtestHandle, SpeedtestResultDefaultValue, runSpeedTest } from "./speedtest";
 import { ResultProgress, SpeedSamples, SpeedtestResult } from "./speedtest.types";
 
@@ -46,6 +47,8 @@ export function useSpeedtest(): {
           (r: SpeedtestResult) => {
             setResult({ ...r });
             setIsLoading(false);
+            // A failed history write must never break a finished test.
+            saveToHistory(r).catch((e) => console.error("Could not save to history", e));
           },
           (err: Error) => {
             setError(err.message);

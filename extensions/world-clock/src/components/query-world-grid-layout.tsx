@@ -3,7 +3,7 @@ import { useMemo, useState } from "react";
 import { TimezoneId } from "../types/types";
 import { filterTag } from "../utils/costants";
 import { isEmpty } from "../utils/common-utils";
-import { columns, rememberTag } from "../types/preferences";
+import { cardStyle, columns, rememberTag } from "../types/preferences";
 import { StarredTimeZoneGridItem, TimeZoneGridItem } from "./time-zone-grid-item";
 import { GridEmptyView } from "./grid-empty-view";
 import { useAllTimezones } from "../hooks/useAllTimezones";
@@ -55,7 +55,11 @@ export function QueryWorldGridLayout() {
     >
       <GridEmptyView title={"No timezones"} command={true} extension={true} />
       {(tag === "All" || tag === "Starred") && (
-        <Grid.Section title={"Starred"}>
+        <Grid.Section
+          title={"Starred"}
+          aspectRatio={cardStyle === "Icon" ? undefined : "4/3"}
+          inset={cardStyle === "Icon" ? undefined : Grid.Inset.Zero}
+        >
           {starTimezones.map((value, index) => {
             return (
               <StarredTimeZoneGridItem
