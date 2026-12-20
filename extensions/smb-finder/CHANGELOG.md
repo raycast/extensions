@@ -1,6 +1,6 @@
 # SMB Finder Changelog
 
-## [Initial Version] - {PR_MERGE_DATE}
+## [Initial Version] - 2026-12-20
 
 - Search Files: typo-tolerant search over videos and documents (Japanese, Chinese, mixed-script, exact episode codes), filtered by kind or source.
 - Don't Index… (⌃X) leaves a file or folder out of the index; Manage Exclusions undoes it and shows suggested folders to leave out.
