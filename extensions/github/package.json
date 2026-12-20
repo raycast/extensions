@@ -52,7 +52,8 @@
     "Berenger",
     "Robot-Inventor",
     "ViGeng",
-    "chrismessina"
+    "chrismessina",
+    "mattbusel"
   ],
   "pastContributors": [
     "Lemon",
@@ -752,7 +753,7 @@
     {
       "name": "get-pull-request-diff",
       "title": "Get Pull Request Diff",
-      "description": "Get the files changed in a pull request along with their patches"
+      "description": "Get the files changed in a pull request with their patches and visible changed line ranges"
     },
     {
       "name": "create-repository",
@@ -862,6 +863,7 @@
                 "additions": 120,
                 "deletions": 0,
                 "patch": "@@ -0,0 +1,3 @@\n+export default function PullRequestDiff() {\n+  return null;\n+}",
+                "visibleChangedLines": { "added": "1-3", "removed": "" },
                 "patchTruncated": false
               },
               {
@@ -870,6 +872,7 @@
                 "additions": 4,
                 "deletions": 0,
                 "patch": "@@ -1,5 +1,9 @@\n # GitHub Changelog\n \n+## [View pull request diffs]\n+",
+                "visibleChangedLines": { "added": "3-4", "removed": "" },
                 "patchTruncated": false
               }
             ],
@@ -1309,6 +1312,7 @@
     }
   ],
   "dependencies": {
+    "@mattbusel/throng-review": "git+https://github.com/Mattbusel/throng.git#fd6da3d9f99a845a6fd16a3b29255f2c13b6d314",
     "@octokit/rest": "^21.1.1",
     "@raycast/api": "^2.16.0",
     "@raycast/utils": "^2.3.3",
@@ -1345,7 +1349,7 @@
     "lint": "ray lint",
     "publish": "npx @raycast/api@latest publish",
     "generate": "graphql-codegen --config codegen.ts",
-    "test": "node --no-warnings --test --experimental-strip-types src/helpers/pull-request-checks.test.ts src/helpers/pull-request-reviews.test.ts src/helpers/repository-filter.test.ts src/helpers/mentions.test.ts src/helpers/remote-url.test.ts src/api/viewerStats.test.ts",
+    "test": "node --no-warnings --test --experimental-strip-types src/helpers/pull-request-lines.test.ts src/helpers/pull-request-checks.test.ts src/helpers/pull-request-reviews.test.ts src/helpers/repository-filter.test.ts src/helpers/mentions.test.ts src/helpers/remote-url.test.ts src/api/viewerStats.test.ts",
     "update-schema": "node scripts/update-graphql-schema.mjs"
   },
   "platforms": [

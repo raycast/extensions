@@ -1,5 +1,6 @@
 import { getGitHubClient } from "../api/githubClient";
 import { truncatePatch } from "../helpers/pull-request";
+import { visibleChangedLines } from "../helpers/pull-request-lines";
 import { withGitHubClient } from "../helpers/withGithubClient";
 
 const FILES_PER_PAGE = 100;
@@ -44,6 +45,7 @@ export default withGitHubClient(async ({ repository, pullRequestNumber }: Input)
           additions,
           deletions,
           patch: truncatedPatch?.patch,
+          visibleChangedLines: truncatedPatch ? visibleChangedLines(truncatedPatch.patch) : undefined,
           patchTruncated: (truncatedPatch?.remainingLines ?? 0) > 0,
         };
       }),

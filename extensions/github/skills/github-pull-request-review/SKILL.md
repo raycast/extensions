@@ -24,6 +24,8 @@ The available tools support a bounded patch review, not a full checkout or runni
    A user-requested draft review is valid. Report its state without automatically skipping it.
 3. Call `get-pull-request-diff` with `repository: owner/repo` and numeric `pullRequestNumber`.
    Inspect each file's `filename`, `status`, `additions`, `deletions`, `patch`, and `patchTruncated`.
+   When present, `visibleChangedLines` lists one-based inclusive ranges for additions on the new side
+   and removals on the old side. Use these to check citations against the returned patch only.
    The tool fetches at most 300 files and truncates individual patches after 400 lines.
    Honor the top-level `truncated` flag. Missing patches, including binary files, are not empty changes.
    State the visible coverage and stop any conclusion requiring unavailable lines or file contents.
