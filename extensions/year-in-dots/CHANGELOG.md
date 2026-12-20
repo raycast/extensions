@@ -1,6 +1,6 @@
 # Year in Dots Changelog
 
-## [Monthly Grid] - {PR_MERGE_DATE}
+## [Monthly Grid] - 2026-12-20
 
 - View the year with one row per month and the same day of each month in the same column.
 - Press Return or ⌘G to switch between Daily Grid and Monthly Grid. The calendar remembers your last view.
