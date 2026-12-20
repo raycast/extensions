@@ -9,6 +9,9 @@
   ],
   "license": "MIT",
   "author": "jonbeckman",
+  "contributors": [
+    "ericzakariasson"
+  ],
   "scripts": {
     "build": "ray build",
     "dev": "ray develop",
@@ -19,7 +22,7 @@
   "dependencies": {
     "@raycast/api": "2.10.1",
     "@raycast/utils": "2.2.7",
-    "@xai-official/sdk": "0.2.5",
+    "@grok/sdk": "0.2.15",
     "effect": "4.0.6",
     "ws": "8.22.0"
   },

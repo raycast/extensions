@@ -73,6 +73,7 @@ export {
 // Cache
 export { supportPath, bundleIdentifier, cachePath, clearCache } from "./cache";
 export { markOutdatedSnapshotDirty, clearOutdatedSnapshotDirty, isOutdatedSnapshotDirty } from "./outdated-dirty";
+export { changingHomebrew } from "./brew/widget-invalidation";
 
 // Toast
 export { copyLogsAction, showActionToast, showBrewFailureToast } from "./toast";

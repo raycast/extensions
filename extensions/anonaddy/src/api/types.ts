@@ -68,6 +68,10 @@ type Alias = {
    */
   local_part: string;
   /**
+   * If true, the alias is pinned and appears first when listing.
+   */
+  pinned: boolean;
+  /**
    * Recipients of the alias when emails are forwarded. This array is empty
    * if no other recipient than the default is set.
    */

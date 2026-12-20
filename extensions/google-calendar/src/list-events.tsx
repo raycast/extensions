@@ -13,6 +13,7 @@ import {
   isContactsBirthdaysCalendar,
   resolvePickerCalendarId,
 } from "./lib/event-types";
+import { formatAttendeesTooltip, formatStatusTooltip } from "./lib/response";
 
 function getAccessories(
   event: calendar_v3.Schema$Event,
@@ -60,7 +61,7 @@ function getAccessories(
     const accessory: List.Item.Accessory = {
       text: `${event.attendees.length}`,
       icon: Icon.Person,
-      tooltip: event.attendees.map((attendee) => `${attendee.email} (${attendee.responseStatus})`).join("\n"),
+      tooltip: formatAttendeesTooltip(event.attendees),
     };
     accessories.push(accessory);
   }
@@ -97,8 +98,8 @@ function getStatusIcon(event: calendar_v3.Schema$Event) {
 }
 
 function getStatusTooltip(event: calendar_v3.Schema$Event) {
-  const status = event.attendees?.find((attendee) => attendee.self)?.responseStatus;
-  return `Status: ${status ?? "-"}`;
+  const selfAttendee = event.attendees?.find((attendee) => attendee.self);
+  return formatStatusTooltip(selfAttendee?.responseStatus, selfAttendee?.comment);
 }
 
 function getIcon(event: calendar_v3.Schema$Event) {
