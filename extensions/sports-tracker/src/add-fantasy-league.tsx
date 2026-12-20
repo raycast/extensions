@@ -10,8 +10,8 @@ import {
   Toast,
   useNavigation,
 } from "@raycast/api";
-import { getFavicon, showFailureToast } from "@raycast/utils";
-import { useEffect, useState } from "react";
+import { getFavicon, showFailureToast, useCachedPromise } from "@raycast/utils";
+import { useState } from "react";
 import { DiscoveredLeague, PROVIDERS } from "./api/fantasy";
 import { ESPN_GAMES, espnLeagueName, fetchEspnLeague, findMyEspnTeam } from "./api/fantasy/espn";
 import { discoverFleaflickerLeagues, FLEAFLICKER_SPORTS, fetchFleaflickerLeagueName } from "./api/fantasy/fleaflicker";
@@ -254,17 +254,18 @@ function DiscoveredLeagues({
   leagues: DiscoveredLeague[];
   onAdded?: () => void;
 }) {
-  const [added, setAdded] = useState<Set<string>>(new Set());
-
-  // Mark leagues that were saved earlier.
-  useEffect(() => {
-    getFantasyLeagues().then((saved) => setAdded(new Set(saved.map((s) => s.key))));
-  }, []);
+  const { data: saved = [], revalidate } = useCachedPromise(getFantasyLeagues, []);
+  const added = new Set(saved.map((s) => s.key));
 
   const add = async (list: DiscoveredLeague[]) => {
     if (list.length === 0) return;
-    for (const d of list) await saveFantasyLeague(toConfig(provider, d));
-    setAdded((prev) => new Set([...prev, ...list.map((d) => `${provider}:${d.leagueId}`)]));
+    try {
+      for (const d of list) await saveFantasyLeague(toConfig(provider, d));
+    } catch (e) {
+      await showFailureToast(e, { title: "Couldn't save league" });
+      return;
+    }
+    await revalidate();
     onAdded?.();
     await showToast({
       style: Toast.Style.Success,

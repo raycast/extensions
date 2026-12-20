@@ -35,7 +35,15 @@ async function tokenRequest(params: Record<string, string>): Promise<OAuth.Token
   return (await res.json()) as OAuth.TokenResponse;
 }
 
-async function authorize(): Promise<string> {
+export const YAHOO_SIGNED_OUT = "Signed out of Yahoo. Sign in again with Add Fantasy League → Yahoo.";
+
+/**
+ * Returns an access token, refreshing it when it has expired.
+ * Only `interactive` calls may open Yahoo's sign-in page: they must come from a user action such as
+ * submitting Add Fantasy League. Widgets, the menu bar and list refreshes run without one, so they
+ * only reuse stored tokens and fail with YAHOO_SIGNED_OUT instead.
+ */
+async function authorize(interactive: boolean): Promise<string> {
   const tokens = await client.getTokens();
   if (tokens?.accessToken && !tokens.isExpired()) return tokens.accessToken;
 
@@ -49,6 +57,8 @@ async function authorize(): Promise<string> {
       await client.removeTokens();
     }
   }
+
+  if (!interactive) throw new Error(YAHOO_SIGNED_OUT);
 
   const { clientId } = credentials();
   const request = await client.authorizationRequest({ endpoint: AUTH_URL, clientId, scope: "fspt-r" });
@@ -67,8 +77,8 @@ export async function signOutYahoo() {
   await client.removeTokens();
 }
 
-async function yahoo(path: string): Promise<unknown> {
-  const token = await authorize();
+async function yahoo(path: string, interactive = false): Promise<unknown> {
+  const token = await authorize(interactive);
   const sep = path.includes("?") ? "&" : "?";
   const data = await getJson<{ fantasy_content: unknown }>(`${API}/${path}${sep}format=json`, {
     headers: { Authorization: `Bearer ${token}` },
@@ -103,7 +113,7 @@ export const YAHOO_GAMES = [
 ];
 
 export async function discoverYahooLeagues(game: string): Promise<DiscoveredLeague[]> {
-  const content = merge(await yahoo(`users;use_login=1/games;game_codes=${game}/leagues;out=teams`));
+  const content = merge(await yahoo(`users;use_login=1/games;game_codes=${game}/leagues;out=teams`, true));
   const user = collection(content.users, "user")[0];
   const games = collection(user?.games, "game");
   // Most recent season first.

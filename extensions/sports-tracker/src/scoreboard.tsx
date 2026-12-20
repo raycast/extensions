@@ -2,6 +2,7 @@ import { Action, ActionPanel, Color, Icon, List, Keyboard } from "@raycast/api";
 import { useCachedPromise, useCachedState } from "@raycast/utils";
 import { useState } from "react";
 import { fetchScoreboard, Game } from "./api/espn";
+import { ErrorView } from "./components/ErrorView";
 import { gameMarkdown, matchupTitle, stateTag, teamIcon } from "./components/game";
 import { useFollowedTeams } from "./lib/hooks";
 import { LEAGUES, leagueByKey } from "./lib/leagues";
@@ -21,6 +22,7 @@ export default function Scoreboard() {
   const {
     data: games = [],
     isLoading,
+    error,
     revalidate,
   } = useCachedPromise(
     (key: string, offset: number) =>
@@ -75,7 +77,6 @@ export default function Scoreboard() {
     <List
       isLoading={isLoading}
       isShowingDetail={games.length > 0}
-      navigationTitle={`${league.name} · ${dateLabel}`}
       searchBarPlaceholder="Filter by team"
       searchBarAccessory={
         <List.Dropdown tooltip="League" value={league.key} onChange={setLeagueKey}>
@@ -85,14 +86,24 @@ export default function Scoreboard() {
         </List.Dropdown>
       }
     >
-      <List.EmptyView
-        icon={Icon.Calendar}
-        title={`No ${league.name} games ${dayOffset === 0 ? "right now" : "on this day"}`}
-        description="Use ⌘[ and ⌘] to move between days."
-        actions={<ActionPanel>{dayActions}</ActionPanel>}
-      />
+      {error && games.length === 0 ? (
+        <ErrorView title={`Couldn't load ${league.name} scores`} error={error} onRetry={revalidate}>
+          {dayActions}
+        </ErrorView>
+      ) : (
+        <List.EmptyView
+          icon={Icon.Calendar}
+          title={`No ${league.name} games ${dayOffset === 0 ? "right now" : "on this day"}`}
+          description="Use ⌘[ and ⌘] to move between days."
+          actions={<ActionPanel>{dayActions}</ActionPanel>}
+        />
+      )}
       {sections.map(([title, list]) => (
-        <List.Section key={title} title={title} subtitle={list.length ? String(list.length) : undefined}>
+        <List.Section
+          key={title}
+          title={title}
+          subtitle={`${league.short} · ${dateLabel}${list.length ? ` · ${list.length}` : ""}`}
+        >
           {list.map((g) => (
             <List.Item
               key={g.id}

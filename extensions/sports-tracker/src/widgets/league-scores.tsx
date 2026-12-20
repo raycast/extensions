@@ -1,5 +1,6 @@
-import { Action, ActionPanel, Color, getPreferenceValues, Icon, launchCommand, LaunchType, Widget } from "@raycast/api";
+import { Action, ActionPanel, Color, getPreferenceValues, Icon, Widget } from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
+import { openCommand } from "../lib/launch";
 import { fetchScoreboard, Game } from "../api/espn";
 import { LEAGUES, leagueByKey } from "../lib/leagues";
 import { getFollowedTeams } from "../lib/storage";
@@ -27,7 +28,9 @@ function score(g: Game) {
 
 export default function LeagueScoresWidget() {
   const { league: leagueKey = "football/nfl" } = getPreferenceValues<Preferences.Widgets.LeagueScores>();
-  const { data, isLoading } = useCachedPromise(loadScores, [leagueKey], { keepPreviousData: true });
+  const { data, isLoading, error, revalidate } = useCachedPromise(loadScores, [leagueKey], {
+    keepPreviousData: true,
+  });
   const name = data?.league.name ?? leagueByKey(leagueKey)?.name ?? "League";
 
   return (
@@ -36,15 +39,16 @@ export default function LeagueScoresWidget() {
       layout="rows"
       actions={
         <ActionPanel>
-          <Action
-            title="Open Scoreboard"
-            icon={Icon.List}
-            onAction={() => launchCommand({ name: "scoreboard", type: LaunchType.UserInitiated })}
-          />
+          <Action title="Open Scoreboard" icon={Icon.List} onAction={openCommand("scoreboard", "hud")} />
+          <Action title="Refresh" icon={Icon.ArrowClockwise} onAction={revalidate} />
         </ActionPanel>
       }
     >
-      <Widget.EmptyState title={`No ${name} games today`} subtitle="Change the league in Widget Settings." />
+      {error && !data ? (
+        <Widget.EmptyState title={`Couldn't load ${name} scores`} subtitle="Check your connection, then use Refresh." />
+      ) : (
+        <Widget.EmptyState title={`No ${name} games today`} subtitle="Change the league in Widget Settings." />
+      )}
       {(data?.games ?? []).map((g) => {
         const ids = data?.followedIds ?? [];
         const followed = ids.includes(g.home.team.id) || ids.includes(g.away.team.id);

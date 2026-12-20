@@ -3,8 +3,6 @@ import {
   getPreferenceValues,
   Icon,
   Image,
-  launchCommand,
-  LaunchType,
   MenuBarExtra,
   open,
   openCommandPreferences,
@@ -12,6 +10,7 @@ import {
 } from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
 import { Game, gameLine } from "./api/espn";
+import { openCommand } from "./lib/launch";
 import { LeagueRow, loadLeagueRows, loadTeamRows, TeamRow } from "./lib/summary";
 
 async function loadMenu(showFantasy: boolean): Promise<{ teams: TeamRow[]; leagues: LeagueRow[] }> {
@@ -55,7 +54,7 @@ export default function MenuBar() {
     const url = g?.url ?? fallback;
     if (url) open(url);
   };
-  const launch = (name: string) => () => launchCommand({ name, type: LaunchType.UserInitiated });
+  const launch = (name: string) => openCommand(name, "hud");
 
   const isEmpty = teams.length === 0 && leagues.length === 0;
 

@@ -1,9 +1,10 @@
-import { Action, ActionPanel, Color, Icon, launchCommand, LaunchType, Widget } from "@raycast/api";
+import { Action, ActionPanel, Color, Icon, Widget } from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
+import { openCommand } from "../lib/launch";
 import { formatPoints, PROVIDERS } from "../api/fantasy";
 import { LeagueRow, loadLeagueRows, shortName } from "../lib/summary";
 
-const launch = (name: string) => () => launchCommand({ name, type: LaunchType.UserInitiated });
+const launch = (name: string) => openCommand(name, "hud");
 
 function scoreColor(diff?: number) {
   if (diff === undefined || diff === 0) return Color.SecondaryText;
@@ -31,7 +32,12 @@ function itemProps(row: LeagueRow) {
 }
 
 export default function FantasyMatchupsWidget() {
-  const { data = [], isLoading } = useCachedPromise(loadLeagueRows, [true], { keepPreviousData: true });
+  const {
+    data = [],
+    isLoading,
+    error,
+    revalidate,
+  } = useCachedPromise(loadLeagueRows, [true], { keepPreviousData: true });
   // Leagues with a live matchup first.
   const rows = [...data].sort((a, b) => Number(!!b.me && !!b.opp) - Number(!!a.me && !!a.opp)).slice(0, 12);
 
@@ -42,14 +48,19 @@ export default function FantasyMatchupsWidget() {
       actions={
         <ActionPanel>
           <Action title="Open Fantasy Leagues" icon={Icon.Trophy} onAction={launch("fantasy-leagues")} />
+          <Action title="Refresh" icon={Icon.ArrowClockwise} onAction={revalidate} />
           <Action title="Add Fantasy League" icon={Icon.Plus} onAction={launch("add-fantasy-league")} />
         </ActionPanel>
       }
     >
-      <Widget.EmptyState
-        title="No fantasy leagues in season"
-        subtitle="Leagues show up here from their draft until their season ends."
-      />
+      {error && data.length === 0 ? (
+        <Widget.EmptyState title="Couldn't load your leagues" subtitle="Check your connection, then use Refresh." />
+      ) : (
+        <Widget.EmptyState
+          title="No fantasy leagues in season"
+          subtitle="Leagues show up here from their draft until their season ends."
+        />
+      )}
       {rows.map((row) => {
         const props = itemProps(row);
         const week = row.snap?.week;

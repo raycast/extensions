@@ -1,9 +1,10 @@
-import { Action, ActionPanel, Color, Icon, launchCommand, LaunchType, List, Keyboard } from "@raycast/api";
+import { Action, ActionPanel, Color, Icon, List, Keyboard } from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
 import { fetchTeamDetail, TeamDetail } from "./api/espn";
-import { gameMarkdown, matchupTitle, teamIcon } from "./components/game";
+import { matchupTitle, scorelineMarkdown, teamIcon } from "./components/game";
 import { TeamSchedule } from "./components/TeamSchedule";
 import { useFollowedTeams } from "./lib/hooks";
+import { openCommand } from "./lib/launch";
 import { leagueByKey } from "./lib/leagues";
 import { FollowedTeam, moveTeam, unfollowTeam } from "./lib/storage";
 
@@ -30,10 +31,14 @@ export default function MyTeams() {
     revalidate: reloadDetails,
   } = useCachedPromise(loadDetails, [teams], { execute: teams.length > 0, keepPreviousData: true });
 
-  const findTeams = () => launchCommand({ name: "find-teams", type: LaunchType.UserInitiated });
+  const findTeams = openCommand("find-teams");
 
   return (
-    <List isLoading={loadingTeams || loadingDetails} isShowingDetail={teams.length > 0}>
+    <List
+      isLoading={loadingTeams || loadingDetails}
+      isShowingDetail={teams.length > 0}
+      searchBarPlaceholder="Filter your teams"
+    >
       <List.EmptyView
         icon={Icon.Star}
         title="You're not following any teams yet"
@@ -58,7 +63,7 @@ export default function MyTeams() {
           `## ${t.name}`,
           detail?.record ? `**${detail.record}**${detail.standing ? ` · ${detail.standing}` : ""}` : "",
           "",
-          game ? gameMarkdown(game) : "_No upcoming game scheduled._",
+          game ? scorelineMarkdown(game) : "_No upcoming game scheduled._",
         ].join("\n");
 
         return (
@@ -86,6 +91,7 @@ export default function MyTeams() {
                     )}
                     {game && <List.Item.Detail.Metadata.Label title="Status" text={game.detail} />}
                     {game?.broadcast && <List.Item.Detail.Metadata.Label title="TV" text={game.broadcast} />}
+                    {game?.venue && <List.Item.Detail.Metadata.Label title="Venue" text={game.venue} />}
                   </List.Item.Detail.Metadata>
                 }
               />

@@ -1,6 +1,7 @@
 import { Action, ActionPanel, Color, Icon, List, showToast, Toast } from "@raycast/api";
 import { useCachedPromise, useCachedState } from "@raycast/utils";
 import { fetchTeams, Team } from "./api/espn";
+import { ErrorView } from "./components/ErrorView";
 import { teamIcon } from "./components/game";
 import { TeamSchedule } from "./components/TeamSchedule";
 import { useFollowedTeams } from "./lib/hooks";
@@ -10,10 +11,12 @@ import { FollowedTeam, followTeam, unfollowTeam } from "./lib/storage";
 export default function FindTeams() {
   const [leagueKey, setLeagueKey] = useCachedState("find-teams-league", LEAGUES[0].key);
   const league = leagueByKey(leagueKey) ?? LEAGUES[0];
-  const { data: teams = [], isLoading } = useCachedPromise(
-    (key: string) => fetchTeams(leagueByKey(key)!),
-    [league.key],
-  );
+  const {
+    data: teams = [],
+    isLoading,
+    error,
+    revalidate: reloadTeams,
+  } = useCachedPromise((key: string) => fetchTeams(leagueByKey(key)!), [league.key]);
   const { data: followed = [], revalidate } = useFollowedTeams();
   const followedKeys = new Set(followed.map((t) => t.key));
 
@@ -39,6 +42,9 @@ export default function FindTeams() {
         </List.Dropdown>
       }
     >
+      {error && teams.length === 0 && (
+        <ErrorView title={`Couldn't load ${league.name} teams`} error={error} onRetry={reloadTeams} />
+      )}
       {teams.map((t) => {
         const ft = toFollowed(t);
         const isFollowed = followedKeys.has(ft.key);

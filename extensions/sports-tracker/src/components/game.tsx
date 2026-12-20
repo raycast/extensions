@@ -50,3 +50,12 @@ export function gameMarkdown(game: Game): string {
     game.broadcast ? `\nTV: ${game.broadcast}` : "",
   ].join("\n");
 }
+
+const logoImg = (url?: string) => (url ? `![](${url}?raycast-width=44&raycast-height=44)` : "");
+
+/** One compact scoreline for detail panes that also show metadata, e.g. "[logo] NE 21  @  KC 17 [logo]". */
+export function scorelineMarkdown(game: Game): string {
+  const side = (s: GameSide) =>
+    game.state === "pre" ? `**${s.team.abbreviation}**` : `**${s.team.abbreviation} ${s.score ?? "-"}**`;
+  return `### ${logoImg(game.away.team.logo)} ${side(game.away)} @ ${side(game.home)} ${logoImg(game.home.team.logo)}`;
+}

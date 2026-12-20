@@ -3,6 +3,7 @@ import { useCachedPromise } from "@raycast/utils";
 import { fetchSchedule } from "../api/espn";
 import { leagueByKey } from "../lib/leagues";
 import { FollowedTeam } from "../lib/storage";
+import { ErrorView } from "./ErrorView";
 import { matchupTitle, resultFor, stateTag, teamIcon } from "./game";
 
 export function TeamSchedule({ team }: { team: FollowedTeam }) {
@@ -10,6 +11,7 @@ export function TeamSchedule({ team }: { team: FollowedTeam }) {
   const {
     data = [],
     isLoading,
+    error,
     revalidate,
   } = useCachedPromise(
     (key: string, id: string) => fetchSchedule(leagueByKey(key)!, id),
@@ -44,8 +46,13 @@ export function TeamSchedule({ team }: { team: FollowedTeam }) {
     <List isLoading={isLoading} navigationTitle={`${team.name} Schedule`}>
       <List.Section title="Upcoming & Live">{upcoming.map(item)}</List.Section>
       <List.Section title="Results">{past.map(item)}</List.Section>
-      {!isLoading && data.length === 0 && (
-        <List.EmptyView icon={Icon.Calendar} title="No games found" description="The season may not have started." />
+      {error && data.length === 0 ? (
+        <ErrorView title="Couldn't load the schedule" error={error} onRetry={revalidate} />
+      ) : (
+        !isLoading &&
+        data.length === 0 && (
+          <List.EmptyView icon={Icon.Calendar} title="No games found" description="The season may not have started." />
+        )
       )}
     </List>
   );

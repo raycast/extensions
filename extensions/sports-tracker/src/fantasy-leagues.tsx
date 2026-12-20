@@ -47,7 +47,7 @@ export default function FantasyLeagues() {
   const byProvider = Object.keys(PROVIDERS).map((p) => [p, leagues.filter((l) => l.provider === p)] as const);
 
   return (
-    <List isLoading={isLoading || loadingSnaps}>
+    <List isLoading={isLoading || loadingSnaps} searchBarPlaceholder="Filter your leagues">
       <List.EmptyView
         icon={Icon.Trophy}
         title="No fantasy leagues yet"

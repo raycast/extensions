@@ -6,6 +6,7 @@ import { FantasyLeagueConfig, FollowedTeam, getFantasyLeagues, getFollowedTeams 
 export interface TeamRow {
   team: FollowedTeam;
   detail?: TeamDetail;
+  error?: string;
 }
 
 export interface LeagueRow {
@@ -25,11 +26,11 @@ export async function loadTeamRows(): Promise<TeamRow[]> {
   return Promise.all(
     followed.map(async (team): Promise<TeamRow> => {
       const league = leagueByKey(team.leagueKey);
-      if (!league) return { team };
+      if (!league) return { team, error: "Unknown league" };
       try {
         return { team, detail: await fetchTeamDetail(league, team.teamId) };
-      } catch {
-        return { team };
+      } catch (e) {
+        return { team, error: e instanceof Error ? e.message : String(e) };
       }
     }),
   );

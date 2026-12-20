@@ -21,9 +21,9 @@ Add these to the top of Raycast's root search from **Manage Widgets**. Each refr
 | --- | --- |
 | **My Teams & Fantasy** | One tile per followed team (live score or next game, and record), plus a tile with your score in each fantasy league that's in season. Live games come first. The fantasy tiles can be turned off in Widget Settings. |
 | **Fantasy Matchups** | Your score against your opponent in each league that's in season, green when you're ahead and red when you're behind. |
+| **League Scores** | Today's games for one league, with teams you follow first. Pick the league in Widget Settings. |
 
 Leagues before their draft or after their season ends are hidden from the widgets and the menu bar. They still appear in **Fantasy Leagues**, tagged Offseason.
-| **League Scores** | Today's games for one league, with teams you follow first. Pick the league in Widget Settings. |
 
 ## Data sources
 
@@ -47,16 +47,3 @@ The ESPN site API is public but undocumented, so ESPN can change it without noti
 ### Private ESPN leagues
 
 Log in at fantasy.espn.com, open your browser's developer tools, and copy the `espn_s2` and `SWID` cookies into the extension preferences. When `SWID` is set, your team is detected automatically. For other providers, use **Set as My Team** in a league's standings.
-
-## Adding more leagues
-
-Add an entry to `src/lib/leagues.ts`. Any league ESPN serves at `site.api.espn.com/apis/site/v2/sports/{sport}/{league}` works.
-
-## Development
-
-```sh
-npm install
-npm run dev     # loads the extension into Raycast
-npm run build
-npm run lint
-```
