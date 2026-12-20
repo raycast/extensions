@@ -15,7 +15,8 @@ import {
   useNavigation,
 } from "@raycast/api";
 import { HERO_W, downloadHeroSvg, heroFrameKey } from "../lib/charts.js";
-import { DownloadSession, DownloadSnapshot, knownTotalBytes, useDownloadSession } from "../lib/download-session.js";
+import { DownloadSession, DownloadSnapshot, knownTotalBytes } from "../lib/download-session.js";
+import { useDownloadSession } from "../lib/use-download-session.js";
 import { KIND_COLOR, KIND_ICON, canChat, hostOf, itemNoun, kindTitle, safeImageUrl } from "../lib/kinds.js";
 import { siteName } from "../lib/media-info.js";
 import { formatBytes, formatClock, plural } from "../lib/format.js";

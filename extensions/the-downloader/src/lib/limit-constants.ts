@@ -1,0 +1,69 @@
+/**
+ * The default caps and polite delays behind the download limits. Kept apart from
+ * `limits.ts`, which reads preferences through `@raycast/api`, so the background
+ * download worker can use these numbers without bundling Raycast.
+ */
+
+export type YouTubeSessionKind = "guest" | "account" | "premium";
+
+/** Master switch in code. The `Advanced: Disable Download Limits` preference turns the limits off too. */
+export const LIMITS_ENABLED = true;
+
+/** Rolling window used to count recent YouTube downloads (1 hour). */
+export const YOUTUBE_WINDOW_MS = 60 * 60 * 1000;
+
+/**
+ * Default YouTube downloads allowed per rolling hour for each detected session
+ * (the `Limits: YouTube Videos per Hour` preferences change them):
+ * - `guest`: no browser cookies (YouTube's guest IP limit is ~300/hr; stay far below bot checks).
+ * - `account`: browser cookies enabled (YouTube's account limit is ~2,000/hr, but hitting it
+ *   causes an account-wide CDN block across devices — stay conservative).
+ * - `premium`: browser cookies enabled + YouTube Premium detected in video formats (same API/CDN
+ *   ceiling as `account`, and a paid account has more to lose if blocked).
+ */
+export const YOUTUBE_HOURLY_LIMIT: Record<YouTubeSessionKind, number> = {
+  guest: 30,
+  account: 60,
+  premium: 60,
+};
+
+/**
+ * Protective cooldown after YouTube itself returns a rate-limit, bot-check, or CDN-block error.
+ * Longer for signed-in accounts so retries can't escalate a soft limit into a multi-day account block.
+ */
+export const YOUTUBE_COOLDOWN_MS: Record<YouTubeSessionKind, number> = {
+  guest: 20 * 60 * 1000,
+  account: 60 * 60 * 1000,
+  premium: 60 * 60 * 1000,
+};
+
+/** Videos listed in the playlist picker with the default per-run limits (see `playlistPickLimit`). */
+export const PLAYLIST_PICK_LIMIT = 100;
+
+/** Most videos the playlist picker ever lists: with no per-run limit, or one raised this high. */
+export const PLAYLIST_PICK_LIMIT_UNLIMITED = 300;
+
+/** Default for the most videos downloaded from a playlist in one run (video mode). */
+export const PLAYLIST_MAX_ITEMS = 20;
+
+/** Default for the most audio tracks downloaded from a playlist in one run (audio mode). */
+export const PLAYLIST_AUDIO_MAX_ITEMS = 10;
+
+/** Polite yt-dlp delays (seconds) between items of a playlist download. */
+export const PLAYLIST_SLEEP = {
+  requests: 1,
+  interval: 2,
+  maxInterval: 5,
+} as const;
+
+/** Polite yt-dlp delay (seconds) before downloading subtitles (YouTube rate-limits captions aggressively). */
+export const SUBTITLE_SLEEP_SEC = 2;
+
+/** Default for the most files downloaded from an image gallery in one run (`gallery-dl --range`). */
+export const GALLERY_MAX_FILES = 60;
+
+/** Polite gallery-dl delays (seconds). */
+export const GALLERY_SLEEP = {
+  download: "1-3",
+  request: 1,
+} as const;

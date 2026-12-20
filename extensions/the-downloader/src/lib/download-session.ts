@@ -1,4 +1,3 @@
-import { useSyncExternalStore } from "react";
 import { YtdlpEvent } from "./progress.js";
 
 /** What is being downloaded; decides the stages, the counter wording and the accent color. */
@@ -335,11 +334,6 @@ export class DownloadSession {
     }
     for (const listener of this.listeners) listener();
   }
-}
-
-/** Subscribe a component to a session; re-renders on every (throttled) update. */
-export function useDownloadSession(session: DownloadSession): DownloadSnapshot {
-  return useSyncExternalStore(session.subscribe, session.getSnapshot);
 }
 
 /** Downloads this command has started and not yet seen end, so an action that would close it can stop them first. */

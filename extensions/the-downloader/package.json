@@ -1131,13 +1131,18 @@
     "@types/node": "26.6.5",
     "@types/react": "19.3.0",
     "@types/validator": "^13.15.10",
+    "esbuild": "^0.28.2",
     "eslint": "^10.15.0",
     "prettier": "^3.10.1",
-    "typescript": "^6.0.3"
+    "typescript": "^6.0.3",
+    "vitest": "^4.1.12"
   },
   "scripts": {
-    "build": "ray build -e dist",
-    "dev": "ray develop",
+    "build": "node scripts/build-worker.mjs && ray build -e dist",
+    "dev": "node scripts/build-worker.mjs && ray develop",
+    "build-worker": "node scripts/build-worker.mjs",
+    "verify-worker": "node scripts/build-worker.mjs --check",
+    "test": "vitest run",
     "fix-lint": "ray lint --fix",
     "lint": "ray lint",
     "publish": "ray publish"

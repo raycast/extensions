@@ -19,7 +19,7 @@ import {
   runWithWatchdog,
 } from "./run.js";
 import { SponsorCut, sponsorCategories } from "./sponsorblock.js";
-import { PLAYLIST_PICK_LIMIT } from "./limits.js";
+import { PLAYLIST_PICK_LIMIT } from "./limit-constants.js";
 import { isSiteBlock, isSiteBlockError } from "./site-block.js";
 import { ytdlpTarget } from "./url.js";
 
