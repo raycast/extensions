@@ -1,4 +1,4 @@
-import { showToast, Toast } from "@raycast/api";
+import { showHUD, showToast, Toast } from "@raycast/api";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   nextMuteCommand,
@@ -30,6 +30,14 @@ export function useReceiver({ menu = false, snapshot = false } = {}) {
   const [loading, setLoading] = useState(true);
   const [enqueue] = useState(createReceiverQueue);
 
+  const reportFailure = useCallback(
+    (title: string, message: string) => {
+      if (menu) return showHUD(`${title}: ${message}`);
+      return showToast({ style: Toast.Style.Failure, title, message });
+    },
+    [menu],
+  );
+
   const execute = useCallback(
     async (action?: Action) => {
       let sent = false;
@@ -59,14 +67,12 @@ export function useReceiver({ menu = false, snapshot = false } = {}) {
         if (menu) saveMenuStatus(status);
         else if (action) await refreshMenu(status);
         if (!muteConfirmed) {
-          await showToast({
-            style: Toast.Style.Failure,
-            title: "Receiver did not confirm the mute change",
-            message:
-              status.power === "standby"
-                ? "Turn on the receiver first."
-                : "Check the receiver and try again.",
-          });
+          await reportFailure(
+            "Receiver did not confirm the mute change",
+            status.power === "standby"
+              ? "Turn on the receiver first."
+              : "Check the receiver and try again.",
+          );
         }
         setError(null);
       } catch (caught) {
@@ -80,18 +86,17 @@ export function useReceiver({ menu = false, snapshot = false } = {}) {
           setError(message);
         }
         if (menu && !action) return;
-        await showToast({
-          style: Toast.Style.Failure,
-          title: sent
+        await reportFailure(
+          sent
             ? "Sent, but status unavailable"
             : action
               ? "Could not run command"
               : "Receiver unavailable",
           message,
-        });
+        );
       }
     },
-    [menu],
+    [menu, reportFailure],
   );
 
   const pending = useRef(0);
@@ -128,15 +133,17 @@ export function useReceiver({ menu = false, snapshot = false } = {}) {
           cached ? undefined : execute(),
           getFavoriteInputs()
             .then(setFavorites)
-            .catch(() =>
-              showToast({
-                style: Toast.Style.Failure,
-                title: "Could not load favorites",
-              }),
-            ),
+            .catch(async () => {
+              if (menu) setError("Could not load favorites");
+              else
+                await showToast({
+                  style: Toast.Style.Failure,
+                  title: "Could not load favorites",
+                });
+            }),
         ]);
       }),
-    [request, execute],
+    [request, execute, menu],
   );
   const refresh = useCallback(() => load(false), [load]);
 

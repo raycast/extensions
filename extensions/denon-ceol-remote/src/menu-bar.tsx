@@ -5,8 +5,7 @@ import {
   LaunchType,
   MenuBarExtra,
   launchCommand,
-  showToast,
-  Toast,
+  showHUD,
 } from "@raycast/api";
 import { useCallback } from "react";
 import { useReceiver } from "./lib/use-receiver";
@@ -57,11 +56,7 @@ export default function Command(props: LaunchProps) {
         type: LaunchType.UserInitiated,
       });
     } catch (caught) {
-      await showToast({
-        style: Toast.Style.Failure,
-        title: "Could not open sleep timer",
-        message: getErrorMessage(caught),
-      });
+      await showHUD(`Could not open sleep timer: ${getErrorMessage(caught)}`);
     }
   }, []);
 
