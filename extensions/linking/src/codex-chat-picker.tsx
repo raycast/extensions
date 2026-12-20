@@ -1,30 +1,49 @@
 import { Action, ActionPanel, getPreferenceValues, Icon, List, openExtensionPreferences, Keyboard } from "@raycast/api";
-import { useEffect, useState } from "react";
-import { CodexChat, codexChats, visibleChats } from "./adapters/codex";
+import { usePromise } from "@raycast/utils";
+import { useState } from "react";
+import { codexChats, visibleChats } from "./adapters/codex";
 import { formatLinks } from "./format";
 import type { Link } from "./link";
 
-export default function CodexChatPicker({ onChoose }: { onChoose?: (link: Link) => void } = {}) {
+type PickerProps = { navigationTitle?: string; onChoose?: (link: Link) => void };
+
+export default function CodexChatPicker({ navigationTitle, onChoose }: PickerProps) {
   const settings = getPreferenceValues<Preferences>();
-  const [chats, setChats] = useState<CodexChat[]>();
   const [query, setQuery] = useState("");
-  const [failed, setFailed] = useState(false);
-  useEffect(() => {
-    codexChats().then(setChats, () => setFailed(true));
-  }, []);
+  const {
+    data: chats,
+    isLoading,
+    error,
+    revalidate,
+  } = usePromise(codexChats, [], {
+    // The inline error keeps the local index path out of the default failure report.
+    onError: () => undefined,
+  });
 
   return (
     <List
-      navigationTitle="Choose a Codex Chat"
-      isLoading={!chats && !failed}
+      navigationTitle={navigationTitle}
+      isLoading={isLoading}
       filtering
       onSearchTextChange={setQuery}
       searchBarPlaceholder="Find a local Codex chat by title"
     >
-      <List.EmptyView
-        title={failed ? "Could Not Read Codex’s Local Title Index" : "No Matching Local Chat"}
-        description="Only chats in ~/.codex/session_index.jsonl appear here. For a web chat, use Copy Link in the browser."
-      />
+      {!isLoading && (
+        <List.EmptyView
+          icon={error ? Icon.ExclamationMark : Icon.Message}
+          title={error ? "Could Not Read Codex’s Local Title Index" : "No Matching Local Chat"}
+          description={
+            error
+              ? "Check access to ~/.codex/session_index.jsonl and try again."
+              : "Only chats in ~/.codex/session_index.jsonl appear here. For a web chat, use Copy Link in the browser."
+          }
+          actions={
+            <ActionPanel>
+              <Action title="Retry" icon={Icon.ArrowClockwise} onAction={() => revalidate()} />
+            </ActionPanel>
+          }
+        />
+      )}
       {visibleChats(chats ?? [], query).map(({ link, updatedAt }) => {
         let markdown: string | undefined;
         try {

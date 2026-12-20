@@ -3,7 +3,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { LinkingError } from "../link";
 import { assistantText, userRequest } from "./codex-annotations";
-import { plainMarkdown, writeMarkdownFolder } from "./codex-assets";
+import { markdownDocument, writeMarkdownFolder } from "./codex-assets";
 import { type ChatMessage, renderChatHtml } from "./codex-html";
 
 export { conversationFile } from "./codex-assets";
@@ -247,9 +247,7 @@ export async function captureCodexFile(id: string, title: string) {
         return writeMarkdownFolder(path, id.toLowerCase(), name, visible, cwd);
       }
       const body =
-        format === "html"
-          ? await renderChatHtml(id, name, visible, cwd)
-          : `# ${name}\n\n${(await Promise.all(visible.map(plainMarkdown))).join("\n\n")}\n`;
+        format === "html" ? await renderChatHtml(id, name, visible, cwd) : await markdownDocument(name, visible);
       await fs.writeFile(path, body, { flag: "wx", mode: 0o600 });
     },
   };

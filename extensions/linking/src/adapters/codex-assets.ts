@@ -16,19 +16,68 @@ function* walk(node: Nodes): Generator<Nodes> {
   }
 }
 
-async function mediaNodes(text: string) {
+async function markdownNodes(text: string) {
   const { fromMarkdown } = await import("mdast-util-from-markdown");
-  // Chart titles can contain Markdown. Mask each marker without shifting the original offsets.
+  // The mask keeps Markdown in chart titles from shifting the original offsets.
   return [...walk(fromMarkdown(text.replace(chartMarker, (match) => "x".repeat(match.length))))];
 }
 
-export async function plainMarkdown(message: ChatMessage) {
+// Markdown resolves a label against the first definition in the entire file, even across message boundaries.
+async function scopeReferences(text: string, used: Set<string>) {
+  if (!text.includes("]:")) return text;
+  const nodes = await markdownNodes(text);
+  const names = new Map<string, string>();
+  let serial = used.size;
+  for (const node of nodes) {
+    if (node.type !== "definition" || names.has(node.identifier)) continue;
+    let name = node.identifier;
+    while (used.has(name)) name = `linking-${++serial}`;
+    used.add(name);
+    names.set(node.identifier, name);
+  }
+
+  // Only the label changes. An image inside a link has its own label, which ends before the outer one.
+  const edits: { start: number; end: number; value: string }[] = [];
+  for (const node of nodes) {
+    if (node.type !== "definition" && node.type !== "linkReference" && node.type !== "imageReference") continue;
+    const name = names.get(node.identifier);
+    const start = node.position?.start.offset;
+    const end = node.position?.end.offset;
+    if (!name || name === node.identifier || start === undefined || end === undefined) continue;
+    const raw = text.slice(start, end);
+    const original =
+      node.type === "definition"
+        ? /^\[(?:\\.|[^\]\\])*\]/s.exec(raw)?.[0]
+        : node.referenceType === "shortcut"
+          ? ""
+          : /\[(?:\\.|[^[\]\\])*\]$/s.exec(raw)?.[0];
+    if (original === undefined) continue;
+    const from = node.type === "definition" ? start : end - original.length;
+    edits.push({ start: from, end: from + original.length, value: `[${name}]` });
+  }
+  let result = "";
+  let cursor = 0;
+  for (const edit of edits.sort((a, b) => a.start - b.start)) {
+    result += text.slice(cursor, edit.start) + edit.value;
+    cursor = edit.end;
+  }
+  return result + text.slice(cursor);
+}
+
+export async function markdownDocument(title: string, messages: ChatMessage[], render = plainMarkdown) {
+  const used = new Set<string>();
+  const sections = [`# ${title}`];
+  for (const message of messages) sections.push(await scopeReferences(await render(message), used));
+  return sections.join("\n\n") + "\n";
+}
+
+async function plainMarkdown(message: ChatMessage) {
   const text = markdownMessage(message);
   if (message.speaker !== "Assistant" || !text.includes("\uE200visualize")) return text;
   // A text-only export should not expose the chart's local path or change literal code examples.
   let result = "";
   let cursor = 0;
-  for (const node of await mediaNodes(text)) {
+  for (const node of await markdownNodes(text)) {
     if (node.type !== "text") continue;
     const start = node.position?.start.offset;
     const end = node.position?.end.offset;
@@ -57,7 +106,6 @@ function assetWriter(folder: string, media: ReturnType<typeof chatMedia>) {
   let figures = 0;
   let charts = 0;
   const images = new Map<string, string>();
-  const usedLabels = new Set<string>();
 
   async function save(kind: string, index: number, extension: string, data: Buffer | string) {
     const path = `assets/${kind}-${String(index).padStart(2, "0")}.${extension}`;
@@ -90,8 +138,8 @@ function assetWriter(folder: string, media: ReturnType<typeof chatMedia>) {
   }
 
   async function rewrite(text: string, assistant: boolean) {
-    if (!/!\[|<img\b|\uE200visualize|data:image\/|\]:/i.test(text)) return text;
-    const nodes = await mediaNodes(text);
+    if (!/!\[|<img\b|\uE200visualize|data:image\//i.test(text)) return text;
+    const nodes = await markdownNodes(text);
     const references = new Set(nodes.flatMap((node) => (node.type === "imageReference" ? [node.identifier] : [])));
     const definitions = new Map<string, string | undefined>();
     for (const node of nodes) {
@@ -115,24 +163,10 @@ function assetWriter(folder: string, media: ReturnType<typeof chatMedia>) {
       if (node.type === "image") {
         replace(start, end, await image(node.url, node.alt || ""));
       } else if (node.type === "imageReference" || node.type === "linkReference") {
-        if (!definitions.has(node.identifier)) continue;
-        const path = definitions.get(node.identifier);
-        if (!path) replace(start, end, missingImage);
-        // Later messages need inline links because Markdown uses the first definition in the entire document.
-        else if (usedLabels.has(node.identifier)) {
-          const caption =
-            node.type === "imageReference"
-              ? `![${label(node.alt || "")}]`
-              : `[${text.slice(start + 1, node.children.at(-1)?.position?.end.offset ?? start + 1)}]`;
-          replace(start, end, `${caption}(${path})`);
-        }
+        if (definitions.has(node.identifier) && !definitions.get(node.identifier)) replace(start, end, missingImage);
       } else if (node.type === "definition" && definitions.has(node.identifier)) {
         const path = definitions.get(node.identifier);
-        replace(
-          start,
-          end,
-          path && !usedLabels.has(node.identifier) ? `[${label(node.label || node.identifier)}]: ${path}` : "",
-        );
+        replace(start, end, path ? `[${label(node.label || node.identifier)}]: ${path}` : "");
       } else if (node.type === "link" && /^data:image\//i.test(node.url)) {
         const path = await imagePath(node.url);
         replace(start, end, path ? text.slice(start, end).replace(node.url, path) : missingImage);
@@ -151,7 +185,6 @@ function assetWriter(folder: string, media: ReturnType<typeof chatMedia>) {
         }
       }
     }
-    for (const node of nodes) if (node.type === "definition") usedLabels.add(node.identifier);
     return result + text.slice(cursor);
   }
 
@@ -173,9 +206,8 @@ export async function writeMarkdownFolder(
   try {
     await mkdir(join(folder, "assets"), { mode: 0o700 });
     const writeMessage = assetWriter(folder, chatMedia(id, cwd));
-    const sections = [`# ${title}`];
-    for (const message of messages) sections.push(await writeMessage(message));
-    await writeFile(join(folder, conversationFile), sections.join("\n\n") + "\n", { flag: "wx", mode: 0o600 });
+    const body = await markdownDocument(title, messages, writeMessage);
+    await writeFile(join(folder, conversationFile), body, { flag: "wx", mode: 0o600 });
   } catch (error) {
     await rm(folder, { recursive: true, force: true }).catch(() => undefined);
     throw error;

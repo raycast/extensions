@@ -12,10 +12,12 @@ import {
   showHUD,
   showToast,
   Toast,
+  useNavigation,
 } from "@raycast/api";
+import { showFailureToast, usePromise } from "@raycast/utils";
 import { basename } from "node:path";
 import { homedir } from "node:os";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { currentCodexChat } from "./adapters/app-links";
 import { conversationFile } from "./adapters/codex-file";
 import { currentFolder } from "./adapters/finder";
@@ -30,26 +32,34 @@ import {
   formats,
   recentFolders,
 } from "./files";
-import { errorMessage, LinkingError } from "./link";
+import { errorMessage, Link, LinkingError } from "./link";
 
-function ChooseChat() {
-  const [source, setSource] = useState<CopySource>();
-  if (source) return <SaveForm source={source} />;
-  return (
-    <CodexChatPicker
-      onChoose={(link) => {
-        chatSource(link).then(setSource, (error) =>
-          showToast({ style: Toast.Style.Failure, title: errorMessage(error) }),
-        );
-      }}
-    />
-  );
+function ChooseChat({ navigationTitle }: { navigationTitle?: string }) {
+  const { push } = useNavigation();
+  const pending = useRef(false);
+  async function choose(link: Link) {
+    if (pending.current) return;
+    pending.current = true;
+    try {
+      const source = await chatSource(link);
+      push(<SaveForm source={source} />);
+    } catch (error) {
+      await showFailureToast(errorMessage(error), { title: "Could Not Open Chat" });
+    } finally {
+      pending.current = false;
+    }
+  }
+  return <CodexChatPicker navigationTitle={navigationTitle} onChoose={choose} />;
 }
 
 function MoreActions() {
   return (
     <ActionPanel.Section>
-      <Action.Push title="Choose a Codex Chat" icon={Icon.Message} target={<ChooseChat />} />
+      <Action.Push
+        title="Choose a Codex Chat"
+        icon={Icon.Message}
+        target={<ChooseChat navigationTitle="Choose a Codex Chat" />}
+      />
       <Action title="Configure Save a Copy" icon={Icon.Gear} onAction={openCommandPreferences} />
     </ActionPanel.Section>
   );
@@ -62,18 +72,12 @@ function SaveForm({ source }: { source: CopySource }) {
   const webArchive = format === "html" && !!source.writers.webloc;
   const assetFolder = format === "mdAssets";
   const [name, setName] = useState(fileStem(source.title, choices[0]) || "Untitled");
-  const [recent, setRecent] = useState<string[]>();
-  const [folder, setFolder] = useState("");
+  const { data: recent = [], isLoading } = usePromise(recentFolders);
+  const [selectedFolder, setFolder] = useState<string>();
+  const folder = selectedFolder ?? recent[0] ?? "";
   const [picked, setPicked] = useState<string[]>([]);
   const [busy, setBusy] = useState<"finder" | "saving">();
   const pending = useRef(false);
-
-  useEffect(() => {
-    recentFolders().then((items) => {
-      setFolder(items[0] || "");
-      setRecent(items);
-    });
-  }, []);
 
   async function useFinder() {
     if (pending.current) return;
@@ -85,7 +89,7 @@ function SaveForm({ source }: { source: CopySource }) {
       const path = await currentFolder();
       setPicked([path]);
     } catch (error) {
-      await showToast({ style: Toast.Style.Failure, title: errorMessage(error) });
+      await showFailureToast(errorMessage(error), { title: "Could Not Use Finder Folder" });
     } finally {
       pending.current = false;
       setBusy(undefined);
@@ -121,15 +125,14 @@ function SaveForm({ source }: { source: CopySource }) {
     } catch (error) {
       const message =
         error instanceof LinkingError ? error.message : "Check the folder permissions and available space.";
-      // A toast in a hidden window can show only its title.
-      await showToast({
-        style: Toast.Style.Failure,
+      // Only a safe message should reach the helper's report action. Safari can hide the toast body.
+      await showFailureToast(message, {
         title: webArchive
           ? message
           : clipboard
             ? `Could Not Copy ${assetFolder ? "Folder" : "File"}`
             : "Could Not Save Copy",
-        message: webArchive ? undefined : message,
+        message: webArchive ? "" : message,
       });
     } finally {
       pending.current = false;
@@ -137,7 +140,7 @@ function SaveForm({ source }: { source: CopySource }) {
     }
   }
 
-  if (!recent) return <Form isLoading />;
+  if (isLoading) return <Form isLoading />;
   return (
     <Form
       isLoading={!!busy}
@@ -252,21 +255,18 @@ async function currentSource() {
 }
 
 export default function Command() {
-  const [source, setSource] = useState<CopySource | "picker">();
-  const [failure, setFailure] = useState<string>();
-  useEffect(() => {
-    currentSource().then(setSource, (error) => setFailure(errorMessage(error)));
-  }, []);
+  const { data: source, error, isLoading, revalidate } = usePromise(currentSource, [], { onError: () => undefined });
   if (source === "picker") return <ChooseChat />;
   if (source) return <SaveForm source={source} />;
   return (
-    <List isLoading={!failure}>
+    <List isLoading={isLoading} searchBarPlaceholder="Find an item to save">
       <List.EmptyView
-        icon={failure ? Icon.ExclamationMark : Icon.SaveDocument}
-        title={failure ? "No Item to Save" : "Reading Selection…"}
-        description={failure}
+        icon={isLoading ? Icon.SaveDocument : Icon.ExclamationMark}
+        title={isLoading ? "Reading Selection…" : "No Item to Save"}
+        description={isLoading ? undefined : errorMessage(error)}
         actions={
           <ActionPanel>
+            {!isLoading && <Action title="Retry" icon={Icon.ArrowClockwise} onAction={() => revalidate()} />}
             <MoreActions />
           </ActionPanel>
         }

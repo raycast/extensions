@@ -42,6 +42,8 @@ Linking waits up to two minutes in Safari and one minute in other browsers for a
 
 Open a local conversation in Codex and run **Save a Copy…**. Check the proposed name. Linking checks the active document and selected chat, then tries Codex’s own deep link or conversation path. It can use the default ⌘⌥L shortcut targeted at Codex while Raycast has focus. These actions temporarily use the clipboard. If needed, Linking compares the complete window title with the local title index and requires a unique match. It checks the window again before accepting the result. If it cannot identify one local conversation, it opens the picker. You can also use **Choose a Codex Chat** from the action panel.
 
+If the picker cannot read the local chat index, check file access and choose **Retry**. After you select a chat, press **Esc** in the save form to return to the picker.
+
 Saving reads the matching session under `~/.codex/sessions`. Choose a format based on how you plan to use the conversation.
 
 - **Codex Conversation (.html)** is the default. It packages the conversation, available pictures and self-contained visualizations in one file for offline reading. It works independently of SingleFile.
@@ -49,6 +51,8 @@ Saving reads the matching session under `~/.codex/sessions`. Choose a format bas
 - **Markdown with Assets** creates a folder with the name you enter. It saves the conversation in `Conversation.md` and puts supported images and interactive HTML files in `assets/`. The note uses relative links, so you can move the whole folder together. To give a language model the conversation, start with `Conversation.md` and provide specific assets as needed.
 
 With **Markdown with Assets**, **⌘⇧C** copies the entire folder. If you enable **Copy a Markdown link to the saved file**, saving to a destination copies a link to the new `Conversation.md` inside that folder. Existing folders are preserved and new copies receive a numbered suffix.
+
+Both Markdown formats keep references in separate messages distinct. If two answers use the same reference label for different sources, each link still opens the source cited in that answer.
 
 All three formats omit tool logs. Linking filters some potentially sensitive messages. Review the conversation and any accompanying files before sharing them.
 
@@ -157,7 +161,7 @@ If the detail pane is unavailable, you can still highlight the full title. Witho
 
 Select one or more notes in the note list. Linking uses a read-only query to look up each selected note’s UUID in the local Notes database. It checks the database identifier before using the result. **Copy Link** copies an `applenotes://showNote?identifier=…` link on macOS Sonoma or newer. Older versions use `notes://`. **Copy Markdown Link** uses the note title or “Untitled Note” as the label. Neither command reads note bodies.
 
-The database [may require Full Disk Access](https://github.com/raycast/extensions/issues/27608#issuecomment-4471266862). If the query fails or a note has no usable UUID, Linking falls back to a Raycast link on this Mac. You can also choose **Raycast Link** in **Copy Link as…**.
+The database [may require Full Disk Access](https://github.com/raycast/extensions/issues/27608#issuecomment-4471266862). If the database is locked, the query fails or a note has no usable UUID, Linking falls back to a Raycast link on this Mac. Linking does not make a temporary copy of the Notes database. You can also choose **Raycast Link** in **Copy Link as…**.
 
 The link identifies the original note on this Mac, even if another note has the same title. Renaming a note does not change the title already pasted into your document. If the original note is missing, Linking does not open a different note by name.
 

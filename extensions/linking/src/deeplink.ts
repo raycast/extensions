@@ -1,4 +1,4 @@
-import { environment } from "@raycast/api";
+import { createDeeplink } from "@raycast/utils";
 
 type LinkContext =
   | { kind: "note" | "event"; id: string }
@@ -6,17 +6,19 @@ type LinkContext =
   | { kind: "onedrive"; root: string; path: string }
   | { kind: "photo"; id: string; filename: string; taken: number | null };
 
-const extensionUrl = `raycast://extensions/${environment.ownerOrAuthorName}/${environment.extensionName}`;
-
 export function linkingUrl(context: LinkContext) {
-  return `${extensionUrl}/copy-link?context=${encodeURIComponent(JSON.stringify(context))}`;
+  return createDeeplink({ command: "copy-link", context });
 }
 
 export function contextFromUrl(text: string): unknown {
-  if (!text.startsWith(extensionUrl + "/") || /[\r\n]/.test(text)) return;
-  const command = text.slice(extensionUrl.length + 1).split("?", 1)[0];
+  if (/[\r\n]/.test(text)) return;
+  const target = text.split("?", 1)[0];
+  const command = target.slice(target.lastIndexOf("/") + 1);
   if (!["copy-link", "open-app-item", "open-photo"].includes(command)) return;
   try {
+    const expected = createDeeplink({ command });
+    // Older links always used the default scheme, even in a different Raycast release channel.
+    if (target !== expected && target !== expected.replace(/^[^:]+:/, "raycast:")) return;
     const contexts = new URL(text).searchParams.getAll("context");
     if (contexts.length !== 1) return;
     const context = JSON.parse(contexts[0]);

@@ -89,7 +89,8 @@
       "title": "App Item Template",
       "description": "Use {title}, {url}, or {app} for music, apps, notes, events, tasks, projects, and chats.",
       "required": false,
-      "default": "[{title}]({url})"
+      "default": "[{title}]({url})",
+      "placeholder": "[{title}]({url})"
     },
     {
       "name": "appleMusicCatalog",
@@ -128,7 +129,8 @@
       "title": "File Template",
       "description": "Use {filename}, {absolutePath}, {relativePath}, {relativeUrl}, {url}, {title}, or {app}.",
       "required": false,
-      "default": "[{filename}]({url})"
+      "default": "[{filename}]({url})",
+      "placeholder": "[{filename}]({url})"
     },
     {
       "name": "folderTemplate",
@@ -136,7 +138,8 @@
       "title": "Folder Template",
       "description": "Use {filename}, {absolutePath}, {relativePath}, {relativeUrl}, {url}, {title}, or {app}.",
       "required": false,
-      "default": "[{filename}]({url})"
+      "default": "[{filename}]({url})",
+      "placeholder": "[{filename}]({url})"
     },
     {
       "name": "relativeBase",
@@ -150,7 +153,8 @@
       "type": "textfield",
       "title": "Office Web Folder",
       "description": "Optional. Enter the direct HTTPS folder URL that corresponds to Office Local Folder. Leave out sharing links and query parameters.",
-      "required": false
+      "required": false,
+      "placeholder": "https://example.sharepoint.com/sites/Research/Shared%20Documents"
     },
     {
       "name": "officeLocalFolder",
@@ -165,7 +169,8 @@
       "title": "Apple Mail Template",
       "description": "Format whole messages using {title}, {subject}, {sender}, {date}, {url}, or {app}.",
       "required": false,
-      "default": "[{title}]({url})"
+      "default": "[{title}]({url})",
+      "placeholder": "[{title}]({url})"
     },
     {
       "name": "mailSelectionTemplate",
@@ -173,7 +178,8 @@
       "title": "Apple Mail Selection Template",
       "description": "Use {selection} for the quote and {subject} and {url} for its source. You can also use {sender}, {date}, {title}, and {app}. Type \\n for a line break.",
       "required": false,
-      "default": "> {selection}\\n>\\n> **Email:** [{subject}]({url})"
+      "default": "> {selection}\\n>\\n> **Email:** [{subject}]({url})",
+      "placeholder": "> {selection}\\n>\\n> **Email:** [{subject}]({url})"
     },
     {
       "name": "photoTemplate",
@@ -181,7 +187,8 @@
       "title": "Apple Photos Template",
       "description": "Use {title}, {filename}, {url} (Mac), {searchUrl} (Photos search), or {app}.",
       "required": false,
-      "default": "[{title}]({url})"
+      "default": "[{title}]({url})",
+      "placeholder": "[{title}]({url})"
     },
     {
       "name": "pageTemplate",
@@ -189,7 +196,8 @@
       "title": "Webpage Template",
       "description": "Use {title}, {source}, {url}, {domain}, or {app}.",
       "required": false,
-      "default": "[{title}]({url})"
+      "default": "[{title}]({url})",
+      "placeholder": "[{title}]({url})"
     },
     {
       "name": "selectionTemplate",
@@ -197,7 +205,8 @@
       "title": "Web Selection Template",
       "description": "Use {selection}, {source}, {highlightUrl}, {url} (page), {title}, {domain}, or {app}. Type \\n for a line break.",
       "required": false,
-      "default": "> {selection} -- [Quoted from {source}]({highlightUrl})"
+      "default": "> {selection} -- [Quoted from {source}]({highlightUrl})",
+      "placeholder": "> {selection} -- [Quoted from {source}]({highlightUrl})"
     }
   ],
   "scripts": {
@@ -208,6 +217,7 @@
   },
   "dependencies": {
     "@raycast/api": "2.18.1",
+    "@raycast/utils": "2.3.3",
     "katex": "^0.19.1",
     "markdown-it": "^15.0.3",
     "mdast-util-from-markdown": "^2.1.0",

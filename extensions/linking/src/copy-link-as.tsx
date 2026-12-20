@@ -1,5 +1,6 @@
 import { Action, ActionPanel, getPreferenceValues, Icon, List, openExtensionPreferences } from "@raycast/api";
-import { useEffect, useState } from "react";
+import { usePromise } from "@raycast/utils";
+import { useState } from "react";
 import { capture } from "./adapters";
 import { NetEaseLinkNeeded, netEaseShare } from "./adapters/netease";
 import { officeAppLink, officeWebLink } from "./adapters/office";
@@ -76,7 +77,11 @@ function LinkActions({ title, text }: { title?: string; text?: string }) {
     <ActionPanel>
       {text && <Action.CopyToClipboard title={`Copy ${title}`} content={text} />}
       <Action title="Configure Linking" icon={Icon.Gear} onAction={openExtensionPreferences} />
-      <Action.Push title="Choose a Codex Chat" icon={Icon.Message} target={<CodexChatPicker />} />
+      <Action.Push
+        title="Choose a Codex Chat"
+        icon={Icon.Message}
+        target={<CodexChatPicker navigationTitle="Choose a Codex Chat" />}
+      />
       <Action title="Open Link from Clipboard" icon={Icon.Clipboard} onAction={openCopiedLink} />
     </ActionPanel>
   );
@@ -84,33 +89,28 @@ function LinkActions({ title, text }: { title?: string; text?: string }) {
 
 export default function Command() {
   const settings = getPreferenceValues<Preferences>();
-  const [captured, setCaptured] = useState<Link[]>();
-  const [paste, setPaste] = useState<string>();
-  const [failure, setFailure] = useState<string>();
-  useEffect(() => {
-    capture(settings.relativeBase).then(
-      (links) => {
-        if (links.length) setCaptured(links);
-        else setFailure("Select an item and try again.");
-      },
-      (error) => {
-        if (error instanceof NetEaseLinkNeeded) setPaste("");
-        else setFailure(errorMessage(error));
-      },
-    );
-  }, [settings.relativeBase]);
-  const pasted = paste && netEaseShare(paste);
-  const links = pasted ? [pasted] : captured;
+  const [paste, setPaste] = useState("");
+  const {
+    data: captured,
+    error,
+    isLoading,
+  } = usePromise(capture, [settings.relativeBase], {
+    // NetEase uses the search field for manual input. Other failures appear in the list.
+    onError: () => undefined,
+  });
+  const needsPaste = error instanceof NetEaseLinkNeeded;
+  const pasted = needsPaste && netEaseShare(paste);
+  const links = pasted ? [pasted] : captured?.length ? captured : undefined;
 
   return (
     <List
-      isLoading={!links && !failure && paste === undefined}
+      isLoading={isLoading}
       isShowingDetail={!!links}
-      filtering={paste === undefined}
-      onSearchTextChange={paste === undefined ? undefined : setPaste}
-      searchBarPlaceholder={paste === undefined ? "Choose a format" : "Paste a NetEase Music link or share text"}
+      filtering={!needsPaste}
+      onSearchTextChange={needsPaste ? setPaste : undefined}
+      searchBarPlaceholder={needsPaste ? "Paste a NetEase Music link or share text" : "Choose a format"}
     >
-      {paste !== undefined && !pasted && (
+      {needsPaste && !pasted && (
         <List.EmptyView
           icon={Icon.Link}
           actions={<LinkActions />}
@@ -118,11 +118,11 @@ export default function Command() {
           description="Use Copy Link in NetEase Music and paste the full link here. A song title alone cannot identify the recording."
         />
       )}
-      {failure && (
+      {!isLoading && !needsPaste && !links && (
         <List.EmptyView
           icon={Icon.ExclamationMark}
           title="Could Not Copy Link"
-          description={failure}
+          description={error ? errorMessage(error) : "Select an item and try again."}
           actions={<LinkActions />}
         />
       )}
