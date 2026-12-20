@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { homeDirectory, defaultDeps } from "./voyager/bridge.ts";
 import type { BridgeDeps, BridgeOutcome } from "./voyager/bridge.ts";
 import { resolveAddress, resolveChannel } from "./voyager/address.ts";
+import { getExtensionPreferences } from "./preferences.ts";
 import type { VoyagerAddress } from "./voyager/address.ts";
 
 // Development builds read this file in the extension support folder to connect to an internal Voyager build.
@@ -27,7 +28,7 @@ export function useVoyagerAddress(): VoyagerAddress {
 }
 
 export function useBridgeDeps(address: VoyagerAddress): BridgeDeps {
-  return useMemo(() => defaultDeps(address), [address]);
+  return useMemo(() => defaultDeps(address, { showHidden: getExtensionPreferences().showHidden }), [address]);
 }
 
 export type BridgeQuery<T> = {

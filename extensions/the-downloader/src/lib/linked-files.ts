@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { parseHTML } from "linkedom";
 import { decodeHtml } from "./charset.js";
+import { safeDeviceName } from "./platform-paths.js";
 import { markdownLinks, rewriteLinkTargets } from "./markdown-text.js";
 import { ASSETS_FOLDER, assetLink, replaceFile, reserveAssetsDir } from "./page-markdown.js";
 import { AbortError } from "./run.js";
@@ -50,7 +51,6 @@ const FILE_EXTENSIONS = new Set(
 // eslint-disable-next-line no-control-regex
 const UNSAFE = /[<>:"/\\|?*\u0000-\u001f\u007f]+/g;
 /** Names Windows reserves, with or without an extension. */
-const RESERVED = /^(con|prn|aux|nul|com\d|lpt\d)$/i;
 /** Leaves room in a 255-byte file name for a ` (99)` copy number. */
 const MAX_NAME_BYTES = 200;
 
@@ -79,8 +79,7 @@ export function linkedFileName(address: URL): string {
   // Cut on a code point, within the bytes a file name may have.
   while (stem && Buffer.byteLength(stem + safeExt, "utf8") > MAX_NAME_BYTES) stem = [...stem].slice(0, -1).join("");
   // Windows keeps these names for devices, whatever the extension.
-  if (RESERVED.test(stem)) stem = `_${stem}`;
-  return `${stem || "file"}${safeExt}`;
+  return `${safeDeviceName(stem) || "file"}${safeExt}`;
 }
 
 /**

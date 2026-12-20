@@ -1,3 +1,5 @@
+import { notifyWidgets } from "./composables/WidgetChanges";
+import { recordActivity } from "./composables/ActivityHistory";
 import {
   Action,
   ActionPanel,
@@ -103,6 +105,8 @@ function EditTaskForm(props: { task: EditableTask; accessToken: string; onUpdate
 
         try {
           await updateTask(props.accessToken, props.task, formValues);
+          await recordActivity({ kind: "task", id: props.task.id });
+          await notifyWidgets("tasks");
           await props.onUpdated?.();
         } catch (error) {
           await showFailureToast(error, { title: "Couldn't update task" });

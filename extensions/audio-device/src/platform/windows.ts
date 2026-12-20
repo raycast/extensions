@@ -150,11 +150,12 @@ async function ensureBinary() {
       }
 
       console.log("Downloading Windows audio CLI binary...");
+      // Widgets can't show toasts, so a widget run downloads silently instead of failing.
       downloadToast = await showToast({
         style: Toast.Style.Animated,
         title: "Downloading Windows audio CLI",
         message: "Preparing audio device support...",
-      });
+      }).catch(() => undefined);
       try {
         for (const file of fs.readdirSync(environment.supportPath)) {
           if (/^win-audio-cli\.\d+\.download$/.test(file)) {

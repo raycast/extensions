@@ -238,13 +238,28 @@ export class AtvRemoteClient extends EventEmitter {
       onReady(); // Some firmware builds emit RemoteStart immediately once ready
     }
 
-    // 5. Volume & mute telemetry
+    // 5. Volume & mute telemetry (proto3 omits zero/false scalar fields on the wire)
     if (msg.volumeState) {
-      if (msg.volumeState.volumeMax > 0) {
+      if (msg.volumeState.volumeMax !== undefined && msg.volumeState.volumeMax > 0) {
         this.state.volumeMax = msg.volumeState.volumeMax;
-        this.state.volumeLevel = msg.volumeState.volumeLevel;
+        this.state.volumeLevel = Math.min(msg.volumeState.volumeMax, msg.volumeState.volumeLevel ?? 0);
+        this.state.volumeMuted = msg.volumeState.volumeMuted ?? false;
+      } else {
+        if (msg.volumeState.volumeLevel !== undefined) {
+          this.state.volumeLevel =
+            this.state.volumeMax && this.state.volumeMax > 0
+              ? Math.min(this.state.volumeMax, msg.volumeState.volumeLevel)
+              : msg.volumeState.volumeLevel;
+        }
+        if (msg.volumeState.volumeMuted !== undefined) {
+          this.state.volumeMuted = msg.volumeState.volumeMuted;
+        }
       }
-      this.state.volumeMuted = msg.volumeState.volumeMuted;
+      this.emit("volumeState", {
+        volumeLevel: this.state.volumeLevel,
+        volumeMax: this.state.volumeMax,
+        volumeMuted: this.state.volumeMuted,
+      });
     }
 
     // 6. Active app package & IME text field sync

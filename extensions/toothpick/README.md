@@ -28,6 +28,16 @@ Toothpick works on Windows without any extra software. You can connect, disconne
 headphones and speakers. Windows handles keyboards, mice, and similar devices, so Toothpick lists them without
 showing connection controls for them.
 
+## Widgets
+
+**Bluetooth Devices** shows your connected Bluetooth devices with their battery levels (main, case, left and right
+when the device reports them; levels of 20% or less are red). Favorite devices that are not connected follow, so you can
+connect them from the card. The card refreshes every 15 seconds while it is visible (every minute on Windows).
+
+- Click the card or a device to open **Manage Bluetooth Connections**.
+- On macOS, a device's **Connect** or **Disconnect** action connects or disconnects it with the Bluetooth backend from
+  the extension's preferences. On Windows, use **Manage Bluetooth Connections** to connect or disconnect.
+
 ## Setting up favorite devices
 
 1. Go to the extension's settings.

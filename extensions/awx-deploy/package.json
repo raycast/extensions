@@ -19,7 +19,14 @@
       "name": "search-templates",
       "title": "Search Templates",
       "subtitle": "AWX",
-      "description": "Browse workflows and job templates in one searchable list and launch a selected one.",
+      "description": "Browse workflows and job templates in one searchable list, filter by type, favorite them and launch a selected one.",
+      "mode": "view"
+    },
+    {
+      "name": "favorite-templates",
+      "title": "Favorite Templates",
+      "subtitle": "AWX",
+      "description": "Your favorite workflows and job templates, ready to launch.",
       "mode": "view"
     },
     {

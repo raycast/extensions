@@ -1,5 +1,16 @@
-import { Color, Icon, type Image, LaunchType, LocalStorage, MenuBarExtra, launchCommand, showHUD } from "@raycast/api";
+import {
+  Color,
+  Icon,
+  type Image,
+  LaunchType,
+  LocalStorage,
+  MenuBarExtra,
+  getPreferenceValues,
+  launchCommand,
+  showHUD,
+} from "@raycast/api";
 import { usePromise } from "@raycast/utils";
+import path from "path";
 import { runsNeedingAttention } from "@/lib/attention";
 import {
   STATUS_LABEL,
@@ -17,6 +28,7 @@ import { getSettings } from "@/lib/preferences";
 import { autoContinue } from "@/lib/runs/auto-continue";
 import { listRuns } from "@/lib/runs/store";
 import type { RunView } from "@/lib/runs/types";
+import { type SessionInfo, listRunningSessions, sessionRunningSince, sessionsOutsideRuns } from "@/lib/sessions";
 
 const NOTIFIED_KEY = "notified-runs";
 const RECENT_LIMIT = 8;
@@ -44,6 +56,19 @@ async function notifyFinished(runs: RunView[]): Promise<void> {
 interface MenuData {
   runs: RunView[];
   attention: RunView[];
+  /** Sessions a live Unharnessed process outside Raycast holds, when the menu bar shows them. */
+  elsewhere: SessionInfo[];
+}
+
+/** The Show Runs Outside Raycast preference of this command. */
+function showsElsewhere(): boolean {
+  return getPreferenceValues<Preferences.RunsMenuBar>().showElsewhere !== false;
+}
+
+/** Sessions running outside Raycast, without those an active Raycast run holds: they are shown as that run. */
+async function loadElsewhere(runs: RunView[]): Promise<SessionInfo[]> {
+  if (!showsElsewhere()) return [];
+  return sessionsOutsideRuns(await listRunningSessions().catch(() => []), runs);
 }
 
 /** With Auto-Continue on, continues the goals that ended in error or were lost, and says so. */
@@ -62,7 +87,8 @@ async function load(): Promise<MenuData> {
   let runs = await listRuns();
   if (await continueStopped(runs)) runs = await listRuns();
   await notifyFinished(runs);
-  return { runs, attention: await runsNeedingAttention(runs) };
+  const [attention, elsewhere] = await Promise.all([runsNeedingAttention(runs), loadElsewhere(runs)]);
+  return { runs, attention, elsewhere };
 }
 
 const IDLE_ICON: Image.ImageLike = { source: "menubar-icon.png", tintColor: Color.PrimaryText };
@@ -73,17 +99,30 @@ const ATTENTION_ICON: Image.ImageLike = {
   source: { light: "menubar-attention-light.png", dark: "menubar-attention-dark.png" },
 };
 
-/** What runs now wins the title; a run waiting for the user wins the dot. */
-function summary(active: RunView[], attention: RunView[]) {
-  const icon = attention.length ? ATTENTION_ICON : active.length ? RUNNING_ICON : IDLE_ICON;
+function sessionProject(session: SessionInfo): string {
+  return session.cwd ? path.basename(session.cwd) : "Unknown folder";
+}
+
+function sessionDuration(session: SessionInfo): number {
+  return Date.now() - sessionRunningSince(session).getTime();
+}
+
+/** What runs now, in or outside Raycast, wins the title; a run waiting for the user wins the dot. */
+function summary(active: RunView[], elsewhere: SessionInfo[], attention: RunView[]) {
+  const running = active.length + elsewhere.length;
+  const icon = attention.length ? ATTENTION_ICON : running ? RUNNING_ICON : IDLE_ICON;
   let title: string | undefined;
-  if (active.length === 1) title = `${projectName(active[0])} · ${formatShortDuration(runDuration(active[0]))}`;
-  else if (active.length > 1) title = `${active.length} running`;
+  if (running === 1 && active.length === 1) {
+    title = `${projectName(active[0])} · ${formatShortDuration(runDuration(active[0]))}`;
+  } else if (running === 1) {
+    title = `${sessionProject(elsewhere[0])} · ${formatShortDuration(sessionDuration(elsewhere[0]))}`;
+  } else if (running > 1) title = `${running} running`;
   else if (attention.length === 1) title = `1 ${STATUS_LABEL[attention[0].status].toLowerCase()}`;
   else if (attention.length > 1) title = `${attention.length} need attention`;
 
   const parts: string[] = [];
-  if (active.length) parts.push(`${active.length} run${active.length > 1 ? "s" : ""} in progress`);
+  if (running) parts.push(`${running} run${running > 1 ? "s" : ""} in progress`);
+  if (elsewhere.length) parts.push(`${elsewhere.length} outside Raycast`);
   if (attention.length) parts.push(`${attention.length} waiting for you`);
   const tooltip = parts.length ? `Unharnessed: ${parts.join(", ")}` : "Unharnessed";
   return { icon, title, tooltip };
@@ -95,9 +134,9 @@ async function showFailureHUD(title: string, error: unknown): Promise<void> {
 }
 
 /** Opens another command of the extension; it fails when the user disabled that command. */
-async function openCommand(name: string, title: string): Promise<void> {
+async function openCommand(name: string, title: string, context?: Record<string, string>): Promise<void> {
   try {
-    await launchCommand({ name, type: LaunchType.UserInitiated });
+    await launchCommand({ name, type: LaunchType.UserInitiated, context });
   } catch (error) {
     await showFailureHUD(`Could not open ${title}`, error);
   }
@@ -107,6 +146,11 @@ function openRuns() {
   return openCommand("runs", "Unharnessed Runs");
 }
 
+/** Opens the Unharnessed Runs list on a session running outside Raycast, which has no details view. */
+function openSessionInRuns(sessionId: string) {
+  return openCommand("runs", "Unharnessed Runs", { sessionId });
+}
+
 export default function RunsMenuBar() {
   // Raycast for Windows has no menu bar: render nothing there.
   const { data, isLoading } = usePromise(load, [], { execute: !isWindows });
@@ -114,10 +158,14 @@ export default function RunsMenuBar() {
 
   const runs = data?.runs ?? [];
   const attention = data?.attention ?? [];
+  const elsewhere = data?.elsewhere ?? [];
   const flagged = new Set(attention.map((run) => run.meta.id));
   const active = runs.filter((run) => run.isActive);
   const recent = runs.filter((run) => !run.isActive && !flagged.has(run.meta.id)).slice(0, RECENT_LIMIT);
-  const { icon, title, tooltip } = summary(active, attention);
+  const { icon, title, tooltip } = summary(active, elsewhere, attention);
+
+  const openProject = (cwd: string, name: string) =>
+    openInEditor(cwd).catch((error) => showFailureHUD(`Could not open ${name} in ${editorName()}`, error));
 
   const item = (run: RunView) => (
     <MenuBarExtra.Item
@@ -130,24 +178,48 @@ export default function RunsMenuBar() {
         <MenuBarExtra.Item
           icon={Icon.Code}
           title={`Open ${projectName(run)} in ${editorName()}`}
-          onAction={() =>
-            openInEditor(run.meta.cwd).catch((error) =>
-              showFailureHUD(`Could not open ${projectName(run)} in ${editorName()}`, error),
-            )
-          }
+          onAction={() => openProject(run.meta.cwd, projectName(run))}
         />
       }
     />
   );
+
+  const sessionItem = (session: SessionInfo) => {
+    const goal = session.goal && session.goal.status !== "idle" ? session.goal : null;
+    const name = sessionProject(session);
+    const details = [goal ? formatTokens(goal.tokensUsed) : null, formatShortDuration(sessionDuration(session))];
+    return (
+      <MenuBarExtra.Item
+        key={`session-${session.id}`}
+        icon={{ source: Icon.CircleProgress50, tintColor: Color.Blue }}
+        title={`${name} — ${oneLine(goal?.objective ?? session.title, 50)}`}
+        subtitle={details.filter(Boolean).join(" · ")}
+        tooltip="Started outside Raycast"
+        onAction={() => openSessionInRuns(session.id)}
+        alternate={
+          session.cwd ? (
+            <MenuBarExtra.Item
+              icon={Icon.Code}
+              title={`Open ${name} in ${editorName()}`}
+              onAction={() => openProject(session.cwd, name)}
+            />
+          ) : undefined
+        }
+      />
+    );
+  };
 
   return (
     <MenuBarExtra icon={icon} title={title} tooltip={tooltip} isLoading={isLoading}>
       {attention.length > 0 && (
         <MenuBarExtra.Section title="Needs Attention">{attention.map(item)}</MenuBarExtra.Section>
       )}
-      <MenuBarExtra.Section title={active.length ? "Running" : "Nothing running"}>
+      <MenuBarExtra.Section title={active.length ? "Running" : elsewhere.length ? undefined : "Nothing running"}>
         {active.map(item)}
       </MenuBarExtra.Section>
+      {elsewhere.length > 0 && (
+        <MenuBarExtra.Section title="Running Elsewhere">{elsewhere.map(sessionItem)}</MenuBarExtra.Section>
+      )}
       {recent.length > 0 && <MenuBarExtra.Section title="Recent">{recent.map(item)}</MenuBarExtra.Section>}
       <MenuBarExtra.Section>
         <MenuBarExtra.Item title="Open Unharnessed Runs" icon={Icon.List} onAction={openRuns} />

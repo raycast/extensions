@@ -1,5 +1,11 @@
 # AWX Deploy Changelog
 
+## [Type Filter and Favorite Templates] - 2026-12-16
+
+- **Search Templates** has a type filter again: all templates, workflows only, or job templates only. Open it with ⌘P, or switch directly with ⌘1 / ⌘2 / ⌘3. Each command remembers its last choice.
+- **Add to Favorites** (⌘⇧P) on any template in Search Templates. Favorites show a star.
+- New **Favorite Templates** command: your favorites with the same launch actions as Search Templates, the same type filter, and a list of favorites that AWX no longer returns, so you can remove them.
+
 ## [Unified Template Search and Launch Prompts] - 2026-10-27
 
 - **Search Templates** now lists workflows and job templates together, and search matches both. The type dropdown is gone.
