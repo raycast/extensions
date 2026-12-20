@@ -8,6 +8,71 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "forthclear",
+    title: "ForthClear",
+    description:
+      "Search wholesale overstock and liquidation lots, check live pricing benchmarks, request bulk quotes, or list surplus stock for sale. Official server run by ForthClear (Forthcast, LLC). Hosted Streamable HTTP server at https://app.forthclear.io/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Public catalog browsing requires no sign-in; seller listing and account actions support OAuth 2.1 sign-in.",
+    icon: "https://app.forthclear.io/forthclear-logo.png",
+    homepage: "https://app.forthclear.io/developers/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://app.forthclear.io/mcp"],
+    },
+    remoteUrl: "https://app.forthclear.io/mcp",
+  },
+  {
+    name: "forthcast",
+    title: "Forthcast Inventory",
+    description:
+      "Run read-only inventory planning calculators for reorder points, safety stock, stockout risk, and excess inventory without signing in, or connect a Shopify store via OAuth 2.1 for live inventory, reorder, purchase order, and supplier analytics. Official server run by Forthcast (Forthcast, LLC). Hosted Streamable HTTP server at https://app.forthcast.io/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.",
+    icon: "https://app.forthcast.io/static/logos/forthcast-logo.png",
+    homepage: "https://www.forthcast.io/help/connect-claude",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://app.forthcast.io/mcp"],
+    },
+    remoteUrl: "https://app.forthcast.io/mcp",
+  },
+  {
+    name: "forthroute",
+    title: "ForthRoute Returns",
+    description:
+      "Run public returns ROI and keep-it or exchange calculators with no sign-in, or connect a Shopify store via OAuth 2.1 to search returns, analyze return reasons and SKUs, inspect label costs, and approve or decline returns. Official server run by ForthRoute (Forthcast, LLC). Hosted Streamable HTTP server at https://app.forthroute.io/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.",
+    icon: "https://app.forthroute.io/static/logo-64.png",
+    homepage: "https://app.forthroute.io/docs/ai-connector",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://app.forthroute.io/mcp"],
+    },
+    remoteUrl: "https://app.forthroute.io/mcp",
+  },
+  {
+    name: "forthmatch",
+    title: "ForthMatch 3PL Directory",
+    description:
+      "Search the free ForthMatch directory of 3PL fulfillment providers by region, order volume, and capabilities, inspect provider profiles, and request fulfillment quotes (confirmed by email before forwarding). Free for brands with no sign-in or API key required. Official server run by ForthMatch (Forthcast, LLC). Hosted Streamable HTTP server at https://forthmatch.io/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.",
+    icon: "https://forthmatch.io/static/images/forthmatch-logo.png",
+    homepage: "https://forthmatch.io/docs/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://forthmatch.io/mcp"],
+    },
+    remoteUrl: "https://forthmatch.io/mcp",
+  },
+  {
+    name: "forthsource",
+    title: "ForthSource Supplier Intelligence",
+    description:
+      "Search wholesale manufacturers, screen suppliers against OFAC sanctions and fake-listing heuristics, calculate landed import costs and margins, compare factory quotes, and draft tailored RFQs. Official server run by ForthSource (Forthcast, LLC). Hosted Streamable HTTP server at https://app.forthsource.io/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Read-only tools work with no sign-in; an optional Bearer API key unlocks metered live multi-platform searches.",
+    icon: "https://app.forthsource.io/static/images/forthsource-icon.png",
+    homepage: "https://app.forthsource.io/llms.txt",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://app.forthsource.io/mcp"],
+    },
+    remoteUrl: "https://app.forthsource.io/mcp",
+  },
+  {
     name: "dessn",
     title: "Dessn",
     description:
