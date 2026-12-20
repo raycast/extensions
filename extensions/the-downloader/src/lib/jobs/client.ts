@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { DownloadSession, DownloadSnapshot } from "../download-session.js";
+import { GalleryDownloadError } from "../gallerydl.js";
 import { AbortError } from "../run.js";
 import { LiveStreamError, VideoDownloadResult, cleanUpRun } from "../ytdlp.js";
 import { WATCH_FRESH_MS } from "../../worker/run-job.js";
@@ -10,9 +11,11 @@ import {
   CLAIMED_FILE,
   JOB_FILE,
   JOB_KINDS,
+  JobError,
   JobResult,
   JobSpec,
   JobState,
+  JobValues,
   RESULT_FILE,
   SETTLED_FILE,
   STATE_FILE,
@@ -465,7 +468,7 @@ export function markSettled(dir: string): void {
   touch(path.join(dir, SETTLED_FILE));
 }
 
-function rebuildError(error: { name: string; message: string }): Error {
+function rebuildError(error: JobError): Error {
   switch (error.name) {
     case "AbortError":
       return new AbortError();
@@ -473,20 +476,26 @@ function rebuildError(error: { name: string; message: string }): Error {
       return new LiveStreamError();
     case "InterruptedError":
       return Object.assign(new Error(INTERRUPTED_MESSAGE), { name: "InterruptedError" });
+    case "GalleryDownloadError":
+      return new GalleryDownloadError(error.message, error.files ?? 0);
+    case "NoTranscriptError":
+      // Not the class itself: it carries the video's metadata, which a job's result does not.
+      return Object.assign(new Error(error.message), { name: "NoTranscriptError", reason: error.reason });
     default:
       return new Error(error.message);
   }
 }
 
 /**
- * Start, watch as owner, claim. Same contract as runVideoDownload: resolves with its result, rejects with AbortError,
- * LiveStreamError or Error. `stopSignal` stops the job.
+ * Start, watch as owner, claim. Resolves with what the job's runner returned; rejects with AbortError, LiveStreamError,
+ * GalleryDownloadError (with `files`), an Error named "NoTranscriptError" (with `reason`) or "InterruptedError", or Error.
+ * Every rejection after the start carries `runId`, `dir` and `savedCount`. `stopSignal` stops the job.
  */
-export async function runVideoJob(
+export async function runBackgroundJob<K extends keyof JobValues>(
   env: JobEnv,
-  job: NewJobOf<"video">,
+  job: NewJobOf<K>,
   o: { onSnapshot?: (s: DownloadSnapshot) => void; stopSignal?: AbortSignal },
-): Promise<{ result: VideoDownloadResult; savedCount: number; runId: string; dir: string }> {
+): Promise<{ value: JobValues[K]; savedCount: number; runId: string; dir: string }> {
   if (o.stopSignal?.aborted) throw new AbortError();
   const { runId, dir } = await startJob(env, job);
   // stopJob, not only the stop file: a frozen worker would otherwise keep this command waiting for good.
@@ -506,6 +515,19 @@ export async function runVideoJob(
   if (!result) throw Object.assign(new SettledElsewhereError(runId, dir), { savedCount: 0 });
   const { savedCount, outcome } = result;
   if (!outcome.ok) throw Object.assign(rebuildError(outcome.error), { runId, dir, savedCount });
-  // It started a video job, so the value is a video download's.
-  return { result: outcome.value as VideoDownloadResult, savedCount, runId, dir };
+  // The worker runs the runner the order's kind names and writes what it returned, so a job of kind K holds a K's value.
+  return { value: outcome.value as JobValues[K], savedCount, runId, dir };
+}
+
+/**
+ * runBackgroundJob for a video. Same contract as runVideoDownload: resolves with its result, rejects with AbortError,
+ * LiveStreamError or Error.
+ */
+export async function runVideoJob(
+  env: JobEnv,
+  job: NewJobOf<"video">,
+  o: { onSnapshot?: (s: DownloadSnapshot) => void; stopSignal?: AbortSignal },
+): Promise<{ result: VideoDownloadResult; savedCount: number; runId: string; dir: string }> {
+  const { value, ...rest } = await runBackgroundJob(env, job, o);
+  return { result: value, ...rest };
 }

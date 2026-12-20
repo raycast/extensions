@@ -12,7 +12,16 @@ import {
 import { JobOutcome, describeJobOutcome } from "../job-outcome.js";
 import type { VideoDownloadResult } from "../ytdlp.js";
 import { WATCH_FRESH_MS } from "../../worker/run-job.js";
-import { CLAIMED_FILE, JobResult, RESULT_FILE, SETTLED_FILE, WATCH_FILE, ageMs, listJobDirs } from "./files.js";
+import {
+  CLAIMED_FILE,
+  JobResult,
+  RESULT_FILE,
+  SETTLED_FILE,
+  VideoJobSpec,
+  WATCH_FILE,
+  ageMs,
+  listJobDirs,
+} from "./files.js";
 import { Job, JobEnv, claimResult, jobLiveness, markSettled, readJob, reconcileDeadJob } from "./client.js";
 
 // The bookkeeping a download's command would have done had it been open when the download finished: the history entry,
@@ -36,31 +45,37 @@ export function finishSession(session: DownloadSession, outcome: JobOutcome, fin
   }
 }
 
+/** The cooldown a video job's YouTube block starts, and the words for it; undefined when it was not blocked. */
+async function youtubeNotice(
+  spec: VideoJobSpec,
+  result: JobResult,
+): Promise<{ title: string; message: string } | undefined> {
+  if (!spec.youtube) return undefined;
+  // A video job's runner wrote a video download's result.
+  const failure = result.outcome.ok
+    ? (result.outcome.value as VideoDownloadResult).failure
+    : result.outcome.error.message;
+  if (failure === undefined || !isYouTubeRateLimitError(failure)) return undefined;
+  return recordYouTubeRateLimitHit({
+    url: spec.init.url,
+    cookiesFromBrowser: spec.youtube.cookiesFromBrowser,
+    session: spec.youtube.session,
+    error: failure,
+    now: result.finishedAt,
+  });
+}
+
 /**
  * The history entry, cooldown and limit count for one claimed result. Idempotent: the history entry's id is the runId
  * and the reservation is counted once. Ends by marking the job settled.
  */
 export async function settleClaimed(job: Job, result: JobResult): Promise<SettledJob> {
   const { spec } = job;
-  // The cooldown, the count and the history entry for the other kinds come with their runners.
-  if (spec.kind !== "video") throw new Error("Unsupported job kind");
   // Every step below can run twice (a claim that went stale is settled again) and must leave things as one run would:
   // the cooldown takes the later end of what is stored and the same time, the reservation id is counted once, and the
   // history entry replaces its own id. The settled mark comes last, so a crash before it is repaired by running again.
-  const failure = result.outcome.ok
-    ? (result.outcome.value as VideoDownloadResult).failure
-    : result.outcome.error.message;
-  const rateLimited = !!spec.youtube && failure !== undefined && isYouTubeRateLimitError(failure);
-  const notice =
-    rateLimited && spec.youtube
-      ? await recordYouTubeRateLimitHit({
-          url: spec.init.url,
-          cookiesFromBrowser: spec.youtube.cookiesFromBrowser,
-          session: spec.youtube.session,
-          error: failure,
-          now: result.finishedAt,
-        })
-      : undefined;
+  // Only a video job counts against YouTube's limits, so only one can start the cooldown.
+  const notice = spec.kind === "video" ? await youtubeNotice(spec, result) : undefined;
 
   const outcome = describeJobOutcome(spec, result, notice);
 
@@ -71,7 +86,8 @@ export async function settleClaimed(job: Job, result: JobResult): Promise<Settle
 
   // The count before the history entry, which takes about half a second: a command unloaded during that write leaves
   // the claim fresh for a minute, in which every other command skips the job, and its downloads must count meanwhile.
-  if (spec.reservation) await settleReservation(spec.reservation, result.savedCount, result.finishedAt);
+  if (spec.kind === "video" && spec.reservation)
+    await settleReservation(spec.reservation, result.savedCount, result.finishedAt);
   // A list that found everything saved already is not a download to list.
   if (outcome.list?.items !== 0) await recordDownload(entryFromSnapshot(snapshot, spec.runId));
   markSettled(job.dir);

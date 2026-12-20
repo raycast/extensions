@@ -5,21 +5,23 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { buildWorker } from "../scripts/build-worker.mjs";
-import type { DownloadSnapshot } from "../src/lib/download-session";
+import { DownloadSession, DownloadSnapshot } from "../src/lib/download-session";
 import { createJobDir, jobKey, listJobDirs, writeJsonAtomic } from "../src/lib/jobs/files";
 import { isSameProcess } from "../src/lib/jobs/process";
-import { LiveStreamError } from "../src/lib/ytdlp";
+import { EMPTY_CLEANUP, LiveStreamError } from "../src/lib/ytdlp";
 import {
   AlreadyRunningError,
   INTERRUPTED_MESSAGE,
   JobEnv,
   NewJob,
+  NewJobOf,
   claimResult,
   jobLiveness,
   listJobs,
   readJob,
   reconcileDeadJob,
   requestStop,
+  runBackgroundJob,
   runVideoJob,
   startJob,
   stopJob,
@@ -27,6 +29,8 @@ import {
 } from "../src/lib/jobs/client";
 
 const FAKE = path.resolve("tests/fixtures/fake-ytdlp.mjs");
+const GALLERY = path.resolve("tests/fixtures/fake-gallery-dl.mjs");
+const CAPTIONS = path.resolve("tests/fixtures/fake-captions.mjs");
 let workerPath = "";
 let env: JobEnv;
 let out = "";
@@ -79,6 +83,38 @@ function newJob(folder: string, patch: Partial<NewJob> = {}): NewJob {
     // A test must not post real system notifications.
     notify: false,
     ...patch,
+  };
+}
+
+function galleryNewJob(folder: string): NewJobOf<"gallery"> {
+  return {
+    kind: "gallery",
+    init: { kind: "gallery", url: "https://e.com/g", folder },
+    binaryPath: GALLERY,
+    options: { url: "https://e.com/g", destination: folder },
+    titles: { done: "Downloaded", failed: "Download Failed" },
+    loginHint: "Set Cookies from Browser in preferences to use your browser's session.",
+    notify: false,
+  };
+}
+
+function transcriptNewJob(folder: string): NewJobOf<"transcript"> {
+  return {
+    kind: "transcript",
+    init: { kind: "transcript", url: "https://e.com/v", folder },
+    url: "https://e.com/v",
+    folder,
+    // The video lists no captions and the fake saves only English ones, so none are found in German.
+    language: "de",
+    tools: {
+      ytdlPath: CAPTIONS,
+      // Only checked for existence: the fake never calls it.
+      ffmpegPath: CAPTIONS,
+      denoPath: path.join(os.tmpdir(), "no-such-deno"),
+      forceIpv4: false,
+      idleMs: 10_000,
+    },
+    notify: false,
   };
 }
 
@@ -295,5 +331,74 @@ describe("jobs client", () => {
     await watchJob(dir, {});
     expect(claimResult(dir)).toBeDefined();
     expect(claimResult(dir)).toBeUndefined();
+  });
+
+  it("resolves with a gallery job's value", async () => {
+    process.env.FAKE_FILES = "3";
+    const { value, savedCount } = await runBackgroundJob(env, galleryNewJob(out), {});
+    expect(value).toEqual({ files: 3 });
+    expect(savedCount).toBe(3);
+  });
+  it("rejects with the files a failed gallery saved", async () => {
+    process.env.FAKE_FILES = "2";
+    process.env.FAKE_STDERR = "ERROR: one item failed";
+    process.env.FAKE_EXIT = "1";
+    await expect(runBackgroundJob(env, galleryNewJob(out), {})).rejects.toMatchObject({
+      name: "GalleryDownloadError",
+      files: 2,
+      savedCount: 2,
+    });
+  });
+  it("rejects with the reason a transcript is missing", async () => {
+    process.env.FAKE_INFO = '{"id":"abc","title":"Talk"}';
+    await expect(runBackgroundJob(env, transcriptNewJob(out), {})).rejects.toMatchObject({
+      name: "NoTranscriptError",
+      reason: "none",
+    });
+  });
+  it("removes exactly the files a dead webpage job listed", async () => {
+    const reserved = path.join(out, "Page.html");
+    const kept = path.join(out, "Page (1).html");
+    fs.writeFileSync(reserved, "half a page");
+    fs.writeFileSync(kept, "a page saved before");
+    const runId = "dead-webpage";
+    const dir = createJobDir(env.jobsRoot, runId);
+    const createdAt = Date.now() - 60_000;
+    const init = { kind: "website" as const, url: "https://e.com/page", folder: out };
+    writeJsonAtomic(path.join(dir, "job.json"), {
+      kind: "website",
+      init,
+      url: init.url,
+      folder: out,
+      save: { mode: "html", binaryPath: "/bin/false", noJavaScript: false, idleMs: 10_000 },
+      titles: { done: "Webpage Saved", failed: "Save Failed" },
+      notify: false,
+      schema: 1,
+      runId,
+      key: jobKey({ kind: "website", url: init.url, folder: out }),
+      createdAt,
+    });
+    writeJsonAtomic(path.join(dir, "state.json"), {
+      schema: 1,
+      runId,
+      // A worker that is gone: no such process, and a heartbeat long stale.
+      worker: { pid: 999_999, startedAt: "" },
+      heartbeatAt: createdAt,
+      snapshot: new DownloadSession(init, createdAt).getSnapshot(),
+      savedCount: 0,
+      children: [],
+      cleanup: { ...EMPTY_CLEANUP, extras: [reserved] },
+    });
+    const result = await reconcileDeadJob(readJob(dir)!);
+    expect(result.outcome).toMatchObject({ ok: false, error: { name: "InterruptedError" } });
+    expect(fs.existsSync(reserved)).toBe(false);
+    expect(fs.existsSync(kept)).toBe(true);
+  });
+  it("still returns a video job's result under `result`", async () => {
+    process.env.FAKE_STDOUT = `THE-DOWNLOADER-FILEPATH:${path.join(out, "Clip (a).mp4")}`;
+    const { result, savedCount, runId, dir } = await runVideoJob(env, newJob(out), {});
+    expect(result).toMatchObject({ filePath: path.join(out, "Clip (a).mp4") });
+    expect(savedCount).toBe(1);
+    expect(readJob(dir)!.spec.runId).toBe(runId);
   });
 });

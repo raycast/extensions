@@ -24,7 +24,7 @@ function plainOptions(options: VideoDownloadArgs): VideoJobSpec["options"] {
 }
 
 /** Only the fields of a download's start, so a session's snapshot can be passed as well. */
-function initOf(init: DownloadInit): DownloadInit {
+export function initOf(init: DownloadInit): DownloadInit {
   const { kind, url, folder, title, format, meta } = init;
   return { kind, url, folder, title, format, meta };
 }

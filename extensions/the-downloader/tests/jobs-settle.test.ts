@@ -17,6 +17,7 @@ import {
 import {
   CLAIMED_FILE,
   JOB_FILE,
+  JobSpec,
   JobReservation,
   JobResult,
   RESULT_FILE,
@@ -444,6 +445,139 @@ describe("settleFinishedJobs", () => {
     const after = new Map((await readRateState()).reservations?.map((r) => [r.id, r.expiresAt]));
     expect(after.get("res-young")).not.toBe(before.get("res-young"));
     expect(after.get("res-old")).toBe(before.get("res-old"));
+  });
+});
+
+type OtherKind = Exclude<JobSpec, VideoJobSpec>;
+type OtherPart =
+  | Omit<Extract<OtherKind, { kind: "gallery" }>, "schema" | "runId" | "key" | "createdAt" | "init" | "notify">
+  | Omit<Extract<OtherKind, { kind: "website" }>, "schema" | "runId" | "key" | "createdAt" | "init" | "notify">
+  | Omit<Extract<OtherKind, { kind: "thumbnail" }>, "schema" | "runId" | "key" | "createdAt" | "init" | "notify">
+  | Omit<Extract<OtherKind, { kind: "transcript" }>, "schema" | "runId" | "key" | "createdAt" | "init" | "notify">;
+
+/** A job folder of another kind: its order and, unless `outcome` is left out, the result its worker wrote. */
+function other(
+  base: string,
+  part: OtherPart,
+  o: { runId: string; outcome?: Outcome; savedCount: number; finishedAt: number; items?: number },
+): string {
+  const folder = "/out";
+  const createdAt = o.finishedAt - 60_000;
+  const init = { kind: part.kind, url: "https://example.com/page", folder, title: "Page" };
+  const spec = { schema: 1, runId: o.runId, key: `key-${o.runId}`, createdAt, init, notify: false, ...part } as JobSpec;
+  const session = new DownloadSession(init, createdAt);
+  // The count a gallery's runner kept on the session as its files landed.
+  if (o.items !== undefined) session.count(o.items);
+  const snapshot = session.getSnapshot();
+  const dir = createJobDir(base, o.runId);
+  writeJsonAtomic(path.join(dir, JOB_FILE), spec);
+  writeJsonAtomic(path.join(dir, STATE_FILE), {
+    schema: 1,
+    runId: o.runId,
+    worker: { pid: 999_999, startedAt: "" },
+    heartbeatAt: o.finishedAt,
+    snapshot,
+    savedCount: o.savedCount,
+    children: [],
+    cleanup: EMPTY_CLEANUP,
+  });
+  if (o.outcome) {
+    const result: JobResult = {
+      schema: 1,
+      runId: o.runId,
+      finishedAt: o.finishedAt,
+      savedCount: o.savedCount,
+      outcome: o.outcome,
+      snapshot,
+    };
+    writeJsonAtomic(path.join(dir, RESULT_FILE), result);
+  }
+  return dir;
+}
+
+const galleryPart: OtherPart = {
+  kind: "gallery",
+  binaryPath: "/bin/false",
+  options: { url: "https://example.com/page", destination: "/out" },
+  titles: { done: "Downloaded", failed: "Download Failed" },
+  loginHint: "Set Cookies from Browser in preferences to use your browser's session.",
+};
+
+describe("settling the other kinds", () => {
+  it("records a gallery nobody watched under its job's title", async () => {
+    const runId = "run-gallery";
+    other(root, galleryPart, {
+      runId,
+      outcome: { ok: true, value: { files: 3 } },
+      savedCount: 3,
+      finishedAt: Date.now(),
+      items: 3,
+    });
+    const [settled] = await settleFinishedJobs(env);
+    expect(settled.outcome).toMatchObject({ status: "done", title: "Downloaded", message: "3 files" });
+    const history = await loadHistory();
+    expect(history[0]).toMatchObject({ id: runId, kind: "gallery", status: "done", items: 3 });
+  });
+  it("records a saved page with its file", async () => {
+    const runId = "run-page";
+    const note = "/out/Page.md";
+    other(
+      root,
+      {
+        kind: "website",
+        url: "https://example.com/page",
+        folder: "/out",
+        save: { mode: "markdown", localImages: false },
+        titles: { done: "Webpage Saved", failed: "Save Failed" },
+      },
+      { runId, outcome: { ok: true, value: { filePath: note } }, savedCount: 1, finishedAt: Date.now() },
+    );
+    await settleFinishedJobs(env);
+    const history = await loadHistory();
+    expect(history[0]).toMatchObject({ id: runId, kind: "website", status: "done", filePath: note });
+  });
+  it("never asks the YouTube limits about a job that is not a video", async () => {
+    // A failure worded like a YouTube block, from a gallery of a YouTube link: still not the video limits' business.
+    await seedReservation({ id: "res-1", bucket: "guest", count: 1 });
+    const before = await readRateState();
+    other(
+      root,
+      { ...galleryPart, options: { url: "https://www.youtube.com/watch?v=abc123", destination: "/out" } } as OtherPart,
+      {
+        runId: "run-gallery",
+        outcome: failed("ERROR: Sign in to confirm you’re not a bot"),
+        savedCount: 0,
+        finishedAt: Date.now(),
+      },
+    );
+    const [settled] = await settleFinishedJobs(env);
+    expect(settled.outcome.title).toBe("Download Failed");
+    const after = await readRateState();
+    expect(after.cooldownUntil).toBeUndefined();
+    expect(after.guest).toEqual([]);
+    expect(after.reservations).toEqual(before.reservations);
+  });
+  it("settles a dead transcript job as interrupted", async () => {
+    other(
+      root,
+      {
+        kind: "transcript",
+        url: "https://example.com/page",
+        folder: "/out",
+        language: "en",
+        tools: {
+          ytdlPath: "/bin/false",
+          ffmpegPath: "/bin/false",
+          denoPath: "/bin/false",
+          forceIpv4: false,
+          idleMs: 1000,
+        },
+      },
+      // No result, and a heartbeat long stale from a worker that is gone.
+      { runId: "run-transcript", savedCount: 0, finishedAt: Date.now() - 60 * 60_000 },
+    );
+    const [settled] = await settleFinishedJobs(env);
+    expect(settled.outcome).toMatchObject({ status: "failed", title: "Download Interrupted" });
   });
 });
 
