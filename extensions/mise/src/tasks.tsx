@@ -25,6 +25,7 @@ import {
   splitCommand,
   TASK_EDITING_SINCE,
   TASK_HISTORY_SINCE,
+  TASK_LS_HISTORY_SINCE,
   taskGroup,
   validateTaskName,
   type Task,
@@ -52,7 +53,9 @@ function Tasks({ location }: { location: MiseLocation }) {
   const tasks = useCachedPromise(listTasks, [location], loadErrorInView);
   const { push } = useNavigation();
   const editing = atLeast(location.version, TASK_EDITING_SINCE);
-  const historySupported = atLeast(location.version, TASK_HISTORY_SINCE);
+  // From TASK_LS_HISTORY_SINCE the task list carries the history itself.
+  const historyInList = atLeast(location.version, TASK_LS_HISTORY_SINCE);
+  const historySupported = atLeast(location.version, TASK_HISTORY_SINCE) && !historyInList;
   // History only adds accessories to the rows, so a failure to load it just leaves them off.
   const history = useCachedPromise(listTaskHistory, [location], {
     execute: historySupported,
@@ -64,6 +67,7 @@ function Tasks({ location }: { location: MiseLocation }) {
     const result = await runOperation(location, runTask(task.name));
     // revalidate runs even when `execute` is false, so older mise would get a call it can't answer.
     if (historySupported) history.revalidate();
+    if (historyInList) tasks.revalidate();
     if (result) push(<TaskOutput name={task.name} output={result.stdout + result.stderr} />);
   };
 
@@ -135,7 +139,7 @@ function Tasks({ location }: { location: MiseLocation }) {
               title={task.name}
               subtitle={task.description}
               keywords={[...task.aliases, ...(task.tags ?? [])]}
-              accessories={taskAccessories(task, history.data?.[task.name])}
+              accessories={taskAccessories(task, task.history ?? history.data?.[task.name])}
               actions={
                 <ActionPanel>
                   <Action
@@ -243,7 +247,7 @@ function TaskForm({
   const { pop } = useNavigation();
   const runCount = task?.run.length ?? 0;
   const initialRun = task?.run[0] ?? "";
-  const editsRun = runCount <= 1;
+  const editsRun = runCount <= 1 && !task?.structuredRun;
   const saved = () => {
     onSaved();
     pop();
@@ -324,7 +328,10 @@ function TaskForm({
           {...itemProps.run}
         />
       ) : (
-        <Form.Description title="Run" text={`${runCount} commands; edit them in ${basename(task?.source ?? "")}`} />
+        <Form.Description
+          title="Run"
+          text={`${task?.structuredRun ? "Runs other tasks or parallel steps" : `${runCount} commands`}; edit them in ${basename(task?.source ?? "")}`}
+        />
       )}
       {task && <Form.Description title="File" text={task.source} />}
     </Form>

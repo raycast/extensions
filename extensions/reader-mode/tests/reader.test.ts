@@ -45,7 +45,7 @@ import {
 } from "../src/utils/markdown-source";
 import { detectPaywall } from "../src/utils/paywall-detector";
 import { tryBypassPaywall } from "../src/utils/paywall-hopper";
-import { isSayRunning, readAloudText, SAY_EXTENSION } from "../src/utils/read-aloud";
+import { isSayRunning, readAloudText, SAY_EXTENSION, sayUnavailable } from "../src/utils/read-aloud";
 import { parseArticle } from "../src/utils/readability";
 import { runExclusive } from "../src/utils/run-exclusive";
 import { regenerateNeedsRevalidate } from "../src/utils/summarizer";
@@ -363,6 +363,64 @@ describe("html cleaning", () => {
 
     const remaining = document.body?.textContent ?? "";
     assert.ok(remaining.includes("Genuine article prose."), "cleaner deleted the article body");
+  });
+
+  it("does not let an inline script's text shrink the article's share of the page", () => {
+    // Regression (mirror #9): the guard measured textContent, which counts <script> text. A
+    // large Next.js payload outweighed the article, so a body wrapped in a barrier-classed
+    // div fell under 30% of the "page" and [class*="paywall"] stripped it.
+    const body = `<p>${"Genuine article prose. ".repeat(40)}</p>`;
+    const html = `<html><body><main>
+      <h1>A Story</h1><p>${"Opening paragraph outside the wrapper. ".repeat(10)}</p>
+      <div class="paywall-content">${body}</div>
+    </main>
+    <script id="__NEXT_DATA__" type="application/json">${JSON.stringify({ blob: "x".repeat(20000) })}</script>
+    <style>${".x{color:red}".repeat(500)}</style>
+    </body></html>`;
+
+    const { document } = parseHTML(html);
+    preCleanHtml(document, "https://example.com/post");
+
+    const remaining = document.body?.textContent ?? "";
+    assert.ok(remaining.includes("Genuine article prose."), "the barrier-classed body was stripped");
+  });
+
+  it("still strips a barrier-classed gate on a teaser page that ships a large script", () => {
+    const teaser = Array.from(
+      { length: 10 },
+      (_, i) => `<p>Teaser paragraph ${i} carries enough words to read as article prose, and then some more.</p>`,
+    ).join("");
+    const html = `<html><body><main><article>${teaser}
+      <div class="paywall-prompt"><p>Subscribe to read the rest of this article. Already a subscriber? Sign in.</p></div>
+    </article></main>
+    <script id="__NEXT_DATA__" type="application/json">${JSON.stringify({ blob: "x".repeat(20000) })}</script>
+    </body></html>`;
+
+    const { document } = parseHTML(html);
+    preCleanHtml(document, "https://example.com/post");
+
+    const remaining = document.body?.textContent ?? "";
+    assert.ok(remaining.includes("Teaser paragraph 9"), "the teaser was stripped");
+    assert.ok(!remaining.includes("Subscribe to read the rest"), "the gate survived cleaning");
+  });
+
+  it("measures a wide page's text in linear time", () => {
+    const time = (n: number) => {
+      const { document } = parseHTML(`<html><body><div>${"<span>x</span>".repeat(n)}</div></body></html>`);
+      const start = performance.now();
+      preCleanHtml(document, "https://example.com/post");
+      return performance.now() - start;
+    };
+    time(1000); // warm up
+    const small = time(2000);
+    const large = time(8000);
+    assert.ok(large < small * 10, `4x the input took ${(large / small).toFixed(1)}x the time`);
+  });
+
+  it("measures the page's text without overflowing the stack on deeply nested markup", () => {
+    const html = `<html><body>${"<div>".repeat(20000)}Article prose${"</div>".repeat(20000)}</body></html>`;
+    const { document } = parseHTML(html);
+    assert.doesNotThrow(() => preCleanHtml(document, "https://example.com/post"));
   });
 });
 
@@ -2800,6 +2858,22 @@ describe("read aloud", () => {
     }
   });
 
+  it("skips a footnote reference whose brackets are written as entities", () => {
+    const text = readAloudText("T", "Claim.&#91;^1] Next.&lsqb;^n&rsqb; End.&#x5B;^2&#x5D;\n\n[^1]: Source.");
+    assert.equal(text, "T\n\nClaim. Next. End.");
+    // Entity names are case-sensitive: "&LSQB;" is not a bracket, so this stays as written.
+    assert.equal(readAloudText("T", "Keep &LSQB;^draft] visible."), "T\n\nKeep &LSQB;^draft] visible.");
+    const time = (n: number) => {
+      const start = performance.now();
+      readAloudText("T", "&#91;^".repeat(n));
+      return performance.now() - start;
+    };
+    time(500); // warm up
+    const small = time(2000);
+    const large = time(8000);
+    assert.ok(large < small * 10, `4x the input took ${(large / small).toFixed(1)}x the time`);
+  });
+
   it("keeps a link whose text starts with a caret", () => {
     const text = readAloudText("Regex", "See [^ and $ anchors](https://example.com/anchors) for the rules.");
     assert.match(text, /^See \^ and \$ anchors for the rules\.$/m);
@@ -2819,6 +2893,139 @@ describe("read aloud", () => {
     assert.match(text, /^\[\^0-9\], non-digit$/m);
   });
 
+  // The five cases from docs/solutions/architecture-patterns/read-aloud-cannot-speak-raw-html-one-token-at-a-time.md
+  // (mirror #7). Each needs the element a piece of text sits in, which only one pass over the
+  // whole article's DOM can know.
+  it("never speaks script text, even when marked splits the script across blocks", () => {
+    const split = readAloudText("T", "<div><script>\n\ntrack(42)\n</script>\n<p>Visible.</p></div>");
+    assert.doesNotMatch(split, /track/);
+    assert.match(split, /^Visible\.$/m);
+    const inline = readAloudText("T", "Before <script>track(42)</script> after.");
+    assert.match(inline, /^Before after\.$/m);
+  });
+
+  it("speaks the prose in raw HTML, but not its code, and keeps escaped tags as text", () => {
+    const pre = readAloudText("T", "<div><pre>const secret = 42;</pre></div>\n\nAfter.");
+    assert.doesNotMatch(pre, /secret/);
+    assert.match(pre, /^After\.$/m);
+    const escaped = readAloudText("T", "<div>&lt;div&gt;Important prose&lt;/div&gt;</div>");
+    assert.match(escaped, /^<div>Important prose<\/div>$/m);
+    const attrs = readAloudText("T", '<div><img alt="a > diagram"><p>Real prose.</p></div>');
+    assert.equal(attrs, "T\n\nReal prose.");
+    const note = readAloudText("T", '<div class="note"><p>A note in raw HTML.</p></div>');
+    assert.match(note, /^A note in raw HTML\.$/m);
+  });
+
+  it("reads a link labeled with a URL as 'a link', parentheses and all", () => {
+    const text = readAloudText(
+      "T",
+      "See https://example.com/wiki/Foo_(bar) and [https://example.com/wiki/Foo_(baz)](https://example.com/x).",
+    );
+    assert.match(text, /^See a link and a link\.$/m);
+    // Accepted residual: a URL written out as text in raw HTML is not a link, so it is read as written.
+    assert.match(readAloudText("T", "<p>Details at https://example.com/story.</p>"), /https:\/\/example\.com\/story/);
+  });
+
+  it("keeps a link whose text starts with a caret, inline or by reference", () => {
+    const text = readAloudText(
+      "T",
+      "See [^caret](https://example.com) now.\n\nAlso [^ref][r] here.\n\n[r]: https://example.com",
+    );
+    assert.match(text, /^See \^caret now\.$/m);
+    assert.match(text, /^Also \^ref here\.$/m);
+  });
+
+  it("builds speech in linear time and survives deeply nested markup", () => {
+    const time = (n: number) => {
+      const md = "a *b* ".repeat(n);
+      const start = performance.now();
+      readAloudText("T", md);
+      return performance.now() - start;
+    };
+    time(2000); // warm up
+    const small = time(10000);
+    const large = time(40000);
+    assert.ok(large < small * 10, `4x the input took ${(large / small).toFixed(1)}x the time`);
+
+    // ~160,000 inline tokens: spreading them into one push() call overflowed the stack.
+    assert.doesNotThrow(() => readAloudText("T", "a *b* ".repeat(80000)));
+
+    const deep = `<div>${"<span>".repeat(6000)}Visible prose${"</span>".repeat(6000)}</div>`;
+    assert.match(readAloudText("T", deep), /^Visible prose$/m);
+
+    // Links nested in links: judging each label twice doubled the work at every level.
+    const nested = (depth: number) => `<p>${'<a href="/x">'.repeat(depth)}word${"</a>".repeat(depth)}</p>`;
+    // The fastest of three runs, so a garbage-collection pause can't skew the ratio.
+    const timeNested = (depth: number) =>
+      Math.min(
+        ...[1, 2, 3].map(() => {
+          const start = performance.now();
+          assert.equal(readAloudText("T", nested(depth)), "T\n\nword");
+          return performance.now() - start;
+        }),
+      );
+    timeNested(10); // warm up
+    const shallow = timeNested(10);
+    const deeper = timeNested(20);
+    assert.ok(deeper < Math.max(shallow, 1) * 20, `2x the nesting took ${(deeper / shallow).toFixed(1)}x the time`);
+
+    // Every enclosing link rescanned its descendants' labels: quadratic in depth times width.
+    const wide = (depth: number, width: number) =>
+      `<p>${'<a href="/x">'.repeat(depth)}${"<span>word </span>".repeat(width)}${"</a>".repeat(depth)}</p>`;
+    const timeWide = (depth: number, width: number) =>
+      Math.min(
+        ...[1, 2, 3].map(() => {
+          const start = performance.now();
+          readAloudText("T", wide(depth, width));
+          return performance.now() - start;
+        }),
+      );
+    timeWide(50, 2000); // warm up
+    const narrow = timeWide(50, 2000);
+    const broad = timeWide(200, 8000);
+    assert.ok(broad < Math.max(narrow, 1) * 8, `4x the input took ${(broad / narrow).toFixed(1)}x the time`);
+
+    // Thousands of nested links: each label used to restart the walk recursively.
+    const manyLinks = `<p>${'<a href="/x">'.repeat(5000)}word${"</a>".repeat(5000)}</p>`;
+    assert.equal(readAloudText("T", manyLinks), "T\n\nword");
+  });
+
+  it("keeps reading past a stray </body> or </html> in the article", () => {
+    for (const tag of ["</body>", "</html>"]) {
+      assert.equal(readAloudText("T", `Before.\n\n${tag}\n\nAfter.`), "T\n\nBefore.\n\nAfter.");
+    }
+  });
+
+  it("keeps paragraphs and table rows apart inside a link that wraps them", () => {
+    const text = readAloudText(
+      "T",
+      '<a href="/story">\n\nFirst paragraph.\n\nSecond paragraph.\n\n| A | B |\n| - | - |\n| C | D |\n\n</a>',
+    );
+    assert.equal(text, "T\n\nFirst paragraph.\n\nSecond paragraph.\n\nA, B\n\nC, D");
+    // "&amp;" splits a URL label into several text nodes; it still reads as "a link".
+    assert.equal(
+      readAloudText("T", "See <https://example.com?a=1&b=2> and [https://x.com?a&b](https://x.com)."),
+      "T\n\nSee a link and a link.",
+    );
+
+    // Blocks inside a table cell stay separate words.
+    assert.equal(
+      readAloudText("T", "<table><tr><td><p>First</p><p>Second</p>after</td><td>Third</td></tr></table>"),
+      "T\n\nFirst Second after, Third",
+    );
+
+    // A link wrapping blocks is read through, even when its first block is a URL.
+    assert.equal(
+      readAloudText("T", '<a href="/x"><p>https://example.com</p><p>Important</p></a>'),
+      "T\n\nhttps://example.com\n\nImportant",
+    );
+    // The whole label must be a URL, not just its start.
+    assert.equal(
+      readAloudText("T", '<a href="/story">\n\n<p>https://example.com</p>\n\nImportant paragraph.\n\n</a>'),
+      "T\n\nhttps://example.com\n\nImportant paragraph.",
+    );
+  });
+
   it("sees Say speaking through either of its speech processes, and nothing else", () => {
     const say = "/Users/example/.config/raycast/extensions/0000/assets/mac-speech.js";
     // The `say` binary (system voices) and the osascript host Say uses for Siri voices.
@@ -2830,6 +3037,12 @@ describe("read aloud", () => {
     assert.ok(!isSayRunning(`/usr/bin/osascript -l JavaScript ${say} --voices`));
     assert.ok(!isSayRunning("/usr/bin/osascript -l JavaScript /tmp/other.js --speak"));
     assert.ok(!isSayRunning("/usr/bin/grep say\n/Applications/Essay.app/Contents/MacOS/Essay\nsayd"));
+  });
+
+  it("tells a missing Say from a disabled one by Raycast's launch error, and passes other errors through", () => {
+    assert.equal(sayUnavailable("Command not found: typeToSay in say"), "not-installed");
+    assert.equal(sayUnavailable("No enabled command: litomore/say"), "disabled");
+    assert.equal(sayUnavailable("Something else went wrong"), undefined);
   });
 
   it("lists Say in crossExtensions, without which crossLaunchCommand silently does nothing", () => {

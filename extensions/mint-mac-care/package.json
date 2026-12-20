@@ -14,26 +14,26 @@
     "macOS"
   ],
   "keywords": [
-    "ai agents",
-    "agents",
-    "claude code",
-    "codex",
-    "cursor",
-    "memory",
-    "ram",
+    "mac cleaner",
+    "cleaner",
+    "cache",
+    "uninstall",
+    "disk cleanup",
     "disk space",
-    "free up space",
-    "storage optimizer",
-    "worktrees",
-    "disk cleanup"
+    "system data",
+    "ram",
+    "xcode",
+    "docker",
+    "node_modules",
+    "claude code"
   ],
   "license": "MIT",
   "commands": [
     {
       "name": "mint-status",
-      "title": "View Mac Status",
+      "title": "Mac Status",
       "subtitle": "Mint",
-      "description": "What Mint can get back, then disk space, memory and organized folders at a glance, with their Auto Care, like Mint's menu bar",
+      "description": "Space and memory you can get back right now",
       "mode": "view",
       "keywords": [
         "disk usage",
@@ -43,52 +43,73 @@
         "memory",
         "ram",
         "system status",
-        "overview",
         "monitor",
         "auto care",
+        "autocare",
+        "automatic cleanup",
         "dashboard"
-      ]
-    },
-    {
-      "name": "mint-optimize",
-      "title": "Optimize Storage",
-      "subtitle": "Mint",
-      "description": "Get space back without deleting anything, as Mint's Optimize does: identical copies share their storage and idle files are stored compressed, by source like Codex, Claude Code, Cursor and your files",
-      "mode": "view",
-      "keywords": [
-        "optimizer",
-        "optimization",
-        "duplicates",
-        "duplicate files",
-        "dedupe",
-        "apfs clone",
-        "lossless",
-        "codex",
-        "claude code",
-        "cursor",
-        "ai agents",
-        "agent storage"
       ]
     },
     {
       "name": "mint-scan",
       "title": "Free Disk",
       "subtitle": "Mint",
-      "description": "Free disk space: share identical copies, clean the caches, logs and build output apps make again, and choose from your own files",
+      "description": "Get disk space back from caches, AI tools and duplicates",
       "mode": "view",
       "keywords": [
         "cleaner",
         "cleanup",
-        "clean up",
+        "worktrees",
         "junk",
         "cache",
         "disk cleanup",
+        "system data",
         "xcode",
-        "derived data",
         "node_modules",
-        "build cache",
-        "temporary files",
-        "system data"
+        "docker",
+        "duplicates",
+        "optimize storage"
+      ]
+    },
+    {
+      "name": "mint-get-back-space",
+      "title": "Get Back Space",
+      "subtitle": "Mint",
+      "description": "Get space back from caches and duplicate copies in one step. Your files and apps stay.",
+      "mode": "no-view",
+      "keywords": [
+        "free space",
+        "clean up",
+        "quick clean",
+        "one step",
+        "cache cleaner",
+        "safe to clean",
+        "optimizable",
+        "caches",
+        "duplicates",
+        "disk cleanup",
+        "junk",
+        "storage optimizer"
+      ]
+    },
+    {
+      "name": "mint-memory",
+      "title": "Free Memory",
+      "subtitle": "Mint",
+      "description": "Quit idle apps to free RAM in one step, or choose which apps to quit",
+      "mode": "view",
+      "keywords": [
+        "ram",
+        "memory",
+        "free ram",
+        "quit apps",
+        "idle apps",
+        "memory cleaner",
+        "ram cleaner",
+        "memory usage",
+        "memory pressure",
+        "free memory",
+        "clear ram"
       ]
     },
     {
@@ -111,76 +132,10 @@
       ]
     },
     {
-      "name": "mint-memory",
-      "title": "Free Memory",
-      "subtitle": "Mint",
-      "description": "Quit idle apps to free RAM in one step, or choose which apps to quit",
-      "mode": "view",
-      "keywords": [
-        "ram",
-        "memory",
-        "free ram",
-        "quit apps",
-        "idle apps",
-        "memory cleaner",
-        "ram cleaner",
-        "memory usage",
-        "memory pressure"
-      ]
-    },
-    {
-      "name": "mint-autocare",
-      "title": "Auto Care",
-      "subtitle": "Mint",
-      "description": "Turn Mint's Auto Care on or off for Optimizable, Safe to clean and Yours, memory and each organized folder, as in the app",
-      "mode": "view",
-      "keywords": [
-        "auto care",
-        "autocare",
-        "schedule",
-        "automatic cleanup",
-        "automatic",
-        "hourly",
-        "memory guard",
-        "organize automatically",
-        "background"
-      ]
-    },
-    {
-      "name": "mint-uninstall",
-      "title": "Uninstall App",
-      "subtitle": "Mint",
-      "description": "Find an app and what it left behind, then move them to the Trash",
-      "mode": "view",
-      "keywords": [
-        "remove",
-        "delete app",
-        "leftovers",
-        "uninstaller",
-        "remove app",
-        "app cleaner",
-        "app remover",
-        "leftover files"
-      ]
-    },
-    {
-      "name": "mint-undo",
-      "title": "Undo Mint Action",
-      "subtitle": "Mint",
-      "description": "Restore eligible files from recent Mint operations while files and recovery records remain available",
-      "mode": "view",
-      "keywords": [
-        "restore",
-        "revert",
-        "put back",
-        "history"
-      ]
-    },
-    {
       "name": "mint-why",
       "title": "Show Disk Growth",
       "subtitle": "Mint",
-      "description": "What grew on your disk this week, by app, folder, category or AI tool",
+      "description": "What grew on your disk this week, in Optimizable, Safe to clean, Yours and Keep",
       "mode": "view",
       "keywords": [
         "disk growth",
@@ -190,22 +145,30 @@
         "system data",
         "disk usage",
         "storage usage",
-        "what is using space"
+        "what is using space",
+        "disk space",
+        "disk analyzer",
+        "storage analyzer"
       ]
     },
     {
-      "name": "mint-trash",
-      "title": "Empty Trash",
+      "name": "mint-uninstall",
+      "title": "Uninstall App",
       "subtitle": "Mint",
-      "description": "What is in the Trash, largest first; delete chosen items or all of it after confirming in Mint",
+      "description": "Find an app and what it left behind, then move them to the Trash",
       "mode": "view",
       "keywords": [
-        "trash",
-        "empty trash",
-        "bin",
-        "deleted files",
-        "free up space",
-        "icloud"
+        "uninstall",
+        "remove",
+        "delete app",
+        "leftovers",
+        "uninstaller",
+        "remove app",
+        "app cleaner",
+        "app remover",
+        "leftover files",
+        "app uninstaller",
+        "clean uninstall"
       ]
     },
     {
@@ -230,45 +193,17 @@
       "name": "mint-history",
       "title": "Mint History",
       "subtitle": "Mint",
-      "description": "What Mint cleaned, freed, organized and uninstalled, newest first, by hand or by Auto Care",
+      "description": "Everything Mint gave back, and Put It Back from the Trash",
       "mode": "view",
       "keywords": [
         "history",
         "log",
         "activity",
         "receipts",
-        "what mint did"
-      ]
-    },
-    {
-      "name": "mint-handling",
-      "title": "File Handling",
-      "subtitle": "Mint",
-      "description": "Where Mint never acts (Protect) and where it asks first (Needs Review); loosening a rule is confirmed in Mint",
-      "mode": "view",
-      "keywords": [
-        "protect",
-        "never touch",
-        "needs review",
-        "exclude",
-        "ignore list",
-        "boundaries",
-        "safe folders"
-      ]
-    },
-    {
-      "name": "mint-rules",
-      "title": "Cleanup Rules",
-      "subtitle": "Mint",
-      "description": "Mint's cleanup rules: what each matches and does, a preview of what it finds now, and rules made by hand, each change confirmed in Mint",
-      "mode": "view",
-      "keywords": [
-        "rules",
-        "custom rules",
-        "cleanup rules",
-        "filters",
-        "old installers",
-        "automation"
+        "what mint did",
+        "undo",
+        "restore",
+        "put back"
       ]
     }
   ],
@@ -291,7 +226,7 @@
     {
       "name": "open-mint-command",
       "title": "Open Mint Command",
-      "description": "Open one of Mint's commands in Raycast (Free Disk, Optimize Storage, Free Memory, Organize a Folder, Uninstall App, Show Disk Growth, View Mac Status or Auto Care) so the person reviews what it would do and confirms it there. The tool itself changes nothing."
+      "description": "Open one of Mint's commands in Raycast (Mac Status, Free Disk, Free Memory, Organize a Folder, Uninstall App or Show Disk Growth) so the person reviews what it would do and confirms it there. The tool itself changes nothing."
     }
   ],
   "ai": {

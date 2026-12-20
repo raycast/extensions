@@ -1,10 +1,11 @@
 import { Clipboard, showHUD } from "@raycast/api";
-import { BridgeError } from "./bridge/client";
+import { BridgeError, resetSessionTarget } from "./bridge/client";
 import { codeSender, getFreshCodes } from "./bridge/mail";
 import { message } from "./components/previewed";
 import { when } from "./components/time";
 
 export default async function CopyLatestCode() {
+  resetSessionTarget();
   try {
     await showHUD("Looking for a code…");
     const codes = await getFreshCodes();
@@ -22,7 +23,7 @@ export default async function CopyLatestCode() {
     await showHUD(`Copied code from ${codeSender(latest)}`);
   } catch (failure) {
     await showHUD(
-      failure instanceof BridgeError && failure.status === 404
+      failure instanceof BridgeError && failure.status === 404 && !failure.remote
         ? "Update mxr to the latest version to refresh mail and copy codes"
         : message(failure),
     );

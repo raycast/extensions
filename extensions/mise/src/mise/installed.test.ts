@@ -16,15 +16,15 @@ describe("parseInstalled", () => {
     expect(node?.versions.filter((v) => v.active)).toEqual([
       {
         version: "24.21.0",
-        installPath: "/Users/lachlan/.local/share/mise/installs/node/24.21.0",
+        installPath: "/Users/me/.local/share/mise/installs/node/24.21.0",
         active: true,
         requestedVersion: "lts",
-        source: { type: "mise.toml", path: "/Users/lachlan/.config/mise/conf.d/tools.toml" },
+        source: { type: "mise.toml", path: "/Users/me/.config/mise/conf.d/tools.toml" },
       },
     ]);
     expect(node?.versions[0]).toEqual({
       version: "22.21.0",
-      installPath: "/Users/lachlan/.local/share/mise/installs/node/22.21.0",
+      installPath: "/Users/me/.local/share/mise/installs/node/22.21.0",
       active: false,
     });
   });

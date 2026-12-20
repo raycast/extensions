@@ -369,7 +369,7 @@
     "jsqr": "^1.4.0",
     "prettier": "^3.5.3",
     "typescript": "^5.8.2",
-    "vitest": "^3.2.7"
+    "vitest": "^4.1.12"
   },
   "scripts": {
     "build": "ray build",

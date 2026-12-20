@@ -2,6 +2,7 @@ import { Action, ActionPanel, Clipboard, Form, PopToRootType, getSelectedText, s
 import { useForm, usePromise } from "@raycast/utils";
 
 import useAliases from "./useAliases";
+import { isDeletedAlias } from "./utils";
 
 type FormValues = {
   sender: string;
@@ -15,7 +16,8 @@ const isValidEmail = (email: string): boolean => {
 
 const CreateSender = () => {
   const aliases = useAliases();
-  const candidate = usePromise(getSelectedText);
+  // No selection (or no accessibility access) is normal: fall back to an empty recipient silently
+  const candidate = usePromise(() => getSelectedText().catch(() => ""));
 
   const { handleSubmit, itemProps } = useForm<FormValues>({
     initialValues: {
@@ -76,9 +78,16 @@ const CreateSender = () => {
       ) : (
         <>
           <Form.Dropdown {...itemProps.sender} title="Sender Alias" info="Select one of your Addy aliases to send from">
-            {(aliases.data ?? []).map((alias) => (
-              <Form.Dropdown.Item key={alias.id} title={alias.email} value={alias.email} />
-            ))}
+            {(aliases.data ?? [])
+              .filter((alias) => !isDeletedAlias(alias))
+              .map((alias) => (
+                <Form.Dropdown.Item
+                  key={alias.id}
+                  title={alias.description ? `${alias.email} · ${alias.description}` : alias.email}
+                  value={alias.email}
+                  keywords={alias.description ? [alias.description, ...alias.description.split(/\s+/)] : undefined}
+                />
+              ))}
           </Form.Dropdown>
           <Form.TextField
             {...itemProps.recipient}
