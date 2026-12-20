@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import type { DownloadInit, DownloadSnapshot } from "../download-session.js";
 import type { YouTubeSessionKind } from "../limit-constants.js";
-import type { VideoDownloadArgs, VideoDownloadResult } from "../ytdlp.js";
+import type { CleanupState, VideoDownloadArgs, VideoDownloadResult } from "../ytdlp.js";
 
 // This module ends up in the worker bundle, so it only imports types from the download modules and nothing that
 // reaches Raycast or React.
@@ -17,16 +17,6 @@ export const SETTLED_FILE = "settled";
 export const STOP_FILE = "stop";
 export const WATCH_FILE = "watching";
 export const LOG_FILE = "worker.log";
-
-// Declared here until the yt-dlp module owns it; the shape must stay identical so the move is a pure relocation.
-export type ShieldedImage = { file: string; keep: string; size: number; mtimeMs: number };
-export type CleanupState = {
-  destinations: string[];
-  mergeTargets: string[];
-  extras: string[];
-  touched: string[];
-  shield: ShieldedImage[];
-};
 
 export type JobReservation = { id: string; bucket: "guest" | "account"; count: number };
 export type VideoJobSpec = {
@@ -107,7 +97,12 @@ export function writeJsonAtomic(file: string, value: unknown): void {
     fs.writeFileSync(tmp, JSON.stringify(value), { mode: FILE_MODE });
     fs.renameSync(tmp, file);
   } catch (error) {
-    fs.rmSync(tmp, { force: true });
+    // The removal can fail too (EPERM on Windows); the write or rename error is the one worth reporting.
+    try {
+      fs.rmSync(tmp, { force: true });
+    } catch {
+      /* the temp file stays behind */
+    }
     throw error;
   }
 }

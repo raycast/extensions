@@ -173,6 +173,8 @@ export type RunOptions = {
   idleKillMessage?: string;
   /** Aborting the signal kills the child and rejects with an AbortError. Used for cancel buttons and component-unmount cleanup. */
   abortSignal?: AbortSignal;
+  /** Called once with the child's pid right after it is spawned, so a caller can record which process to end later. */
+  onSpawn?: (pid: number) => void;
 };
 
 /** Thrown when a child is killed because the caller aborted its signal. Distinct from a watchdog kill — caller-initiated, not the timeout. */
@@ -267,6 +269,14 @@ export function runWithWatchdog(binary: string, args: string[], options: RunOpti
       // Windows has no POSIX process groups; fall back to a direct child kill.
       detached: isPosix,
     });
+    // No pid means the spawn failed; the `error` event below reports that.
+    if (options.onSpawn && typeof child.pid === "number") {
+      try {
+        options.onSpawn(child.pid);
+      } catch {
+        /* a listener that fails must not take the run down with it */
+      }
+    }
     let stdout = "";
     let stderr = "";
     let stdoutLineBuffer = "";

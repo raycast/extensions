@@ -414,7 +414,26 @@ export type VideoDownloadArgs = {
   sleepSubtitles?: number;
   /** Called each time a finished file is moved into place (lets callers track partial progress on abort). */
   onFileSaved?: (count: number) => void;
+  /** Called once with yt-dlp's pid right after it starts. */
+  onSpawn?: (pid: number) => void;
+  /** Called with a fresh copy of what a stop would have to undo, whenever any of its lists changes. */
+  onCleanupState?: (state: CleanupState) => void;
 };
+
+export type ShieldedImage = { file: string; keep: string; size: number; mtimeMs: number };
+/** What a stopped or crashed run leaves to undo. */
+export type CleanupState = {
+  destinations: string[];
+  mergeTargets: string[];
+  /** Cover images and caption tracks written for the video in progress. */
+  extras: string[];
+  /** Files yt-dlp deleted or wrote under a saved picture's name. */
+  touched: string[];
+  shield: ShieldedImage[];
+};
+
+/** A run that has left nothing to undo. Never mutated. */
+export const EMPTY_CLEANUP: CleanupState = { destinations: [], mergeTargets: [], extras: [], touched: [], shield: [] };
 
 /**
  * Sentinel prefix wrapped around the final filepath so it can be picked out of
@@ -656,9 +675,14 @@ const samePath = (file: string) => path.normalize(file).normalize("NFC");
  * wrote in this run, it puts back those of them that are gone or are another
  * file now. Every other picture is left exactly as it is by then — edited,
  * replaced or deleted by someone else meanwhile — and only loses its second name.
+ * `onShield` receives a copy of the pictures kept, so that end can also be
+ * reached from another process (`restoreShieldedImages`) after a crash.
  */
-export function shieldSavedImages(folder: string): (touched: Iterable<string>) => void {
-  const kept: { file: string; keep: string; size: number; mtimeMs: number }[] = [];
+export function shieldSavedImages(
+  folder: string,
+  onShield?: (kept: ShieldedImage[]) => void,
+): (touched: Iterable<string>) => void {
+  const kept: ShieldedImage[] = [];
   let names: string[] = [];
   let copied = 0;
   try {
@@ -683,20 +707,35 @@ export function shieldSavedImages(folder: string): (touched: Iterable<string>) =
       /* unreadable, or gone since it was listed: left as it is */
     }
   }
-  return (touched) => {
-    const byThisRun = new Set(Array.from(touched, samePath));
-    for (const { file, keep, size, mtimeMs } of kept) {
-      try {
-        const now = byThisRun.has(samePath(file)) ? fs.statSync(file, { throwIfNoEntry: false }) : undefined;
-        // yt-dlp took this name, and the file is gone or another one now: the saved picture takes it back.
-        const taken = byThisRun.has(samePath(file)) && (!now || now.size !== size || now.mtimeMs !== mtimeMs);
-        if (taken) fs.renameSync(keep, file);
-        else fs.rmSync(keep, { force: true });
-      } catch {
-        /* the hidden name stays, and with it the picture */
-      }
+  if (onShield) {
+    try {
+      onShield(kept.map((image) => ({ ...image })));
+    } catch {
+      /* a listener that fails must not take the download down with it */
     }
-  };
+  }
+  return (touched) => restoreShieldedImages(kept, touched);
+}
+
+/**
+ * End what `shieldSavedImages` started. `touched` are the files yt-dlp said it
+ * deleted or wrote in the run: those of `kept` among them that are gone or are
+ * another file now get the saved picture back, and every other picture only
+ * loses its second name.
+ */
+export function restoreShieldedImages(kept: ShieldedImage[], touched: Iterable<string>): void {
+  const byThisRun = new Set(Array.from(touched, samePath));
+  for (const { file, keep, size, mtimeMs } of kept) {
+    try {
+      const now = byThisRun.has(samePath(file)) ? fs.statSync(file, { throwIfNoEntry: false }) : undefined;
+      // yt-dlp took this name, and the file is gone or another one now: the saved picture takes it back.
+      const taken = byThisRun.has(samePath(file)) && (!now || now.size !== size || now.mtimeMs !== mtimeMs);
+      if (taken) fs.renameSync(keep, file);
+      else fs.rmSync(keep, { force: true });
+    } catch {
+      /* the hidden name stays, and with it the picture */
+    }
+  }
 }
 
 /**
@@ -748,6 +787,12 @@ export function removePartialDownloads(
       }
     }
   }
+}
+
+/** Undo a run from its recorded state: partial files, then shielded images. */
+export function cleanUpRun(state: CleanupState): void {
+  removePartialDownloads(state.destinations, state.mergeTargets, state.extras);
+  restoreShieldedImages(state.shield, state.touched);
 }
 
 /**
@@ -847,11 +892,43 @@ export async function runVideoDownload(
       captions = [];
     }
   };
+  // The pictures kept safe for this run (see `shieldSavedImages`), for `onCleanupState`.
+  let shield: ShieldedImage[] = [];
+  // Hands the listener what a stop would undo now, built from the same lists the stop path above uses.
+  // Copies, so a state the listener keeps doesn't change under it.
+  const reportCleanup = () => {
+    if (!options.onCleanupState) return;
+    try {
+      options.onCleanupState({
+        destinations: [...destinations],
+        mergeTargets: [...mergeTargets],
+        extras: [...thumbnails, ...captions],
+        touched: [...deleted, ...thumbnails],
+        shield: shield.map((image) => ({ ...image })),
+      });
+    } catch {
+      /* a listener that fails must not take the download down with it */
+    }
+  };
+  // The lists only grow, except `captions`, which a finished video empties: their sizes tell a change.
+  const cleanupSizes = () =>
+    `${destinations.length},${mergeTargets.length},${thumbnails.length},${deleted.length},${captions.length}`;
+  const onStdoutLine = options.onCleanupState
+    ? (line: string) => {
+        const before = cleanupSizes();
+        handleLine(line);
+        if (cleanupSizes() !== before) reportCleanup();
+      }
+    : handleLine;
   let result: RunResult;
   const args = buildVideoDownloadArgs(options);
   // The cover yt-dlp fetches to embed takes the name of a thumbnail saved earlier (see `shieldSavedImages`).
   const restoreImages = args.includes("--embed-thumbnail")
-    ? shieldSavedImages(path.dirname(options.outputTemplate).replace(/%%/g, "%"))
+    ? shieldSavedImages(path.dirname(options.outputTemplate).replace(/%%/g, "%"), (kept) => {
+        if (kept.length === 0) return;
+        shield = kept;
+        reportCleanup();
+      })
     : undefined;
   try {
     result = await runWithWatchdog(binaryPath, args, {
@@ -860,7 +937,8 @@ export async function runVideoDownload(
       // lines: the whole run gets the window a silent post-processing step has.
       idleScale: () => (postProcessing || options.clip ? POSTPROCESS_IDLE_SCALE : 1),
       env: { ...process.env, PYTHONUNBUFFERED: "1" },
-      onStdoutLine: handleLine,
+      onStdoutLine,
+      onSpawn: options.onSpawn,
       // A list the site has stopped serving: every video left would only fail, one request
       // each. A single video just fails with the error.
       onStderrChunk: (chunk) => {
