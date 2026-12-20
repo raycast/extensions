@@ -25,9 +25,9 @@ If Raycast offers **Manage Widgets**, open it to add either widget to Root Searc
 
 ## Background downloads
 
-Video, audio and playlist downloads keep running after you leave the command or quit Raycast. Open **Download History** to see how far each one is, or to stop it. Leaving the download view no longer stops a download; **Stop Download** does. On macOS, a notification says when a download you left has finished (turn it off with **Advanced: Notify When Finished**). Image galleries, webpages, thumbnails and transcripts still stop when you leave the Download form.
+Video, audio and playlist downloads keep running after you leave the command or quit Raycast. Open **Download History** to see how far each one is, or to stop it. Leaving the download view no longer stops a download; **Stop Download** does. On macOS, a notification says how a download you left ended: downloaded, cut short by the site, or failed (turn it off with **Advanced: Notify When Finished**). Image galleries, webpages, thumbnails and transcripts still stop when you leave the Download form.
 
-Starting a download that is already running from the Download form opens the running one's view instead of starting a second copy; Fast Download says **Already Downloading**, and Raycast AI says the download is already running. A download whose worker was ended from outside, by a crash or a forced shutdown, shows up in Download History as failed, saying it stopped before it finished; **Download Again** starts it again.
+Starting a download that is already running from the Download form opens the running one's view instead of starting a second copy; Fast Download says **Already Downloading**, and Raycast AI says the download is already running. A download whose worker was ended from outside, by a crash or a forced shutdown, shows up in Download History as failed, saying it stopped before it finished; **Download Again** opens it in the Download form to start it again.
 
 ## AI
 
