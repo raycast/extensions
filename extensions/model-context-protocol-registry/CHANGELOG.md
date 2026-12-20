@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add Actimate MCP Server] - {PR_MERGE_DATE}
+## [Add Actimate MCP Server] - 2026-12-20
 
 - Add Actimate to the official registry: manage tasks, habits, goals, notes, schedules, reminders and focus sessions. Hosted Streamable HTTP server at https://app.actimateai.io/mcp with OAuth sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Requires an Actimate Pro subscription.
 
