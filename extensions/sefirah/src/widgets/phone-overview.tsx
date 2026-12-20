@@ -13,9 +13,9 @@ export default function PhoneOverviewWidget() {
     </>
   );
 
-  // On a failed refresh useCachedPromise still holds the last data; show the error instead of stale counts.
-  if (error || !data) {
-    const empty = error ? errorState(error) : { title: "Loading…", subtitle: undefined };
+  // On a failed refresh, show the error instead of the cached counts.
+  if (error) {
+    const { title, subtitle } = errorState(error);
     return (
       <Widget.Stats
         isLoading={isLoading}
@@ -26,7 +26,15 @@ export default function PhoneOverviewWidget() {
           </ActionPanel>
         }
       >
-        <Widget.EmptyState title={empty.title} subtitle={empty.subtitle} />
+        <Widget.EmptyState title={title} subtitle={subtitle} />
+      </Widget.Stats>
+    );
+  }
+
+  if (!data) {
+    return (
+      <Widget.Stats isLoading={isLoading} actions={<ActionPanel>{common}</ActionPanel>}>
+        <Widget.EmptyState title="Loading…" />
       </Widget.Stats>
     );
   }

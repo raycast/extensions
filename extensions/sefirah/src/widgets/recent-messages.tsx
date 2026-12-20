@@ -4,10 +4,10 @@ import { getContactBook, getConversations, relativeTime } from "../lib/sefirah";
 import { errorState, openCommand, openSefirah } from "../lib/ui";
 
 export default function RecentMessagesWidget() {
-  // Widgets can't show toasts, so the error is rendered on the card instead.
   const { data, error, isLoading, revalidate } = useCachedPromise(
     async () => getConversations(await getContactBook(), 12),
     [],
+    // Widgets can't show toasts during a refresh; the error is rendered on the card below.
     { onError: () => {} },
   );
   // useCachedPromise keeps the last data after a failed refresh; don't show it as current.
