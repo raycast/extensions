@@ -1,6 +1,6 @@
 # Fastmail Changelog
 
-## [Fix Empty Inbox] - {PR_MERGE_DATE}
+## [Fix Empty Inbox] - 2026-12-20
 
 - Fix the inbox sometimes showing as empty when opened
 
