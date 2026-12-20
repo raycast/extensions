@@ -1,7 +1,7 @@
 import { List } from "@raycast/api";
 import { CurrentTime, Timezone } from "../types/types";
 import { buildDayAndNightIcon, calculateDateTimeByTimezone, formatMenubarDate, isEmpty } from "../utils/common-utils";
-import { buildClockCard } from "../utils/clock-card";
+import { buildClockDetail } from "../utils/clock-card";
 import { showClock } from "../types/preferences";
 import { City } from "../utils/city-timezones";
 
@@ -11,7 +11,7 @@ export function TimeInfoDetail(props: { currentTime: CurrentTime; timezone?: Tim
     <List.Item.Detail
       markdown={
         showClock
-          ? `<img src="${buildClockCard(calculateDateTimeByTimezone(currentTime.timeZone), "Digital")}" alt="${currentTime.timeZone}" height="180" />`
+          ? buildClockDetail(calculateDateTimeByTimezone(currentTime.timeZone).date_time, currentTime.dateTime)
           : undefined
       }
       metadata={

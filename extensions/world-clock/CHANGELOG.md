@@ -5,6 +5,7 @@
 - Search results no longer repeat a city's timezone in an Other section. Raw timezones, such as UTC or Europe/Rome, show only when no city matches.
 - The top match is selected as you type, without the list jumping when cities load.
 - Cities show their country, such as Milan Italy, instead of their region.
+- The List detail replaces the white clock card with a large time in your theme's text color, a 24-hour bar that marks daylight and the current hour, and the date with the time difference from you, such as "Tomorrow, Mon, Dec 21 · 13h ahead".
 
 ## [Instant Time and More Cities] - 2026-12-20
 
