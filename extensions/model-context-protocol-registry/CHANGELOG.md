@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add Nano Studio Pro MCP Server] - {PR_MERGE_DATE}
+## [Add Nano Studio Pro MCP Server] - 2026-12-20
 
 - Add Nano Studio Pro to the official registry: search your own images and videos by what is inside them, and make pictures, video, sprite sheets, 3D models, fonts, sounds and short films. Hosted Streamable HTTP server at https://nanostudiopro.com/api/mcp with OAuth 2.1 sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
 
