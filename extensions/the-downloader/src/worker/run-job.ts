@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import { DownloadSession } from "../lib/download-session.js";
+import { DownloadSession, DownloadSnapshot } from "../lib/download-session.js";
 import {
   CLAIMED_FILE,
   JOB_FILE,
@@ -85,7 +85,7 @@ export async function runJob(
   // A second worker on a finished job must neither run the download again nor overwrite its result.
   if (fs.existsSync(path.join(dir, RESULT_FILE)) || fs.existsSync(path.join(dir, CLAIMED_FILE))) return;
 
-  const session = new DownloadSession(spec.init);
+  let session: DownloadSession | undefined;
   const controller = new AbortController();
   const stateFile = path.join(dir, STATE_FILE);
   const stopFile = path.join(dir, STOP_FILE);
@@ -106,19 +106,22 @@ export async function runJob(
       clearTimeout(stateTimer);
       stateTimer = undefined;
     }
-    const state: JobState = {
-      schema: 1,
-      runId: spec.runId,
-      worker,
-      heartbeatAt: Date.now(),
-      snapshot: session.getSnapshot(),
-      savedCount: fileSavedCount,
-      children,
-      cleanup,
-    };
+    // The attempt counts even when it fails: otherwise a failing write would be tried again on every progress change.
+    lastStateWrite = Date.now();
     try {
+      // No session means its construction failed; the result says why.
+      if (!session) return;
+      const state: JobState = {
+        schema: 1,
+        runId: spec.runId,
+        worker,
+        heartbeatAt: Date.now(),
+        snapshot: session.getSnapshot(),
+        savedCount: fileSavedCount,
+        children,
+        cleanup,
+      };
       writeJsonAtomic(stateFile, state);
-      lastStateWrite = Date.now();
     } catch {
       // A failed write must not end the download; the next change or heartbeat tries again.
     }
@@ -133,96 +136,131 @@ export async function runJob(
   const checkStop = () => {
     if (fs.existsSync(stopFile)) controller.abort();
   };
-  const onSignal = () => controller.abort();
+  // Once the download has ended a signal has nothing left to stop, but the handler stays until result.json is
+  // written: without one, SIGTERM or SIGINT would end the worker between its final state and its result.
+  const onSignal = () => {
+    if (!ended) controller.abort();
+  };
+  // Installed before the first await, so there is no moment in which a signal ends the worker without a result.
+  process.on("SIGTERM", onSignal);
+  process.on("SIGINT", onSignal);
 
   let outcome: JobResult["outcome"];
+  let snapshot: DownloadSnapshot;
   try {
-    worker = await selfRef();
-    writeState();
-    unsubscribe = session.subscribe(onSessionChange);
-    heartbeat = setInterval(() => {
-      if (!ended) writeState();
-    }, HEARTBEAT_MS);
-    // Any stop file is a request to cancel, whatever it holds.
-    stopPoll = setInterval(checkStop, STOP_POLL_MS);
-    process.on("SIGTERM", onSignal);
-    process.on("SIGINT", onSignal);
-    checkStop();
-
     try {
-      const value = await runVideoDownload(
-        spec.binaryPath,
-        {
-          ...spec.options,
-          abortSignal: controller.signal,
-          onFileSaved: (count) => {
-            fileSavedCount = count;
-          },
-          onSpawn: (pid) => {
-            void processStartTime(pid).then((startedAt) => {
-              // The tool may be gone already; a child recorded after the final state would outlive the run.
+      session = new DownloadSession(spec.init);
+      worker = await selfRef();
+      writeState();
+      unsubscribe = session.subscribe(onSessionChange);
+      heartbeat = setInterval(() => {
+        if (!ended) writeState();
+      }, HEARTBEAT_MS);
+      // Any stop file is a request to cancel, whatever it holds.
+      stopPoll = setInterval(checkStop, STOP_POLL_MS);
+      checkStop();
+
+      const events = session;
+      try {
+        const value = await runVideoDownload(
+          spec.binaryPath,
+          {
+            ...spec.options,
+            abortSignal: controller.signal,
+            onFileSaved: (count) => {
+              fileSavedCount = count;
+            },
+            onSpawn: (pid) => {
+              void processStartTime(pid).then((startedAt) => {
+                // The tool may be gone already; a child recorded after the final state would outlive the run.
+                if (ended) return;
+                children = [...children, { pid, startedAt: startedAt ?? "" }];
+                // At once, not throttled: a worker killed before this write would leave a tool nobody knows about.
+                writeState();
+              });
+            },
+            onCleanupState: (state) => {
               if (ended) return;
-              children = [...children, { pid, startedAt: startedAt ?? "" }];
-              // At once, not throttled: a worker killed before this write would leave a tool nobody knows about.
+              cleanup = state;
               writeState();
-            });
+            },
           },
-          onCleanupState: (state) => {
-            if (ended) return;
-            cleanup = state;
-            writeState();
-          },
-        },
-        () => undefined,
-        (event) => session.ytdlp(event),
-      );
-      outcome = { ok: true, value };
+          () => undefined,
+          (event) => events.ytdlp(event),
+        );
+        outcome = { ok: true, value };
+      } catch (error) {
+        outcome = { ok: false, error: jobError(error) };
+      }
     } catch (error) {
-      outcome = { ok: false, error: jobError(error) };
+      // Anything unexpected still ends in a result, so no reader waits for a worker that is gone.
+      outcome = {
+        ok: false,
+        error: { name: "Error", message: error instanceof Error ? error.message : String(error) },
+      };
+    } finally {
+      ended = true;
+      if (stateTimer) clearTimeout(stateTimer);
+      stateTimer = undefined;
+      if (heartbeat) clearInterval(heartbeat);
+      if (stopPoll) clearInterval(stopPoll);
+      unsubscribe?.();
     }
-  } catch (error) {
-    // Anything unexpected still ends in a result, so no reader waits for a worker that is gone.
-    outcome = { ok: false, error: { name: "Error", message: error instanceof Error ? error.message : String(error) } };
+
+    // The tool has exited and the runner has undone what it had to: a reader running `cleanUpRun` on an older state
+    // would delete a picture the runner already put back. So the last state says there is nothing left, before the
+    // result.
+    children = [];
+    cleanup = emptyCleanup();
+    writeState();
+
+    snapshot = finalSnapshot(session, spec);
+    const value = outcome.ok ? outcome.value : undefined;
+    await writeResult(path.join(dir, RESULT_FILE), {
+      schema: 1,
+      runId: spec.runId,
+      finishedAt: Date.now(),
+      savedCount: Math.max(fileSavedCount, value?.files.length ?? 0, value?.filePath ? 1 : 0),
+      outcome,
+      // Still `running`: the command or the settle step ends it with the final wording.
+      snapshot,
+    });
   } finally {
-    ended = true;
-    if (stateTimer) clearTimeout(stateTimer);
-    stateTimer = undefined;
-    if (heartbeat) clearInterval(heartbeat);
-    if (stopPoll) clearInterval(stopPoll);
     process.off("SIGTERM", onSignal);
     process.off("SIGINT", onSignal);
-    unsubscribe?.();
   }
-
-  // The tool has exited and the runner has undone what it had to: a reader running `cleanUpRun` on an older state
-  // would delete a picture the runner already put back. So the last state says there is nothing left, before the result.
-  children = [];
-  cleanup = emptyCleanup();
-  writeState();
-
-  const value = outcome.ok ? outcome.value : undefined;
-  const savedCount = Math.max(fileSavedCount, value?.files.length ?? 0, value?.filePath ? 1 : 0);
-  const snapshot = session.getSnapshot();
-  await writeResult(path.join(dir, RESULT_FILE), {
-    schema: 1,
-    runId: spec.runId,
-    finishedAt: Date.now(),
-    savedCount,
-    outcome,
-    // Still `running`: the command or the settle step ends it with the final wording.
-    snapshot,
-  });
 
   if (!spec.notify || (!outcome.ok && outcome.error.name === "AbortError")) return;
   // A command that is watching shows the outcome itself.
   try {
     const watched = ageMs(path.join(dir, WATCH_FILE));
     if (watched !== undefined && watched <= WATCH_FRESH_MS) return;
+    const value = outcome.ok ? outcome.value : undefined;
     const message = value
       ? `Downloaded: ${(value.filePath && path.basename(value.filePath)) || snapshot.title || host(spec.init.url)}`
       : `Download failed: ${snapshot.title || host(spec.init.url)}`;
     await (deps?.notify ?? systemNotify)(NOTIFY_TITLE, message);
   } catch {
     /* the result is written; a notification that fails changes nothing */
+  }
+}
+
+/** The session's last frame; when the session never came to be, a fresh one's, and failing that the order itself. */
+function finalSnapshot(session: DownloadSession | undefined, spec: VideoJobSpec): DownloadSnapshot {
+  try {
+    return (session ?? new DownloadSession(spec.init, spec.createdAt)).getSnapshot();
+  } catch {
+    return {
+      ...spec.init,
+      status: "running",
+      stage: "prepare",
+      streams: 1,
+      streamIndex: 0,
+      streamBytes: [],
+      speedSamples: [],
+      items: 0,
+      itemSamples: [],
+      startedAt: spec.createdAt,
+    };
   }
 }

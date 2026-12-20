@@ -1,0 +1,226 @@
+// tests/jobs-client.test.ts
+import { describe, it, expect, beforeAll, beforeEach, afterEach } from "vitest";
+import { spawnSync } from "node:child_process";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { buildWorker } from "../scripts/build-worker.mjs";
+import type { DownloadSnapshot } from "../src/lib/download-session";
+import { listJobDirs } from "../src/lib/jobs/files";
+import { isSameProcess } from "../src/lib/jobs/process";
+import { LiveStreamError } from "../src/lib/ytdlp";
+import {
+  AlreadyRunningError,
+  INTERRUPTED_MESSAGE,
+  JobEnv,
+  NewJob,
+  claimResult,
+  jobLiveness,
+  listJobs,
+  readJob,
+  requestStop,
+  runVideoJob,
+  startJob,
+  stopJob,
+  watchJob,
+} from "../src/lib/jobs/client";
+
+const FAKE = path.resolve("tests/fixtures/fake-ytdlp.mjs");
+let workerPath = "";
+let env: JobEnv;
+let out = "";
+
+beforeAll(async () => {
+  workerPath = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "jobs-client-worker-")), "download-worker.cjs");
+  await buildWorker({ outfile: workerPath });
+});
+
+beforeEach(() => {
+  out = fs.mkdtempSync(path.join(os.tmpdir(), "jobs-client-out-"));
+  env = { jobsRoot: path.join(fs.mkdtempSync(path.join(os.tmpdir(), "jobs-client-root-")), "jobs"), workerPath };
+});
+
+afterEach(async () => {
+  for (const k of Object.keys(process.env)) if (k.startsWith("FAKE_")) delete process.env[k];
+  // Nothing a test started may outlive it, also when an assertion failed half way.
+  for (const job of listJobs(env.jobsRoot)) {
+    if (!job.state) continue;
+    for (const ref of [job.state.worker, ...job.state.children]) {
+      if ((await isSameProcess(ref)) !== "same") continue;
+      try {
+        process.kill(ref.pid, "SIGKILL");
+      } catch {
+        /* already gone */
+      }
+    }
+  }
+  // A worker's command line names its job folder and the fake tool's names the output folder, which catches a process
+  // that had not been recorded yet.
+  if (process.platform !== "win32") {
+    for (const folder of [env.jobsRoot, out]) spawnSync("pkill", ["-KILL", "-f", folder]);
+  }
+});
+
+function newJob(folder: string, patch: Partial<NewJob> = {}): NewJob {
+  return {
+    kind: "video",
+    init: { kind: "video", url: "https://e.com/v", folder, title: "Clip", format: "1080p · MP4" },
+    binaryPath: FAKE,
+    options: {
+      url: "https://e.com/v",
+      format: "best#mp4",
+      outputTemplate: path.join(folder, "%(title)s (%(id)s).%(ext)s"),
+      ffmpegPath: "ffmpeg",
+    },
+    list: false,
+    noun: "video",
+    verb: "Download",
+    // A test must not post real system notifications.
+    notify: false,
+    ...patch,
+  };
+}
+
+async function waitFor<T>(fn: () => T | undefined | null | false, timeoutMs = 10_000): Promise<T> {
+  const deadline = Date.now() + timeoutMs;
+  for (;;) {
+    const value = fn();
+    if (value) return value;
+    if (Date.now() > deadline) throw new Error("waitFor timed out");
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  }
+}
+
+describe("jobs client", () => {
+  it("runs a job to its result in a separate process", async () => {
+    process.env.FAKE_STDOUT = `THE-DOWNLOADER-FILEPATH:${path.join(out, "Clip (a).mp4")}`;
+    const snapshots: DownloadSnapshot[] = [];
+    const { result, savedCount, dir } = await runVideoJob(env, newJob(out), { onSnapshot: (s) => snapshots.push(s) });
+    expect(result.filePath).toBe(path.join(out, "Clip (a).mp4"));
+    expect(savedCount).toBe(1);
+    expect(readJob(dir)!.claimed).toBe(true);
+    expect(readJob(dir)!.state!.worker.pid).not.toBe(process.pid);
+    expect(snapshots.length).toBeGreaterThan(0);
+  });
+  it("refuses a second start of the same download", async () => {
+    process.env.FAKE_HANG_MS = "30000";
+    const first = await startJob(env, newJob(out));
+    await waitFor(() => readJob(first.dir)?.state);
+    await expect(startJob(env, newJob(out))).rejects.toMatchObject({ runId: first.runId });
+    requestStop(first.dir);
+    await watchJob(first.dir, {});
+  }, 20000);
+  it("starts exactly one of two simultaneous starts", async () => {
+    process.env.FAKE_HANG_MS = "30000";
+    const settled = await Promise.allSettled([startJob(env, newJob(out)), startJob(env, newJob(out))]);
+    const won = settled.filter((s) => s.status === "fulfilled");
+    const lost = settled.filter((s) => s.status === "rejected");
+    expect(won).toHaveLength(1);
+    expect(lost).toHaveLength(1);
+    const winner = (won[0] as PromiseFulfilledResult<{ runId: string; dir: string }>).value;
+    const reason = (lost[0] as PromiseRejectedResult).reason;
+    expect(reason).toBeInstanceOf(AlreadyRunningError);
+    expect(reason).toMatchObject({ runId: winner.runId, dir: winner.dir });
+    // The loser took its folder away and never started a worker.
+    expect(listJobDirs(env.jobsRoot)).toEqual([winner.dir]);
+    await waitFor(() => readJob(winner.dir)?.state);
+    if (process.platform !== "win32") {
+      const workers = spawnSync("pgrep", ["-f", env.jobsRoot], { encoding: "utf8" }).stdout.trim().split("\n");
+      expect(workers.filter(Boolean)).toHaveLength(1);
+    }
+    requestStop(winner.dir);
+    await watchJob(winner.dir, {});
+  }, 20000);
+  it("starts a different format of the same link", async () => {
+    process.env.FAKE_HANG_MS = "30000";
+    const first = await startJob(env, newJob(out));
+    const second = await startJob(
+      env,
+      newJob(out, { init: { kind: "video", url: "https://e.com/v", folder: out, format: "720p · MP4" } }),
+    );
+    expect(second.runId).not.toBe(first.runId);
+    for (const j of [first, second]) {
+      requestStop(j.dir);
+      await watchJob(j.dir, {});
+    }
+  }, 20000);
+  it("rejects with AbortError when stopped, carrying what was saved", async () => {
+    process.env.FAKE_HANG_MS = "30000";
+    const stop = new AbortController();
+    setTimeout(() => stop.abort(), 1500);
+    await expect(runVideoJob(env, newJob(out), { stopSignal: stop.signal })).rejects.toMatchObject({
+      name: "AbortError",
+      savedCount: 0,
+    });
+  }, 20000);
+  it("rejects at once without a job when already stopped", async () => {
+    const stop = new AbortController();
+    stop.abort();
+    await expect(runVideoJob(env, newJob(out), { stopSignal: stop.signal })).rejects.toMatchObject({
+      name: "AbortError",
+    });
+    expect(listJobDirs(env.jobsRoot)).toEqual([]);
+  });
+  it("rebuilds a live-stream refusal as LiveStreamError", async () => {
+    process.env.FAKE_STDOUT = "[download] https://e.com/v does not pass filter (!is_live), skipping ..";
+    await expect(runVideoJob(env, newJob(out), {})).rejects.toBeInstanceOf(LiveStreamError);
+  });
+  it("still reads a sleeping worker as running", async () => {
+    process.env.FAKE_HANG_MS = "30000";
+    const { dir } = await startJob(env, newJob(out));
+    await waitFor(() => readJob(dir)?.state);
+    expect(await jobLiveness(readJob(dir)!, Date.now() + 60 * 60_000)).toBe("running"); // heartbeat an hour stale, process alive
+    requestStop(dir);
+    await watchJob(dir, {});
+  }, 20000);
+  it("settles a killed worker as interrupted and stops what it started", async () => {
+    const stream = path.join(out, "Clip (a).f137.mp4");
+    process.env.FAKE_TOUCH = JSON.stringify([`${stream}.part`]);
+    process.env.FAKE_STDOUT = `[download] Destination: ${stream}`;
+    process.env.FAKE_HANG_MS = "60000";
+    const { dir } = await startJob(env, newJob(out));
+    const state = await waitFor(() => {
+      const s = readJob(dir)?.state;
+      return s && s.children.length > 0 && s.cleanup.destinations.length > 0 ? s : undefined;
+    });
+    process.kill(state.worker.pid, "SIGKILL");
+    const result = await watchJob(dir, { pollMs: 200 });
+    expect(result.outcome).toEqual({ ok: false, error: { name: "InterruptedError", message: INTERRUPTED_MESSAGE } });
+    expect(fs.existsSync(`${stream}.part`)).toBe(false);
+    await waitFor(() => {
+      try {
+        process.kill(state.children[0].pid, 0);
+        return undefined;
+      } catch {
+        return true;
+      }
+    });
+  }, 30000);
+  it.skipIf(process.platform === "win32")(
+    "ends a worker that does not answer the stop file",
+    async () => {
+      process.env.FAKE_HANG_MS = "60000";
+      const { dir } = await startJob(env, newJob(out));
+      const state = await waitFor(() => readJob(dir)?.state);
+      process.kill(state.worker.pid, "SIGSTOP"); // frozen: it cannot see the stop file
+      const result = await stopJob(dir, { graceMs: 1000 });
+      expect(result.outcome).toMatchObject({ ok: false, error: { name: "InterruptedError" } });
+      await waitFor(() => {
+        try {
+          process.kill(state.worker.pid, 0);
+          return undefined;
+        } catch {
+          return true;
+        }
+      });
+    },
+    30000,
+  );
+  it("gives the result to one claimer only", async () => {
+    process.env.FAKE_STDOUT = `THE-DOWNLOADER-FILEPATH:${path.join(out, "Clip (a).mp4")}`;
+    const { dir } = await startJob(env, newJob(out));
+    await watchJob(dir, {});
+    expect(claimResult(dir)).toBeDefined();
+    expect(claimResult(dir)).toBeUndefined();
+  });
+});

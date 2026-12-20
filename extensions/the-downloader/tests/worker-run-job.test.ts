@@ -88,12 +88,23 @@ describe("runJob", () => {
     process.env.FAKE_STDOUT = `[download] Destination: ${stream}`;
     process.env.FAKE_HANG_MS = "30000";
     let running: JobState | undefined;
-    setTimeout(() => {
-      running = readJson<JobState>(path.join(dir, "state.json"));
+    // Stop once the tool is recorded, polling instead of guessing how long that takes (bounded, so a failure ends).
+    const watch = (async () => {
+      const deadline = Date.now() + 10_000;
+      while (Date.now() < deadline) {
+        const state = readJson<JobState>(path.join(dir, "state.json"));
+        if (state && state.children.length > 0 && state.cleanup.destinations.length > 0) {
+          running = state;
+          break;
+        }
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      }
       touch(path.join(dir, "stop"));
-    }, 600);
+    })();
     await runJob(dir, deps);
+    await watch;
     expect(running?.children).toHaveLength(1);
+    expect(running?.children[0].startedAt).not.toBe("");
     expect(running?.cleanup.destinations).toEqual([stream]);
     expect(readJson<JobResult>(path.join(dir, "result.json"))!.outcome).toEqual({
       ok: false,

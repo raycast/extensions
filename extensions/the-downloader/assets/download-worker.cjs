@@ -1039,7 +1039,7 @@ async function runJob(dir2, deps) {
   const spec = readJson(import_node_path2.default.join(dir2, JOB_FILE));
   if (!spec) throw new Error(`No readable ${JOB_FILE} in ${dir2}`);
   if (import_node_fs3.default.existsSync(import_node_path2.default.join(dir2, RESULT_FILE)) || import_node_fs3.default.existsSync(import_node_path2.default.join(dir2, CLAIMED_FILE))) return;
-  const session = new DownloadSession(spec.init);
+  let session;
   const controller = new AbortController();
   const stateFile = import_node_path2.default.join(dir2, STATE_FILE);
   const stopFile = import_node_path2.default.join(dir2, STOP_FILE);
@@ -1058,19 +1058,20 @@ async function runJob(dir2, deps) {
       clearTimeout(stateTimer);
       stateTimer = void 0;
     }
-    const state = {
-      schema: 1,
-      runId: spec.runId,
-      worker,
-      heartbeatAt: Date.now(),
-      snapshot: session.getSnapshot(),
-      savedCount: fileSavedCount,
-      children,
-      cleanup
-    };
+    lastStateWrite = Date.now();
     try {
+      if (!session) return;
+      const state = {
+        schema: 1,
+        runId: spec.runId,
+        worker,
+        heartbeatAt: Date.now(),
+        snapshot: session.getSnapshot(),
+        savedCount: fileSavedCount,
+        children,
+        cleanup
+      };
       writeJsonAtomic(stateFile, state);
-      lastStateWrite = Date.now();
     } catch {
     }
   };
@@ -1083,82 +1084,111 @@ async function runJob(dir2, deps) {
   const checkStop = () => {
     if (import_node_fs3.default.existsSync(stopFile)) controller.abort();
   };
-  const onSignal = () => controller.abort();
+  const onSignal = () => {
+    if (!ended) controller.abort();
+  };
+  process.on("SIGTERM", onSignal);
+  process.on("SIGINT", onSignal);
   let outcome;
+  let snapshot;
   try {
-    worker = await selfRef();
-    writeState();
-    unsubscribe = session.subscribe(onSessionChange);
-    heartbeat = setInterval(() => {
-      if (!ended) writeState();
-    }, HEARTBEAT_MS);
-    stopPoll = setInterval(checkStop, STOP_POLL_MS);
-    process.on("SIGTERM", onSignal);
-    process.on("SIGINT", onSignal);
-    checkStop();
     try {
-      const value2 = await runVideoDownload(
-        spec.binaryPath,
-        {
-          ...spec.options,
-          abortSignal: controller.signal,
-          onFileSaved: (count) => {
-            fileSavedCount = count;
-          },
-          onSpawn: (pid) => {
-            void processStartTime(pid).then((startedAt) => {
+      session = new DownloadSession(spec.init);
+      worker = await selfRef();
+      writeState();
+      unsubscribe = session.subscribe(onSessionChange);
+      heartbeat = setInterval(() => {
+        if (!ended) writeState();
+      }, HEARTBEAT_MS);
+      stopPoll = setInterval(checkStop, STOP_POLL_MS);
+      checkStop();
+      const events = session;
+      try {
+        const value2 = await runVideoDownload(
+          spec.binaryPath,
+          {
+            ...spec.options,
+            abortSignal: controller.signal,
+            onFileSaved: (count) => {
+              fileSavedCount = count;
+            },
+            onSpawn: (pid) => {
+              void processStartTime(pid).then((startedAt) => {
+                if (ended) return;
+                children = [...children, { pid, startedAt: startedAt ?? "" }];
+                writeState();
+              });
+            },
+            onCleanupState: (state) => {
               if (ended) return;
-              children = [...children, { pid, startedAt: startedAt ?? "" }];
+              cleanup = state;
               writeState();
-            });
+            }
           },
-          onCleanupState: (state) => {
-            if (ended) return;
-            cleanup = state;
-            writeState();
-          }
-        },
-        () => void 0,
-        (event) => session.ytdlp(event)
-      );
-      outcome = { ok: true, value: value2 };
+          () => void 0,
+          (event) => events.ytdlp(event)
+        );
+        outcome = { ok: true, value: value2 };
+      } catch (error) {
+        outcome = { ok: false, error: jobError(error) };
+      }
     } catch (error) {
-      outcome = { ok: false, error: jobError(error) };
+      outcome = {
+        ok: false,
+        error: { name: "Error", message: error instanceof Error ? error.message : String(error) }
+      };
+    } finally {
+      ended = true;
+      if (stateTimer) clearTimeout(stateTimer);
+      stateTimer = void 0;
+      if (heartbeat) clearInterval(heartbeat);
+      if (stopPoll) clearInterval(stopPoll);
+      unsubscribe?.();
     }
-  } catch (error) {
-    outcome = { ok: false, error: { name: "Error", message: error instanceof Error ? error.message : String(error) } };
+    children = [];
+    cleanup = emptyCleanup();
+    writeState();
+    snapshot = finalSnapshot(session, spec);
+    const value = outcome.ok ? outcome.value : void 0;
+    await writeResult(import_node_path2.default.join(dir2, RESULT_FILE), {
+      schema: 1,
+      runId: spec.runId,
+      finishedAt: Date.now(),
+      savedCount: Math.max(fileSavedCount, value?.files.length ?? 0, value?.filePath ? 1 : 0),
+      outcome,
+      // Still `running`: the command or the settle step ends it with the final wording.
+      snapshot
+    });
   } finally {
-    ended = true;
-    if (stateTimer) clearTimeout(stateTimer);
-    stateTimer = void 0;
-    if (heartbeat) clearInterval(heartbeat);
-    if (stopPoll) clearInterval(stopPoll);
     process.off("SIGTERM", onSignal);
     process.off("SIGINT", onSignal);
-    unsubscribe?.();
   }
-  children = [];
-  cleanup = emptyCleanup();
-  writeState();
-  const value = outcome.ok ? outcome.value : void 0;
-  const savedCount = Math.max(fileSavedCount, value?.files.length ?? 0, value?.filePath ? 1 : 0);
-  const snapshot = session.getSnapshot();
-  await writeResult(import_node_path2.default.join(dir2, RESULT_FILE), {
-    schema: 1,
-    runId: spec.runId,
-    finishedAt: Date.now(),
-    savedCount,
-    outcome,
-    // Still `running`: the command or the settle step ends it with the final wording.
-    snapshot
-  });
   if (!spec.notify || !outcome.ok && outcome.error.name === "AbortError") return;
   try {
     const watched = ageMs(import_node_path2.default.join(dir2, WATCH_FILE));
     if (watched !== void 0 && watched <= WATCH_FRESH_MS) return;
+    const value = outcome.ok ? outcome.value : void 0;
     const message = value ? `Downloaded: ${value.filePath && import_node_path2.default.basename(value.filePath) || snapshot.title || host(spec.init.url)}` : `Download failed: ${snapshot.title || host(spec.init.url)}`;
     await (deps?.notify ?? notify)(NOTIFY_TITLE, message);
   } catch {
+  }
+}
+function finalSnapshot(session, spec) {
+  try {
+    return (session ?? new DownloadSession(spec.init, spec.createdAt)).getSnapshot();
+  } catch {
+    return {
+      ...spec.init,
+      status: "running",
+      stage: "prepare",
+      streams: 1,
+      streamIndex: 0,
+      streamBytes: [],
+      speedSamples: [],
+      items: 0,
+      itemSamples: [],
+      startedAt: spec.createdAt
+    };
   }
 }
 
