@@ -10,6 +10,7 @@ import {
   ytdlpFetchPage,
 } from "../utils.js";
 import { isNoVideoOnPage, type LoadedVideo, loadVideoInfo } from "./embedded-video.js";
+import { errorForLog, redactUrlSecrets } from "./log-text.js";
 
 const log = logger.child("[batch]");
 
@@ -201,7 +202,7 @@ export async function readLink(source: string, ytdlPath: string, signal?: AbortS
   const limit = ["--playlist-end", String(PLAYLIST_LIMIT)];
   // --simulate overrides a --no-simulate in the user's yt-dlp config.
   const args = [...getCommonArgs({ throttle: true }), "--simulate", "--flat-playlist", "-J", ...limit, "--", url];
-  log.log("Reading link", { args });
+  log.log("Reading link", { args: args.map(redactUrlSecrets) });
   let stdout: string;
   try {
     ({ stdout } = await execa(ytdlPath, args, { env: getYtdlpEnv(ytdlPath), cancelSignal: signal }));
@@ -210,19 +211,34 @@ export async function readLink(source: string, ytdlPath: string, signal?: AbortS
     const { stdout: output, stderr } = error as { stdout?: unknown; stderr?: unknown };
     const partial = partialResult(output, source);
     if (partial) {
-      log.warn("Read part of a link", { source, entries: partial.entries.length, stderr });
+      const output = typeof stderr === "string" ? redactUrlSecrets(stderr) : undefined;
+      log.warn("Read part of a link", {
+        source: redactUrlSecrets(source),
+        entries: partial.entries.length,
+        stderr: output,
+      });
       return partial;
     }
     if (typeof stderr !== "string" || !isNoVideoOnPage(stderr)) {
-      log.warn("Couldn't read a link", { source, error });
+      log.warn("Couldn't read a link", { source: redactUrlSecrets(source), error: errorForLog(error) });
       throw error;
     }
-    log.log("No video on the page; looking for an embedded one", { source });
-    const video = await loadEmbeddedVideo(url, ytdlPath, error, signal);
-    return { source, entries: [embeddedEntry(video, source)], preselect: "all" };
+    log.log("No video on the page; looking for an embedded one", { source: redactUrlSecrets(source) });
+    try {
+      const video = await loadEmbeddedVideo(url, ytdlPath, error, signal);
+      return { source, entries: [embeddedEntry(video, source)], preselect: "all" };
+    } catch (embeddedError) {
+      if (!signal?.aborted)
+        log.warn("Found no embedded video", { source: redactUrlSecrets(source), error: errorForLog(embeddedError) });
+      throw embeddedError;
+    }
   }
   const result = parseFlat(JSON.parse(stdout), source);
-  log.log("Read link", { source, playlist: result.playlist?.title, entries: result.entries.length });
+  log.log("Read link", {
+    source: redactUrlSecrets(source),
+    playlist: Boolean(result.playlist),
+    entries: result.entries.length,
+  });
   return result;
 }
 

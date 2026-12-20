@@ -2,6 +2,7 @@ import { logger } from "@chrismessina/raycast-logger";
 import { execa } from "execa";
 import { getCommonArgs, getYtdlpEnv } from "../utils.js";
 import { UNTITLED, type Entry, type ReadResult } from "./batch-entries.js";
+import { errorForLog, redactUrlSecrets } from "./log-text.js";
 
 // Some sites, SoundCloud among them, list a playlist without its tracks' titles.
 // The chooser reads each one after the list opens.
@@ -38,7 +39,7 @@ export async function readEntryDetails(
 ): Promise<EntryDetails | undefined> {
   // --simulate overrides a --no-simulate in the user's yt-dlp config.
   const args = [...getCommonArgs(), "--simulate", "--no-playlist", "-J", "--", url];
-  log.debug("Reading track details", { args });
+  log.debug("Reading track details", { args: args.map(redactUrlSecrets) });
   const { stdout } = await execa(ytdlPath, args, { env: getYtdlpEnv(ytdlPath), cancelSignal: signal });
   return parseDetails(stdout);
 }
@@ -57,7 +58,8 @@ export async function fillEntryDetails(
     while (next < entries.length && !signal.aborted) {
       const entry = entries[next++];
       const details = await read(entry).catch((error) => {
-        if (!signal.aborted) log.warn("Couldn't read track details", { url: entry.url, error });
+        if (!signal.aborted)
+          log.warn("Couldn't read track details", { url: redactUrlSecrets(entry.url), error: errorForLog(error) });
         return undefined;
       });
       if (details && !signal.aborted) onDetails(entry.key, details);

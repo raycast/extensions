@@ -18,6 +18,7 @@ import {
 import { POST_CHANGED, readLink, UNTITLED, type Entry } from "./batch-entries.js";
 import { qualityArgs, type Quality } from "./batch-quality.js";
 import { buildDownloadArgv, downloadId, downloadMeta, type Download, type DownloadMeta } from "./download-status.js";
+import { errorForLog, redactUrlSecrets } from "./log-text.js";
 import { PATHS_HERE, toIdFileName, toOutputTemplateText } from "./output-name.js";
 
 // The most videos one batch downloads.
@@ -135,14 +136,23 @@ export function buildQueueItems(picks: BatchPick[], quality: Quality, ctx: Batch
 async function startQueue(items: QueueItem[]): Promise<{ started: string[]; conflicts: string[] }> {
   if (items.length === 0) return { started: [], conflicts: [] };
   for (const folder of new Set(items.map(({ cwd }) => cwd))) fs.mkdirSync(folder, { recursive: true });
-  log.log("Starting downloads", { items: items.map(({ id, cwd, argv }) => ({ id, cwd, argv })) });
-  const result = await startCommandQueue({
-    items,
-    concurrency: CONCURRENCY,
-    notifyOnFinish: { title: "Video Downloader", enabled: isMac },
+  // Only ids and masked links: a folder or file name can be built from a link
+  // whose parameters are secret, after the "?" that masking looks for is gone.
+  log.log("Starting downloads", {
+    items: items.map(({ id, argv }) => ({ id, url: redactUrlSecrets(argv.at(-1) ?? "") })),
   });
-  log.log("Downloads started", result);
-  return result;
+  try {
+    const result = await startCommandQueue({
+      items,
+      concurrency: CONCURRENCY,
+      notifyOnFinish: { title: "Video Downloader", enabled: isMac },
+    });
+    log.log("Downloads started", result);
+    return result;
+  } catch (error) {
+    log.warn("Couldn't start the downloads", { error: errorForLog(error) });
+    throw error;
+  }
 }
 
 export async function startBatch(
@@ -195,7 +205,7 @@ export async function retryDownloads(
       const ctx = { batchId: batch.id, downloadFolder: downloadPath, ytdlPath, ffmpegPath };
       return { ...queueItem({ entry, playlist }, batch.quality, ctx, batch.index), id: status.id };
     } catch (error) {
-      log.warn("Couldn't retry a download", { id: status.id, error });
+      log.warn("Couldn't retry a download", { id: status.id, error: errorForLog(error) });
       failed.push({ id: status.id, message: describeYtdlpError(error).message });
       return undefined;
     }
