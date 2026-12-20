@@ -26,24 +26,29 @@ export const {
   showForecast,
 } = getPreferenceValues<Preferences>();
 
-export async function getGeoLocation(): Promise<KLocation> {
+export async function getGeoLocation({
+  cityName,
+  latitude,
+  longitude,
+  useCurrentLocation = false,
+}: Pick<Preferences, "cityName" | "latitude" | "longitude" | "useCurrentLocation">): Promise<KLocation> {
   if (useCurrentLocation) {
     return getCurrentLocation().catch((error: unknown) => {
       throw new Error(error instanceof Error ? error.message : "Unable to get the current location.");
     });
   }
-  try {
-    if (latitude && longitude && !isNaN(parseFloat(latitude)) && !isNaN(parseFloat(longitude))) {
-      return { latitude: parseFloat(latitude.trim()), longitude: parseFloat(longitude.trim()) };
-    }
-    return await locationBridge.getLocationFromAddress(cityName);
-  } catch (e) {
-    console.error(e);
+
+  const parsedLatitude = latitude ? parseFloat(latitude.trim()) : Number.NaN;
+  const parsedLongitude = longitude ? parseFloat(longitude.trim()) : Number.NaN;
+  if (Number.isFinite(parsedLatitude) && Number.isFinite(parsedLongitude)) {
+    return { latitude: parsedLatitude, longitude: parsedLongitude };
   }
-  return {
-    latitude: 40.71427,
-    longitude: -74.00597,
-  };
+
+  const address = cityName.trim();
+  if (!address) {
+    throw new Error("Enter an address in Menubar Weather preferences, or enable Use Current Location.");
+  }
+  return locationBridge.getLocationFromAddress(address);
 }
 
 /*
