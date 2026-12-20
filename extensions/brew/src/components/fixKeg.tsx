@@ -143,8 +143,8 @@ export function FixKeg(props: { kegs: BlockedKeg[]; onChanged: () => void }) {
                 style={keg.dependency ? undefined : Action.Style.Destructive}
                 shortcut={Keyboard.Shortcut.Common.OpenWith}
                 onAction={async () => {
-                  await runCommandInTerminal(commands.join(" && "));
-                  await popToRoot(); // the list underneath is out of date from here on
+                  // the list underneath is out of date from here on
+                  if (await runCommandInTerminal(commands.join(" && "))) await popToRoot();
                 }}
               />
             </ActionPanel.Section>

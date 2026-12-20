@@ -98,8 +98,7 @@ function CleanUpContent() {
       shortcut={Keyboard.Shortcut.Common.OpenWith}
       onAction={async () => {
         if (!(await cleanup.confirmAll())) return;
-        await runCommandInTerminal(command);
-        await popToRoot(); // this list is out of date from here on
+        if (await runCommandInTerminal(command)) await popToRoot(); // this list is out of date from here on
       }}
     />
   );
