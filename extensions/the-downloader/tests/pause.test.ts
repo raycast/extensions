@@ -54,7 +54,7 @@ import {
 } from "../src/lib/jobs/client";
 import { settleFinishedJobs } from "../src/lib/jobs/settle";
 import { AbortError, PausedError } from "../src/lib/run";
-import { CleanupState, runVideoDownload } from "../src/lib/ytdlp";
+import { CleanupState, coverFolderArgs, runVideoDownload } from "../src/lib/ytdlp";
 import { describeJobOutcome } from "../src/lib/job-outcome";
 import { workerExit } from "../src/worker/exit";
 import { endedWithSiteBlock, runJob } from "../src/worker/run-job";
@@ -522,6 +522,43 @@ describe("the worker, paused", () => {
     expect(fs.readdirSync(folder)).toEqual([]);
   }, 15000);
 
+  it("names the cover folder of a custom name in its paused state, which a stop of the paused job removes", async () => {
+    const { dir, folder } = inProcessJob();
+    const spec = readJson<VideoJobSpec>(path.join(dir, JOB_FILE))!;
+    const options = {
+      ...spec.options,
+      outputTemplate: path.join(folder, "%(title).180B.%(ext)s"),
+      customName: true,
+      embedMetadata: true,
+    };
+    writeJsonAtomic(path.join(dir, JOB_FILE), { ...spec, options });
+    const own = path.join(folder, coverFolderArgs(options)![3].slice(5));
+    fs.mkdirSync(own);
+    // yt-dlp wrote it before it printed a line this run reads.
+    process.env.FAKE_TOUCH = JSON.stringify([path.join(own, "Clip.mp4.part")]);
+    process.env.FAKE_HANG_MS = "30000";
+    const pausing = (async () => {
+      await waitFor(() => fs.existsSync(path.join(own, "Clip.mp4.part")) && stateOf(dir)?.cleanup.coverFolder);
+      requestStop(dir, "pause");
+    })();
+    await runJob(dir);
+    await pausing;
+    expect(has(dir, PAUSED_FILE)).toBe(true);
+    expect(stateOf(dir)!.cleanup).toEqual({
+      destinations: [],
+      mergeTargets: [],
+      extras: [],
+      touched: [],
+      shield: [],
+      coverFolder: own,
+      finished: [],
+    });
+    expect(fs.readdirSync(own)).toEqual(["Clip.mp4.part"]);
+    const result = await stopJob(dir, { graceMs: 2000 });
+    expect(result.outcome).toEqual({ ok: false, error: { name: "AbortError", message: "aborted" } });
+    expect(fs.readdirSync(folder)).toEqual([]);
+  }, 15000);
+
   it("reports a job the site refused, and only such a job", async () => {
     const spec = { kind: "video" } as JobSpec;
     const block = "ERROR: [youtube] a: HTTP Error 429: Too Many Requests";
@@ -775,6 +812,50 @@ describe("a worker that died", () => {
     expect(has(asked, RESULT_FILE)).toBe(false);
     expect(readJob(crashed)!.result?.outcome).toMatchObject({ ok: false, error: { name: "InterruptedError" } });
     expect(fs.existsSync(path.join(out("crashed"), "Clip.mp4.part"))).toBe(false);
+  });
+
+  it("keeps a custom name's cover folder named when paused from its last state, and a crash's cleanup empties it", async () => {
+    const withFolder = (name: string) => {
+      const own = path.join(out(name), ".the-downloader-0123456789ab");
+      fs.mkdirSync(own, { recursive: true });
+      fs.writeFileSync(path.join(own, "Clip.mp4.part"), "half");
+      fs.writeFileSync(path.join(own, "Done.mp4"), "whole");
+      fs.writeFileSync(path.join(own, "x.cover.jpg"), "cover");
+      return {
+        schema: 1,
+        runId: name,
+        worker: { pid: 999_999, startedAt: "gone" },
+        heartbeatAt: Date.now() - 60_000,
+        snapshot: { kind: "video", url: `https://${name}.example/watch`, folder: out(name), status: "running" },
+        savedCount: 0,
+        children: [],
+        cleanup: {
+          destinations: [path.join(own, "Done.mp4")],
+          mergeTargets: [],
+          extras: [path.join(own, "x.cover.jpg")],
+          touched: [],
+          shield: [],
+          coverFolder: own,
+          finished: [path.join(own, "Done.mp4")],
+        },
+      };
+    };
+    const asked = handMade("asked", { markers: ["started"] });
+    writeJsonAtomic(path.join(asked, STARTED_FILE), { schema: 1, at: Date.now() - 120_000 });
+    writeJsonAtomic(path.join(asked, STATE_FILE), withFolder("asked"));
+    requestStop(asked, "pause");
+    const crashed = handMade("crashed", { markers: ["started"] });
+    writeJsonAtomic(path.join(crashed, STARTED_FILE), { schema: 1, at: Date.now() - 120_000 });
+    writeJsonAtomic(path.join(crashed, STATE_FILE), withFolder("crashed"));
+    await settleFinishedJobs(env);
+    expect(await jobLiveness(readJob(asked)!)).toBe("paused");
+    const own = path.join(out("asked"), ".the-downloader-0123456789ab");
+    expect(stateOf(asked)!.cleanup).toMatchObject({ coverFolder: own, finished: [path.join(own, "Done.mp4")] });
+    expect(fs.readdirSync(own).sort()).toEqual(["Clip.mp4.part", "Done.mp4"]);
+    expect(readJob(crashed)!.result?.outcome).toMatchObject({ ok: false, error: { name: "InterruptedError" } });
+    expect(leftIn("crashed")).toEqual(["Done.mp4"]);
+    await stopJob(asked, { graceMs: 2000 });
+    expect(leftIn("asked")).toEqual(["Done.mp4"]);
   });
 });
 

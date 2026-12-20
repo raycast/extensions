@@ -24,7 +24,9 @@
 //      `{title}` and Video: Metadata (`--embed-thumbnail`) by `runVideoDownload`, beside pictures of the person's
 //      with the names the cover would get: the cover is fetched into the download's own folder and embedded, the
 //      pictures are untouched and nothing is left; a stop mid-download leaves nothing either; a pause keeps the
-//      `.part` in that folder and the next run resumes it (a Range request).
+//      `.part` in that folder and the next run resumes it (a Range request); a cover ffmpeg cannot embed fails the
+//      download and leaves the whole video in the download folder, no `.the-downloader-*` folder and the pictures as
+//      they were; a second stop mid-download leaves nothing either.
 //
 // Tools are taken from --yt-dlp=, --ffmpeg= (or TD_YTDLP, TD_FFMPEG), else from PATH. Everything goes into one folder
 // under the system temp dir, removed at the end with any process still running from it (unless --keep). Exits 1
@@ -541,6 +543,8 @@ const WEBP = Buffer.from("UklGRhoAAABXRUJQVlA4TA0AAAAvAAAAEAcQERGIiP4HAA==", "ba
  */
 async function startCoverServer(video) {
   let slow = false;
+  // The poster is a picture ffmpeg cannot read ("webp" or "jpg"): the download succeeds and its cover fails.
+  let badCover = false;
   const requests = [];
   const server = http.createServer((req, res) => {
     requests.push(`${req.method} ${req.url} ${req.headers.range ?? ""}`.trim());
@@ -548,12 +552,18 @@ async function startCoverServer(video) {
       res.writeHead(200, { "Content-Type": "text/html" });
       return res.end(
         `<html><head><title>Holiday</title><meta property="og:title" content="Holiday"></head>` +
-          `<body><video poster="/cover-t.webp" src="/cover-v.mp4"></video></body></html>`,
+          `<body><video poster="${badCover ? `/cover-bad.${badCover}` : "/cover-t.webp"}" src="/cover-v.mp4"></video></body></html>`,
       );
     }
     if (req.url === "/cover-t.webp") {
       res.writeHead(200, { "Content-Type": "image/webp", "Content-Length": WEBP.length });
       return res.end(WEBP);
+    }
+    if (req.url === "/cover-bad.jpg" || req.url === "/cover-bad.webp") {
+      const jpg = req.url.endsWith(".jpg");
+      const bad = Buffer.from(jpg ? "\xff\xd8\xff\xe0 not a picture at all" : "RIFF\x1a\x00\x00\x00WEBPVP8L garbage", "latin1");
+      res.writeHead(200, { "Content-Type": jpg ? "image/jpeg" : "image/webp", "Content-Length": bad.length });
+      return res.end(bad);
     }
     if (req.url !== "/cover-v.mp4") {
       res.writeHead(404);
@@ -584,6 +594,7 @@ async function startCoverServer(video) {
     port: server.address().port,
     requests,
     slow: (on) => (slow = on),
+    badCover: (on) => (badCover = on),
     close: () => new Promise((resolve) => { server.closeAllConnections?.(); server.close(resolve); }),
   };
 }
@@ -712,6 +723,7 @@ async function checkCover(m) {
     stop.abort();
     await stopped.then(() => check(g, false, "a stop rejects"), () => undefined);
     check(g, JSON.stringify(listing(folder)) === JSON.stringify(before), `a stop leaves the folder as it was: ${listing(folder).join(", ")}`);
+    check(g, !fs.readdirSync(folder).some((n) => n.startsWith(".the-downloader-")), "no .the-downloader-* folder remains after the stop");
 
     // d) A pause keeps the `.part` in the download's folder, and the next run goes on from it.
     const pause = new AbortController();
@@ -741,6 +753,65 @@ async function checkCover(m) {
     for (const picture of pictures) {
       check(g, fs.readFileSync(picture, "utf8") === `mine ${path.extname(picture)}`, `${path.basename(picture)} is still untouched`);
     }
+
+    // e) A cover ffmpeg cannot convert (MP4) or embed (MP3): yt-dlp fails after the whole file is downloaded, in the
+    //    download's folder. The file ends in the download folder, as it does there without a folder of its own, and
+    //    nothing else is left.
+    fs.rmSync(video);
+    const cases = [
+      { label: "MP4, a cover ffmpeg cannot convert", bad: "webp", opts: options, file: video, min: 19 },
+      {
+        label: "MP3, a cover ffmpeg cannot embed",
+        bad: "jpg",
+        opts: { ...options, format: m.composeVideoFormat({ mediaType: "audio", quality: "best", container: "mp4", audioFormat: "mp3" }) },
+        file: path.join(folder, `${probe}.mp3`),
+        min: 19,
+      },
+    ];
+    for (const c of cases) {
+      server.badCover(c.bad);
+      const failedWith = await m.runVideoDownload(tools.ytdlp, c.opts, () => undefined).then(() => undefined, (error) => error);
+      server.badCover(false);
+      const errors = String(failedWith?.message ?? failedWith).split("\n").filter((l) => /ERROR/.test(l));
+      console.log(`    ${c.label}: ${errors.join(" | ").replaceAll(scratch, "<scratch>")}`);
+      check(g, failedWith instanceof Error && /Postprocessing: Conversion failed/.test(failedWith.message), `${c.label}: the download fails after it is downloaded`);
+      const afterFailure = listing(folder);
+      console.log(`    after the failure: ${afterFailure.join(", ")}`);
+      const there = fs.existsSync(c.file);
+      check(g, there, `${c.label}: the finished file is in the download folder (${path.basename(c.file)})`);
+      const playable = spawnSync(
+        path.join(path.dirname(tools.ffmpeg), "ffprobe"),
+        ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", c.file],
+        { encoding: "utf8" },
+      );
+      check(g, playable.status === 0 && Number(playable.stdout) > c.min, `${c.label}: and whole (${playable.stdout.trim()} s)`);
+      check(g, !fs.readdirSync(folder).some((n) => n.startsWith(".the-downloader-")), `${c.label}: no .the-downloader-* folder remains`);
+      check(
+        g,
+        there && JSON.stringify(afterFailure) === JSON.stringify([...before, `${path.basename(c.file)} (${fs.statSync(c.file).size} B)`].sort()),
+        `${c.label}: nothing else is left`,
+      );
+      for (const picture of pictures) {
+        check(g, fs.readFileSync(picture, "utf8") === `mine ${path.extname(picture)}`, `${c.label}: ${path.basename(picture)} is untouched`);
+      }
+      if (there) fs.rmSync(c.file);
+    }
+
+    // f) A stop mid-download once more, with a `.part` of some size in the download's folder: nothing is left.
+    server.slow(true);
+    const stop2 = new AbortController();
+    const states2 = [];
+    const stopped2 = m.runVideoDownload(tools.ytdlp, { ...options, abortSignal: stop2.signal, onCleanupState: (st) => states2.push(st) }, () => undefined);
+    await until("a partial file", () => states2.some((st) => st.destinations.length > 0), 30_000);
+    await sleep(2500);
+    const partial = listing(folder).find((f) => /^\.the-downloader-[0-9a-f]{12}\/.*\.part /.test(f));
+    console.log(`    mid-download: ${partial}`);
+    check(g, partial !== undefined, "the .part is in the download's folder before the stop");
+    stop2.abort();
+    await stopped2.then(() => check(g, false, "a stop rejects"), () => undefined);
+    server.slow(false);
+    check(g, !fs.readdirSync(folder).some((n) => n.startsWith(".the-downloader-")), "no .the-downloader-* folder remains after the second stop");
+    check(g, JSON.stringify(listing(folder)) === JSON.stringify(before), `the folder is as it was: ${listing(folder).join(", ")}`);
   } finally {
     await server.close();
   }

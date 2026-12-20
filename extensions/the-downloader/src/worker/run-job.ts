@@ -55,6 +55,8 @@ import {
   VideoDownloadResult,
   emptyCleanup,
   removePartialDownloads,
+  coverFolderPart,
+  discardCoverFolderOf,
 } from "../lib/ytdlp.js";
 import { notify as systemNotify } from "./notify.js";
 import {
@@ -141,13 +143,17 @@ export function endTools(pids: Iterable<number>, signal?: NodeJS.Signals): void 
 /** How a run ended, for what the worker does on its way out: the site of a job the site refused, to hold its queue. */
 export type RunJobEnd = { blockedSite?: string };
 
-/** What a paused run leaves to undo for a stop of the paused job: its partial files, nothing to put back. */
+/**
+ * What a paused run leaves to undo for a stop of the paused job: its partial files and the cover folder they are in,
+ * nothing to put back.
+ */
 function keptCleanup(state: CleanupState | undefined): CleanupState {
   return {
     ...emptyCleanup(),
     destinations: [...(state?.destinations ?? [])],
     mergeTargets: [...(state?.mergeTargets ?? [])],
     extras: [...(state?.extras ?? [])],
+    ...(state ? coverFolderPart(state) : {}),
   };
 }
 
@@ -161,6 +167,11 @@ function mergeCleanup(previous: CleanupState, current: CleanupState): CleanupSta
     extras: unique([...previous.extras, ...current.extras]),
     touched: [...current.touched],
     shield: current.shield.map((image) => ({ ...image })),
+    // One download has one cover folder (named after it), which the runs after a resume share.
+    ...coverFolderPart({
+      coverFolder: current.coverFolder ?? previous.coverFolder,
+      finished: unique([...(previous.finished ?? []), ...(current.finished ?? [])]),
+    }),
   };
 }
 
@@ -560,6 +571,8 @@ export async function runJob(
     // this run kept when the stop came as it was pausing (the runner's last report named it).
     if (pausable && !outcome.ok && outcome.error.name === "AbortError") {
       removePartialDownloads(cleanup.destinations, cleanup.mergeTargets, cleanup.extras);
+      // The cover folder a paused run kept its partial files in, which this run's own end may not have seen.
+      discardCoverFolderOf(cleanup);
     }
     // A resumed gallery says how many files it saved in all its runs, not in the last one.
     if (spec.kind === "gallery" && previousSaved > 0) outcome = withEarlierFiles(outcome, previousSaved);

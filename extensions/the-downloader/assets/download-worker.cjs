@@ -11526,6 +11526,17 @@ function emptyCleanup() {
     shield: EMPTY_CLEANUP.shield.map((image2) => ({ ...image2 }))
   };
 }
+function coverFolderPart(state) {
+  return state.coverFolder ? { coverFolder: state.coverFolder, finished: [...state.finished ?? []] } : {};
+}
+function pausedCleanup(state) {
+  return {
+    ...emptyCleanup(),
+    destinations: [...state.destinations],
+    mergeTargets: [...state.mergeTargets],
+    ...coverFolderPart(state)
+  };
+}
 var FILEPATH_TAG = "THE-DOWNLOADER-FILEPATH:";
 var FILEPATH_LINE_RE = new RegExp(`^${FILEPATH_TAG}(.+)$`);
 function playlistMax(a2) {
@@ -11647,8 +11658,11 @@ function liveArgs(a2, live) {
 }
 var COVER_FOLDER_PREFIX = ".the-downloader-";
 var COVER_FOLDER_RE = /^\.the-downloader-[0-9a-f]{12}$/;
-function pathsValue(folder, platform2 = process.platform) {
-  return platform2 === "win32" ? folder.replace(/%/g, "%%").replace(/\$/g, "$$$$") : folder;
+function exactHome(folder, platform2) {
+  const p = platform2 === "win32" ? import_node_path11.default.win32 : import_node_path11.default.posix;
+  if (!p.isAbsolute(folder) || p.dirname(folder) === folder || p.parse(folder).root === folder) return false;
+  if (/^\s|\s$/.test(folder) || folder.startsWith("~") || folder.includes("$")) return false;
+  return !(platform2 === "win32" && folder.includes("%"));
 }
 function coverFolderArgs(a2, platform2 = process.platform) {
   const p = platform2 === "win32" ? import_node_path11.default.win32 : import_node_path11.default.posix;
@@ -11657,14 +11671,14 @@ function coverFolderArgs(a2, platform2 = process.platform) {
   if (firstField <= 0) return void 0;
   const home = parts.slice(0, firstField).join(p.sep).replace(/%%/g, "%");
   const name = parts.slice(firstField).join(p.sep);
-  if (!p.isAbsolute(home)) return void 0;
+  if (!exactHome(home, platform2)) return void 0;
   const key2 = (0, import_node_crypto3.createHash)("sha1").update(`${a2.url}
 ${a2.outputTemplate}
 ${a2.format}`).digest("hex").slice(0, 12);
   const folder = `${COVER_FOLDER_PREFIX}${key2}`;
   return [
     "-P",
-    `home:${pathsValue(home, platform2)}`,
+    `home:${home}`,
     "-P",
     `temp:${folder}`,
     "-o",
@@ -11679,8 +11693,93 @@ function coverFolderOf(args) {
   const home = args.find((arg, i2) => args[i2 - 1] === "-P" && arg.startsWith("home:"));
   const temp = args.find((arg, i2) => args[i2 - 1] === "-P" && arg.startsWith("temp:"));
   if (!home || !temp) return void 0;
-  const folder = process.platform === "win32" ? home.slice(5).replace(/%%/g, "%").replace(/\$\$/g, "$") : home.slice(5);
-  return import_node_path11.default.join(folder, temp.slice(5));
+  return { home: home.slice(5), folder: import_node_path11.default.join(home.slice(5), temp.slice(5)) };
+}
+function isRealFolder(folder) {
+  try {
+    return import_node_fs11.default.lstatSync(folder).isDirectory();
+  } catch {
+    return false;
+  }
+}
+function moveToFreeName2(from, to) {
+  const ext = import_node_path11.default.extname(to);
+  const base = import_node_path11.default.join(import_node_path11.default.dirname(to), import_node_path11.default.basename(to, ext));
+  const taken = (candidate) => {
+    try {
+      import_node_fs11.default.lstatSync(candidate);
+      return true;
+    } catch {
+      return false;
+    }
+  };
+  for (let n2 = 1; n2 < 1e3; n2++) {
+    const candidate = n2 === 1 ? to : `${base} (${n2})${ext}`;
+    if (taken(candidate)) continue;
+    try {
+      import_node_fs11.default.linkSync(from, candidate);
+    } catch (error) {
+      const code = error.code;
+      if (code === "EEXIST") continue;
+      if (code !== "EPERM" && code !== "ENOTSUP" && code !== "EOPNOTSUPP" && code !== "ENOSYS" && code !== "EXDEV") {
+        throw error;
+      }
+      if (taken(candidate)) continue;
+      import_node_fs11.default.renameSync(from, candidate);
+      return candidate;
+    }
+    import_node_fs11.default.unlinkSync(from);
+    return candidate;
+  }
+  throw new Error(`No free name for ${to}`);
+}
+function emptyFolder(folder, keep) {
+  for (const entry of import_node_fs11.default.readdirSync(folder, { withFileTypes: true })) {
+    const file = import_node_path11.default.join(folder, entry.name);
+    try {
+      if (entry.isDirectory()) {
+        emptyFolder(file, keep);
+        import_node_fs11.default.rmdirSync(file);
+      } else if (!keep.has(file)) {
+        import_node_fs11.default.rmSync(file, { force: true });
+      }
+    } catch {
+    }
+  }
+}
+function discardCoverFolder(folder, finished7, home = import_node_path11.default.dirname(folder)) {
+  const own = import_node_path11.default.resolve(folder);
+  if (!COVER_FOLDER_RE.test(import_node_path11.default.basename(own)) || import_node_path11.default.dirname(own) !== import_node_path11.default.resolve(home)) return [];
+  if (!isRealFolder(own)) return [];
+  const moved = [];
+  const stays = /* @__PURE__ */ new Set();
+  for (const file of new Set(Array.from(finished7, (f) => import_node_path11.default.resolve(f)))) {
+    const relative = import_node_path11.default.relative(own, file);
+    const parts = relative.split(import_node_path11.default.sep);
+    if (relative.startsWith("..") || import_node_path11.default.isAbsolute(relative) || parts.length > 2) continue;
+    if (parts.length === 2 && !isRealFolder(import_node_path11.default.join(own, parts[0]))) continue;
+    try {
+      if (!import_node_fs11.default.lstatSync(file).isFile()) continue;
+    } catch {
+      continue;
+    }
+    try {
+      const target = import_node_path11.default.join(import_node_path11.default.dirname(own), relative);
+      import_node_fs11.default.mkdirSync(import_node_path11.default.dirname(target), { recursive: true });
+      moved.push(moveToFreeName2(file, target));
+    } catch {
+      stays.add(file);
+    }
+  }
+  try {
+    emptyFolder(own, stays);
+    import_node_fs11.default.rmdirSync(own);
+  } catch {
+  }
+  return moved;
+}
+function discardCoverFolderOf(state) {
+  if (state.coverFolder) discardCoverFolder(state.coverFolder, state.finished ?? []);
 }
 function coverFoldersOf(files) {
   const folders = /* @__PURE__ */ new Set();
@@ -11716,6 +11815,7 @@ var MERGE_TARGET_RE = /^\[Merger\] Merging formats into "(.+)"$/;
 var THUMBNAIL_RE = /^\[info\] Writing video thumbnail .*? to:\s*(.+)$/;
 var DELETED_RE = /^Deleting existing file\s+(.+)$/;
 var THUMBNAIL_CONVERT_RE = /^\[ThumbnailsConvertor\] Converting thumbnail "(.+)" to (\w+)$/;
+var REWRITTEN_RE = /^\[(?:Metadata|EmbedThumbnail)\] (?:\w+: )?Adding (?:metadata|thumbnail) to "(.+)"$/;
 var INTERMEDIATE_RE = /\.f[0-9A-Za-z_-]+\.[0-9A-Za-z]+$/;
 var SAVED_IMAGE_RE = / \([^()]+\)\.(?:webp|jpe?g|png)$/i;
 var MAX_SHIELDED_IMAGES = 200;
@@ -11817,6 +11917,7 @@ async function runVideoDownload(binaryPath, options, onProgress, onEvent) {
   const deleted = [];
   let captions = [];
   let postProcessing = false;
+  const rewrittenFiles = [];
   const handleLine = (line) => {
     if (/does not pass filter \(!is_live\)/.test(line)) skippedLive = true;
     if (ARCHIVED_RE.test(line)) alreadySaved++;
@@ -11831,6 +11932,8 @@ async function runVideoDownload(binaryPath, options, onProgress, onEvent) {
     }
     const mergeTarget = MERGE_TARGET_RE.exec(line.trim());
     if (mergeTarget) mergeTargets.push(mergeTarget[1]);
+    const rewritten = REWRITTEN_RE.exec(line.trim());
+    if (rewritten && !rewrittenFiles.includes(rewritten[1])) rewrittenFiles.push(rewritten[1]);
     if (options.embedMetadata) {
       const thumbnail = THUMBNAIL_RE.exec(line.trim());
       if (thumbnail) thumbnails.push(thumbnail[1].trim());
@@ -11866,6 +11969,15 @@ async function runVideoDownload(binaryPath, options, onProgress, onEvent) {
     }
   };
   let shield = [];
+  const args = buildVideoDownloadArgs(options);
+  const coverFolder = coverFolderOf(args);
+  const finishedInFolder = () => {
+    if (!coverFolder) return [];
+    const inside = (file) => !import_node_path11.default.relative(coverFolder.folder, import_node_path11.default.resolve(file)).startsWith("..");
+    const streams = destinations.filter((file) => !INTERMEDIATE_RE.test(file) && !isSubtitleFile(file));
+    return [.../* @__PURE__ */ new Set([...streams, ...mergeTargets, ...rewrittenFiles])].filter(inside);
+  };
+  const coverFolderState = () => coverFolder ? { coverFolder: coverFolder.folder, finished: finishedInFolder() } : {};
   const reportCleanup = () => {
     if (!options.onCleanupState) return;
     try {
@@ -11874,12 +11986,13 @@ async function runVideoDownload(binaryPath, options, onProgress, onEvent) {
         mergeTargets: [...mergeTargets],
         extras: [...thumbnails, ...captions],
         touched: [...deleted, ...thumbnails],
-        shield: shield.map((image2) => ({ ...image2 }))
+        shield: shield.map((image2) => ({ ...image2 })),
+        ...coverFolderState()
       });
     } catch {
     }
   };
-  const cleanupSizes = () => `${destinations.length},${mergeTargets.length},${thumbnails.length},${deleted.length},${captions.length}`;
+  const cleanupSizes = () => `${destinations.length},${mergeTargets.length},${thumbnails.length},${deleted.length},${captions.length}` + (coverFolder ? `,${rewrittenFiles.length}` : "");
   const onStdoutLine = options.onCleanupState ? (line) => {
     const before2 = cleanupSizes();
     handleLine(line);
@@ -11887,13 +12000,12 @@ async function runVideoDownload(binaryPath, options, onProgress, onEvent) {
   } : handleLine;
   let result;
   let paused = false;
-  const args = buildVideoDownloadArgs(options);
-  const coverFolder = coverFolderOf(args);
   const restoreImages = args.includes("--embed-thumbnail") && !coverFolder ? shieldSavedImages(import_node_path11.default.dirname(options.outputTemplate).replace(/%%/g, "%"), (kept) => {
     if (kept.length === 0) return;
     shield = kept;
     reportCleanup();
   }) : void 0;
+  if (coverFolder) reportCleanup();
   try {
     result = await runWithWatchdog(binaryPath, args, {
       idleMs: options.idleMs ?? DEFAULT_IDLE_MS,
@@ -11941,11 +12053,11 @@ async function runVideoDownload(binaryPath, options, onProgress, onEvent) {
     throw error;
   } finally {
     restoreImages?.([...deleted, ...thumbnails]);
-    if (coverFolder && !paused) removeEmptyFolders(coverFolder);
+    if (coverFolder && !paused) discardCoverFolder(coverFolder.folder, finishedInFolder(), coverFolder.home);
     if (options.onCleanupState) {
       try {
         options.onCleanupState(
-          paused ? { ...emptyCleanup(), destinations: [...destinations], mergeTargets: [...mergeTargets] } : { destinations: [], mergeTargets: [], extras: [], touched: [], shield: [] }
+          paused ? pausedCleanup({ ...emptyCleanup(), destinations, mergeTargets, ...coverFolderState() }) : { destinations: [], mergeTargets: [], extras: [], touched: [], shield: [] }
         );
       } catch {
       }
@@ -35126,7 +35238,8 @@ function keptCleanup(state) {
     ...emptyCleanup(),
     destinations: [...state?.destinations ?? []],
     mergeTargets: [...state?.mergeTargets ?? []],
-    extras: [...state?.extras ?? []]
+    extras: [...state?.extras ?? []],
+    ...state ? coverFolderPart(state) : {}
   };
 }
 var unique = (items) => [...new Set(items)];
@@ -35136,7 +35249,12 @@ function mergeCleanup(previous, current) {
     mergeTargets: unique([...previous.mergeTargets, ...current.mergeTargets]),
     extras: unique([...previous.extras, ...current.extras]),
     touched: [...current.touched],
-    shield: current.shield.map((image2) => ({ ...image2 }))
+    shield: current.shield.map((image2) => ({ ...image2 })),
+    // One download has one cover folder (named after it), which the runs after a resume share.
+    ...coverFolderPart({
+      coverFolder: current.coverFolder ?? previous.coverFolder,
+      finished: unique([...previous.finished ?? [], ...current.finished ?? []])
+    })
   };
 }
 function endedWithSiteBlock(spec, outcome) {
@@ -35413,6 +35531,7 @@ async function runJob(dir2, deps) {
     }
     if (pausable && !outcome.ok && outcome.error.name === "AbortError") {
       removePartialDownloads(cleanup.destinations, cleanup.mergeTargets, cleanup.extras);
+      discardCoverFolderOf(cleanup);
     }
     if (spec.kind === "gallery" && previousSaved > 0) outcome = withEarlierFiles(outcome, previousSaved);
     cleanup = emptyCleanup();

@@ -11,8 +11,8 @@ import {
   LiveStreamError,
   VideoDownloadResult,
   cleanUpRun,
-  emptyCleanup,
   removePartialDownloads,
+  pausedCleanup,
   restoreShieldedImages,
 } from "../ytdlp.js";
 import {
@@ -928,7 +928,8 @@ async function pauseWithoutWorker(dir: string, reason: PausedMarker["reason"]): 
         writeJsonAtomic(path.join(dir, STATE_FILE), {
           ...state,
           children: [],
-          cleanup: { ...emptyCleanup(), destinations: cleanup.destinations, mergeTargets: cleanup.mergeTargets },
+          // With the cover folder they are in, which a stop of the paused job removes.
+          cleanup: pausedCleanup(cleanup),
         } satisfies JobState);
       } catch {
         /* the pictures are back already; a stop of the paused job finds them where they are */

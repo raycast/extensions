@@ -1,4 +1,4 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -23,7 +23,12 @@ import {
   runVideoDownload,
   CleanupState,
   suffixedTemplateIn,
+  cleanUpRun,
+  discardCoverFolder,
+  emptyCleanup,
+  pausedCleanup,
 } from "../src/lib/ytdlp";
+import { PausedError } from "../src/lib/run";
 import { liveTemplateIn } from "../src/lib/live";
 import { clipSuffix } from "../src/lib/clip";
 import { recordingParts } from "../src/lib/live-form";
@@ -318,14 +323,35 @@ describe("the cover of a download named by a template of the person's", () => {
     expect(own[5]).toBe("%(playlist_title,playlist|Playlist).120B/%(playlist_index)03d - %(title).158B (%(id)s).%(ext)s");
   });
 
-  it("doubles what Windows' expansion of -P would take, and splits at backslashes", () => {
-    const own = coverFolderArgs(
-      { ...base, outputTemplate: "C:\\Users\\me\\100%% $HOME\\%(title).180B.%(ext)s" },
-      "win32",
-    )!;
-    expect(own[1]).toBe("home:C:\\Users\\me\\100%% $$HOME");
+  it("splits at backslashes on Windows", () => {
+    const own = coverFolderArgs({ ...base, outputTemplate: "C:\\Users\\me\\it's\\%(title).180B.%(ext)s" }, "win32")!;
+    expect(own[1]).toBe("home:C:\\Users\\me\\it's");
     expect(own[5]).toBe("%(title).180B.%(ext)s");
     expect(own[7]).toMatch(/^thumbnail:\.the-downloader-[0-9a-f]{12}\\%\(id\)s\.cover\.%\(ext\)s$/);
+  });
+
+  it("has no folder of its own where yt-dlp would read the download folder as another one", () => {
+    const tmpl = (folder: string, sep = "/") => `${folder}${sep}%(title).180B.%(ext)s`;
+    // yt-dlp expands `$VAR` (and on Windows `%VAR%`, up to a `'` only), a leading `~`, and strips whitespace.
+    const posix = ["/", "/out/$HOME", "/out/a$b", "/out/x ", "/out/ x/y "];
+    const windows = ["C:", "C:\\out\\100%% Legal", "C:\\it's\\100%% $$x", "C:\\out\\$HOME", "C:\\out ", "\\\\srv\\share"];
+    for (const folder of posix) expect(coverFolderArgs({ ...base, outputTemplate: tmpl(folder) }, "darwin")).toBeUndefined();
+    for (const folder of windows) {
+      expect(coverFolderArgs({ ...base, outputTemplate: tmpl(folder, "\\") }, "win32")).toBeUndefined();
+    }
+    // A `%` is only Windows' to expand; a `~` only at the start.
+    expect(coverFolderArgs({ ...base, outputTemplate: tmpl("/out/100%% x") }, "darwin")![1]).toBe("home:/out/100% x");
+    expect(coverFolderArgs({ ...base, outputTemplate: tmpl("/out/a~b") }, "darwin")![1]).toBe("home:/out/a~b");
+    // Whitespace inside the path is kept by yt-dlp; only the ends of the whole value are stripped.
+    expect(coverFolderArgs({ ...base, outputTemplate: tmpl("/ out") }, "darwin")![1]).toBe("home:/ out");
+    expect(coverFolderArgs({ ...base, outputTemplate: tmpl("D:\\a b\\c", "\\") }, "win32")![1]).toBe("home:D:\\a b\\c");
+    // There the download is named as without a folder of its own, and has no cover.
+    const outputTemplate = tmpl("/out/$HOME");
+    const args = buildVideoDownloadArgs({ ...base, outputTemplate, customName: true });
+    expect(args.slice(0, 3)).toEqual(["--ignore-config", "-o", outputTemplate]);
+    expect(args).not.toContain("-P");
+    expect(args).not.toContain("--embed-thumbnail");
+    expect(args).toContain("--embed-metadata");
   });
 
   it("is not embedded where it can't have a folder of its own, and the default name is left as it always was", () => {
@@ -403,6 +429,206 @@ describe("the cover of a download named by a template of the person's", () => {
       expect(fs.readdirSync(dir)).toEqual(["Mine"]);
     } finally {
       fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("the cover folder ends with its run, except for a pause", () => {
+  const base = { url: "https://e.com/v", format: "best#mp4", ffmpegPath: "/bin/ffmpeg", embedMetadata: true };
+  const FAKE = path.resolve("tests/fixtures/fake-ytdlp.mjs");
+  const keys = ["FAKE_TOUCH", "FAKE_STDOUT", "FAKE_STDERR", "FAKE_HANG_MS", "FAKE_EXIT"] as const;
+  let saved: (string | undefined)[] = [];
+  let dir = "";
+  beforeEach(() => {
+    saved = keys.map((k) => process.env[k]);
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), "td-cover-end-"));
+  });
+  afterEach(() => {
+    keys.forEach((k, i) => (saved[i] === undefined ? delete process.env[k] : (process.env[k] = saved[i])));
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+
+  /** A custom-named download into `dir`, its cover folder made as yt-dlp makes it, and a picture of the person's. */
+  function setUp() {
+    const outputTemplate = outputTemplateIn(dir, read("{title}"));
+    const own = path.join(dir, coverFolderArgs({ ...base, outputTemplate })![3].slice(5));
+    fs.mkdirSync(own);
+    fs.writeFileSync(path.join(dir, "My Video.jpg"), "mine");
+    return { outputTemplate, own };
+  }
+  const write = (file: string, text: string) => fs.writeFileSync(file, text);
+  const run = (outputTemplate: string, more: Partial<Parameters<typeof runVideoDownload>[1]> = {}) =>
+    runVideoDownload(FAKE, { ...base, outputTemplate, customName: true, ...more }, () => undefined);
+  async function until(check: () => boolean) {
+    const deadline = Date.now() + 10_000;
+    while (!check() && Date.now() < deadline) await new Promise((r) => setTimeout(r, 20));
+  }
+
+  it("moves a video whose post-processing failed to the download folder, and removes the rest", async () => {
+    const { outputTemplate, own } = setUp();
+    const video = path.join(own, "My Video.mp4");
+    write(video, "whole video");
+    write(path.join(own, "My Video.temp.mp4"), "half");
+    write(path.join(own, "My Video.jpg"), "cover");
+    process.env.FAKE_STDOUT = [
+      `[info] Writing video thumbnail 0 to: ${path.join(own, "My Video.jpg")}`,
+      `[download] Destination: ${video}`,
+      `[EmbedThumbnail] ffmpeg: Adding thumbnail to "${video}"`,
+    ].join("\n");
+    process.env.FAKE_STDERR = "ERROR: Postprocessing: Unable to embed using ffprobe & ffmpeg; Conversion failed!";
+    process.env.FAKE_EXIT = "1";
+    await expect(run(outputTemplate)).rejects.toThrow(/Conversion failed/);
+    expect(fs.readdirSync(dir).sort()).toEqual(["My Video.jpg", "My Video.mp4"]);
+    expect(fs.readFileSync(path.join(dir, "My Video.mp4"), "utf8")).toBe("whole video");
+    expect(fs.readFileSync(path.join(dir, "My Video.jpg"), "utf8")).toBe("mine");
+  });
+
+  it("moves out an extracted audio file whose cover failed to embed: yt-dlp deleted the stream it came from", async () => {
+    const outputTemplate = outputTemplateIn(dir, read("{title}"));
+    const audio = { ...base, format: "bestaudio#mp3", outputTemplate };
+    const own = path.join(dir, coverFolderArgs(audio)![3].slice(5));
+    fs.mkdirSync(own);
+    const stream = path.join(own, "My Video.webm");
+    const mp3 = path.join(own, "My Video.mp3");
+    write(mp3, "whole audio");
+    write(path.join(own, "My Video.temp.mp3"), "half");
+    process.env.FAKE_STDOUT = [
+      `[download] Destination: ${stream}`,
+      `[ExtractAudio] Destination: ${mp3}`,
+      `Deleting original file ${stream} (pass -k to keep)`,
+      `[Metadata] Adding metadata to "${mp3}"`,
+      `[EmbedThumbnail] ffmpeg: Adding thumbnail to "${mp3}"`,
+    ].join("\n");
+    process.env.FAKE_STDERR = "ERROR: Postprocessing: Conversion failed!";
+    process.env.FAKE_EXIT = "1";
+    await expect(run(outputTemplate, { format: "bestaudio#mp3" })).rejects.toThrow(/Conversion failed/);
+    expect(fs.readdirSync(dir)).toEqual(["My Video.mp3"]);
+    expect(fs.readFileSync(path.join(dir, "My Video.mp3"), "utf8")).toBe("whole audio");
+  });
+
+  it("leaves a half-converted audio file out: only the stream it is made from is whole", async () => {
+    const outputTemplate = outputTemplateIn(dir, read("{title}"));
+    const own = path.join(dir, coverFolderArgs({ ...base, format: "bestaudio#mp3", outputTemplate })![3].slice(5));
+    fs.mkdirSync(own);
+    const stream = path.join(own, "My Video.webm");
+    const mp3 = path.join(own, "My Video.mp3");
+    write(stream, "whole stream");
+    process.env.FAKE_TOUCH = JSON.stringify([mp3]);
+    process.env.FAKE_STDOUT = [`[download] Destination: ${stream}`, `[ExtractAudio] Destination: ${mp3}`].join("\n");
+    process.env.FAKE_HANG_MS = "30000";
+    const stop = new AbortController();
+    const states: CleanupState[] = [];
+    const running = run(outputTemplate, {
+      format: "bestaudio#mp3",
+      abortSignal: stop.signal,
+      onCleanupState: (s) => states.push(s),
+    });
+    await until(() => states.some((s) => s.destinations.length > 0) && fs.existsSync(mp3));
+    await new Promise((r) => setTimeout(r, 100));
+    stop.abort();
+    await expect(running).rejects.toThrow();
+    expect(fs.readdirSync(dir)).toEqual(["My Video.webm"]);
+  }, 15000);
+
+  it("moves it out on a stop during post-processing too, never over a file of the same name", async () => {
+    const { outputTemplate, own } = setUp();
+    write(path.join(dir, "My Video.mp4"), "older");
+    const video = path.join(own, "My Video.mp4");
+    write(video, "whole video");
+    process.env.FAKE_TOUCH = JSON.stringify([path.join(own, "My Video.temp.mp4")]);
+    process.env.FAKE_STDOUT = [`[download] Destination: ${video}`, `[Metadata] Adding metadata to "${video}"`].join("\n");
+    process.env.FAKE_HANG_MS = "30000";
+    const stop = new AbortController();
+    const states: CleanupState[] = [];
+    const running = run(outputTemplate, { abortSignal: stop.signal, onCleanupState: (s) => states.push(s) });
+    await until(() => states.some((s) => s.finished?.includes(video)));
+    stop.abort();
+    await expect(running).rejects.toThrow();
+    expect(fs.readdirSync(dir).sort()).toEqual(["My Video (2).mp4", "My Video.jpg", "My Video.mp4"]);
+    expect(fs.readFileSync(path.join(dir, "My Video.mp4"), "utf8")).toBe("older");
+    expect(fs.readFileSync(path.join(dir, "My Video (2).mp4"), "utf8")).toBe("whole video");
+  }, 15000);
+
+  it("removes a partial download that failed (idle, network), with its folder", async () => {
+    const { outputTemplate, own } = setUp();
+    const video = path.join(own, "My Video.mp4");
+    const stream = path.join(own, "My Video.f137.mp4");
+    process.env.FAKE_TOUCH = JSON.stringify([`${video}.part`, `${video}.ytdl`, stream, path.join(own, "x.cover.jpg")]);
+    process.env.FAKE_STDOUT = [`[download] Destination: ${stream}`, `[download] Destination: ${video}`].join("\n");
+    process.env.FAKE_STDERR = "ERROR: unable to download video data: <urlopen error [Errno 61] Connection refused>";
+    process.env.FAKE_EXIT = "1";
+    await expect(run(outputTemplate)).rejects.toThrow(/Connection refused/);
+    expect(fs.readdirSync(dir)).toEqual(["My Video.jpg"]);
+  });
+
+  it("keeps the folder on a pause, also before yt-dlp named a file in it, and a stop of the paused download removes it", async () => {
+    const { outputTemplate, own } = setUp();
+    fs.mkdirSync(path.join(own, "List"));
+    // Written by yt-dlp before it printed anything this run reads.
+    process.env.FAKE_TOUCH = JSON.stringify([path.join(own, "List", "001 - A.mp4.part")]);
+    process.env.FAKE_HANG_MS = "30000";
+    const pause = new AbortController();
+    const states: CleanupState[] = [];
+    const running = run(outputTemplate, { pauseSignal: pause.signal, onCleanupState: (s) => states.push(s) });
+    await until(() => fs.existsSync(path.join(own, "List", "001 - A.mp4.part")));
+    pause.abort();
+    await expect(running).rejects.toBeInstanceOf(PausedError);
+    expect(fs.readdirSync(path.join(own, "List"))).toEqual(["001 - A.mp4.part"]);
+    const last = states.at(-1)!;
+    expect(last).toEqual({ ...pausedCleanup(last), coverFolder: own, finished: [] });
+    cleanUpRun(last);
+    expect(fs.readdirSync(dir)).toEqual(["My Video.jpg"]);
+  }, 15000);
+
+  it("is emptied by a crashed run's cleanup from its last state, with the finished video moved out", async () => {
+    const { outputTemplate, own } = setUp();
+    const video = path.join(own, "My Video.mp4");
+    write(video, "whole video");
+    const cover = path.join(own, "id.cover.jpg");
+    process.env.FAKE_TOUCH = JSON.stringify([cover, path.join(own, "My Video.temp.mp4")]);
+    process.env.FAKE_STDOUT = [`[info] Writing video thumbnail 0 to: ${cover}`, `[download] Destination: ${video}`].join(
+      "\n",
+    );
+    process.env.FAKE_HANG_MS = "30000";
+    // A pause leaves the files as a worker that died would; the state a dead worker leaves is the one from before.
+    const pause = new AbortController();
+    const states: CleanupState[] = [];
+    const running = run(outputTemplate, { pauseSignal: pause.signal, onCleanupState: (s) => states.push(s) });
+    await until(() => states.some((s) => s.destinations.length > 0));
+    const crashed = structuredClone(states.at(-1)!);
+    pause.abort();
+    await expect(running).rejects.toBeInstanceOf(PausedError);
+    expect(crashed).toMatchObject({ coverFolder: own, finished: [video] });
+    cleanUpRun(crashed);
+    expect(fs.readdirSync(dir).sort()).toEqual(["My Video.jpg", "My Video.mp4"]);
+    expect(fs.readFileSync(path.join(dir, "My Video.mp4"), "utf8")).toBe("whole video");
+  }, 15000);
+
+  it("never follows a link named like a cover folder, nor touches such a folder outside the download folder", () => {
+    const elsewhere = fs.mkdtempSync(path.join(os.tmpdir(), "td-elsewhere-"));
+    try {
+      write(path.join(elsewhere, "keep.mp4"), "theirs");
+      const link = path.join(dir, ".the-downloader-0123456789ab");
+      fs.symlinkSync(elsewhere, link);
+      discardCoverFolder(link, [path.join(link, "keep.mp4")], dir);
+      cleanUpRun({ ...emptyCleanup(), coverFolder: link, finished: [path.join(link, "keep.mp4")] });
+      expect(fs.readdirSync(elsewhere)).toEqual(["keep.mp4"]);
+      expect(fs.lstatSync(link).isSymbolicLink()).toBe(true);
+      // A real folder of that name, in a folder that is not the download's.
+      const other = path.join(elsewhere, ".the-downloader-0123456789ab");
+      fs.mkdirSync(other);
+      write(path.join(other, "x.mp4.part"), "");
+      discardCoverFolder(other, [], dir);
+      expect(fs.readdirSync(other)).toEqual(["x.mp4.part"]);
+      // A link inside a cover folder is removed as a link: what it points to stays.
+      const own = path.join(dir, ".the-downloader-ba9876543210");
+      fs.mkdirSync(own);
+      fs.symlinkSync(elsewhere, path.join(own, "List"));
+      discardCoverFolder(own, [path.join(own, "List", "keep.mp4")], dir);
+      expect(fs.existsSync(own)).toBe(false);
+      expect(fs.readdirSync(elsewhere).sort()).toEqual([".the-downloader-0123456789ab", "keep.mp4"]);
+    } finally {
+      fs.rmSync(elsewhere, { recursive: true, force: true });
     }
   });
 });

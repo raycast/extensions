@@ -620,6 +620,14 @@ export type CleanupState = {
   /** Files yt-dlp deleted or wrote under a saved picture's name. */
   touched: string[];
   shield: ShieldedImage[];
+  /**
+   * The cover folder the run writes in (`coverFolderArgs`), named from the start: a pause or a crash before yt-dlp
+   * printed a path inside it must still find it, and only a folder named here is ever emptied (a download folder of
+   * the person's may be named like one). Only on a run that has one.
+   */
+  coverFolder?: string;
+  /** Files of `coverFolder` that are complete media whenever they exist under this name (`discardCoverFolder`). */
+  finished?: string[];
 };
 
 /** A run that has left nothing to undo. Never mutated. */
@@ -633,6 +641,24 @@ export function emptyCleanup(): CleanupState {
     extras: [...EMPTY_CLEANUP.extras],
     touched: [...EMPTY_CLEANUP.touched],
     shield: EMPTY_CLEANUP.shield.map((image) => ({ ...image })),
+  };
+}
+
+/** A state's cover folder and its finished files, as copies, or nothing: a run without one keeps its old shape. */
+export function coverFolderPart(state: Pick<CleanupState, "coverFolder" | "finished">): Partial<CleanupState> {
+  return state.coverFolder ? { coverFolder: state.coverFolder, finished: [...(state.finished ?? [])] } : {};
+}
+
+/**
+ * What a paused run leaves for a stop of the paused download to undo: its partial files and its cover folder, which
+ * keeps them. Nothing to put back: the pause put the pictures back.
+ */
+export function pausedCleanup(state: CleanupState): CleanupState {
+  return {
+    ...emptyCleanup(),
+    destinations: [...state.destinations],
+    mergeTargets: [...state.mergeTargets],
+    ...coverFolderPart(state),
   };
 }
 
@@ -848,9 +874,17 @@ function liveArgs(a: VideoDownloadArgs, live: LiveOptions): string[] {
 const COVER_FOLDER_PREFIX = ".the-downloader-";
 const COVER_FOLDER_RE = /^\.the-downloader-[0-9a-f]{12}$/;
 
-/** A folder for `-P`: yt-dlp expands `$VAR` in it, and on Windows `%VAR%`, where `%%` and `$$` are kept as one. */
-function pathsValue(folder: string, platform = process.platform): string {
-  return platform === "win32" ? folder.replace(/%/g, "%%").replace(/\$/g, "$$$$") : folder;
+/**
+ * Whether yt-dlp reads `folder`, given as `-P home:`, as exactly this folder. It strips the value's surrounding
+ * whitespace, expands a leading `~`, and expands variables: `$VAR` everywhere, and on Windows `%VAR%` too, where
+ * doubling would not help either, since Windows' expansion leaves everything after a `'` as it is, doubled or not.
+ * A root has no folder to split off. None of these can be written so that yt-dlp reads them back unchanged.
+ */
+function exactHome(folder: string, platform: NodeJS.Platform): boolean {
+  const p = platform === "win32" ? path.win32 : path.posix;
+  if (!p.isAbsolute(folder) || p.dirname(folder) === folder || p.parse(folder).root === folder) return false;
+  if (/^\s|\s$/.test(folder) || folder.startsWith("~") || folder.includes("$")) return false;
+  return !(platform === "win32" && folder.includes("%"));
 }
 
 /**
@@ -863,7 +897,9 @@ function pathsValue(folder: string, platform = process.platform): string {
  * final name is in it too, and yt-dlp moves only the finished video out (`[MoveFiles]`): nothing the person keeps
  * there can be touched. `-P` needs a relative `-o`, so the template is split at its first field. A playlist's own
  * picture, which yt-dlp would write beside its videos and leave there, is not written (`pl_thumbnail:`). Undefined
- * when the template has no folder of plain text to split off (no name this extension builds).
+ * when the template has no folder of plain text to split off (no name this extension builds), or one yt-dlp would
+ * read as another folder (`exactHome`): the download is then named as without a cover folder, and gets no cover.
+ * Whatever ends the run, the folder goes with it, except for a pause (`discardCoverFolder`).
  */
 export function coverFolderArgs(
   a: Pick<VideoDownloadArgs, "url" | "outputTemplate" | "format">,
@@ -876,12 +912,12 @@ export function coverFolderArgs(
   if (firstField <= 0) return undefined;
   const home = parts.slice(0, firstField).join(p.sep).replace(/%%/g, "%");
   const name = parts.slice(firstField).join(p.sep);
-  if (!p.isAbsolute(home)) return undefined;
+  if (!exactHome(home, platform)) return undefined;
   const key = createHash("sha1").update(`${a.url}\n${a.outputTemplate}\n${a.format}`).digest("hex").slice(0, 12);
   const folder = `${COVER_FOLDER_PREFIX}${key}`;
   return [
     "-P",
-    `home:${pathsValue(home, platform)}`,
+    `home:${home}`,
     "-P",
     `temp:${folder}`,
     "-o",
@@ -893,14 +929,129 @@ export function coverFolderArgs(
   ];
 }
 
-/** The cover folder `coverFolderArgs` put in `args`, as a path, or undefined. */
-function coverFolderOf(args: string[]): string | undefined {
+/** The cover folder `coverFolderArgs` put in `args`, as a path, with the folder it is in, or undefined. */
+function coverFolderOf(args: string[]): { home: string; folder: string } | undefined {
   const home = args.find((arg, i) => args[i - 1] === "-P" && arg.startsWith("home:"));
   const temp = args.find((arg, i) => args[i - 1] === "-P" && arg.startsWith("temp:"));
   if (!home || !temp) return undefined;
-  // `-P` takes the folder as yt-dlp reads it: the `%%` and `$$` doubled for Windows are one again.
-  const folder = process.platform === "win32" ? home.slice(5).replace(/%%/g, "%").replace(/\$\$/g, "$") : home.slice(5);
-  return path.join(folder, temp.slice(5));
+  // `-P home:` is only ever a folder yt-dlp reads as it is written (`exactHome`).
+  return { home: home.slice(5), folder: path.join(home.slice(5), temp.slice(5)) };
+}
+
+/** A real folder, not a link to one, nor anything else. */
+function isRealFolder(folder: string): boolean {
+  try {
+    return fs.lstatSync(folder).isDirectory();
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Move `from` to `to`, or to `to` with ` (2)`, ` (3)`… before its extension when that name is taken: never over a
+ * file. A hard link claims the name atomically (it fails on a name taken meanwhile); where links are not supported,
+ * a rename to a name just seen free. Returns where the file is now.
+ */
+function moveToFreeName(from: string, to: string): string {
+  const ext = path.extname(to);
+  const base = path.join(path.dirname(to), path.basename(to, ext));
+  const taken = (candidate: string) => {
+    try {
+      fs.lstatSync(candidate);
+      return true;
+    } catch {
+      return false;
+    }
+  };
+  for (let n = 1; n < 1000; n++) {
+    const candidate = n === 1 ? to : `${base} (${n})${ext}`;
+    if (taken(candidate)) continue;
+    try {
+      fs.linkSync(from, candidate);
+    } catch (error) {
+      const code = (error as NodeJS.ErrnoException).code;
+      if (code === "EEXIST") continue;
+      if (code !== "EPERM" && code !== "ENOTSUP" && code !== "EOPNOTSUPP" && code !== "ENOSYS" && code !== "EXDEV") {
+        throw error;
+      }
+      if (taken(candidate)) continue;
+      fs.renameSync(from, candidate);
+      return candidate;
+    }
+    fs.unlinkSync(from);
+    return candidate;
+  }
+  throw new Error(`No free name for ${to}`);
+}
+
+/** Delete what is in `folder` and the folders in it, without following a link, except the files in `keep`. */
+function emptyFolder(folder: string, keep: Set<string>): void {
+  for (const entry of fs.readdirSync(folder, { withFileTypes: true })) {
+    const file = path.join(folder, entry.name);
+    try {
+      // A `Dirent` describes the entry itself: a link to a folder is a link here, and is removed as one.
+      if (entry.isDirectory()) {
+        emptyFolder(file, keep);
+        fs.rmdirSync(file);
+      } else if (!keep.has(file)) {
+        fs.rmSync(file, { force: true });
+      }
+    } catch {
+      /* still locked, or holds a file that stays: its folder stays too */
+    }
+  }
+}
+
+/**
+ * End a cover folder (`coverFolderArgs`) once its run has ended other than by a pause: when it succeeded, failed,
+ * was stopped, refused by the site, or its worker died. A finished file in it is moved out to the folder `home` the
+ * download goes to, where it would have landed (in a playlist's folder there too), never over a file: a step after
+ * the download that failed (a cover ffmpeg can't embed) leaves the whole video here, and the same failure with the
+ * default name leaves it in the download folder, where it is kept too. Everything else is this download's own,
+ * partial files, a cover, captions, and goes, and then the folder. `finished` are the files that are complete
+ * whenever they exist under their name (see `runVideoDownload`); no other file is moved out, since a `.part`, a
+ * stream waiting for its merge or a half-written conversion is of no use to anyone. Touches nothing unless `folder`
+ * is named as a cover folder is, is a real folder (not a link) and lies directly in `home`. Returns the files moved
+ * out, where they are now.
+ */
+export function discardCoverFolder(folder: string, finished: Iterable<string>, home = path.dirname(folder)): string[] {
+  const own = path.resolve(folder);
+  if (!COVER_FOLDER_RE.test(path.basename(own)) || path.dirname(own) !== path.resolve(home)) return [];
+  if (!isRealFolder(own)) return [];
+  const moved: string[] = [];
+  // A finished file that could not be moved stays, and with it the folder: it is never deleted.
+  const stays = new Set<string>();
+  for (const file of new Set(Array.from(finished, (f) => path.resolve(f)))) {
+    const relative = path.relative(own, file);
+    const parts = relative.split(path.sep);
+    // Directly in the folder, or in a playlist's folder in it; nothing reached through a link.
+    if (relative.startsWith("..") || path.isAbsolute(relative) || parts.length > 2) continue;
+    if (parts.length === 2 && !isRealFolder(path.join(own, parts[0]))) continue;
+    try {
+      if (!fs.lstatSync(file).isFile()) continue;
+    } catch {
+      continue;
+    }
+    try {
+      const target = path.join(path.dirname(own), relative);
+      fs.mkdirSync(path.dirname(target), { recursive: true });
+      moved.push(moveToFreeName(file, target));
+    } catch {
+      stays.add(file);
+    }
+  }
+  try {
+    emptyFolder(own, stays);
+    fs.rmdirSync(own);
+  } catch {
+    /* a file that stays keeps its folder */
+  }
+  return moved;
+}
+
+/** `discardCoverFolder` for the cover folder a run's recorded state names. */
+export function discardCoverFolderOf(state: Pick<CleanupState, "coverFolder" | "finished">): void {
+  if (state.coverFolder) discardCoverFolder(state.coverFolder, state.finished ?? []);
 }
 
 /** The cover folders (`coverFolderArgs`) that `files` are in, directly or in a playlist's folder inside one. */
@@ -983,6 +1134,11 @@ const THUMBNAIL_RE = /^\[info\] Writing video thumbnail .*? to:\s*(.+)$/;
 const DELETED_RE = /^Deleting existing file\s+(.+)$/;
 /** `[ThumbnailsConvertor] Converting thumbnail "…webp" to png` — the same image in a format the file can hold. */
 const THUMBNAIL_CONVERT_RE = /^\[ThumbnailsConvertor\] Converting thumbnail "(.+)" to (\w+)$/;
+/**
+ * `[Metadata] Adding metadata to "…"`, `[EmbedThumbnail] ffmpeg: Adding thumbnail to "…"`: a step that rewrites a
+ * whole file (through a `.temp` copy), so the file it names is complete, an extracted audio file included.
+ */
+const REWRITTEN_RE = /^\[(?:Metadata|EmbedThumbnail)\] (?:\w+: )?Adding (?:metadata|thumbnail) to "(.+)"$/;
 /** A stream yt-dlp downloaded to merge or convert: `Title (id).f137.mp4`. Never the name of a finished file. */
 const INTERMEDIATE_RE = /\.f[0-9A-Za-z_-]+\.[0-9A-Za-z]+$/;
 
@@ -1128,10 +1284,15 @@ export function removePartialDownloads(
   for (const folder of coverFoldersOf([...destinations, ...mergeTargets, ...extras])) removeEmptyFolders(folder);
 }
 
-/** Undo a run from its recorded state: partial files, then shielded images. */
+/**
+ * Undo a run from its recorded state: partial files, then shielded images, then the cover folder it names, which a
+ * crashed run, a stopped paused one and a stop after a resume all leave. Only the folder the state names: a folder
+ * the lists' paths are in may be the person's own download folder that happens to be named like one.
+ */
 export function cleanUpRun(state: CleanupState): void {
   removePartialDownloads(state.destinations, state.mergeTargets, state.extras);
   restoreShieldedImages(state.shield, state.touched);
+  discardCoverFolderOf(state);
 }
 
 /**
@@ -1186,6 +1347,8 @@ export async function runVideoDownload(
   // ffmpeg prints nothing while it merges, converts or cuts, which on a long
   // video takes longer than the idle window allows a download to be silent.
   let postProcessing = false;
+  // Files a step after the download rewrites, complete by then (`REWRITTEN_RE`): only for a cover folder's run.
+  const rewrittenFiles: string[] = [];
   // Line-buffered (via onStdoutLine) so a tagged filepath split across two
   // stream chunks is still matched whole.
   const handleLine = (line: string) => {
@@ -1203,6 +1366,8 @@ export async function runVideoDownload(
     }
     const mergeTarget = MERGE_TARGET_RE.exec(line.trim());
     if (mergeTarget) mergeTargets.push(mergeTarget[1]);
+    const rewritten = REWRITTEN_RE.exec(line.trim());
+    if (rewritten && !rewrittenFiles.includes(rewritten[1])) rewrittenFiles.push(rewritten[1]);
     if (options.embedMetadata) {
       const thumbnail = THUMBNAIL_RE.exec(line.trim());
       if (thumbnail) thumbnails.push(thumbnail[1].trim());
@@ -1240,6 +1405,22 @@ export async function runVideoDownload(
   };
   // The pictures kept safe for this run (see `shieldSavedImages`), for `onCleanupState`.
   let shield: ShieldedImage[] = [];
+  const args = buildVideoDownloadArgs(options);
+  // The cover yt-dlp fetches to embed takes the name of a thumbnail saved earlier (see `shieldSavedImages`). Not with
+  // a Video: File Name template: its cover is fetched into a folder of its own (see `coverFolderArgs`).
+  const coverFolder = coverFolderOf(args);
+  // What of the cover folder is a whole file once it exists under its name: a stream downloaded under its final name
+  // (yt-dlp renames the `.part` only when it is complete) and a merge's result (written as `.temp` and renamed).
+  // Not a stream waiting for its merge, nor a caption track. An audio conversion writes its file in place, so the
+  // converted file is one of them only once a later step names it (`rewrittenFiles`): yt-dlp has deleted the stream
+  // it was made from by then, and a cover that fails to embed would otherwise take the only copy with it.
+  const finishedInFolder = () => {
+    if (!coverFolder) return [];
+    const inside = (file: string) => !path.relative(coverFolder.folder, path.resolve(file)).startsWith("..");
+    const streams = destinations.filter((file) => !INTERMEDIATE_RE.test(file) && !isSubtitleFile(file));
+    return [...new Set([...streams, ...mergeTargets, ...rewrittenFiles])].filter(inside);
+  };
+  const coverFolderState = () => (coverFolder ? { coverFolder: coverFolder.folder, finished: finishedInFolder() } : {});
   // Hands the listener what a stop would undo now, built from the same lists the stop path above uses.
   // Copies, so a state the listener keeps doesn't change under it.
   const reportCleanup = () => {
@@ -1251,14 +1432,17 @@ export async function runVideoDownload(
         extras: [...thumbnails, ...captions],
         touched: [...deleted, ...thumbnails],
         shield: shield.map((image) => ({ ...image })),
+        ...coverFolderState(),
       });
     } catch {
       /* a listener that fails must not take the download down with it */
     }
   };
   // The lists only grow, except `captions`, which a finished video empties: their sizes tell a change.
+  // A rewritten file counts only where it is reported (a cover folder's run): other runs report as they always did.
   const cleanupSizes = () =>
-    `${destinations.length},${mergeTargets.length},${thumbnails.length},${deleted.length},${captions.length}`;
+    `${destinations.length},${mergeTargets.length},${thumbnails.length},${deleted.length},${captions.length}` +
+    (coverFolder ? `,${rewrittenFiles.length}` : "");
   const onStdoutLine = options.onCleanupState
     ? (line: string) => {
         const before = cleanupSizes();
@@ -1269,10 +1453,6 @@ export async function runVideoDownload(
   let result: RunResult;
   // Ended by its pause signal: its partial files are kept (see the catch below).
   let paused = false;
-  const args = buildVideoDownloadArgs(options);
-  // The cover yt-dlp fetches to embed takes the name of a thumbnail saved earlier (see `shieldSavedImages`). Not with
-  // a Video: File Name template: its cover is fetched into a folder of its own (see `coverFolderArgs`).
-  const coverFolder = coverFolderOf(args);
   const restoreImages =
     args.includes("--embed-thumbnail") && !coverFolder
       ? shieldSavedImages(path.dirname(options.outputTemplate).replace(/%%/g, "%"), (kept) => {
@@ -1281,6 +1461,9 @@ export async function runVideoDownload(
           reportCleanup();
         })
       : undefined;
+  // Named before yt-dlp starts: a worker that dies, or a pause, before yt-dlp printed a path in the folder must still
+  // leave a state that finds it.
+  if (coverFolder) reportCleanup();
   try {
     result = await runWithWatchdog(binaryPath, args, {
       idleMs: options.idleMs ?? DEFAULT_IDLE_MS,
@@ -1335,16 +1518,19 @@ export async function runVideoDownload(
   } finally {
     // Only what yt-dlp itself took: a picture someone else changed meanwhile is theirs.
     restoreImages?.([...deleted, ...thumbnails]);
-    // The cover folder is empty once the video is in place or its leftovers are removed; a pause keeps its `.part`.
-    if (coverFolder && !paused) removeEmptyFolders(coverFolder);
+    // The cover folder ends with the run, however it ended, but for a pause, which keeps its partial files there for
+    // the next run: a failure or a stop would otherwise leave a whole video, or gigabytes of `.part`, out of sight in
+    // it. A finished video in it goes to the download folder, as yt-dlp leaves one beside the others without it. No
+    // path this run reports is in the folder: yt-dlp names a file only once it has moved it out.
+    if (coverFolder && !paused) discardCoverFolder(coverFolder.folder, finishedInFolder(), coverFolder.home);
     // The run is over and its pictures are back: nothing is left to undo. A listener that kept the last state
     // and ran `cleanUpRun` on it would otherwise move a restored picture again or delete it. A paused run still
-    // names its partial files, so that a stop of the paused download can remove them.
+    // names its partial files, and the cover folder they are in, so that a stop of the paused download can remove them.
     if (options.onCleanupState) {
       try {
         options.onCleanupState(
           paused
-            ? { ...emptyCleanup(), destinations: [...destinations], mergeTargets: [...mergeTargets] }
+            ? pausedCleanup({ ...emptyCleanup(), destinations, mergeTargets, ...coverFolderState() })
             : { destinations: [], mergeTargets: [], extras: [], touched: [], shield: [] },
         );
       } catch {
