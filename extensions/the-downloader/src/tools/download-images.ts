@@ -3,14 +3,18 @@ import { randomUUID } from "node:crypto";
 import { Tool, getPreferenceValues } from "@raycast/api";
 import { aiLink, assertSource } from "../lib/ai-save.js";
 import { resolveBrowser } from "../lib/browsers.js";
-import { GalleryDownloadError, isLoginRequiredError, runGalleryDownload } from "../lib/gallerydl.js";
+import { GalleryDownloadError, isLoginRequiredError } from "../lib/gallerydl.js";
 import { recordDownload } from "../lib/history.js";
 import { galleryLimits } from "../lib/limits.js";
 import { errorSummary } from "../lib/run.js";
 import { assertPublicHost } from "../lib/safe-fetch.js";
 import { downloadPath, getGalleryDlPath, getIdleTimeoutMs } from "../utils.js";
 import { requireDestination } from "../lib/destination.js";
-import { settleOnStart } from "../lib/jobs/env.js";
+import { AlreadyRunningError, SettledElsewhereError, readJob, runBackgroundJob } from "../lib/jobs/client.js";
+import { jobEnv, settleOnStart } from "../lib/jobs/env.js";
+import { galleryJob, galleryLoginHint } from "../lib/jobs/other-jobs.js";
+import { settleClaimed, settledOutcome } from "../lib/jobs/settle.js";
+import { markSettledAfter } from "../lib/jobs/video-job.js";
 
 type Input = {
   /**
@@ -23,6 +27,26 @@ type Input = {
 function browser() {
   const prefs = getPreferenceValues<ExtensionPreferences>();
   return resolveBrowser(prefs.cookiesFromBrowser ?? "", prefs.cookiesFromBrowserCustom);
+}
+
+/** The job a rejection names: every one after the job started does. */
+function jobOf(error: unknown): { runId: string; dir: string } | undefined {
+  const { runId, dir } = (error ?? {}) as { runId?: string; dir?: string };
+  return runId && dir ? { runId, dir } : undefined;
+}
+
+/**
+ * Settle a job the tool ends with an error now, rather than a minute later from another command: its history entry
+ * takes the job's own words. Never throws: the error the tool is about to throw is the one the AI must get.
+ */
+async function settleFailed(job: { dir: string } | undefined): Promise<void> {
+  if (!job) return;
+  try {
+    const claimed = readJob(job.dir);
+    if (claimed?.result) await settleClaimed(claimed, claimed.result);
+  } catch {
+    /* settled at a later start */
+  }
 }
 
 /** A download writes files the user didn't pick in a form: ask first, and say what, where and with which login. */
@@ -66,20 +90,45 @@ export default async function tool(input: Input) {
   const startedAt = Date.now();
   let files: number;
   let note: string | undefined;
+  // The background job, once it started: its id names the history entry, and its folder is marked settled at the end.
+  let job: { runId: string; dir: string } | undefined;
   try {
-    ({ files } = await runGalleryDownload(
-      galleryDlPath,
-      {
-        url,
-        destination: downloadPath,
-        cookiesFromBrowser: login.spec || undefined,
-        ...galleryLimits(),
-        idleMs: getIdleTimeoutMs(),
-      },
-      () => undefined,
-    ));
+    // The worker runs it, so it finishes even when the chat is closed; Download History shows it then.
+    const started = await runBackgroundJob(
+      jobEnv(),
+      galleryJob({
+        init: { kind: "gallery", url, folder: downloadPath },
+        binaryPath: galleryDlPath,
+        options: {
+          url,
+          destination: downloadPath,
+          cookiesFromBrowser: login.spec || undefined,
+          ...galleryLimits(),
+          idleMs: getIdleTimeoutMs(),
+        },
+        titles: { done: "Downloaded", failed: "Download Failed" },
+        loginHint: galleryLoginHint(login.label),
+      }),
+      {},
+    );
+    job = { runId: started.runId, dir: started.dir };
+    ({ files } = started.value);
   } catch (error) {
+    if (error instanceof AlreadyRunningError) {
+      throw new Error("This download is already running. It will appear in Download History when it finishes.");
+    }
+    if (error instanceof SettledElsewhereError) {
+      // The other command recorded it; this one only says how it ended.
+      const elsewhere = settledOutcome(error.dir);
+      if (elsewhere && elsewhere.outcome.status !== "done") {
+        const { title, message } = elsewhere.outcome;
+        throw new Error(message ? `${title}: ${message}` : title);
+      }
+      throw new Error("The download finished. See it in Download History.");
+    }
+    job = jobOf(error);
     if (isLoginRequiredError(error)) {
+      await settleFailed(job);
       throw new Error(
         login.label
           ? `This link needs a login. Sign in to the site in ${login.label}, or choose another browser under Cookies from Browser in the extension's preferences.`
@@ -89,18 +138,20 @@ export default async function tool(input: Input) {
     const reason = errorSummary(error instanceof Error ? error.message : String(error), 300);
     // gallery-dl fails the whole run when only some items do: what was saved is still there.
     if (!(error instanceof GalleryDownloadError) || error.files === 0) {
+      await settleFailed(job);
       throw new Error(`Failed to download the images: ${reason}`);
     }
     files = error.files;
     note = `Some files failed: ${reason}`;
   }
   if (files === 0) {
+    await settleFailed(job);
     throw new Error("No new files were downloaded: they may be saved already, or the link needs a login.");
   }
 
-  // Show AI downloads in the Download History too.
-  await recordDownload({
-    id: randomUUID(),
+  // Show AI downloads in the Download History too, under the job's id: a later settle of the job replaces this entry.
+  const recorded = recordDownload({
+    id: job?.runId ?? randomUUID(),
     url,
     kind: "gallery",
     status: "done",
@@ -109,6 +160,9 @@ export default async function tool(input: Input) {
     startedAt,
     finishedAt: Date.now(),
   });
+  // Last, once the entry is in the history: until then a later start would settle the job again.
+  if (job) await markSettledAfter(job.dir, recorded);
+  else await recorded;
 
   return { folder: downloadPath, files, ...(note ? { note } : {}) };
 }
