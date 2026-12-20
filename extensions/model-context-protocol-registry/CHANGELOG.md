@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add IndieCRM MCP Server] - {PR_MERGE_DATE}
+## [Add IndieCRM MCP Server] - 2026-12-20
 
 - Add the official IndieCRM server for reviewing sales pipelines, finding follow-ups and recording activity. Raycast connects to https://indiecrm.app/mcp over Streamable HTTP with OAuth. Other clients can use the `mcp-remote` fallback.
 
