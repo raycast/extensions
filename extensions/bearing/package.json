@@ -128,7 +128,199 @@
     }
   ],
   "ai": {
-    "instructions": "Bearing is the user's planner. Call get-today before answering questions about their day. Find a task's id with find-tasks before completing or scheduling it. Dates are local."
+    "instructions": "Bearing is the user's planner. Call get-today before answering questions about their day. Find a task's id with find-tasks before completing or scheduling it. Dates are local.",
+    "evals": [
+      {
+        "input": "@bearing what's on my plate today?",
+        "mocks": {
+          "get-today": {
+            "today": "2026-12-20",
+            "focus": {
+              "active": false,
+              "title": "",
+              "paused": false,
+              "rest": false,
+              "focused_minutes": 0,
+              "phase_left_minutes": 0
+            },
+            "schedule": [
+              {
+                "id": "b1",
+                "title": "Physics problem set",
+                "start": "2026-12-20 15:00",
+                "end": "2026-12-20 16:00",
+                "kind": "block"
+              }
+            ],
+            "due": [
+              {
+                "id": "t1",
+                "title": "Essay draft",
+                "done": false,
+                "priority": 3,
+                "due": "2026-12-21",
+                "area": "English"
+              }
+            ]
+          }
+        },
+        "expected": [
+          {
+            "callsTool": {
+              "name": "get-today"
+            }
+          }
+        ]
+      },
+      {
+        "input": "@bearing add a task: lab report due Thursday",
+        "mocks": {
+          "add-task": "Added Lab report, due Thursday"
+        },
+        "expected": [
+          {
+            "callsTool": {
+              "name": "add-task"
+            }
+          }
+        ]
+      },
+      {
+        "input": "@bearing find my English tasks",
+        "mocks": {
+          "find-tasks": [
+            {
+              "id": "t1",
+              "title": "Essay draft",
+              "done": false,
+              "priority": 3,
+              "due": "2026-12-21",
+              "area": "English"
+            }
+          ]
+        },
+        "expected": [
+          {
+            "callsTool": {
+              "name": "find-tasks"
+            }
+          }
+        ]
+      },
+      {
+        "input": "@bearing mark the essay draft as done",
+        "mocks": {
+          "find-tasks": [
+            {
+              "id": "t1",
+              "title": "Essay draft",
+              "done": false,
+              "priority": 3,
+              "due": "2026-12-21",
+              "area": "English"
+            }
+          ],
+          "get-today": {
+            "today": "2026-12-20",
+            "focus": {
+              "active": false,
+              "title": "",
+              "paused": false,
+              "rest": false,
+              "focused_minutes": 0,
+              "phase_left_minutes": 0
+            },
+            "schedule": [
+              {
+                "id": "b1",
+                "title": "Physics problem set",
+                "start": "2026-12-20 15:00",
+                "end": "2026-12-20 16:00",
+                "kind": "block"
+              }
+            ],
+            "due": [
+              {
+                "id": "t1",
+                "title": "Essay draft",
+                "done": false,
+                "priority": 3,
+                "due": "2026-12-21",
+                "area": "English"
+              }
+            ]
+          },
+          "complete-task": "Completed Essay draft"
+        },
+        "expected": [
+          {
+            "callsTool": {
+              "name": "complete-task",
+              "arguments": {
+                "id": "t1"
+              }
+            }
+          }
+        ]
+      },
+      {
+        "input": "@bearing block an hour tomorrow at 10 for the essay draft",
+        "mocks": {
+          "find-tasks": [
+            {
+              "id": "t1",
+              "title": "Essay draft",
+              "done": false,
+              "priority": 3,
+              "due": "2026-12-21",
+              "area": "English"
+            }
+          ],
+          "get-today": {
+            "today": "2026-12-20",
+            "focus": {
+              "active": false,
+              "title": "",
+              "paused": false,
+              "rest": false,
+              "focused_minutes": 0,
+              "phase_left_minutes": 0
+            },
+            "schedule": [
+              {
+                "id": "b1",
+                "title": "Physics problem set",
+                "start": "2026-12-20 15:00",
+                "end": "2026-12-20 16:00",
+                "kind": "block"
+              }
+            ],
+            "due": [
+              {
+                "id": "t1",
+                "title": "Essay draft",
+                "done": false,
+                "priority": 3,
+                "due": "2026-12-21",
+                "area": "English"
+              }
+            ]
+          },
+          "schedule-task": "Blocked Essay draft, 10:00-11:00"
+        },
+        "expected": [
+          {
+            "callsTool": {
+              "name": "schedule-task",
+              "arguments": {
+                "id": "t1",
+                "minutes": 60
+              }
+            }
+          }
+        ]
+      }
+    ]
   },
   "widgets": [
     {

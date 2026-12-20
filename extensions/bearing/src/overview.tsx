@@ -1,16 +1,18 @@
 import { Color, Icon, launchCommand, LaunchType, MenuBarExtra, open, Keyboard } from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
-import { act, allDay, at, call, clock, read, signedIn, tint, Today, until } from "./bearing";
+import { act, allDay, at, call, clock, quietToday, tint, until } from "./bearing";
+import { safely } from "./day";
 
 const short = (s: string, n = 22) => (s.length > n ? s.slice(0, n - 1) + "…" : s);
-const view = (name: string) => launchCommand({ name, type: LaunchType.UserInitiated });
+const view = (name: string) =>
+  safely(() => launchCommand({ name, type: LaunchType.UserInitiated }), "Couldn't open it")();
+const app = (page: string) => safely(() => open(`bearing://${page}`), "Couldn't open Bearing")();
 
 export default function Overview() {
-  const { data, isLoading, error, revalidate } = useCachedPromise(
-    async () => ((await signedIn()) ? read<Today>("get_today") : null),
-    [],
-    { keepPreviousData: true },
-  );
+  const { data, isLoading, error, revalidate } = useCachedPromise(quietToday, [], {
+    keepPreviousData: true,
+    onError: () => undefined, // shown in the menu instead
+  });
   const now = Date.now();
   const left = (data?.schedule ?? []).filter((s) => !allDay(s) && +at(s.end) > now);
   const current = left.find((s) => +at(s.start) <= now);
@@ -45,7 +47,7 @@ export default function Overview() {
           title="Couldn't reach Bearing"
           subtitle={error.message}
           icon={Icon.ExclamationMark}
-          onAction={() => open("bearing://today")}
+          onAction={() => app("today")}
         />
       )}
 
@@ -57,7 +59,7 @@ export default function Overview() {
                 title={focus.title || "Focus session"}
                 subtitle={`${focus.focused_minutes} min focused${focus.paused ? " · paused" : ""}`}
                 icon={{ source: Icon.BullsEye, tintColor: Color.Green }}
-                onAction={() => open("bearing://focus")}
+                onAction={() => app("focus")}
               />
               <MenuBarExtra.Item
                 title="Stop Focus"
@@ -144,7 +146,7 @@ export default function Overview() {
           title="Open Bearing"
           icon={Icon.AppWindow}
           shortcut={Keyboard.Shortcut.Common.Open}
-          onAction={() => open("bearing://today")}
+          onAction={() => app("today")}
         />
       </MenuBarExtra.Section>
     </MenuBarExtra>

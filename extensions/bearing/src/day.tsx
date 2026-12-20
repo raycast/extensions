@@ -1,19 +1,18 @@
 import { Action, ActionPanel, Icon, launchCommand, LaunchType, open } from "@raycast/api";
-import { useCachedPromise } from "@raycast/utils";
-import { useEffect } from "react";
-import { allDay, at, read, signedIn, signIn, Slot, Today } from "./bearing";
+import { showFailureToast, useCachedPromise } from "@raycast/utils";
+import { allDay, at, quietToday, signIn, Slot } from "./bearing";
 
-/** Today from Bearing for a widget, refreshed every minute while it's on screen. `null` when signed out. */
+/** Runs a click's work and shows a toast if it fails, instead of an unhandled rejection. */
+export const safely = (work: () => Promise<unknown>, title: string) => () => {
+  work().catch((e) => showFailureToast(e, { title }));
+};
+
+/** Today from Bearing for a widget, refreshed on the widget's own interval. `null` when signed out. */
 export function useDay() {
-  const { data, error, isLoading, revalidate } = useCachedPromise(
-    async () => ((await signedIn()) ? read<Today>("get_today") : null),
-    [],
-    { keepPreviousData: true },
-  );
-  useEffect(() => {
-    const id = setInterval(revalidate, 60_000);
-    return () => clearInterval(id);
-  }, [revalidate]);
+  const { data, error, isLoading, revalidate } = useCachedPromise(quietToday, [], {
+    keepPreviousData: true,
+    onError: () => undefined, // the widget shows its own error state
+  });
 
   const now = Date.now();
   const timed = (data?.schedule ?? []).filter((s) => !allDay(s));
@@ -27,14 +26,22 @@ export function useDay() {
   const actions = (
     <ActionPanel>
       {data === null && (
-        <Action title="Sign in to Bearing" icon={Icon.Key} onAction={() => signIn().then(() => revalidate())} />
+        <Action
+          title="Sign in to Bearing"
+          icon={Icon.Key}
+          onAction={safely(() => signIn().then(revalidate), "Couldn't sign in")}
+        />
       )}
       <Action
         title="Open Today"
         icon={Icon.Sun}
-        onAction={() => launchCommand({ name: "today", type: LaunchType.UserInitiated })}
+        onAction={safely(() => launchCommand({ name: "today", type: LaunchType.UserInitiated }), "Couldn't open Today")}
       />
-      <Action title="Open Bearing" icon={Icon.AppWindow} onAction={() => open("bearing://today")} />
+      <Action
+        title="Open Bearing"
+        icon={Icon.AppWindow}
+        onAction={safely(() => open("bearing://today"), "Couldn't open Bearing")}
+      />
       <Action title="Refresh" icon={Icon.ArrowClockwise} onAction={revalidate} />
     </ActionPanel>
   );

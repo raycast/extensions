@@ -17,13 +17,17 @@ const SERVER = "http://127.0.0.1:7319";
 const CLOUD = "https://bearing-planner.vercel.app/api/mcp";
 const { remoteKey } = getPreferenceValues<{ remoteKey?: string }>();
 
-/** True when Bearing answers on this Mac. Checked once per command run. */
-let up: Promise<boolean> | undefined;
-const local = () =>
-  (up ??= fetch(SERVER, { signal: AbortSignal.timeout(800) }).then(
-    () => true,
-    () => false,
-  ));
+/** True when Bearing answers on this Mac. Re-checked every 30 s, so starting or quitting Bearing is noticed. */
+let up: { at: number; ok: Promise<boolean> } | undefined;
+const local = () => {
+  if (!up || Date.now() - up.at > 30_000) up = { at: Date.now(), ok: probe() };
+  return up.ok;
+};
+// Bearing answers a tokenless MCP call with 401 and its own message. Anything else on the port isn't Bearing, so it never gets the token.
+const probe = () =>
+  fetch(`${SERVER}/mcp`, { method: "POST", body: "{}", signal: AbortSignal.timeout(800) })
+    .then(async (r) => r.status === 401 && /Bearing/.test(String(((await r.json()) as { error?: unknown }).error)))
+    .catch(() => false);
 /** Uses the cloud when Bearing isn't running here. */
 const cloud = async () => !(await local());
 
@@ -80,12 +84,6 @@ export type Focus = {
 };
 export type Today = { today: string; focus: Focus; schedule: Slot[]; due: Task[] };
 
-/** True when Raycast already holds a Bearing token, so asking won't open the sign-in screen. */
-export const signedIn = async () =>
-  (await cloud())
-    ? !!remoteKey?.trim() || !!(await cloudClient.getTokens())?.accessToken
-    : !!(await client.getTokens())?.accessToken;
-
 /** Runs one Bearing tool and returns its text. Waits up to two minutes, because Bearing may ask you to allow a change. */
 // Views can call Bearing several times at once; they share one sign-in.
 let pending: Promise<string> | undefined;
@@ -95,12 +93,24 @@ export const signIn = async () => {
   return (pending ??= (remote ? cloudAuth : auth).authorize().finally(() => (pending = undefined)));
 };
 
-export async function call(name: string, args: Record<string, unknown> = {}): Promise<string> {
+/** Thrown by a silent call when Raycast holds no usable token. */
+export class SignedOut extends Error {}
+const FOCUS = "Focus runs in the Bearing app. Open Bearing on this device to use it.";
+
+/** The stored token, without ever opening a sign-in screen. Widgets and the menu bar use this. */
+const storedToken = async (remote: boolean) => {
+  if (remote && remoteKey?.trim()) return remoteKey.trim();
+  const t = await (remote ? cloudClient : client).getTokens();
+  if (!t?.accessToken || t.isExpired()) throw new SignedOut("Sign in to Bearing");
+  return t.accessToken;
+};
+
+/** `silent` never prompts: it throws SignedOut instead. */
+export async function call(name: string, args: Record<string, unknown> = {}, silent = false): Promise<string> {
   const remote = await cloud();
-  if (remote && (name === "start_focus" || name === "stop_focus"))
-    throw new Error("Focus runs in the Bearing app. Open Bearing on this device to use it.");
+  if (remote && (name === "start_focus" || name === "stop_focus")) throw new Error(FOCUS);
   if (remote) args = { ...args, offset: new Date().getTimezoneOffset() }; // the cloud works in UTC; this keeps "today" yours
-  const token = await signIn();
+  const token = silent ? await storedToken(remote) : await signIn();
   const post = async (method: string, params: object) => {
     const res = await fetch(remote ? CLOUD : `${SERVER}/mcp`, {
       method: "POST",
@@ -131,13 +141,21 @@ export async function call(name: string, args: Record<string, unknown> = {}): Pr
   return text;
 }
 
-export async function read<T>(name: string, args?: Record<string, unknown>): Promise<T> {
-  return JSON.parse(await call(name, args)) as T;
+export async function read<T>(name: string, args?: Record<string, unknown>, silent = false): Promise<T> {
+  return JSON.parse(await call(name, args, silent)) as T;
 }
 
-/** For commands without a window: run, then say what happened. */
-export async function run(failure: string, work: () => Promise<string>) {
+/** Today for widgets and the menu bar: `null` when signed out, and never a sign-in prompt. */
+export const quietToday = () =>
+  read<Today>("get_today", undefined, true).catch((e) => {
+    if (e instanceof SignedOut) return null;
+    throw e;
+  });
+
+/** For commands without a window: run, then say what happened. `appOnly` fails before any cloud sign-in. */
+export async function run(failure: string, work: () => Promise<string>, appOnly = false) {
   try {
+    if (appOnly && (await cloud())) throw new Error(FOCUS);
     await signIn(); // before the window closes, because sign-in shows in it
     await closeMainWindow();
     await showHUD(await work());

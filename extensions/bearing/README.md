@@ -12,7 +12,7 @@ Bearing asks before Raycast changes anything. Tick **Always allow** in the promp
 
 ### Without the Bearing app
 
-On Windows, or on a Mac without Bearing running, Raycast asks you to sign in with your Bearing account on Bearing's website, then uses your synced Bearing. Without a Google sign-in, paste a **Remote Key** from Bearing › Settings › Agents › Remote into this extension's settings instead. Focus sessions and calendar events stay on your devices, so they need the app.
+On a Mac without Bearing running, Raycast asks you to sign in with your Bearing account on Bearing's website, then uses your synced Bearing. Without a Google sign-in, paste a **Remote Key** from Bearing › Settings › Agents › Remote into this extension's settings instead. Focus sessions and calendar events stay on your devices, so they need the app.
 
 ## Commands
 

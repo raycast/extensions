@@ -24,14 +24,15 @@ export function TaskForm({ task, onSaved }: { task?: Task; onSaved?: () => void 
         area: v.area,
         due: v.due ? key(v.due) : "",
         priority: Number(v.priority),
-        ...(v.notes.trim() ? { notes: v.notes.trim() } : {}),
+        ...((v.notes ?? "").trim() ? { notes: (v.notes ?? "").trim() } : {}), // the Notes field only shows for new tasks
       };
       const ok = task
         ? await act("Saving", () => call("update_task", { id: task.id, ...args }), "Saved")
         : await act("Adding", () => call("add_task", { ...args, typed: !v.area && !v.due }), `Added ${args.title}`);
       if (!ok) return;
       onSaved?.();
-      if (task) pop();
+      if (task || onSaved)
+        pop(); // back to Search Tasks when it opened this form
       else await popToRoot();
     },
   });
@@ -41,7 +42,7 @@ export function TaskForm({ task, onSaved }: { task?: Task; onSaved?: () => void 
   return (
     <Form
       isLoading={isLoading}
-      navigationTitle={task ? "Edit Task" : "New Task"}
+      navigationTitle={task ? "Edit Task" : undefined}
       actions={
         <ActionPanel>
           <Action.SubmitForm title={task ? "Save Task" : "Add Task"} icon={Icon.Checkmark} onSubmit={handleSubmit} />
