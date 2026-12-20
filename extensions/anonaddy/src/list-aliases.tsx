@@ -18,6 +18,7 @@ import * as api from "./api";
 import EditAlias from "./edit-alias";
 import { formatAPIError } from "./error-handler";
 import useAliases from "./useAliases";
+import { isDeletedAlias } from "./utils";
 
 import type { Alias } from "./api";
 
@@ -34,9 +35,9 @@ const MyAliases = () => {
   const navigation = useNavigation();
   const [filter, setFilter] = useState<Filter>("all");
 
-  const activeAliases = list.filter((alias) => !alias.deleted_at && alias.active);
-  const inactiveAliases = list.filter((alias) => !alias.deleted_at && !alias.active);
-  const deletedAliases = list.filter((alias) => Boolean(alias.deleted_at));
+  const activeAliases = list.filter((alias) => !isDeletedAlias(alias) && alias.active);
+  const inactiveAliases = list.filter((alias) => !isDeletedAlias(alias) && !alias.active);
+  const deletedAliases = list.filter((alias) => isDeletedAlias(alias));
 
   const sections: AliasSection[] = [
     { aliases: activeAliases, filter: "active", title: "Active" },
@@ -44,7 +45,9 @@ const MyAliases = () => {
     { aliases: deletedAliases, filter: "deleted", title: "Deleted" },
   ];
 
-  const visibleSections = filter === "all" ? sections : sections.filter((section) => section.filter === filter);
+  const visibleSections = (
+    filter === "all" ? sections : sections.filter((section) => section.filter === filter)
+  ).filter((section) => section.aliases.length > 0);
 
   return (
     <List
@@ -62,7 +65,7 @@ const MyAliases = () => {
       {visibleSections.map((section) => (
         <List.Section key={section.filter} title={section.title}>
           {section.aliases.map((alias) => {
-            const isDeleted = Boolean(alias.deleted_at);
+            const isDeleted = isDeletedAlias(alias);
             const description = alias.description || "";
             const keywords = [alias.email, ...description.split(" ")];
 
@@ -120,6 +123,33 @@ const MyAliases = () => {
                         }}
                       />
                     )}
+                    {isDeleted && (
+                      <Action
+                        icon={Icon.ArrowClockwise}
+                        title="Restore Alias"
+                        onAction={async () => {
+                          const toast = await showToast({
+                            style: Toast.Style.Animated,
+                            title: "Restoring alias...",
+                          });
+
+                          try {
+                            await api.alias.restore(alias.id);
+
+                            toast.style = Toast.Style.Success;
+                            toast.title = "Alias restored";
+
+                            revalidate();
+                          } catch (error) {
+                            const formattedError = formatAPIError(error, "Error restoring alias");
+
+                            toast.style = Toast.Style.Failure;
+                            toast.title = formattedError.title;
+                            toast.message = formattedError.message;
+                          }
+                        }}
+                      />
+                    )}
                     <Action
                       icon={Icon.Pencil}
                       shortcut={{ key: "enter", modifiers: ["cmd", "shift"] }}
@@ -135,7 +165,7 @@ const MyAliases = () => {
                         title="Delete Alias"
                         onAction={async () => {
                           const choice = await confirmAlert({
-                            message: "You can restore the alias in the dashboard.",
+                            message: "You can restore it later from the Deleted section.",
                             title: "Delete alias?",
                           });
 
@@ -166,8 +196,8 @@ const MyAliases = () => {
                   </ActionPanel>
                 }
                 icon={{
-                  source: alias.active ? Icon.CircleProgress100 : Icon.Circle,
-                  tintColor: alias.active ? Color.Green : Color.Red,
+                  source: isDeleted ? Icon.Trash : alias.active ? Icon.CircleProgress100 : Icon.Circle,
+                  tintColor: isDeleted ? Color.SecondaryText : alias.active ? Color.Green : Color.Red,
                 }}
                 keywords={keywords}
                 subtitle={description}

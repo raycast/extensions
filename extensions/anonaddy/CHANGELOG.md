@@ -1,5 +1,10 @@
 # Addy Changelog
 
+## [Restore deleted aliases] - 2026-12-20
+
+### Added
+- Restore deleted aliases directly from the list
+
 ## [Deleted Aliases & Filter Sections] - 2026-12-16
 
 ### Added
