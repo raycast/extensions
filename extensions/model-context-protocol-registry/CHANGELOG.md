@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Replace Datacircle with infracircle] - 2026-12-20
+
+- Replace Datacircle, whose API and MCP server are closed, with infracircle: find the best bare metal servers. Hosted Streamable HTTP server at https://infracircle.dev/mcp with no sign-in.
+
 ## [Add CommentWatchDog MCP Server] - 2026-12-20
 
 - Add CommentWatchDog to the official registry: moderate Instagram and Facebook comments, build comment-to-DM automations and set up AI agents that answer comments and DMs. Hosted Streamable HTTP server at https://app.commentwatchdog.com/api/mcp with OAuth sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
