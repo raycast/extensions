@@ -180,23 +180,19 @@ export function problem(widget: WidgetData): Problem {
     };
   if (failed.length > 0)
     return { title: "Couldn't reach Mercury", subtitle: "Press Return to try again", fix: "refresh" };
-  // With no other account included, the total is empty too, so Return opens Manage Accounts instead.
+  // With no account included, the total is empty too, so the card asks for accounts instead of offering it.
   const toTotal = accounts.length > 0;
-  if (isSelectionExcluded)
-    return toTotal
-      ? { title: "Account isn't included", subtitle: "Press Return to show the total", fix: "total" }
-      : { title: "Account isn't included", subtitle: "Press Return to include it", fix: "manage" };
-  if (!isComplete && (toTotal || isSelectionMissing))
+  if (toTotal && isSelectionExcluded)
+    return { title: "Account isn't included", subtitle: "Press Return to show the total", fix: "total" };
+  if (!isComplete && (toTotal || (isSelectionMissing && !isSelectionExcluded)))
     return {
       title: isSelectionMissing ? "Balance isn't ready" : "Total isn't ready",
       subtitle: "Treasury didn't answer",
       fix: "refresh",
     };
-  if (isSelectionMissing)
-    return toTotal
-      ? { title: "Account isn't available", subtitle: "Press Return to show the total", fix: "total" }
-      : { title: "Account isn't available", subtitle: "Press Return to choose another", fix: "manage" };
-  return { title: "No accounts included", subtitle: "Press Return to choose some", fix: "manage" };
+  if (toTotal && isSelectionMissing)
+    return { title: "Account isn't available", subtitle: "Press Return to show the total", fix: "total" };
+  return { title: "No accounts visible", subtitle: "Press Return to show accounts", fix: "manage" };
 }
 
 export function WidgetEmptyState({ widget }: { widget: WidgetData }) {
