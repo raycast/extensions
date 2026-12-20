@@ -1,6 +1,6 @@
 # Happy Squid Changelog
 
-## [Update] - {PR_MERGE_DATE}
+## [Update] - 2026-12-20
 
 - Refined design, and many small fixes and improvements
 
