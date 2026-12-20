@@ -1,0 +1,28 @@
+name: raycast-gatus-test
+
+services:
+  gatus:
+    image: ghcr.io/twin/gatus:latest
+    ports:
+      - "127.0.0.1:8081:8080"
+    configs:
+      - source: checks
+        target: /config/config.yaml
+
+configs:
+  checks:
+    content: |
+      endpoints:
+        - name: Health
+          group: Gatus
+          url: http://127.0.0.1:8080/health
+          interval: 15s
+          conditions:
+            - "[STATUS] == 200"
+            - "[BODY].status == UP"
+        - name: Dashboard
+          group: Gatus
+          url: http://127.0.0.1:8080/
+          interval: 15s
+          conditions:
+            - "[STATUS] == 200"
