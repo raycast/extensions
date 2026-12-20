@@ -26,7 +26,7 @@ import {
 } from "../lib/choose-videos.js";
 import { fillEntryDetails, needsDetails, readEntryDetails, withDetails } from "../lib/entry-details.js";
 import { plural } from "../lib/history-labels.js";
-import { UPDATE_LIBRARIES_SHORTCUT } from "../lib/shortcuts.js";
+import { SELECT_ALL_SHORTCUT, UPDATE_LIBRARIES_SHORTCUT } from "../lib/shortcuts.js";
 import {
   copyToClipboardAction,
   describeYtdlpError,
@@ -201,7 +201,14 @@ export function ChooseVideos(props: {
   };
 
   const downloadSelected = () => download(picks);
-  const selectAllAction = <Action title="Select All" icon={Icon.CheckList} onAction={() => setTicked(selectable)} />;
+  const selectAllAction = (
+    <Action
+      title="Select All"
+      icon={Icon.CheckList}
+      shortcut={SELECT_ALL_SHORTCUT}
+      onAction={() => setTicked(selectable)}
+    />
+  );
   // Every video that can be downloaded, ticked or not. When all are ticked,
   // Download Selected already reads Download All.
   const downloadAllAction = selectable.size > 0 && picks.length < selectable.size && (
