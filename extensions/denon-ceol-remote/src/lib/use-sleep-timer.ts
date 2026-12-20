@@ -1,34 +1,36 @@
 import { LocalStorage } from "@raycast/api";
-import { useEffect, useState } from "react";
+import { usePromise } from "@raycast/utils";
+import { useCallback, useEffect, useState } from "react";
 import type { DenonStatus } from "./format";
 import { getControlPreferences } from "./preferences";
 import { remainingMinutes, timerKey } from "./sleep-timer";
 
+async function loadDeadline(status?: DenonStatus | null) {
+  const key = timerKey(await getControlPreferences());
+  if (status?.power === "standby") {
+    await LocalStorage.removeItem(key);
+    return 0;
+  }
+  return (await LocalStorage.getItem<number>(key)) ?? 0;
+}
+
 export function useSleepTimer(status?: DenonStatus | null) {
-  const [deadline, setDeadline] = useState(0);
+  const { data: deadline = 0, mutate } = usePromise(loadDeadline, [status], {
+    execute: status !== null,
+    failureToastOptions: { title: "Could not load sleep timer estimate" },
+  });
   const [minutes, setMinutes] = useState(0);
 
-  useEffect(() => {
-    if (status === null) return;
-    let active = true;
-    async function load() {
-      const key = timerKey(await getControlPreferences());
-      if (!active) return;
-      if (status?.power === "standby") {
-        setDeadline(0);
-        await LocalStorage.removeItem(key);
-        return;
-      }
-      const saved = await LocalStorage.getItem<number>(key);
-      if (active) setDeadline(saved ?? 0);
-    }
-    void load().catch(() => {
-      if (active) setDeadline(0);
-    });
-    return () => {
-      active = false;
-    };
-  }, [status]);
+  // The receiver write has already succeeded. Invalidate any older pending read.
+  const setDeadline = useCallback(
+    (value: number) => {
+      void mutate(undefined, {
+        optimisticUpdate: () => value,
+        shouldRevalidateAfter: false,
+      });
+    },
+    [mutate],
+  );
 
   useEffect(() => {
     let timeout: ReturnType<typeof setTimeout>;

@@ -1,4 +1,4 @@
-import { showFailureToast } from "@raycast/utils";
+import { showFailureToast, usePromise } from "@raycast/utils";
 import {
   Action,
   ActionPanel,
@@ -10,35 +10,26 @@ import {
   showToast,
   Toast,
 } from "@raycast/api";
-import { useCallback, useEffect, useState } from "react";
-import { discoverDenonDevices, DiscoveryCandidate } from "./lib/discovery";
+import { discoverDenonDevices } from "./lib/discovery";
 import { formatDiscoverySubtitle } from "./lib/discovery-view";
 
 export default function Command() {
-  const [items, setItems] = useState<DiscoveryCandidate[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-
-  const load = useCallback(async () => {
-    try {
-      setLoading(true);
-      setError(null);
-      setItems(await discoverDenonDevices());
-    } catch (caught) {
-      const message =
-        caught instanceof Error ? caught.message : "Unknown error";
-      setError(message);
-      await showFailureToast(caught, {
+  const {
+    data: items = [],
+    isLoading: loading,
+    error,
+    revalidate,
+  } = usePromise(discoverDenonDevices, [], {
+    async onError(error) {
+      await showFailureToast(error, {
         title: "Could not discover Denon devices",
       });
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+    },
+  });
 
-  useEffect(() => {
-    void load();
-  }, [load]);
+  function refresh() {
+    if (!loading) void revalidate();
+  }
 
   return (
     <List
@@ -50,7 +41,7 @@ export default function Command() {
             title="Refresh Discovery"
             shortcut={Keyboard.Shortcut.Common.Refresh}
             icon={Icon.ArrowClockwise}
-            onAction={() => void load()}
+            onAction={refresh}
           />
           <Action
             title="Open Extension Preferences"
@@ -67,10 +58,10 @@ export default function Command() {
           description="Checking your local network"
         />
       )}
-      {error ? (
+      {error && !loading ? (
         <List.EmptyView
           title="Discovery failed"
-          description={error}
+          description={error.message}
           icon={Icon.ExclamationMark}
         />
       ) : null}
@@ -118,7 +109,7 @@ export default function Command() {
                 title="Refresh Discovery"
                 shortcut={Keyboard.Shortcut.Common.Refresh}
                 icon={Icon.ArrowClockwise}
-                onAction={() => void load()}
+                onAction={refresh}
               />
               <Action
                 title="Open Extension Preferences"

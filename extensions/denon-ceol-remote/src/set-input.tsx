@@ -1,4 +1,4 @@
-import { showFailureToast } from "@raycast/utils";
+import { showFailureToast, usePromise } from "@raycast/utils";
 import { hasHost, ReceiverSetup } from "./lib/setup";
 import { refreshMenu } from "./lib/menu-refresh";
 import {
@@ -11,7 +11,7 @@ import {
   Toast,
   useNavigation,
 } from "@raycast/api";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { sendCommand, sendCommands } from "./lib/denon";
 import {
   DENON_COMMANDS,
@@ -67,29 +67,20 @@ interface PickerProps {
 
 export function InputPicker({ current, onSwitch, onFavorites }: PickerProps) {
   const { pop } = useNavigation();
-  const [active, setActive] = useState(current);
-  const [favorites, setFavorites] = useState<DenonInput[]>([]);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    async function load() {
-      const [saved, input] = await Promise.allSettled([
-        getFavoriteInputs(),
-        current ?? readInput(),
-      ]);
-      if (saved.status === "fulfilled") setFavorites(saved.value);
-      else
-        await showFailureToast(saved.reason, {
-          title: "Could not load favorites",
-        });
-      if (input.status === "fulfilled") setActive(input.value);
-      setLoading(false);
-    }
-    void load();
-  }, [current]);
+  const [sending, setSending] = useState(false);
+  const saved = usePromise(getFavoriteInputs, [], {
+    failureToastOptions: { title: "Could not load favorites" },
+  });
+  const input = usePromise(readInput, [], {
+    execute: current === undefined,
+    failureToastOptions: { title: "Could not read the current input" },
+  });
+  const favorites = saved.data ?? [];
+  const active = current ?? input.data;
+  const loading = sending || saved.isLoading || input.isLoading;
 
   async function select(value: DenonInput) {
-    setLoading(true);
+    setSending(true);
     try {
       await sendCommand(
         await getControlPreferences(),
@@ -101,9 +92,9 @@ export function InputPicker({ current, onSwitch, onFavorites }: PickerProps) {
         await refreshMenu();
         return;
       }
-      const actual = await readInput().catch(() => undefined);
-      setActive(actual);
+      const actual = await input.revalidate();
       await refreshMenu();
+      if (typeof actual !== "string") return; // The hook already reported a read failure.
       if (actual !== value)
         await showToast(
           Toast.Style.Failure,
@@ -114,18 +105,21 @@ export function InputPicker({ current, onSwitch, onFavorites }: PickerProps) {
     } catch (error) {
       await showFailureToast(error, { title: "Could not switch input" });
     } finally {
-      setLoading(false);
+      setSending(false);
     }
   }
 
   async function toggle(value: DenonInput) {
     const next = toggleFavoriteInput(favorites, value);
+    setSending(true);
     try {
       await setFavoriteInputs(next);
-      setFavorites(next);
+      await saved.revalidate();
       onFavorites?.(next);
     } catch (error) {
       await showFailureToast(error, { title: "Could not save favorites" });
+    } finally {
+      setSending(false);
     }
   }
 
@@ -171,16 +165,24 @@ export function InputPicker({ current, onSwitch, onFavorites }: PickerProps) {
                         icon={Icon.Switch}
                         onAction={() => select(value)}
                       />
-                      <Action
-                        title={
-                          favorite
-                            ? "Remove from Favorites"
-                            : "Add to Favorites"
-                        }
-                        icon={favorite ? Icon.StarDisabled : Icon.Star}
-                        shortcut={{ modifiers: ["cmd"], key: "f" }}
-                        onAction={() => toggle(value)}
-                      />
+                      {saved.error ? (
+                        <Action
+                          title="Retry Loading Favorites"
+                          icon={Icon.ArrowClockwise}
+                          onAction={() => void saved.revalidate()}
+                        />
+                      ) : (
+                        <Action
+                          title={
+                            favorite
+                              ? "Remove from Favorites"
+                              : "Add to Favorites"
+                          }
+                          icon={favorite ? Icon.StarDisabled : Icon.Star}
+                          shortcut={{ modifiers: ["cmd"], key: "f" }}
+                          onAction={() => toggle(value)}
+                        />
+                      )}
                     </ActionPanel>
                   )
                 }
