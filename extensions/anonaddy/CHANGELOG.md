@@ -1,6 +1,6 @@
 # Addy Changelog
 
-## [Restore deleted aliases] - {PR_MERGE_DATE}
+## [Restore deleted aliases] - 2026-12-20
 
 ### Added
 - Restore deleted aliases directly from the list
