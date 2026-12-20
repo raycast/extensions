@@ -1,5 +1,9 @@
 # Gmail Changelog
 
+## [Fix] - 2026-12-18
+
+- Handle missing or blank OAuth Client ID gracefully with an actionable prompt to open extension preferences instead of throwing `clientId is required` during OAuth authorization.
+
 ## [Fix Gmail browser URLs] - 2026-05-19
 
 - Fixed Gmail browser links using an email address in the account selector.

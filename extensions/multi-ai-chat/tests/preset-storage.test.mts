@@ -31,7 +31,7 @@ const preset: PromptPreset = {
   id: "preset-id",
   name: "Current preset",
   template: "Explain {topic}",
-  serviceCounts: { chatgpt: 1, claude: 0, grok: 0, perplexity: 0 },
+  serviceCounts: { chatgpt: 1, claude: 0, grok: 0, perplexity: 0, gemini: 0 },
 };
 
 class MemoryStorage implements PresetStorage {

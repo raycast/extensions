@@ -1,5 +1,13 @@
 # Reader Mode Changelog
 
+## [Read Aloud and Article Cleanup] - 2026-12-16
+
+### Fixed
+
+- Read Aloud now reads prose that an article writes in raw HTML, and never reads out script code from a Markdown page.
+- An article body inside a paywall-styled container is no longer removed on pages that embed a large block of page data.
+- When Say isn't installed or is disabled, Read Aloud's error names the extension it needs, "Say - Text to Speech", and says which, instead of showing an internal command name.
+
 ## [WSJ Articles] - 2026-12-15
 
 ### Fixed

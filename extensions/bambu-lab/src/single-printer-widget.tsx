@@ -23,7 +23,11 @@ const MAX_WIDGET_ROWS = 12;
 
 async function loadPrinter() {
   const [printers, selectedId] = await Promise.all([getPrinters(), LocalStorage.getItem<string>(SELECTION_KEY)]);
-  const choices = printers.map(({ id, name, ipAddress }) => ({ id, name, ipAddress }));
+  const choices = printers.map(({ id, name, ipAddress, connection }) => ({
+    id,
+    name,
+    ipAddress: connection === "cloud" ? "Bambu Cloud" : ipAddress,
+  }));
   const selected = printers.find(({ id }) => id === selectedId);
   const { showAms } = getPreferenceValues<SinglePrinterPreferences>();
   const printer = selected && {

@@ -1,4 +1,6 @@
-// `andThen` holds further mise command lines run in order after `args`; the first non-zero exit stops the run.
+import type { OutdatedResult } from "./outdated";
+
+// `andThen` holds further mise command lines run in order after `args`; only a recognized partial failure of the first step can continue.
 export type MiseOperation = {
   args: string[];
   andThen?: string[][];
@@ -8,6 +10,8 @@ export type MiseOperation = {
   retry?: (stderr: string) => Retry | undefined;
   // A run that exits 0 can still leave work undone; this reads that from stderr.
   caveat?: (stderr: string) => Caveat | undefined;
+  // A run that exits non-zero after its main work finished; this reads what was left undone.
+  partialFailure?: (stderr: string) => Caveat | undefined;
 };
 
 export type Caveat = { title: string; message: string; next?: Retry };
@@ -54,14 +58,27 @@ export function addGlobally(tool: string, version = "latest", options: UseOption
 // mise refuses npm packages under its weekly-download threshold and prints this hint.
 const LOW_DOWNLOADS_HINT = /allow_low_downloads = true/;
 
+export const SIGNER_GUIDE = "https://mise.jdx.dev/dev-tools/backends/packslip.html#pinned-signers";
+
+export function signerChange(stderr: string) {
+  const match =
+    /lockfile generation would change the recorded signer; previous files were preserved: recorded (\S+) but the new entry has (\S+) \(([\w-]+)@([^\s]+) on [^,]+, packslip:/.exec(
+      stderr,
+    );
+  if (match) return { previous: match[1], proposed: match[2], name: match[3], version: match[4] };
+}
+
 export function failureMessage(stderr: string): string {
+  const signer = signerChange(stderr);
+  if (signer) return `Verify the new signer for ${signer.name}@${signer.version}. Lockfiles unchanged.`;
   const lines = stderr
     .trim()
     .split("\n")
     .map((line) => line.trim())
     .filter(Boolean);
   const error = lines.find((line) => line.startsWith("mise ERROR ") && !line.startsWith("mise ERROR Version"));
-  return error?.slice("mise ERROR ".length) ?? lines[lines.length - 1] ?? "";
+  const reason = error?.slice("mise ERROR ".length) ?? lines[lines.length - 1] ?? "";
+  return stderr.includes("previous lockfiles were preserved") ? `Lockfiles unchanged. ${reason}` : reason;
 }
 
 function upgradeFlags(options: UpgradeOptions): string[] {
@@ -74,12 +91,50 @@ function upgradeFlags(options: UpgradeOptions): string[] {
   ];
 }
 
-export function upgrade(tool?: string, options: UpgradeOptions = {}): MiseOperation {
+// Since 2026.12.3 (jdx/mise#16439) a plain `mise upgrade` also upgrades the skills `[skills]` declares.
+// It upgrades every tool first and only then fails on a skill, exiting 1 with:
+//   mise ERROR could not upgrade skills: review, deploy
+// Naming a tool leaves skills alone.
+// Also used by the Terminal runner. Keep the expressions compatible with awk.
+export const SKILLS_FAILED = /^mise ERROR could not upgrade skills: (.+)$/;
+export const ERROR_FOOTER = /^mise ERROR (Version:|Run with --verbose)/;
+
+function skillsFailure(stderr: string, message: string): Caveat | undefined {
+  const errors = stderr.split("\n").filter((line) => line.startsWith("mise ERROR ") && !ERROR_FOOTER.test(line));
+  const skills = errors.length === 1 && SKILLS_FAILED.exec(errors[0])?.[1].trim();
+  return skills ? { title: `Skills not upgraded: ${skills}`, message } : undefined;
+}
+
+// Only the unqualified upgrade updates skills. Keep it separate from the named
+// inactive installs so --inactive cannot pick up older copies of configured tools.
+export function upgradeAll(options: UpgradeOptions, updates?: OutdatedResult): MiseOperation {
+  const configured = upgrade(undefined, { ...options, inactive: false });
+  if (!updates) return configured;
+  if (updates.unchecked.length) {
+    const names = updates.unchecked.map((tool) => tool.name).join(", ");
+    configured.successTitle = `Upgrade finished. Couldn't check ${names}`;
+    configured.partialFailure = (stderr) => skillsFailure(stderr, configured.successTitle);
+  }
+  const inactive = updates.tools.filter((tool) => tool.inactive).map((tool) => tool.name);
+  if (!inactive.length) return configured;
+  const flags = upgradeFlags({ inactive: true, jobs: options.jobs, prune: options.prune });
   return {
+    ...configured,
+    andThen: [["upgrade", ...flags, "--", ...inactive]],
+  };
+}
+
+export function upgrade(tool?: string, options: UpgradeOptions = {}): MiseOperation {
+  const op: MiseOperation = {
     args: ["upgrade", ...upgradeFlags(options), ...(tool ? [tool] : [])],
     title: tool ? `Upgrading ${tool}…` : "Upgrading all tools…",
     successTitle: tool ? `${tool} upgraded` : "All tools upgraded",
     failureTitle: tool ? `Upgrading ${tool} failed` : "Upgrading all tools failed",
+  };
+  if (tool) return op;
+  return {
+    ...op,
+    partialFailure: (stderr) => skillsFailure(stderr, "All tools were upgraded"),
   };
 }
 
@@ -236,6 +291,9 @@ const SUMMARY = /^\S*\s*\d+\/\d+ · (.+)$/;
 export function parseProgressLine(line: string): Progress | undefined {
   const body = line.startsWith("mise ") ? line.slice("mise ".length).trim() : undefined;
   if (!body) return undefined;
+  if (body.startsWith("downloading artifact for lock-time provenance verification:")) {
+    return { kind: "progress", message: "Verifying downloads for the lockfile…" };
+  }
   const header = HEADER.exec(body);
   if (header) return { kind: "progress", message: header[1] };
   const tool = TOOL.exec(body);

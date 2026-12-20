@@ -8,6 +8,7 @@ import { ActionOpenPreferences } from "./components/action-open-preferences";
 import { useShellHistoryZsh } from "./hooks/useShellHistoryZsh";
 import { useShellHistoryBash } from "./hooks/useShellHistoryBash";
 import { useShellHistoryFish } from "./hooks/useShellHistoryFish";
+import { useShellHistoryNushell } from "./hooks/useShellHistoryNushell";
 import { rememberShellTag } from "./types/preferences";
 
 export default function Index() {
@@ -15,6 +16,12 @@ export default function Index() {
   const { data: shellHistoryZshData, isLoading: isLoadingZsh, mutate: mutateZsh } = useShellHistoryZsh();
   const { data: shellHistoryBashData, isLoading: isLoadingBash, mutate: mutateBash } = useShellHistoryBash();
   const { data: shellHistoryFishData, isLoading: isLoadingFish, mutate: mutateFish } = useShellHistoryFish();
+  const {
+    data: shellHistoryNushellData,
+    isLoading: isLoadingNushell,
+    mutate: mutateNushell,
+    permissionView: nushellPermissionView,
+  } = useShellHistoryNushell();
   const { data: showDetailData, mutate: showDetailMutate } = useShowDetail();
 
   const { displayOrder } = getPreferenceValues<{ displayOrder: "newest-first" | "oldest-first" }>();
@@ -30,18 +37,22 @@ export default function Index() {
     if (shellHistoryFishData) {
       allShellHistory_.push(shellHistoryFishData);
     }
+    if (shellHistoryNushellData) {
+      allShellHistory_.push(shellHistoryNushellData);
+    }
     return allShellHistory_;
-  }, [shellHistoryZshData, shellHistoryBashData, shellHistoryFishData]);
+  }, [shellHistoryZshData, shellHistoryBashData, shellHistoryFishData, shellHistoryNushellData]);
 
   const isLoading = useMemo(() => {
-    return isLoadingZsh && isLoadingBash && isLoadingFish;
-  }, [isLoadingZsh, isLoadingBash, isLoadingFish]);
+    return isLoadingZsh || isLoadingBash || isLoadingFish || isLoadingNushell;
+  }, [isLoadingZsh, isLoadingBash, isLoadingFish, isLoadingNushell]);
 
   const mutate = useCallback(async () => {
     await mutateZsh();
     await mutateBash();
     await mutateFish();
-  }, [mutateZsh, mutateBash, mutateFish]);
+    await mutateNushell();
+  }, [mutateZsh, mutateBash, mutateFish, mutateNushell]);
 
   const shellTags = useMemo(() => {
     const shellTags_ = [];
@@ -55,8 +66,11 @@ export default function Index() {
     if (shellHistoryFishData && shellHistoryFishData.length > 0) {
       shellTags_.push({ title: allShellTags[2].title, value: allShellTags[2].value, icon: allShellTags[2].icon });
     }
+    if (shellHistoryNushellData && shellHistoryNushellData.length > 0) {
+      shellTags_.push({ title: allShellTags[3].title, value: allShellTags[3].value, icon: allShellTags[3].icon });
+    }
     return shellTags_;
-  }, [shellHistoryZshData, shellHistoryBashData, shellHistoryFishData]);
+  }, [shellHistoryZshData, shellHistoryBashData, shellHistoryFishData, shellHistoryNushellData]);
 
   const shellHistory = useMemo(() => {
     if (shellTag === "All") {
@@ -76,6 +90,10 @@ export default function Index() {
   const showDetail = useMemo(() => {
     return showDetailData === 1;
   }, [showDetailData]);
+
+  if (nushellPermissionView) {
+    return nushellPermissionView;
+  }
 
   return (
     <List

@@ -1,5 +1,18 @@
 # Apple Photos Changelog
 
+## [Live Text] - 2026-12-18
+
+- Copy Text (⌘⇧T): the text in a photo or screenshot, read on your Mac by Live Text, the engine behind Photos' Copy All
+- Show Details and the List layout show the text under the preview
+- Ray reads the text in a photo too: ask what a receipt or a screenshot says
+
+## [Widgets] - 2026-12-16
+
+- Latest Photos widget: your newest photos and videos in Root Search, with the thumbnails Photos keeps; click one to see it in Photos
+- On This Day widget: photos and videos you took on this day in earlier years, or that week when there are none; click one to see it in Photos
+- Library Stats widget: the photos, videos and screenshots you took this year, and everything in your library
+- A busy library, or an item Photos no longer has, is now said plainly in every command and to Ray
+
 ## [AI Tools] - 2026-12-14
 
 - Ask Ray with `@apple-photos`: it searches your library as Photos does, by media type, album, person and dates, and counts what matches

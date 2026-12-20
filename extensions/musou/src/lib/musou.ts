@@ -37,14 +37,43 @@ const STATE_JSON_PATH = path.join(
   "Musou-state.json",
 );
 
+export type MusouDisplayToggleAction =
+  | "toggle-display-1"
+  | "toggle-display-2"
+  | "toggle-display-3"
+  | "toggle-display-4";
+
 export type MusouURLAction =
   | "work-focus"
   | "pin"
   | "only-video"
   | "follow-mouse"
   | "away"
+  | "custom"
   | "blackout"
   | "dismiss"
+  | "pause-15m"
+  | "pause-1h"
+  | "pause-tomorrow"
+  | "resume"
+  | "shade-black"
+  | "shade-dim-75"
+  | "shade-dim-50"
+  | "effect-instant"
+  | "effect-fade"
+  | "effect-dissolve"
+  | "effect-snap"
+  | "effect-fluid"
+  | "effect-aperture"
+  | "effect-burn"
+  | "effect-eclipse"
+  | "effect-blackhole"
+  | "toggle-video-only"
+  | "toggle-rest-bars"
+  | "stream-video"
+  | "stream-video-chat"
+  | "stream-whole"
+  | MusouDisplayToggleAction
   | "settings"
   | "panel";
 
@@ -54,15 +83,62 @@ export interface MusouInstallation {
   oledctlPath: string | null;
 }
 
+export interface MusouMonitorStatus {
+  id: string;
+  name: string;
+  width: number;
+  height: number;
+  refreshHz: number;
+  main: boolean;
+  enabled: boolean;
+}
+
 export interface MusouLiveStatus {
   version: string;
   build: string;
   mode: string;
+  enabled: boolean;
   overlayShown: boolean;
   videoOnly: boolean;
   agentMode: boolean;
   restBrowserBars: boolean;
+  shade: number;
+  wakeEffect: string;
+  premiumUnlocked: boolean;
+  restedTodaySeconds: number | null;
+  restedTotalSeconds: number | null;
+  monitors: MusouMonitorStatus[];
   generatedAt: string;
+}
+
+export function formatRestedDuration(seconds: number): string {
+  const safe = Math.max(0, Math.floor(seconds));
+  const hours = Math.floor(safe / 3600);
+  const minutes = Math.floor((safe % 3600) / 60);
+  if (hours > 0) {
+    return minutes > 0 ? `${hours}h ${minutes}m` : `${hours}h`;
+  }
+  if (minutes > 0) {
+    return `${minutes}m`;
+  }
+  return `${safe}s`;
+}
+
+export function displayToggleActionForIndex(
+  index: number,
+): MusouDisplayToggleAction | null {
+  switch (index) {
+    case 0:
+      return "toggle-display-1";
+    case 1:
+      return "toggle-display-2";
+    case 2:
+      return "toggle-display-3";
+    case 3:
+      return "toggle-display-4";
+    default:
+      return null;
+  }
 }
 
 function resolveOledctl(appPath: string): string | null {
@@ -217,7 +293,8 @@ export async function triggerMusouURL(
       }
     }
 
-    if (options.closeRaycast ?? true) {
+    const shouldClose = options.closeRaycast ?? true;
+    if (shouldClose) {
       await closeMainWindow();
     }
 
@@ -230,7 +307,14 @@ export async function triggerMusouURL(
       });
     }
 
-    await showHUD(options.hudTitle);
+    if (shouldClose) {
+      await showHUD(options.hudTitle);
+    } else {
+      await showToast({
+        style: Toast.Style.Success,
+        title: options.hudTitle,
+      });
+    }
     return true;
   } catch (error) {
     await showFailureToast(error, { title: "Failed to run Musou action" });
@@ -286,17 +370,51 @@ export async function sendMusouAgentAlert(
   }
 }
 
+function parseMonitors(raw: unknown): MusouMonitorStatus[] {
+  if (!Array.isArray(raw)) {
+    return [];
+  }
+  const out: MusouMonitorStatus[] = [];
+  for (const item of raw) {
+    if (!item || typeof item !== "object") {
+      continue;
+    }
+    const row = item as Record<string, unknown>;
+    if (typeof row.name !== "string" || !row.name.trim()) {
+      continue;
+    }
+    out.push({
+      id: typeof row.id === "string" ? row.id : row.name,
+      name: row.name,
+      width: typeof row.width === "number" ? Math.round(row.width) : 0,
+      height: typeof row.height === "number" ? Math.round(row.height) : 0,
+      refreshHz:
+        typeof row.refreshHz === "number" ? Math.round(row.refreshHz) : 60,
+      main: row.main === true,
+      enabled: row.enabled !== false,
+    });
+  }
+  return out;
+}
+
 function parseStateSnapshot(raw: string): MusouLiveStatus | null {
   try {
     const data = JSON.parse(raw) as {
       version?: unknown;
       build?: unknown;
       generatedAt?: unknown;
+      restedTodaySeconds?: unknown;
+      restedTotalSeconds?: unknown;
+      monitors?: unknown;
       config?: {
         mode?: unknown;
+        enabled?: unknown;
         videoOnly?: unknown;
         agentMode?: unknown;
         restBrowserBars?: unknown;
+        shade?: unknown;
+        wakeEffect?: unknown;
+        premiumUnlocked?: unknown;
       };
       geometry?: {
         overlayShown?: unknown;
@@ -312,10 +430,26 @@ function parseStateSnapshot(raw: string): MusouLiveStatus | null {
       version: data.version,
       build: typeof data.build === "string" ? data.build : "",
       mode: data.config.mode,
+      enabled: data.config.enabled !== false,
       overlayShown: data.geometry?.overlayShown === true,
       videoOnly: data.config.videoOnly === true,
       agentMode: data.config.agentMode === true,
       restBrowserBars: data.config.restBrowserBars === true,
+      shade: typeof data.config.shade === "number" ? data.config.shade : 1,
+      wakeEffect:
+        typeof data.config.wakeEffect === "string"
+          ? data.config.wakeEffect.toLowerCase()
+          : "",
+      premiumUnlocked: data.config.premiumUnlocked === true,
+      restedTodaySeconds:
+        typeof data.restedTodaySeconds === "number"
+          ? data.restedTodaySeconds
+          : null,
+      restedTotalSeconds:
+        typeof data.restedTotalSeconds === "number"
+          ? data.restedTotalSeconds
+          : null,
+      monitors: parseMonitors(data.monitors),
       generatedAt: typeof data.generatedAt === "string" ? data.generatedAt : "",
     };
   } catch {
@@ -328,6 +462,23 @@ export async function readMusouLiveStatus(
 ): Promise<MusouLiveStatus | null> {
   if (!install.oledctlPath) {
     return null;
+  }
+
+  // Fast path (Musou 1.4.1+): `oledctl status --json` streams live JSON directly over stdout (<15ms).
+  try {
+    const { stdout } = await execFileAsync(
+      install.oledctlPath,
+      ["status", "--json"],
+      {
+        timeout: 1200,
+      },
+    );
+    const parsed = parseStateSnapshot(stdout);
+    if (parsed) {
+      return parsed;
+    }
+  } catch {
+    // Gracefully fall back to Musou < 1.4.1 `status inspect` + state file when `--json` is unavailable.
   }
 
   let prevMtime = -1;

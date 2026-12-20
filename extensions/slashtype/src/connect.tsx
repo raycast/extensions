@@ -1,7 +1,17 @@
 import { Action, ActionPanel, Detail, Icon, open, openExtensionPreferences } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
 import { useEffect, useRef, useState } from "react";
-import { checkPairing, MAC_DOWNLOAD, saveKey, startPairing, typedKey, type Pairing } from "./api";
+import {
+  checkPairing,
+  clearPendingPairing,
+  loadPendingPairing,
+  MAC_DOWNLOAD,
+  saveKey,
+  savePendingPairing,
+  startPairing,
+  typedKey,
+  type Pairing,
+} from "./api";
 
 type Step =
   | { name: "start" }
@@ -59,6 +69,17 @@ export function Connect(props: { onConnected: () => void }) {
     }
   }
 
+  const { isLoading: isRestoring } = usePromise(loadPendingPairing, [], {
+    onData: (pending) => {
+      if (!pending) return;
+      activeSecretRef.current = pending.secret;
+      setStep((current) => (current.name === "start" ? { name: "waiting", pairing: pending } : current));
+    },
+    onError: () => {
+      // Ignore storage read failures so the user can still start a fresh pairing code.
+    },
+  });
+
   useEffect(() => {
     activeSecretRef.current = waitingSecret;
     return () => {
@@ -72,7 +93,9 @@ export function Connect(props: { onConnected: () => void }) {
     clearPollTimer();
     setStep({ name: "starting" });
     try {
+      await clearPendingPairing();
       const pairing = await startPairing();
+      await savePendingPairing(pairing);
       activeSecretRef.current = pairing.secret;
       setStep({ name: "waiting", pairing });
       await open(pairing.url);
@@ -94,10 +117,12 @@ export function Connect(props: { onConnected: () => void }) {
         if (result.state === "ready") {
           clearPollTimer();
           await saveKey(result.key);
+          await clearPendingPairing();
           if (activeSecretRef.current !== secret) return;
           props.onConnected();
         } else if (result.state === "ended") {
           clearPollTimer();
+          await clearPendingPairing();
           setStep({ name: "ended" });
         } else {
           clearPollTimer();
@@ -121,7 +146,7 @@ export function Connect(props: { onConnected: () => void }) {
   const waiting = step.name === "waiting";
   return (
     <Detail
-      isLoading={step.name === "starting"}
+      isLoading={isRestoring || step.name === "starting"}
       markdown={markdown(step)}
       actions={
         <ActionPanel>

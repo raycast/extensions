@@ -396,7 +396,7 @@ export function MonthCalendarView({
                   <Action.OpenInBrowser
                     title="Open Calendar in Tweek"
                     url="https://tweek.so"
-                    shortcut={{ modifiers: ["cmd"], key: "o" }}
+                    shortcut={Keyboard.Shortcut.Common.Open}
                   />
                 </ActionPanel.Section>
               </ActionPanel>
