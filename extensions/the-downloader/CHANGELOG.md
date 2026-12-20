@@ -1,5 +1,12 @@
 # The Downloader Changelog
 
+## [Queue, Pause and Batch Links] - {PR_MERGE_DATE}
+
+- **Queue** — up to three downloads run at once; the others wait and start by themselves, oldest first, also with Raycast closed. Change the number under Limits: Downloads at Once (1, 2, 3, 5 or No Limit). Live recordings aren't queued and don't take a slot. Download History lists waiting downloads under Queued and paused ones under Paused, with Start Now and Remove from Queue.
+- **Pause and resume** — Pause Download stops a running video, audio, playlist or gallery download and keeps what it has so far; Resume Download goes on from there instead of starting over. A waiting download of any kind but a recording can be held in the queue. Pause All Downloads and Resume All Downloads act on everything listed. Stop Download on a paused download removes its partial file. A download ended by a crash still ends as interrupted.
+- **A blocked site holds its queue** — when a site refuses a download (a rate limit or a bot check), that site's waiting downloads are paused instead of starting into the block, and other sites' downloads go on.
+- **Download Links** — a new command that queues several links at once from the clipboard, the selected text, the browser's open tabs or the search bar, each as its own download with your saved defaults. Up to 20 links per batch (Limits: Links per Batch), one at a time per site with short pauses, each YouTube link counted toward the hourly limit. Playlists, channels and Spotify links aren't taken, and a link that turns out to be a list gives only its first video. One notification when the batch ends. Also in the Download form as Download Several Links….
+
 ## [Live Stream Recording] - {PR_MERGE_DATE}
 
 - **Record a live stream** — a link to a stream that is live right now is recorded instead of refused, as video or audio: Record Live Stream in Download, or Fast Download, which records from now. The recording runs in the background like any download, after you leave the command or quit Raycast, and shows under Downloading in Download History beside other downloads, with the time, size and bitrate recorded.
