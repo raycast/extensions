@@ -19,7 +19,9 @@ export default function SearchPeople() {
     (options) =>
       `https://api.pantheon.world/person?` +
       new URLSearchParams({ offset: String(options.page * LIMIT), limit: LIMIT.toString() }).toString() +
-      (query.val ? `&${query.key}=fts.${query.val.replaceAll(" ", `%26`)}:*` : ""),
+      (query.val
+        ? `&${encodeURIComponent(query.key)}=${encodeURIComponent(`fts.${query.val.trim().split(/\s+/).join(" & ")}:*`)}`
+        : ""),
     {
       mapResult(result: Person[]) {
         return {
@@ -97,7 +99,7 @@ export default function SearchPeople() {
                     <List.Item.Detail.Metadata.Link
                       title="YouTube"
                       text={person.youtube}
-                      target={`https://youtube.com?v=${person.youtube}`}
+                      target={`https://youtube.com/watch?v=${person.youtube}`}
                     />
                   ) : (
                     <List.Item.Detail.Metadata.Label title="Youtube" icon={Icon.Minus} />
