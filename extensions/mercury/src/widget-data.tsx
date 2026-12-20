@@ -165,7 +165,7 @@ interface Problem {
 }
 
 /** Why a card has nothing to show, and what its first action does about it. */
-function problem(widget: WidgetData): Problem {
+export function problem(widget: WidgetData): Problem {
   const { states, accounts, isComplete, isSelectionMissing, isSelectionExcluded, error } = widget;
   if (error) return { title: "Couldn't load balances", subtitle: "Press Return to try again", fix: "refresh" };
   if (states.length === 0)
@@ -180,16 +180,22 @@ function problem(widget: WidgetData): Problem {
     };
   if (failed.length > 0)
     return { title: "Couldn't reach Mercury", subtitle: "Press Return to try again", fix: "refresh" };
-  if (accounts.length > 0 && isSelectionExcluded)
-    return { title: "Account isn't included", subtitle: "Press Return to show the total", fix: "total" };
-  if (accounts.length > 0 && !isComplete)
+  // With no other account included, the total is empty too, so Return opens Manage Accounts instead.
+  const toTotal = accounts.length > 0;
+  if (isSelectionExcluded)
+    return toTotal
+      ? { title: "Account isn't included", subtitle: "Press Return to show the total", fix: "total" }
+      : { title: "Account isn't included", subtitle: "Press Return to include it", fix: "manage" };
+  if (!isComplete && (toTotal || isSelectionMissing))
     return {
       title: isSelectionMissing ? "Balance isn't ready" : "Total isn't ready",
       subtitle: "Treasury didn't answer",
       fix: "refresh",
     };
-  if (accounts.length > 0 && isSelectionMissing)
-    return { title: "Account isn't available", subtitle: "Press Return to show the total", fix: "total" };
+  if (isSelectionMissing)
+    return toTotal
+      ? { title: "Account isn't available", subtitle: "Press Return to show the total", fix: "total" }
+      : { title: "Account isn't available", subtitle: "Press Return to choose another", fix: "manage" };
   return { title: "No accounts included", subtitle: "Press Return to choose some", fix: "manage" };
 }
 
