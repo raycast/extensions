@@ -1,0 +1,493 @@
+// A terminal check of the file name template, the yt-dlp config preference and Copy Media URL with the real yt-dlp
+// and ffmpeg and the built worker (assets/download-worker.cjs). It is not part of the test suite and is run by hand.
+//
+//   node tests/manual/names-check.mjs [--only=1,2,3] [--keep]
+//
+// It never touches a real site and never reads the user's own yt-dlp configuration:
+//
+//   1  templates: info files written here are fed to `yt-dlp --load-info-json … --print filename` (no network) with
+//      the `-o` the extension builds. Every token renders, a missing field leaves no `NA` and no dangling separator,
+//      a 300-character CJK title and a title full of `/`, `..`, `%` and control characters give one safe name in the
+//      folder (no path, no leading dot) within 255 bytes with `.f137.webm.part`, the default template gives exactly
+//      the name of the raw template the extension used before, and so do the playlist and live variants.
+//   2  config: a test video made with ffmpeg is served from 127.0.0.1, and downloaded through the built worker
+//      (`startJob`, as a command starts one) with `XDG_CONFIG_HOME` pointing at a temporary folder whose
+//      yt-dlp/config says `--restrict-filenames`: ignored by default (the name keeps its spaces), applied with
+//      `useConfig: true` (underscores). `yt-dlp -v` first shows which config files this yt-dlp reads there.
+//   3  media URLs: `fetchMediaUrls` against the same server returns the URL served, for the extension's video and
+//      audio choices, and fails cleanly (no URL in the error) for a path the server refuses with 429.
+//
+// Tools are taken from --yt-dlp=, --ffmpeg= (or TD_YTDLP, TD_FFMPEG), else from PATH. Everything goes into one folder
+// under the system temp dir, removed at the end with any process still running from it (unless --keep). Exits 1
+// when a check fails.
+
+import { spawnSync } from "node:child_process";
+import fs from "node:fs";
+import http from "node:http";
+import os from "node:os";
+import path from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import * as esbuild from "esbuild";
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
+const WORKER = path.join(ROOT, "assets/download-worker.cjs");
+
+const argv = process.argv.slice(2);
+function flag(name) {
+  const hit = argv.find((a) => a === `--${name}` || a.startsWith(`--${name}=`));
+  if (hit === undefined) return undefined;
+  return hit.includes("=") ? hit.slice(hit.indexOf("=") + 1) : true;
+}
+const keep = flag("keep") === true;
+const only = typeof flag("only") === "string" ? flag("only").split(",").map(Number) : [1, 2, 3];
+
+function which(tool) {
+  const run = spawnSync("which", [tool], { encoding: "utf8" });
+  return run.status === 0 ? run.stdout.trim() : undefined;
+}
+const tools = {
+  ytdlp: typeof flag("yt-dlp") === "string" ? flag("yt-dlp") : (process.env.TD_YTDLP ?? which("yt-dlp")),
+  ffmpeg: typeof flag("ffmpeg") === "string" ? flag("ffmpeg") : (process.env.TD_FFMPEG ?? which("ffmpeg")),
+};
+for (const [name, where] of Object.entries(tools)) {
+  if (!where) {
+    console.error(`${name} not found: give its path with a flag or the environment (see the top of this file)`);
+    process.exit(2);
+  }
+}
+if (!fs.existsSync(WORKER)) {
+  console.error(`no built worker at ${WORKER}: run npm run build-worker`);
+  process.exit(2);
+}
+
+const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "td-names-check-"));
+// yt-dlp reads its user config from $XDG_CONFIG_HOME (else ~/.config): every run here, the worker's included, gets
+// this folder, so the user's own config is never read. It holds no config until check 2 writes one.
+const xdg = path.join(scratch, "xdg");
+fs.mkdirSync(xdg, { recursive: true });
+process.env.XDG_CONFIG_HOME = xdg;
+
+const results = [];
+function check(group, ok, text) {
+  results.push({ group, ok: Boolean(ok), text });
+  console.log(`  ${ok ? "ok  " : "FAIL"} ${text}`);
+  return Boolean(ok);
+}
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** The modules the commands use, bundled with @raycast/api replaced by the test stub (as vitest does). */
+async function loadModules() {
+  const outfile = path.join(scratch, "modules.mjs");
+  await esbuild.build({
+    absWorkingDir: ROOT,
+    stdin: {
+      contents: [
+        `export { startJob, readJob } from "./src/lib/jobs/client.ts";`,
+        `export { videoJob } from "./src/lib/jobs/video-job.ts";`,
+        `export { outputTemplateIn, playlistTemplateIn, suffixedTemplateIn, fetchMediaUrls } from "./src/lib/ytdlp.ts";`,
+        `export { liveTemplateIn } from "./src/lib/live.ts";`,
+        `export { readFileName, forMedia, DEFAULT_FILE_NAME } from "./src/lib/file-name.ts";`,
+        `export { composeVideoFormat } from "./src/lib/video-format.ts";`,
+      ].join("\n"),
+      resolveDir: ROOT,
+      loader: "ts",
+    },
+    bundle: true,
+    platform: "node",
+    format: "esm",
+    target: "node20",
+    outfile,
+    alias: { "@raycast/api": path.join(ROOT, "tests/stubs/raycast-api.ts") },
+    banner: { js: `import { createRequire as __cr } from "node:module"; const require = __cr(import.meta.url);` },
+    logLevel: "silent",
+  });
+  return import(pathToFileURL(outfile).href);
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// 1  Templates
+
+const BASE_INFO = {
+  _type: "video",
+  id: "dQw4w9WgXcQ",
+  title: "A Title",
+  fulltitle: "A Title",
+  uploader: "Some Uploader",
+  channel: "Some Channel",
+  upload_date: "20261220",
+  extractor: "youtube",
+  extractor_key: "Youtube",
+  // Not a real site's address: when processing an info file fails, yt-dlp falls back to downloading its webpage_url.
+  webpage_url: "http://127.0.0.1:9/watch?v=dQw4w9WgXcQ",
+  webpage_url_domain: "youtube.com",
+  ext: "mp4",
+  formats: [
+    { format_id: "137", url: "http://127.0.0.1:9/v.mp4", ext: "mp4", height: 1080, vcodec: "avc1", acodec: "none" },
+    { format_id: "140", url: "http://127.0.0.1:9/a.m4a", ext: "m4a", vcodec: "none", acodec: "mp4a" },
+    { format_id: "18", url: "http://127.0.0.1:9/p.mp4", ext: "mp4", height: 360, vcodec: "avc1", acodec: "mp4a" },
+  ],
+};
+
+/**
+ * The file name yt-dlp gives `info` with `-o template` and `-f format`, with no network and no config. yt-dlp drops
+ * `playlist_index` from an info file it loads (a playlist's own info file has no entries left to process), so
+ * `playlist_index` is passed in and put into the template where the playlist number goes.
+ */
+function render(info, template, format = "137+140", playlistIndex) {
+  if (playlistIndex !== undefined) {
+    template = template.replace("%(playlist_index)03d", String(playlistIndex).padStart(3, "0"));
+  }
+  const file = path.join(scratch, `info-${Math.random().toString(36).slice(2)}.json`);
+  fs.writeFileSync(file, JSON.stringify(info));
+  const run = spawnSync(
+    tools.ytdlp,
+    // The proxy is a closed port: should yt-dlp ever reach for the network here, it fails at once, on this computer.
+    [
+      ...["--ignore-config", "--proxy", "http://127.0.0.1:9", "--load-info-json", file],
+      ...["-f", format, "--print", "filename", "-o", template],
+    ],
+    { encoding: "utf8" },
+  );
+  if (run.status !== 0) return { error: run.stderr.trim().split("\n").pop() };
+  return { name: run.stdout.replace(/\r?\n$/, "") };
+}
+
+function safeName(name, folder, label, info, extra = ".f137.webm.part") {
+  const g = 1;
+  const base = path.basename(name);
+  check(g, path.dirname(name) === folder, `${label}: the file is in the folder itself (${path.dirname(name)})`);
+  // A title that starts with a dot gives a hidden name when the name starts with it, the default template's too:
+  // yt-dlp keeps a field's leading dot. What is typed in the preference never adds one.
+  const dotted = [info.title, info.uploader].some((v) => v?.startsWith("."));
+  check(g, !base.startsWith(".") || dotted, `${label}: not hidden (${JSON.stringify(base.slice(0, 40))})`);
+  check(g, !/\bNA\b/.test(base), `${label}: no NA`);
+  // eslint-disable-next-line no-control-regex
+  check(g, !/[\u0000-\u001f]/.test(base), `${label}: no control character`);
+  const bytes = Buffer.byteLength(base) + Buffer.byteLength(extra);
+  check(g, bytes < 255, `${label}: ${bytes} bytes with ${extra} (under 255)`);
+}
+
+async function checkTemplates(m) {
+  console.log("\n1  templates through yt-dlp --load-info-json --print filename");
+  const g = 1;
+  const folder = path.join(scratch, "out 100% here");
+  const read = (text) => {
+    const r = m.readFileName(text);
+    if (!r.ok) throw new Error(`${text}: ${r.reason}`);
+    return r.fileName;
+  };
+  const playlistInfo = { ...BASE_INFO, playlist_title: "My List", playlist: "My List" };
+
+  // The default, against the raw templates the extension passed before the preference (6fb0d5e56).
+  const old = {
+    plain: path.join(folder.replace(/%/g, "%%"), "%(title).180B (%(id)s).%(ext)s"),
+    playlist: path.join(
+      folder.replace(/%/g, "%%"),
+      "%(playlist_title,playlist|Playlist).120B",
+      "%(playlist_index)03d - %(title).170B (%(id)s).%(ext)s",
+    ),
+    suffixed: path.join(folder.replace(/%/g, "%%"), "%(title).160B (%(id)s) [de].%(ext)s"),
+  };
+  for (const info of [BASE_INFO, { ...BASE_INFO, title: "漢".repeat(300) }, { ...BASE_INFO, title: "a/b:c%d" }]) {
+    const label = `default, title ${JSON.stringify(info.title.slice(0, 12))}`;
+    check(g, m.outputTemplateIn(folder) === old.plain, `${label}: plain template unchanged`);
+    check(g, render(info, m.outputTemplateIn(folder)).name === render(info, old.plain).name, `${label}: same name`);
+    check(
+      g,
+      render(playlistInfo, m.playlistTemplateIn(folder), undefined, 7).name ===
+        render(playlistInfo, old.playlist, undefined, 7).name,
+      `${label}: same playlist name`,
+    );
+    check(
+      g,
+      render(info, m.suffixedTemplateIn(folder, " [de]")).name === render(info, old.suffixed).name,
+      `${label}: same dub name`,
+    );
+  }
+  const at = new Date(2026, 11, 20, 5, 2, 7);
+  // yt-dlp adds the date and minute to a live stream's title itself; `fulltitle` keeps the title as it was.
+  const liveInfo = { ...BASE_INFO, is_live: true, live_status: "is_live" };
+  const dated = render(liveInfo, path.join(folder, "%(title)s.%(ext)s"));
+  console.log(`    (a live stream's title as yt-dlp gives it: ${JSON.stringify(path.basename(dated.name ?? ""))})`);
+  const live = render(liveInfo, m.liveTemplateIn(folder, at, read("{title} - {uploader}")));
+  check(g, live.name?.endsWith("A Title - Some Uploader 2026-12-20 05.02.07.mp4"), `live: fulltitle, stamp last (${live.name && path.basename(live.name)})`);
+
+  // Every token, and what a missing one leaves.
+  const all = read("{uploader} - {title} [{date}] {site} {resolution} ({id})");
+  const full = render(BASE_INFO, m.outputTemplateIn(folder, all));
+  check(
+    g,
+    full.name && path.basename(full.name) === "Some Uploader - A Title [2026-12-20] youtube.com 1080p (dQw4w9WgXcQ).mp4",
+    `every token: ${full.name ? path.basename(full.name) : full.error}`,
+  );
+  const bare = { ...BASE_INFO };
+  for (const k of ["uploader", "channel", "upload_date", "webpage_url_domain"]) delete bare[k];
+  const missing = render(bare, m.outputTemplateIn(folder, all), "18");
+  check(
+    g,
+    missing.name && path.basename(missing.name) === "A Title 360p (dQw4w9WgXcQ).mp4",
+    `missing uploader, date and site leave nothing: ${missing.name ? path.basename(missing.name) : missing.error}`,
+  );
+  const channelOnly = { ...bare, channel: "Chan" };
+  const chan = render(channelOnly, m.outputTemplateIn(folder, read("{uploader} - {title}")), "18");
+  check(g, chan.name && path.basename(chan.name) === "Chan - A Title.mp4", `uploader falls back to the channel: ${chan.name && path.basename(chan.name)}`);
+  const audio = render(BASE_INFO, m.outputTemplateIn(folder, m.forMedia(all, true)), "140");
+  check(
+    g,
+    audio.name && path.basename(audio.name) === "Some Uploader - A Title [2026-12-20] youtube.com (dQw4w9WgXcQ).m4a",
+    `audio has no resolution: ${audio.name ? path.basename(audio.name) : audio.error}`,
+  );
+  const listed = render(playlistInfo, m.playlistTemplateIn(folder, read("{uploader} - {title}")), undefined, 7);
+  check(
+    g,
+    listed.name && path.basename(listed.name) === "007 - Some Uploader - A Title (dQw4w9WgXcQ).mp4",
+    `playlist: number first, id added: ${listed.name && path.basename(listed.name)}`,
+  );
+
+  // Hostile titles and typed text.
+  const hostile = [
+    { label: "CJK title of 300", info: { ...BASE_INFO, title: "漢".repeat(300), uploader: "字".repeat(100) } },
+    {
+      label: "title with / .. % and control characters",
+      info: { ...BASE_INFO, title: "../../etc/passwd %(id)s 100% \u0007\u001b[31m" },
+    },
+    { label: "dot title", info: { ...BASE_INFO, title: ".hidden", uploader: ".x" } },
+  ];
+  const typed = [
+    "{uploader} - {title} [{date}] {site} {resolution} ({id})",
+    "{title}",
+    ".{title}",
+    "%(id)s {title} 100%",
+    '{title} <>:"|?*\u0007',
+    "{uploader}{uploader}{title}{title}{id}",
+  ];
+  for (const text of typed) {
+    const fileName = read(text);
+    for (const { label, info } of hostile) {
+      for (const [kind, template] of [
+        ["plain", m.outputTemplateIn(folder, fileName)],
+        ["dub", m.suffixedTemplateIn(folder, " [0-01-30 to 0-02-45]", fileName)],
+        ["live", m.liveTemplateIn(folder, at, fileName)],
+      ]) {
+        const r = render(info, template);
+        if (!check(g, r.name, `${JSON.stringify(text)} ${kind}, ${label}: renders${r.error ? `: ${r.error}` : ""}`)) continue;
+        safeName(r.name, folder, `${JSON.stringify(text)} ${kind}, ${label}`, info);
+      }
+      const r = render({ ...info, playlist_title: "L" }, m.playlistTemplateIn(folder, fileName), undefined, 12345);
+      if (check(g, r.name, `${JSON.stringify(text)} playlist, ${label}: renders`)) {
+        safeName(r.name, path.join(folder, "L"), `${JSON.stringify(text)} playlist, ${label}`, info);
+      }
+    }
+  }
+  const dotDefault = render({ ...BASE_INFO, title: ".hidden" }, m.outputTemplateIn(folder));
+  console.log(`    (the default template with the title ".hidden" gives ${JSON.stringify(path.basename(dotDefault.name ?? ""))})`);
+  check(g, path.basename(dotDefault.name ?? "").startsWith(".hidden ("), "a dot title is hidden with the default too (yt-dlp's, not the preference's)");
+  const dotTyped = render(BASE_INFO, m.outputTemplateIn(folder, read(". .{title}")));
+  check(g, path.basename(dotTyped.name ?? "") === "A Title.mp4", `a typed leading dot is dropped: ${dotTyped.name && path.basename(dotTyped.name)}`);
+  const literal = render(BASE_INFO, m.outputTemplateIn(folder, read("%(id)s {title} 100%")));
+  check(g, literal.name && path.basename(literal.name) === "%(id)s A Title 100%.mp4", `typed % is text: ${literal.name && path.basename(literal.name)}`);
+  for (const text of ["../{title}", "{title}/{id}", "{views}", "   ", "plain"]) {
+    check(g, !m.readFileName(text).ok, `${JSON.stringify(text)} is refused (falls back to the default)`);
+  }
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// The test video and the server
+
+function makeSource(dir) {
+  const file = path.join(dir, "source.mp4");
+  const run = spawnSync(
+    tools.ffmpeg,
+    [
+      ...["-hide_banner", "-v", "error", "-y"],
+      ...["-f", "lavfi", "-i", "testsrc2=size=320x180:rate=25:duration=3"],
+      ...["-f", "lavfi", "-i", "sine=frequency=440:sample_rate=48000:duration=3"],
+      ...["-pix_fmt", "yuv420p", "-c:a", "aac", "-shortest", "-movflags", "+faststart", file],
+    ],
+    { encoding: "utf8" },
+  );
+  if (run.status !== 0) throw new Error(`ffmpeg could not make the test video: ${run.stderr}`);
+  return file;
+}
+
+/** Serves `source` at /<name>.mp4 and answers /blocked.mp4 with HTTP 429. Logs each request. */
+async function startServer(source) {
+  const size = fs.statSync(source).size;
+  const server = http.createServer((req, res) => {
+    const url = new URL(req.url, "http://local");
+    console.log(`    [server] ${req.method} ${url.pathname} Range: ${req.headers.range ?? "(none)"}`);
+    if (url.pathname.endsWith("/blocked.mp4")) {
+      res.writeHead(429, { "Content-Type": "text/plain" });
+      return res.end("Too Many Requests\n");
+    }
+    if (!/^\/[\w .-]+\.mp4$/.test(decodeURIComponent(url.pathname))) {
+      res.writeHead(404);
+      return res.end();
+    }
+    res.writeHead(200, { "Content-Type": "video/mp4", "Content-Length": String(size), "Accept-Ranges": "bytes" });
+    if (req.method === "HEAD") return res.end();
+    fs.createReadStream(source).pipe(res);
+  });
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  return { port: server.address().port, close: () => new Promise((resolve) => server.close(resolve)) };
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// 2  Config through the worker
+
+async function until(what, fn, ms = 60_000) {
+  const end = Date.now() + ms;
+  for (;;) {
+    const value = await fn();
+    if (value) return value;
+    if (Date.now() > end) throw new Error(`no ${what} within ${ms / 1000} s`);
+    await sleep(100);
+  }
+}
+
+async function checkConfig(m, server) {
+  console.log("\n2  yt-dlp config through the built worker");
+  const g = 2;
+  const config = path.join(xdg, "yt-dlp", "config");
+  fs.mkdirSync(path.dirname(config), { recursive: true });
+  fs.writeFileSync(config, "--restrict-filenames\n");
+  // `-v` prints the config files it loaded in its debug header, which `--version` alone skips: a simulated run of an
+  // info file, offline (a closed port as the proxy), shows it.
+  const info = path.join(scratch, "verbose-info.json");
+  fs.writeFileSync(info, JSON.stringify(BASE_INFO));
+  const verbose = spawnSync(
+    tools.ytdlp,
+    ["-v", "--proxy", "http://127.0.0.1:9", "--load-info-json", info, "-f", "18", "--simulate"],
+    { encoding: "utf8", env: process.env },
+  );
+  const loaded = (verbose.stderr + verbose.stdout)
+    .split("\n")
+    .filter((line) => /config/i.test(line))
+    .map((line) => line.slice(0, 140));
+  console.log(`    yt-dlp -v says:\n      ${loaded.join("\n      ")}`);
+  check(g, loaded.some((line) => line.includes(config)), "this yt-dlp reads the test config from XDG_CONFIG_HOME");
+  check(g, !loaded.some((line) => line.includes(os.homedir())), "and no config under the home folder");
+
+  const jobsRoot = path.join(scratch, "jobs");
+  const env = { jobsRoot, workerPath: WORKER, execPath: process.execPath, maxAtOnce: null };
+  const run = async (name, useConfig) => {
+    const out = path.join(scratch, `config-${name}`);
+    fs.mkdirSync(out, { recursive: true });
+    const link = `http://127.0.0.1:${server.port}/my%20clip%20${name}.mp4`;
+    const job = {
+      ...m.videoJob({
+        init: { kind: "video", url: link, folder: out, format: "Best · MP4" },
+        binaryPath: tools.ytdlp,
+        options: {
+          url: link,
+          format: m.composeVideoFormat({ mediaType: "video", quality: "best", container: "mp4", audioFormat: "mp3" }),
+          outputTemplate: m.outputTemplateIn(out),
+          ffmpegPath: tools.ffmpeg,
+          idleMs: 60_000,
+          ...(useConfig === undefined ? {} : { useConfig }),
+        },
+        list: false,
+        noun: "video",
+        verb: "Download",
+        rateCheck: { allowed: true, session: "guest" },
+        count: 1,
+      }),
+      notify: false,
+    };
+    const { dir } = await m.startJob(env, job);
+    const result = await until(`result of ${name}`, () => m.readJob(dir)?.result);
+    const files = fs.readdirSync(out);
+    console.log(`    ${name}: ${result.outcome.ok ? "ok" : result.outcome.error?.message} → ${files.join(", ")}`);
+    return { result, files };
+  };
+  const ignored = await run("default", undefined);
+  check(g, ignored.result.outcome.ok, "default order (no useConfig): downloaded");
+  check(
+    g,
+    ignored.files.some((f) => f.includes(" ")) && !ignored.files.some((f) => f.includes("_")),
+    `default order: config ignored, the name keeps its spaces (${ignored.files.join(", ")})`,
+  );
+  const used = await run("asked", true);
+  check(g, used.result.outcome.ok, "useConfig: true: downloaded");
+  check(
+    g,
+    used.files.length > 0 && used.files.every((f) => f.startsWith("my_clip_asked")),
+    `useConfig: true: config applied, --restrict-filenames gave underscores (${used.files.join(", ")})`,
+  );
+  // Back to no config, for check 3.
+  fs.rmSync(config);
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// 3  Media URLs
+
+async function checkMediaUrls(m, server) {
+  console.log("\n3  fetchMediaUrls against the local server");
+  const g = 3;
+  const link = `http://127.0.0.1:${server.port}/media.mp4`;
+  const before = fs.readdirSync(scratch, { recursive: true }).length;
+  for (const [label, format] of [
+    ["video, Best · MP4", m.composeVideoFormat({ mediaType: "video", quality: "best", container: "mp4", audioFormat: "mp3" })],
+    // Not a capped quality: the served file's height is unknown to yt-dlp, and `[height<=720]` takes no such format,
+    // in a download as here.
+    ["video, Smallest · WebM", m.composeVideoFormat({ mediaType: "video", quality: "smallest", container: "webm", audioFormat: "mp3" })],
+    ["audio", m.composeVideoFormat({ mediaType: "audio", quality: "best", container: "mp4", audioFormat: "mp3" })],
+  ]) {
+    try {
+      const urls = await m.fetchMediaUrls(tools.ytdlp, { url: link, format, ffmpegPath: tools.ffmpeg, timeoutMs: 30_000 });
+      check(g, urls.length === 1 && urls[0] === link, `${label}: ${JSON.stringify(urls)}`);
+    } catch (error) {
+      check(g, false, `${label}: ${error.message}`);
+    }
+  }
+  check(g, fs.readdirSync(scratch, { recursive: true }).length === before, "nothing was written anywhere here");
+  const blocked = `http://127.0.0.1:${server.port}/blocked.mp4?sig=SECRET`;
+  try {
+    await m.fetchMediaUrls(tools.ytdlp, { url: blocked, format: "b#mp4", timeoutMs: 30_000 });
+    check(g, false, "a 429 fails");
+  } catch (error) {
+    console.log(`    the 429's error: ${error.message}`);
+    check(g, /429/.test(error.message), "a 429 fails with yt-dlp's error");
+    check(g, !error.message.includes("SECRET") && !error.message.includes("/blocked.mp4"), "with no URL in it beyond the host");
+  }
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+
+let server;
+let exitCode = 0;
+try {
+  console.log(`scratch=${scratch}`);
+  console.log(`tools: ${JSON.stringify(tools)}`);
+  const running = spawnSync("pgrep", ["-fl", "yt-dlp|gallery-dl|ffmpeg"], { encoding: "utf8" }).stdout.trim();
+  console.log(`yt-dlp/gallery-dl/ffmpeg already running: ${running || "none"}`);
+  const m = await loadModules();
+  if (only.includes(1)) await checkTemplates(m);
+  if (only.includes(2) || only.includes(3)) {
+    server = await startServer(makeSource(scratch));
+    if (only.includes(2)) await checkConfig(m, server);
+    if (only.includes(3)) await checkMediaUrls(m, server);
+  }
+} catch (error) {
+  console.error(`check error: ${error.stack ?? error.message}`);
+  exitCode = 1;
+} finally {
+  await server?.close();
+}
+
+console.log("\n=== summary ===");
+for (const group of [1, 2, 3].filter((n) => only.includes(n))) {
+  const mine = results.filter((r) => r.group === group);
+  const failed = mine.filter((r) => !r.ok);
+  if (mine.length === 0 || failed.length > 0) exitCode = 1;
+  console.log(`${failed.length === 0 && mine.length > 0 ? "PASS" : "FAIL"}  ${group}: ${mine.length - failed.length}/${mine.length} checks`);
+  for (const f of failed) console.log(`        failed: ${f.text}`);
+}
+await sleep(300);
+spawnSync("pkill", ["-KILL", "-f", scratch]);
+if (keep) console.log(`kept ${scratch}`);
+else {
+  fs.rmSync(scratch, { recursive: true, force: true });
+  console.log(`removed ${scratch}`);
+}
+process.exit(exitCode);

@@ -11508,6 +11508,12 @@ function extractorArgs(o2) {
 function cookieArgs(spec) {
   return spec ? ["--cookies-from-browser", spec] : [];
 }
+function formatSelector(format2, audioLanguage) {
+  const downloadFormat = format2.split("#")[0];
+  if (downloadFormat === "bestaudio")
+    return audioLanguage ? withAudioLanguage("bestaudio", audioLanguage) : "bestaudio/best";
+  return audioLanguage ? withAudioLanguage(downloadFormat, audioLanguage) : downloadFormat;
+}
 var THUMBNAIL_TARGETS = /* @__PURE__ */ new Set(["mp3", "m4a", "opus", "flac", "mp4", "mkv", "mka", "ogg", "m4v", "mov"]);
 var EMPTY_CLEANUP = { destinations: [], mergeTargets: [], extras: [], touched: [], shield: [] };
 function emptyCleanup() {
@@ -11581,10 +11587,10 @@ function buildVideoDownloadArgs(a2) {
     }
   }
   if (downloadFormat === "bestaudio") {
-    const selector = a2.audioLanguage ? withAudioLanguage("bestaudio", a2.audioLanguage) : "bestaudio/best";
-    args.push("--format", selector, "--extract-audio", "--audio-format", target, "--audio-quality", "0");
+    args.push("--format", formatSelector(a2.format, a2.audioLanguage), "--extract-audio", "--audio-format", target);
+    args.push("--audio-quality", "0");
   } else {
-    const selector = a2.audioLanguage ? withAudioLanguage(downloadFormat, a2.audioLanguage) : downloadFormat;
+    const selector = formatSelector(a2.format, a2.audioLanguage);
     args.push("--format", selector, "--merge-output-format", target === "webm" ? "webm/mkv" : target);
     if (a2.subtitles && !a2.clip) {
       args.push(...subtitleArgs(a2.subtitles));
@@ -11620,9 +11626,9 @@ function liveArgs(a2, live) {
   if (live.wait) args.push("--wait-for-video", `${live.wait.min}-${live.wait.max}`);
   const [downloadFormat, target] = a2.format.split("#");
   if (downloadFormat === "bestaudio") {
-    args.push("--format", a2.audioLanguage ? withAudioLanguage("bestaudio", a2.audioLanguage) : "bestaudio/best");
+    args.push("--format", formatSelector(a2.format, a2.audioLanguage));
   } else {
-    const selector = a2.audioLanguage ? withAudioLanguage(downloadFormat, a2.audioLanguage) : downloadFormat;
+    const selector = formatSelector(a2.format, a2.audioLanguage);
     args.push("--format", selector, "--merge-output-format", target === "webm" ? "webm/mkv" : target);
   }
   args.push(

@@ -49,6 +49,7 @@ import {
   LiveStreamError,
   PlaylistInfo,
   suffixedTemplateIn,
+  fetchMediaUrls,
   fetchPlaylist,
   fetchVideoOrUpcomingInfo,
   isLiveStream,
@@ -78,6 +79,8 @@ import { playlistOutcome } from "../lib/playlist-outcome.js";
 import { audioLanguages, languageSuffix, takesAudioLanguage } from "../lib/audio-language.js";
 import { parseSubtitleValue, subtitleTracks, subtitleValue } from "../lib/subtitles.js";
 import { getVideoExtras, ytdlpConfigUsed } from "../lib/config.js";
+import { mediaUrlCopied } from "../lib/media-url.js";
+import { SITE_BLOCK_MESSAGE, isSiteBlock } from "../lib/site-block.js";
 import { forMedia } from "../lib/file-name.js";
 import {
   allowChannelDownload,
@@ -408,6 +411,10 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
   const linkedAbortable = useRef<AbortController>(null);
   // Controlled: the list of files is only fetched, and shown, while this is on.
   const [withLinked, setWithLinked] = useState<boolean>(Boolean(prefs.webpageLinkedFiles));
+  // Copy Media URL asks the site once at a time: a second press while it asks does nothing. Its request ends with the form.
+  const copyingMediaUrl = useRef(false);
+  const mediaUrlAbortable = useRef<AbortController | null>(null);
+  useEffect(() => () => mediaUrlAbortable.current?.abort(), []);
 
   /**
    * Wire an AbortController to a toast and the download view: returns the
@@ -837,6 +844,11 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
   const toMarkdownFolder = filetype === "website" && isMarkdownMode(saveMode) && markdownPath !== downloadPath;
   const selectedFolder = toMarkdownFolder ? noteDestination : destination;
   const formats = metaReady && video && !asPlaylist ? getVideoFormats(video) : [];
+
+  // Copy Media URL: for one video whose details are in, as Video or Audio (not a playlist, a gallery's pictures or a
+  // webpage). A live stream gives its stream's address; one that hasn't started or has just ended has none yet.
+  const mediaUrlOffered =
+    metaReady && !!video && mediaFiletype && !playlistLink && liveStatus !== "upcoming" && liveStatus !== "ended";
 
   const urlError = spotifyLink
     ? SPOTIFY_REFUSAL.title
@@ -1718,6 +1730,120 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
     }
   }
 
+  /**
+   * Put the direct URL of what a download would fetch now on the clipboard: the form's choice (Quality and Container,
+   * Exact Format, Audio, the soundtrack), with a download's cookies and settings. One request to the site, as
+   * reading the details is; nothing is downloaded, reserved, counted or recorded, and the URLs go nowhere but the
+   * clipboard.
+   */
+  async function copyMediaUrl(values: Form.Values) {
+    if (copyingMediaUrl.current || !mediaUrlOffered || !video) return;
+    const link = normalizeUrl(url);
+    const extras = getVideoExtras(link);
+    if (extras.cookieWarning) {
+      await showToast({
+        style: Toast.Style.Failure,
+        title: "Cookies from Browser",
+        message: extras.cookieWarning,
+        primaryAction: { title: "Open Extension Preferences", onAction: openExtensionPreferences },
+      });
+      return;
+    }
+    // The format a download of this choice gets (see `runSubmit`); a recording has no Exact Format.
+    const format =
+      filetype === "audio"
+        ? composeVideoFormat({
+            mediaType: "audio",
+            quality: "best",
+            container: "mp4",
+            audioFormat: String(values.audioFmt ?? prefs.audioFormat),
+          })
+        : !recording && values.exactFormat && values.exactFormat !== "auto"
+          ? String(values.exactFormat)
+          : composeVideoFormat({
+              mediaType: "video",
+              quality: String(values.quality ?? quality),
+              container: String(values.container ?? container),
+              audioFormat: prefs.audioFormat,
+            });
+    const track = soundtracks.find((s) => s.code === values.audioLanguage) ?? soundtracks[0];
+    const withLanguage = track && takesAudioLanguage(format.split("#")[0]);
+    if (track && !track.original && !withLanguage) {
+      await showToast({
+        style: Toast.Style.Failure,
+        title: "Audio Language",
+        message: `This exact format has its own soundtrack, so it can't be ${track.title}. Set Exact Format to Auto, or pick a format without sound.`,
+      });
+      return;
+    }
+    copyingMediaUrl.current = true;
+    const controller = new AbortController();
+    mediaUrlAbortable.current = controller;
+    try {
+      // A site that is refusing requests is not asked again, as for the details.
+      if (isYouTube(link)) {
+        const cooldown = await checkYouTubeCooldown({ url: link, cookiesFromBrowser: extras.cookiesFromBrowser });
+        if (cooldown.blocked) {
+          await showToast({ style: Toast.Style.Failure, title: cooldown.title, message: cooldown.message });
+          return;
+        }
+      }
+      const toast = await showToast({
+        style: Toast.Style.Animated,
+        title: "Reading Media URL",
+        primaryAction: { title: "Stop", onAction: () => controller.abort() },
+      });
+      const denoPath = getDenoPath();
+      try {
+        const urls = await fetchMediaUrls(getytdlPath(), {
+          url: link,
+          format,
+          audioLanguage: withLanguage ? track.code : undefined,
+          ffmpegPath: getffmpegPath(),
+          denoPath: fs.existsSync(denoPath) ? denoPath : undefined,
+          cookiesFromBrowser: extras.cookiesFromBrowser,
+          forceIpv4: extras.forceIpv4,
+          extractors: galleryVideoExtractors(link),
+          useConfig: extras.useConfig,
+          timeoutMs: getIdleTimeoutMs(),
+          signal: controller.signal,
+        });
+        await Clipboard.copy(urls.join("\n"));
+        const said = mediaUrlCopied(urls.length);
+        toast.style = Toast.Style.Success;
+        toast.title = said.title;
+        toast.message = said.message;
+        toast.primaryAction = undefined;
+      } catch (error) {
+        toast.primaryAction = undefined;
+        toast.style = Toast.Style.Failure;
+        if (error instanceof AbortError) {
+          toast.title = "Cancelled";
+          toast.message = undefined;
+          return;
+        }
+        // The error names no media URL (see `fetchMediaUrls`). A block starts YouTube's cooldown, as a probe's does.
+        const message = error instanceof Error ? error.message : String(error);
+        const notice =
+          isYouTube(link) && isYouTubeRateLimitError(error)
+            ? await recordYouTubeRateLimitHit({
+                url: link,
+                cookiesFromBrowser: extras.cookiesFromBrowser,
+                video,
+                error,
+              })
+            : undefined;
+        toast.title = notice?.title ?? "Couldn't Copy Media URL";
+        toast.message =
+          notice?.message ??
+          (isSiteBlock(message) ? SITE_BLOCK_MESSAGE : errorSummary(message, 300, { videoSite: source === "video" }));
+      }
+    } finally {
+      copyingMediaUrl.current = false;
+      if (mediaUrlAbortable.current === controller) mediaUrlAbortable.current = null;
+    }
+  }
+
   return (
     <Form
       isLoading={metaLoading || (playlistLink && listLoading)}
@@ -1737,6 +1863,17 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
                 title="Preview Media"
                 shortcut={Keyboard.Shortcut.Common.ToggleQuickLook}
                 target={<MediaPreview video={video} url={normalizeUrl(url)} />}
+              />
+            )}
+            {mediaUrlOffered && (
+              <Action.SubmitForm
+                icon={Icon.Link}
+                title="Copy Media URL"
+                shortcut={{
+                  macOS: { modifiers: ["cmd", "shift"], key: "m" },
+                  Windows: { modifiers: ["ctrl", "shift"], key: "m" },
+                }}
+                onSubmit={copyMediaUrl}
               />
             )}
             {validUrl && filetype === "website" && (

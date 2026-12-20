@@ -39,6 +39,7 @@ import { SponsorCut, sponsorCategories } from "./sponsorblock.js";
 import { PLAYLIST_PICK_LIMIT } from "./limit-constants.js";
 import { isSiteBlock, isSiteBlockError } from "./site-block.js";
 import { DEFAULT_FILE_NAME, FileName, playlistName, plainName, suffixedName } from "./file-name.js";
+import { mediaUrlFailure, parseMediaUrls } from "./media-url.js";
 import { ytdlpTarget } from "./url.js";
 
 export { PLAYLIST_PICK_LIMIT };
@@ -307,6 +308,70 @@ export async function fetchVideoOrUpcomingInfo(
   }
 }
 
+/** What `fetchMediaUrls` asks for: the link and the choice a download of it would make, with the same settings. */
+export type MediaUrlOptions = {
+  url: string;
+  /** The `"<download>#<target>"` format a download would get (`composeVideoFormat`, an exact format, audio). */
+  format: string;
+  /** The soundtrack picked, where the video has several. */
+  audioLanguage?: string;
+  /** For the format choice to be a download's: yt-dlp picks streams to merge only when it can merge them. */
+  ffmpegPath?: string;
+  denoPath?: string;
+  cookiesFromBrowser?: string;
+  forceIpv4?: boolean;
+  extractors?: string;
+  knownSitesOnly?: boolean;
+  useConfig?: boolean;
+  timeoutMs?: number;
+  signal?: AbortSignal;
+};
+
+/**
+ * yt-dlp arguments that print the address of each stream a download of the link would fetch (`--print urls`, one
+ * line per requested format: one, or the video's and the audio's), and download nothing (`--simulate`). The same
+ * lead, cookies, IPv4, runtime, extractors and format as the download; one video only (`--no-playlist`, and the
+ * first entry of a link that is a list anyway), so it can never walk a playlist.
+ */
+export function buildMediaUrlArgs(o: MediaUrlOptions): string[] {
+  return [
+    ...ytDlpLead(o.useConfig),
+    ...(o.ffmpegPath ? ["--ffmpeg-location", o.ffmpegPath] : []),
+    "--no-playlist",
+    "--playlist-items",
+    "1",
+    ...extractorArgs(o),
+    ...cookieArgs(o.cookiesFromBrowser),
+    ...(o.forceIpv4 ? ["--force-ipv4"] : []),
+    ...(o.denoPath ? ["--js-runtimes", `deno:${o.denoPath}`] : []),
+    "--format",
+    formatSelector(o.format, o.audioLanguage),
+    "--simulate",
+    "--no-warnings",
+    "--print",
+    "urls",
+    ytdlpTarget(o.url, o.cookiesFromBrowser),
+  ];
+}
+
+/**
+ * The direct media URLs of what a download of `o.url` with `o.format` would fetch: one request to the site, as
+ * reading the link's details is, and nothing downloaded. A site block ends it at once, as it ends a probe. Rejects
+ * with an `AbortError` on `o.signal`, or with an error whose text names no media URL (`mediaUrlFailure`): they carry
+ * signatures and the asking computer's address.
+ */
+export async function fetchMediaUrls(ytdlPath: string, o: MediaUrlOptions): Promise<string[]> {
+  let stdout: string;
+  try {
+    stdout = await runForJson(ytdlPath, buildMediaUrlArgs(o), o, isSiteBlockError);
+  } catch (error) {
+    throw mediaUrlFailure(error);
+  }
+  const urls = parseMediaUrls(stdout);
+  if (urls.length === 0) throw new Error("yt-dlp gave no media URL for this choice.");
+  return urls;
+}
+
 /** One video of a playlist, as the Download form lists it. `index` is its 1-based place in the playlist. */
 export type PlaylistEntry = { index: number; title: string; duration?: number };
 
@@ -443,6 +508,19 @@ function extractorArgs(o: { extractors?: string; knownSitesOnly?: boolean } | un
 /** `--cookies-from-browser <spec>` for a resolved browser spec; nothing when none is set. */
 function cookieArgs(spec: string | undefined): string[] {
   return spec ? ["--cookies-from-browser", spec] : [];
+}
+
+/**
+ * The `--format` selector for a `"<download>#<target>"` format and a picked soundtrack, as a download asks for it.
+ * Without a selector yt-dlp would download its default best video+audio and strip the audio, many times the bytes
+ * needed; `/best` covers sites that publish no audio-only stream. A picked soundtrack has no `/best` behind it: that
+ * file would be in the site's default language.
+ */
+export function formatSelector(format: string, audioLanguage?: string): string {
+  const downloadFormat = format.split("#")[0];
+  if (downloadFormat === "bestaudio")
+    return audioLanguage ? withAudioLanguage("bestaudio", audioLanguage) : "bestaudio/best";
+  return audioLanguage ? withAudioLanguage(downloadFormat, audioLanguage) : downloadFormat;
 }
 
 /** Files yt-dlp can embed a cover image into (`--embed-thumbnail` fails the download for any other). */
@@ -682,16 +760,13 @@ export function buildVideoDownloadArgs(a: VideoDownloadArgs): string[] {
     }
   }
   if (downloadFormat === "bestaudio") {
-    // Without an explicit selector yt-dlp would download its default best
-    // video+audio and then strip the audio — many times the bytes needed.
-    // `/best` covers sites that publish no audio-only stream.
-    // A picked soundtrack has no `/best` behind it: that file would be in the site's default language.
-    const selector = a.audioLanguage ? withAudioLanguage("bestaudio", a.audioLanguage) : "bestaudio/best";
-    args.push("--format", selector, "--extract-audio", "--audio-format", target, "--audio-quality", "0");
+    // See `formatSelector` for the selector.
+    args.push("--format", formatSelector(a.format, a.audioLanguage), "--extract-audio", "--audio-format", target);
+    args.push("--audio-quality", "0");
   } else {
     // "webm/mkv": when the selector had to fall back to streams WebM can't hold
     // (e.g. H.264 + AAC), yt-dlp merges into mkv instead of failing the merge.
-    const selector = a.audioLanguage ? withAudioLanguage(downloadFormat, a.audioLanguage) : downloadFormat;
+    const selector = formatSelector(a.format, a.audioLanguage);
     args.push("--format", selector, "--merge-output-format", target === "webm" ? "webm/mkv" : target);
     // Captions go with a whole video only: an extracted audio file has no place
     // for them, and a clip's would keep the whole video's timing.
@@ -741,10 +816,10 @@ function liveArgs(a: VideoDownloadArgs, live: LiveOptions): string[] {
   if (live.wait) args.push("--wait-for-video", `${live.wait.min}-${live.wait.max}`);
   const [downloadFormat, target] = a.format.split("#");
   if (downloadFormat === "bestaudio") {
-    args.push("--format", a.audioLanguage ? withAudioLanguage("bestaudio", a.audioLanguage) : "bestaudio/best");
+    args.push("--format", formatSelector(a.format, a.audioLanguage));
   } else {
-    const selector = a.audioLanguage ? withAudioLanguage(downloadFormat, a.audioLanguage) : downloadFormat;
     // A from-start recording's streams are merged by yt-dlp after the stop, as a video's are.
+    const selector = formatSelector(a.format, a.audioLanguage);
     args.push("--format", selector, "--merge-output-format", target === "webm" ? "webm/mkv" : target);
   }
   args.push(

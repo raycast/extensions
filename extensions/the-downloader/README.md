@@ -18,6 +18,8 @@ The Downloader started as a fork of [Video Downloader](https://www.raycast.com/v
 
 Before downloading, the form shows what yt-dlp found — channel, duration, views and the best quality — and each Quality choice lists the resolution and estimated size it will fetch. Choose **Preview Media** for a full preview with the description and every available format.
 
+**Copy Media URL** (⌘⇧M; Windows: Ctrl+Shift+M) in the Download form copies the direct address of what a download of a single video would fetch with the form's current choice (Quality and Container, Exact Format, Audio, Audio Language): one URL, or two, one per line, when the site keeps video and audio apart at that quality. It is the site's own link to the stream, for a player or another tool. Many sites, YouTube among them, give links that stop working after a few hours and only work from the network that asked for them. It asks the site once, like reading the link's details, and downloads nothing: it isn't counted against the hourly YouTube limit, isn't offered during a YouTube cooldown, and doesn't appear in Download History. It isn't offered for playlists, galleries or webpages.
+
 ## Widgets
 
 If Raycast offers **Manage Widgets**, open it to add either widget to Root Search. Both use local data only. Some Windows versions of Raycast don't offer this command. If it's missing, use **Check Tools** for configured limits and **Download History** for saved files.
