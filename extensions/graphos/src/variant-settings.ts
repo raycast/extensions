@@ -17,6 +17,10 @@ export async function saveVariantHeaders(graphRef: string, headers: OperationHea
   }
 }
 
+export async function clearPlaceholders(graphRef: string) {
+  await LocalStorage.removeItem(`placeholders:${graphRef}`);
+}
+
 async function loadPlaceholders(graphRef: string): Promise<PlaceholderValues> {
   const stored = await LocalStorage.getItem<string>(`placeholders:${graphRef}`);
   return stored ? JSON.parse(stored) : {};
