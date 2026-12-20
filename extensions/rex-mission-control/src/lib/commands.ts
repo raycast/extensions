@@ -49,6 +49,7 @@ const KEYS: Record<string, Keyboard.KeyEquivalent> = {
   tab: "tab",
   "⇥": "tab",
   space: "space",
+  plus: "+",
   arrowup: "arrowUp",
   up: "arrowUp",
   arrowdown: "arrowDown",
@@ -69,7 +70,10 @@ const KEYS: Record<string, Keyboard.KeyEquivalent> = {
  */
 export function shortcut(text?: string): Keyboard.Shortcut | undefined {
   const parts = (text ?? "")
+    .trim()
     .toLowerCase()
+    // The separator is also a key: `cmd++` and `⌘+` end with it
+    .replace(/([+⌘⌃⌥⇧]\s*)\+$/, "$1plus")
     .replace(/[⌘⌃⌥⇧]/g, (symbol) => `${symbol}+`)
     .split(/[+\s]+/)
     .filter(Boolean);
