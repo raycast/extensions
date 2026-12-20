@@ -66,7 +66,7 @@ export function asOdooError(error: unknown, model?: string): OdooError {
     return error;
   }
   if (isAbortError(error)) {
-    return new OdooError("unknown", "Request was cancelled", { model, cause: error });
+    return new OdooError("unknown", "Request was canceled", { model, cause: error });
   }
   if (error instanceof Error) {
     const message = error.message || "Unknown error";

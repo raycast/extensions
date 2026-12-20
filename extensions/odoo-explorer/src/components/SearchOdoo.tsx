@@ -35,6 +35,7 @@ interface ModelResult {
   config: ModelConfig;
   records: OdooRecord[];
   failed: boolean;
+  error?: unknown;
 }
 
 export default function SearchOdoo() {
@@ -90,7 +91,12 @@ function SearchOdooContent({ profile, client, reload }: ConnectionContext) {
         }
         setResultsByModel((previous) => ({
           ...previous,
-          [outcome.config.model]: { config: outcome.config, records: outcome.records, failed: outcome.failed },
+          [outcome.config.model]: {
+            config: outcome.config,
+            records: outcome.records,
+            failed: outcome.failed,
+            error: outcome.error,
+          },
         }));
       },
       onSettled: (summary) => {
@@ -156,17 +162,17 @@ function SearchOdooContent({ profile, client, reload }: ConnectionContext) {
     push(<RecordList config={config} initialQuery={initialQuery} pushed />);
   };
 
-  const retry = () => setRetryToken((value) => value + 1);
+  const retry = () => {
+    setRetryToken((value) => value + 1);
+    void menusState.revalidate();
+  };
 
   const handleSearchTextChange = (value: string) => {
     setSearchText(value);
-    setResultsError(undefined);
-    setResultsByModel({});
-    setResultsLoading(value.trim().length >= MIN_QUERY_LENGTH);
   };
 
-  const panelActions = (config?: ModelConfig) => (
-    <ActionPanel>
+  const panelSections = (config?: ModelConfig) => (
+    <>
       {config ? (
         <ActionPanel.Section>
           <Action
@@ -181,6 +187,17 @@ function SearchOdooContent({ profile, client, reload }: ConnectionContext) {
         <Action.Push title="Switch Profile" icon={Icon.Switch} target={<ProfileSwitcher onChanged={reload} />} />
         <Action title="Open Extension Preferences" icon={Icon.Gear} onAction={openExtensionPreferences} />
       </ActionPanel.Section>
+    </>
+  );
+
+  const panelActions = (config?: ModelConfig) => <ActionPanel>{panelSections(config)}</ActionPanel>;
+
+  const issueActions = (config?: ModelConfig) => (
+    <ActionPanel>
+      <ActionPanel.Section>
+        <Action title="Retry" icon={Icon.ArrowClockwise} shortcut={Keyboard.Shortcut.Common.Refresh} onAction={retry} />
+      </ActionPanel.Section>
+      {panelSections(config)}
     </ActionPanel>
   );
 
@@ -195,11 +212,16 @@ function SearchOdooContent({ profile, client, reload }: ConnectionContext) {
   const error = resultsLoading ? undefined : resultsError;
   const hasError = Boolean(error && !isAbortError(error));
   const errorMessage = hasError ? toUserMessage(error) : undefined;
+  const menuErrorMessage =
+    isQueryLongEnough && menusState.error && !isAbortError(menusState.error)
+      ? toUserMessage(menusState.error)
+      : undefined;
   const hasQuery = query.length > 0;
   const tooShort = hasQuery && !isQueryLongEnough;
   const totalRecords = orderedResults.reduce((sum, result) => sum + result.records.length, 0);
   const totalMatches = totalRecords + menuMatches.length;
   const failedModels = orderedResults.filter((result) => result.failed);
+  const issueCount = (hasError ? 1 : failedModels.length) + (menuErrorMessage ? 1 : 0);
   const showNoResults = shouldShowNoResultsEmptyView({
     queryReady: isQueryLongEnough,
     primaryLoading,
@@ -249,32 +271,18 @@ function SearchOdooContent({ profile, client, reload }: ConnectionContext) {
         />
       ) : null}
 
-      {hasError && errorMessage ? (
+      {hasError && errorMessage && menuMatches.length === 0 ? (
         <List.EmptyView
           icon={Icon.Warning}
           title={errorMessage.title}
-          description={errorMessage.message}
-          actions={
-            <ActionPanel>
-              <Action
-                title="Retry"
-                icon={Icon.ArrowClockwise}
-                shortcut={Keyboard.Shortcut.Common.Refresh}
-                onAction={retry}
-              />
-              <Action.Push
-                title="Model Settings"
-                icon={Icon.Gear}
-                target={<ModelSettingsView onChanged={loadSettings} />}
-              />
-              <Action.Push title="Switch Profile" icon={Icon.Switch} target={<ProfileSwitcher onChanged={reload} />} />
-              <Action title="Open Extension Preferences" icon={Icon.Gear} onAction={openExtensionPreferences} />
-            </ActionPanel>
+          description={
+            menuErrorMessage ? `${errorMessage.message} Menus: ${menuErrorMessage.message}` : errorMessage.message
           }
+          actions={issueActions()}
         />
       ) : null}
 
-      {!hasError && isQueryLongEnough && menuMatches.length > 0 ? (
+      {isQueryLongEnough && menuMatches.length > 0 ? (
         <List.Section
           title="Menus"
           subtitle={`${menuMatches.length} ${menuMatches.length === 1 ? "match" : "matches"}`}
@@ -334,6 +342,7 @@ function SearchOdooContent({ profile, client, reload }: ConnectionContext) {
                     record={record}
                     meta={metaByModel[result.config.model] ?? {}}
                     profile={profile}
+                    client={client}
                     reload={reload}
                     onRefresh={retry}
                     onSearchInModel={() => openModel(result.config, query)}
@@ -353,15 +362,48 @@ function SearchOdooContent({ profile, client, reload }: ConnectionContext) {
         />
       ) : null}
 
-      {!hasError && showNoResults ? (
+      {isQueryLongEnough && issueCount > 0 && !(hasError && menuMatches.length === 0) ? (
+        <List.Section title="Issues" subtitle={`${issueCount} search ${issueCount === 1 ? "problem" : "problems"}`}>
+          {menuErrorMessage ? (
+            <List.Item
+              icon={Icon.Warning}
+              title={menuErrorMessage.title}
+              subtitle={`Menus: ${menuErrorMessage.message}`}
+              actions={issueActions()}
+            />
+          ) : null}
+          {hasError && errorMessage ? (
+            <List.Item
+              icon={Icon.Warning}
+              title={errorMessage.title}
+              subtitle={errorMessage.message}
+              actions={issueActions()}
+            />
+          ) : (
+            failedModels.map((result) => {
+              const message = toUserMessage(result.error, {
+                model: result.config.model,
+                notInstalledHint: result.config.notInstalledHint,
+              });
+              return (
+                <List.Item
+                  key={`issue-${result.config.model}`}
+                  icon={Icon.Warning}
+                  title={`${result.config.title}: ${message.title}`}
+                  subtitle={message.message}
+                  actions={issueActions(result.config)}
+                />
+              );
+            })
+          )}
+        </List.Section>
+      ) : null}
+
+      {!hasError && showNoResults && failedModels.length === 0 && !menuErrorMessage ? (
         <List.EmptyView
           icon={Icon.MagnifyingGlass}
           title="No results"
-          description={
-            failedModels.length > 0
-              ? `No matches for "${query}". Could not search: ${failedModels.map((result) => result.config.title).join(", ")}.`
-              : `No records or menus match "${query}".`
-          }
+          description={`No records or menus match "${query}".`}
           actions={panelActions()}
         />
       ) : null}

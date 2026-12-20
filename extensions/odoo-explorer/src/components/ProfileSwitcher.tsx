@@ -147,7 +147,9 @@ export default function ProfileSwitcher({ onChanged, isRoot = false }: Props) {
                     <Action.Push
                       title="Edit Profile"
                       icon={Icon.Pencil}
-                      target={<ProfileForm profile={profile} onSaved={afterChange} />}
+                      target={
+                        <ProfileForm profile={profile} onSaved={afterChange} navigationTitle={`Edit ${profile.name}`} />
+                      }
                     />
                     <Action
                       title="Test Connection"
@@ -164,7 +166,7 @@ export default function ProfileSwitcher({ onChanged, isRoot = false }: Props) {
                       title="Add Profile"
                       icon={Icon.Plus}
                       shortcut={Keyboard.Shortcut.Common.New}
-                      target={<ProfileForm onSaved={afterChange} />}
+                      target={<ProfileForm onSaved={afterChange} navigationTitle="Add Odoo Profile" />}
                     />
                     <Action title="Refresh" icon={Icon.ArrowClockwise} onAction={load} />
                     <Action title="Open Extension Preferences" icon={Icon.Gear} onAction={openExtensionPreferences} />
@@ -191,7 +193,11 @@ export default function ProfileSwitcher({ onChanged, isRoot = false }: Props) {
           description="Add an Odoo connection profile to get started."
           actions={
             <ActionPanel>
-              <Action.Push title="Add Profile" icon={Icon.Plus} target={<ProfileForm onSaved={afterChange} />} />
+              <Action.Push
+                title="Add Profile"
+                icon={Icon.Plus}
+                target={<ProfileForm onSaved={afterChange} navigationTitle="Add Odoo Profile" />}
+              />
             </ActionPanel>
           }
         />

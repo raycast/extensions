@@ -15,7 +15,7 @@ export const PROJECT_TASK_CONFIG: ModelConfig = {
     { key: "open", title: "Open", domain: [["state", "not in", ["1_done", "1_canceled"]]] },
     { key: "in-progress", title: "In Progress", domain: [["state", "=", "01_in_progress"]] },
     { key: "done", title: "Done", domain: [["state", "=", "1_done"]] },
-    { key: "cancelled", title: "Cancelled", domain: [["state", "=", "1_canceled"]] },
+    { key: "cancelled", title: "Canceled", domain: [["state", "=", "1_canceled"]] },
   ],
   columns: [
     { field: "stage_id", label: "Stage" },

@@ -1,5 +1,6 @@
 import { List } from "@raycast/api";
-import { ReactNode, useCallback, useEffect, useState } from "react";
+import { usePromise } from "@raycast/utils";
+import { ReactNode, useCallback, useRef } from "react";
 import { OdooClient } from "../lib/client";
 import {
   invalidateConnectionVerification,
@@ -21,70 +22,60 @@ export interface ConnectionContext {
 }
 
 type State =
-  | { status: "loading" }
   | { status: "no-profile" }
   | { status: "error"; profile: Profile; error: unknown }
   | { status: "ready"; profile: Profile; client: OdooClient };
 
 export default function ConnectionGuard({ children }: { children: (context: ConnectionContext) => ReactNode }) {
-  const [state, setState] = useState<State>({ status: "loading" });
-  const [attempt, setAttempt] = useState(0);
-
-  const reload = useCallback(() => setAttempt((value) => value + 1), []);
-
-  useEffect(() => {
-    let cancelled = false;
-    let controller: AbortController | undefined;
-
-    const initialize = async () => {
-      setState({ status: "loading" });
+  const abortable = useRef<AbortController>(null);
+  const { data, isLoading, error, revalidate } = usePromise(
+    async (): Promise<State> => {
       const profile = await getActiveProfile(raycastStore);
-      if (cancelled) {
-        return;
-      }
       if (!profile) {
-        setState({ status: "no-profile" });
-        return;
+        return { status: "no-profile" };
       }
       const client = createClientForProfile(profile);
       if (isConnectionVerified(profile)) {
-        setState({ status: "ready", profile, client });
-        return;
+        return { status: "ready", profile, client };
       }
-      controller = new AbortController();
       try {
-        await client.testConnection(controller.signal);
+        await client.testConnection(abortable.current?.signal);
         markConnectionVerified(profile);
-        if (!cancelled) {
-          setState({ status: "ready", profile, client });
-        }
-      } catch (error) {
-        if (cancelled || isAbortError(error)) {
-          return;
+        return { status: "ready", profile, client };
+      } catch (err) {
+        if (isAbortError(err)) {
+          throw err;
         }
         invalidateConnectionVerification(profile.id);
-        setState({ status: "error", profile, error });
+        return { status: "error", profile, error: err };
       }
-    };
+    },
+    [],
+    {
+      abortable,
+      onError: () => undefined,
+    },
+  );
 
-    initialize();
-    return () => {
-      cancelled = true;
-      controller?.abort();
-    };
-  }, [attempt]);
+  const reload = useCallback(() => {
+    void revalidate();
+  }, [revalidate]);
 
-  if (state.status === "loading") {
+  if (error && !isAbortError(error)) {
+    return <ErrorView error={error} onRetry={reload} onProfilesChanged={reload} />;
+  }
+
+  if (isLoading || !data) {
     return <List isLoading searchBarPlaceholder="Connecting to Odoo..." />;
   }
 
-  if (state.status === "no-profile") {
+  if (data.status === "no-profile") {
     return <ProfileForm closeOnSave={false} onSaved={reload} />;
   }
 
-  if (state.status === "error") {
-    return <ErrorView error={state.error} profile={state.profile} onRetry={reload} onProfilesChanged={reload} />;
+  if (data.status === "error") {
+    return <ErrorView error={data.error} profile={data.profile} onRetry={reload} onProfilesChanged={reload} />;
   }
 
-  return <>{children({ profile: state.profile, client: state.client, reload })}</>;
+  return <>{children({ profile: data.profile, client: data.client, reload })}</>;
 }

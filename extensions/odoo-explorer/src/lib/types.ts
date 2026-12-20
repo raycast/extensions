@@ -1,12 +1,6 @@
 export type ApiMode = "auto" | "json2" | "jsonrpc";
 export type TransportMode = "json2" | "jsonrpc";
 
-export interface Preferences {
-  apiMode?: ApiMode;
-  searchLimit?: string;
-  allowInsecureLoopback?: boolean;
-}
-
 export interface Profile {
   id: string;
   name: string;

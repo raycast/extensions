@@ -1,28 +1,23 @@
 import { Action, ActionPanel, Detail, Icon, openExtensionPreferences, Keyboard } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
 import { useRef } from "react";
+import { OdooClient } from "../lib/client";
 import { buildDetailMarkdown, pickDetailFields } from "../lib/detail";
 import { isAbortError } from "../lib/errors";
-import { ModelConfig, OdooRecord } from "../lib/types";
+import { ModelConfig, OdooRecord, Profile } from "../lib/types";
 import { buildRecordUrl } from "../lib/url";
-import ConnectionGuard, { ConnectionContext } from "./ConnectionGuard";
 import ErrorView from "./ErrorView";
 import ProfileSwitcher from "./ProfileSwitcher";
 
 interface Props {
   config: ModelConfig;
   recordId: number;
+  profile: Profile;
+  client: OdooClient;
+  onProfilesChanged?: () => void;
 }
 
-export default function RecordDetail({ config, recordId }: Props) {
-  return (
-    <ConnectionGuard>
-      {(context) => <RecordDetailContent config={config} recordId={recordId} {...context} />}
-    </ConnectionGuard>
-  );
-}
-
-function RecordDetailContent({ config, recordId, profile, client, reload }: Props & ConnectionContext) {
+export default function RecordDetail({ config, recordId, profile, client, onProfilesChanged }: Props) {
   const abortable = useRef<AbortController>(null);
   const { data, isLoading, error, revalidate } = usePromise(
     async (model: string, id: number, profileId: string) => {
@@ -49,7 +44,7 @@ function RecordDetailContent({ config, recordId, profile, client, reload }: Prop
         context={{ model: config.model, notInstalledHint: config.notInstalledHint }}
         profile={profile}
         onRetry={() => revalidate()}
-        onProfilesChanged={reload}
+        onProfilesChanged={onProfilesChanged}
       />
     );
   }
@@ -84,7 +79,11 @@ function RecordDetailContent({ config, recordId, profile, client, reload }: Prop
               shortcut={Keyboard.Shortcut.Common.Refresh}
               onAction={() => revalidate()}
             />
-            <Action.Push title="Switch Profile" icon={Icon.Switch} target={<ProfileSwitcher onChanged={reload} />} />
+            <Action.Push
+              title="Switch Profile"
+              icon={Icon.Switch}
+              target={<ProfileSwitcher onChanged={onProfilesChanged} />}
+            />
             <Action title="Open Extension Preferences" icon={Icon.Gear} onAction={openExtensionPreferences} />
           </ActionPanel.Section>
         </ActionPanel>

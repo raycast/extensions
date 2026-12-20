@@ -15,11 +15,12 @@ interface Props {
   profile?: Profile;
   onSaved?: (profile: Profile) => void;
   closeOnSave?: boolean;
+  navigationTitle?: string;
 }
 
 const EMPTY: ProfileInput = { name: "", url: "", database: "", login: "", apiKey: "" };
 
-export default function ProfileForm({ profile, onSaved, closeOnSave = true }: Props) {
+export default function ProfileForm({ profile, onSaved, closeOnSave = true, navigationTitle }: Props) {
   const { pop } = useNavigation();
   const [values, setValues] = useState<ProfileInput>(profile ? profileToInput(profile) : EMPTY);
   const [errors, setErrors] = useState<Partial<Record<keyof ProfileInput, string>>>({});
@@ -115,7 +116,7 @@ export default function ProfileForm({ profile, onSaved, closeOnSave = true }: Pr
 
   return (
     <Form
-      navigationTitle={profile ? `Edit ${profile.name}` : "Add Odoo Profile"}
+      navigationTitle={navigationTitle ?? (profile ? `Edit ${profile.name}` : undefined)}
       actions={
         <ActionPanel>
           <Action.SubmitForm

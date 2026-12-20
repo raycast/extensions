@@ -78,13 +78,13 @@ HTTPS is required for remote Odoo instances. Plain HTTP is only allowed for loop
 
 | Model | Command | Filters |
 | --- | --- | --- |
-| Sale Orders (`sale.order`) | Search Sale Orders | All, Quotations, Confirmed, To Invoice, Cancelled, Done (where supported) |
+| Sale Orders (`sale.order`) | Search Sale Orders | All, Quotations, Confirmed, To Invoice, Canceled, Done (where supported) |
 | Invoices (`account.move`) | Search Invoices | All, Customer Invoices, Customer Credit Notes, Vendor Bills, Vendor Refunds |
 | Contacts (`res.partner`) | Search Contacts | All, Companies, Contacts, Customers, Vendors (where supported) |
 | Products (`product.product`) | Search Products | All, Goods, Services |
-| Purchase Orders (`purchase.order`) | Search Purchase Orders | All, RFQs, To Approve, Purchase Orders, Cancelled, Done (where supported) |
+| Purchase Orders (`purchase.order`) | Search Purchase Orders | All, RFQs, To Approve, Purchase Orders, Canceled, Done (where supported) |
 | CRM Leads (`crm.lead`) | Model Settings | All, Leads, Opportunities, Won, Lost |
-| Project Tasks (`project.task`) | Model Settings | All, Open, In Progress, Done, Cancelled |
+| Project Tasks (`project.task`) | Model Settings | All, Open, In Progress, Done, Canceled |
 | Helpdesk Tickets (`helpdesk.ticket`) | Model Settings | All, Open, Closed |
 
 ![Search Contacts](media/Search%20Contacts.png)
@@ -119,7 +119,6 @@ Filters, fields and search fields are validated against Odoo `fields_get` metada
 | Platforms | macOS, Windows | Windows requires Raycast 2.x |
 
 - Pasted Odoo browser URLs (`/odoo/...` and `/web#...`) are normalized to the deployment base URL; URLs with embedded credentials are rejected.
-- Compatibility is covered by unit tests, mocked transports and local HTTP integration tests. Live smoke tests against Odoo 18/19 instances were not performed.
 
 ## Security
 
@@ -139,19 +138,6 @@ Filters, fields and search fields are validated against Odoo `fields_get` metada
 - **Redirect Blocked** — update the profile URL to the final Odoo base URL.
 - **Access Denied** — the Odoo user lacks read access to that model or record.
 - **Connection Error** — verify the instance URL and network connectivity.
-
-## Development
-
-```bash
-npm install
-npm run dev        # run in Raycast during development
-npm test           # unit tests (Vitest)
-npm run typecheck  # TypeScript
-npm run build      # Raycast build
-npm run lint       # Raycast lint (also validates package.json author)
-```
-
-Requires Node.js 22.22.2 or later. The extension uses only cross-platform Raycast APIs and Node `fetch` (no shell, filesystem, AppleScript or native modules). `npm run lint` validates the `author` field in `package.json` (currently `4ajmal`).
 
 ## Limitations
 

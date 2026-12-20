@@ -37,7 +37,9 @@ export default function ErrorView({ error, context, profile, onRetry, onProfiles
               <Action.Push
                 title="Edit Profile"
                 icon={Icon.Pencil}
-                target={<ProfileForm profile={profile} onSaved={onProfilesChanged} />}
+                target={
+                  <ProfileForm profile={profile} onSaved={onProfilesChanged} navigationTitle={`Edit ${profile.name}`} />
+                }
               />
             ) : null}
             <Action.Push

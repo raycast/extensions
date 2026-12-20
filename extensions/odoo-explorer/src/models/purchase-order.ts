@@ -16,7 +16,7 @@ export const PURCHASE_ORDER_CONFIG: ModelConfig = {
     { key: "to-approve", title: "To Approve", domain: [["state", "=", "to approve"]] },
     { key: "purchase-orders", title: "Purchase Orders", domain: [["state", "=", "purchase"]] },
     { key: "done", title: "Done", domain: [["state", "=", "done"]] },
-    { key: "cancelled", title: "Cancelled", domain: [["state", "=", "cancel"]] },
+    { key: "cancelled", title: "Canceled", domain: [["state", "=", "cancel"]] },
   ],
   columns: [{ field: "state", label: "Status", format: "state" }],
   companyField: "company_id",
