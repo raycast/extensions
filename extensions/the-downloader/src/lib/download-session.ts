@@ -1,3 +1,4 @@
+import { clockTime, formatBytes } from "./format.js";
 import { YtdlpEvent } from "./progress.js";
 
 /** What is being downloaded; decides the stages, the counter wording and the accent color. */
@@ -5,7 +6,7 @@ export type DownloadKind = "video" | "audio" | "gallery" | "website" | "transcri
 
 export type DownloadStatus = "running" | "done" | "failed" | "cancelled";
 
-export type StageKey = "prepare" | "download" | "video" | "audio" | "process" | "done";
+export type StageKey = "prepare" | "download" | "video" | "audio" | "wait" | "record" | "process" | "done";
 
 export type Stage = { key: StageKey; title: string };
 
@@ -15,6 +16,31 @@ export type MediaMeta = {
   duration?: number;
   thumbnail?: string;
   source?: string;
+  /** A stream that has not started: when it is scheduled to (epoch ms), when the site says. */
+  startsAt?: number;
+};
+
+/** What a recording does: waits for the stream to start, records it, or finishes it into the file. */
+export type LivePhase = "waiting" | "recording" | "finishing";
+
+/** How a stop ends a job: `cancel` discards (Stop Download, Discard Recording), `finish` saves a recording (Stop and Save). */
+export type StopMode = "cancel" | "finish";
+
+/**
+ * A live recording's progress. A recording has no total and no end, so it has no percentage and no time left: it
+ * has the content recorded so far, in seconds of the stream's own clock (a from-start recording fetches hours of
+ * it in minutes, so this is not the time it has run), and the stream's bitrate.
+ */
+export type LiveSnapshot = {
+  phase: LivePhase;
+  /** It waited for the stream to start (or still does): its steps begin with the wait. */
+  wait?: boolean;
+  /** Seconds of the stream recorded. */
+  seconds?: number;
+  /** Bits per second. */
+  bitrate?: number;
+  /** While it waits: when yt-dlp looks at the page again (epoch ms). Not the stream's scheduled start. */
+  nextCheckAt?: number;
 };
 
 export type DownloadInit = {
@@ -25,6 +51,11 @@ export type DownloadInit = {
   /** Human-readable choice, e.g. "1080p · MP4" or "FLAC". */
   format?: string;
   meta?: MediaMeta;
+  /**
+   * A live recording: `{ phase: "waiting" }` for a stream that has not started, `{ phase: "recording" }` for one
+   * that is live. The session keeps it current from the tool's events.
+   */
+  live?: LiveSnapshot;
 };
 
 export type DownloadSnapshot = DownloadInit & {
@@ -105,10 +136,25 @@ export function knownTotalBytes(s: DownloadSnapshot): number | undefined {
   return sizes.length > 0 || finished > 0 ? sizes.reduce((a, b) => a + b, finished) : undefined;
 }
 
-/** The stages shown in the view's step strip, in order. */
-export function stagesFor(kind: DownloadKind, streams: number): Stage[] {
+/** What a recording has on disk so far: `1:02:03 · 512 MB`. Its size only once the tool has said it. */
+export function recordedText(s: DownloadSnapshot): string {
+  const size = s.downloadedBytes !== undefined ? ` · ${formatBytes(s.downloadedBytes)}` : "";
+  return `${clockTime(s.live?.seconds ?? 0)}${size}`;
+}
+
+/** The stages shown in the view's step strip, in order. A recording's are its own, whatever it records. */
+export function stagesFor(kind: DownloadKind, streams: number, live?: LiveSnapshot): Stage[] {
   const prepare: Stage = { key: "prepare", title: "Prepare" };
   const done: Stage = { key: "done", title: "Saved" };
+  if (live) {
+    return [
+      prepare,
+      ...(live.wait ? [{ key: "wait", title: "Wait" } as const] : []),
+      { key: "record", title: "Record" },
+      { key: "process", title: "Finish" },
+      done,
+    ];
+  }
   switch (kind) {
     case "video":
       return streams > 1
@@ -140,7 +186,7 @@ export function stagesFor(kind: DownloadKind, streams: number): Stage[] {
 export class DownloadSession {
   private snapshot: DownloadSnapshot;
   private listeners = new Set<() => void>();
-  private stopHandler?: () => void;
+  private stopHandler?: (mode: StopMode) => void;
   private lastSampleAt = 0;
   private smoothedSpeed?: number;
   private lastSpeedAt = 0;
@@ -158,6 +204,7 @@ export class DownloadSession {
       items: 0,
       itemSamples: [],
       startedAt: now,
+      ...(init.live ? { live: { ...init.live, wait: init.live.wait || init.live.phase === "waiting" } } : {}),
     };
   }
 
@@ -168,13 +215,16 @@ export class DownloadSession {
 
   getSnapshot = (): DownloadSnapshot => this.snapshot;
 
-  /** The form hands over its abort; the view's Stop action calls it. */
-  onStop(handler: () => void) {
+  /**
+   * The form hands over its abort; the view's Stop action calls it, with the mode: a recording's Stop and Save is
+   * `finish`, everything else (Stop Download, Discard Recording, Cancel Waiting) a `cancel`.
+   */
+  onStop(handler: (mode: StopMode) => void) {
     this.stopHandler = handler;
   }
 
-  stop() {
-    if (this.snapshot.status === "running") this.stopHandler?.();
+  stop(mode: StopMode = "cancel") {
+    if (this.snapshot.status === "running") this.stopHandler?.(mode);
   }
 
   get canStop(): boolean {
@@ -184,6 +234,10 @@ export class DownloadSession {
   /** Feed a parsed yt-dlp event. */
   ytdlp(event: YtdlpEvent, now = Date.now()) {
     const s = this.snapshot;
+    if (s.live || event.type === "recording" || event.type === "waiting") {
+      this.liveEvent(event, now);
+      return;
+    }
     switch (event.type) {
       case "formats":
         this.update({ streams: Math.max(1, event.streams) });
@@ -242,6 +296,69 @@ export class DownloadSession {
         this.update(patch);
         return;
       }
+    }
+  }
+
+  /**
+   * A recording's events. It has no percentage, no time left and no streams to count through: what it shows is
+   * the content recorded, its size and its bitrate, which also feeds the throughput chart (in bytes per second,
+   * the chart's unit).
+   */
+  private liveEvent(event: YtdlpEvent, now: number) {
+    const s = this.snapshot;
+    const live: LiveSnapshot = s.live ?? { phase: "recording" };
+    switch (event.type) {
+      case "waiting":
+        this.update(
+          { stage: "wait", live: { ...live, phase: "waiting", wait: true, nextCheckAt: event.startsAt } },
+          true,
+        );
+        return;
+      case "stream-start":
+      case "stream-skipped":
+        // A stream named: the recording has begun, even before its first statistics.
+        if (s.stage === "process") return;
+        this.update(
+          { stage: "record", streamIndex: Math.max(1, s.streamIndex), live: { ...live, phase: "recording" } },
+          true,
+        );
+        return;
+      case "recording": {
+        const patch: Partial<DownloadSnapshot> = {
+          live: {
+            ...live,
+            // A statistics line that comes as the file is being closed does not take a finish back.
+            phase: live.phase === "finishing" ? "finishing" : "recording",
+            nextCheckAt: undefined,
+            seconds: event.seconds ?? live.seconds,
+            bitrate: event.bitrate ?? live.bitrate,
+          },
+          lastProgressAt: now,
+        };
+        if (s.stage === "prepare" || s.stage === "wait") patch.stage = "record";
+        if (s.streamIndex === 0) patch.streamIndex = 1;
+        if (s.firstProgressAt === undefined) patch.firstProgressAt = now;
+        if (event.bytes !== undefined) {
+          patch.downloadedBytes = event.bytes;
+          // As one stream's size, so the history and the view's Size say how much was recorded.
+          patch.streamBytes = [event.bytes];
+        }
+        if (event.bitrate !== undefined && now - this.lastSampleAt >= SAMPLE_INTERVAL_MS) {
+          this.lastSampleAt = now;
+          patch.speedSamples = pushSample(s.speedSamples, event.bitrate / 8);
+        }
+        this.update(patch, s.live?.phase !== "recording");
+        return;
+      }
+      case "postprocess":
+        if (s.stage !== "process") this.update({ stage: "process", live: { ...live, phase: "finishing" } }, true);
+        return;
+      case "formats":
+        this.update({ streams: Math.max(1, event.streams) });
+        return;
+      // A recording has no percentage to show, nor a list or a clip.
+      default:
+        return;
     }
   }
 

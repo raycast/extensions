@@ -19,10 +19,11 @@ import { statusLine } from "../lib/download-status.js";
 import { useDownloadSession } from "../lib/use-download-session.js";
 import { KIND_COLOR, KIND_ICON, canChat, hostOf, itemNoun, kindTitle, safeImageUrl } from "../lib/kinds.js";
 import { siteName } from "../lib/media-info.js";
-import { formatBytes, formatClock, plural } from "../lib/format.js";
+import { clockTime, formatBytes, formatClock, formatScheduled, plural } from "../lib/format.js";
 import { markdownImage } from "../lib/svg.js";
 import { DownloadHistory, HISTORY_SHORTCUT } from "./history-view.js";
 import { ChatAboutLinkAction } from "./chat-action.js";
+import { RecordingStopActions } from "./recording-actions.js";
 
 function tildify(p: string): string {
   const home = os.homedir();
@@ -84,6 +85,10 @@ export function DownloadView({ session }: { session: DownloadSession }) {
           <Detail.Metadata.Label title="Title" text={title} />
           {s.meta?.uploader && <Detail.Metadata.Label title="Channel" text={s.meta.uploader} />}
           {s.meta?.duration ? <Detail.Metadata.Label title="Duration" text={formatClock(s.meta.duration)} /> : null}
+          {s.live && s.meta?.startsAt ? (
+            <Detail.Metadata.Label title="Scheduled" text={formatScheduled(s.meta.startsAt, clock)} />
+          ) : null}
+          {s.live?.seconds !== undefined && <Detail.Metadata.Label title="Recorded" text={clockTime(s.live.seconds)} />}
           {hasUrl && <Detail.Metadata.Label title="Source" text={siteName(s.meta?.source) ?? hostOf(s.url)} />}
           <Detail.Metadata.Separator />
           <Detail.Metadata.TagList title="Type">
@@ -106,8 +111,12 @@ export function DownloadView({ session }: { session: DownloadSession }) {
         <ActionPanel>
           {running && (
             <ActionPanel.Section>
-              {/* Stop comes first (↵) so it's one key away and shown in the action bar; Esc goes back without stopping. */}
-              {session.canStop && (
+              {/* Stop comes first (↵) so it's one key away and shown in the action bar; Esc goes back without stopping.
+                  A recording's comes first too: Stop and Save keeps what was recorded. */}
+              {session.canStop && s.live && (
+                <RecordingStopActions phase={s.live.phase} onStop={(mode) => session.stop(mode)} />
+              )}
+              {session.canStop && !s.live && (
                 <Action
                   title="Stop Download"
                   icon={Icon.Stop}

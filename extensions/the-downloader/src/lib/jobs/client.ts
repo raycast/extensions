@@ -2,7 +2,7 @@ import { spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
-import { DownloadSession, DownloadSnapshot } from "../download-session.js";
+import { DownloadSession, DownloadSnapshot, LivePhase, StopMode } from "../download-session.js";
 import { GalleryDownloadError } from "../gallerydl.js";
 import { AbortError } from "../run.js";
 import { FinishError, isFinishingTemp, removeRecordingTemps } from "../live-finish.js";
@@ -269,7 +269,7 @@ export async function startJob(env: JobEnv, job: NewJob): Promise<{ runId: strin
   return { runId, dir };
 }
 
-export type StopMode = "cancel" | "finish";
+export type { StopMode };
 
 /** The stop a job's stop file asks for, or undefined without one. Anything but `finish` is a cancel. */
 export function stopModeOf(dir: string): StopMode | undefined {
@@ -533,6 +533,35 @@ async function reconcileDeadRecording(job: Job, state: JobState): Promise<JobRes
 }
 
 /**
+ * A job's latest progress, as the views show it; a job whose worker has not written any yet is still preparing.
+ *
+ * A recording reads as finishing as soon as its worker says so in `state.live`, and while a worker started after
+ * the first one died converts it (`recovering.<n>`): that worker's progress is still the dead one's until it writes
+ * its own, which would show a recording that records on.
+ */
+export function jobSnapshot(job: Job): DownloadSnapshot {
+  const snapshot = job.state?.snapshot ?? new DownloadSession(job.spec.init, job.spec.createdAt).getSnapshot();
+  if (!isLiveSpec(job.spec) || snapshot.status !== "running") return snapshot;
+  const finishing = job.state?.live?.phase === "finishing" || latestRecovery(job.dir).attempt > 0;
+  const phase: LivePhase = finishing
+    ? "finishing"
+    : (job.state?.live?.phase ?? snapshot.live?.phase ?? (job.spec.options.live.wait ? "waiting" : "recording"));
+  const wait = snapshot.live?.wait || job.spec.options.live.wait !== undefined;
+  if (
+    snapshot.live?.phase === phase &&
+    Boolean(snapshot.live.wait) === wait &&
+    (!finishing || snapshot.stage === "process")
+  ) {
+    return snapshot;
+  }
+  return {
+    ...snapshot,
+    ...(finishing ? { stage: "process" as const } : {}),
+    live: { ...snapshot.live, phase, ...(wait ? { wait } : {}) },
+  };
+}
+
+/**
  * The live recordings that run, a wait for a stream that has not started included, and one whose worker is still
  * starting. A recording being finished no longer records and is not counted.
  */
@@ -588,10 +617,11 @@ export async function watchJob(
       signal: o.signal,
       onJob: (job) => {
         if (!job.state || !o.onSnapshot) return;
-        const text = JSON.stringify(job.state.snapshot);
+        const snapshot = jobSnapshot(job);
+        const text = JSON.stringify(snapshot);
         if (text === last) return;
         last = text;
-        o.onSnapshot(job.state.snapshot);
+        o.onSnapshot(snapshot);
       },
     });
   } finally {
@@ -672,27 +702,36 @@ function rebuildError(error: JobError): Error {
 /**
  * Start, watch as owner, claim. Resolves with what the job's runner returned; rejects with AbortError, LiveStreamError,
  * GalleryDownloadError (with `files`), an Error named "NoTranscriptError" (with `reason`) or "InterruptedError", or Error.
- * Every rejection after the start carries `runId`, `dir` and `savedCount`. `stopSignal` stops the job.
+ * Every rejection after the start carries `runId`, `dir` and `savedCount`. `stopSignal` stops the job (a cancel:
+ * Stop Download, Discard Recording, Cancel Waiting). `finishSignal` ends a live recording and saves it (Stop and
+ * Save); the job's value is then the saved recording, however long finishing it takes. It is a second signal, not a
+ * reason on the first, so a Discard Recording can still follow a Stop and Save that is saving. On any other job a
+ * finish is a cancel; before the start, either is.
  */
 export async function runBackgroundJob<K extends keyof JobValues>(
   env: JobEnv,
   job: NewJobOf<K>,
-  o: { onSnapshot?: (s: DownloadSnapshot) => void; stopSignal?: AbortSignal },
+  o: { onSnapshot?: (s: DownloadSnapshot) => void; stopSignal?: AbortSignal; finishSignal?: AbortSignal },
 ): Promise<{ value: JobValues[K]; savedCount: number; runId: string; dir: string }> {
-  if (o.stopSignal?.aborted) throw new AbortError();
+  if (o.stopSignal?.aborted || o.finishSignal?.aborted) throw new AbortError();
   const { runId, dir } = await startJob(env, job);
   // stopJob, not only the stop file: a frozen worker would otherwise keep this command waiting for good.
-  const onStop = () => {
-    stopJob(dir).catch(() => undefined);
+  const onStop = (mode: StopMode) => () => {
+    stopJob(dir, { mode }).catch(() => undefined);
   };
-  o.stopSignal?.addEventListener("abort", onStop, { once: true });
-  if (o.stopSignal?.aborted) onStop();
+  const onCancel = onStop("cancel");
+  const onFinish = onStop("finish");
+  o.stopSignal?.addEventListener("abort", onCancel, { once: true });
+  o.finishSignal?.addEventListener("abort", onFinish, { once: true });
+  if (o.stopSignal?.aborted) onCancel();
+  else if (o.finishSignal?.aborted) onFinish();
   try {
     await watchJob(dir, { onSnapshot: o.onSnapshot, owner: true });
   } catch (error) {
     throw Object.assign(error instanceof Error ? error : new Error(String(error)), { runId, dir, savedCount: 0 });
   } finally {
-    o.stopSignal?.removeEventListener("abort", onStop);
+    o.stopSignal?.removeEventListener("abort", onCancel);
+    o.finishSignal?.removeEventListener("abort", onFinish);
   }
   const result = claimResult(dir);
   if (!result) throw Object.assign(new SettledElsewhereError(runId, dir), { savedCount: 0 });
@@ -718,7 +757,7 @@ export function jobOf(error: unknown): { runId: string; dir: string } | undefine
 export async function runVideoJob(
   env: JobEnv,
   job: NewJobOf<"video">,
-  o: { onSnapshot?: (s: DownloadSnapshot) => void; stopSignal?: AbortSignal },
+  o: { onSnapshot?: (s: DownloadSnapshot) => void; stopSignal?: AbortSignal; finishSignal?: AbortSignal },
 ): Promise<{ result: VideoDownloadResult; savedCount: number; runId: string; dir: string }> {
   const { value, ...rest } = await runBackgroundJob(env, job, o);
   return { result: value, ...rest };

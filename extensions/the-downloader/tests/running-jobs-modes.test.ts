@@ -4,10 +4,11 @@ import { DownloadSession } from "../src/lib/download-session";
 import type { Job } from "../src/lib/jobs/client";
 import type { JobResult } from "../src/lib/jobs/files";
 
-const stops: { dir: string; resolve: (r: JobResult) => void }[] = [];
+const stops: { dir: string; mode?: string; resolve: (r: JobResult) => void }[] = [];
 vi.mock("../src/lib/jobs/client", async (importOriginal) => ({
   ...(await importOriginal<object>()),
-  stopJob: (dir: string) => new Promise<JobResult>((resolve) => stops.push({ dir, resolve })),
+  stopJob: (dir: string, o?: { mode?: string }) =>
+    new Promise<JobResult>((resolve) => stops.push({ dir, mode: o?.mode, resolve })),
 }));
 
 const { runningChanged, stopRunningJob, stopToast } = await import("../src/lib/jobs/use-running-jobs");
@@ -80,5 +81,46 @@ describe("stopRunningJob", () => {
     stops[1].resolve(result({ ok: true, value: { files: [] } }));
     await again;
     expect(shownToasts[1]).toMatchObject({ title: "Download Finished" });
+  });
+
+  it("passes the mode, a cancel by default, and lets a discard follow a save under way", async () => {
+    stops.length = 0;
+    const saving = stopRunningJob("/jobs/b", "finish");
+    await vi.waitFor(() => expect(stops).toHaveLength(1));
+    expect(stops[0].mode).toBe("finish");
+    // A second Stop and Save does nothing; a Discard Recording still goes through.
+    await stopRunningJob("/jobs/b", "finish");
+    const discarding = stopRunningJob("/jobs/b");
+    await vi.waitFor(() => expect(stops).toHaveLength(2));
+    expect(stops[1].mode).toBe("cancel");
+    stops[1].resolve(result({ ok: false, error: { name: "AbortError", message: "Cancelled" } }));
+    stops[0].resolve(result({ ok: false, error: { name: "AbortError", message: "Cancelled" } }));
+    await Promise.all([saving, discarding]);
+  });
+});
+
+describe("stopToast for a recording", () => {
+  const spec = { kind: "video", list: false, noun: "video", verb: "Download", init, options: { live: {} } } as never;
+  it("says the recording was saved, as the outcome words it", () => {
+    const value = {
+      files: ["/out/ISS.mp4"],
+      filePath: "/out/ISS.mp4",
+      live: { endedBy: "finish", leftovers: [], seconds: 41 },
+    };
+    expect(stopToast(result({ ok: true, value } as never), spec)).toEqual({
+      style: "Success",
+      title: "Recording Saved",
+      message: "ISS.mp4 · 0:00:41",
+    });
+  });
+  it("says where a recording that could not be converted was kept", () => {
+    const error = { name: "FinishError", message: "x", kept: ["/out/ISS.mp4.part"] } as const;
+    expect(stopToast(result({ ok: false, error }), spec)).toMatchObject({ style: "Failure", title: "Recording Kept" });
+  });
+  it("says a discarded recording was cancelled", () => {
+    expect(stopToast(result({ ok: false, error: { name: "AbortError", message: "aborted" } }), spec)).toMatchObject({
+      style: "Success",
+      title: "Cancelled",
+    });
   });
 });

@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import { Toast, showToast } from "@raycast/api";
-import { DownloadSession, DownloadSnapshot } from "../download-session.js";
+import { DownloadSnapshot, StopMode, recordedText } from "../download-session.js";
 import { statusLine } from "../download-status.js";
-import { errorText } from "../format.js";
+import { errorText, formatScheduled, formatSpeed } from "../format.js";
+import { describeJobOutcome } from "../job-outcome.js";
 import { errorSummary } from "../run.js";
-import { Job, Liveness, jobLiveness, listJobs, stopJob } from "./client.js";
+import { Job, Liveness, jobLiveness, jobSnapshot, listJobs, readJob, stopJob } from "./client.js";
 import { jobEnv, settleOnStart } from "./env.js";
-import type { JobResult } from "./files.js";
+import { type JobResult, type JobSpec, isLiveSpec } from "./files.js";
 
 // The background downloads still running, for the views that show them: Download History lists them, the Download
 // form says how many there are.
@@ -26,9 +27,39 @@ export function runningSubtitle(snapshot: DownloadSnapshot): string {
   return statusLine(snapshot).text;
 }
 
-/** A job's latest progress; a job whose worker has not written any yet is still preparing. */
-export function jobSnapshot(job: Job): DownloadSnapshot {
-  return job.state?.snapshot ?? new DownloadSession(job.spec.init, job.spec.createdAt).getSnapshot();
+export { jobSnapshot };
+
+/**
+ * A running job's row in Download History. A download: its title, its status ("Downloading 61%") and its speed. A
+ * recording leads its title with what it does (`Recording · Title`, `Waiting · Title`, `Saving · Title`), and its
+ * accessory says what it has recorded (`1:23:45 · 512 MB`) or when the stream is scheduled to start.
+ */
+export function runningRow(
+  snapshot: DownloadSnapshot,
+  fallbackTitle: string,
+): { title: string; subtitle?: string; accessory?: string } {
+  const title = snapshot.title ?? fallbackTitle;
+  const { live } = snapshot;
+  if (!live) {
+    return {
+      title,
+      subtitle: runningSubtitle(snapshot),
+      accessory: snapshot.speed !== undefined ? formatSpeed(snapshot.speed) : undefined,
+    };
+  }
+  switch (live.phase) {
+    case "waiting":
+      return {
+        title: `Waiting · ${title}`,
+        accessory: snapshot.meta?.startsAt ? formatScheduled(snapshot.meta.startsAt) : undefined,
+      };
+    case "finishing":
+      return { title: `Saving · ${title}`, accessory: "Saving the recording…" };
+    default:
+      return snapshot.stage === "prepare"
+        ? { title: `Recording · ${title}`, accessory: "Preparing…" }
+        : { title: `Recording · ${title}`, accessory: recordedText(snapshot) };
+  }
 }
 
 /** What a view follows: every job's progress (`full`), or only how many jobs run (`count`). */
@@ -102,8 +133,19 @@ export function useRunningJobCount(): number {
   return usePolledRunningJobs("count").length;
 }
 
-/** What the Stop Download toast ends with, from the result the stopped job reports. */
-export function stopToast(result: JobResult): { style: Toast.Style; title: string; message?: string } {
+/**
+ * What the Stop Download toast ends with, from the result the stopped job reports. A recording's says what its
+ * outcome says (`Recording Saved`, `Recording Kept`, `Cancelled`), in the words the history gets.
+ */
+export function stopToast(result: JobResult, spec?: JobSpec): { style: Toast.Style; title: string; message?: string } {
+  if (spec && isLiveSpec(spec)) {
+    const said = describeJobOutcome(spec, result);
+    return {
+      style: said.status === "failed" ? Toast.Style.Failure : Toast.Style.Success,
+      title: said.title,
+      message: said.message,
+    };
+  }
   const { outcome } = result;
   // It ended on its own before the stop reached it.
   if (outcome.ok) return { style: Toast.Style.Success, title: "Download Finished" };
@@ -114,29 +156,44 @@ export function stopToast(result: JobResult): { style: Toast.Style; title: strin
   return { style: Toast.Style.Failure, title: "Download Failed", message: errorSummary(outcome.error.message) };
 }
 
-/** Jobs whose Stop Download is under way, so a second press does not start another. */
+/** Stops under way, by job and mode, so a second press does not start another. */
 const stopping = new Set<string>();
 
+/** What a stop says while it runs: a recording's Stop and Save saves, its Discard discards, a wait is cancelled. */
+function stoppingTitle(spec: JobSpec | undefined, snapshot: DownloadSnapshot | undefined, mode: StopMode): string {
+  if (!spec || !isLiveSpec(spec)) return "Stopping…";
+  if (snapshot?.live?.phase === "waiting") return "Cancelling…";
+  return mode === "finish" ? "Saving the Recording…" : "Discarding the Recording…";
+}
+
 /**
- * Stop Download for a background job, from the history or its view. Stopping can take many seconds (a worker that
- * does not answer is waited for, then ended), so it says at once that it is stopping and reports how the job ended.
+ * Stop a background job, from the history or its view: Stop Download and Discard Recording are a `cancel`, a
+ * recording's Stop and Save a `finish`. Stopping can take many seconds (a worker that does not answer is waited for,
+ * then ended; a recording is converted), so it says at once that it is stopping and reports how the job ended. A
+ * Discard Recording still goes through while a Stop and Save of the same job is saving.
  */
-export async function stopRunningJob(dir: string): Promise<void> {
-  if (stopping.has(dir)) return;
-  stopping.add(dir);
+export async function stopRunningJob(dir: string, mode: StopMode = "cancel"): Promise<void> {
+  const key = `${mode}:${dir}`;
+  if (stopping.has(key)) return;
+  stopping.add(key);
   try {
-    const toast = await showToast({ style: Toast.Style.Animated, title: "Stopping…" });
+    const job = readJob(dir);
+    const live = job ? isLiveSpec(job.spec) : false;
+    const toast = await showToast({
+      style: Toast.Style.Animated,
+      title: stoppingTitle(job?.spec, job ? jobSnapshot(job) : undefined, mode),
+    });
     try {
-      const final = stopToast(await stopJob(dir));
+      const final = stopToast(await stopJob(dir, { mode }), job?.spec);
       toast.style = final.style;
       toast.title = final.title;
       toast.message = final.message;
     } catch (error) {
       toast.style = Toast.Style.Failure;
-      toast.title = "Could Not Stop Download";
+      toast.title = live ? "Could Not Stop Recording" : "Could Not Stop Download";
       toast.message = errorText(error);
     }
   } finally {
-    stopping.delete(dir);
+    stopping.delete(key);
   }
 }

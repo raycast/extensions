@@ -1,5 +1,5 @@
 import path from "node:path";
-import { plural } from "./format.js";
+import { clockTime, plural } from "./format.js";
 import type { JobError } from "./jobs/files.js";
 import { playlistOutcome } from "./playlist-outcome.js";
 import { errorSummary } from "./run.js";
@@ -86,12 +86,7 @@ export function describeVideoOutcome(o: {
   return { status: "done", title: "Downloaded", message: path.basename(filePath), filePath };
 }
 
-/** `1:02:03`, or `0:00:41`: a recording's length. */
-export function clockTime(seconds: number): string {
-  const total = Math.max(0, Math.floor(seconds));
-  const two = (n: number) => String(n).padStart(2, "0");
-  return `${Math.floor(total / 3600)}:${two(Math.floor((total % 3600) / 60))}:${two(total % 60)}`;
-}
+export { clockTime };
 
 /**
  * The tool's own error from what it printed (see `liveToolError`): its `ERROR:` lines, never ffmpeg's statistics,

@@ -20,7 +20,7 @@ function openJob(dir: string): { session: DownloadSession; spec?: JobSpec } {
   const session = new DownloadSession(job.spec.init, job.spec.createdAt);
   if (job.state) session.adopt(job.state.snapshot);
   // Set before the first render, so Stop Download is there from the start.
-  session.onStop(() => void stopRunningJob(dir));
+  session.onStop((mode) => void stopRunningJob(dir, mode));
   return { session, spec: job.spec };
 }
 

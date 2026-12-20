@@ -23,7 +23,7 @@ import {
 } from "@raycast/api";
 import { showFailureToast } from "@raycast/utils";
 import { CARD_W, historyCardSvg } from "../lib/charts.js";
-import { errorText, escapeMarkdown, formatBytes, formatClock, formatSpeed, plural } from "../lib/format.js";
+import { errorText, escapeMarkdown, formatBytes, formatClock, plural } from "../lib/format.js";
 import {
   HistoryEntry,
   HistoryFilter,
@@ -43,9 +43,10 @@ import { markdownImage } from "../lib/svg.js";
 import { uniqueFilePath } from "../lib/unique-path.js";
 import { downloadPath } from "../utils.js";
 import { settleOnStart } from "../lib/jobs/env.js";
-import { jobSnapshot, runningSubtitle, stopRunningJob, useRunningJobs } from "../lib/jobs/use-running-jobs.js";
+import { jobSnapshot, runningRow, stopRunningJob, useRunningJobs } from "../lib/jobs/use-running-jobs.js";
 import { ChatAboutLinkAction } from "./chat-action.js";
 import { JobView } from "./job-view.js";
+import { RecordingStopActions } from "./recording-actions.js";
 
 const FILTERS: { value: HistoryFilter; title: string; icon: Icon }[] = [
   { value: "all", title: "All Downloads", icon: Icon.Download },
@@ -375,26 +376,53 @@ export function DownloadHistory() {
       )}
       {runningRows.length > 0 && (
         <List.Section title="Downloading">
-          {runningRows.map(({ job, snapshot }) => (
-            <List.Item
-              key={job.spec.runId}
-              title={snapshot.title ?? hostOf(job.spec.init.url)}
-              subtitle={runningSubtitle(snapshot)}
-              icon={{ source: Icon.CircleProgress, tintColor: Color.Blue }}
-              accessories={snapshot.speed !== undefined ? [{ text: formatSpeed(snapshot.speed) }] : []}
-              actions={
-                <ActionPanel>
-                  <Action.Push title="Show Download" icon={Icon.Eye} target={<JobView dir={job.dir} />} />
-                  <Action
-                    title="Stop Download"
-                    icon={Icon.Stop}
-                    shortcut={Keyboard.Shortcut.Common.Remove}
-                    onAction={() => void stopRunningJob(job.dir)}
-                  />
-                </ActionPanel>
-              }
-            />
-          ))}
+          {runningRows.map(({ job, snapshot }) => {
+            // A recording is listed beside the downloads, each row with its own actions.
+            const row = runningRow(snapshot, hostOf(job.spec.init.url));
+            return snapshot.live ? (
+              <List.Item
+                key={job.spec.runId}
+                title={row.title}
+                icon={
+                  snapshot.live.phase === "waiting"
+                    ? { source: Icon.Clock, tintColor: Color.Orange }
+                    : snapshot.live.phase === "finishing"
+                      ? { source: Icon.CircleProgress, tintColor: Color.Blue }
+                      : { source: Icon.CircleFilled, tintColor: Color.Red }
+                }
+                accessories={row.accessory ? [{ text: row.accessory }] : []}
+                actions={
+                  <ActionPanel>
+                    {/* Showing it stays on Enter, as for a download: a stop is never one stray key away in a list. */}
+                    <Action.Push title="Show Recording" icon={Icon.Eye} target={<JobView dir={job.dir} />} />
+                    <RecordingStopActions
+                      phase={snapshot.live.phase}
+                      onStop={(mode) => void stopRunningJob(job.dir, mode)}
+                    />
+                  </ActionPanel>
+                }
+              />
+            ) : (
+              <List.Item
+                key={job.spec.runId}
+                title={row.title}
+                subtitle={row.subtitle}
+                icon={{ source: Icon.CircleProgress, tintColor: Color.Blue }}
+                accessories={row.accessory ? [{ text: row.accessory }] : []}
+                actions={
+                  <ActionPanel>
+                    <Action.Push title="Show Download" icon={Icon.Eye} target={<JobView dir={job.dir} />} />
+                    <Action
+                      title="Stop Download"
+                      icon={Icon.Stop}
+                      shortcut={Keyboard.Shortcut.Common.Remove}
+                      onAction={() => void stopRunningJob(job.dir)}
+                    />
+                  </ActionPanel>
+                }
+              />
+            );
+          })}
         </List.Section>
       )}
       {groups.map((group) => (

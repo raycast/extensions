@@ -2217,6 +2217,16 @@ function ageMs(file, now = Date.now()) {
 var import_node_fs18 = __toESM(require("node:fs"), 1);
 var import_node_path19 = __toESM(require("node:path"), 1);
 
+// src/lib/format.ts
+function clockTime(seconds) {
+  const total = Math.max(0, Math.floor(seconds));
+  const two = (n2) => String(n2).padStart(2, "0");
+  return `${Math.floor(total / 3600)}:${two(Math.floor(total % 3600 / 60))}:${two(total % 60)}`;
+}
+function plural(count2, noun) {
+  return `${count2} ${noun}${count2 === 1 ? "" : "s"}`;
+}
+
 // src/lib/download-session.ts
 var SAMPLE_INTERVAL_MS = 250;
 var RENDER_INTERVAL_MS = 150;
@@ -2261,7 +2271,8 @@ var DownloadSession = class {
       speedSamples: [],
       items: 0,
       itemSamples: [],
-      startedAt: now
+      startedAt: now,
+      ...init.live ? { live: { ...init.live, wait: init.live.wait || init.live.phase === "waiting" } } : {}
     };
   }
   subscribe = (listener) => {
@@ -2269,12 +2280,15 @@ var DownloadSession = class {
     return () => this.listeners.delete(listener);
   };
   getSnapshot = () => this.snapshot;
-  /** The form hands over its abort; the view's Stop action calls it. */
+  /**
+   * The form hands over its abort; the view's Stop action calls it, with the mode: a recording's Stop and Save is
+   * `finish`, everything else (Stop Download, Discard Recording, Cancel Waiting) a `cancel`.
+   */
   onStop(handler4) {
     this.stopHandler = handler4;
   }
-  stop() {
-    if (this.snapshot.status === "running") this.stopHandler?.();
+  stop(mode = "cancel") {
+    if (this.snapshot.status === "running") this.stopHandler?.(mode);
   }
   get canStop() {
     return this.snapshot.status === "running" && this.stopHandler !== void 0;
@@ -2282,6 +2296,10 @@ var DownloadSession = class {
   /** Feed a parsed yt-dlp event. */
   ytdlp(event, now = Date.now()) {
     const s = this.snapshot;
+    if (s.live || event.type === "recording" || event.type === "waiting") {
+      this.liveEvent(event, now);
+      return;
+    }
     switch (event.type) {
       case "formats":
         this.update({ streams: Math.max(1, event.streams) });
@@ -2336,6 +2354,66 @@ var DownloadSession = class {
         this.update(patch);
         return;
       }
+    }
+  }
+  /**
+   * A recording's events. It has no percentage, no time left and no streams to count through: what it shows is
+   * the content recorded, its size and its bitrate, which also feeds the throughput chart (in bytes per second,
+   * the chart's unit).
+   */
+  liveEvent(event, now) {
+    const s = this.snapshot;
+    const live = s.live ?? { phase: "recording" };
+    switch (event.type) {
+      case "waiting":
+        this.update(
+          { stage: "wait", live: { ...live, phase: "waiting", wait: true, nextCheckAt: event.startsAt } },
+          true
+        );
+        return;
+      case "stream-start":
+      case "stream-skipped":
+        if (s.stage === "process") return;
+        this.update(
+          { stage: "record", streamIndex: Math.max(1, s.streamIndex), live: { ...live, phase: "recording" } },
+          true
+        );
+        return;
+      case "recording": {
+        const patch = {
+          live: {
+            ...live,
+            // A statistics line that comes as the file is being closed does not take a finish back.
+            phase: live.phase === "finishing" ? "finishing" : "recording",
+            nextCheckAt: void 0,
+            seconds: event.seconds ?? live.seconds,
+            bitrate: event.bitrate ?? live.bitrate
+          },
+          lastProgressAt: now
+        };
+        if (s.stage === "prepare" || s.stage === "wait") patch.stage = "record";
+        if (s.streamIndex === 0) patch.streamIndex = 1;
+        if (s.firstProgressAt === void 0) patch.firstProgressAt = now;
+        if (event.bytes !== void 0) {
+          patch.downloadedBytes = event.bytes;
+          patch.streamBytes = [event.bytes];
+        }
+        if (event.bitrate !== void 0 && now - this.lastSampleAt >= SAMPLE_INTERVAL_MS) {
+          this.lastSampleAt = now;
+          patch.speedSamples = pushSample(s.speedSamples, event.bitrate / 8);
+        }
+        this.update(patch, s.live?.phase !== "recording");
+        return;
+      }
+      case "postprocess":
+        if (s.stage !== "process") this.update({ stage: "process", live: { ...live, phase: "finishing" } }, true);
+        return;
+      case "formats":
+        this.update({ streams: Math.max(1, event.streams) });
+        return;
+      // A recording has no percentage to show, nor a list or a clip.
+      default:
+        return;
     }
   }
   /** Feed a file counter (gallery-dl). */
@@ -3188,11 +3266,6 @@ function linkedFilesNote(result) {
 
 // src/lib/video-outcome.ts
 var import_node_path12 = __toESM(require("node:path"), 1);
-
-// src/lib/format.ts
-function plural(count2, noun) {
-  return `${count2} ${noun}${count2 === 1 ? "" : "s"}`;
-}
 
 // src/lib/ytdlp.ts
 var import_node_crypto3 = require("node:crypto");
@@ -11876,11 +11949,6 @@ function describeVideoOutcome(o2) {
   }
   if (!filePath) return { status: "done", title: "Downloaded", message: "Video" };
   return { status: "done", title: "Downloaded", message: import_node_path12.default.basename(filePath), filePath };
-}
-function clockTime(seconds) {
-  const total = Math.max(0, Math.floor(seconds));
-  const two = (n2) => String(n2).padStart(2, "0");
-  return `${Math.floor(total / 3600)}:${two(Math.floor(total % 3600 / 60))}:${two(total % 60)}`;
 }
 function recordingError(text) {
   const said = liveToolError(text);
@@ -34153,6 +34221,7 @@ async function runLiveVideo(spec, live, ctx) {
   for (const file of inputs) named.add(file);
   phase = "finishing";
   report();
+  ctx.session.ytdlp({ type: "postprocess", step: "other" });
   let filePath;
   try {
     ({ filePath } = await finishRecording({
@@ -34232,7 +34301,12 @@ async function finishInterrupted(spec, leftovers, ctx) {
   }
   ctx.onLive?.({ phase: "finishing", leftovers: [filePath] });
   ctx.onFileSaved(1);
-  return { filePath, files: [filePath], live: { endedBy: "interrupted", leftovers: [] } };
+  const seconds = ctx.session.getSnapshot().live?.seconds;
+  return {
+    filePath,
+    files: [filePath],
+    live: { endedBy: "interrupted", leftovers: [], ...seconds !== void 0 ? { seconds } : {} }
+  };
 }
 function runVideo(spec, ctx) {
   if (spec.options.live) return runLiveVideo(spec, spec.options.live, ctx);

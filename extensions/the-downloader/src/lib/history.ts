@@ -78,7 +78,8 @@ export function entryFromSnapshot(s: DownloadSnapshot, id: string = randomUUID()
     uploader: s.meta?.uploader,
     thumbnail: s.meta?.thumbnail,
     source: s.meta?.source,
-    duration: s.meta?.duration,
+    // A recording has no duration of its own until it is saved: what it recorded is its length.
+    duration: s.meta?.duration ?? (s.live?.seconds !== undefined ? Math.floor(s.live.seconds) : undefined),
     format: s.format,
     folder: s.folder,
     filePath: s.filePath,

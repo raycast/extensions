@@ -21,9 +21,12 @@ import {
   requestStop,
   runningRecordings,
   startJob,
+  jobSnapshot,
+  runVideoJob,
   stopJob,
   watchJob,
 } from "../src/lib/jobs/client";
+import { describeJobOutcome } from "../src/lib/job-outcome";
 import { settleFinishedJobs } from "../src/lib/jobs/settle";
 import { runJob } from "../src/worker/run-job";
 
@@ -158,6 +161,8 @@ function deadRecording(o: {
   worker?: boolean;
   heartbeatAt?: number;
   youtube?: boolean;
+  /** Seconds the dead worker last said it had recorded. */
+  seconds?: number;
 }): string {
   const runId = o.runId ?? "dead-live";
   const dir = createJobDir(env.jobsRoot, runId);
@@ -177,7 +182,11 @@ function deadRecording(o: {
     runId,
     worker: { pid: 999_999, startedAt: "" },
     heartbeatAt: o.heartbeatAt ?? createdAt + 30 * 60_000,
-    snapshot: new DownloadSession(spec.init, createdAt).getSnapshot(),
+    snapshot: (() => {
+      const session = new DownloadSession(spec.init, createdAt);
+      if (o.seconds !== undefined) session.ytdlp({ type: "recording", seconds: o.seconds }, createdAt + 1000);
+      return session.getSnapshot();
+    })(),
     savedCount: 0,
     children: [],
     cleanup: EMPTY_CLEANUP,
@@ -210,6 +219,41 @@ describe("requestStop", () => {
 });
 
 d("stopping a recording", () => {
+  it("saves it on runBackgroundJob's finish signal, and shows it recording first", async () => {
+    const file = fromNow();
+    const finish = new AbortController();
+    const phases: string[] = [];
+    const { result } = await runVideoJob(env, liveJob(), {
+      finishSignal: finish.signal,
+      onSnapshot: (s) => {
+        if (s.live && phases.at(-1) !== s.live.phase) phases.push(s.live.phase);
+        if (s.live?.phase === "recording" && (s.live.seconds ?? 0) > 0) finish.abort();
+      },
+    });
+    expect(result.live?.endedBy).toBe("finish");
+    expect(result.filePath).toBe(file);
+    expect(formatOf(file)).toContain("mp4");
+    expect(phases[0]).toBe("recording");
+  }, 30000);
+
+  it("discards it when a cancel follows a finish", async () => {
+    fromNow();
+    const finish = new AbortController();
+    const cancel = new AbortController();
+    const done = runVideoJob(env, liveJob(), {
+      finishSignal: finish.signal,
+      stopSignal: cancel.signal,
+      onSnapshot: (s) => {
+        if (s.live?.phase === "recording" && (s.live.seconds ?? 0) > 0 && !finish.signal.aborted) {
+          finish.abort();
+          cancel.abort();
+        }
+      },
+    });
+    await expect(done).rejects.toMatchObject({ name: "AbortError" });
+    await waitFor(() => fs.readdirSync(out).length === 0, 5000);
+  }, 30000);
+
   it("saves it on a finish and never signals the worker", async () => {
     const file = fromNow();
     const { dir } = await startJob(env, liveJob());
@@ -286,6 +330,25 @@ d("settling a recording whose worker died", () => {
     expect(formatOf(final)).toContain("mp4");
     expect(fs.readdirSync(out)).toEqual([path.basename(final)]);
     expect(result.savedCount).toBe(1);
+  }, 30000);
+
+  it("names the length the dead worker recorded", async () => {
+    const part = ts(path.join(out, "ISS (abc).mp4.part"));
+    const dir = deadRecording({ leftovers: [part], seconds: 3723 });
+    expect(await reconcileDeadJob(readJob(dir)!)).toBeUndefined();
+    const result = await watchJob(dir, { pollMs: 100 });
+    expect(valueOf(result).live).toMatchObject({ endedBy: "interrupted", seconds: 3723 });
+    expect(describeJobOutcome(readJob(dir)!.spec, result).message).toBe(
+      "ISS (abc).mp4 · 1:02:03 · The recording was interrupted; what was recorded is saved.",
+    );
+  }, 30000);
+
+  it("reads as finishing while it is converted", async () => {
+    const part = ts(path.join(out, "ISS (abc).mp4.part"));
+    const dir = deadRecording({ leftovers: [part], seconds: 12 });
+    expect(await reconcileDeadJob(readJob(dir)!)).toBeUndefined();
+    expect(jobSnapshot(readJob(dir)!)).toMatchObject({ stage: "process", live: { phase: "finishing", seconds: 12 } });
+    await watchJob(dir, { pollMs: 100 });
   }, 30000);
 
   it("lets only one command start the finish", async () => {

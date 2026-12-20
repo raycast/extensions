@@ -223,7 +223,6 @@ async function runLiveVideo(spec: VideoJobSpec, live: LiveOptions, ctx: RunnerCo
           enter("recording");
           recordingStarted();
         } else if (event.type === "postprocess") enter("finishing");
-        // The session ignores what it does not know yet (`recording`, `waiting`); `state.live` tells the phase.
         ctx.session.ytdlp(event);
       },
     );
@@ -257,6 +256,8 @@ async function runLiveVideo(spec: VideoJobSpec, live: LiveOptions, ctx: RunnerCo
   for (const file of inputs) named.add(file);
   phase = "finishing";
   report();
+  // The views show the finish from the session: yt-dlp said nothing of it, since this finish is the worker's own.
+  ctx.session.ytdlp({ type: "postprocess", step: "other" });
   let filePath: string;
   try {
     ({ filePath } = await finishRecording({
@@ -359,7 +360,14 @@ export async function finishInterrupted(
   }
   ctx.onLive?.({ phase: "finishing", leftovers: [filePath] });
   ctx.onFileSaved(1);
-  return { filePath, files: [filePath], live: { endedBy: "interrupted", leftovers: [] } };
+  // How much was recorded, as the dead worker last said (its progress is this session's): the saved recording's
+  // wording names its length.
+  const seconds = ctx.session.getSnapshot().live?.seconds;
+  return {
+    filePath,
+    files: [filePath],
+    live: { endedBy: "interrupted", leftovers: [], ...(seconds !== undefined ? { seconds } : {}) },
+  };
 }
 
 function runVideo(spec: VideoJobSpec, ctx: RunnerContext): Promise<VideoDownloadResult> {
