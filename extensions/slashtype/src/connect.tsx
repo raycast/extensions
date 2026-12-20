@@ -7,6 +7,7 @@ import {
   clearPendingPairing,
   loadPendingPairing,
   MAC_DOWNLOAD,
+  MERGE_EXPORTS_PAGE,
   saveKey,
   savePendingPairing,
   startPairing,
@@ -56,8 +57,13 @@ function markdown(step: Step): string {
   }
 }
 
-export function CheckExportAction() {
-  return <Action.OpenInBrowser title="Check Export in Browser" icon={Icon.Globe} url={CHECK_EXPORT_PAGE} />;
+export function ExportActions() {
+  return (
+    <>
+      <Action.OpenInBrowser title="Check Export in Browser" icon={Icon.Globe} url={CHECK_EXPORT_PAGE} />
+      <Action.OpenInBrowser title="Merge Two Exports in Browser" icon={Icon.Globe} url={MERGE_EXPORTS_PAGE} />
+    </>
+  );
 }
 
 /** Shown by every command while this Raycast has no key: connects it in the browser, then hands back to the command. */
@@ -155,7 +161,7 @@ export function Connect(props: { onConnected: () => void; importing?: boolean })
       markdown={
         props.importing && step.name === "start"
           ? markdown(step) +
-            "\n\nBefore you connect, run **Export Snippets** in Raycast. Choose **Check Export in Browser** in Actions to preview the JSON for missing keywords, duplicates and placeholders. Your file stays in the browser tab."
+            "\n\nRun **Export Snippets** in Raycast. In Actions, choose **Check Export in Browser** to preview one file or **Merge Two Exports in Browser** to compare shortcuts from two Macs. Both work locally before you connect."
           : markdown(step)
       }
       actions={
@@ -166,7 +172,7 @@ export function Connect(props: { onConnected: () => void; importing?: boolean })
             <Action title="Connect in Browser" icon={Icon.Link} onAction={begin} />
           )}
           {waiting && <Action title="Get a Fresh Code" icon={Icon.ArrowClockwise} onAction={begin} />}
-          {props.importing && <CheckExportAction />}
+          {props.importing && <ExportActions />}
           <Action.OpenInBrowser title="Download Slashtype for Mac" icon={Icon.Download} url={MAC_DOWNLOAD} />
           <Action title="Open Extension Preferences" icon={Icon.Gear} onAction={openExtensionPreferences} />
         </ActionPanel>

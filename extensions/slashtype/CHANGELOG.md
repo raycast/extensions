@@ -3,6 +3,7 @@
 ## [Check a Raycast Export Before Importing] - {PR_MERGE_DATE}
 
 - Choose Check Export in Browser from Import Raycast Snippets to preview missing keywords, duplicates and unsupported placeholders locally. This works before connecting a library.
+- Choose Merge Two Exports in Browser to compare two Macs, resolve conflicting shortcuts and download the result locally.
 
 ## [Resume Browser Pairing] - 2026-12-17
 

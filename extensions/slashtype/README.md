@@ -8,6 +8,10 @@ Run **Export Snippets** in Raycast. [Check the JSON in your browser](https://sla
 
 You can also open **Import Raycast Snippets**, press **⌘ K** and choose **Check Export in Browser**. Select the file in the browser to check it locally. The action opens the page without sending your file. Only submitting the import form in Raycast sends the file to your connected library.
 
+### Two Macs with different shortcuts
+
+Run **Export Snippets** on each Mac. In **Import Raycast Snippets**, press **⌘ K** and choose **Merge Two Exports in Browser** or [compare the two files here](https://slashtype.co/merge-snippets?utm_source=raycast&utm_medium=store&utm_campaign=two-macs). If the same keyword has different replies, choose one or give the second reply a new shortcut. Download the combined JSON for free, or review the selection in Slashtype to sync later edits. The comparison works before you connect and leaves both Raycast libraries unchanged.
+
 ## Commands
 
 - **Search Snippets**: search your library by keyword, name or text, then paste or copy a snippet.

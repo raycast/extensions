@@ -13,6 +13,7 @@ export const LIBRARY_PAGE = siteLink("/app");
 export const PLAN_PAGE = siteLink("/app/plan");
 // The browser opens a fixed page. No file names, contents or pairing details are passed.
 export const CHECK_EXPORT_PAGE = siteLink("/raycast-snippets?utm_medium=extension") + "#check-snippets";
+export const MERGE_EXPORTS_PAGE = siteLink("/merge-snippets?utm_medium=extension&utm_campaign=two-macs");
 
 /** The one command that installs Slashtype on a Mac, so the snippets type in every app there. */
 export const INSTALL_COMMAND = `curl -fsSL ${SITE}/install/raycast | sh`;
