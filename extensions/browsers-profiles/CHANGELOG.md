@@ -1,6 +1,6 @@
 # Raycast Browsers Profiles
 
-## [Add Orion profiles] - {PR_MERGE_DATE}
+## [Add Orion profiles] - 2026-12-20
 
 - Added support for Kagi Orion profiles, which are listed from `~/Applications/Orion/Orion Profiles` and launched as their own apps. Add `Orion` to the "Browsers Filter" preference if you changed it ([#16255](https://github.com/raycast/extensions/issues/16255))
 
