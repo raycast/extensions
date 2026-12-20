@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Update Keenable description] - 2026-12-20
+
+- Keenable: replace the outdated keyless figure (1,000 requests an hour) with "rate-limited per IP", matching Keenable's current rate-limit docs.
+
 ## [Replace Datacircle with infracircle] - 2026-12-20
 
 - Replace Datacircle, whose API and MCP server are closed, with infracircle: find the best bare metal servers. Hosted Streamable HTTP server at https://infracircle.dev/mcp with no sign-in.
