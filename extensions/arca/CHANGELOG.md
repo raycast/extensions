@@ -2,7 +2,7 @@
 
 ## [Embed Links, Mermaid & Raycast API Update] - {PR_MERGE_DATE}
 
-- Render Arca document, mindmap and project embeds as links and Mermaid diagrams as fenced code blocks, and update the Raycast API to 2.18.1
+- Render Arca document, mindmap and project embeds as links and Mermaid diagrams as fenced code blocks
 
 ## [Embed Documents, Mindmaps & Projects] - 2026-06-12
 
