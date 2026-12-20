@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { parseHTML } from "linkedom";
 import { decodeHtml } from "./charset.js";
-import { safeDeviceName } from "./platform-paths.js";
+import { lastSegment, safeFileName } from "./download-name.js";
 import { markdownLinks, rewriteLinkTargets } from "./markdown-text.js";
 import { ASSETS_FOLDER, assetLink, replaceFile, reserveAssetsDir } from "./page-markdown.js";
 import { AbortError } from "./run.js";
@@ -47,13 +47,6 @@ const FILE_EXTENSIONS = new Set(
   ].flatMap((group) => group.split(" ")),
 );
 
-/** Characters no file name may hold on Windows (which covers macOS too), and control characters. */
-// eslint-disable-next-line no-control-regex
-const UNSAFE = /[<>:"/\\|?*\u0000-\u001f\u007f]+/g;
-/** Names Windows reserves, with or without an extension. */
-/** Leaves room in a 255-byte file name for a ` (99)` copy number. */
-const MAX_NAME_BYTES = 200;
-
 /** Two host names of one site: the same name, with or without `www.`. */
 function sameSite(a: string, b: string): boolean {
   const bare = (host: string) => host.toLowerCase().replace(/^www\./, "");
@@ -62,24 +55,7 @@ function sameSite(a: string, b: string): boolean {
 
 /** A safe file name for `address`: its last path part, decoded, with its extension kept. */
 export function linkedFileName(address: URL): string {
-  let raw = address.pathname.split("/").filter(Boolean).pop() ?? "";
-  try {
-    raw = decodeURIComponent(raw);
-  } catch {
-    /* a stray % — keep it as it is */
-  }
-  const ext = path.extname(raw);
-  let stem = raw
-    .slice(0, raw.length - ext.length)
-    .replace(UNSAFE, " ")
-    .replace(/\s+/g, " ")
-    .trim()
-    .replace(/^[. ]+|[. ]+$/g, "");
-  const safeExt = ext.replace(UNSAFE, "").toLowerCase();
-  // Cut on a code point, within the bytes a file name may have.
-  while (stem && Buffer.byteLength(stem + safeExt, "utf8") > MAX_NAME_BYTES) stem = [...stem].slice(0, -1).join("");
-  // Windows keeps these names for devices, whatever the extension.
-  return `${safeDeviceName(stem) || "file"}${safeExt}`;
+  return safeFileName(lastSegment(address));
 }
 
 /**

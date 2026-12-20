@@ -2127,7 +2127,7 @@ var require_readability = __commonJS({
 
 // src/worker/main.ts
 var import_node_fs21 = __toESM(require("node:fs"), 1);
-var import_node_path23 = __toESM(require("node:path"), 1);
+var import_node_path24 = __toESM(require("node:path"), 1);
 
 // src/lib/jobs/files.ts
 var import_node_crypto = require("node:crypto");
@@ -2268,7 +2268,7 @@ function ageMs(file, now = Date.now()) {
 }
 
 // src/worker/exit.ts
-var import_node_path22 = __toESM(require("node:path"), 1);
+var import_node_path23 = __toESM(require("node:path"), 1);
 
 // src/lib/jobs/client.ts
 var import_node_child_process9 = require("node:child_process");
@@ -8218,17 +8218,17 @@ var writeToFiles = (chunks, stdioItems, outputFiles) => {
   const writtenPaths = /* @__PURE__ */ new Set();
   for (const stdioItem of fileItems) {
     const { type, append: append4 } = stdioItem;
-    const path27 = type === "fileNumber" ? stdioItem.path : getFileTarget(stdioItem);
-    if (writtenPaths.has(path27)) {
+    const path28 = type === "fileNumber" ? stdioItem.path : getFileTarget(stdioItem);
+    if (writtenPaths.has(path28)) {
       continue;
     }
-    writtenPaths.add(path27);
-    if (append4 || outputFiles.has(path27)) {
-      (0, import_node_fs8.appendFileSync)(path27, contents);
+    writtenPaths.add(path28);
+    if (append4 || outputFiles.has(path28)) {
+      (0, import_node_fs8.appendFileSync)(path28, contents);
     } else {
-      (0, import_node_fs8.writeFileSync)(path27, contents);
+      (0, import_node_fs8.writeFileSync)(path28, contents);
     }
-    outputFiles.add(path27);
+    outputFiles.add(path28);
   }
 };
 
@@ -12571,7 +12571,7 @@ async function pauseQueuedForSite(root, site) {
 
 // src/worker/run-job.ts
 var import_node_fs20 = __toESM(require("node:fs"), 1);
-var import_node_path21 = __toESM(require("node:path"), 1);
+var import_node_path22 = __toESM(require("node:path"), 1);
 
 // src/lib/jobs/batch-notify.ts
 var import_node_fs13 = __toESM(require("node:fs"), 1);
@@ -13346,11 +13346,11 @@ function notify(title, message) {
 // src/worker/runners.ts
 var import_node_fs19 = __toESM(require("node:fs"), 1);
 var import_promises12 = __toESM(require("node:fs/promises"), 1);
-var import_node_path20 = __toESM(require("node:path"), 1);
+var import_node_path21 = __toESM(require("node:path"), 1);
 
 // src/lib/linked-files.ts
 var import_node_fs17 = __toESM(require("node:fs"), 1);
-var import_node_path18 = __toESM(require("node:path"), 1);
+var import_node_path19 = __toESM(require("node:path"), 1);
 
 // node_modules/linkedom/esm/shared/symbols.js
 var CHANGED = /* @__PURE__ */ Symbol("changed");
@@ -33062,6 +33062,27 @@ function decodeHtml(body, contentType) {
   return textDecoder2(charsetOf(contentType, body)).decode(body);
 }
 
+// src/lib/download-name.ts
+var import_node_path17 = __toESM(require("node:path"), 1);
+var UNSAFE = /[<>:"/\\|?*\u0000-\u001f\u007f]+/g;
+var MAX_NAME_BYTES = 200;
+function safeFileName(raw, fallback = "file") {
+  const ext = import_node_path17.default.extname(raw);
+  let stem = raw.slice(0, raw.length - ext.length).replace(UNSAFE, " ").replace(/\s+/g, " ").trim().replace(/^[. ]+|[. ]+$/g, "");
+  let safeExt = ext.replace(UNSAFE, "").replace(/\s+/g, "").toLowerCase();
+  if (safeExt.length > 16 || safeExt === ".") safeExt = "";
+  while (stem && Buffer.byteLength(stem + safeExt, "utf8") > MAX_NAME_BYTES) stem = [...stem].slice(0, -1).join("");
+  return `${safeDeviceName(stem) || fallback}${safeExt}`;
+}
+function lastSegment(address) {
+  const raw = address.pathname.split("/").filter(Boolean).pop() ?? "";
+  try {
+    return decodeURIComponent(raw);
+  } catch {
+    return raw;
+  }
+}
+
 // src/lib/markdown-text.ts
 var FENCE = /^(?:[ \t>]|[-*+][ \t]|\d+[.)][ \t])*(`{3,}|~{3,})([^\n]*)$/;
 var MASK = "\uFFFC";
@@ -33214,7 +33235,7 @@ function markdownLinks(markdown, baseUrl) {
 // src/lib/page-markdown.ts
 var import_node_crypto6 = require("node:crypto");
 var fs13 = __toESM(require("node:fs"), 1);
-var path20 = __toESM(require("node:path"), 1);
+var path21 = __toESM(require("node:path"), 1);
 
 // src/lib/html-markdown.ts
 var ELEMENT = 1;
@@ -33944,9 +33965,9 @@ function imageExtension(body) {
 
 // src/lib/monolith.ts
 var fs12 = __toESM(require("node:fs"), 1);
-var import_node_path17 = __toESM(require("node:path"), 1);
+var import_node_path18 = __toESM(require("node:path"), 1);
 function buildMonolithArgs(o2) {
-  const args = ["--output", import_node_path17.default.basename(o2.outputPath)];
+  const args = ["--output", import_node_path18.default.basename(o2.outputPath)];
   if (o2.noJavaScript) args.push("--no-js");
   args.push(o2.url);
   return args;
@@ -33990,7 +34011,7 @@ async function runMonolithSave(binaryPath, options) {
   let result;
   try {
     result = await runWithWatchdog(binaryPath, buildMonolithArgs(options), {
-      cwd: import_node_path17.default.dirname(options.outputPath),
+      cwd: import_node_path18.default.dirname(options.outputPath),
       idleMs: options.idleMs ?? DEFAULT_IDLE_MS,
       abortSignal: options.abortSignal,
       onSpawn: options.onSpawn
@@ -34436,15 +34457,15 @@ async function loadArchivedArticle(url, options) {
 
 // src/lib/page-markdown.ts
 var MAX_NAME = 120;
-var MAX_NAME_BYTES = 200;
-var UNSAFE = /[<>:"/\\|?*\u0000-\u001f\u007f]+/g;
+var MAX_NAME_BYTES2 = 200;
+var UNSAFE2 = /[<>:"/\\|?*\u0000-\u001f\u007f]+/g;
 function markdownBasename(title, url) {
-  let name = (title ?? "").replace(UNSAFE, " ").replace(/\s+/g, " ").trim().replace(/\.(md|markdown|mdx|txt)$/i, "").replace(/^[. ]+|[. ]+$/g, "");
+  let name = (title ?? "").replace(UNSAFE2, " ").replace(/\s+/g, " ").trim().replace(/\.(md|markdown|mdx|txt)$/i, "").replace(/^[. ]+|[. ]+$/g, "");
   const kept = [];
   let bytes = 0;
   for (const char of name) {
     const size = Buffer.byteLength(char, "utf8");
-    if (kept.length === MAX_NAME || bytes + size > MAX_NAME_BYTES) break;
+    if (kept.length === MAX_NAME || bytes + size > MAX_NAME_BYTES2) break;
     kept.push(char);
     bytes += size;
   }
@@ -34539,9 +34560,9 @@ async function saveImages(urls, dir2, options = {}) {
         bytes += response.body.length;
         const name = `image-${String(index + 1).padStart(2, "0")}.${extension}`;
         fs13.mkdirSync(dir2, { recursive: true });
-        fs13.writeFileSync(path20.join(dir2, name), response.body, { flag: "wx" });
-        options.written?.push(path20.join(dir2, name));
-        options.onWritten?.(path20.resolve(dir2, name));
+        fs13.writeFileSync(path21.join(dir2, name), response.body, { flag: "wx" });
+        options.written?.push(path21.join(dir2, name));
+        options.onWritten?.(path21.resolve(dir2, name));
         saved.set(list2[index], name);
       } catch {
       }
@@ -34567,7 +34588,7 @@ async function savePageAsMarkdown(url, folder, options = {}) {
     filePath = uniqueFilePath(folder, base, "md", taken);
     try {
       fs13.writeFileSync(filePath, markdown, { flag: "wx" });
-      options.onWritten?.(path20.resolve(filePath));
+      options.onWritten?.(path21.resolve(filePath));
       break;
     } catch (error) {
       if (error.code !== "EEXIST") throw error;
@@ -34584,7 +34605,7 @@ async function savePageAsMarkdown(url, folder, options = {}) {
     }
   };
   try {
-    const assets = reserveAssetsDir(folder, path20.basename(filePath, ".md"));
+    const assets = reserveAssetsDir(folder, path21.basename(filePath, ".md"));
     dir2 = assets.dir;
     const saved = await saveImages(urls, dir2, { signal: options.signal, written, onWritten: options.onWritten });
     if (saved.size > 0) {
@@ -34595,7 +34616,7 @@ async function savePageAsMarkdown(url, folder, options = {}) {
       replaceFile(filePath, pageMarkdown(page, now, local));
     } else {
       removeIfEmpty2(dir2);
-      removeIfEmpty2(path20.join(folder, ASSETS_FOLDER));
+      removeIfEmpty2(path21.join(folder, ASSETS_FOLDER));
     }
     return {
       ...result,
@@ -34606,12 +34627,12 @@ async function savePageAsMarkdown(url, folder, options = {}) {
     fs13.rmSync(filePath, { force: true });
     for (const file of written) fs13.rmSync(file, { force: true });
     if (dir2) removeIfEmpty2(dir2);
-    removeIfEmpty2(path20.join(folder, ASSETS_FOLDER));
+    removeIfEmpty2(path21.join(folder, ASSETS_FOLDER));
     throw error;
   }
 }
 function replaceFile(filePath, text) {
-  const draft = path20.join(path20.dirname(filePath), `.${(0, import_node_crypto6.randomUUID)()}.tmp`);
+  const draft = path21.join(path21.dirname(filePath), `.${(0, import_node_crypto6.randomUUID)()}.tmp`);
   try {
     fs13.writeFileSync(draft, text, { flag: "wx" });
     fs13.renameSync(draft, filePath);
@@ -34621,10 +34642,10 @@ function replaceFile(filePath, text) {
   }
 }
 function reserveAssetsDir(folder, name) {
-  fs13.mkdirSync(path20.join(folder, ASSETS_FOLDER), { recursive: true });
+  fs13.mkdirSync(path21.join(folder, ASSETS_FOLDER), { recursive: true });
   for (let n2 = 1; ; n2++) {
     const candidate = n2 === 1 ? name : `${name} (${n2})`;
-    const dir2 = path20.join(folder, ASSETS_FOLDER, candidate);
+    const dir2 = path21.join(folder, ASSETS_FOLDER, candidate);
     try {
       fs13.mkdirSync(dir2);
       return { dir: dir2, name: candidate };
@@ -34647,30 +34668,19 @@ var FILE_EXTENSIONS = new Set(
     "obj ply stl gltf glb fbx blend usd usdz abc exr hdr tif tiff psd"
   ].flatMap((group) => group.split(" "))
 );
-var UNSAFE2 = /[<>:"/\\|?*\u0000-\u001f\u007f]+/g;
-var MAX_NAME_BYTES2 = 200;
 function sameSite(a2, b) {
   const bare2 = (host) => host.toLowerCase().replace(/^www\./, "");
   return bare2(a2) === bare2(b);
 }
 function linkedFileName(address) {
-  let raw = address.pathname.split("/").filter(Boolean).pop() ?? "";
-  try {
-    raw = decodeURIComponent(raw);
-  } catch {
-  }
-  const ext = import_node_path18.default.extname(raw);
-  let stem = raw.slice(0, raw.length - ext.length).replace(UNSAFE2, " ").replace(/\s+/g, " ").trim().replace(/^[. ]+|[. ]+$/g, "");
-  const safeExt = ext.replace(UNSAFE2, "").toLowerCase();
-  while (stem && Buffer.byteLength(stem + safeExt, "utf8") > MAX_NAME_BYTES2) stem = [...stem].slice(0, -1).join("");
-  return `${safeDeviceName(stem) || "file"}${safeExt}`;
+  return safeFileName(lastSegment(address));
 }
 function filesAmong(links, page) {
   const found = /* @__PURE__ */ new Map();
   for (const { target, label } of links) {
     if (target.protocol !== "http:" && target.protocol !== "https:") continue;
     if (!sameSite(target.hostname, page.hostname)) continue;
-    const ext = import_node_path18.default.posix.extname(target.pathname).slice(1).toLowerCase();
+    const ext = import_node_path19.default.posix.extname(target.pathname).slice(1).toLowerCase();
     if (!FILE_EXTENSIONS.has(ext)) continue;
     target.hash = "";
     const known = found.get(target.href);
@@ -34718,7 +34728,7 @@ async function loadLinkedFiles(url, options = {}) {
   return isMarkdownFile(type, response.url) ? findLinkedFilesInMarkdown(text, response.url) : [];
 }
 function freeName(name, taken) {
-  const ext = import_node_path18.default.extname(name);
+  const ext = import_node_path19.default.extname(name);
   const stem = name.slice(0, name.length - ext.length);
   for (let n2 = 1; ; n2++) {
     const candidate = n2 === 1 ? name : `${stem} (${n2})${ext}`;
@@ -34740,15 +34750,15 @@ async function saveLinkedFiles(files, dir2, options = {}) {
     const name = freeName(file.name, taken);
     taken.add(name.toLowerCase());
     options.onProgress?.({ index: index + 1, total: files.length, name });
-    options.onWritten?.(import_node_path18.default.resolve(dir2, name));
+    options.onWritten?.(import_node_path19.default.resolve(dir2, name));
     try {
-      const { bytes } = await safeDownload(file.url, import_node_path18.default.join(dir2, name), {
+      const { bytes } = await safeDownload(file.url, import_node_path19.default.join(dir2, name), {
         signal: options.signal,
         maxBytes: Math.min(MAX_LINKED_FILE_BYTES, left),
         refuse: ["text/html", "application/xhtml+xml"]
       });
       left -= bytes;
-      options.written?.push(import_node_path18.default.join(dir2, name));
+      options.written?.push(import_node_path19.default.join(dir2, name));
       saved.set(file.url, name);
     } catch (error) {
       if (options.signal?.aborted) throw new AbortError();
@@ -34774,12 +34784,12 @@ function removeIfEmpty(folder) {
   }
 }
 async function attachLinkedFiles(page, files, options = {}) {
-  const folder = import_node_path18.default.dirname(page.filePath);
+  const folder = import_node_path19.default.dirname(page.filePath);
   const written = [];
   let reserved;
   const dropOwnFolders = () => {
     if (reserved) removeIfEmpty(reserved.dir);
-    removeIfEmpty(import_node_path18.default.join(folder, ASSETS_FOLDER));
+    removeIfEmpty(import_node_path19.default.join(folder, ASSETS_FOLDER));
   };
   let total = files?.length ?? 0;
   try {
@@ -34794,7 +34804,7 @@ async function attachLinkedFiles(page, files, options = {}) {
     }
     if (files.length === 0) return { saved: 0, total: 0, failed: [] };
     if (!page.assets) {
-      reserved = reserveAssetsDir(folder, import_node_path18.default.basename(page.filePath, import_node_path18.default.extname(page.filePath)));
+      reserved = reserveAssetsDir(folder, import_node_path19.default.basename(page.filePath, import_node_path19.default.extname(page.filePath)));
     }
     const assets = page.assets ?? reserved;
     const { saved, failed } = await saveLinkedFiles(files, assets.dir, { ...options, written });
@@ -34847,10 +34857,10 @@ ${unlinked.join("\n")}
 
 // src/lib/transcript-save.ts
 var import_node_fs18 = __toESM(require("node:fs"), 1);
-var import_node_path19 = __toESM(require("node:path"), 1);
+var import_node_path20 = __toESM(require("node:path"), 1);
 function saveTranscript(folder, title, transcript) {
   const filePath = uniqueFilePath(folder, title, "txt");
-  if (import_node_path19.default.dirname(import_node_path19.default.resolve(filePath)) !== import_node_path19.default.resolve(folder)) {
+  if (import_node_path20.default.dirname(import_node_path20.default.resolve(filePath)) !== import_node_path20.default.resolve(folder)) {
     throw new Error("Refusing to write the transcript outside the chosen folder.");
   }
   import_node_fs18.default.writeFileSync(filePath, transcript, "utf-8");
@@ -34924,7 +34934,7 @@ async function runLiveVideo(spec, live, ctx) {
       const recorded = await sizeOnDisk(files);
       const floor = Math.max(settings?.minFreeBytes ?? 0, recorded * FINISH_ROOM_FACTOR);
       if (floor <= 0) return;
-      const folder = files.length > 0 ? import_node_path20.default.dirname(files[0]) : spec.init.folder;
+      const folder = files.length > 0 ? import_node_path21.default.dirname(files[0]) : spec.init.folder;
       const disk = await import_promises12.default.statfs(folder);
       if (disk.blocks > 0 && disk.bavail * disk.bsize < floor) finishFor("disk");
     } catch {
@@ -35229,8 +35239,8 @@ var sleep = (ms) => new Promise((resolve3) => setTimeout(resolve3, ms));
 async function writeResult(dir2, result) {
   for (let attempt = 1; ; attempt++) {
     try {
-      if (import_node_fs20.default.existsSync(import_node_path21.default.join(dir2, CLAIMED_FILE))) return false;
-      return publishJsonExclusive(import_node_path21.default.join(dir2, RESULT_FILE), result);
+      if (import_node_fs20.default.existsSync(import_node_path22.default.join(dir2, CLAIMED_FILE))) return false;
+      return publishJsonExclusive(import_node_path22.default.join(dir2, RESULT_FILE), result);
     } catch (error) {
       if (attempt >= RESULT_ATTEMPTS) throw error;
       await sleep(RESULT_RETRY_MS);
@@ -35289,8 +35299,8 @@ function endedWithSiteBlock(spec, outcome) {
 }
 function blockedSiteOf(dir2) {
   try {
-    const spec = readJson(import_node_path21.default.join(dir2, JOB_FILE));
-    const result = readJson(import_node_path21.default.join(dir2, CLAIMED_FILE)) ?? readJson(import_node_path21.default.join(dir2, RESULT_FILE));
+    const spec = readJson(import_node_path22.default.join(dir2, JOB_FILE));
+    const result = readJson(import_node_path22.default.join(dir2, CLAIMED_FILE)) ?? readJson(import_node_path22.default.join(dir2, RESULT_FILE));
     if (!spec || !result || !spec.init) return void 0;
     return endedWithSiteBlock(spec, result.outcome) ? siteOf(spec.init.url) || void 0 : void 0;
   } catch {
@@ -35299,16 +35309,16 @@ function blockedSiteOf(dir2) {
 }
 async function runJob(dir2, deps) {
   const startTime = deps?.processStartTime ?? processStartTime;
-  const spec = readJson(import_node_path21.default.join(dir2, JOB_FILE));
+  const spec = readJson(import_node_path22.default.join(dir2, JOB_FILE));
   if (!spec) throw new Error(`No readable ${JOB_FILE} in ${dir2}`);
   if (!JOB_KINDS.includes(spec.kind)) throw new Error(`Unsupported job kind in ${dir2}`);
-  if (import_node_fs20.default.existsSync(import_node_path21.default.join(dir2, RESULT_FILE)) || import_node_fs20.default.existsSync(import_node_path21.default.join(dir2, CLAIMED_FILE))) return {};
+  if (import_node_fs20.default.existsSync(import_node_path22.default.join(dir2, RESULT_FILE)) || import_node_fs20.default.existsSync(import_node_path22.default.join(dir2, CLAIMED_FILE))) return {};
   const isLive = isLiveSpec(spec);
   const run3 = isLive ? void 0 : deps?.run;
   const lostRun = () => run3 !== void 0 && startOwner(dir2, run3) === "other";
   if (lostRun()) return {};
   const pausable = isPausableSpec(spec);
-  if (!isLive && (import_node_fs20.default.existsSync(import_node_path21.default.join(dir2, PAUSED_FILE)) || resumeClaims(dir2).length > 0)) return {};
+  if (!isLive && (import_node_fs20.default.existsSync(import_node_path22.default.join(dir2, PAUSED_FILE)) || resumeClaims(dir2).length > 0)) return {};
   if (pausable && readStopMode(dir2) === "pause") {
     publishPaused(dir2, "user");
     return {};
@@ -35320,7 +35330,7 @@ async function runJob(dir2, deps) {
   const finisher = new AbortController();
   const releaser = new AbortController();
   let live;
-  const stateFile = import_node_path21.default.join(dir2, STATE_FILE);
+  const stateFile = import_node_path22.default.join(dir2, STATE_FILE);
   const before2 = recovery2 > 0 ? readJson(stateFile) : void 0;
   const previous = isLive ? void 0 : readJson(stateFile);
   const carried = previous?.runId === spec.runId ? previous : void 0;
@@ -35328,8 +35338,8 @@ async function runJob(dir2, deps) {
   const previousSaved = carried?.savedCount ?? 0;
   let savedFiles = [...carried?.savedFiles ?? []];
   const earlierUnnamed = Math.max(0, previousSaved - savedFiles.length);
-  const resultFile = import_node_path21.default.join(dir2, RESULT_FILE);
-  const claimedFile = import_node_path21.default.join(dir2, CLAIMED_FILE);
+  const resultFile = import_node_path22.default.join(dir2, RESULT_FILE);
+  const claimedFile = import_node_path22.default.join(dir2, CLAIMED_FILE);
   let worker = { pid: process.pid, startedAt: "" };
   let children = [];
   let cleanup = mergeCleanup(previousCleanup, emptyCleanup());
@@ -35562,7 +35572,7 @@ async function runJob(dir2, deps) {
     const superseded = isLive && import_node_fs20.default.existsSync(recoveryFile(dir2, recovery2 + 1));
     if (!releaser.signal.aborted && !superseded && endedWithSiteBlock(spec, outcome)) {
       const site = siteOf(spec.init.url);
-      if (site) await pauseQueuedForSite(import_node_path21.default.dirname(import_node_path21.default.resolve(dir2)), site);
+      if (site) await pauseQueuedForSite(import_node_path22.default.dirname(import_node_path22.default.resolve(dir2)), site);
     }
     published = !releaser.signal.aborted && !superseded && await writeResult(dir2, {
       schema: 1,
@@ -35585,7 +35595,7 @@ async function runJob(dir2, deps) {
   if (spec.batch) {
     if (spec.batch.notify) {
       try {
-        await notifyBatchIfDone(import_node_path21.default.dirname(import_node_path21.default.resolve(dir2)), spec.batch.id, deps?.notify ?? notify);
+        await notifyBatchIfDone(import_node_path22.default.dirname(import_node_path22.default.resolve(dir2)), spec.batch.id, deps?.notify ?? notify);
       } catch {
       }
     }
@@ -35594,7 +35604,7 @@ async function runJob(dir2, deps) {
   if (!spec.notify) return end;
   try {
     const fresh = (file) => {
-      const age = ageMs(import_node_path21.default.join(dir2, file));
+      const age = ageMs(import_node_path22.default.join(dir2, file));
       return age !== void 0 && age <= WATCH_FRESH_MS;
     };
     if (fresh(WATCH_FILE) || fresh(VIEW_FILE)) return end;
@@ -35638,7 +35648,7 @@ function workerExit(o2) {
   let leaving = false;
   let crashTimer;
   const pumpBeforeExit = async (held) => {
-    const root = import_node_path22.default.dirname(import_node_path22.default.resolve(o2.dir));
+    const root = import_node_path23.default.dirname(import_node_path23.default.resolve(o2.dir));
     if (!held) {
       try {
         const site = blockedSiteOf(o2.dir);
@@ -35679,7 +35689,7 @@ var run2 = second?.startsWith(RUN_ARG_PREFIX) ? second.slice(RUN_ARG_PREFIX.leng
 var recovery = second === void 0 || run2 !== void 0 ? 0 : Number(second);
 function log(dir2, error) {
   try {
-    const file = import_node_path23.default.join(dir2, LOG_FILE);
+    const file = import_node_path24.default.join(dir2, LOG_FILE);
     const text = `${(/* @__PURE__ */ new Date()).toISOString()} ${error instanceof Error ? error.stack ?? error.message : String(error)}
 `;
     let previous = "";

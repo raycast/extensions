@@ -11,6 +11,7 @@ import {
   PLAYLIST_PICK_LIMIT,
   PLAYLIST_PICK_LIMIT_UNLIMITED,
   PLAYLIST_SLEEP,
+  rangeLimitFor,
   SUBTITLE_SLEEP_SEC,
   YOUTUBE_HOURLY_LIMIT,
   YouTubeSessionKind,
@@ -165,6 +166,11 @@ export function downloadsAtOnce(): number | null {
 export function batchMaxLinks(): number | undefined {
   if (!limitsEnabled()) return undefined;
   return readLimit("limitBatchLinks", BATCH_MAX_LINKS);
+}
+
+/** How many links a numbered range is expanded to (see `rangeLimitFor`). */
+export function rangeLimit(): number {
+  return rangeLimitFor(batchMaxLinks());
 }
 
 /** Polite playlist sleep options for yt-dlp, or `undefined` when limits are off. */

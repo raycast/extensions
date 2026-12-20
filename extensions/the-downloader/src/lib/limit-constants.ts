@@ -103,5 +103,16 @@ export const DOWNLOADS_AT_ONCE = 3;
 /** Default for the most links Download Links queues at once (`Limits: Links per Batch`). */
 export const BATCH_MAX_LINKS = 20;
 
+/**
+ * Most links one numbered range (`file[001-025].zip`) is expanded to with Limits: Links per Batch off (0, or every
+ * limit turned off). With the limit on, a range lists at most as many as one batch takes.
+ */
+export const RANGE_LIMIT_UNLIMITED = 100;
+
+/** The most links a range is expanded to for a batch cap (`batchMaxLinks()`; undefined: no cap). */
+export function rangeLimitFor(batchCap: number | undefined): number {
+  return batchCap === undefined ? RANGE_LIMIT_UNLIMITED : batchCap;
+}
+
 /** Default for the most live recordings, waiting ones included, that run at once (`Limits: Live Recordings at Once`). */
 export const LIVE_RECORDINGS_AT_ONCE = 1;
