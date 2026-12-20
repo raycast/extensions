@@ -403,6 +403,11 @@ export class DownloadSession {
     this.update(patch);
   }
 
+  /** What the download turned out to be: a direct file that was a web page is saved and shown as one. */
+  become(kind: DownloadKind, o: { folder?: string; format?: string } = {}) {
+    this.update({ kind, ...(o.folder ? { folder: o.folder } : {}), ...(o.format ? { format: o.format } : {}) }, true);
+  }
+
   /** The name the download is shown under, once the runner knows it (a direct file's name). */
   retitle(title: string) {
     if (this.snapshot.title !== title) this.update({ title }, true);

@@ -8,6 +8,7 @@ import zlib from "node:zlib";
 import {
   DiskSpaceError,
   RESUME_NOTE,
+  WebPageAnswerError,
   WEB_PAGE_MESSAGE,
   downloadDirectFile,
   parseContentRange,
@@ -40,6 +41,12 @@ type Behaviour = {
   contentType?: string;
   disposition?: string;
   gzip?: boolean;
+  /** Honour Range whatever If-Range says (a server that ignores it). */
+  ignoreIfRange?: boolean;
+  /** Name `*` as a 206's total, send no length and end after this many bytes of the range, cleanly. */
+  starShortAfter?: number;
+  /** Answer every request (Range or not) with a 206 of at most this many bytes. */
+  capChunk?: number;
   /** Redirect the link to a "signed" address. */
   redirect?: boolean;
   /** Bytes per write, and the pause between writes (ms). */
@@ -85,7 +92,26 @@ function serve(req: http.IncomingMessage, res: http.ServerResponse) {
   let body = b.body;
   let status = 200;
   const range = /^bytes=(\d+)-$/.exec(String(req.headers.range ?? ""));
-  const validatorOk = !req.headers["if-range"] || req.headers["if-range"] === (b.etag ?? b.lastModified);
+  const validatorOk =
+    b.ignoreIfRange || !req.headers["if-range"] || req.headers["if-range"] === (b.etag ?? b.lastModified);
+  if (b.capChunk) {
+    const start = range ? Number(range[1]) : 0;
+    if (start >= b.body.length) {
+      res.writeHead(416, { "content-range": `bytes */${b.body.length}` });
+      return res.end();
+    }
+    const end = Math.min(b.body.length, start + b.capChunk) - 1;
+    headers["content-range"] = `bytes ${start}-${end}/${b.body.length}`;
+    headers["content-length"] = end - start + 1;
+    res.writeHead(206, headers);
+    return res.end(b.body.subarray(start, end + 1));
+  }
+  if (range && b.starShortAfter !== undefined) {
+    const start = Number(range[1]);
+    headers["content-range"] = `bytes ${start}-${b.body.length - 1}/*`;
+    res.writeHead(206, headers);
+    return res.end(b.body.subarray(start, start + b.starShortAfter));
+  }
   if (range && !b.ignoreRange && validatorOk && !b.gzip) {
     const start = b.rangeFrom ?? Number(range[1]);
     if (start >= b.body.length) {
@@ -480,6 +506,131 @@ describe("downloadDirectFile", () => {
     expect(seen).toHaveLength(0);
     r.stop();
     await expect(r.promise).rejects.toBeInstanceOf(AbortError);
+  });
+});
+
+describe("the review's fixes to resuming", () => {
+  async function pausedAt(): Promise<number> {
+    behaviour.delayMs = 5;
+    const first = run();
+    await waitFor(() => (fs.statSync(path.join(folder, "data.bin.part"), { throwIfNoEntry: false })?.size ?? 0) > 5e5);
+    first.pause();
+    await expect(first.promise).rejects.toBeInstanceOf(PausedError);
+    behaviour.delayMs = undefined;
+    return fs.statSync(path.join(folder, "data.bin.part")).size;
+  }
+
+  it("starts over when a server that ignores If-Range sends the rest of a file with a new ETag", async () => {
+    await pausedAt();
+    // The same size: only the ETag tells the versions apart.
+    behaviour = { body: crypto.randomBytes(behaviour.body.length), etag: '"v2"', ignoreIfRange: true };
+    const { filePath } = await run().promise;
+    expect(seen.slice(-2).map((x) => x.range === undefined)).toEqual([false, true]);
+    expect(sha(fs.readFileSync(filePath))).toBe(sha(behaviour.body));
+  });
+
+  it("starts over when it ignores If-Range and only Last-Modified tells the versions apart", async () => {
+    behaviour.etag = undefined;
+    behaviour.lastModified = "Wed, 21 Oct 2026 07:28:00 GMT";
+    await pausedAt();
+    behaviour = {
+      body: crypto.randomBytes(behaviour.body.length),
+      lastModified: "Thu, 22 Oct 2026 07:28:00 GMT",
+      ignoreIfRange: true,
+    };
+    const { filePath } = await run().promise;
+    expect(seen.at(-2)?.ifRange).toBe("Wed, 21 Oct 2026 07:28:00 GMT");
+    expect(sha(fs.readFileSync(filePath))).toBe(sha(behaviour.body));
+  });
+
+  it("starts over when it ignores If-Range and the file's total is another", async () => {
+    await pausedAt();
+    // Same ETag (a server that never changes it), another size.
+    behaviour = { body: crypto.randomBytes(2 * 1024 * 1024 + 17), etag: '"v1"', ignoreIfRange: true };
+    const { filePath } = await run().promise;
+    expect(sha(fs.readFileSync(filePath))).toBe(sha(behaviour.body));
+  });
+
+  it("never renames a short body after a 206 whose total is *", async () => {
+    const kept = await pausedAt();
+    behaviour.starShortAfter = 100 * 1024;
+    const r = run();
+    await waitFor(() => seen.length >= 3);
+    behaviour.starShortAfter = undefined;
+    const { filePath } = await r.promise;
+    expect(seen[1].range).toBe(`bytes=${kept}-`);
+    expect(sha(fs.readFileSync(filePath))).toBe(sha(behaviour.body));
+  });
+
+  it("takes a file a server sends in capped 206 chunks, at once and without counting them as lost", async () => {
+    behaviour.capChunk = 1024 * 1024 + 100;
+    const { filePath } = await run({ timing: { waitsMs: [60_000], idleMs: 300 } }).promise;
+    // Three chunks for 3 MiB and a bit, one right after the other.
+    expect(seen.length).toBe(3);
+    expect(sha(fs.readFileSync(filePath))).toBe(sha(behaviour.body));
+  });
+
+  it("ends the trying for a server that sends tiny chunks, keeping what arrived", async () => {
+    behaviour.capChunk = 1000;
+    const error = await run().promise.catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(PausedError);
+    expect((error as PausedError).reason).toBe("interrupted");
+    expect(seen.length).toBe(6);
+  });
+
+  it("fails at once on a name that can't be found, before anything arrived", async () => {
+    const notFound = async () => {
+      throw Object.assign(new Error("getaddrinfo ENOTFOUND files.example"), { code: "ENOTFOUND" });
+    };
+    const started = Date.now();
+    const error = await run({
+      url: "http://files.example/a.zip",
+      fetch: { resolve: notFound },
+      timing: { waitsMs: [60_000] },
+    }).promise.catch((e: unknown) => e);
+    expect((error as NodeJS.ErrnoException).code).toBe("ENOTFOUND");
+    expect(Date.now() - started).toBeLessThan(2000);
+  });
+
+  it("goes on trying a name that can't be found once some of the file is in the part (offline reads the same)", async () => {
+    let lookups = 0;
+    let offline = false;
+    const resolve = async () => {
+      lookups++;
+      if (offline) throw Object.assign(new Error("getaddrinfo ENOTFOUND"), { code: "ENOTFOUND" });
+      return [{ address: "127.0.0.1", family: 4 as const }];
+    };
+    const named = { url: `http://files.test:${port}/files/data.bin`, fetch: { ...allow, resolve } };
+    behaviour.cutAfter = 1024 * 1024;
+    behaviour.cuts = 1;
+    const r = run(named);
+    await waitFor(() => seen.length >= 1);
+    offline = true;
+    // Back online after two failed lookups.
+    const back = setInterval(() => {
+      if (lookups >= 3) offline = false;
+    }, 1);
+    const { filePath } = await r.promise.finally(() => clearInterval(back));
+    expect(lookups).toBeGreaterThanOrEqual(3);
+    expect(sha(fs.readFileSync(filePath))).toBe(sha(behaviour.body));
+  });
+
+  it("fails with DiskSpaceError when the disk fills during a transfer of unknown size", async () => {
+    behaviour.gzip = true;
+    behaviour.contentType = "application/octet-stream";
+    let looks = 0;
+    const error = await run({
+      timing: { ...fast, diskCheckBytes: 256 * 1024 },
+      freeBytes: async () => (++looks > 2 ? 1024 : 10 * 1024 ** 3),
+    }).promise.catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(DiskSpaceError);
+    expect((error as Error).message).toBe("Not enough free space left on the disk for this file.");
+    expect(files()).toEqual([]);
+  });
+
+  it("throws a web page answer as WebPageAnswerError", async () => {
+    behaviour.contentType = "text/html";
+    await expect(run().promise).rejects.toBeInstanceOf(WebPageAnswerError);
   });
 });
 

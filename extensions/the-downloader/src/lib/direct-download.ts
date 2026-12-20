@@ -33,6 +33,8 @@ export type ResumeNote = {
 
 /** Thrown for an answer that is a web page: a login, an error page, a page about the file. */
 export const WEB_PAGE_MESSAGE = "This link answers with a web page, not a file.";
+/** The same, where the person can choose to save the page instead (the Download form). */
+export const WEB_PAGE_CHOOSE_WEBSITE = `${WEB_PAGE_MESSAGE} Choose Website to save the page.`;
 const WEB_PAGE_TYPES = ["text/html", "application/xhtml+xml"];
 
 /** Free space kept on top of what is left to download. */
@@ -88,8 +90,8 @@ export type FileDownloadOptions = {
   onPart?: (partPath: string | undefined) => void;
   onName?: (name: string) => void;
   onProgress?: (progress: FileProgress) => void;
-  /** Tests make the waits and the idle time short. */
-  timing?: { waitsMs?: number[]; idleMs?: number };
+  /** Tests make the waits and the idle time short, and the free space checked more often. */
+  timing?: { waitsMs?: number[]; idleMs?: number; diskCheckBytes?: number };
   /** Free bytes where `folder` is; undefined when that can't be read. */
   freeBytes?: (folder: string) => Promise<number | undefined>;
   /** Marks the finished file as downloaded from the internet (`markDownloaded`); replaced in tests. */
@@ -112,11 +114,23 @@ class StalledError extends Error {
   }
 }
 
-/** Not enough room on the folder's disk for what is left of the file. */
+/** Not enough room on the folder's disk for what is left of the file (`needed`, when the size is known). */
 export class DiskSpaceError extends Error {
-  constructor(needed: number) {
-    super(`Not enough free space for this file: it needs about ${formatMb(needed)} more.`);
+  constructor(needed?: number) {
+    super(
+      needed !== undefined
+        ? `Not enough free space for this file: it needs about ${formatMb(needed)} more.`
+        : "Not enough free space left on the disk for this file.",
+    );
     this.name = "DiskSpaceError";
+  }
+}
+
+/** The link answered with a web page (a login, an error page, a page about the file) instead of the file. */
+export class WebPageAnswerError extends Error {
+  constructor() {
+    super(WEB_PAGE_MESSAGE);
+    this.name = "WebPageAnswerError";
   }
 }
 
@@ -124,12 +138,17 @@ function formatMb(bytes: number): string {
   return bytes >= 1024 ** 3 ? `${(bytes / 1024 ** 3).toFixed(1)} GB` : `${Math.ceil(bytes / 1024 ** 2)} MB`;
 }
 
-/** True for a failure that a moment later may go away: a lost or refused connection, a stall, a busy server. */
-export function isRetryable(error: unknown): boolean {
+/**
+ * True for a failure that a moment later may go away: a lost or refused connection, a stall, a busy server. A name
+ * that can't be found (`ENOTFOUND`) is that only once some of the file arrived (`started`): offline reads the same,
+ * but a mistyped host fails at once instead of after every try.
+ */
+export function isRetryable(error: unknown, started = true): boolean {
   if (error instanceof BrokenTransferError || error instanceof StalledError) return true;
   if (error instanceof HttpError) return RETRY_STATUSES.has(error.status);
   if (error instanceof BlockedAddressError || error instanceof DiskSpaceError) return false;
   const code = (error as NodeJS.ErrnoException | undefined)?.code;
+  if (code === "ENOTFOUND") return started;
   if (code && RETRY_CODES.has(code)) return true;
   // Node's own words for a response cut off mid-body.
   return error instanceof Error && (error.message === "aborted" || /socket hang up/i.test(error.message));
@@ -249,7 +268,14 @@ async function folderFreeBytes(folder: string): Promise<number | undefined> {
   }
 }
 
-type Attempt = "complete" | "restart";
+/**
+ * How an attempt ended: the file is whole; the part can't be continued and is asked for again whole; or a clean 206
+ * ended where it said it would, short of the file's end (a server that sends a file in capped chunks): ask for more.
+ */
+type Attempt = "complete" | "restart" | "more";
+
+/** How often, in bytes written, the free space is looked at during a transfer. */
+export const DISK_CHECK_BYTES = 64 * 1024 * 1024;
 
 /**
  * Download `o.url` into `o.folder` (see the top of this file). Resolves with the saved file once it is whole and has
@@ -261,6 +287,10 @@ type Attempt = "complete" | "restart";
 export async function downloadDirectFile(o: FileDownloadOptions): Promise<{ filePath: string; bytes: number }> {
   const waits = o.timing?.waitsMs ?? RECONNECT_WAITS_MS;
   const idleMs = o.timing?.idleMs ?? FILE_IDLE_MS;
+  const diskCheckBytes = o.timing?.diskCheckBytes ?? DISK_CHECK_BYTES;
+  const freeBytes = o.freeBytes ?? folderFreeBytes;
+  // Where the last clean 206 ended when the server named no total: a 416 there means the file is whole.
+  let cleanEndAt: number | undefined;
   const signals = [o.signal, o.pauseSignal, o.releaseSignal].filter((s): s is AbortSignal => s !== undefined);
   const link = new URL(o.url);
   let note = readNote(o.noteFile, o.url, o.folder);
@@ -326,20 +356,27 @@ export async function downloadDirectFile(o: FileDownloadOptions): Promise<{ file
         );
       } catch (error) {
         if (error instanceof HttpError && error.status === 416 && ranged && note) {
-          // Asked for bytes past the end: the part is the whole file when it is as long as the file was.
-          return note.size !== undefined && have === note.size ? "complete" : "restart";
+          // Asked for bytes past the end: the part is the whole file when it is as long as the file was (or, with
+          // no size ever named, when the last clean 206 ended exactly there).
+          if (note.size !== undefined) return have === note.size ? "complete" : "restart";
+          return cleanEndAt === have ? "complete" : "restart";
         }
         throw error;
       }
       body = response.body;
       const type = response.contentType.split(";")[0].trim().toLowerCase();
-      if (WEB_PAGE_TYPES.includes(type)) throw new Error(WEB_PAGE_MESSAGE);
+      if (WEB_PAGE_TYPES.includes(type)) throw new WebPageAnswerError();
       if (response.status !== 200 && response.status !== 206) {
         throw new HttpError(response.status, response.url.hostname);
       }
 
+      const etag = String(response.headers.etag ?? "").trim();
+      const strongEtag = etag && !/^W\//i.test(etag) ? etag : undefined;
+      const lastModified = String(response.headers["last-modified"] ?? "").trim() || undefined;
       let offset = 0;
       let total: number | undefined;
+      // A 206's own length: fewer bytes than that is a broken transfer, whatever the total says.
+      let expected: number | undefined;
       if (response.status === 206) {
         const range = parseContentRange(String(response.headers["content-range"] ?? ""));
         if (!range) {
@@ -353,9 +390,19 @@ export async function downloadDirectFile(o: FileDownloadOptions): Promise<{ file
         } else if (note && !validatorOf(note) && (range.total === undefined || range.total !== note.size)) {
           // Nothing tells this file from the one the part holds but its size: another size is another file.
           return "restart";
+        } else if (
+          note &&
+          ((strongEtag !== undefined && note.etag !== undefined && strongEtag !== note.etag) ||
+            (lastModified !== undefined && note.lastModified !== undefined && lastModified !== note.lastModified) ||
+            (range.total !== undefined && note.size !== undefined && range.total !== note.size))
+        ) {
+          // A server that ignores If-Range sends the rest of another version: appending it would make a file that
+          // is neither. Its own validator or size gives it away.
+          return "restart";
         }
         offset = range.start;
-        total = range.total;
+        total = range.total ?? note?.size;
+        expected = range.end - range.start + 1;
       }
 
       const encoding = String(response.headers["content-encoding"] ?? "")
@@ -400,20 +447,12 @@ export async function downloadDirectFile(o: FileDownloadOptions): Promise<{ file
       }
 
       if (total !== undefined) {
-        const free = await (o.freeBytes ?? folderFreeBytes)(o.folder);
+        const free = await freeBytes(o.folder);
         const needed = total - offset + DISK_MARGIN_BYTES;
         if (free !== undefined && free < needed) throw new DiskSpaceError(total - offset);
       }
 
-      const etag = String(response.headers.etag ?? "").trim();
-      const lastModified = String(response.headers["last-modified"] ?? "").trim();
-      note = {
-        ...note,
-        size: total,
-        etag: etag && !/^W\//i.test(etag) ? etag : undefined,
-        lastModified: lastModified || undefined,
-        identity: !unzip,
-      };
+      note = { ...note, size: total, etag: strongEtag, lastModified, identity: !unzip };
       writeNote(o.noteFile, note);
       fresh = false;
 
@@ -425,13 +464,23 @@ export async function downloadDirectFile(o: FileDownloadOptions): Promise<{ file
         else controller.signal.addEventListener("abort", end, { once: true });
       }
       let bytes = offset;
+      // Other things fill a disk too, and a file of unknown size was never checked: looked at as it grows.
+      let sinceCheck = 0;
       try {
         for await (const chunk of stream) {
           if (controller.signal.aborted) throw new AbortError();
           await handle.write(chunk as Buffer);
           bytes += (chunk as Buffer).length;
+          sinceCheck += (chunk as Buffer).length;
           onBytes((chunk as Buffer).length);
           o.onProgress?.({ bytes, total });
+          if (sinceCheck >= diskCheckBytes) {
+            sinceCheck = 0;
+            const free = await freeBytes(o.folder);
+            if (free !== undefined && free < DISK_MARGIN_BYTES) {
+              throw new DiskSpaceError(total !== undefined ? total - bytes : undefined);
+            }
+          }
           arm();
         }
       } finally {
@@ -439,9 +488,19 @@ export async function downloadDirectFile(o: FileDownloadOptions): Promise<{ file
       }
       await handle.close();
       handle = undefined;
-      if (total !== undefined && bytes < total) throw new BrokenTransferError();
+      if (expected !== undefined && bytes - offset < expected) throw new BrokenTransferError();
+      if (total !== undefined && bytes < total) {
+        // A 206 that ended cleanly where it said it would, short of the end: the server sends the file in chunks.
+        if (expected !== undefined) return "more";
+        throw new BrokenTransferError();
+      }
       if (total !== undefined && bytes > total) {
         throw new Error("The server sent more of the file than it said it would. Nothing was kept.");
+      }
+      if (expected !== undefined && total === undefined) {
+        // No total named: whole only once a request past this point answers 416.
+        cleanEndAt = bytes;
+        return "more";
       }
       return "complete";
     } catch (error) {
@@ -474,13 +533,34 @@ export async function downloadDirectFile(o: FileDownloadOptions): Promise<{ file
     } catch (error) {
       const stop = ended();
       if (stop) throw stop;
-      if (!isRetryable(error)) throw fail(error);
+      const started = note !== undefined && (sizeOf(note.partPath) ?? 0) > 0;
+      if (!isRetryable(error, started)) throw fail(error);
       lastError = error;
       triesInRow = gained >= MIN_PROGRESS_BYTES ? 1 : triesInRow + 1;
       if (triesInRow > TRIES_WITHOUT_PROGRESS || reconnects >= MAX_RECONNECTS) {
         // U2: what arrived stays for a resume; with nothing downloaded there is nothing to go on from.
         if (note && (sizeOf(note.partPath) ?? 0) > 0) throw new PausedError("interrupted");
         throw fail(lastError);
+      }
+      reconnects++;
+      try {
+        await wait(waits[Math.min(triesInRow - 1, waits.length - 1)], signals);
+      } catch {
+        throw ended() ?? new AbortError();
+      }
+      continue;
+    }
+    if (outcome === "more") {
+      // A capped chunk that brought enough goes on at once and is no lost connection. A tiny one counts as a try, so
+      // a server that sends a few bytes at a time still ends the trying.
+      if (gained >= MIN_PROGRESS_BYTES) {
+        triesInRow = 0;
+        continue;
+      }
+      triesInRow++;
+      if (triesInRow > TRIES_WITHOUT_PROGRESS || reconnects >= MAX_RECONNECTS) {
+        if (note && (sizeOf(note.partPath) ?? 0) > 0) throw new PausedError("interrupted");
+        throw fail(new BrokenTransferError());
       }
       reconnects++;
       try {

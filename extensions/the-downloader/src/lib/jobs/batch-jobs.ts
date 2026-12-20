@@ -1,14 +1,14 @@
 import { type BatchLink, batchCapText } from "../batch.js";
 import type { DownloaderConfig, VideoExtras } from "../config.js";
 import { galleryVideoExtractors, isYouTube } from "../detect.js";
-import { videoFormatLabel, webpageSave } from "../download-parts.js";
-import { isMarkdownMode, saveModeLabel } from "../filetype.js";
+import { defaultPageSave, videoFormatLabel } from "../download-parts.js";
+import { isMarkdownMode } from "../filetype.js";
 import type { RateLimitCheck } from "../rate-limit.js";
 import { customName, forMedia } from "../file-name.js";
 import { composeVideoFormat } from "../video-format.js";
 import { outputTemplateIn } from "../ytdlp.js";
 import { AlreadyRunningError, NewJob, RivalState } from "./client.js";
-import type { JobSpec } from "./files.js";
+import type { FileJobSpec, JobSpec } from "./files.js";
 import { fileJob, galleryJob, galleryLoginHint, websiteJob } from "./other-jobs.js";
 import { videoJob } from "./video-job.js";
 
@@ -64,6 +64,19 @@ export function filePoliteWaitMs(limits: boolean, random: () => number = Math.ra
   return limits ? Math.round(1000 + random() * 2000) : undefined;
 }
 
+/** A web page's save as a batch makes it (see `defaultPageSave`). */
+export function pageSave(settings: BatchSettings): NonNullable<FileJobSpec["page"]> {
+  return defaultPageSave({
+    mode: settings.config.webpageSaveMode,
+    markdownImages: settings.webpage.markdownImages,
+    linkedFiles: settings.webpage.linkedFiles,
+    monolithPath: settings.tools.monolith,
+    idleMs: settings.idleMs,
+    folder: settings.folder,
+    markdownFolder: settings.markdownFolder,
+  });
+}
+
 /** The tag a link's job gets: the batch, the link's site, and whether its site's jobs go one at a time. */
 export function batchTag(o: { id: string; size: number; site: string; settings: BatchSettings }): BatchTag {
   return { id: o.id, size: o.size, site: o.site, oneAtATime: o.settings.limits, notify: o.settings.notify };
@@ -107,21 +120,17 @@ export function batchJob(o: {
         init: { kind: "file", url, folder: settings.folder },
         titles: { done: "File Downloaded", failed: "Download Failed" },
         politeWaitMs: filePoliteWaitMs(settings.limits),
+        // What this link got before files were taken, for one that turns out to be a page.
+        page: pageSave(settings),
       });
     }
     if (link.type === "webpage") {
-      const mode = settings.config.webpageSaveMode;
-      const folder = isMarkdownMode(mode) ? settings.markdownFolder : settings.folder;
+      const page = pageSave(settings);
       return websiteJob({
-        init: { kind: "website", url, folder, format: saveModeLabel(mode) },
-        save: webpageSave({
-          mode,
-          markdownImages: settings.webpage.markdownImages,
-          monolithPath: settings.tools.monolith,
-          idleMs: settings.idleMs,
-        }),
-        linked: settings.webpage.linkedFiles ? {} : undefined,
-        titles: { done: "Saved", failed: "Save Failed" },
+        init: { kind: "website", url, folder: page.folder, format: page.format },
+        save: page.save,
+        linked: page.linked,
+        titles: page.titles,
       });
     }
     const mediaType = mediaTypeOf(settings, o.media);
@@ -206,8 +215,10 @@ export function foldersFor(links: BatchLink[], settings: BatchSettings): { folde
   const folders = new Map<string, boolean>();
   const markdown = isMarkdownMode(settings.config.webpageSaveMode);
   for (const link of links) {
-    if (link.type === "webpage" && markdown) {
+    // A file link may turn out to be a page, saved where pages go.
+    if ((link.type === "webpage" || link.type === "file") && markdown) {
       if (!folders.has(settings.markdownFolder)) folders.set(settings.markdownFolder, true);
+      if (link.type === "file") folders.set(settings.folder, folders.get(settings.folder) ?? false);
     } else {
       folders.set(settings.folder, false);
     }

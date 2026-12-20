@@ -19,6 +19,8 @@
 //   5  a file that changed between pause and resume starts over and ends as the new file
 //   6  stop removes the part
 //   7  a range of three through the batch path saves three files, one after another
+//   8  a file that changed between pause and resume on a server that ignores If-Range (it honours Range and sends
+//      the rest of the new version): the download starts over and ends as the new file, never a mix of the two
 //
 // Everything goes into one folder under the system temp dir, removed at the end (unless --keep). Exits 1 on a failure.
 
@@ -45,7 +47,7 @@ if (unknown.length > 0) {
   process.exit(2);
 }
 const keep = flag("keep") === true;
-const only = typeof flag("only") === "string" ? flag("only").split(",").map(Number) : [1, 2, 3, 4, 5, 6, 7];
+const only = typeof flag("only") === "string" ? flag("only").split(",").map(Number) : [1, 2, 3, 4, 5, 6, 7, 8];
 const rate = Number(flag("rate") ?? 1) * 1024 * 1024;
 if (!fs.existsSync(WORKER)) {
   console.error(`no built worker at ${WORKER}: run npm run build-worker`);
@@ -137,7 +139,7 @@ function handle(req, res) {
     return res.end();
   }
   const m = /^bytes=(\d+)-$/.exec(String(req.headers.range ?? ""));
-  const fits = !req.headers["if-range"] || req.headers["if-range"] === file.etag;
+  const fits = file.ignoreIfRange || !req.headers["if-range"] || req.headers["if-range"] === file.etag;
   const start = m && fits ? Number(m[1]) : 0;
   if (start >= file.body.length && start > 0) {
     res.writeHead(416, { "content-range": `bytes */${file.body.length}` });
@@ -192,9 +194,9 @@ async function down() {
   await new Promise((resolve) => server.close(() => resolve()));
 }
 
-function addFile(name, size) {
+function addFile(name, size, o = {}) {
   const body = crypto.randomBytes(size);
-  files.set(name, { body, etag: `"${short(sha(body))}"` });
+  files.set(name, { body, etag: `"${short(sha(body))}"`, ...o });
   return body;
 }
 const link = (name) => `http://127.0.0.1:${port}${name}`;
@@ -410,6 +412,32 @@ const checks = {
         [
           mostActive === 1,
           `at most ${mostActive} transfer(s) at once; requests at ${spans.map((t) => `+${((t - spans[0]) / 1000).toFixed(1)}s`).join(", ")}`,
+        ],
+      ];
+    },
+  ],
+  8: [
+    "a changed file on a server that ignores If-Range starts over and ends as the new file",
+    async (m, c) => {
+      const size = 4 * 1024 * 1024;
+      const older = addFile("/c8/ignores.bin", size, { ignoreIfRange: true });
+      const { dir } = await m.startJob(c.env, c.job(link("/c8/ignores.bin")));
+      await until("a third", () => c.size(c.part("ignores.bin")) >= size / 3);
+      await m.pauseJob(dir);
+      // The same size, so only the ETag the 206 carries tells the versions apart.
+      const newer = addFile("/c8/ignores.bin", size, { ignoreIfRange: true });
+      await m.resumeJob(c.env, dir);
+      const result = await c.result(dir);
+      const asks = log.filter((r) => r.path === "/c8/ignores.bin");
+      const got = savedHash(result);
+      return [
+        [
+          Boolean(asks[1]?.range) && asks[2]?.range === undefined,
+          `requests: ${asks.map((a) => a.range ?? "whole").join(", ")}`,
+        ],
+        [
+          got === sha(newer),
+          `saved ${short(got ?? "none")}, the new file is ${short(sha(newer))} (the old ${short(sha(older))})`,
         ],
       ];
     },

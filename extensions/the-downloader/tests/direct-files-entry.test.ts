@@ -46,9 +46,11 @@ describe("detectSource for a link straight to a file", () => {
 });
 
 describe("the Filetype a file link offers", () => {
-  it("is File only for a file that is no video or audio, never asked about with yt-dlp", () => {
+  it("is File, with Website last, for a file that is no video or audio, never asked about with yt-dlp", () => {
     const url = "https://example.com/data.zip";
-    expect(supportedFiletypes("file", url)).toEqual(["file"]);
+    // A link with a file's extension may be a page about the file (a repository's file view): Website stays.
+    expect(supportedFiletypes("file", url)).toEqual(["file", "website"]);
+    expect(supportedFiletypes("file", "https://github.com/o/r/blob/main/paper.pdf")).toContain("website");
     expect(defaultFiletype("file", false)).toBe("file");
     expect(probesWithYtdlp("file", url)).toBe(false);
     expect(requiredTools("file", "file", url)).toEqual([]);
@@ -57,10 +59,10 @@ describe("the Filetype a file link offers", () => {
 
   it("adds Video and Audio for a video or audio file, which the probe may take away again", () => {
     const url = "https://example.com/clip.mp4";
-    expect(supportedFiletypes("file", url)).toEqual(["video", "audio", "file"]);
+    expect(supportedFiletypes("file", url)).toEqual(["video", "audio", "file", "website"]);
     expect(probesWithYtdlp("file", url)).toBe(true);
     expect(probedFiletypes("file", { kind: "no-media" }, url)).toEqual({
-      options: ["file"],
+      options: ["file", "website"],
       unavailable: [
         { filetype: "video", reason: "yt-dlp finds no video or audio in this file" },
         { filetype: "audio", reason: "yt-dlp finds no video or audio in this file" },
@@ -145,14 +147,15 @@ describe("Download Links and a file link", () => {
     expect(links[0]).toBe("https://example.com/s/p001.jpg");
     expect(links[19]).toBe("https://example.com/s/p020.jpg");
     expect(links[20]).toBe("https://example.com/other");
-    expect(cut).toEqual([{ url: "https://example.com/s/p[001-025].jpg", total: 25, listed: 20 }]);
-    expect(cutRangeText(cut[0], 20)).toEqual({
+    expect(cut).toEqual({ key: "https://example.com/s/p[001-025].jpg", ranges: 1, total: 25, listed: 20 });
+    expect(cutRangeText(cut!, 20)).toEqual({
       title: "A numbered range of 25 files",
       message: "The first 20 are listed. Up to 20 links at once (Limits: Links per Batch).",
     });
-    expect(cutRangeText({ url: "u", total: 1_000_000, listed: 100 }, undefined).message).toBe(
-      "The first 100 are listed.",
-    );
+    expect(cutRangeText({ key: "u", ranges: 1, total: 1_000_000, listed: 100 }, undefined)).toEqual({
+      title: "A numbered range of 1,000,000 files",
+      message: "The first 100 are listed.",
+    });
     expect(links.slice(0, 20).every((url) => classify(url).type === "file")).toBe(true);
   });
 
@@ -167,11 +170,28 @@ describe("Download Links and a file link", () => {
 });
 
 describe("the AI tools and a file link", () => {
-  it("refuse it in clear words where they save, and read it as before", () => {
-    expect(() => assertSource("https://example.com/data.zip", "webpage")).toThrow(FILE_LINK_REFUSAL);
+  it("save it as a page as before, refuse it for images in clear words, and read it as before", () => {
+    // save-webpage took such a link before files were taken (a repository's file view is a page).
+    expect(() => assertSource("https://github.com/o/r/blob/main/paper.pdf", "webpage")).not.toThrow();
     expect(() => assertSource("https://example.com/data.zip", "gallery")).toThrow(FILE_LINK_REFUSAL);
     expect(linkKindOf("https://example.com/paper.pdf")).toBe("page");
     const sources: SourceType[] = ["video", "gallery", "webpage", "file"];
     expect(sources).toContain(detectSource("https://example.com/paper.pdf"));
+  });
+});
+
+describe("several ranges in one text", () => {
+  it("share one limit, each taking what the ones before it left, and are told of together", () => {
+    const { links, cut } = expandLinks(
+      ["https://e.com/a[1-15].zip", "https://e.com/plain", "https://e.com/b[1-15].zip", "https://e.com/c[1-3].zip"],
+      20,
+    );
+    expect(links.filter((l) => l.includes("/a"))).toHaveLength(15);
+    expect(links.filter((l) => l.includes("/b"))).toHaveLength(5);
+    expect(links.filter((l) => l.includes("/c"))).toHaveLength(0);
+    expect(links).toContain("https://e.com/plain");
+    expect(cut).toMatchObject({ ranges: 3, total: 33, listed: 20 });
+    expect(cutRangeText(cut!, 20).title).toBe("3 numbered ranges of 33 files");
+    expect(expandLinks(["https://e.com/a[1-3].zip"], 20).cut).toBeUndefined();
   });
 });

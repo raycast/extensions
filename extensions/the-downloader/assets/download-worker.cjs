@@ -2495,6 +2495,10 @@ var DownloadSession = class {
     }
     this.update(patch);
   }
+  /** What the download turned out to be: a direct file that was a web page is saved and shown as one. */
+  become(kind, o2 = {}) {
+    this.update({ kind, ...o2.folder ? { folder: o2.folder } : {}, ...o2.format ? { format: o2.format } : {} }, true);
+  }
   /** The name the download is shown under, once the runner knows it (a direct file's name). */
   retitle(title) {
     if (this.snapshot.title !== title) this.update({ title }, true);
@@ -12777,6 +12781,11 @@ function commonFailure(error) {
   }
   return void 0;
 }
+function savedPage(title, value) {
+  const { filePath, images, linked, archive } = value;
+  const message = [import_node_path14.default.basename(filePath), imagesNote(images), linkedFilesNote(linked), archiveNote(archive)].filter(Boolean).join(" \xB7 ");
+  return { status: "done", title, message, filePath };
+}
 function savedFile(title, filePath) {
   return filePath ? { status: "done", title, message: import_node_path14.default.basename(filePath), filePath } : { status: "done", title };
 }
@@ -12818,9 +12827,7 @@ function describeJobOutcome(spec, result, notice) {
     case "website": {
       if (!outcome.ok)
         return { status: "failed", title: spec.titles.failed, message: errorSummary(outcome.error.message) };
-      const { filePath, images, linked, archive } = outcome.value;
-      const message = [import_node_path14.default.basename(filePath), imagesNote(images), linkedFilesNote(linked), archiveNote(archive)].filter(Boolean).join(" \xB7 ");
-      return { status: "done", title: spec.titles.done, message, filePath };
+      return savedPage(spec.titles.done, outcome.value);
     }
     case "thumbnail": {
       if (!outcome.ok)
@@ -12838,7 +12845,9 @@ function describeJobOutcome(spec, result, notice) {
     case "file": {
       if (!outcome.ok)
         return { status: "failed", title: spec.titles.failed, message: errorSummary(outcome.error.message) };
-      return savedFile(spec.titles.done, outcome.value.filePath);
+      const value = outcome.value;
+      if (value.page) return savedPage(spec.page?.titles.done ?? "Saved", value.page);
+      return savedFile(spec.titles.done, value.filePath);
     }
   }
 }
@@ -13431,8 +13440,10 @@ async function markDownloaded(file, url, platform2 = process.platform) {
 var import_node_fs17 = __toESM(require("node:fs"), 1);
 var import_node_path17 = __toESM(require("node:path"), 1);
 var UNSAFE = /[<>:"/\\|?*\u0000-\u001f\u007f]+/g;
+var INVISIBLE = /[\u200B-\u200F\u202A-\u202E\u2066-\u2069\u061C\uFEFF]/g;
 var MAX_NAME_BYTES = 200;
-function safeFileName(raw, fallback = "file") {
+function safeFileName(text, fallback = "file") {
+  const raw = text.replace(INVISIBLE, "");
   const ext = import_node_path17.default.extname(raw);
   let stem = raw.slice(0, raw.length - ext.length).replace(UNSAFE, " ").replace(/\s+/g, " ").trim().replace(/^[. ]+|[. ]+$/g, "");
   let safeExt = ext.replace(UNSAFE, "").replace(/\s+/g, "").toLowerCase();
@@ -13931,6 +13942,7 @@ async function safeDownload(url, filePath, options) {
 // src/lib/direct-download.ts
 var RESUME_NOTE = "file-resume.json";
 var WEB_PAGE_MESSAGE = "This link answers with a web page, not a file.";
+var WEB_PAGE_CHOOSE_WEBSITE = `${WEB_PAGE_MESSAGE} Choose Website to save the page.`;
 var WEB_PAGE_TYPES = ["text/html", "application/xhtml+xml"];
 var DISK_MARGIN_BYTES = 64 * 1024 * 1024;
 var RECONNECT_WAITS_MS = [2e3, 5e3, 15e3, 3e4, 6e4];
@@ -13969,18 +13981,27 @@ var StalledError = class extends Error {
 };
 var DiskSpaceError = class extends Error {
   constructor(needed) {
-    super(`Not enough free space for this file: it needs about ${formatMb(needed)} more.`);
+    super(
+      needed !== void 0 ? `Not enough free space for this file: it needs about ${formatMb(needed)} more.` : "Not enough free space left on the disk for this file."
+    );
     this.name = "DiskSpaceError";
+  }
+};
+var WebPageAnswerError = class extends Error {
+  constructor() {
+    super(WEB_PAGE_MESSAGE);
+    this.name = "WebPageAnswerError";
   }
 };
 function formatMb(bytes) {
   return bytes >= 1024 ** 3 ? `${(bytes / 1024 ** 3).toFixed(1)} GB` : `${Math.ceil(bytes / 1024 ** 2)} MB`;
 }
-function isRetryable(error) {
+function isRetryable(error, started = true) {
   if (error instanceof BrokenTransferError || error instanceof StalledError) return true;
   if (error instanceof HttpError) return RETRY_STATUSES.has(error.status);
   if (error instanceof BlockedAddressError || error instanceof DiskSpaceError) return false;
   const code = error?.code;
+  if (code === "ENOTFOUND") return started;
   if (code && RETRY_CODES.has(code)) return true;
   return error instanceof Error && (error.message === "aborted" || /socket hang up/i.test(error.message));
 }
@@ -14074,9 +14095,13 @@ async function folderFreeBytes(folder) {
     return void 0;
   }
 }
+var DISK_CHECK_BYTES = 64 * 1024 * 1024;
 async function downloadDirectFile(o2) {
   const waits = o2.timing?.waitsMs ?? RECONNECT_WAITS_MS;
   const idleMs = o2.timing?.idleMs ?? FILE_IDLE_MS;
+  const diskCheckBytes = o2.timing?.diskCheckBytes ?? DISK_CHECK_BYTES;
+  const freeBytes = o2.freeBytes ?? folderFreeBytes;
+  let cleanEndAt;
   const signals2 = [o2.signal, o2.pauseSignal, o2.releaseSignal].filter((s) => s !== void 0);
   const link = new URL(o2.url);
   let note = readNote(o2.noteFile, o2.url, o2.folder);
@@ -14137,18 +14162,23 @@ async function downloadDirectFile(o2) {
         );
       } catch (error) {
         if (error instanceof HttpError && error.status === 416 && ranged && note) {
-          return note.size !== void 0 && have === note.size ? "complete" : "restart";
+          if (note.size !== void 0) return have === note.size ? "complete" : "restart";
+          return cleanEndAt === have ? "complete" : "restart";
         }
         throw error;
       }
       body = response.body;
       const type = response.contentType.split(";")[0].trim().toLowerCase();
-      if (WEB_PAGE_TYPES.includes(type)) throw new Error(WEB_PAGE_MESSAGE);
+      if (WEB_PAGE_TYPES.includes(type)) throw new WebPageAnswerError();
       if (response.status !== 200 && response.status !== 206) {
         throw new HttpError(response.status, response.url.hostname);
       }
+      const etag = String(response.headers.etag ?? "").trim();
+      const strongEtag = etag && !/^W\//i.test(etag) ? etag : void 0;
+      const lastModified = String(response.headers["last-modified"] ?? "").trim() || void 0;
       let offset = 0;
       let total;
+      let expected;
       if (response.status === 206) {
         const range = parseContentRange(String(response.headers["content-range"] ?? ""));
         if (!range) {
@@ -14161,9 +14191,12 @@ async function downloadDirectFile(o2) {
           return "restart";
         } else if (note && !validatorOf(note) && (range.total === void 0 || range.total !== note.size)) {
           return "restart";
+        } else if (note && (strongEtag !== void 0 && note.etag !== void 0 && strongEtag !== note.etag || lastModified !== void 0 && note.lastModified !== void 0 && lastModified !== note.lastModified || range.total !== void 0 && note.size !== void 0 && range.total !== note.size)) {
+          return "restart";
         }
         offset = range.start;
-        total = range.total;
+        total = range.total ?? note?.size;
+        expected = range.end - range.start + 1;
       }
       const encoding = String(response.headers["content-encoding"] ?? "").trim().toLowerCase();
       const name = note ? import_node_path18.default.basename(note.finalPath) : downloadFileName({
@@ -14198,19 +14231,11 @@ async function downloadDirectFile(o2) {
         handle = await import_promises12.default.open(note.partPath, offset === 0 ? "w" : "a");
       }
       if (total !== void 0) {
-        const free = await (o2.freeBytes ?? folderFreeBytes)(o2.folder);
+        const free = await freeBytes(o2.folder);
         const needed = total - offset + DISK_MARGIN_BYTES;
         if (free !== void 0 && free < needed) throw new DiskSpaceError(total - offset);
       }
-      const etag = String(response.headers.etag ?? "").trim();
-      const lastModified = String(response.headers["last-modified"] ?? "").trim();
-      note = {
-        ...note,
-        size: total,
-        etag: etag && !/^W\//i.test(etag) ? etag : void 0,
-        lastModified: lastModified || void 0,
-        identity: !unzip
-      };
+      note = { ...note, size: total, etag: strongEtag, lastModified, identity: !unzip };
       writeNote(o2.noteFile, note);
       fresh = false;
       const stream = unzip ? (0, import_node_stream10.pipeline)(response.body, unzip, () => void 0) : response.body;
@@ -14220,13 +14245,22 @@ async function downloadDirectFile(o2) {
         else controller.signal.addEventListener("abort", end, { once: true });
       }
       let bytes = offset;
+      let sinceCheck = 0;
       try {
         for await (const chunk of stream) {
           if (controller.signal.aborted) throw new AbortError();
           await handle.write(chunk);
           bytes += chunk.length;
+          sinceCheck += chunk.length;
           onBytes(chunk.length);
           o2.onProgress?.({ bytes, total });
+          if (sinceCheck >= diskCheckBytes) {
+            sinceCheck = 0;
+            const free = await freeBytes(o2.folder);
+            if (free !== void 0 && free < DISK_MARGIN_BYTES) {
+              throw new DiskSpaceError(total !== void 0 ? total - bytes : void 0);
+            }
+          }
           arm();
         }
       } finally {
@@ -14234,9 +14268,17 @@ async function downloadDirectFile(o2) {
       }
       await handle.close();
       handle = void 0;
-      if (total !== void 0 && bytes < total) throw new BrokenTransferError();
+      if (expected !== void 0 && bytes - offset < expected) throw new BrokenTransferError();
+      if (total !== void 0 && bytes < total) {
+        if (expected !== void 0) return "more";
+        throw new BrokenTransferError();
+      }
       if (total !== void 0 && bytes > total) {
         throw new Error("The server sent more of the file than it said it would. Nothing was kept.");
+      }
+      if (expected !== void 0 && total === void 0) {
+        cleanEndAt = bytes;
+        return "more";
       }
       return "complete";
     } catch (error) {
@@ -14267,12 +14309,31 @@ async function downloadDirectFile(o2) {
     } catch (error) {
       const stop2 = ended();
       if (stop2) throw stop2;
-      if (!isRetryable(error)) throw fail2(error);
+      const started = note !== void 0 && (sizeOf(note.partPath) ?? 0) > 0;
+      if (!isRetryable(error, started)) throw fail2(error);
       lastError = error;
       triesInRow = gained >= MIN_PROGRESS_BYTES ? 1 : triesInRow + 1;
       if (triesInRow > TRIES_WITHOUT_PROGRESS || reconnects >= MAX_RECONNECTS) {
         if (note && (sizeOf(note.partPath) ?? 0) > 0) throw new PausedError("interrupted");
         throw fail2(lastError);
+      }
+      reconnects++;
+      try {
+        await wait(waits[Math.min(triesInRow - 1, waits.length - 1)], signals2);
+      } catch {
+        throw ended() ?? new AbortError();
+      }
+      continue;
+    }
+    if (outcome === "more") {
+      if (gained >= MIN_PROGRESS_BYTES) {
+        triesInRow = 0;
+        continue;
+      }
+      triesInRow++;
+      if (triesInRow > TRIES_WITHOUT_PROGRESS || reconnects >= MAX_RECONNECTS) {
+        if (note && (sizeOf(note.partPath) ?? 0) > 0) throw new PausedError("interrupted");
+        throw fail2(new BrokenTransferError());
       }
       reconnects++;
       try {
@@ -35791,6 +35852,37 @@ async function runTranscript(spec, ctx) {
 }
 var SPEED_WINDOW_MS = 500;
 async function runFile(spec, ctx, deps) {
+  try {
+    return await downloadFile(spec, ctx, deps);
+  } catch (error) {
+    if (!(error instanceof WebPageAnswerError) || !spec.page || ctx.signal.aborted) throw error;
+    return savePageInstead(spec, spec.page, ctx, deps);
+  }
+}
+function missingToolMessage(tool) {
+  return `${tool} is not installed. Open The Downloader to install it, then download again.`;
+}
+async function savePageInstead(spec, page, ctx, deps) {
+  if (page.save.mode === "html" && !import_node_fs22.default.existsSync(page.save.binaryPath))
+    throw new Error(missingToolMessage("monolith"));
+  ctx.session.become("website", { folder: page.folder, format: page.format });
+  const value = await runWebsite(
+    {
+      ...spec,
+      kind: "website",
+      url: spec.url,
+      folder: page.folder,
+      save: page.save,
+      linked: page.linked,
+      titles: page.titles
+    },
+    ctx,
+    deps
+  );
+  const bytes = (await import_promises13.default.stat(value.filePath).catch(() => void 0))?.size ?? 0;
+  return { filePath: value.filePath, bytes, page: value };
+}
+async function downloadFile(spec, ctx, deps) {
   const { session } = ctx;
   let windowAt = Date.now();
   let windowBytes;

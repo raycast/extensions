@@ -101,6 +101,7 @@ export function fileJob(o: {
   init: DownloadInit;
   titles: JobTitles;
   politeWaitMs?: FileJobSpec["politeWaitMs"];
+  page?: FileJobSpec["page"];
 }): NewJobOf<"file"> {
   return {
     kind: "file",
@@ -109,6 +110,7 @@ export function fileJob(o: {
     folder: o.init.folder,
     titles: o.titles,
     ...(o.politeWaitMs ? { politeWaitMs: o.politeWaitMs } : {}),
+    ...(o.page ? { page: o.page } : {}),
     notify: notifyWhenFinished(),
   };
 }

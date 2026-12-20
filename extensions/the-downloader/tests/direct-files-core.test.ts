@@ -207,3 +207,29 @@ describe("numbered ranges", () => {
     expect(RANGE_LIMIT_UNLIMITED).toBe(100);
   });
 });
+
+describe("the review's fixes to names and ranges", () => {
+  it("removes invisible and direction characters from names", () => {
+    expect(safeFileName("invoice\u202Efdp.exe")).toBe("invoicefdp.exe");
+    expect(safeFileName("a\u200Bb\u2066c\u061C\uFEFF.pdf")).toBe("abc.pdf");
+    expect(safeFileName("report.\u202Epdf")).toBe("report.pdf");
+    // Ordinary names are as before.
+    expect(linkedFileName(new URL("https://e.com/a/My%20Paper.PDF"))).toBe("My Paper.pdf");
+    expect(linkedFileName(new URL("https://e.com/%C3%A9t%C3%A9-2026.zip"))).toBe("été-2026.zip");
+  });
+
+  it("pads a descending range whose end has the leading zero", () => {
+    expect(expandRange("https://e.com/p[10-01].jpg", 20).links).toEqual(
+      [10, 9, 8, 7, 6, 5, 4, 3, 2, 1].map((n) => `https://e.com/p${String(n).padStart(2, "0")}.jpg`),
+    );
+    expect(expandRange("https://e.com/p[1-010].jpg", 2).links).toEqual([
+      "https://e.com/p001.jpg",
+      "https://e.com/p002.jpg",
+    ]);
+  });
+
+  it("writes a long range's count with thousands separators", () => {
+    const read = readRange("https://e.com/f[1-1234567].zip");
+    expect(read.kind === "range" && rangeText(read.range)).toBe("A numbered range: 1,234,567 files");
+  });
+});

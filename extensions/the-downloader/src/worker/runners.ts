@@ -30,7 +30,7 @@ import type {
   WebsiteJobSpec,
   WebsiteValue,
 } from "../lib/jobs/files.js";
-import { RESUME_NOTE, downloadDirectFile } from "../lib/direct-download.js";
+import { RESUME_NOTE, WebPageAnswerError, downloadDirectFile } from "../lib/direct-download.js";
 import { attachLinkedFiles } from "../lib/linked-files.js";
 import type { SafeFetchOptions } from "../lib/safe-fetch.js";
 import { reserveWebpagePath, runMonolithSave } from "../lib/monolith.js";
@@ -534,6 +534,51 @@ const SPEED_WINDOW_MS = 500;
  * pause of its own (`PausedError("interrupted")`), with the part kept for a resume.
  */
 async function runFile(spec: FileJobSpec, ctx: RunnerContext, deps?: RunnerDeps): Promise<FileValue> {
+  try {
+    return await downloadFile(spec, ctx, deps);
+  } catch (error) {
+    if (!(error instanceof WebPageAnswerError) || !spec.page || ctx.signal.aborted) throw error;
+    return savePageInstead(spec, spec.page, ctx, deps);
+  }
+}
+
+/** The words for a tool that a download needs and that is not installed, as Fast Download says them. */
+export function missingToolMessage(tool: string): string {
+  return `${tool} is not installed. Open The Downloader to install it, then download again.`;
+}
+
+/**
+ * A file link that answered with a web page, saved as the page it is (see `FileJobSpec.page`). The download left
+ * nothing behind; the page save reports its files through `extras` and takes them back on a stop, as a webpage job's.
+ */
+async function savePageInstead(
+  spec: FileJobSpec,
+  page: NonNullable<FileJobSpec["page"]>,
+  ctx: RunnerContext,
+  deps?: RunnerDeps,
+): Promise<FileValue> {
+  // No tool was asked for up front for a file link: a save that needs one that is missing fails in the usual words.
+  if (page.save.mode === "html" && !fs.existsSync(page.save.binaryPath))
+    throw new Error(missingToolMessage("monolith"));
+  ctx.session.become("website", { folder: page.folder, format: page.format });
+  const value = await runWebsite(
+    {
+      ...spec,
+      kind: "website",
+      url: spec.url,
+      folder: page.folder,
+      save: page.save,
+      linked: page.linked,
+      titles: page.titles,
+    },
+    ctx,
+    deps,
+  );
+  const bytes = (await fsp.stat(value.filePath).catch(() => undefined))?.size ?? 0;
+  return { filePath: value.filePath, bytes, page: value };
+}
+
+async function downloadFile(spec: FileJobSpec, ctx: RunnerContext, deps?: RunnerDeps): Promise<FileValue> {
   const { session } = ctx;
   let windowAt = Date.now();
   let windowBytes: number | undefined;

@@ -76,9 +76,9 @@ function rowsOf(found: Found, pasted: string[], limit: number): Row[] {
   return rows;
 }
 
-/** The ranges in these texts' links that stand for more files than are listed. */
+/** For each of these texts whose ranges stand for more files than are listed: how many they name and list. */
 function cutRanges(texts: string[][], limit: number): CutRange[] {
-  return texts.flatMap((links) => expandLinks(links, limit).cut);
+  return texts.map((links) => expandLinks(links, limit).cut).filter((cut): cut is CutRange => cut !== undefined);
 }
 
 /** The links in the clipboard, the selected text and (with Browser Extension Support) the browser's tabs. */
@@ -117,9 +117,9 @@ export function BatchView({ initialText = "" }: { initialText?: string } = {}) {
   const limit = useMemo(() => rangeLimit(), []);
   // A range told of once: its length and that only the first are listed.
   const told = useRef(new Set<string>());
-  const tellCut = (ranges: CutRange[]) => {
-    const fresh = ranges.find((range) => !told.current.has(range.url));
-    for (const range of ranges) told.current.add(range.url);
+  const tellCut = (cuts: CutRange[]) => {
+    const fresh = cuts.find((cut) => !told.current.has(cut.key));
+    for (const cut of cuts) told.current.add(cut.key);
     if (fresh) void showToast({ style: Toast.Style.Failure, ...cutRangeText(fresh, cap) });
   };
   const tabsAllowed = useMemo(
@@ -203,7 +203,7 @@ export function BatchView({ initialText = "" }: { initialText?: string } = {}) {
     for (const row of fresh) offered.current.add(row.key);
     const { next, over } = selectUpTo(fresh, kept, nextRows);
     if (next.size !== selected.size || [...next].some((key) => !selected.has(key))) setSelected(next);
-    const cut = cutRanges([extractLinks(text)], limit).filter((range) => !told.current.has(range.url));
+    const cut = cutRanges([extractLinks(text)], limit).filter((c) => !told.current.has(c.key));
     if (cut.length > 0) tellCut(cut);
     else if (over) refuseOverCap();
   };

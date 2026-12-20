@@ -9,6 +9,11 @@ import { safeDeviceName } from "./platform-paths.js";
 /** Characters no file name may hold on Windows (which covers macOS too), and control characters. */
 // eslint-disable-next-line no-control-regex
 const UNSAFE = /[<>:"/\\|?*\u0000-\u001f\u007f]+/g;
+/**
+ * Characters a name shows nothing for, or that turn the text around: `invoice\u202Efdp.exe` would read as
+ * `invoiceexe.pdf`. Removed outright.
+ */
+const INVISIBLE = /[\u200B-\u200F\u202A-\u202E\u2066-\u2069\u061C\uFEFF]/g;
 /** Leaves room in a 255-byte file name for a ` (99)` copy number and a `.part` while it downloads. */
 export const MAX_NAME_BYTES = 200;
 
@@ -16,7 +21,8 @@ export const MAX_NAME_BYTES = 200;
  * `raw` as a safe file name, its extension kept (lowercased); `fallback` when nothing of the stem is left. A path
  * separator becomes a space and leading dots go, so `../../x.pdf` is `x.pdf` and `.bashrc` is `bashrc`.
  */
-export function safeFileName(raw: string, fallback = "file"): string {
+export function safeFileName(text: string, fallback = "file"): string {
+  const raw = text.replace(INVISIBLE, "");
   const ext = path.extname(raw);
   let stem = raw
     .slice(0, raw.length - ext.length)

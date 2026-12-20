@@ -30,6 +30,15 @@ function commonFailure(error: JobError): JobOutcome | undefined {
   return undefined;
 }
 
+/** A saved page's outcome: its name, and what was saved with it and what wasn't. */
+export function savedPage(title: string, value: WebsiteValue): JobOutcome {
+  const { filePath, images, linked, archive } = value;
+  const message = [path.basename(filePath), imagesNote(images), linkedFilesNote(linked), archiveNote(archive)]
+    .filter(Boolean)
+    .join(" · ");
+  return { status: "done", title, message, filePath };
+}
+
 /** A saved file's outcome: its name as the message, and the path when there is one. */
 function savedFile(title: string, filePath: string): JobOutcome {
   return filePath ? { status: "done", title, message: path.basename(filePath), filePath } : { status: "done", title };
@@ -109,11 +118,7 @@ export function describeJobOutcome(
     case "website": {
       if (!outcome.ok)
         return { status: "failed", title: spec.titles.failed, message: errorSummary(outcome.error.message) };
-      const { filePath, images, linked, archive } = outcome.value as WebsiteValue;
-      const message = [path.basename(filePath), imagesNote(images), linkedFilesNote(linked), archiveNote(archive)]
-        .filter(Boolean)
-        .join(" · ");
-      return { status: "done", title: spec.titles.done, message, filePath };
+      return savedPage(spec.titles.done, outcome.value as WebsiteValue);
     }
     case "thumbnail": {
       if (!outcome.ok)
@@ -132,7 +137,10 @@ export function describeJobOutcome(
     case "file": {
       if (!outcome.ok)
         return { status: "failed", title: spec.titles.failed, message: errorSummary(outcome.error.message) };
-      return savedFile(spec.titles.done, (outcome.value as FileValue).filePath);
+      const value = outcome.value as FileValue;
+      // The link was a page, and was saved as one: worded as the webpage it is.
+      if (value.page) return savedPage(spec.page?.titles.done ?? "Saved", value.page);
+      return savedFile(spec.titles.done, value.filePath);
     }
   }
 }

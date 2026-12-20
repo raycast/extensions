@@ -63,8 +63,10 @@ const SUPPORTED: Record<SourceType, Filetype[]> = {
   gallery: ["image"],
   // File last and never preselected: a page that is a file after all (a download link without an extension).
   webpage: ["video", "audio", "website", "file"],
-  // A link straight to a file is that file; a video or audio file may also be tried with yt-dlp (see `url` below).
-  file: ["file"],
+  // A link straight to a file is that file, preselected. Website last: a link with a file's extension may be a page
+  // about the file (a repository's file view, a wiki's file page). A video or audio file may also be tried with
+  // yt-dlp (see `url` below).
+  file: ["file", "website"],
 };
 
 /**
@@ -72,7 +74,7 @@ const SUPPORTED: Record<SourceType, Filetype[]> = {
  * offers Video and Audio as well.
  */
 export function supportedFiletypes(source: SourceType, url = ""): Filetype[] {
-  if (source === "file" && isMediaFileUrl(url)) return ["video", "audio", "file"];
+  if (source === "file" && isMediaFileUrl(url)) return ["video", "audio", "file", "website"];
   return SUPPORTED[source] ?? FILETYPES;
 }
 

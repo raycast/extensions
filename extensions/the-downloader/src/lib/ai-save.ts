@@ -40,6 +40,9 @@ export const FILE_LINK_REFUSAL =
 export function assertSource(url: string, wanted: SourceType): void {
   const source = detectSource(url);
   if (source === wanted) return;
+  // A link with a file's extension may be a page about the file: save-webpage saves it as it did before files were
+  // taken. A tool that downloads (images) does not take it.
+  if (source === "file" && wanted === "webpage") return;
   if (source === "file") throw new Error(FILE_LINK_REFUSAL);
   throw new Error(`This link is for ${TOOL_FOR[source]}, not ${TOOL_FOR[wanted].split(" ")[0]}.`);
 }

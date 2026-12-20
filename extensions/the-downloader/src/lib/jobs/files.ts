@@ -230,6 +230,13 @@ export type FileJobSpec = JobSpecBase & {
   titles: JobTitles;
   /** A batch's same-site file waits this long first (with the limits on), as its videos do through yt-dlp's sleeps. */
   politeWaitMs?: number;
+  /**
+   * What Fast Download and Download Links did with such a link before files were taken: save it as a web page. A link
+   * that ends in a file's extension may be a page about the file (a repository's file view, a wiki's file page); when
+   * it answers with a page, that page is saved this way in the same job instead of the download failing. The form's
+   * File carries none: there the person chose File.
+   */
+  page?: Pick<WebsiteJobSpec, "folder" | "save" | "linked" | "titles"> & { format?: string };
 };
 export type JobSpec =
   VideoJobSpec | GalleryJobSpec | WebsiteJobSpec | ThumbnailJobSpec | TranscriptJobSpec | FileJobSpec;
@@ -259,7 +266,8 @@ export type WebsiteValue = {
 };
 export type ThumbnailValue = { filePath: string };
 export type TranscriptValue = { filePath: string; title: string };
-export type FileValue = { filePath: string; bytes: number };
+/** `page`: the link answered with a web page and was saved as one (`filePath` is the page's). */
+export type FileValue = { filePath: string; bytes: number; page?: WebsiteValue };
 export type JobValues = {
   video: VideoDownloadResult;
   gallery: GalleryValue;

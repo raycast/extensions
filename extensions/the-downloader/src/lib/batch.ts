@@ -160,35 +160,46 @@ export function classify(url: string): BatchLink {
   return { url, site, type };
 }
 
-/** A numbered range that stands for more links than are listed. */
-export type CutRange = { url: string; total: number; listed: number };
+/** The numbered ranges of one text that stand for more files than are listed: how many they name, and list. */
+export type CutRange = { key: string; ranges: number; total: number; listed: number };
 
 /**
- * `links` with each numbered range in a link to files (`file[001-025].zip`) expanded into its files, in order, at
- * most `limit` of each (the batch cap, or `RANGE_LIMIT_UNLIMITED` without one). `cut` names the ranges that stand for
- * more than were listed. A range is counted, never listed in full.
+ * `links` (one text's) with each numbered range in a link to files (`file[001-025].zip`) expanded into its files, in
+ * order. `limit` (the batch cap, or `RANGE_LIMIT_UNLIMITED` without one) holds for all the text's ranges together:
+ * each takes what the ones before it left. `cut` says how many files the ranges name and how many are listed, when
+ * that is fewer. A range is counted, never listed in full.
  */
-export function expandLinks(links: string[], limit: number): { links: string[]; cut: CutRange[] } {
+export function expandLinks(links: string[], limit: number): { links: string[]; cut?: CutRange } {
   const out: string[] = [];
-  const cut: CutRange[] = [];
+  let left = Math.max(0, limit);
+  let ranges = 0;
+  let total = 0;
+  let listed = 0;
+  const urls: string[] = [];
   for (const url of links) {
-    const { links: expanded, total, refusal } = expandRange(url, limit);
-    // A refused one stays as it is, to be listed with its reason.
-    if (refusal) {
+    if (readRange(url).kind !== "range") {
+      // No range (as it is), or a refused one, listed with its reason.
       out.push(url);
       continue;
     }
-    out.push(...expanded);
-    if (total > expanded.length) cut.push({ url, total, listed: expanded.length });
+    const expanded = expandRange(url, left);
+    out.push(...expanded.links);
+    left -= expanded.links.length;
+    ranges++;
+    total += expanded.total;
+    listed += expanded.links.length;
+    urls.push(url);
   }
+  const cut = total > listed ? { key: urls.join(" "), ranges, total, listed } : undefined;
   return { links: out, cut };
 }
 
-/** What Download Links says once of a range longer than it lists; never a way past the limit. */
-export function cutRangeText(range: CutRange, cap: number | undefined): { title: string; message: string } {
+/** What Download Links says once of ranges longer than it lists; never a way past the limit. */
+export function cutRangeText(cut: CutRange, cap: number | undefined): { title: string; message: string } {
+  const count = cut.total.toLocaleString("en-US");
   return {
-    title: `A numbered range of ${range.total.toLocaleString("en-US")} files`,
-    message: `The first ${range.listed} are listed.${cap !== undefined ? ` ${batchCapText(cap)}` : ""}`,
+    title: cut.ranges === 1 ? `A numbered range of ${count} files` : `${cut.ranges} numbered ranges of ${count} files`,
+    message: `The first ${cut.listed} are listed.${cap !== undefined ? ` ${batchCapText(cap)}` : ""}`,
   };
 }
 

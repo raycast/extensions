@@ -41,7 +41,7 @@ import { customName, forMedia } from "./lib/file-name.js";
 import { destinationIssue, freeBytes } from "./lib/destination.js";
 import { failureActions, openCommand } from "./lib/command-actions.js";
 import { composeVideoFormat } from "./lib/video-format.js";
-import { videoFormatLabel, webpageSave } from "./lib/download-parts.js";
+import { defaultPageSave, videoFormatLabel, webpageSave } from "./lib/download-parts.js";
 import { LiveStreamError, fetchVideoInfo, isPlaylistProbe, outputTemplateIn, playlistTemplateIn } from "./lib/ytdlp.js";
 import {
   AlreadyRunningError,
@@ -561,16 +561,34 @@ async function downloadWith(
     try {
       const started = await runBackgroundJob(
         jobEnv(),
-        fileJob({ init: session.getSnapshot(), titles: { done: "File Downloaded", failed: "Download Failed" } }),
+        fileJob({
+          init: session.getSnapshot(),
+          titles: { done: "File Downloaded", failed: "Download Failed" },
+          // A link that ends in a file's extension may be a page about the file: it is then saved as Fast Download
+          // saved it before files were taken. No tool is checked up front; a missing monolith fails that save alone.
+          page: defaultPageSave({
+            mode: webpageSaveMode,
+            markdownImages: !!markdownImages,
+            linkedFiles: !!webpageLinkedFiles,
+            monolithPath: getMonolithPath(),
+            idleMs: getIdleTimeoutMs(),
+            folder: downloadPath,
+            markdownFolder: markdownPath,
+          }),
+        }),
         // A pause, the person's or one after a lost connection, ends this command's wait: Download History resumes it.
         { stopSignal: signal, onSnapshot: onJobSnapshot(session, toast, from), whenPaused: "reject" },
       );
       job = { runId: started.runId, dir: started.dir };
-      const { filePath } = started.value;
+      const { filePath, page } = started.value;
       outcome = { filePath };
       toast.style = Toast.Style.Success;
-      toast.title = "File Downloaded";
-      toast.message = path.basename(filePath);
+      toast.title = page ? "Saved" : "File Downloaded";
+      toast.message = page
+        ? [path.basename(filePath), imagesNote(page.images), linkedFilesNote(page.linked), archiveNote(page.archive)]
+            .filter(Boolean)
+            .join(" · ")
+        : path.basename(filePath);
       // Shown, not opened: the file may be a program or an installer.
       toast.primaryAction = { title: "Open Folder", onAction: () => showInFinder(filePath) };
       toast.secondaryAction = undefined;

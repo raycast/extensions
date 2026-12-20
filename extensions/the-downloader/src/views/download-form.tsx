@@ -43,6 +43,7 @@ import {
   requiredTools,
   resolveTool,
   saveModeLabel,
+  supportedFiletypes,
 } from "../lib/filetype.js";
 import { composeVideoFormat } from "../lib/video-format.js";
 import {
@@ -145,6 +146,7 @@ import {
   websiteJob,
 } from "../lib/jobs/other-jobs.js";
 import { RangeRead, rangeText, readRange } from "../lib/url-range.js";
+import { WEB_PAGE_CHOOSE_WEBSITE, WEB_PAGE_MESSAGE } from "../lib/direct-download.js";
 import { finishSession, settledOutcome } from "../lib/jobs/settle.js";
 import { alreadyText, countsLine } from "../lib/jobs/queue-view.js";
 import { useJobCounts } from "../lib/jobs/use-running-jobs.js";
@@ -1189,6 +1191,11 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
           failToast(toast, error);
           // No tool downloaded it: Check Tools has nothing to say about it.
           if (toast.secondaryAction?.title === "Check Tools") toast.secondaryAction = undefined;
+          // A page about the file, not the file: where the link offers Website, say so.
+          const message = error instanceof Error ? error.message : "";
+          if (message === WEB_PAGE_MESSAGE && supportedFiletypes(src, submitUrl).includes("website")) {
+            toast.message = WEB_PAGE_CHOOSE_WEBSITE;
+          }
         }
         recorded = failSession(session, toast, error, job?.runId);
       } finally {

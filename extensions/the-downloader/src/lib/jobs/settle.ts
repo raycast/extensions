@@ -13,6 +13,7 @@ import { JobOutcome, describeJobOutcome, downloadsCounted } from "../job-outcome
 import type { VideoDownloadResult } from "../ytdlp.js";
 import {
   CLAIMED_FILE,
+  FileValue,
   JobResult,
   RESULT_FILE,
   SETTLED_FILE,
@@ -94,8 +95,14 @@ export async function settleClaimed(job: Job, result: JobResult): Promise<Settle
 
   // A webpage's title is known only once the page has been read, so it is in the value and not in the order the
   // snapshot started from. The save-webpage tool's own entry has it, and an entry settled again must not lose it.
-  const pageTitle =
-    spec.kind === "website" && result.outcome.ok ? (result.outcome.value as WebsiteValue).title : undefined;
+  const pageTitle = !result.outcome.ok
+    ? undefined
+    : spec.kind === "website"
+      ? (result.outcome.value as WebsiteValue).title
+      : // A file link that was a page, saved as one.
+        spec.kind === "file"
+        ? (result.outcome.value as FileValue).page?.title
+        : undefined;
   const session = new DownloadSession(spec.init, result.snapshot.startedAt);
   // Onto the worker's snapshot, not the init: `adopt` replaces the session's snapshot, init and all, with the worker's.
   session.adopt(!result.snapshot.title && pageTitle ? { ...result.snapshot, title: pageTitle } : result.snapshot);

@@ -1,5 +1,5 @@
-import type { WebsiteJobSpec } from "./jobs/files.js";
-import { isMarkdownMode } from "./filetype.js";
+import type { FileJobSpec, WebsiteJobSpec } from "./jobs/files.js";
+import { isMarkdownMode, saveModeLabel } from "./filetype.js";
 
 // Parts of a download that Fast Download and Download Links build alike from preferences.
 
@@ -25,4 +25,27 @@ export function webpageSave(o: {
   return isMarkdownMode(o.mode)
     ? { mode: "markdown", localImages: o.markdownImages }
     : { mode: "html", binaryPath: o.monolithPath, noJavaScript: o.mode === "lightweight", idleMs: o.idleMs };
+}
+
+/**
+ * How Fast Download and Download Links save a web page from the saved defaults: the mode, its folder (Markdown notes
+ * go to Webpage: Markdown Folder), the linked files and the words. A direct file job carries it as its fallback for a
+ * link that turns out to be a page (`FileJobSpec.page`), and a webpage job is built from it.
+ */
+export function defaultPageSave(o: {
+  mode: string;
+  markdownImages: boolean;
+  linkedFiles: boolean;
+  monolithPath: string;
+  idleMs: number;
+  folder: string;
+  markdownFolder: string;
+}): NonNullable<FileJobSpec["page"]> {
+  return {
+    folder: isMarkdownMode(o.mode) ? o.markdownFolder : o.folder,
+    format: saveModeLabel(o.mode),
+    save: webpageSave(o),
+    linked: o.linkedFiles ? {} : undefined,
+    titles: { done: "Saved", failed: "Save Failed" },
+  };
 }

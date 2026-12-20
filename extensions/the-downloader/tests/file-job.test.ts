@@ -27,6 +27,11 @@ import { describeJobOutcome } from "../src/lib/job-outcome";
 import { jobToast } from "../src/lib/jobs/job-progress";
 import { DownloadSession } from "../src/lib/download-session";
 import { RESUME_NOTE } from "../src/lib/direct-download";
+import { AbortError } from "../src/lib/run";
+import { classify } from "../src/lib/batch";
+import { BatchSettings, batchJob, batchTag } from "../src/lib/jobs/batch-jobs";
+import { defaultPageSave } from "../src/lib/download-parts";
+import type { RateLimitCheck } from "../src/lib/rate-limit";
 import { INTERRUPTED_NOTICE, runJob } from "../src/worker/run-job";
 
 // A direct file through the worker's runJob, in this process, against a server this file starts on 127.0.0.1.
@@ -37,6 +42,7 @@ let body: Buffer;
 let down = false;
 let delayMs = 0;
 let cutOnce = false;
+let html = false;
 let ranges: (string | undefined)[] = [];
 let root: string;
 let folder: string;
@@ -55,6 +61,10 @@ beforeAll(async () => {
     if (down) {
       res.writeHead(503);
       return res.end();
+    }
+    if (html) {
+      res.writeHead(200, { "content-type": "text/html; charset=utf-8" });
+      return res.end("<html><title>About the file</title><body>A page about the file.</body></html>");
     }
     const m = /^bytes=(\d+)-$/.exec(String(req.headers.range ?? ""));
     const start = m ? Number(m[1]) : 0;
@@ -93,6 +103,7 @@ beforeEach(() => {
   down = false;
   delayMs = 0;
   cutOnce = false;
+  html = false;
   ranges = [];
   dir = path.join(root, "jobs", "run-1");
   fs.mkdirSync(dir, { recursive: true });
@@ -224,6 +235,153 @@ describe("a file job in the worker", () => {
     expect(settled?.outcome.ok).toBe(false);
     expect(settled && !settled.outcome.ok && settled.outcome.error.name).toBe("InterruptedError");
     expect(fs.existsSync(partPath())).toBe(false);
+  });
+});
+
+describe("a file link that answers with a web page", () => {
+  /** Give the job the page fallback Fast Download and Download Links give it (Markdown into `notes`). */
+  function withPage(save: NonNullable<FileJobSpec["page"]>["save"] = { mode: "markdown", localImages: false }) {
+    const notes = path.join(root, "Notes");
+    writeJsonAtomic(path.join(dir, JOB_FILE), {
+      ...spec(),
+      page: { folder: notes, format: "Markdown", save, titles: { done: "Saved", failed: "Save Failed" } },
+    });
+    return notes;
+  }
+  /** A stand-in for the Markdown save, which needs the network: writes a note and reports it, as the real one does. */
+  const saver =
+    (o: { wait?: boolean } = {}) =>
+    async (url: string, folder: string, options: { signal?: AbortSignal; onWritten?: (file: string) => void } = {}) => {
+      fs.mkdirSync(folder, { recursive: true });
+      const filePath = path.join(folder, "About the file.md");
+      fs.writeFileSync(filePath, `# About the file\n\n${url}\n`);
+      options.onWritten?.(filePath);
+      if (o.wait) {
+        await new Promise<void>((resolve) => options.signal?.addEventListener("abort", () => resolve()));
+        throw new AbortError();
+      }
+      return { filePath, title: "About the file", assets: undefined } as never;
+    };
+
+  it("is saved as the page by the fallback, inside the same job, and worded and recorded as a webpage", async () => {
+    html = true;
+    const notes = withPage();
+    await runJob(dir, { runners: { ...runners, savePageAsMarkdown: saver() }, notify: async () => undefined });
+    const r = result() as JobResult;
+    expect(r.outcome.ok).toBe(true);
+    const value = (r.outcome as { value: FileValue }).value;
+    expect(value.page?.filePath).toBe(path.join(notes, "About the file.md"));
+    expect(value.filePath).toBe(value.page?.filePath);
+    expect(r.snapshot.kind).toBe("website");
+    expect(r.snapshot.folder).toBe(notes);
+    expect(describeJobOutcome(spec(), r)).toMatchObject({
+      status: "done",
+      title: "Saved",
+      message: "About the file.md",
+    });
+    expect(fs.readdirSync(folder)).toEqual([]);
+  });
+
+  it("is saved as the page through the jobs Download Links and Fast Download build", async () => {
+    html = true;
+    const notes = path.join(root, "Notes");
+    const url = spec().url;
+    const settings = {
+      folder,
+      markdownFolder: notes,
+      config: {
+        videoMediaType: "video",
+        videoQuality: "best",
+        videoContainer: "mp4",
+        audioFormat: "mp3",
+        webpageSaveMode: "markdown",
+      },
+      webpage: { markdownImages: false, linkedFiles: false },
+      tools: { ytdlp: "", ffmpeg: "", ffprobe: "", galleryDl: "", monolith: "" },
+      idleMs: 1000,
+      extrasOf: () => ({}) as never,
+      galleryBrowser: { spec: "", label: "" },
+      limits: false,
+      gallery: {},
+      archiveFor: () => undefined,
+      notify: false,
+    } as BatchSettings;
+    const link = classify(url);
+    const fromBatch = batchJob({
+      link,
+      settings,
+      media: "prefs",
+      rateCheck: { allowed: true, session: "guest" } as RateLimitCheck,
+      tag: batchTag({ id: "b", size: 1, site: link.site, settings }),
+    });
+    // Fast Download's: the same saved defaults, through the same builder.
+    const fromFast = defaultPageSave({
+      mode: "markdown",
+      markdownImages: false,
+      linkedFiles: false,
+      monolithPath: "",
+      idleMs: 1000,
+      folder,
+      markdownFolder: notes,
+    });
+    expect(fromBatch.kind === "file" && fromBatch.page).toEqual(fromFast);
+    writeJsonAtomic(path.join(dir, JOB_FILE), { ...spec(), ...fromBatch, batch: undefined, notify: false });
+    await runJob(dir, { runners: { ...runners, savePageAsMarkdown: saver() }, notify: async () => undefined });
+    const r = result() as JobResult;
+    expect((r.outcome as { value: FileValue }).value.page?.filePath).toBe(path.join(notes, "About the file.md"));
+    expect(describeJobOutcome(spec(), r).title).toBe("Saved");
+  });
+
+  it("fails with the web page message without a fallback (the form's File)", async () => {
+    html = true;
+    await runJob(dir, { runners, notify: async () => undefined });
+    const r = result() as JobResult;
+    expect(!r.outcome.ok && r.outcome.error.message).toBe("This link answers with a web page, not a file.");
+  });
+
+  it("fails in the usual missing-tool words when the saved mode needs a monolith that isn't there", async () => {
+    html = true;
+    withPage({ mode: "html", binaryPath: path.join(root, "no-monolith"), noJavaScript: false, idleMs: 1000 });
+    await runJob(dir, { runners, notify: async () => undefined });
+    const r = result() as JobResult;
+    expect(!r.outcome.ok && r.outcome.error.message).toBe(
+      "monolith is not installed. Open The Downloader to install it, then download again.",
+    );
+  });
+
+  it("falls back after a pause too, leaving no part behind", async () => {
+    withPage();
+    delayMs = 10;
+    const running = runJob(dir, {
+      runners: { ...runners, savePageAsMarkdown: saver() },
+      notify: async () => undefined,
+    });
+    await waitFor(() => partSize() > 100_000);
+    fs.writeFileSync(path.join(dir, STOP_FILE), "pause");
+    await running;
+    fs.rmSync(path.join(dir, PAUSED_FILE));
+    fs.rmSync(path.join(dir, STOP_FILE));
+    html = true;
+    await runJob(dir, { runners: { ...runners, savePageAsMarkdown: saver() }, notify: async () => undefined });
+    expect(result()?.outcome.ok).toBe(true);
+    expect(fs.readdirSync(folder)).toEqual([]);
+    expect(fs.existsSync(path.join(dir, RESUME_NOTE))).toBe(false);
+  });
+
+  it("removes what the page save wrote on a stop during it", async () => {
+    html = true;
+    const notes = withPage();
+    const running = runJob(dir, {
+      runners: { ...runners, savePageAsMarkdown: saver({ wait: true }) },
+      notify: async () => undefined,
+    });
+    await waitFor(
+      () => fs.existsSync(path.join(notes, "About the file.md")) && (state()?.cleanup.extras.length ?? 0) > 0,
+    );
+    fs.writeFileSync(path.join(dir, STOP_FILE), "cancel");
+    await running;
+    expect(!result()?.outcome.ok && result()?.outcome.error.name).toBe("AbortError");
+    expect(fs.readdirSync(notes)).toEqual([]);
   });
 });
 

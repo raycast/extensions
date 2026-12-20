@@ -50,10 +50,12 @@ export function readRange(url: string): RangeRead {
   const matches = [...tail.matchAll(RANGE_RE)];
   if (matches.length === 0) return { kind: "none" };
   const [first] = matches;
-  const startText = first[1];
+  const [startText, endText] = [first[1], first[2]];
   const start = Number(startText);
-  const end = Number(first[2]);
-  const width = startText.length > 1 && startText.startsWith("0") ? startText.length : 1;
+  const end = Number(endText);
+  // Padded when either end is written with a leading zero (`[001-025]`, `[10-01]`), to the longer of the two.
+  const padded = [startText, endText].some((t) => t.length > 1 && t.startsWith("0"));
+  const width = padded ? Math.max(startText.length, endText.length) : 1;
   const at = from + (first.index ?? 0);
   const range: UrlRange = {
     before: url.slice(0, at),
@@ -91,5 +93,5 @@ export function expandRange(url: string, limit: number): { links: string[]; tota
 
 /** What a range is called where it is shown: `A numbered range: 25 files`. */
 export function rangeText(range: Pick<UrlRange, "count">): string {
-  return `A numbered range: ${range.count} ${range.count === 1 ? "file" : "files"}`;
+  return `A numbered range: ${range.count.toLocaleString("en-US")} ${range.count === 1 ? "file" : "files"}`;
 }
