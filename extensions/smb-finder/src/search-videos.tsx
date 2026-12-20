@@ -41,11 +41,6 @@ import {
 import { localPath } from "./mount";
 import { SetupView } from "./setup-view";
 
-interface Preferences {
-  apiUrl?: string;
-  apiToken?: string;
-}
-
 async function dontIndex(hit: Hit, target: { title: string; path: string }, onDone: () => void) {
   const { apiUrl = "", apiToken = "" } = getPreferenceValues<Preferences>();
   const what = target.title === "This File" ? `"${hit.name}"` : `everything in "${target.path}/"`;

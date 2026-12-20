@@ -30,11 +30,6 @@ import {
 import { localPath } from "./mount";
 import { SetupView } from "./setup-view";
 
-interface Preferences {
-  apiUrl?: string;
-  apiToken?: string;
-}
-
 export default function Command() {
   const { apiUrl = "", apiToken = "" } = getPreferenceValues<Preferences>();
   const prefsIssue = preferencesIssue(apiUrl, apiToken);
