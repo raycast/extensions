@@ -4,7 +4,7 @@
   "title": "NodeRings",
   "description": "Check domain availability and TLD pricing, manage Free GeoDNS zones and records, and control VPS instances on NodeRings — a marketplace for VPS providers.",
   "icon": "noderings-icon.png",
-  "author": "shaygun",
+  "author": "noderings",
   "license": "MIT",
   "platforms": [
     "macOS",
