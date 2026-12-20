@@ -17,18 +17,23 @@ function markdownFor(data: ZipSalesTax): string {
   if (data.mixed) {
     lines.push("This ZIP crosses a tax boundary. Each rate below shows the part of the ZIP it covers.", "");
   }
-  lines.push(
-    "| Area | Combined | State | County | City | District | Share |",
-    "| --- | --- | --- | --- | --- | --- | --- |",
-  );
+  // One short two-column table per area, so the rates stay readable next to the metadata panel.
   for (const rate of data.rates) {
-    const local = rate.local_rate_pct !== undefined ? ` (local ${formatPct(rate.local_rate_pct)})` : "";
     const share = rate.share ?? rate.land_share;
-    lines.push(
-      `| ${rate.jurisdiction || data.state}${local} | ${formatPct(rate.combined_rate_pct)} | ${formatPct(rate.state_rate_pct)} | ${formatPct(rate.county_rate_pct)} | ${formatPct(rate.city_rate_pct)} | ${formatPct(rate.special_rate_pct)} | ${share === null || share === undefined ? "" : `${Math.round(share * 100)}%`} |`,
-    );
+    const shareText =
+      data.rates.length > 1 && share !== null && share !== undefined ? `, ${Math.round(share * 100)}% of the ZIP` : "";
+    lines.push(`**${rate.jurisdiction || data.state}**${shareText}`, "", "| Part | Rate |", "| --- | --- |");
+    lines.push(`| State | ${formatPct(rate.state_rate_pct)} |`);
+    if (!stateOnly) {
+      lines.push(
+        `| County | ${formatPct(rate.county_rate_pct)} |`,
+        `| City | ${formatPct(rate.city_rate_pct)} |`,
+        `| District | ${formatPct(rate.special_rate_pct)} |`,
+      );
+      if (rate.local_rate_pct !== undefined) lines.push(`| Local total | ${formatPct(rate.local_rate_pct)} |`);
+    }
+    lines.push(`| **Combined** | **${formatPct(rate.combined_rate_pct)}** |`, "");
   }
-  lines.push("");
   if (data.accuracy_note) lines.push(`**Accuracy:** ${data.accuracy_note}`, "");
   if (data.note) lines.push(data.note, "");
   lines.push(`[${ATTRIBUTION}](${BASE_URL})`);

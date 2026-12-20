@@ -70,8 +70,60 @@ export const CURRENCIES = [
   "BRL",
 ];
 
-export function parseNumber(text: string): number {
-  return Number(text.replace(/[\s$€£¥₹,]/g, ""));
+const NUMBER_HELP = "Write it like 1250.50, 1250,50, 1,250.50 or 1.250,50.";
+
+function count(value: string, char: string): number {
+  return value.split(char).length - 1;
+}
+
+/**
+ * Reads a number typed with a decimal point or a decimal comma.
+ * "12.50", "12,50", "1,250.50", "1.250,50", "1,250" and "1 250,50" all work.
+ * A single comma followed by 1 or 2 digits (or after a lone 0) is a decimal comma; followed by 3 digits it groups thousands.
+ * A single point is always a decimal point. Returns NaN for empty or unclear input such as "1,2345" or "1.250.5".
+ */
+export function parseNumber(input: string): number {
+  let value = input.replace(/[\s'\u2019$€£¥₹]/g, "");
+  let sign = 1;
+  if (value.startsWith("-")) {
+    sign = -1;
+    value = value.slice(1);
+  }
+  if (!/^[\d.,]+$/.test(value) || !/\d/.test(value)) return NaN;
+
+  const lastComma = value.lastIndexOf(",");
+  const lastDot = value.lastIndexOf(".");
+  let decimal: "," | "." | undefined;
+  let group: "," | "." | undefined;
+  if (lastComma >= 0 && lastDot >= 0) {
+    decimal = lastComma > lastDot ? "," : ".";
+    group = decimal === "," ? "." : ",";
+  } else if (lastComma >= 0) {
+    const digitsAfter = value.length - lastComma - 1;
+    const leadingZero = /^0?,/.test(value);
+    if (count(value, ",") === 1 && (digitsAfter === 1 || digitsAfter === 2 || leadingZero)) decimal = ",";
+    else group = ",";
+  } else if (lastDot >= 0) {
+    if (count(value, ".") === 1) decimal = ".";
+    else group = ".";
+  }
+
+  let whole = value;
+  let fraction = "";
+  if (decimal) {
+    const at = value.lastIndexOf(decimal);
+    whole = value.slice(0, at);
+    fraction = value.slice(at + 1);
+    if (!/^\d+$/.test(fraction)) return NaN;
+  }
+  if (group) {
+    const groups = new RegExp(`^\\d{1,3}(\\${group}\\d{3})+$`);
+    if (!groups.test(whole)) return NaN;
+    whole = whole.split(group).join("");
+  } else if (!/^\d*$/.test(whole)) {
+    return NaN;
+  }
+  return sign * Number(`${whole || "0"}.${fraction || "0"}`);
 }
 
 /** One item per line: "Description | quantity | unit price", or "Description | price" for one unit. */
@@ -86,10 +138,18 @@ export function parseItems(text: string): Item[] {
     if (parts.length < 2 || parts.length > 3 || !parts[0]) {
       throw new Error(`Line ${index + 1}: write "Description | quantity | price" or "Description | price".`);
     }
-    const quantity = parts.length === 3 ? parseNumber(parts[1]) : 1;
-    const price = parseNumber(parts[parts.length - 1]);
-    if (!Number.isFinite(quantity) || quantity < 0) throw new Error(`Line ${index + 1}: the quantity is not a number.`);
-    if (!Number.isFinite(price)) throw new Error(`Line ${index + 1}: the price is not a number.`);
+    const quantityText = parts.length === 3 ? parts[1] : "1";
+    const priceText = parts[parts.length - 1];
+    if (!quantityText) throw new Error(`Line ${index + 1}: add a quantity.`);
+    if (!priceText) throw new Error(`Line ${index + 1}: add a price.`);
+    const quantity = parseNumber(quantityText);
+    const price = parseNumber(priceText);
+    if (!Number.isFinite(quantity) || quantity < 0) {
+      throw new Error(`Line ${index + 1}: the quantity "${quantityText}" is not a clear number. ${NUMBER_HELP}`);
+    }
+    if (!Number.isFinite(price)) {
+      throw new Error(`Line ${index + 1}: the price "${priceText}" is not a clear number. ${NUMBER_HELP}`);
+    }
     items.push({ description: parts[0], quantity, unit_price: price });
   }
   if (items.length === 0) throw new Error("Add at least one item.");

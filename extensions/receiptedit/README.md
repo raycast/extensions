@@ -23,7 +23,9 @@ Website pages | 6 | 120
 Hosting setup | 75
 ```
 
-The parts are description, quantity and unit price. With only two parts, the quantity is 1.
+The parts are description, quantity and unit price. With only two parts, the quantity is 1. Every line needs a price.
+
+Numbers can use a decimal point or a decimal comma: `12.50`, `12,50`, `1,250.50` and `1.250,50` all work. A comma followed by three digits (`1,250`) groups thousands. Unclear numbers such as `1,2345` are refused with a message instead of being guessed.
 
 ## Data
 

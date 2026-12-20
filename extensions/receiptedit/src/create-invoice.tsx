@@ -177,7 +177,7 @@ export default function Command() {
       <Form.TextArea
         title="Items"
         placeholder={"Logo design | 1 | 450\nWebsite pages | 6 | 120\nHosting setup | 75"}
-        info='One item per line: "Description | quantity | unit price", or "Description | price" for one unit.'
+        info='One item per line: "Description | quantity | unit price", or "Description | price" for one unit. Prices can use a decimal point or comma, like 12.50 or 12,50.'
         {...itemProps.items}
       />
       <Form.TextField title="Tax Rate (%)" placeholder="8.25" {...itemProps.taxRate} />
