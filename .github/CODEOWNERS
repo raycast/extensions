@@ -51,7 +51,7 @@
 /extensions/agentcfg                                                @jorgenosberg
 /extensions/ai-agency                                               @Marcin-91
 /extensions/ai-buddy-english-at-work                                @hoangtran2
-/extensions/ai-by-vercel                                            @ridemountainpig
+/extensions/ai-by-vercel                                            @ridemountainpig @daviccarneiro
 /extensions/ai-code-namer                                           @hunter-ji @pernielsentikaer
 /extensions/ai-gateway-pulse                                        @talkingape
 /extensions/ai-gen                                                  @josephschmitt @snilan
@@ -2851,7 +2851,7 @@
 /extensions/reverso-context                                         @MrModest @MrModest
 /extensions/rewardful                                               @AlexIsMaking
 /extensions/rewiser                                                 @sertanhelvaci
-/extensions/rex-mission-control                                     @jasonshanks @marckohlbrugge @chrismessina
+/extensions/rex-mission-control                                     @jasonshanks @marckohlbrugge @chrismessina @05bmckay
 /extensions/rg-adguard-links                                        @jergensturdley @0xdhrv
 /extensions/rhttp                                                   @SebastianJarsve @shanto462
 /extensions/ricescore                                               @tonka3000

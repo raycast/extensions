@@ -4,6 +4,10 @@
 
 - Add Bitpont for token lookups and swap and bridge quotes. Raycast connects directly to https://www.bitpont.com/api/v1/mcp over Streamable HTTP. Other clients use the `mcp-remote` fallback.
 
+## [Add StoreMundi MCP Server] - 2026-12-20
+
+- Add StoreMundi to the official registry for European ecommerce intelligence: discover stores by country, platform and technology, compare market adoption, enrich domains, find lookalikes and track technology changes. Hosted Streamable HTTP server at https://storemundi.eu/mcp with OAuth 2.1 sign-in (PKCE and dynamic client registration), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. A StoreMundi account is required; plan limits apply to retrieval and exports.
+
 ## [Add Valuecase MCP Server] - 2026-12-20
 
 - Add Valuecase to the official registry: create and manage customer onboarding portals and digital sales rooms from your AI assistant. Hosted Streamable HTTP server at https://mcp.valuecase.com/mcp with OAuth sign-in (dynamic client registration), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Requires a Valuecase account. Start with a 14-day free trial, no credit card required.

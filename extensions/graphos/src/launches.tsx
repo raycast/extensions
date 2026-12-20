@@ -199,13 +199,25 @@ function LaunchDetails({ graphRef, launch }: { graphRef: string; launch: Launch 
   if (errorView) return errorView;
   if (!data) return <Detail isLoading />;
   const build = data.build?.result;
-  const sections = [`## ${states[data.status].title}`, new Date(launch.createdAt).toLocaleString()];
-  if (build?.__typename === "BuildFailure") {
+  const errors =
+    build?.__typename === "BuildFailure"
+      ? build.errorMessages.map(({ code, message }) => [code, message].filter(Boolean).join(": ")).filter(Boolean)
+      : [];
+  const sections = [`## ${states[data.status].title}`];
+  if (errors.length) {
+    sections.push("### Build Errors", ...errors.slice(0, 5).map((message) => codeBlock(message)));
+    if (errors.length > 5) {
+      sections.push(`Showing 5 of ${errors.length} errors. Choose Copy Errors for the full list.`);
+    }
+  } else if (build?.__typename === "BuildFailure" || data.status === "LAUNCH_FAILED") {
     sections.push(
-      "### Build failed",
-      ...build.errorMessages.map((e) => codeBlock([e.code, e.message].filter(Boolean).join(": "))),
+      build?.__typename === "BuildSuccess"
+        ? "Build succeeded. GraphOS did not return details about why the launch failed."
+        : "GraphOS did not return error details for this launch.",
     );
-  } else if (data.isPublished === true) {
+  }
+  sections.push(new Date(launch.createdAt).toLocaleString());
+  if (data.isPublished === true) {
     sections.push(
       data.publication ? `Published ${new Date(data.publication.publishedAt).toLocaleString()}` : "Published",
     );
@@ -222,6 +234,13 @@ function LaunchDetails({ graphRef, launch }: { graphRef: string; launch: Launch 
       isLoading={isLoading}
       actions={
         <ActionPanel>
+          {errors.length > 0 && (
+            <Action.CopyToClipboard
+              title="Copy Errors"
+              content={errors.join("\n\n")}
+              shortcut={Keyboard.Shortcut.Common.Copy}
+            />
+          )}
           {data.publication && (
             <Action.Push
               title="View Schema Changes"
@@ -229,13 +248,13 @@ function LaunchDetails({ graphRef, launch }: { graphRef: string; launch: Launch 
               target={<SchemaChanges graphRef={graphRef} launchId={launch.id} />}
             />
           )}
+          <Action.OpenInBrowser title="Open Variant in Studio" url={studioUrl(graphRef)} />
           <Action
             title="Refresh Launch"
             icon={Icon.ArrowClockwise}
             onAction={() => revalidate()}
             shortcut={Keyboard.Shortcut.Common.Refresh}
           />
-          <Action.OpenInBrowser title="Open in Studio" url={studioUrl(graphRef)} />
         </ActionPanel>
       }
     />

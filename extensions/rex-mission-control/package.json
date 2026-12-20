@@ -7,7 +7,8 @@
   "author": "jasonshanks",
   "contributors": [
     "marckohlbrugge",
-    "chrismessina"
+    "chrismessina",
+    "mattiacolombomc"
   ],
   "categories": [
     "Developer Tools"
@@ -22,8 +23,8 @@
     },
     {
       "name": "command",
-      "title": "New Tab Command",
-      "description": "Typed into each new tab, such as claude or nvim. Leave empty for a plain shell.",
+      "title": "New Tab Commands",
+      "description": "Typed into each new tab, such as claude or nvim. Leave empty for a plain shell. To choose between several commands in the New Session form, separate them with two semicolons (;;): new tabs get the first.",
       "type": "textfield",
       "required": false,
       "placeholder": "claude"
@@ -36,6 +37,48 @@
       "type": "checkbox",
       "required": false,
       "default": true
+    },
+    {
+      "name": "defaultDirectory",
+      "title": "New Session Folder",
+      "description": "The folder new sessions on this Mac start in, and where their new folders are created. Leave empty for your home folder.",
+      "type": "directory",
+      "required": false
+    },
+    {
+      "name": "createFolderByDefault",
+      "label": "Create a new folder for each new session",
+      "description": "Check Create New Folder in the New Session form when it opens.",
+      "type": "checkbox",
+      "required": false,
+      "default": false
+    },
+    {
+      "name": "uniqueNames",
+      "title": "New Session Name",
+      "label": "Don't create a session with a name another one has",
+      "description": "Rex lets sessions share a name. Check this to have the New Session form refuse a name that a session on the same host already has.",
+      "type": "checkbox",
+      "required": false,
+      "default": false
+    },
+    {
+      "name": "shortcuts",
+      "title": "Keyboard Shortcuts",
+      "description": "Tmux Sessioner is for people coming from that extension: ⌘⌥R renames a session and ⌘⌥X closes it.",
+      "type": "dropdown",
+      "required": false,
+      "default": "rex",
+      "data": [
+        {
+          "title": "Rex Mission Control",
+          "value": "rex"
+        },
+        {
+          "title": "Tmux Sessioner",
+          "value": "tmux-sessioner"
+        }
+      ]
     }
   ],
   "license": "MIT",
@@ -93,14 +136,22 @@
     {
       "name": "new-session",
       "title": "New Session",
-      "description": "Create a Rex session on this Mac or another host, and open it.",
+      "description": "Create a Rex session on this Mac or another host, in a folder you choose or a new one, and open it.",
       "icon": "new-session.png",
-      "mode": "view"
+      "mode": "view",
+      "arguments": [
+        {
+          "name": "sessionName",
+          "placeholder": "Session Name",
+          "type": "text",
+          "required": false
+        }
+      ]
     },
     {
       "name": "new-tab",
       "title": "New Tab",
-      "description": "Open a tab in one of your Rex sessions, with your New Tab Command typed into it.",
+      "description": "Open a tab in one of your Rex sessions, with the first of your New Tab Commands typed into it.",
       "icon": "new-tab.png",
       "mode": "view"
     },
@@ -124,6 +175,12 @@
       "description": "Check that Rex is installed and running, and fix what is missing.",
       "mode": "view",
       "icon": "doctor.png"
+    },
+    {
+      "name": "search-output",
+      "title": "Search Rex Session Output",
+      "description": "Search what was typed and printed in every Rex terminal on this Mac, and go to the pane of a match.",
+      "mode": "view"
     }
   ],
   "widgets": [

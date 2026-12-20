@@ -1,8 +1,9 @@
 import { Action, ActionPanel, Icon, Keyboard, List, Toast, environment, showToast, useNavigation } from "@raycast/api";
+import { AskingMintRow } from "./asking-mint";
 import { showFailureToast, usePromise } from "@raycast/utils";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { formatCompact, openMint, plural, shortPath } from "./mint-cli";
 import { MissingMint } from "./missing-mint";
 import { NeedsNewerMint, RetryActions, chosenAccessory, runConfirmedInMint, useChosen } from "./confirm-in-mint";
@@ -34,12 +35,13 @@ import type {
 } from "./mint-parity";
 import { useMintCLI } from "./use-mint-cli";
 import { keptSizes } from "./mint-plan";
+import { conversationLook, conversationRowId } from "./conversations-selection";
 
 export default function Command() {
   const { resolution, recheck } = useMintCLI();
   if (resolution.status !== "ready") return <MissingMint resolution={resolution} onRetry={recheck} />;
   if (!hasCapability(resolution.version, NATIVE_APPROVAL_CAPABILITY))
-    return <NeedsNewerMint command="AI Conversations" />;
+    return <NeedsNewerMint command="AI Conversations" onRetry={recheck} />;
   return <Conversations cli={resolution.path} />;
 }
 
@@ -76,25 +78,56 @@ function clearPreviews(): void {
 function Conversations({ cli }: { cli: string }) {
   useEffect(clearPreviews, []);
   const wall = usePlanWall(cli);
+  // Both looks end with this view (`runMintSurface`'s signal): closing the command stops them.
+  const codexEnd = useRef<AbortController>(undefined);
+  const claudeEnd = useRef<AbortController>(undefined);
   const codex = usePromise(
-    async (path: string) => runParity<ConversationScan>(path, { action: "agents.scan" }, 10 * 60_000),
+    async (path: string) =>
+      runParity<ConversationScan>(path, { action: "agents.scan" }, 10 * 60_000, codexEnd.current?.signal),
     [cli],
+    { abortable: codexEnd },
   );
   const claude = usePromise(
-    async (path: string) => runParity<TranscriptScan>(path, { action: "disk.compress.scan" }, 10 * 60_000),
+    async (path: string) =>
+      runParity<TranscriptScan>(path, { action: "disk.compress.scan" }, 10 * 60_000, claudeEnd.current?.signal),
     [cli],
+    { abortable: claudeEnd },
   );
   const [archivesAsked, setArchivesAsked] = useState(false);
+  // The whole-Mac look ends with this view (`runMintSurface`'s signal).
+  const archivesEnd = useRef<AbortController>(undefined);
   const archives = usePromise(
     async (path: string) =>
-      runParity<ArchiveScan>(path, { action: "disk.scan", includeAgentArchives: true }, 30 * 60_000),
+      runParity<ArchiveScan>(
+        path,
+        { action: "disk.scan", includeAgentArchives: true },
+        30 * 60_000,
+        archivesEnd.current?.signal,
+      ),
     [cli],
-    { execute: archivesAsked },
+    { execute: archivesAsked, abortable: archivesEnd },
   );
   const { chosen, toggle, clear } = useChosen();
-  const families = conversationRows(codex.data);
-  const transcripts = [...(claude.data?.items ?? [])].sort((a, b) => b.sizeBytes - a.sizeBytes);
-  const archiveRows = archives.data?.agentArchives?.candidates ?? [];
+  // The two reads land in either order, and a row drawn above the selected one pushes it off screen: nothing is drawn
+  // until both have answered, then every row at once, so Raycast starts on the top row (VM walks 12-03 V-F4 and
+  // W2-R2, `conversations-selection.ts`). The list asks Raycast for no row.
+  const look = conversationLook(
+    { loading: codex.isLoading, failed: Boolean(codex.error), rows: conversationRows(codex.data) },
+    {
+      loading: claude.isLoading,
+      failed: Boolean(claude.error),
+      rows: [...(claude.data?.items ?? [])].sort((a, b) => b.sizeBytes - a.sizeBytes),
+    },
+    archivesAsked
+      ? {
+          loading: archives.isLoading,
+          failed: Boolean(archives.error),
+          rows: archives.data?.agentArchives?.candidates ?? [],
+        }
+      : undefined,
+  );
+  const families = look.codex;
+  const transcripts = look.claude;
   const chosenFamilies = families.filter((family) => chosen.has(family.id));
   const chosenTranscripts = transcripts.filter((transcript) => chosen.has(transcript.id));
 
@@ -165,7 +198,8 @@ function Conversations({ cli }: { cli: string }) {
       },
       wall,
     );
-    archives.revalidate();
+    // A whole look: the archives' rows are drawn last, and Codex's sizes change with them.
+    lookAgain();
   }
 
   const isLoading = codex.isLoading || claude.isLoading || (archivesAsked && archives.isLoading);
@@ -187,7 +221,7 @@ function Conversations({ cli }: { cli: string }) {
         shortcut={Keyboard.Shortcut.Common.Refresh}
         onAction={lookAgain}
       />
-      <Action title="Open Mint" icon={Icon.AppWindow} onAction={openMint} />
+      <Action title="Open Mint" icon={Icon.AppWindow} onAction={() => openMint()} />
     </ActionPanel.Section>
   );
 
@@ -198,24 +232,27 @@ function Conversations({ cli }: { cli: string }) {
         isLoading && !total ? "Reading AI conversations…" : `${formatCompact(total)} in AI conversations`
       }
     >
-      {codex.error ? (
+      {look.reading ? <AskingMintRow title="Mint is reading your AI conversations…" /> : null}
+      {look.codexFailed ? (
         <List.Section title="Codex">
           <List.Item
+            id={conversationRowId.codexError}
             icon={Icon.Warning}
             title="Mint could not read Codex's conversations"
-            subtitle={codex.error.message}
+            subtitle={codex.error?.message}
             actions={<RetryActions onRetry={codex.revalidate} />}
           />
         </List.Section>
       ) : null}
       <List.Section title="Codex" subtitle={families.length ? plural(families.length, "conversation") : undefined}>
-        {families.map((family) => {
+        {look.codex.map((family) => {
           const isChosen = chosen.has(family.id);
           const rows = isChosen && chosenFamilies.length ? chosenFamilies : [family];
           const many = rows.length > 1 ? ` ${plural(rows.length, "Conversation")}` : "";
           return (
             <List.Item
               key={family.id}
+              id={conversationRowId.codex(family.id)}
               icon={Icon.Message}
               title={family.title || "Untitled conversation"}
               subtitle={[
@@ -228,7 +265,7 @@ function Conversations({ cli }: { cli: string }) {
               actions={
                 <ActionPanel>
                   <Action
-                    title={isChosen ? "Unchoose" : "Choose"}
+                    title={isChosen ? "Deselect" : "Choose"}
                     icon={isChosen ? Icon.Circle : Icon.CheckCircle}
                     onAction={() => toggle(family.id)}
                   />
@@ -248,7 +285,7 @@ function Conversations({ cli }: { cli: string }) {
                     <Action
                       title={`Optimize${many}…`}
                       icon={Icon.Stars}
-                      shortcut={{ modifiers: ["cmd", "shift"], key: "o" }}
+                      shortcut={{ modifiers: ["cmd", "shift"], key: "m" }}
                       onAction={() => onFamilies("agents.optimize", rows)}
                     />
                   ) : null}
@@ -263,7 +300,7 @@ function Conversations({ cli }: { cli: string }) {
                     title={`Delete${many || " Conversation"}…`}
                     icon={Icon.Trash}
                     style={Action.Style.Destructive}
-                    shortcut={{ modifiers: ["cmd", "shift"], key: "return" }}
+                    shortcut={Keyboard.Shortcut.Common.RemoveAll}
                     onAction={() => onFamilies("agents.delete", rows)}
                   />
                   {family.paths[0] ? <Action.ShowInFinder path={family.paths[0]} /> : null}
@@ -274,24 +311,26 @@ function Conversations({ cli }: { cli: string }) {
           );
         })}
       </List.Section>
-      {claude.error ? (
+      {look.claudeFailed ? (
         <List.Section title="Claude Code">
           <List.Item
+            id={conversationRowId.claudeError}
             icon={Icon.Warning}
             title="Mint could not read Claude Code's conversations"
-            subtitle={claude.error.message}
+            subtitle={claude.error?.message}
             actions={<RetryActions onRetry={claude.revalidate} />}
           />
         </List.Section>
       ) : null}
       <List.Section title="Claude Code" subtitle={transcripts.length ? "Conversations with pictures" : undefined}>
-        {transcripts.map((transcript) => {
+        {look.claude.map((transcript) => {
           const isChosen = chosen.has(transcript.id);
           const rows = isChosen && chosenTranscripts.length ? chosenTranscripts : [transcript];
           const many = rows.length > 1 ? ` from ${plural(rows.length, "Conversation")}` : "";
           return (
             <List.Item
               key={transcript.id}
+              id={conversationRowId.claude(transcript.id)}
               icon={Icon.Message}
               title={transcript.label}
               subtitle={shortPath(transcript.path)}
@@ -299,7 +338,7 @@ function Conversations({ cli }: { cli: string }) {
               actions={
                 <ActionPanel>
                   <Action
-                    title={isChosen ? "Unchoose" : "Choose"}
+                    title={isChosen ? "Deselect" : "Choose"}
                     icon={isChosen ? Icon.Circle : Icon.CheckCircle}
                     onAction={() => toggle(transcript.id)}
                   />
@@ -332,20 +371,22 @@ function Conversations({ cli }: { cli: string }) {
       </List.Section>
       {archivesAsked ? (
         <List.Section title="Codex archives Mint can store smaller">
-          {archives.error ? (
+          {look.archivesFailed ? (
             <List.Item
+              id={conversationRowId.archiveError}
               icon={Icon.Warning}
               title="Mint could not look"
-              subtitle={archives.error.message}
-              actions={<RetryActions onRetry={archives.revalidate} />}
+              subtitle={archives.error?.message}
+              actions={<RetryActions onRetry={lookAgain} />}
             />
           ) : null}
-          {archiveRows.map((archive) => {
+          {look.archives.map((archive) => {
             const isChosen = chosen.has(archive.id);
-            const rows = isChosen ? archiveRows.filter((row) => chosen.has(row.id)) : [archive];
+            const rows = isChosen ? look.archives.filter((row) => chosen.has(row.id)) : [archive];
             return (
               <List.Item
                 key={archive.id}
+                id={conversationRowId.archive(archive.id)}
                 icon={Icon.Box}
                 title={archive.title}
                 subtitle={`saves about ${formatCompact(archive.estimatedSaving)}`}
@@ -353,7 +394,7 @@ function Conversations({ cli }: { cli: string }) {
                 actions={
                   <ActionPanel>
                     <Action
-                      title={isChosen ? "Unchoose" : "Choose"}
+                      title={isChosen ? "Deselect" : "Choose"}
                       icon={isChosen ? Icon.Circle : Icon.CheckCircle}
                       onAction={() => toggle(archive.id)}
                     />
@@ -361,7 +402,7 @@ function Conversations({ cli }: { cli: string }) {
                     <Action
                       title={rows.length > 1 ? `Optimize ${plural(rows.length, "Archive")}…` : "Optimize Archive…"}
                       icon={Icon.Stars}
-                      shortcut={{ modifiers: ["cmd", "shift"], key: "o" }}
+                      shortcut={{ modifiers: ["cmd", "shift"], key: "m" }}
                       onAction={() => onArchives(rows)}
                     />
                     {common}
@@ -521,6 +562,8 @@ function Pictures({
       ) : null}
       {rows.map((picture) => {
         const isChosen = chosen.has(picture.id);
+        // Free Disk's words for the same choice (Yukun, 2026-12-03, FM7).
+        const toggleTitle = isChosen ? "Leave Out" : "Choose";
         // Only this picture's own preview: the one before stays in `data` while the next loads.
         const markdown =
           selected === picture.id && preview.data?.id === picture.id
@@ -538,7 +581,7 @@ function Pictures({
             actions={
               <ActionPanel>
                 <Action
-                  title={isChosen ? "Unchoose" : "Choose"}
+                  title={toggleTitle}
                   icon={isChosen ? Icon.Circle : Icon.CheckCircle}
                   onAction={() => choose(picture.id)}
                 />

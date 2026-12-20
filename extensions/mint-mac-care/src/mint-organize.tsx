@@ -5,17 +5,20 @@ import {
   Form,
   Icon,
   Keyboard,
+  LaunchProps,
   List,
   Toast,
   environment,
   showToast,
   useNavigation,
 } from "@raycast/api";
-import { usePromise } from "@raycast/utils";
-import { useEffect, useState } from "react";
+import { useCachedPromise, usePromise } from "@raycast/utils";
+import { AskingMintRow } from "./asking-mint";
+import { useEffect, useRef, useState } from "react";
 import { openMint, plural, runMintSurface, shortPath } from "./mint-cli";
-import { AutoCareJSON, folderCare, folderStatus } from "./mint-model";
+import { AutoCareJSON, folderCare, folderStatus, organizeCount } from "./mint-model";
 import { savedFolderProgress } from "./mint-saved";
+import { noteOrganized, organizedFolders } from "./recent-store";
 
 import { AutoCareAction, ownKey } from "./mint-actions";
 import { MissingMint } from "./missing-mint";
@@ -32,26 +35,49 @@ const OFFERED = TEMPLATES.filter((template) => template.id !== "topics");
 
 type OrganizeResponse = { preview: boolean; folder: string; result: SortResult };
 
-export default function Command() {
+export default function Command(props: LaunchProps<{ launchContext?: { folder?: string } }>) {
   const { resolution, recheck } = useMintCLI();
   if (resolution.status !== "ready") return <MissingMint resolution={resolution} onRetry={recheck} />;
   // Mint 1.2 confirms a folder's removal in its own window (row 16, 2026-11-05).
-  return <FolderList cli={resolution.path} canStop={hasCapability(resolution.version, NATIVE_APPROVAL_CAPABILITY)} />;
+  return (
+    <FolderList
+      cli={resolution.path}
+      canStop={hasCapability(resolution.version, NATIVE_APPROVAL_CAPABILITY)}
+      asked={props.launchContext?.folder}
+    />
+  );
 }
 
-function FolderList({ cli, canStop }: { cli: string; canStop: boolean }) {
-  const folders = usePromise(
-    async (path: string) => {
-      const [listed, care] = await Promise.all([
-        runMintSurface<{ folders: Folder[] }>(path, { action: "organize.folders" }, 30_000),
-        runMintSurface<AutoCareJSON>(path, { action: "autocare.list" }, 30_000).catch(() => undefined),
-      ]);
-      return { folders: listed.folders.filter((folder) => folder.enabled !== false), care };
-    },
+function FolderList({ cli, canStop, asked }: { cli: string; canStop: boolean; asked?: string }) {
+  // The folder Mac Status opened, selected until the person moves.
+  const [wantedID, setWantedID] = useState<string | undefined>(asked);
+  // The folders as Mint last listed them, drawn at once and checked again behind them: each
+  // request starts a Mint process of its own (about 1.5 s, 5 s on a busy Mac, 2026-11-10).
+  // The folders are drawn as soon as Mint lists them; each folder's Auto Care joins when its own answer
+  // comes (both used to wait for the slower of the two Mint launches, 2026-11-12).
+  const listed = useCachedPromise(
+    async (path: string) =>
+      (await runMintSurface<{ folders: Folder[] }>(path, { action: "organize.folders" }, 30_000)).folders.filter(
+        (folder) => folder.enabled !== false,
+      ),
     [cli],
     { failureToastOptions: { title: "Mint could not list its folders" } },
   );
-  const saved = savedFolderProgress();
+  const careList = useCachedPromise(
+    async (path: string) =>
+      runMintSurface<AutoCareJSON>(path, { action: "autocare.list" }, 30_000).catch(() => undefined),
+    [cli],
+  );
+  const folders = {
+    data: listed.data ? { folders: listed.data, care: careList.data } : undefined,
+    isLoading: listed.isLoading,
+    error: listed.error,
+    revalidate: () => {
+      listed.revalidate();
+      careList.revalidate();
+    },
+  };
+  const saved = savedFolderProgress(organizedFolders());
   // A folder is previewed once it is selected, never all at once on opening:
   // each preview walks the folder (Greptile, PR #31781).
   const [selected, setSelected] = useState<string | undefined>();
@@ -79,7 +105,11 @@ function FolderList({ cli, canStop }: { cli: string; canStop: boolean }) {
       isShowingDetail={(folders.data?.folders.length ?? 0) > 0}
       navigationTitle="Organize a Folder"
       searchBarPlaceholder="Filter folders"
-      onSelectionChange={(id) => setSelected(id ?? undefined)}
+      selectedItemId={wantedID}
+      onSelectionChange={(id) => {
+        setSelected(id ?? undefined);
+        if (wantedID && id !== wantedID) setWantedID(undefined);
+      }}
     >
       {folders.error ? (
         <List.EmptyView
@@ -89,11 +119,13 @@ function FolderList({ cli, canStop }: { cli: string; canStop: boolean }) {
           actions={
             <ActionPanel>
               <Action title="Retry" icon={Icon.ArrowClockwise} onAction={folders.revalidate} />
-              <Action title="Open Mint" icon={Icon.AppWindow} onAction={openMint} />
+              <Action title="Open Mint" icon={Icon.AppWindow} onAction={() => openMint()} />
               {addFolder}
             </ActionPanel>
           }
         />
+      ) : folders.isLoading && (folders.data?.folders.length ?? 0) === 0 ? (
+        <AskingMintRow title="Asking Mint for its folders…" />
       ) : !folders.isLoading && (folders.data?.folders.length ?? 0) === 0 ? (
         <List.EmptyView
           icon={Icon.Folder}
@@ -153,16 +185,26 @@ function FolderRow({
   useEffect(() => {
     if (active) setWanted(true);
   }, [active]);
+  // The preview walks the folder; it ends with this pane (`runMintSurface`'s signal).
+  const previewEnd = useRef<AbortController>(undefined);
   const preview = usePromise(
     async (path: string, target: string) =>
-      runMintSurface<OrganizeResponse>(path, { action: "organize.preview", path: target }, 10 * 60_000),
+      runMintSurface<OrganizeResponse>(
+        path,
+        { action: "organize.preview", path: target },
+        10 * 60_000,
+        previewEnd.current?.signal,
+      ),
     [cli, folder.path],
-    { execute: wanted },
+    { execute: wanted, abortable: previewEnd },
   );
   // The plan the pane drew stays on screen through a run, so its rows can be struck.
   const [plan, setPlan] = useState<SortResult | undefined>();
-  const result = plan ?? preview.data?.result;
-  const toSort = result?.filesMoved ?? saved;
+  // The preview the last run used: after a run, its count is no longer the folder's (round 15, VM walk 6 A1).
+  const [spent, setSpent] = useState<SortResult | undefined>();
+  const counted = organizeCount({ plan, preview: preview.data?.result, spent, saved });
+  const result = counted.result;
+  const toSort = counted.toSort;
   const appearance = environment.appearance === "light" ? "light" : "dark";
   const busy = Boolean(run) || strike.active;
 
@@ -189,6 +231,8 @@ function FolderRow({
         10 * 60_000,
       );
       const moved = response.result.filesMoved;
+      // Mint's menu bar count of this folder is from before the run: Mac Status and this list count it afresh.
+      noteOrganized(folder.path);
       const failed = Math.max(response.result.errors?.length ?? 0, response.result.organizeFailures?.length ?? 0);
       const landed = Object.entries(response.result.categoryCounts ?? {})
         .filter(([, count]) => count > 0)
@@ -205,6 +249,7 @@ function FolderRow({
                 ? `${plural(moved, "file")} sorted · ${failed} could not move`
                 : `${plural(moved, "file")} sorted into ${plural(folders, "folder")}`,
         });
+        setSpent(planned);
         setPlan(undefined);
         preview.revalidate();
         onChanged();
@@ -265,19 +310,19 @@ function FolderRow({
       detail={
         <List.Item.Detail
           isLoading={preview.isLoading}
-          markdown={destinationsPicture(folder, care, result, toSort, appearance, {
+          markdown={`${destinationsPicture(folder, care, result, toSort, appearance, {
             struck: strike.struck,
             gone: strike.gone,
             running: run
               ? `Organizing · ${run.categories.filter((category) => strike.struck.has(category)).length} of ${run.categories.length} folders`
               : undefined,
             receipt: receipt && !busy ? { bytes: 0, text: receipt.text } : undefined,
-          })}
+          })}${preview.isLoading && !result && !busy ? `\n\nLooking at where ${name}'s loose files would go…` : ""}`}
         />
       }
       actions={
         <ActionPanel>
-          {!busy && (toSort ?? 1) > 0 && preview.data ? (
+          {!busy && (toSort ?? 1) > 0 && result ? (
             <Action title={`Organize ${name}`} icon={Icon.Wand} onAction={organize} />
           ) : null}
           <Action.Push
@@ -327,7 +372,7 @@ function FolderRow({
                 }}
               />
             ) : null}
-            <Action title="Open Mint" icon={Icon.AppWindow} onAction={openMint} />
+            <Action title="Open Mint" icon={Icon.AppWindow} onAction={() => openMint()} />
           </ActionPanel.Section>
         </ActionPanel>
       }
@@ -338,11 +383,17 @@ function FolderRow({
 function OrganizePreview({ cli, folder, onOrganize }: { cli: string; folder: Folder; onOrganize: () => void }) {
   const { pop } = useNavigation();
   const name = folderName(folder.path);
+  const previewEnd = useRef<AbortController>(undefined);
   const preview = usePromise(
     async (path: string, target: string) =>
-      runMintSurface<OrganizeResponse>(path, { action: "organize.preview", path: target }, 10 * 60_000),
+      runMintSurface<OrganizeResponse>(
+        path,
+        { action: "organize.preview", path: target },
+        10 * 60_000,
+        previewEnd.current?.signal,
+      ),
     [cli, folder.path],
-    { failureToastOptions: { title: "Mint could not preview this folder" } },
+    { abortable: previewEnd, failureToastOptions: { title: "Mint could not preview this folder" } },
   );
   const result = preview.data?.result;
   const groups = Object.entries(result?.categoryCounts ?? {})

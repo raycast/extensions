@@ -61,7 +61,7 @@
       "name": "import-raycast-snippets",
       "title": "Import Raycast Snippets",
       "subtitle": "Slashtype",
-      "description": "Bring the file Raycast's Export Snippets saves into your Slashtype library.",
+      "description": "Check a Raycast JSON export in your browser without an account, or import it into your Slashtype library.",
       "mode": "view",
       "keywords": [
         "raycast snippets",

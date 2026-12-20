@@ -23,7 +23,9 @@ On its session: **Go to Session** (↵), **Rename Session**, **New Session** on 
 
 Also: copy the tab name, folder or session name, **Refresh**, **Hide/Show Tabs** (⇧⌘T) and **Show Details** (⇧⌘I) for the full status message and up to the last 40 lines of the pane's output, captured again each time the program reports. The other shortcuts are Raycast's standard ones, shown next to each action in the action panel (⌘K).
 
-A new tab opens in the selected tab's folder. Set **New Tab Command** in the preferences, such as `claude` or `nvim`, to have it typed into each new tab.
+A new tab opens in the selected tab's folder. Set **New Tab Commands** in the preferences, such as `claude` or `nvim`, to have it typed into each new tab. With several commands separated by `;;`, such as `claude ;; nvim`, new tabs get the first and the New Session form lets you choose one and edit it for that session. When the command in the form isn't one of yours yet, **Save Command in Preferences** (⌘S) copies your commands with it added and opens the preferences to paste them.
+
+Coming from Tmux Sessioner? Set **Keyboard Shortcuts** to Tmux Sessioner in the preferences: `⌘⌥R` renames a session and `⌘⌥X` closes it.
 
 ## Rex Projects
 
@@ -37,7 +39,11 @@ Projects are folders with a `.git` directory directly inside your projects folde
 
 ## New Session and New Tab
 
-A session is a group of tabs, listed in Rex's sidebar; a tab is a terminal inside it. **New Session** opens the New Session form from Raycast's root search: name the session, or leave the name empty and Rex picks one, and choose this Mac or another host. **New Tab** opens a tab in the session you choose, on any host, with your New Tab Command typed into it.
+A session is a group of tabs, listed in Rex's sidebar; a tab is a terminal inside it. **New Session** opens the New Session form from Raycast's root search: name the session, or leave the name empty and Rex picks one, and choose this Mac or another host. The name can also be typed in root search, before opening the command. A session on this Mac starts in the folder you choose, or in a new folder named after the session; set **New Session Folder** in the preferences to change where that is. Turn on **New Session Name** in the preferences to have the form refuse a name that another session on the same host already has. **New Tab** opens a tab in the session you choose, on any host, with the first of your New Tab Commands typed into it.
+
+## Search Rex Session Output
+
+Search what was typed and printed in every terminal on this Mac: the screen and the newest 256 KB of each pane's scrollback. Matches are grouped by session with the lines around them, and `↵` goes to the pane.
 
 ## Change Theme
 
