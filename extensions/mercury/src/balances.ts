@@ -178,6 +178,7 @@ export async function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T
 export interface CashAccount {
   id: string;
   login: MercuryLogin;
+  /** Without the "Mercury" that starts Mercury's own account names. */
   title: string;
   balance: number;
   /** For Search Transactions. Treasury has none, since its entries aren't in that command. */
@@ -192,7 +193,7 @@ export function cashAccounts({ login, snapshot }: LoginState): CashAccount[] {
       .map((account) => ({
         id: account.id,
         login,
-        title: accountLabel(account),
+        title: accountLabel(account).replace(/^Mercury\s+/i, ""),
         balance: account.currentBalance,
         filter: `${login.id}:${account.id}`,
       })),

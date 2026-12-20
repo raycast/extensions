@@ -206,14 +206,9 @@ export function shownBalance(widget: WidgetData) {
   };
 }
 
-/**
- * An account's name for a small card. Mercury names accounts "Mercury Checking ••1234" unless the
- * user gives one a nickname, and on a small card the prefix only crowds the name. Every login's Treasury has the
- * same name, so say whose it is when there's more than one login.
- */
+/** Every login's Treasury has the same name, so say whose it is when there's more than one login. */
 export function accountTitle(account: CashAccount, states: LoginState[]) {
-  const title = account.title.replace(/^Mercury\s+/i, "");
-  return states.length > 1 && !account.filter ? `${title} · ${account.login.name}` : title;
+  return states.length > 1 && !account.filter ? `${account.title} · ${account.login.name}` : account.title;
 }
 
 /** Which login an account belongs to, when there's more than one. */

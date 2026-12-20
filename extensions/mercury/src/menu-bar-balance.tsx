@@ -3,7 +3,6 @@ import {
   Color,
   getPreferenceValues,
   Icon,
-  Keyboard,
   LaunchType,
   LocalStorage,
   MenuBarExtra,
@@ -168,7 +167,7 @@ export default function MenuBarBalance() {
             {credit.map((account) => (
               <MenuBarExtra.Item
                 key={account.id}
-                title="Mercury Credit"
+                title="Credit"
                 subtitle={`${formatCurrency(Math.abs(account.currentBalance))} owed`}
                 tooltip="Credit is never part of the total"
                 onAction={openManageAccounts}
@@ -185,16 +184,8 @@ export default function MenuBarBalance() {
           title={data?.showBalance ? "Hide Balance in Menu Bar" : "Show Balance in Menu Bar"}
           onAction={toggleShowBalance}
         />
-        <MenuBarExtra.Item
-          title="Search Transactions…"
-          shortcut={{ modifiers: ["cmd"], key: "f" }}
-          onAction={() => openTransactions("all")}
-        />
-        <MenuBarExtra.Item
-          title="Refresh"
-          shortcut={Keyboard.Shortcut.Common.Refresh}
-          onAction={() => (force ? revalidate() : setForce(true))}
-        />
+        <MenuBarExtra.Item title="Search Transactions…" onAction={() => openTransactions("all")} />
+        <MenuBarExtra.Item title="Refresh" onAction={() => (force ? revalidate() : setForce(true))} />
         {updatedAt && <MenuBarExtra.Item title={`Updated ${formatTime(updatedAt)}`} />}
       </MenuBarExtra.Section>
       <MenuBarExtra.Section>
