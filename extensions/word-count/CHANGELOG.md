@@ -1,6 +1,6 @@
 # Word Count Changelog
 
-## [Faster multilingual counts] - {PR_MERGE_DATE}
+## [Faster multilingual counts] - 2026-12-20
 
 - Count words and characters together without building a list of every character.
 - Recognize Chinese and Japanese sentence endings and count supplementary Han characters individually.
