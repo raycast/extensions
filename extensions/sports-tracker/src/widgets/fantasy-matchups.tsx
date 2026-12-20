@@ -1,0 +1,79 @@
+import { Action, ActionPanel, Color, Icon, launchCommand, LaunchType, Widget } from "@raycast/api";
+import { useCachedPromise } from "@raycast/utils";
+import { formatPoints, PROVIDERS } from "../api/fantasy";
+import { LeagueRow, loadLeagueRows, shortName } from "../lib/summary";
+
+const launch = (name: string) => () => launchCommand({ name, type: LaunchType.UserInitiated });
+
+function scoreColor(diff?: number) {
+  if (diff === undefined || diff === 0) return Color.SecondaryText;
+  return diff > 0 ? Color.Green : Color.Red;
+}
+
+function itemProps(row: LeagueRow) {
+  const leagueName = row.snap?.leagueName ?? row.league.name;
+  if (row.me && row.opp) {
+    return {
+      title: `${formatPoints(row.me.score)}–${formatPoints(row.opp.score)} vs ${shortName(row.opp.team?.name, 18)}`,
+      subtitle: leagueName,
+      icon: { source: Icon.CircleFilled, tintColor: scoreColor(row.diff) },
+    };
+  }
+  return {
+    title: leagueName,
+    subtitle: row.error
+      ? { value: "Couldn't load", color: Color.Orange }
+      : row.league.myTeamId
+        ? "No matchup this week"
+        : "Set your team in Fantasy Leagues",
+    icon: Icon.Trophy,
+  };
+}
+
+export default function FantasyMatchupsWidget() {
+  const { data = [], isLoading } = useCachedPromise(loadLeagueRows, [true], { keepPreviousData: true });
+  // Leagues with a live matchup first.
+  const rows = [...data].sort((a, b) => Number(!!b.me && !!b.opp) - Number(!!a.me && !!a.opp)).slice(0, 12);
+
+  return (
+    <Widget.List
+      isLoading={isLoading}
+      layout="rows"
+      actions={
+        <ActionPanel>
+          <Action title="Open Fantasy Leagues" icon={Icon.Trophy} onAction={launch("fantasy-leagues")} />
+          <Action title="Add Fantasy League" icon={Icon.Plus} onAction={launch("add-fantasy-league")} />
+        </ActionPanel>
+      }
+    >
+      <Widget.EmptyState
+        title="No fantasy leagues in season"
+        subtitle="Leagues show up here from their draft until their season ends."
+      />
+      {rows.map((row) => {
+        const props = itemProps(row);
+        const week = row.snap?.week;
+        return (
+          <Widget.List.Item
+            key={row.league.key}
+            id={row.league.key}
+            {...props}
+            accessories={[
+              ...(week ? [{ text: `Wk ${week}` }] : []),
+              { text: PROVIDERS[row.league.provider].title, tooltip: row.error },
+            ]}
+            actions={
+              <ActionPanel>
+                {row.snap?.url ? (
+                  <Action.OpenInBrowser title="Open League" url={row.snap.url} />
+                ) : (
+                  <Action title="Open Fantasy Leagues" icon={Icon.Trophy} onAction={launch("fantasy-leagues")} />
+                )}
+              </ActionPanel>
+            }
+          />
+        );
+      })}
+    </Widget.List>
+  );
+}

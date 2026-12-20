@@ -1,0 +1,9 @@
+# Sports Tracker Changelog
+
+## [Initial Version] - {PR_MERGE_DATE}
+
+- Follow teams across the NFL, NBA, MLB, NHL, WNBA, college football and basketball, and major soccer leagues
+- Scoreboard for any league, with day navigation
+- Fantasy leagues from Sleeper, ESPN Fantasy, Yahoo Fantasy and Fleaflicker
+- My Teams & Fantasy, Fantasy Matchups and League Scores widgets
+- Sports Menu Bar command

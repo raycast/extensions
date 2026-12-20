@@ -1,0 +1,252 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "sports-tracker",
+  "title": "Sports Tracker",
+  "description": "Follow pro and college teams, check live scores, and track fantasy leagues from Sleeper, ESPN, Yahoo and Fleaflicker. Includes a menu bar widget.",
+  "icon": "extension-icon.png",
+  "author": "silashowe",
+  "categories": [
+    "News",
+    "Fun"
+  ],
+  "license": "MIT",
+  "commands": [
+    {
+      "name": "my-teams",
+      "title": "My Teams",
+      "subtitle": "Sports Tracker",
+      "description": "Show records, live games and upcoming games for the teams you follow.",
+      "mode": "view"
+    },
+    {
+      "name": "find-teams",
+      "title": "Find Teams",
+      "subtitle": "Sports Tracker",
+      "description": "Search teams across the NFL, NBA, MLB, NHL, WNBA, college sports and soccer, and follow them.",
+      "mode": "view"
+    },
+    {
+      "name": "scoreboard",
+      "title": "Scoreboard",
+      "subtitle": "Sports Tracker",
+      "description": "Today's scores for any league.",
+      "mode": "view"
+    },
+    {
+      "name": "fantasy-leagues",
+      "title": "Fantasy Leagues",
+      "subtitle": "Sports Tracker",
+      "description": "Matchups and standings for your Sleeper, ESPN, Yahoo and Fleaflicker leagues.",
+      "mode": "view"
+    },
+    {
+      "name": "add-fantasy-league",
+      "title": "Add Fantasy League",
+      "subtitle": "Sports Tracker",
+      "description": "Connect a fantasy league from Sleeper, ESPN, Yahoo or Fleaflicker.",
+      "mode": "view"
+    },
+    {
+      "name": "menu-bar",
+      "title": "Sports Menu Bar",
+      "subtitle": "Sports Tracker",
+      "description": "Live scores, upcoming games and fantasy matchups in the macOS menu bar. Refreshes every 5 minutes.",
+      "mode": "menu-bar",
+      "interval": "5m",
+      "preferences": [
+        {
+          "name": "titleSource",
+          "title": "Menu Bar Title",
+          "description": "What the menu bar shows next to the icon.",
+          "type": "dropdown",
+          "required": false,
+          "default": "auto",
+          "data": [
+            {
+              "title": "Live game first, then fantasy, then next game",
+              "value": "auto"
+            },
+            {
+              "title": "First followed team",
+              "value": "team"
+            },
+            {
+              "title": "First fantasy matchup",
+              "value": "fantasy"
+            },
+            {
+              "title": "Icon only",
+              "value": "none"
+            }
+          ]
+        },
+        {
+          "name": "showFantasy",
+          "title": "Sections",
+          "label": "Show fantasy matchups",
+          "description": "Include your fantasy matchups in the menu.",
+          "type": "checkbox",
+          "required": false,
+          "default": true
+        }
+      ]
+    }
+  ],
+  "widgets": [
+    {
+      "name": "followed-teams",
+      "title": "My Teams & Fantasy",
+      "description": "Live scores and the next game for each team you follow, plus your current fantasy matchup scores.",
+      "interval": "5m",
+      "preferences": [
+        {
+          "name": "showFantasy",
+          "title": "Fantasy",
+          "label": "Show fantasy matchup scores",
+          "description": "Add a tile for your matchup in each fantasy league that's in season.",
+          "type": "checkbox",
+          "required": false,
+          "default": true
+        }
+      ]
+    },
+    {
+      "name": "fantasy-matchups",
+      "title": "Fantasy Matchups",
+      "description": "Your current matchup score in each fantasy league you've added.",
+      "interval": "5m"
+    },
+    {
+      "name": "league-scores",
+      "title": "League Scores",
+      "description": "Live, upcoming and final games for one league. Teams you follow come first.",
+      "interval": "5m",
+      "preferences": [
+        {
+          "name": "league",
+          "title": "League",
+          "description": "Which league's scores to show.",
+          "type": "dropdown",
+          "required": false,
+          "default": "football/nfl",
+          "data": [
+            {
+              "title": "NFL",
+              "value": "football/nfl"
+            },
+            {
+              "title": "NBA",
+              "value": "basketball/nba"
+            },
+            {
+              "title": "MLB",
+              "value": "baseball/mlb"
+            },
+            {
+              "title": "NHL",
+              "value": "hockey/nhl"
+            },
+            {
+              "title": "WNBA",
+              "value": "basketball/wnba"
+            },
+            {
+              "title": "College Football",
+              "value": "football/college-football"
+            },
+            {
+              "title": "Men's College Basketball",
+              "value": "basketball/mens-college-basketball"
+            },
+            {
+              "title": "Women's College Basketball",
+              "value": "basketball/womens-college-basketball"
+            },
+            {
+              "title": "MLS",
+              "value": "soccer/usa.1"
+            },
+            {
+              "title": "NWSL",
+              "value": "soccer/usa.nwsl"
+            },
+            {
+              "title": "Premier League",
+              "value": "soccer/eng.1"
+            },
+            {
+              "title": "La Liga",
+              "value": "soccer/esp.1"
+            },
+            {
+              "title": "Bundesliga",
+              "value": "soccer/ger.1"
+            },
+            {
+              "title": "Serie A",
+              "value": "soccer/ita.1"
+            },
+            {
+              "title": "Ligue 1",
+              "value": "soccer/fra.1"
+            },
+            {
+              "title": "UEFA Champions League",
+              "value": "soccer/uefa.champions"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "preferences": [
+    {
+      "name": "espnS2",
+      "title": "ESPN Fantasy espn_s2 Cookie",
+      "description": "Only needed for private ESPN Fantasy leagues. Copy the espn_s2 cookie from fantasy.espn.com.",
+      "type": "password",
+      "required": false
+    },
+    {
+      "name": "espnSwid",
+      "title": "ESPN Fantasy SWID Cookie",
+      "description": "Only needed for private ESPN Fantasy leagues. Copy the SWID cookie (including braces) from fantasy.espn.com.",
+      "type": "password",
+      "required": false
+    },
+    {
+      "name": "yahooClientId",
+      "title": "Yahoo Client ID",
+      "description": "From an app you create at developer.yahoo.com/apps with Fantasy Sports read access. Needed only for Yahoo leagues.",
+      "type": "textfield",
+      "required": false
+    },
+    {
+      "name": "yahooClientSecret",
+      "title": "Yahoo Client Secret",
+      "description": "The client secret of the same Yahoo app.",
+      "type": "password",
+      "required": false
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.18.1",
+    "@raycast/utils": "^2.3.3"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "26.6.5",
+    "@types/react": "19.3.0",
+    "eslint": "^9.22.0",
+    "prettier": "^3.5.3",
+    "typescript": "^5.8.2"
+  },
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "prepublishOnly": "echo \"\\n\\nIt seems like you are trying to publish the Raycast extension to npm.\\n\\nIf you did intend to publish it to npm, remove the \\`prepublishOnly\\` script and rerun \\`npm publish\\` again.\\nIf you wanted to publish it to the Raycast Store instead, use \\`npm run publish\\` instead.\\n\\n\" && exit 1",
+    "publish": "npx @raycast/api@latest publish"
+  }
+}
