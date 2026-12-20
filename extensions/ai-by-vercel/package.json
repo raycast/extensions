@@ -15,6 +15,12 @@
   "license": "MIT",
   "commands": [
     {
+      "name": "refresh-models",
+      "title": "Refresh Vercel AI Models",
+      "description": "Reload AI Gateway models in Raycast AI after changing preferences",
+      "mode": "no-view"
+    },
+    {
       "name": "ask-vercel-ai",
       "title": "Ask Vercel AI",
       "description": "Ask questions using Vercel AI",
@@ -28,6 +34,15 @@
     }
   ],
   "preferences": [
+    {
+      "name": "tokenPassOnly",
+      "title": "Token Pass",
+      "type": "checkbox",
+      "label": "Use Token Pass only",
+      "description": "Limit Raycast AI and both Ask commands to Token Pass models without fallback to paid providers. Run Refresh Vercel AI Models after changing this setting.",
+      "required": false,
+      "default": false
+    },
     {
       "title": "AI Gateway API Key",
       "name": "AI_GATEWAY_API_KEY",

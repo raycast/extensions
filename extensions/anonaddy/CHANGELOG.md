@@ -1,5 +1,29 @@
 # Addy Changelog
 
+## [Restore deleted aliases] - 2026-12-20
+
+### Added
+- Restore deleted aliases directly from the list
+
+## [Deleted Aliases & Filter Sections] - 2026-12-16
+
+### Added
+- deleted aliases are now visible under a Deleted filter and can be copied/edited
+
+## [Fix recipients on create] - 2026-12-16
+
+### Fixed
+
+- Recipients selected in Create Alias are now saved with the alias.
+
+## [Search Sender by Description] - 2026-12-16
+
+### Improved
+- "Send an Email from an Alias" now lets you search the sender alias dropdown by the alias description
+
+### Fixed
+- "Send an Email from an Alias" no longer shows a "Failed to fetch latest data" error when no text is selected
+
 ## [AI Alias Creation] - 2026-05-07
 
 ### Added

@@ -20,20 +20,30 @@ type Result =
       };
     };
 
+// Etherscan API V2 returns decimal Gwei strings such as "0.208346141". Show whole Gwei from 100 up,
+// otherwise three significant digits ("0.208", "15.7").
+function formatGwei(value: string) {
+  const gwei = Number(value);
+  if (!/^\d+(\.\d+)?$/.test(value) || !Number.isFinite(gwei)) throw new Error("Unexpected gas price");
+  return gwei >= 100
+    ? gwei.toLocaleString("en-US", { maximumFractionDigits: 0, useGrouping: false })
+    : gwei.toLocaleString("en-US", { maximumSignificantDigits: 3, useGrouping: false });
+}
+
 export default function Command() {
   const { apiKey, hideIcon, hideUnit } = getPreferenceValues<Preferences>();
 
   const { data, isLoading } = useFetch(
-    `https://api.etherscan.io/api?module=gastracker&action=gasoracle&apikey=${apiKey}`,
+    `https://api.etherscan.io/v2/api?chainid=1&module=gastracker&action=gasoracle&apikey=${apiKey}`,
     {
       mapResult(res: Result) {
         if (res.status === "0") throw new Error(res.result);
         const { result } = res;
         return {
           data: {
-            low: parseInt(result.SafeGasPrice),
-            average: parseInt(result.ProposeGasPrice),
-            high: parseInt(result.FastGasPrice),
+            low: formatGwei(result.SafeGasPrice),
+            average: formatGwei(result.ProposeGasPrice),
+            high: formatGwei(result.FastGasPrice),
           },
         };
       },

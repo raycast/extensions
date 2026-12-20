@@ -10,6 +10,10 @@ Never review commits made by `raycastbot` after merge ("Update CHANGELOG.md", im
 
 Don't re-raise a thread the author has already resolved unless the new commit brings the problem back. When the author answers a finding with a reason (an intentional product choice, a platform limitation, a constraint you missed), accept it unless the code contradicts them. Don't post the same reply twice.
 
+## Avoid repeating CI findings
+
+If a check already reports a failure, comment only when you can identify a separate underlying problem or give a concrete fix the check leaves out. When results are unavailable, make no claims about which checks passed or failed.
+
 ## Verify before claiming
 
 - **Security and dependency claims:** check the installed version against the actual advisory before calling a package vulnerable.

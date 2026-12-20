@@ -58,7 +58,7 @@ import {
 } from "./utils/browserOpening";
 import { getInitialBrowserSelection } from "./utils/browsers";
 // Note: frecency is intentionally misspelled: https://wiki.mozilla.org/User:Jesse/NewFrecency.
-import { createBookmarkSearch } from "./utils/bookmarkSearch";
+import { createBookmarkSearch, searchLiteralBookmarks } from "./utils/bookmarkSearch";
 import { getBookmarkIcon } from "./utils/icons";
 import { BookmarkFrecency, getBookmarkFrecency } from "./utils/frecency";
 import { hasChromiumPermissionError, isFileAccessPermissionError } from "./utils/chromiumProfiles";
@@ -483,7 +483,7 @@ export default function Command() {
   }, [bookmarks, selectedFolderId, folders]);
 
   const fuse = useMemo(
-    () => createBookmarkSearch(folderBookmarks, Number(searchStrictness)),
+    () => (searchStrictness === "literal" ? null : createBookmarkSearch(folderBookmarks, Number(searchStrictness))),
     [folderBookmarks, searchStrictness],
   );
 
@@ -492,6 +492,10 @@ export default function Command() {
   const filteredBookmarks = useMemo(() => {
     if (query === "") {
       return folderBookmarks;
+    }
+
+    if (!fuse) {
+      return searchLiteralBookmarks(folderBookmarks, query);
     }
 
     const searchResults = fuse.search(query);
