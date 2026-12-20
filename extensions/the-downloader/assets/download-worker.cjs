@@ -2591,7 +2591,7 @@ function runWithWatchdog(binary, args, options) {
     const killGroup = (signal) => killProcessTree(child, signal);
     const beginTermination = (reason) => {
       if (settled) return;
-      if (termination === "interrupt" && reason === "abort") {
+      if (reason === "abort" && (termination === "interrupt" || termination === "idle" && options.interruptSignal !== void 0)) {
         termination = "abort";
         return;
       }
@@ -2606,6 +2606,7 @@ function runWithWatchdog(binary, args, options) {
     options.abortSignal?.addEventListener("abort", onAbort, { once: true });
     const onInterrupt = () => {
       if (settled || termination || graceTimer) return;
+      if (child.exitCode !== null || child.signalCode !== null) return;
       if (!isPosix || typeof child.pid !== "number") {
         beginTermination("interrupt");
         return;
@@ -2993,6 +2994,33 @@ var removeQuietly = (file) => {
   } catch {
   }
 };
+function moveToFreeName(from, folder, base, ext, replaceable = []) {
+  const replace2 = new Set(replaceable.map((file) => import_node_path2.default.resolve(file)));
+  const taken = (candidate) => !replace2.has(import_node_path2.default.resolve(candidate)) && import_node_fs3.default.existsSync(candidate);
+  for (let attempt = 0; attempt < 1e3; attempt++) {
+    const final = uniqueFilePath(folder, base, ext, taken);
+    if (import_node_path2.default.resolve(final) === import_node_path2.default.resolve(from)) return final;
+    if (replace2.has(import_node_path2.default.resolve(final))) {
+      import_node_fs3.default.renameSync(from, final);
+      return final;
+    }
+    try {
+      import_node_fs3.default.linkSync(from, final);
+    } catch (error) {
+      const code = error.code;
+      if (code === "EEXIST") continue;
+      if (code !== "EPERM" && code !== "ENOTSUP" && code !== "EOPNOTSUPP" && code !== "ENOSYS" && code !== "EXDEV") {
+        throw error;
+      }
+      if (import_node_fs3.default.existsSync(final)) continue;
+      import_node_fs3.default.renameSync(from, final);
+      return final;
+    }
+    import_node_fs3.default.unlinkSync(from);
+    return final;
+  }
+  throw new Error(`No free name for ${base}.${ext} in ${folder}`);
+}
 var FINISHING_RE = /\.finishing-[0-9a-f]{8}\.[A-Za-z0-9]+$/;
 function isFinishingTemp(file) {
   return FINISHING_RE.test(import_node_path2.default.basename(file));
@@ -3039,15 +3067,12 @@ async function finishRecording(o2) {
   if (plan.asIs) {
     const input = inputs[0];
     if (import_node_path2.default.resolve(input) === import_node_path2.default.resolve(`${o2.outputBase}.${plan.ext}`)) return { filePath: input };
-    const final2 = uniqueFilePath(folder, base, plan.ext);
     try {
-      import_node_fs3.default.renameSync(input, final2);
+      return { filePath: moveToFreeName(input, folder, base, plan.ext) };
     } catch (error) {
       throw new FinishError(error instanceof Error ? error.message : String(error), inputs);
     }
-    return { filePath: final2 };
   }
-  const final = uniqueFilePath(folder, base, plan.ext, (p) => !inputs.includes(p) && import_node_fs3.default.existsSync(p));
   const temporary = import_node_path2.default.join(folder, `${base}.finishing-${(0, import_node_crypto2.randomBytes)(4).toString("hex")}.${plan.ext}`);
   const metadata = [
     ...o2.title ? ["-metadata", `title=${o2.title}`] : [],
@@ -3094,8 +3119,9 @@ async function finishRecording(o2) {
     removeQuietly(temporary);
     throw new FinishError(reasonFrom(result.stderr, `ffmpeg exited with code ${result.code}`), inputs);
   }
+  let final;
   try {
-    import_node_fs3.default.renameSync(temporary, final);
+    final = moveToFreeName(temporary, folder, base, plan.ext, inputs);
   } catch (error) {
     removeQuietly(temporary);
     throw new FinishError(error instanceof Error ? error.message : String(error), inputs);
@@ -11540,6 +11566,7 @@ function discardRecording(destinations, mergeTargets, finished7) {
     }
   }
 }
+var FINISH_DRAIN_MS = 2e3;
 async function runLiveRecording(binaryPath, options, live, onEvent) {
   let filePath = "";
   const files = [];
@@ -11558,11 +11585,21 @@ async function runLiveRecording(binaryPath, options, live, onEvent) {
     } catch {
     }
   };
+  let drain;
   const stopFor = (reason) => {
     if (stoppedFor) return;
     stoppedFor = reason;
     if (destinations.length > 0) interrupt.abort();
-    else if (reason === "finish") endNow.abort();
+    else if (reason === "finish" && waiting) endNow.abort();
+    else if (reason === "finish") {
+      drain = setTimeout(() => destinations.length > 0 ? interrupt.abort() : endNow.abort(), FINISH_DRAIN_MS);
+    }
+  };
+  const reportFiles = () => {
+    try {
+      options.onRecordingFiles?.(recordingFiles(destinations));
+    } catch {
+    }
   };
   const recorded = () => {
     const reading = meter.reading();
@@ -11587,9 +11624,11 @@ async function runLiveRecording(binaryPath, options, live, onEvent) {
     if (destination2) {
       waiting = false;
       destinations.push(destination2[1].trim());
-      try {
-        options.onRecordingFiles?.(recordingFiles(destinations));
-      } catch {
+      reportFiles();
+      if (drain) {
+        clearTimeout(drain);
+        drain = void 0;
+        interrupt.abort();
       }
     }
     const mergeTarget = MERGE_TARGET_RE.exec(line.trim());
@@ -11643,12 +11682,14 @@ async function runLiveRecording(binaryPath, options, live, onEvent) {
       abortSignal: options.abortSignal ? AbortSignal.any([options.abortSignal, endNow.signal]) : endNow.signal
     });
   } catch (error) {
-    if (error instanceof AbortError) {
+    const kept = error instanceof AbortError && !options.abortSignal?.aborted && stoppedFor === "finish" && liveLeftovers([...destinations, ...mergeTargets], "").length + (filePath && import_node_fs11.default.existsSync(filePath) ? 1 : 0) > 0;
+    if (error instanceof AbortError && !kept) {
       discardRecording(destinations, mergeTargets, filePath);
       throw error;
     }
-    runError = error instanceof Error ? error : new Error(String(error));
+    if (!kept) runError = error instanceof Error ? error : new Error(String(error));
   } finally {
+    if (drain) clearTimeout(drain);
     options.finishSignal?.removeEventListener("abort", onFinish);
     if (options.onCleanupState) {
       try {

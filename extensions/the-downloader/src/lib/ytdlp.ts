@@ -1111,6 +1111,12 @@ function discardRecording(destinations: string[], mergeTargets: string[], finish
 }
 
 /**
+ * How long a finish asked for before the recording's file was named waits for the tool to name one. Its line may
+ * be on its way through the pipe; a tool still starting up is ended once this is over.
+ */
+export const FINISH_DRAIN_MS = 2_000;
+
+/**
  * Record a live stream (`runVideoDownload` with `live`). It runs until the stream ends, `finishSignal` fires,
  * `live.maxSeconds` of content are recorded, the site refuses further requests, or the tool fails or falls
  * silent. All but the last two ask yt-dlp to finish (see `RunOptions.interruptSignal`), which closes the file
@@ -1154,13 +1160,27 @@ async function runLiveRecording(
       /* a listener that fails must not take the recording down with it */
     }
   };
+  // A finish asked for before any file was named: yt-dlp may have named one in a line not read yet.
+  let drain: ReturnType<typeof setTimeout> | undefined;
   const stopFor = (reason: LiveEnd) => {
     if (stoppedFor) return;
     stoppedFor = reason;
     if (destinations.length > 0) interrupt.abort();
-    // Nothing is being written yet, so nothing to finish: a finish ends the tool at once (a SIGINT during a
-    // wait would make yt-dlp look again). A refusal ends it by itself, with the error the run fails with.
-    else if (reason === "finish") endNow.abort();
+    // Nothing is being written while yt-dlp waits for the stream, so nothing to finish: a finish ends the tool at
+    // once (a SIGINT during a wait would make yt-dlp look again). Otherwise the tool's output is given a moment:
+    // a file named in it is finished as any other, and without one the tool is ended (whatever it did name by then
+    // is kept, see below). A refusal ends the tool by itself, with the error the run fails with.
+    else if (reason === "finish" && waiting) endNow.abort();
+    else if (reason === "finish") {
+      drain = setTimeout(() => (destinations.length > 0 ? interrupt.abort() : endNow.abort()), FINISH_DRAIN_MS);
+    }
+  };
+  const reportFiles = () => {
+    try {
+      options.onRecordingFiles?.(recordingFiles(destinations));
+    } catch {
+      /* a listener that fails must not take the recording down with it */
+    }
   };
   const recorded = () => {
     const reading = meter.reading();
@@ -1185,10 +1205,12 @@ async function runLiveRecording(
     if (destination) {
       waiting = false;
       destinations.push(destination[1].trim());
-      try {
-        options.onRecordingFiles?.(recordingFiles(destinations));
-      } catch {
-        /* a listener that fails must not take the recording down with it */
+      reportFiles();
+      // A finish was waiting for this file to be named: it can ask the tool to finish now.
+      if (drain) {
+        clearTimeout(drain);
+        drain = undefined;
+        interrupt.abort();
       }
     }
     const mergeTarget = MERGE_TARGET_RE.exec(line.trim());
@@ -1246,14 +1268,22 @@ async function runLiveRecording(
       abortSignal: options.abortSignal ? AbortSignal.any([options.abortSignal, endNow.signal]) : endNow.signal,
     });
   } catch (error) {
-    if (error instanceof AbortError) {
+    // A finish that ended the tool before a file was seen, which the tool's last output named after all (every
+    // line is read before the run settles): that file is the recording, ended as a hard stop ends one, and kept.
+    const kept =
+      error instanceof AbortError &&
+      !options.abortSignal?.aborted &&
+      stoppedFor === "finish" &&
+      liveLeftovers([...destinations, ...mergeTargets], "").length + (filePath && fs.existsSync(filePath) ? 1 : 0) > 0;
+    if (error instanceof AbortError && !kept) {
       // A cancel, or a finish before anything was recorded: nothing of it is kept.
       discardRecording(destinations, mergeTargets, filePath);
       throw error;
     }
     // The idle watchdog, or a tool that never started.
-    runError = error instanceof Error ? error : new Error(String(error));
+    if (!kept) runError = error instanceof Error ? error : new Error(String(error));
   } finally {
+    if (drain) clearTimeout(drain);
     options.finishSignal?.removeEventListener("abort", onFinish);
     if (options.onCleanupState) {
       try {

@@ -4,7 +4,7 @@ import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { FinishError, finishRecording } from "../src/lib/live-finish";
+import { FinishError, finishRecording, moveToFreeName } from "../src/lib/live-finish";
 import { AbortError } from "../src/lib/run";
 
 function has(tool: string): boolean {
@@ -211,6 +211,45 @@ d("finishRecording", () => {
     expect(filePath).toBe(path.join(folder, "ISS (abc) (2).mp4"));
     expect(fs.readFileSync(other, "utf8")).toBe("someone else's file");
     expect(leftoversIn(folder)).toEqual(["ISS (abc) (2).mp4", "ISS (abc).mp4"]);
+  });
+
+  it("never writes over a file that appeared at the final name while ffmpeg ran", async () => {
+    const folder = dir();
+    const other = path.join(folder, "ISS (abc).mp4");
+    const input = ts(path.join(folder, "ISS (abc).mp4.part"));
+    // The machine's ffmpeg, behind a stand-in that makes the other file as the conversion starts.
+    process.env.FAKE_FF_REAL = "1";
+    process.env.FAKE_FF_CREATE = JSON.stringify([other, "someone else's file"]);
+    try {
+      const { filePath } = await finishRecording({
+        ffmpegPath: path.resolve("tests/fixtures/fake-ffmpeg.mjs"),
+        inputs: [input],
+        target: { kind: "video", container: "mp4" },
+        outputBase: path.join(folder, "ISS (abc)"),
+      });
+      expect(filePath).toBe(path.join(folder, "ISS (abc) (2).mp4"));
+      expect(probe(filePath).format.format_name).toContain("mp4");
+    } finally {
+      delete process.env.FAKE_FF_REAL;
+      delete process.env.FAKE_FF_CREATE;
+    }
+    expect(fs.readFileSync(other, "utf8")).toBe("someone else's file");
+    expect(leftoversIn(folder)).toEqual(["ISS (abc) (2).mp4", "ISS (abc).mp4"]);
+  });
+
+  it("moves to a free name without ever replacing one", () => {
+    const folder = dir();
+    const from = path.join(folder, "t.tmp");
+    fs.writeFileSync(from, "new");
+    fs.writeFileSync(path.join(folder, "a.mp4"), "old");
+    expect(moveToFreeName(from, folder, "a", "mp4")).toBe(path.join(folder, "a (2).mp4"));
+    expect(fs.readFileSync(path.join(folder, "a.mp4"), "utf8")).toBe("old");
+    expect(fs.readFileSync(path.join(folder, "a (2).mp4"), "utf8")).toBe("new");
+    // The recording's own name is taken over.
+    fs.writeFileSync(from, "finished");
+    expect(moveToFreeName(from, folder, "a", "mp4", [path.join(folder, "a.mp4")])).toBe(path.join(folder, "a.mp4"));
+    expect(fs.readFileSync(path.join(folder, "a.mp4"), "utf8")).toBe("finished");
+    expect(leftoversIn(folder)).toEqual(["a (2).mp4", "a.mp4"]);
   });
 
   it("returns an input that already is the asked container as it is, renamed when its name is not the final one", async () => {

@@ -337,7 +337,12 @@ export function runWithWatchdog(binary: string, args: string[], options: RunOpti
     const beginTermination = (reason: "abort" | "idle" | "interrupt") => {
       if (settled) return;
       // A cancel while an interrupted tool is being ended is still a cancel: the caller then deletes what it left.
-      if (termination === "interrupt" && reason === "abort") {
+      // So is one while the idle watchdog ends a tool that can be interrupted (a recording, whose cancel is Discard
+      // Recording); any other run keeps the watchdog's error, as it always did.
+      if (
+        reason === "abort" &&
+        (termination === "interrupt" || (termination === "idle" && options.interruptSignal !== undefined))
+      ) {
         termination = "abort";
         return;
       }
@@ -357,6 +362,8 @@ export function runWithWatchdog(binary: string, args: string[], options: RunOpti
 
     const onInterrupt = () => {
       if (settled || termination || graceTimer) return;
+      // Exited, though its output may not have closed yet: its pid may already be someone else's.
+      if (child.exitCode !== null || child.signalCode !== null) return;
       if (!isPosix || typeof child.pid !== "number") {
         beginTermination("interrupt");
         return;

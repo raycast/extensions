@@ -20,43 +20,86 @@ const rich: VideoDownloadArgs = {
 
 const value = (args: string[], flag: string) => args[args.indexOf(flag) + 1];
 
+// What `buildVideoDownloadArgs` gave for these at 9d3ebbb5c, before live recording: a non-live command that changes
+// fails here.
+const BEFORE_LIVE = {
+  rich: [
+    "-o",
+    "/out/%(title)s.%(ext)s",
+    "--ffmpeg-location",
+    "/bin/ffmpeg",
+    "--no-playlist",
+    "--match-filter",
+    "!is_live",
+    "--cookies-from-browser",
+    "chrome",
+    "--force-ipv4",
+    "--js-runtimes",
+    "deno:/bin/deno",
+    "--embed-metadata",
+    "--embed-thumbnail",
+    "--sponsorblock-remove",
+    "sponsor",
+    "--format",
+    "bv*+ba/b",
+    "--merge-output-format",
+    "mp4",
+    "--sub-langs",
+    "en",
+    "--sub-format",
+    "vtt/srt/best",
+    "--embed-subs",
+    "--no-quiet",
+    "--progress",
+    "--newline",
+    "--progress-template",
+    "download:THE-DOWNLOADER-PROGRESS:%(progress.downloaded_bytes)s:%(progress.total_bytes)s:%(progress.total_bytes_estimate)s:%(progress.speed)s:%(progress.eta)s",
+    "--print",
+    "after_move:THE-DOWNLOADER-FILEPATH:%(filepath)s",
+    "https://www.youtube.com/watch?v=abc",
+  ],
+  audioClip: [
+    "-o",
+    "/out/%(title)s.%(ext)s",
+    "--ffmpeg-location",
+    "/bin/ffmpeg",
+    "--no-playlist",
+    "--match-filter",
+    "!is_live",
+    "--download-sections",
+    "*10-20",
+    "--force-keyframes-at-cuts",
+    "--format",
+    "bestaudio/best",
+    "--extract-audio",
+    "--audio-format",
+    "mp3",
+    "--audio-quality",
+    "0",
+    "--no-quiet",
+    "--progress",
+    "--newline",
+    "--progress-template",
+    "download:THE-DOWNLOADER-PROGRESS:%(progress.downloaded_bytes)s:%(progress.total_bytes)s:%(progress.total_bytes_estimate)s:%(progress.speed)s:%(progress.eta)s",
+    "--print",
+    "after_move:THE-DOWNLOADER-FILEPATH:%(filepath)s",
+    "https://player.vimeo.com/video/1",
+  ],
+};
+
 describe("buildVideoDownloadArgs without live", () => {
-  it("is today's command, byte for byte", () => {
-    const args = buildVideoDownloadArgs(rich);
-    expect(args).toEqual([
-      "-o",
-      "/out/%(title)s.%(ext)s",
-      "--ffmpeg-location",
-      "/bin/ffmpeg",
-      "--no-playlist",
-      "--match-filter",
-      "!is_live",
-      "--cookies-from-browser",
-      "chrome",
-      "--force-ipv4",
-      "--js-runtimes",
-      "deno:/bin/deno",
-      "--embed-metadata",
-      "--embed-thumbnail",
-      "--sponsorblock-remove",
-      "sponsor",
-      "--format",
-      "bv*+ba/b",
-      "--merge-output-format",
-      "mp4",
-      ...args.slice(args.indexOf("mp4") + 1, args.indexOf("--no-quiet")),
-      "--no-quiet",
-      "--progress",
-      "--newline",
-      "--progress-template",
-      PROGRESS_TEMPLATE,
-      "--print",
-      "after_move:THE-DOWNLOADER-FILEPATH:%(filepath)s",
-      "https://www.youtube.com/watch?v=abc",
-    ]);
-    // The caption arguments sit between the merge format and --no-quiet.
-    expect(args.slice(args.indexOf("mp4") + 1, args.indexOf("--no-quiet"))).toContain("--embed-subs");
-    expect(buildVideoDownloadArgs({ ...rich, live: undefined })).toEqual(args);
+  it("is the command it was before live recording, byte for byte", () => {
+    expect(buildVideoDownloadArgs(rich)).toEqual(BEFORE_LIVE.rich);
+    expect(buildVideoDownloadArgs({ ...rich, live: undefined })).toEqual(BEFORE_LIVE.rich);
+    expect(
+      buildVideoDownloadArgs({
+        url: "https://vimeo.com/1",
+        format: "bestaudio#mp3",
+        outputTemplate: "/out/%(title)s.%(ext)s",
+        ffmpegPath: "/bin/ffmpeg",
+        clip: { start: 10, end: 20 },
+      }),
+    ).toEqual(BEFORE_LIVE.audioClip);
   });
 });
 

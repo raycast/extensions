@@ -6,14 +6,20 @@
 // waits FAKE_HANG_MS, prints FAKE_AFTER lines on stdout and exits FAKE_EXIT (default 0).
 // SIGINT (yt-dlp's Ctrl+C): FAKE_INT="ignore" ignores it; otherwise it renames FAKE_INT_RENAME ([from, to]) when
 // set, prints FAKE_INT_STDOUT lines, waits FAKE_INT_HANG_MS, and exits FAKE_INT_EXIT (default 0).
-// SIGTERM ends it at once, as a killed tool ends.
+// FAKE_INT_TRUNCATE ([path, size]) sets that file's size after the rename, as the tool closing the file.
+// SIGTERM ends it at once, as a killed tool ends, after printing FAKE_TERM_STDOUT lines (output already on its way);
+// FAKE_TERM="ignore" ignores it, so only SIGKILL ends it.
 import fs from "node:fs";
-
-process.on("SIGTERM", () => process.exit(143));
 
 const lines = (value) => (value ? value.split("\n") : []);
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const write = (stream, text) => new Promise((resolve) => stream.write(text, () => resolve()));
+
+process.on("SIGTERM", async () => {
+  if (process.env.FAKE_TERM === "ignore") return;
+  for (const line of lines(process.env.FAKE_TERM_STDOUT)) await write(process.stdout, `${line}\n`);
+  process.exit(143);
+});
 
 let interrupted = false;
 process.on("SIGINT", async () => {
@@ -22,6 +28,10 @@ process.on("SIGINT", async () => {
   if (process.env.FAKE_INT_RENAME) {
     const [from, to] = JSON.parse(process.env.FAKE_INT_RENAME);
     fs.renameSync(from, to);
+  }
+  if (process.env.FAKE_INT_TRUNCATE) {
+    const [file, size] = JSON.parse(process.env.FAKE_INT_TRUNCATE);
+    fs.truncateSync(file, size);
   }
   for (const line of lines(process.env.FAKE_INT_STDOUT)) await write(process.stdout, `${line}\n`);
   await sleep(Number(process.env.FAKE_INT_HANG_MS || 0));

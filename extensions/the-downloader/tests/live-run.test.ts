@@ -1,5 +1,5 @@
 // tests/live-run.test.ts
-import { describe, it, expect, afterEach } from "vitest";
+import { describe, it, expect, afterEach, vi } from "vitest";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -207,6 +207,68 @@ describe("runVideoDownload, live", () => {
     expect(fs.readdirSync(out)).toEqual([]);
   });
 
+  it("discards the recording on a cancel that comes while the idle watchdog ends the tool", async () => {
+    const out = dir();
+    const file = path.join(out, "ISS (abc).mp4");
+    setup({ stdout: [`[download] Destination: ${file}`], touch: [`${file}.part`] });
+    process.env.FAKE_HANG_MS = "10000";
+    process.env.FAKE_TERM = "ignore";
+    const cancel = new AbortController();
+    setTimeout(() => cancel.abort(), 900);
+    await expect(
+      runVideoDownload(FAKE, args(out, { idleMs: 300, abortSignal: cancel.signal }), () => undefined),
+    ).rejects.toBeInstanceOf(AbortError);
+    expect(fs.readdirSync(out)).toEqual([]);
+  }, 10_000);
+
+  it("saves a recording whose file is named just after a finish was asked for", async () => {
+    const out = dir();
+    const file = fromNow(out);
+    process.env.FAKE_TICKS = "200";
+    process.env.FAKE_TICK_MS = "30";
+    // Asked before the tool has said anything, as a Stop and Save right after the start.
+    const finish = new AbortController();
+    finish.abort();
+    const result = await runVideoDownload(FAKE, args(out, { finishSignal: finish.signal }), () => undefined);
+    expect(result.live?.endedBy).toBe("finish");
+    expect(result.filePath).toBe(file);
+    expect(fs.existsSync(file)).toBe(true);
+  }, 10_000);
+
+  it("keeps a file the tool named in its last output when a finish had to end it", async () => {
+    const out = dir();
+    const file = path.join(out, "ISS (abc).mp4");
+    // Writing already, but the line that says so comes only as the tool is ended.
+    setup({ touch: [`${file}.part`] });
+    process.env.FAKE_TERM_STDOUT = `[download] Destination: ${file}`;
+    process.env.FAKE_HANG_MS = "10000";
+    const finish = new AbortController();
+    finish.abort();
+    const named: string[][] = [];
+    const result = await runVideoDownload(
+      FAKE,
+      args(out, { finishSignal: finish.signal, onRecordingFiles: (files) => named.push(files) }),
+      () => undefined,
+    );
+    expect(result.live?.endedBy).toBe("finish");
+    expect(result.live?.leftovers).toEqual([`${file}.part`]);
+    expect(named.at(-1)).toContain(`${file}.part`);
+    expect(fs.existsSync(`${file}.part`)).toBe(true);
+  }, 10_000);
+
+  it("a finish with no file named in time ends a tool that is still starting, and saves nothing", async () => {
+    const out = dir();
+    process.env.FAKE_HANG_MS = "10000";
+    const finish = new AbortController();
+    finish.abort();
+    const started = Date.now();
+    await expect(
+      runVideoDownload(FAKE, args(out, { finishSignal: finish.signal }), () => undefined),
+    ).rejects.toBeInstanceOf(AbortError);
+    expect(Date.now() - started).toBeLessThan(6_000);
+    expect(fs.readdirSync(out)).toEqual([]);
+  }, 10_000);
+
   it("reports waiting, and the idle watchdog leaves a wait alone", async () => {
     const out = dir();
     const file = path.join(out, "ISS (abc).mp4");
@@ -315,18 +377,68 @@ describe("runWithWatchdog interrupt", () => {
     expect((await run).code).toBe(0);
   });
 
-  it("a cancel after an interrupt is still a cancel", async () => {
+  it("a cancel while an interrupted tool is being ended is still a cancel", async () => {
     process.env.FAKE_HANG_MS = "10000";
     process.env.FAKE_INT = "ignore";
+    // Ignores SIGTERM too, so the tool is still being ended (until SIGKILL) when the cancel comes.
+    process.env.FAKE_TERM = "ignore";
     const interrupt = new AbortController();
     const cancel = new AbortController();
     const run = runWithWatchdog(FAKE, [], {
       idleMs: 60_000,
       interruptSignal: interrupt.signal,
+      interruptGraceMs: 100,
       abortSignal: cancel.signal,
     });
     setTimeout(() => interrupt.abort(), 100);
-    setTimeout(() => cancel.abort(), 300);
+    // The grace is over at about 200 ms: the tool is being ended as an interrupted one.
+    setTimeout(() => cancel.abort(), 600);
     await expect(run).rejects.toBeInstanceOf(AbortError);
-  });
+  }, 10_000);
+
+  it("a cancel while the idle watchdog ends an interruptible tool is a cancel", async () => {
+    process.env.FAKE_HANG_MS = "10000";
+    process.env.FAKE_TERM = "ignore";
+    const cancel = new AbortController();
+    const run = runWithWatchdog(FAKE, [], {
+      idleMs: 200,
+      interruptSignal: new AbortController().signal,
+      abortSignal: cancel.signal,
+    });
+    setTimeout(() => cancel.abort(), 600);
+    await expect(run).rejects.toBeInstanceOf(AbortError);
+  }, 10_000);
+
+  it("a run that cannot be interrupted keeps the idle watchdog's error when a cancel comes during it", async () => {
+    process.env.FAKE_HANG_MS = "10000";
+    process.env.FAKE_TERM = "ignore";
+    const cancel = new AbortController();
+    const run = runWithWatchdog(FAKE, [], { idleMs: 200, abortSignal: cancel.signal });
+    setTimeout(() => cancel.abort(), 600);
+    await expect(run).rejects.toThrow(/no output/);
+  }, 10_000);
+
+  it("never interrupts a tool that has exited, though its output is still open", async () => {
+    // The tool exits at once; a process it started holds its output open for a while, so the run has not settled.
+    const code =
+      "require('child_process').spawn(process.execPath, ['-e', 'setTimeout(() => {}, 1500)'], { stdio: ['ignore', 'inherit', 'inherit'] }); process.exit(0);";
+    const interrupt = new AbortController();
+    const kill = vi.spyOn(process, "kill");
+    let pid = 0;
+    try {
+      const run = runWithWatchdog(process.execPath, ["-e", code], {
+        idleMs: 60_000,
+        interruptSignal: interrupt.signal,
+        onSpawn: (spawned) => {
+          pid = spawned;
+        },
+      });
+      // Well after the tool exited, well before its output closes.
+      setTimeout(() => interrupt.abort(), 500);
+      expect((await run).code).toBe(0);
+      expect(kill.mock.calls.filter(([target]) => target === pid)).toEqual([]);
+    } finally {
+      kill.mockRestore();
+    }
+  }, 10_000);
 });

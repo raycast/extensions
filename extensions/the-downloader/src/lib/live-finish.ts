@@ -143,6 +143,48 @@ const removeQuietly = (file: string) => {
   }
 };
 
+/**
+ * Move `from` to a free name `folder/base.ext` (`base (2).ext`, …), chosen at the moment of the move and never one
+ * that exists then: a hard link is made at the name, which fails rather than replaces, and only then is `from`
+ * removed. A name in `replaceable` (the recording being finished, under its own name) is taken over by a rename. A
+ * disk without hard links (FAT, some network shares) gets a check right before the rename instead, which leaves a
+ * window of a moment, not of the minutes ffmpeg ran.
+ */
+export function moveToFreeName(
+  from: string,
+  folder: string,
+  base: string,
+  ext: string,
+  replaceable: string[] = [],
+): string {
+  const replace = new Set(replaceable.map((file) => path.resolve(file)));
+  const taken = (candidate: string) => !replace.has(path.resolve(candidate)) && fs.existsSync(candidate);
+  for (let attempt = 0; attempt < 1000; attempt++) {
+    const final = uniqueFilePath(folder, base, ext, taken);
+    if (path.resolve(final) === path.resolve(from)) return final;
+    if (replace.has(path.resolve(final))) {
+      fs.renameSync(from, final);
+      return final;
+    }
+    try {
+      fs.linkSync(from, final);
+    } catch (error) {
+      const code = (error as NodeJS.ErrnoException).code;
+      // Taken since it was checked: the next free name.
+      if (code === "EEXIST") continue;
+      if (code !== "EPERM" && code !== "ENOTSUP" && code !== "EOPNOTSUPP" && code !== "ENOSYS" && code !== "EXDEV") {
+        throw error;
+      }
+      if (fs.existsSync(final)) continue;
+      fs.renameSync(from, final);
+      return final;
+    }
+    fs.unlinkSync(from);
+    return final;
+  }
+  throw new Error(`No free name for ${base}.${ext} in ${folder}`);
+}
+
 const FINISHING_RE = /\.finishing-[0-9a-f]{8}\.[A-Za-z0-9]+$/;
 
 /** A finish's temporary file (`<base>.finishing-<random>.<ext>`): junk once that finish is gone, never the recording. */
@@ -226,17 +268,13 @@ export async function finishRecording(o: {
   if (plan.asIs) {
     const input = inputs[0];
     if (path.resolve(input) === path.resolve(`${o.outputBase}.${plan.ext}`)) return { filePath: input };
-    const final = uniqueFilePath(folder, base, plan.ext);
     try {
-      fs.renameSync(input, final);
+      return { filePath: moveToFreeName(input, folder, base, plan.ext) };
     } catch (error) {
       throw new FinishError(error instanceof Error ? error.message : String(error), inputs);
     }
-    return { filePath: final };
   }
 
-  // An input at the final name is the recording being finished: the finished file takes its place.
-  const final = uniqueFilePath(folder, base, plan.ext, (p) => !inputs.includes(p) && fs.existsSync(p));
   const temporary = path.join(folder, `${base}.finishing-${randomBytes(4).toString("hex")}.${plan.ext}`);
   const metadata = [
     ...(o.title ? ["-metadata", `title=${o.title}`] : []),
@@ -284,8 +322,11 @@ export async function finishRecording(o: {
     removeQuietly(temporary);
     throw new FinishError(reasonFrom(result.stderr, `ffmpeg exited with code ${result.code}`), inputs);
   }
+  // The name is chosen now, not before ffmpeg ran: a file that appeared at it meanwhile is never replaced. An input
+  // at the final name is the recording being finished: the finished file takes its place.
+  let final: string;
   try {
-    fs.renameSync(temporary, final);
+    final = moveToFreeName(temporary, folder, base, plan.ext, inputs);
   } catch (error) {
     removeQuietly(temporary);
     throw new FinishError(error instanceof Error ? error.message : String(error), inputs);
