@@ -6,6 +6,7 @@ import { editReply } from "swift:../../ReplyComposer";
 import type { ReplyKind } from "../bridge/compose";
 import type { ReplySource } from "../bridge/mail";
 import type { ComposeSession } from "../bridge/types";
+import { originalText } from "./body";
 
 interface EditingResult {
   body: string;
@@ -36,7 +37,7 @@ export async function writeSideBySide(
     cc: fields.cc ?? "",
     bcc: fields.bcc ?? "",
     replyAll: kind === "reply_all",
-    original: source?.body?.text_plain?.trim() || source?.row.snippet || "",
+    original: originalText(source?.body) || source?.row.snippet || "",
     body,
   });
   const directory = await mkdtemp(join(tmpdir(), "mxr-reply-"));

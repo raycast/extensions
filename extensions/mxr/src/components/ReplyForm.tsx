@@ -165,19 +165,12 @@ function ReplyEditor({ threadId, messageId, kind = "reply", to, onSent, retry }:
       panelOpen.current = false;
       setWriting(false);
       if (result.send) await submit();
-    } catch {
+    } catch (failure) {
       if (!stillOpen()) {
-        await showToast({
-          style: Toast.Style.Failure,
-          title: "Could not keep the reply in Drafts",
-        });
+        await showFailureToast(failure, { title: "Could not keep the reply in Drafts" });
         return;
       }
-      await showToast({
-        style: Toast.Style.Failure,
-        title: "Side-by-side editor unavailable",
-        message: "Keep writing in Raycast.",
-      });
+      await showFailureToast(failure, { title: "Editor unavailable. Keep writing in Raycast" });
     } finally {
       panelOpen.current = false;
       if (stillOpen()) {
