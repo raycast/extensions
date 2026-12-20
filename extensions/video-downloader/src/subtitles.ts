@@ -38,7 +38,7 @@ const log = logger.child("[subtitles]");
 // one video of a post with several, its number and id.
 export async function fetchVideoInfo(url: string, batch?: DownloadMeta["batch"]): Promise<LoadedVideo> {
   const ytdlPath = getytdlPath();
-  const dumpJson = ytdlpDumpJson(ytdlPath, undefined, batch?.playlistItem);
+  const dumpJson = ytdlpDumpJson(ytdlPath, { playlistItem: batch?.playlistItem });
   const videoUrl = normalizeVideoUrl(url);
   if (batch?.playlistItem) {
     // Not loadVideoInfo, which could answer with another video from the page.

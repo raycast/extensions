@@ -13,7 +13,7 @@ import {
   Toast,
   useNavigation,
 } from "@raycast/api";
-import { showFailureToast, useForm } from "@raycast/utils";
+import { showFailureToast, useForm, usePromise } from "@raycast/utils";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { dedupeEntries, readLink } from "./lib/batch-entries.js";
 import { QUALITIES, QUALITY_TITLES, type Quality } from "./lib/batch-quality.js";
@@ -115,13 +115,14 @@ export default function DownloadMultiple() {
 
   useEffect(() => () => controllerRef.current?.abort(), []);
 
-  useEffect(() => {
-    void findLinks()
-      .catch(() => [])
-      .then((links) => {
-        if (links.length > 0 && !textRef.current) setText(links.join("\n"));
-      });
-  }, []);
+  usePromise(findLinks, [], {
+    // Fills the box only while it is still empty, so text you typed is kept.
+    onData: (links) => {
+      if (links.length > 0 && !textRef.current) setText(links.join("\n"));
+    },
+    // Autofill is a convenience: with no links found, the box just starts empty.
+    onError: () => undefined,
+  });
 
   const missingExecutable = useMemo(
     () =>

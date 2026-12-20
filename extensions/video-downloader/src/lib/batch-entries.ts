@@ -156,8 +156,8 @@ export function parseFlat(json: unknown, source: string): ReadResult {
 // `noVideo` is yt-dlp's failure on the page itself, handed to loadVideoInfo so
 // it goes straight to the page instead of asking yt-dlp again.
 function loadEmbeddedVideo(url: string, ytdlPath: string, noVideo: unknown, signal?: AbortSignal) {
-  const dumpJson = ytdlpDumpJson(ytdlPath);
-  const fetchHtml = ytdlpFetchPage(ytdlPath);
+  const dumpJson = ytdlpDumpJson(ytdlPath, { signal });
+  const fetchHtml = ytdlpFetchPage(ytdlPath, { signal });
   const loading = loadVideoInfo(url, {
     dumpJson: async (target, referer) => {
       signal?.throwIfAborted();

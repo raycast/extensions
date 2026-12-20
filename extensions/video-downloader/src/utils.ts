@@ -772,11 +772,16 @@ export function singleVideoArgs(playlistItem?: number): string[] {
   return playlistItem ? ["--playlist-items", String(playlistItem)] : ["--no-playlist"];
 }
 
+type YtdlpReadOptions = {
+  log?: (message: string, ...data: unknown[]) => void;
+  // Stops the yt-dlp run when the read is canceled.
+  signal?: AbortSignal;
+};
+
 // Runs yt-dlp --dump-json for loadVideoInfo, logging each run when given a log.
 export function ytdlpDumpJson(
   ytdlPath: string,
-  log?: (message: string, ...data: unknown[]) => void,
-  playlistItem?: number,
+  { log, signal, playlistItem }: YtdlpReadOptions & { playlistItem?: number } = {},
 ): VideoInfoSources["dumpJson"] {
   return async (target, referer) => {
     const args = [
@@ -791,7 +796,7 @@ export function ytdlpDumpJson(
       target,
     ];
     log?.("Fetching video info", { ytdlPath, args });
-    const result = await execa(ytdlPath, args, { env: getYtdlpEnv(ytdlPath) });
+    const result = await execa(ytdlPath, args, { env: getYtdlpEnv(ytdlPath), cancelSignal: signal });
     if (result.stderr) log?.(result.stderr);
     return result.stdout;
   };
@@ -804,7 +809,7 @@ export function ytdlpDumpJson(
 // fetched directly, logged out.
 export function ytdlpFetchPage(
   ytdlPath: string,
-  log?: (message: string, ...data: unknown[]) => void,
+  { log, signal }: YtdlpReadOptions = {},
 ): VideoInfoSources["fetchHtml"] {
   return async (url) => {
     const args = [
@@ -827,7 +832,9 @@ export function ytdlpFetchPage(
       reject: false,
       timeout: 60_000,
       maxBuffer: 4 * MAX_PAGE_BYTES,
+      cancelSignal: signal,
     });
+    signal?.throwIfAborted();
     const page =
       result.isMaxBuffer || result.timedOut ? undefined : parseDumpedPage(`${result.stdout}\n${result.stderr}`);
     if (page) return page;

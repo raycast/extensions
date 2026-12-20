@@ -459,8 +459,8 @@ export default function DownloadVideo({ launchContext }: LaunchProps<{ launchCon
       if (isPlaylistPage(url)) return;
 
       const data = await loadVideoInfo(normalizeVideoUrl(url), {
-        dumpJson: ytdlpDumpJson(ytdlPath, (message, ...data) => log.log(message, ...data)),
-        fetchHtml: ytdlpFetchPage(ytdlPath, (message, ...data) => log.log(message, ...data)),
+        dumpJson: ytdlpDumpJson(ytdlPath, { log: (message, ...data) => log.log(message, ...data) }),
+        fetchHtml: ytdlpFetchPage(ytdlPath, { log: (message, ...data) => log.log(message, ...data) }),
       });
       if (data.mediaUrl) log.log("Using the stream embedded in the page", { mediaUrl: data.mediaUrl });
       logFormats(data);
