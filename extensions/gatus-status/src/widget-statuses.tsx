@@ -1,9 +1,17 @@
 import { Action, ActionPanel, Icon, launchCommand, LaunchType, openExtensionPreferences } from "@raycast/api";
-import type { ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 import { useStatuses } from "./gatus";
+
+export function useWidgetRefresh(revalidate: () => void) {
+  useEffect(() => {
+    const timer = setInterval(() => revalidate(), 60_000);
+    return () => clearInterval(timer);
+  }, [revalidate]);
+}
 
 export function useWidgetStatuses() {
   const { data, error, isLoading, revalidate, baseUrl } = useStatuses();
+  useWidgetRefresh(revalidate);
   const emptyState = widgetEmptyState(error);
   const actions = widgetActions(baseUrl, revalidate);
   return { endpoints: error ? [] : (data ?? []), emptyState, isLoading, actions };

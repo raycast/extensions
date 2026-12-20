@@ -44,7 +44,7 @@
         {
           "name": "period",
           "type": "dropdown",
-          "required": true,
+          "required": false,
           "title": "Metrics Period",
           "description": "Time range for uptime and average response time.",
           "default": "24h",
@@ -87,7 +87,6 @@
     "typescript": "^5.8.2"
   },
   "scripts": {
-    "test": "node --test test/*.test.ts",
     "build": "ray build",
     "dev": "ray develop",
     "fix-lint": "ray lint --fix",

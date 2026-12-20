@@ -10,7 +10,7 @@ import {
 import { usePromise } from "@raycast/utils";
 import { fetchMetrics, fetchStatuses, getStatus, type GatusEndpoint } from "../gatus";
 import { formatUptime, selectEndpoint } from "../service-status";
-import { widgetActions, widgetEmptyState } from "../widget-statuses";
+import { useWidgetRefresh, widgetActions, widgetEmptyState } from "../widget-statuses";
 
 const statusLabels = { UP: "🟢 UP", DOWN: "🔴 DOWN", UNKNOWN: "⚪ UNKNOWN" };
 
@@ -31,12 +31,14 @@ async function loadService(baseUrl: string, selectionKey: string, period: string
 }
 
 export default function GatusService() {
-  const { gatusUrl, authToken, period } = getPreferenceValues<Preferences.Widgets.GatusService>();
+  const { gatusUrl, authToken, period = "24h" } = getPreferenceValues<Preferences.Widgets.GatusService>();
   const baseUrl = gatusUrl.replace(/\/+$/, "");
   const selectionKey = `gatus-service:${baseUrl}`;
   const { data, error, isLoading, revalidate } = usePromise(loadService, [baseUrl, selectionKey, period, authToken], {
     onError: () => {},
   });
+
+  useWidgetRefresh(revalidate);
 
   async function chooseEndpoint(key: string) {
     await LocalStorage.setItem(selectionKey, key);
@@ -59,29 +61,27 @@ export default function GatusService() {
     <Action key="period" title="Change Metrics Period" icon={Icon.Clock} onAction={openCommandPreferences} />,
   ]);
 
-  if (!data?.endpoint || error) {
-    const emptyState =
-      !error && data?.missing
-        ? {
-            title: "Endpoint unavailable",
-            subtitle: data.endpoints.length ? "Use Choose Endpoint" : "No endpoints available",
-          }
-        : widgetEmptyState(error);
-    return (
-      <Widget.Stats isLoading={isLoading} actions={actions}>
-        <Widget.EmptyState {...emptyState} />
-      </Widget.Stats>
-    );
-  }
-  const { endpoint, uptime, responseTime } = data;
+  const emptyState =
+    !error && data?.missing
+      ? {
+          title: "Endpoint unavailable",
+          subtitle: data.endpoints.length ? "Use Choose Endpoint" : "No endpoints available",
+        }
+      : widgetEmptyState(error);
+  const service = !error && data?.endpoint ? data : undefined;
   return (
     <Widget.Stats isLoading={isLoading} actions={actions}>
-      <Widget.Stats.Item title={endpointLabel(endpoint)} value={statusLabels[getStatus(endpoint)]} />
-      <Widget.Stats.Item title={`Uptime · ${period}`} value={formatUptime(uptime)} />
-      <Widget.Stats.Item
-        title={`Avg response · ${period}`}
-        value={responseTime === undefined ? "—" : `${responseTime} ms`}
-      />
+      <Widget.EmptyState {...emptyState} />
+      {service && (
+        <Widget.Stats.Item title={endpointLabel(service.endpoint)} value={statusLabels[getStatus(service.endpoint)]} />
+      )}
+      {service && <Widget.Stats.Item title={`Uptime · ${period}`} value={formatUptime(service.uptime)} />}
+      {service && (
+        <Widget.Stats.Item
+          title={`Avg response · ${period}`}
+          value={service.responseTime === undefined ? "—" : `${service.responseTime} ms`}
+        />
+      )}
     </Widget.Stats>
   );
 }
