@@ -1,6 +1,6 @@
 # Yield Calculator Changelog
 
-## [Simpler Calculator] - {PR_MERGE_DATE}
+## [Simpler Calculator] - 2026-12-20
 
 - See the balance update as you type
 - View your growth on a chart
