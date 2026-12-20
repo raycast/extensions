@@ -143,6 +143,33 @@ const removeQuietly = (file: string) => {
   }
 };
 
+const FINISHING_RE = /\.finishing-[0-9a-f]{8}\.[A-Za-z0-9]+$/;
+
+/** A finish's temporary file (`<base>.finishing-<random>.<ext>`): junk once that finish is gone, never the recording. */
+export function isFinishingTemp(file: string): boolean {
+  return FINISHING_RE.test(path.basename(file));
+}
+
+/**
+ * Remove what a finish into `outputBase` that died part way left: its temporary files. Only that recording's own,
+ * by name; nothing else in the folder is touched.
+ */
+export function removeFinishingTemps(outputBase: string): void {
+  const folder = path.dirname(outputBase);
+  const prefix = `${path.basename(outputBase)}.finishing-`;
+  let names: string[];
+  try {
+    names = fs.readdirSync(folder);
+  } catch {
+    return;
+  }
+  for (const name of names) {
+    if (name.startsWith(prefix) && /^[0-9a-f]{8}\.[A-Za-z0-9]+$/.test(name.slice(prefix.length))) {
+      removeQuietly(path.join(folder, name));
+    }
+  }
+}
+
 /**
  * The recording as a real file of the asked kind. `inputs` is the file yt-dlp reported, or its `.part` leftovers
  * (one, or a video and an audio stream of a from-start recording). A from-now recording is MPEG-TS whatever its

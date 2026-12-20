@@ -50,6 +50,7 @@ export function describeJobOutcome(
       verb: spec.verb,
       folder: spec.init.folder,
       notice,
+      ...(spec.options.live ? { live: { maxSeconds: spec.options.live.maxSeconds } } : {}),
     });
   }
 

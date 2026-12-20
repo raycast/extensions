@@ -238,4 +238,36 @@ describe("describeJobOutcome", () => {
       describeVideoOutcome({ ...failure, list: true, noun: "video", verb: "Download", folder: "/d", notice }),
     );
   });
+  it("words a live recording's job by its length cap", () => {
+    const recording = spec("video", {
+      binaryPath: "yt-dlp",
+      options: {
+        url: "https://e.com/x",
+        format: "best",
+        outputTemplate: "/d/%(title)s",
+        ffmpegPath: "ffmpeg",
+        live: { maxSeconds: 2 * 3600 },
+      },
+      list: false,
+      noun: "video",
+      verb: "Download",
+    });
+    const result: Result = {
+      savedCount: 1,
+      outcome: {
+        ok: true,
+        value: {
+          filePath: "/d/ISS.mp4",
+          files: ["/d/ISS.mp4"],
+          live: { endedBy: "cap", leftovers: [], seconds: 7200 },
+        },
+      },
+    };
+    expect(describeJobOutcome(recording, result)).toEqual({
+      status: "done",
+      title: "Recording Saved",
+      message: "ISS.mp4 · 2:00:00 · Stopped at the 2-hour limit.",
+      filePath: "/d/ISS.mp4",
+    });
+  });
 });

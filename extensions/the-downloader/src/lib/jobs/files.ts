@@ -24,6 +24,28 @@ export const WATCH_FILE = "watching";
 /** Kept fresh by a command that shows a job it does not own: no notification then, but it settles nothing. */
 export const VIEW_FILE = "viewing";
 export const LOG_FILE = "worker.log";
+/**
+ * `recovering.<n>`: a command found a live recording's worker dead and started worker number n to finish it. Made
+ * exclusively, so one command starts each attempt; a worker that sees a number above the one it started with lets
+ * the recording go (see `runJob`).
+ */
+export const RECOVERY_PREFIX = "recovering.";
+/** How many times a dead recording is given a worker to finish it before its files are only named. */
+export const MAX_RECOVERIES = 3;
+
+export function recoveryFile(dir: string, attempt: number): string {
+  return path.join(dir, `${RECOVERY_PREFIX}${attempt}`);
+}
+
+/** The latest finish of a dead recording that was started for this job: its number (0: none) and the time since. */
+export function latestRecovery(dir: string, now: number = Date.now()): { attempt: number; ageMs?: number } {
+  let attempt = 0;
+  for (let n = 1; n <= MAX_RECOVERIES + 1; n++) {
+    if (!fs.existsSync(recoveryFile(dir, n))) break;
+    attempt = n;
+  }
+  return { attempt, ageMs: attempt > 0 ? ageMs(recoveryFile(dir, attempt), now) : undefined };
+}
 
 export type JobReservation = { id: string; bucket: "guest" | "account"; count: number };
 type JobSpecBase = {
@@ -50,6 +72,11 @@ export type VideoJobSpec = JobSpecBase & {
     finish: { ffmpegPath: string; target: FinishTarget; title?: string };
     minFreeBytes: number;
     waitGiveUpMs?: number;
+    /**
+     * The worker that ran it, set by `startJob`: a settle after a crash starts it again to finish the recording,
+     * which can take minutes and must outlive the command that noticed.
+     */
+    worker?: { path: string; execPath?: string };
   };
   /** The link is downloaded as a list (changes the headless outcome wording). */
   list: boolean;
@@ -93,6 +120,11 @@ export type TranscriptJobSpec = JobSpecBase & {
   cookiesFromBrowser?: string;
 };
 export type JobSpec = VideoJobSpec | GalleryJobSpec | WebsiteJobSpec | ThumbnailJobSpec | TranscriptJobSpec;
+
+/** A live recording: a video job told to record (`options.live`). */
+export function isLiveSpec(spec: JobSpec): spec is VideoJobSpec & { options: { live: object } } {
+  return spec.kind === "video" && spec.options.live !== undefined;
+}
 export const JOB_KINDS = ["video", "gallery", "website", "thumbnail", "transcript"] as const;
 
 export type GalleryValue = { files: number };
@@ -147,7 +179,10 @@ export type JobError = {
   files?: number;
   /** NoTranscriptError: why there is none. */
   reason?: NoTranscriptReason;
-  /** FinishError: the files that hold the recording, left where they are. */
+  /**
+   * FinishError, and an InterruptedError of a recording that could not be finished after its worker died: the files
+   * that hold the recording, left where they are.
+   */
   kept?: string[];
 };
 export type JobResult = {

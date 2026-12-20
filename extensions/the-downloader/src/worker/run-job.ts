@@ -17,8 +17,11 @@ import {
   VIEW_FILE,
   WATCH_FILE,
   ageMs,
+  isLiveSpec,
+  latestRecovery,
   publishJsonExclusive,
   readJson,
+  recoveryFile,
   writeJsonAtomic,
 } from "../lib/jobs/files.js";
 import { GalleryDownloadError } from "../lib/gallerydl.js";
@@ -30,7 +33,14 @@ import { AbortError, killProcessTree } from "../lib/run.js";
 import { NoTranscriptError } from "../lib/transcript-core.js";
 import { LiveStreamError, emptyCleanup } from "../lib/ytdlp.js";
 import { notify as systemNotify } from "./notify.js";
-import { RunnerDeps, runSpec, savedOf } from "./runners.js";
+import {
+  InterruptedRecordingError,
+  RunnerContext,
+  RunnerDeps,
+  finishInterrupted,
+  runSpec,
+  savedOf,
+} from "./runners.js";
 
 // The worker runs a download job after Raycast has closed. Nothing may assume it is alive, so what it writes to the job
 // folder is its whole contract: state.json while it runs (progress, heartbeat, the tool's pid, what a stop would have
@@ -52,6 +62,8 @@ function jobError(error: unknown): JobError {
   // A recording that could not be finished: the files that hold it are named, and nothing was deleted.
   if (error instanceof FinishError) return { name: "FinishError", message, kept: error.kept };
   if (error instanceof StreamNotStartedError) return { name: "StreamNotStartedError", message };
+  // A recording whose worker died and that could not be finished afterwards.
+  if (error instanceof InterruptedRecordingError) return { name: "InterruptedError", message, kept: error.kept };
   // The files saved before it failed are part of what the outcome says.
   if (error instanceof GalleryDownloadError) return { name: "GalleryDownloadError", message, files: error.files };
   // No captions is worded apart from a failed download, by why there are none.
@@ -118,12 +130,17 @@ export async function runJob(
   let session: DownloadSession | undefined;
   const controller = new AbortController();
   // A live recording is ended in two ways: a finish keeps it, a cancel (`controller`) discards it.
-  const isLive = spec.kind === "video" && spec.options.live !== undefined;
+  const isLive = isLiveSpec(spec);
   const finisher = new AbortController();
   const releaser = new AbortController();
   let live: LiveState | undefined;
-  let emptyStopSeen = false;
+  // A recording whose worker died is finished by a worker a settling command started for it (attempt n, marked by
+  // `recovering.<n>`). Such a worker finishes the files the dead one's state named; a later attempt marked while this
+  // worker runs means this one was judged dead too, and it lets go.
+  const recovery = isLive ? latestRecovery(dir).attempt : 0;
   const stateFile = path.join(dir, STATE_FILE);
+  // Read before this worker writes its own: it names the files of the recording to finish.
+  const before = recovery > 0 ? readJson<JobState>(stateFile) : undefined;
   const stopFile = path.join(dir, STOP_FILE);
   const resultFile = path.join(dir, RESULT_FILE);
   const claimedFile = path.join(dir, CLAIMED_FILE);
@@ -153,8 +170,9 @@ export async function runJob(
     // The attempt counts even when it fails: otherwise a failing write would be tried again on every progress change.
     lastStateWrite = Date.now();
     try {
-      // No session means its construction failed; the result says why.
-      if (!session) return;
+      // No session means its construction failed; the result says why. A worker that let go of its recording
+      // writes nothing more: the state is the finishing worker's now.
+      if (!session || releaser.signal.aborted) return;
       const state: JobState = {
         schema: 1,
         runId: spec.runId,
@@ -187,8 +205,8 @@ export async function runJob(
   };
   /**
    * What a recording's stop file asks for: `finish` (Stop and Save) or a cancel (Discard Recording, and anything else
-   * it may say). An empty file may be one caught between its creation and its write, and taking that for a cancel
-   * would discard the recording, so an empty file counts only when it is still empty at the next poll.
+   * it may say). `requestStop` writes the file whole under a temporary name, so an empty file is never one caught
+   * half written.
    */
   const stopMode = (): "finish" | "cancel" | undefined => {
     let text: string;
@@ -197,16 +215,12 @@ export async function runJob(
     } catch {
       return undefined;
     }
-    if (text === "finish") return "finish";
-    if (text === "" && !emptyStopSeen) {
-      emptyStopSeen = true;
-      return undefined;
-    }
-    return "cancel";
+    return text === "finish" ? "finish" : "cancel";
   };
   // A result written by someone else means the job was declared over (its worker was judged dead): stop as for a stop
   // file, so the tool does not run on unseen. Any stop of a download is a cancel, whatever the file says.
   const checkStop = () => {
+    if (isLive && fs.existsSync(recoveryFile(dir, recovery + 1))) return release();
     if (fs.existsSync(resultFile) || fs.existsSync(claimedFile)) {
       if (isLive) release();
       else controller.abort();
@@ -270,6 +284,8 @@ export async function runJob(
   try {
     try {
       session = new DownloadSession(spec.init);
+      // A recording finished after its worker died goes on from where that worker's progress left it.
+      if (before?.snapshot) session.adopt(before.snapshot);
       worker = { pid: process.pid, startedAt: (await startTime(process.pid)) ?? "" };
       writeState();
       unsubscribe = session.subscribe(onSessionChange);
@@ -282,45 +298,45 @@ export async function runJob(
       checkStop();
 
       try {
-        const value = await runSpec(
-          spec,
-          {
-            session,
-            signal: controller.signal,
-            dir,
-            onFileSaved: (count) => {
-              fileSavedCount = count;
-            },
-            onSpawn: (pid) => {
-              tools.add(pid);
-              void startTime(pid).then((startedAt) => {
-                // The tool may be gone already; a child recorded after the final state would outlive the run.
-                if (ended) return;
-                children = [...children, { pid, startedAt: startedAt ?? "" }];
-                // At once, not throttled: a worker killed before this write would leave a tool nobody knows about.
-                writeState();
-              });
-            },
-            onCleanupState: (state) => {
-              if (ended) return;
-              cleanup = state;
-              writeState();
-            },
-            ...(isLive
-              ? {
-                  finishSignal: finisher.signal,
-                  releaseSignal: releaser.signal,
-                  onLive: (state: LiveState) => {
-                    if (ended) return;
-                    live = state;
-                    // At once: a settle after a crash finds the recording by these files.
-                    writeState();
-                  },
-                }
-              : {}),
+        const ctx: RunnerContext = {
+          session,
+          signal: controller.signal,
+          dir,
+          onFileSaved: (count) => {
+            fileSavedCount = count;
           },
-          deps?.runners,
-        );
+          onSpawn: (pid) => {
+            tools.add(pid);
+            void startTime(pid).then((startedAt) => {
+              // The tool may be gone already; a child recorded after the final state would outlive the run.
+              if (ended) return;
+              children = [...children, { pid, startedAt: startedAt ?? "" }];
+              // At once, not throttled: a worker killed before this write would leave a tool nobody knows about.
+              writeState();
+            });
+          },
+          onCleanupState: (state) => {
+            if (ended) return;
+            cleanup = state;
+            writeState();
+          },
+          ...(isLive
+            ? {
+                finishSignal: finisher.signal,
+                releaseSignal: releaser.signal,
+                onLive: (state: LiveState) => {
+                  if (ended) return;
+                  live = state;
+                  // At once: a settle after a crash finds the recording by these files.
+                  writeState();
+                },
+              }
+            : {}),
+        };
+        const value =
+          recovery > 0 && spec.kind === "video"
+            ? await finishInterrupted(spec, before?.live?.leftovers ?? [], ctx)
+            : await runSpec(spec, ctx, deps?.runners);
         outcome = { ok: true, value };
       } catch (error) {
         outcome = { ok: false, error: jobError(error) };
@@ -352,15 +368,18 @@ export async function runJob(
 
     const snapshot: DownloadSnapshot = finalSnapshot(session, spec);
     savedCount = Math.max(fileSavedCount, savedOf(spec, outcome));
-    published = await writeResult(dir, {
-      schema: 1,
-      runId: spec.runId,
-      finishedAt: Date.now(),
-      savedCount,
-      outcome,
-      // Still `running`: the command or the settle step ends it with the final wording.
-      snapshot,
-    });
+    // Let go of: whoever took the recording over writes its result.
+    published =
+      !releaser.signal.aborted &&
+      (await writeResult(dir, {
+        schema: 1,
+        runId: spec.runId,
+        finishedAt: Date.now(),
+        savedCount,
+        outcome,
+        // Still `running`: the command or the settle step ends it with the final wording.
+        snapshot,
+      }));
   } finally {
     process.off("SIGTERM", onSignal);
     process.off("SIGINT", onSignal);

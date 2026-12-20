@@ -4,7 +4,7 @@ import path from "node:path";
 import { DownloadSession } from "../lib/download-session.js";
 import { runGalleryDownload } from "../lib/gallerydl.js";
 import { LiveEnd, LiveOptions, LiveResult, StreamNotStartedError } from "../lib/live.js";
-import { FinishError, finishRecording } from "../lib/live-finish.js";
+import { FinishError, finishRecording, isFinishingTemp, removeFinishingTemps } from "../lib/live-finish.js";
 import { AbortError } from "../lib/run.js";
 import type {
   GalleryJobSpec,
@@ -255,6 +255,66 @@ async function runLiveVideo(spec: VideoJobSpec, live: LiveOptions, ctx: RunnerCo
     files: [filePath],
     live: { ...result, endedBy, leftovers: existing(result.leftovers) },
   };
+}
+
+/**
+ * A recording whose worker died and that could not be finished: an interrupted job, with the files that hold it
+ * named and left where they are.
+ */
+export class InterruptedRecordingError extends Error {
+  kept: string[];
+  constructor(message: string, kept: string[]) {
+    super(message);
+    this.name = "InterruptedError";
+    this.kept = kept;
+  }
+}
+
+/**
+ * Finish a recording whose worker died, from the files its state named (`leftovers`): the existing ones, never a
+ * finish's temporary file, which a finish that died left behind and which is removed first. Runs in a worker a
+ * settling command started (`reconcileDeadJob`), since a finish of hours of recording can take minutes. A cancel
+ * (Discard Recording) still discards; a finish that fails keeps every file and names them.
+ */
+export async function finishInterrupted(
+  spec: VideoJobSpec,
+  leftovers: string[],
+  ctx: RunnerContext,
+): Promise<VideoDownloadResult> {
+  const inputs = existing(leftovers.filter((file) => !isFinishingTemp(file)));
+  ctx.onLive?.({ phase: "finishing", leftovers: inputs });
+  ctx.session.ytdlp({ type: "postprocess", step: "other" });
+  // Only started for a recording with files on disk and a way to finish them; this is the safety net.
+  if (!spec.live || inputs.length === 0) {
+    const reason = inputs.length === 0 ? "nothing of it was found on disk" : "no ffmpeg is set for it";
+    throw new InterruptedRecordingError(new FinishError(reason, inputs).message, inputs);
+  }
+  const outputBase = finishedBase(inputs[0]);
+  removeFinishingTemps(outputBase);
+  let filePath: string;
+  try {
+    ({ filePath } = await finishRecording({
+      ffmpegPath: spec.live.finish.ffmpegPath,
+      inputs,
+      target: spec.live.finish.target,
+      outputBase,
+      title: spec.live.finish.title,
+      url: spec.options.url,
+      signal: ctx.signal,
+      onSpawn: ctx.onSpawn,
+    }));
+  } catch (error) {
+    if (error instanceof AbortError) {
+      discard(inputs);
+      throw error;
+    }
+    const failed = error instanceof FinishError ? error : new FinishError(String(error), existing(inputs));
+    ctx.onLive?.({ phase: "finishing", leftovers: failed.kept });
+    throw new InterruptedRecordingError(failed.message, failed.kept);
+  }
+  ctx.onLive?.({ phase: "finishing", leftovers: [] });
+  ctx.onFileSaved(1);
+  return { filePath, files: [filePath], live: { endedBy: "interrupted", leftovers: [] } };
 }
 
 function runVideo(spec: VideoJobSpec, ctx: RunnerContext): Promise<VideoDownloadResult> {

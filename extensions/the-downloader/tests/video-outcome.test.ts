@@ -98,3 +98,99 @@ describe("describeVideoOutcome", () => {
     });
   });
 });
+
+describe("describeVideoOutcome, a live recording", () => {
+  const live = { ...base, live: { maxSeconds: 4 * 3600 } };
+  const file = "/out/ISS (abc) 2026-12-20 05.02.07.mp4";
+  const saved = (endedBy: string, extra: object = {}) =>
+    describeVideoOutcome({
+      ...live,
+      savedCount: 1,
+      outcome: ok({ filePath: file, files: [file], live: { endedBy, leftovers: [], seconds: 3723.4 }, ...extra }),
+    });
+  const STATS = "frame= 100 fps= 15 q=-1.0 size=  512KiB time=00:00:40.03 bitrate= 104.8kbits/s speed=1.58x";
+
+  it("names the file and its length after a plain stop", () => {
+    expect(saved("finish")).toEqual({
+      status: "done",
+      title: "Recording Saved",
+      message: "ISS (abc) 2026-12-20 05.02.07.mp4 · 1:02:03",
+      filePath: file,
+    });
+  });
+  it("says why it ended when it was not a plain stop", () => {
+    const message = (endedBy: string, extra?: object) => saved(endedBy, extra).message;
+    expect(message("ended")).toBe("ISS (abc) 2026-12-20 05.02.07.mp4 · 1:02:03 · The stream ended.");
+    expect(message("cap")).toContain("· Stopped at the 4-hour limit.");
+    expect(message("disk")).toContain("· Stopped: the disk is almost full.");
+    expect(message("idle")).toContain("· The stream stopped responding; what was recorded is saved.");
+    expect(message("interrupted")).toContain("· The recording was interrupted; what was recorded is saved.");
+    expect(message("stopped")).toContain("· The recording was interrupted; what was recorded is saved.");
+  });
+  it("words the limit it stopped at in minutes when it is not whole hours", () => {
+    expect(
+      describeVideoOutcome({
+        ...base,
+        live: { maxSeconds: 60 },
+        outcome: ok({ filePath: file, files: [file], live: { endedBy: "cap", leftovers: [] } }),
+      }).message,
+    ).toBe("ISS (abc) 2026-12-20 05.02.07.mp4 · Stopped at the 1-minute limit.");
+  });
+  it("picks the error out of ffmpeg's statistics and never shows them", () => {
+    const out = saved("error", { failure: `${STATS}\n${STATS}\nERROR: unable to download: HTTP Error 404\n${STATS}` });
+    expect(out.status).toBe("done");
+    expect(out.message).toContain("HTTP Error 404");
+    expect(out.message).not.toContain("frame=");
+    expect(saved("error", { failure: `${STATS}\n${STATS}` }).message).not.toContain("frame=");
+  });
+  it("fails as a recording, without ffmpeg's statistics", () => {
+    const out = describeVideoOutcome({
+      ...live,
+      outcome: err("Error", `${STATS}\nERROR: [youtube] abc: This live event has ended.`),
+    });
+    expect(out).toEqual({
+      status: "failed",
+      title: "Recording Failed",
+      message: "ERROR: [youtube] abc: This live event has ended.",
+    });
+    expect(describeVideoOutcome({ ...live, outcome: err("Error", STATS) }).message).not.toContain("frame=");
+  });
+  it("says where a recording it could not convert is", () => {
+    for (const name of ["FinishError", "InterruptedError"]) {
+      const kept = ["/out/ISS (abc).f394.mp4.part", "/out/ISS (abc).f140.mp4.part"];
+      expect(
+        describeVideoOutcome({
+          ...live,
+          outcome: { ok: false, error: { name, message: "The recording couldn't be finished.", kept } as never },
+        }),
+      ).toEqual({
+        status: "failed",
+        title: "Recording Kept",
+        message:
+          "The recording could not be converted. It is in /out: ISS (abc).f394.mp4.part, ISS (abc).f140.mp4.part.",
+      });
+    }
+  });
+  it("names a stream that never started, a discard, and one that died while waiting", () => {
+    expect(
+      describeVideoOutcome({
+        ...live,
+        outcome: err("StreamNotStartedError", "The stream didn't start within 24 hours."),
+      }),
+    ).toEqual({
+      status: "failed",
+      title: "The Stream Didn't Start",
+      message: "The stream didn't start within 24 hours.",
+    });
+    expect(describeVideoOutcome({ ...live, outcome: err("AbortError", "aborted") })).toEqual({
+      status: "cancelled",
+      title: "Cancelled",
+    });
+    expect(
+      describeVideoOutcome({
+        ...live,
+        outcome: err("InterruptedError", "The download stopped before it finished. Start it again."),
+      }).title,
+    ).toBe("Download Interrupted");
+  });
+});

@@ -16,9 +16,10 @@ export type LiveOptions = {
  * What ended a recording: the stream itself (`ended`), a finish asked for (`finish`), the length cap (`cap`),
  * the idle watchdog (`idle`), a failure of the tool (`error`), the site refusing further requests (`blocked`).
  * The worker adds its own reasons for a finish: a signal to the worker itself, such as a logout (`stopped`), and
- * a disk that is almost full (`disk`). `runVideoDownload` never gives those two.
+ * a disk that is almost full (`disk`). `runVideoDownload` never gives those two. A recording whose worker died
+ * and that a later command finished from what was on disk is `interrupted`.
  */
-export type LiveEnd = "ended" | "finish" | "cap" | "idle" | "error" | "blocked" | "stopped" | "disk";
+export type LiveEnd = "ended" | "finish" | "cap" | "idle" | "error" | "blocked" | "stopped" | "disk" | "interrupted";
 
 /** A wait for a stream that never started, given up after `waitedMs`. */
 export class StreamNotStartedError extends Error {

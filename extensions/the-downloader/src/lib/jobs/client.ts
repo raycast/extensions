@@ -5,6 +5,7 @@ import path from "node:path";
 import { DownloadSession, DownloadSnapshot } from "../download-session.js";
 import { GalleryDownloadError } from "../gallerydl.js";
 import { AbortError } from "../run.js";
+import { FinishError, isFinishingTemp } from "../live-finish.js";
 import { LiveStreamError, VideoDownloadResult, cleanUpRun } from "../ytdlp.js";
 import { WATCH_FRESH_MS } from "../../worker/run-job.js";
 import {
@@ -12,6 +13,7 @@ import {
   JOB_FILE,
   JOB_KINDS,
   JobError,
+  MAX_RECOVERIES,
   JobResult,
   JobSpec,
   JobState,
@@ -23,10 +25,13 @@ import {
   VIEW_FILE,
   WATCH_FILE,
   createJobDir,
+  isLiveSpec,
   jobKey,
+  latestRecovery,
   listJobDirs,
   publishJsonExclusive,
   readJson,
+  recoveryFile,
   touch,
   writeJsonAtomic,
 } from "./files.js";
@@ -154,6 +159,11 @@ export async function jobLiveness(job: Job, now: number = Date.now()): Promise<L
   const identity = await isSameProcess(state.worker);
   if (identity === "same") return "running";
   if (identity === "unknown" && age < UNKNOWN_DEAD_AFTER_MS) return "running";
+  // A dead recording's finish was just started (see reconcileDeadJob): its worker has not written its state yet.
+  if (isLiveSpec(job.spec)) {
+    const recovery = latestRecovery(job.dir, now);
+    if (recovery.ageMs !== undefined && recovery.ageMs < START_GRACE_MS) return "running";
+  }
   return "dead";
 }
 
@@ -191,7 +201,12 @@ export async function startJob(env: JobEnv, job: NewJob): Promise<{ runId: strin
   const createdAt = Math.max(Date.now(), lastCreatedAt + 1);
   lastCreatedAt = createdAt;
   const key = jobKey({ kind: job.init.kind, url: job.init.url, folder: job.init.folder, format: job.init.format });
-  const spec: JobSpec = { ...job, schema: 1, runId, key, createdAt };
+  const stamped: NewJob =
+    job.kind === "video" && job.live
+      ? // The worker a settle starts again to finish this recording if this one dies.
+        { ...job, live: { ...job.live, worker: { path: env.workerPath, execPath: env.execPath } } }
+      : job;
+  const spec: JobSpec = { ...stamped, schema: 1, runId, key, createdAt };
 
   // Claim a place first and look for rivals after. Checking first and creating after would let two starts (a double
   // Enter, two commands) both see nothing and both start, because the check waits on other processes.
@@ -254,9 +269,42 @@ export async function startJob(env: JobEnv, job: NewJob): Promise<{ runId: strin
   return { runId, dir };
 }
 
-export function requestStop(dir: string): void {
-  // The worker treats any stop file as cancel; the word is there for later stop modes.
-  fs.writeFileSync(path.join(dir, STOP_FILE), "cancel", { mode: 0o600 });
+export type StopMode = "cancel" | "finish";
+
+/** The stop a job's stop file asks for, or undefined without one. Anything but `finish` is a cancel. */
+export function stopModeOf(dir: string): StopMode | undefined {
+  let text: string;
+  try {
+    text = fs.readFileSync(path.join(dir, STOP_FILE), "utf8").trim();
+  } catch {
+    return undefined;
+  }
+  return text === "finish" ? "finish" : "cancel";
+}
+
+/**
+ * Ask the worker to stop: `cancel` ends the download and removes what it left (Discard Recording), `finish` ends a
+ * live recording and keeps it (Stop and Save; any other job takes it as a cancel). A cancel is never turned into a
+ * finish: the worker may already be discarding, and a stop that has to end the worker relies on the cancel still
+ * being there when the worker reads the file on its way out.
+ */
+export function requestStop(dir: string, mode: StopMode = "cancel"): void {
+  const file = path.join(dir, STOP_FILE);
+  if (mode === "finish" && stopModeOf(dir) === "cancel") return;
+  // Written whole under a temporary name and renamed: the worker reads the file as soon as it exists, and an empty
+  // one caught between its creation and its write would be taken for a cancel.
+  const tmp = `${file}.${process.pid}.${randomUUID()}.tmp`;
+  try {
+    fs.writeFileSync(tmp, mode, { mode: 0o600 });
+    fs.renameSync(tmp, file);
+  } catch (error) {
+    try {
+      fs.rmSync(tmp, { force: true });
+    } catch {
+      /* the temporary file stays behind */
+    }
+    throw error;
+  }
 }
 
 function requireJob(dir: string): Job {
@@ -282,7 +330,11 @@ async function waitForResult(
     const liveness = await jobLiveness(job);
     // An aborted watcher does nothing more, settling a dead job included.
     if (o.signal?.aborted) throw new AbortError();
-    if (liveness === "dead") return reconcileDeadJob(job);
+    if (liveness === "dead") {
+      const settled = await reconcileDeadJob(job);
+      if (settled) return settled;
+      // A recording is being finished by a worker started for it; its result comes as any worker's does.
+    }
     if (liveness === "finished" && ++unreadable >= UNREADABLE_RESULT_POLLS) {
       throw new Error(`The result in ${dir} cannot be read`);
     }
@@ -294,9 +346,15 @@ async function waitForResult(
 /**
  * requestStop, then wait for the result. A worker that has not answered after `graceMs` is ended (identity proven) and
  * the job reconciled. This is the only place a worker is signalled.
+ *
+ * `finish` (Stop and Save) on a live recording never signals the worker: finishing hours of recording can take minutes,
+ * and a worker that is alive is waited for however long that takes. A worker that dies is reconciled, which finishes
+ * the recording. On any other job `finish` is a cancel.
  */
-export async function stopJob(dir: string, o?: { graceMs?: number }): Promise<JobResult> {
-  requestStop(dir);
+export async function stopJob(dir: string, o?: { graceMs?: number; mode?: StopMode }): Promise<JobResult> {
+  const finish = o?.mode === "finish" && isLiveSpec(requireJob(dir).spec);
+  requestStop(dir, finish ? "finish" : "cancel");
+  if (finish) return waitForResult(dir, { pollMs: POLL_MS });
   const deadline = Date.now() + (o?.graceMs ?? STOP_GRACE_MS);
   for (;;) {
     const job = requireJob(dir);
@@ -324,17 +382,33 @@ function existingResult(dir: string): JobResult | undefined {
 /**
  * A dead job gets a result: its recorded children are stopped (identity proven), its files cleaned up, and an
  * InterruptedError written. Returns the result now on disk.
+ *
+ * A live recording with files on disk is never cleaned up: it is finished instead (`reconcileDeadRecording`), by a
+ * worker started for it, and this resolves with undefined while that runs. Its result comes later, as any worker's.
  */
-export async function reconcileDeadJob(job: Job): Promise<JobResult> {
+export async function reconcileDeadJob(job: Job): Promise<JobResult | undefined> {
   const { dir, spec } = job;
   // A finished job is never cleaned up: the recorded lists can name files the user wants.
   const before = existingResult(dir);
   if (before) return before;
+  const state = readJson<JobState>(path.join(dir, STATE_FILE)) ?? job.state;
+  const cancelled = stopModeOf(dir) === "cancel";
+  if (isLiveSpec(spec) && state?.live && state.live.phase !== "waiting" && !cancelled) {
+    return reconcileDeadRecording(job, state);
+  }
   // A worker misjudged as dead (asleep through its start, or unknown for a long time) sees this within a second and
   // stops its tool instead of running on after the job was declared over.
   requestStop(dir);
 
-  const state = readJson<JobState>(path.join(dir, STATE_FILE)) ?? job.state;
+  if (cancelled && state && isLiveSpec(spec) && state.live) {
+    // A recording the person asked to discard before its worker died: its files go, as the worker would have let them.
+    await Promise.all(state.children.map((child) => killIdentified(child)));
+    const meanwhile = existingResult(dir);
+    if (meanwhile) return meanwhile;
+    for (const file of state.live.leftovers) removeQuietly(file);
+    return publishResult(job, state, { ok: false, error: { name: "AbortError", message: "aborted" } });
+  }
+
   if (state) {
     // The tool outlives its worker; it would keep writing into the files the cleanup removes.
     await Promise.all(state.children.map((child) => killIdentified(child)));
@@ -348,6 +422,20 @@ export async function reconcileDeadJob(job: Job): Promise<JobResult> {
     }
   }
 
+  return publishResult(job, state, { ok: false, error: { name: "InterruptedError", message: INTERRUPTED_MESSAGE } });
+}
+
+function removeQuietly(file: string): void {
+  try {
+    fs.rmSync(file, { force: true });
+  } catch {
+    /* what could not be removed stays */
+  }
+}
+
+/** Write a dead job's result unless another command wrote one first; returns the result now on disk. */
+function publishResult(job: Job, state: JobState | undefined, outcome: JobResult["outcome"]): JobResult {
+  const { dir, spec } = job;
   // Exclusive: two commands may settle the same dead job at once, and the second must not write over the first.
   publishJsonExclusive(path.join(dir, RESULT_FILE), {
     schema: 1,
@@ -355,12 +443,93 @@ export async function reconcileDeadJob(job: Job): Promise<JobResult> {
     // When the worker was last known to be alive, not when somebody noticed it was gone.
     finishedAt: state?.heartbeatAt ?? spec.createdAt,
     savedCount: state?.savedCount ?? 0,
-    outcome: { ok: false, error: { name: "InterruptedError", message: INTERRUPTED_MESSAGE } },
+    outcome,
     snapshot: state?.snapshot ?? new DownloadSession(spec.init, spec.createdAt).getSnapshot(),
   });
   const result = readResult(dir);
   if (!result) throw new Error(`The result in ${dir} cannot be read`);
   return result;
+}
+
+/** The files that hold a dead recording, existing ones only, never a finish's temporary file. */
+function recordingOnDisk(state: JobState): string[] {
+  return (state.live?.leftovers ?? []).filter((file) => {
+    if (isFinishingTemp(file)) return false;
+    try {
+      return fs.statSync(file).isFile();
+    } catch {
+      return false;
+    }
+  });
+}
+
+/**
+ * A live recording whose worker died, with no cancel asked for. Its tools are ended first (identity proven), so
+ * nothing writes to its files any more. Then a worker is started to finish it from the files its state named: a
+ * finish of hours of recording can take minutes, longer than a command lives and far longer than a command's start
+ * may wait. Each start is marked `recovering.<n>`, made exclusively, so two commands never start two finishes of
+ * one recording; the mark also tells a worker that was in fact alive to end its tools and let the files be. While
+ * the finish runs the job reads as running, and its worker writes the result: `endedBy: "interrupted"`, or an
+ * InterruptedError naming the kept files. After MAX_RECOVERIES finishes that died, or with nothing to start one
+ * with, the files are named in an InterruptedError and left where they are. Nothing is ever deleted here.
+ */
+async function reconcileDeadRecording(job: Job, state: JobState): Promise<JobResult | undefined> {
+  const { dir, spec } = job;
+  await Promise.all(state.children.map((child) => killIdentified(child)));
+  const meanwhile = existingResult(dir);
+  if (meanwhile) return meanwhile;
+
+  const files = recordingOnDisk(state);
+  // Died before anything was recorded: an ordinary interrupted job, with nothing to delete either.
+  if (files.length === 0) {
+    return publishResult(job, state, {
+      ok: false,
+      error: { name: "InterruptedError", message: INTERRUPTED_MESSAGE },
+    });
+  }
+  const kept = (reason: string) =>
+    publishResult(job, state, {
+      ok: false,
+      error: { name: "InterruptedError", message: new FinishError(reason, files).message, kept: files },
+    });
+
+  const { attempt, ageMs } = latestRecovery(dir);
+  // Started a moment ago by another command; its worker has not written its state yet.
+  if (ageMs !== undefined && ageMs < START_GRACE_MS) return undefined;
+  const worker = spec.kind === "video" ? spec.live?.worker : undefined;
+  if (!worker) return kept("the worker that would finish it is not known");
+  if (attempt >= MAX_RECOVERIES) return kept("every attempt to finish it stopped part way");
+  // Exactly one command makes each mark; the others leave the finish to it.
+  if (!publishJsonExclusive(recoveryFile(dir, attempt + 1), { schema: 1, at: Date.now() })) return undefined;
+  try {
+    const child = spawn(worker.execPath ?? process.execPath, [worker.path, dir], {
+      detached: true,
+      stdio: "ignore",
+      windowsHide: true,
+    });
+    await new Promise<void>((resolve, reject) => {
+      child.once("spawn", resolve);
+      child.once("error", reject);
+    });
+    child.unref();
+  } catch {
+    // No worker came up: a later settle tries again once the mark is old, up to MAX_RECOVERIES times.
+  }
+  return undefined;
+}
+
+/**
+ * The live recordings that run, a wait for a stream that has not started included, and one whose worker is still
+ * starting. A recording being finished no longer records and is not counted.
+ */
+export async function runningRecordings(env: JobEnv): Promise<Job[]> {
+  const jobs = listJobs(env.jobsRoot).filter(
+    (job) => isLiveSpec(job.spec) && job.state?.live?.phase !== "finishing" && latestRecovery(job.dir).attempt === 0,
+  );
+  const checked = await Promise.all(
+    jobs.map(async (job) => ((await jobLiveness(job)) === "running" ? job : undefined)),
+  );
+  return checked.filter((job): job is Job => job !== undefined);
 }
 
 /**
