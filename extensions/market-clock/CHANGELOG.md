@@ -1,6 +1,6 @@
 # Market Clock Changelog
 
-## [Initial Version] - {PR_MERGE_DATE}
+## [Initial Version] - 2026-12-20
 
 - Search 16 exchanges and pin markets to follow their sessions and countdowns.
 - Compare trading hours on a local timeline and preview another date or time.
