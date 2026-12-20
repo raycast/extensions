@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add IOConnex MCP Servers] - {PR_MERGE_DATE}
+## [Add IOConnex MCP Servers] - 2026-12-20
 
 - Add IOConnex Web Search, Doc Convert, Price Tracker and Agent Trust to the official registry: hosted Streamable HTTP servers run by IOConnex (search.ioconnex.dev, convert.ioconnex.dev, prices.ioconnex.dev, trust.ioconnex.dev) with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; no account or API key. Freemium: 50 free calls per IP per month (Agent Trust lookups free, 10 free paid writes), then x402 USDC per call on Base, Solana, Arbitrum or Polygon.
 
