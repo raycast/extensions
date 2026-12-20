@@ -1013,6 +1013,8 @@ export type ThumbnailDownloadArgs = {
   /** A browser spec whose logins yt-dlp uses. */
   cookiesFromBrowser?: string;
   forceIpv4?: boolean;
+  /** Called once with the tool's pid right after it is spawned, so the worker can end it later. */
+  onSpawn?: (pid: number) => void;
 };
 
 /** Build yt-dlp CLI args to fetch only a URL's thumbnail image; the video itself is skipped. */
@@ -1059,6 +1061,7 @@ export async function runThumbnailDownload(
     env: { ...process.env, PYTHONUNBUFFERED: "1" },
     onStdoutLine: handleLine,
     abortSignal: options.abortSignal,
+    onSpawn: options.onSpawn,
   });
   if (code === 0) return { filePath };
   throw new Error(stderr.trim() || `yt-dlp exited with code ${code}`);

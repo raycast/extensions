@@ -190,8 +190,8 @@ export function assetLink(parts: string[]): string {
 export async function saveImages(
   urls: string[],
   dir: string,
-  /** `written` collects the files as they are saved, so a caller can take back exactly those. */
-  options: { signal?: AbortSignal; written?: string[] } = {},
+  /** `written` collects the files as they are saved, so a caller can take back exactly those; `onWritten` hears of each. */
+  options: { signal?: AbortSignal; written?: string[]; onWritten?: (file: string) => void } = {},
 ): Promise<Map<string, string>> {
   const list = urls.slice(0, MAX_PAGE_IMAGES);
   const saved = new Map<string, string>();
@@ -215,6 +215,7 @@ export async function saveImages(
         // Exclusive: never over a file that is already there.
         fs.writeFileSync(path.join(dir, name), response.body, { flag: "wx" });
         options.written?.push(path.join(dir, name));
+        options.onWritten?.(path.resolve(dir, name));
         saved.set(list[index], name);
       } catch {
         /* this image stays a link to the web */
@@ -259,7 +260,12 @@ export function imagesNote(images: MarkdownSaveResult["images"]): string {
 export async function savePageAsMarkdown(
   url: string,
   folder: string,
-  options: { signal?: AbortSignal; localImages?: boolean } = {},
+  options: {
+    signal?: AbortSignal;
+    localImages?: boolean;
+    /** Called with each file this save creates (the note, then each image), as it is created. */
+    onWritten?: (file: string) => void;
+  } = {},
 ): Promise<MarkdownSaveResult> {
   const page = await loadReadableArticle(url, options.signal);
   const now = new Date();
@@ -277,6 +283,7 @@ export async function savePageAsMarkdown(
     filePath = uniqueFilePath(folder, base, "md", taken);
     try {
       fs.writeFileSync(filePath, markdown, { flag: "wx" });
+      options.onWritten?.(path.resolve(filePath));
       break;
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
@@ -298,7 +305,7 @@ export async function savePageAsMarkdown(
   try {
     const assets = reserveAssetsDir(folder, path.basename(filePath, ".md"));
     dir = assets.dir;
-    const saved = await saveImages(urls, dir, { signal: options.signal, written });
+    const saved = await saveImages(urls, dir, { signal: options.signal, written, onWritten: options.onWritten });
     if (saved.size > 0) {
       const local = (address: string) => {
         const file = saved.get(address);

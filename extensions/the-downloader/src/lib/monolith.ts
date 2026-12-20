@@ -13,6 +13,8 @@ export type MonolithSaveOptions = {
   idleMs?: number;
   /** Aborting cancels the save mid-flight. */
   abortSignal?: AbortSignal;
+  /** Called once with the tool's pid right after it is spawned, so the worker can end it later. */
+  onSpawn?: (pid: number) => void;
 };
 
 /**
@@ -106,6 +108,7 @@ export async function runMonolithSave(binaryPath: string, options: MonolithSaveO
       cwd: path.dirname(options.outputPath),
       idleMs: options.idleMs ?? DEFAULT_IDLE_MS,
       abortSignal: options.abortSignal,
+      onSpawn: options.onSpawn,
     });
   } catch (error) {
     releaseEmpty(options.outputPath);

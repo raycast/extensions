@@ -7,8 +7,9 @@ import {
   getffprobePath,
   getytdlPath,
 } from "../utils.js";
-import { needsJsRuntime } from "./detect.js";
 import { homebrewFormulaFor, wingetIdFor } from "./tools.js";
+
+export { runtimeFor } from "./js-runtime.js";
 
 const paths: Record<string, () => string> = {
   "yt-dlp": getytdlPath,
@@ -29,11 +30,4 @@ export function missingTools(tools: string[]): string[] {
 
 export function installPlan(tools: string[], windows: boolean): string[] {
   return [...new Set(tools.map(windows ? wingetIdFor : homebrewFormulaFor))];
-}
-
-export function runtimeFor(url: string, candidate: string): string | undefined {
-  if (fs.existsSync(candidate)) return candidate;
-  if (needsJsRuntime(url))
-    throw new Error("YouTube requires Deno. Open The Downloader → Check Tools → Deno to install it.");
-  return undefined;
 }

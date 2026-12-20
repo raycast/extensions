@@ -88,7 +88,7 @@ import {
 } from "../lib/rate-limit.js";
 import { SPONSOR_CUTS, parseSponsorCut } from "../lib/sponsorblock.js";
 import { ensureFreshTools, hintOutdatedTool } from "../lib/tool-updates.js";
-import { uniqueFilePath } from "../lib/unique-path.js";
+import { saveTranscript } from "../lib/transcript-save.js";
 import { GalleryDownloadError, isLoginRequiredError, runGalleryDownload } from "../lib/gallerydl.js";
 import { resolveBrowser } from "../lib/browsers.js";
 import { AbortError, errorSummary, isNoMediaError } from "../lib/run.js";
@@ -937,14 +937,7 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
       try {
         // The same logins the details probe used, so a login-gated video that offered Transcript can give it.
         const { transcript, title } = await extractTranscript(submitUrl, "en", signal, extras.cookiesFromBrowser);
-        const filePath = uniqueFilePath(folder, title, "txt");
-        // Defense in depth: sanitizeVideoTitle already strips separators, but
-        // assert the resolved path stays inside the chosen folder before writing
-        // so a pathological title can never escape it.
-        if (path.relative(folder, filePath).startsWith("..")) {
-          throw new Error("Refusing to write the transcript outside the chosen folder.");
-        }
-        fs.writeFileSync(filePath, transcript, "utf-8");
+        const filePath = saveTranscript(folder, title, transcript);
         toast.style = Toast.Style.Success;
         toast.title = "Transcript Saved";
         toast.message = path.basename(filePath);

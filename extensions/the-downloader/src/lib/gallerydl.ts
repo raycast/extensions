@@ -15,6 +15,8 @@ export type GalleryDownloadOptions = {
   idleMs?: number;
   /** Aborting cancels the download mid-flight. */
   abortSignal?: AbortSignal;
+  /** Called once with the tool's pid right after it is spawned, so the worker can end it later. */
+  onSpawn?: (pid: number) => void;
 };
 
 /** Build gallery-dl CLI args. `-d` is the base dir; gallery-dl creates per-site subfolders. */
@@ -75,6 +77,7 @@ export async function runGalleryDownload(
     idleMs: options.idleMs ?? DEFAULT_IDLE_MS,
     onStdoutLine: handleLine,
     abortSignal: options.abortSignal,
+    onSpawn: options.onSpawn,
   });
   if (code === 0) return { files };
   throw new GalleryDownloadError(stderr.trim() || `gallery-dl exited with code ${code}`, files);

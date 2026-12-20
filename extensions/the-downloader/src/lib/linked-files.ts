@@ -169,6 +169,8 @@ type SaveOptions = {
   signal?: AbortSignal;
   /** Collects the files as they are saved, so a caller can take back exactly those. */
   written?: string[];
+  /** Called with each file as it is saved. */
+  onWritten?: (file: string) => void;
   onProgress?: (progress: LinkedFilesProgress) => void;
 };
 
@@ -217,6 +219,7 @@ export async function saveLinkedFiles(
       });
       left -= bytes;
       options.written?.push(path.join(dir, name));
+      options.onWritten?.(path.resolve(dir, name));
       saved.set(file.url, name);
     } catch (error) {
       if (options.signal?.aborted) throw new AbortError();
@@ -281,7 +284,7 @@ function removeIfEmpty(folder: string): void {
 export async function attachLinkedFiles(
   page: SavedPage,
   files: LinkedFile[] | undefined,
-  options: Pick<SaveOptions, "signal" | "onProgress"> & { pageUrl?: string } = {},
+  options: Pick<SaveOptions, "signal" | "onProgress" | "onWritten"> & { pageUrl?: string } = {},
 ): Promise<LinkedFilesResult> {
   const folder = path.dirname(page.filePath);
   const written: string[] = [];
