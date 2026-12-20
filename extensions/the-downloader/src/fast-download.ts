@@ -40,6 +40,7 @@ import { DownloaderConfig, VideoExtras, getConfig, getVideoExtras } from "./lib/
 import { destinationIssue, freeBytes } from "./lib/destination.js";
 import { failureActions, openCommand } from "./lib/command-actions.js";
 import { composeVideoFormat } from "./lib/video-format.js";
+import { videoFormatLabel, webpageSave } from "./lib/download-parts.js";
 import { LiveStreamError, fetchVideoInfo, isPlaylistProbe, outputTemplateIn, playlistTemplateIn } from "./lib/ytdlp.js";
 import {
   AlreadyRunningError,
@@ -97,6 +98,16 @@ import {
   markdownPath,
   normalizeUrl,
 } from "./utils.js";
+
+/** What a video or audio download from the preferences is called in the history. */
+function formatLabelOf(config: DownloaderConfig): string {
+  return videoFormatLabel({
+    mediaType: config.videoMediaType,
+    quality: config.videoQuality,
+    container: config.videoContainer,
+    audioFormat: config.audioFormat,
+  });
+}
 
 /** A no-view command cannot render the Installer view, so a missing tool is
  *  handed off to the main Download command, which can. */
@@ -472,14 +483,12 @@ async function downloadWith(
         jobEnv(),
         websiteJob({
           init: session.getSnapshot(),
-          save: markdown
-            ? { mode: "markdown", localImages: !!markdownImages }
-            : {
-                mode: "html",
-                binaryPath: monolithPath,
-                noJavaScript: webpageSaveMode === "lightweight",
-                idleMs: getIdleTimeoutMs(),
-              },
+          save: webpageSave({
+            mode: webpageSaveMode,
+            markdownImages: !!markdownImages,
+            monolithPath,
+            idleMs: getIdleTimeoutMs(),
+          }),
           // With Webpage: Linked Files on, every file the page links to on its own site goes beside it.
           linked: webpageLinkedFiles ? {} : undefined,
           titles: { done: "Saved", failed: "Save Failed" },
@@ -583,13 +592,7 @@ async function downloadWith(
     title: `${knownList ? "Downloading Playlist" : "Downloading Video"}${from}`,
     message: "0%",
   });
-  const session = track(
-    config.videoMediaType === "audio" ? "audio" : "video",
-    url,
-    config.videoMediaType === "audio"
-      ? config.audioFormat.toUpperCase()
-      : `${config.videoQuality === "best" ? "Best" : config.videoQuality === "smallest" ? "Smallest" : `${config.videoQuality}p`} · ${config.videoContainer.toUpperCase()}`,
-  );
+  const session = track(config.videoMediaType === "audio" ? "audio" : "video", url, formatLabelOf(config));
   const { signal } = attachStop(toast, session);
   let outcome: Parameters<typeof settle>[2] = {};
   let savedCount = 0;
@@ -843,9 +846,7 @@ async function recordStream(o: {
     kind: audio ? "audio" : "video",
     url,
     folder: downloadPath,
-    format: audio
-      ? config.audioFormat.toUpperCase()
-      : `${config.videoQuality === "best" ? "Best" : config.videoQuality === "smallest" ? "Smallest" : `${config.videoQuality}p`} · ${config.videoContainer.toUpperCase()}`,
+    format: formatLabelOf(config),
     live: { phase: parts.phase },
   });
   toast.style = Toast.Style.Animated;

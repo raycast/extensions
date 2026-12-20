@@ -32,6 +32,7 @@ import {
   writeJsonAtomic,
 } from "../lib/jobs/files.js";
 import { pauseQueuedForSite } from "../lib/jobs/client.js";
+import { notifyBatchIfDone } from "../lib/jobs/batch-notify.js";
 import { GalleryDownloadError } from "../lib/gallerydl.js";
 import { StreamNotStartedError } from "../lib/live.js";
 import { FinishError } from "../lib/live-finish.js";
@@ -606,6 +607,17 @@ export async function runJob(
   if (!published) return {};
   // The site refused: the jobs waiting for it were held above, before the result.
   const end: RunJobEnd = endedWithSiteBlock(spec, outcome) ? { blockedSite: siteOf(spec.init.url) || undefined } : {};
+  // One of several links queued together: the batch gets one notification, once its last job has ended.
+  if (spec.batch) {
+    if (spec.batch.notify) {
+      try {
+        await notifyBatchIfDone(path.dirname(path.resolve(dir)), spec.batch.id, deps?.notify ?? systemNotify);
+      } catch {
+        /* the result is written; a notification that fails changes nothing */
+      }
+    }
+    return end;
+  }
   if (!spec.notify) return end;
   // A command that is watching, or only showing the job, shows the outcome itself.
   try {

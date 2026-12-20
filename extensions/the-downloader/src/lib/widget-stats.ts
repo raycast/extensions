@@ -60,6 +60,7 @@ const PER_RUN: Partial<Record<LimitLine["name"], string>> = {
   limitPlaylistVideos: "Playlist Videos per Run",
   limitPlaylistAudio: "Playlist Audio per Run",
   limitGalleryFiles: "Gallery Files per Run",
+  limitBatchLinks: "Links per Batch",
 };
 
 /** The Download Limits widget: the hour's YouTube count first, then each per-run limit in force. */

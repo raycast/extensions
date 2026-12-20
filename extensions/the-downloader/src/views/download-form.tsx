@@ -158,6 +158,7 @@ import {
   sanitizeVideoTitle,
 } from "../utils.js";
 import { DownloadView } from "./download-view.js";
+import { BatchView } from "./batch-view.js";
 import { DownloadHistory, HISTORY_SHORTCUT } from "./history-view.js";
 import { ChatAboutLinkAction, openLinkChat } from "./chat-action.js";
 import { JobView } from "./job-view.js";
@@ -1767,6 +1768,7 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
               title="Open Download Folder"
               onAction={() => open(selectedFolder[0] ?? (toMarkdownFolder ? markdownPath : downloadPath))}
             />
+            <Action.Push icon={Icon.List} title="Download Several Links…" target={<BatchView />} />
           </ActionPanel.Section>
           <ActionPanel.Section>
             <Action.Push

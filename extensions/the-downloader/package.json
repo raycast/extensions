@@ -72,6 +72,19 @@
       ]
     },
     {
+      "name": "download-links",
+      "title": "Download Links",
+      "subtitle": "The Downloader",
+      "description": "Download several links at once from your clipboard, selected text or browser tabs. Each one waits its turn in the queue as its own download; playlists and channels aren't taken.",
+      "mode": "view",
+      "keywords": [
+        "batch",
+        "multiple",
+        "several",
+        "queue"
+      ]
+    },
+    {
       "name": "history",
       "title": "Download History",
       "subtitle": "The Downloader",
@@ -820,6 +833,15 @@
       "placeholder": "60",
       "type": "textfield",
       "default": "60",
+      "required": false
+    },
+    {
+      "name": "limitBatchLinks",
+      "title": "Limits: Links per Batch",
+      "description": "Most links Download Links queues at once. Default 20; 0 = no limit. At your own risk: you're responsible for any consequences (IP or account blocks, breaking a site's terms). Mass downloading isn't recommended.",
+      "placeholder": "20",
+      "type": "textfield",
+      "default": "20",
       "required": false
     },
     {

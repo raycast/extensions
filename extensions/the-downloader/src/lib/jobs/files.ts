@@ -136,9 +136,10 @@ type JobSpecBase = {
   worker?: { path: string; execPath?: string };
   /**
    * One of several links queued together (Download Links). With `oneAtATime`, a pump starts it only while no other
-   * job of the same batch for the same site runs.
+   * job of the same batch for the same site runs. `notify`: the notification preference when the batch was made; the
+   * batch then gets one notification when its last job ends (each of its jobs has `notify: false`).
    */
-  batch?: { id: string; size: number; site: string; oneAtATime: boolean };
+  batch?: { id: string; size: number; site: string; oneAtATime: boolean; notify?: boolean };
 };
 export type VideoJobSpec = JobSpecBase & {
   kind: "video";

@@ -1,5 +1,6 @@
 import { getPreferenceValues } from "@raycast/api";
 import {
+  BATCH_MAX_LINKS,
   DOWNLOADS_AT_ONCE,
   GALLERY_MAX_FILES,
   GALLERY_SLEEP,
@@ -36,7 +37,8 @@ export type LimitPreference =
   | "limitYouTubeSignedInPerHour"
   | "limitPlaylistVideos"
   | "limitPlaylistAudio"
-  | "limitGalleryFiles";
+  | "limitGalleryFiles"
+  | "limitBatchLinks";
 
 function preferences(): Partial<ExtensionPreferences> {
   try {
@@ -147,6 +149,15 @@ export function downloadsAtOnce(): number | null {
   return parseDownloadsAtOnce(preferences().limitDownloadsAtOnce);
 }
 
+/**
+ * Most links Download Links queues at once (`Limits: Links per Batch`), or `undefined` for no cap (set to 0, or every
+ * limit turned off).
+ */
+export function batchMaxLinks(): number | undefined {
+  if (!limitsEnabled()) return undefined;
+  return readLimit("limitBatchLinks", BATCH_MAX_LINKS);
+}
+
 /** Polite playlist sleep options for yt-dlp, or `undefined` when limits are off. */
 export function playlistSleep(): { requests: number; interval: number; maxInterval: number } | undefined {
   return limitsEnabled() ? { ...PLAYLIST_SLEEP } : undefined;
@@ -191,6 +202,7 @@ const LIMIT_LINES: { label: string; name: LimitPreference; fallback: number }[] 
   { label: "Playlist Videos per Run", name: "limitPlaylistVideos", fallback: PLAYLIST_MAX_ITEMS },
   { label: "Playlist Audio Tracks per Run", name: "limitPlaylistAudio", fallback: PLAYLIST_AUDIO_MAX_ITEMS },
   { label: "Gallery Files per Run", name: "limitGalleryFiles", fallback: GALLERY_MAX_FILES },
+  { label: "Links per Batch", name: "limitBatchLinks", fallback: BATCH_MAX_LINKS },
 ];
 
 /**

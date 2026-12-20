@@ -97,5 +97,8 @@ export const LIVE_MAX_HOURS = 4;
  */
 export const DOWNLOADS_AT_ONCE = 3;
 
+/** Default for the most links Download Links queues at once (`Limits: Links per Batch`). */
+export const BATCH_MAX_LINKS = 20;
+
 /** Default for the most live recordings, waiting ones included, that run at once (`Limits: Live Recordings at Once`). */
 export const LIVE_RECORDINGS_AT_ONCE = 1;
