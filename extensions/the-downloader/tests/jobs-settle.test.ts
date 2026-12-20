@@ -21,6 +21,7 @@ import {
   JobResult,
   RESULT_FILE,
   STATE_FILE,
+  VIEW_FILE,
   VideoJobSpec,
   createJobDir,
   touch,
@@ -398,6 +399,31 @@ describe("settleFinishedJobs", () => {
     expect(fs.existsSync(dir)).toBe(true);
     expect(await settleFinishedJobs(env, Date.now() + KEEP_SETTLED_MS + 1000)).toEqual([]);
     expect(fs.existsSync(dir)).toBe(false);
+  });
+
+  it("deletes a folder whose unclaimed result cannot be read after three days", async () => {
+    const dir = finished(root, {
+      runId: "run-1",
+      outcome: okFile("/out/Clip (a).mp4"),
+      savedCount: 1,
+      finishedAt: Date.now(),
+    });
+    fs.writeFileSync(path.join(dir, RESULT_FILE), "{not json");
+    expect(await settleFinishedJobs(env)).toEqual([]);
+    expect(fs.existsSync(dir)).toBe(true);
+    expect(await settleFinishedJobs(env, Date.now() + KEEP_SETTLED_MS + 1000)).toEqual([]);
+    expect(fs.existsSync(dir)).toBe(false);
+  });
+
+  it("settles a finished job someone is only viewing", async () => {
+    const dir = finished(root, {
+      runId: "run-1",
+      outcome: okFile("/out/Clip (a).mp4"),
+      savedCount: 1,
+      finishedAt: Date.now(),
+    });
+    touch(path.join(dir, VIEW_FILE));
+    expect((await settleFinishedJobs(env)).map((s) => s.runId)).toEqual(["run-1"]);
   });
 
   it("renews a running job's reservation only while the owner would still hold it", async () => {

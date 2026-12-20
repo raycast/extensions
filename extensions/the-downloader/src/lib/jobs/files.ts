@@ -16,6 +16,8 @@ export const CLAIMED_FILE = "result.claimed.json";
 export const SETTLED_FILE = "settled";
 export const STOP_FILE = "stop";
 export const WATCH_FILE = "watching";
+/** Kept fresh by a command that shows a job it does not own: no notification then, but it settles nothing. */
+export const VIEW_FILE = "viewing";
 export const LOG_FILE = "worker.log";
 
 export type JobReservation = { id: string; bucket: "guest" | "account"; count: number };

@@ -11,6 +11,7 @@ import {
   RESULT_FILE,
   STATE_FILE,
   STOP_FILE,
+  VIEW_FILE,
   VideoJobSpec,
   WATCH_FILE,
   ageMs,
@@ -306,10 +307,13 @@ export async function runJob(
 
   // An unpublished result means the job was already reported as interrupted; a notification would contradict it.
   if (!published || !spec.notify) return;
-  // A command that is watching shows the outcome itself.
+  // A command that is watching, or only showing the job, shows the outcome itself.
   try {
-    const watched = ageMs(path.join(dir, WATCH_FILE));
-    if (watched !== undefined && watched <= WATCH_FRESH_MS) return;
+    const fresh = (file: string) => {
+      const age = ageMs(path.join(dir, file));
+      return age !== undefined && age <= WATCH_FRESH_MS;
+    };
+    if (fresh(WATCH_FILE) || fresh(VIEW_FILE)) return;
     // The same words the history entry gets: a list cut short or a file followed by an error is no plain success.
     const said = describeVideoOutcome({
       outcome,

@@ -261,6 +261,18 @@ describe("jobs client", () => {
     },
     30000,
   );
+  it("marks a viewer apart from the owner", async () => {
+    process.env.FAKE_HANG_MS = "30000";
+    const { dir } = await startJob(env, newJob(out));
+    const leave = new AbortController();
+    const viewing = watchJob(dir, { viewer: true, signal: leave.signal });
+    await waitFor(() => fs.existsSync(path.join(dir, "viewing")));
+    expect(fs.existsSync(path.join(dir, "watching"))).toBe(false);
+    leave.abort();
+    await expect(viewing).rejects.toMatchObject({ name: "AbortError" });
+    requestStop(dir);
+    await watchJob(dir, {});
+  }, 20000);
   it("gives the result to one claimer only", async () => {
     process.env.FAKE_STDOUT = `THE-DOWNLOADER-FILEPATH:${path.join(out, "Clip (a).mp4")}`;
     const { dir } = await startJob(env, newJob(out));

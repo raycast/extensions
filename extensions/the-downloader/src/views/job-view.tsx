@@ -34,7 +34,7 @@ export function JobView({ dir }: { dir: string }) {
     const { signal } = controller;
     void (async () => {
       try {
-        const result = await watchJob(dir, { onSnapshot: (s) => session.adopt(s), signal });
+        const result = await watchJob(dir, { onSnapshot: (s) => session.adopt(s), signal, viewer: true });
         // Whoever settles the job records it; this view only shows how it ended. Settling here (when nobody else is
         // watching) gives the outcome the cooldown's wording when the job started one.
         const settled = await settleFinishedJobs(jobEnv());

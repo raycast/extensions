@@ -15,6 +15,7 @@ import {
   SETTLED_FILE,
   STATE_FILE,
   STOP_FILE,
+  VIEW_FILE,
   VideoJobSpec,
   WATCH_FILE,
   createJobDir,
@@ -354,23 +355,31 @@ export async function reconcileDeadJob(job: Job): Promise<JobResult> {
 }
 
 /**
- * Resolves with the result once there is one. `owner` keeps the watching file fresh. Aborting `signal` rejects with
+ * Resolves with the result once there is one. `owner` keeps the watching file fresh; `viewer` keeps the viewing file
+ * fresh, which only spares the notification (settling looks at the watching file alone). Aborting `signal` rejects with
  * AbortError without stopping the job.
  */
 export async function watchJob(
   dir: string,
-  o: { onSnapshot?: (s: DownloadSnapshot) => void; signal?: AbortSignal; owner?: boolean; pollMs?: number },
+  o: {
+    onSnapshot?: (s: DownloadSnapshot) => void;
+    signal?: AbortSignal;
+    owner?: boolean;
+    viewer?: boolean;
+    pollMs?: number;
+  },
 ): Promise<JobResult> {
   if (o.signal?.aborted) throw new AbortError();
   let refresh: ReturnType<typeof setInterval> | undefined;
   const markWatched = () => {
     try {
-      touch(path.join(dir, WATCH_FILE));
+      if (o.owner) touch(path.join(dir, WATCH_FILE));
+      if (o.viewer) touch(path.join(dir, VIEW_FILE));
     } catch {
       /* the worker then posts its own notification, which is the safe side */
     }
   };
-  if (o.owner) {
+  if (o.owner || o.viewer) {
     markWatched();
     // Half the freshness window, so the worker never sees the file older than WATCH_FRESH_MS.
     refresh = setInterval(markWatched, WATCH_FRESH_MS / 2);
@@ -408,6 +417,15 @@ export function claimResult(dir: string): JobResult | undefined {
   const from = path.join(dir, RESULT_FILE);
   const to = path.join(dir, CLAIMED_FILE);
   if (fs.existsSync(to)) return undefined;
+  const now = new Date();
+  try {
+    // The link shares the file's times: without this the claim would carry the result's old time until the touch below,
+    // and another command could take a claim made a moment ago for one left long ago.
+    fs.utimesSync(from, now, now);
+  } catch (error) {
+    // Gone: someone else claimed it.
+    if ((error as NodeJS.ErrnoException)?.code === "ENOENT") return undefined;
+  }
   try {
     // A rename would replace a claimed result another command already holds; a hard link refuses an existing name, so
     // exactly one claimer gets it.
@@ -428,9 +446,8 @@ export function claimResult(dir: string): JobResult | undefined {
   } catch {
     /* result.claimed.json exists, which is what readers check first */
   }
-  // Both keep the result's old time; how long ago it was claimed is read from this file's age.
+  // How long ago it was claimed is read from this file's age; set again, for a volume where the rename above was used.
   try {
-    const now = new Date();
     fs.utimesSync(to, now, now);
   } catch {
     /* the claim itself holds */

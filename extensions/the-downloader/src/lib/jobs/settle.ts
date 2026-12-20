@@ -11,7 +11,7 @@ import {
 } from "../rate-limit.js";
 import { VideoOutcome, describeVideoOutcome } from "../video-outcome.js";
 import { WATCH_FRESH_MS } from "../../worker/run-job.js";
-import { CLAIMED_FILE, JobResult, SETTLED_FILE, WATCH_FILE, ageMs, listJobDirs } from "./files.js";
+import { CLAIMED_FILE, JobResult, RESULT_FILE, SETTLED_FILE, WATCH_FILE, ageMs, listJobDirs } from "./files.js";
 import { Job, JobEnv, claimResult, jobLiveness, markSettled, readJob, reconcileDeadJob } from "./client.js";
 
 // The bookkeeping a download's command would have done had it been open when the download finished: the history entry,
@@ -136,6 +136,12 @@ async function settleJob(job: Job, now: number): Promise<SettledJob | undefined>
     if (watched(job, now)) return undefined;
     const claimed = claimResult(dir);
     return claimed ? settleClaimed(job, claimed) : undefined;
+  }
+  // An unclaimed result nobody can read (damaged, or another schema) is never settled either.
+  const unreadable = ageMs(path.join(dir, RESULT_FILE), now);
+  if (unreadable !== undefined) {
+    if (unreadable > KEEP_SETTLED_MS) removeDir(dir);
+    return undefined;
   }
   const liveness = await jobLiveness(job, now);
   if (liveness === "dead") {

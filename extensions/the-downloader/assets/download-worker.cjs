@@ -37,6 +37,7 @@ var RESULT_FILE = "result.json";
 var CLAIMED_FILE = "result.claimed.json";
 var STOP_FILE = "stop";
 var WATCH_FILE = "watching";
+var VIEW_FILE = "viewing";
 var LOG_FILE = "worker.log";
 var FILE_MODE = 384;
 function writeJsonAtomic(file, value) {
@@ -1386,8 +1387,11 @@ async function runJob(dir2, deps) {
   }
   if (!published || !spec.notify) return;
   try {
-    const watched = ageMs(import_node_path3.default.join(dir2, WATCH_FILE));
-    if (watched !== void 0 && watched <= WATCH_FRESH_MS) return;
+    const fresh = (file) => {
+      const age = ageMs(import_node_path3.default.join(dir2, file));
+      return age !== void 0 && age <= WATCH_FRESH_MS;
+    };
+    if (fresh(WATCH_FILE) || fresh(VIEW_FILE)) return;
     const said = describeVideoOutcome({
       outcome,
       savedCount,

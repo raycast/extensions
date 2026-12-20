@@ -207,6 +207,14 @@ describe("runJob", () => {
     await runJob(dir, deps);
     expect(notes).toEqual([]);
   });
+  it("does not notify while someone is viewing the job", async () => {
+    notes.length = 0;
+    const { dir, out } = job();
+    process.env.FAKE_STDOUT = `THE-DOWNLOADER-FILEPATH:${path.join(out, "Clip (a).mp4")}`;
+    touch(path.join(dir, "viewing"));
+    await runJob(dir, deps);
+    expect(notes).toEqual([]);
+  });
   it("does not notify when the job says not to", async () => {
     notes.length = 0;
     const { dir, out } = job({ notify: false });
