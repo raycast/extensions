@@ -175,7 +175,25 @@ export type RunOptions = {
   abortSignal?: AbortSignal;
   /** Called once with the child's pid right after it is spawned, so a caller can record which process to end later. */
   onSpawn?: (pid: number) => void;
+  /**
+   * Aborting the signal asks the tool to finish what it has (a live recording's Stop and Save): `SIGINT` to the
+   * child alone on POSIX, which yt-dlp takes as Ctrl+C and answers by closing the file and running its
+   * post-processing. Windows has no such signal to send, so there the tree is ended at once. Either way the run
+   * settles as the tool's exit does (a code, or the kill), never as an `AbortError`.
+   */
+  interruptSignal?: AbortSignal;
+  /** How long an interrupted tool has to exit or start a post-processing step before it is ended. Default `INTERRUPT_GRACE_MS`. */
+  interruptGraceMs?: number;
+  /** True while the tool is in a step an interrupt must not cut short (yt-dlp merging a recording's streams). */
+  finishing?: () => boolean;
 };
+
+/**
+ * How long a tool asked to finish (see `RunOptions.interruptSignal`) has before it is ended as a stop ends it.
+ * yt-dlp needs a moment to send ffmpeg its `q` and for ffmpeg to close the file; a tool still busy after this
+ * ignored the request, and what it left behind is finished from its `.part` instead.
+ */
+export const INTERRUPT_GRACE_MS = 30_000;
 
 /** Thrown when a child is killed because the caller aborted its signal. Distinct from a watchdog kill — caller-initiated, not the timeout. */
 export class AbortError extends Error {
@@ -289,13 +307,17 @@ export function runWithWatchdog(binary: string, args: string[], options: RunOpti
     let idleTimer: ReturnType<typeof setTimeout> | undefined;
     let killTimer: ReturnType<typeof setTimeout> | undefined;
     // Why we're tearing the child down, if at all. The `close` handler reads
-    // this to decide whether to resolve (normal exit) or reject (abort/idle).
-    let termination: "abort" | "idle" | null = null;
+    // this to decide whether to resolve (normal exit, or an interrupted tool
+    // that had to be ended) or reject (abort/idle).
+    let termination: "abort" | "idle" | "interrupt" | null = null;
+    let graceTimer: ReturnType<typeof setTimeout> | undefined;
 
     const cleanup = () => {
       if (idleTimer) clearTimeout(idleTimer);
       if (killTimer) clearTimeout(killTimer);
+      if (graceTimer) clearTimeout(graceTimer);
       options.abortSignal?.removeEventListener("abort", onAbort);
+      options.interruptSignal?.removeEventListener("abort", onInterrupt);
     };
     const settleResolve = (value: RunResult) => {
       if (settled) return;
@@ -312,10 +334,17 @@ export function runWithWatchdog(binary: string, args: string[], options: RunOpti
 
     const killGroup = (signal?: NodeJS.Signals) => killProcessTree(child, signal);
 
-    const beginTermination = (reason: "abort" | "idle") => {
-      if (settled || termination) return;
+    const beginTermination = (reason: "abort" | "idle" | "interrupt") => {
+      if (settled) return;
+      // A cancel while an interrupted tool is being ended is still a cancel: the caller then deletes what it left.
+      if (termination === "interrupt" && reason === "abort") {
+        termination = "abort";
+        return;
+      }
+      if (termination) return;
       termination = reason;
       if (idleTimer) clearTimeout(idleTimer);
+      if (graceTimer) clearTimeout(graceTimer);
       // Escalate to SIGKILL if the child ignores SIGTERM, so `close` is
       // guaranteed to fire and the promise can settle. Set the timer before
       // the first signal so a synchronous close (in tests) can clear it.
@@ -325,6 +354,27 @@ export function runWithWatchdog(binary: string, args: string[], options: RunOpti
 
     const onAbort = () => beginTermination("abort");
     options.abortSignal?.addEventListener("abort", onAbort, { once: true });
+
+    const onInterrupt = () => {
+      if (settled || termination || graceTimer) return;
+      if (!isPosix || typeof child.pid !== "number") {
+        beginTermination("interrupt");
+        return;
+      }
+      try {
+        // The child alone, not its group: ffmpeg must not quit under yt-dlp, which tells it to with `q`.
+        process.kill(child.pid, "SIGINT");
+      } catch {
+        /* already gone: `close` settles the run */
+      }
+      // Ended after the grace unless it is busy with a step that finishes the recording (the merge), which
+      // the idle watchdog still watches.
+      graceTimer = setTimeout(() => {
+        if (!options.finishing?.()) beginTermination("interrupt");
+      }, options.interruptGraceMs ?? INTERRUPT_GRACE_MS);
+    };
+    if (options.interruptSignal?.aborted) queueMicrotask(onInterrupt);
+    else options.interruptSignal?.addEventListener("abort", onInterrupt, { once: true });
 
     const resetIdle = () => {
       if (settled || termination) return;

@@ -44,7 +44,14 @@ export type YtdlpEvent =
   /** `[download] Downloading item 2 of 5` — the next video of a playlist. */
   | { type: "item"; index: number; total: number }
   /** `[info] <id>: Downloading 1 time ranges: 90.0-165.0` — a clip, which ffmpeg fetches without progress lines. */
-  | { type: "sections" };
+  | { type: "sections" }
+  /**
+   * A live recording's progress (only with `live`): bytes recorded, seconds of content recorded, and the
+   * bitrate in bits per second. A recording has no end to count down to, so it never sends `progress`.
+   */
+  | { type: "recording"; bytes?: number; seconds?: number; bitrate?: number }
+  /** yt-dlp waits for a stream that hasn't started; `startsAt` (epoch ms) is when it looks again. */
+  | { type: "waiting"; startsAt?: number };
 
 function num(value: string | undefined): number | undefined {
   if (value === undefined || value === "NA" || value === "None") return undefined;

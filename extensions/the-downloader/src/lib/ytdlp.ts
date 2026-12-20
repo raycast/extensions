@@ -18,6 +18,17 @@ import {
   killProcessTree,
   runWithWatchdog,
 } from "./run.js";
+import {
+  LIVE_PROGRESS_TEMPLATE,
+  LiveEnd,
+  LiveOptions,
+  LiveResult,
+  RecordingMeter,
+  liveLeftovers,
+  parseFfmpegStats,
+  parseLiveProgress,
+  parseWaitLine,
+} from "./live.js";
 import { SponsorCut, sponsorCategories } from "./sponsorblock.js";
 import { PLAYLIST_PICK_LIMIT } from "./limit-constants.js";
 import { isSiteBlock, isSiteBlockError } from "./site-block.js";
@@ -421,6 +432,13 @@ export type VideoDownloadArgs = {
   onSpawn?: (pid: number) => void;
   /** Called with a fresh copy of what a stop would have to undo, whenever any of its lists changes. */
   onCleanupState?: (state: CleanupState) => void;
+  /**
+   * The link is a live stream and is recorded (see `runVideoDownload`): until it ends, `finishSignal` fires or
+   * `live.maxSeconds` of it are recorded. Without it a live stream is skipped, as it always was.
+   */
+  live?: LiveOptions;
+  /** Aborting it ends a recording and keeps it (Stop and Save); `abortSignal` ends it and discards it. Only with `live`. */
+  finishSignal?: AbortSignal;
 };
 
 export type ShieldedImage = { file: string; keep: string; size: number; mtimeMs: number };
@@ -497,6 +515,8 @@ const FILEPATH_LINE_RE = new RegExp(`^${FILEPATH_TAG}(.+)$`);
  * `--print` implies `--quiet`, which would also hide the `[info] … format(s)`,
  * `[download] Destination` and `[Merger]` lines the view uses to tell streams
  * and the merge step apart; `--no-quiet` (yt-dlp 2023.07+) brings them back.
+ *
+ * With `live` the stream is recorded instead (see `liveArgs`).
  */
 function playlistMax(a: VideoDownloadArgs): number | undefined {
   const max = a.playlist?.maxItems;
@@ -520,6 +540,7 @@ function downloadCap(a: VideoDownloadArgs): number | undefined {
 const MAX_DOWNLOADS_EXIT = 101;
 
 export function buildVideoDownloadArgs(a: VideoDownloadArgs): string[] {
+  if (a.live) return liveArgs(a, a.live);
   const args = [
     ...ytDlpEncoding(),
     "-o",
@@ -607,6 +628,53 @@ export function buildVideoDownloadArgs(a: VideoDownloadArgs): string[] {
   return args;
 }
 
+/**
+ * yt-dlp arguments that record a live stream. No `--match-filter !is_live`, which is there to skip one. None of
+ * what a stream has no use for or that would put the recording at risk: a clip, SponsorBlock and captions have
+ * no fixed video to apply to, and embedding metadata or a cover would have yt-dlp rewrite the recording after
+ * the stop (the finishing step writes the title and link itself). Audio is recorded as the stream has it,
+ * without `--extract-audio`: converting hours of it would run after the stop, past any grace, and the
+ * finishing step converts it from the recording or from what a hard stop left. `--live-from-start` and
+ * `--wait-for-video` as asked. The progress line carries the fragment fields too (`LIVE_PROGRESS_TEMPLATE`),
+ * by which a from-start recording is measured. The rest, the format selector, cookies, IPv4, the JS runtime
+ * and the `after_move` print, is a video's.
+ */
+function liveArgs(a: VideoDownloadArgs, live: LiveOptions): string[] {
+  const args = [
+    ...ytDlpEncoding(),
+    "-o",
+    a.outputTemplate,
+    "--ffmpeg-location",
+    a.ffmpegPath,
+    "--no-playlist",
+    ...extractorArgs(a),
+    ...cookieArgs(a.cookiesFromBrowser),
+    ...(a.forceIpv4 ? ["--force-ipv4"] : []),
+  ];
+  if (a.denoPath) args.push("--js-runtimes", `deno:${a.denoPath}`);
+  if (live.fromStart) args.push("--live-from-start");
+  if (live.wait) args.push("--wait-for-video", `${live.wait.min}-${live.wait.max}`);
+  const [downloadFormat, target] = a.format.split("#");
+  if (downloadFormat === "bestaudio") {
+    args.push("--format", a.audioLanguage ? withAudioLanguage("bestaudio", a.audioLanguage) : "bestaudio/best");
+  } else {
+    const selector = a.audioLanguage ? withAudioLanguage(downloadFormat, a.audioLanguage) : downloadFormat;
+    // A from-start recording's streams are merged by yt-dlp after the stop, as a video's are.
+    args.push("--format", selector, "--merge-output-format", target === "webm" ? "webm/mkv" : target);
+  }
+  args.push(
+    "--no-quiet",
+    "--progress",
+    "--newline",
+    "--progress-template",
+    LIVE_PROGRESS_TEMPLATE,
+    "--print",
+    `after_move:${FILEPATH_TAG}%(filepath)s`,
+    ytdlpTarget(a.url, a.cookiesFromBrowser),
+  );
+  return args;
+}
+
 export type VideoDownloadResult = {
   /** The file saved; for a playlist, the last one. Empty when yt-dlp didn't report it. */
   filePath: string;
@@ -625,6 +693,8 @@ export type VideoDownloadResult = {
   blocked?: boolean;
   /** The per-run limit ended the run: the list may have more videos, which the next run takes. */
   more?: boolean;
+  /** A live recording's end: why, and what of it is on disk when yt-dlp did not report a finished file. */
+  live?: LiveResult;
 };
 
 /** `[download] … has already been recorded in the archive` — a saved video `--download-archive` skipped. */
@@ -820,6 +890,8 @@ export function cleanUpRun(state: CleanupState): void {
  * A playlist that saved some of its videos resolves too, with yt-dlp's errors
  * in `failure`: one private or deleted video is common, and the rest are there.
  * So does a link yt-dlp found to be a list although it wasn't asked for as one.
+ *
+ * With `options.live` the stream is recorded instead: see `runLiveRecording`.
  */
 export async function runVideoDownload(
   binaryPath: string,
@@ -827,6 +899,7 @@ export async function runVideoDownload(
   onProgress: (percent: number) => void,
   onEvent?: (event: YtdlpEvent) => void,
 ): Promise<VideoDownloadResult> {
+  if (options.live) return runLiveRecording(binaryPath, options, options.live, onEvent);
   let filePath = "";
   const files: string[] = [];
   let total: number | undefined;
@@ -1013,6 +1086,195 @@ export async function runVideoDownload(
   if ((options.playlist || listed) && (files.length > 0 || alreadySaved > 0))
     return { filePath, files, total, failure, alreadySaved: alreadySaved || undefined, more: more || undefined };
   throw new Error(failure);
+}
+
+/**
+ * Discard a recording: what a stopped download leaves (`removePartialDownloads`), and the recording's own files,
+ * finished or not. Only for a cancel. A recording's names carry the time it started (`liveTemplateIn`), so no
+ * other file has them.
+ */
+function discardRecording(destinations: string[], mergeTargets: string[], finished: string): void {
+  removePartialDownloads(destinations, mergeTargets);
+  for (const file of new Set([...destinations, ...mergeTargets, finished].filter(Boolean))) {
+    try {
+      fs.rmSync(file, { force: true });
+    } catch {
+      /* still locked or already gone */
+    }
+  }
+}
+
+/**
+ * Record a live stream (`runVideoDownload` with `live`). It runs until the stream ends, `finishSignal` fires,
+ * `live.maxSeconds` of content are recorded, the site refuses further requests, or the tool fails or falls
+ * silent. All but the last two ask yt-dlp to finish (see `RunOptions.interruptSignal`), which closes the file
+ * and merges a from-start recording's streams.
+ *
+ * Whatever ended it, the run resolves when anything of the recording is on disk: the file yt-dlp reported, or
+ * the `.part` files it left (`live.leftovers`), with the tool's error in `failure` and the reason in
+ * `live.endedBy`. It rejects when nothing is on disk, and with an `AbortError` on a cancel (`abortSignal`),
+ * which deletes everything of the recording, or on a finish that came before anything was recorded (yt-dlp
+ * takes Ctrl+C during a wait as "try now", so that one ends the tool at once).
+ *
+ * Nothing else here ever deletes a file, and the cleanup state it reports stays empty, so that no reader of
+ * it (a stop, a crashed job's settle) deletes hours of recording as a download's leftovers.
+ *
+ * `recording` events carry what is recorded so far; `waiting` ones say yt-dlp waits for the stream to start,
+ * during which the idle watchdog is off: yt-dlp's countdown is the only output, and a wait may be long.
+ */
+async function runLiveRecording(
+  binaryPath: string,
+  options: VideoDownloadArgs,
+  live: LiveOptions,
+  onEvent?: (event: YtdlpEvent) => void,
+): Promise<VideoDownloadResult> {
+  let filePath = "";
+  const files: string[] = [];
+  const destinations: string[] = [];
+  const mergeTargets: string[] = [];
+  const meter = new RecordingMeter();
+  let waiting = false;
+  // A merge after the stop: silent, and not to be cut short by the interrupt's grace.
+  let postProcessing = false;
+  // Why this side ended the recording; unset when the tool ended by itself.
+  let stoppedFor: LiveEnd | undefined;
+  let blockedLine: string | undefined;
+  const interrupt = new AbortController();
+  const endNow = new AbortController();
+  const emit = (event: YtdlpEvent) => {
+    try {
+      onEvent?.(event);
+    } catch {
+      /* a listener that fails must not take the recording down with it */
+    }
+  };
+  const stopFor = (reason: LiveEnd) => {
+    if (stoppedFor) return;
+    stoppedFor = reason;
+    if (destinations.length > 0) interrupt.abort();
+    // Nothing is being written yet, so nothing to finish: a finish ends the tool at once (a SIGINT during a
+    // wait would make yt-dlp look again). A refusal ends it by itself, with the error the run fails with.
+    else if (reason === "finish") endNow.abort();
+  };
+  const recorded = () => {
+    const reading = meter.reading();
+    emit({ type: "recording", ...reading });
+    if (live.maxSeconds !== undefined && (reading.seconds ?? 0) >= live.maxSeconds) stopFor("cap");
+  };
+  const onStdoutLine = (line: string) => {
+    const wait = parseWaitLine(line);
+    if (wait) {
+      waiting = wait.kind !== "ended";
+      if (wait.kind === "wait") emit({ type: "waiting", startsAt: wait.startsAt });
+      return;
+    }
+    const fragments = parseLiveProgress(line);
+    if (fragments) {
+      waiting = false;
+      meter.fragments(fragments);
+      recorded();
+      return;
+    }
+    const destination = DESTINATION_RE.exec(line.trim());
+    if (destination) {
+      waiting = false;
+      destinations.push(destination[1].trim());
+    }
+    const mergeTarget = MERGE_TARGET_RE.exec(line.trim());
+    if (mergeTarget) mergeTargets.push(mergeTarget[1]);
+    const event = parseYtdlpLine(line);
+    if (event) {
+      if (event.type === "postprocess") postProcessing = true;
+      // A recording has no percentage to show; its progress is the `recording` event.
+      if (event.type !== "progress") emit(event);
+      return;
+    }
+    const tagged = FILEPATH_LINE_RE.exec(line.trim());
+    if (tagged) {
+      filePath = tagged[1].trim();
+      files.push(filePath);
+      options.onFileSaved?.(files.length);
+    }
+  };
+  let stderrBuffer = "";
+  const onStderrChunk = (chunk: string) => {
+    stderrBuffer += chunk;
+    // ffmpeg ends its statistics with a carriage return.
+    const lines = stderrBuffer.split(/\r\n|\r|\n/);
+    stderrBuffer = lines.pop() ?? "";
+    for (const line of lines) {
+      const stats = parseFfmpegStats(line);
+      if (stats) {
+        waiting = false;
+        meter.ffmpeg(stats);
+        recorded();
+      } else if (isSiteBlockError(line)) {
+        // Asking again would only deepen the block: keep what there is.
+        blockedLine ??= line.trim();
+        stopFor("blocked");
+      }
+    }
+  };
+  const onFinish = () => stopFor("finish");
+  if (options.finishSignal?.aborted) onFinish();
+  else options.finishSignal?.addEventListener("abort", onFinish, { once: true });
+
+  let result: RunResult | undefined;
+  let runError: Error | undefined;
+  try {
+    result = await runWithWatchdog(binaryPath, buildVideoDownloadArgs(options), {
+      idleMs: options.idleMs ?? DEFAULT_IDLE_MS,
+      // Infinity is capped to the longest timer there is: no watchdog while waiting.
+      idleScale: () => (waiting ? Infinity : postProcessing ? POSTPROCESS_IDLE_SCALE : 1),
+      env: { ...process.env, PYTHONUNBUFFERED: "1" },
+      onStdoutLine,
+      onStderrChunk,
+      onSpawn: options.onSpawn,
+      interruptSignal: interrupt.signal,
+      finishing: () => postProcessing,
+      abortSignal: options.abortSignal ? AbortSignal.any([options.abortSignal, endNow.signal]) : endNow.signal,
+    });
+  } catch (error) {
+    if (error instanceof AbortError) {
+      // A cancel, or a finish before anything was recorded: nothing of it is kept.
+      discardRecording(destinations, mergeTargets, filePath);
+      throw error;
+    }
+    // The idle watchdog, or a tool that never started.
+    runError = error instanceof Error ? error : new Error(String(error));
+  } finally {
+    options.finishSignal?.removeEventListener("abort", onFinish);
+    if (options.onCleanupState) {
+      try {
+        options.onCleanupState(emptyCleanup());
+      } catch {
+        /* a listener that fails must not take the recording down with it */
+      }
+    }
+  }
+  if (stderrBuffer) onStderrChunk("\n");
+  const code = result?.code;
+  const stderr = result?.stderr.trim() ?? "";
+  const hasFile = filePath !== "" && fs.existsSync(filePath);
+  const leftovers = liveLeftovers([...destinations, ...mergeTargets], hasFile ? filePath : "");
+  const endedBy: LiveEnd = stoppedFor ?? (runError ? "idle" : code === 0 ? "ended" : "error");
+  // The tool's own error, when there is one: an interrupted tool that had to be ended has none to tell.
+  const toolError = code !== 0 && (stoppedFor === undefined || /^ERROR:/m.test(stderr)) ? stderr : undefined;
+  const failure =
+    runError?.message ??
+    blockedLine ??
+    (toolError !== undefined ? toolError || `yt-dlp exited with code ${code}` : undefined);
+  if (!hasFile && leftovers.length === 0) {
+    if (runError) throw runError;
+    throw new Error(failure ?? (stderr || "yt-dlp recorded nothing."));
+  }
+  const { seconds, bytes } = meter.reading();
+  return {
+    filePath: hasFile ? filePath : "",
+    files: hasFile ? files : [],
+    failure,
+    live: { endedBy, leftovers, seconds, bytes },
+  };
 }
 
 export type ThumbnailDownloadArgs = {

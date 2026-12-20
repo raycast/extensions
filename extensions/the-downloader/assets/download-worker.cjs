@@ -1223,11 +1223,11 @@ var require_Readability = __commonJS({
         return str.replace(/&(quot|amp|apos|lt|gt);/g, function(_, tag) {
           return htmlEscapeMap[tag];
         }).replace(/&#(?:x([0-9a-f]+)|([0-9]+));/gi, function(_, hex, numStr) {
-          var num2 = parseInt(hex || numStr, hex ? 16 : 10);
-          if (num2 == 0 || num2 > 1114111 || num2 >= 55296 && num2 <= 57343) {
-            num2 = 65533;
+          var num3 = parseInt(hex || numStr, hex ? 16 : 10);
+          if (num3 == 0 || num3 > 1114111 || num3 >= 55296 && num3 <= 57343) {
+            num3 = 65533;
           }
-          return String.fromCodePoint(num2);
+          return String.fromCodePoint(num3);
         });
       },
       /**
@@ -2126,7 +2126,7 @@ var require_readability = __commonJS({
 });
 
 // src/worker/main.ts
-var import_node_fs16 = __toESM(require("node:fs"), 1);
+var import_node_fs17 = __toESM(require("node:fs"), 1);
 var import_node_path17 = __toESM(require("node:path"), 1);
 
 // src/lib/jobs/files.ts
@@ -2197,7 +2197,7 @@ function ageMs(file, now = Date.now()) {
 }
 
 // src/worker/run-job.ts
-var import_node_fs15 = __toESM(require("node:fs"), 1);
+var import_node_fs16 = __toESM(require("node:fs"), 1);
 var import_node_path16 = __toESM(require("node:path"), 1);
 
 // src/lib/download-session.ts
@@ -2479,6 +2479,7 @@ function errorSummary(text, max = 500, { loginHint = LOGIN_HINT, videoSite = fal
   const picked = failureLine(text).replace(/\s*Use --cookies\b[\s\S]*$/, ` ${loginHint}`);
   return picked.length > max ? `${picked.slice(0, max)}\u2026` : picked;
 }
+var INTERRUPT_GRACE_MS = 3e4;
 var AbortError = class extends Error {
   constructor() {
     super("aborted");
@@ -2550,10 +2551,13 @@ function runWithWatchdog(binary, args, options) {
     let idleTimer;
     let killTimer;
     let termination = null;
+    let graceTimer;
     const cleanup = () => {
       if (idleTimer) clearTimeout(idleTimer);
       if (killTimer) clearTimeout(killTimer);
+      if (graceTimer) clearTimeout(graceTimer);
       options.abortSignal?.removeEventListener("abort", onAbort);
+      options.interruptSignal?.removeEventListener("abort", onInterrupt);
     };
     const settleResolve = (value) => {
       if (settled) return;
@@ -2569,14 +2573,36 @@ function runWithWatchdog(binary, args, options) {
     };
     const killGroup = (signal) => killProcessTree(child, signal);
     const beginTermination = (reason) => {
-      if (settled || termination) return;
+      if (settled) return;
+      if (termination === "interrupt" && reason === "abort") {
+        termination = "abort";
+        return;
+      }
+      if (termination) return;
       termination = reason;
       if (idleTimer) clearTimeout(idleTimer);
+      if (graceTimer) clearTimeout(graceTimer);
       killTimer = setTimeout(() => killGroup("SIGKILL"), KILL_GRACE_MS);
       killGroup();
     };
     const onAbort = () => beginTermination("abort");
     options.abortSignal?.addEventListener("abort", onAbort, { once: true });
+    const onInterrupt = () => {
+      if (settled || termination || graceTimer) return;
+      if (!isPosix || typeof child.pid !== "number") {
+        beginTermination("interrupt");
+        return;
+      }
+      try {
+        process.kill(child.pid, "SIGINT");
+      } catch {
+      }
+      graceTimer = setTimeout(() => {
+        if (!options.finishing?.()) beginTermination("interrupt");
+      }, options.interruptGraceMs ?? INTERRUPT_GRACE_MS);
+    };
+    if (options.interruptSignal?.aborted) queueMicrotask(onInterrupt);
+    else options.interruptSignal?.addEventListener("abort", onInterrupt, { once: true });
     const resetIdle = () => {
       if (settled || termination) return;
       if (idleTimer) clearTimeout(idleTimer);
@@ -2697,7 +2723,7 @@ function plural(count2, noun) {
 
 // src/lib/ytdlp.ts
 var import_node_crypto2 = require("node:crypto");
-var import_node_fs9 = __toESM(require("node:fs"), 1);
+var import_node_fs10 = __toESM(require("node:fs"), 1);
 var import_node_path9 = __toESM(require("node:path"), 1);
 var import_node_string_decoder4 = require("node:string_decoder");
 
@@ -10585,6 +10611,127 @@ function isSubtitleFile(file) {
   return /\.(vtt|srt|ass|ssa|ttml|lrc|sbv|json3|srv[1-3])$/i.test(file);
 }
 
+// src/lib/live.ts
+var import_node_fs9 = __toESM(require("node:fs"), 1);
+var LIVE_PROGRESS_TEMPLATE = PROGRESS_TEMPLATE + ":" + [
+  "%(progress.fragment_index)s",
+  "%(progress.fragment_count)s",
+  "%(info.target_duration)s",
+  "%(progress.progress_idx)s",
+  "%(info.tbr)s"
+].join(":");
+function num2(value) {
+  if (value === void 0 || value === "NA" || value === "None" || value === "") return void 0;
+  const n2 = Number(value);
+  return Number.isFinite(n2) ? n2 : void 0;
+}
+var UNIT_BYTES = {
+  B: 1,
+  // ffmpeg's `kB` has always been 1024 bytes; newer builds say so with `KiB`.
+  kB: 1024,
+  KiB: 1024,
+  MB: 1024 * 1024,
+  MiB: 1024 * 1024,
+  GB: 1024 * 1024 * 1024,
+  GiB: 1024 * 1024 * 1024
+};
+var SIZE_RE = /(?:^|\s|L)size=\s*(N\/A|[\d.]+\s*(?:[KMG]iB|[kMG]B|B))/;
+var TIME_RE = /(?:^|\s)time=\s*(N\/A|-?\d+:\d{2}:\d{2}(?:\.\d+)?)/;
+var BITRATE_RE = /(?:^|\s)bitrate=\s*(N\/A|[\d.]+\s*kbits\/s)/;
+function parseFfmpegStats(line) {
+  const size = SIZE_RE.exec(line);
+  const time = TIME_RE.exec(line);
+  if (!size && !time) return void 0;
+  const stats = {};
+  if (size && size[1] !== "N/A") {
+    const [, value, unit] = /^([\d.]+)\s*(\S+)$/.exec(size[1]) ?? [];
+    const bytes = Number(value) * (UNIT_BYTES[unit] ?? NaN);
+    if (Number.isFinite(bytes)) stats.bytes = Math.round(bytes);
+  }
+  if (time && time[1] !== "N/A") {
+    const negative = time[1].startsWith("-");
+    const [h2, m, s] = time[1].replace("-", "").split(":").map(Number);
+    const seconds = h2 * 3600 + m * 60 + s;
+    if (Number.isFinite(seconds)) stats.seconds = negative ? 0 : Math.round(seconds * 100) / 100;
+  }
+  const bitrate = BITRATE_RE.exec(line);
+  if (bitrate && bitrate[1] !== "N/A") {
+    const kbits = Number.parseFloat(bitrate[1]);
+    if (Number.isFinite(kbits)) stats.bitrate = Math.round(kbits * 1e3);
+  }
+  return stats;
+}
+function parseLiveProgress(raw) {
+  const [, lineNumber, line] = /^(?:(\d+): )?(.*)$/.exec(raw.trim()) ?? [];
+  if (!line?.startsWith(PROGRESS_TAG)) return void 0;
+  const fields = line.slice(PROGRESS_TAG.length).split(":");
+  if (fields.length < 10) return void 0;
+  const [downloaded, , , , , fragments, , fragmentSeconds, stream, tbr] = fields;
+  return {
+    stream: num2(stream) ?? (lineNumber ? Number(lineNumber) - 1 : 0),
+    bytes: num2(downloaded),
+    fragments: num2(fragments),
+    fragmentSeconds: num2(fragmentSeconds),
+    tbr: num2(tbr)
+  };
+}
+var WAIT_RE = /^\[wait\] Waiting for (\d+):(\d{2}):(\d{2})\b/;
+function parseWaitLine(raw, now = Date.now()) {
+  const line = raw.trim();
+  if (!line.startsWith("[wait]")) return void 0;
+  const wait = WAIT_RE.exec(line);
+  if (wait) {
+    const seconds = Number(wait[1]) * 3600 + Number(wait[2]) * 60 + Number(wait[3]);
+    return { kind: "wait", startsAt: now + seconds * 1e3 };
+  }
+  if (line.startsWith("[wait] Remaining time")) return { kind: "tick" };
+  return { kind: "ended" };
+}
+var RecordingMeter = class {
+  ffmpegStats = {};
+  // Per stream, the most seen: recorded content only grows, and yt-dlp's last line for a stream (once it is
+  // finished) carries its size but no fragment count, from which the fallback would measure less.
+  streams = /* @__PURE__ */ new Map();
+  ffmpeg(stats) {
+    this.ffmpegStats = {
+      bytes: stats.bytes ?? this.ffmpegStats.bytes,
+      seconds: stats.seconds ?? this.ffmpegStats.seconds,
+      bitrate: stats.bitrate ?? this.ffmpegStats.bitrate
+    };
+  }
+  fragments(p) {
+    const content = p.fragments !== void 0 && p.fragmentSeconds ? p.fragments * p.fragmentSeconds : p.bytes !== void 0 && p.tbr ? p.bytes * 8 / (p.tbr * 1e3) : void 0;
+    const before2 = this.streams.get(p.stream);
+    const most = (a2, b) => a2 === void 0 ? b : b === void 0 ? a2 : Math.max(a2, b);
+    this.streams.set(p.stream, { bytes: most(before2?.bytes, p.bytes), seconds: most(before2?.seconds, content) });
+  }
+  reading() {
+    if (this.streams.size === 0) return { ...this.ffmpegStats };
+    let bytes;
+    let seconds;
+    for (const s of this.streams.values()) {
+      if (s.bytes !== void 0) bytes = (bytes ?? 0) + s.bytes;
+      if (s.seconds !== void 0) seconds = Math.max(seconds ?? 0, s.seconds);
+    }
+    if (this.ffmpegStats.seconds !== void 0) seconds = Math.max(seconds ?? 0, this.ffmpegStats.seconds);
+    const bitrate = bytes !== void 0 && seconds ? Math.round(bytes * 8 / seconds) : void 0;
+    return { bytes, seconds, bitrate };
+  }
+};
+function liveLeftovers(destinations, finished7) {
+  const found = [];
+  for (const destination2 of destinations) {
+    for (const file of [`${destination2}.part`, destination2]) {
+      if (file === finished7 || found.includes(file)) continue;
+      try {
+        if (import_node_fs9.default.statSync(file).isFile()) found.push(file);
+      } catch {
+      }
+    }
+  }
+  return found;
+}
+
 // src/lib/sponsorblock.ts
 var SPONSOR_CUTS = [
   { value: "none", title: "Keep Everything", categories: [] },
@@ -10787,6 +10934,7 @@ function downloadCap(a2) {
 }
 var MAX_DOWNLOADS_EXIT = 101;
 function buildVideoDownloadArgs(a2) {
+  if (a2.live) return liveArgs(a2, a2.live);
   const args = [
     ...ytDlpEncoding(),
     "-o",
@@ -10856,6 +11004,40 @@ function buildVideoDownloadArgs(a2) {
   );
   return args;
 }
+function liveArgs(a2, live) {
+  const args = [
+    ...ytDlpEncoding(),
+    "-o",
+    a2.outputTemplate,
+    "--ffmpeg-location",
+    a2.ffmpegPath,
+    "--no-playlist",
+    ...extractorArgs(a2),
+    ...cookieArgs(a2.cookiesFromBrowser),
+    ...a2.forceIpv4 ? ["--force-ipv4"] : []
+  ];
+  if (a2.denoPath) args.push("--js-runtimes", `deno:${a2.denoPath}`);
+  if (live.fromStart) args.push("--live-from-start");
+  if (live.wait) args.push("--wait-for-video", `${live.wait.min}-${live.wait.max}`);
+  const [downloadFormat, target] = a2.format.split("#");
+  if (downloadFormat === "bestaudio") {
+    args.push("--format", a2.audioLanguage ? withAudioLanguage("bestaudio", a2.audioLanguage) : "bestaudio/best");
+  } else {
+    const selector = a2.audioLanguage ? withAudioLanguage(downloadFormat, a2.audioLanguage) : downloadFormat;
+    args.push("--format", selector, "--merge-output-format", target === "webm" ? "webm/mkv" : target);
+  }
+  args.push(
+    "--no-quiet",
+    "--progress",
+    "--newline",
+    "--progress-template",
+    LIVE_PROGRESS_TEMPLATE,
+    "--print",
+    `after_move:${FILEPATH_TAG}%(filepath)s`,
+    ytdlpTarget(a2.url, a2.cookiesFromBrowser)
+  );
+  return args;
+}
 var ARCHIVED_RE = /has already been recorded in the archive/;
 var GONE_RE = /private|video unavailable|no longer available|been removed|been deleted|been terminated|members[- ]only|join this channel|not available in your country|copyright/i;
 var FOR_NOW_RE = /try again later|timed? ?out|connection/i;
@@ -10882,19 +11064,19 @@ function shieldSavedImages(folder, onShield) {
   let names2 = [];
   let copied = 0;
   try {
-    names2 = import_node_fs9.default.readdirSync(folder).filter((name) => SAVED_IMAGE_RE.test(name) && !name.startsWith("."));
+    names2 = import_node_fs10.default.readdirSync(folder).filter((name) => SAVED_IMAGE_RE.test(name) && !name.startsWith("."));
   } catch {
   }
   for (const [n2, name] of names2.slice(0, MAX_SHIELDED_IMAGES).entries()) {
     const file = import_node_path9.default.join(folder, name);
     const keep = import_node_path9.default.join(folder, `.${(0, import_node_crypto2.randomUUID)()}-${n2}.keep`);
     try {
-      const { size, mtimeMs } = import_node_fs9.default.statSync(file);
+      const { size, mtimeMs } = import_node_fs10.default.statSync(file);
       if (size <= MAX_COPIED_IMAGE_BYTES && copied + size <= MAX_COPIED_IMAGES_BYTES) {
-        import_node_fs9.default.copyFileSync(file, keep, import_node_fs9.default.constants.COPYFILE_EXCL | import_node_fs9.default.constants.COPYFILE_FICLONE);
+        import_node_fs10.default.copyFileSync(file, keep, import_node_fs10.default.constants.COPYFILE_EXCL | import_node_fs10.default.constants.COPYFILE_FICLONE);
         copied += size;
       } else {
-        import_node_fs9.default.linkSync(file, keep);
+        import_node_fs10.default.linkSync(file, keep);
       }
       kept.push({ file, keep, size, mtimeMs });
     } catch {
@@ -10912,10 +11094,10 @@ function restoreShieldedImages(kept, touched) {
   const byThisRun = new Set(Array.from(touched, samePath));
   for (const { file, keep, size, mtimeMs } of kept) {
     try {
-      const now = byThisRun.has(samePath(file)) ? import_node_fs9.default.statSync(file, { throwIfNoEntry: false }) : void 0;
+      const now = byThisRun.has(samePath(file)) ? import_node_fs10.default.statSync(file, { throwIfNoEntry: false }) : void 0;
       const taken = byThisRun.has(samePath(file)) && (!now || now.size !== size || now.mtimeMs !== mtimeMs);
-      if (taken) import_node_fs9.default.renameSync(keep, file);
-      else import_node_fs9.default.rmSync(keep, { force: true });
+      if (taken) import_node_fs10.default.renameSync(keep, file);
+      else import_node_fs10.default.rmSync(keep, { force: true });
     } catch {
     }
   }
@@ -10923,14 +11105,14 @@ function restoreShieldedImages(kept, touched) {
 function removePartialDownloads(destinations, mergeTargets = [], extras = []) {
   for (const extra of extras) {
     try {
-      import_node_fs9.default.rmSync(extra, { force: true });
+      import_node_fs10.default.rmSync(extra, { force: true });
     } catch {
     }
   }
   for (const target of mergeTargets) {
     const ext = import_node_path9.default.extname(target);
     try {
-      import_node_fs9.default.rmSync(`${target.slice(0, target.length - ext.length)}.temp${ext}`, { force: true });
+      import_node_fs10.default.rmSync(`${target.slice(0, target.length - ext.length)}.temp${ext}`, { force: true });
     } catch {
     }
   }
@@ -10939,20 +11121,21 @@ function removePartialDownloads(destinations, mergeTargets = [], extras = []) {
     if (INTERMEDIATE_RE.test(destination2)) leftovers.push(destination2);
     const fragmentPrefix = `${import_node_path9.default.basename(destination2)}.part-Frag`;
     try {
-      for (const name of import_node_fs9.default.readdirSync(import_node_path9.default.dirname(destination2))) {
+      for (const name of import_node_fs10.default.readdirSync(import_node_path9.default.dirname(destination2))) {
         if (name.startsWith(fragmentPrefix)) leftovers.push(import_node_path9.default.join(import_node_path9.default.dirname(destination2), name));
       }
     } catch {
     }
     for (const leftover of leftovers) {
       try {
-        import_node_fs9.default.rmSync(leftover, { force: true });
+        import_node_fs10.default.rmSync(leftover, { force: true });
       } catch {
       }
     }
   }
 }
 async function runVideoDownload(binaryPath, options, onProgress, onEvent) {
+  if (options.live) return runLiveRecording(binaryPath, options, options.live, onEvent);
   let filePath = "";
   const files = [];
   let total;
@@ -11106,6 +11289,148 @@ async function runVideoDownload(binaryPath, options, onProgress, onEvent) {
   if ((options.playlist || listed) && (files.length > 0 || alreadySaved > 0))
     return { filePath, files, total, failure, alreadySaved: alreadySaved || void 0, more: more || void 0 };
   throw new Error(failure);
+}
+function discardRecording(destinations, mergeTargets, finished7) {
+  removePartialDownloads(destinations, mergeTargets);
+  for (const file of new Set([...destinations, ...mergeTargets, finished7].filter(Boolean))) {
+    try {
+      import_node_fs10.default.rmSync(file, { force: true });
+    } catch {
+    }
+  }
+}
+async function runLiveRecording(binaryPath, options, live, onEvent) {
+  let filePath = "";
+  const files = [];
+  const destinations = [];
+  const mergeTargets = [];
+  const meter = new RecordingMeter();
+  let waiting = false;
+  let postProcessing = false;
+  let stoppedFor;
+  let blockedLine;
+  const interrupt = new AbortController();
+  const endNow = new AbortController();
+  const emit = (event) => {
+    try {
+      onEvent?.(event);
+    } catch {
+    }
+  };
+  const stopFor = (reason) => {
+    if (stoppedFor) return;
+    stoppedFor = reason;
+    if (destinations.length > 0) interrupt.abort();
+    else if (reason === "finish") endNow.abort();
+  };
+  const recorded = () => {
+    const reading = meter.reading();
+    emit({ type: "recording", ...reading });
+    if (live.maxSeconds !== void 0 && (reading.seconds ?? 0) >= live.maxSeconds) stopFor("cap");
+  };
+  const onStdoutLine = (line) => {
+    const wait = parseWaitLine(line);
+    if (wait) {
+      waiting = wait.kind !== "ended";
+      if (wait.kind === "wait") emit({ type: "waiting", startsAt: wait.startsAt });
+      return;
+    }
+    const fragments = parseLiveProgress(line);
+    if (fragments) {
+      waiting = false;
+      meter.fragments(fragments);
+      recorded();
+      return;
+    }
+    const destination2 = DESTINATION_RE.exec(line.trim());
+    if (destination2) {
+      waiting = false;
+      destinations.push(destination2[1].trim());
+    }
+    const mergeTarget = MERGE_TARGET_RE.exec(line.trim());
+    if (mergeTarget) mergeTargets.push(mergeTarget[1]);
+    const event = parseYtdlpLine(line);
+    if (event) {
+      if (event.type === "postprocess") postProcessing = true;
+      if (event.type !== "progress") emit(event);
+      return;
+    }
+    const tagged = FILEPATH_LINE_RE.exec(line.trim());
+    if (tagged) {
+      filePath = tagged[1].trim();
+      files.push(filePath);
+      options.onFileSaved?.(files.length);
+    }
+  };
+  let stderrBuffer = "";
+  const onStderrChunk = (chunk) => {
+    stderrBuffer += chunk;
+    const lines = stderrBuffer.split(/\r\n|\r|\n/);
+    stderrBuffer = lines.pop() ?? "";
+    for (const line of lines) {
+      const stats = parseFfmpegStats(line);
+      if (stats) {
+        waiting = false;
+        meter.ffmpeg(stats);
+        recorded();
+      } else if (isSiteBlockError(line)) {
+        blockedLine ??= line.trim();
+        stopFor("blocked");
+      }
+    }
+  };
+  const onFinish = () => stopFor("finish");
+  if (options.finishSignal?.aborted) onFinish();
+  else options.finishSignal?.addEventListener("abort", onFinish, { once: true });
+  let result;
+  let runError;
+  try {
+    result = await runWithWatchdog(binaryPath, buildVideoDownloadArgs(options), {
+      idleMs: options.idleMs ?? DEFAULT_IDLE_MS,
+      // Infinity is capped to the longest timer there is: no watchdog while waiting.
+      idleScale: () => waiting ? Infinity : postProcessing ? POSTPROCESS_IDLE_SCALE : 1,
+      env: { ...process.env, PYTHONUNBUFFERED: "1" },
+      onStdoutLine,
+      onStderrChunk,
+      onSpawn: options.onSpawn,
+      interruptSignal: interrupt.signal,
+      finishing: () => postProcessing,
+      abortSignal: options.abortSignal ? AbortSignal.any([options.abortSignal, endNow.signal]) : endNow.signal
+    });
+  } catch (error) {
+    if (error instanceof AbortError) {
+      discardRecording(destinations, mergeTargets, filePath);
+      throw error;
+    }
+    runError = error instanceof Error ? error : new Error(String(error));
+  } finally {
+    options.finishSignal?.removeEventListener("abort", onFinish);
+    if (options.onCleanupState) {
+      try {
+        options.onCleanupState(emptyCleanup());
+      } catch {
+      }
+    }
+  }
+  if (stderrBuffer) onStderrChunk("\n");
+  const code = result?.code;
+  const stderr = result?.stderr.trim() ?? "";
+  const hasFile = filePath !== "" && import_node_fs10.default.existsSync(filePath);
+  const leftovers = liveLeftovers([...destinations, ...mergeTargets], hasFile ? filePath : "");
+  const endedBy = stoppedFor ?? (runError ? "idle" : code === 0 ? "ended" : "error");
+  const toolError = code !== 0 && (stoppedFor === void 0 || /^ERROR:/m.test(stderr)) ? stderr : void 0;
+  const failure = runError?.message ?? blockedLine ?? (toolError !== void 0 ? toolError || `yt-dlp exited with code ${code}` : void 0);
+  if (!hasFile && leftovers.length === 0) {
+    if (runError) throw runError;
+    throw new Error(failure ?? (stderr || "yt-dlp recorded nothing."));
+  }
+  const { seconds, bytes } = meter.reading();
+  return {
+    filePath: hasFile ? filePath : "",
+    files: hasFile ? files : [],
+    failure,
+    live: { endedBy, leftovers, seconds, bytes }
+  };
 }
 function buildThumbnailArgs(a2) {
   return [
@@ -11331,7 +11656,7 @@ function processStartTime(pid) {
 }
 
 // src/lib/transcript-core.ts
-var import_node_fs11 = __toESM(require("node:fs"), 1);
+var import_node_fs12 = __toESM(require("node:fs"), 1);
 var import_node_path12 = __toESM(require("node:path"), 1);
 var import_node_crypto3 = __toESM(require("node:crypto"), 1);
 
@@ -11479,7 +11804,7 @@ function sanitizeVideoTitle(name) {
 }
 
 // src/lib/js-runtime.ts
-var import_node_fs10 = __toESM(require("node:fs"), 1);
+var import_node_fs11 = __toESM(require("node:fs"), 1);
 
 // src/lib/detect.ts
 var PINTEREST_DOMAINS = [
@@ -11553,7 +11878,7 @@ var SPOTIFY_UNSUPPORTED = `${SPOTIFY_REFUSAL.title}. ${SPOTIFY_REFUSAL.reason}`;
 
 // src/lib/js-runtime.ts
 function runtimeFor(url, candidate) {
-  if (import_node_fs10.default.existsSync(candidate)) return candidate;
+  if (import_node_fs11.default.existsSync(candidate)) return candidate;
   if (needsJsRuntime(url))
     throw new Error("YouTube requires Deno. Open The Downloader \u2192 Check Tools \u2192 Deno to install it.");
   return void 0;
@@ -11658,10 +11983,10 @@ function buildTranscriptArgs(o2) {
 async function fetchSubtitlesWith(tools, url, requested, o2 = {}) {
   const { ytdlPath, ffmpegPath, forceIpv4, idleMs } = tools;
   const { signal, cookiesFromBrowser } = o2;
-  if (!import_node_fs11.default.existsSync(ytdlPath)) {
+  if (!import_node_fs12.default.existsSync(ytdlPath)) {
     throw new Error("yt-dlp is not installed. Open The Downloader \u2192 Check Tools \u2192 yt-dlp.");
   }
-  if (!import_node_fs11.default.existsSync(ffmpegPath)) {
+  if (!import_node_fs12.default.existsSync(ffmpegPath)) {
     throw new Error("ffmpeg is not installed. Open The Downloader \u2192 Check Tools \u2192 ffmpeg.");
   }
   const deno = runtimeFor(url, tools.denoPath);
@@ -11683,7 +12008,7 @@ async function fetchSubtitlesWith(tools, url, requested, o2 = {}) {
   }
   const languages = track ? [track] : wanted;
   const tmpDir = import_node_path12.default.join(tools.scratchRoot, `transcript-${import_node_crypto3.default.randomUUID()}`);
-  import_node_fs11.default.mkdirSync(tmpDir, { recursive: true });
+  import_node_fs12.default.mkdirSync(tmpDir, { recursive: true });
   try {
     const args = buildTranscriptArgs({
       url,
@@ -11701,7 +12026,7 @@ async function fetchSubtitlesWith(tools, url, requested, o2 = {}) {
       abortSignal: signal,
       onSpawn: o2.onSpawn
     });
-    const subtitleFile = pickSubtitleFile(import_node_fs11.default.readdirSync(tmpDir), languages);
+    const subtitleFile = pickSubtitleFile(import_node_fs12.default.readdirSync(tmpDir), languages);
     if (!subtitleFile) {
       const failed = captionDownloadError(stderr);
       if (!failed && code !== 0) throw new Error(stderr.trim() || "Failed to download subtitles");
@@ -11710,11 +12035,11 @@ async function fetchSubtitlesWith(tools, url, requested, o2 = {}) {
     }
     return {
       video,
-      srt: import_node_fs11.default.readFileSync(import_node_path12.default.join(tmpDir, subtitleFile), "utf-8"),
+      srt: import_node_fs12.default.readFileSync(import_node_path12.default.join(tmpDir, subtitleFile), "utf-8"),
       language: languageOf(subtitleFile)
     };
   } finally {
-    import_node_fs11.default.rmSync(tmpDir, { recursive: true, force: true });
+    import_node_fs12.default.rmSync(tmpDir, { recursive: true, force: true });
   }
 }
 async function extractTranscriptWith(tools, url, language, o2 = {}) {
@@ -11780,7 +12105,7 @@ function notify(title, message) {
 }
 
 // src/lib/linked-files.ts
-var import_node_fs13 = __toESM(require("node:fs"), 1);
+var import_node_fs14 = __toESM(require("node:fs"), 1);
 var import_node_path14 = __toESM(require("node:path"), 1);
 
 // node_modules/linkedom/esm/shared/symbols.js
@@ -31644,7 +31969,7 @@ function markdownLinks(markdown, baseUrl) {
 
 // src/lib/page-markdown.ts
 var import_node_crypto4 = require("node:crypto");
-var fs9 = __toESM(require("node:fs"), 1);
+var fs10 = __toESM(require("node:fs"), 1);
 var path16 = __toESM(require("node:path"), 1);
 
 // src/lib/html-markdown.ts
@@ -32005,7 +32330,7 @@ var segmenter = typeof Intl.Segmenter === "function" ? new Intl.Segmenter(void 0
 
 // src/lib/safe-fetch.ts
 var import_node_dns = __toESM(require("node:dns"), 1);
-var import_node_fs12 = __toESM(require("node:fs"), 1);
+var import_node_fs13 = __toESM(require("node:fs"), 1);
 var import_node_http = __toESM(require("node:http"), 1);
 var import_node_https = __toESM(require("node:https"), 1);
 var import_node_net = __toESM(require("node:net"), 1);
@@ -32325,7 +32650,7 @@ async function safeDownload(url, filePath, options) {
     let bytes = 0;
     try {
       arm(idleMs);
-      handle = await import_node_fs12.default.promises.open(filePath, "wx");
+      handle = await import_node_fs13.default.promises.open(filePath, "wx");
       created = true;
       for await (const chunk of stream) {
         if (controller.signal.aborted) throw abortError();
@@ -32344,7 +32669,7 @@ async function safeDownload(url, filePath, options) {
     return { url: reached.toString(), contentType: hop.contentType, bytes };
   } catch (error) {
     await handle?.close().catch(() => void 0);
-    if (created) import_node_fs12.default.rmSync(filePath, { force: true });
+    if (created) import_node_fs13.default.rmSync(filePath, { force: true });
     if (options.signal?.aborted) throw abortError();
     if (timedOut) throw new Error("The download stalled.");
     throw error;
@@ -32374,13 +32699,13 @@ function imageExtension(body) {
 }
 
 // src/lib/monolith.ts
-var fs8 = __toESM(require("node:fs"), 1);
+var fs9 = __toESM(require("node:fs"), 1);
 var import_node_path13 = __toESM(require("node:path"), 1);
 
 // src/lib/unique-path.ts
-var fs7 = __toESM(require("node:fs"), 1);
+var fs8 = __toESM(require("node:fs"), 1);
 var path14 = __toESM(require("node:path"), 1);
-function uniqueFilePath(folder, base, ext, exists = fs7.existsSync) {
+function uniqueFilePath(folder, base, ext, exists = fs8.existsSync) {
   let candidate = path14.join(folder, `${base}.${ext}`);
   for (let n2 = 2; exists(candidate); n2++) candidate = path14.join(folder, `${base} (${n2}).${ext}`);
   return candidate;
@@ -32407,15 +32732,15 @@ function webpageFilename(url) {
   }
   return `${safe || "webpage"}.html`;
 }
-function webpageOutputPath(folder, url, exists = fs8.existsSync) {
+function webpageOutputPath(folder, url, exists = fs9.existsSync) {
   return uniqueFilePath(folder, webpageFilename(url).replace(/\.html$/, ""), "html", exists);
 }
 function reserveWebpagePath(folder, url) {
-  const taken = (p) => fs8.lstatSync(p, { throwIfNoEntry: false }) !== void 0;
+  const taken = (p) => fs9.lstatSync(p, { throwIfNoEntry: false }) !== void 0;
   for (; ; ) {
     const candidate = webpageOutputPath(folder, url, taken);
     try {
-      fs8.writeFileSync(candidate, "", { flag: "wx" });
+      fs9.writeFileSync(candidate, "", { flag: "wx" });
       return candidate;
     } catch (error) {
       if (error.code !== "EEXIST") throw error;
@@ -32424,7 +32749,7 @@ function reserveWebpagePath(folder, url) {
 }
 function releaseEmpty(filePath) {
   try {
-    if (fs8.statSync(filePath).size === 0) fs8.unlinkSync(filePath);
+    if (fs9.statSync(filePath).size === 0) fs9.unlinkSync(filePath);
   } catch {
   }
 }
@@ -32980,8 +33305,8 @@ async function saveImages(urls, dir2, options = {}) {
         if (!extension) continue;
         bytes += response.body.length;
         const name = `image-${String(index + 1).padStart(2, "0")}.${extension}`;
-        fs9.mkdirSync(dir2, { recursive: true });
-        fs9.writeFileSync(path16.join(dir2, name), response.body, { flag: "wx" });
+        fs10.mkdirSync(dir2, { recursive: true });
+        fs10.writeFileSync(path16.join(dir2, name), response.body, { flag: "wx" });
         options.written?.push(path16.join(dir2, name));
         options.onWritten?.(path16.resolve(dir2, name));
         saved.set(list2[index], name);
@@ -33001,14 +33326,14 @@ async function savePageAsMarkdown(url, folder, options = {}) {
     if (!urls.includes(address)) urls.push(address);
     return address;
   });
-  fs9.mkdirSync(folder, { recursive: true });
+  fs10.mkdirSync(folder, { recursive: true });
   const base = markdownBasename(page.ctx.title, page.ctx.url);
-  const taken = (p) => fs9.lstatSync(p, { throwIfNoEntry: false }) !== void 0;
+  const taken = (p) => fs10.lstatSync(p, { throwIfNoEntry: false }) !== void 0;
   let filePath;
   for (; ; ) {
     filePath = uniqueFilePath(folder, base, "md", taken);
     try {
-      fs9.writeFileSync(filePath, markdown, { flag: "wx" });
+      fs10.writeFileSync(filePath, markdown, { flag: "wx" });
       options.onWritten?.(path16.resolve(filePath));
       break;
     } catch (error) {
@@ -33021,7 +33346,7 @@ async function savePageAsMarkdown(url, folder, options = {}) {
   let dir2;
   const removeIfEmpty2 = (folderPath) => {
     try {
-      fs9.rmdirSync(folderPath);
+      fs10.rmdirSync(folderPath);
     } catch {
     }
   };
@@ -33045,8 +33370,8 @@ async function savePageAsMarkdown(url, folder, options = {}) {
       ...saved.size > 0 ? { assets: { ...assets, files: written } } : {}
     };
   } catch (error) {
-    fs9.rmSync(filePath, { force: true });
-    for (const file of written) fs9.rmSync(file, { force: true });
+    fs10.rmSync(filePath, { force: true });
+    for (const file of written) fs10.rmSync(file, { force: true });
     if (dir2) removeIfEmpty2(dir2);
     removeIfEmpty2(path16.join(folder, ASSETS_FOLDER));
     throw error;
@@ -33055,20 +33380,20 @@ async function savePageAsMarkdown(url, folder, options = {}) {
 function replaceFile(filePath, text) {
   const draft = path16.join(path16.dirname(filePath), `.${(0, import_node_crypto4.randomUUID)()}.tmp`);
   try {
-    fs9.writeFileSync(draft, text, { flag: "wx" });
-    fs9.renameSync(draft, filePath);
+    fs10.writeFileSync(draft, text, { flag: "wx" });
+    fs10.renameSync(draft, filePath);
   } catch (error) {
-    fs9.rmSync(draft, { force: true });
+    fs10.rmSync(draft, { force: true });
     throw error;
   }
 }
 function reserveAssetsDir(folder, name) {
-  fs9.mkdirSync(path16.join(folder, ASSETS_FOLDER), { recursive: true });
+  fs10.mkdirSync(path16.join(folder, ASSETS_FOLDER), { recursive: true });
   for (let n2 = 1; ; n2++) {
     const candidate = n2 === 1 ? name : `${name} (${n2})`;
     const dir2 = path16.join(folder, ASSETS_FOLDER, candidate);
     try {
-      fs9.mkdirSync(dir2);
+      fs10.mkdirSync(dir2);
       return { dir: dir2, name: candidate };
     } catch (error) {
       if (error.code !== "EEXIST") throw error;
@@ -33171,8 +33496,8 @@ async function saveLinkedFiles(files, dir2, options = {}) {
   const saved = /* @__PURE__ */ new Map();
   const failed = [];
   let left = MAX_LINKED_TOTAL_BYTES;
-  import_node_fs13.default.mkdirSync(dir2, { recursive: true });
-  const taken = new Set(import_node_fs13.default.readdirSync(dir2).map((name) => name.toLowerCase()));
+  import_node_fs14.default.mkdirSync(dir2, { recursive: true });
+  const taken = new Set(import_node_fs14.default.readdirSync(dir2).map((name) => name.toLowerCase()));
   for (const [index, file] of files.entries()) {
     if (options.signal?.aborted) throw new AbortError();
     if (left <= 0) {
@@ -33211,7 +33536,7 @@ function linkKey(address) {
 var escapeLinkText = (text) => text.replace(/[\\`*_[\]<]/g, "\\$&");
 function removeIfEmpty(folder) {
   try {
-    import_node_fs13.default.rmdirSync(folder);
+    import_node_fs14.default.rmdirSync(folder);
   } catch {
   }
 }
@@ -33248,7 +33573,7 @@ async function attachLinkedFiles(page, files, options = {}) {
       const local = new Map(
         [...saved].map(([url, name]) => [linkKey(url), assetLink([ASSETS_FOLDER, assets.name, name])])
       );
-      const note = import_node_fs13.default.readFileSync(page.filePath, "utf8");
+      const note = import_node_fs14.default.readFileSync(page.filePath, "utf8");
       const linked = /* @__PURE__ */ new Set();
       let pointed = rewriteLinkTargets(note, ({ address, html }) => {
         const copy = html ? void 0 : local.get(linkKey(address));
@@ -33273,14 +33598,14 @@ ${unlinked.join("\n")}
     }
     return { saved: saved.size, total: files.length, failed, dir: assets.dir };
   } catch (error) {
-    for (const file of written) import_node_fs13.default.rmSync(file, { force: true });
+    for (const file of written) import_node_fs14.default.rmSync(file, { force: true });
     if (!(error instanceof AbortError)) {
       dropOwnFolders();
       const reason = error instanceof Error ? error.message : String(error);
       return { saved: 0, total, failed: (files ?? []).map((file) => ({ name: file.name, reason })) };
     }
-    import_node_fs13.default.rmSync(page.filePath, { force: true });
-    for (const file of page.assets?.files ?? []) import_node_fs13.default.rmSync(file, { force: true });
+    import_node_fs14.default.rmSync(page.filePath, { force: true });
+    for (const file of page.assets?.files ?? []) import_node_fs14.default.rmSync(file, { force: true });
     if (page.assets) removeIfEmpty(page.assets.dir);
     dropOwnFolders();
     throw error;
@@ -33288,14 +33613,14 @@ ${unlinked.join("\n")}
 }
 
 // src/lib/transcript-save.ts
-var import_node_fs14 = __toESM(require("node:fs"), 1);
+var import_node_fs15 = __toESM(require("node:fs"), 1);
 var import_node_path15 = __toESM(require("node:path"), 1);
 function saveTranscript(folder, title, transcript) {
   const filePath = uniqueFilePath(folder, title, "txt");
   if (import_node_path15.default.dirname(import_node_path15.default.resolve(filePath)) !== import_node_path15.default.resolve(folder)) {
     throw new Error("Refusing to write the transcript outside the chosen folder.");
   }
-  import_node_fs14.default.writeFileSync(filePath, transcript, "utf-8");
+  import_node_fs15.default.writeFileSync(filePath, transcript, "utf-8");
   return filePath;
 }
 
@@ -33432,7 +33757,7 @@ var sleep = (ms) => new Promise((resolve3) => setTimeout(resolve3, ms));
 async function writeResult(dir2, result) {
   for (let attempt = 1; ; attempt++) {
     try {
-      if (import_node_fs15.default.existsSync(import_node_path16.default.join(dir2, CLAIMED_FILE))) return false;
+      if (import_node_fs16.default.existsSync(import_node_path16.default.join(dir2, CLAIMED_FILE))) return false;
       return publishJsonExclusive(import_node_path16.default.join(dir2, RESULT_FILE), result);
     } catch (error) {
       if (attempt >= RESULT_ATTEMPTS) throw error;
@@ -33459,7 +33784,7 @@ async function runJob(dir2, deps) {
   const spec = readJson(import_node_path16.default.join(dir2, JOB_FILE));
   if (!spec) throw new Error(`No readable ${JOB_FILE} in ${dir2}`);
   if (!JOB_KINDS.includes(spec.kind)) throw new Error(`Unsupported job kind in ${dir2}`);
-  if (import_node_fs15.default.existsSync(import_node_path16.default.join(dir2, RESULT_FILE)) || import_node_fs15.default.existsSync(import_node_path16.default.join(dir2, CLAIMED_FILE))) return;
+  if (import_node_fs16.default.existsSync(import_node_path16.default.join(dir2, RESULT_FILE)) || import_node_fs16.default.existsSync(import_node_path16.default.join(dir2, CLAIMED_FILE))) return;
   let session;
   const controller = new AbortController();
   const stateFile = import_node_path16.default.join(dir2, STATE_FILE);
@@ -33508,7 +33833,7 @@ async function runJob(dir2, deps) {
     else stateTimer = setTimeout(writeState, wait);
   };
   const checkStop = () => {
-    if (import_node_fs15.default.existsSync(stopFile) || import_node_fs15.default.existsSync(resultFile) || import_node_fs15.default.existsSync(claimedFile)) controller.abort();
+    if (import_node_fs16.default.existsSync(stopFile) || import_node_fs16.default.existsSync(resultFile) || import_node_fs16.default.existsSync(claimedFile)) controller.abort();
   };
   const onSignal = () => {
     if (!ended) controller.abort();
@@ -33664,11 +33989,11 @@ function log(dir2, error) {
 `;
     let previous = "";
     try {
-      previous = import_node_fs16.default.readFileSync(file, "utf8");
+      previous = import_node_fs17.default.readFileSync(file, "utf8");
     } catch {
     }
     const all = Buffer.from(previous + text, "utf8");
-    import_node_fs16.default.writeFileSync(file, all.length > LOG_LIMIT ? all.subarray(all.length - LOG_LIMIT) : all, { mode: 384 });
+    import_node_fs17.default.writeFileSync(file, all.length > LOG_LIMIT ? all.subarray(all.length - LOG_LIMIT) : all, { mode: 384 });
   } catch {
   }
 }
