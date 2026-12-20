@@ -1,0 +1,155 @@
+import fs from "node:fs";
+import path from "node:path";
+import { DownloadSession, DownloadSnapshot } from "../download-session.js";
+import { entryFromSnapshot, recordDownload } from "../history.js";
+import {
+  isYouTubeRateLimitError,
+  recordYouTubeRateLimitHit,
+  renewReservation,
+  settleReservation,
+} from "../rate-limit.js";
+import { VideoOutcome, describeVideoOutcome } from "../video-outcome.js";
+import { WATCH_FRESH_MS } from "../../worker/run-job.js";
+import { CLAIMED_FILE, JobResult, SETTLED_FILE, WATCH_FILE, ageMs, listJobDirs } from "./files.js";
+import { Job, JobEnv, claimResult, jobLiveness, markSettled, readJob, reconcileDeadJob } from "./client.js";
+
+// The bookkeeping a download's command would have done had it been open when the download finished: the history entry,
+// the YouTube cooldown and the hourly count. The worker cannot reach LocalStorage, so whichever command starts next
+// does it, stamped with the time the job finished.
+
+/** How long a settled job's folder is kept. */
+export const KEEP_SETTLED_MS = 3 * 24 * 60 * 60 * 1000;
+/** A claim older than this was left by a command that ended before it settled the job. */
+export const CLAIM_STALE_MS = 60_000;
+
+export type SettledJob = { runId: string; outcome: VideoOutcome; snapshot: DownloadSnapshot };
+
+/** End `session` with what `outcome` says, at `finishedAt`. */
+export function finishSession(session: DownloadSession, outcome: VideoOutcome, finishedAt: number): void {
+  const { status, title, message } = outcome;
+  if (status === "done") {
+    session.succeed({ filePath: outcome.filePath || undefined, title, message, ...outcome.list }, finishedAt);
+  } else {
+    session.fail({ title, message, cancelled: status === "cancelled" }, finishedAt);
+  }
+}
+
+/**
+ * The history entry, cooldown and limit count for one claimed result. Idempotent: the history entry's id is the runId
+ * and the reservation is counted once. Ends by marking the job settled.
+ */
+export async function settleClaimed(job: Job, result: JobResult): Promise<SettledJob> {
+  const { spec } = job;
+  // Every step below can run twice (a claim that went stale is settled again) and must leave things as one run would:
+  // the cooldown takes the later end of what is stored and the same time, the history entry replaces its own id, and
+  // the reservation id is counted once. The settled mark comes last, so a crash before it is repaired by running again.
+  const failure = result.outcome.ok ? result.outcome.value.failure : result.outcome.error.message;
+  const rateLimited = !!spec.youtube && failure !== undefined && isYouTubeRateLimitError(failure);
+  const notice =
+    rateLimited && spec.youtube
+      ? await recordYouTubeRateLimitHit({
+          url: spec.init.url,
+          cookiesFromBrowser: spec.youtube.cookiesFromBrowser,
+          session: spec.youtube.session,
+          error: failure,
+          now: result.finishedAt,
+        })
+      : undefined;
+
+  const outcome = describeVideoOutcome({
+    outcome: result.outcome,
+    savedCount: result.savedCount,
+    list: spec.list,
+    noun: spec.noun,
+    verb: spec.verb,
+    folder: spec.init.folder,
+    notice,
+  });
+
+  const session = new DownloadSession(spec.init, result.snapshot.startedAt);
+  session.adopt(result.snapshot);
+  finishSession(session, outcome, result.finishedAt);
+  const snapshot = session.getSnapshot();
+
+  // A list that found everything saved already is not a download to list.
+  if (outcome.list?.items !== 0) await recordDownload(entryFromSnapshot(snapshot, spec.runId));
+  if (spec.reservation) await settleReservation(spec.reservation, result.savedCount, result.finishedAt);
+  markSettled(job.dir);
+  return { runId: spec.runId, outcome, snapshot };
+}
+
+function removeDir(dir: string): void {
+  try {
+    fs.rmSync(dir, { recursive: true, force: true });
+  } catch {
+    /* tried again at the next start */
+  }
+}
+
+/** True when a command touched the job's watching file within WATCH_FRESH_MS: it is there to settle the job itself. */
+function watched(job: Job, now: number): boolean {
+  const age = ageMs(path.join(job.dir, WATCH_FILE), now);
+  return age !== undefined && age <= WATCH_FRESH_MS;
+}
+
+async function settleJob(job: Job, now: number): Promise<SettledJob | undefined> {
+  const { dir } = job;
+  if (job.settled) {
+    const age = ageMs(path.join(dir, SETTLED_FILE), now);
+    if (age !== undefined && age > KEEP_SETTLED_MS) removeDir(dir);
+    return undefined;
+  }
+  if (job.claimed) {
+    // A fresh claim belongs to a command that is settling the job right now.
+    const age = ageMs(path.join(dir, CLAIMED_FILE), now);
+    if (age === undefined || age <= CLAIM_STALE_MS || !job.result) return undefined;
+    return settleClaimed(job, job.result);
+  }
+  if (job.result) {
+    if (watched(job, now)) return undefined;
+    const claimed = claimResult(dir);
+    return claimed ? settleClaimed(job, claimed) : undefined;
+  }
+  const liveness = await jobLiveness(job, now);
+  if (liveness === "dead") {
+    // A command watching the job notices the dead worker as well, and settles the job itself.
+    if (watched(job, now)) return undefined;
+    await reconcileDeadJob(job);
+    const claimed = claimResult(dir);
+    return claimed ? settleClaimed(job, claimed) : undefined;
+  }
+  if (liveness === "running" && job.spec.reservation) await renewReservation(job.spec.reservation, now);
+  return undefined;
+}
+
+/**
+ * Settle every finished job no command is watching, reconcile dead ones, renew running ones' reservations, delete
+ * settled folders older than KEEP_SETTLED_MS. Never throws.
+ */
+export async function settleFinishedJobs(env: JobEnv, now: number = Date.now()): Promise<SettledJob[]> {
+  const settled: SettledJob[] = [];
+  let dirs: string[] = [];
+  try {
+    dirs = listJobDirs(env.jobsRoot);
+  } catch {
+    return settled;
+  }
+  for (const dir of dirs) {
+    // One job that cannot be settled (a folder removed half way, storage that refuses a write) does not keep the others
+    // from it. It stays unsettled, and the next start tries again once its claim has gone stale.
+    try {
+      const job = readJob(dir);
+      if (!job) {
+        // A folder without a readable order is never listed, so nothing else would ever remove it.
+        const age = ageMs(dir, now);
+        if (age !== undefined && age > KEEP_SETTLED_MS) removeDir(dir);
+        continue;
+      }
+      const done = await settleJob(job, now);
+      if (done) settled.push(done);
+    } catch {
+      /* tried again at the next start */
+    }
+  }
+  return settled;
+}

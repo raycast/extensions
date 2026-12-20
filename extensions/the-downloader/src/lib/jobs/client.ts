@@ -85,7 +85,8 @@ const sleep = (ms: number, signal?: AbortSignal) =>
   });
 
 function readResult(dir: string): JobResult | undefined {
-  return readJson<JobResult>(path.join(dir, RESULT_FILE)) ?? readJson<JobResult>(path.join(dir, CLAIMED_FILE));
+  // Both exist for a moment while a claim is made; the claimed one is the result that was reported.
+  return readJson<JobResult>(path.join(dir, CLAIMED_FILE)) ?? readJson<JobResult>(path.join(dir, RESULT_FILE));
 }
 
 function hasResultFile(dir: string): boolean {
@@ -204,14 +205,18 @@ export async function startJob(env: JobEnv, job: NewJob): Promise<{ runId: strin
 
   // A dead job of the same download can leave its tool running, writing into the very `.part` files the new tool would
   // use; settling it later would then delete the new run's files. So it is settled now, before a new tool exists.
-  try {
-    for (const other of listJobs(env.jobsRoot)) {
-      if (other.spec.key !== key || other.spec.runId === runId) continue;
+  // All of them at once: each can take seconds, and this job has no state file yet, so a long wait here would let
+  // another command judge it dead before its worker exists. Its createdAt stays as it is, since the election ranks by it.
+  const others = listJobs(env.jobsRoot).filter((other) => other.spec.key === key && other.spec.runId !== runId);
+  const reconciled = await Promise.allSettled(
+    others.map(async (other) => {
       if ((await jobLiveness(other)) === "dead") await reconcileDeadJob(other);
-    }
-  } catch (error) {
+    }),
+  );
+  const failed = reconciled.find((r): r is PromiseRejectedResult => r.status === "rejected");
+  if (failed) {
     removeDir(dir);
-    throw error;
+    throw failed.reason;
   }
 
   try {

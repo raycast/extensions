@@ -1,0 +1,28 @@
+import path from "node:path";
+import { environment } from "@raycast/api";
+import type { JobEnv } from "./client.js";
+import { jobsRoot } from "./files.js";
+import { settleFinishedJobs } from "./settle.js";
+
+// The commands' paths for background jobs. Kept apart from client.ts, which takes them as arguments so it runs outside
+// Raycast too.
+
+export function jobEnv(): JobEnv {
+  return {
+    jobsRoot: jobsRoot(environment.supportPath),
+    workerPath: path.join(environment.assetsPath, "download-worker.cjs"),
+  };
+}
+
+/**
+ * Settle the downloads that finished while no command was open. Every command, widget and tool calls this as it
+ * starts. Never throws: a start must not fail over bookkeeping, and what is not settled now is settled next time.
+ */
+export async function settleOnStart(): Promise<void> {
+  try {
+    if (typeof environment?.supportPath !== "string" || typeof environment?.assetsPath !== "string") return;
+    await settleFinishedJobs(jobEnv());
+  } catch {
+    /* tried again at the next start */
+  }
+}

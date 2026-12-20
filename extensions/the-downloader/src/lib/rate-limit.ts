@@ -11,10 +11,15 @@ import {
   limitsEnabled,
   youtubeHourlyLimit,
 } from "./limits.js";
+import type { JobReservation } from "./jobs/files.js";
 import { isSiteBlock } from "./site-block.js";
 import { normalizeUrl } from "./url.js";
 
-const STORAGE_KEY = "the-downloader.yt-rate-limit.v1";
+export const RATE_LIMIT_STORAGE_KEY = "the-downloader.yt-rate-limit.v1";
+const STORAGE_KEY = RATE_LIMIT_STORAGE_KEY;
+
+/** How many settled reservation ids are remembered, so a reservation settled twice is counted once. */
+const SETTLED_KEEP = 50;
 
 /** How long an in-flight download reservation holds its slots if a process crashes before settling. */
 export const RESERVATION_TTL_MS = 20 * 60 * 1000;
@@ -52,6 +57,8 @@ type RateLimitState = {
   };
   /** Browser cookie specs with recent positive evidence of a YouTube login (and whether Premium was seen). */
   verifiedSessions?: Record<string, VerifiedSession>;
+  /** The last reservation ids that were settled, oldest first: a second settle of one of them counts nothing. */
+  settled?: string[];
 };
 
 const EMPTY_STATE: RateLimitState = { guest: [], account: [] };
@@ -93,6 +100,10 @@ function parseState(raw: string | undefined): RateLimitState {
       }
     }
 
+    const settled = Array.isArray(parsed.settled)
+      ? parsed.settled.filter((id): id is string => typeof id === "string")
+      : undefined;
+
     return {
       guest: Array.isArray(parsed.guest) ? parsed.guest.filter((n) => typeof n === "number" && Number.isFinite(n)) : [],
       account: Array.isArray(parsed.account)
@@ -113,6 +124,7 @@ function parseState(raw: string | undefined): RateLimitState {
             }
           : undefined,
       verifiedSessions: Object.keys(verifiedSessions).length > 0 ? verifiedSessions : undefined,
+      settled,
     };
   } catch {
     return { ...EMPTY_STATE, guest: [], account: [] };
@@ -745,12 +757,15 @@ export function settleYouTubeReservation(opts: {
   const count = Math.max(0, Math.floor(opts.actualCount));
   // Stop renewing right away: a renewal queued behind this would put the reservation back.
   const mine = release(opts.reservationId);
+  const id = opts.reservationId;
   return withStateLock(async () => {
     const state = await loadState();
+    // A background job's reservation may have been settled already by a command that found the job finished.
+    if (state.settled?.includes(id)) return;
     const existing = state.reservations ?? [];
-    const bucket = existing.find((r) => r.id === opts.reservationId)?.bucket ?? mine?.bucket;
+    const bucket = existing.find((r) => r.id === id)?.bucket ?? mine?.bucket;
     state.reservations = pruneReservations(
-      existing.filter((r) => r.id !== opts.reservationId),
+      existing.filter((r) => r.id !== id),
       now,
     );
     if (bucket && count > 0) {
@@ -758,6 +773,52 @@ export function settleYouTubeReservation(opts: {
       for (let i = 0; i < count; i++) pruned.push(now);
       state[bucket] = pruned;
     }
+    markReservationSettled(state, id);
+    await saveState(state);
+  });
+}
+
+function markReservationSettled(state: RateLimitState, id: string): void {
+  state.settled = [...(state.settled ?? []).filter((s) => s !== id), id].slice(-SETTLED_KEEP);
+}
+
+/**
+ * Push a job's reservation RESERVATION_TTL_MS ahead, putting it back when it was dropped as expired. For reservations
+ * this process does not hold in memory: a background job's, renewed by whichever command finds the job still running.
+ */
+export function renewReservation(r: JobReservation, now = Date.now()): Promise<void> {
+  return withStateLock(async () => {
+    const state = await loadState();
+    // A renewal that waited for the lock behind the job's settling must not bring the reservation back.
+    if (state.settled?.includes(r.id)) return;
+    state.reservations = [
+      ...pruneReservations(state.reservations, now).filter((x) => x.id !== r.id),
+      { id: r.id, bucket: r.bucket, count: r.count, expiresAt: now + RESERVATION_TTL_MS },
+    ];
+    await saveState(state);
+  });
+}
+
+/**
+ * Release a job's reservation and count `actualCount` downloads at `now`, the time the job finished. A reservation id
+ * is counted once: a second call for the same id changes nothing. The downloads count even when the stored
+ * reservation is gone (expired and dropped by another command): the job says which session it was for.
+ */
+export function settleReservation(r: JobReservation, actualCount: number, now = Date.now()): Promise<void> {
+  const count = Math.max(0, Math.floor(actualCount));
+  return withStateLock(async () => {
+    const state = await loadState();
+    if (state.settled?.includes(r.id)) return;
+    state.reservations = (state.reservations ?? []).filter((x) => x.id !== r.id);
+    if (count > 0) {
+      // Only what fell out of the window before `now` is dropped. `now` may lie hours back, and pruning against it the
+      // usual way would also drop the downloads counted since, as if they lay in the future.
+      const cutoff = now - YOUTUBE_WINDOW_MS;
+      const kept = state[r.bucket].filter((t) => t > cutoff);
+      for (let i = 0; i < count; i++) kept.push(now);
+      state[r.bucket] = kept.sort((a, b) => a - b);
+    }
+    markReservationSettled(state, r.id);
     await saveState(state);
   });
 }
@@ -793,6 +854,8 @@ export function recordYouTubeRateLimitHit(opts: {
   cookiesFromBrowser?: string;
   video?: Partial<Pick<Video, "formats" | "availability" | "age_limit">>;
   error?: unknown;
+  /** The session the download ran as, when it is known already: used instead of detecting it again. */
+  session?: YouTubeSessionKind;
   now?: number;
 }): Promise<CooldownNotice | undefined> {
   if (!limitsEnabled() || !isYouTube(opts.url)) return Promise.resolve(undefined);
@@ -805,7 +868,7 @@ export function recordYouTubeRateLimitHit(opts: {
       delete state.verifiedSessions[spec];
     }
     const remembered = getRememberedSession(state, spec, now);
-    const session = detectYouTubeSession(spec, opts.video, remembered);
+    const session = opts.session ?? detectYouTubeSession(spec, opts.video, remembered);
     const bucketKey = bucketFor(session);
     const cooldownMs = YOUTUBE_COOLDOWN_MS[session];
     const until = Math.max(state.cooldownUntil?.[bucketKey] ?? 0, now + cooldownMs);

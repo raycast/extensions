@@ -67,7 +67,7 @@ export function parseHistory(raw: string | undefined): HistoryEntry[] {
 }
 
 /** Build a history entry from a finished session. Cancelled downloads are not recorded. */
-export function entryFromSnapshot(s: DownloadSnapshot, id = randomUUID()): HistoryEntry | undefined {
+export function entryFromSnapshot(s: DownloadSnapshot, id: string = randomUUID()): HistoryEntry | undefined {
   if (s.status !== "done" && s.status !== "failed") return undefined;
   return {
     id,

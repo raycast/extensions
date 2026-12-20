@@ -1,0 +1,373 @@
+// tests/jobs-settle.test.ts
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { LocalStorage } from "@raycast/api";
+import { DownloadSession } from "../src/lib/download-session";
+import { loadHistory } from "../src/lib/history";
+import { EMPTY_CLEANUP } from "../src/lib/ytdlp";
+import { YOUTUBE_COOLDOWN_MS } from "../src/lib/limit-constants";
+import { RATE_LIMIT_STORAGE_KEY, settleReservation, settleYouTubeReservation } from "../src/lib/rate-limit";
+import {
+  CLAIMED_FILE,
+  JOB_FILE,
+  JobReservation,
+  JobResult,
+  RESULT_FILE,
+  STATE_FILE,
+  VideoJobSpec,
+  createJobDir,
+  touch,
+  writeJsonAtomic,
+} from "../src/lib/jobs/files";
+import { INTERRUPTED_MESSAGE, JobEnv, claimResult, readJob } from "../src/lib/jobs/client";
+import { CLAIM_STALE_MS, KEEP_SETTLED_MS, settleClaimed, settleFinishedJobs } from "../src/lib/jobs/settle";
+
+let root = "";
+let env: JobEnv;
+
+beforeEach(async () => {
+  await LocalStorage.clear();
+  root = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "jobs-settle-")), "jobs");
+  fs.mkdirSync(root, { recursive: true });
+  env = { jobsRoot: root, workerPath: path.join(root, "unused-worker.cjs") };
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+type Outcome = JobResult["outcome"];
+
+const okFile = (filePath: string): Outcome => ({ ok: true, value: { filePath, files: [filePath] } });
+const failed = (message: string): Outcome => ({ ok: false, error: { name: "Error", message } });
+const aborted = (): Outcome => ({ ok: false, error: { name: "AbortError", message: "Cancelled" } });
+const interrupted = (): Outcome => ({ ok: false, error: { name: "InterruptedError", message: INTERRUPTED_MESSAGE } });
+
+type StoredRateState = {
+  guest: number[];
+  account: number[];
+  reservations?: { id: string; bucket: string; count: number; expiresAt: number }[];
+  cooldownUntil?: { guest?: number; account?: number };
+  settled?: string[];
+};
+
+async function readRateState(): Promise<StoredRateState> {
+  const raw = await LocalStorage.getItem<string>(RATE_LIMIT_STORAGE_KEY);
+  return raw ? (JSON.parse(raw) as StoredRateState) : { guest: [], account: [] };
+}
+
+async function seedReservation(r: JobReservation): Promise<void> {
+  const state = await readRateState();
+  state.reservations = [...(state.reservations ?? []), { ...r, expiresAt: Date.now() + 60 * 60 * 1000 }];
+  await LocalStorage.setItem(RATE_LIMIT_STORAGE_KEY, JSON.stringify(state));
+}
+
+/** A job folder whose worker wrote its result: job.json, state.json and result.json, written by hand. */
+function finished(
+  base: string,
+  o: {
+    runId: string;
+    outcome: Outcome;
+    savedCount: number;
+    finishedAt: number;
+    reservation?: JobReservation;
+    youtube?: VideoJobSpec["youtube"];
+    list?: boolean;
+  },
+): string {
+  const folder = "/out";
+  const url = "https://www.youtube.com/watch?v=abc123";
+  const createdAt = o.finishedAt - 60_000;
+  const init = { kind: "video" as const, url, folder, title: "Clip", format: "1080p · MP4" };
+  const spec: VideoJobSpec = {
+    schema: 1,
+    runId: o.runId,
+    key: `key-${o.runId}`,
+    kind: "video",
+    createdAt,
+    init,
+    binaryPath: "/bin/false",
+    options: { url, format: "best", outputTemplate: path.join(folder, "%(title)s.%(ext)s"), ffmpegPath: "ffmpeg" },
+    list: o.list ?? false,
+    noun: "video",
+    verb: "Download",
+    reservation: o.reservation,
+    youtube: o.youtube,
+    notify: false,
+  };
+  const snapshot = new DownloadSession(init, createdAt).getSnapshot();
+  const dir = createJobDir(base, o.runId);
+  writeJsonAtomic(path.join(dir, JOB_FILE), spec);
+  writeJsonAtomic(path.join(dir, STATE_FILE), {
+    schema: 1,
+    runId: o.runId,
+    worker: { pid: 999_999, startedAt: "" },
+    heartbeatAt: o.finishedAt,
+    snapshot,
+    savedCount: o.savedCount,
+    children: [],
+    cleanup: EMPTY_CLEANUP,
+  });
+  const result: JobResult = {
+    schema: 1,
+    runId: o.runId,
+    finishedAt: o.finishedAt,
+    savedCount: o.savedCount,
+    outcome: o.outcome,
+    snapshot,
+  };
+  writeJsonAtomic(path.join(dir, RESULT_FILE), result);
+  return dir;
+}
+
+const guestJob = (runId: string, reservation: JobReservation, finishedAt = Date.now()) => ({
+  runId,
+  outcome: okFile("/out/Clip (a).mp4"),
+  savedCount: 1,
+  finishedAt,
+  reservation,
+  youtube: { session: "guest" as const },
+});
+
+describe("settleFinishedJobs", () => {
+  it("records a finished job once and counts it at its finish time", async () => {
+    const finishedAt = Date.parse("2026-12-20T10:00:00Z");
+    const now = finishedAt + 3 * 60 * 60 * 1000;
+    await seedReservation({ id: "res-1", bucket: "guest", count: 1 });
+    finished(root, guestJob("run-1", { id: "res-1", bucket: "guest", count: 1 }, finishedAt));
+    const settled = await settleFinishedJobs(env, now);
+    expect(settled).toHaveLength(1);
+    const history = await loadHistory();
+    expect(history).toHaveLength(1);
+    expect(history[0]).toMatchObject({ id: "run-1", status: "done", filePath: "/out/Clip (a).mp4", finishedAt });
+    const state = await readRateState();
+    expect(state.guest).toEqual([finishedAt]);
+    expect(state.reservations ?? []).toEqual([]);
+    expect(await settleFinishedJobs(env, now)).toEqual([]);
+    expect(await loadHistory()).toHaveLength(1);
+  });
+
+  it("lets only one of two commands settle a job", async () => {
+    finished(root, guestJob("run-1", { id: "res-1", bucket: "guest", count: 1 }));
+    const [a, b] = await Promise.all([settleFinishedJobs(env), settleFinishedJobs(env)]);
+    expect(a.length + b.length).toBe(1);
+    expect((await readRateState()).guest).toHaveLength(1);
+    expect(await loadHistory()).toHaveLength(1);
+  });
+
+  it("leaves a job its command is still watching", async () => {
+    const dir = finished(root, {
+      runId: "run-1",
+      outcome: okFile("/out/Clip (a).mp4"),
+      savedCount: 1,
+      finishedAt: Date.now(),
+    });
+    touch(path.join(dir, "watching"));
+    expect(await settleFinishedJobs(env)).toEqual([]);
+    expect(await settleFinishedJobs(env, Date.now() + 6000)).toHaveLength(1);
+  });
+
+  it("starts the cooldown at the time the block happened", async () => {
+    const finishedAt = Date.parse("2026-12-20T10:00:00Z");
+    finished(root, {
+      runId: "run-1",
+      outcome: failed("ERROR: Sign in to confirm you’re not a bot"),
+      savedCount: 0,
+      finishedAt,
+      youtube: { session: "guest" },
+    });
+    const [settled] = await settleFinishedJobs(env, finishedAt + 5 * 60 * 60 * 1000);
+    expect(settled.outcome.title).toBe("YouTube Rate Limit");
+    expect((await readRateState()).cooldownUntil?.guest).toBe(finishedAt + YOUTUBE_COOLDOWN_MS.guest);
+    expect((await loadHistory())[0]).toMatchObject({ status: "failed" });
+  });
+
+  it("does not record a stopped download but still releases its reservation", async () => {
+    await seedReservation({ id: "res-1", bucket: "guest", count: 5 });
+    finished(root, {
+      runId: "run-1",
+      outcome: aborted(),
+      savedCount: 2,
+      finishedAt: Date.now(),
+      list: true,
+      reservation: { id: "res-1", bucket: "guest", count: 5 },
+      youtube: { session: "guest" },
+    });
+    await settleFinishedJobs(env);
+    expect(await loadHistory()).toEqual([]);
+    const state = await readRateState();
+    expect(state.guest).toHaveLength(2);
+    expect(state.reservations ?? []).toEqual([]);
+  });
+
+  it("counts a reservation once when it is settled twice", async () => {
+    const r = { id: "res-1", bucket: "guest" as const, count: 1 };
+    await settleReservation(r, 1, 1000);
+    await settleReservation(r, 1, 2000);
+    expect((await readRateState()).guest).toEqual([1000]);
+  });
+
+  it("counts a reservation once when its owner settles it first and a later command settles it again", async () => {
+    const r = { id: "res-1", bucket: "guest" as const, count: 1 };
+    await seedReservation(r);
+    const now = Date.now();
+    await settleYouTubeReservation({ reservationId: "res-1", actualCount: 1, now });
+    await settleReservation(r, 1, now + 1000);
+    const state = await readRateState();
+    expect(state.guest).toEqual([now]);
+    expect(state.reservations ?? []).toEqual([]);
+  });
+
+  it("counts a reservation once when a later command settles it before its owner does", async () => {
+    const r = { id: "res-1", bucket: "guest" as const, count: 1 };
+    await seedReservation(r);
+    const now = Date.now();
+    await settleReservation(r, 1, now);
+    await settleYouTubeReservation({ reservationId: "res-1", actualCount: 1, now: now + 1000 });
+    const state = await readRateState();
+    expect(state.guest).toEqual([now]);
+    expect(state.reservations ?? []).toEqual([]);
+  });
+
+  it("records an interrupted job as failed at its finish time and settles its reservation", async () => {
+    const finishedAt = Date.now() - 10 * 60 * 1000;
+    await seedReservation({ id: "res-1", bucket: "guest", count: 3 });
+    finished(root, {
+      runId: "run-1",
+      outcome: interrupted(),
+      savedCount: 1,
+      finishedAt,
+      list: true,
+      reservation: { id: "res-1", bucket: "guest", count: 3 },
+      youtube: { session: "guest" },
+    });
+    const [settled] = await settleFinishedJobs(env);
+    expect(settled.outcome).toMatchObject({ status: "failed", title: "Download Interrupted" });
+    expect((await loadHistory())[0]).toMatchObject({ id: "run-1", status: "failed", finishedAt });
+    const state = await readRateState();
+    expect(state.guest).toEqual([finishedAt]);
+    expect(state.reservations ?? []).toEqual([]);
+  });
+
+  it("settles a playlist that saved nothing new without a history entry", async () => {
+    finished(root, {
+      runId: "run-1",
+      outcome: { ok: true, value: { filePath: "", files: [], total: 3, alreadySaved: 3 } },
+      savedCount: 0,
+      finishedAt: Date.now(),
+      list: true,
+    });
+    const [settled] = await settleFinishedJobs(env);
+    expect(settled.outcome.status).toBe("done");
+    expect(settled.outcome.list?.items).toBe(0);
+    expect(await loadHistory()).toEqual([]);
+    expect(readJob(path.join(root, "run-1"))?.settled).toBe(true);
+  });
+
+  it.skipIf(process.platform === "win32")("settles the other jobs when one folder cannot be read", async () => {
+    const bad = finished(root, guestJob("run-bad", { id: "res-bad", bucket: "guest", count: 1 }));
+    finished(root, guestJob("run-good", { id: "res-good", bucket: "guest", count: 1 }));
+    fs.chmodSync(bad, 0o000);
+    try {
+      const settled = await settleFinishedJobs(env);
+      expect(settled.map((s) => s.runId)).toEqual(["run-good"]);
+    } finally {
+      fs.chmodSync(bad, 0o700);
+    }
+    expect(await settleFinishedJobs(env)).toHaveLength(1);
+  });
+
+  it("settles the other jobs when one job's settling throws, and that one again later", async () => {
+    finished(root, guestJob("run-a", { id: "res-a", bucket: "guest", count: 1 }));
+    finished(root, guestJob("run-b", { id: "res-b", bucket: "guest", count: 1 }));
+    const setItem = LocalStorage.setItem.bind(LocalStorage);
+    let refused = false;
+    vi.spyOn(LocalStorage, "setItem").mockImplementation(async (key: string, value: string) => {
+      // The first job to reach the hourly count has its write refused.
+      if (key === RATE_LIMIT_STORAGE_KEY && !refused) {
+        refused = true;
+        throw new Error("storage refused the write");
+      }
+      return setItem(key, value);
+    });
+    const first = await settleFinishedJobs(env);
+    expect(first).toHaveLength(1);
+    vi.restoreAllMocks();
+    const unsettled = ["run-a", "run-b"].filter((id) => !readJob(path.join(root, id))?.settled);
+    expect(unsettled).toHaveLength(1);
+    expect(await settleFinishedJobs(env)).toEqual([]);
+    const later = await settleFinishedJobs(env, Date.now() + CLAIM_STALE_MS + 1000);
+    expect(later.map((s) => s.runId)).toEqual(unsettled);
+    expect((await readRateState()).guest).toHaveLength(2);
+    expect(await loadHistory()).toHaveLength(2);
+  });
+
+  it("leaves the cooldown where the first settle put it when a job is settled twice", async () => {
+    const finishedAt = Date.now() - 60_000;
+    const dir = finished(root, {
+      runId: "run-1",
+      outcome: failed("ERROR: Sign in to confirm you’re not a bot"),
+      savedCount: 0,
+      finishedAt,
+      youtube: { session: "guest" },
+    });
+    await settleFinishedJobs(env);
+    const first = await readRateState();
+    expect(first.cooldownUntil?.guest).toBe(finishedAt + YOUTUBE_COOLDOWN_MS.guest);
+    const job = readJob(dir);
+    expect(job?.result).toBeDefined();
+    if (!job?.result) return;
+    await settleClaimed(job, job.result);
+    expect((await readRateState()).cooldownUntil).toEqual(first.cooldownUntil);
+    expect(await loadHistory()).toHaveLength(1);
+  });
+
+  it("settles again a claim its command never finished", async () => {
+    const dir = finished(root, {
+      runId: "run-1",
+      outcome: okFile("/out/Clip (a).mp4"),
+      savedCount: 1,
+      finishedAt: Date.now(),
+    });
+    claimResult(dir);
+    expect(await settleFinishedJobs(env)).toEqual([]);
+    expect(await settleFinishedJobs(env, Date.now() + CLAIM_STALE_MS + 1000)).toHaveLength(1);
+  });
+
+  it("deletes a settled folder after three days", async () => {
+    const dir = finished(root, {
+      runId: "run-1",
+      outcome: okFile("/out/Clip (a).mp4"),
+      savedCount: 1,
+      finishedAt: Date.now(),
+    });
+    await settleFinishedJobs(env);
+    await settleFinishedJobs(env, Date.now() + KEEP_SETTLED_MS + 1000);
+    expect(fs.existsSync(dir)).toBe(false);
+  });
+
+  it("deletes a folder without a readable order after three days", async () => {
+    const dir = createJobDir(root, "broken");
+    fs.writeFileSync(path.join(dir, JOB_FILE), "{not json");
+    await settleFinishedJobs(env);
+    expect(fs.existsSync(dir)).toBe(true);
+    await settleFinishedJobs(env, Date.now() + KEEP_SETTLED_MS + 1000);
+    expect(fs.existsSync(dir)).toBe(false);
+  });
+});
+
+describe("readJob", () => {
+  it("prefers the claimed result when both result files exist", () => {
+    const dir = finished(root, {
+      runId: "run-1",
+      outcome: okFile("/out/Clip (a).mp4"),
+      savedCount: 1,
+      finishedAt: 1000,
+    });
+    const claimed = JSON.parse(fs.readFileSync(path.join(dir, RESULT_FILE), "utf8")) as JobResult;
+    writeJsonAtomic(path.join(dir, CLAIMED_FILE), { ...claimed, finishedAt: 2000 });
+    expect(readJob(dir)?.result?.finishedAt).toBe(2000);
+  });
+});
