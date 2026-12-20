@@ -13,10 +13,10 @@ import { useState } from "react";
 import {
   AI_SERVICES,
   buildPromptUrlRequests,
-  openPromptUrlRequests,
   type AIServiceId,
   type ServiceCounts,
 } from "./lib/prompt-urls.js";
+import { openPrompt } from "./lib/open-prompt.js";
 
 type FormValues = {
   prompt: string;
@@ -69,17 +69,22 @@ export default function MultiAIChatCommand() {
     });
 
     try {
-      const result = await openPromptUrlRequests(
-        requests,
-        preferences.browser,
-        open,
-      );
+      const result = await openPrompt(requests, prompt, {}, preferences, open);
+      const { automationWarning } = result;
 
       if (result.failed > 0) {
         await showToast({
           style: Toast.Style.Failure,
           title: `${result.succeeded}/${result.total} tabs opened`,
-          message: result.errors.slice(0, 3).join("; "),
+          message: [...result.errors.slice(0, 3), automationWarning]
+            .filter(Boolean)
+            .join("; "),
+        });
+      } else if (automationWarning) {
+        await showToast({
+          style: Toast.Style.Failure,
+          title: `Opened ${result.succeeded} tab${result.succeeded === 1 ? "" : "s"}`,
+          message: automationWarning,
         });
       } else {
         await showToast({
@@ -136,7 +141,12 @@ export default function MultiAIChatCommand() {
           key={id}
           id={id}
           title={name}
-          defaultValue="1"
+          info={
+            id === "gemini"
+              ? "Gemini can't take a prompt from its URL, so the prompt is typed and sent after the tab opens. Requires Chrome, Vivaldi, Brave, or Edge with Allow JavaScript from Apple Events enabled."
+              : undefined
+          }
+          defaultValue={id === "gemini" ? "0" : "1"}
           storeValue
         >
           {TAB_OPTIONS.map((option) => (

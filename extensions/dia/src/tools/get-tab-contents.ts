@@ -46,7 +46,8 @@ type PageText = { title: string; url: string; readyState: string; length: number
 export default async function tool(input: Input) {
   const maxLength = Math.min(Math.max(Math.floor(input.maxLength ?? DEFAULT_MAX_LENGTH), 1), MAX_LENGTH_CAP);
   const tab = await findTab(input);
-  if (isWindows) return runWindowsAutomation("read-tab", { tabId: tab.tabId, windowId: tab.windowId, maxLength });
+  if (isWindows)
+    return runWindowsAutomation("read-tab", { tabId: tab.tabId, windowId: tab.windowId, space: tab.space, maxLength });
   // A window's tabs only hold the space it shows, so a tab in another space is reached through its profile
   const tabArgs = [tab.tabId, tab.windowId, tab.space && !tab.isActiveSpace ? tab.space : ""];
 

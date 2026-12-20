@@ -1,4 +1,5 @@
 import { isRecord, miseJson, MiseOutputError } from "./exec";
+import { listInstalled } from "./installed";
 import type { MiseLocation } from "./locate";
 
 export type OutdatedVersion = {
@@ -15,7 +16,7 @@ export type OutdatedVersion = {
 // true and Upgrade, which needs only the name, still works.
 export type MalformedOutdated = { name: string; malformed: true };
 
-export type OutdatedTool = OutdatedVersion | MalformedOutdated;
+export type OutdatedTool = (OutdatedVersion | MalformedOutdated) & { inactive?: boolean };
 
 // mise names a tool it couldn't check by its full backend and installed version, so `name` is
 // `asdf:unreachable` where the JSON key for the same tool would be `unreachable`.
@@ -27,11 +28,16 @@ export function parseOutdated(raw: unknown, stderr = ""): OutdatedResult {
   return { tools: parseOutdatedTools(raw), unchecked: parseUnchecked(stderr) };
 }
 
+// Since 2026.12.4 (jdx/mise#16539) the JSON also lists the skills `[skills]` declares, keyed
+// `skill:<name>` (or `skill:<name>:global`). They aren't tools: `upgrade skill:<name>` fails.
+const SKILL_KEY = "skill:";
+
 function parseOutdatedTools(raw: unknown): OutdatedTool[] {
   if (!isRecord(raw)) {
     throw new MiseOutputError("mise outdated: expected an object keyed by tool", JSON.stringify(raw));
   }
-  return Object.entries(raw).map(([name, entry]): OutdatedTool => {
+  const tools = Object.entries(raw).filter(([name]) => !name.startsWith(SKILL_KEY));
+  return tools.map(([name, entry]): OutdatedTool => {
     if (
       !isRecord(entry) ||
       typeof entry.requested !== "string" ||
@@ -80,13 +86,43 @@ export const GLOBAL_FLAG_SINCE = "2026.10.7";
 
 export type OutdatedOptions = { bump?: boolean; inactive?: boolean; global?: boolean };
 
-export function listOutdated(location: MiseLocation, options: OutdatedOptions = {}): Promise<OutdatedResult> {
-  const flags = [
-    ...(options.global ? ["--global"] : []),
-    ...(options.bump ? ["--bump"] : []),
-    ...(options.inactive ? ["--inactive"] : []),
-  ];
-  return miseJson(location, ["outdated", ...flags], parseOutdated);
+// --inactive emits one row per old install, but JSON has only one key per tool. An old
+// install can overwrite the configured version, even when the target is already installed.
+export async function listInactiveUpdates(location: MiseLocation): Promise<OutdatedResult> {
+  const installed = await listInstalled(location);
+  const inactive = new Map(
+    installed.filter((tool) => !tool.versions.some((v) => v.active)).map((tool) => [tool.name, tool.versions]),
+  );
+  if (!inactive.size) return { tools: [], unchecked: [] };
+  // Inactive tools have no configured range to bump. --bump also makes mise try
+  // to rewrite install directory suffixes like ~uv~<hash> as version numbers.
+  const result = await miseJson(location, ["outdated", "--inactive", "--", ...inactive.keys()], parseOutdated);
+  const tools: OutdatedTool[] = [];
+  for (const tool of result.tools) {
+    const versions = inactive.get(tool.name);
+    if (!versions) continue;
+    if ("malformed" in tool) {
+      tools.push({ ...tool, inactive: true });
+      continue;
+    }
+    if (versions.some((v) => v.version === tool.latest)) continue;
+    const install = versions.find((v) => v.installPath.endsWith(`/${tool.current}`));
+    const current = install?.version ?? tool.current;
+    tools.push({ ...tool, current, requested: current ?? tool.requested, inactive: true });
+  }
+  return { tools, unchecked: result.unchecked };
+}
+
+export async function listOutdated(location: MiseLocation, options: OutdatedOptions = {}): Promise<OutdatedResult> {
+  const flags = [...(options.global ? ["--global"] : []), ...(options.bump ? ["--bump"] : [])];
+  const configured = miseJson(location, ["outdated", ...flags], parseOutdated);
+  if (!options.inactive) return configured;
+  const [active, inactive] = await Promise.all([configured, listInactiveUpdates(location)]);
+  const names = new Set(active.tools.map((tool) => tool.name));
+  return {
+    tools: [...active.tools, ...inactive.tools.filter((tool) => !names.has(tool.name))],
+    unchecked: [...active.unchecked, ...inactive.unchecked],
+  };
 }
 
 // useCachedPromise can hand back a value cached by an earlier release, which stored a bare OutdatedTool[].

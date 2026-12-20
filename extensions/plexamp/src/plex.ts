@@ -1,9 +1,12 @@
 export {
   clearManagedConfiguration,
+  clearPendingAuthPin,
   getConfiguredPlexampUrl,
   getImageUrl,
+  getPendingAuthPin,
   getPlexSetupStatus,
   saveManagedAuthToken,
+  savePendingAuthPin,
   saveSelectedLibrary,
   saveSelectedServer,
 } from "./plex-config";

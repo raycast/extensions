@@ -1,0 +1,115 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "opportunity-radar",
+  "title": "Opportunity Radar",
+  "description": "Discover product ideas from Reddit and X, track feature requests on GitHub, and follow new launches on Product Hunt.",
+  "icon": "agentrouter.png",
+  "author": "charly_agentrouter",
+  "access": "public",
+  "license": "MIT",
+  "platforms": [
+    "macOS",
+    "Windows"
+  ],
+  "categories": [
+    "Developer Tools",
+    "Productivity"
+  ],
+  "commands": [
+    {
+      "name": "browse",
+      "title": "Browse Public Channels",
+      "subtitle": "Opportunity Radar",
+      "description": "Explore user complaints, requests for alternatives, trending repositories, product launches, and feature requests.",
+      "keywords": [
+        "opportunity",
+        "radar",
+        "github",
+        "reddit",
+        "product hunt",
+        "agentrouter"
+      ],
+      "mode": "view"
+    },
+    {
+      "name": "similar",
+      "title": "Compare Related Posts",
+      "subtitle": "Opportunity Radar",
+      "description": "Compare discussions and feature requests with shared terms in their titles.",
+      "mode": "view"
+    },
+    {
+      "name": "create-feed",
+      "title": "Create Custom Feed",
+      "subtitle": "Opportunity Radar",
+      "description": "Choose products, topics, and sources to follow in your widget.",
+      "mode": "view"
+    },
+    {
+      "name": "feeds",
+      "title": "Manage Feeds",
+      "subtitle": "Opportunity Radar",
+      "description": "Edit or pin a saved feed, review daily updates, or switch back to public channels.",
+      "mode": "view"
+    }
+  ],
+  "widgets": [
+    {
+      "name": "radar",
+      "title": "Opportunity Radar",
+      "description": "See new posts from five public channels or pin a feed about a product you follow.",
+      "preferences": [
+        {
+          "name": "layout",
+          "type": "dropdown",
+          "required": false,
+          "title": "Layout",
+          "description": "Choose larger headlines or fit more stories in the same space.",
+          "default": "tiles",
+          "data": [
+            {
+              "title": "Cards",
+              "value": "tiles"
+            },
+            {
+              "title": "Compact List",
+              "value": "rows"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "2.17.1",
+    "@raycast/utils": "^2.3.3"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "26.6.5",
+    "@types/react": "19.3.0",
+    "eslint": "^10.17.0",
+    "prettier": "^3.6.2",
+    "typescript": "^5.9.3"
+  },
+  "scripts": {
+    "dev": "ray develop",
+    "build": "ray build -e dist",
+    "typecheck": "tsc --noEmit",
+    "format": "prettier --write src package.json",
+    "lint": "ray lint",
+    "publish": "npx @raycast/api@latest publish"
+  },
+  "keywords": [
+    "agentrouter",
+    "product ideas",
+    "user feedback",
+    "feature requests",
+    "alternatives",
+    "reddit",
+    "x",
+    "github",
+    "product hunt",
+    "widget"
+  ]
+}

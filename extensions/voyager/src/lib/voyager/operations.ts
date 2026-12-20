@@ -1,9 +1,13 @@
 import { execFile } from "node:child_process";
 import type { BigIntStats } from "node:fs";
-import { lstat, mkdtemp, rm, rmdir } from "node:fs/promises";
+import { constants as fsConstants } from "node:fs";
+import { access, lstat, mkdir, mkdtemp, realpath, rm, rmdir } from "node:fs/promises";
 import { constants } from "node:os";
-import { basename, dirname, isAbsolute, join } from "node:path";
+import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } from "node:path";
+import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
+
+import { finderInfo, type FinderInfo } from "./finder-info.ts";
 
 const run = promisify(execFile);
 
@@ -28,14 +32,22 @@ const exclusiveRename = `
 
 export type FileSelection = { path: string; stat: BigIntStats };
 
-export type EntryOperation = { kind: "copy" | "move"; directory: FileSelection } | { kind: "trash" };
+export type EntryOperation =
+  | { kind: "copy" | "move"; directory: FileSelection }
+  | { kind: "duplicate"; directory: FileSelection; isFolder: boolean }
+  | { kind: "rename"; directory: FileSelection; name: string }
+  | { kind: "edit"; directory: FileSelection; name: string; before: FinderInfo; after: FinderInfo }
+  | { kind: "trash" };
 
 export type OperationOutcome =
   | "done"
+  | "invalid_name"
+  | "invalid_destination"
   | "target_missing"
   | "destination_exists"
   | "permission_denied"
   | "unconfirmed"
+  | "edit_unconfirmed"
   | "recovery_required"
   | "failed";
 
@@ -77,6 +89,64 @@ async function currentSelection(selection: FileSelection): Promise<boolean> {
     selection.stat.ctimeNs === current.ctimeNs &&
     selection.stat.size === current.size
   );
+}
+
+/** Clipboard file references are separate from plain text, even when the text looks like a path. */
+export function clipboardFilePath(file: string | undefined): string | undefined {
+  if (!file || file.includes("\0")) return undefined;
+  if (isAbsolute(file)) return file;
+  if (!/^file:\/\//i.test(file)) return undefined;
+  try {
+    const url = new URL(file);
+    if (url.host || url.search || url.hash) return undefined;
+    const path = fileURLToPath(url);
+    return path.includes("\0") ? undefined : path;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Do not follow links, substitute provider URLs, or pass an entry wrapper as a regular file. */
+export async function readableFile(path: string, observed?: FileSelection): Promise<FileSelection | undefined> {
+  if (path.toLowerCase().endsWith(".voyagerentry")) return undefined;
+  const file = observed ?? (await observeSelection(path));
+  if (!file?.stat.isFile() || file.path !== path) return undefined;
+  try {
+    await access(path, fsConstants.R_OK);
+    return !observed || (await currentSelection(file)) ? file : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+export function validItemName(name: string): boolean {
+  return !!name.trim() && name !== "." && name !== ".." && !/[/:]/.test(name) && !name.includes("\0");
+}
+
+export async function createFolder(directory: FileSelection, name: string): Promise<OperationOutcome> {
+  if (!validItemName(name)) return "invalid_name";
+  const path = join(directory.path, name);
+  try {
+    if (!directory.stat.isDirectory() || !sameItem(directory.stat, await statIfPresent(directory.path))) {
+      return "target_missing";
+    }
+    // One exclusive creation. An existing file, link or directory is always a conflict.
+    await mkdir(path);
+  } catch (error) {
+    return operationFailure(error);
+  }
+  try {
+    return sameItem(directory.stat, await statIfPresent(directory.path)) && (await statIfPresent(path))?.isDirectory()
+      ? "done"
+      : "unconfirmed";
+  } catch {
+    return "unconfirmed";
+  }
+}
+
+export function isSameOrDescendant(parent: string, candidate: string): boolean {
+  const delta = relative(parent, candidate);
+  return delta === "" || (delta !== ".." && !delta.startsWith(`..${sep}`) && !isAbsolute(delta));
 }
 
 async function renameExclusively(
@@ -241,6 +311,78 @@ async function trashSelection(
   }
 }
 
+// Renaming and writing Finder attributes can change ctime without changing the file contents.
+async function observeEditedItem(source: FileSelection, path: string) {
+  const current = await observeSelection(path);
+  if (
+    current &&
+    sameItem(source.stat, current.stat) &&
+    current.stat.mtimeNs === source.stat.mtimeNs &&
+    current.stat.size === source.stat.size
+  )
+    return current;
+}
+
+// Finder writes tags first. Only resume from the original, tags-only or fully saved values.
+export async function readEditRetry(
+  source: FileSelection,
+  { name, before, after }: { name: string; before: FinderInfo; after: FinderInfo },
+) {
+  if (!validItemName(name)) return;
+  const current = await observeEditedItem(source, join(dirname(source.path), name));
+  if (!current) return;
+  const info = await finderInfo(current).catch(() => undefined);
+  if (!info) return;
+  const tags = JSON.stringify(info.tags);
+  const original = tags === JSON.stringify(before.tags) && info.comment === before.comment;
+  const savedTags =
+    tags === JSON.stringify(after.tags) && (info.comment === before.comment || info.comment === after.comment);
+  if (original || savedTags) return { source: current, before: info };
+}
+
+async function editInPlace(
+  source: FileSelection,
+  operation: Extract<EntryOperation, { kind: "duplicate" | "rename" | "edit" }>,
+): Promise<OperationOutcome> {
+  const { directory } = operation;
+  if (dirname(source.path) !== resolve(directory.path)) return "invalid_destination";
+  const original = basename(source.path);
+  if (operation.kind === "duplicate") {
+    const suffix = operation.isFolder ? "" : extname(original);
+    const stem = original.slice(0, original.length - suffix.length);
+    for (let n = 1; ; n++) {
+      const destination = join(directory.path, `${stem} copy${n === 1 ? "" : ` ${n}`}${suffix}`);
+      if (!(await statIfPresent(destination))) return copySelection(source, directory, destination);
+    }
+  }
+
+  const { name } = operation;
+  if (!validItemName(name)) return "invalid_name";
+  if (operation.kind === "edit" && source.stat.isSymbolicLink()) return "invalid_destination";
+  const path = join(directory.path, name);
+  let selected = source;
+  if (name !== original) {
+    if (!(await currentSelection(source))) return "target_missing";
+    const code = await renameExclusively(source, path, directory);
+    if (code === undefined) return "unconfirmed";
+    if (code !== 0) return renameFailure(code);
+    const renamed = await observeEditedItem(source, path);
+    if (!renamed) return "unconfirmed";
+    selected = renamed;
+  }
+  if (operation.kind === "rename") return "done";
+  const { before, after } = operation;
+  if (before.comment === after.comment && JSON.stringify(before.tags) === JSON.stringify(after.tags)) return "done";
+  try {
+    const saved = await finderInfo(selected, { before, after });
+    if (saved.comment !== after.comment || JSON.stringify(saved.tags) !== JSON.stringify(after.tags))
+      return "edit_unconfirmed";
+    return await verifyIdentity(path, source.stat);
+  } catch {
+    return "edit_unconfirmed";
+  }
+}
+
 export async function runEntryOperation(
   source: FileSelection,
   operation: EntryOperation,
@@ -254,8 +396,16 @@ export async function runEntryOperation(
     if (!directory.stat.isDirectory() || !sameItem(directory.stat, await statIfPresent(directory.path))) {
       return "target_missing";
     }
+    if (operation.kind === "duplicate" || operation.kind === "rename" || operation.kind === "edit") {
+      return await editInPlace(source, operation);
+    }
     const destination = join(directory.path, basename(source.path));
     if (await statIfPresent(destination)) return "destination_exists";
+    // A pinned shortcut or location can point back through an alias into the source tree.
+    if (source.stat.isDirectory()) {
+      const [from, to] = await Promise.all([realpath(source.path), realpath(directory.path)]);
+      if (sameItem(source.stat, directory.stat) || isSameOrDescendant(from, to)) return "invalid_destination";
+    }
     if (operation.kind === "copy") return await copySelection(source, directory, destination);
 
     if (!(await currentSelection(source))) return "target_missing";

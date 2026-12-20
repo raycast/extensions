@@ -11,6 +11,15 @@ export interface Thread {
   summary: string | null;
   keywords: string[];
   intents: string[];
+  /** When the last message was sent; missing when none was. Comes from `thread search`, like `repositories`. */
+  last_submitted_at_utc?: string;
+  /** Names of the repositories the thread works in. */
+  repositories?: string[];
+}
+
+/** The parts of a `delta thread search --json` result the extension uses. */
+export interface ThreadSearchResult {
+  hits: Pick<Thread, "id" | "last_submitted_at_utc" | "repositories">[];
 }
 
 /** Shape of one entry in `delta org list --json`. */
@@ -22,7 +31,7 @@ export interface Organization {
 
 export type Visibility = "private" | "organization";
 
-/** A thread Delta cited in a `thread query` answer. */
+/** A thread Delta cited in a `thread ask` answer. */
 export interface QuerySource {
   id: string;
   name: string;

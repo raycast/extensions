@@ -117,7 +117,13 @@ function createHarness(options = {}) {
     }),
     execFile: mock.fn(ps),
   };
-  const preferences = { preventDisplay: true, preventSystem: true, preventDisk: true, ...options.preferences };
+  const preferences = {
+    preventDisplay: true,
+    allowScreenSaver: false,
+    preventSystem: true,
+    preventDisk: true,
+    ...options.preferences,
+  };
   const api = {
     environment: { supportPath, launchType: "background" },
     showHUD: mock.fn(async () => {}),
@@ -133,6 +139,7 @@ function createHarness(options = {}) {
     launchCommand: mock.fn(async () => {}),
     LaunchType: { Background: "background", UserInitiated: "user" },
     LocalStorage: {
+      allItems: mock.fn(async () => Object.fromEntries(storage)),
       getItem: mock.fn(async (key) => storage.get(key)),
       removeItem: mock.fn(async (key) => storage.delete(key)),
       setItem: mock.fn(async (key, value) => storage.set(key, value)),
