@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add Parlacall MCP Server] - {PR_MERGE_DATE}
+## [Add Parlacall MCP Server] - 2026-12-20
 
 - Add Parlacall to the official registry: an MCP server for phone calls abroad. Check call rates, price a number, see balance and call history, and open a prefilled call page. Hosted Streamable HTTP server at https://parlacall.com/api/mcp with API-key auth, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
 
