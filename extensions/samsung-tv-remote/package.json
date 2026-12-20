@@ -1,6 +1,9 @@
 {
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "categories": [
+    "Media"
+  ],
   "name": "samsung-tv-remote",
-  "version": "1.0.0",
   "description": "Pair with Samsung smart TVs on your local network and control navigation, playback and volume.",
   "scripts": {
     "dev": "ray develop",
@@ -18,6 +21,7 @@
   "type": "commonjs",
   "dependencies": {
     "@raycast/api": "^2.18.1",
+    "@raycast/utils": "^2.3.3",
     "ws": "^8.23.4"
   },
   "devDependencies": {
@@ -39,37 +43,43 @@
       "name": "remote",
       "title": "Samsung TV Remote",
       "description": "Navigate and control your TV",
-      "mode": "view"
+      "mode": "view",
+      "subtitle": "Samsung TV"
     },
     {
       "name": "volume-up",
       "title": "Increase TV Volume",
       "description": "Send Volume Up to Samsung TV",
-      "mode": "no-view"
+      "mode": "no-view",
+      "subtitle": "Samsung TV"
     },
     {
       "name": "volume-down",
       "title": "Decrease TV Volume",
       "description": "Send Volume Down to Samsung TV",
-      "mode": "no-view"
+      "mode": "no-view",
+      "subtitle": "Samsung TV"
     },
     {
       "name": "mute",
       "title": "TV Mute",
       "description": "Send Mute to Samsung TV",
-      "mode": "no-view"
+      "mode": "no-view",
+      "subtitle": "Samsung TV"
     },
     {
       "name": "home",
       "title": "TV Home",
       "description": "Send Home to Samsung TV",
-      "mode": "no-view"
+      "mode": "no-view",
+      "subtitle": "Samsung TV"
     },
     {
       "name": "manage",
       "title": "Manage Samsung TVs",
       "description": "Discover, pair, switch or forget TVs",
-      "mode": "view"
+      "mode": "view",
+      "subtitle": "Samsung TV"
     }
   ],
   "preferences": [
@@ -78,7 +88,8 @@
       "type": "textfield",
       "required": false,
       "title": "Manual TV Address",
-      "description": "Optional private IPv4 address to show alongside discovered TVs."
+      "description": "Optional private IPv4 address to show alongside discovered TVs.",
+      "placeholder": "192.168.1.100"
     }
   ]
 }

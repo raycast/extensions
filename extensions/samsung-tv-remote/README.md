@@ -2,7 +2,7 @@
 
 Control a Samsung TV from Raycast on macOS over your home network. Use the directional pad, adjust volume, change sources or control playback without a separate server.
 
-![Remote layout preview with volume, navigation, channels and playback](docs/remote.png)
+![Remote layout preview with volume, navigation, channels and playback](media/remote.png)
 
 ## Pair a TV
 
@@ -31,9 +31,5 @@ Designed for Samsung TVs supporting token-based remote control over secure WebSo
 Opening device management sends a local SSDP discovery request. If multicast is blocked, enter a private IPv4 address manually. If pairing was denied, check the TV's Device Connect Manager. If the address changes, forget the old entry and pair again.
 
 The first pairing trusts the TV certificate at the address you verify. Raycast stores its fingerprint, token, nickname and IP in encrypted local storage. A certificate change requires fresh pairing. Forgetting a TV removes the local entry. To revoke access, also remove the remote on the TV. No analytics or cloud service is used.
-
-## Development
-
-With Raycast and Node.js 22 or later installed, run `npm ci`, then `npm run dev`. Run `npm run lint` and `npm run build` before submitting changes.
 
 MIT license. Button glyphs from Lucide. See [third-party notices](THIRD-PARTY-NOTICES.txt).

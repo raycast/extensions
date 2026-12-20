@@ -1,5 +1,6 @@
 import {
   Action,
+  Alert,
   ActionPanel,
   List,
   Form,
@@ -9,7 +10,8 @@ import {
   confirmAlert,
   useNavigation,
 } from "@raycast/api";
-import { useEffect, useState } from "react";
+import { usePromise, showFailureToast } from "@raycast/utils";
+import { useState } from "react";
 import { devices, select, TV, rename } from "./devices";
 import { pair, close } from "./tv";
 import { discover, local, tvName } from "./discovery";
@@ -46,9 +48,8 @@ function Add({
       toast.message = "Open Samsung TV Remote";
       pop();
     } catch (e) {
-      toast.style = Toast.Style.Failure;
-      toast.title = (e as Error).message;
-      toast.message = undefined;
+      await toast.hide();
+      await showFailureToast(e, { title: "Could not pair TV" });
     } finally {
       setBusy(false);
     }
@@ -62,7 +63,12 @@ function Add({
         </ActionPanel>
       }
     >
-      <Form.TextField id="ip" title="TV Address" defaultValue={ip} />
+      <Form.TextField
+        id="ip"
+        title="TV Address"
+        placeholder="192.168.1.100"
+        defaultValue={ip}
+      />
       <Form.TextField id="name" title="Nickname" placeholder="Living Room" />
       <Form.Description text="Verify the address on your TV before pairing. Select Allow for Raycast TV Remote on the TV. Only pair on a trusted network." />
     </Form>
@@ -96,34 +102,37 @@ function Rename({ tv, refresh }: { tv: TV; refresh: () => Promise<void> }) {
   );
 }
 export default function Manage({ onChange }: { onChange?: () => void } = {}) {
-  const [names, setNames] = useState<Record<string, string>>({});
-  const [saved, setSaved] = useState<TV[]>([]),
-    [found, setFound] = useState<string[]>([]),
-    [busy, setBusy] = useState(true);
-  const manual = getPreferenceValues<{ address?: string }>().address?.trim();
+  const manual = getPreferenceValues<Preferences>().address?.trim();
+  const {
+    data: saved = [],
+    revalidate,
+    isLoading: loadingSaved,
+  } = usePromise(devices);
+  const { data: names = {}, isLoading: busy } = usePromise(
+    async (address: string | undefined) => {
+      const ips = new Set(await discover());
+      if (address) ips.add(address);
+      return Object.fromEntries(
+        await Promise.all(
+          [...ips].map(async (ip) => [ip, await tvName(ip)] as const),
+        ),
+      ) as Record<string, string>;
+    },
+    [manual],
+  );
+  const found = Object.keys(names);
   async function refresh() {
-    setSaved(await devices());
+    await revalidate();
     onChange?.();
   }
-  useEffect(() => {
-    devices().then(setSaved);
-    discover()
-      .then(async (ips) => {
-        setFound(ips);
-        await Promise.all(
-          [...new Set(manual ? [manual, ...ips] : ips)].map(async (ip) => {
-            const name = await tvName(ip);
-            setNames((prev) => ({ ...prev, [ip]: name }));
-          }),
-        );
-      })
-      .finally(() => setBusy(false));
-  }, [manual]);
   const addresses = [
     ...new Set([...(manual ? [manual] : []), ...found]),
   ].filter((ip) => !saved.some((t) => t.ip === ip));
   return (
-    <List isLoading={busy} searchBarPlaceholder="Find a Samsung TV">
+    <List
+      isLoading={busy || loadingSaved}
+      searchBarPlaceholder="Find a Samsung TV"
+    >
       <List.Section title="Paired">
         {saved.map((tv, i) => (
           <List.Item
@@ -159,7 +168,13 @@ export default function Manage({ onChange }: { onChange?: () => void } = {}) {
                   style={Action.Style.Destructive}
                   onAction={async () => {
                     if (
-                      await confirmAlert({ title: "Forget " + tv.name + "?" })
+                      await confirmAlert({
+                        primaryAction: {
+                          title: "Forget TV",
+                          style: Alert.ActionStyle.Destructive,
+                        },
+                        title: "Forget " + tv.name + "?",
+                      })
                     ) {
                       close();
                       await select(tv, true);

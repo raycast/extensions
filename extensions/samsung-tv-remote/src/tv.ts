@@ -3,8 +3,10 @@ import { local } from "./discovery";
 import tls from "node:tls";
 import WS from "ws";
 let current: WS | undefined;
+let target: TV | undefined;
 let connection: Promise<WS> | undefined;
 export function close() {
+  target = undefined;
   current?.terminate();
   current = undefined;
   connection = undefined;
@@ -12,9 +14,12 @@ export function close() {
 export function connect() {
   if (!connection) {
     const pending = devices().then(async ([tv]) => {
+      if (connection !== pending) throw Error("TV selection changed");
       if (!tv) throw Error("Open Manage Samsung TVs to pair");
       const { socket } = await open(tv.ip, tv);
-      current = socket;
+      if (connection !== pending || current !== socket)
+        throw Error("TV selection changed");
+      target = tv;
       socket.once("close", () => {
         if (connection === pending) connection = undefined;
       });
@@ -68,6 +73,7 @@ function open(ip: string, saved?: TV, name = ip) {
         },
       },
     );
+    if (saved) current = socket;
     const timer = setTimeout(
       () => {
         reject(Error("TV timed out. Check power and pairing permissions."));
@@ -109,6 +115,18 @@ function open(ip: string, saved?: TV, name = ip) {
 }
 export async function send(key: string) {
   const socket = await connect();
+  // Another Raycast command can change storage while this socket is opening.
+  const [selected] = await devices();
+  if (
+    socket !== current ||
+    !selected ||
+    selected.ip !== target?.ip ||
+    selected.token !== target.token ||
+    selected.fingerprint !== target.fingerprint
+  ) {
+    if (socket === current) close();
+    throw Error("TV selection changed. Try again.");
+  }
   await new Promise<void>((resolve, reject) =>
     socket.send(
       JSON.stringify({
