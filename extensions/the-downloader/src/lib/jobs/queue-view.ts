@@ -1,0 +1,233 @@
+import fs from "node:fs";
+import path from "node:path";
+import type { DownloadSnapshot, QueueSnapshot } from "../download-session.js";
+import { plural } from "../format.js";
+import { Job, Liveness, RivalState, canPause, jobSnapshot, queueOverlay } from "./client.js";
+import { JobSpec, MarkerFile, QUEUED_FILE, isLiveSpec, readJson } from "./files.js";
+
+// How the views show the queue: the words for a waiting or paused job, the lists Download History groups them in,
+// and the decisions its actions make. No Raycast here, so all of it is tested; the views only paint it.
+
+/** What a waiting or paused job's status says: `Queued · 2 ahead`, `Queued · next`, `Paused · 61%`, `Paused`. */
+export function queueText(q: QueueSnapshot, s?: DownloadSnapshot): string {
+  if (q.state === "queued") return q.ahead > 0 ? `Queued · ${q.ahead} ahead` : "Queued · next";
+  if (q.reason === "blocked") return "Paused · the site is refusing downloads";
+  // How far its runs got. A job that never ran has no progress, and says only that it is paused.
+  if (s?.percent !== undefined && s.stage !== "process" && s.stage !== "prepare") {
+    return `Paused · ${Math.floor(s.percent)}%`;
+  }
+  if (s && s.items > 0) return `Paused · ${plural(s.items, s.kind === "gallery" ? "file" : "video")}`;
+  return "Paused";
+}
+
+/**
+ * A waiting or paused job's snapshot as a view shows it: no speed and no time left, which are the last run's and would
+ * read as if it were still downloading. Any other snapshot is returned as it is.
+ */
+export function stillSnapshot(s: DownloadSnapshot): DownloadSnapshot {
+  if (!s.queue || (s.speed === undefined && s.eta === undefined)) return s;
+  return { ...s, speed: undefined, eta: undefined };
+}
+
+/** A job of one of the three lists, with its snapshot as the views show it (its place in the queue overlaid). */
+export type ListedJob = { job: Job; liveness: Liveness; snapshot: DownloadSnapshot };
+export type JobLists = { running: ListedJob[]; queued: ListedJob[]; paused: ListedJob[] };
+export type JobCounts = { running: number; queued: number; paused: number };
+
+/** A job is queued for this long before a view lists it as waiting (see `listJobsForView`). */
+export const QUEUED_SHOW_AFTER_MS = 1000;
+
+/** How long ago the job was queued, from its `queued` marker; undefined without one. */
+function queuedAge(dir: string, now: number): number | undefined {
+  const marker = readJson<MarkerFile>(path.join(dir, QUEUED_FILE));
+  if (marker && typeof marker.at === "number") return now - marker.at;
+  try {
+    return now - fs.statSync(path.join(dir, QUEUED_FILE)).mtimeMs;
+  } catch {
+    return undefined;
+  }
+}
+
+const byCreation = (a: ListedJob, b: ListedJob) =>
+  a.job.spec.createdAt - b.job.spec.createdAt || (a.job.spec.runId < b.job.spec.runId ? -1 : 1);
+
+/**
+ * The running, waiting and paused jobs, each list oldest first, with their snapshots overlaid. A job queued less than
+ * `freshMs` ago is left out for now: every start queues its job and starts it in the same call when a slot is free,
+ * and a poll that caught it in between would show a download that starts at once as `Queued` for a moment. One that
+ * really waits shows on the next poll. A job the view listed already (`shown`, by runId: a paused job just resumed)
+ * is listed at once. `queuedAgeOf` is for tests.
+ */
+export function listJobsForView(
+  checked: { job: Job; liveness: Liveness }[],
+  o: {
+    now?: number;
+    freshMs?: number;
+    shown?: ReadonlySet<string>;
+    queuedAgeOf?: (job: Job) => number | undefined;
+  } = {},
+): JobLists {
+  const now = o.now ?? Date.now();
+  const freshMs = o.freshMs ?? QUEUED_SHOW_AFTER_MS;
+  const ageOf = o.queuedAgeOf ?? ((job: Job) => queuedAge(job.dir, now));
+  const lists: JobLists = { running: [], queued: [], paused: [] };
+  for (const { job, liveness } of checked) {
+    if (liveness !== "running" && liveness !== "queued" && liveness !== "paused") continue;
+    if (liveness === "queued" && !o.shown?.has(job.spec.runId)) {
+      const age = ageOf(job);
+      if (age !== undefined && age < freshMs) continue;
+    }
+    const queue = queueOverlay(job, liveness, checked);
+    const snapshot = queue ? { ...jobSnapshot(job), queue } : jobSnapshot(job);
+    lists[liveness].push({ job, liveness, snapshot });
+  }
+  lists.running.sort(byCreation);
+  lists.queued.sort(byCreation);
+  lists.paused.sort(byCreation);
+  return lists;
+}
+
+export function countsOf(lists: JobLists): JobCounts {
+  return { running: lists.running.length, queued: lists.queued.length, paused: lists.paused.length };
+}
+
+/**
+ * Whether a poll that found `next` after `prev` changes what the view shows. `count` looks at the three numbers only,
+ * so a view that shows how many downloads there are does not render again every second while one runs; `full` also
+ * follows each job's state, place in the queue and progress.
+ */
+export function listsChanged(prev: JobLists, next: JobLists, mode: "full" | "count"): boolean {
+  if (mode === "count") {
+    const a = countsOf(prev);
+    const b = countsOf(next);
+    return a.running !== b.running || a.queued !== b.queued || a.paused !== b.paused;
+  }
+  const fingerprint = (lists: JobLists) =>
+    JSON.stringify(
+      (["running", "queued", "paused"] as const).map((key) =>
+        lists[key].map((j) => [j.job.dir, j.liveness, j.job.paused?.reason, j.snapshot]),
+      ),
+    );
+  return fingerprint(prev) !== fingerprint(next);
+}
+
+/** The runIds of every listed job. */
+export function listedIds(lists: JobLists): Set<string> {
+  return new Set([...lists.running, ...lists.queued, ...lists.paused].map((j) => j.job.spec.runId));
+}
+
+/** The jobs listed before that are listed no more: they ended (or were removed), and are settled now. */
+export function endedSince(prev: JobLists, next: JobLists): boolean {
+  const now = new Set([...next.running, ...next.queued, ...next.paused].map((j) => j.job.spec.runId));
+  return [...prev.running, ...prev.queued, ...prev.paused].some((j) => !now.has(j.job.spec.runId));
+}
+
+/** The Download form's line about the downloads in the background: `2 downloading · 3 queued · 1 paused`. */
+export function countsLine(c: JobCounts): string | undefined {
+  const parts = [
+    c.running > 0 ? `${c.running} downloading` : undefined,
+    c.queued > 0 ? `${c.queued} queued` : undefined,
+    c.paused > 0 ? `${c.paused} paused` : undefined,
+  ].filter(Boolean);
+  return parts.length > 0 ? parts.join(" · ") : undefined;
+}
+
+/** The actions a download's own view offers for its place in the queue, from the snapshot it shows. */
+export type ViewQueueActions = { pause: boolean; resume: boolean; startNow: boolean; stopTitle: string };
+
+export function viewQueueActions(s: DownloadSnapshot): ViewQueueActions {
+  const none = { pause: false, resume: false, startNow: false, stopTitle: "Stop Download" };
+  // A recording keeps its own stops and is never paused.
+  if (s.status !== "running" || s.live) return none;
+  if (s.queue?.state === "queued")
+    return { pause: true, resume: false, startNow: true, stopTitle: "Remove from Queue" };
+  if (s.queue?.state === "paused") return { ...none, resume: true };
+  // Running: only a video or a gallery goes on from what is on disk (see `isPausableSpec`).
+  return { ...none, pause: s.kind === "video" || s.kind === "audio" || s.kind === "gallery" };
+}
+
+/** What Stop says for a job in this state: a waiting job is only taken out of the queue. */
+export function stopTitleFor(liveness: Liveness): string {
+  return liveness === "queued" ? "Remove from Queue" : "Stop Download";
+}
+
+/** The jobs Pause All Downloads pauses: the waiting ones first, so none starts in a slot a pause frees, then the rest. */
+export function pauseAllTargets(lists: JobLists): ListedJob[] {
+  return [...lists.queued, ...lists.running].filter((j) => canPause(j.job, j.liveness));
+}
+
+/** A resume's verdict: go ahead, or the reason it is refused (in the cooldown's own words). */
+export type ResumeVerdict = { ok: true } | { ok: false; title: string; message: string };
+
+/**
+ * Whether a paused job may be resumed now. A YouTube video waits out a cooldown that runs (the block it answers is the
+ * site's, and another request now would only prolong it); the hour's budget is not checked again, since it is the same
+ * download that was counted when it was queued. `checkCooldown` is `checkYouTubeCooldown`, given here so this stays
+ * testable without Raycast.
+ */
+export async function resumeVerdict(
+  spec: JobSpec,
+  checkCooldown: (o: {
+    url: string;
+    cookiesFromBrowser?: string;
+  }) => Promise<{ blocked: false } | { blocked: true; title: string; message: string }>,
+): Promise<ResumeVerdict> {
+  if (spec.kind !== "video" || !spec.youtube || isLiveSpec(spec)) return { ok: true };
+  const check = await checkCooldown({ url: spec.init.url, cookiesFromBrowser: spec.youtube.cookiesFromBrowser });
+  return check.blocked ? { ok: false, title: check.title, message: check.message } : { ok: true };
+}
+
+/** What Resume All Downloads says: how many were resumed, how many were not and why (the first reason). */
+export function resumeAllText(
+  resumed: number,
+  refused: { title: string; message: string }[],
+): { ok: boolean; title: string; message?: string } {
+  if (refused.length === 0) return { ok: true, title: `Resumed ${plural(resumed, "Download")}` };
+  const why = `${refused[0].title}: ${refused[0].message}`;
+  const notResumed = `${refused.length} not resumed. ${why}`;
+  if (resumed === 0) return { ok: false, title: "Downloads Not Resumed", message: why };
+  return { ok: true, title: `Resumed ${plural(resumed, "Download")}`, message: notResumed };
+}
+
+/** What Pause All Downloads says once every pause has answered. */
+export function pauseAllText(paused: number, failed: number): { ok: boolean; title: string; message?: string } {
+  if (failed === 0) return { ok: true, title: `Paused ${plural(paused, "Download")}` };
+  if (paused === 0) return { ok: false, title: "Downloads Not Paused", message: `${failed} couldn't be paused.` };
+  return { ok: true, title: `Paused ${plural(paused, "Download")}`, message: `${failed} couldn't be paused.` };
+}
+
+/** A start refused because the same download runs, waits or is paused already: the toast's words. */
+export function alreadyText(state: RivalState): { title: string; message: string } {
+  switch (state) {
+    case "queued":
+      return {
+        title: "Already in the Queue",
+        message: "This download waits in the queue. See it in Download History.",
+      };
+    case "paused":
+      return { title: "Download Paused", message: "This download is paused. Resume it in Download History." };
+    default:
+      return { title: "Already Downloading", message: "This download is still running. See it in Download History." };
+  }
+}
+
+/** The same refusal as an AI tool says it. */
+export function alreadyToolText(state: RivalState): string {
+  switch (state) {
+    case "queued":
+      return "This download is already in the queue. It will appear in Download History when it finishes.";
+    case "paused":
+      return "This download is paused. Resume it in Download History.";
+    default:
+      return "This download is already running. It will appear in Download History when it finishes.";
+  }
+}
+
+/** What an AI tool returns when the person paused the download it waited for. */
+export const PAUSED_TOOL_TEXT =
+  "The user paused this download. It is not finished: they can resume it in Download History.";
+
+/** A toast's title while its job waits or is paused, or undefined while it runs. */
+export function queueToastTitle(s: DownloadSnapshot): string | undefined {
+  return s.queue ? queueText(s.queue, s) : undefined;
+}

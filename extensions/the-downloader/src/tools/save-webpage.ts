@@ -7,7 +7,8 @@ import { requireDestination } from "../lib/destination.js";
 import { archiveNote } from "../lib/page-markdown.js";
 import { assertPublicHost } from "../lib/safe-fetch.js";
 import { markdownPath } from "../utils.js";
-import { AlreadyRunningError, SettledElsewhereError, runBackgroundJob } from "../lib/jobs/client.js";
+import { AlreadyRunningError, PausedJobError, SettledElsewhereError, runBackgroundJob } from "../lib/jobs/client.js";
+import { PAUSED_TOOL_TEXT, alreadyToolText } from "../lib/jobs/queue-view.js";
 import { jobEnv, settleOnStart } from "../lib/jobs/env.js";
 import type { WebsiteValue } from "../lib/jobs/files.js";
 import { websiteJob } from "../lib/jobs/other-jobs.js";
@@ -73,14 +74,14 @@ export default async function tool(input: Input) {
         save: { mode: "markdown", localImages: !!prefs.markdownImages },
         titles: { done: "Saved", failed: "Save Failed" },
       }),
-      {},
+      // A page can only be paused while it waits in the queue; that ends the wait, and nothing is settled here.
+      { whenPaused: "reject" },
     );
     job = { runId: started.runId, dir: started.dir };
     saved = started.value;
   } catch (error) {
-    if (error instanceof AlreadyRunningError) {
-      throw new Error("This download is already running. It will appear in Download History when it finishes.");
-    }
+    if (error instanceof PausedJobError) return PAUSED_TOOL_TEXT;
+    if (error instanceof AlreadyRunningError) throw new Error(alreadyToolText(error.state));
     if (error instanceof SettledElsewhereError) {
       // The other command recorded it; this one only says how it ended.
       const elsewhere = settledOutcome(error.dir);

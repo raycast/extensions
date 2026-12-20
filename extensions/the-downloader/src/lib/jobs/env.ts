@@ -1,5 +1,6 @@
 import path from "node:path";
 import { environment } from "@raycast/api";
+import { downloadsAtOnce } from "../limits.js";
 import type { JobEnv } from "./client.js";
 import { jobsRoot } from "./files.js";
 import { settleFinishedJobs } from "./settle.js";
@@ -11,6 +12,8 @@ export function jobEnv(): JobEnv {
   return {
     jobsRoot: jobsRoot(environment.supportPath),
     workerPath: path.join(environment.assetsPath, "download-worker.cjs"),
+    // Every pump a command makes writes it to the jobs folder, where a finishing worker's pump reads it.
+    maxAtOnce: downloadsAtOnce(),
   };
 }
 

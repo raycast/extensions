@@ -1416,10 +1416,13 @@ export async function runBackgroundJob<K extends keyof JobValues>(
     stopSignal?: AbortSignal;
     finishSignal?: AbortSignal;
     whenPaused?: WhenPaused;
+    /** Told the job's folder as soon as it is queued: a view offers Pause, Resume and Start Now for it. */
+    onStart?: (job: { runId: string; dir: string }) => void;
   },
 ): Promise<{ value: JobValues[K]; savedCount: number; runId: string; dir: string }> {
   if (o.stopSignal?.aborted || o.finishSignal?.aborted) throw new AbortError();
   const { runId, dir } = await startJob(env, job);
+  o.onStart?.({ runId, dir });
   // stopJob, not only the stop file: a frozen worker would otherwise keep this command waiting for good.
   const onStop = (mode: EndMode) => () => {
     stopJob(dir, { mode }).catch(() => undefined);
@@ -1468,6 +1471,7 @@ export async function runVideoJob(
     stopSignal?: AbortSignal;
     finishSignal?: AbortSignal;
     whenPaused?: WhenPaused;
+    onStart?: (job: { runId: string; dir: string }) => void;
   },
 ): Promise<{ result: VideoDownloadResult; savedCount: number; runId: string; dir: string }> {
   const { value, ...rest } = await runBackgroundJob(env, job, o);

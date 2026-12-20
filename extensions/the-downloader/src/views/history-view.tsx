@@ -43,9 +43,12 @@ import { markdownImage } from "../lib/svg.js";
 import { uniqueFilePath } from "../lib/unique-path.js";
 import { downloadPath } from "../utils.js";
 import { settleOnStart } from "../lib/jobs/env.js";
-import { jobSnapshot, runningRow, stopRunningJob, useRunningJobs } from "../lib/jobs/use-running-jobs.js";
+import { canPause } from "../lib/jobs/client.js";
+import { JobLists, ListedJob, stopTitleFor } from "../lib/jobs/queue-view.js";
+import { runningRow, stopRunningJob, useJobLists } from "../lib/jobs/use-running-jobs.js";
 import { ChatAboutLinkAction } from "./chat-action.js";
 import { JobView } from "./job-view.js";
+import { AllDownloadsActions, PauseDownloadAction, ResumeDownloadAction, StartNowAction } from "./queue-actions.js";
 import { RecordingStopActions } from "./recording-actions.js";
 
 const FILTERS: { value: HistoryFilter; title: string; icon: Icon }[] = [
@@ -170,6 +173,34 @@ async function openDownload(url?: string) {
 }
 
 /**
+ * A download that runs, waits or is paused (never a recording): Show Download stays on Enter, then what its state
+ * allows (Resume Download, Start Now, Pause Download), its stop (Remove from Queue for a waiting one), and Pause All
+ * and Resume All for every download listed.
+ */
+function UnfinishedActions({ listed, lists }: { listed: ListedJob; lists: JobLists }) {
+  const { job, liveness } = listed;
+  return (
+    <ActionPanel>
+      <Action.Push title="Show Download" icon={Icon.Eye} target={<JobView dir={job.dir} />} />
+      {liveness === "paused" && <ResumeDownloadAction dir={job.dir} />}
+      {liveness === "queued" && <StartNowAction dir={job.dir} />}
+      {canPause(job, liveness) && <PauseDownloadAction dir={job.dir} />}
+      <Action
+        title={stopTitleFor(liveness)}
+        icon={liveness === "queued" ? Icon.XMarkCircle : Icon.Stop}
+        // A paused download's stop removes the partial files its pause kept.
+        style={liveness === "paused" ? Action.Style.Destructive : Action.Style.Regular}
+        shortcut={Keyboard.Shortcut.Common.Remove}
+        onAction={() => void stopRunningJob(job.dir)}
+      />
+      <ActionPanel.Section>
+        <AllDownloadsActions lists={lists} />
+      </ActionPanel.Section>
+    </ActionPanel>
+  );
+}
+
+/**
  * Everything downloaded with The Downloader, newest first and grouped by day.
  * Also opened from the Download form and the live download view.
  */
@@ -252,17 +283,19 @@ export function DownloadHistory() {
     };
   }, []);
 
-  // Background downloads still running, above the finished ones. One that ends is settled into the history, which is
-  // read again to show it there.
-  const running = useRunningJobs(() => void reload.current());
-  const runningRows = running
-    .map((job) => ({ job, snapshot: jobSnapshot(job) }))
-    .filter(
+  // Background downloads running, waiting in the queue and paused, above the finished ones. One that ends is settled
+  // into the history, which is read again to show it there.
+  const lists = useJobLists(() => void reload.current());
+  const shown = (jobs: ListedJob[]) =>
+    jobs.filter(
       ({ job, snapshot }) =>
-        // Its kind decides, as for an entry; a running download has not failed, so the Failed filter shows none.
+        // Its kind decides, as for an entry; an unfinished download has not failed, so the Failed filter shows none.
         matchesFilter({ kind: job.spec.init.kind, status: "done" }, filter) &&
         matchesSearch(searchText, [snapshot.title ?? hostOf(job.spec.init.url), job.spec.init.url]),
     );
+  const runningRows = shown(lists.running);
+  const queuedRows = shown(lists.queued);
+  const pausedRows = shown(lists.paused);
 
   // The filter's entries, narrowed by the words typed in the search. The list is
   // searched here rather than by Raycast, so an export holds exactly the rows shown.
@@ -376,8 +409,9 @@ export function DownloadHistory() {
       )}
       {runningRows.length > 0 && (
         <List.Section title="Downloading">
-          {runningRows.map(({ job, snapshot }) => {
-            // A recording is listed beside the downloads, each row with its own actions.
+          {runningRows.map((listed) => {
+            const { job, snapshot } = listed;
+            // A recording is listed beside the downloads, each row with its own actions; it is never paused.
             const row = runningRow(snapshot, hostOf(job.spec.init.url));
             return snapshot.live ? (
               <List.Item
@@ -409,17 +443,40 @@ export function DownloadHistory() {
                 subtitle={row.subtitle}
                 icon={{ source: Icon.CircleProgress, tintColor: Color.Blue }}
                 accessories={row.accessory ? [{ text: row.accessory }] : []}
-                actions={
-                  <ActionPanel>
-                    <Action.Push title="Show Download" icon={Icon.Eye} target={<JobView dir={job.dir} />} />
-                    <Action
-                      title="Stop Download"
-                      icon={Icon.Stop}
-                      shortcut={Keyboard.Shortcut.Common.Remove}
-                      onAction={() => void stopRunningJob(job.dir)}
-                    />
-                  </ActionPanel>
-                }
+                actions={<UnfinishedActions listed={listed} lists={lists} />}
+              />
+            );
+          })}
+        </List.Section>
+      )}
+      {queuedRows.length > 0 && (
+        <List.Section title="Queued">
+          {queuedRows.map((listed) => {
+            const row = runningRow(listed.snapshot, hostOf(listed.job.spec.init.url));
+            return (
+              <List.Item
+                key={listed.job.spec.runId}
+                title={row.title}
+                subtitle={row.subtitle}
+                icon={{ source: Icon.Clock, tintColor: Color.SecondaryText }}
+                actions={<UnfinishedActions listed={listed} lists={lists} />}
+              />
+            );
+          })}
+        </List.Section>
+      )}
+      {pausedRows.length > 0 && (
+        <List.Section title="Paused">
+          {pausedRows.map((listed) => {
+            const row = runningRow(listed.snapshot, hostOf(listed.job.spec.init.url));
+            const blocked = listed.snapshot.queue?.state === "paused" && listed.snapshot.queue.reason === "blocked";
+            return (
+              <List.Item
+                key={listed.job.spec.runId}
+                title={row.title}
+                subtitle={row.subtitle}
+                icon={{ source: Icon.Pause, tintColor: blocked ? Color.Orange : Color.SecondaryText }}
+                actions={<UnfinishedActions listed={listed} lists={lists} />}
               />
             );
           })}

@@ -5,12 +5,33 @@ import { statusLine } from "../download-status.js";
 import { errorText, formatScheduled, formatSpeed } from "../format.js";
 import { describeJobOutcome } from "../job-outcome.js";
 import { errorSummary } from "../run.js";
-import { Job, Liveness, jobLiveness, jobSnapshot, listJobs, readJob, stopJob, stopModeOf } from "./client.js";
+import {
+  Job,
+  JobEnv,
+  Liveness,
+  jobLiveness,
+  jobSnapshot,
+  listJobs,
+  pumpQueue,
+  readJob,
+  stopJob,
+  stopModeOf,
+} from "./client.js";
 import { jobEnv, settleOnStart } from "./env.js";
 import { type JobResult, type JobSpec, isLiveSpec } from "./files.js";
+import {
+  JobCounts,
+  JobLists,
+  countsOf,
+  endedSince,
+  listJobsForView,
+  listedIds,
+  listsChanged,
+  stillSnapshot,
+} from "./queue-view.js";
 
-// The background downloads still running, for the views that show them: Download History lists them, the Download
-// form says how many there are.
+// The background downloads still running, waiting in the queue or paused, for the views that show them: Download
+// History lists them, the Download form says how many there are.
 
 export const RUNNING_POLL_MS = 1000;
 
@@ -40,6 +61,8 @@ export function runningRow(
 ): { title: string; subtitle?: string; accessory?: string } {
   const title = snapshot.title ?? fallbackTitle;
   const { live } = snapshot;
+  // Waiting or paused: what it waits for, and no speed, which would be the last run's.
+  if (snapshot.queue) return { title, subtitle: runningSubtitle(stillSnapshot(snapshot)) };
   if (!live) {
     return {
       title,
@@ -75,37 +98,47 @@ export function runningChanged(prev: Job[], next: Job[], mode: RunningMode): boo
   return fingerprint(prev) !== fingerprint(next);
 }
 
-/** The one poll behind useRunningJobs and useRunningJobCount. */
-function usePolledRunningJobs(mode: RunningMode, onSettled?: () => void): Job[] {
+/**
+ * The one poll behind every hook here: the running, waiting and paused jobs, every RUNNING_POLL_MS while mounted. It
+ * moves the queue while a job waits (an open view is one of the things that keeps it moving, in case the worker that
+ * would have started the next job was killed), and a job that ends triggers settleFinishedJobs (which pumps as well)
+ * and `onSettled`.
+ */
+function usePolledJobs(mode: RunningMode, onSettled?: () => void): JobLists {
   // Empty until the first poll, so nothing that depends on it flashes in and out as the view opens.
-  const [jobs, setJobs] = useState<Job[]>([]);
+  const [lists, setLists] = useState<JobLists>(EMPTY_LISTS);
   const settledRef = useRef(onSettled);
   settledRef.current = onSettled;
 
   useEffect(() => {
     let active = true;
     let timer: ReturnType<typeof setTimeout> | undefined;
-    let last: Job[] = [];
+    let last: JobLists = EMPTY_LISTS;
+
+    const look = async (env: JobEnv) => {
+      const all = listJobs(env.jobsRoot);
+      const checked = await Promise.all(all.map(async (job) => ({ job, liveness: await jobLiveness(job) })));
+      return listJobsForView(checked, { shown: listedIds(last) });
+    };
 
     // One poll at a time: the next is scheduled only once this one ended, however long its process lookups took.
     const poll = async () => {
       try {
-        const all = listJobs(jobEnv().jobsRoot);
-        const checked = await Promise.all(all.map(async (job) => ({ job, liveness: await jobLiveness(job) })));
+        const env = jobEnv();
+        let lists = await look(env);
+        if (lists.queued.length > 0 && (await pumpQueue(env)).length > 0) lists = await look(env);
         if (!active) return;
-        const list = runningJobs(checked);
-        const now = new Set(list.map((job) => job.spec.runId));
-        const ended = last.some((job) => !now.has(job.spec.runId));
-        const changed = runningChanged(last, list, mode);
-        last = list;
-        if (changed) setJobs(list);
+        const ended = endedSince(last, lists);
+        const changed = listsChanged(last, lists, mode);
+        last = lists;
+        if (changed) setLists(lists);
         if (ended) {
           // Recorded in the history (unless the command watching it does that), then shown there.
           await settleOnStart();
           if (active) settledRef.current?.();
         }
       } catch {
-        /* the last list stays until a poll works */
+        /* the last lists stay until a poll works */
       } finally {
         if (active) timer = setTimeout(poll, RUNNING_POLL_MS);
       }
@@ -117,27 +150,35 @@ function usePolledRunningJobs(mode: RunningMode, onSettled?: () => void): Job[] 
     };
   }, [mode]);
 
-  return jobs;
+  return lists;
 }
+
+const EMPTY_LISTS: JobLists = { running: [], queued: [], paused: [] };
 
 /**
- * `runningJobs` for the extension's job folder, polled every RUNNING_POLL_MS while mounted. A job that ends triggers
- * settleFinishedJobs and `onSettled`.
+ * The running, waiting and paused jobs, each with its liveness and its snapshot (the place in the queue overlaid),
+ * polled every RUNNING_POLL_MS while mounted; renders again when a job's state or progress changes. A job that ends
+ * triggers settleFinishedJobs and `onSettled`.
  */
-export function useRunningJobs(onSettled?: () => void): Job[] {
-  return usePolledRunningJobs("full", onSettled);
+export function useJobLists(onSettled?: () => void): JobLists {
+  return usePolledJobs("full", onSettled);
 }
 
-/** How many background downloads run; renders again only when that number changes, not on their progress. */
-export function useRunningJobCount(): number {
-  return usePolledRunningJobs("count").length;
+/** How many downloads run, wait and are paused; renders again only when one of the numbers changes. */
+export function useJobCounts(): JobCounts {
+  return countsOf(usePolledJobs("count"));
 }
 
 /**
  * What the Stop Download toast ends with, from the result the stopped job reports. A recording's says what its
  * outcome says (`Recording Saved`, `Recording Kept`, `Cancelled`), in the words the history gets.
  */
-export function stopToast(result: JobResult, spec?: JobSpec): { style: Toast.Style; title: string; message?: string } {
+export function stopToast(
+  result: JobResult,
+  spec?: JobSpec,
+  /** The job only waited in the queue when it was stopped: it is taken out of the queue, not stopped. */
+  o?: { queued?: boolean },
+): { style: Toast.Style; title: string; message?: string } {
   if (spec && isLiveSpec(spec)) {
     const said = describeJobOutcome(spec, result);
     return {
@@ -151,7 +192,7 @@ export function stopToast(result: JobResult, spec?: JobSpec): { style: Toast.Sty
   if (outcome.ok) return { style: Toast.Style.Success, title: "Download Finished" };
   // InterruptedError is the stop too: a worker that did not answer was ended, and its job settled as interrupted.
   if (outcome.error.name === "AbortError" || outcome.error.name === "InterruptedError") {
-    return { style: Toast.Style.Success, title: "Download Stopped" };
+    return { style: Toast.Style.Success, title: o?.queued ? "Removed from Queue" : "Download Stopped" };
   }
   return { style: Toast.Style.Failure, title: "Download Failed", message: errorSummary(outcome.error.message) };
 }
@@ -160,7 +201,13 @@ export function stopToast(result: JobResult, spec?: JobSpec): { style: Toast.Sty
 const stopping = new Set<string>();
 
 /** What a stop says while it runs: a recording's Stop and Save saves, its Discard discards, a wait is cancelled. */
-function stoppingTitle(spec: JobSpec | undefined, snapshot: DownloadSnapshot | undefined, mode: EndMode): string {
+function stoppingTitle(
+  spec: JobSpec | undefined,
+  snapshot: DownloadSnapshot | undefined,
+  mode: EndMode,
+  queued: boolean,
+): string {
+  if (queued) return "Removing from Queue…";
   if (!spec || !isLiveSpec(spec)) return "Stopping…";
   if (snapshot?.live?.phase === "waiting") return "Cancelling…";
   return mode === "finish" ? "Saving the Recording…" : "Discarding the Recording…";
@@ -183,12 +230,14 @@ export async function stopRunningJob(dir: string, requested: EndMode = "cancel")
   try {
     const job = readJob(dir);
     const live = job ? isLiveSpec(job.spec) : false;
+    // A waiting job is only taken out of the queue, and says so.
+    const queued = job ? (await jobLiveness(job).catch(() => undefined)) === "queued" : false;
     const toast = await showToast({
       style: Toast.Style.Animated,
-      title: stoppingTitle(job?.spec, job ? jobSnapshot(job) : undefined, mode),
+      title: stoppingTitle(job?.spec, job ? jobSnapshot(job) : undefined, mode, queued),
     });
     try {
-      const final = stopToast(await stopJob(dir, { mode }), job?.spec);
+      const final = stopToast(await stopJob(dir, { mode }), job?.spec, { queued });
       toast.style = final.style;
       toast.title = final.title;
       toast.message = final.message;

@@ -1,6 +1,7 @@
 import { Color, Icon } from "@raycast/api";
 import { DownloadSnapshot, recordedText } from "./download-session.js";
 import { formatBitrate, formatScheduled } from "./format.js";
+import { queueText } from "./jobs/queue-view.js";
 
 /** What a download's status says, and its icon: "4 of 12 · Downloading 61%", "Finishing…", "Stopped". */
 export function statusLine(s: DownloadSnapshot): { text: string; icon: { source: Icon; tintColor: Color } } {
@@ -15,6 +16,16 @@ export function statusLine(s: DownloadSnapshot): { text: string; icon: { source:
         return { text: s.resultTitle ?? "Cancelled", icon: { source: Icon.Stop, tintColor: Color.SecondaryText } };
       return { text: "Stopped", icon: { source: Icon.Stop, tintColor: Color.SecondaryText } };
     default: {
+      // Waiting for a slot or paused: no worker runs it, so no percentage moves and there is no time left to tell.
+      if (s.queue) {
+        return {
+          text: queueText(s.queue, s),
+          icon:
+            s.queue.state === "queued"
+              ? { source: Icon.Clock, tintColor: Color.SecondaryText }
+              : { source: Icon.Pause, tintColor: s.queue.reason === "blocked" ? Color.Orange : Color.SecondaryText },
+        };
+      }
       if (s.live) return liveStatusLine(s);
       const percent = s.percent !== undefined && s.stage !== "process" ? ` ${Math.floor(s.percent)}%` : "";
       const step =

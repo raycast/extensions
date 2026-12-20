@@ -119,17 +119,21 @@ import {
   runningRecordings,
 } from "../lib/jobs/client.js";
 import {
+  followQueue,
   interruptedToast,
   paintRecordingOutcome,
   recordingOutcome,
   paintRecordingSettledElsewhere,
+  noteStop,
   recordingControls,
+  removedFromQueue,
 } from "../lib/jobs/job-toasts.js";
 import { jobEnv, settleOnStart } from "../lib/jobs/env.js";
 import { jobToast } from "../lib/jobs/job-progress.js";
 import { galleryJob, galleryLoginHint, thumbnailJob, transcriptJob, websiteJob } from "../lib/jobs/other-jobs.js";
 import { finishSession, settledOutcome } from "../lib/jobs/settle.js";
-import { useRunningJobCount } from "../lib/jobs/use-running-jobs.js";
+import { alreadyText, countsLine } from "../lib/jobs/queue-view.js";
+import { useJobCounts } from "../lib/jobs/use-running-jobs.js";
 import { markSettledAfter, videoJob } from "../lib/jobs/video-job.js";
 import { entryFromSnapshot, recordDownload } from "../lib/history.js";
 import { LinkedFile, linkedFileTitle, linkedFilesNote, loadLinkedFiles } from "../lib/linked-files.js";
@@ -225,6 +229,11 @@ function succeedSession(
 
 /** Mirror a failure toast (after `failToast` or a custom one) onto the download view and record it. */
 function failSession(session: DownloadSession, toast: Toast, error?: unknown, runId?: string): Promise<void> {
+  // Stopped while it only waited in the queue: taken out of it, which is what the toast and the view say.
+  if (removedFromQueue(session, error)) {
+    toast.title = "Removed from Queue";
+    toast.message = undefined;
+  }
   session.fail({ title: toast.title, message: toast.message, cancelled: error instanceof AbortError });
   return recordDownload(entryFromSnapshot(session.getSnapshot(), runId));
 }
@@ -273,6 +282,18 @@ function failToast(toast: Toast, error: unknown, o?: { list?: boolean }): boolea
 }
 
 /** Take a job's progress into its download view and toast. A field `jobToast` does not give is left as it is. */
+/**
+ * A job's snapshot handler: paints the toast and the view as `paint` does, and keeps the toast in step with the queue
+ * (`Queued · 2 ahead` while the job waits, `Paused · 61%` while it is paused; the view waits through a pause).
+ */
+function withQueue(toast: Toast, paint: (s: DownloadSnapshot) => void): (s: DownloadSnapshot) => void {
+  const follow = followQueue(toast);
+  return (s) => {
+    paint(s);
+    follow(s);
+  };
+}
+
 function adoptSnapshot(session: DownloadSession, toast: Toast, s: DownloadSnapshot): void {
   session.adopt(s);
   const { title, message } = jobToast(s);
@@ -346,8 +367,9 @@ type DownloadFormProps = {
 export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
   const audioPreferred = prefs.videoMediaType === "audio";
   const { push } = useNavigation();
-  // Background downloads still running, from this form or an earlier one: the form says so above the link.
-  const runningCount = useRunningJobCount();
+  // Background downloads running, waiting or paused, from this form or an earlier one: the form says so above the link.
+  const jobCounts = useJobCounts();
+  const backgroundLine = countsLine(jobCounts);
 
   const [url, setUrl] = useState(initialUrl);
   const [pickedFiletype, setFiletype] = useState<Filetype>(() =>
@@ -393,8 +415,12 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
    */
   function startAbortable(toast: Toast, session?: DownloadSession): AbortSignal {
     const controller = new AbortController();
-    toast.primaryAction = { title: "Stop Download", onAction: () => controller.abort() };
-    session?.onStop(() => controller.abort());
+    const stop = () => {
+      if (session) noteStop(session);
+      controller.abort();
+    };
+    toast.primaryAction = { title: "Stop Download", onAction: stop };
+    session?.onStop(stop);
     return controller.signal;
   }
 
@@ -404,16 +430,17 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
    */
   function foreignJob(error: unknown, toast: Toast, session: DownloadSession): boolean {
     if (error instanceof AlreadyRunningError) {
-      // No job of this command's: the running one records itself when it ends.
+      // No job of this command's: the one that runs, waits or is paused records itself when it ends.
+      const said = alreadyText(error.state);
       toast.style = Toast.Style.Failure;
-      toast.title = "Already Downloading";
-      toast.message = "This download is still running. See it in Download History.";
+      toast.title = said.title;
+      toast.message = said.message;
       toast.primaryAction = {
         title: "Open Download History",
         onAction: () => openCommand("history"),
       };
       toast.secondaryAction = undefined;
-      session.fail({ title: "Already Downloading", cancelled: true });
+      session.fail({ title: said.title, cancelled: true });
       // The running download itself, on top of this submit's view, which has nothing to show.
       push(<JobView dir={error.dir} />);
       return true;
@@ -954,7 +981,11 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
               : undefined,
             titles: { done: "Webpage Saved", failed: "Download Failed" },
           }),
-          { stopSignal: signal, onSnapshot: (s) => adoptSnapshot(session, toast, s) },
+          {
+            stopSignal: signal,
+            onSnapshot: withQueue(toast, (s) => adoptSnapshot(session, toast, s)),
+            onStart: ({ dir }) => session.attachJob(dir),
+          },
         );
         job = { runId: started.runId, dir: started.dir };
         const saved = started.value;
@@ -1022,7 +1053,11 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
             tools,
             cookiesFromBrowser: extras.cookiesFromBrowser,
           }),
-          { stopSignal: signal, onSnapshot: (s) => adoptSnapshot(session, toast, s) },
+          {
+            stopSignal: signal,
+            onSnapshot: withQueue(toast, (s) => adoptSnapshot(session, toast, s)),
+            onStart: ({ dir }) => session.attachJob(dir),
+          },
         );
         job = { runId: started.runId, dir: started.dir };
         const { filePath } = started.value;
@@ -1090,7 +1125,11 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
             titles: { done: "Gallery Downloaded", failed: "Download Failed" },
             loginHint: galleryLoginHint(browser.label),
           }),
-          { stopSignal: signal, onSnapshot: (s) => adoptSnapshot(session, toast, s) },
+          {
+            stopSignal: signal,
+            onSnapshot: withQueue(toast, (s) => adoptSnapshot(session, toast, s)),
+            onStart: ({ dir }) => session.attachJob(dir),
+          },
         );
         job = { runId: started.runId, dir: started.dir };
         const { files } = started.value;
@@ -1157,7 +1196,11 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
               idleMs: getIdleTimeoutMs(),
             },
           }),
-          { stopSignal: signal, onSnapshot: (s) => adoptSnapshot(session, toast, s) },
+          {
+            stopSignal: signal,
+            onSnapshot: withQueue(toast, (s) => adoptSnapshot(session, toast, s)),
+            onStart: ({ dir }) => session.attachJob(dir),
+          },
         );
         job = { runId: started.runId, dir: started.dir };
         const { filePath } = started.value;
@@ -1376,10 +1419,11 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
         }),
         {
           stopSignal: signal,
-          onSnapshot: (s) => {
+          onSnapshot: withQueue(toast, (s) => {
             session.adopt(s);
             toast.message = progressMessage(s) || toast.message;
-          },
+          }),
+          onStart: ({ dir }) => session.attachJob(dir),
         },
       );
       job = { runId: started.runId, dir: started.dir };
@@ -1700,7 +1744,7 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
               shortcut={HISTORY_SHORTCUT}
               target={<DownloadHistory />}
             />
-            {runningCount > 0 && (
+            {backgroundLine && (
               <Action
                 icon={Icon.Download}
                 title="Show Running Downloads"
@@ -1749,9 +1793,7 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
         <Form.Description title="Live" text={liveStatusText(liveLink, scheduledStart(video))} />
       )}
       {recording && <Form.Description title="Length" text={liveLimitText(maxLiveSeconds)} />}
-      {runningCount > 0 && (
-        <Form.Description title="Running" text={`${plural(runningCount, "download")} in the background.`} />
-      )}
+      {backgroundLine && <Form.Description title="Background" text={backgroundLine} />}
       <Form.TextField
         id="url"
         title="URL"

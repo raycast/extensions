@@ -28,6 +28,7 @@ import {
   listMaxItems,
   planListReservation,
   recordYouTubeRateLimitHit,
+  releaseYouTubeHold,
   reserveYouTubeDownload,
   settleYouTubeReservation,
 } from "./lib/rate-limit.js";
@@ -49,12 +50,17 @@ import {
   runningRecordings,
 } from "./lib/jobs/client.js";
 import {
+  followQueue,
   interruptedToast,
+  noteStop,
   paintRecordingOutcome,
+  pausedToast,
   recordingOutcome,
   paintRecordingSettledElsewhere,
   recordingControls,
+  removedFromQueue,
 } from "./lib/jobs/job-toasts.js";
+import { alreadyText } from "./lib/jobs/queue-view.js";
 import {
   LIVE_TEXT,
   alreadyRecordingMessage,
@@ -126,10 +132,35 @@ function isAbort(error: unknown): boolean {
 }
 
 /** Make Stop the toast's first action and return the AbortSignal the runner consumes. */
-function attachStop(toast: Toast): { signal: AbortSignal } {
+function attachStop(toast: Toast, session: DownloadSession): { signal: AbortSignal } {
   const controller = new AbortController();
-  toast.primaryAction = { title: "Stop Download", onAction: () => controller.abort() };
+  toast.primaryAction = {
+    title: "Stop Download",
+    onAction: () => {
+      // Whether it only waited in the queue, for the words its end is painted in.
+      noteStop(session);
+      controller.abort();
+    },
+  };
   return { signal: controller.signal };
+}
+
+/**
+ * A job's snapshot handler for the toast and the history entry: `adoptSnapshot`, or `paint` when given, then the
+ * toast kept in step with the queue (`Queued · 2 ahead`, with the link's host when it was not typed).
+ */
+function onJobSnapshot(
+  session: DownloadSession,
+  toast: Toast,
+  from: string,
+  paint?: (s: DownloadSnapshot) => void,
+): (s: DownloadSnapshot) => void {
+  const follow = followQueue(toast, from);
+  return (s) => {
+    if (paint) paint(s);
+    else adoptSnapshot(session, toast, s, from);
+    follow(s);
+  };
 }
 
 /** Track a download without a view, so it lands in the Download History like the form's do. */
@@ -176,9 +207,10 @@ async function recordAndSettle(
   else await recorded;
 }
 
-function paintCancelled(toast: Toast) {
+function paintCancelled(toast: Toast, session?: DownloadSession, error?: unknown) {
   toast.style = Toast.Style.Failure;
-  toast.title = "Cancelled";
+  // A job stopped while it only waited was taken out of the queue; nothing of it had started.
+  toast.title = session && removedFromQueue(session, error) ? "Removed from Queue" : "Cancelled";
   toast.message = undefined;
   toast.primaryAction = undefined;
   toast.secondaryAction = undefined;
@@ -201,13 +233,14 @@ function adoptSnapshot(session: DownloadSession, toast: Toast, s: DownloadSnapsh
  */
 function foreignJob(error: unknown, toast: Toast, session: DownloadSession): boolean {
   if (error instanceof AlreadyRunningError) {
-    // No job of this command's: the running one records itself when it ends.
+    // No job of this command's: the one that runs, waits or is paused records itself when it ends.
+    const said = alreadyText(error.state);
     toast.style = Toast.Style.Failure;
-    toast.title = "Already Downloading";
-    toast.message = "This download is still running. See it in Download History.";
+    toast.title = said.title;
+    toast.message = said.message;
     toast.primaryAction = { title: "Open Download History", onAction: () => openCommand("history") };
     toast.secondaryAction = undefined;
-    session.fail({ title: "Already Downloading", cancelled: true });
+    session.fail({ title: said.title, cancelled: true });
     return true;
   }
   if (error instanceof SettledElsewhereError) {
@@ -348,8 +381,8 @@ async function downloadWith(
       return toast;
     }
 
-    const { signal } = attachStop(toast);
     const session = track("gallery", url);
+    const { signal } = attachStop(toast, session);
     let outcome: { error?: unknown } = {};
     // The background job, once it started: its id names the history entry, and its folder is marked settled at the end.
     let job: { runId: string; dir: string } | undefined;
@@ -371,7 +404,8 @@ async function downloadWith(
           titles: { done: "Downloaded", failed: "Download Failed" },
           loginHint: galleryLoginHint(browser.label),
         }),
-        { stopSignal: signal, onSnapshot: (s) => adoptSnapshot(session, toast, s, from) },
+        // A pause ends this command's wait: the download is resumed and settled from Download History.
+        { stopSignal: signal, onSnapshot: onJobSnapshot(session, toast, from), whenPaused: "reject" },
       );
       job = { runId: started.runId, dir: started.dir };
       const { files } = started.value;
@@ -389,13 +423,15 @@ async function downloadWith(
         toast.secondaryAction = undefined;
       }
     } catch (error) {
+      // Paused: nothing is recorded and nothing settled; the job ends after a resume, and is settled then.
+      if (pausedToast(toast, error)) return toast;
       if (foreignJob(error, toast, session)) return toast;
       outcome = { error };
       // `job` is set already when painting the success threw after the job had finished.
       job = jobOf(error) ?? job;
       if (!interruptedToast(toast, error)) {
         if (isAbort(error)) {
-          paintCancelled(toast);
+          paintCancelled(toast, session, error);
         } else if (isLoginRequiredError(error)) {
           toast.style = Toast.Style.Failure;
           toast.title = "Login Required";
@@ -424,10 +460,10 @@ async function downloadWith(
     }
 
     const toast = await showToast({ style: Toast.Style.Animated, title: `Saving Webpage${from}` });
-    const { signal } = attachStop(toast);
     // Markdown notes go to their own folder when one is set (Webpage: Markdown Folder).
     const folder = markdown ? markdownPath : downloadPath;
     const session = track("website", url, saveModeLabel(webpageSaveMode), folder);
+    const { signal } = attachStop(toast, session);
     let outcome: { filePath?: string; error?: unknown } = {};
     let job: { runId: string; dir: string } | undefined;
     await settling;
@@ -448,7 +484,8 @@ async function downloadWith(
           linked: webpageLinkedFiles ? {} : undefined,
           titles: { done: "Saved", failed: "Save Failed" },
         }),
-        { stopSignal: signal, onSnapshot: (s) => adoptSnapshot(session, toast, s, from) },
+        // A page can only be paused while it waits; that ends this command's wait as well.
+        { stopSignal: signal, onSnapshot: onJobSnapshot(session, toast, from), whenPaused: "reject" },
       );
       job = { runId: started.runId, dir: started.dir };
       const saved = started.value;
@@ -468,13 +505,14 @@ async function downloadWith(
       toast.primaryAction = { title: "Open Folder", onAction: () => showInFinder(filePath) };
       toast.secondaryAction = undefined;
     } catch (error) {
+      if (pausedToast(toast, error)) return toast;
       if (foreignJob(error, toast, session)) return toast;
       outcome = { error };
       // `job` is set already when painting the success threw after the job had finished.
       job = jobOf(error) ?? job;
       if (!interruptedToast(toast, error)) {
         if (isAbort(error)) {
-          paintCancelled(toast);
+          paintCancelled(toast, session, error);
         } else {
           toast.style = Toast.Style.Failure;
           toast.title = "Save Failed";
@@ -545,7 +583,6 @@ async function downloadWith(
     title: `${knownList ? "Downloading Playlist" : "Downloading Video"}${from}`,
     message: "0%",
   });
-  const { signal } = attachStop(toast);
   const session = track(
     config.videoMediaType === "audio" ? "audio" : "video",
     url,
@@ -553,6 +590,7 @@ async function downloadWith(
       ? config.audioFormat.toUpperCase()
       : `${config.videoQuality === "best" ? "Best" : config.videoQuality === "smallest" ? "Smallest" : `${config.videoQuality}p`} · ${config.videoContainer.toUpperCase()}`,
   );
+  const { signal } = attachStop(toast, session);
   let outcome: Parameters<typeof settle>[2] = {};
   let savedCount = 0;
   // The background job, once it started: its id names the history entry, and its folder is marked settled at the end.
@@ -561,6 +599,8 @@ async function downloadWith(
   let settledElsewhere = false;
   // A job of the same download was running already: nothing of this one's to record.
   let alreadyRunning = false;
+  // The person paused the job: it is resumed from Download History and settled when it ends, reservation and all.
+  let paused = false;
   // The link is a stream, live or not started yet: yt-dlp skipped it, so it is recorded instead (below).
   let stream: "live" | "upcoming" | undefined;
   const kind = config.videoMediaType === "audio" ? "audio" : "video";
@@ -615,10 +655,11 @@ async function downloadWith(
       }),
       {
         stopSignal: signal,
-        onSnapshot: (s) => {
+        onSnapshot: onJobSnapshot(session, toast, from, (s) => {
           session.adopt(s);
           toast.message = progressMessage(s) || toast.message;
-        },
+        }),
+        whenPaused: "reject",
       },
     );
     job = { runId: started.runId, dir: started.dir };
@@ -674,20 +715,24 @@ async function downloadWith(
     }
   } catch (error) {
     outcome = { error };
+    // Paused: its job is not this command's to record, count or settle any more (see `paused` below).
+    paused = pausedToast(toast, error);
     // A job's failure says which job it was and what it saved; a failure thrown above after the job ended does not.
     const { runId, dir, savedCount: saved } = error as { runId?: string; dir?: string; savedCount?: number };
     if (!(error instanceof AlreadyRunningError) && runId && dir) job = { runId, dir };
     if (!(error instanceof AlreadyRunningError)) savedCount = saved ?? savedCount;
     // Fast Download reads no details first, so a stream shows only as the video it couldn't be. A list skips it.
-    stream = knownList ? undefined : streamFromFailure(error);
-    if (stream) {
+    stream = knownList || paused ? undefined : streamFromFailure(error);
+    if (paused) {
+      /* painted above */
+    } else if (stream) {
       /* recorded below, once this attempt has given its hour back */
     } else if (foreignJob(error, toast, session)) {
       alreadyRunning = error instanceof AlreadyRunningError;
       settledElsewhere = error instanceof SettledElsewhereError;
     } else if (!interruptedToast(toast, error)) {
       if (isAbort(error)) {
-        paintCancelled(toast);
+        paintCancelled(toast, session, error);
         // A stopped playlist keeps what it saved: say so, and how to get the rest.
         if (knownList && savedCount > 0) {
           toast.message = `${plural(savedCount, noun)} saved. Run it again for the rest: saved ones are skipped.`;
@@ -716,10 +761,15 @@ async function downloadWith(
       }
     }
   } finally {
-    if (!settledElsewhere) {
+    if (paused) {
+      // Counted once, at the job's real end, by whichever command settles it then: here it is only let go of.
+      releaseYouTubeHold(rateCheck.reservationId);
+    } else if (!settledElsewhere) {
       await settleYouTubeReservation({ reservationId: rateCheck.reservationId, actualCount: savedCount });
     }
   }
+  // Nothing recorded and the job's folder not marked settled: the settle after its resumed run does both.
+  if (paused) return toast;
   if (stream) {
     // The attempt that found the stream saved nothing and is not listed: its job only needs letting go.
     if (job) await markSettledAfter(job.dir);

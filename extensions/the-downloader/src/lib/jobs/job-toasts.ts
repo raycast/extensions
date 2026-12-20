@@ -5,7 +5,9 @@ import { isYouTube } from "../detect.js";
 import { isYouTubeRateLimitError, recordYouTubeRateLimitHit } from "../rate-limit.js";
 import type { VideoDownloadResult } from "../ytdlp.js";
 import { describeJobOutcome, downloadsCounted } from "../job-outcome.js";
-import { readJob } from "./client.js";
+import { openCommand } from "../command-actions.js";
+import { PausedJobError, readJob } from "./client.js";
+import { queueToastTitle } from "./queue-view.js";
 import { finishSession } from "./settle.js";
 
 // Toasts the commands share for their background jobs. Raycast-bound: nothing the worker reaches may import this.
@@ -19,6 +21,58 @@ export function interruptedToast(toast: Toast, error: unknown): boolean {
   toast.primaryAction = undefined;
   toast.secondaryAction = undefined;
   return true;
+}
+
+/**
+ * Paint a job the person paused while this command waited for it (`whenPaused: "reject"`); true when `error` says so.
+ * Nothing went wrong, so it is no failure: the download is in Download History, and goes on from there.
+ */
+export function pausedToast(toast: Toast, error: unknown): boolean {
+  if (!(error instanceof PausedJobError)) return false;
+  toast.style = Toast.Style.Success;
+  toast.title = "Paused";
+  toast.message = "Resume it in Download History.";
+  toast.primaryAction = { title: "Open Download History", onAction: () => openCommand("history") };
+  toast.secondaryAction = undefined;
+  return true;
+}
+
+/**
+ * Keep a job's toast in step with the queue: while the job waits (or is paused, for a command that waits through a
+ * pause) its title says so (`Queued · 2 ahead`, with `from`, the link's host when it was not typed) and its progress
+ * line is cleared; once it runs, the title and message it had before come back and the progress takes over. Call the
+ * returned function with each snapshot, after whatever else paints the toast from it.
+ */
+export function followQueue(toast: Toast, from = ""): (s: DownloadSnapshot) => void {
+  let before: { title: string; message?: string } | undefined;
+  return (s) => {
+    const title = queueToastTitle(s);
+    if (title) {
+      before ??= { title: toast.title, message: toast.message };
+      toast.title = `${title}${from}`;
+      toast.message = undefined;
+    } else if (before) {
+      toast.title = before.title;
+      toast.message = before.message;
+      before = undefined;
+    }
+  };
+}
+
+/** Sessions whose job only waited in the queue when Stop was pressed. */
+const stoppedInQueue = new WeakSet<DownloadSession>();
+
+/**
+ * Note, as Stop is pressed, whether the session's job only waits in the queue. Asked then and not at the end: by the
+ * time the stop's result comes, the last snapshot no longer says where the job stood.
+ */
+export function noteStop(session: DownloadSession): void {
+  if (session.getSnapshot().queue?.state === "queued") stoppedInQueue.add(session);
+}
+
+/** A job stopped while it only waited in the queue: its toast and view say it was taken out of it, not cancelled. */
+export function removedFromQueue(session: DownloadSession, error: unknown): boolean {
+  return error instanceof Error && error.name === "AbortError" && stoppedInQueue.has(session);
 }
 
 /**

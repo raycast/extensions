@@ -16,7 +16,8 @@ import path from "node:path";
 import { LiveStreamError, fetchVideoInfo, isLiveStream, isPlaylistProbe, outputTemplateIn } from "../lib/ytdlp.js";
 import { isUpcomingStreamError } from "../lib/live.js";
 import { LIVE_TEXT, liveStatusOf } from "../lib/live-form.js";
-import { AlreadyRunningError, SettledElsewhereError, runVideoJob } from "../lib/jobs/client.js";
+import { AlreadyRunningError, PausedJobError, SettledElsewhereError, runVideoJob } from "../lib/jobs/client.js";
+import { PAUSED_TOOL_TEXT, alreadyToolText } from "../lib/jobs/queue-view.js";
 import { jobEnv, settleOnStart } from "../lib/jobs/env.js";
 import { settledOutcome } from "../lib/jobs/settle.js";
 import { markSettledAfter, videoJob } from "../lib/jobs/video-job.js";
@@ -35,6 +36,7 @@ import {
   checkYouTubeCooldown,
   isYouTubeRateLimitError,
   recordYouTubeRateLimitHit,
+  releaseYouTubeHold,
   reserveYouTubeDownload,
   settleYouTubeReservation,
 } from "../lib/rate-limit.js";
@@ -229,6 +231,8 @@ export default async function tool(input: Input) {
   // Another command settled the job first: it recorded the download and counted it, so this one does neither.
   let settledElsewhere = false;
   let failed = false;
+  // The person paused it: it waits in Download History, and is counted and settled when it ends after a resume.
+  let paused = false;
   try {
     // The worker runs it, so it finishes even when the chat is closed; Download History shows it then.
     const started = await runVideoJob(
@@ -258,16 +262,19 @@ export default async function tool(input: Input) {
         cookiesFromBrowser,
         count: 1,
       }),
-      {},
+      // While the job waits in the queue this simply waits; a pause ends the wait (see `paused`).
+      { whenPaused: "reject" },
     );
     job = { runId: started.runId, dir: started.dir };
     savedCount = started.savedCount;
     ({ filePath } = started.result);
     if (filePath && savedCount === 0) savedCount = 1;
   } catch (error) {
-    if (error instanceof AlreadyRunningError) {
-      throw new Error("This download is already running. It will appear in Download History when it finishes.");
+    if (error instanceof PausedJobError) {
+      paused = true;
+      return PAUSED_TOOL_TEXT;
     }
+    if (error instanceof AlreadyRunningError) throw new Error(alreadyToolText(error.state));
     if (error instanceof SettledElsewhereError) {
       settledElsewhere = true;
       // The other command recorded it; this one only says how it ended.
@@ -292,7 +299,10 @@ export default async function tool(input: Input) {
       );
     }
   } finally {
-    if (!settledElsewhere) {
+    if (paused) {
+      // Counted once, at the job's real end, by whichever command settles it then: here it is only let go of.
+      releaseYouTubeHold(rateCheck.reservationId);
+    } else if (!settledElsewhere) {
       await settleYouTubeReservation({ reservationId: rateCheck.reservationId, actualCount: savedCount });
     }
     // A failed download is not listed (as before); its job is settled all the same, so no later start lists it.

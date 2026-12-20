@@ -170,6 +170,26 @@ function ring(s: DownloadSnapshot, now: number, accent: string): string {
     bigSize = 26;
     bigColor = theme.muted;
     small = noun ? plural(s.items, noun) : s.percent !== undefined ? `at ${Math.floor(s.percent)}%` : "";
+  } else if (s.queue) {
+    // Waiting for a slot, or paused: nothing moves, so neither does the ring. A paused one keeps how far it got.
+    if (s.queue.state === "queued") {
+      arcs = arc(0.2, theme.muted, 0.6);
+      big = "Queued";
+      small = s.queue.ahead > 0 ? `${s.queue.ahead} ahead` : "next";
+    } else {
+      if (s.percent !== undefined && !noun) arcs = arc(s.percent / 100, theme.muted, 0.6);
+      big = "Paused";
+      small =
+        s.queue.reason === "blocked"
+          ? "site refusing"
+          : noun
+            ? plural(s.items, noun)
+            : s.percent !== undefined
+              ? `at ${Math.floor(s.percent)}%`
+              : "";
+    }
+    bigSize = 26;
+    bigColor = theme.muted;
   } else if (s.live && (s.live.phase !== "recording" || s.stage !== "prepare")) {
     // A recording has no end, so the ring never fills: it carries the recorded time (the stream's own clock, not
     // the time this has run), a countdown to a scheduled start, or the finish.
@@ -535,8 +555,12 @@ export function heroFrameKey(s: DownloadSnapshot, now: number): string {
     s.items,
     Math.floor(elapsedSeconds(s, now)),
   ].join("-");
-  // A recording's picture changes with its phase and the content recorded; a download's key stays as it was.
-  return s.live ? `${key}-${s.live.phase}-${Math.floor(s.live.seconds ?? -1)}` : key;
+  // A recording's picture changes with its phase and the content recorded; a download's key stays as it was, unless it
+  // waits in the queue or is paused.
+  const queued = s.queue
+    ? `${key}-${s.queue.state}-${s.queue.state === "queued" ? s.queue.ahead : s.queue.reason}`
+    : key;
+  return s.live ? `${queued}-${s.live.phase}-${Math.floor(s.live.seconds ?? -1)}` : queued;
 }
 
 // ---------------------------------------------------------------------------

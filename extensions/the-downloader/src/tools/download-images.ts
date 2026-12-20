@@ -10,7 +10,14 @@ import { errorSummary } from "../lib/run.js";
 import { assertPublicHost } from "../lib/safe-fetch.js";
 import { downloadPath, getGalleryDlPath, getIdleTimeoutMs } from "../utils.js";
 import { requireDestination } from "../lib/destination.js";
-import { AlreadyRunningError, SettledElsewhereError, jobOf, runBackgroundJob } from "../lib/jobs/client.js";
+import {
+  AlreadyRunningError,
+  PausedJobError,
+  SettledElsewhereError,
+  jobOf,
+  runBackgroundJob,
+} from "../lib/jobs/client.js";
+import { PAUSED_TOOL_TEXT, alreadyToolText } from "../lib/jobs/queue-view.js";
 import { jobEnv, settleOnStart } from "../lib/jobs/env.js";
 import { galleryJob, galleryLoginHint } from "../lib/jobs/other-jobs.js";
 import { settleFailed, settledOutcome } from "../lib/jobs/settle.js";
@@ -89,14 +96,14 @@ export default async function tool(input: Input) {
         titles: { done: "Downloaded", failed: "Download Failed" },
         loginHint: galleryLoginHint(login.label),
       }),
-      {},
+      // While the job waits in the queue this simply waits; a pause ends the wait, and nothing is settled here.
+      { whenPaused: "reject" },
     );
     job = { runId: started.runId, dir: started.dir };
     ({ files } = started.value);
   } catch (error) {
-    if (error instanceof AlreadyRunningError) {
-      throw new Error("This download is already running. It will appear in Download History when it finishes.");
-    }
+    if (error instanceof PausedJobError) return PAUSED_TOOL_TEXT;
+    if (error instanceof AlreadyRunningError) throw new Error(alreadyToolText(error.state));
     if (error instanceof SettledElsewhereError) {
       // The other command recorded it; this one only says how it ended.
       const elsewhere = settledOutcome(error.dir);

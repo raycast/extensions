@@ -19,14 +19,22 @@ function openJob(dir: string): { session: DownloadSession; spec?: JobSpec } {
   }
   const session = new DownloadSession(job.spec.init, job.spec.createdAt);
   // As the watch below sees it: a recording being converted after its worker died reads as being saved, not as
-  // still recording with Stop and Save on offer.
-  if (job.state) session.adopt(jobSnapshot(job));
-  // Set before the first render, so Stop Download is there from the start.
+  // still recording with Stop and Save on offer. A paused job reads as paused from the start, not as the run it
+  // paused (the watch's first look, a moment later, says the same).
+  if (job.state || job.paused) {
+    const reason = job.paused?.reason === "blocked" ? ("blocked" as const) : undefined;
+    session.adopt(job.paused ? { ...jobSnapshot(job), queue: { state: "paused", reason } } : jobSnapshot(job));
+  }
+  // Set before the first render, so Stop Download and the queue's actions are there from the start.
   session.onStop((mode) => void stopRunningJob(dir, mode));
+  session.attachJob(dir);
   return { session, spec: job.spec };
 }
 
-/** DownloadView for a job this command did not start: follows state.json, and Stop Download stops the job. */
+/**
+ * DownloadView for a job this command did not start: follows state.json, and Stop Download stops the job. It follows
+ * the job through the queue, a pause and a resume (the watch waits through a pause) until the job ends.
+ */
 export function JobView({ dir }: { dir: string }) {
   const [{ session, spec }] = useState(() => openJob(dir));
 

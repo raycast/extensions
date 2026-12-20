@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import os from "node:os";
 import path from "node:path";
 import {
@@ -16,6 +16,7 @@ import {
 import { HERO_W, downloadHeroSvg, heroFrameKey } from "../lib/charts.js";
 import { DownloadSession, knownTotalBytes } from "../lib/download-session.js";
 import { statusLine } from "../lib/download-status.js";
+import { stillSnapshot, viewQueueActions } from "../lib/jobs/queue-view.js";
 import { useDownloadSession } from "../lib/use-download-session.js";
 import { KIND_COLOR, KIND_ICON, canChat, hostOf, itemNoun, kindTitle, safeImageUrl } from "../lib/kinds.js";
 import { siteName } from "../lib/media-info.js";
@@ -23,6 +24,7 @@ import { clockTime, formatBytes, formatClock, formatScheduled, plural } from "..
 import { markdownImage } from "../lib/svg.js";
 import { DownloadHistory, HISTORY_SHORTCUT } from "./history-view.js";
 import { ChatAboutLinkAction } from "./chat-action.js";
+import { PauseDownloadAction, ResumeDownloadAction, StartNowAction } from "./queue-actions.js";
 import { RecordingStopActions } from "./recording-actions.js";
 
 function tildify(p: string): string {
@@ -46,18 +48,23 @@ function thumbnailMarkdown(url: string, title: string): string {
  * running (its toast keeps reporting progress).
  */
 export function DownloadView({ session }: { session: DownloadSession }) {
-  const s = useDownloadSession(session);
+  // A waiting or paused job shows no speed and no time left: those are its last run's, and nothing moves now.
+  const s = stillSnapshot(useDownloadSession(session));
+  // The background job, once it is queued: Pause, Resume and Start Now act on it.
+  const jobDir = useSyncExternalStore(session.subscribe, () => session.jobDir);
   const { pop } = useNavigation();
   const [, setTick] = useState(0);
   const running = s.status === "running";
+  const idle = running && s.queue !== undefined;
+  const queue = viewQueueActions(s);
 
   // Re-render every second so the elapsed clock moves even when the tool is quiet
-  // (preparing, monolith, transcripts).
+  // (preparing, monolith, transcripts). Not while it waits or is paused: nothing is moving then.
   useEffect(() => {
-    if (!running) return;
+    if (!running || idle) return;
     const timer = setInterval(() => setTick((t) => t + 1), 1000);
     return () => clearInterval(timer);
-  }, [running]);
+  }, [running, idle]);
 
   const clock = Date.now();
   const hero = markdownImage(downloadHeroSvg(s, clock), `download-${heroFrameKey(s, clock)}`, HERO_W);
@@ -75,7 +82,7 @@ export function DownloadView({ session }: { session: DownloadSession }) {
   return (
     <Detail
       navigationTitle={title}
-      isLoading={running}
+      isLoading={running && !idle}
       markdown={markdown}
       metadata={
         <Detail.Metadata>
@@ -116,15 +123,19 @@ export function DownloadView({ session }: { session: DownloadSession }) {
               {session.canStop && s.live && (
                 <RecordingStopActions phase={s.live.phase} onStop={(mode) => session.stop(mode)} />
               )}
+              {/* A paused download resumes on Enter: its stop removes the partial files the pause kept. */}
+              {jobDir && queue.resume && <ResumeDownloadAction dir={jobDir} />}
               {session.canStop && !s.live && (
                 <Action
-                  title="Stop Download"
-                  icon={Icon.Stop}
+                  title={queue.stopTitle}
+                  icon={s.queue?.state === "queued" ? Icon.XMarkCircle : Icon.Stop}
                   style={Action.Style.Destructive}
                   shortcut={Keyboard.Shortcut.Common.Remove}
                   onAction={() => session.stop()}
                 />
               )}
+              {jobDir && queue.startNow && <StartNowAction dir={jobDir} />}
+              {jobDir && queue.pause && <PauseDownloadAction dir={jobDir} />}
               <Action title="Open Folder" icon={Icon.Folder} onAction={() => open(s.folder)} />
             </ActionPanel.Section>
           )}

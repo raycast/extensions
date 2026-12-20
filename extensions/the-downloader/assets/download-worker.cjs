@@ -2343,6 +2343,17 @@ var DownloadSession = class {
   get canStop() {
     return this.snapshot.status === "running" && this.stopHandler !== void 0;
   }
+  /** The background job this session shows, once it is queued: a view's Pause, Resume and Start Now act on it. */
+  dir;
+  get jobDir() {
+    return this.dir;
+  }
+  /** Name the job's folder; a view showing the session renders again to offer the job's actions. */
+  attachJob(dir2) {
+    if (this.dir === dir2) return;
+    this.dir = dir2;
+    this.flush();
+  }
   /** Feed a parsed yt-dlp event. */
   ytdlp(event, now = Date.now()) {
     const s = this.snapshot;

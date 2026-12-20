@@ -1,5 +1,6 @@
 import { getPreferenceValues } from "@raycast/api";
 import {
+  DOWNLOADS_AT_ONCE,
   GALLERY_MAX_FILES,
   GALLERY_SLEEP,
   LIMITS_ENABLED,
@@ -125,6 +126,25 @@ export function liveMaxSeconds(): number | undefined {
 /** Most live recordings at once, waiting ones included (`Limits: Live Recordings at Once`); undefined with limits off. */
 export function liveRecordingsLimit(): number | undefined {
   return recordingsAtOnce(preferences().limitLiveRecordings, limitsEnabled());
+}
+
+/** The `Limits: Downloads at Once` choice that means no cap. */
+export const DOWNLOADS_AT_ONCE_UNLIMITED = "unlimited";
+
+/**
+ * The `Limits: Downloads at Once` preference: how many downloads run at the same time (the rest wait in the queue),
+ * or null for No Limit. A missing or unknown value is the default. Not lifted by Disable Download Limits: it has its
+ * own No Limit, and it is how much runs on this computer at once, not a site's limit.
+ */
+export function parseDownloadsAtOnce(pref: unknown): number | null {
+  if (pref === DOWNLOADS_AT_ONCE_UNLIMITED) return null;
+  const n = typeof pref === "string" && /^\d+$/.test(pref.trim()) ? Number(pref.trim()) : NaN;
+  return Number.isSafeInteger(n) && n > 0 ? n : DOWNLOADS_AT_ONCE;
+}
+
+/** How many downloads run at once now (`parseDownloadsAtOnce` of the preference). */
+export function downloadsAtOnce(): number | null {
+  return parseDownloadsAtOnce(preferences().limitDownloadsAtOnce);
 }
 
 /** Polite playlist sleep options for yt-dlp, or `undefined` when limits are off. */

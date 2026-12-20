@@ -849,6 +849,36 @@
       ]
     },
     {
+      "name": "limitDownloadsAtOnce",
+      "title": "Limits: Downloads at Once",
+      "description": "How many downloads run at the same time. The rest wait in a queue and start by themselves. Live recordings have their own limit.",
+      "type": "dropdown",
+      "default": "3",
+      "required": false,
+      "data": [
+        {
+          "title": "1",
+          "value": "1"
+        },
+        {
+          "title": "2",
+          "value": "2"
+        },
+        {
+          "title": "3",
+          "value": "3"
+        },
+        {
+          "title": "5",
+          "value": "5"
+        },
+        {
+          "title": "No Limit",
+          "value": "unlimited"
+        }
+      ]
+    },
+    {
       "name": "disableDownloadLimits",
       "title": "Advanced: Disable Download Limits",
       "label": "Turn off built-in rate limits and caps (not recommended)",
