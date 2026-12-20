@@ -3,7 +3,7 @@ import { isYouTube } from "../detect.js";
 import type { DownloadInit } from "../download-session.js";
 import type { RateLimitCheck } from "../rate-limit.js";
 import type { VideoDownloadArgs } from "../ytdlp.js";
-import { NewJob, markSettled } from "./client.js";
+import { NewJobOf, markSettled } from "./client.js";
 import type { VideoJobSpec } from "./files.js";
 
 // What a command hands the background worker: the same arguments it gave runVideoDownload, written to job.json. Only
@@ -40,7 +40,7 @@ export function videoJob(o: {
   rateCheck: RateLimitCheck;
   cookiesFromBrowser?: string;
   count: number;
-}): NewJob {
+}): NewJobOf<"video"> {
   const { rateCheck } = o;
   const reservationId = rateCheck.allowed ? rateCheck.reservationId : undefined;
   const granted = rateCheck.allowed ? rateCheck.granted : undefined;

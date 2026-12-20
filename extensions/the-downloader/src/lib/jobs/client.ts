@@ -9,14 +9,15 @@ import { WATCH_FRESH_MS } from "../../worker/run-job.js";
 import {
   CLAIMED_FILE,
   JOB_FILE,
+  JOB_KINDS,
   JobResult,
+  JobSpec,
   JobState,
   RESULT_FILE,
   SETTLED_FILE,
   STATE_FILE,
   STOP_FILE,
   VIEW_FILE,
-  VideoJobSpec,
   WATCH_FILE,
   createJobDir,
   jobKey,
@@ -47,14 +48,17 @@ const UNREADABLE_RESULT_POLLS = 10;
 
 export type Job = {
   dir: string;
-  spec: VideoJobSpec;
+  spec: JobSpec;
   state?: JobState;
   result?: JobResult;
   claimed: boolean;
   settled: boolean;
 };
 export type Liveness = "running" | "finished" | "dead";
-export type NewJob = Omit<VideoJobSpec, "schema" | "runId" | "key" | "createdAt">;
+// Distributive, so each kind keeps its own fields: a plain Omit of the union would keep only the shared ones.
+type WithoutStamp<T> = T extends JobSpec ? Omit<T, "schema" | "runId" | "key" | "createdAt"> : never;
+export type NewJob = WithoutStamp<JobSpec>;
+export type NewJobOf<K extends JobSpec["kind"]> = Extract<NewJob, { kind: K }>;
 
 export class AlreadyRunningError extends Error {
   constructor(
@@ -103,11 +107,13 @@ function hasResultFile(dir: string): boolean {
 /** undefined without a readable job.json. */
 export function readJob(dir: string): Job | undefined {
   try {
-    const spec = readJson<VideoJobSpec>(path.join(dir, JOB_FILE));
+    const spec = readJson<JobSpec>(path.join(dir, JOB_FILE));
     // The election in startJob compares these, so a job without them is not one this code can reason about.
     if (!spec || typeof spec.runId !== "string" || typeof spec.key !== "string" || typeof spec.createdAt !== "number") {
       return undefined;
     }
+    // A kind this code does not know (written by a later version) is not guessed at.
+    if (!(JOB_KINDS as readonly string[]).includes(spec.kind)) return undefined;
     return {
       dir,
       spec,
@@ -148,12 +154,12 @@ export async function jobLiveness(job: Job, now: number = Date.now()): Promise<L
   return "dead";
 }
 
-function ranksBefore(a: VideoJobSpec, b: VideoJobSpec): boolean {
+function ranksBefore(a: JobSpec, b: JobSpec): boolean {
   return a.createdAt !== b.createdAt ? a.createdAt < b.createdAt : a.runId < b.runId;
 }
 
 /** The running job with this key that comes first, counting `mine` as running. */
-async function firstRunning(root: string, mine: VideoJobSpec): Promise<Job | undefined> {
+async function firstRunning(root: string, mine: JobSpec): Promise<Job | undefined> {
   let first: Job | undefined;
   for (const job of listJobs(root)) {
     if (job.spec.key !== mine.key || job.spec.runId === mine.runId) continue;
@@ -182,7 +188,7 @@ export async function startJob(env: JobEnv, job: NewJob): Promise<{ runId: strin
   const createdAt = Math.max(Date.now(), lastCreatedAt + 1);
   lastCreatedAt = createdAt;
   const key = jobKey({ kind: job.init.kind, url: job.init.url, folder: job.init.folder, format: job.init.format });
-  const spec: VideoJobSpec = { ...job, schema: 1, runId, key, createdAt };
+  const spec: JobSpec = { ...job, schema: 1, runId, key, createdAt };
 
   // Claim a place first and look for rivals after. Checking first and creating after would let two starts (a double
   // Enter, two commands) both see nothing and both start, because the check waits on other processes.
@@ -478,7 +484,7 @@ function rebuildError(error: { name: string; message: string }): Error {
  */
 export async function runVideoJob(
   env: JobEnv,
-  job: NewJob,
+  job: NewJobOf<"video">,
   o: { onSnapshot?: (s: DownloadSnapshot) => void; stopSignal?: AbortSignal },
 ): Promise<{ result: VideoDownloadResult; savedCount: number; runId: string; dir: string }> {
   if (o.stopSignal?.aborted) throw new AbortError();
@@ -500,5 +506,6 @@ export async function runVideoJob(
   if (!result) throw Object.assign(new SettledElsewhereError(runId, dir), { savedCount: 0 });
   const { savedCount, outcome } = result;
   if (!outcome.ok) throw Object.assign(rebuildError(outcome.error), { runId, dir, savedCount });
-  return { result: outcome.value, savedCount, runId, dir };
+  // It started a video job, so the value is a video download's.
+  return { result: outcome.value as VideoDownloadResult, savedCount, runId, dir };
 }

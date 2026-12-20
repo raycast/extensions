@@ -2,8 +2,12 @@ import { createHash, randomBytes } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import type { DownloadInit, DownloadSnapshot } from "../download-session.js";
+import type { GalleryDownloadOptions } from "../gallerydl.js";
 import type { YouTubeSessionKind } from "../limit-constants.js";
-import type { CleanupState, VideoDownloadArgs, VideoDownloadResult } from "../ytdlp.js";
+import type { LinkedFile, LinkedFilesResult } from "../linked-files.js";
+import type { MarkdownSaveResult, PageMarkdown } from "../page-markdown.js";
+import type { NoTranscriptReason, TranscriptTools } from "../transcript-core.js";
+import type { CleanupState, ThumbnailDownloadArgs, VideoDownloadArgs, VideoDownloadResult } from "../ytdlp.js";
 
 // This module ends up in the worker bundle, so it only imports types from the download modules and nothing that
 // reaches Raycast or React.
@@ -21,13 +25,16 @@ export const VIEW_FILE = "viewing";
 export const LOG_FILE = "worker.log";
 
 export type JobReservation = { id: string; bucket: "guest" | "account"; count: number };
-export type VideoJobSpec = {
+type JobSpecBase = {
   schema: 1;
   runId: string;
   key: string;
-  kind: "video";
   createdAt: number;
   init: DownloadInit;
+  notify: boolean;
+};
+export type VideoJobSpec = JobSpecBase & {
+  kind: "video";
   binaryPath: string;
   options: Omit<VideoDownloadArgs, "abortSignal" | "onFileSaved" | "onSpawn" | "onCleanupState">;
   /** The link is downloaded as a list (changes the headless outcome wording). */
@@ -36,8 +43,63 @@ export type VideoJobSpec = {
   verb: "Download" | "Run";
   reservation?: JobReservation;
   youtube?: { cookiesFromBrowser?: string; session: YouTubeSessionKind };
-  notify: boolean;
 };
+/** What the finished job is called: the form and Fast Download word it differently. */
+export type JobTitles = { done: string; failed: string };
+export type GalleryJobSpec = JobSpecBase & {
+  kind: "gallery";
+  binaryPath: string;
+  options: Omit<GalleryDownloadOptions, "abortSignal" | "onSpawn">;
+  titles: JobTitles;
+  /** What to say when the site wants a login; the command knows which browser is set. */
+  loginHint: string;
+};
+export type WebsiteJobSpec = JobSpecBase & {
+  kind: "website";
+  url: string;
+  folder: string;
+  save:
+    | { mode: "markdown"; localImages: boolean }
+    | { mode: "html"; binaryPath: string; noJavaScript: boolean; idleMs: number };
+  /** Save the files the page links to: `files` when the form listed and picked them, otherwise the page is read for them. */
+  linked?: { files?: LinkedFile[] };
+  titles: JobTitles;
+};
+export type ThumbnailJobSpec = JobSpecBase & {
+  kind: "thumbnail";
+  binaryPath: string;
+  options: Omit<ThumbnailDownloadArgs, "abortSignal" | "onSpawn">;
+};
+export type TranscriptJobSpec = JobSpecBase & {
+  kind: "transcript";
+  url: string;
+  folder: string;
+  language: string;
+  tools: Omit<TranscriptTools, "scratchRoot">;
+  cookiesFromBrowser?: string;
+};
+export type JobSpec = VideoJobSpec | GalleryJobSpec | WebsiteJobSpec | ThumbnailJobSpec | TranscriptJobSpec;
+export const JOB_KINDS = ["video", "gallery", "website", "thumbnail", "transcript"] as const;
+
+export type GalleryValue = { files: number };
+export type WebsiteValue = {
+  filePath: string;
+  title?: string;
+  images?: MarkdownSaveResult["images"];
+  archive?: PageMarkdown["archive"];
+  linked?: LinkedFilesResult;
+};
+export type ThumbnailValue = { filePath: string };
+export type TranscriptValue = { filePath: string; title: string };
+export type JobValues = {
+  video: VideoDownloadResult;
+  gallery: GalleryValue;
+  website: WebsiteValue;
+  thumbnail: ThumbnailValue;
+  transcript: TranscriptValue;
+};
+export type JobValue = JobValues[keyof JobValues];
+
 export type ProcessRef = { pid: number; startedAt: string };
 export type JobState = {
   schema: 1;
@@ -49,13 +111,20 @@ export type JobState = {
   children: ProcessRef[];
   cleanup: CleanupState;
 };
-export type JobError = { name: "AbortError" | "LiveStreamError" | "InterruptedError" | "Error"; message: string };
+export type JobError = {
+  name: "AbortError" | "LiveStreamError" | "InterruptedError" | "GalleryDownloadError" | "NoTranscriptError" | "Error";
+  message: string;
+  /** GalleryDownloadError: the files saved before it failed. */
+  files?: number;
+  /** NoTranscriptError: why there is none. */
+  reason?: NoTranscriptReason;
+};
 export type JobResult = {
   schema: 1;
   runId: string;
   finishedAt: number;
   savedCount: number;
-  outcome: { ok: true; value: VideoDownloadResult } | { ok: false; error: JobError };
+  outcome: { ok: true; value: JobValue } | { ok: false; error: JobError };
   snapshot: DownloadSnapshot;
 };
 

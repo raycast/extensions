@@ -6,6 +6,7 @@ import {
   JOB_FILE,
   JobError,
   JobResult,
+  JobSpec,
   JobState,
   ProcessRef,
   RESULT_FILE,
@@ -21,7 +22,7 @@ import {
 } from "../lib/jobs/files.js";
 import { processStartTime } from "../lib/jobs/process.js";
 import { AbortError, killProcessTree } from "../lib/run.js";
-import { describeVideoOutcome } from "../lib/video-outcome.js";
+import { VideoJobOutcome, describeVideoOutcome } from "../lib/video-outcome.js";
 import { CleanupState, EMPTY_CLEANUP, LiveStreamError, runVideoDownload } from "../lib/ytdlp.js";
 import { notify as systemNotify } from "./notify.js";
 
@@ -103,8 +104,10 @@ export async function runJob(
   },
 ): Promise<void> {
   const startTime = deps?.processStartTime ?? processStartTime;
-  const spec = readJson<VideoJobSpec>(path.join(dir, JOB_FILE));
+  const spec = readJson<JobSpec>(path.join(dir, JOB_FILE));
   if (!spec) throw new Error(`No readable ${JOB_FILE} in ${dir}`);
+  // The runners for the other kinds come later; a job this worker cannot run is not run as a video.
+  if (spec.kind !== "video") throw new Error("Unsupported job kind");
   // A second worker on a finished job must neither run the download again nor overwrite its result.
   if (fs.existsSync(path.join(dir, RESULT_FILE)) || fs.existsSync(path.join(dir, CLAIMED_FILE))) return;
 
@@ -211,7 +214,7 @@ export async function runJob(
     }
   };
 
-  let outcome: JobResult["outcome"];
+  let outcome: VideoJobOutcome;
   let savedCount = 0;
   let published = false;
   try {

@@ -1,8 +1,12 @@
 import path from "node:path";
 import { plural } from "./format.js";
-import type { JobResult } from "./jobs/files.js";
+import type { JobError } from "./jobs/files.js";
 import { playlistOutcome } from "./playlist-outcome.js";
 import { errorSummary } from "./run.js";
+import type { VideoDownloadResult } from "./ytdlp.js";
+
+/** A video job's outcome, with the value a video download returns. */
+export type VideoJobOutcome = { ok: true; value: VideoDownloadResult } | { ok: false; error: JobError };
 
 export type VideoOutcome = {
   status: "done" | "failed" | "cancelled";
@@ -15,7 +19,7 @@ export type VideoOutcome = {
 
 /** What a finished video job says in the history and in a notification, with no toast to write to. */
 export function describeVideoOutcome(o: {
-  outcome: JobResult["outcome"];
+  outcome: VideoJobOutcome;
   savedCount: number;
   list: boolean;
   noun: "video" | "file";

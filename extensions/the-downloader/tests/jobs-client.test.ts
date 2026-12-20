@@ -241,6 +241,22 @@ describe("jobs client", () => {
     expect(result.outcome).toEqual({ ok: false, error: { name: "InterruptedError", message: INTERRUPTED_MESSAGE } });
     expect(fs.readFileSync(path.join(dir, "stop"), "utf8")).toBe("cancel");
   });
+  it("treats a job of an unknown kind as absent", () => {
+    const job = newJob(out);
+    const write = (runId: string, kind: string) =>
+      writeJsonAtomic(path.join(createJobDir(env.jobsRoot, runId), "job.json"), {
+        ...job,
+        kind,
+        schema: 1,
+        runId,
+        key: jobKey({ kind: "video", url: job.init.url, folder: out, format: job.init.format }),
+        createdAt: Date.now(),
+      });
+    write("torrent-run", "torrent");
+    write("video-run", "video");
+    expect(readJob(path.join(env.jobsRoot, "torrent-run"))).toBeUndefined();
+    expect(listJobs(env.jobsRoot).map((j) => j.spec.runId)).toEqual(["video-run"]);
+  });
   it.skipIf(process.platform === "win32")(
     "ends a worker that does not answer the stop file",
     async () => {

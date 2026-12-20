@@ -1220,6 +1220,7 @@ async function runJob(dir2, deps) {
   const startTime = deps?.processStartTime ?? processStartTime;
   const spec = readJson(import_node_path3.default.join(dir2, JOB_FILE));
   if (!spec) throw new Error(`No readable ${JOB_FILE} in ${dir2}`);
+  if (spec.kind !== "video") throw new Error("Unsupported job kind");
   if (import_node_fs3.default.existsSync(import_node_path3.default.join(dir2, RESULT_FILE)) || import_node_fs3.default.existsSync(import_node_path3.default.join(dir2, CLAIMED_FILE))) return;
   let session;
   const controller = new AbortController();

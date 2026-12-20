@@ -9,7 +9,8 @@ import {
   renewReservation,
   settleReservation,
 } from "../rate-limit.js";
-import { VideoOutcome, describeVideoOutcome } from "../video-outcome.js";
+import { JobOutcome, describeJobOutcome } from "../job-outcome.js";
+import type { VideoDownloadResult } from "../ytdlp.js";
 import { WATCH_FRESH_MS } from "../../worker/run-job.js";
 import { CLAIMED_FILE, JobResult, RESULT_FILE, SETTLED_FILE, WATCH_FILE, ageMs, listJobDirs } from "./files.js";
 import { Job, JobEnv, claimResult, jobLiveness, markSettled, readJob, reconcileDeadJob } from "./client.js";
@@ -23,10 +24,10 @@ export const KEEP_SETTLED_MS = 3 * 24 * 60 * 60 * 1000;
 /** A claim older than this was left by a command that ended before it settled the job. */
 export const CLAIM_STALE_MS = 60_000;
 
-export type SettledJob = { runId: string; outcome: VideoOutcome; snapshot: DownloadSnapshot };
+export type SettledJob = { runId: string; outcome: JobOutcome; snapshot: DownloadSnapshot };
 
 /** End `session` with what `outcome` says, at `finishedAt`. */
-export function finishSession(session: DownloadSession, outcome: VideoOutcome, finishedAt: number): void {
+export function finishSession(session: DownloadSession, outcome: JobOutcome, finishedAt: number): void {
   const { status, title, message } = outcome;
   if (status === "done") {
     session.succeed({ filePath: outcome.filePath || undefined, title, message, ...outcome.list }, finishedAt);
@@ -41,10 +42,14 @@ export function finishSession(session: DownloadSession, outcome: VideoOutcome, f
  */
 export async function settleClaimed(job: Job, result: JobResult): Promise<SettledJob> {
   const { spec } = job;
+  // The cooldown, the count and the history entry for the other kinds come with their runners.
+  if (spec.kind !== "video") throw new Error("Unsupported job kind");
   // Every step below can run twice (a claim that went stale is settled again) and must leave things as one run would:
   // the cooldown takes the later end of what is stored and the same time, the reservation id is counted once, and the
   // history entry replaces its own id. The settled mark comes last, so a crash before it is repaired by running again.
-  const failure = result.outcome.ok ? result.outcome.value.failure : result.outcome.error.message;
+  const failure = result.outcome.ok
+    ? (result.outcome.value as VideoDownloadResult).failure
+    : result.outcome.error.message;
   const rateLimited = !!spec.youtube && failure !== undefined && isYouTubeRateLimitError(failure);
   const notice =
     rateLimited && spec.youtube
@@ -57,15 +62,7 @@ export async function settleClaimed(job: Job, result: JobResult): Promise<Settle
         })
       : undefined;
 
-  const outcome = describeVideoOutcome({
-    outcome: result.outcome,
-    savedCount: result.savedCount,
-    list: spec.list,
-    noun: spec.noun,
-    verb: spec.verb,
-    folder: spec.init.folder,
-    notice,
-  });
+  const outcome = describeJobOutcome(spec, result, notice);
 
   const session = new DownloadSession(spec.init, result.snapshot.startedAt);
   session.adopt(result.snapshot);
@@ -85,18 +82,11 @@ export async function settleClaimed(job: Job, result: JobResult): Promise<Settle
  * How a job ended, for a command that watched it while another command settled it: the words its history entry got,
  * without the cooldown notice (the settling command started that). Undefined when the result cannot be read.
  */
-export function settledOutcome(dir: string): { outcome: VideoOutcome; finishedAt: number } | undefined {
+export function settledOutcome(dir: string): { outcome: JobOutcome; finishedAt: number } | undefined {
   const job = readJob(dir);
   if (!job?.result) return undefined;
   const { spec, result } = job;
-  const outcome = describeVideoOutcome({
-    outcome: result.outcome,
-    savedCount: result.savedCount,
-    list: spec.list,
-    noun: spec.noun,
-    verb: spec.verb,
-    folder: spec.init.folder,
-  });
+  const outcome = describeJobOutcome(spec, result);
   return { outcome, finishedAt: result.finishedAt };
 }
 
@@ -153,7 +143,12 @@ async function settleJob(job: Job, now: number): Promise<SettledJob | undefined>
   }
   // Renewed no longer than the command that started it would have held it: a job that runs for days must not keep
   // its slots from every other download all that time.
-  if (liveness === "running" && job.spec.reservation && now - job.spec.createdAt <= RESERVATION_MAX_HOLD_MS) {
+  if (
+    liveness === "running" &&
+    job.spec.kind === "video" &&
+    job.spec.reservation &&
+    now - job.spec.createdAt <= RESERVATION_MAX_HOLD_MS
+  ) {
     await renewReservation(job.spec.reservation, now);
   }
   return undefined;

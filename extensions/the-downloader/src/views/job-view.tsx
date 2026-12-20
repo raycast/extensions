@@ -2,15 +2,15 @@ import { useEffect, useState } from "react";
 import { DownloadSession } from "../lib/download-session.js";
 import { errorText } from "../lib/format.js";
 import { readJob, watchJob } from "../lib/jobs/client.js";
-import type { VideoJobSpec } from "../lib/jobs/files.js";
+import type { JobSpec } from "../lib/jobs/files.js";
 import { jobEnv } from "../lib/jobs/env.js";
 import { finishSession, settleFinishedJobs } from "../lib/jobs/settle.js";
 import { stopRunningJob } from "../lib/jobs/use-running-jobs.js";
-import { describeVideoOutcome } from "../lib/video-outcome.js";
+import { describeJobOutcome } from "../lib/job-outcome.js";
 import { DownloadView } from "./download-view.js";
 
 /** The session a job's view shows, with the job's order; an ended session when the folder cannot be read. */
-function openJob(dir: string): { session: DownloadSession; spec?: VideoJobSpec } {
+function openJob(dir: string): { session: DownloadSession; spec?: JobSpec } {
   const job = readJob(dir);
   if (!job) {
     const session = new DownloadSession({ kind: "video", url: "", folder: dir });
@@ -45,14 +45,7 @@ export function JobView({ dir }: { dir: string }) {
           finishSession(session, entry.outcome, result.finishedAt);
         } else {
           // Settled by the command that started it, or by another: the same wording, without the cooldown's.
-          const outcome = describeVideoOutcome({
-            outcome: result.outcome,
-            savedCount: result.savedCount,
-            list: spec.list,
-            noun: spec.noun,
-            verb: spec.verb,
-            folder: spec.init.folder,
-          });
+          const outcome = describeJobOutcome(spec, result);
           finishSession(session, outcome, result.finishedAt);
         }
       } catch (error) {
