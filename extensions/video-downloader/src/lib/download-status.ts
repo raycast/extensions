@@ -33,6 +33,13 @@ export function downloadMeta(status: Download): DownloadMeta {
   };
 }
 
+// The site a URL is from, short enough for a list row. The form accepts a URL
+// with no "https://", so one may be missing here.
+export function siteName(url: string): string {
+  const full = /^https?:\/\//i.test(url) ? url : `https://${url}`;
+  return URL.canParse(full) ? new URL(full).hostname.replace(/^www\./, "") : url;
+}
+
 // How many items this run fetched and how many were already on disk. yt-dlp
 // reports a final path for both kinds, so the fetched ones are the difference.
 export function summarizeItems(status: Download): { downloaded: number; skipped: number; allSkipped: boolean } {

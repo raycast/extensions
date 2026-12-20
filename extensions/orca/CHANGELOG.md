@@ -1,5 +1,10 @@
 # Orca Changelog
 
+## [List Chat Agents] - 2026-12-19
+
+- List All Agents and Show Waiting Agents now include agents that run as Orca chats. Before, only agents in a terminal pane were listed, so with only chats the list was empty.
+- A chat agent has Open Worktree in Orca in place of Switch to Terminal, which works only for terminal panes.
+
 ## [Wait for Agent Queries] - 2026-12-16
 
 - Show Waiting Agents waits for both Orca CLI commands to finish when one fails.

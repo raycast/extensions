@@ -12,7 +12,8 @@
 - **Playlists, opt-in** — for a playlist URL, a _Download entire playlist_ checkbox appears; leave it unchecked to grab just the linked video.
 - **Background downloads** — after you start a download, close or quit Raycast and `yt-dlp` keeps running. Open the **Download History** command to see progress, cancel, open the file, or copy the path.
 - **Recover from hiccups** — transient failures show a _Try Again_ action (⌘R) and a _Copy Logs_ action, plus a one-key jump to update yt-dlp and ffmpeg.
-- **Extract transcripts** — pull a video's subtitles as Markdown, with language selection.
+- **Download subtitles** — save a video's subtitles as an `.srt` file beside the video, written or auto-generated, in any language the site offers. Use the Download Subtitles action in Download Video or Download History, or turn on Subtitles to save them with every download.
+- **Extract transcripts** — ask `@video-downloader` for a video's transcript as plain text, in any language it has.
 - **AI tools** — `@video-downloader` can download a video or extract a transcript from a chat command.
 
 ## Installation
@@ -37,6 +38,18 @@ Then, update the path in the extension preferences to match the output of the ab
 
 You'll also need `ffprobe`, which is usually installed with `ffmpeg`. Just run `which ffprobe` and update the path
 accordingly.
+
+### Optional: On-Device Transcription (Apple Silicon, macOS 14+)
+
+For videos without usable captions in the requested language, install the [Desert Ant CLI](https://github.com/Desert-Ant-Labs/desert-ant-cli):
+
+```bash
+brew install desert-ant-labs/tap/desertant
+```
+
+Enable **Use Voz when subtitles are unavailable** in extension preferences. Extract Video Transcript tries regular and automatic captions first. If neither produces text and the CLI is installed, the extension downloads audio and runs Voz locally. The first run downloads and caches the model. Temporary audio and subtitles are removed after the request. When used in Raycast AI, the resulting text is returned to the chat.
+
+Voz transcribes the spoken language, not a translation into the requested subtitle language. Without the CLI, subtitle extraction still works and no fallback audio is downloaded.
 
 ## Windows Beta
 
@@ -87,3 +100,7 @@ X rate-limits anonymous access, which can intermittently fail. Set the _Use Cook
 ### **Can I download a whole playlist?**
 
 Yes. When you paste a playlist URL, a _Download entire playlist_ checkbox appears below the format. Leave it unchecked to download only the linked video; check it to download the full playlist.
+
+### **Does the extension use my yt-dlp config file?**
+
+Not by default. The extension sets its own download folder, file names and subtitle options, and a yt-dlp config file can change any of them. Turn on the _Use yt-dlp Config File_ preference to apply your config, such as a proxy or a rate limit. Settings in it that change where or how files are saved may then put files somewhere the extension doesn't expect.

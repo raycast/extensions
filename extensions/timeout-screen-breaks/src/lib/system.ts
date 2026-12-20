@@ -27,6 +27,34 @@ export function showNotification(title: string, message: string) {
   ).catch((error) => console.error("Could not show notification", error));
 }
 
+export interface SleepPeriod {
+  /** Epoch ms the Mac last went to sleep. */
+  sleptAt: number;
+  /** Epoch ms the Mac last woke up. */
+  wokeAt: number;
+}
+
+/**
+ * The Mac's most recent sleep, from the kernel's own records (`kern.sleeptime` / `kern.waketime`), or undefined
+ * when it hasn't slept since booting or the values can't be read.
+ */
+export function getLastSleep(): SleepPeriod | undefined {
+  try {
+    const output = execFileSync("/usr/sbin/sysctl", ["-n", "kern.sleeptime", "kern.waketime"], {
+      encoding: "utf8",
+      timeout: 3000,
+    });
+    // Each line looks like "{ sec = 1765900000, usec = 123456 } Wed Dec 17 10:00:00 2026".
+    const times = [...output.matchAll(/sec\s*=\s*(\d+),\s*usec\s*=\s*(\d+)/g)].map(
+      (match) => Number(match[1]) * 1000 + Math.floor(Number(match[2]) / 1000),
+    );
+    if (times.length < 2 || times[0] === 0 || times[1] === 0 || times[1] < times[0]) return undefined;
+    return { sleptAt: times[0], wokeAt: times[1] };
+  } catch {
+    return undefined;
+  }
+}
+
 /** Returns true when a process (group) with the given id is still running. */
 export function isProcessAlive(pid: number): boolean {
   try {

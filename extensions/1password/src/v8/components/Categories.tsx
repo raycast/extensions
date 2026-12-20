@@ -5,8 +5,14 @@ import { getCategoryIcon, useCategories } from "../utils";
 import { Error as ErrorGuide } from "./Error";
 
 export const DEFAULT_CATEGORY = "null";
-export function Categories({ onCategoryChange }: { onCategoryChange: (newCategory: string) => void }) {
-  const { data, error, isLoading } = useCategories();
+export function Categories({
+  execute = true,
+  onCategoryChange,
+}: {
+  execute?: boolean;
+  onCategoryChange: (newCategory: string) => void;
+}) {
+  const { data, error, isLoading } = useCategories(execute);
 
   if (error) return <ErrorGuide />;
   return (

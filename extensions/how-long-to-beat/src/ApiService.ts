@@ -1,6 +1,5 @@
 import { Cache } from "@raycast/api";
-import UserAgent from "user-agents";
-import { HLTB_BASE_URL, HLTB_API_SEARCH_INIT_ENDPOINT, TOKEN_CACHE_DURATION_MS } from "./constants";
+import { HLTB_BASE_URL, HLTB_API_SEARCH_INIT_ENDPOINT, HLTB_USER_AGENT, TOKEN_CACHE_DURATION_MS } from "./constants";
 import type { TokenCache } from "./types";
 
 interface FetchConfig {
@@ -12,24 +11,31 @@ interface FetchConfig {
 const cache = new Cache();
 
 export class ApiService {
-  private static tokenCache: TokenCache | null = null;
-  private static userAgent: string = new UserAgent().toString();
-
   private static getDefaultHeaders(): Record<string, string> {
     return {
       "content-type": "application/json",
       origin: HLTB_BASE_URL,
       referer: HLTB_BASE_URL,
-      "User-Agent": this.userAgent,
+      "User-Agent": HLTB_USER_AGENT,
     };
+  }
+
+  private static async readJson<T>(response: Response): Promise<T> {
+    if (!response.headers.get("content-type")?.includes("application/json")) {
+      throw new Error("HowLongToBeat returned an unexpected response. Please try again later.");
+    }
+    return response.json() as Promise<T>;
   }
 
   public static async getAuthToken(query: string): Promise<TokenCache> {
     const cachedToken = cache.get("hltb_auth_token");
     if (cachedToken) {
       const parsed = JSON.parse(cachedToken) as TokenCache;
-      if (Date.now() - parsed.timestamp < TOKEN_CACHE_DURATION_MS && parsed.hpKey && parsed.hpVal && parsed.userAgent) {
-        this.userAgent = parsed.userAgent;
+      if (
+        Date.now() - parsed.timestamp < TOKEN_CACHE_DURATION_MS &&
+        parsed.value &&
+        parsed.userAgent === HLTB_USER_AGENT
+      ) {
         return parsed;
       }
     }
@@ -45,22 +51,21 @@ export class ApiService {
     });
 
     if (!response.ok) {
-      this.userAgent = new UserAgent().toString();
       throw new Error(`Failed to get auth token: ${response.statusText}`);
     }
 
-    const data = (await response.json()) as { token: string; hpKey: string; hpVal: string };
+    const data = await this.readJson<{ token: string }>(response);
+    if (!data.token) {
+      throw new Error("HowLongToBeat did not return a search token.");
+    }
 
     const newToken: TokenCache = {
       value: data.token,
-      hpKey: data.hpKey,
-      hpVal: data.hpVal,
-      userAgent: this.userAgent,
+      userAgent: HLTB_USER_AGENT,
       timestamp: Date.now(),
     };
 
     cache.set("hltb_auth_token", JSON.stringify(newToken));
-    this.tokenCache = newToken;
 
     return newToken;
   }
@@ -85,10 +90,8 @@ export class ApiService {
           ...this.getDefaultHeaders(),
           ...config?.headers,
           "x-auth-token": auth.value,
-          "x-hp-key": auth.hpKey,
-          "x-hp-val": auth.hpVal,
         },
-        body: JSON.stringify({ ...(data as Record<string, unknown>), [auth.hpKey]: auth.hpVal }),
+        body: JSON.stringify(data),
         signal: config?.signal || controller?.signal,
       });
 
@@ -98,8 +101,7 @@ export class ApiService {
         throw new Error(`Request failed: ${response.statusText}`);
       }
 
-      const responseData = (await response.json()) as T;
-      return { data: responseData };
+      return { data: await this.readJson<T>(response) };
     } catch (error) {
       if (timeoutId) clearTimeout(timeoutId);
       throw error;

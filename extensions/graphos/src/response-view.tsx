@@ -1,4 +1,5 @@
 import { Action, ActionPanel, Clipboard, Detail, Icon, Keyboard, open, showToast, Toast } from "@raycast/api";
+import { codeBlock } from "./markdown";
 import { showFailureToast } from "@raycast/utils";
 import { randomUUID } from "node:crypto";
 import { unlink, writeFile } from "node:fs/promises";
@@ -24,13 +25,6 @@ function errorMessage(error: unknown): string {
     return error.message;
   }
   return "No error message provided.";
-}
-
-function codeBlock(text: string, language = ""): string {
-  // A response must not be able to close its code block and render arbitrary Markdown.
-  const longest = text.match(/`+/g)?.reduce((max, run) => Math.max(max, run.length), 0) ?? 0;
-  const fence = "`".repeat(Math.max(3, longest + 1));
-  return `${fence}${language}\n${text}\n${fence}`;
 }
 
 function responsePreview({ status, elapsedMs, body }: OperationResponse) {
