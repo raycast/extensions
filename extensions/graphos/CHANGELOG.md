@@ -1,6 +1,6 @@
 # Apollo GraphOS Changelog
 
-## [Schema, delivery, and insights] - {PR_MERGE_DATE}
+## [Schema, delivery, and insights] - 2026-12-20
 
 - Filter graphs by organization. Press Enter on a variant to explore it in Raycast, or use ⌘ Enter on macOS or Ctrl Enter on Windows to open Studio.
 - Browse published schemas, follow return types, and start a query or mutation from a root field.
