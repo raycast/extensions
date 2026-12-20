@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add StoreMundi MCP Server] - {PR_MERGE_DATE}
+## [Add StoreMundi MCP Server] - 2026-12-20
 
 - Add StoreMundi to the official registry for European ecommerce intelligence: discover stores by country, platform and technology, compare market adoption, enrich domains, find lookalikes and track technology changes. Hosted Streamable HTTP server at https://storemundi.eu/mcp with OAuth 2.1 sign-in (PKCE and dynamic client registration), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. A StoreMundi account is required; plan limits apply to retrieval and exports.
 
