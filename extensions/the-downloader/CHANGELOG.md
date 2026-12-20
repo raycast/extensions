@@ -1,5 +1,14 @@
 # The Downloader Changelog
 
+## [Live Stream Recording] - {PR_MERGE_DATE}
+
+- **Record a live stream** — a link to a stream that is live right now is recorded instead of refused, as video or audio: Record Live Stream in Download, or Fast Download, which records from now. The recording runs in the background like any download, after you leave the command or quit Raycast, and shows under Downloading in Download History beside other downloads, with the time, size and bitrate recorded.
+- **Stop and Save or Discard Recording** — Stop and Save keeps what was recorded as a real file in your container (MP4, MKV or WebM) or audio format, with the title and link inside; Discard Recording keeps nothing and asks first. Whatever else ends a recording (the stream ending, the length limit, a full disk, a stalled connection, a worker ended from outside), what was recorded is saved and the history says why it stopped.
+- **From the Start** — on YouTube and Twitch, the Download form can record a stream from its beginning, as far back as the site keeps it.
+- **Waiting for a stream** — a stream that hasn't started offers Record When It Starts, with the scheduled time when the site gives one. The job waits in Download History and records once the stream starts; it gives up after 24 hours.
+- **Limits** — a recording stops and is saved after 4 hours of recorded stream; change it under Live: Maximum Recording Length, where No Limit comes with a warning that it can fill the disk. One recording runs at a time, a waiting one included (Limits: Live Recordings at Once). A recording counts as one download of the hourly YouTube limit.
+- Still refused, each with its own message: a stream that has just ended, a live stream's transcript, and recording through Raycast AI (`download-video` says to use Download). A playlist still skips its live videos.
+
 ## [Background Galleries and Webpages] - {PR_MERGE_DATE}
 
 - Gallery downloads, webpage saves (HTML and Markdown, with linked files), thumbnails and transcripts now run in the background too: they keep going after you leave the command or quit Raycast, show up under Downloading in Download History, and stop only with Stop Download.
