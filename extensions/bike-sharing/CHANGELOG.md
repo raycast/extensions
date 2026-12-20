@@ -1,6 +1,6 @@
 # Bike Sharing Changelog
 
-## [Initial Version] - {PR_MERGE_DATE}
+## [Initial Version] - 2026-12-20
 
 - Search the stations of more than 700 CityBikes networks, with regular bikes, e-bikes and free docks in aligned columns.
 - A ring icon for each station that fills with its available bikes.
