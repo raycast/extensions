@@ -1,0 +1,133 @@
+// tests/worker-run-job.test.ts
+import { describe, it, expect, afterEach } from "vitest";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import {
+  createJobDir,
+  jobsRoot,
+  readJson,
+  writeJsonAtomic,
+  JobResult,
+  JobState,
+  VideoJobSpec,
+  touch,
+} from "../src/lib/jobs/files";
+import { runJob } from "../src/worker/run-job";
+
+const FAKE = path.resolve("tests/fixtures/fake-ytdlp.mjs");
+afterEach(() => {
+  for (const k of Object.keys(process.env)) if (k.startsWith("FAKE_")) delete process.env[k];
+});
+
+function job(patch: Partial<VideoJobSpec> = {}) {
+  const out = fs.mkdtempSync(path.join(os.tmpdir(), "job-out-"));
+  const dir = createJobDir(jobsRoot(fs.mkdtempSync(path.join(os.tmpdir(), "job-"))), "run-1");
+  const spec: VideoJobSpec = {
+    schema: 1,
+    runId: "run-1",
+    key: "k",
+    kind: "video",
+    createdAt: Date.now(),
+    init: { kind: "video", url: "https://e.com/v", folder: out, title: "Clip" },
+    binaryPath: FAKE,
+    options: {
+      url: "https://e.com/v",
+      format: "best#mp4",
+      outputTemplate: path.join(out, "%(title)s (%(id)s).%(ext)s"),
+      ffmpegPath: "ffmpeg",
+    },
+    list: false,
+    noun: "video",
+    verb: "Download",
+    notify: true,
+    ...patch,
+  };
+  writeJsonAtomic(path.join(dir, "job.json"), spec);
+  return { dir, out };
+}
+const notes: string[][] = [];
+const deps = {
+  notify: async (title: string, message: string) => {
+    notes.push([title, message]);
+  },
+};
+
+describe("runJob", () => {
+  it("records the saved file and notifies", async () => {
+    notes.length = 0;
+    const { dir, out } = job();
+    const file = path.join(out, "Clip (a).mp4");
+    process.env.FAKE_STDOUT = `THE-DOWNLOADER-FILEPATH:${file}`;
+    await runJob(dir, deps);
+    const result = readJson<JobResult>(path.join(dir, "result.json"))!;
+    expect(result.outcome).toEqual({ ok: true, value: { filePath: file, files: [file] } });
+    expect(result.savedCount).toBe(1);
+    const state = readJson<JobState>(path.join(dir, "state.json"))!;
+    expect(state.worker.pid).toBe(process.pid);
+    // The run is over: the last state lists no tool and nothing to undo (the children are checked mid-run below).
+    expect(state.children).toEqual([]);
+    expect(state.cleanup).toEqual({ destinations: [], mergeTargets: [], extras: [], touched: [], shield: [] });
+    expect(notes).toEqual([["The Downloader", "Downloaded: Clip (a).mp4"]]);
+  });
+  it("keeps the tool's error text", async () => {
+    const { dir } = job();
+    process.env.FAKE_STDERR = "ERROR: unable to download video data: HTTP Error 500";
+    process.env.FAKE_EXIT = "1";
+    await runJob(dir, deps);
+    expect(readJson<JobResult>(path.join(dir, "result.json"))!.outcome).toEqual({
+      ok: false,
+      error: { name: "Error", message: "ERROR: unable to download video data: HTTP Error 500" },
+    });
+  });
+  it("stops on the stop file, removes the partial file and stays quiet", async () => {
+    notes.length = 0;
+    const { dir, out } = job();
+    const stream = path.join(out, "Clip (a).f137.mp4");
+    process.env.FAKE_TOUCH = JSON.stringify([`${stream}.part`]);
+    process.env.FAKE_STDOUT = `[download] Destination: ${stream}`;
+    process.env.FAKE_HANG_MS = "30000";
+    let running: JobState | undefined;
+    setTimeout(() => {
+      running = readJson<JobState>(path.join(dir, "state.json"));
+      touch(path.join(dir, "stop"));
+    }, 600);
+    await runJob(dir, deps);
+    expect(running?.children).toHaveLength(1);
+    expect(running?.cleanup.destinations).toEqual([stream]);
+    expect(readJson<JobResult>(path.join(dir, "result.json"))!.outcome).toEqual({
+      ok: false,
+      error: { name: "AbortError", message: "aborted" },
+    });
+    expect(fs.existsSync(`${stream}.part`)).toBe(false);
+    expect(notes).toEqual([]);
+  }, 15000);
+  it("does not notify while a command is watching", async () => {
+    notes.length = 0;
+    const { dir, out } = job();
+    process.env.FAKE_STDOUT = `THE-DOWNLOADER-FILEPATH:${path.join(out, "Clip (a).mp4")}`;
+    touch(path.join(dir, "watching"));
+    await runJob(dir, deps);
+    expect(notes).toEqual([]);
+  });
+  it("does not notify when the job says not to", async () => {
+    notes.length = 0;
+    const { dir, out } = job({ notify: false });
+    process.env.FAKE_STDOUT = `THE-DOWNLOADER-FILEPATH:${path.join(out, "Clip (a).mp4")}`;
+    await runJob(dir, deps);
+    expect(notes).toEqual([]);
+  });
+  it("leaves a finished job alone", async () => {
+    notes.length = 0;
+    const { dir, out } = job();
+    process.env.FAKE_STDOUT = `THE-DOWNLOADER-FILEPATH:${path.join(out, "Clip (a).mp4")}`;
+    fs.writeFileSync(path.join(dir, "result.json"), "earlier");
+    await runJob(dir, deps);
+    expect(fs.readFileSync(path.join(dir, "result.json"), "utf8")).toBe("earlier");
+    expect(fs.existsSync(path.join(dir, "state.json"))).toBe(false);
+    expect(notes).toEqual([]);
+  });
+  it("rejects a folder without a job", async () => {
+    await expect(runJob(fs.mkdtempSync(path.join(os.tmpdir(), "empty-")), deps)).rejects.toThrow();
+  });
+});

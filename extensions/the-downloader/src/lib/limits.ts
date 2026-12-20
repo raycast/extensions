@@ -16,9 +16,10 @@ import {
 /**
  * Download limits and polite pacing for The Downloader.
  *
- * Every cap and delay lives in this one file so the extension stays well under
- * YouTube's rate limits (~300 videos/hr guest, ~2,000 videos/hr signed-in) and
- * protects signed-in accounts from temporary CDN blocks.
+ * Every default cap and delay lives in `limit-constants.ts` (re-exported here) so
+ * the extension stays well under YouTube's rate limits (~300 videos/hr guest,
+ * ~2,000 videos/hr signed-in) and protects signed-in accounts from temporary CDN
+ * blocks. This file adds what the preferences change.
  *
  * Limits are on by default. Users can change the numbers (0 = no limit) in the
  * "Limits: …" preferences, or turn every limit, cooldown and pause off with
@@ -27,7 +28,7 @@ import {
 
 export * from "./limit-constants.js";
 
-/** The preferences that change a limit, each read by `readLimit` with the default above. */
+/** The preferences that change a limit, each read by `readLimit` with its default from `limit-constants.ts`. */
 export type LimitPreference =
   | "limitYouTubeGuestPerHour"
   | "limitYouTubeSignedInPerHour"

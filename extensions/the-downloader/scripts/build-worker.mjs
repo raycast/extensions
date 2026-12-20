@@ -48,14 +48,28 @@ export async function buildWorker(options = {}) {
     banner: { js: BANNER },
     plugins: [forbidRaycast],
     write: false,
+    // Errors come back in the rejection; warnings would be lost, so they are printed below.
     logLevel: "silent",
   });
+  if (result.warnings.length > 0) {
+    const lines = await esbuild.formatMessages(result.warnings, { kind: "warning", color: false });
+    for (const line of lines) console.warn(line.trimEnd());
+  }
   const code = result.outputFiles[0].text;
   if (write) fs.writeFileSync(outfile, code);
   return { code };
 }
 
-const isMain = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+// Real paths on both sides: run through a symlinked folder, the two spellings differ and the script would exit
+// without building or checking anything.
+function realPath(file) {
+  try {
+    return fs.realpathSync(file);
+  } catch {
+    return path.resolve(file);
+  }
+}
+const isMain = Boolean(process.argv[1]) && realPath(process.argv[1]) === realPath(fileURLToPath(import.meta.url));
 if (isMain) {
   try {
     if (process.argv.includes("--check")) {

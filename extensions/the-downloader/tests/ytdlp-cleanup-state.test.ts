@@ -36,8 +36,10 @@ describe("runVideoDownload reporting", () => {
     );
     expect(result.filePath).toBe(path.join(out, "Clip (abc).mp4"));
     expect(pids).toHaveLength(1);
-    expect(states.at(-1)!.destinations).toEqual([part]);
-    expect(states.at(-1)!.mergeTargets).toEqual([path.join(out, "Clip (abc).mp4")]);
+    // The last report is the empty one the runner sends once the run is over; the one before is the run's own.
+    expect(states.at(-2)!.destinations).toEqual([part]);
+    expect(states.at(-2)!.mergeTargets).toEqual([path.join(out, "Clip (abc).mp4")]);
+    expect(states.at(-1)).toEqual({ destinations: [], mergeTargets: [], extras: [], touched: [], shield: [] });
   });
   it("stops listing a finished video's captions, and survives listeners that throw", async () => {
     const out = dir();
@@ -66,7 +68,7 @@ describe("runVideoDownload reporting", () => {
       () => undefined,
     );
     expect(result.filePath).toBe(path.join(out, "Clip (abc).mp4"));
-    expect(states.map((s) => s.extras)).toEqual([[captions], [captions], []]);
+    expect(states.map((s) => s.extras)).toEqual([[captions], [captions], [], []]);
   });
 });
 

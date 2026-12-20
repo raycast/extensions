@@ -975,6 +975,15 @@ export async function runVideoDownload(
   } finally {
     // Only what yt-dlp itself took: a picture someone else changed meanwhile is theirs.
     restoreImages?.([...deleted, ...thumbnails]);
+    // The run is over and its pictures are back: nothing is left to undo. A listener that kept the last state
+    // and ran `cleanUpRun` on it would otherwise move a restored picture again or delete it.
+    if (options.onCleanupState) {
+      try {
+        options.onCleanupState({ destinations: [], mergeTargets: [], extras: [], touched: [], shield: [] });
+      } catch {
+        /* a listener that fails must not take the download down with it */
+      }
+    }
   }
   const { code, stderr } = result;
   // Not when the list's other videos are there from an earlier run: that is "already downloaded".
