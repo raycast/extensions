@@ -1,6 +1,6 @@
 # Skills Changelog
 
-## [Store Cleanup] - {PR_MERGE_DATE}
+## [Store Cleanup] - 2026-12-20
 
 - Remove development-only tests and the npm test script. Extension behavior is unchanged.
 
