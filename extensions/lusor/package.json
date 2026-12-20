@@ -1,0 +1,48 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "lusor",
+  "version": "0.1.0",
+  "private": true,
+  "title": "Lusor",
+  "description": "Run a task on a connected Lusor phone and check its result.",
+  "icon": "lusor.png",
+  "author": "jethlo",
+  "license": "MIT",
+  "platforms": ["macOS"],
+  "categories": ["Productivity"],
+  "commands": [
+    {
+      "name": "control-phone",
+      "title": "Control Phone",
+      "description": "Choose a phone for a new task or reopen your last task.",
+      "mode": "view"
+    }
+  ],
+  "preferences": [
+    {
+      "name": "apiKey",
+      "title": "Workspace API Key",
+      "description": "Use a Lusor API key for the workspace that owns your phone.",
+      "type": "password",
+      "required": true
+    }
+  ],
+  "scripts": {
+    "dev": "ray develop",
+    "build": "ray build",
+    "bundle": "ray bundle",
+    "lint": "ray lint",
+    "fix-lint": "ray lint --fix",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@lusor/sdk": "2.1.0",
+    "@raycast/api": "2.18.1"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "2.2.0",
+    "eslint": "10.17.0",
+    "prettier": "3.10.3",
+    "typescript": "5.9.3"
+  }
+}
