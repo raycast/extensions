@@ -1,5 +1,9 @@
 # The Downloader Changelog
 
+## [Pick Gallery Items] - {PR_MERGE_DATE}
+
+- **Pick Items** — a new action in the Download form (⌘⇧I) for a gallery link downloaded as Image. It lists the gallery's files in a grid with previews; Enter selects an item, ⌘↵ downloads only the selected ones, as a normal gallery download with the same pauses and history. The list costs one extra question to the site, asked only when you choose Pick Items, and the previews are loaded from the site by Raycast. It lists up to Limits: Gallery Files per Run (60 by default; 100 with that limit off). A link that only leads to other galleries has nothing to pick, and a pick leaves out galleries a post links to; Download still takes them.
+
 ## [File Names, Media URL and yt-dlp Config] - {PR_MERGE_DATE}
 
 - **File names** — a new preference, Video: File Name, sets how video and audio files are named, with the tokens `{title}`, `{id}`, `{uploader}`, `{date}`, `{site}` and `{resolution}`. The default, `{title} ({id})`, names files exactly as before. A template must contain `{title}` or `{id}`. It applies to single downloads, clips and dubbed soundtracks, a playlist's videos (whose names always end with the id in brackets, so a playlist downloaded again still skips what it saved) and live recordings. With a template of your own, the cover image Video: Metadata embeds is fetched in a `.the-downloader-…` folder of the download's own, removed when the download ends, so it can never replace a picture of yours. A template that can't be used falls back to the default, and Check Tools says why.
