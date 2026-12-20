@@ -1,0 +1,101 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "protection-icon-hider",
+  "title": "Protection Icon Hider",
+  "description": "Hide the System & App Protection Override icon that macOS shows in the menu bar while an app can control your Mac.",
+  "icon": "extension-icon.png",
+  "author": "xjo_nd",
+  "categories": [
+    "System",
+    "Productivity"
+  ],
+  "license": "MIT",
+  "platforms": [
+    "macOS"
+  ],
+  "preferences": [
+    {
+      "name": "closeGap",
+      "type": "checkbox",
+      "required": false,
+      "title": "Close the Gap",
+      "label": "Move the items before the icon over its spot",
+      "description": "Covering the icon leaves an empty space. With this on, the items to its left are shown moved over it, so the menu bar looks as if the icon had never been there, and clicks on them still open their menus.",
+      "default": true
+    }
+  ],
+  "commands": [
+    {
+      "name": "hide-protection-icon",
+      "title": "Hide Protection Icon",
+      "description": "Cover the System & App Protection Override icon in the menu bar, and keep it covered in the background, after restarts too.",
+      "mode": "no-view",
+      "interval": "1m",
+      "keywords": [
+        "menu bar",
+        "accessibility",
+        "protection override",
+        "privacy",
+        "hide"
+      ]
+    },
+    {
+      "name": "show-protection-icon",
+      "title": "Show Protection Icon",
+      "description": "Stop covering the System & App Protection Override icon. It shows again right away.",
+      "mode": "no-view",
+      "keywords": [
+        "menu bar",
+        "accessibility",
+        "protection override",
+        "unhide",
+        "restore"
+      ]
+    },
+    {
+      "name": "toggle-protection-icon",
+      "title": "Toggle Protection Icon",
+      "description": "Hide the System & App Protection Override icon if it shows, or show it again if it is hidden.",
+      "mode": "no-view",
+      "keywords": [
+        "menu bar",
+        "accessibility",
+        "protection override"
+      ]
+    },
+    {
+      "name": "protection-icon-status",
+      "title": "Protection Icon Status",
+      "description": "See whether the icon is hidden, fix what stops it from being hidden, and copy diagnostics.",
+      "mode": "view",
+      "keywords": [
+        "menu bar",
+        "accessibility",
+        "protection override",
+        "diagnostics",
+        "settings"
+      ]
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.17.1",
+    "@raycast/utils": "^2.3.3"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "22.19.17",
+    "@types/react": "19.3.0",
+    "eslint": "^10.17.0",
+    "prettier": "^3.10.3",
+    "typescript": "~6.0.3"
+  },
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "type-check": "tsc --noEmit",
+    "prepublishOnly": "echo \"\\n\\nIt seems like you are trying to publish the Raycast extension to npm.\\n\\nIf you did intend to publish it to npm, remove the \\`prepublishOnly\\` script and rerun \\`npm publish\\` again.\\nIf you wanted to publish it to the Raycast Store instead, use \\`npm run publish\\` instead.\\n\\n\" && exit 1",
+    "publish": "npx @raycast/api@latest publish"
+  }
+}

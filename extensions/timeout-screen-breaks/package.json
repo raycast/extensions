@@ -1,0 +1,185 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "timeout-screen-breaks",
+  "title": "Timeout - Screen Breaks",
+  "description": "Schedule recurring screen breaks that cover all displays with a fullscreen countdown, with snooze, skip, a menu bar timer and widgets.",
+  "icon": "timeout-icon.png",
+  "author": "shortyping",
+  "platforms": [
+    "macOS"
+  ],
+  "categories": [
+    "Productivity"
+  ],
+  "license": "MIT",
+  "commands": [
+    {
+      "name": "manage-timeouts",
+      "title": "Manage Timeouts",
+      "description": "List, create, edit, pause and start your recurring breaks.",
+      "mode": "view"
+    },
+    {
+      "name": "create-timeout",
+      "title": "Create Timeout",
+      "description": "Add a new recurring break.",
+      "mode": "view"
+    },
+    {
+      "name": "toggle-pause",
+      "title": "Pause or Resume Timeouts",
+      "description": "Pause all breaks for the configured duration, or resume them.",
+      "mode": "no-view"
+    },
+    {
+      "name": "menu-bar",
+      "title": "Timeout Menu Bar",
+      "description": "Shows the time until your next break in the menu bar.",
+      "mode": "menu-bar",
+      "interval": "1m"
+    },
+    {
+      "name": "scheduler",
+      "title": "Timeout Scheduler",
+      "description": "Runs in the background every minute and shows the fullscreen break screen when a break is due. Keep this command enabled.",
+      "mode": "no-view",
+      "interval": "1m"
+    }
+  ],
+  "widgets": [
+    {
+      "name": "next-break",
+      "title": "Next Break",
+      "description": "Counts down to your next break, or to the end of the break that is running.",
+      "interval": "1m"
+    },
+    {
+      "name": "timeouts",
+      "title": "Timeouts",
+      "description": "One ring per timeout that fills up until its next break.",
+      "interval": "1m"
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.16.2",
+    "@raycast/utils": "^2.2.7"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "26.6.5",
+    "@types/react": "19.3.0",
+    "eslint": "^10.13.0",
+    "prettier": "^3.9.10",
+    "typescript": "^6.0.3"
+  },
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "prepublishOnly": "echo \"\\n\\nIt seems like you are trying to publish the Raycast extension to npm.\\n\\nIf you did intend to publish it to npm, remove the \\`prepublishOnly\\` script and rerun \\`npm publish\\` again.\\nIf you wanted to publish it to the Raycast Store instead, use \\`npm run publish\\` instead.\\n\\n\" && exit 1",
+    "publish": "npx @raycast/api@latest publish"
+  },
+  "preferences": [
+    {
+      "name": "playSound",
+      "type": "checkbox",
+      "required": false,
+      "default": true,
+      "title": "Break Screen",
+      "label": "Play a sound when a break ends",
+      "description": "Play a short sound when the countdown of a break reaches zero."
+    },
+    {
+      "name": "overlayOpacity",
+      "type": "dropdown",
+      "required": false,
+      "default": "0.92",
+      "title": "Break Screen Opacity",
+      "description": "How much of your screen stays visible behind the break screen.",
+      "data": [
+        {
+          "title": "Translucent (80%)",
+          "value": "0.8"
+        },
+        {
+          "title": "Dimmed (92%)",
+          "value": "0.92"
+        },
+        {
+          "title": "Almost Opaque (97%)",
+          "value": "0.97"
+        },
+        {
+          "title": "Opaque (100%)",
+          "value": "1"
+        }
+      ]
+    },
+    {
+      "name": "resetWhenIdle",
+      "type": "checkbox",
+      "required": false,
+      "default": true,
+      "title": "Natural Breaks",
+      "label": "Count time away from the computer as a break",
+      "description": "When you have not used the keyboard or mouse for a while, or the Mac was asleep, countdowns restart."
+    },
+    {
+      "name": "idleResetMinutes",
+      "type": "dropdown",
+      "required": false,
+      "default": "5",
+      "title": "Away Time Counted as Break",
+      "description": "How long you need to be away before countdowns restart. Breaks longer than this need you to be away for their full length.",
+      "data": [
+        {
+          "title": "2 Minutes",
+          "value": "2"
+        },
+        {
+          "title": "5 Minutes",
+          "value": "5"
+        },
+        {
+          "title": "10 Minutes",
+          "value": "10"
+        },
+        {
+          "title": "15 Minutes",
+          "value": "15"
+        }
+      ]
+    },
+    {
+      "name": "defaultPauseMinutes",
+      "type": "dropdown",
+      "required": false,
+      "default": "60",
+      "title": "Pause Duration",
+      "description": "How long the Pause or Resume Timeouts command pauses all breaks.",
+      "data": [
+        {
+          "title": "30 Minutes",
+          "value": "30"
+        },
+        {
+          "title": "1 Hour",
+          "value": "60"
+        },
+        {
+          "title": "2 Hours",
+          "value": "120"
+        },
+        {
+          "title": "4 Hours",
+          "value": "240"
+        },
+        {
+          "title": "Until Resumed",
+          "value": "0"
+        }
+      ]
+    }
+  ]
+}

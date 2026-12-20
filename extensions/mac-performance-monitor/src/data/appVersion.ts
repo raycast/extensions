@@ -1,5 +1,5 @@
 /**
- * Reads & checks which version of Mac Performance Monitor is installed.
+ * Reads & checks which version of Mac Performance Monitor is installed
  */
 
 import { execFile } from "child_process";
@@ -15,7 +15,7 @@ export const MINIMUM_APP_VERSION = "2.3.0";
 export const RELEASES_URL = "https://github.com/Zesty0wl/mac-performance-monitor/releases";
 const INFO_PLIST_PATH = "/Applications/Mac Performance Monitor.app/Contents/Info.plist";
 
-/** Returns the installed version (ex. "2.7.0"), or null when the app is not installed. */
+/** Returns the installed version (ex. "2.7.0"), or null when the app is not installed */
 export async function readInstalledVersion(): Promise<string | null> {
   if (!fs.existsSync(INFO_PLIST_PATH)) {
     return null;
@@ -33,7 +33,7 @@ export async function readInstalledVersion(): Promise<string | null> {
 }
 
 /**
- * True when read version is older than MINIMUM_APP_VERSION.
+ * True when read version is older than MINIMUM_APP_VERSION
  */
 export function isTooOld(version: string): boolean {
   const parts = version.split(".");

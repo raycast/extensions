@@ -152,7 +152,9 @@ export type RemoteActionName =
   | "info"
   | "channel_up"
   | "channel_down"
-  | "backspace";
+  | "backspace"
+  | "all_apps"
+  | "voice_assist";
 
 export const ACTION_TO_KEYCODE: Record<Exclude<RemoteActionName, "long_select" | "long_home">, RemoteKeyCode> = {
   up: RemoteKeyCode.KEYCODE_DPAD_UP,
@@ -192,6 +194,8 @@ export const ACTION_TO_KEYCODE: Record<Exclude<RemoteActionName, "long_select" |
   channel_up: RemoteKeyCode.KEYCODE_CHANNEL_UP,
   channel_down: RemoteKeyCode.KEYCODE_CHANNEL_DOWN,
   backspace: RemoteKeyCode.KEYCODE_DEL,
+  all_apps: RemoteKeyCode.KEYCODE_ALL_APPS,
+  voice_assist: RemoteKeyCode.KEYCODE_VOICE_ASSIST,
 };
 
 const CHAR_KEYCODE_MAP: Record<string, RemoteKeyCode> = {

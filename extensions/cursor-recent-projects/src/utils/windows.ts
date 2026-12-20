@@ -60,8 +60,14 @@ export async function getCursorApplication(): Promise<Application | string> {
   return app ?? getCursorExecutable();
 }
 
+// Windows opens a folder in File Explorer even when an application is given, so pass it to Cursor's CLI.
 export async function openInCursor(target: string): Promise<void> {
-  await open(target, await getCursorApplication());
+  try {
+    await runCursorCLI([target]);
+  } catch {
+    // Cursor.exe or its CLI isn't where expected, such as a custom install location.
+    await open(target, await getCursorApplication());
+  }
 }
 
 export async function openCursorNewWindow(): Promise<void> {

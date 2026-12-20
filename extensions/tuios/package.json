@@ -168,5 +168,8 @@
       "required": false,
       "placeholder": "/opt/homebrew/bin/tuios"
     }
-  ]
+  ],
+  "overrides": {
+    "minimatch@>=9 <11": "^11.0.13"
+  }
 }

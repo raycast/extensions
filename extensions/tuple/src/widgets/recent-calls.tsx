@@ -1,7 +1,7 @@
 import { Action, ActionPanel, Icon, Widget } from "@raycast/api";
 import { aiAvailable } from "../lib/ai";
 import {
-  callTitle,
+  andOthers,
   copyAiContext,
   copyTranscript,
   durationLabel,
@@ -34,7 +34,7 @@ export default function RecentCalls() {
           <Widget.List.Item
             key={call.call_id}
             id={call.call_id}
-            title={callTitle(call)}
+            title={rowTitle(call)}
             icon={{ value: avatars.avatar(call.participants[0]?.email), tooltip: participantNames(call) }}
             accessories={[
               { text: ago(call), tooltip: `${durationLabel(call)} · ${call.summary.trim() || "No summary"}` },
@@ -64,6 +64,13 @@ function CallActions({ call }: { call: StoredCall }) {
       <Action title="Export Capture" icon={Icon.Download} onAction={() => exportWithFeedback(call.call_id)} />
     </ActionPanel>
   );
+}
+
+/** The call's title, or its first person and a count, since a row cuts off a list of names. */
+function rowTitle(call: StoredCall): string {
+  if (call.title.trim()) return call.title.trim();
+  const [first] = call.participants;
+  return first ? andOthers(first.full_name, call.participants.length - 1) : "Untitled Call";
 }
 
 /** How long ago the call ended, short enough to leave the title room: "now", "45m", "3h", "2d", "Dec 3". */

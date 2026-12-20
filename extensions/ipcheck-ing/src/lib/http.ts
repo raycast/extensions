@@ -8,10 +8,10 @@ interface RequestOptions {
 }
 
 /**
- * Thin wrapper around the global fetch (Node 22 in the Raycast runtime) that adds our
- * User-Agent and a hard timeout to every request.
+ * Thin wrapper around the runtime's global fetch that adds our User-Agent and a hard timeout
+ * to every request.
  */
-export async function requestText(url: string, options: RequestOptions = {}): Promise<string> {
+async function request(url: string, options: RequestOptions): Promise<Response> {
   const headers: Record<string, string> = {
     "User-Agent": USER_AGENT,
     Accept: options.accept ?? "*/*",
@@ -31,7 +31,27 @@ export async function requestText(url: string, options: RequestOptions = {}): Pr
     throw new Error(`HTTP ${response.status} ${response.statusText}`.trim());
   }
 
+  return response;
+}
+
+export async function requestText(url: string, options: RequestOptions = {}): Promise<string> {
+  const response = await request(url, options);
   return response.text();
+}
+
+/**
+ * Fetch a PNG as a data URI. Raycast's markdown silently drops inline images that are not PNG or
+ * SVG, and services can answer 200 with an error body, so anything else is an error here.
+ */
+export async function requestPNG(url: string): Promise<string> {
+  const response = await request(url, { accept: "image/png" });
+
+  const type = response.headers.get("content-type")?.split(";")[0].trim();
+  if (type !== "image/png") {
+    throw new Error("The response is not a PNG image");
+  }
+
+  return `data:image/png;base64,${Buffer.from(await response.arrayBuffer()).toString("base64")}`;
 }
 
 /**

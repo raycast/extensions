@@ -1,16 +1,27 @@
-import { Action, ActionPanel, Icon, List, getPreferenceValues } from "@raycast/api";
-import { showFailureToast } from "@raycast/utils";
-import { useEffect, useState } from "react";
-import { execFileSync } from "child_process";
-import { existsSync } from "fs";
-import { homedir } from "os";
-import { join } from "path";
-import { getTabbyProfiles, getProfileGroups, TabbyProfile } from "./utils/get-tabby-profiles";
+import { Action, ActionPanel, Icon, Keyboard, List, LocalStorage, getPreferenceValues } from "@raycast/api";
+import { showFailureToast, useLocalStorage, usePromise } from "@raycast/utils";
+import { existsSync } from "node:fs";
+import { homedir } from "node:os";
+import { join } from "node:path";
+import { getTabbyProfiles, getSections, recordLaunch, TabbyProfile } from "./utils/get-tabby-profiles";
+import { launchProfile } from "./utils/launch";
+
+function getConfigPath(): string {
+  const { configPath } = getPreferenceValues<Preferences>();
+  if (configPath?.trim()) return configPath.trim();
+  if (process.platform === "win32") {
+    const appData = process.env.APPDATA ?? join(homedir(), "AppData", "Roaming");
+    const localAppData = process.env.LOCALAPPDATA ?? join(homedir(), "AppData", "Local");
+    const candidates = [join(appData, "tabby", "config.yaml"), join(localAppData, "tabby", "config.yaml")];
+    return candidates.find(existsSync) ?? candidates[0];
+  }
+  return join(homedir(), "Library", "Application Support", "tabby", "config.yaml");
+}
 
 function resolveTabbyCli(): string {
   const { tabbyPath } = getPreferenceValues<Preferences>();
   if (tabbyPath && tabbyPath.trim().length > 0) {
-    return tabbyPath;
+    return tabbyPath.trim();
   }
 
   if (process.platform === "win32") {
@@ -36,87 +47,114 @@ function getProfileIcon(type: string): Icon {
   }
 }
 
+const RECENT_KEY = "recent";
+let recentUpdates = Promise.resolve();
+
 export default function Command() {
-  const [profiles, setProfiles] = useState<TabbyProfile[]>([]);
-  const [groups, setGroups] = useState<Map<string, string>>(new Map());
-  const [isLoading, setIsLoading] = useState(true);
+  const path = getConfigPath();
+  const { data, isLoading, revalidate } = usePromise(getTabbyProfiles, [path]);
+  const {
+    value: favorites = [],
+    setValue: setFavorites,
+    isLoading: loadingFavorites,
+  } = useLocalStorage<string[]>("favorites", []);
+  const {
+    value: recent = [],
+    setValue: setRecent,
+    isLoading: loadingRecent,
+  } = useLocalStorage<string[]>(RECENT_KEY, []);
+  const loading = isLoading || loadingFavorites || loadingRecent;
+  const sections = getSections(data?.profiles ?? [], favorites, recent);
 
-  useEffect(() => {
-    const loadedProfiles = getTabbyProfiles();
-    const loadedGroups = getProfileGroups();
-    setProfiles(loadedProfiles);
-    setGroups(loadedGroups);
-    setIsLoading(false);
-  }, []);
-
-  const openProfile = async (profile: TabbyProfile) => {
+  async function openProfile(profile: TabbyProfile) {
     try {
-      const cli = resolveTabbyCli();
-      // Use Tabby CLI to open profile by name
-      execFileSync(cli, ["profile", profile.name], { encoding: "utf-8" });
+      await launchProfile(resolveTabbyCli(), profile.name);
     } catch (error) {
-      await showFailureToast(error, { title: `Cannot open profile "${profile.name}"` });
+      await showFailureToast(error, { title: "Cannot Open Tabby Profile" });
+      return;
     }
-  };
+    const update = recentUpdates.then(async () => {
+      const stored = await LocalStorage.getItem<string>(RECENT_KEY);
+      const current: string[] = stored === undefined ? [] : JSON.parse(stored);
+      await setRecent(recordLaunch(current, profile.id));
+    });
+    recentUpdates = update.catch(() => undefined);
+    try {
+      await update;
+    } catch (error) {
+      await showFailureToast(error, { title: "Cannot Save Recent Tabby Profile" });
+    }
+  }
 
-  const getGroupName = (groupId?: string): string | undefined => {
-    if (!groupId) return undefined;
-    return groups.get(groupId);
-  };
-
-  // Group profiles by their group
-  const groupedProfiles = profiles.reduce<Record<string, TabbyProfile[]>>(
-    (acc, profile) => {
-      const groupName = getGroupName(profile.group) || "Ungrouped";
-      if (!acc[groupName]) {
-        acc[groupName] = [];
-      }
-      acc[groupName].push(profile);
-      return acc;
-    },
-    {} as Record<string, TabbyProfile[]>,
+  const refreshProfiles = (
+    <Action
+      title="Refresh Profiles"
+      icon={Icon.ArrowClockwise}
+      shortcut={Keyboard.Shortcut.Common.Refresh}
+      onAction={revalidate}
+    />
+  );
+  const openConfig = (
+    <Action.Open title="Open Tabby Configuration" target={path} shortcut={Keyboard.Shortcut.Common.Open} />
   );
 
-  const hasGroups = Object.keys(groupedProfiles).length > 1 || !groupedProfiles["Ungrouped"];
-
   return (
-    <List isLoading={isLoading} searchBarPlaceholder="Search Tabby profiles...">
-      {hasGroups
-        ? Object.entries(groupedProfiles).map(([groupName, groupProfiles]) => (
-            <List.Section key={groupName} title={groupName}>
-              {groupProfiles.map((profile) => (
+    <List isLoading={loading} searchBarPlaceholder="Search Tabby profiles or groups...">
+      {!loadingFavorites &&
+        !loadingRecent &&
+        sections.map((section) => (
+          <List.Section key={section.key} title={section.title}>
+            {section.profiles.map((profile) => {
+              const favorite = favorites.includes(profile.id);
+              return (
                 <List.Item
                   key={profile.id}
+                  id={profile.id}
                   icon={getProfileIcon(profile.type)}
                   title={profile.name}
                   subtitle={profile.type}
+                  keywords={profile.group ? [profile.group] : []}
+                  accessories={profile.group && section.title !== profile.group ? [{ text: profile.group }] : []}
                   actions={
                     <ActionPanel>
-                      <Action title="Open Profile" icon={Icon.Terminal} onAction={() => openProfile(profile)} />
+                      <ActionPanel.Section>
+                        <Action title="Open Profile" icon={Icon.Terminal} onAction={() => openProfile(profile)} />
+                        {refreshProfiles}
+                      </ActionPanel.Section>
+                      <ActionPanel.Section>
+                        <Action
+                          title={favorite ? "Remove from Favorites" : "Add to Favorites"}
+                          icon={favorite ? Icon.StarDisabled : Icon.Star}
+                          shortcut={Keyboard.Shortcut.Common.Pin}
+                          onAction={() =>
+                            setFavorites(
+                              favorite ? favorites.filter((id) => id !== profile.id) : [...favorites, profile.id],
+                            )
+                          }
+                        />
+                        {openConfig}
+                      </ActionPanel.Section>
                     </ActionPanel>
                   }
                 />
-              ))}
-            </List.Section>
-          ))
-        : profiles.map((profile) => (
-            <List.Item
-              key={profile.id}
-              icon={getProfileIcon(profile.type)}
-              title={profile.name}
-              subtitle={profile.type}
-              actions={
-                <ActionPanel>
-                  <Action title="Open Profile" icon={Icon.Terminal} onAction={() => openProfile(profile)} />
-                </ActionPanel>
-              }
-            />
-          ))}
-      {!isLoading && profiles.length === 0 && (
+              );
+            })}
+          </List.Section>
+        ))}
+      {!loading && (
         <List.EmptyView
-          icon={Icon.ExclamationMark}
-          title="No profiles found"
-          description="Could not find any Tabby profiles. Make sure Tabby is installed and you have created profiles."
+          icon={data?.error ? Icon.ExclamationMark : Icon.MagnifyingGlass}
+          title={data?.error ? "Cannot Load Profiles" : "No Profiles Found"}
+          description={
+            data?.error ??
+            (sections.length ? "Try another profile or group name." : "Create a profile in Tabby, then refresh.")
+          }
+          actions={
+            <ActionPanel>
+              {refreshProfiles}
+              {openConfig}
+            </ActionPanel>
+          }
         />
       )}
     </List>

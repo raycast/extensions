@@ -1,5 +1,11 @@
 # DevTools Launcher Changelog
 
+## [8 New Tools] - 2026-12-14
+
+- Add commands for 8 new DevTools tools: Hex Viewer, File Inspector, Extractor, Classic Ciphers, Charset Converter, Binary Format Decoder, Recipe, and PGP Tools.
+- Update the bundled tool list that Search Tools uses when the app has not written its own list. The list now has 79 tools.
+- Add search keywords for the new features in existing tools, such as Base58 in Base64, Morse code in Escape Tools, and Brotli in Compression.
+
 ## [9 New Tools] - 2026-12-11
 
 - Add commands for 9 new DevTools tools: OTP Generator, Text Encryption, HTTP Status Codes, MIME Types, User-Agent Parser, Docker Run to Compose, Meta Tag Generator, Keycode Info, and ASCII Art.

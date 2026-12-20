@@ -12,6 +12,7 @@ import {
   sessionTitle,
   filterRows,
   isUnseen,
+  loadAgents,
   mergeAgents,
   projectNamer,
   orcaError,
@@ -356,3 +357,31 @@ test("with nobody blocked, the sessions summary falls back to the counts", () =>
 
   assert.equal(summarize(rows, "sessions"), "1 working · 2 done");
 });
+
+test("loadAgents merges both successful CLI responses", async () => {
+  const rows = await loadAgents("orca", async (_path, [command]) => ({
+    stdout: readFileSync(`tests/fixtures/${command === "terminal" ? "terminal-list" : "worktree-ps"}.json`, "utf8"),
+  }));
+  assert.deepEqual(rows, mergeAgents(terminals, worktrees));
+});
+
+for (const siblingFails of [false, true]) {
+  test(`loadAgents waits for the other CLI call to ${siblingFails ? "fail" : "succeed"} before reporting the first error`, async () => {
+    const firstError = new Error("worktree failed first");
+    let finishTerminal!: () => void;
+    const terminal = new Promise<{ stdout: string }>((resolve, reject) => {
+      finishTerminal = () => siblingFails ? reject(new Error("terminal failed later")) : resolve({ stdout: JSON.stringify({ ok: true, result: { terminals: [] } }) });
+    });
+    let finished = false;
+    const result = loadAgents("orca", async (_path, [command]) => {
+      if (command === "terminal") return terminal;
+      throw firstError;
+    }).finally(() => { finished = true; });
+    const rejection = assert.rejects(result, (error) => error === firstError);
+
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    assert.equal(finished, false);
+    finishTerminal();
+    await rejection;
+  });
+}

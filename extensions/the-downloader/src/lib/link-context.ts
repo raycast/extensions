@@ -436,6 +436,12 @@ function spread(chunks: Chunk[]): Chunk[] {
 
 /** Requests that need the whole text rather than a few relevant passages. */
 export function isOverviewRequest(question: string): boolean {
+  if (
+    /(?:^|[^\p{L}])(?:shrň|shrnout|shrnutí|souhrn|přehled|zhrň|zhrnutie|résume|résumé|resumen|resume|zusammenfassung|fasse .* zusammen|riassumi|resumo|подытожь)(?!\p{L})|要約|总结/iu.test(
+      question.normalize("NFC"),
+    )
+  )
+    return true;
   return /\b(summar\w*|overview|tl;?dr|recap|key (points|takeaways|ideas)|main (points|ideas|arguments)|takeaways|outline|chapters?|what is (this|the) (video|post|article|page) about|(whole|entire) (video|post|article|page)|everything)\b/i.test(
     question,
   );
