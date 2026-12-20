@@ -2,8 +2,7 @@ import { getPreferenceValues } from "@raycast/api";
 import { Preferences } from "../types/preferences";
 import { Daily, KLocation } from "../types/types";
 import { weatherDescriptions } from "./icon-utils";
-import * as locationBridge from "swift:../../swift/Location";
-import { getCurrentLocation } from "../location-app";
+import { getCurrentLocation, getLocationFromAddress } from "../location-app";
 
 // preferences
 export const {
@@ -48,7 +47,7 @@ export async function getGeoLocation({
   if (!address) {
     throw new Error("Enter an address in Menubar Weather preferences, or enable Use Current Location.");
   }
-  return locationBridge.getLocationFromAddress(address);
+  return getLocationFromAddress(address);
 }
 
 /*

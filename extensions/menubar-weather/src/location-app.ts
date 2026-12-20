@@ -7,7 +7,7 @@ import { promisify } from "node:util";
 import type { KLocation } from "./types/types";
 // macOS only presents a Location Services prompt to an app bundle with a usage description.
 // This helper app wraps Raycast's compiled Swift bridge so the permission is attributed to this extension.
-const APP_VERSION = 1;
+const APP_VERSION = 2;
 const APP_NAME = "Menubar Weather Location.app";
 const EXECUTABLE = "Location";
 const USAGE = "Menubar Weather uses your approximate current location to show local weather.";
@@ -70,7 +70,7 @@ async function ensureLocationApp() {
   return appPath;
 }
 
-async function runInLocationApp(functionName: string): Promise<string> {
+async function runInLocationApp(functionName: string, args: unknown[] = []): Promise<string> {
   const app = await ensureLocationApp();
   const tempDir = await mkdtemp(join(tmpdir(), "menubar-weather-location-"));
   const stdoutPath = join(tempDir, "stdout");
@@ -81,7 +81,20 @@ async function runInLocationApp(functionName: string): Promise<string> {
     try {
       await execFileAsync(
         "/usr/bin/open",
-        ["-W", "-n", "-g", "--stdout", stdoutPath, "--stderr", stderrPath, "-a", app, "--args", functionName],
+        [
+          "-W",
+          "-n",
+          "-g",
+          "--stdout",
+          stdoutPath,
+          "--stderr",
+          stderrPath,
+          "-a",
+          app,
+          "--args",
+          functionName,
+          ...args.map((argument) => JSON.stringify(argument)),
+        ],
         { timeout: RUN_TIMEOUT_MS },
       );
     } catch (error) {
@@ -111,11 +124,18 @@ async function runInLocationApp(functionName: string): Promise<string> {
   }
 }
 
-export async function getCurrentLocation(): Promise<KLocation> {
-  const output = await runInLocationApp("getCurrentLocation");
+function parseLocation(output: string): KLocation {
   const location = JSON.parse(output) as KLocation;
   if (!Number.isFinite(location.latitude) || !Number.isFinite(location.longitude)) {
     throw new Error("The location helper returned invalid coordinates.");
   }
   return location;
+}
+
+export async function getCurrentLocation(): Promise<KLocation> {
+  return parseLocation(await runInLocationApp("getCurrentLocation"));
+}
+
+export async function getLocationFromAddress(address: string): Promise<KLocation> {
+  return parseLocation(await runInLocationApp("getLocationFromAddress", [address]));
 }
