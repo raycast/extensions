@@ -143,6 +143,47 @@ describe("describeVideoOutcome, a live recording", () => {
     expect(out.message).not.toContain("frame=");
     expect(saved("error", { failure: `${STATS}\n${STATS}` }).message).not.toContain("frame=");
   });
+  it("never shows ffmpeg's chatter or the stream's address, with statistics joined by carriage returns", () => {
+    const stream = "https://manifest.googlevideo.com/api/manifest/hls_playlist/ip/1.2.3.4/sig/AOq0QJ8w/index.m3u8";
+    const chatter = [
+      `Input #0, hls, from '${stream}':`,
+      "  Duration: N/A, start: 0.000000, bitrate: N/A",
+      "  Program 0",
+      "    Metadata:",
+      "      variant_bitrate : 290400",
+      "  Stream #0:0: Video: h264 (Main), yuv420p, 256x144, 15 fps",
+      "Output #0, mpegts, to 'file:/out/ISS (abc).mp4.part':",
+      "Stream mapping:",
+      "  Stream #0:0 -> #0:0 (copy)",
+      "Press [q] to stop, [?] for help",
+      `[hls @ 0x7f8a1c004a00] Opening '${stream.replace("index.m3u8", "seg/1.ts")}' for reading`,
+      `[https @ 0x7f8a1c004b00] HTTP error 403 Forbidden`,
+    ].join("\n");
+    const failure = `${chatter}\n${STATS}\r${STATS}\r${STATS}\rERROR: unable to download video data: HTTP Error 403: Forbidden`;
+    const out = saved("error", { failure });
+    expect(out.message).toContain("HTTP Error 403: Forbidden");
+    for (const bad of ["1.2.3.4", "googlevideo", "Input #", "Stream #", "Opening", "@ 0x", "frame="]) {
+      expect(out.message).not.toContain(bad);
+    }
+    const failed = describeVideoOutcome({ ...live, outcome: err("Error", failure) });
+    expect(failed.message).toBe("ERROR: unable to download video data: HTTP Error 403: Forbidden");
+    // No ERROR line at all: nothing of the chatter is shown, and no address anywhere.
+    const quiet = saved("error", { failure: `${chatter}\n${STATS}\r${STATS}` }).message ?? "";
+    for (const bad of ["1.2.3.4", "googlevideo", "Input #", "Opening", "@ 0x", "frame="]) {
+      expect(quiet).not.toContain(bad);
+    }
+    const plain = describeVideoOutcome({ ...live, outcome: err("Error", `${chatter}\n${STATS}`) }).message ?? "";
+    for (const bad of ["1.2.3.4", "googlevideo", "Input #", "Opening", "@ 0x"]) expect(plain).not.toContain(bad);
+  });
+  it("keeps an error's meaning but not the stream's address when the error names it", () => {
+    const out = describeVideoOutcome({
+      ...live,
+      outcome: err("Error", "ERROR: unable to open https://rr3---sn-x.googlevideo.com/videoplayback?ip=1.2.3.4&sig=AB"),
+    });
+    expect(out.message).toContain("unable to open");
+    expect(out.message).not.toContain("1.2.3.4");
+    expect(out.message).not.toContain("sig=");
+  });
   it("fails as a recording, without ffmpeg's statistics", () => {
     const out = describeVideoOutcome({
       ...live,

@@ -2830,6 +2830,25 @@ function parseFfmpegStats(line) {
   }
   return stats;
 }
+var STATS_RE = /(?:^|\s)(?:frame|size|time|bitrate|speed)=/;
+var CHATTER_RE = /^(?:(?:Input|Output) #\d|Stream #\d|Stream mapping:|Press \[q\]|Opening '|Duration:|Metadata:|Program \d|\[[\w:./-]+ @ (?:0x)?[0-9a-f]+\])/i;
+var URL_RE = /\b[a-z][a-z\d+.-]*:\/\/[^\s'"<>]+/gi;
+function withoutAddresses(line) {
+  return line.replace(URL_RE, (url) => {
+    try {
+      const { protocol, host } = new URL(url);
+      return host ? `${protocol}//${host}/\u2026` : "\u2026";
+    } catch {
+      return "\u2026";
+    }
+  });
+}
+function liveToolError(text) {
+  const lines = (text ?? "").split(/\r\n|\r|\n/).filter((line) => line.trim() !== "" && !/^\s/.test(line)).map((line) => line.trim());
+  const errors = lines.filter((line) => /^ERROR:/i.test(line));
+  const said = errors.length > 0 ? errors : lines.filter((line) => !STATS_RE.test(line) && !CHATTER_RE.test(line));
+  return said.length > 0 ? said.map(withoutAddresses).join("\n") : void 0;
+}
 function parseLiveProgress(raw) {
   const [, lineNumber, line] = /^(?:(\d+): )?(.*)$/.exec(raw.trim()) ?? [];
   if (!line?.startsWith(PROGRESS_TAG)) return void 0;
@@ -11719,10 +11738,10 @@ async function runLiveRecording(binaryPath, options, live, onEvent) {
   const leftovers = liveLeftovers([...destinations, ...mergeTargets], hasFile ? filePath : "");
   const endedBy = stoppedFor ?? (runError ? "idle" : code === 0 ? "ended" : "error");
   const toolError = code !== 0 && (stoppedFor === void 0 || /^ERROR:/m.test(stderr)) ? stderr : void 0;
-  const failure = runError?.message ?? blockedLine ?? (toolError !== void 0 ? toolError || `yt-dlp exited with code ${code}` : void 0);
+  const failure = runError?.message ?? (blockedLine !== void 0 ? liveToolError(blockedLine) ?? blockedLine : void 0) ?? (toolError !== void 0 ? liveToolError(toolError) || `yt-dlp exited with code ${code}` : void 0);
   if (!hasFile && leftovers.length === 0) {
     if (runError) throw runError;
-    throw new Error(failure ?? (stderr || "yt-dlp recorded nothing."));
+    throw new Error(failure ?? (liveToolError(stderr) || "yt-dlp recorded nothing."));
   }
   const { seconds, bytes } = meter.reading();
   return {
@@ -11858,12 +11877,9 @@ function clockTime(seconds) {
   const two = (n2) => String(n2).padStart(2, "0");
   return `${Math.floor(total / 3600)}:${two(Math.floor(total % 3600 / 60))}:${two(total % 60)}`;
 }
-var STATS_RE = /(?:^|\s)(?:frame|size|time|bitrate|speed)=/;
 function recordingError(text) {
-  const lines = (text ?? "").split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
-  const errors = lines.filter((line) => /^ERROR:/i.test(line));
-  const said = errors.length > 0 ? errors : lines.filter((line) => !STATS_RE.test(line));
-  return said.length > 0 ? errorSummary(said.join("\n")) : void 0;
+  const said = liveToolError(text);
+  return said ? errorSummary(said) : void 0;
 }
 function capText(maxSeconds) {
   if (!maxSeconds) return "Stopped at the length limit.";

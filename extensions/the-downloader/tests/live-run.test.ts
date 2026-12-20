@@ -152,6 +152,30 @@ describe("runVideoDownload, live", () => {
     expect(result.failure).toContain("The stream went away");
   });
 
+  it("keeps the stream's address and ffmpeg's chatter out of the failure it reports", async () => {
+    const out = dir();
+    const file = path.join(out, "ISS (abc).mp4");
+    const stream = "https://manifest.googlevideo.com/api/manifest/hls_playlist/ip/1.2.3.4/sig/AOq0/index.m3u8";
+    setup({
+      stdout: [`[download] Destination: ${file}`],
+      stderr: [
+        `Input #0, hls, from '${stream}':`,
+        "  Stream #0:0: Video: h264 (Main), yuv420p, 256x144, 15 fps",
+        `[hls @ 0x7f8a1c004a00] Opening '${stream}' for reading`,
+        "ERROR: unable to download video data: HTTP Error 403: Forbidden",
+      ],
+      touch: [`${file}.part`],
+    });
+    process.env.FAKE_EXIT = "1";
+    const result = await runVideoDownload(FAKE, args(out), () => undefined);
+    expect(result.failure).toBe("ERROR: unable to download video data: HTTP Error 403: Forbidden");
+    // Nothing on disk: the error it fails with is as clean.
+    const empty = dir();
+    setup({ stderr: [`[hls @ 0x7f8a1c004a00] Opening '${stream}' for reading`, "ERROR: gone"], touch: [] });
+    process.env.FAKE_STDOUT = "";
+    await expect(runVideoDownload(FAKE, args(empty), () => undefined)).rejects.toThrow(/^ERROR: gone$/);
+  });
+
   it("finishes what it has when the site refuses, and says so", async () => {
     const out = dir();
     const file = fromNow(out);

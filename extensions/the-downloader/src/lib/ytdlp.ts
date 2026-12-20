@@ -26,6 +26,7 @@ import {
   LiveResult,
   RecordingMeter,
   liveLeftovers,
+  liveToolError,
   parseFfmpegStats,
   parseLiveProgress,
   parseWaitLine,
@@ -1307,13 +1308,15 @@ async function runLiveRecording(
   const endedBy: LiveEnd = stoppedFor ?? (runError ? "idle" : code === 0 ? "ended" : "error");
   // The tool's own error, when there is one: an interrupted tool that had to be ended has none to tell.
   const toolError = code !== 0 && (stoppedFor === undefined || /^ERROR:/m.test(stderr)) ? stderr : undefined;
+  // What the tool said is kept in the job's result and shown in the history and a notification, so it goes through
+  // `liveToolError`: ffmpeg's statistics and chatter, and the stream's address (the person's IP, a signature), stay out.
   const failure =
     runError?.message ??
-    blockedLine ??
-    (toolError !== undefined ? toolError || `yt-dlp exited with code ${code}` : undefined);
+    (blockedLine !== undefined ? (liveToolError(blockedLine) ?? blockedLine) : undefined) ??
+    (toolError !== undefined ? liveToolError(toolError) || `yt-dlp exited with code ${code}` : undefined);
   if (!hasFile && leftovers.length === 0) {
     if (runError) throw runError;
-    throw new Error(failure ?? (stderr || "yt-dlp recorded nothing."));
+    throw new Error(failure ?? (liveToolError(stderr) || "yt-dlp recorded nothing."));
   }
   const { seconds, bytes } = meter.reading();
   return {

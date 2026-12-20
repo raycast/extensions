@@ -3,7 +3,7 @@ import { plural } from "./format.js";
 import type { JobError } from "./jobs/files.js";
 import { playlistOutcome } from "./playlist-outcome.js";
 import { errorSummary } from "./run.js";
-import type { LiveEnd } from "./live.js";
+import { type LiveEnd, liveToolError } from "./live.js";
 import type { VideoDownloadResult } from "./ytdlp.js";
 
 /** A video job's outcome, with the value a video download returns. */
@@ -93,22 +93,13 @@ export function clockTime(seconds: number): string {
   return `${Math.floor(total / 3600)}:${two(Math.floor((total % 3600) / 60))}:${two(total % 60)}`;
 }
 
-/** A line of ffmpeg's statistics (`frame=… size=… time=… bitrate=… speed=…`). */
-const STATS_RE = /(?:^|\s)(?:frame|size|time|bitrate|speed)=/;
-
 /**
- * The tool's own error from what it printed. A from-now recording's error output is mostly ffmpeg's statistics
- * (`frame=… size=…`), which say nothing to a person, so its `ERROR:` lines are what counts, and without one whatever
- * is not statistics; undefined when nothing is left.
+ * The tool's own error from what it printed (see `liveToolError`): its `ERROR:` lines, never ffmpeg's statistics,
+ * its chatter or the stream's address. Undefined when nothing is left.
  */
 function recordingError(text: string | undefined): string | undefined {
-  const lines = (text ?? "")
-    .split(/\r?\n/)
-    .map((line) => line.trim())
-    .filter(Boolean);
-  const errors = lines.filter((line) => /^ERROR:/i.test(line));
-  const said = errors.length > 0 ? errors : lines.filter((line) => !STATS_RE.test(line));
-  return said.length > 0 ? errorSummary(said.join("\n")) : undefined;
+  const said = liveToolError(text);
+  return said ? errorSummary(said) : undefined;
 }
 
 function capText(maxSeconds: number | undefined): string {

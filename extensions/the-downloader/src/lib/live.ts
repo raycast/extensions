@@ -123,6 +123,46 @@ export function parseFfmpegStats(line: string): { bytes?: number; seconds?: numb
   return stats;
 }
 
+/** A line of ffmpeg's statistics (`frame=… size=… time=… bitrate=… speed=…`). */
+const STATS_RE = /(?:^|\s)(?:frame|size|time|bitrate|speed)=/;
+/**
+ * ffmpeg's own report of what it opened and how: `Input #0, hls, from '<stream>'`, `Output #0`, `Stream #0:0`,
+ * `Stream mapping:`, `Press [q] …`, and every line of a demuxer or protocol (`[hls @ 0x…] Opening '<stream>' …`).
+ * The stream's address in them carries the person's IP address and a signature.
+ */
+const CHATTER_RE =
+  /^(?:(?:Input|Output) #\d|Stream #\d|Stream mapping:|Press \[q\]|Opening '|Duration:|Metadata:|Program \d|\[[\w:./-]+ @ (?:0x)?[0-9a-f]+\])/i;
+const URL_RE = /\b[a-z][a-z\d+.-]*:\/\/[^\s'"<>]+/gi;
+
+/** A link cut down to where it points: its path and query (`…/ip/1.2.3.4/sig/…`) say who asked, not what failed. */
+function withoutAddresses(line: string): string {
+  return line.replace(URL_RE, (url) => {
+    try {
+      const { protocol, host } = new URL(url);
+      return host ? `${protocol}//${host}/…` : "…";
+    } catch {
+      return "…";
+    }
+  });
+}
+
+/**
+ * What a recording's tool said about why it failed, fit to show and to keep: its `ERROR:` lines, and without one
+ * whatever is left once ffmpeg's statistics and chatter are gone; links are cut to their host. ffmpeg ends its
+ * statistics with a carriage return, so lines are split on that too. Undefined when nothing is left.
+ */
+export function liveToolError(text: string | undefined): string | undefined {
+  const lines = (text ?? "")
+    .split(/\r\n|\r|\n/)
+    // ffmpeg's details of an input or output (`  Stream #0:0: Video …`, `    variant_bitrate : …`) are indented;
+    // the tools' own messages are not.
+    .filter((line) => line.trim() !== "" && !/^\s/.test(line))
+    .map((line) => line.trim());
+  const errors = lines.filter((line) => /^ERROR:/i.test(line));
+  const said = errors.length > 0 ? errors : lines.filter((line) => !STATS_RE.test(line) && !CHATTER_RE.test(line));
+  return said.length > 0 ? said.map(withoutAddresses).join("\n") : undefined;
+}
+
 /** One stream's progress in a recording's progress line (see `LIVE_PROGRESS_TEMPLATE`). */
 export type FragmentProgress = {
   /** Which stream of the ones fetched side by side (video 0, audio 1); 0 when there is one. */
