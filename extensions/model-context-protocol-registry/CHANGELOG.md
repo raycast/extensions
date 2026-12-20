@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Update Alexein AI description] - {PR_MERGE_DATE}
+## [Update Alexein AI description] - 2026-12-20
 
 - Alexein AI's description now leads with its line, "Memory layer for your AI agents, your apps, and you", and no longer mentions routines, which aren't available yet.
 
