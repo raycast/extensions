@@ -2,7 +2,6 @@ import { Icon, LaunchProps, List, popToRoot, showHUD, showToast, Toast } from "@
 import { showFailureToast, withAccessToken } from "@raycast/utils";
 import { useEffect, useState } from "react";
 import { createTask, fetchTaskLists } from "./api";
-import { withEmoji } from "./emojis";
 import { refreshMenuBar } from "./menu-bar-refresh";
 import { oauthService } from "./oauth";
 import TaskForm from "./task-form";
@@ -29,7 +28,7 @@ function CreateTask(props: LaunchProps<{ draftValues: TaskFormValues }>) {
       rememberTaskList(taskList.id);
 
       await refreshMenuBar();
-      await showHUD(`Task created in ${withEmoji(taskList)}`);
+      await showHUD(`Task created in ${taskList.name}`);
       await popToRoot();
     } catch (error) {
       await showFailureToast(error, { title: "Could not create the task" });

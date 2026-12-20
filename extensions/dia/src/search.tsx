@@ -1,5 +1,5 @@
 import { isWindows } from "./platform";
-import { List } from "@raycast/api";
+import { Action, ActionPanel, Color, Icon, List } from "@raycast/api";
 import { useCachedState } from "@raycast/utils";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { BookmarkListItem } from "./components/BookmarkListItem";
@@ -36,7 +36,15 @@ function Command() {
   const debouncedSearch = useDebouncedValue(searchText, 200);
   const searchEngine = getSearchEngine();
 
-  const { isLoading: isLoadingTabs, data: tabs, revalidate: revalidateTabs, mutate: mutateTabs } = useTabs();
+  // Visiting spaces moves Dia's sidebar. Only do it when the user requests the tab view.
+  const allSpaces = isWindows && viewMode === "open-tabs";
+  const {
+    isLoading: isLoadingTabs,
+    data: tabs,
+    error: tabError,
+    revalidate: revalidateTabs,
+    mutate: mutateTabs,
+  } = useTabs({ allSpaces });
   const { data: history, permissionView } = useSearchHistory(debouncedSearch);
   const { data: bookmarks } = useBookmarks(debouncedSearch);
   const { data: googleSuggestions } = useGoogleSuggestions(debouncedSearch, searchEngine.id === "google");
@@ -69,7 +77,7 @@ function Command() {
     <List
       isLoading={isLoadingTabs}
       searchBarPlaceholder={
-        isWindows ? "Search tabs, bookmarks and browsing history..." : "Search tabs, bookmarks and browsing history..."
+        allSpaces ? "Search tabs across all spaces..." : "Search tabs, bookmarks and browsing history..."
       }
       searchText={searchText}
       onSearchTextChange={setSearchText}
@@ -84,7 +92,7 @@ function Command() {
           </List.Dropdown.Section>
           <List.Dropdown.Section>
             {!isWindows && <List.Dropdown.Item title="Pinned Tabs" value="pinned-tabs" />}
-            <List.Dropdown.Item title="Open Tabs" value="open-tabs" />
+            <List.Dropdown.Item title={isWindows ? "Open Tabs (All Spaces)" : "Open Tabs"} value="open-tabs" />
             <List.Dropdown.Item title="Bookmarks" value="bookmarks" />
             <List.Dropdown.Item title="History" value="history" />
             <List.Dropdown.Item title="Suggestions" value="suggestions" />
@@ -116,10 +124,23 @@ function Command() {
 
       {shouldShow("open-tabs") && (
         <List.Section title="Open Tabs">
+          {allSpaces && tabError && (
+            <List.Item
+              icon={Icon.ExclamationMark}
+              title="Could Not Search All Spaces"
+              subtitle={tabError.message}
+              actions={
+                <ActionPanel>
+                  <Action title="Retry" onAction={() => revalidateTabs()} />
+                </ActionPanel>
+              }
+            />
+          )}
           {filteredTabs
             ?.filter((tab) => !tab.isPinned)
             ?.map((tab, index) => (
               <TabListItem
+                spaceTint={allSpaces ? Color.SecondaryText : undefined}
                 key={`open-tab-${tab.windowId}-${tab.tabId}-${index}`}
                 tab={tab}
                 searchText={searchText}

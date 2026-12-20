@@ -1,6 +1,6 @@
 # mxr for Raycast
 
-Search your mail, read a conversation or reply without leaving Raycast. [mxr](https://mxr.sh/) syncs Gmail, Outlook and IMAP to your Mac. Raycast searches that local copy.
+Search your mail, read a conversation or reply without leaving Raycast. [mxr](https://mxr.sh/) syncs Gmail, Outlook and IMAP on your Mac or on a paired remote host. Raycast connects to the local daemon or to the host selected by `mxr connect`.
 
 ![Two failed builds in Inbox with one GitHub message open beside the results](media/search.jpg)
 
@@ -15,6 +15,18 @@ brew install planetaryescape/mxr/mxr
 ```
 
 [Connect an account](https://mxr.sh/getting-started/quick-start/#2-add-your-account) in mxr. Run `mxr status` to check the sync. The extension uses the local HTTP bridge, which mxr enables by default. You do not need to sign in again in Raycast.
+
+## Use a remote mxr host
+
+If another computer runs your canonical mxr daemon behind private HTTPS, pair your Mac with `mxr connect` instead of running a second daemon locally:
+
+```sh
+mxr connect https://mail-host.example-tailnet.ts.net:8443 --name "My Mac" --confirm --format json
+```
+
+Approve the pairing on the host, then repeat the `mxr connect` command to save the selection in `client-connection.json`. Raycast reads that saved connection automatically and sends your paired credential over HTTPS. You do not need a local daemon or separate URL preferences in Raycast.
+
+Default pairings are read-only (`mail_read`): Inbox, search, thread reading, modes and widgets work without write access. Add `--allow-triage`, `--allow-send` or `--allow-ai` when pairing if you want Sync Now, Copy Latest Code refresh, triage actions, replies or writing help from Raycast. Start `mxr serve` with `--public-origin` on the host if you also want **Open in mxr** to open the hosted web app. If you switch connections with `mxr connect` while a command is open, close and reopen the command so data stays in one workspace. See the [remote mailbox guide](https://mxr.sh/guides/remote-mailbox/) for full host setup.
 
 ## Try it with sample mail
 
@@ -37,7 +49,7 @@ In Raycast 2.16 or later, run **Manage Widgets** and click a widget below **Add 
 | Your Turn | Up to three conversations from Now, each with a message time | Selects the conversation in Now |
 | Due Soon | When to act on the first three tasks in Now | Selects the task in Now |
 
-All three widgets use the local copy of mail across your accounts. Selecting a row leaves unread mail unread and tasks open.
+All three widgets read mail across your accounts from the selected local or remote mxr daemon. Selecting a row leaves unread mail unread and tasks open.
 
 To refresh a widget, select it, press **⌘K** and choose **Refresh**. If the card says **Mail unavailable**, start mxr, check the data folder and choose **Retry**.
 
@@ -77,6 +89,6 @@ Press **⌘D** to check your reply and the addresses side by side. The original 
 
 ## Where the data goes
 
-The extension connects to the mxr daemon on this Mac. It reads connection details from `~/Library/Application Support/mxr` unless you choose another data folder. It remembers which reading panes you opened. The commands keep mail and sign-in codes out of Raycast’s persistent cache. Copy Latest Code uses Raycast’s concealed clipboard option.
+The extension connects to the local mxr daemon or to the remote host saved in `client-connection.json` by `mxr connect`. It reads connection details from `~/Library/Application Support/mxr` (or `MXR_CONFIG_DIR`) unless you choose another data folder. When a remote connection is saved, the extension uses a local bridge only if that local daemon matches the saved workspace and recovery generation. It remembers which reading panes you opened. The commands keep mail and sign-in codes out of Raycast’s persistent cache. Copy Latest Code uses Raycast’s concealed clipboard option.
 
-If a command cannot connect, start mxr and check the data folder. See the [Raycast guide](https://mxr.sh/guides/raycast/) for shortcuts, replies and settings.
+If a command cannot connect, start mxr, check the data folder or inspect the saved connection with `mxr connect --status`. See the [Raycast guide](https://mxr.sh/guides/raycast/) for shortcuts, replies and settings.
