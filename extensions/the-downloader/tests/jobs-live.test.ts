@@ -370,6 +370,95 @@ d("settling a recording whose worker died", () => {
     expect((await loadHistory())[0]).toMatchObject({ status: "done", filePath: path.join(out, "ISS (abc).mp4") });
   }, 30000);
 
+  it("removes a dead finish's temporary file on a discard", async () => {
+    const part = ts(path.join(out, "ISS (abc) 2026-12-20 05.02.07.mp4.part"));
+    fs.writeFileSync(path.join(out, "ISS (abc) 2026-12-20 05.02.07.finishing-0a1b2c3d.mp4"), "half");
+    const dir = deadRecording({ leftovers: [part] });
+    requestStop(dir, "cancel");
+    const result = await reconcileDeadJob(readJob(dir)!);
+    expect(result?.outcome).toMatchObject({ ok: false, error: { name: "AbortError" } });
+    expect(fs.readdirSync(out)).toEqual([]);
+  });
+
+  it("leaves no temporary file beside the files it keeps after the last attempt", async () => {
+    const part = ts(path.join(out, "ISS (abc) 2026-12-20 05.02.07.mp4.part"));
+    fs.writeFileSync(path.join(out, "ISS (abc) 2026-12-20 05.02.07.finishing-0a1b2c3d.mp4"), "half");
+    const dir = deadRecording({ leftovers: [part] });
+    for (const attempt of [1, 2, 3]) {
+      const marker = path.join(dir, `recovering.${attempt}`);
+      writeJsonAtomic(marker, { schema: 1 });
+      const old = new Date(Date.now() - 60 * 60_000);
+      fs.utimesSync(marker, old, old);
+    }
+    const result = await reconcileDeadJob(readJob(dir)!);
+    expect(result?.outcome).toMatchObject({ ok: false, error: { name: "InterruptedError", kept: [part] } });
+    expect(fs.readdirSync(out)).toEqual([path.basename(part)]);
+  });
+
+  it("says the finish could not be started when its worker is gone, without burning attempts", async () => {
+    const part = ts(path.join(out, "ISS (abc).mp4.part"));
+    const dir = deadRecording({ leftovers: [part] });
+    const jobFile = path.join(dir, "job.json");
+    const spec = readJson<VideoJobSpec>(jobFile)!;
+    writeJsonAtomic(jobFile, { ...spec, live: { ...spec.live!, worker: { path: path.join(out, "gone.cjs") } } });
+    const result = await reconcileDeadJob(readJob(dir)!);
+    expect(result?.outcome).toMatchObject({
+      ok: false,
+      error: { name: "InterruptedError", kept: [part] },
+    });
+    if (result?.outcome.ok !== false) return;
+    expect(result.outcome.error.message).toContain("could not be started");
+    expect(fs.readdirSync(dir).filter((f) => f.startsWith("recovering"))).toEqual([]);
+    expect(fs.existsSync(part)).toBe(true);
+  });
+
+  it("says the finish could not be started when its worker can't be spawned", async () => {
+    const part = ts(path.join(out, "ISS (abc).mp4.part"));
+    const dir = deadRecording({ leftovers: [part] });
+    const jobFile = path.join(dir, "job.json");
+    const spec = readJson<VideoJobSpec>(jobFile)!;
+    writeJsonAtomic(jobFile, {
+      ...spec,
+      live: { ...spec.live!, worker: { path: workerPath, execPath: path.join(out, "no-such-runtime") } },
+    });
+    const result = await reconcileDeadJob(readJob(dir)!);
+    expect(result?.outcome).toMatchObject({
+      ok: false,
+      error: { name: "InterruptedError", kept: [part] },
+    });
+    if (result?.outcome.ok !== false) return;
+    expect(result.outcome.error.message).toContain("could not be started");
+    expect(fs.readdirSync(dir).filter((f) => f.startsWith("recovering"))).toEqual(["recovering.1"]);
+    expect(fs.existsSync(part)).toBe(true);
+  });
+
+  it("lets a recovery worker go untouched when a later attempt was started", async () => {
+    const part = path.join(out, "ISS (abc) 2026-12-20 05.02.07.mp4.part");
+    fs.writeFileSync(part, "recorded");
+    const temp = path.join(out, "ISS (abc) 2026-12-20 05.02.07.finishing-0a1b2c3d.mp4");
+    fs.writeFileSync(temp, "the later attempt's");
+    const dir = deadRecording({ leftovers: [part] });
+    writeJsonAtomic(path.join(dir, "recovering.1"), { schema: 1 });
+    writeJsonAtomic(path.join(dir, "recovering.2"), { schema: 1 });
+    const stateBefore = fs.readFileSync(path.join(dir, "state.json"), "utf8");
+    // Attempt 1, booting late: attempt 2 is the finish now.
+    await runJob(dir, { recovery: 1 });
+    expect(fs.readFileSync(path.join(dir, "state.json"), "utf8")).toBe(stateBefore);
+    expect(fs.existsSync(path.join(dir, "result.json"))).toBe(false);
+    expect(fs.readFileSync(temp, "utf8")).toBe("the later attempt's");
+    expect(fs.readFileSync(part, "utf8")).toBe("recorded");
+  });
+
+  it("finishes the recording as the newest attempt", async () => {
+    const part = ts(path.join(out, "ISS (abc) 2026-12-20 05.02.07.mp4.part"));
+    const dir = deadRecording({ leftovers: [part] });
+    writeJsonAtomic(path.join(dir, "recovering.1"), { schema: 1 });
+    writeJsonAtomic(path.join(dir, "recovering.2"), { schema: 1 });
+    await runJob(dir, { recovery: 2 });
+    const value = valueOf(resultOf(dir));
+    expect(value.filePath).toBe(path.join(out, "ISS (abc) 2026-12-20 05.02.07.mp4"));
+  }, 20000);
+
   it("makes a worker that was in fact alive let go of the recording", async () => {
     const file = fromNow();
     const { dir } = await startJob(env, liveJob());

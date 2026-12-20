@@ -5,7 +5,13 @@ import { DownloadSession } from "../lib/download-session.js";
 import { runGalleryDownload } from "../lib/gallerydl.js";
 import { LiveEnd, LiveOptions, LiveResult, StreamNotStartedError } from "../lib/live.js";
 import { LIVE_WAIT_GIVE_UP_MS } from "../lib/limit-constants.js";
-import { FinishError, finishRecording, isFinishingTemp, removeFinishingTemps } from "../lib/live-finish.js";
+import {
+  FinishError,
+  finishRecording,
+  finishedBase,
+  isFinishingTemp,
+  removeFinishingTemps,
+} from "../lib/live-finish.js";
 import { AbortError, MAX_TIMER_MS, OnSpawn } from "../lib/run.js";
 import type {
   GalleryJobSpec,
@@ -89,17 +95,6 @@ async function sizeOnDisk(files: string[]): Promise<number> {
     ),
   );
   return sizes.reduce((sum, size) => sum + size, 0);
-}
-
-/**
- * The name a finished recording gets, without its extension: the file's own, less `.part` and the format a
- * from-start stream was fetched as (`….f394.mp4.part`). A recording's name ends with the time it started
- * (`liveTemplateIn`), so no title is cut by this.
- */
-export function finishedBase(file: string): string {
-  const name = file.endsWith(".part") ? file.slice(0, -".part".length) : file;
-  const ext = path.extname(name);
-  return (ext ? name.slice(0, -ext.length) : name).replace(/\.f[\w-]+$/, "");
 }
 
 const existing = (files: string[]) =>
@@ -334,6 +329,8 @@ export async function finishInterrupted(
     const reason = inputs.length === 0 ? "nothing of it was found on disk" : "no ffmpeg is set for it";
     throw new InterruptedRecordingError(new FinishError(reason, inputs).message, inputs);
   }
+  // Let go of already (a later attempt was started): its temporary file may be the one being written now.
+  if (ctx.releaseSignal?.aborted) throw new AbortError();
   const outputBase = finishedBase(inputs[0]);
   removeFinishingTemps(outputBase);
   let filePath: string;

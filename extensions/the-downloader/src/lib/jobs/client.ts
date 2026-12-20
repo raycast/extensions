@@ -5,7 +5,7 @@ import path from "node:path";
 import { DownloadSession, DownloadSnapshot } from "../download-session.js";
 import { GalleryDownloadError } from "../gallerydl.js";
 import { AbortError } from "../run.js";
-import { FinishError, isFinishingTemp } from "../live-finish.js";
+import { FinishError, isFinishingTemp, removeRecordingTemps } from "../live-finish.js";
 import { LiveStreamError, VideoDownloadResult, cleanUpRun } from "../ytdlp.js";
 import { WATCH_FRESH_MS } from "../../worker/run-job.js";
 import {
@@ -406,6 +406,8 @@ export async function reconcileDeadJob(job: Job): Promise<JobResult | undefined>
     const meanwhile = existingResult(dir);
     if (meanwhile) return meanwhile;
     for (const file of state.live.leftovers) removeQuietly(file);
+    // A finish that died part way left its temporary file, which the state never names.
+    removeRecordingTemps(state.live.leftovers);
     return publishResult(job, state, { ok: false, error: { name: "AbortError", message: "aborted" } });
   }
 
@@ -482,27 +484,37 @@ async function reconcileDeadRecording(job: Job, state: JobState): Promise<JobRes
   const files = recordingOnDisk(state);
   // Died before anything was recorded: an ordinary interrupted job, with nothing to delete either.
   if (files.length === 0) {
+    removeRecordingTemps(state.live?.leftovers ?? []);
     return publishResult(job, state, {
       ok: false,
       error: { name: "InterruptedError", message: INTERRUPTED_MESSAGE },
     });
   }
-  const kept = (reason: string) =>
-    publishResult(job, state, {
+  // Nobody finishes it any more: the files are named and left, and a dead finish's temporary file goes, so that
+  // nothing but the recording is left beside them.
+  const kept = (reason: string) => {
+    removeRecordingTemps(files);
+    return publishResult(job, state, {
       ok: false,
       error: { name: "InterruptedError", message: new FinishError(reason, files).message, kept: files },
     });
+  };
 
   const { attempt, ageMs } = latestRecovery(dir);
   // Started a moment ago by another command; its worker has not written its state yet.
   if (ageMs !== undefined && ageMs < START_GRACE_MS) return undefined;
   const worker = spec.kind === "video" ? spec.live?.worker : undefined;
   if (!worker) return kept("the worker that would finish it is not known");
+  // A worker that is not there (the extension was moved or removed) would fail every attempt in the same way.
+  if (!fs.existsSync(worker.path)) return kept("the worker that would finish it could not be started");
   if (attempt >= MAX_RECOVERIES) return kept("every attempt to finish it stopped part way");
   // Exactly one command makes each mark; the others leave the finish to it.
-  if (!publishJsonExclusive(recoveryFile(dir, attempt + 1), { schema: 1, at: Date.now() })) return undefined;
+  const next = attempt + 1;
+  if (!publishJsonExclusive(recoveryFile(dir, next), { schema: 1, at: Date.now() })) return undefined;
   try {
-    const child = spawn(worker.execPath ?? process.execPath, [worker.path, dir], {
+    // The worker is told which attempt it is: one that boots late, after a later attempt was marked, then knows
+    // it is not the newest and lets the recording be.
+    const child = spawn(worker.execPath ?? process.execPath, [worker.path, dir, String(next)], {
       detached: true,
       stdio: "ignore",
       windowsHide: true,
@@ -513,7 +525,9 @@ async function reconcileDeadRecording(job: Job, state: JobState): Promise<JobRes
     });
     child.unref();
   } catch {
-    // No worker came up: a later settle tries again once the mark is old, up to MAX_RECOVERIES times.
+    // No worker came up, and this command holds the newest mark, so nobody else is finishing it. Trying again
+    // would fail the same way (no runtime, no permission), so the files are named now.
+    return kept("the worker that would finish it could not be started");
   }
   return undefined;
 }

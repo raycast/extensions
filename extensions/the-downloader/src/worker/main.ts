@@ -9,6 +9,9 @@ import { runJob } from "./run-job.js";
 const LOG_LIMIT = 64 * 1024;
 
 const dir = process.argv[2];
+// Which finish of a dead recording this worker is (`recovering.<n>`); absent for a job's own run.
+const recoveryArg = process.argv[3];
+const recovery = recoveryArg === undefined ? 0 : Number(recoveryArg);
 
 function log(dir: string, error: unknown): void {
   try {
@@ -33,11 +36,11 @@ function fail(error: unknown): never {
   process.exit(2);
 }
 
-if (!dir) {
-  process.stderr.write("usage: download-worker <job folder>\n");
+if (!dir || !Number.isInteger(recovery) || recovery < 0) {
+  process.stderr.write("usage: download-worker <job folder> [recovery attempt]\n");
   process.exit(2);
 }
 
 process.on("uncaughtException", fail);
 process.on("unhandledRejection", fail);
-runJob(dir).then(() => process.exit(0), fail);
+runJob(dir, { recovery }).then(() => process.exit(0), fail);

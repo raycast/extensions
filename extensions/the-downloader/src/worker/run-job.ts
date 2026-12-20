@@ -121,6 +121,11 @@ export async function runJob(
     notify?: (title: string, message: string) => Promise<void>;
     processStartTime?: (pid: number) => Promise<string | undefined>;
     runners?: RunnerDeps;
+    /**
+     * Which finish of a dead recording this worker was started as (`recovering.<n>`, passed by the command that
+     * made that mark); 0 or none for the job's own run.
+     */
+    recovery?: number;
   },
 ): Promise<void> {
   const startTime = deps?.processStartTime ?? processStartTime;
@@ -130,18 +135,22 @@ export async function runJob(
   if (!(JOB_KINDS as readonly string[]).includes(spec.kind)) throw new Error(`Unsupported job kind in ${dir}`);
   // A second worker on a finished job must neither run the download again nor overwrite its result.
   if (fs.existsSync(path.join(dir, RESULT_FILE)) || fs.existsSync(path.join(dir, CLAIMED_FILE))) return;
+  const isLive = isLiveSpec(spec);
+  // A recording whose worker died is finished by a worker a settling command started for it, as attempt n (marked by
+  // `recovering.<n>`, and told n by that command, not left to read the marks: a worker that boots late, after a
+  // Mac slept right after its start, would read a later attempt's number and finish the recording beside it).
+  // A worker whose attempt is no longer the newest leaves everything as it is: the newest one finishes it.
+  const recovery = isLive ? (deps?.recovery ?? 0) : 0;
+  if (isLive && latestRecovery(dir).attempt !== recovery) return;
 
   let session: DownloadSession | undefined;
   const controller = new AbortController();
   // A live recording is ended in two ways: a finish keeps it, a cancel (`controller`) discards it.
-  const isLive = isLiveSpec(spec);
   const finisher = new AbortController();
   const releaser = new AbortController();
   let live: LiveState | undefined;
-  // A recording whose worker died is finished by a worker a settling command started for it (attempt n, marked by
-  // `recovering.<n>`). Such a worker finishes the files the dead one's state named; a later attempt marked while this
-  // worker runs means this one was judged dead too, and it lets go.
-  const recovery = isLive ? latestRecovery(dir).attempt : 0;
+  // A recovery worker finishes the files the dead one's state named; a later attempt marked while this worker runs
+  // means this one was judged dead too, and it lets go.
   const stateFile = path.join(dir, STATE_FILE);
   // Read before this worker writes its own: it names the files of the recording to finish.
   const before = recovery > 0 ? readJson<JobState>(stateFile) : undefined;

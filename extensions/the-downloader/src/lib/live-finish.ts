@@ -185,6 +185,17 @@ export function moveToFreeName(
   throw new Error(`No free name for ${base}.${ext} in ${folder}`);
 }
 
+/**
+ * The name a finished recording gets, without its extension: the file's own, less `.part` and the format a
+ * from-start stream was fetched as (`….f394.mp4.part`). A recording's name ends with the time it started
+ * (`liveTemplateIn`), so no title is cut by this.
+ */
+export function finishedBase(file: string): string {
+  const name = file.endsWith(".part") ? file.slice(0, -".part".length) : file;
+  const ext = path.extname(name);
+  return (ext ? name.slice(0, -ext.length) : name).replace(/\.f[\w-]+$/, "");
+}
+
 const FINISHING_RE = /\.finishing-[0-9a-f]{8}\.[A-Za-z0-9]+$/;
 
 /** A finish's temporary file (`<base>.finishing-<random>.<ext>`): junk once that finish is gone, never the recording. */
@@ -209,6 +220,16 @@ export function removeFinishingTemps(outputBase: string): void {
     if (name.startsWith(prefix) && /^[0-9a-f]{8}\.[A-Za-z0-9]+$/.test(name.slice(prefix.length))) {
       removeQuietly(path.join(folder, name));
     }
+  }
+}
+
+/**
+ * Remove the temporary files that finishes of a recording held in `files` left (see `removeFinishingTemps`). For a
+ * recording nobody is finishing any more: one that was discarded, or whose files are only named.
+ */
+export function removeRecordingTemps(files: string[]): void {
+  for (const base of new Set(files.filter((file) => !isFinishingTemp(file)).map(finishedBase))) {
+    removeFinishingTemps(base);
   }
 }
 

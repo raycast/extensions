@@ -3050,6 +3050,11 @@ function moveToFreeName(from, folder, base, ext, replaceable = []) {
   }
   throw new Error(`No free name for ${base}.${ext} in ${folder}`);
 }
+function finishedBase(file) {
+  const name = file.endsWith(".part") ? file.slice(0, -".part".length) : file;
+  const ext = import_node_path2.default.extname(name);
+  return (ext ? name.slice(0, -ext.length) : name).replace(/\.f[\w-]+$/, "");
+}
 var FINISHING_RE = /\.finishing-[0-9a-f]{8}\.[A-Za-z0-9]+$/;
 function isFinishingTemp(file) {
   return FINISHING_RE.test(import_node_path2.default.basename(file));
@@ -34027,11 +34032,6 @@ async function sizeOnDisk(files) {
   );
   return sizes.reduce((sum, size) => sum + size, 0);
 }
-function finishedBase(file) {
-  const name = file.endsWith(".part") ? file.slice(0, -".part".length) : file;
-  const ext = import_node_path18.default.extname(name);
-  return (ext ? name.slice(0, -ext.length) : name).replace(/\.f[\w-]+$/, "");
-}
 var existing = (files) => files.filter((file) => {
   try {
     return import_node_fs17.default.statSync(file).isFile();
@@ -34204,6 +34204,7 @@ async function finishInterrupted(spec, leftovers, ctx) {
     const reason = inputs.length === 0 ? "nothing of it was found on disk" : "no ffmpeg is set for it";
     throw new InterruptedRecordingError(new FinishError(reason, inputs).message, inputs);
   }
+  if (ctx.releaseSignal?.aborted) throw new AbortError();
   const outputBase = finishedBase(inputs[0]);
   removeFinishingTemps(outputBase);
   let filePath;
@@ -34400,15 +34401,16 @@ async function runJob(dir2, deps) {
   if (!spec) throw new Error(`No readable ${JOB_FILE} in ${dir2}`);
   if (!JOB_KINDS.includes(spec.kind)) throw new Error(`Unsupported job kind in ${dir2}`);
   if (import_node_fs18.default.existsSync(import_node_path19.default.join(dir2, RESULT_FILE)) || import_node_fs18.default.existsSync(import_node_path19.default.join(dir2, CLAIMED_FILE))) return;
+  const isLive = isLiveSpec(spec);
+  const recovery2 = isLive ? deps?.recovery ?? 0 : 0;
+  if (isLive && latestRecovery(dir2).attempt !== recovery2) return;
   let session;
   const controller = new AbortController();
-  const isLive = isLiveSpec(spec);
   const finisher = new AbortController();
   const releaser = new AbortController();
   let live;
-  const recovery = isLive ? latestRecovery(dir2).attempt : 0;
   const stateFile = import_node_path19.default.join(dir2, STATE_FILE);
-  const before2 = recovery > 0 ? readJson(stateFile) : void 0;
+  const before2 = recovery2 > 0 ? readJson(stateFile) : void 0;
   const stopFile = import_node_path19.default.join(dir2, STOP_FILE);
   const resultFile = import_node_path19.default.join(dir2, RESULT_FILE);
   const claimedFile = import_node_path19.default.join(dir2, CLAIMED_FILE);
@@ -34472,7 +34474,7 @@ async function runJob(dir2, deps) {
     return text === "finish" ? "finish" : "cancel";
   };
   const checkStop = () => {
-    if (isLive && import_node_fs18.default.existsSync(recoveryFile(dir2, recovery + 1))) return release();
+    if (isLive && import_node_fs18.default.existsSync(recoveryFile(dir2, recovery2 + 1))) return release();
     if (import_node_fs18.default.existsSync(resultFile) || import_node_fs18.default.existsSync(claimedFile)) {
       if (isLive) release();
       else controller.abort();
@@ -34568,7 +34570,7 @@ async function runJob(dir2, deps) {
             }
           } : {}
         };
-        const value = recovery > 0 && spec.kind === "video" ? await finishInterrupted(spec, before2?.live?.leftovers ?? [], ctx) : await runSpec(spec, ctx, deps?.runners);
+        const value = recovery2 > 0 && spec.kind === "video" ? await finishInterrupted(spec, before2?.live?.leftovers ?? [], ctx) : await runSpec(spec, ctx, deps?.runners);
         outcome = { ok: true, value };
       } catch (error) {
         outcome = { ok: false, error: jobError(error) };
@@ -34643,6 +34645,8 @@ function finalSnapshot(session, spec) {
 // src/worker/main.ts
 var LOG_LIMIT = 64 * 1024;
 var dir = process.argv[2];
+var recoveryArg = process.argv[3];
+var recovery = recoveryArg === void 0 ? 0 : Number(recoveryArg);
 function log(dir2, error) {
   try {
     const file = import_node_path20.default.join(dir2, LOG_FILE);
@@ -34662,10 +34666,10 @@ function fail(error) {
   if (dir) log(dir, error);
   process.exit(2);
 }
-if (!dir) {
-  process.stderr.write("usage: download-worker <job folder>\n");
+if (!dir || !Number.isInteger(recovery) || recovery < 0) {
+  process.stderr.write("usage: download-worker <job folder> [recovery attempt]\n");
   process.exit(2);
 }
 process.on("uncaughtException", fail);
 process.on("unhandledRejection", fail);
-runJob(dir).then(() => process.exit(0), fail);
+runJob(dir, { recovery }).then(() => process.exit(0), fail);
