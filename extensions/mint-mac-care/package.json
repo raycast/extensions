@@ -15,17 +15,17 @@
   ],
   "keywords": [
     "mac cleaner",
+    "cleaner",
+    "cache",
+    "uninstall",
     "disk cleanup",
-    "cache cleaner",
-    "storage optimizer",
+    "disk space",
     "system data",
-    "uninstaller",
-    "junk",
+    "ram",
     "xcode",
     "docker",
     "node_modules",
-    "worktrees",
-    "ai agents"
+    "claude code"
   ],
   "license": "MIT",
   "commands": [
@@ -59,7 +59,7 @@
       "keywords": [
         "cleaner",
         "cleanup",
-        "clean up",
+        "worktrees",
         "junk",
         "cache",
         "disk cleanup",
@@ -82,13 +82,14 @@
         "clean up",
         "quick clean",
         "one step",
-        "get back",
+        "cache cleaner",
         "safe to clean",
         "optimizable",
         "caches",
         "duplicates",
         "disk cleanup",
-        "junk"
+        "junk",
+        "storage optimizer"
       ]
     },
     {
@@ -106,7 +107,9 @@
         "memory cleaner",
         "ram cleaner",
         "memory usage",
-        "memory pressure"
+        "memory pressure",
+        "free memory",
+        "clear ram"
       ]
     },
     {
@@ -142,7 +145,10 @@
         "system data",
         "disk usage",
         "storage usage",
-        "what is using space"
+        "what is using space",
+        "disk space",
+        "disk analyzer",
+        "storage analyzer"
       ]
     },
     {
@@ -152,6 +158,7 @@
       "description": "Find an app and what it left behind, then move them to the Trash",
       "mode": "view",
       "keywords": [
+        "uninstall",
         "remove",
         "delete app",
         "leftovers",
@@ -159,7 +166,9 @@
         "remove app",
         "app cleaner",
         "app remover",
-        "leftover files"
+        "leftover files",
+        "app uninstaller",
+        "clean uninstall"
       ]
     },
     {

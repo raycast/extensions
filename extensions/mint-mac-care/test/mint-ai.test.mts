@@ -290,3 +290,43 @@ test("keywords fit the Store's limits: at most 12 a list, 25 characters each, no
     for (const keyword of list) assert.ok(keyword.length <= 25 && !/[,\r\n\t]/.test(keyword), keyword);
   }
 });
+
+// Store search, 2026-12-19 (`marketing/raycast/store_search_rank.py`): Mint ranked 9th for "cleaner", 17th for
+// "cache", 7th for "uninstall", 9th for "xcode" and "claude code", and not at all for "docker", so those words are
+// keywords of the extension itself. Every word the listing in raycast/extensions #35571 had stays in some list, so
+// no search it already wins ("disk cleanup", "system data", "junk": 1st) is lost.
+test("keywords: the searches people make, and none the listing already wins is lost", () => {
+  const all = [
+    manifest.keywords,
+    ...manifest.commands.map((command: { keywords?: string[] }) => command.keywords ?? []),
+  ]
+    .flat()
+    .map((keyword: string) => keyword.toLowerCase());
+  for (const wanted of [
+    "mac cleaner",
+    "cleaner",
+    "cache",
+    "uninstall",
+    "system data",
+    "xcode",
+    "docker",
+    "claude code",
+  ])
+    assert.ok(manifest.keywords.includes(wanted), wanted);
+  for (const kept of [
+    "mac cleaner",
+    "disk cleanup",
+    "cache cleaner",
+    "storage optimizer",
+    "system data",
+    "uninstaller",
+    "junk",
+    "xcode",
+    "docker",
+    "node_modules",
+    "worktrees",
+    "ai agents",
+  ])
+    assert.ok(all.includes(kept), kept);
+  for (const name of ["cleanmymac", "appcleaner", "daisydisk"]) assert.ok(!all.includes(name), name);
+});
