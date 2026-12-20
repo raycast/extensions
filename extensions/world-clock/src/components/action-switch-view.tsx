@@ -9,14 +9,20 @@ export function ActionSwitchView() {
       <Action
         icon={layout === "List" ? Icon.AppWindowGrid3x3 : Icon.AppWindowList}
         title={layout === "List" ? "Switch to Grid Layout" : "Switch to List Layout"}
-        shortcut={{ modifiers: ["cmd", "shift"], key: "l" }}
+        shortcut={{
+          macOS: { modifiers: ["cmd", "shift"], key: "l" },
+          Windows: { modifiers: ["ctrl", "shift"], key: "l" },
+        }}
         onAction={() => setLayout(layout === "List" ? "Grid" : "List")}
       />
       {layout === "Grid" && (
         <Action
           icon={Icon.Clock}
           title={cardStyle === "Digital" ? "Show Analog Clocks" : "Show Digital Clocks"}
-          shortcut={{ modifiers: ["cmd", "shift"], key: "a" }}
+          shortcut={{
+            macOS: { modifiers: ["cmd", "shift"], key: "a" },
+            Windows: { modifiers: ["ctrl", "shift"], key: "a" },
+          }}
           onAction={() => setCardStyle(cardStyle === "Digital" ? "Analog" : "Digital")}
         />
       )}

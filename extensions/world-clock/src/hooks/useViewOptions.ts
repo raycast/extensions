@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { useCachedState } from "@raycast/utils";
 import { cardStyle, itemLayout } from "../types/preferences";
 
@@ -8,9 +9,13 @@ export type CardStyle = "Digital" | "Analog";
 type Choice<T> = { value: T; preference: string } | undefined;
 
 // Reads a choice made from the action panel, which Raycast's cache keeps across launches.
-// The preference is the default, and changing the preference again replaces an older choice.
+// The preference is the default, and changing the preference deletes an older choice.
 const useChoice = <T extends string>(key: string, preference: string, fallback: T) => {
   const [choice, setChoice] = useCachedState<Choice<T>>(key, undefined);
+  // Delete the choice so that it cannot return when the preference changes back.
+  useEffect(() => {
+    if (choice && choice.preference !== preference) setChoice(undefined);
+  }, [choice, preference, setChoice]);
   const value = choice && choice.preference === preference ? choice.value : (preference as T) || fallback;
   return [value, (next: T) => setChoice({ value: next, preference })] as const;
 };

@@ -56,6 +56,7 @@ export function QueryWorldListLayout(props: {
         title={searchText ? "No cities or timezones" : "Search for a city or timezone"}
         command={true}
         extension={true}
+        switchView={true}
       />
       {(tag === "All" || tag === "Starred") && (
         <List.Section title={"Starred"}>

@@ -52,6 +52,7 @@ export function QueryWorldGridLayout(props: {
         title={searchText ? "No cities or timezones" : "Search for a city or timezone"}
         command={true}
         extension={true}
+        switchView={true}
       />
       {(tag === "All" || tag === "Starred") && (
         <Grid.Section title={"Starred"}>
