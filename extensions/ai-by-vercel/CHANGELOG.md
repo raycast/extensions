@@ -1,9 +1,5 @@
 # AI by Vercel Changelog
 
-## [Contributors] - {PR_MERGE_DATE}
-
-- Added carneiro to the contributors, for the Vercel Token Pass support and AI Gateway model labels.
-
 ## [Token Pass] - 2026-12-20
 
 - Identify Vercel models and Token Pass eligibility in the Raycast AI model picker.
