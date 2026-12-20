@@ -20,6 +20,7 @@ import {
 } from "../lib/jobs/files.js";
 import { processStartTime, selfRef } from "../lib/jobs/process.js";
 import { AbortError } from "../lib/run.js";
+import { describeVideoOutcome } from "../lib/video-outcome.js";
 import { CleanupState, EMPTY_CLEANUP, LiveStreamError, runVideoDownload } from "../lib/ytdlp.js";
 import { notify as systemNotify } from "./notify.js";
 
@@ -51,14 +52,6 @@ function jobError(error: unknown): JobError {
   const name =
     error instanceof AbortError ? "AbortError" : error instanceof LiveStreamError ? "LiveStreamError" : "Error";
   return { name, message: error instanceof Error ? error.message : String(error) };
-}
-
-function host(url: string): string {
-  try {
-    return new URL(url).host || url;
-  } catch {
-    return url;
-  }
 }
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -156,7 +149,7 @@ export async function runJob(
   process.on("SIGINT", onSignal);
 
   let outcome: JobResult["outcome"];
-  let snapshot: DownloadSnapshot;
+  let savedCount = 0;
   let published = false;
   try {
     try {
@@ -225,13 +218,14 @@ export async function runJob(
     cleanup = emptyCleanup();
     writeState();
 
-    snapshot = finalSnapshot(session, spec);
+    const snapshot: DownloadSnapshot = finalSnapshot(session, spec);
     const value = outcome.ok ? outcome.value : undefined;
+    savedCount = Math.max(fileSavedCount, value?.files.length ?? 0, value?.filePath ? 1 : 0);
     published = await writeResult(dir, {
       schema: 1,
       runId: spec.runId,
       finishedAt: Date.now(),
-      savedCount: Math.max(fileSavedCount, value?.files.length ?? 0, value?.filePath ? 1 : 0),
+      savedCount,
       outcome,
       // Still `running`: the command or the settle step ends it with the final wording.
       snapshot,
@@ -242,16 +236,23 @@ export async function runJob(
   }
 
   // An unpublished result means the job was already reported as interrupted; a notification would contradict it.
-  if (!published || !spec.notify || (!outcome.ok && outcome.error.name === "AbortError")) return;
+  if (!published || !spec.notify) return;
   // A command that is watching shows the outcome itself.
   try {
     const watched = ageMs(path.join(dir, WATCH_FILE));
     if (watched !== undefined && watched <= WATCH_FRESH_MS) return;
-    const value = outcome.ok ? outcome.value : undefined;
-    const message = value
-      ? `Downloaded: ${(value.filePath && path.basename(value.filePath)) || snapshot.title || host(spec.init.url)}`
-      : `Download failed: ${snapshot.title || host(spec.init.url)}`;
-    await (deps?.notify ?? systemNotify)(NOTIFY_TITLE, message);
+    // The same words the history entry gets: a list cut short or a file followed by an error is no plain success.
+    const said = describeVideoOutcome({
+      outcome,
+      savedCount,
+      list: spec.list,
+      noun: spec.noun,
+      verb: spec.verb,
+      folder: spec.init.folder,
+    });
+    // The person stopped it; they know.
+    if (said.status === "cancelled") return;
+    await (deps?.notify ?? systemNotify)(NOTIFY_TITLE, said.message ? `${said.title} · ${said.message}` : said.title);
   } catch {
     /* the result is written; a notification that fails changes nothing */
   }

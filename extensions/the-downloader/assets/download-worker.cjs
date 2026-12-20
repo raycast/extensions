@@ -25,7 +25,7 @@ var __toESM = (mod, isNodeMode, target) => (target = mod != null ? __create(__ge
 
 // src/worker/main.ts
 var import_node_fs4 = __toESM(require("node:fs"), 1);
-var import_node_path3 = __toESM(require("node:path"), 1);
+var import_node_path4 = __toESM(require("node:path"), 1);
 
 // src/lib/jobs/files.ts
 var import_node_crypto = require("node:crypto");
@@ -94,7 +94,7 @@ function ageMs(file, now = Date.now()) {
 
 // src/worker/run-job.ts
 var import_node_fs3 = __toESM(require("node:fs"), 1);
-var import_node_path2 = __toESM(require("node:path"), 1);
+var import_node_path3 = __toESM(require("node:path"), 1);
 
 // src/lib/download-session.ts
 var SAMPLE_INTERVAL_MS = 250;
@@ -327,6 +327,57 @@ var MAX_RETAINED_OUTPUT = 1e6;
 var tail = (text) => text.length > MAX_RETAINED_OUTPUT ? text.slice(-MAX_RETAINED_OUTPUT) : text;
 var KILL_GRACE_MS = 4e3;
 var MAX_TIMER_MS = 2147483647;
+function failureLine(text) {
+  const lines = text.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+  const errors = lines.filter((line) => /^ERROR:/i.test(line));
+  return errors.at(-1) ?? lines.slice(-3).join("\n");
+}
+function isNoMediaError(text, videoSite = false) {
+  const line = failureLine(text);
+  if (videoSite && /No video formats found/i.test(line)) return false;
+  return /Unsupported URL|No video formats found|There's no video in this|No media found/i.test(line);
+}
+var NO_MEDIA_MESSAGE = "No video, audio or images at this link that can be downloaded.";
+var NO_FORMATS_MESSAGE = "yt-dlp found no formats for this video. It may be blocked where you are, or the site changed and yt-dlp needs an update (Update Libraries).";
+var DRM_MESSAGE = "This video is DRM-protected by the site, so it can't be downloaded.";
+var LOGIN_HINT = "To use your login, choose the browser you're signed in with under Cookies from Browser in the extension's preferences, and for a video site turn on Video: Browser Cookies too.";
+function needsLogin(text) {
+  const line = failureLine(text);
+  return /\bUse --cookies\b|\b(?:login|authentication) required\b|redirect to login/i.test(line) && !isSiteBlock(text) && !cookieIssue(text);
+}
+function cookieIssue(text) {
+  if (isSiteBlock(text) || !/\bcookies?\b|cookies\.sqlite/i.test(text)) return;
+  if (/could not copy .*cookie database|database is locked|sharing violation|used by another process/i.test(text)) {
+    return "The browser's cookie database may be in use. Quit the browser completely and retry, or change Cookies from Browser in preferences.";
+  }
+  if (/failed to decrypt|could not decrypt|DPAPI|keychain|permission denied|access is denied|operation not permitted/i.test(
+    text
+  )) {
+    return "Can't read the browser's cookies. Check permissions or choose another profile under Cookies from Browser in preferences.";
+  }
+  if (/(?:could not find|cannot find|no such file).*?(?:profile|cookies?)|(?:profile|cookie database).*?not found/i.test(
+    text
+  )) {
+    return "No cookie database found for this profile. Open the browser once and check Cookies from Browser in preferences.";
+  }
+}
+function errorSummary(text, max = 500, { loginHint = LOGIN_HINT, videoSite = false } = {}) {
+  if (isSiteBlock(text) && /\bsign in\b|cookies?|login required|authentication required|redirect to login/i.test(text))
+    return SITE_BLOCK_MESSAGE;
+  const cookies = cookieIssue(text);
+  if (cookies) return cookies;
+  if (isNoMediaError(text, videoSite)) return NO_MEDIA_MESSAGE;
+  if (isNoMediaError(text)) return NO_FORMATS_MESSAGE;
+  const unknown = /(?:no such option|unrecognized arguments?):\s*(--?[\w-]+)/i.exec(text);
+  if (unknown) {
+    const tool = /^([\w.-]+):\s*error:/m.exec(text)?.[1] ?? "The tool";
+    return `${tool} doesn't know ${unknown[1]}: it is older than this extension expects. Update it (Update Libraries), then try again.`;
+  }
+  if (/\bDRM\b/i.test(failureLine(text))) return DRM_MESSAGE;
+  if (needsLogin(text) && !/\bUse --cookies\b/i.test(failureLine(text))) return loginHint;
+  const picked = failureLine(text).replace(/\s*Use --cookies\b[\s\S]*$/, ` ${loginHint}`);
+  return picked.length > max ? `${picked.slice(0, max)}\u2026` : picked;
+}
 var AbortError = class extends Error {
   constructor() {
     super("aborted");
@@ -503,6 +554,14 @@ function processStartTime(pid) {
 }
 async function selfRef() {
   return { pid: process.pid, startedAt: await processStartTime(process.pid) ?? "" };
+}
+
+// src/lib/video-outcome.ts
+var import_node_path2 = __toESM(require("node:path"), 1);
+
+// src/lib/format.ts
+function plural(count, noun) {
+  return `${count} ${noun}${count === 1 ? "" : "s"}`;
 }
 
 // src/lib/ytdlp.ts
@@ -749,6 +808,14 @@ function buildVideoDownloadArgs(a) {
   return args;
 }
 var ARCHIVED_RE = /has already been recorded in the archive/;
+var GONE_RE = /private|video unavailable|no longer available|been removed|been deleted|been terminated|members[- ]only|join this channel|not available in your country|copyright/i;
+var FOR_NOW_RE = /try again later|timed? ?out|connection/i;
+function unavailableVideos(failure) {
+  const errors = failure.split(/\r?\n/).filter((line) => /^ERROR:/.test(line.trim()));
+  if (errors.length === 0) return void 0;
+  const gone = (line) => GONE_RE.test(line) && !FOR_NOW_RE.test(line) && !isSiteBlock(line);
+  return errors.every(gone) ? errors.length : void 0;
+}
 var POSTPROCESS_IDLE_SCALE = 10;
 var DESTINATION_RE = /^\[download\] Destination:\s*(.+)$/;
 var MERGE_TARGET_RE = /^\[Merger\] Merging formats into "(.+)"$/;
@@ -992,6 +1059,90 @@ async function runVideoDownload(binaryPath, options, onProgress, onEvent) {
   throw new Error(failure);
 }
 
+// src/lib/playlist-outcome.ts
+function playlistOutcome(o) {
+  const { saved, alreadySaved, failure, noun } = o;
+  const savedText = alreadySaved ? `${plural(saved, noun)} saved, ${alreadySaved} already there.` : `${saved}${o.total ? ` of ${o.total}` : ""} ${noun}${(o.total ?? saved) === 1 ? "" : "s"} saved.`;
+  const again = ` ${o.verb} it again for the rest: saved ones are skipped.`;
+  const left = o.total === void 0 ? void 0 : o.total - saved - alreadySaved;
+  const next = o.more && (left === void 0 || left > 0) ? ` ${o.verb} it again for the next ones${left ? ` (${left} left)` : ""}.` : "";
+  const fail2 = (title, message2) => ({ ok: false, title, message: message2 });
+  const done = (message2) => ({ ok: true, title: "Playlist Downloaded", message: message2 });
+  if (failure && o.notice) return fail2(o.notice.title, `${savedText} ${o.notice.message}${again}`);
+  if (o.blocked) {
+    return fail2(
+      "Site Stopped the Download",
+      `${savedText} ${SITE_BLOCK_REASON} Try again later: saved ones are skipped.`
+    );
+  }
+  if (saved === 0 && alreadySaved === 0) {
+    return fail2("Nothing Downloaded", "yt-dlp found no videos to download in this playlist.");
+  }
+  if (!failure) {
+    if (saved > 0) return done(alreadySaved || next ? `${savedText}${next}` : plural(saved, noun));
+    return { ok: true, title: "Already Downloaded", message: alreadyThere(o) };
+  }
+  const gone = unavailableVideos(failure);
+  if (gone) {
+    return {
+      ok: true,
+      title: saved > 0 ? "Playlist Downloaded" : "Already Downloaded",
+      message: `${savedText} ${plural(gone, noun)} ${gone === 1 ? "is" : "are"} private or removed: skipped.${next}`
+    };
+  }
+  const message = `${savedText} ${errorSummary(failure, 200)}${again}`;
+  return saved > 0 ? done(message) : fail2("Download Failed", message);
+}
+function alreadyThere(o) {
+  const { alreadySaved: n, noun } = o;
+  return n === 1 ? `The ${noun} is in the folder already.` : `All ${plural(n, noun)} are in the folder already.`;
+}
+
+// src/lib/video-outcome.ts
+function describeVideoOutcome(o) {
+  const { outcome, noun, verb, notice } = o;
+  const failed = (message) => notice ? { status: "failed", title: notice.title, message: notice.message } : { status: "failed", title: "Download Failed", message: errorSummary(message) };
+  if (!outcome.ok) {
+    const { error } = outcome;
+    if (error.name === "AbortError") {
+      return o.list && o.savedCount > 0 ? {
+        status: "cancelled",
+        title: "Cancelled",
+        message: `${plural(o.savedCount, noun)} saved. ${verb} it again for the rest: saved ones are skipped.`
+      } : { status: "cancelled", title: "Cancelled" };
+    }
+    if (error.name === "LiveStreamError") {
+      return { status: "failed", title: error.message, message: "Try again once the stream has ended." };
+    }
+    if (error.name === "InterruptedError") {
+      return { status: "failed", title: "Download Interrupted", message: error.message };
+    }
+    return failed(error.message);
+  }
+  const { filePath, files, total, failure, alreadySaved = 0, blocked, more } = outcome.value;
+  const wasList = o.list || files.length > 1 || (total ?? 0) > 1;
+  if (failure && !wasList) return failed(failure);
+  if (wasList && !(files.length === 1 && !failure && !more && alreadySaved === 0)) {
+    const result = playlistOutcome({
+      saved: files.length,
+      alreadySaved,
+      total,
+      failure,
+      blocked,
+      notice,
+      noun,
+      verb,
+      more
+    });
+    if (!result.ok) return { status: "failed", title: result.title, message: result.message };
+    const folders = new Set(files.map((file) => import_node_path2.default.dirname(file)));
+    const folder = folders.size === 1 ? import_node_path2.default.dirname(files[0]) : o.folder;
+    return { status: "done", title: result.title, message: result.message, list: { items: files.length, folder } };
+  }
+  if (!filePath) return { status: "done", title: "Downloaded", message: "Video" };
+  return { status: "done", title: "Downloaded", message: import_node_path2.default.basename(filePath), filePath };
+}
+
 // src/worker/notify.ts
 var import_node_child_process3 = require("node:child_process");
 var NOTIFY_TIMEOUT_MS = 5e3;
@@ -1041,19 +1192,12 @@ function jobError(error) {
   const name = error instanceof AbortError ? "AbortError" : error instanceof LiveStreamError ? "LiveStreamError" : "Error";
   return { name, message: error instanceof Error ? error.message : String(error) };
 }
-function host(url) {
-  try {
-    return new URL(url).host || url;
-  } catch {
-    return url;
-  }
-}
 var sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 async function writeResult(dir2, result) {
   for (let attempt = 1; ; attempt++) {
     try {
-      if (import_node_fs3.default.existsSync(import_node_path2.default.join(dir2, CLAIMED_FILE))) return false;
-      return publishJsonExclusive(import_node_path2.default.join(dir2, RESULT_FILE), result);
+      if (import_node_fs3.default.existsSync(import_node_path3.default.join(dir2, CLAIMED_FILE))) return false;
+      return publishJsonExclusive(import_node_path3.default.join(dir2, RESULT_FILE), result);
     } catch (error) {
       if (attempt >= RESULT_ATTEMPTS) throw error;
       await sleep(RESULT_RETRY_MS);
@@ -1061,15 +1205,15 @@ async function writeResult(dir2, result) {
   }
 }
 async function runJob(dir2, deps) {
-  const spec = readJson(import_node_path2.default.join(dir2, JOB_FILE));
+  const spec = readJson(import_node_path3.default.join(dir2, JOB_FILE));
   if (!spec) throw new Error(`No readable ${JOB_FILE} in ${dir2}`);
-  if (import_node_fs3.default.existsSync(import_node_path2.default.join(dir2, RESULT_FILE)) || import_node_fs3.default.existsSync(import_node_path2.default.join(dir2, CLAIMED_FILE))) return;
+  if (import_node_fs3.default.existsSync(import_node_path3.default.join(dir2, RESULT_FILE)) || import_node_fs3.default.existsSync(import_node_path3.default.join(dir2, CLAIMED_FILE))) return;
   let session;
   const controller = new AbortController();
-  const stateFile = import_node_path2.default.join(dir2, STATE_FILE);
-  const stopFile = import_node_path2.default.join(dir2, STOP_FILE);
-  const resultFile = import_node_path2.default.join(dir2, RESULT_FILE);
-  const claimedFile = import_node_path2.default.join(dir2, CLAIMED_FILE);
+  const stateFile = import_node_path3.default.join(dir2, STATE_FILE);
+  const stopFile = import_node_path3.default.join(dir2, STOP_FILE);
+  const resultFile = import_node_path3.default.join(dir2, RESULT_FILE);
+  const claimedFile = import_node_path3.default.join(dir2, CLAIMED_FILE);
   let worker = { pid: process.pid, startedAt: "" };
   let children = [];
   let cleanup = emptyCleanup();
@@ -1117,7 +1261,7 @@ async function runJob(dir2, deps) {
   process.on("SIGTERM", onSignal);
   process.on("SIGINT", onSignal);
   let outcome;
-  let snapshot;
+  let savedCount = 0;
   let published = false;
   try {
     try {
@@ -1176,13 +1320,14 @@ async function runJob(dir2, deps) {
     children = [];
     cleanup = emptyCleanup();
     writeState();
-    snapshot = finalSnapshot(session, spec);
+    const snapshot = finalSnapshot(session, spec);
     const value = outcome.ok ? outcome.value : void 0;
+    savedCount = Math.max(fileSavedCount, value?.files.length ?? 0, value?.filePath ? 1 : 0);
     published = await writeResult(dir2, {
       schema: 1,
       runId: spec.runId,
       finishedAt: Date.now(),
-      savedCount: Math.max(fileSavedCount, value?.files.length ?? 0, value?.filePath ? 1 : 0),
+      savedCount,
       outcome,
       // Still `running`: the command or the settle step ends it with the final wording.
       snapshot
@@ -1191,13 +1336,20 @@ async function runJob(dir2, deps) {
     process.off("SIGTERM", onSignal);
     process.off("SIGINT", onSignal);
   }
-  if (!published || !spec.notify || !outcome.ok && outcome.error.name === "AbortError") return;
+  if (!published || !spec.notify) return;
   try {
-    const watched = ageMs(import_node_path2.default.join(dir2, WATCH_FILE));
+    const watched = ageMs(import_node_path3.default.join(dir2, WATCH_FILE));
     if (watched !== void 0 && watched <= WATCH_FRESH_MS) return;
-    const value = outcome.ok ? outcome.value : void 0;
-    const message = value ? `Downloaded: ${value.filePath && import_node_path2.default.basename(value.filePath) || snapshot.title || host(spec.init.url)}` : `Download failed: ${snapshot.title || host(spec.init.url)}`;
-    await (deps?.notify ?? notify)(NOTIFY_TITLE, message);
+    const said = describeVideoOutcome({
+      outcome,
+      savedCount,
+      list: spec.list,
+      noun: spec.noun,
+      verb: spec.verb,
+      folder: spec.init.folder
+    });
+    if (said.status === "cancelled") return;
+    await (deps?.notify ?? notify)(NOTIFY_TITLE, said.message ? `${said.title} \xB7 ${said.message}` : said.title);
   } catch {
   }
 }
@@ -1225,7 +1377,7 @@ var LOG_LIMIT = 64 * 1024;
 var dir = process.argv[2];
 function log(dir2, error) {
   try {
-    const file = import_node_path3.default.join(dir2, LOG_FILE);
+    const file = import_node_path4.default.join(dir2, LOG_FILE);
     const text = `${(/* @__PURE__ */ new Date()).toISOString()} ${error instanceof Error ? error.stack ?? error.message : String(error)}
 `;
     let previous = "";

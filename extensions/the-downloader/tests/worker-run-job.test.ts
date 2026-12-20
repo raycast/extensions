@@ -13,6 +13,7 @@ import {
   VideoJobSpec,
   touch,
 } from "../src/lib/jobs/files";
+import { describeVideoOutcome } from "../src/lib/video-outcome";
 import { runJob } from "../src/worker/run-job";
 
 const FAKE = path.resolve("tests/fixtures/fake-ytdlp.mjs");
@@ -68,17 +69,54 @@ describe("runJob", () => {
     // The run is over: the last state lists no tool and nothing to undo (the children are checked mid-run below).
     expect(state.children).toEqual([]);
     expect(state.cleanup).toEqual({ destinations: [], mergeTargets: [], extras: [], touched: [], shield: [] });
-    expect(notes).toEqual([["The Downloader", "Downloaded: Clip (a).mp4"]]);
+    expect(notes).toEqual([["The Downloader", "Downloaded · Clip (a).mp4"]]);
   });
   it("keeps the tool's error text", async () => {
-    const { dir } = job();
+    notes.length = 0;
+    const { dir, out } = job();
     process.env.FAKE_STDERR = "ERROR: unable to download video data: HTTP Error 500";
     process.env.FAKE_EXIT = "1";
     await runJob(dir, deps);
-    expect(readJson<JobResult>(path.join(dir, "result.json"))!.outcome).toEqual({
+    const result = readJson<JobResult>(path.join(dir, "result.json"))!;
+    expect(result.outcome).toEqual({
       ok: false,
       error: { name: "Error", message: "ERROR: unable to download video data: HTTP Error 500" },
     });
+    const said = describeVideoOutcome({ ...result, list: false, noun: "video", verb: "Download", folder: out });
+    expect(said.title).toBe("Download Failed");
+    expect(notes).toEqual([["The Downloader", `Download Failed · ${said.message}`]]);
+  });
+  it("does not say Downloaded for a list the site stopped", async () => {
+    notes.length = 0;
+    const { dir, out } = job({ list: true });
+    const spec = readJson<VideoJobSpec>(path.join(dir, "job.json"))!;
+    writeJsonAtomic(path.join(dir, "job.json"), { ...spec, options: { ...spec.options, playlist: true } });
+    const files = [path.join(out, "001 - A (a).mp4"), path.join(out, "002 - B (b).mp4")];
+    process.env.FAKE_STDOUT = files.map((file) => `THE-DOWNLOADER-FILEPATH:${file}`).join("\n");
+    process.env.FAKE_STDERR = "ERROR: [youtube] c: HTTP Error 429: Too Many Requests";
+    process.env.FAKE_HANG_MS = "30000";
+    await runJob(dir, deps);
+    const result = readJson<JobResult>(path.join(dir, "result.json"))!;
+    expect(result.outcome.ok).toBe(true);
+    expect(result.outcome.ok && result.outcome.value.blocked).toBe(true);
+    expect(notes).toHaveLength(1);
+    expect(notes[0][1]).not.toMatch(/Downloaded/);
+    expect(notes[0]).toEqual([
+      "The Downloader",
+      "Site Stopped the Download · 2 videos saved. The site is refusing downloads for now (a rate limit or a bot check). Try again later: saved ones are skipped.",
+    ]);
+  }, 15000);
+  it("says a list with nothing new is there already", async () => {
+    notes.length = 0;
+    const { dir } = job({ list: true });
+    const spec = readJson<VideoJobSpec>(path.join(dir, "job.json"))!;
+    writeJsonAtomic(path.join(dir, "job.json"), { ...spec, options: { ...spec.options, playlist: true } });
+    process.env.FAKE_STDOUT = [
+      "[download] A has already been recorded in the archive",
+      "[download] B has already been recorded in the archive",
+    ].join("\n");
+    await runJob(dir, deps);
+    expect(notes).toEqual([["The Downloader", "Already Downloaded · All 2 videos are in the folder already."]]);
   });
   it("stops on the stop file, removes the partial file and stays quiet", async () => {
     notes.length = 0;
