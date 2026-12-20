@@ -4,7 +4,7 @@ Add tasks, see your day and run focus sessions in [Bearing](https://github.com/t
 
 ## Set up
 
-Run any command and press **Sign in with Bearing**. Bearing opens and asks whether to connect Raycast. If you aren't signed in to Bearing yet, it signs you in with Google first.
+Needs Bearing 2.7.2 or later on your Mac ([download](https://github.com/tapariapurv/bearing/releases/latest)), or none at all (see below). Run any command and press **Sign in with Bearing**. Bearing opens and asks whether to connect Raycast. If you aren't signed in to Bearing yet, it signs you in with Google first.
 
 To disconnect Raycast, press **New Token** in Bearing › Settings › Agents. This also disconnects your other local agents.
 
