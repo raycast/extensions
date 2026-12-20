@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add TouchDrop Postcards MCP Servers] - {PR_MERGE_DATE}
+## [Add TouchDrop Postcards MCP Servers] - 2026-12-20
 
 - Add TouchDrop B2B Postcards (`https://touchdrop-studio-v3-829732776334.us-central1.run.app/mcp/b2b`) and TouchDrop B2C Postcards (`https://touchdrop-studio-v3-829732776334.us-central1.run.app/mcp/b2c`) to the official registry. Both are hosted Streamable HTTP servers with no sign-in required, direct HTTP connections in Raycast, and `mcp-remote` fallbacks for other clients.
 
