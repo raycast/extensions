@@ -1,4 +1,4 @@
-## [Grokcast models in Raycast AI] - {PR_MERGE_DATE}
+## [Grokcast models in Raycast AI] - 2026-12-20
 
 - Use Grokcast's Grok models in AI Chat, Quick AI, and AI Commands.
 - Add Refresh API Models to reload the models shown in those pickers.
