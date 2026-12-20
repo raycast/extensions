@@ -1,6 +1,6 @@
 # Guangna Pen Match Changelog
 
-## [Fix False Color Picker Error] - {PR_MERGE_DATE}
+## [Fix False Color Picker Error] - 2026-12-20
 
 - Taking more than 5 seconds to pick a color no longer says Color Picker is missing.
 
