@@ -118,6 +118,7 @@
 /extensions/ansible-documentation                                   @Kcih4518
 /extensions/antd-open-browser                                       @crazyair @ErBlack
 /extensions/antigravity                                             @mshll @almoce
+/extensions/antigravity-accounts                                    @darkings
 /extensions/antinote                                                @sc0
 /extensions/antisocials                                             @DannyVogel
 /extensions/anvil                                                   @Alexminator99
@@ -1513,7 +1514,7 @@
 /extensions/infisical                                               @xmok @aicayzer
 /extensions/infomaniak                                              @xmok
 /extensions/ingredients-lister                                      @Visual-Studio-Coder
-/extensions/init-tasks                                              
+/extensions/init-tasks                                              @init-made
 /extensions/initium                                                 @toto-minai
 /extensions/inkdrop                                                 @yaeda @k-and
 /extensions/inkeep                                                  @marcklingen
