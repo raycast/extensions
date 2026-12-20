@@ -4,6 +4,30 @@
 
 - Add A7s Analytics (A7s.ai) to the official registry: query web and AI traffic analytics, Google Search Console and SEO/GEO radars, Cloudflare edge and AI crawler telemetry, conversion funnels, and payment revenue attribution. Hosted Streamable HTTP server at https://a7s.ai/mcp with OAuth 2.1 sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Free plan available; payment connectors require Indie or Pro.
 
+## [Add Actimate MCP Server] - 2026-12-20
+
+- Add Actimate to the official registry: manage tasks, habits, goals, notes, schedules, reminders and focus sessions. Hosted Streamable HTTP server at https://app.actimateai.io/mcp with OAuth sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Requires an Actimate Pro subscription.
+
+## [Add Rewuu Feedback Forms MCP Server] - 2026-12-20
+
+- Add Rewuu Feedback Forms to the official registry: create feedback forms and read the original conversations your customers write, from your assistant. Hosted Streamable HTTP server at https://rewuu.com/mcp with OAuth 2.1 sign-in as the Rewuu business owner, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. No API key is required.
+
+## [Add Multi Drive MCP Server] - 2026-12-20
+
+- Add Multi Drive, Lumman's hosted server for a person's Google Drive, OneDrive and Dropbox accounts: Streamable HTTP at https://drive.lumman.co/mcp with OAuth 2.1 sign-in, connected over HTTP in Raycast.
+
+## [Update Opus Growth MCP Server] - 2026-12-20
+
+- Update the Opus Growth description to cover all nine advertising networks and clarify the seven-day trial.
+
+## [Add IOConnex MCP Servers] - 2026-12-20
+
+- Add IOConnex Web Search, Doc Convert, Price Tracker and Agent Trust to the official registry: hosted Streamable HTTP servers run by IOConnex (search.ioconnex.dev, convert.ioconnex.dev, prices.ioconnex.dev, trust.ioconnex.dev) with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; no account or API key. Freemium: 50 free calls per IP per month (Agent Trust lookups free, 10 free paid writes), then x402 USDC per call on Base, Solana, Arbitrum or Polygon.
+
+## [Add Parlacall MCP Server] - 2026-12-20
+
+- Add Parlacall to the official registry: an MCP server for phone calls abroad. Check call rates, price a number, see balance and call history, and open a prefilled call page. Hosted Streamable HTTP server at https://parlacall.com/api/mcp with API-key auth, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
 ## [Add TiHub MCP Server] - 2026-12-19
 
 - Add TiHub to the official registry: Databricks, Snowflake, Redshift, Glue and AWS cost estimates on public list prices. Hosted Streamable HTTP server at https://mcp.tihub.space/mcp with no authentication, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
