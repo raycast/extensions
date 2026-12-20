@@ -113,6 +113,52 @@ describe("runJob", () => {
     expect(fs.existsSync(`${stream}.part`)).toBe(false);
     expect(notes).toEqual([]);
   }, 15000);
+  it("stops when someone else declares the job over, and keeps their result", async () => {
+    notes.length = 0;
+    const { dir, out } = job();
+    const stream = path.join(out, "Clip (a).f137.mp4");
+    process.env.FAKE_STDOUT = `[download] Destination: ${stream}`;
+    process.env.FAKE_HANG_MS = "30000";
+    const interrupted: JobResult = {
+      schema: 1,
+      runId: "run-1",
+      finishedAt: 1,
+      savedCount: 0,
+      outcome: { ok: false, error: { name: "InterruptedError", message: "elsewhere" } },
+      snapshot: {
+        kind: "video",
+        url: "https://e.com/v",
+        folder: out,
+        status: "running",
+        stage: "prepare",
+        streams: 1,
+        streamIndex: 0,
+        streamBytes: [],
+        speedSamples: [],
+        items: 0,
+        itemSamples: [],
+        startedAt: 1,
+      },
+    };
+    let tool: JobState["children"][number] | undefined;
+    const declare = (async () => {
+      const deadline = Date.now() + 10_000;
+      while (Date.now() < deadline) {
+        tool = readJson<JobState>(path.join(dir, "state.json"))?.children[0];
+        if (tool) break;
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      }
+      writeJsonAtomic(path.join(dir, "result.json"), interrupted);
+    })();
+    const started = Date.now();
+    await runJob(dir, deps);
+    await declare;
+    expect(Date.now() - started).toBeLessThan(10_000);
+    expect(tool).toBeDefined();
+    expect(readJson<JobResult>(path.join(dir, "result.json"))).toEqual(interrupted);
+    expect(() => process.kill(tool!.pid, 0)).toThrow();
+    expect(notes).toEqual([]);
+  }, 15000);
   it("does not notify while a command is watching", async () => {
     notes.length = 0;
     const { dir, out } = job();

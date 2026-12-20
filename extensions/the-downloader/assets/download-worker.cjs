@@ -52,6 +52,31 @@ function writeJsonAtomic(file, value) {
     throw error;
   }
 }
+function publishJsonExclusive(file, value) {
+  const text = JSON.stringify(value);
+  const tmp = `${file}.${process.pid}.${(0, import_node_crypto.randomBytes)(6).toString("hex")}.tmp`;
+  try {
+    import_node_fs.default.writeFileSync(tmp, text, { mode: FILE_MODE });
+    try {
+      import_node_fs.default.linkSync(tmp, file);
+      return true;
+    } catch (error) {
+      if (error?.code === "EEXIST") return false;
+      try {
+        import_node_fs.default.writeFileSync(file, text, { mode: FILE_MODE, flag: "wx" });
+        return true;
+      } catch (fallback) {
+        if (fallback?.code === "EEXIST") return false;
+        throw fallback;
+      }
+    }
+  } finally {
+    try {
+      import_node_fs.default.rmSync(tmp, { force: true });
+    } catch {
+    }
+  }
+}
 function readJson(file) {
   try {
     const value = JSON.parse(import_node_fs.default.readFileSync(file, "utf8"));
@@ -1024,11 +1049,11 @@ function host(url) {
   }
 }
 var sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-async function writeResult(file, result) {
+async function writeResult(dir2, result) {
   for (let attempt = 1; ; attempt++) {
     try {
-      writeJsonAtomic(file, result);
-      return;
+      if (import_node_fs3.default.existsSync(import_node_path2.default.join(dir2, CLAIMED_FILE))) return false;
+      return publishJsonExclusive(import_node_path2.default.join(dir2, RESULT_FILE), result);
     } catch (error) {
       if (attempt >= RESULT_ATTEMPTS) throw error;
       await sleep(RESULT_RETRY_MS);
@@ -1043,6 +1068,8 @@ async function runJob(dir2, deps) {
   const controller = new AbortController();
   const stateFile = import_node_path2.default.join(dir2, STATE_FILE);
   const stopFile = import_node_path2.default.join(dir2, STOP_FILE);
+  const resultFile = import_node_path2.default.join(dir2, RESULT_FILE);
+  const claimedFile = import_node_path2.default.join(dir2, CLAIMED_FILE);
   let worker = { pid: process.pid, startedAt: "" };
   let children = [];
   let cleanup = emptyCleanup();
@@ -1082,7 +1109,7 @@ async function runJob(dir2, deps) {
     else stateTimer = setTimeout(writeState, wait);
   };
   const checkStop = () => {
-    if (import_node_fs3.default.existsSync(stopFile)) controller.abort();
+    if (import_node_fs3.default.existsSync(stopFile) || import_node_fs3.default.existsSync(resultFile) || import_node_fs3.default.existsSync(claimedFile)) controller.abort();
   };
   const onSignal = () => {
     if (!ended) controller.abort();
@@ -1091,6 +1118,7 @@ async function runJob(dir2, deps) {
   process.on("SIGINT", onSignal);
   let outcome;
   let snapshot;
+  let published = false;
   try {
     try {
       session = new DownloadSession(spec.init);
@@ -1150,7 +1178,7 @@ async function runJob(dir2, deps) {
     writeState();
     snapshot = finalSnapshot(session, spec);
     const value = outcome.ok ? outcome.value : void 0;
-    await writeResult(import_node_path2.default.join(dir2, RESULT_FILE), {
+    published = await writeResult(dir2, {
       schema: 1,
       runId: spec.runId,
       finishedAt: Date.now(),
@@ -1163,7 +1191,7 @@ async function runJob(dir2, deps) {
     process.off("SIGTERM", onSignal);
     process.off("SIGINT", onSignal);
   }
-  if (!spec.notify || !outcome.ok && outcome.error.name === "AbortError") return;
+  if (!published || !spec.notify || !outcome.ok && outcome.error.name === "AbortError") return;
   try {
     const watched = ageMs(import_node_path2.default.join(dir2, WATCH_FILE));
     if (watched !== void 0 && watched <= WATCH_FRESH_MS) return;

@@ -14,6 +14,7 @@ import {
   VideoJobSpec,
   WATCH_FILE,
   ageMs,
+  publishJsonExclusive,
   readJson,
   writeJsonAtomic,
 } from "../lib/jobs/files.js";
@@ -62,12 +63,17 @@ function host(url: string): string {
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-/** The result is the contract, so a failed write (a reader holding the file open on Windows) is tried again. */
-async function writeResult(file: string, result: JobResult): Promise<void> {
+/**
+ * Publish the result unless the job already has one: a command that judged this worker dead may have written (and even
+ * claimed) an interrupted result, which the user has been told about and which must stand. False when it was not
+ * published. The result is the contract, so a failed write (a reader holding the file open on Windows) is tried again;
+ * a result that is already there is a final answer.
+ */
+async function writeResult(dir: string, result: JobResult): Promise<boolean> {
   for (let attempt = 1; ; attempt++) {
     try {
-      writeJsonAtomic(file, result);
-      return;
+      if (fs.existsSync(path.join(dir, CLAIMED_FILE))) return false;
+      return publishJsonExclusive(path.join(dir, RESULT_FILE), result);
     } catch (error) {
       if (attempt >= RESULT_ATTEMPTS) throw error;
       await sleep(RESULT_RETRY_MS);
@@ -89,6 +95,8 @@ export async function runJob(
   const controller = new AbortController();
   const stateFile = path.join(dir, STATE_FILE);
   const stopFile = path.join(dir, STOP_FILE);
+  const resultFile = path.join(dir, RESULT_FILE);
+  const claimedFile = path.join(dir, CLAIMED_FILE);
   let worker: ProcessRef = { pid: process.pid, startedAt: "" };
   let children: ProcessRef[] = [];
   let cleanup = emptyCleanup();
@@ -133,8 +141,10 @@ export async function runJob(
     if (wait <= 0) writeState();
     else stateTimer = setTimeout(writeState, wait);
   };
+  // A result written by someone else means the job was declared over (its worker was judged dead): stop as for a stop
+  // file, so the tool does not run on unseen.
   const checkStop = () => {
-    if (fs.existsSync(stopFile)) controller.abort();
+    if (fs.existsSync(stopFile) || fs.existsSync(resultFile) || fs.existsSync(claimedFile)) controller.abort();
   };
   // Once the download has ended a signal has nothing left to stop, but the handler stays until result.json is
   // written: without one, SIGTERM or SIGINT would end the worker between its final state and its result.
@@ -147,6 +157,7 @@ export async function runJob(
 
   let outcome: JobResult["outcome"];
   let snapshot: DownloadSnapshot;
+  let published = false;
   try {
     try {
       session = new DownloadSession(spec.init);
@@ -216,7 +227,7 @@ export async function runJob(
 
     snapshot = finalSnapshot(session, spec);
     const value = outcome.ok ? outcome.value : undefined;
-    await writeResult(path.join(dir, RESULT_FILE), {
+    published = await writeResult(dir, {
       schema: 1,
       runId: spec.runId,
       finishedAt: Date.now(),
@@ -230,7 +241,8 @@ export async function runJob(
     process.off("SIGINT", onSignal);
   }
 
-  if (!spec.notify || (!outcome.ok && outcome.error.name === "AbortError")) return;
+  // An unpublished result means the job was already reported as interrupted; a notification would contradict it.
+  if (!published || !spec.notify || (!outcome.ok && outcome.error.name === "AbortError")) return;
   // A command that is watching shows the outcome itself.
   try {
     const watched = ageMs(path.join(dir, WATCH_FILE));

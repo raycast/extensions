@@ -107,6 +107,40 @@ export function writeJsonAtomic(file: string, value: unknown): void {
   }
 }
 
+/**
+ * Write `value` to `file` only if no file has that name yet: true when this call published it, false when the name was
+ * taken. Readers see the whole file or none. Any other failure throws, so the caller may try again.
+ */
+export function publishJsonExclusive(file: string, value: unknown): boolean {
+  const text = JSON.stringify(value);
+  const tmp = `${file}.${process.pid}.${randomBytes(6).toString("hex")}.tmp`;
+  try {
+    fs.writeFileSync(tmp, text, { mode: FILE_MODE });
+    try {
+      // A hard link puts the complete file under its name in one step, and fails when the name is taken.
+      fs.linkSync(tmp, file);
+      return true;
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException)?.code === "EEXIST") return false;
+      // A volume without hard links: an exclusive create still refuses to replace the file, at the cost of a moment in
+      // which a reader can see it half written (and treats it as absent).
+      try {
+        fs.writeFileSync(file, text, { mode: FILE_MODE, flag: "wx" });
+        return true;
+      } catch (fallback) {
+        if ((fallback as NodeJS.ErrnoException)?.code === "EEXIST") return false;
+        throw fallback;
+      }
+    }
+  } finally {
+    try {
+      fs.rmSync(tmp, { force: true });
+    } catch {
+      /* the temp file stays behind */
+    }
+  }
+}
+
 export function readJson<T extends { schema: number }>(file: string): T | undefined {
   try {
     const value: unknown = JSON.parse(fs.readFileSync(file, "utf8"));

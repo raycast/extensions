@@ -12,6 +12,7 @@ import {
   writeJsonAtomic,
   ageMs,
   touch,
+  publishJsonExclusive,
 } from "../src/lib/jobs/files";
 
 let root: string;
@@ -20,6 +21,15 @@ beforeEach(() => {
 });
 
 describe("job files", () => {
+  it("publishes a file only once and keeps the first", () => {
+    const dir = createJobDir(root, "run-1");
+    const file = path.join(dir, "result.json");
+    expect(publishJsonExclusive(file, { schema: 1, n: 1 })).toBe(true);
+    expect(publishJsonExclusive(file, { schema: 1, n: 2 })).toBe(false);
+    expect(readJson<{ schema: number; n: number }>(file)).toEqual({ schema: 1, n: 1 });
+    // No temp file is left behind either way.
+    expect(fs.readdirSync(dir)).toEqual(["result.json"]);
+  });
   it("lists nothing when the jobs folder does not exist", () => {
     expect(listJobDirs(root)).toEqual([]);
   });

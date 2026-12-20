@@ -20,6 +20,7 @@ import {
   createJobDir,
   jobKey,
   listJobDirs,
+  publishJsonExclusive,
   readJson,
   touch,
   writeJsonAtomic,
@@ -201,6 +202,18 @@ export async function startJob(env: JobEnv, job: NewJob): Promise<{ runId: strin
     }
   }
 
+  // A dead job of the same download can leave its tool running, writing into the very `.part` files the new tool would
+  // use; settling it later would then delete the new run's files. So it is settled now, before a new tool exists.
+  try {
+    for (const other of listJobs(env.jobsRoot)) {
+      if (other.spec.key !== key || other.spec.runId === runId) continue;
+      if ((await jobLiveness(other)) === "dead") await reconcileDeadJob(other);
+    }
+  } catch (error) {
+    removeDir(dir);
+    throw error;
+  }
+
   try {
     const child = spawn(env.execPath ?? process.execPath, [env.workerPath, dir], {
       detached: true,
@@ -246,6 +259,8 @@ async function waitForResult(
     o.onJob?.(job);
     if (job.result) return job.result;
     const liveness = await jobLiveness(job);
+    // An aborted watcher does nothing more, settling a dead job included.
+    if (o.signal?.aborted) throw new AbortError();
     if (liveness === "dead") return reconcileDeadJob(job);
     if (liveness === "finished" && ++unreadable >= UNREADABLE_RESULT_POLLS) {
       throw new Error(`The result in ${dir} cannot be read`);
@@ -285,32 +300,6 @@ function existingResult(dir: string): JobResult | undefined {
   return undefined;
 }
 
-/** Write result.json only if no result exists yet, so a second reconciler never replaces the first one's. */
-function writeResultExclusive(dir: string, result: JobResult): void {
-  const file = path.join(dir, RESULT_FILE);
-  const tmp = `${file}.${process.pid}.${randomUUID()}.tmp`;
-  fs.writeFileSync(tmp, JSON.stringify(result), { mode: 0o600 });
-  try {
-    // A hard link publishes the complete file under its name in one step and fails when the name is taken.
-    fs.linkSync(tmp, file);
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException)?.code !== "EEXIST") {
-      // A volume without hard links: an exclusive create still refuses to replace a result.
-      try {
-        fs.writeFileSync(file, JSON.stringify(result), { mode: 0o600, flag: "wx" });
-      } catch (fallback) {
-        if ((fallback as NodeJS.ErrnoException)?.code !== "EEXIST") throw fallback;
-      }
-    }
-  } finally {
-    try {
-      fs.rmSync(tmp, { force: true });
-    } catch {
-      /* the temp file stays behind */
-    }
-  }
-}
-
 /**
  * A dead job gets a result: its recorded children are stopped (identity proven), its files cleaned up, and an
  * InterruptedError written. Returns the result now on disk.
@@ -320,6 +309,9 @@ export async function reconcileDeadJob(job: Job): Promise<JobResult> {
   // A finished job is never cleaned up: the recorded lists can name files the user wants.
   const before = existingResult(dir);
   if (before) return before;
+  // A worker misjudged as dead (asleep through its start, or unknown for a long time) sees this within a second and
+  // stops its tool instead of running on after the job was declared over.
+  requestStop(dir);
 
   const state = readJson<JobState>(path.join(dir, STATE_FILE)) ?? job.state;
   if (state) {
@@ -335,7 +327,8 @@ export async function reconcileDeadJob(job: Job): Promise<JobResult> {
     }
   }
 
-  writeResultExclusive(dir, {
+  // Exclusive: two commands may settle the same dead job at once, and the second must not write over the first.
+  publishJsonExclusive(path.join(dir, RESULT_FILE), {
     schema: 1,
     runId: spec.runId,
     // When the worker was last known to be alive, not when somebody noticed it was gone.
@@ -395,7 +388,11 @@ export async function watchJob(
   }
 }
 
-/** result.json → result.claimed.json. Undefined when someone else claimed it. */
+/**
+ * result.json → result.claimed.json. Undefined when someone else claimed it. Also undefined when this call did claim
+ * it but the claimed file cannot be read back (another schema): the result then stays claimed and unread, and
+ * runVideoJob reports it as settled elsewhere.
+ */
 export function claimResult(dir: string): JobResult | undefined {
   const from = path.join(dir, RESULT_FILE);
   const to = path.join(dir, CLAIMED_FILE);

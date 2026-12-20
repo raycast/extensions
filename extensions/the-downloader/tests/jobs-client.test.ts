@@ -6,7 +6,7 @@ import os from "node:os";
 import path from "node:path";
 import { buildWorker } from "../scripts/build-worker.mjs";
 import type { DownloadSnapshot } from "../src/lib/download-session";
-import { listJobDirs } from "../src/lib/jobs/files";
+import { createJobDir, jobKey, listJobDirs, writeJsonAtomic } from "../src/lib/jobs/files";
 import { isSameProcess } from "../src/lib/jobs/process";
 import { LiveStreamError } from "../src/lib/ytdlp";
 import {
@@ -18,6 +18,7 @@ import {
   jobLiveness,
   listJobs,
   readJob,
+  reconcileDeadJob,
   requestStop,
   runVideoJob,
   startJob,
@@ -196,6 +197,50 @@ describe("jobs client", () => {
       }
     });
   }, 30000);
+  it("settles a dead job of the same download before starting it again", async () => {
+    const stream = path.join(out, "Clip (a).f137.mp4");
+    process.env.FAKE_TOUCH = JSON.stringify([`${stream}.part`]);
+    process.env.FAKE_STDOUT = `[download] Destination: ${stream}`;
+    process.env.FAKE_HANG_MS = "60000";
+    const old = await startJob(env, newJob(out));
+    const state = await waitFor(() => {
+      const s = readJob(old.dir)?.state;
+      return s && s.children.length > 0 && s.cleanup.destinations.length > 0 ? s : undefined;
+    });
+    process.kill(state.worker.pid, "SIGKILL"); // its tool keeps running
+    const deadline = Date.now() + 20_000;
+    while ((await jobLiveness(readJob(old.dir)!)) !== "dead") {
+      if (Date.now() > deadline) throw new Error("the old job never read as dead");
+      await new Promise((resolve) => setTimeout(resolve, 200));
+    }
+    const fresh = await startJob(env, newJob(out));
+    // The new worker has not recorded a tool yet, and the old one is already gone and settled.
+    expect(readJob(fresh.dir)?.state?.children ?? []).toEqual([]);
+    expect(() => process.kill(state.children[0].pid, 0)).toThrow();
+    expect(readJob(old.dir)!.result!.outcome).toEqual({
+      ok: false,
+      error: { name: "InterruptedError", message: INTERRUPTED_MESSAGE },
+    });
+    requestStop(fresh.dir);
+    await watchJob(fresh.dir, {});
+  }, 40000);
+  it("leaves a stop file when it settles a dead job", async () => {
+    const job = newJob(out);
+    const runId = "dead-run";
+    const dir = createJobDir(env.jobsRoot, runId);
+    const createdAt = Date.now() - 60_000; // never wrote a state: its worker did not come up
+    writeJsonAtomic(path.join(dir, "job.json"), {
+      ...job,
+      schema: 1,
+      runId,
+      key: jobKey({ kind: "video", url: job.init.url, folder: out, format: job.init.format }),
+      createdAt,
+    });
+    const result = await reconcileDeadJob(readJob(dir)!);
+    expect(result).toMatchObject({ finishedAt: createdAt, savedCount: 0 });
+    expect(result.outcome).toEqual({ ok: false, error: { name: "InterruptedError", message: INTERRUPTED_MESSAGE } });
+    expect(fs.readFileSync(path.join(dir, "stop"), "utf8")).toBe("cancel");
+  });
   it.skipIf(process.platform === "win32")(
     "ends a worker that does not answer the stop file",
     async () => {
