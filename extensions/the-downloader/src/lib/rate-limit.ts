@@ -693,6 +693,15 @@ function release(id: string): { bucket: SessionBucket; count: number } | undefin
 }
 
 /**
+ * Stop renewing a reservation in this process, without settling it and without marking it settled: its download was
+ * paused, and it is counted once, at its real end, by whichever command settles the job then. Until a resume renews it
+ * (`renewReservation`) it may expire and be dropped like any reservation nobody renews.
+ */
+export function releaseYouTubeHold(reservationId?: string): void {
+  if (reservationId) release(reservationId);
+}
+
+/**
  * Push a running download's reservation another `RESERVATION_TTL_MS` ahead, putting it back when
  * another command already dropped it as expired. Runs on a timer from `reserveYouTubeDownload`
  * until the reservation is settled, so a download longer than the window keeps its slots.

@@ -2,11 +2,19 @@ import { spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
-import { DownloadSession, DownloadSnapshot, LivePhase, QueueSnapshot, StopMode } from "../download-session.js";
+import { DownloadSession, DownloadSnapshot, EndMode, LivePhase, QueueSnapshot, StopMode } from "../download-session.js";
 import { GalleryDownloadError } from "../gallerydl.js";
 import { AbortError } from "../run.js";
 import { FinishError, isFinishingTemp, removeRecordingTemps } from "../live-finish.js";
-import { LiveStreamError, VideoDownloadResult, cleanUpRun } from "../ytdlp.js";
+import { siteOf } from "../site.js";
+import {
+  LiveStreamError,
+  VideoDownloadResult,
+  cleanUpRun,
+  emptyCleanup,
+  removePartialDownloads,
+  restoreShieldedImages,
+} from "../ytdlp.js";
 import { WATCH_FRESH_MS } from "../../worker/run-job.js";
 import {
   CLAIMED_FILE,
@@ -29,16 +37,20 @@ import {
   STARTED_FILE,
   STATE_FILE,
   STOP_FILE,
+  StopFileMode,
   VIEW_FILE,
   WATCH_FILE,
   ageMs,
   createJobDir,
   isLiveSpec,
+  isPausableSpec,
   jobKey,
   latestRecovery,
   listJobDirs,
   publishJsonExclusive,
+  publishPaused,
   readJson,
+  readStopMode,
   recoveryFile,
   touch,
   writeJsonAtomic,
@@ -123,6 +135,32 @@ export class SettledElsewhereError extends Error {
     this.name = "SettledElsewhereError";
   }
 }
+
+/** Pause Download on a job that cannot be paused: a recording, or a running webpage, thumbnail or transcript. */
+export class NotPausableError extends Error {
+  constructor() {
+    super("This download can't be paused.");
+    this.name = "NotPausableError";
+  }
+}
+
+/**
+ * The job a watcher waits for was paused, and the watcher asked to hear of it (`whenPaused: "reject"`). Carries what
+ * every rejection of `runBackgroundJob` does; nothing about the job is settled: it ends later, after a resume.
+ */
+export class PausedJobError extends Error {
+  constructor(
+    public readonly runId: string,
+    public readonly dir: string,
+    public readonly savedCount: number = 0,
+  ) {
+    super("This download is paused.");
+    this.name = "PausedJobError";
+  }
+}
+
+/** What a watcher does when its job is paused: waits for the resume and the end (a view), or rejects (a toast). */
+export type WhenPaused = "wait" | "reject";
 
 const sleep = (ms: number, signal?: AbortSignal) =>
   new Promise<void>((resolve) => {
@@ -535,28 +573,29 @@ export function queueOverlay(
   return { state: "queued", ahead };
 }
 
-export type { StopMode };
+export type { EndMode, StopMode };
 
-/** The stop a job's stop file asks for, or undefined without one. Anything but `finish` is a cancel. */
-export function stopModeOf(dir: string): StopMode | undefined {
-  let text: string;
-  try {
-    text = fs.readFileSync(path.join(dir, STOP_FILE), "utf8").trim();
-  } catch {
-    return undefined;
-  }
-  return text === "finish" ? "finish" : "cancel";
+/**
+ * The stop a job's stop file asks for, or undefined without one. An empty file is a cancel; a word this version does
+ * not know is `unknown` (a download takes it for a cancel, a recording ignores it: see `readStopMode`).
+ */
+export function stopModeOf(dir: string): StopFileMode | undefined {
+  return readStopMode(dir);
 }
 
 /**
  * Ask the worker to stop: `cancel` ends the download and removes what it left (Discard Recording), `finish` ends a
- * live recording and keeps it (Stop and Save; any other job takes it as a cancel). A cancel is never turned into a
- * finish: the worker may already be discarding, and a stop that has to end the worker relies on the cancel still
- * being there when the worker reads the file on its way out.
+ * live recording and keeps it (Stop and Save; any other job takes it as a cancel), `pause` ends a video or gallery
+ * download and keeps its partial files (any other job runs on). A cancel is never replaced: the worker may already be
+ * discarding, and a stop that has to end the worker relies on the cancel still being there when the worker reads the
+ * file on its way out. A pause is never written over a finish either (a stop is under way); a cancel may replace a
+ * pause.
  */
 export function requestStop(dir: string, mode: StopMode = "cancel"): void {
   const file = path.join(dir, STOP_FILE);
-  if (mode === "finish" && stopModeOf(dir) === "cancel") return;
+  const current = stopModeOf(dir);
+  if (current === "cancel" && mode !== "cancel") return;
+  if (mode === "pause" && current === "finish") return;
   // Written whole under a temporary name and renamed: the worker reads the file as soon as it exists, and an empty
   // one caught between its creation and its write would be taken for a cancel.
   const tmp = `${file}.${process.pid}.${randomUUID()}.tmp`;
@@ -584,10 +623,19 @@ function requireJob(dir: string): Job {
  * liveness; a job that reads as finished but whose result cannot be read is given a few polls and then reported. A
  * waiting or paused job is never dead. While the job waits the watcher moves the queue itself every WAITING_PUMP_MS:
  * the worker whose end would have started it may have been killed, and nothing else may be open to pump.
+ *
+ * A paused job is waited for through its resume (`whenPaused: "wait"`), or rejects with PausedJobError ("reject").
+ * `cancelIdle` (a stop) ends a waiting or paused job itself, since no worker is there to answer the stop file.
  */
 async function waitForResult(
   dir: string,
-  o: { pollMs: number; signal?: AbortSignal; onJob?: (job: Job, liveness: Liveness) => void },
+  o: {
+    pollMs: number;
+    signal?: AbortSignal;
+    onJob?: (job: Job, liveness: Liveness) => void;
+    whenPaused?: WhenPaused;
+    cancelIdle?: boolean;
+  },
 ): Promise<JobResult> {
   let unreadable = 0;
   let pumpedAt = Date.now();
@@ -602,6 +650,14 @@ async function waitForResult(
     o.onJob?.(job, liveness);
     // An aborted watcher does nothing more, settling a dead job included.
     if (o.signal?.aborted) throw new AbortError();
+    if (o.cancelIdle && (liveness === "queued" || liveness === "paused")) {
+      const ended = await cancelWithoutWorker(job);
+      // Otherwise a pump started it meanwhile: its worker answers the stop file.
+      if (ended) return ended;
+    }
+    if (liveness === "paused" && o.whenPaused === "reject") {
+      throw new PausedJobError(job.spec.runId, dir, job.state?.savedCount ?? 0);
+    }
     if (liveness === "queued" && Date.now() - pumpedAt >= WAITING_PUMP_MS) {
       pumpedAt = Date.now();
       await pumpQueue({ jobsRoot: path.dirname(dir) });
@@ -627,7 +683,7 @@ async function waitForResult(
  * and a worker that is alive is waited for however long that takes. A worker that dies is reconciled, which finishes
  * the recording. On any other job `finish` is a cancel.
  */
-export async function stopJob(dir: string, o?: { graceMs?: number; mode?: StopMode }): Promise<JobResult> {
+export async function stopJob(dir: string, o?: { graceMs?: number; mode?: EndMode }): Promise<JobResult> {
   const finish = o?.mode === "finish" && isLiveSpec(requireJob(dir).spec);
   requestStop(dir, finish ? "finish" : "cancel");
   if (finish) return waitForResult(dir, { pollMs: POLL_MS });
@@ -635,6 +691,14 @@ export async function stopJob(dir: string, o?: { graceMs?: number; mode?: StopMo
   for (;;) {
     const job = requireJob(dir);
     if (job.result) return job.result;
+    // A waiting or paused job has no worker to read the stop file: it is ended here. Looked at by its markers first,
+    // so that a running job is not looked up as a process on every poll.
+    if (mayBeIdle(dir)) {
+      const ended = await cancelWithoutWorker(job);
+      if (ended) return ended;
+    }
+    // A resume that came as the stop was asked for took the stop file with it; the cancel stands.
+    if (!fs.existsSync(path.join(dir, STOP_FILE))) requestStop(dir, "cancel");
     const left = deadline - Date.now();
     if (left <= 0) break;
     await sleep(Math.min(POLL_MS, left));
@@ -644,7 +708,250 @@ export async function stopJob(dir: string, o?: { graceMs?: number; mode?: StopMo
   // result, and its tool could still be writing the files a cleanup would remove.
   const state = requireJob(dir).state;
   if (state) await killIdentified(state.worker);
-  return waitForResult(dir, { pollMs: POLL_MS });
+  return waitForResult(dir, { pollMs: POLL_MS, cancelIdle: true });
+}
+
+/** The job has a marker of a job without a worker: paused, or waiting and not started. */
+function mayBeIdle(dir: string): boolean {
+  if (fs.existsSync(path.join(dir, PAUSED_FILE))) return true;
+  return fs.existsSync(path.join(dir, QUEUED_FILE)) && !fs.existsSync(path.join(dir, STARTED_FILE));
+}
+
+/**
+ * A stop of a job that has no worker: a waiting one (claimed first, as a pump would claim it, so that none starts it
+ * now) or a paused one. Its result is published exclusively (a cancel, with the files the paused runs saved), and
+ * then the partial files its last state names are removed. A worker a racing pump started sees the result and leaves
+ * through its own stop. Undefined when the job is neither (a pump claimed it first: it is starting, and its worker
+ * answers the stop file).
+ */
+async function cancelWithoutWorker(job: Job): Promise<JobResult | undefined> {
+  const { dir } = job;
+  const liveness = await jobLiveness(job);
+  if (liveness === "queued") {
+    if (!publishJsonExclusive(path.join(dir, STARTED_FILE), { schema: 1, at: Date.now() } satisfies MarkerFile)) {
+      return undefined;
+    }
+    // Claimed: nothing can start it any more.
+  } else if (liveness !== "paused") {
+    return liveness === "finished" ? existingResult(dir) : undefined;
+  }
+  const state = readJson<JobState>(path.join(dir, STATE_FILE)) ?? job.state;
+  // A result claimed a moment ago is under the claimed name only.
+  const before = existingResult(dir);
+  if (before) return before;
+  const cancelled = buildResult(
+    job,
+    state,
+    { ok: false, error: { name: "AbortError", message: "aborted" } },
+    Date.now(),
+  );
+  if (!publishJsonExclusive(path.join(dir, RESULT_FILE), cancelled)) {
+    // Another command, or a worker, ended it first: its result stands, and what to remove was its to remove.
+    const result = readResult(dir);
+    if (!result) throw new Error(`The result in ${dir} cannot be read`);
+    return result;
+  }
+  if (state) {
+    // A paused job's worker has ended its tools; these are only ever a killed one's, which are ended again here.
+    await Promise.all(state.children.map((child) => killIdentified(child)));
+    try {
+      cleanUpRun(state.cleanup);
+    } catch {
+      /* what could not be removed stays; the result matters more */
+    }
+  }
+  return cancelled;
+}
+
+/**
+ * Whether Pause Download applies to a job in this state: a waiting job of any kind but a recording (it is held in the
+ * queue), and a running video or gallery download (see `isPausableSpec`).
+ */
+export function canPause(job: Job, liveness: Liveness): boolean {
+  if (isLiveSpec(job.spec)) return false;
+  if (liveness === "queued") return true;
+  return liveness === "running" && isPausableSpec(job.spec);
+}
+
+/**
+ * Hold a waiting job: its start is claimed first, as a pump claims it (exclusively making `started`), so no pump or
+ * Start Now can start its worker from then on, and only then is it marked paused and its `queued` removed. The stop
+ * file says `pause` as well, for a worker that started some other way. False when a pump claimed it first: it is
+ * starting, and is paused as a running job is.
+ */
+function pauseWaiting(dir: string, reason: PausedMarker["reason"]): boolean {
+  if (!publishJsonExclusive(path.join(dir, STARTED_FILE), { schema: 1, at: Date.now() } satisfies MarkerFile)) {
+    return false;
+  }
+  // Ended (cancelled) while this looked: nothing to hold. The claim reads as a start whose worker never came, which
+  // changes nothing next to a result.
+  if (hasResultFile(dir)) return false;
+  try {
+    requestStop(dir, "pause");
+  } catch {
+    /* the claim alone keeps every pump from starting it */
+  }
+  // `paused` before `queued` goes: a job is never seen with neither (see jobLiveness).
+  if (!publishPaused(dir, reason)) return false;
+  fs.rmSync(path.join(dir, QUEUED_FILE), { force: true });
+  return true;
+}
+
+/**
+ * Pause a job whose worker is gone (ended after it did not answer a pause, or found dead with a pause asked of it):
+ * its recorded tools are ended (identity proven), the cover and captions it wrote for an unfinished video go, the
+ * pictures it shielded are put back, and its last state is left naming its partial files, which stay for a resume.
+ * Then the marker. Nothing happens to a job that has a result.
+ */
+async function pauseWithoutWorker(dir: string, reason: PausedMarker["reason"]): Promise<void> {
+  const state = readJson<JobState>(path.join(dir, STATE_FILE));
+  if (state) await Promise.all(state.children.map((child) => killIdentified(child)));
+  if (hasResultFile(dir)) return;
+  if (state) {
+    const { cleanup } = state;
+    try {
+      // The cover first: it may have taken a saved picture's name, which the picture then gets back.
+      removePartialDownloads([], [], cleanup.extras);
+      restoreShieldedImages(cleanup.shield, cleanup.touched);
+    } catch {
+      /* what could not be put back keeps its hidden name, and with it the picture */
+    }
+    try {
+      writeJsonAtomic(path.join(dir, STATE_FILE), {
+        ...state,
+        children: [],
+        cleanup: { ...emptyCleanup(), destinations: cleanup.destinations, mergeTargets: cleanup.mergeTargets },
+      } satisfies JobState);
+    } catch {
+      /* the pictures are back already; a stop of the paused job finds them where they are */
+    }
+  }
+  publishPaused(dir, reason);
+}
+
+/**
+ * Pause Download. A waiting job is held in the queue (any kind but a recording). A running video or gallery download
+ * is asked to pause through its stop file: its worker ends the tool, keeps the partial files, puts shielded pictures
+ * back and leaves the `paused` marker instead of a result. A worker that has not done so after `graceMs` is ended
+ * (identity proven, through `killIdentified` only, and its recorded tools with it) and the job is paused from its last
+ * state here. Resolves with "paused", or "finished" when the job ended first (a pause cannot replace a stop under
+ * way). Throws NotPausableError for a recording and for any other running kind.
+ */
+export async function pauseJob(
+  dir: string,
+  o?: { graceMs?: number; reason?: PausedMarker["reason"] },
+): Promise<"paused" | "finished"> {
+  const reason = o?.reason ?? "user";
+  const job = requireJob(dir);
+  if (isLiveSpec(job.spec)) throw new NotPausableError();
+  let liveness = await jobLiveness(job);
+  if (liveness === "queued") {
+    if (pauseWaiting(dir, reason)) return "paused";
+    // A pump started it a moment ago.
+    liveness = await jobLiveness(requireJob(dir));
+  }
+  if (liveness === "finished") return "finished";
+  if (liveness === "paused") return "paused";
+  if (!isPausableSpec(job.spec)) throw new NotPausableError();
+
+  // The run being paused, by when it was started: once this changes, the run paused and was resumed already, and its
+  // new worker is none of this pause's business.
+  const run = startedAt(dir, Date.now());
+  // A worker found dead is not waited for: it is paused from its last state at once.
+  const dead = liveness === "dead";
+  requestStop(dir, "pause");
+  const answered = (): "paused" | "finished" | undefined => {
+    if (hasResultFile(dir)) return "finished";
+    const marker = readJson<PausedMarker>(path.join(dir, PAUSED_FILE));
+    if (marker) {
+      if (marker.reason !== reason) {
+        try {
+          writeJsonAtomic(path.join(dir, PAUSED_FILE), { ...marker, reason } satisfies PausedMarker);
+        } catch {
+          /* the pause holds; only its wording differs */
+        }
+      }
+      return "paused";
+    }
+    if (fs.existsSync(path.join(dir, PAUSED_FILE))) return "paused";
+    return startedAt(dir, Date.now()) !== run ? "paused" : undefined;
+  };
+  // A stop under way (a cancel, or a recording's finish) keeps the stop file: the job ends, and is not paused.
+  if (stopModeOf(dir) !== "pause") {
+    await waitForResult(dir, { pollMs: POLL_MS });
+    return "finished";
+  }
+  const deadline = dead ? 0 : Date.now() + (o?.graceMs ?? STOP_GRACE_MS);
+  for (;;) {
+    const said = answered();
+    if (said) return said;
+    const left = deadline - Date.now();
+    if (left <= 0) break;
+    await sleep(Math.min(POLL_MS, left));
+  }
+  // The worker did not answer. End it and its tools, only when proven to be this run's, and pause the job here once
+  // nothing of it runs: the worker may yet answer as it is ended (it takes the signal for the pause asked of it).
+  const state = readJson<JobState>(path.join(dir, STATE_FILE));
+  const thisRun = state && (run === undefined || state.heartbeatAt >= run) ? state : undefined;
+  if (thisRun) {
+    await killIdentified(thisRun.worker);
+    await Promise.all(thisRun.children.map((child) => killIdentified(child)));
+  }
+  for (;;) {
+    const said = answered();
+    if (said) return said;
+    // Gone: this run's worker is no longer there (its heartbeat may look fresh for a while yet), or the job reads as
+    // dead. Its tools are ended (again) before anything is put back.
+    const gone =
+      (thisRun !== undefined && (await isSameProcess(thisRun.worker)) === "different") ||
+      (await jobLiveness(requireJob(dir))) === "dead";
+    if (gone) {
+      await pauseWithoutWorker(dir, reason);
+      continue;
+    }
+    await sleep(POLL_MS);
+  }
+}
+
+/**
+ * Resume Download: a paused job is queued again and the queue moved, so it starts now if a slot is free. Its `stop`
+ * and `started` go first and the marker is turned from `paused` into `queued` last, so the job reads as paused until
+ * then and no pump can start it with the pause's stop file still there. The new worker goes on from the files on disk
+ * and from the paused run's last state. Throws when the job is not paused.
+ */
+export async function resumeJob(env: JobEnv, dir: string): Promise<void> {
+  const job = requireJob(dir);
+  if ((await jobLiveness(job)) !== "paused") throw new Error("This download is not paused.");
+  fs.rmSync(path.join(dir, STOP_FILE), { force: true });
+  fs.rmSync(path.join(dir, STARTED_FILE), { force: true });
+  // Both markers for a moment, which reads as paused; then only `queued`.
+  writeJsonAtomic(path.join(dir, QUEUED_FILE), { schema: 1, at: Date.now() } satisfies MarkerFile);
+  fs.rmSync(path.join(dir, PAUSED_FILE), { force: true });
+  await pumpQueue(env);
+}
+
+/**
+ * A site refused a download: hold every job waiting for that site (paused, reason "blocked") so that none starts
+ * into the block; the person resumes them later. Never a running job, a recording or another site's job. Resolves with
+ * how many were held; never throws.
+ */
+export async function pauseQueuedForSite(root: string, site: string): Promise<number> {
+  if (!site) return 0;
+  let held = 0;
+  try {
+    for (const job of listJobs(root)) {
+      if (isLiveSpec(job.spec) || siteOf(job.spec.init.url) !== site) continue;
+      if ((await jobLiveness(job)) !== "queued") continue;
+      try {
+        if (pauseWaiting(job.dir, "blocked")) held++;
+      } catch {
+        /* the next one is held all the same */
+      }
+    }
+  } catch {
+    /* the jobs folder could not be read */
+  }
+  return held;
 }
 
 /** The result on disk, or undefined. A result file that exists but cannot be read is an error. */
@@ -671,6 +978,12 @@ export async function reconcileDeadJob(job: Job): Promise<JobResult | undefined>
   const cancelled = stopModeOf(dir) === "cancel";
   if (isLiveSpec(spec) && state?.live && state.live.phase !== "waiting" && !cancelled) {
     return reconcileDeadRecording(job, state);
+  }
+  // A worker asked to pause that died before it could (or that a pause had to end): the person asked to keep the
+  // files, so the job is paused from its last state, as the pause would have, and gets no result.
+  if (isPausableSpec(spec) && stopModeOf(dir) === "pause") {
+    await pauseWithoutWorker(dir, "user");
+    return existingResult(dir);
   }
   // A worker misjudged as dead (asleep through its start, or unknown for a long time) sees this within a second and
   // stops its tool instead of running on after the job was declared over.
@@ -711,19 +1024,32 @@ function removeQuietly(file: string): void {
   }
 }
 
-/** Write a dead job's result unless another command wrote one first; returns the result now on disk. */
-function publishResult(job: Job, state: JobState | undefined, outcome: JobResult["outcome"]): JobResult {
-  const { dir, spec } = job;
-  // Exclusive: two commands may settle the same dead job at once, and the second must not write over the first.
-  publishJsonExclusive(path.join(dir, RESULT_FILE), {
+/**
+ * The result of a job its worker cannot write: as of `finishedAt`, by default when the worker was last known to be
+ * alive (not when somebody noticed it was gone), with the files its runs saved and their last progress.
+ */
+function buildResult(
+  job: Job,
+  state: JobState | undefined,
+  outcome: JobResult["outcome"],
+  finishedAt?: number,
+): JobResult {
+  const { spec } = job;
+  return {
     schema: 1,
     runId: spec.runId,
-    // When the worker was last known to be alive, not when somebody noticed it was gone.
-    finishedAt: state?.heartbeatAt ?? spec.createdAt,
+    finishedAt: finishedAt ?? state?.heartbeatAt ?? spec.createdAt,
     savedCount: state?.savedCount ?? 0,
     outcome,
     snapshot: state?.snapshot ?? new DownloadSession(spec.init, spec.createdAt).getSnapshot(),
-  });
+  };
+}
+
+/** Write a dead job's result unless another command wrote one first; returns the result now on disk. */
+function publishResult(job: Job, state: JobState | undefined, outcome: JobResult["outcome"]): JobResult {
+  const { dir } = job;
+  // Exclusive: two commands may settle the same dead job at once, and the second must not write over the first.
+  publishJsonExclusive(path.join(dir, RESULT_FILE), buildResult(job, state, outcome));
   const result = readResult(dir);
   if (!result) throw new Error(`The result in ${dir} cannot be read`);
   return result;
@@ -855,6 +1181,8 @@ export async function watchJob(
     owner?: boolean;
     viewer?: boolean;
     pollMs?: number;
+    /** A paused job is waited for through its resume ("wait", the default), or rejects with PausedJobError. */
+    whenPaused?: WhenPaused;
   },
 ): Promise<JobResult> {
   if (o.signal?.aborted) throw new AbortError();
@@ -883,6 +1211,7 @@ export async function watchJob(
     return await waitForResult(dir, {
       pollMs: o.pollMs ?? POLL_MS,
       signal: o.signal,
+      whenPaused: o.whenPaused,
       onJob: (job, liveness) => {
         if (!o.onSnapshot) return;
         // A waiting or paused job has no worker to write progress: it is shown from what it was asked for (or from
@@ -1000,7 +1329,9 @@ function rebuildError(error: JobError): Error {
 /**
  * Start, watch as owner, claim. Resolves with what the job's runner returned; rejects with AbortError, LiveStreamError,
  * GalleryDownloadError (with `files`), an Error named "NoTranscriptError" (with `reason`) or "InterruptedError", or Error.
- * Every rejection after the start carries `runId`, `dir` and `savedCount`. `stopSignal` stops the job (a cancel:
+ * Every rejection after the start carries `runId`, `dir` and `savedCount`. With `whenPaused: "reject"` a pause of the
+ * job rejects with PausedJobError (its `savedCount` is what the paused runs saved), and nothing is claimed: the job
+ * ends after a resume, and is settled then like any job that finished without its command. `stopSignal` stops the job (a cancel:
  * Stop Download, Discard Recording, Cancel Waiting). `finishSignal` ends a live recording and saves it (Stop and
  * Save); the job's value is then the saved recording, however long finishing it takes. It is a second signal, not a
  * reason on the first, so a Discard Recording can still follow a Stop and Save that is saving. On any other job a
@@ -1009,12 +1340,17 @@ function rebuildError(error: JobError): Error {
 export async function runBackgroundJob<K extends keyof JobValues>(
   env: JobEnv,
   job: NewJobOf<K>,
-  o: { onSnapshot?: (s: DownloadSnapshot) => void; stopSignal?: AbortSignal; finishSignal?: AbortSignal },
+  o: {
+    onSnapshot?: (s: DownloadSnapshot) => void;
+    stopSignal?: AbortSignal;
+    finishSignal?: AbortSignal;
+    whenPaused?: WhenPaused;
+  },
 ): Promise<{ value: JobValues[K]; savedCount: number; runId: string; dir: string }> {
   if (o.stopSignal?.aborted || o.finishSignal?.aborted) throw new AbortError();
   const { runId, dir } = await startJob(env, job);
   // stopJob, not only the stop file: a frozen worker would otherwise keep this command waiting for good.
-  const onStop = (mode: StopMode) => () => {
+  const onStop = (mode: EndMode) => () => {
     stopJob(dir, { mode }).catch(() => undefined);
   };
   const onCancel = onStop("cancel");
@@ -1024,8 +1360,9 @@ export async function runBackgroundJob<K extends keyof JobValues>(
   if (o.stopSignal?.aborted) onCancel();
   else if (o.finishSignal?.aborted) onFinish();
   try {
-    await watchJob(dir, { onSnapshot: o.onSnapshot, owner: true });
+    await watchJob(dir, { onSnapshot: o.onSnapshot, owner: true, whenPaused: o.whenPaused });
   } catch (error) {
+    if (error instanceof PausedJobError) throw error;
     throw Object.assign(error instanceof Error ? error : new Error(String(error)), { runId, dir, savedCount: 0 });
   } finally {
     o.stopSignal?.removeEventListener("abort", onCancel);
@@ -1055,7 +1392,12 @@ export function jobOf(error: unknown): { runId: string; dir: string } | undefine
 export async function runVideoJob(
   env: JobEnv,
   job: NewJobOf<"video">,
-  o: { onSnapshot?: (s: DownloadSnapshot) => void; stopSignal?: AbortSignal; finishSignal?: AbortSignal },
+  o: {
+    onSnapshot?: (s: DownloadSnapshot) => void;
+    stopSignal?: AbortSignal;
+    finishSignal?: AbortSignal;
+    whenPaused?: WhenPaused;
+  },
 ): Promise<{ result: VideoDownloadResult; savedCount: number; runId: string; dir: string }> {
   const { value, ...rest } = await runBackgroundJob(env, job, o);
   return { result: value, ...rest };

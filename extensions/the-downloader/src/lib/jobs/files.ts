@@ -39,6 +39,37 @@ export const QUEUE_FILE = "queue.json";
 export type MarkerFile = { schema: 1; at: number };
 export type PausedMarker = MarkerFile & { reason: "user" | "blocked" };
 export type QueueFile = { schema: 1; max: number | null };
+
+/**
+ * What a job's stop file says, undefined without one. An empty file is a cancel (what the first workers were stopped
+ * with); a word this version does not know is `unknown`, which a download takes for a cancel and a recording ignores:
+ * a recording is never discarded on a word nobody meant as a Discard Recording.
+ */
+export type StopFileMode = "cancel" | "finish" | "pause" | "unknown";
+
+export function readStopMode(dir: string): StopFileMode | undefined {
+  let text: string;
+  try {
+    text = fs.readFileSync(path.join(dir, STOP_FILE), "utf8").trim();
+  } catch {
+    return undefined;
+  }
+  if (text === "" || text === "cancel") return "cancel";
+  if (text === "finish" || text === "pause") return text;
+  return "unknown";
+}
+
+/**
+ * Write the paused marker unless the job has one (a first marker's reason stands). False when it could not be written.
+ */
+export function publishPaused(dir: string, reason: PausedMarker["reason"]): boolean {
+  try {
+    publishJsonExclusive(path.join(dir, PAUSED_FILE), { schema: 1, at: Date.now(), reason } satisfies PausedMarker);
+    return true;
+  } catch {
+    return false;
+  }
+}
 /**
  * `recovering.<n>`: a command found a live recording's worker dead and started worker number n to finish it. Made
  * exclusively, so one command starts each attempt; a worker that sees a number above the one it started with lets
@@ -86,7 +117,7 @@ export type VideoJobSpec = JobSpecBase & {
   binaryPath: string;
   options: Omit<
     VideoDownloadArgs,
-    "abortSignal" | "onFileSaved" | "onSpawn" | "onCleanupState" | "finishSignal" | "onRecordingFiles"
+    "abortSignal" | "onFileSaved" | "onSpawn" | "onCleanupState" | "finishSignal" | "onRecordingFiles" | "pauseSignal"
   >;
   /**
    * A live recording (with `options.live`): how the worker finishes it once the tool has stopped (the ffmpeg is
@@ -115,7 +146,7 @@ export type JobTitles = { done: string; failed: string };
 export type GalleryJobSpec = JobSpecBase & {
   kind: "gallery";
   binaryPath: string;
-  options: Omit<GalleryDownloadOptions, "abortSignal" | "onSpawn">;
+  options: Omit<GalleryDownloadOptions, "abortSignal" | "onSpawn" | "pauseSignal">;
   titles: JobTitles;
   /** What to say when the site wants a login; the command knows which browser is set. */
   loginHint: string;
@@ -149,6 +180,14 @@ export type JobSpec = VideoJobSpec | GalleryJobSpec | WebsiteJobSpec | Thumbnail
 /** A live recording: a video job told to record (`options.live`). */
 export function isLiveSpec(spec: JobSpec): spec is VideoJobSpec & { options: { live: object } } {
   return spec.kind === "video" && spec.options.live !== undefined;
+}
+/**
+ * A running job of this kind can be paused and resumed from what is on disk: a video (yt-dlp goes on from its
+ * `.part` files, a list skips what it saved) or a gallery (gallery-dl skips saved files). Not a recording (it has
+ * Stop and Save) nor the kinds that take seconds (a webpage, a thumbnail, a transcript).
+ */
+export function isPausableSpec(spec: JobSpec): boolean {
+  return (spec.kind === "video" && !isLiveSpec(spec)) || spec.kind === "gallery";
 }
 export const JOB_KINDS = ["video", "gallery", "website", "thumbnail", "transcript"] as const;
 

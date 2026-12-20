@@ -3,6 +3,7 @@ import path from "node:path";
 import { DownloadSession, DownloadSnapshot } from "../lib/download-session.js";
 import {
   CLAIMED_FILE,
+  GalleryValue,
   JOB_FILE,
   JOB_KINDS,
   JobError,
@@ -10,17 +11,20 @@ import {
   JobSpec,
   JobState,
   LiveState,
+  PAUSED_FILE,
   ProcessRef,
   RESULT_FILE,
   STATE_FILE,
-  STOP_FILE,
   VIEW_FILE,
   WATCH_FILE,
   ageMs,
   isLiveSpec,
+  isPausableSpec,
   latestRecovery,
   publishJsonExclusive,
+  publishPaused,
   readJson,
+  readStopMode,
   recoveryFile,
   writeJsonAtomic,
 } from "../lib/jobs/files.js";
@@ -29,9 +33,24 @@ import { StreamNotStartedError } from "../lib/live.js";
 import { FinishError } from "../lib/live-finish.js";
 import { describeJobOutcome } from "../lib/job-outcome.js";
 import { processStartTime } from "../lib/jobs/process.js";
-import { AbortError, KILL_GRACE_MS, killProcessGroup, killProcessTree, waitForGroupGone } from "../lib/run.js";
+import {
+  AbortError,
+  KILL_GRACE_MS,
+  PausedError,
+  killProcessGroup,
+  killProcessTree,
+  waitForGroupGone,
+} from "../lib/run.js";
+import { siteOf } from "../lib/site.js";
+import { isSiteBlock } from "../lib/site-block.js";
 import { NoTranscriptError } from "../lib/transcript-core.js";
-import { LiveStreamError, emptyCleanup } from "../lib/ytdlp.js";
+import {
+  CleanupState,
+  LiveStreamError,
+  VideoDownloadResult,
+  emptyCleanup,
+  removePartialDownloads,
+} from "../lib/ytdlp.js";
 import { notify as systemNotify } from "./notify.js";
 import {
   InterruptedRecordingError,
@@ -114,7 +133,50 @@ export function endTools(pids: Iterable<number>, signal?: NodeJS.Signals): void 
   }
 }
 
-/** Run the job in `dir` to its end. Always leaves a result.json; never throws for a failed download. */
+/** How a run ended, for what the worker does on its way out: the site of a job the site refused, to hold its queue. */
+export type RunJobEnd = { blockedSite?: string };
+
+/** What a paused run leaves to undo for a stop of the paused job: its partial files, nothing to put back. */
+function keptCleanup(state: CleanupState | undefined): CleanupState {
+  return {
+    ...emptyCleanup(),
+    destinations: [...(state?.destinations ?? [])],
+    mergeTargets: [...(state?.mergeTargets ?? [])],
+    extras: [...(state?.extras ?? [])],
+  };
+}
+
+const unique = (items: string[]) => [...new Set(items)];
+
+/** A previous run's partial files with this run's state: a stop after a resume removes what either run left. */
+function mergeCleanup(previous: CleanupState, current: CleanupState): CleanupState {
+  return {
+    destinations: unique([...previous.destinations, ...current.destinations]),
+    mergeTargets: unique([...previous.mergeTargets, ...current.mergeTargets]),
+    extras: unique([...previous.extras, ...current.extras]),
+    touched: [...current.touched],
+    shield: current.shield.map((image) => ({ ...image })),
+  };
+}
+
+/**
+ * True when the job ended because its site refused (HTTP 429, a bot check): a list the site stopped, or a failure
+ * whose words say so. A stop, a pause or an interruption is no answer from the site.
+ */
+export function endedWithSiteBlock(spec: JobSpec, outcome: JobResult["outcome"]): boolean {
+  if (outcome.ok) {
+    if (spec.kind !== "video") return false;
+    const value = outcome.value as VideoDownloadResult;
+    return Boolean(value.blocked) || (value.failure !== undefined && isSiteBlock(value.failure));
+  }
+  if (outcome.error.name === "AbortError" || outcome.error.name === "InterruptedError") return false;
+  return isSiteBlock(outcome.error.message);
+}
+
+/**
+ * Run the job in `dir` to its end. Leaves a result.json, unless the job was paused (then a `paused` marker, and the
+ * last state naming the partial files) or was not this worker's to run; never throws for a failed download.
+ */
 export async function runJob(
   dir: string,
   deps?: {
@@ -127,21 +189,30 @@ export async function runJob(
      */
     recovery?: number;
   },
-): Promise<void> {
+): Promise<RunJobEnd> {
   const startTime = deps?.processStartTime ?? processStartTime;
   const spec = readJson<JobSpec>(path.join(dir, JOB_FILE));
   if (!spec) throw new Error(`No readable ${JOB_FILE} in ${dir}`);
   // An order from a newer version, or a broken one, is not guessed at: nothing is run and nothing is written.
   if (!(JOB_KINDS as readonly string[]).includes(spec.kind)) throw new Error(`Unsupported job kind in ${dir}`);
   // A second worker on a finished job must neither run the download again nor overwrite its result.
-  if (fs.existsSync(path.join(dir, RESULT_FILE)) || fs.existsSync(path.join(dir, CLAIMED_FILE))) return;
+  if (fs.existsSync(path.join(dir, RESULT_FILE)) || fs.existsSync(path.join(dir, CLAIMED_FILE))) return {};
   const isLive = isLiveSpec(spec);
+  // Only a video or a gallery listens for a pause; every other kind runs on (a recording has Stop and Save).
+  const pausable = isPausableSpec(spec);
+  // Paused before this worker came up (a pump started it as the job was paused): nothing is run and nothing deleted,
+  // and the job stays paused. A pause asked of a job whose worker had not started yet is marked here.
+  if (!isLive && fs.existsSync(path.join(dir, PAUSED_FILE))) return {};
+  if (pausable && readStopMode(dir) === "pause") {
+    publishPaused(dir, "user");
+    return {};
+  }
   // A recording whose worker died is finished by a worker a settling command started for it, as attempt n (marked by
   // `recovering.<n>`, and told n by that command, not left to read the marks: a worker that boots late, after a
   // Mac slept right after its start, would read a later attempt's number and finish the recording beside it).
   // A worker whose attempt is no longer the newest leaves everything as it is: the newest one finishes it.
   const recovery = isLive ? (deps?.recovery ?? 0) : 0;
-  if (isLive && latestRecovery(dir).attempt !== recovery) return;
+  if (isLive && latestRecovery(dir).attempt !== recovery) return {};
 
   let session: DownloadSession | undefined;
   const controller = new AbortController();
@@ -154,13 +225,22 @@ export async function runJob(
   const stateFile = path.join(dir, STATE_FILE);
   // Read before this worker writes its own: it names the files of the recording to finish.
   const before = recovery > 0 ? readJson<JobState>(stateFile) : undefined;
-  const stopFile = path.join(dir, STOP_FILE);
+  // A resumed download: the paused run's last state names the partial files it left and how many files it saved.
+  // Its files stay this job's until it ends, so a stop after the resume removes what either run left.
+  const previous = isLive ? undefined : readJson<JobState>(stateFile);
+  const carried = previous?.runId === spec.runId ? previous : undefined;
+  const previousCleanup = keptCleanup(carried?.cleanup);
+  const previousSaved = carried?.savedCount ?? 0;
   const resultFile = path.join(dir, RESULT_FILE);
   const claimedFile = path.join(dir, CLAIMED_FILE);
   let worker: ProcessRef = { pid: process.pid, startedAt: "" };
   let children: ProcessRef[] = [];
-  let cleanup = emptyCleanup();
-  let fileSavedCount = 0;
+  let cleanup = mergeCleanup(previousCleanup, emptyCleanup());
+  let fileSavedCount = previousSaved;
+  // A pause: the runner ends its tool and keeps its partial files (`pauseSignal`).
+  const pauser = new AbortController();
+  // Set when the run ended on a pause: no result is written, only the paused marker.
+  let pausedRun = false;
   // Set once the download has settled: from then on only the final state is written.
   let ended = false;
   let lastStateWrite = 0;
@@ -237,22 +317,13 @@ export async function runJob(
       }),
     ).then(() => undefined);
   };
-  /**
-   * What a recording's stop file asks for: `finish` (Stop and Save) or a cancel (Discard Recording, and anything else
-   * it may say). `requestStop` writes the file whole under a temporary name, so an empty file is never one caught
-   * half written.
-   */
-  const stopMode = (): "finish" | "cancel" | undefined => {
-    let text: string;
-    try {
-      text = fs.readFileSync(stopFile, "utf8").trim();
-    } catch {
-      return undefined;
-    }
-    return text === "finish" ? "finish" : "cancel";
-  };
-  // A result written by someone else means the job was declared over (its worker was judged dead): stop as for a stop
-  // file, so the tool does not run on unseen. Any stop of a download is a cancel, whatever the file says.
+  // A result written by someone else means the job was declared over (its worker was judged dead, or a stop of it
+  // was taken as one of a job without a worker): stop as for a stop file, so the tool does not run on unseen.
+  //
+  // What the stop file asks for (`requestStop` writes it whole under a temporary name, so an empty file is never one
+  // caught half written): a recording takes `finish` (Stop and Save) and a cancel (Discard Recording) and nothing
+  // else, so a pause or a word it does not know never discards it. A video or a gallery takes `pause` as a pause;
+  // any other kind runs on through one. Anything else is a cancel of a download.
   const checkStop = () => {
     if (isLive && fs.existsSync(recoveryFile(dir, recovery + 1))) return release();
     if (fs.existsSync(resultFile) || fs.existsSync(claimedFile)) {
@@ -260,18 +331,31 @@ export async function runJob(
       else controller.abort();
       return;
     }
-    if (!fs.existsSync(stopFile)) return;
-    if (!isLive) return controller.abort();
-    const mode = stopMode();
-    if (mode === "finish") finisher.abort("finish");
-    else if (mode === "cancel") controller.abort();
+    const mode = readStopMode(dir);
+    if (mode === undefined) return;
+    if (isLive) {
+      if (mode === "finish") finisher.abort("finish");
+      else if (mode === "cancel") controller.abort();
+      return;
+    }
+    if (mode === "pause") {
+      if (pausable) pauser.abort();
+      return;
+    }
+    controller.abort();
   };
   // Once the download has ended a signal has nothing left to stop, but the handler stays until result.json is
   // written: without one, SIGTERM or SIGINT would end the worker between its final state and its result. A signal to
   // the worker of a recording (a logout, or a stop that had to end a worker) saves it, unless a cancel is asked for.
+  // A worker asked to pause that is ended by the command after the grace (it was slow to answer) pauses all the same:
+  // the person asked to keep the files.
   const onSignal = () => {
     if (ended) return;
-    if (!isLive) return controller.abort();
+    if (!isLive) {
+      if (pausable && readStopMode(dir) === "pause") pauser.abort();
+      else controller.abort();
+      return;
+    }
     checkStop();
     if (!controller.signal.aborted) finisher.abort("stopped");
   };
@@ -335,9 +419,11 @@ export async function runJob(
         const ctx: RunnerContext = {
           session,
           signal: controller.signal,
+          ...(pausable ? { pauseSignal: pauser.signal } : {}),
           dir,
           onFileSaved: (count) => {
-            fileSavedCount = count;
+            // This run's count: a resumed run goes on from the files the paused runs saved.
+            fileSavedCount = previousSaved + count;
           },
           onSpawn: (pid) => {
             tools.add(pid);
@@ -354,7 +440,7 @@ export async function runJob(
           },
           onCleanupState: (state) => {
             if (ended) return;
-            cleanup = state;
+            cleanup = mergeCleanup(previousCleanup, state);
             writeState();
           },
           ...(isLive
@@ -376,7 +462,15 @@ export async function runJob(
             : await runSpec(spec, ctx, deps?.runners);
         outcome = { ok: true, value };
       } catch (error) {
-        outcome = { ok: false, error: jobError(error) };
+        if (error instanceof PausedError && !controller.signal.aborted) {
+          pausedRun = true;
+          outcome = { ok: false, error: { name: "AbortError", message: "paused" } };
+        } else if (error instanceof PausedError) {
+          // A stop came while the run was pausing: it is a stop, and what the pause kept goes with it.
+          outcome = { ok: false, error: jobError(new AbortError()) };
+        } else {
+          outcome = { ok: false, error: jobError(error) };
+        }
       } finally {
         // Every runner settles once its tool has exited.
         tools.clear();
@@ -396,10 +490,26 @@ export async function runJob(
       unsubscribe?.();
     }
 
+    children = [];
+    if (pausedRun) {
+      // Paused: the tool has exited and the shielded pictures are back. The last state names the partial files
+      // (this run's and the paused runs' before it) for a stop of the paused job to remove, and nothing to put back;
+      // the marker comes after it, so whoever finds the job paused finds that state. No result: the job goes on.
+      writeState();
+      // A stop or a settle that declared the job over meanwhile has the last word; its result stands.
+      if (!fs.existsSync(resultFile) && !fs.existsSync(claimedFile)) publishPaused(dir, "user");
+      return {};
+    }
+    // A stop: the runner removed what this run left, and what the paused runs before it left goes too, as does what
+    // this run kept when the stop came as it was pausing (the runner's last report named it).
+    if (pausable && !outcome.ok && outcome.error.name === "AbortError") {
+      removePartialDownloads(cleanup.destinations, cleanup.mergeTargets, cleanup.extras);
+    }
+    // A resumed gallery says how many files it saved in all its runs, not in the last one.
+    if (spec.kind === "gallery" && previousSaved > 0) outcome = withEarlierFiles(outcome, previousSaved);
     // The tool has exited and the runner has undone what it had to: a reader running `cleanUpRun` on an older state
     // would delete a picture the runner already put back. So the last state says there is nothing left, before the
     // result.
-    children = [];
     cleanup = emptyCleanup();
     writeState();
 
@@ -430,22 +540,36 @@ export async function runJob(
   }
 
   // An unpublished result means the job was already reported as interrupted; a notification would contradict it.
-  if (!published || !spec.notify) return;
+  if (!published) return {};
+  // The site refused: the jobs waiting for it are held (see the worker's way out), so none starts into the block.
+  const end: RunJobEnd = endedWithSiteBlock(spec, outcome) ? { blockedSite: siteOf(spec.init.url) || undefined } : {};
+  if (!spec.notify) return end;
   // A command that is watching, or only showing the job, shows the outcome itself.
   try {
     const fresh = (file: string) => {
       const age = ageMs(path.join(dir, file));
       return age !== undefined && age <= WATCH_FRESH_MS;
     };
-    if (fresh(WATCH_FILE) || fresh(VIEW_FILE)) return;
+    if (fresh(WATCH_FILE) || fresh(VIEW_FILE)) return end;
     // The same words the history entry gets: a list cut short or a file followed by an error is no plain success.
     const said = describeJobOutcome(spec, { outcome, savedCount });
     // The person stopped it; they know.
-    if (said.status === "cancelled") return;
+    if (said.status === "cancelled") return end;
     await (deps?.notify ?? systemNotify)(NOTIFY_TITLE, said.message ? `${said.title} · ${said.message}` : said.title);
   } catch {
     /* the result is written; a notification that fails changes nothing */
   }
+  return end;
+}
+
+/** A gallery's value, or its error, with the files the paused runs before this one saved. */
+function withEarlierFiles(outcome: JobResult["outcome"], earlier: number): JobResult["outcome"] {
+  if (outcome.ok) {
+    const value = outcome.value as GalleryValue;
+    return { ok: true, value: { ...value, files: value.files + earlier } };
+  }
+  if (outcome.error.name !== "GalleryDownloadError") return outcome;
+  return { ok: false, error: { ...outcome.error, files: (outcome.error.files ?? 0) + earlier } };
 }
 
 /** The session's last frame; when the session never came to be, a fresh one's, and failing that the order itself. */

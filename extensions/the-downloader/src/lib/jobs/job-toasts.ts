@@ -1,5 +1,5 @@
 import { Clipboard, Toast, open, showInFinder } from "@raycast/api";
-import type { DownloadSession, DownloadSnapshot, LivePhase, StopMode } from "../download-session.js";
+import type { DownloadSession, DownloadSnapshot, EndMode, LivePhase } from "../download-session.js";
 import type { JobOutcome } from "../job-outcome.js";
 import { isYouTube } from "../detect.js";
 import { isYouTubeRateLimitError, recordYouTubeRateLimitHit } from "../rate-limit.js";
@@ -25,7 +25,7 @@ export function interruptedToast(toast: Toast, error: unknown): boolean {
  * A recording's two stops: `cancel` discards it (Discard Recording, Cancel Waiting), `finish` saves it (Stop and
  * Save). Two signals, not one with a reason, so a discard can still follow a Stop and Save that is saving.
  */
-export function recordingStops(): { cancel: AbortSignal; finish: AbortSignal; stop: (mode: StopMode) => void } {
+export function recordingStops(): { cancel: AbortSignal; finish: AbortSignal; stop: (mode: EndMode) => void } {
   const cancel = new AbortController();
   const finish = new AbortController();
   return {
@@ -40,7 +40,7 @@ export function recordingStops(): { cancel: AbortSignal; finish: AbortSignal; st
  * None while it is being saved, and never Discard Recording: a toast can't ask first, so that one is in the
  * recording's view and in Download History.
  */
-export function recordingToastActions(toast: Toast, phase: LivePhase | undefined, stop: (mode: StopMode) => void) {
+export function recordingToastActions(toast: Toast, phase: LivePhase | undefined, stop: (mode: EndMode) => void) {
   toast.primaryAction =
     phase === "waiting"
       ? { title: "Cancel Waiting", onAction: () => stop("cancel") }
@@ -73,7 +73,7 @@ export function recordingControls(o: {
 }): {
   cancel: AbortSignal;
   finish: AbortSignal;
-  stop: (mode: StopMode) => void;
+  stop: (mode: EndMode) => void;
   onSnapshot: (s: DownloadSnapshot) => void;
 } {
   const stops = recordingStops();
@@ -86,7 +86,7 @@ export function recordingControls(o: {
     const now = s.live?.phase ?? phase;
     if (now !== phase) recordingToastActions(o.toast, (phase = now), stop);
   };
-  const stop = (mode: StopMode) => {
+  const stop = (mode: EndMode) => {
     if (mode === "finish" && phase === "recording" && !stops.cancel.aborted && !saving) {
       saving = true;
       onSnapshot(o.snapshot());

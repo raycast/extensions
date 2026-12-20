@@ -23,8 +23,16 @@ export type MediaMeta = {
 /** What a recording does: waits for the stream to start, records it, or finishes it into the file. */
 export type LivePhase = "waiting" | "recording" | "finishing";
 
-/** How a stop ends a job: `cancel` discards (Stop Download, Discard Recording), `finish` saves a recording (Stop and Save). */
-export type StopMode = "cancel" | "finish";
+/**
+ * What a job's stop file asks for: `cancel` discards (Stop Download, Discard Recording), `finish` saves a recording
+ * (Stop and Save), `pause` ends a video or gallery download and keeps its partial files for a resume (see `pauseJob`).
+ */
+export type StopMode = "cancel" | "finish" | "pause";
+/**
+ * What a view's Stop actions ask for. A pause is no stop of the download a view shows: it goes through `pauseJob`,
+ * never through a session's stop handler, which would take anything but a finish for a cancel.
+ */
+export type EndMode = Exclude<StopMode, "pause">;
 
 /**
  * A live recording's progress. A recording has no total and no end, so it has no percentage and no time left: it
@@ -194,7 +202,7 @@ export function stagesFor(kind: DownloadKind, streams: number, live?: LiveSnapsh
 export class DownloadSession {
   private snapshot: DownloadSnapshot;
   private listeners = new Set<() => void>();
-  private stopHandler?: (mode: StopMode) => void;
+  private stopHandler?: (mode: EndMode) => void;
   private lastSampleAt = 0;
   private smoothedSpeed?: number;
   private lastSpeedAt = 0;
@@ -227,11 +235,11 @@ export class DownloadSession {
    * The form hands over its abort; the view's Stop action calls it, with the mode: a recording's Stop and Save is
    * `finish`, everything else (Stop Download, Discard Recording, Cancel Waiting) a `cancel`.
    */
-  onStop(handler: (mode: StopMode) => void) {
+  onStop(handler: (mode: EndMode) => void) {
     this.stopHandler = handler;
   }
 
-  stop(mode: StopMode = "cancel") {
+  stop(mode: EndMode = "cancel") {
     if (this.snapshot.status === "running") this.stopHandler?.(mode);
   }
 

@@ -1,12 +1,12 @@
 import { Action, Alert, Icon, Keyboard, confirmAlert } from "@raycast/api";
-import type { LivePhase, StopMode } from "../lib/download-session.js";
+import type { EndMode, LivePhase } from "../lib/download-session.js";
 
 /**
  * A recording's stop actions, the same in its view and in Download History. Stop and Save keeps what was recorded and
  * is no destructive action; Discard Recording loses it, so it asks first. A wait has nothing to lose: Cancel Waiting
  * asks nothing. A recording being saved has nothing left to stop, only to discard.
  */
-export function RecordingStopActions({ phase, onStop }: { phase: LivePhase; onStop: (mode: StopMode) => void }) {
+export function RecordingStopActions({ phase, onStop }: { phase: LivePhase; onStop: (mode: EndMode) => void }) {
   if (phase === "waiting") {
     return (
       <Action

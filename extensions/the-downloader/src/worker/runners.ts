@@ -48,6 +48,11 @@ export type RunnerContext = {
   session: DownloadSession;
   /** A stop: the download is ended and what it left is removed (for a recording, Discard Recording). */
   signal: AbortSignal;
+  /**
+   * Only a pausable job (see `isPausableSpec`) gets one: aborted to end the download and keep its partial files for
+   * a resume. The runner then rejects with `PausedError`.
+   */
+  pauseSignal?: AbortSignal;
   /** The job folder: scratch space that goes away with the job. */
   dir: string;
   /** A tool was started; the function it returns is called once that tool has exited (see `OnSpawn`). */
@@ -377,6 +382,7 @@ function runVideo(spec: VideoJobSpec, ctx: RunnerContext): Promise<VideoDownload
     {
       ...spec.options,
       abortSignal: ctx.signal,
+      pauseSignal: ctx.pauseSignal,
       onFileSaved: ctx.onFileSaved,
       onSpawn: ctx.onSpawn,
       onCleanupState: ctx.onCleanupState,
@@ -386,11 +392,12 @@ function runVideo(spec: VideoJobSpec, ctx: RunnerContext): Promise<VideoDownload
   );
 }
 
-// A stop leaves the files gallery-dl saved, as it does in the commands: each is a whole file the next run skips.
+// A stop leaves the files gallery-dl saved, as it does in the commands: each is a whole file the next run skips. So
+// does a pause, which is why a resumed gallery goes on where it was.
 async function runGallery(spec: GalleryJobSpec, ctx: RunnerContext): Promise<GalleryValue> {
   const { files } = await runGalleryDownload(
     spec.binaryPath,
-    { ...spec.options, abortSignal: ctx.signal, onSpawn: ctx.onSpawn },
+    { ...spec.options, abortSignal: ctx.signal, pauseSignal: ctx.pauseSignal, onSpawn: ctx.onSpawn },
     (progress) => {
       ctx.session.count(progress.files);
       ctx.onFileSaved(progress.files);

@@ -220,6 +220,28 @@ d("the worker, recording a live stream", () => {
     expect(fs.readdirSync(out)).toEqual([]);
   }, 20000);
 
+  it("records on through a pause and a word it does not know, and saves on a finish after them", async () => {
+    const { dir, out } = job();
+    const file = fromNow(out);
+    let between: { result: boolean; files: string[] } | undefined;
+    const stop = (async () => {
+      await stateWhen(dir, recording);
+      fs.writeFileSync(path.join(dir, "stop"), "pause");
+      await new Promise((resolve) => setTimeout(resolve, 800));
+      fs.writeFileSync(path.join(dir, "stop"), "later");
+      await new Promise((resolve) => setTimeout(resolve, 800));
+      between = { result: fs.existsSync(path.join(dir, "result.json")), files: fs.readdirSync(out) };
+      fs.writeFileSync(path.join(dir, "stop"), "finish");
+    })();
+    await runJob(dir);
+    await stop;
+    // Still recording after both: nothing ended and nothing was discarded or marked paused.
+    expect(between).toEqual({ result: false, files: ["ISS (abc).mp4.part"] });
+    expect(fs.existsSync(path.join(dir, "paused"))).toBe(false);
+    expect(valueOf(dir).filePath).toBe(file);
+    expect(valueOf(dir).live?.endedBy).toBe("finish");
+  }, 20000);
+
   it("a cancel after a finish is still a cancel", async () => {
     const { dir, out } = job();
     const file = fromNow(out);

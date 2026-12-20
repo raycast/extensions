@@ -1,8 +1,8 @@
 import fs from "node:fs";
 import path from "node:path";
-import { pumpQueue } from "../lib/jobs/client.js";
+import { pauseQueuedForSite, pumpQueue } from "../lib/jobs/client.js";
 import { LOG_FILE } from "../lib/jobs/files.js";
-import { runJob } from "./run-job.js";
+import { RunJobEnd, runJob } from "./run-job.js";
 
 // Entry of the detached download worker, bundled into assets/download-worker.cjs. It is started with
 // `stdio: "ignore"`, so anything worth reading after a crash goes to worker.log in the job folder.
@@ -44,11 +44,19 @@ if (!dir || !Number.isInteger(recovery) || recovery < 0) {
 
 /**
  * Move the queue before leaving, whichever way the job ended: this worker's slot is free now, and with Raycast closed
- * nobody else would start the next waiting job. pumpQueue never throws; the catch is for anything around it.
+ * nobody else would start the next waiting job. A job the site refused first holds the jobs waiting for that site
+ * (they are paused, and the person resumes them once the site lets downloads through again), so that none starts
+ * into the block. pumpQueue never throws; the catch is for anything around it.
  */
-async function pumpThenExit(code: number): Promise<never> {
+async function pumpThenExit(code: number, end?: RunJobEnd): Promise<never> {
+  const root = path.dirname(path.resolve(dir));
   try {
-    await pumpQueue({ jobsRoot: path.dirname(path.resolve(dir)) });
+    if (end?.blockedSite) await pauseQueuedForSite(root, end.blockedSite);
+  } catch (error) {
+    log(dir, error);
+  }
+  try {
+    await pumpQueue({ jobsRoot: root });
   } catch (error) {
     log(dir, error);
   }
@@ -58,7 +66,7 @@ async function pumpThenExit(code: number): Promise<never> {
 process.on("uncaughtException", fail);
 process.on("unhandledRejection", fail);
 runJob(dir, { recovery }).then(
-  () => pumpThenExit(0),
+  (end) => pumpThenExit(0, end),
   (error: unknown) => {
     log(dir, error);
     return pumpThenExit(2);

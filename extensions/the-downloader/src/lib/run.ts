@@ -229,6 +229,23 @@ export class AbortError extends Error {
 }
 
 /**
+ * Thrown by a download whose pause signal fired: its tool was ended as for a stop, but its partial files are left for
+ * a resume to go on from.
+ */
+export class PausedError extends Error {
+  constructor() {
+    super("paused");
+    this.name = "PausedError";
+  }
+}
+
+/** The one signal a tool listens to for a stop and a pause: either ends it. */
+export function eitherSignal(...signals: (AbortSignal | undefined)[]): AbortSignal | undefined {
+  const given = signals.filter((s): s is AbortSignal => s !== undefined);
+  return given.length <= 1 ? given[0] : AbortSignal.any(given);
+}
+
+/**
  * End `child` together with everything it started. On POSIX that is its
  * process group (negative pid; the child must have been spawned `detached`),
  * so grandchildren — yt-dlp's ffmpeg post-processor, its deno — die with it

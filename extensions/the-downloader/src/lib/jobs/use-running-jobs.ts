@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Toast, showToast } from "@raycast/api";
-import { DownloadSnapshot, StopMode, recordedText } from "../download-session.js";
+import { DownloadSnapshot, EndMode, recordedText } from "../download-session.js";
 import { statusLine } from "../download-status.js";
 import { errorText, formatScheduled, formatSpeed } from "../format.js";
 import { describeJobOutcome } from "../job-outcome.js";
@@ -160,7 +160,7 @@ export function stopToast(result: JobResult, spec?: JobSpec): { style: Toast.Sty
 const stopping = new Set<string>();
 
 /** What a stop says while it runs: a recording's Stop and Save saves, its Discard discards, a wait is cancelled. */
-function stoppingTitle(spec: JobSpec | undefined, snapshot: DownloadSnapshot | undefined, mode: StopMode): string {
+function stoppingTitle(spec: JobSpec | undefined, snapshot: DownloadSnapshot | undefined, mode: EndMode): string {
   if (!spec || !isLiveSpec(spec)) return "Stopping…";
   if (snapshot?.live?.phase === "waiting") return "Cancelling…";
   return mode === "finish" ? "Saving the Recording…" : "Discarding the Recording…";
@@ -172,10 +172,10 @@ function stoppingTitle(spec: JobSpec | undefined, snapshot: DownloadSnapshot | u
  * then ended; a recording is converted), so it says at once that it is stopping and reports how the job ended. A
  * Discard Recording still goes through while a Stop and Save of the same job is saving.
  */
-export async function stopRunningJob(dir: string, requested: StopMode = "cancel"): Promise<void> {
+export async function stopRunningJob(dir: string, requested: EndMode = "cancel"): Promise<void> {
   // Nothing is saved once a discard is under way, from here or from another command (the worker keeps a cancel over
   // a later finish): a Stop and Save then is that discard, and says so, or adds nothing to the discard's own toast.
-  const mode: StopMode =
+  const mode: EndMode =
     requested === "finish" && (stopping.has(`cancel:${dir}`) || stopModeOf(dir) === "cancel") ? "cancel" : requested;
   const key = `${mode}:${dir}`;
   if (stopping.has(key)) return;

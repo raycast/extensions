@@ -1,0 +1,823 @@
+// tests/pause.test.ts
+import { describe, it, expect, beforeAll, beforeEach, afterEach } from "vitest";
+import { spawn, spawnSync } from "node:child_process";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { buildWorker } from "../scripts/build-worker.mjs";
+import {
+  JOB_FILE,
+  JobResult,
+  JobSpec,
+  JobState,
+  PAUSED_FILE,
+  PausedMarker,
+  QUEUED_FILE,
+  RESULT_FILE,
+  STARTED_FILE,
+  STATE_FILE,
+  STOP_FILE,
+  VideoJobSpec,
+  createJobDir,
+  jobKey,
+  jobsRoot,
+  readJson,
+  writeJsonAtomic,
+} from "../src/lib/jobs/files";
+import { isSameProcess, processStartTime } from "../src/lib/jobs/process";
+import {
+  JobEnv,
+  NewJob,
+  NotPausableError,
+  PausedJobError,
+  canPause,
+  jobLiveness,
+  listJobs,
+  pauseJob,
+  pauseQueuedForSite,
+  readJob,
+  requestStop,
+  resumeJob,
+  runBackgroundJob,
+  startJob,
+  startQueuedNow,
+  stopJob,
+  stopModeOf,
+  watchJob,
+} from "../src/lib/jobs/client";
+import { settleFinishedJobs } from "../src/lib/jobs/settle";
+import { AbortError, PausedError } from "../src/lib/run";
+import { CleanupState, runVideoDownload } from "../src/lib/ytdlp";
+import { endedWithSiteBlock, runJob } from "../src/worker/run-job";
+
+// Pause keeps, cancel removes. The real worker, built once, runs a stand-in tool that saves `item1.mp4`, then writes
+// `item2<tag>.mp4.part` and waits for a `go2` file; a run that finds `item1.mp4` skips it, and one that finds the
+// `.part` goes on from it, as yt-dlp does. Each step it takes is logged, so a test sees which run did what.
+
+const FAKE = path.resolve("tests/fixtures/fake-ytdlp.mjs");
+let workerPath = "";
+let tool = "";
+let gate = "";
+let fakeWorker = "";
+let base = "";
+let env: JobEnv;
+let log = "";
+
+beforeAll(async () => {
+  const bin = fs.mkdtempSync(path.join(os.tmpdir(), "pause-bin-"));
+  workerPath = path.join(bin, "download-worker.cjs");
+  await buildWorker({ outfile: workerPath });
+  tool = path.join(bin, "resumable-tool.mjs");
+  fs.writeFileSync(
+    tool,
+    `#!/usr/bin/env node
+import fs from "node:fs";
+import path from "node:path";
+process.on("SIGTERM", () => process.exit(143));
+const args = process.argv.slice(2);
+const folder = path.dirname(args[args.indexOf("-o") + 1]);
+const log = (line) => fs.appendFileSync(path.join(path.dirname(folder), "log.txt"), line + "\\n");
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const say = (line) => new Promise((r) => process.stdout.write(line + "\\n", () => r()));
+const tag = process.env.TOOL_TAG ?? "";
+log("start " + path.basename(folder));
+for (const [name, go] of [["item1.mp4", "go1"], ["item2" + tag + ".mp4", "go2"]]) {
+  const file = path.join(folder, name);
+  if (fs.existsSync(file)) continue;
+  await say("[download] Destination: " + file);
+  const part = file + ".part";
+  log(name + " from " + (fs.existsSync(part) ? fs.statSync(part).size : 0));
+  fs.appendFileSync(part, "0123456789");
+  while (!fs.existsSync(path.join(folder, go))) await sleep(30);
+  fs.renameSync(part, file);
+  await say("THE-DOWNLOADER-FILEPATH:" + file);
+}
+log("end " + path.basename(folder));
+process.exit(0);
+`,
+    { mode: 0o755 },
+  );
+  gate = path.join(bin, "gate-tool.mjs");
+  fs.writeFileSync(
+    gate,
+    `#!/usr/bin/env node
+import fs from "node:fs";
+import path from "node:path";
+process.on("SIGTERM", () => process.exit(143));
+const args = process.argv.slice(2);
+const folder = path.dirname(args[args.indexOf("-o") + 1]);
+fs.appendFileSync(path.join(path.dirname(folder), "log.txt"), "start " + path.basename(folder) + "\\n");
+while (!fs.existsSync(path.join(folder, "go"))) await new Promise((r) => setTimeout(r, 30));
+const file = path.join(folder, "done.mp4");
+fs.writeFileSync(file, "x");
+console.log("THE-DOWNLOADER-FILEPATH:" + file);
+process.exit(0);
+`,
+    { mode: 0o755 },
+  );
+  fakeWorker = path.join(bin, "fake-worker.mjs");
+  fs.writeFileSync(
+    fakeWorker,
+    `import fs from "node:fs";
+import path from "node:path";
+const dir = process.argv[2];
+fs.appendFileSync(path.join(path.dirname(path.dirname(dir)), "log.txt"), "worker " + path.basename(dir) + "\\n");
+setTimeout(() => undefined, 60_000);
+`,
+  );
+});
+
+beforeEach(() => {
+  base = fs.mkdtempSync(path.join(os.tmpdir(), "pause-"));
+  log = path.join(base, "log.txt");
+  env = { jobsRoot: path.join(base, "jobs"), workerPath };
+  fs.mkdirSync(env.jobsRoot, { recursive: true });
+});
+
+afterEach(async () => {
+  for (const k of Object.keys(process.env)) if (k.startsWith("FAKE_") || k === "TOOL_TAG") delete process.env[k];
+  for (const job of listJobs(env.jobsRoot)) {
+    if (!job.state) continue;
+    for (const ref of [job.state.worker, ...job.state.children]) {
+      if (ref.pid === process.pid || (await isSameProcess(ref)) !== "same") continue;
+      try {
+        process.kill(ref.pid, "SIGKILL");
+      } catch {
+        /* already gone */
+      }
+    }
+  }
+  if (process.platform !== "win32") spawnSync("pkill", ["-KILL", "-f", base]);
+});
+
+async function waitFor<T>(fn: () => T | undefined | null | false, timeoutMs = 10_000): Promise<T> {
+  const deadline = Date.now() + timeoutMs;
+  for (;;) {
+    const value = fn();
+    if (value) return value;
+    if (Date.now() > deadline) throw new Error("waitFor timed out");
+    await new Promise((resolve) => setTimeout(resolve, 30));
+  }
+}
+
+const logLines = () => (fs.existsSync(log) ? fs.readFileSync(log, "utf8").trim().split("\n").filter(Boolean) : []);
+const has = (dir: string, file: string) => fs.existsSync(path.join(dir, file));
+const stateOf = (dir: string) => readJson<JobState>(path.join(dir, STATE_FILE));
+const resultOf = (dir: string) => readJson<JobResult>(path.join(dir, RESULT_FILE));
+const out = (name: string) => path.join(base, name);
+const go = (name: string, file: string) => fs.writeFileSync(path.join(out(name), file), "");
+/** The files a download left in its folder, without the gate files the test wrote. */
+const leftIn = (name: string) =>
+  fs
+    .readdirSync(out(name))
+    .filter((f) => !/^go\d?$/.test(f))
+    .sort();
+
+/** A video download into `<base>/<name>`, run by `binary` (the resumable tool unless told otherwise). */
+function video(name: string, binary = tool, patch: Partial<NewJob> = {}): NewJob {
+  const folder = out(name);
+  fs.mkdirSync(folder, { recursive: true });
+  const url = `https://${name}.example/watch`;
+  return {
+    kind: "video",
+    init: { kind: "video", url, folder, title: name, format: "1080p · MP4" },
+    binaryPath: binary,
+    options: { url, format: "best#mp4", outputTemplate: path.join(folder, "%(title)s.%(ext)s"), ffmpegPath: "ffmpeg" },
+    list: true,
+    noun: "video",
+    verb: "Download",
+    notify: false,
+    ...patch,
+  } as NewJob;
+}
+
+/** A job folder made by hand, waiting (`queued`) unless told otherwise, whose worker is the fake one. */
+function handMade(
+  name: string,
+  o: { url?: string; markers?: ("queued" | "started" | "paused")[]; kind?: "video" | "website"; live?: boolean } = {},
+): string {
+  const dir = createJobDir(env.jobsRoot, name);
+  const url = o.url ?? `https://${name}.example/watch`;
+  const folder = out(name);
+  fs.mkdirSync(folder, { recursive: true });
+  const common = {
+    init: { kind: o.kind ?? "video", url, folder, title: name },
+    notify: false,
+    worker: { path: fakeWorker },
+    schema: 1,
+    runId: name,
+    key: jobKey({ kind: o.kind ?? "video", url, folder }),
+    createdAt: Date.now(),
+  };
+  const spec =
+    o.kind === "website"
+      ? {
+          ...common,
+          kind: "website",
+          url,
+          folder,
+          save: { mode: "markdown", localImages: false },
+          titles: { done: "Saved", failed: "Failed" },
+        }
+      : {
+          ...common,
+          kind: "video",
+          binaryPath: tool,
+          options: {
+            url,
+            format: "best#mp4",
+            outputTemplate: path.join(folder, "%(title)s.%(ext)s"),
+            ffmpegPath: "ffmpeg",
+            ...(o.live ? { live: {} } : {}),
+          },
+          list: false,
+          noun: "video",
+          verb: "Download",
+        };
+  writeJsonAtomic(path.join(dir, JOB_FILE), spec as JobSpec);
+  for (const marker of o.markers ?? ["queued"]) {
+    const value = marker === "paused" ? { schema: 1, at: Date.now(), reason: "user" } : { schema: 1, at: Date.now() };
+    writeJsonAtomic(path.join(dir, marker), value);
+  }
+  return dir;
+}
+
+describe("runVideoDownload, paused", () => {
+  it("keeps the partial files, puts a shielded picture back and rejects with PausedError", async () => {
+    const folder = fs.mkdtempSync(path.join(os.tmpdir(), "pause-ytdlp-"));
+    // A picture the person saved earlier, under the name yt-dlp gives the cover it fetches.
+    const picture = path.join(folder, "Clip (abc).webp");
+    fs.writeFileSync(picture, "mine");
+    const merged = path.join(folder, "Clip (abc).f251.webm");
+    const stream = path.join(folder, "Clip (abc).f137.mp4");
+    const partials = [merged, `${stream}.part`, `${stream}.ytdl`, `${stream}.part-Frag1`];
+    // yt-dlp's moves: the audio stream is finished (it waits for the merge), the video is half way, and the cover took
+    // the picture's name (written over it, empty).
+    process.env.FAKE_TOUCH = JSON.stringify([...partials, picture]);
+    process.env.FAKE_STDOUT = [
+      `[download] Destination: ${merged}`,
+      `[download] Destination: ${stream}`,
+      `Deleting existing file ${picture}`,
+      `[info] Writing video thumbnail 1 to: ${picture}`,
+    ].join("\n");
+    process.env.FAKE_HANG_MS = "30000";
+    const pause = new AbortController();
+    const states: CleanupState[] = [];
+    const running = runVideoDownload(
+      FAKE,
+      {
+        url: "https://e.com/v",
+        format: "best#mp4",
+        outputTemplate: path.join(folder, "%(title)s (%(id)s).%(ext)s"),
+        ffmpegPath: "ffmpeg",
+        embedMetadata: true,
+        pauseSignal: pause.signal,
+        onCleanupState: (s) => states.push(structuredClone(s)),
+      },
+      () => undefined,
+    );
+    await waitFor(() => states.some((s) => s.destinations.length === 2 && s.touched.includes(picture)));
+    expect(states.some((s) => s.shield.length === 1)).toBe(true);
+    pause.abort();
+    await expect(running).rejects.toBeInstanceOf(PausedError);
+    for (const file of partials) expect(fs.existsSync(file)).toBe(true);
+    expect(fs.readFileSync(picture, "utf8")).toBe("mine");
+    expect(fs.readdirSync(folder).filter((f) => f.endsWith(".keep"))).toEqual([]);
+    // What a stop of the paused download would remove: the partial files, and no picture to put back.
+    expect(states.at(-1)).toEqual({ destinations: [merged, stream], mergeTargets: [], extras: [], touched: [], shield: [] });
+  }, 15000);
+
+  it("takes a stop that comes with the pause for a stop", async () => {
+    const folder = fs.mkdtempSync(path.join(os.tmpdir(), "pause-ytdlp-"));
+    const stream = path.join(folder, "Clip (abc).f137.mp4");
+    process.env.FAKE_TOUCH = JSON.stringify([`${stream}.part`]);
+    process.env.FAKE_STDOUT = `[download] Destination: ${stream}`;
+    process.env.FAKE_HANG_MS = "30000";
+    const pause = new AbortController();
+    const stop = new AbortController();
+    let named = false;
+    const running = runVideoDownload(
+      FAKE,
+      {
+        url: "https://e.com/v",
+        format: "best#mp4",
+        outputTemplate: path.join(folder, "%(title)s (%(id)s).%(ext)s"),
+        ffmpegPath: "ffmpeg",
+        abortSignal: stop.signal,
+        pauseSignal: pause.signal,
+        onCleanupState: (s) => (named ||= s.destinations.length > 0),
+      },
+      () => undefined,
+    );
+    await waitFor(() => named);
+    pause.abort();
+    stop.abort();
+    await expect(running).rejects.toBeInstanceOf(AbortError);
+    expect(fs.existsSync(`${stream}.part`)).toBe(false);
+  }, 15000);
+});
+
+/** A video job folder for `runJob` in this process, run by the fake yt-dlp. */
+function inProcessJob(patch: Partial<VideoJobSpec> = {}) {
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), "pause-out-"));
+  const dir = createJobDir(jobsRoot(fs.mkdtempSync(path.join(os.tmpdir(), "pause-job-"))), "run-1");
+  const spec: VideoJobSpec = {
+    schema: 1,
+    runId: "run-1",
+    key: "k",
+    kind: "video",
+    createdAt: Date.now(),
+    init: { kind: "video", url: "https://e.com/v", folder, title: "Clip" },
+    binaryPath: FAKE,
+    options: {
+      url: "https://e.com/v",
+      format: "best#mp4",
+      outputTemplate: path.join(folder, "%(title)s (%(id)s).%(ext)s"),
+      ffmpegPath: "ffmpeg",
+    },
+    list: false,
+    noun: "video",
+    verb: "Download",
+    notify: true,
+    ...patch,
+  };
+  writeJsonAtomic(path.join(dir, JOB_FILE), spec);
+  return { dir, folder };
+}
+
+describe("the worker, paused", () => {
+  it("leaves the paused marker and the partial files' list instead of a result, and says nothing", async () => {
+    const notes: string[] = [];
+    const { dir, folder } = inProcessJob();
+    const stream = path.join(folder, "Clip (a).f137.mp4");
+    process.env.FAKE_TOUCH = JSON.stringify([`${stream}.part`]);
+    process.env.FAKE_STDOUT = `[download] Destination: ${stream}`;
+    process.env.FAKE_HANG_MS = "30000";
+    const pausing = (async () => {
+      await waitFor(() => stateOf(dir)?.cleanup.destinations.length);
+      requestStop(dir, "pause");
+    })();
+    const started = Date.now();
+    const end = await runJob(dir, { notify: async (_t, message) => void notes.push(message) });
+    await pausing;
+    expect(Date.now() - started).toBeLessThan(10_000);
+    expect(end).toEqual({});
+    expect(has(dir, RESULT_FILE)).toBe(false);
+    expect(readJson<PausedMarker>(path.join(dir, PAUSED_FILE))).toMatchObject({ schema: 1, reason: "user" });
+    const state = stateOf(dir)!;
+    expect(state.children).toEqual([]);
+    expect(state.cleanup).toEqual({ destinations: [stream], mergeTargets: [], extras: [], touched: [], shield: [] });
+    expect(fs.existsSync(`${stream}.part`)).toBe(true);
+    expect(notes).toEqual([]);
+
+    // A worker that starts on the paused job (a pump that started it as it was paused) does nothing at all.
+    const before = fs.readFileSync(path.join(dir, STATE_FILE), "utf8");
+    await runJob(dir, { notify: async (_t, message) => void notes.push(message) });
+    expect(fs.readFileSync(path.join(dir, STATE_FILE), "utf8")).toBe(before);
+    expect(has(dir, RESULT_FILE)).toBe(false);
+    expect(notes).toEqual([]);
+  }, 15000);
+
+  it("marks the job paused and runs nothing when it starts with a pause asked of it", async () => {
+    const { dir, folder } = inProcessJob();
+    process.env.FAKE_TOUCH = JSON.stringify([path.join(folder, "touched")]);
+    requestStop(dir, "pause");
+    await runJob(dir);
+    expect(has(dir, PAUSED_FILE)).toBe(true);
+    expect(has(dir, STATE_FILE)).toBe(false);
+    expect(has(dir, RESULT_FILE)).toBe(false);
+    expect(fs.readdirSync(folder)).toEqual([]);
+  });
+
+  it("leaves a paused job alone, whatever its stop file says", async () => {
+    const { dir, folder } = inProcessJob();
+    process.env.FAKE_TOUCH = JSON.stringify([path.join(folder, "touched")]);
+    writeJsonAtomic(path.join(dir, PAUSED_FILE), { schema: 1, at: Date.now(), reason: "blocked" });
+    await runJob(dir);
+    expect(has(dir, STATE_FILE)).toBe(false);
+    expect(has(dir, RESULT_FILE)).toBe(false);
+    expect(fs.readdirSync(folder)).toEqual([]);
+    expect(readJson<PausedMarker>(path.join(dir, PAUSED_FILE))!.reason).toBe("blocked");
+  });
+
+  it("goes on from the paused run's files and list, and counts both runs' files", async () => {
+    const { dir, folder } = inProcessJob({ list: true });
+    const spec = readJson<VideoJobSpec>(path.join(dir, JOB_FILE))!;
+    writeJsonAtomic(path.join(dir, JOB_FILE), { ...spec, options: { ...spec.options, playlist: {} } });
+    const first = path.join(folder, "A (a).mp4");
+    const stream = path.join(folder, "B (b).f137.mp4");
+    process.env.FAKE_TOUCH = JSON.stringify([first, `${stream}.part`]);
+    process.env.FAKE_STDOUT = [`THE-DOWNLOADER-FILEPATH:${first}`, `[download] Destination: ${stream}`].join("\n");
+    process.env.FAKE_HANG_MS = "30000";
+    const pausing = (async () => {
+      await waitFor(() => stateOf(dir)?.cleanup.destinations.length);
+      requestStop(dir, "pause");
+    })();
+    await runJob(dir);
+    await pausing;
+    expect(stateOf(dir)!.savedCount).toBe(1);
+
+    // Resumed by hand as resumeJob leaves it (no pump here: this process is the worker).
+    fs.rmSync(path.join(dir, STOP_FILE));
+    fs.rmSync(path.join(dir, PAUSED_FILE));
+    const second = path.join(folder, "B (b).mp4");
+    const other = path.join(folder, "C (c).f137.mp4");
+    process.env.FAKE_TOUCH = JSON.stringify([`${other}.part`]);
+    process.env.FAKE_STDOUT = [`[download] Destination: ${other}`, `THE-DOWNLOADER-FILEPATH:${second}`].join("\n");
+    process.env.FAKE_HANG_MS = "500";
+    let during: JobState | undefined;
+    const watching = (async () => {
+      during = await waitFor(() => {
+        const state = stateOf(dir);
+        return state && state.cleanup.destinations.includes(other) ? state : undefined;
+      });
+    })();
+    await runJob(dir);
+    await watching;
+    // While it ran, a stop would have removed what either run left.
+    expect(during!.cleanup.destinations).toEqual([stream, other]);
+    const result = resultOf(dir)!;
+    expect(result.outcome.ok).toBe(true);
+    expect(result.savedCount).toBe(2);
+  }, 20000);
+
+  it("removes what the paused run left when the resumed run is stopped", async () => {
+    const { dir, folder } = inProcessJob();
+    const old = path.join(folder, "Clip (a).f137.mp4");
+    fs.writeFileSync(`${old}.part`, "x");
+    // The paused run's last state, as a pausing worker leaves it.
+    writeJsonAtomic(path.join(dir, STATE_FILE), {
+      schema: 1,
+      runId: "run-1",
+      worker: { pid: 1, startedAt: "" },
+      heartbeatAt: Date.now() - 1000,
+      snapshot: { kind: "video", url: "https://e.com/v", folder, status: "running" },
+      savedCount: 0,
+      children: [],
+      cleanup: { destinations: [old], mergeTargets: [], extras: [], touched: [], shield: [] },
+    });
+    const fresh = path.join(folder, "Clip (a).f399.mp4");
+    process.env.FAKE_TOUCH = JSON.stringify([`${fresh}.part`]);
+    process.env.FAKE_STDOUT = `[download] Destination: ${fresh}`;
+    process.env.FAKE_HANG_MS = "30000";
+    const stopping = (async () => {
+      await waitFor(() => stateOf(dir)?.cleanup.destinations.includes(fresh));
+      requestStop(dir, "cancel");
+    })();
+    await runJob(dir);
+    await stopping;
+    expect(resultOf(dir)!.outcome).toEqual({ ok: false, error: { name: "AbortError", message: "aborted" } });
+    expect(fs.readdirSync(folder)).toEqual([]);
+  }, 15000);
+
+  it("reports a job the site refused, and only such a job", async () => {
+    const spec = { kind: "video" } as JobSpec;
+    const block = "ERROR: [youtube] a: HTTP Error 429: Too Many Requests";
+    expect(endedWithSiteBlock(spec, { ok: false, error: { name: "Error", message: block } })).toBe(true);
+    expect(endedWithSiteBlock(spec, { ok: true, value: { filePath: "", files: [], blocked: true } })).toBe(true);
+    expect(endedWithSiteBlock(spec, { ok: true, value: { filePath: "", files: ["x"], failure: block } })).toBe(true);
+    expect(
+      endedWithSiteBlock({ kind: "gallery" } as JobSpec, {
+        ok: false,
+        error: { name: "GalleryDownloadError", message: "HttpError: '429 Too Many Requests'", files: 3 },
+      }),
+    ).toBe(true);
+    expect(endedWithSiteBlock(spec, { ok: false, error: { name: "Error", message: "HTTP Error 500" } })).toBe(false);
+    expect(endedWithSiteBlock(spec, { ok: true, value: { filePath: "a", files: ["a"] } })).toBe(false);
+    expect(endedWithSiteBlock(spec, { ok: false, error: { name: "AbortError", message: "aborted" } })).toBe(false);
+  });
+});
+
+describe("the stop file", () => {
+  it("never replaces a cancel, never puts a pause over a finish, and lets a cancel replace a pause", () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "pause-stop-"));
+    const said = () => fs.readFileSync(path.join(dir, STOP_FILE), "utf8");
+    requestStop(dir, "pause");
+    expect(said()).toBe("pause");
+    requestStop(dir, "cancel");
+    expect(said()).toBe("cancel");
+    requestStop(dir, "pause");
+    requestStop(dir, "finish");
+    expect(said()).toBe("cancel");
+    fs.rmSync(path.join(dir, STOP_FILE));
+    requestStop(dir, "finish");
+    requestStop(dir, "pause");
+    expect(said()).toBe("finish");
+  });
+
+  it("reads an empty file as a cancel and a word it does not know as unknown", () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "pause-stop-"));
+    expect(stopModeOf(dir)).toBeUndefined();
+    fs.writeFileSync(path.join(dir, STOP_FILE), "");
+    expect(stopModeOf(dir)).toBe("cancel");
+    fs.writeFileSync(path.join(dir, STOP_FILE), "pause\n");
+    expect(stopModeOf(dir)).toBe("pause");
+    fs.writeFileSync(path.join(dir, STOP_FILE), "later");
+    expect(stopModeOf(dir)).toBe("unknown");
+  });
+});
+
+describe("pause and resume, through the built worker", () => {
+  /** Start a job whose first item is saved and whose second is half way, then pause it. */
+  async function pausedHalfWay(name: string) {
+    const { dir } = await startJob(env, video(name));
+    await waitFor(() => logLines().includes("item1.mp4 from 0"));
+    go(name, "go1");
+    await waitFor(() => logLines().some((l) => l.startsWith("item2")) && stateOf(dir)?.savedCount === 1);
+    expect(await pauseJob(dir)).toBe("paused");
+    return dir;
+  }
+
+  it("pauses with the partial file kept and no result, and a resume finishes it counting both runs' files", async () => {
+    const dir = await pausedHalfWay("a");
+    expect(await jobLiveness(readJob(dir)!)).toBe("paused");
+    expect(has(dir, RESULT_FILE)).toBe(false);
+    expect(leftIn("a")).toEqual(["item1.mp4", "item2.mp4.part"]);
+    const state = stateOf(dir)!;
+    expect(state.cleanup.destinations).toEqual([path.join(out("a"), "item1.mp4"), path.join(out("a"), "item2.mp4")]);
+    expect(state.children).toEqual([]);
+    // The worker has gone, and nothing starts the paused job by itself.
+    expect(await isSameProcess(state.worker)).not.toBe("same");
+    expect(canPause(readJob(dir)!, "paused")).toBe(false);
+
+    await resumeJob(env, dir);
+    // A new run, which goes on from the part the first one wrote.
+    await waitFor(() => logLines().includes("item2.mp4 from 10"));
+    expect(has(dir, PAUSED_FILE)).toBe(false);
+    go("a", "go2");
+    const result = await watchJob(dir, {});
+    expect(result.outcome.ok).toBe(true);
+    expect(result.savedCount).toBe(2);
+    expect(leftIn("a")).toEqual(["item1.mp4", "item2.mp4"]);
+    expect(fs.readFileSync(path.join(out("a"), "item2.mp4"), "utf8")).toBe("01234567890123456789");
+    expect(logLines().filter((l) => l.startsWith("start"))).toEqual(["start a", "start a"]);
+  }, 40000);
+
+  it("removes the partial files of a paused job that is stopped, and keeps the saved ones", async () => {
+    const dir = await pausedHalfWay("a");
+    const result = await stopJob(dir, { graceMs: 2000 });
+    expect(result.outcome).toEqual({ ok: false, error: { name: "AbortError", message: "aborted" } });
+    expect(result.savedCount).toBe(1);
+    expect(leftIn("a")).toEqual(["item1.mp4"]);
+    // Nothing starts it again.
+    await resumeJob(env, dir).catch(() => undefined);
+    expect(await jobLiveness(readJob(dir)!)).toBe("finished");
+  }, 40000);
+
+  it("removes what both runs left when a resumed job is stopped", async () => {
+    process.env.TOOL_TAG = "-first";
+    const dir = await pausedHalfWay("a");
+    process.env.TOOL_TAG = "-second";
+    await resumeJob(env, dir);
+    await waitFor(() => logLines().includes("item2-second.mp4 from 0"));
+    await waitFor(() => stateOf(dir)?.cleanup.destinations.includes(path.join(out("a"), "item2-second.mp4")));
+    const result = await stopJob(dir, { graceMs: 5000 });
+    expect(result.outcome).toMatchObject({ ok: false, error: { name: "AbortError" } });
+    expect(leftIn("a")).toEqual(["item1.mp4"]);
+  }, 40000);
+
+  it("holds a waiting job, which starts only once resumed", async () => {
+    const capped = { ...env, maxAtOnce: 1 };
+    const first = await startJob(capped, video("a", gate));
+    const second = await startJob(capped, video("b", gate));
+    expect(await jobLiveness(readJob(second.dir)!)).toBe("queued");
+    expect(canPause(readJob(second.dir)!, "queued")).toBe(true);
+    expect(await pauseJob(second.dir)).toBe("paused");
+    expect(has(second.dir, QUEUED_FILE)).toBe(false);
+    // Its start is claimed by the pause, as a pump claims one: nothing can start it until a resume.
+    expect(has(second.dir, STARTED_FILE)).toBe(true);
+    expect(await startQueuedNow(second.dir)).toBe(false);
+    expect(await jobLiveness(readJob(second.dir)!)).toBe("paused");
+    await waitFor(() => logLines().includes("start a"));
+    go("a", "go");
+    await watchJob(first.dir, {});
+    // The first worker pumped on its way out and left the held job alone.
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+    expect(logLines()).not.toContain("start b");
+    expect(await jobLiveness(readJob(second.dir)!)).toBe("paused");
+
+    await resumeJob(capped, second.dir);
+    await waitFor(() => logLines().includes("start b"));
+    go("b", "go");
+    expect((await watchJob(second.dir, {})).outcome.ok).toBe(true);
+  }, 40000);
+
+  it("pauses a waiting job once whoever wins its start, with at most one worker", async () => {
+    for (const name of ["r1", "r2", "r3", "r4"]) {
+      const capped = { ...env, maxAtOnce: 1 };
+      const holder = await startJob(capped, video(`${name}-holder`, gate));
+      const { dir } = await startJob(capped, video(name));
+      expect(await jobLiveness(readJob(dir)!)).toBe("queued");
+      // Odd rounds race the two; even ones start the worker first and pause it before it has come up.
+      const said =
+        name === "r1" || name === "r3"
+          ? (await Promise.all([pauseJob(dir, { graceMs: 8000 }), startQueuedNow(dir)]))[0]
+          : await startQueuedNow(dir).then((started) => {
+              expect(started).toBe(true);
+              return pauseJob(dir, { graceMs: 8000 });
+            });
+      expect(said).toBe("paused");
+      // A worker that started went away again, with the job paused and without a result.
+      expect(await jobLiveness(readJob(dir)!)).toBe("paused");
+      expect(has(dir, RESULT_FILE)).toBe(false);
+      expect(logLines().filter((l) => l === `start ${name}`).length).toBeLessThanOrEqual(1);
+      go(`${name}-holder`, "go");
+      await watchJob(holder.dir, {});
+    }
+  }, 90000);
+
+  it("stops a waiting job without a worker, also while something starts it", async () => {
+    const capped = { ...env, maxAtOnce: 1 };
+    const holder = await startJob(capped, video("holder", gate));
+    const waiting = await startJob(capped, video("w"));
+    const result = await stopJob(waiting.dir, { graceMs: 2000 });
+    expect(result.outcome).toEqual({ ok: false, error: { name: "AbortError", message: "aborted" } });
+    expect(has(waiting.dir, STARTED_FILE)).toBe(true);
+    expect(await startQueuedNow(waiting.dir)).toBe(false);
+
+    const raced = await startJob(capped, video("x"));
+    const [stopped] = await Promise.all([stopJob(raced.dir, { graceMs: 8000 }), startQueuedNow(raced.dir)]);
+    expect(stopped.outcome).toMatchObject({ ok: false, error: { name: "AbortError" } });
+    // A worker that did start leaves through its own stop: nothing it wrote is left.
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+    expect(leftIn("x")).toEqual([]);
+    go("holder", "go");
+    await watchJob(holder.dir, {});
+  }, 40000);
+
+  it("ends a worker that does not answer a pause, keeping the files and putting the pictures back", async () => {
+    const dir = handMade("stuck", { markers: ["started"] });
+    const folder = out("stuck");
+    const part = path.join(folder, "Clip (a).f137.mp4");
+    fs.writeFileSync(`${part}.part`, "half");
+    const picture = path.join(folder, "Clip (a).webp");
+    const keep = path.join(folder, ".k-0.keep");
+    fs.writeFileSync(keep, "mine");
+    const kept = fs.statSync(keep);
+    // The cover yt-dlp wrote over the picture.
+    fs.writeFileSync(picture, "cover!");
+    const stuck = spawn(process.execPath, ["-e", "process.on('SIGTERM', () => undefined); setInterval(() => {}, 1000)"], {
+      detached: true,
+      stdio: "ignore",
+    });
+    const pid = await waitFor(() => stuck.pid);
+    const worker = { pid, startedAt: (await processStartTime(pid)) ?? "" };
+    expect(worker.startedAt).not.toBe("");
+    writeJsonAtomic(path.join(dir, STATE_FILE), {
+      schema: 1,
+      runId: "stuck",
+      worker,
+      heartbeatAt: Date.now(),
+      snapshot: { kind: "video", url: "https://stuck.example/watch", folder, status: "running" },
+      savedCount: 0,
+      children: [],
+      cleanup: {
+        destinations: [part],
+        mergeTargets: [],
+        extras: [picture],
+        touched: [picture],
+        shield: [{ file: picture, keep, size: kept.size, mtimeMs: kept.mtimeMs }],
+      },
+    });
+    expect(await pauseJob(dir, { graceMs: 300 })).toBe("paused");
+    expect(await isSameProcess(worker)).toBe("different");
+    expect(fs.readFileSync(picture, "utf8")).toBe("mine");
+    expect(fs.existsSync(keep)).toBe(false);
+    expect(fs.readFileSync(`${part}.part`, "utf8")).toBe("half");
+    expect(stateOf(dir)!.cleanup).toEqual({ destinations: [part], mergeTargets: [], extras: [], touched: [], shield: [] });
+    expect(has(dir, RESULT_FILE)).toBe(false);
+    expect(await jobLiveness(readJob(dir)!)).toBe("paused");
+  }, 30000);
+});
+
+describe("a worker that died", () => {
+  it("is paused from its last state when a pause was asked of it, and interrupted as before otherwise", async () => {
+    const state = (name: string) => ({
+      schema: 1,
+      runId: name,
+      worker: { pid: 999_999, startedAt: "gone" },
+      heartbeatAt: Date.now() - 60_000,
+      snapshot: { kind: "video", url: `https://${name}.example/watch`, folder: out(name), status: "running" },
+      savedCount: 0,
+      children: [],
+      cleanup: {
+        destinations: [path.join(out(name), "Clip.mp4")],
+        mergeTargets: [],
+        extras: [],
+        touched: [],
+        shield: [],
+      },
+    });
+    const asked = handMade("asked", { markers: ["started"] });
+    writeJsonAtomic(path.join(asked, STARTED_FILE), { schema: 1, at: Date.now() - 120_000 });
+    writeJsonAtomic(path.join(asked, STATE_FILE), state("asked"));
+    fs.writeFileSync(path.join(out("asked"), "Clip.mp4.part"), "half");
+    requestStop(asked, "pause");
+    const crashed = handMade("crashed", { markers: ["started"] });
+    writeJsonAtomic(path.join(crashed, STARTED_FILE), { schema: 1, at: Date.now() - 120_000 });
+    writeJsonAtomic(path.join(crashed, STATE_FILE), state("crashed"));
+    fs.writeFileSync(path.join(out("crashed"), "Clip.mp4.part"), "half");
+    await settleFinishedJobs(env);
+    expect(await jobLiveness(readJob(asked)!)).toBe("paused");
+    expect(fs.existsSync(path.join(out("asked"), "Clip.mp4.part"))).toBe(true);
+    expect(has(asked, RESULT_FILE)).toBe(false);
+    expect(readJob(crashed)!.result?.outcome).toMatchObject({ ok: false, error: { name: "InterruptedError" } });
+    expect(fs.existsSync(path.join(out("crashed"), "Clip.mp4.part"))).toBe(false);
+  });
+});
+
+describe("a watcher of a paused job", () => {
+  it("rejects with PausedJobError when asked to, and waits otherwise", async () => {
+    const dir = handMade("p", { markers: ["started", "paused"] });
+    writeJsonAtomic(path.join(dir, STATE_FILE), {
+      schema: 1,
+      runId: "p",
+      worker: { pid: 1, startedAt: "" },
+      heartbeatAt: Date.now() - 60_000,
+      snapshot: { kind: "video", url: "https://p.example/watch", folder: out("p"), status: "running" },
+      savedCount: 2,
+      children: [],
+      cleanup: { destinations: [], mergeTargets: [], extras: [], touched: [], shield: [] },
+    });
+    const error = await watchJob(dir, { whenPaused: "reject" }).catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(PausedJobError);
+    expect(error).toMatchObject({ runId: "p", dir, savedCount: 2, message: "This download is paused." });
+    const leave = new AbortController();
+    const waiting = watchJob(dir, { signal: leave.signal, whenPaused: "wait" });
+    setTimeout(() => leave.abort(), 600);
+    await expect(waiting).rejects.toBeInstanceOf(AbortError);
+    // Neither touched the job: it is still paused, and not settled as a dead one.
+    expect(await jobLiveness(readJob(dir)!)).toBe("paused");
+    expect(has(dir, RESULT_FILE)).toBe(false);
+  });
+
+  it("lets a command's own download reject on a pause, with nothing claimed", async () => {
+    const running = runBackgroundJob(env, video("a") as Extract<NewJob, { kind: "video" }>, { whenPaused: "reject" });
+    const dir = await waitFor(() => listJobs(env.jobsRoot)[0]?.dir);
+    await waitFor(() => logLines().includes("item1.mp4 from 0"));
+    go("a", "go1");
+    await waitFor(() => stateOf(dir)?.savedCount === 1);
+    const [error, said] = await Promise.all([running.catch((e: unknown) => e), pauseJob(dir)]);
+    expect(said).toBe("paused");
+    expect(error).toBeInstanceOf(PausedJobError);
+    expect(error).toMatchObject({ dir, savedCount: 1 });
+    await resumeJob(env, dir);
+    go("a", "go2");
+    // Finished after the resume, with nobody watching: the result waits for whoever settles it.
+    await waitFor(() => resultOf(dir), 15_000);
+    expect(resultOf(dir)!.savedCount).toBe(2);
+  }, 40000);
+});
+
+describe("what cannot be paused", () => {
+  it("refuses a recording and a running page, and holds a waiting page", async () => {
+    const live = handMade("live", { markers: ["started"], live: true });
+    await expect(pauseJob(live)).rejects.toBeInstanceOf(NotPausableError);
+    await expect(pauseJob(live)).rejects.toThrow("This download can't be paused.");
+    expect(canPause(readJob(live)!, "running")).toBe(false);
+    expect(canPause(readJob(live)!, "queued")).toBe(false);
+    expect(fs.existsSync(path.join(live, STOP_FILE))).toBe(false);
+
+    const page = handMade("page", { markers: ["started"], kind: "website" });
+    expect(canPause(readJob(page)!, "running")).toBe(false);
+    await expect(pauseJob(page)).rejects.toBeInstanceOf(NotPausableError);
+    expect(fs.existsSync(path.join(page, STOP_FILE))).toBe(false);
+
+    const waitingPage = handMade("waiting-page", { kind: "website" });
+    expect(canPause(readJob(waitingPage)!, "queued")).toBe(true);
+    expect(await pauseJob(waitingPage)).toBe("paused");
+    expect(await jobLiveness(readJob(waitingPage)!)).toBe("paused");
+  });
+});
+
+describe("a site that refused", () => {
+  it("holds the jobs waiting for that site, and no other", async () => {
+    const capped = { ...env, maxAtOnce: 1 };
+    process.env.FAKE_STDERR = "ERROR: [generic] a: HTTP Error 429: Too Many Requests";
+    process.env.FAKE_EXIT = "1";
+    process.env.FAKE_HANG_MS = "1500";
+    const blocked = await startJob(capped, video("a", FAKE));
+    const same = handMade("same", { url: "https://a.example/other" });
+    const other = handMade("other", { url: "https://b.example/watch" });
+    await watchJob(blocked.dir, {});
+    // The worker held the site's waiting job before it moved the queue, which then started the other site's.
+    await waitFor(() => logLines().includes("worker other"));
+    expect(await jobLiveness(readJob(same)!)).toBe("paused");
+    expect(readJob(same)!.paused).toMatchObject({ reason: "blocked" });
+    expect(logLines()).not.toContain("worker same");
+  }, 30000);
+
+  it("holds only waiting jobs, never a running one or a recording", async () => {
+    const waiting = handMade("w1", { url: "https://s.example/1" });
+    const running = handMade("r1", { url: "https://s.example/2", markers: ["started"] });
+    const live = handMade("l1", { url: "https://s.example/3", markers: ["started"], live: true });
+    const elsewhere = handMade("e1", { url: "https://t.example/1" });
+    expect(await pauseQueuedForSite(env.jobsRoot, "s.example")).toBe(1);
+    expect(await jobLiveness(readJob(waiting)!)).toBe("paused");
+    expect(has(running, PAUSED_FILE)).toBe(false);
+    expect(has(running, STOP_FILE)).toBe(false);
+    expect(has(live, PAUSED_FILE)).toBe(false);
+    expect(await jobLiveness(readJob(elsewhere)!)).toBe("queued");
+    expect(await pauseQueuedForSite(env.jobsRoot, "")).toBe(0);
+  });
+});

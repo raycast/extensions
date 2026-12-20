@@ -1,4 +1,4 @@
-import { DEFAULT_IDLE_MS, OnSpawn, runWithWatchdog } from "./run.js";
+import { AbortError, DEFAULT_IDLE_MS, OnSpawn, PausedError, eitherSignal, runWithWatchdog } from "./run.js";
 import { isSiteBlock } from "./site-block.js";
 
 export type GalleryDownloadOptions = {
@@ -15,6 +15,11 @@ export type GalleryDownloadOptions = {
   idleMs?: number;
   /** Aborting cancels the download mid-flight. */
   abortSignal?: AbortSignal;
+  /**
+   * Aborting ends the download for a resume: it rejects with `PausedError`. Nothing is removed either way; the files
+   * saved so far are whole files the next run skips. A stop that comes as well is a stop.
+   */
+  pauseSignal?: AbortSignal;
   /** Called once with the tool's pid right after it is spawned, so the worker can end it later. */
   onSpawn?: OnSpawn;
 };
@@ -73,12 +78,21 @@ export async function runGalleryDownload(
       onProgress({ files });
     }
   };
-  const { code, stderr } = await runWithWatchdog(binaryPath, buildGalleryArgs(options), {
-    idleMs: options.idleMs ?? DEFAULT_IDLE_MS,
-    onStdoutLine: handleLine,
-    abortSignal: options.abortSignal,
-    onSpawn: options.onSpawn,
-  });
+  let run: { code: number | null; stderr: string };
+  try {
+    run = await runWithWatchdog(binaryPath, buildGalleryArgs(options), {
+      idleMs: options.idleMs ?? DEFAULT_IDLE_MS,
+      onStdoutLine: handleLine,
+      abortSignal: eitherSignal(options.abortSignal, options.pauseSignal),
+      onSpawn: options.onSpawn,
+    });
+  } catch (error) {
+    if (error instanceof AbortError && options.pauseSignal?.aborted && !options.abortSignal?.aborted) {
+      throw new PausedError();
+    }
+    throw error;
+  }
+  const { code, stderr } = run;
   if (code === 0) return { files };
   throw new GalleryDownloadError(stderr.trim() || `gallery-dl exited with code ${code}`, files);
 }

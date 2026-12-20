@@ -2131,6 +2131,7 @@ var import_node_path21 = __toESM(require("node:path"), 1);
 
 // src/lib/jobs/client.ts
 var import_node_child_process10 = require("node:child_process");
+var import_node_crypto6 = require("node:crypto");
 var import_node_fs19 = __toESM(require("node:fs"), 1);
 var import_node_path20 = __toESM(require("node:path"), 1);
 
@@ -2513,6 +2514,16 @@ var AbortError = class extends Error {
     this.name = "AbortError";
   }
 };
+var PausedError = class extends Error {
+  constructor() {
+    super("paused");
+    this.name = "PausedError";
+  }
+};
+function eitherSignal(...signals2) {
+  const given = signals2.filter((s) => s !== void 0);
+  return given.length <= 1 ? given[0] : AbortSignal.any(given);
+}
 function killProcessTree(child, signal) {
   const pid = child.pid;
   const isPosix = process.platform !== "win32";
@@ -2748,12 +2759,21 @@ async function runGalleryDownload(binaryPath, options, onProgress) {
       onProgress({ files });
     }
   };
-  const { code, stderr } = await runWithWatchdog(binaryPath, buildGalleryArgs(options), {
-    idleMs: options.idleMs ?? DEFAULT_IDLE_MS,
-    onStdoutLine: handleLine,
-    abortSignal: options.abortSignal,
-    onSpawn: options.onSpawn
-  });
+  let run2;
+  try {
+    run2 = await runWithWatchdog(binaryPath, buildGalleryArgs(options), {
+      idleMs: options.idleMs ?? DEFAULT_IDLE_MS,
+      onStdoutLine: handleLine,
+      abortSignal: eitherSignal(options.abortSignal, options.pauseSignal),
+      onSpawn: options.onSpawn
+    });
+  } catch (error) {
+    if (error instanceof AbortError && options.pauseSignal?.aborted && !options.abortSignal?.aborted) {
+      throw new PausedError();
+    }
+    throw error;
+  }
+  const { code, stderr } = run2;
   if (code === 0) return { files };
   throw new GalleryDownloadError(stderr.trim() || `gallery-dl exited with code ${code}`, files);
 }
@@ -3000,6 +3020,23 @@ async function finishRecording(o2) {
   }
   for (const input of inputs) if (import_node_path.default.resolve(input) !== import_node_path.default.resolve(final)) removeQuietly(input);
   return { filePath: final };
+}
+
+// src/lib/site.ts
+var SAME_SITE = {
+  "youtu.be": "youtube.com",
+  "music.youtube.com": "youtube.com",
+  "youtube-nocookie.com": "youtube.com"
+};
+function siteOf(url) {
+  let host;
+  try {
+    host = new URL(url.trim()).hostname.toLowerCase();
+  } catch {
+    return "";
+  }
+  host = host.replace(/\.$/, "").replace(/^(?:www|m|mobile)\./, "");
+  return SAME_SITE[host] ?? host;
 }
 
 // src/lib/ytdlp.ts
@@ -11287,8 +11324,8 @@ function buildVideoDownloadArgs(a2) {
     const max = playlistMax(a2);
     const picked = pickedItems(a2);
     if (picked.length > 0) {
-      const unique = [...new Set(picked)].sort((x, y) => x - y);
-      const capped = max ? unique.slice(0, max) : unique;
+      const unique2 = [...new Set(picked)].sort((x, y) => x - y);
+      const capped = max ? unique2.slice(0, max) : unique2;
       args.push("--playlist-items", capped.length > 50 ? compressNumbers(capped) : capped.join(","));
     } else if (downloadCap(a2)) {
       args.push("--max-downloads", String(max));
@@ -11544,6 +11581,7 @@ async function runVideoDownload(binaryPath, options, onProgress, onEvent) {
     if (cleanupSizes() !== before2) reportCleanup();
   } : handleLine;
   let result;
+  let paused = false;
   const args = buildVideoDownloadArgs(options);
   const restoreImages = args.includes("--embed-thumbnail") ? shieldSavedImages(import_node_path10.default.dirname(options.outputTemplate).replace(/%%/g, "%"), (kept) => {
     if (kept.length === 0) return;
@@ -11572,9 +11610,14 @@ async function runVideoDownload(binaryPath, options, onProgress, onEvent) {
           blockStop.abort();
         }
       },
-      abortSignal: options.abortSignal ? AbortSignal.any([options.abortSignal, blockStop.signal]) : blockStop.signal
+      abortSignal: eitherSignal(options.abortSignal, options.pauseSignal, blockStop.signal)
     });
   } catch (error) {
+    if (error instanceof AbortError && options.pauseSignal?.aborted && !options.abortSignal?.aborted && !blockedLine) {
+      removePartialDownloads([], [], [...thumbnails, ...captions]);
+      paused = true;
+      throw new PausedError();
+    }
     if (error instanceof AbortError) removePartialDownloads(destinations, mergeTargets, [...thumbnails, ...captions]);
     if (error instanceof AbortError && blockedLine && !options.abortSignal?.aborted) {
       if (files.length > 0 || alreadySaved > 0) {
@@ -11594,7 +11637,9 @@ async function runVideoDownload(binaryPath, options, onProgress, onEvent) {
     restoreImages?.([...deleted, ...thumbnails]);
     if (options.onCleanupState) {
       try {
-        options.onCleanupState({ destinations: [], mergeTargets: [], extras: [], touched: [], shield: [] });
+        options.onCleanupState(
+          paused ? { ...emptyCleanup(), destinations: [...destinations], mergeTargets: [...mergeTargets] } : { destinations: [], mergeTargets: [], extras: [], touched: [], shield: [] }
+        );
       } catch {
       }
     }
@@ -11835,6 +11880,25 @@ var QUEUED_FILE = "queued";
 var STARTED_FILE = "started";
 var PAUSED_FILE = "paused";
 var QUEUE_FILE = "queue.json";
+function readStopMode(dir2) {
+  let text;
+  try {
+    text = import_node_fs11.default.readFileSync(import_node_path11.default.join(dir2, STOP_FILE), "utf8").trim();
+  } catch {
+    return void 0;
+  }
+  if (text === "" || text === "cancel") return "cancel";
+  if (text === "finish" || text === "pause") return text;
+  return "unknown";
+}
+function publishPaused(dir2, reason) {
+  try {
+    publishJsonExclusive(import_node_path11.default.join(dir2, PAUSED_FILE), { schema: 1, at: Date.now(), reason });
+    return true;
+  } catch {
+    return false;
+  }
+}
 var RECOVERY_PREFIX = "recovering.";
 var MAX_RECOVERIES = 3;
 function recoveryFile(dir2, attempt) {
@@ -11850,6 +11914,9 @@ function latestRecovery(dir2, now = Date.now()) {
 }
 function isLiveSpec(spec) {
   return spec.kind === "video" && spec.options.live !== void 0;
+}
+function isPausableSpec(spec) {
+  return spec.kind === "video" && !isLiveSpec(spec) || spec.kind === "gallery";
 }
 var JOB_KINDS = ["video", "gallery", "website", "thumbnail", "transcript"];
 var FILE_MODE = 384;
@@ -34407,6 +34474,7 @@ function runVideo(spec, ctx) {
     {
       ...spec.options,
       abortSignal: ctx.signal,
+      pauseSignal: ctx.pauseSignal,
       onFileSaved: ctx.onFileSaved,
       onSpawn: ctx.onSpawn,
       onCleanupState: ctx.onCleanupState
@@ -34418,7 +34486,7 @@ function runVideo(spec, ctx) {
 async function runGallery(spec, ctx) {
   const { files } = await runGalleryDownload(
     spec.binaryPath,
-    { ...spec.options, abortSignal: ctx.signal, onSpawn: ctx.onSpawn },
+    { ...spec.options, abortSignal: ctx.signal, pauseSignal: ctx.pauseSignal, onSpawn: ctx.onSpawn },
     (progress) => {
       ctx.session.count(progress.files);
       ctx.onFileSaved(progress.files);
@@ -34561,15 +34629,48 @@ function endTools(pids, signal) {
     );
   }
 }
+function keptCleanup(state) {
+  return {
+    ...emptyCleanup(),
+    destinations: [...state?.destinations ?? []],
+    mergeTargets: [...state?.mergeTargets ?? []],
+    extras: [...state?.extras ?? []]
+  };
+}
+var unique = (items) => [...new Set(items)];
+function mergeCleanup(previous, current) {
+  return {
+    destinations: unique([...previous.destinations, ...current.destinations]),
+    mergeTargets: unique([...previous.mergeTargets, ...current.mergeTargets]),
+    extras: unique([...previous.extras, ...current.extras]),
+    touched: [...current.touched],
+    shield: current.shield.map((image2) => ({ ...image2 }))
+  };
+}
+function endedWithSiteBlock(spec, outcome) {
+  if (outcome.ok) {
+    if (spec.kind !== "video") return false;
+    const value = outcome.value;
+    return Boolean(value.blocked) || value.failure !== void 0 && isSiteBlock(value.failure);
+  }
+  if (outcome.error.name === "AbortError" || outcome.error.name === "InterruptedError") return false;
+  return isSiteBlock(outcome.error.message);
+}
 async function runJob(dir2, deps) {
   const startTime = deps?.processStartTime ?? processStartTime;
   const spec = readJson(import_node_path19.default.join(dir2, JOB_FILE));
   if (!spec) throw new Error(`No readable ${JOB_FILE} in ${dir2}`);
   if (!JOB_KINDS.includes(spec.kind)) throw new Error(`Unsupported job kind in ${dir2}`);
-  if (import_node_fs18.default.existsSync(import_node_path19.default.join(dir2, RESULT_FILE)) || import_node_fs18.default.existsSync(import_node_path19.default.join(dir2, CLAIMED_FILE))) return;
+  if (import_node_fs18.default.existsSync(import_node_path19.default.join(dir2, RESULT_FILE)) || import_node_fs18.default.existsSync(import_node_path19.default.join(dir2, CLAIMED_FILE))) return {};
   const isLive = isLiveSpec(spec);
+  const pausable = isPausableSpec(spec);
+  if (!isLive && import_node_fs18.default.existsSync(import_node_path19.default.join(dir2, PAUSED_FILE))) return {};
+  if (pausable && readStopMode(dir2) === "pause") {
+    publishPaused(dir2, "user");
+    return {};
+  }
   const recovery2 = isLive ? deps?.recovery ?? 0 : 0;
-  if (isLive && latestRecovery(dir2).attempt !== recovery2) return;
+  if (isLive && latestRecovery(dir2).attempt !== recovery2) return {};
   let session;
   const controller = new AbortController();
   const finisher = new AbortController();
@@ -34577,13 +34678,18 @@ async function runJob(dir2, deps) {
   let live;
   const stateFile = import_node_path19.default.join(dir2, STATE_FILE);
   const before2 = recovery2 > 0 ? readJson(stateFile) : void 0;
-  const stopFile = import_node_path19.default.join(dir2, STOP_FILE);
+  const previous = isLive ? void 0 : readJson(stateFile);
+  const carried = previous?.runId === spec.runId ? previous : void 0;
+  const previousCleanup = keptCleanup(carried?.cleanup);
+  const previousSaved = carried?.savedCount ?? 0;
   const resultFile = import_node_path19.default.join(dir2, RESULT_FILE);
   const claimedFile = import_node_path19.default.join(dir2, CLAIMED_FILE);
   let worker = { pid: process.pid, startedAt: "" };
   let children = [];
-  let cleanup = emptyCleanup();
-  let fileSavedCount = 0;
+  let cleanup = mergeCleanup(previousCleanup, emptyCleanup());
+  let fileSavedCount = previousSaved;
+  const pauser = new AbortController();
+  let pausedRun = false;
   let ended = false;
   let lastStateWrite = 0;
   let stateTimer;
@@ -34642,15 +34748,6 @@ async function runJob(dir2, deps) {
       })
     ).then(() => void 0);
   };
-  const stopMode = () => {
-    let text;
-    try {
-      text = import_node_fs18.default.readFileSync(stopFile, "utf8").trim();
-    } catch {
-      return void 0;
-    }
-    return text === "finish" ? "finish" : "cancel";
-  };
   const checkStop = () => {
     if (isLive && import_node_fs18.default.existsSync(recoveryFile(dir2, recovery2 + 1))) return release();
     if (import_node_fs18.default.existsSync(resultFile) || import_node_fs18.default.existsSync(claimedFile)) {
@@ -34658,15 +34755,26 @@ async function runJob(dir2, deps) {
       else controller.abort();
       return;
     }
-    if (!import_node_fs18.default.existsSync(stopFile)) return;
-    if (!isLive) return controller.abort();
-    const mode = stopMode();
-    if (mode === "finish") finisher.abort("finish");
-    else if (mode === "cancel") controller.abort();
+    const mode = readStopMode(dir2);
+    if (mode === void 0) return;
+    if (isLive) {
+      if (mode === "finish") finisher.abort("finish");
+      else if (mode === "cancel") controller.abort();
+      return;
+    }
+    if (mode === "pause") {
+      if (pausable) pauser.abort();
+      return;
+    }
+    controller.abort();
   };
   const onSignal = () => {
     if (ended) return;
-    if (!isLive) return controller.abort();
+    if (!isLive) {
+      if (pausable && readStopMode(dir2) === "pause") pauser.abort();
+      else controller.abort();
+      return;
+    }
     checkStop();
     if (!controller.signal.aborted) finisher.abort("stopped");
   };
@@ -34720,9 +34828,10 @@ async function runJob(dir2, deps) {
         const ctx = {
           session,
           signal: controller.signal,
+          ...pausable ? { pauseSignal: pauser.signal } : {},
           dir: dir2,
           onFileSaved: (count2) => {
-            fileSavedCount = count2;
+            fileSavedCount = previousSaved + count2;
           },
           onSpawn: (pid) => {
             tools.add(pid);
@@ -34735,7 +34844,7 @@ async function runJob(dir2, deps) {
           },
           onCleanupState: (state) => {
             if (ended) return;
-            cleanup = state;
+            cleanup = mergeCleanup(previousCleanup, state);
             writeState();
           },
           ...isLive ? {
@@ -34751,7 +34860,14 @@ async function runJob(dir2, deps) {
         const value = recovery2 > 0 && spec.kind === "video" ? await finishInterrupted(spec, before2?.live?.leftovers ?? [], ctx) : await runSpec(spec, ctx, deps?.runners);
         outcome = { ok: true, value };
       } catch (error) {
-        outcome = { ok: false, error: jobError(error) };
+        if (error instanceof PausedError && !controller.signal.aborted) {
+          pausedRun = true;
+          outcome = { ok: false, error: { name: "AbortError", message: "paused" } };
+        } else if (error instanceof PausedError) {
+          outcome = { ok: false, error: jobError(new AbortError()) };
+        } else {
+          outcome = { ok: false, error: jobError(error) };
+        }
       } finally {
         tools.clear();
       }
@@ -34769,6 +34885,15 @@ async function runJob(dir2, deps) {
       unsubscribe?.();
     }
     children = [];
+    if (pausedRun) {
+      writeState();
+      if (!import_node_fs18.default.existsSync(resultFile) && !import_node_fs18.default.existsSync(claimedFile)) publishPaused(dir2, "user");
+      return {};
+    }
+    if (pausable && !outcome.ok && outcome.error.name === "AbortError") {
+      removePartialDownloads(cleanup.destinations, cleanup.mergeTargets, cleanup.extras);
+    }
+    if (spec.kind === "gallery" && previousSaved > 0) outcome = withEarlierFiles(outcome, previousSaved);
     cleanup = emptyCleanup();
     writeState();
     const snapshot = finalSnapshot(session, spec);
@@ -34790,18 +34915,29 @@ async function runJob(dir2, deps) {
     process.off("exit", onExit2);
     if (releaseKill) clearTimeout(releaseKill);
   }
-  if (!published || !spec.notify) return;
+  if (!published) return {};
+  const end = endedWithSiteBlock(spec, outcome) ? { blockedSite: siteOf(spec.init.url) || void 0 } : {};
+  if (!spec.notify) return end;
   try {
     const fresh = (file) => {
       const age = ageMs(import_node_path19.default.join(dir2, file));
       return age !== void 0 && age <= WATCH_FRESH_MS;
     };
-    if (fresh(WATCH_FILE) || fresh(VIEW_FILE)) return;
+    if (fresh(WATCH_FILE) || fresh(VIEW_FILE)) return end;
     const said = describeJobOutcome(spec, { outcome, savedCount });
-    if (said.status === "cancelled") return;
+    if (said.status === "cancelled") return end;
     await (deps?.notify ?? notify)(NOTIFY_TITLE, said.message ? `${said.title} \xB7 ${said.message}` : said.title);
   } catch {
   }
+  return end;
+}
+function withEarlierFiles(outcome, earlier) {
+  if (outcome.ok) {
+    const value = outcome.value;
+    return { ok: true, value: { ...value, files: value.files + earlier } };
+  }
+  if (outcome.error.name !== "GalleryDownloadError") return outcome;
+  return { ok: false, error: { ...outcome.error, files: (outcome.error.files ?? 0) + earlier } };
 }
 function finalSnapshot(session, spec) {
   try {
@@ -34988,6 +35124,55 @@ async function pumpQueue(env, now = Date.now()) {
     return [];
   }
 }
+function stopModeOf(dir2) {
+  return readStopMode(dir2);
+}
+function requestStop(dir2, mode = "cancel") {
+  const file = import_node_path20.default.join(dir2, STOP_FILE);
+  const current = stopModeOf(dir2);
+  if (current === "cancel" && mode !== "cancel") return;
+  if (mode === "pause" && current === "finish") return;
+  const tmp = `${file}.${process.pid}.${(0, import_node_crypto6.randomUUID)()}.tmp`;
+  try {
+    import_node_fs19.default.writeFileSync(tmp, mode, { mode: 384 });
+    import_node_fs19.default.renameSync(tmp, file);
+  } catch (error) {
+    try {
+      import_node_fs19.default.rmSync(tmp, { force: true });
+    } catch {
+    }
+    throw error;
+  }
+}
+function pauseWaiting(dir2, reason) {
+  if (!publishJsonExclusive(import_node_path20.default.join(dir2, STARTED_FILE), { schema: 1, at: Date.now() })) {
+    return false;
+  }
+  if (hasResultFile(dir2)) return false;
+  try {
+    requestStop(dir2, "pause");
+  } catch {
+  }
+  if (!publishPaused(dir2, reason)) return false;
+  import_node_fs19.default.rmSync(import_node_path20.default.join(dir2, QUEUED_FILE), { force: true });
+  return true;
+}
+async function pauseQueuedForSite(root, site) {
+  if (!site) return 0;
+  let held = 0;
+  try {
+    for (const job of listJobs(root)) {
+      if (isLiveSpec(job.spec) || siteOf(job.spec.init.url) !== site) continue;
+      if (await jobLiveness(job) !== "queued") continue;
+      try {
+        if (pauseWaiting(job.dir, "blocked")) held++;
+      } catch {
+      }
+    }
+  } catch {
+  }
+  return held;
+}
 
 // src/worker/main.ts
 var LOG_LIMIT = 64 * 1024;
@@ -35017,9 +35202,15 @@ if (!dir || !Number.isInteger(recovery) || recovery < 0) {
   process.stderr.write("usage: download-worker <job folder> [recovery attempt]\n");
   process.exit(2);
 }
-async function pumpThenExit(code) {
+async function pumpThenExit(code, end) {
+  const root = import_node_path21.default.dirname(import_node_path21.default.resolve(dir));
   try {
-    await pumpQueue({ jobsRoot: import_node_path21.default.dirname(import_node_path21.default.resolve(dir)) });
+    if (end?.blockedSite) await pauseQueuedForSite(root, end.blockedSite);
+  } catch (error) {
+    log(dir, error);
+  }
+  try {
+    await pumpQueue({ jobsRoot: root });
   } catch (error) {
     log(dir, error);
   }
@@ -35028,7 +35219,7 @@ async function pumpThenExit(code) {
 process.on("uncaughtException", fail);
 process.on("unhandledRejection", fail);
 runJob(dir, { recovery }).then(
-  () => pumpThenExit(0),
+  (end) => pumpThenExit(0, end),
   (error) => {
     log(dir, error);
     return pumpThenExit(2);

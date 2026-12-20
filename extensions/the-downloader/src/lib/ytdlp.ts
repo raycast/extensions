@@ -15,7 +15,9 @@ import {
   KILL_GRACE_MS,
   MAX_TIMER_MS,
   OnSpawn,
+  PausedError,
   RunResult,
+  eitherSignal,
   killProcessTree,
   runWithWatchdog,
 } from "./run.js";
@@ -436,6 +438,11 @@ export type VideoDownloadArgs = {
   idleMs?: number;
   /** Aborting cancels the download mid-flight (used by the form's Stop action and unmount cleanup). */
   abortSignal?: AbortSignal;
+  /**
+   * Aborting ends the download for a resume (see `runVideoDownload`): the tool is ended as for a stop, but its partial
+   * files stay. Not for a live recording, which ignores it.
+   */
+  pauseSignal?: AbortSignal;
   /** Leave out yt-dlp's generic page reader (see `KNOWN_SITES_ONLY`). */
   knownSitesOnly?: boolean;
   /** Only these yt-dlp extractors (see `extractorArgs`). */
@@ -941,6 +948,10 @@ export function cleanUpRun(state: CleanupState): void {
  * in `failure`: one private or deleted video is common, and the rest are there.
  * So does a link yt-dlp found to be a list although it wasn't asked for as one.
  *
+ * `pauseSignal` ends the run as a stop does, but leaves the partial files (`.part`, `.ytdl`, fragments, streams
+ * waiting for their merge) for the next run to go on from, puts the shielded pictures back, reports the partial files
+ * as what is left to undo, and rejects with `PausedError`. A stop that comes as well is a stop.
+ *
  * With `options.live` the stream is recorded instead: see `runLiveRecording`.
  */
 export async function runVideoDownload(
@@ -1058,6 +1069,8 @@ export async function runVideoDownload(
       }
     : handleLine;
   let result: RunResult;
+  // Ended by its pause signal: its partial files are kept (see the catch below).
+  let paused = false;
   const args = buildVideoDownloadArgs(options);
   // The cover yt-dlp fetches to embed takes the name of a thumbnail saved earlier (see `shieldSavedImages`).
   const restoreImages = args.includes("--embed-thumbnail")
@@ -1089,9 +1102,18 @@ export async function runVideoDownload(
           blockStop.abort();
         }
       },
-      abortSignal: options.abortSignal ? AbortSignal.any([options.abortSignal, blockStop.signal]) : blockStop.signal,
+      abortSignal: eitherSignal(options.abortSignal, options.pauseSignal, blockStop.signal),
     });
   } catch (error) {
+    // A pause, and no stop with it: the streams yt-dlp was writing stay for the next run to go on from. The cover and
+    // captions it wrote for the unfinished video go as for a stop (the next run fetches them again); a cover may have
+    // taken a saved picture's name, which is put back below and must not be named as this run's afterwards. A site
+    // that refused at the same moment ends the run as a block: that is what the queue must hear of.
+    if (error instanceof AbortError && options.pauseSignal?.aborted && !options.abortSignal?.aborted && !blockedLine) {
+      removePartialDownloads([], [], [...thumbnails, ...captions]);
+      paused = true;
+      throw new PausedError();
+    }
     // The whole process tree has exited by now, so nothing holds the files open.
     if (error instanceof AbortError) removePartialDownloads(destinations, mergeTargets, [...thumbnails, ...captions]);
     // Stopped because the site refused, not by the person: say so, with what was saved.
@@ -1113,10 +1135,15 @@ export async function runVideoDownload(
     // Only what yt-dlp itself took: a picture someone else changed meanwhile is theirs.
     restoreImages?.([...deleted, ...thumbnails]);
     // The run is over and its pictures are back: nothing is left to undo. A listener that kept the last state
-    // and ran `cleanUpRun` on it would otherwise move a restored picture again or delete it.
+    // and ran `cleanUpRun` on it would otherwise move a restored picture again or delete it. A paused run still
+    // names its partial files, so that a stop of the paused download can remove them.
     if (options.onCleanupState) {
       try {
-        options.onCleanupState({ destinations: [], mergeTargets: [], extras: [], touched: [], shield: [] });
+        options.onCleanupState(
+          paused
+            ? { ...emptyCleanup(), destinations: [...destinations], mergeTargets: [...mergeTargets] }
+            : { destinations: [], mergeTargets: [], extras: [], touched: [], shield: [] },
+        );
       } catch {
         /* a listener that fails must not take the download down with it */
       }
