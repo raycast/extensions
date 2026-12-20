@@ -1,6 +1,6 @@
-import { galleryPositions, isLoginRequiredError } from "./gallerydl.js";
+import { PICK_FILE_FILTER, galleryPositions, isLoginRequiredError } from "./gallerydl.js";
 import { GALLERY_PICK_LIMIT_UNLIMITED } from "./limit-constants.js";
-import { errorSummary } from "./run.js";
+import { MAX_TIMER_MS, errorSummary } from "./run.js";
 import { SITE_BLOCK_MESSAGE, isSiteBlock } from "./site-block.js";
 
 // Pick Items: a gallery's files, listed once with `gallery-dl -j --range 1-<limit>`, picked in a grid and downloaded
@@ -55,8 +55,9 @@ export function listingLimit(limit: number): number {
 /**
  * gallery-dl arguments that list a gallery's first `limit` files as JSON, downloading nothing. The same polite pause
  * between requests a download has, and the same browser login. No `-J`: a linked gallery is printed as a link, not
- * followed, so the positions are the link's own files, as a pick's download counts them. `--` keeps the URL from
- * being read as an option.
+ * followed, so the positions are the link's own files, as a pick's download counts them. The pick's download sets
+ * the same pass-all file filter (`PICK_FILE_FILTER`, which says why), so both runs count the files the same way. `--`
+ * keeps the URL from being read as an option.
  */
 export function buildGalleryListArgs(
   url: string,
@@ -66,11 +67,36 @@ export function buildGalleryListArgs(
     "-j",
     "--range",
     `1-${listingLimit(o.limit)}`,
+    ...PICK_FILE_FILTER,
     ...(o.sleepRequest && o.sleepRequest > 0 ? ["--sleep-request", String(o.sleepRequest)] : []),
     ...(o.cookiesFromBrowser ? ["--cookies-from-browser", o.cookiesFromBrowser] : []),
     "--",
     url,
   ];
+}
+
+/**
+ * Without `--sleep-request` an extractor keeps its own pause between requests; the longest in gallery-dl 1.32 is
+ * 6 to 12 seconds. With it, no extractor waits less than 1 second (`request_interval_min`).
+ */
+const LISTING_DEFAULT_PAUSE_S = 12;
+const LISTING_MIN_PAUSE_S = 1;
+/** What the listing allows the site per item to answer one request, on top of the pause. */
+const LISTING_RESPONSE_MS = 3_000;
+
+/**
+ * The silence the listing may keep before it is ended. `gallery-dl -j` prints its list only once it has finished, and
+ * at normal verbosity nothing on stderr while it works, so the usual idle window would end a listing that makes one
+ * request per item (with the pause between them) while it is still working. This one allows, on top of `idleMs`, one
+ * request and one pause per item it may list: a listing that is working ends well before, and one that is stuck
+ * still ends (gallery-dl also gives up on an unanswered request by itself, after its own timeout and retries).
+ */
+export function listingIdleMs(idleMs: number, limit: number, sleepRequest?: number): number {
+  const pause =
+    sleepRequest && Number.isFinite(sleepRequest) && sleepRequest > 0
+      ? Math.max(sleepRequest, LISTING_MIN_PAUSE_S)
+      : LISTING_DEFAULT_PAUSE_S;
+  return Math.min(idleMs + listingLimit(limit) * (pause * 1000 + LISTING_RESPONSE_MS), MAX_TIMER_MS);
 }
 
 function isWebUrl(url: string): boolean {
@@ -209,8 +235,17 @@ export function listingFailure(error: { name?: string; message: string }, loginH
   return { kind: "error", title: "Couldn't List the Gallery", text: errorSummary(message, 300, { loginHint }) };
 }
 
-/** What the grid says instead of items, or undefined when it has items to show. */
+/** True when the listing ended with a site block: whatever it got before, nothing is offered for download. */
+function endedInBlock(listing: GalleryListing): boolean {
+  return listing.error !== undefined && isSiteBlock(listing.error.message);
+}
+
+/**
+ * What the grid says instead of items, or undefined when it has items to show. A listing a site block cut short
+ * shows the block and no items, however many it got: a download now would ask a site that has just refused.
+ */
 export function emptyNotice(listing: GalleryListing, loginHint: string): PickNotice | undefined {
+  if (listing.error && endedInBlock(listing)) return listingFailure(listing.error, loginHint);
   if (listing.items.length > 0) return undefined;
   if (listing.error) return listingFailure(listing.error, loginHint);
   if (listing.children > 0) {
@@ -223,21 +258,42 @@ export function emptyNotice(listing: GalleryListing, loginHint: string): PickNot
   return { kind: "empty", title: "Nothing to Pick", text: "gallery-dl found no files at this link." };
 }
 
-/** What the grid says above a listing it shows: cut at the limit, linked galleries left out, an error part way. */
-export function listingNotes(listing: GalleryListing, limit: number, loginHint: string): string[] {
+/**
+ * The title of the grid's one section: the number of items, or "First 60 Items" when the listing stopped at its
+ * limit and the gallery may hold more.
+ */
+export function sectionTitle(listing: GalleryListing): string {
+  const count = listing.items.length;
+  const items = `${count} ${count === 1 ? "Item" : "Items"}`;
+  return listing.truncated ? `First ${items}` : items;
+}
+
+/**
+ * Short, fixed notes for the section's subtitle, which Raycast cuts when it is long: linked galleries a pick leaves
+ * out (those words first), and that the list stopped early. Why it stopped is longer and is shown once, as a toast
+ * (`stoppedEarly`).
+ */
+export function listingNotes(listing: GalleryListing): string[] {
   const notes: string[] = [];
-  if (listing.truncated) notes.push(`The first ${listingLimit(limit)} are listed; the gallery may hold more.`);
   if (listing.children > 0) {
     notes.push(
       listing.children === 1
-        ? "A linked gallery is not listed, and a pick leaves it out."
-        : "Linked galleries are not listed, and a pick leaves them out.",
+        ? "A pick leaves out 1 linked gallery"
+        : `A pick leaves out ${listing.children} linked galleries`,
     );
   }
-  if (listing.items.length > 0 && listing.error) {
-    notes.push(`The list stopped early: ${listingFailure(listing.error, loginHint).text}`);
-  }
+  if (listing.items.length > 0 && listing.error && !endedInBlock(listing)) notes.push("The list stopped early");
   return notes;
+}
+
+/**
+ * Why a listing that shows items stopped before its end, for a toast when it finishes; undefined when it did not
+ * stop early, or when a site block stopped it (the grid then shows the block instead of the items).
+ */
+export function stoppedEarly(listing: GalleryListing, loginHint: string): PickNotice | undefined {
+  if (listing.items.length === 0 || !listing.error || endedInBlock(listing)) return undefined;
+  const failure = listingFailure(listing.error, loginHint);
+  return { ...failure, title: "The List Stopped Early" };
 }
 
 /** The download action's title for `count` selected items. */

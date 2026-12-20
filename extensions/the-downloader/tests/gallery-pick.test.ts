@@ -9,11 +9,14 @@ import {
   downloadTitle,
   emptyNotice,
   listingFailure,
+  listingIdleMs,
   listingNotes,
   onceUntilLeft,
   parseGalleryListing,
   pickPositions,
   previewSource,
+  sectionTitle,
+  stoppedEarly,
 } from "../src/lib/gallery-pick";
 import { listGallery } from "../src/lib/gallery-list";
 import { AbortError } from "../src/lib/run";
@@ -168,6 +171,8 @@ describe("buildGalleryListArgs", () => {
       "-j",
       "--range",
       "1-60",
+      "--filter",
+      "True",
       "--sleep-request",
       "1",
       "--cookies-from-browser",
@@ -178,12 +183,41 @@ describe("buildGalleryListArgs", () => {
   });
 
   it("leaves out what is not set, and keeps a link that looks like an option a link", () => {
-    expect(buildGalleryListArgs("-o", { limit: 100, sleepRequest: 0 })).toEqual(["-j", "--range", "1-100", "--", "-o"]);
+    expect(buildGalleryListArgs("-o", { limit: 100, sleepRequest: 0 })).toEqual([
+      "-j",
+      "--range",
+      "1-100",
+      "--filter",
+      "True",
+      "--",
+      "-o",
+    ]);
   });
 
   it("never lists without a bound", () => {
     for (const limit of [0, -1, Number.NaN, 1.5, Number.POSITIVE_INFINITY]) {
       expect(buildGalleryListArgs("https://x.example", { limit })[2]).toBe("1-100");
+    }
+  });
+});
+
+describe("listingIdleMs", () => {
+  it("allows a request and its pause per item on top of the usual window", () => {
+    expect(listingIdleMs(120_000, 60, 1)).toBe(120_000 + 60 * 4_000);
+    expect(listingIdleMs(120_000, 60, 2.5)).toBe(120_000 + 60 * 5_500);
+  });
+
+  it("assumes the longest default pause of an extractor when none is set, and gallery-dl's least when one is", () => {
+    expect(listingIdleMs(120_000, 100)).toBe(120_000 + 100 * 15_000);
+    expect(listingIdleMs(120_000, 100, 0)).toBe(120_000 + 100 * 15_000);
+    expect(listingIdleMs(1_000, 10, 0.2)).toBe(1_000 + 10 * 4_000);
+  });
+
+  it("stays bounded, so a listing that is stuck still ends", () => {
+    expect(listingIdleMs(120_000, 0, 1)).toBe(120_000 + 100 * 4_000);
+    expect(listingIdleMs(2_147_483_000, 100)).toBe(2_147_483_647);
+    for (const ms of [listingIdleMs(120_000, 60, 1), listingIdleMs(120_000, Number.NaN, Number.NaN)]) {
+      expect(Number.isFinite(ms)).toBe(true);
     }
   });
 });
@@ -276,17 +310,62 @@ describe("what the grid says", () => {
     expect(emptyNotice(listed, HINT)).toBeUndefined();
   });
 
-  it("notes a cut list, left-out galleries and an error part way", () => {
+  it("titles a cut list as its first items, and keeps the notes short with the pick's words first", () => {
     const listing = parseGalleryListing(
-      [file("https://x/1.jpg"), file("https://x/2.jpg"), [6, "https://x/album", {}], [-1, { message: "HTTP 429" }]],
+      [
+        file("https://x/1.jpg"),
+        file("https://x/2.jpg"),
+        [6, "https://x/album", {}],
+        [-1, { error: "NotFoundError", message: "Requested post could not be found" }],
+      ],
       2,
     );
-    expect(listingNotes(listing, 2, HINT)).toEqual([
-      "The first 2 are listed; the gallery may hold more.",
-      "A linked gallery is not listed, and a pick leaves it out.",
-      `The list stopped early: ${SITE_BLOCK_MESSAGE}`,
-    ]);
-    expect(listingNotes(parseGalleryListing([file("https://x/1.jpg")], 60), 60, HINT)).toEqual([]);
+    expect(sectionTitle(listing)).toBe("First 2 Items");
+    expect(listingNotes(listing)).toEqual(["A pick leaves out 1 linked gallery", "The list stopped early"]);
+    const two = parseGalleryListing([file("https://x/1.jpg"), [6, "https://x/a", {}], [6, "https://x/b", {}]], 60);
+    expect(sectionTitle(two)).toBe("1 Item");
+    expect(listingNotes(two)).toEqual(["A pick leaves out 2 linked galleries"]);
+    expect(listingNotes(parseGalleryListing([file("https://x/1.jpg")], 60))).toEqual([]);
+    // Every note is short and fixed: none carries a tool's message, which the subtitle would cut.
+    for (const note of [...listingNotes(listing), ...listingNotes(two)]) expect(note.length).toBeLessThanOrEqual(40);
+  });
+
+  it("says once, as a toast, why a list that shows items stopped early", () => {
+    const listing = parseGalleryListing(
+      [file("https://x/1.jpg"), [-1, { error: "NotFoundError", message: "Requested post could not be found" }]],
+      60,
+    );
+    expect(stoppedEarly(listing, HINT)).toEqual({
+      kind: "error",
+      title: "The List Stopped Early",
+      text: "Requested post could not be found",
+    });
+    const login = parseGalleryListing(
+      [file("https://x/1.jpg"), [-1, { error: "AuthRequired", message: "'cookies' needed to access this resource" }]],
+      60,
+    );
+    expect(stoppedEarly(login, HINT)).toMatchObject({ kind: "login", text: HINT });
+    expect(stoppedEarly(parseGalleryListing([file("https://x/1.jpg")], 60), HINT)).toBeUndefined();
+    // With nothing listed the empty view says it instead.
+    expect(stoppedEarly(parseGalleryListing([[-1, { message: "boom" }]], 60), HINT)).toBeUndefined();
+  });
+
+  it("shows a list a site block cut short as the block, with no items and nothing to retry", () => {
+    const listing = parseGalleryListing(
+      [
+        file("https://x/1.jpg"),
+        file("https://x/2.jpg"),
+        [-1, { error: "HttpError", message: "'429 Too Many Requests' for 'https://x/3'" }],
+      ],
+      60,
+    );
+    expect(listing.items).toHaveLength(2);
+    const notice = emptyNotice(listing, HINT);
+    expect(notice).toEqual({ kind: "block", title: "The Site Is Refusing Requests", text: SITE_BLOCK_MESSAGE });
+    expect(notice?.text).not.toMatch(/cookie|sign in|log ?in/i);
+    // No toast and no note on top: the block is all the grid says.
+    expect(stoppedEarly(listing, HINT)).toBeUndefined();
+    expect(listingNotes(listing)).toEqual([]);
   });
 
   it("counts the items in the download action", () => {
@@ -342,7 +421,7 @@ describe("listGallery", () => {
     const { url, listing } = await listGallery(GALLERY, LINK, options);
     expect(url).toBe(LINK);
     expect(listing.items.map((item) => item.url)).toEqual(["https://i.example/1.jpg"]);
-    expect(calls()).toEqual([["-j", "--range", "1-60", "--sleep-request", "1", "--", LINK]]);
+    expect(calls()).toEqual([["-j", "--range", "1-60", "--filter", "True", "--sleep-request", "1", "--", LINK]]);
   });
 
   it("follows a short link once and returns the link it stands for", async () => {
@@ -399,6 +478,13 @@ describe("listGallery", () => {
     const { listing } = await listGallery(GALLERY, LINK, { ...options, limit: 100 });
     expect(listing.items).toHaveLength(100);
     expect(listing.truncated).toBe(true);
+  });
+
+  it("is not ended by the usual idle window while gallery-dl collects its list in silence", async () => {
+    process.env.FAKE_SILENT_MS = "800";
+    process.env.FAKE_JSON = jsonFile({ [LINK]: JSON.stringify([file("https://i.example/1.jpg")]) });
+    const { listing } = await listGallery(GALLERY, LINK, { limit: 2, sleepRequest: 1, idleMs: 300 });
+    expect(listing.items).toHaveLength(1);
   });
 
   it("ends when aborted", async () => {

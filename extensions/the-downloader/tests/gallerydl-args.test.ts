@@ -1,6 +1,7 @@
 // tests/gallerydl-args.test.ts
 import { describe, it, expect } from "vitest";
-import { buildGalleryArgs, galleryPositions } from "../src/lib/gallerydl";
+import { PICK_FILE_FILTER, buildGalleryArgs, galleryPositions, isLoginRequiredError } from "../src/lib/gallerydl";
+import { buildGalleryListArgs } from "../src/lib/gallery-pick";
 
 const URL = "https://www.instagram.com/p/abc/";
 const base = { url: URL, destination: "/tmp/out" };
@@ -55,6 +56,8 @@ describe("buildGalleryArgs with a pick", () => {
       "2,5,7-9",
       "--chapter-filter",
       "False",
+      "--filter",
+      "True",
       "--sleep",
       "1-3",
       "--sleep-request",
@@ -73,6 +76,8 @@ describe("buildGalleryArgs with a pick", () => {
       "1",
       "--chapter-filter",
       "False",
+      "--filter",
+      "True",
       URL,
     ]);
   });
@@ -106,6 +111,76 @@ describe("buildGalleryArgs with a pick", () => {
     expect(() => buildGalleryArgs({ ...base, items: "1-99" as unknown as number[] })).toThrow(
       /No gallery items were picked/,
     );
+  });
+});
+
+describe("the pass-all file filter of a pick", () => {
+  // A range above 1 lets gallery-dl skip ahead by the extractor's own count (DeviantArt skips artworks, not files);
+  // a file filter turns that off, so the listing and the pick must both carry it to count the same way.
+  const pickArgs = buildGalleryArgs({ ...base, maxFiles: 60, items: [2, 5] });
+  const listArgs = buildGalleryListArgs(URL, { limit: 60, sleepRequest: 1 });
+  const hasFilter = (args: string[]) => args.some((a, i) => a === "--filter" && args[i + 1] === "True");
+
+  it("is on both the listing and the download of a pick", () => {
+    expect(PICK_FILE_FILTER).toEqual(["--filter", "True"]);
+    expect(hasFilter(pickArgs)).toBe(true);
+    expect(hasFilter(listArgs)).toBe(true);
+  });
+
+  it("is never on a download without a pick", () => {
+    for (const o of [
+      {},
+      { maxFiles: 60 },
+      { maxFiles: 60, sleep: "1-3", sleepRequest: 1, cookiesFromBrowser: "safari" },
+    ]) {
+      expect(buildGalleryArgs({ ...base, ...o })).not.toContain("--filter");
+    }
+  });
+});
+
+describe("isLoginRequiredError", () => {
+  // Lines as gallery-dl 1.32 writes them to stderr in a download run: `Job.run` logs `"%s: %s"` of the exception's
+  // class name and message in the `[category][error] …` format. The messages are what the installed gallery-dl's
+  // exception classes make of the arguments its extractors raise them with (AuthRequired: "<auth> needed to access
+  // this <resource>", its default, or the extractor's own words).
+  it.each([
+    "[deviantart][error] AuthRequired: Account credentials required",
+    "[twitter][error] AuthRequired: 'twid' cookie needed to access this resource",
+    "[twitter][error] AuthRequired: authenticated cookies needed to access this timeline",
+    "[twitter][error] AuthRequired: Protected Tweet",
+    "[sankaku][error] AuthRequired: username & password or cookies needed to access this post",
+    "[pixiv][error] AuthenticationError: Invalid refresh token",
+    "[site][error] AuthenticationError: Invalid login credentials",
+    "[exhentai][error] AuthenticationError: CAPTCHA required. Use cookies instead.",
+  ])("reads gallery-dl's own login error as Login Required: %s", (line) => {
+    expect(isLoginRequiredError(new Error(line))).toBe(true);
+  });
+
+  it("keeps the old phrases", () => {
+    expect(isLoginRequiredError(new Error("[instagram][error] HttpError: HTTP redirect to login page"))).toBe(true);
+  });
+
+  it("gives a site block precedence, whatever else the run printed", () => {
+    expect(
+      isLoginRequiredError(
+        new Error(
+          "[site][warning] HTTP Error 429 Too Many Requests\n[site][error] AuthRequired: 'cookies' needed to access this resource",
+        ),
+      ),
+    ).toBe(false);
+    expect(isLoginRequiredError(new Error("[site][error] AuthenticationError: rate limited"))).toBe(false);
+  });
+
+  it("is not set off by an authorization error or the words alone", () => {
+    for (const line of [
+      "[deviantart][error] AuthorizationError: CAPTCHA required",
+      "[site][error] AuthorizationError: Temporarily Banned",
+      "[site][error] HttpError: '403 Forbidden' for 'https://x/auth-required-notice'",
+      "something needed to access this resource",
+      "[site][error] authrequired: x",
+    ]) {
+      expect(isLoginRequiredError(new Error(line))).toBe(false);
+    }
   });
 });
 

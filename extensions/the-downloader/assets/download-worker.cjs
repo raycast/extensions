@@ -2903,13 +2903,14 @@ function galleryPositions(items, maxFiles) {
   const cap = fileCap(maxFiles);
   return cap === void 0 ? positions : positions.slice(0, cap);
 }
+var PICK_FILE_FILTER = ["--filter", "True"];
 function buildGalleryArgs(o2) {
   const args = ["-d", o2.destination];
   if (o2.cookiesFromBrowser) args.push("--cookies-from-browser", o2.cookiesFromBrowser);
   if (o2.items !== void 0) {
     const positions = galleryPositions(Array.isArray(o2.items) ? o2.items : [], o2.maxFiles);
     if (positions.length === 0) throw new Error("No gallery items were picked, so nothing was downloaded.");
-    args.push("--range", compressNumbers(positions), "--chapter-filter", "False");
+    args.push("--range", compressNumbers(positions), "--chapter-filter", "False", ...PICK_FILE_FILTER);
   } else {
     const cap = fileCap(o2.maxFiles);
     if (cap !== void 0) args.push("--range", `1-${cap}`);
@@ -2921,7 +2922,10 @@ function buildGalleryArgs(o2) {
 }
 function isLoginRequiredError(error) {
   if (!(error instanceof Error) || isSiteBlock(error.message)) return false;
-  return /redirect to login|login required|authentication required/i.test(error.message);
+  return /redirect to login|login required|authentication required/i.test(error.message) || // gallery-dl's own login errors, as a download run logs them: `[site][error] AuthRequired: 'cookies' needed to
+  // access this resource`, `[site][error] AuthenticationError: Invalid login credentials` (`Job.run` writes the
+  // class name, a colon and the message). Matched by the class name only, case and all: the message is the site's.
+  /\b(?:AuthRequired|AuthenticationError): /.test(error.message);
 }
 var GalleryDownloadError = class extends Error {
   constructor(message, files) {

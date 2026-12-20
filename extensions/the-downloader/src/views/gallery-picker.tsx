@@ -25,6 +25,8 @@ import {
   onceUntilLeft,
   pickPositions,
   previewSource,
+  sectionTitle,
+  stoppedEarly,
 } from "../lib/gallery-pick.js";
 import { safeImageUrl } from "../lib/kinds.js";
 import { AbortError } from "../lib/run.js";
@@ -95,7 +97,20 @@ export function GalleryPicker(props: GalleryPickerProps) {
         signal,
       }).then(
         ({ url, listing }) => {
-          if (!signal.aborted) setPhase({ status: "listed", url, listing });
+          if (signal.aborted) return;
+          setPhase({ status: "listed", url, listing });
+          // Why the list stopped early is too long for the section's subtitle: said once, here.
+          const stopped = stoppedEarly(listing, loginHint);
+          if (stopped) {
+            void showToast({
+              style: Toast.Style.Failure,
+              title: stopped.title,
+              message: stopped.text,
+              ...(stopped.kind === "login"
+                ? { primaryAction: { title: "Open Extension Preferences", onAction: () => openExtensionPreferences() } }
+                : {}),
+            });
+          }
         },
         (error: unknown) => {
           if (signal.aborted || error instanceof AbortError) return;
@@ -107,14 +122,15 @@ export function GalleryPicker(props: GalleryPickerProps) {
   }
   useEffect(() => listing.current?.attach(), []);
 
-  const items = phase.status === "listed" ? phase.listing.items : [];
-  const picked = items.filter((item) => selected.has(item.index));
   const notice =
     phase.status === "failed"
       ? phase.notice
       : phase.status === "listed"
         ? emptyNotice(phase.listing, loginHint)
         : undefined;
+  // A notice stands in for the items (a site block shows none of what it got), so nothing can be picked then.
+  const items = phase.status === "listed" && !notice ? phase.listing.items : [];
+  const picked = items.filter((item) => selected.has(item.index));
 
   const toggle = (item: GalleryItem) => {
     const next = new Set(selected);
@@ -171,10 +187,13 @@ export function GalleryPicker(props: GalleryPickerProps) {
     );
   }
 
-  const notes = phase.status === "listed" ? listingNotes(phase.listing, limit, loginHint) : [];
+  const notes = phase.status === "listed" ? listingNotes(phase.listing) : [];
   return (
     <Grid columns={5} navigationTitle={navigationTitle} searchBarPlaceholder="Filter items by name">
-      <Grid.Section title={`${items.length} ${items.length === 1 ? "Item" : "Items"}`} subtitle={notes.join(" ")}>
+      <Grid.Section
+        title={phase.status === "listed" ? sectionTitle(phase.listing) : undefined}
+        subtitle={notes.join(" · ") || undefined}
+      >
         {items.map((item) => {
           const isPicked = selected.has(item.index);
           return (

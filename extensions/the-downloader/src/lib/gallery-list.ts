@@ -1,4 +1,4 @@
-import { GalleryListing, buildGalleryListArgs, parseGalleryListing } from "./gallery-pick.js";
+import { GalleryListing, buildGalleryListArgs, listingIdleMs, parseGalleryListing } from "./gallery-pick.js";
 import { runWithWatchdog } from "./run.js";
 import { queuedPostUrl } from "./sources/post.js";
 
@@ -12,6 +12,7 @@ export type GalleryListOptions = {
   limit: number;
   sleepRequest?: number;
   cookiesFromBrowser?: string;
+  /** The usual idle window; the listing allows more on top of it (`listingIdleMs`). */
   idleMs: number;
   /** Aborting ends the listing (the grid was left). */
   signal?: AbortSignal;
@@ -34,7 +35,7 @@ export async function listGallery(
     let size = 0;
     let tooLarge = false;
     const { code, stderr } = await runWithWatchdog(binaryPath, buildGalleryListArgs(target, options), {
-      idleMs: options.idleMs,
+      idleMs: listingIdleMs(options.idleMs, options.limit, options.sleepRequest),
       abortSignal: options.signal,
       onStdoutChunk: (chunk) => {
         if (tooLarge) return;

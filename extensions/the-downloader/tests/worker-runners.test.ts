@@ -160,7 +160,9 @@ describe("the worker's runners", () => {
         .trim()
         .split("\n")
         .map((line) => JSON.parse(line)),
-    ).toEqual([["-d", folder, "--range", "2,7-9", "--chapter-filter", "False", "--sleep", "1-3", PAGE]]);
+    ).toEqual([
+      ["-d", folder, "--range", "2,7-9", "--chapter-filter", "False", "--filter", "True", "--sleep", "1-3", PAGE],
+    ]);
   });
 
   it("fails a picked gallery whose order lost its positions instead of downloading all of it", async () => {
