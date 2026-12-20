@@ -22,6 +22,7 @@ export interface Conversation {
 }
 
 export interface AIPreferences {
+  tokenPassOnly: boolean;
   AI_GATEWAY_API_KEY: string;
   AI_MODEL: string;
 }

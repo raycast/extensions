@@ -1,6 +1,18 @@
 import fs from "node:fs";
-import { Action, ActionPanel, Alert, Icon, Keyboard, List, confirmAlert, open, showHUD } from "@raycast/api";
-import { showFailureToast } from "@raycast/utils";
+import {
+  Action,
+  ActionPanel,
+  Alert,
+  Icon,
+  Keyboard,
+  List,
+  confirmAlert,
+  open,
+  showHUD,
+  showToast,
+  Toast,
+} from "@raycast/api";
+import { showFailureToast, useCachedState } from "@raycast/utils";
 import { isTerminal } from "@chrismessina/raycast-downloader";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
@@ -16,9 +28,15 @@ import {
   isUntracked,
   listProgressText,
   progressPercent,
+  siteName,
   type Download,
 } from "./lib/download-status.js";
 import { copyToClipboardAction, isMac, launchVideoDownloaderCommand } from "./utils.js";
+import { subtitleBase, subtitleLanguageName, subtitleTags } from "./lib/subtitles.js";
+import { DownloadDetail } from "./download-detail.js";
+import { downloadSubtitles, savedSubtitleCodes } from "./subtitles.js";
+import { useThumbnails } from "./thumbnails.js";
+import { LazySubtitleSubmenu, OpenSubtitlesSubmenu, languageColor } from "./subtitle-actions.js";
 
 const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error));
 const copyErrorAction = (text: string) => copyToClipboardAction("Copy Error", text);
@@ -69,14 +87,35 @@ function stateLabel(status: Download, canceling: boolean): string {
   }
 }
 
+// The finished video a row's subtitles go with. A playlist row keeps only its
+// last file, which the URL's subtitles may not belong to, so it has none.
+function rowSubtitles(status: Download): { base: string; codes: string[] } | undefined {
+  if (status.state !== "completed" || !status.outputPath || (status.itemCount ?? 1) > 1) return undefined;
+  if (!fs.existsSync(status.outputPath)) return undefined;
+  const base = subtitleBase(status.outputPath);
+  return { base, codes: savedSubtitleCodes(base) };
+}
+
+// A colored tag per saved language, then one that counts and names the rest.
+function subtitleAccessories(codes: string[]): List.Item.Accessory[] {
+  const { shown, rest } = subtitleTags(codes);
+  return [
+    ...shown.map(({ code, label }) => ({
+      tag: { value: label, color: languageColor(code) },
+      tooltip: `${subtitleLanguageName(code)} subtitles`,
+    })),
+    ...(rest.length > 0 ? [{ tag: `+${rest.length}`, tooltip: rest.map(subtitleLanguageName).join("\n") }] : []),
+  ];
+}
+
 function accessoryText(status: Download): string | undefined {
   if (!isTerminal(status.state)) return status.state === "starting" ? undefined : listProgressText(status);
   return status.error?.message.slice(0, 80);
 }
 
-async function confirmRemoveFromList(): Promise<boolean> {
+async function confirmRemoveFromHistory(): Promise<boolean> {
   return confirmAlert({
-    title: "Remove from List?",
+    title: "Remove from History?",
     message: "This removes the download entry and log from Raycast. Files on disk are not deleted.",
     primaryAction: { title: "Remove", style: Alert.ActionStyle.Destructive },
   });
@@ -95,18 +134,21 @@ async function confirmClearFinished(): Promise<boolean> {
 export default function Downloads({ onNewDownload }: { onNewDownload?: () => void }) {
   const newDownload = onNewDownload ?? (() => void launchVideoDownloaderCommand("index"));
   const [items, setItems] = useState<Download[]>([]);
+  const [showDetail, setShowDetail] = useCachedState("show-detail-downloads", true);
   const [isLoading, setIsLoading] = useState(true);
   const [canceling, setCanceling] = useState<ReadonlySet<string>>(new Set());
 
   // What the rows showed after the last poll, so a poll that changes nothing
   // visible does not re-render. A finished file that was moved or deleted
-  // changes the row's actions, so whether each file exists is part of it.
+  // changes the row's actions, so whether each file exists is part of it, and
+  // so are the subtitles saved beside it.
   const signatureRef = useRef<string | undefined>(undefined);
 
   const refresh = useCallback(() => {
     const next = listBackgroundDownloads();
     const files = next.map((s) => (s.state === "completed" && s.outputPath && fs.existsSync(s.outputPath) ? 1 : 0));
-    const signature = `${downloadListSignature(next)}#${files.join("")}`;
+    const subtitles = next.map((s) => rowSubtitles(s)?.codes.join(",") ?? "");
+    const signature = `${downloadListSignature(next)}#${files.join("")}#${subtitles.join("|")}`;
     if (signature !== signatureRef.current) {
       signatureRef.current = signature;
       setItems(next);
@@ -119,6 +161,8 @@ export default function Downloads({ onNewDownload }: { onNewDownload?: () => voi
     const timer = setInterval(refresh, 1000);
     return () => clearInterval(timer);
   }, [refresh]);
+
+  useThumbnails(items, isLoading);
 
   const active = items.filter((i) => !isTerminal(i.state));
   const finished = items.filter((i) => isTerminal(i.state));
@@ -147,10 +191,11 @@ export default function Downloads({ onNewDownload }: { onNewDownload?: () => voi
     }
   };
 
-  const actions = (status: Download, url: string) => {
+  const actions = (status: Download, url: string, title: string) => {
     const terminal = isTerminal(status.state);
     const outputPath = status.outputPath;
     const fileReady = status.state === "completed" && !!outputPath && fs.existsSync(outputPath);
+    const subtitles = rowSubtitles(status);
     return (
       <ActionPanel>
         <ActionPanel.Section>
@@ -158,6 +203,16 @@ export default function Downloads({ onNewDownload }: { onNewDownload?: () => voi
             <>
               <Action.ShowInFinder title={isMac ? "Show in Finder" : "Show in Explorer"} path={outputPath} />
               <Action.Open title="Open File" target={outputPath} />
+              {subtitles && subtitles.codes.length > 0 && <OpenSubtitlesSubmenu {...subtitles} />}
+              {url && subtitles && (
+                <LazySubtitleSubmenu
+                  url={url}
+                  saved={subtitles.codes}
+                  onPick={(video, choice) =>
+                    downloadSubtitles({ video, url, choice, name: title, base: subtitles.base })
+                  }
+                />
+              )}
             </>
           ) : (
             <>
@@ -169,23 +224,17 @@ export default function Downloads({ onNewDownload }: { onNewDownload?: () => voi
           )}
         </ActionPanel.Section>
         <ActionPanel.Section title="Download">
-          {!terminal && (
+          {terminal ? (
             <Action
-              title="Cancel Download"
-              icon={Icon.XMarkCircle}
-              shortcut={Keyboard.Shortcut.Common.Remove}
-              onAction={() => cancel(status)}
-            />
-          )}
-          {terminal && (
-            <Action
-              title="Remove from List"
+              title="Remove from History"
               icon={Icon.Trash}
+              shortcut={Keyboard.Shortcut.Common.Remove}
               style={Action.Style.Destructive}
               onAction={async () => {
-                if (!(await confirmRemoveFromList())) return;
+                if (!(await confirmRemoveFromHistory())) return;
                 try {
                   removeBackgroundDownload(status.id);
+                  await showToast({ style: Toast.Style.Success, title: "Removed from History" });
                 } catch (error) {
                   await showFailureToast(error, {
                     title: "Could Not Remove Download",
@@ -195,7 +244,25 @@ export default function Downloads({ onNewDownload }: { onNewDownload?: () => voi
                 refresh();
               }}
             />
+          ) : (
+            <Action
+              title="Cancel Download"
+              icon={Icon.XMarkCircle}
+              shortcut={Keyboard.Shortcut.Common.Remove}
+              onAction={() => cancel(status)}
+            />
           )}
+        </ActionPanel.Section>
+        <ActionPanel.Section title="View">
+          <Action
+            title={showDetail ? "Hide Sidebar" : "Show Sidebar"}
+            icon={Icon.AppWindowSidebarRight}
+            shortcut={{
+              macOS: { modifiers: ["cmd", "shift"], key: "d" },
+              Windows: { modifiers: ["ctrl", "shift"], key: "d" },
+            }}
+            onAction={() => setShowDetail((shown) => !shown)}
+          />
         </ActionPanel.Section>
         <ActionPanel.Section>
           <Action
@@ -249,20 +316,48 @@ export default function Downloads({ onNewDownload }: { onNewDownload?: () => voi
   const row = (status: Download) => {
     const { title, url } = downloadMeta(status);
     const isCanceling = canceling.has(status.id);
+    const subtitles = rowSubtitles(status);
+    const label = stateLabel(status, isCanceling);
+    const detailText = accessoryText(status);
+    const percent = isTerminal(status.state) ? undefined : progressPercent(status);
+    // The sidebar leaves a row half its width, and shows all of this itself.
+    const accessories = showDetail
+      ? percent === undefined
+        ? []
+        : [{ text: `${percent}%` }]
+      : [
+          ...subtitleAccessories(subtitles?.codes ?? []),
+          // The checkmark says it, and the language tags need the room.
+          ...(status.state === "completed" ? [] : [{ text: label }]),
+          ...(detailText ? [{ text: detailText }] : []),
+        ];
     return (
       <List.Item
         key={status.id}
-        icon={listIcon(status, isCanceling)}
+        icon={{ value: listIcon(status, isCanceling), tooltip: label }}
         title={title}
-        subtitle={url}
-        accessories={[{ text: stateLabel(status, isCanceling) }, { text: accessoryText(status) ?? "" }]}
-        actions={actions(status, url)}
+        subtitle={showDetail ? undefined : { value: siteName(url), tooltip: url }}
+        keywords={url ? [url, siteName(url)] : undefined}
+        accessories={accessories}
+        detail={
+          <DownloadDetail
+            status={status}
+            stateLabel={label}
+            progress={!isTerminal(status.state) && status.state !== "starting"}
+            subtitles={subtitles}
+          />
+        }
+        actions={actions(status, url, title)}
       />
     );
   };
 
   return (
-    <List isLoading={isLoading} searchBarPlaceholder="Search by title or URL...">
+    <List
+      isLoading={isLoading}
+      isShowingDetail={items.length > 0 && showDetail}
+      searchBarPlaceholder="Search by title or URL..."
+    >
       {items.length === 0 && !isLoading ? (
         <List.EmptyView
           title="No Downloads"

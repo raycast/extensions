@@ -1,4 +1,5 @@
 import { execa } from "execa";
+import { checkToolUrl } from "../lib/tool-url.js";
 import {
   getAudioLanguages,
   getFormatValue,
@@ -21,7 +22,7 @@ import {
 import fs from "node:fs";
 import path from "node:path";
 import { downloadTarget, loadVideoInfo } from "../lib/embedded-video.js";
-import { toOutputTemplateText } from "../lib/output-name.js";
+import { PATHS_HERE, toOutputTemplateText } from "../lib/output-name.js";
 
 type Input = {
   /**
@@ -46,7 +47,7 @@ export default async function tool(input: Input) {
     throw new Error("ffprobe is not installed");
   }
 
-  const pageUrl = normalizeVideoUrl(input.url);
+  const pageUrl = normalizeVideoUrl(checkToolUrl(input.url));
   const video = await loadVideoInfo(pageUrl, {
     dumpJson: ytdlpDumpJson(ytdlPath),
     fetchHtml: ytdlpFetchPage(ytdlPath),
@@ -59,7 +60,7 @@ export default async function tool(input: Input) {
 
   // Set up download options. --no-playlist matches the single-video metadata
   // fetched above, so a playlist URL downloads just the requested video.
-  const options: string[] = [...getCommonArgs(), "--no-playlist", "-P", downloadPath];
+  const options: string[] = [...getCommonArgs(), "--no-playlist", ...PATHS_HERE];
   // yt-dlp names a stream found in a page after the stream's ID, so name it after the page.
   if (video.mediaUrl) options.push("-o", `${toOutputTemplateText(sanitizeVideoTitle(video.title))} (%(id)s).%(ext)s`);
 
@@ -82,7 +83,9 @@ export default async function tool(input: Input) {
 
   // Execute download
   const target = downloadTarget(video, pageUrl);
-  const result = await execa(ytdlPath, [...options, ...target], { env: getYtdlpEnv(ytdlPath) });
+  // yt-dlp expands variables in -P, so the folder is the working directory.
+  fs.mkdirSync(downloadPath, { recursive: true });
+  const result = await execa(ytdlPath, [...options, ...target], { env: getYtdlpEnv(ytdlPath), cwd: downloadPath });
 
   if (result.failed) {
     throw new Error(`Failed to download video: ${result.stderr}`);
