@@ -1,6 +1,6 @@
 # Ambient Music Changelog
 
-## [Initial Version] - {PR_MERGE_DATE}
+## [Initial Version] - 2026-12-20
 
 - Menu bar player with play, stop, volume and every style
 - 24 generated styles in four groups, plus Favorites and Yours
