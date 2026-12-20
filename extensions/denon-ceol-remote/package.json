@@ -110,17 +110,7 @@
       "title": "Discover",
       "subtitle": "Denon CEOL",
       "description": "Find Denon devices on the local network.",
-      "mode": "view",
-      "preferences": [
-        {
-          "name": "host",
-          "title": "Host",
-          "description": "Leave this blank. Set Host in extension preferences after choosing a receiver.",
-          "type": "textfield",
-          "required": false,
-          "placeholder": "Leave empty"
-        }
-      ]
+      "mode": "view"
     },
     {
       "name": "menu-bar",
@@ -135,9 +125,9 @@
     {
       "name": "host",
       "title": "Host",
-      "description": "Receiver IP address or hostname. Commands are blocked until this is set. Run Discover to copy it.",
+      "description": "Receiver IP address or hostname. Run Discover to find it. Set Host before using receiver controls.",
       "type": "textfield",
-      "required": true,
+      "required": false,
       "placeholder": "Run Discover if you do not know this"
     },
     {

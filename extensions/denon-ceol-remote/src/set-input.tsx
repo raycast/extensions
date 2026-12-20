@@ -1,3 +1,4 @@
+import { hasHost, ReceiverSetup } from "./lib/setup";
 import { refreshMenu } from "./lib/menu-refresh";
 import {
   Action,
@@ -53,6 +54,7 @@ async function readInput() {
 }
 
 export default function Command() {
+  if (!hasHost()) return <ReceiverSetup />;
   return <InputPicker />;
 }
 

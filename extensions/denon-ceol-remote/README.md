@@ -20,13 +20,13 @@ This independent extension targets these two models. Discover may also list othe
 
 ## First-Time Setup
 
-Raycast blocks the control, status, and menu bar commands until the Host preference is set. This is intentional: those commands need the receiver IP address or hostname before they can talk to your Denon CEOL.
+Run **Discover** without any setup. Until you set **Host**, Remote, Set Input and Set Sleep Timer show a shortcut to extension preferences. The menu bar offers **Set Receiver Host**, and commands without a window open preferences directly.
 
 If you do not know the receiver IP address, run the Discover command first. It can run before Host is set, and it helps find Denon-like devices on your local network. Copy the host from the matching receiver, then paste it into the Host field in Raycast preferences.
 
 ## Preferences
 
-- Host: required IP address or hostname of the Denon CEOL receiver. Commands are blocked until this is set; use Discover first if you do not know it.
+- Host: receiver IP address or hostname. Required for control, optional for discovery.
 - Port: defaults to `23`, the Denon TCP control port.
 - Timeout: defaults to `1500` ms.
 - Maximum Volume: defaults to `25` as a safety cap for Set Volume and Volume Up. Volume Down works even above the limit.

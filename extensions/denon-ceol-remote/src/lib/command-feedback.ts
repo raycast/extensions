@@ -1,5 +1,11 @@
+import { hasHost } from "./setup";
 import { refreshMenu } from "./menu-refresh";
-import { environment, showToast, Toast } from "@raycast/api";
+import {
+  openExtensionPreferences,
+  environment,
+  showToast,
+  Toast,
+} from "@raycast/api";
 import { batchGlobalVolume } from "./global-volume";
 import { sendVolumeSteps, sendControl } from "./control";
 import { DenonCommand } from "./format";
@@ -9,6 +15,7 @@ export async function runNoViewCommand(
   command: DenonCommand,
   successTitle: string,
 ): Promise<void> {
+  if (!hasHost()) return openExtensionPreferences();
   try {
     const preferences = await getControlPreferences();
     await sendControl(preferences, command);
@@ -24,6 +31,7 @@ export async function runNoViewCommand(
 }
 
 export async function runVolumeShortcut(step: 1 | -1) {
+  if (!hasHost()) return openExtensionPreferences();
   try {
     const prefs = await getControlPreferences();
     const receiver = encodeURIComponent(prefs.host) + "-" + prefs.port;

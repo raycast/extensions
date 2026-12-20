@@ -1,5 +1,11 @@
+import { hasHost } from "./lib/setup";
 import { refreshMenu } from "./lib/menu-refresh";
-import { LaunchProps, showToast, Toast } from "@raycast/api";
+import {
+  openExtensionPreferences,
+  LaunchProps,
+  showToast,
+  Toast,
+} from "@raycast/api";
 import { sendCommand } from "./lib/denon";
 import { formatSetVolumeCommand, parseSetVolumeInput } from "./lib/format";
 import { getControlPreferences } from "./lib/preferences";
@@ -11,6 +17,7 @@ interface Arguments {
 export default async function Command(
   props: LaunchProps<{ arguments: Arguments }>,
 ) {
+  if (!hasHost()) return openExtensionPreferences();
   try {
     const preferences = await getControlPreferences();
     const level = parseSetVolumeInput(props.arguments.level);

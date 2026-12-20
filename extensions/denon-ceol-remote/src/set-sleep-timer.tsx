@@ -1,3 +1,4 @@
+import { hasHost, ReceiverSetup } from "./lib/setup";
 import {
   Action,
   ActionPanel,
@@ -32,6 +33,7 @@ function label(value: DenonSleepTimerValue) {
 export default function Command(
   props: LaunchProps<{ arguments: { minutes?: string } }>,
 ) {
+  if (!hasHost()) return <ReceiverSetup />;
   return <SleepTimerPicker inlineMinutes={props.arguments?.minutes} />;
 }
 

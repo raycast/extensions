@@ -1,3 +1,4 @@
+import { hasHost, ReceiverSetup } from "./lib/setup";
 import {
   Action,
   ActionPanel,
@@ -65,6 +66,11 @@ function VolumeForm({ receiver }: { receiver: Receiver }) {
 }
 
 export default function Command() {
+  if (!hasHost()) return <ReceiverSetup />;
+  return <Remote />;
+}
+
+function Remote() {
   const receiver = useReceiver();
   const { status, favorites, loading, error, limit, refresh, run } = receiver;
   const timer = useSleepTimer(status);

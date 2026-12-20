@@ -1,3 +1,4 @@
+import { hasHost } from "./lib/setup";
 import {
   Color,
   Icon,
@@ -5,6 +6,7 @@ import {
   LaunchType,
   MenuBarExtra,
   launchCommand,
+  openExtensionPreferences,
   showHUD,
 } from "@raycast/api";
 import { useCallback } from "react";
@@ -44,6 +46,21 @@ function getActionIcon(action: MenuBarCommandAction): Icon {
 }
 
 export default function Command(props: LaunchProps) {
+  if (!hasHost()) {
+    return (
+      <MenuBarExtra icon={Icon.Speaker} tooltip="Set Up Your Denon CEOL">
+        <MenuBarExtra.Item
+          title="Set Receiver Host"
+          icon={Icon.Gear}
+          onAction={openExtensionPreferences}
+        />
+      </MenuBarExtra>
+    );
+  }
+  return <ReceiverMenu {...props} />;
+}
+
+function ReceiverMenu(props: LaunchProps) {
   const { status, favorites, loading, error, refresh, run } = useReceiver({
     menu: true,
     snapshot: props.launchContext?.useSnapshot === true,
