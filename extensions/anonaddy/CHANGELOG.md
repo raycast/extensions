@@ -3,8 +3,14 @@
 ## [Pin and unpin aliases] - {PR_MERGE_DATE}
 
 ### Added
+
 - Pin and unpin aliases from the list
 - Pinned aliases appear in their own section at the top
+
+## [Restore deleted aliases] - 2026-12-20
+
+### Added
+- Restore deleted aliases directly from the list
 
 ## [Deleted Aliases & Filter Sections] - 2026-12-16
 

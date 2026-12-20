@@ -68,7 +68,7 @@ export function VariantHeadersAction(props: VariantHeadersProps) {
   return <Action.Push title="Manage Variant Headers" icon={Icon.Gear} target={<VariantHeaders {...props} />} />;
 }
 
-function VariantHeaders(props: VariantHeadersProps) {
+export function VariantHeaders(props: VariantHeadersProps) {
   const { data, errorView } = usePlatformList(loadVariantHeaders, [props.graphRef], "Couldn't load variant headers");
   if (errorView) {
     return errorView;

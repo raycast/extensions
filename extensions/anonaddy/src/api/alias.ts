@@ -75,6 +75,11 @@ async function remove(id: string): Promise<void> {
   return fetch(`aliases/${id}`, { method: "DELETE" });
 }
 
+// @see https://app.addy.io/docs/#aliases-PATCHapi-v1-aliases--id--restore
+async function restore(id: string): Promise<void> {
+  return fetch(`aliases/${id}/restore`, { method: "PATCH" });
+}
+
 // @see https://app.addy.io/docs/#aliases-POSTapi-v1-active-aliases
 // @see https://app.addy.io/docs/#aliases-DELETEapi-v1-active-aliases--id-
 async function toggle(id: string, force?: boolean): Promise<void> {
@@ -90,4 +95,4 @@ async function toggle(id: string, force?: boolean): Promise<void> {
 }
 
 export type { CreateOptions };
-export { create, edit, get, forget, pin, remove, toggle, unpin };
+export { create, edit, get, forget, pin, remove, restore, toggle, unpin };
