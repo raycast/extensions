@@ -1,0 +1,80 @@
+import { getApplications, open } from "@raycast/api";
+import { execFile } from "node:child_process";
+import path from "node:path";
+
+const BUNDLE_ID = "com.freron.MailMate";
+
+/** The Message-ID without its angle brackets. */
+export const bareMessageId = (id: string) => id.trim().replace(/^<|>$/g, "");
+/** A `message:` link that MailMate opens at the message. */
+export const messageUrl = (id: string) => `message://${encodeURIComponent(`<${bareMessageId(id)}>`)}`;
+/** A link that shows MailMate's main window searching for `text`. */
+export const quickSearchUrl = (text: string) => `mlmt:quicksearch?string=${encodeURIComponent(text)}`;
+/** The subject of an answer: "Re: " in front, unless it is there already. */
+export const replySubject = (subject: string) =>
+  /^re:/i.test(subject.trim()) ? subject.trim() : `Re: ${subject.trim()}`;
+/** Splits "a@example.com, b@example.com; c@example.com" into addresses. */
+export const splitAddresses = (text = "") =>
+  text
+    .split(/[,;\n]/)
+    .map((part) => part.trim())
+    .filter(Boolean);
+
+export type Draft = {
+  to?: string[];
+  cc?: string[];
+  bcc?: string[];
+  subject?: string;
+  /** Markdown. */
+  body?: string;
+  attachments?: string[];
+  /** Message-ID of the message this one answers. */
+  inReplyTo?: string;
+};
+
+/**
+ * Arguments for `emate mailto`. The message is never sent: there is no `--send-now`. Every value is joined to its
+ * option with `=`, so that a value that starts with `-` (a subject such as "--send-now") stays a value, and "--" ends
+ * the options before the attachments.
+ */
+export function emateArguments(draft: Draft): string[] {
+  const args = ["mailto", "--markup=markdown"];
+  for (const key of ["to", "cc", "bcc"] as const) {
+    for (const address of draft[key] ?? []) if (address.trim()) args.push(`--${key}=${address.trim()}`);
+  }
+  if (draft.subject) args.push(`--subject=${draft.subject}`);
+  if (draft.inReplyTo) {
+    const id = `<${bareMessageId(draft.inReplyTo)}>`;
+    args.push(`--header=In-Reply-To: ${id}`, `--header=References: ${id}`);
+  }
+  const files = (draft.attachments ?? []).filter(Boolean);
+  return files.length > 0 ? [...args, "--", ...files] : args;
+}
+
+async function mailMatePath(): Promise<string> {
+  const app = (await getApplications()).find((a) => a.bundleId === BUNDLE_ID);
+  if (!app) throw new Error("MailMate is not installed. Install it from freron.com.");
+  return app.path;
+}
+
+/** Opens the message in a MailMate window, even when another app handles `message:` links. */
+export async function openInMailMate(messageId: string) {
+  await mailMatePath();
+  await open(messageUrl(messageId), BUNDLE_ID);
+}
+
+export async function quickSearchInMailMate(text: string) {
+  await mailMatePath();
+  await open(quickSearchUrl(text), BUNDLE_ID);
+}
+
+/** Opens a new message in MailMate with the draft's fields. MailMate does not send it. */
+export async function composeInMailMate(draft: Draft) {
+  const emate = path.join(await mailMatePath(), "Contents", "Resources", "emate");
+  await new Promise<void>((resolve, reject) => {
+    const child = execFile(emate, emateArguments(draft), { timeout: 30_000 }, (error, _out, stderr) =>
+      error ? reject(new Error(stderr.trim() || error.message)) : resolve(),
+    );
+    child.stdin?.end(draft.body ?? "");
+  });
+}
