@@ -18,8 +18,8 @@ import {
   readJson,
   writeJsonAtomic,
 } from "../lib/jobs/files.js";
-import { processStartTime, selfRef } from "../lib/jobs/process.js";
-import { AbortError } from "../lib/run.js";
+import { processStartTime } from "../lib/jobs/process.js";
+import { AbortError, killProcessTree } from "../lib/run.js";
 import { describeVideoOutcome } from "../lib/video-outcome.js";
 import { CleanupState, EMPTY_CLEANUP, LiveStreamError, runVideoDownload } from "../lib/ytdlp.js";
 import { notify as systemNotify } from "./notify.js";
@@ -74,11 +74,34 @@ async function writeResult(dir: string, result: JobResult): Promise<boolean> {
   }
 }
 
+/**
+ * End the tools with these pids, and what they started. Synchronous on POSIX, so it works from an `exit` listener.
+ * Only for this worker's own children that have not been reaped: their pids cannot have been given to anyone else.
+ */
+export function endTools(pids: Iterable<number>): void {
+  for (const pid of pids) {
+    killProcessTree({
+      pid,
+      kill: (signal?: NodeJS.Signals | number) => {
+        try {
+          return process.kill(pid, signal);
+        } catch {
+          return false;
+        }
+      },
+    });
+  }
+}
+
 /** Run the job in `dir` to its end. Always leaves a result.json; never throws for a failed download. */
 export async function runJob(
   dir: string,
-  deps?: { notify?: (title: string, message: string) => Promise<void> },
+  deps?: {
+    notify?: (title: string, message: string) => Promise<void>;
+    processStartTime?: (pid: number) => Promise<string | undefined>;
+  },
 ): Promise<void> {
+  const startTime = deps?.processStartTime ?? processStartTime;
   const spec = readJson<VideoJobSpec>(path.join(dir, JOB_FILE));
   if (!spec) throw new Error(`No readable ${JOB_FILE} in ${dir}`);
   // A second worker on a finished job must neither run the download again nor overwrite its result.
@@ -101,6 +124,12 @@ export async function runJob(
   let heartbeat: ReturnType<typeof setInterval> | undefined;
   let stopPoll: ReturnType<typeof setInterval> | undefined;
   let unsubscribe: (() => void) | undefined;
+  // The tools this run started and that may still be running. A worker that crashes would leave them working on
+  // unseen (each has its own process group), so the exit listener below ends them. Emptied once the download has
+  // settled: by then they have exited and been reaped, and their pids may belong to someone else.
+  const tools = new Set<number>();
+  const onExit = () => endTools(tools);
+  let lookingUp = false;
 
   const writeState = () => {
     if (stateTimer) {
@@ -147,6 +176,39 @@ export async function runJob(
   // Installed before the first await, so there is no moment in which a signal ends the worker without a result.
   process.on("SIGTERM", onSignal);
   process.on("SIGINT", onSignal);
+  process.on("exit", onExit);
+
+  // A start time the lookup could not read leaves a process whose identity can never be proven: the worker would read
+  // as dead some minutes after a long sleep, and its tool could never be stopped by recovery. So each heartbeat tries
+  // again for what is still missing, and writes the state as soon as it has it.
+  const retryLookups = async () => {
+    if (lookingUp || ended) return;
+    if (worker.startedAt !== "" && children.every((child) => child.startedAt !== "")) return;
+    lookingUp = true;
+    try {
+      let found = false;
+      if (worker.startedAt === "") {
+        const startedAt = await startTime(worker.pid);
+        if (startedAt && !ended) {
+          worker = { ...worker, startedAt };
+          found = true;
+        }
+      }
+      for (const child of children) {
+        // Only a tool that has not exited: a reaped tool's pid may name another process by now.
+        if (child.startedAt !== "" || !tools.has(child.pid)) continue;
+        const startedAt = await startTime(child.pid);
+        if (!startedAt || ended || !tools.has(child.pid)) continue;
+        children = children.map((c) => (c.pid === child.pid && c.startedAt === "" ? { ...c, startedAt } : c));
+        found = true;
+      }
+      if (found && !ended) writeState();
+    } catch {
+      /* the next heartbeat tries again */
+    } finally {
+      lookingUp = false;
+    }
+  };
 
   let outcome: JobResult["outcome"];
   let savedCount = 0;
@@ -154,11 +216,13 @@ export async function runJob(
   try {
     try {
       session = new DownloadSession(spec.init);
-      worker = await selfRef();
+      worker = { pid: process.pid, startedAt: (await startTime(process.pid)) ?? "" };
       writeState();
       unsubscribe = session.subscribe(onSessionChange);
       heartbeat = setInterval(() => {
-        if (!ended) writeState();
+        if (ended) return;
+        writeState();
+        void retryLookups();
       }, HEARTBEAT_MS);
       // Any stop file is a request to cancel, whatever it holds.
       stopPoll = setInterval(checkStop, STOP_POLL_MS);
@@ -175,7 +239,8 @@ export async function runJob(
               fileSavedCount = count;
             },
             onSpawn: (pid) => {
-              void processStartTime(pid).then((startedAt) => {
+              tools.add(pid);
+              void startTime(pid).then((startedAt) => {
                 // The tool may be gone already; a child recorded after the final state would outlive the run.
                 if (ended) return;
                 children = [...children, { pid, startedAt: startedAt ?? "" }];
@@ -195,6 +260,9 @@ export async function runJob(
         outcome = { ok: true, value };
       } catch (error) {
         outcome = { ok: false, error: jobError(error) };
+      } finally {
+        // runVideoDownload settles once its tool has exited.
+        tools.clear();
       }
     } catch (error) {
       // Anything unexpected still ends in a result, so no reader waits for a worker that is gone.
@@ -233,6 +301,7 @@ export async function runJob(
   } finally {
     process.off("SIGTERM", onSignal);
     process.off("SIGINT", onSignal);
+    process.off("exit", onExit);
   }
 
   // An unpublished result means the job was already reported as interrupted; a notification would contradict it.

@@ -524,7 +524,7 @@ function runWithWatchdog(binary, args, options) {
 }
 
 // src/lib/jobs/process.ts
-var LOOKUP_TIMEOUT_MS = 5e3;
+var LOOKUP_TIMEOUT_MS = process.platform === "win32" ? 15e3 : 5e3;
 function isValidPid(pid) {
   return Number.isSafeInteger(pid) && pid > 0;
 }
@@ -551,9 +551,6 @@ function processStartTime(pid) {
     return run("powershell", ["-NoProfile", "-Command", `(Get-Process -Id ${pid}).StartTime.ToFileTimeUtc()`]);
   }
   return run("/bin/ps", ["-o", "lstart=", "-p", String(pid)], { ...process.env, LC_ALL: "C", LANG: "C", TZ: "UTC0" });
-}
-async function selfRef() {
-  return { pid: process.pid, startedAt: await processStartTime(process.pid) ?? "" };
 }
 
 // src/lib/video-outcome.ts
@@ -1204,7 +1201,22 @@ async function writeResult(dir2, result) {
     }
   }
 }
+function endTools(pids) {
+  for (const pid of pids) {
+    killProcessTree({
+      pid,
+      kill: (signal) => {
+        try {
+          return process.kill(pid, signal);
+        } catch {
+          return false;
+        }
+      }
+    });
+  }
+}
 async function runJob(dir2, deps) {
+  const startTime = deps?.processStartTime ?? processStartTime;
   const spec = readJson(import_node_path3.default.join(dir2, JOB_FILE));
   if (!spec) throw new Error(`No readable ${JOB_FILE} in ${dir2}`);
   if (import_node_fs3.default.existsSync(import_node_path3.default.join(dir2, RESULT_FILE)) || import_node_fs3.default.existsSync(import_node_path3.default.join(dir2, CLAIMED_FILE))) return;
@@ -1224,6 +1236,9 @@ async function runJob(dir2, deps) {
   let heartbeat;
   let stopPoll;
   let unsubscribe;
+  const tools = /* @__PURE__ */ new Set();
+  const onExit = () => endTools(tools);
+  let lookingUp = false;
   const writeState = () => {
     if (stateTimer) {
       clearTimeout(stateTimer);
@@ -1260,17 +1275,46 @@ async function runJob(dir2, deps) {
   };
   process.on("SIGTERM", onSignal);
   process.on("SIGINT", onSignal);
+  process.on("exit", onExit);
+  const retryLookups = async () => {
+    if (lookingUp || ended) return;
+    if (worker.startedAt !== "" && children.every((child) => child.startedAt !== "")) return;
+    lookingUp = true;
+    try {
+      let found = false;
+      if (worker.startedAt === "") {
+        const startedAt = await startTime(worker.pid);
+        if (startedAt && !ended) {
+          worker = { ...worker, startedAt };
+          found = true;
+        }
+      }
+      for (const child of children) {
+        if (child.startedAt !== "" || !tools.has(child.pid)) continue;
+        const startedAt = await startTime(child.pid);
+        if (!startedAt || ended || !tools.has(child.pid)) continue;
+        children = children.map((c) => c.pid === child.pid && c.startedAt === "" ? { ...c, startedAt } : c);
+        found = true;
+      }
+      if (found && !ended) writeState();
+    } catch {
+    } finally {
+      lookingUp = false;
+    }
+  };
   let outcome;
   let savedCount = 0;
   let published = false;
   try {
     try {
       session = new DownloadSession(spec.init);
-      worker = await selfRef();
+      worker = { pid: process.pid, startedAt: await startTime(process.pid) ?? "" };
       writeState();
       unsubscribe = session.subscribe(onSessionChange);
       heartbeat = setInterval(() => {
-        if (!ended) writeState();
+        if (ended) return;
+        writeState();
+        void retryLookups();
       }, HEARTBEAT_MS);
       stopPoll = setInterval(checkStop, STOP_POLL_MS);
       checkStop();
@@ -1285,7 +1329,8 @@ async function runJob(dir2, deps) {
               fileSavedCount = count;
             },
             onSpawn: (pid) => {
-              void processStartTime(pid).then((startedAt) => {
+              tools.add(pid);
+              void startTime(pid).then((startedAt) => {
                 if (ended) return;
                 children = [...children, { pid, startedAt: startedAt ?? "" }];
                 writeState();
@@ -1303,6 +1348,8 @@ async function runJob(dir2, deps) {
         outcome = { ok: true, value: value2 };
       } catch (error) {
         outcome = { ok: false, error: jobError(error) };
+      } finally {
+        tools.clear();
       }
     } catch (error) {
       outcome = {
@@ -1335,6 +1382,7 @@ async function runJob(dir2, deps) {
   } finally {
     process.off("SIGTERM", onSignal);
     process.off("SIGINT", onSignal);
+    process.off("exit", onExit);
   }
   if (!published || !spec.notify) return;
   try {

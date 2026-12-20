@@ -1,5 +1,6 @@
 // tests/worker-run-job.test.ts
 import { describe, it, expect, afterEach } from "vitest";
+import { spawn } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -14,7 +15,8 @@ import {
   touch,
 } from "../src/lib/jobs/files";
 import { describeVideoOutcome } from "../src/lib/video-outcome";
-import { runJob } from "../src/worker/run-job";
+import { endTools, runJob } from "../src/worker/run-job";
+import { buildWorker } from "../scripts/build-worker.mjs";
 
 const FAKE = path.resolve("tests/fixtures/fake-ytdlp.mjs");
 afterEach(() => {
@@ -225,4 +227,123 @@ describe("runJob", () => {
   it("rejects a folder without a job", async () => {
     await expect(runJob(fs.mkdtempSync(path.join(os.tmpdir(), "empty-")), deps)).rejects.toThrow();
   });
+  it("tries a failed start-time lookup again on the next heartbeat", async () => {
+    const { dir, out } = job();
+    const stream = path.join(out, "Clip (a).f137.mp4");
+    process.env.FAKE_STDOUT = `[download] Destination: ${stream}`;
+    process.env.FAKE_HANG_MS = "30000";
+    // Every pid's first lookup fails, as a cold PowerShell start that runs out of time would.
+    const asked = new Set<number>();
+    const lookup = async (pid: number) => {
+      if (!asked.has(pid)) {
+        asked.add(pid);
+        return undefined;
+      }
+      return `start-${pid}`;
+    };
+    let first: JobState | undefined;
+    let later: JobState | undefined;
+    const watch = (async () => {
+      const deadline = Date.now() + 10_000;
+      while (Date.now() < deadline) {
+        const state = readJson<JobState>(path.join(dir, "state.json"));
+        if (state && state.children.length > 0) first ??= state;
+        if (state && state.worker.startedAt !== "" && state.children[0]?.startedAt) {
+          later = state;
+          break;
+        }
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      }
+      touch(path.join(dir, "stop"));
+    })();
+    await runJob(dir, { ...deps, processStartTime: lookup });
+    await watch;
+    expect(first?.worker.startedAt).toBe("");
+    expect(first?.children[0].startedAt).toBe("");
+    expect(later?.worker).toEqual({ pid: process.pid, startedAt: `start-${process.pid}` });
+    expect(later?.children[0].startedAt).toBe(`start-${later?.children[0].pid}`);
+  }, 15000);
+  it("listens for its own exit only while the run is in progress", async () => {
+    const before = process.listenerCount("exit");
+    const { dir, out } = job();
+    process.env.FAKE_STDOUT = `[download] Destination: ${path.join(out, "Clip (a).f137.mp4")}`;
+    process.env.FAKE_HANG_MS = "30000";
+    let during = -1;
+    const watch = (async () => {
+      const deadline = Date.now() + 10_000;
+      while (Date.now() < deadline) {
+        if (readJson<JobState>(path.join(dir, "state.json"))?.children.length) {
+          during = process.listenerCount("exit");
+          break;
+        }
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      }
+      touch(path.join(dir, "stop"));
+    })();
+    await runJob(dir, deps);
+    await watch;
+    expect(during).toBe(before + 1);
+    expect(process.listenerCount("exit")).toBe(before);
+  }, 15000);
+  it("ends the tools it was given", async () => {
+    const tool = spawn(process.execPath, [FAKE], {
+      detached: process.platform !== "win32",
+      stdio: "ignore",
+      env: { ...process.env, FAKE_HANG_MS: "30000" },
+    });
+    const exited = new Promise((resolve) => tool.once("exit", resolve));
+    endTools([tool.pid!]);
+    await exited;
+    expect(tool.exitCode !== null || tool.signalCode !== null).toBe(true);
+  }, 15000);
+  it("ends its tool when the worker crashes", async () => {
+    // The real worker entry, plus a timer that throws once the tool is recorded: an uncaught exception, as a bug in
+    // the worker would raise. Nothing in the product code knows about it.
+    const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "worker-crash-"));
+    const entry = path.join(scratch, "entry.ts");
+    fs.writeFileSync(
+      entry,
+      [
+        `import fs from "node:fs";`,
+        `import path from "node:path";`,
+        `import ${JSON.stringify(path.resolve("src/worker/main.ts"))};`,
+        `const timer = setInterval(() => {`,
+        `  let state;`,
+        `  try { state = JSON.parse(fs.readFileSync(path.join(process.argv[2], "state.json"), "utf8")); } catch { return; }`,
+        `  if (!state.children.length) return;`,
+        `  clearInterval(timer);`,
+        `  throw new Error("crash");`,
+        `}, 50);`,
+      ].join("\n"),
+    );
+    const bundle = path.join(scratch, "worker.cjs");
+    await buildWorker({ entry, outfile: bundle });
+    const { dir, out } = job({ notify: false });
+    const worker = spawn(process.execPath, [bundle, dir], {
+      stdio: "ignore",
+      env: {
+        ...process.env,
+        FAKE_STDOUT: `[download] Destination: ${path.join(out, "Clip (a).f137.mp4")}`,
+        FAKE_HANG_MS: "30000",
+      },
+    });
+    const code = await new Promise<number | null>((resolve) => worker.once("exit", resolve));
+    expect(code).toBe(2);
+    expect(fs.readFileSync(path.join(dir, "worker.log"), "utf8")).toMatch(/crash/);
+    const tool = readJson<JobState>(path.join(dir, "state.json"))!.children[0];
+    expect(tool).toBeDefined();
+    // The tool gets SIGTERM as the worker exits; give it a moment to act on it.
+    const deadline = Date.now() + 5000;
+    let alive = true;
+    while (alive && Date.now() < deadline) {
+      try {
+        process.kill(tool.pid, 0);
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      } catch {
+        alive = false;
+      }
+    }
+    if (alive) process.kill(tool.pid, "SIGKILL");
+    expect(alive).toBe(false);
+  }, 20000);
 });

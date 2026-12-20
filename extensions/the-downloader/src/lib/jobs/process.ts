@@ -7,7 +7,8 @@ import type { ProcessRef } from "./files.js";
 // and a stale pid in a job's state file could otherwise end a stranger's process. On POSIX the start time comes from
 // `ps -o lstart`, which has one-second resolution.
 
-const LOOKUP_TIMEOUT_MS = 5_000;
+// A cold PowerShell start alone can take longer than five seconds.
+const LOOKUP_TIMEOUT_MS = process.platform === "win32" ? 15_000 : 5_000;
 const EXIT_POLL_MS = 100;
 
 export type Identity = "same" | "different" | "unknown";
