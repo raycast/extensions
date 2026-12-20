@@ -709,6 +709,79 @@ describe("extractLinks around quotes and emphasis", () => {
   });
 });
 
+describe("extractLinks in lists, quotes, possessives and words", () => {
+  it("splits a quoted list into its links", () => {
+    expect(extractLinks(`['https://youtu.be/aaa','https://youtu.be/bbb']`)).toEqual([
+      "https://youtu.be/aaa",
+      "https://youtu.be/bbb",
+    ]);
+    expect(extractLinks(`["https://a.example/x","https://b.example/y"]`)).toEqual([
+      "https://a.example/x",
+      "https://b.example/y",
+    ]);
+    expect(extractLinks(`'https://a.example/x' 'https://b.example/y'`)).toEqual([
+      "https://a.example/x",
+      "https://b.example/y",
+    ]);
+  });
+  it("ends a link opened by a quote at the matching closing quote", () => {
+    // A straight apostrophe followed by a letter or digit is the link's own (`'…/Conan_O'Brien'`), so the closing quote
+    // here is followed by punctuation.
+    for (const [open, close] of [
+      ["'", "'"],
+      ['"', '"'],
+      ["‘", "’"],
+      ["“", "”"],
+      ["`", "`"],
+    ]) {
+      expect(extractLinks(`${open}https://a.example/x${close};x https://b.example/y`)).toEqual([
+        "https://a.example/x",
+        "https://b.example/y",
+      ]);
+    }
+  });
+  it("keeps an apostrophe a link not opened by a quote has", () => {
+    expect(extractLinks("See https://en.wikipedia.org/wiki/Conan_O'Brien today")).toEqual([
+      "https://en.wikipedia.org/wiki/Conan_O'Brien",
+    ]);
+  });
+  it("drops a possessive right after a link", () => {
+    expect(extractLinks("See https://www.youtube.com/watch?v=abc's comments")).toEqual([
+      "https://www.youtube.com/watch?v=abc",
+    ]);
+    expect(extractLinks("See https://www.youtube.com/watch?v=abc’s comments")).toEqual([
+      "https://www.youtube.com/watch?v=abc",
+    ]);
+    expect(extractLinks("https://en.wikipedia.org/wiki/Conan_O'Brien's show.")).toEqual([
+      "https://en.wikipedia.org/wiki/Conan_O'Brien",
+    ]);
+  });
+  it("reads emphasis only where a word cannot go on", () => {
+    expect(extractLinks("x_https://e.com/a_")).toEqual(["https://e.com/a_"]);
+    expect(extractLinks("x*https://e.com/a*")).toEqual(["https://e.com/a*"]);
+    expect(extractLinks("_https://e.com/a_")).toEqual(["https://e.com/a"]);
+    expect(extractLinks("*https://e.com/a*")).toEqual(["https://e.com/a"]);
+    expect(extractLinks("**https://e.com/a**")).toEqual(["https://e.com/a"]);
+    expect(extractLinks("see (_https://e.com/a_)")).toEqual(["https://e.com/a"]);
+  });
+  it("still reads Markdown, brackets and punctuation after a link", () => {
+    expect(extractLinks("[t](https://e.com/a_(b))")).toEqual(["https://e.com/a_(b)"]);
+    expect(extractLinks("<https://e.com/a>")).toEqual(["https://e.com/a"]);
+    expect(extractLinks("https://en.wikipedia.org/wiki/Foo_(bar)")).toEqual(["https://en.wikipedia.org/wiki/Foo_(bar)"]);
+    for (const after of [").", ",", ";", ":", "!", "?"]) {
+      expect(extractLinks(`(x https://e.com/a${after} y`)).toEqual(["https://e.com/a"]);
+    }
+  });
+  it("keeps commas inside a query and splits links joined by a comma", () => {
+    expect(extractLinks("https://e.com/a?ids=1,2,3")).toEqual(["https://e.com/a?ids=1,2,3"]);
+    expect(extractLinks("https://e.com/a?ids=1,2,3, then")).toEqual(["https://e.com/a?ids=1,2,3"]);
+    expect(extractLinks("https://a.example/x,https://b.example/y")).toEqual([
+      "https://a.example/x",
+      "https://b.example/y",
+    ]);
+  });
+});
+
 describe("queueBatch and the cap", () => {
   const effects = () => {
     const started: string[] = [];

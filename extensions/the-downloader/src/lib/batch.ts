@@ -20,8 +20,9 @@ export const PLAYLIST_REFUSAL = "A playlist: open it in Download.";
 export const CHANNEL_REFUSAL = "A channel: open it in Download.";
 
 /**
- * What starts a link in a text. The address runs to the first space, angle bracket or double or curly quote. A
- * straight apostrophe does not end it: it is part of many real links (`…/wiki/Conan_O'Brien`).
+ * What starts a link in a text. The address runs to the first space, angle bracket, double or curly quote or backtick.
+ * A straight apostrophe does not end it: it is part of many real links (`…/wiki/Conan_O'Brien`); where one does end a
+ * link is decided by `linkEnd`.
  */
 const CANDIDATE_RE = /https?:\/\/[^\s<>"`“”‘’«»„]+/gi;
 /**
@@ -29,8 +30,25 @@ const CANDIDATE_RE = /https?:\/\/[^\s<>"`“”‘’«»„]+/gi;
  * An apostrophe inside a link stays; one at its end is the closing quote of `'https://…'`.
  */
 const TRAILING_RE = /[.,;:!?']$/;
-/** Markdown emphasis: dropped from a link's end only when the same characters open it (`_…_`, `**…**`). */
-const EMPHASIS_RE = /[*_]+$/;
+/**
+ * A possessive right after a link in prose (`…watch?v=abc's comments`). A path that really ends in `'s` loses it too:
+ * that is rarer than a possessive, and the link without it usually still opens the same page.
+ */
+const POSSESSIVE_RE = /'s$/;
+/**
+ * Markdown emphasis right before a link (`_…_`, `**…**`), which closes after it. It opens only at the start of the
+ * text or after a space or an opening bracket or quote: the `_` of `x_https://e.com/a_` is part of a word, and the
+ * link keeps its own trailing `_`.
+ */
+const EMPHASIS_RE = /(?:^|(?<=[\s([{<'"‘“«]))[*_]+$/;
+/**
+ * Where a link ends inside its candidate, before trimming: at a Markdown `](` (`[https://a](https://a)` reads as one run
+ * of characters), at a comma directly followed by another link (`https://a,https://b` is a list: a link's own comma is
+ * never followed by `http(s)://`), and, for a link opened by a straight apostrophe, at the apostrophe that closes it
+ * (`['https://a','https://b']`). An apostrophe followed by a letter or digit is the link's own (`'…/Conan_O'Brien'`).
+ */
+const ENDS_RE = /\]\(|,(?=https?:\/\/)/i;
+const CLOSING_APOSTROPHE_RE = /'(?![\p{L}\p{N}])/u;
 const CLOSERS: Record<string, string> = { ")": "(", "]": "[", "}": "{" };
 
 function count(text: string, char: string): number {
@@ -39,10 +57,21 @@ function count(text: string, char: string): number {
   return n;
 }
 
+/** How many characters of `candidate` the link may take (see `ENDS_RE`). */
+function linkEnd(candidate: string, quoted: boolean): number {
+  let end = candidate.search(ENDS_RE);
+  if (end < 0) end = candidate.length;
+  if (quoted) {
+    const quote = candidate.slice(0, end).search(CLOSING_APOSTROPHE_RE);
+    if (quote >= 0) end = quote;
+  }
+  return end;
+}
+
 /**
- * A candidate without what follows the link in the text: a full stop, a closing quote, a closing bracket it does not
- * open, and the emphasis that opened it (`opener`, the `*` or `_` run right before it: `**https://…**`). A link's own
- * trailing `_` or `*` (`https://e.com/a_`) is kept when nothing opened it so.
+ * A candidate without what follows the link in the text: a full stop, a closing quote, a possessive `'s`, a closing
+ * bracket it does not open, and the emphasis that opened it (`opener`, the `*` or `_` run right before it:
+ * `**https://…**`). A link's own trailing `_` or `*` (`https://e.com/a_`) is kept when nothing opened it so.
  */
 function trimLink(candidate: string, opener = ""): string {
   let link = candidate;
@@ -50,6 +79,10 @@ function trimLink(candidate: string, opener = ""): string {
   for (;;) {
     const last = link.slice(-1);
     if (!last) return link;
+    if (POSSESSIVE_RE.test(link)) {
+      link = link.slice(0, -2);
+      continue;
+    }
     if (TRAILING_RE.test(last)) {
       link = link.slice(0, -1);
       continue;
@@ -92,18 +125,22 @@ export function linkKey(url: string): string {
 export function extractLinks(text: string): string[] {
   const links: string[] = [];
   const seen = new Set<string>();
-  for (const match of text.matchAll(CANDIDATE_RE)) {
+  const re = new RegExp(CANDIDATE_RE.source, CANDIDATE_RE.flags);
+  for (let match = re.exec(text); match; match = re.exec(text)) {
+    const before = text.slice(0, match.index);
     // The emphasis right before the link, which closes after it: `_https://…_`, `**https://…**`.
-    const opener = EMPHASIS_RE.exec(text.slice(0, match.index))?.[0] ?? "";
-    // `[https://a](https://a)`: a Markdown link whose text is the link itself reads as one run of characters.
-    for (const [i, piece] of match[0].split("](").entries()) {
-      const link = trimLink(piece, i === 0 ? opener : "");
-      if (!/^https?:\/\/./i.test(link) || !isValidUrl(link)) continue;
-      const key = linkKey(link);
-      if (seen.has(key)) continue;
-      seen.add(key);
-      links.push(link);
-    }
+    const opener = EMPHASIS_RE.exec(before)?.[0] ?? "";
+    // A straight apostrophe right before the link (or its emphasis) opens a quote the link ends at.
+    const quoted = before.slice(0, before.length - opener.length).endsWith("'");
+    const end = linkEnd(match[0], quoted);
+    // What follows the link in its candidate (the next link of a list, a Markdown link's target) is searched again.
+    re.lastIndex = match.index + Math.max(end, 1);
+    const link = trimLink(match[0].slice(0, end), opener);
+    if (!/^https?:\/\/./i.test(link) || !isValidUrl(link)) continue;
+    const key = linkKey(link);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    links.push(link);
   }
   return links;
 }
