@@ -1,6 +1,6 @@
 # Lemniscate | System Monitor Changelog
 
-## [System Usage Widget and Windows Performance] - {PR_MERGE_DATE}
+## [System Usage Widget and Windows Performance] - 2026-12-20
 
 - Add the System Usage widget, with CPU and memory gauges
 - Search all apps and processes, by app name, process name or PID, instead of only the top 10
