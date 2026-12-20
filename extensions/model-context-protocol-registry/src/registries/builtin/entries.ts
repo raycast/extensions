@@ -27,6 +27,32 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     },
   },
   {
+    name: "tihub",
+    title: "TiHub",
+    description:
+      "Cloud and data cost estimates in your AI assistant: monthly Databricks, Snowflake, Amazon Redshift, AWS Glue and common AWS waste on 245 public list prices with official sources (checked 2026-12-12), with savings levers and read-only SQL or CLI commands to get real inputs; also small-business AI ideas and TiHub services. Official server run by TiHub. Hosted Streamable HTTP server at https://mcp.tihub.space/mcp with no authentication, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Read-only except one tool that sends a request to the TiHub team after the user confirms.",
+    icon: "https://tihub.space/logo.svg",
+    homepage: "https://mcp.tihub.space/",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.tihub.space/mcp"],
+    },
+    remoteUrl: "https://mcp.tihub.space/mcp",
+  },
+  {
+    name: "linkbunny-placement-checker",
+    title: "LinkBunny Placement Checker",
+    description:
+      "Check whether a published page links to the URL you expect. LinkBunny fetches the page's HTML and reports the outcome (found, not_found or indeterminate), each matching link's anchor text, rel values and nofollow, status and redirects for both URLs, and the page's declared canonical. One read-only tool, `inspect_placement`; it reads fetched HTML only, so links added by JavaScript can be missing. Official server run by LinkBunny. Hosted Streamable HTTP server at https://mcp.getlinkbunny.com/mcp with no account or API key, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.",
+    icon: "https://getlinkbunny.com/linkbunny-logo.png",
+    homepage: "https://getlinkbunny.com/tools/backlink-placement-checker",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.getlinkbunny.com/mcp"],
+    },
+    remoteUrl: "https://mcp.getlinkbunny.com/mcp",
+  },
+  {
     name: "nulio",
     title: "Nulio",
     description:

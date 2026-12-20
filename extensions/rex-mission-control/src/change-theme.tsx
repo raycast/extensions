@@ -5,9 +5,9 @@ import { appAction } from "./lib/rex";
 import { showError } from "./lib/setup";
 import { Appearance, currentMode, loadThemes, Theme } from "./lib/themes";
 
-const SLOTS: Record<Appearance, { title: string; section: string; icon: Icon }> = {
-  light: { title: "Light Theme", section: "Light Themes", icon: Icon.Sun },
-  dark: { title: "Dark Theme", section: "Dark Themes", icon: Icon.Moon },
+const SLOTS: Record<Appearance, { title: string; icon: Icon }> = {
+  light: { title: "Light Theme", icon: Icon.Sun },
+  dark: { title: "Dark Theme", icon: Icon.Moon },
 };
 
 /** Rex's themes as previews, to choose the one Rex uses in light or dark appearance */
@@ -24,9 +24,10 @@ export default function Command() {
   // screen. No theme is offered until it is known, so Enter can't change slots under the user.
   const { data: mode } = usePromise(currentMode);
   const slot = chosen ?? mode;
-  const order: Appearance[] = slot === "light" ? ["light", "dark"] : ["dark", "light"];
 
-  const use = async (theme: Theme, appearance: Appearance) => {
+  // Rex accepts a theme only for its own appearance
+  const use = async (theme: Theme) => {
+    const { appearance } = theme;
     const toast = await showToast({ style: Toast.Style.Animated, title: `Switching to ${theme.name}` });
     try {
       await mutate(appAction(`client.setting.themes.${appearance}.palette`, { value: theme.id }), {
@@ -74,43 +75,32 @@ export default function Command() {
         <Grid.EmptyView icon={Icon.Brush} title="No Matching Themes" />
       )}
       {slot &&
-        order.map((mode) => (
-          <Grid.Section key={mode} title={SLOTS[mode].section}>
-            {(data?.themes ?? [])
-              .filter((theme) => theme.appearance === mode)
-              .map((theme) => {
-                const current = data?.[slot] === theme.id;
-                return (
-                  <Grid.Item
-                    key={theme.id}
-                    title={theme.name}
-                    subtitle={current ? "Current" : undefined}
-                    content={{ source: theme.preview }}
-                    accessory={
-                      current
-                        ? {
-                            icon: { source: Icon.CheckCircle, tintColor: Color.Green },
-                            tooltip: `Rex's ${SLOTS[slot].title.toLowerCase()}`,
-                          }
-                        : undefined
-                    }
-                    actions={
-                      <ActionPanel>
-                        {order.map((appearance) => (
-                          <Action
-                            key={appearance}
-                            title={`Use as ${SLOTS[appearance].title}`}
-                            icon={SLOTS[appearance].icon}
-                            onAction={() => use(theme, appearance)}
-                          />
-                        ))}
-                      </ActionPanel>
-                    }
-                  />
-                );
-              })}
-          </Grid.Section>
-        ))}
+        data?.themes
+          .filter((theme) => theme.appearance === slot)
+          .map((theme) => {
+            const current = data[slot] === theme.id;
+            return (
+              <Grid.Item
+                key={theme.id}
+                title={theme.name}
+                subtitle={current ? "Current" : undefined}
+                content={{ source: theme.preview }}
+                accessory={
+                  current
+                    ? {
+                        icon: { source: Icon.CheckCircle, tintColor: Color.Green },
+                        tooltip: `Rex's ${SLOTS[slot].title.toLowerCase()}`,
+                      }
+                    : undefined
+                }
+                actions={
+                  <ActionPanel>
+                    <Action title={`Use as ${SLOTS[slot].title}`} icon={SLOTS[slot].icon} onAction={() => use(theme)} />
+                  </ActionPanel>
+                }
+              />
+            );
+          })}
     </Grid>
   );
 }
