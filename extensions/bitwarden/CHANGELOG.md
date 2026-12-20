@@ -1,6 +1,6 @@
 # Bitwarden Changelog
 
-## [Faster Vault Search and Item Details] - {PR_MERGE_DATE}
+## [Faster Vault Search and Item Details] - 2026-12-20
 
 - **Vault search** – Search large vaults as you type and scroll through results in batches. The search covers all entries in the selected folder.
 - **Item details** – See available fields immediately while protected values load. Copying a password during loading waits for the current value.
