@@ -60,6 +60,16 @@ async function get(id?: string): Promise<Alias | Alias[]> {
   return id ? getOne(id) : getAll();
 }
 
+// @see https://app.addy.io/docs/#aliases-POSTapi-v1-pinned-aliases
+async function pin(id: string): Promise<void> {
+  return fetch(`pinned-aliases`, { body: { id }, method: "POST" });
+}
+
+// @see https://app.addy.io/docs/#aliases-DELETEapi-v1-pinned-aliases--id-
+async function unpin(id: string): Promise<void> {
+  return fetch(`pinned-aliases/${id}`, { method: "DELETE" });
+}
+
 // @see https://app.addy.io/docs/#aliases-DELETEapi-v1-aliases--id-
 async function remove(id: string): Promise<void> {
   return fetch(`aliases/${id}`, { method: "DELETE" });
@@ -85,4 +95,4 @@ async function toggle(id: string, force?: boolean): Promise<void> {
 }
 
 export type { CreateOptions };
-export { create, edit, get, forget, remove, restore, toggle };
+export { create, edit, get, forget, pin, remove, restore, toggle, unpin };
