@@ -1,7 +1,7 @@
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
-import { basename, dirname, join } from "node:path";
+import { mkdir, readdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
+import { dirname, join } from "node:path";
 
 export type Sticker = {
   id: string;
@@ -56,7 +56,7 @@ export async function loadCatalog(address: string): Promise<Sticker[]> {
 }
 
 // The catalog builder changes the image URL when a sticker changes.
-export function cachePath(sticker: Sticker, directory: string) {
+function cachePath(sticker: Sticker, directory: string) {
   const key = createHash("sha256").update(sticker.copyImage).digest("hex");
   return join(directory, `doistbot-${key}.png`);
 }
@@ -67,6 +67,28 @@ export function offlineStickers(previous: Sticker[], directory: string) {
 
 // A paste can start while the grid is still fetching that sticker.
 const pending = new Map<string, Promise<string>>();
+const previewSuffix = ".grid-8.svg";
+
+// Only a fresh, complete catalog can tell us which files are obsolete.
+export async function pruneCache(stickers: Sticker[], directory: string) {
+  if (!stickers.length || !existsSync(directory)) return;
+  const keep = new Set<string>();
+  for (const sticker of stickers) {
+    const file = cachePath(sticker, directory);
+    keep.add(file);
+    keep.add(file + previewSuffix);
+  }
+
+  const owned = /^doistbot-[a-f0-9]{64}\.png(?:\.grid-\d+\.svg)?(?:\.[a-f0-9-]{36}\.tmp)?$/;
+  for (const entry of await readdir(directory, { withFileTypes: true })) {
+    if (!entry.isFile() || !owned.test(entry.name)) continue;
+    const file = join(directory, entry.name);
+    if (keep.has(file) || pending.has(file)) continue;
+    // Give other running commands time to finish their writes.
+    if (file.endsWith(".tmp") && Date.now() - (await stat(file)).mtimeMs < 60 * 60 * 1000) continue;
+    await rm(file, { force: true });
+  }
+}
 
 async function cachedFile(file: string, contents: () => Promise<Buffer | string>) {
   const current = pending.get(file);
@@ -76,7 +98,15 @@ async function cachedFile(file: string, contents: () => Promise<Buffer | string>
   const writing = contents()
     .then(async (data) => {
       await mkdir(dirname(file), { recursive: true });
-      await writeFile(file, data);
+      // Readers must never see a partial PNG or preview.
+      const temporary = `${file}.${randomUUID()}.tmp`;
+      try {
+        await writeFile(temporary, data, { flag: "wx" });
+        await rename(temporary, file);
+      } catch (error) {
+        await rm(temporary, { force: true });
+        throw error;
+      }
       return file;
     })
     .finally(() => pending.delete(file));
@@ -105,7 +135,7 @@ async function downloadSticker(sticker: Sticker) {
 // unmodified PNG inside a 96 pt square to get an 8 pt inset just for display.
 export async function previewFile(sticker: Sticker, directory: string) {
   const file = await stickerFile(sticker, directory);
-  const preview = join(directory, `${basename(file)}.grid-8.svg`);
+  const preview = file + previewSuffix;
   return cachedFile(preview, async () => {
     const png = await readFile(file, "base64");
     return `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 96 96" width="192" height="192">

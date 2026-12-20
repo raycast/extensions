@@ -8,4 +8,6 @@ Paste a Doistbot sticker into a chat on your Mac.
 
 The stickers you use most appear at the top of the grid, in up to two rows. Select **Frequently Used** in the category menu to see all the stickers you’ve used.
 
-The first time you open the command, you need an internet connection. The extension loads the catalog from Doist and saves stickers as you browse. You can use saved stickers offline. Your usage history stays on your Mac.
+Doist maintains the public [sticker catalog](https://doistbot-stickers.doist.workers.dev/stickers.json) and hosts the images on Cloudflare.
+
+Connect to the internet the first time you open the command. Raycast saves stickers as you browse so you can use them offline. Your usage history stays on your Mac.

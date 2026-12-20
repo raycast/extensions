@@ -12,7 +12,7 @@ import {
   showToast,
 } from "@raycast/api";
 import { useEffect, useMemo, useState } from "react";
-import { loadCatalog, offlineStickers, previewFile, stickerFile, type Sticker } from "./catalog";
+import { loadCatalog, offlineStickers, previewFile, pruneCache, stickerFile, type Sticker } from "./catalog";
 import { gridColumns, keywords, mostUsed, recordUse, sectionsFor, type Usage } from "./picker";
 
 const layout = { columns: gridColumns, inset: Grid.Inset.Zero };
@@ -49,20 +49,6 @@ function StickerTile({ sticker, ...props }: TileProps) {
   return <Grid.Item {...props} content={{ value: preview ?? { color: "transparent" }, tooltip: sticker.name }} />;
 }
 
-// Keep the grid items unchanged when keyboard navigation updates the bottom bar.
-function StickerGrid({ stickers, ...props }: Grid.Props & { stickers: Sticker[] }) {
-  const [selectedId, setSelectedId] = useState<string | null>(null);
-  const selected = stickers.find((sticker) => sticker.id === selectedId);
-  return (
-    <Grid
-      {...props}
-      {...layout}
-      navigationTitle={selected && `Doistbot Stickers – ${selected.name}`}
-      onSelectionChange={setSelectedId}
-    />
-  );
-}
-
 export default function Search() {
   const [catalog, setCatalog] = useState(cachedCatalog);
   const [status, setStatus] = useState<"loading" | "ready" | "offline">("loading");
@@ -87,6 +73,9 @@ export default function Search() {
         setCatalog(stickers);
         setStatus("ready");
         cache.set(catalogUrl, JSON.stringify(stickers));
+        void pruneCache(stickers, environment.supportPath).catch((error) =>
+          console.warn("Could not remove outdated stickers", error),
+        );
       })
       .catch((error) => {
         if (!active) return;
@@ -133,13 +122,13 @@ export default function Search() {
   function renderSticker(sticker: Sticker, spaceAfter = false) {
     return (
       <StickerTile
-        key={sticker.id}
+        key={`${sticker.id}:${sticker.copyImage}`}
         id={sticker.id}
         sticker={sticker}
         // Reserve one blank line after a section without adding a selectable grid item.
         title={spaceAfter ? "\u00a0" : undefined}
         actions={
-          <ActionPanel>
+          <ActionPanel title={sticker.name}>
             <Action title="Paste Sticker" icon={Icon.Clipboard} onAction={() => placeSticker(sticker, "paste")} />
             <Action
               title="Copy Sticker"
@@ -156,8 +145,8 @@ export default function Search() {
   // Rank the entire catalog, but fetch previews only as the user scrolls.
   let remaining = limit;
   return (
-    <StickerGrid
-      stickers={stickers}
+    <Grid
+      {...layout}
       isLoading={loading}
       filtering={false}
       pagination={{ pageSize, hasMore: limit < total, onLoadMore: () => setLimit(limit + pageSize) }}
@@ -215,6 +204,6 @@ export default function Search() {
           </Grid.Section>
         );
       })}
-    </StickerGrid>
+    </Grid>
   );
 }
