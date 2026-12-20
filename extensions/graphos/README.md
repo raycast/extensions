@@ -84,7 +84,9 @@ The response shows the name of the root query type, usually `Query`.
 
 The endpoint is the URL that receives the request. Raycast uses the URL from Studio if available. You can change it for one run, for example to `http://localhost:4000/graphql`. Edits in the run form do not change the saved operation or the endpoint in Studio.
 
-The response view shows the HTTP status, elapsed time, and any GraphQL errors. If the preview cuts off a large response, choose Copy Response to copy the full body. Open Response in Editor writes the full body to a temporary file on your computer.
+The response view distinguishes HTTP errors, GraphQL errors, and partial data. It also shows the HTTP status and elapsed time. Choose Copy Response to copy the full body, even if the preview cuts it off. Open Response in Editor writes the full body to a temporary file on your computer.
+
+Raycast stops waiting for a response after 30 seconds and does not retry. The endpoint can still finish the operation. Before you run a mutation again, make sure that it did not already take effect.
 
 ## Supply headers and placeholder values
 

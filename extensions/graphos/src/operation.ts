@@ -83,6 +83,8 @@ function requestHeaders(rows: OperationHeader[]): Headers {
   return headers;
 }
 
+const REQUEST_TIMEOUT_MS = 30_000;
+
 export type OperationResponse = {
   status: number;
   elapsedMs: number;
@@ -124,12 +126,23 @@ export async function sendOperation(request: OperationRequest): Promise<Operatio
   };
   const headers = requestHeaders(request.headers);
   const start = performance.now();
-  const response = await fetch(endpoint, {
-    method: "POST",
-    headers,
-    body: JSON.stringify(body),
-    redirect: "error",
-  });
-  const text = await response.text();
-  return { status: response.status, elapsedMs: Math.round(performance.now() - start), body: text };
+  const signal = AbortSignal.timeout(REQUEST_TIMEOUT_MS);
+  try {
+    const response = await fetch(endpoint, {
+      method: "POST",
+      headers,
+      body: JSON.stringify(body),
+      redirect: "error",
+      signal,
+    });
+    const text = await response.text();
+    return { status: response.status, elapsedMs: Math.round(performance.now() - start), body: text };
+  } catch (error) {
+    if (signal.aborted) {
+      throw new Error(
+        `No complete response after ${REQUEST_TIMEOUT_MS / 1000} seconds. The endpoint may still process the operation.`,
+      );
+    }
+    throw error;
+  }
 }
