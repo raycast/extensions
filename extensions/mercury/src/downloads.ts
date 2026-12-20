@@ -51,7 +51,7 @@ function statementMonth(statement: Statement) {
 function statementFilename(label: string, statement: Statement) {
   const type =
     statement.documentType && statement.documentType !== "MonthlyStatement" ? ` ${statement.documentType}` : "";
-  // "Mercury Checking 7791" already names Mercury; "Treasury" doesn't.
+  // "Mercury Checking 1234" already names Mercury; "Treasury" doesn't.
   const name = label.replace(/•/g, "");
   const prefixed = name.startsWith("Mercury") ? name : `Mercury ${name}`;
   return sanitizeFilename(`${prefixed} ${statement.startDate.slice(0, 7)}${type}.pdf`);
@@ -94,7 +94,7 @@ async function resolveSource(
  */
 export async function downloadStatement(
   login: MercuryLogin,
-  /** The account's name, for the filename: "Mercury Checking 7791" or "Treasury". */
+  /** The account's name, for the filename: "Mercury Checking 1234" or "Treasury". */
   label: string,
   statement: Statement,
   options: { quiet?: boolean } = {},

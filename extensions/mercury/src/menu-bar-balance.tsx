@@ -139,8 +139,12 @@ export default function MenuBarBalance() {
         if (!snapshot) return null;
         const credit = snapshot.credit.filter((account) => account.status === "active");
         const rows = cashAccounts(state);
+        const treasuryLoaded = snapshot.treasury !== undefined;
         return (
-          <MenuBarExtra.Section key={login.id} title={`${login.name} · ${formatCurrency(loginTotal(state))}`}>
+          <MenuBarExtra.Section
+            key={login.id}
+            title={treasuryLoaded ? `${login.name} · ${formatCurrency(loginTotal(state))}` : login.name}
+          >
             {rows.map((row) => (
               <MenuBarExtra.Item
                 key={row.id}
@@ -160,6 +164,7 @@ export default function MenuBarBalance() {
                 }
               />
             ))}
+            {!treasuryLoaded && <MenuBarExtra.Item title="Treasury" subtitle="Not loaded yet" />}
             {credit.map((account) => (
               <MenuBarExtra.Item
                 key={account.id}
