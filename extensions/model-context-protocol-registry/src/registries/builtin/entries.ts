@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "thrivedesk",
+    title: "ThriveDesk",
+    description:
+      "Search, reply, tag, assign and report on ThriveDesk help desk conversations from your AI assistant. ThriveDesk is a help desk and shared inbox for small and growing teams. Official server run by ThriveDesk. Hosted Streamable HTTP server at https://mcp.thrivedesk.com with OAuth 2.1 sign-in (dynamic client registration), no API key; a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. A ThriveDesk account on the Standard or Unlimited plan is required.",
+    icon: "https://raw.githubusercontent.com/thrivedesk/thrivedesk-mcp/main/assets/logo.png",
+    homepage: "https://help.thrivedesk.com/en/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.thrivedesk.com"],
+    },
+    remoteUrl: "https://mcp.thrivedesk.com",
+  },
+  {
     name: "tickertiles",
     title: "TickerTiles",
     description:

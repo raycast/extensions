@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add ThriveDesk MCP Server] - 2026-12-20
+
+- Add ThriveDesk to the official registry: search, reply, tag, assign and report on ThriveDesk help desk conversations. Hosted Streamable HTTP server at https://mcp.thrivedesk.com with OAuth 2.1 sign-in (dynamic client registration), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
 ## [Add TickerTiles MCP Server] - 2026-12-20
 
 - Add TickerTiles to the official registry: why a US stock moved and how much of the move was the market, its sector or the company, technicals as of the last close, and your own TickerTiles watchlists and dashboards built by asking. Hosted Streamable HTTP server at https://mcp.tickertiles.com/mcp with OAuth sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. A free account is enough.
