@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add scan_document to Search Fragments Description] - 2026-12-19
+
+- Search Fragments' entry now names scan_document, which checks a whole document or reference list (Word, PDF or pasted text) one element at a time through the verdict engine, returning a verdict for each element with its sources.
+
 ## [Update Search Fragments Description] - 2026-12-17
 
 - Search Fragments' entry now leads with the verdict engine: a sourced answer, leads to follow, or not reachable. It keeps "Built to decline rather than guess" and the note that it also checks specific factual claims.
