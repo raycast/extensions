@@ -1,4 +1,4 @@
-import { NoTranscriptReason, TranscriptSegment } from "../transcript.js";
+import type { NoTranscriptReason, TranscriptSegment } from "./transcript-core.js";
 import { Chapter, Video } from "../types.js";
 import { formatClock } from "./format.js";
 import { replaceOutsideCode } from "./markdown-text.js";

@@ -169,7 +169,10 @@ type SaveOptions = {
   signal?: AbortSignal;
   /** Collects the files as they are saved, so a caller can take back exactly those. */
   written?: string[];
-  /** Called with each file as it is saved. */
+  /**
+   * Called with each file's path before its download starts, once: the file is written under its final name as it
+   * arrives, so a worker that dies mid-download must already have listed it for the next command to remove.
+   */
   onWritten?: (file: string) => void;
   onProgress?: (progress: LinkedFilesProgress) => void;
 };
@@ -211,6 +214,7 @@ export async function saveLinkedFiles(
     const name = freeName(file.name, taken);
     taken.add(name.toLowerCase());
     options.onProgress?.({ index: index + 1, total: files.length, name });
+    options.onWritten?.(path.resolve(dir, name));
     try {
       const { bytes } = await safeDownload(file.url, path.join(dir, name), {
         signal: options.signal,
@@ -219,7 +223,6 @@ export async function saveLinkedFiles(
       });
       left -= bytes;
       options.written?.push(path.join(dir, name));
-      options.onWritten?.(path.resolve(dir, name));
       saved.set(file.url, name);
     } catch (error) {
       if (options.signal?.aborted) throw new AbortError();

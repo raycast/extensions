@@ -1,13 +1,7 @@
 import os from "node:os";
 import { environment } from "@raycast/api";
 import { forceIpv4, getDenoPath, getffmpegPath, getIdleTimeoutMs, getytdlPath } from "./utils.js";
-import {
-  NoTranscriptError,
-  TranscriptTools,
-  extractTranscriptWith,
-  fetchSubtitlesWith,
-  srtToSegments,
-} from "./lib/transcript-core.js";
+import { NoTranscriptError, TranscriptTools, fetchSubtitlesWith, srtToSegments } from "./lib/transcript-core.js";
 import { Video } from "./types.js";
 
 export * from "./lib/transcript-core.js";
@@ -30,13 +24,17 @@ function transcriptScratchRoot(): string {
 
 /** The tools and settings a transcript needs, from the preferences. */
 export function transcriptTools(): TranscriptTools {
+  return { ...transcriptJobTools(), scratchRoot: transcriptScratchRoot() };
+}
+
+/** The tools a transcript job carries: the worker fetches the captions into the job's own folder, not a scratch root. */
+export function transcriptJobTools(): Omit<TranscriptTools, "scratchRoot"> {
   return {
     ytdlPath: getytdlPath(),
     ffmpegPath: getffmpegPath(),
     denoPath: getDenoPath(),
     forceIpv4,
     idleMs: getIdleTimeoutMs(),
-    scratchRoot: transcriptScratchRoot(),
   };
 }
 
@@ -51,19 +49,6 @@ export async function fetchSubtitles(
   cookiesFromBrowser?: string,
 ): Promise<{ video: Video; srt: string; language: string }> {
   return fetchSubtitlesWith(transcriptTools(), url, requested, { signal, cookiesFromBrowser });
-}
-
-/**
- * The video's transcript as plain text. `cookiesFromBrowser` is for the
- * Download form, where Video: Browser Cookies applies; the AI tools never pass it.
- */
-export default async function extractTranscript(
-  url: string,
-  language: string = "en",
-  signal?: AbortSignal,
-  cookiesFromBrowser?: string,
-) {
-  return extractTranscriptWith(transcriptTools(), url, language, { signal, cookiesFromBrowser });
 }
 
 /**

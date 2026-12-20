@@ -10,10 +10,10 @@ import { errorSummary } from "../lib/run.js";
 import { assertPublicHost } from "../lib/safe-fetch.js";
 import { downloadPath, getGalleryDlPath, getIdleTimeoutMs } from "../utils.js";
 import { requireDestination } from "../lib/destination.js";
-import { AlreadyRunningError, SettledElsewhereError, readJob, runBackgroundJob } from "../lib/jobs/client.js";
+import { AlreadyRunningError, SettledElsewhereError, jobOf, runBackgroundJob } from "../lib/jobs/client.js";
 import { jobEnv, settleOnStart } from "../lib/jobs/env.js";
 import { galleryJob, galleryLoginHint } from "../lib/jobs/other-jobs.js";
-import { settleClaimed, settledOutcome } from "../lib/jobs/settle.js";
+import { settleFailed, settledOutcome } from "../lib/jobs/settle.js";
 import { markSettledAfter } from "../lib/jobs/video-job.js";
 
 type Input = {
@@ -27,26 +27,6 @@ type Input = {
 function browser() {
   const prefs = getPreferenceValues<ExtensionPreferences>();
   return resolveBrowser(prefs.cookiesFromBrowser ?? "", prefs.cookiesFromBrowserCustom);
-}
-
-/** The job a rejection names: every one after the job started does. */
-function jobOf(error: unknown): { runId: string; dir: string } | undefined {
-  const { runId, dir } = (error ?? {}) as { runId?: string; dir?: string };
-  return runId && dir ? { runId, dir } : undefined;
-}
-
-/**
- * Settle a job the tool ends with an error now, rather than a minute later from another command: its history entry
- * takes the job's own words. Never throws: the error the tool is about to throw is the one the AI must get.
- */
-async function settleFailed(job: { dir: string } | undefined): Promise<void> {
-  if (!job) return;
-  try {
-    const claimed = readJob(job.dir);
-    if (claimed?.result) await settleClaimed(claimed, claimed.result);
-  } catch {
-    /* settled at a later start */
-  }
 }
 
 /** A download writes files the user didn't pick in a form: ask first, and say what, where and with which login. */
@@ -128,7 +108,7 @@ export default async function tool(input: Input) {
     }
     job = jobOf(error);
     if (isLoginRequiredError(error)) {
-      await settleFailed(job);
+      await settleFailed(error);
       throw new Error(
         login.label
           ? `This link needs a login. Sign in to the site in ${login.label}, or choose another browser under Cookies from Browser in the extension's preferences.`
@@ -138,7 +118,7 @@ export default async function tool(input: Input) {
     const reason = errorSummary(error instanceof Error ? error.message : String(error), 300);
     // gallery-dl fails the whole run when only some items do: what was saved is still there.
     if (!(error instanceof GalleryDownloadError) || error.files === 0) {
-      await settleFailed(job);
+      await settleFailed(error);
       throw new Error(`Failed to download the images: ${reason}`);
     }
     files = error.files;

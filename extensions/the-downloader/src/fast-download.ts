@@ -33,7 +33,8 @@ import { destinationIssue } from "./lib/destination.js";
 import { failureActions, openCommand } from "./lib/command-actions.js";
 import { composeVideoFormat } from "./lib/video-format.js";
 import { LiveStreamError, fetchVideoInfo, isPlaylistProbe, outputTemplateIn, playlistTemplateIn } from "./lib/ytdlp.js";
-import { AlreadyRunningError, SettledElsewhereError, runBackgroundJob, runVideoJob } from "./lib/jobs/client.js";
+import { AlreadyRunningError, SettledElsewhereError, jobOf, runBackgroundJob, runVideoJob } from "./lib/jobs/client.js";
+import { interruptedToast } from "./lib/jobs/job-toasts.js";
 import { jobEnv, settleOnStart } from "./lib/jobs/env.js";
 import { jobToast } from "./lib/jobs/job-progress.js";
 import { galleryJob, galleryLoginHint, websiteJob } from "./lib/jobs/other-jobs.js";
@@ -167,12 +168,6 @@ function adoptSnapshot(session: DownloadSession, toast: Toast, s: DownloadSnapsh
   if (message !== undefined) toast.message = message;
 }
 
-/** The job a rejection names: every one after the job started does. */
-function jobOf(error: unknown): { runId: string; dir: string } | undefined {
-  const { runId, dir } = (error ?? {}) as { runId?: string; dir?: string };
-  return runId && dir ? { runId, dir } : undefined;
-}
-
 /**
  * Paint a job this command does not own: one already running from another command, or one another command settled
  * first. True when `error` was one of those; the caller then records nothing and marks nothing settled.
@@ -200,17 +195,6 @@ function foreignJob(error: unknown, toast: Toast, session: DownloadSession): boo
     return true;
   }
   return false;
-}
-
-/** Paint a job whose worker died before it finished; true when `error` says it did. */
-function interruptedToast(toast: Toast, error: unknown): boolean {
-  if (!(error instanceof Error && error.name === "InterruptedError")) return false;
-  toast.style = Toast.Style.Failure;
-  toast.title = "Download Interrupted";
-  toast.message = error.message;
-  toast.primaryAction = undefined;
-  toast.secondaryAction = undefined;
-  return true;
 }
 
 /**
@@ -379,22 +363,23 @@ async function downloadWith(
     } catch (error) {
       if (foreignJob(error, toast, session)) return toast;
       outcome = { error };
+      // `job` is set already when painting the success threw after the job had finished.
       job = jobOf(error) ?? job;
-      if (interruptedToast(toast, error)) {
-        // Painted: there is nothing to retry from here.
-      } else if (isAbort(error)) {
-        paintCancelled(toast);
-      } else if (isLoginRequiredError(error)) {
-        toast.style = Toast.Style.Failure;
-        toast.title = "Login Required";
-        toast.message = galleryLoginHint(browser.label);
-        toast.primaryAction = { title: "Open Extension Preferences", onAction: () => openExtensionPreferences() };
-        toast.secondaryAction = undefined;
-      } else {
-        toast.style = Toast.Style.Failure;
-        toast.title = "Download Failed";
-        toast.message = toastError(error);
-        if (failureActions(toast, errorMessage(error))) await hintOutdatedTool(toast, "gallery-dl");
+      if (!interruptedToast(toast, error)) {
+        if (isAbort(error)) {
+          paintCancelled(toast);
+        } else if (isLoginRequiredError(error)) {
+          toast.style = Toast.Style.Failure;
+          toast.title = "Login Required";
+          toast.message = galleryLoginHint(browser.label);
+          toast.primaryAction = { title: "Open Extension Preferences", onAction: () => openExtensionPreferences() };
+          toast.secondaryAction = undefined;
+        } else {
+          toast.style = Toast.Style.Failure;
+          toast.title = "Download Failed";
+          toast.message = toastError(error);
+          if (failureActions(toast, errorMessage(error))) await hintOutdatedTool(toast, "gallery-dl");
+        }
       }
     }
     await recordAndSettle(session, toast, outcome, job);
@@ -457,16 +442,17 @@ async function downloadWith(
     } catch (error) {
       if (foreignJob(error, toast, session)) return toast;
       outcome = { error };
+      // `job` is set already when painting the success threw after the job had finished.
       job = jobOf(error) ?? job;
-      if (interruptedToast(toast, error)) {
-        // Painted: there is nothing to retry from here.
-      } else if (isAbort(error)) {
-        paintCancelled(toast);
-      } else {
-        toast.style = Toast.Style.Failure;
-        toast.title = "Save Failed";
-        toast.message = toastError(error);
-        if (failureActions(toast, errorMessage(error)) && !markdown) await hintOutdatedTool(toast, "monolith");
+      if (!interruptedToast(toast, error)) {
+        if (isAbort(error)) {
+          paintCancelled(toast);
+        } else {
+          toast.style = Toast.Style.Failure;
+          toast.title = "Save Failed";
+          toast.message = toastError(error);
+          if (failureActions(toast, errorMessage(error)) && !markdown) await hintOutdatedTool(toast, "monolith");
+        }
       }
     }
     await recordAndSettle(session, toast, outcome, job);
@@ -665,33 +651,33 @@ async function downloadWith(
     if (foreignJob(error, toast, session)) {
       alreadyRunning = error instanceof AlreadyRunningError;
       settledElsewhere = error instanceof SettledElsewhereError;
-    } else if (interruptedToast(toast, error)) {
-      // Painted: there is nothing to retry from here.
-    } else if (isAbort(error)) {
-      paintCancelled(toast);
-      // A stopped playlist keeps what it saved: say so, and how to get the rest.
-      if (knownList && savedCount > 0) {
-        toast.message = `${plural(savedCount, noun)} saved. Run it again for the rest: saved ones are skipped.`;
-      }
-    } else if (isYouTube(url) && isYouTubeRateLimitError(error)) {
-      const notice = await recordYouTubeRateLimitHit({ url, cookiesFromBrowser: extras.cookiesFromBrowser, error });
-      toast.style = Toast.Style.Failure;
-      toast.title = notice?.title ?? "YouTube Rate Limit";
-      toast.message = notice?.message ?? toastError(error);
-      toast.primaryAction = { title: "Copy Error", onAction: () => Clipboard.copy(errorMessage(error)) };
-      toast.secondaryAction = undefined;
-    } else {
-      toast.style = Toast.Style.Failure;
-      toast.title = "Download Failed";
-      toast.message = toastError(error);
-      if (failureActions(toast, errorMessage(error)) && !(error instanceof LiveStreamError)) {
-        if (checkingPlaylist) {
-          toast.title = "Couldn't Check Playlist Limit";
-          toast.message = "Couldn't read video details. Nothing downloaded. Retry in Download.";
-          toast.secondaryAction = { title: "Copy Error", onAction: () => Clipboard.copy(errorMessage(error)) };
-          toast.primaryAction = { title: "Retry in Download", onAction: () => openCommand("index", { url }) };
-        } else {
-          await hintOutdatedTool(toast, "yt-dlp");
+    } else if (!interruptedToast(toast, error)) {
+      if (isAbort(error)) {
+        paintCancelled(toast);
+        // A stopped playlist keeps what it saved: say so, and how to get the rest.
+        if (knownList && savedCount > 0) {
+          toast.message = `${plural(savedCount, noun)} saved. Run it again for the rest: saved ones are skipped.`;
+        }
+      } else if (isYouTube(url) && isYouTubeRateLimitError(error)) {
+        const notice = await recordYouTubeRateLimitHit({ url, cookiesFromBrowser: extras.cookiesFromBrowser, error });
+        toast.style = Toast.Style.Failure;
+        toast.title = notice?.title ?? "YouTube Rate Limit";
+        toast.message = notice?.message ?? toastError(error);
+        toast.primaryAction = { title: "Copy Error", onAction: () => Clipboard.copy(errorMessage(error)) };
+        toast.secondaryAction = undefined;
+      } else {
+        toast.style = Toast.Style.Failure;
+        toast.title = "Download Failed";
+        toast.message = toastError(error);
+        if (failureActions(toast, errorMessage(error)) && !(error instanceof LiveStreamError)) {
+          if (checkingPlaylist) {
+            toast.title = "Couldn't Check Playlist Limit";
+            toast.message = "Couldn't read video details. Nothing downloaded. Retry in Download.";
+            toast.secondaryAction = { title: "Copy Error", onAction: () => Clipboard.copy(errorMessage(error)) };
+            toast.primaryAction = { title: "Retry in Download", onAction: () => openCommand("index", { url }) };
+          } else {
+            await hintOutdatedTool(toast, "yt-dlp");
+          }
         }
       }
     }

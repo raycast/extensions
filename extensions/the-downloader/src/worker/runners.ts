@@ -21,8 +21,8 @@ import { extractTranscriptWith } from "../lib/transcript-core.js";
 import { saveTranscript } from "../lib/transcript-save.js";
 import {
   CleanupState,
-  EMPTY_CLEANUP,
   VideoDownloadResult,
+  emptyCleanup,
   runThumbnailDownload,
   runVideoDownload,
 } from "../lib/ytdlp.js";
@@ -46,17 +46,6 @@ export type RunnerDeps = {
   savePageAsMarkdown?: typeof savePageAsMarkdown;
   attachLinkedFiles?: typeof attachLinkedFiles;
 };
-
-/** A copy: `EMPTY_CLEANUP` is shared and its arrays must never be handed out. */
-export function emptyCleanup(): CleanupState {
-  return {
-    destinations: [...EMPTY_CLEANUP.destinations],
-    mergeTargets: [...EMPTY_CLEANUP.mergeTargets],
-    extras: [...EMPTY_CLEANUP.extras],
-    touched: [...EMPTY_CLEANUP.touched],
-    shield: EMPTY_CLEANUP.shield.map((image) => ({ ...image })),
-  };
-}
 
 function runVideo(spec: VideoJobSpec, ctx: RunnerContext): Promise<VideoDownloadResult> {
   return runVideoDownload(
@@ -93,8 +82,8 @@ async function runWebsite(spec: WebsiteJobSpec, ctx: RunnerContext, deps?: Runne
   // back their own files on a stop, and the worker clears the list once the runner has settled.
   const made: string[] = [];
   const report = () => ctx.onCleanupState({ ...emptyCleanup(), extras: [...made] });
-  // The savers call this inside the `try` that treats a thrown error as a failed save; a state that could not be
-  // written must not undo a saved file.
+  // The savers call this where a thrown error counts as a failed save; a state that could not be written must not
+  // undo a saved file.
   const onWritten = (file: string) => {
     try {
       made.push(file);

@@ -520,6 +520,15 @@ export async function runBackgroundJob<K extends keyof JobValues>(
 }
 
 /**
+ * The job a `runBackgroundJob` rejection names, from the `runId` and `dir` it attaches. A rejection before the start
+ * (a stop already asked for, a job folder that could not be made) carries none: there is no job to settle.
+ */
+export function jobOf(error: unknown): { runId: string; dir: string } | undefined {
+  const { runId, dir } = (error ?? {}) as { runId?: string; dir?: string };
+  return runId && dir ? { runId, dir } : undefined;
+}
+
+/**
  * runBackgroundJob for a video. Same contract as runVideoDownload: resolves with its result, rejects with AbortError,
  * LiveStreamError or Error.
  */

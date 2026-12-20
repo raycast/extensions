@@ -19,10 +19,11 @@ import {
   SETTLED_FILE,
   VideoJobSpec,
   WATCH_FILE,
+  WebsiteValue,
   ageMs,
   listJobDirs,
 } from "./files.js";
-import { Job, JobEnv, claimResult, jobLiveness, markSettled, readJob, reconcileDeadJob } from "./client.js";
+import { Job, JobEnv, claimResult, jobLiveness, jobOf, markSettled, readJob, reconcileDeadJob } from "./client.js";
 
 // The bookkeeping a download's command would have done had it been open when the download finished: the history entry,
 // the YouTube cooldown and the hourly count. The worker cannot reach LocalStorage, so whichever command starts next
@@ -79,8 +80,13 @@ export async function settleClaimed(job: Job, result: JobResult): Promise<Settle
 
   const outcome = describeJobOutcome(spec, result, notice);
 
+  // A webpage's title is known only once the page has been read, so it is in the value and not in the order the
+  // snapshot started from. The save-webpage tool's own entry has it, and an entry settled again must not lose it.
+  const pageTitle =
+    spec.kind === "website" && result.outcome.ok ? (result.outcome.value as WebsiteValue).title : undefined;
   const session = new DownloadSession(spec.init, result.snapshot.startedAt);
-  session.adopt(result.snapshot);
+  // Onto the worker's snapshot, not the init: `adopt` replaces the session's snapshot, init and all, with the worker's.
+  session.adopt(!result.snapshot.title && pageTitle ? { ...result.snapshot, title: pageTitle } : result.snapshot);
   finishSession(session, outcome, result.finishedAt);
   const snapshot = session.getSnapshot();
 
@@ -92,6 +98,22 @@ export async function settleClaimed(job: Job, result: JobResult): Promise<Settle
   if (outcome.list?.items !== 0) await recordDownload(entryFromSnapshot(snapshot, spec.runId));
   markSettled(job.dir);
   return { runId: spec.runId, outcome, snapshot };
+}
+
+/**
+ * Settle the job a failed `runBackgroundJob` names (see `jobOf`; a started job's own `{ runId, dir }` names itself) now,
+ * rather than a minute later from another command: its history entry takes the job's own words. Never throws: the
+ * error the caller is about to throw is the one that must surface.
+ */
+export async function settleFailed(error: unknown): Promise<void> {
+  const job = jobOf(error);
+  if (!job) return;
+  try {
+    const claimed = readJob(job.dir);
+    if (claimed?.result) await settleClaimed(claimed, claimed.result);
+  } catch {
+    /* settled at a later start */
+  }
 }
 
 /**

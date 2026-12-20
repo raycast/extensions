@@ -29,10 +29,11 @@ describe("extractTranscriptWith", () => {
     expect(out.transcript).toContain("hello world");
     expect(out.title).toBe("AB Talk");
   });
-  it("reports the tool's pid for each run that downloads", async () => {
+  it("reports the tool's pid for the metadata probe and for the caption download", async () => {
     const pids: number[] = [];
     await extractTranscriptWith(tools, "https://example.com/v", "en", { onSpawn: (pid) => pids.push(pid) });
-    expect(pids.length).toBeGreaterThanOrEqual(1);
+    expect(pids).toHaveLength(2);
+    expect(new Set(pids).size).toBe(2);
   });
   it("leaves nothing in the scratch folder", async () => {
     await extractTranscriptWith(tools, "https://example.com/v", "en");

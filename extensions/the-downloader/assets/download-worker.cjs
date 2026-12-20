@@ -10656,6 +10656,7 @@ async function runForJson(ytdlPath, args, opts, stopOn) {
     windowsHide: true,
     detached: process.platform !== "win32"
   });
+  if (subprocess.pid !== void 0) opts?.onSpawn?.(subprocess.pid);
   let timedOut = false;
   let killTimer;
   const stop = () => {
@@ -10763,6 +10764,15 @@ function cookieArgs(spec) {
 }
 var THUMBNAIL_TARGETS = /* @__PURE__ */ new Set(["mp3", "m4a", "opus", "flac", "mp4", "mkv", "mka", "ogg", "m4v", "mov"]);
 var EMPTY_CLEANUP = { destinations: [], mergeTargets: [], extras: [], touched: [], shield: [] };
+function emptyCleanup() {
+  return {
+    destinations: [...EMPTY_CLEANUP.destinations],
+    mergeTargets: [...EMPTY_CLEANUP.mergeTargets],
+    extras: [...EMPTY_CLEANUP.extras],
+    touched: [...EMPTY_CLEANUP.touched],
+    shield: EMPTY_CLEANUP.shield.map((image2) => ({ ...image2 }))
+  };
+}
 var FILEPATH_TAG = "THE-DOWNLOADER-FILEPATH:";
 var FILEPATH_LINE_RE = new RegExp(`^${FILEPATH_TAG}(.+)$`);
 function playlistMax(a2) {
@@ -11658,7 +11668,8 @@ async function fetchSubtitlesWith(tools, url, requested, o2 = {}) {
   const video = await fetchVideoInfo(ytdlPath, url, forceIpv4, deno, {
     signal,
     timeoutMs: idleMs,
-    cookiesFromBrowser
+    cookiesFromBrowser,
+    onSpawn: o2.onSpawn
   });
   if (isLiveStream(video)) {
     throw new LiveStreamError();
@@ -33171,6 +33182,7 @@ async function saveLinkedFiles(files, dir2, options = {}) {
     const name = freeName(file.name, taken);
     taken.add(name.toLowerCase());
     options.onProgress?.({ index: index + 1, total: files.length, name });
+    options.onWritten?.(import_node_path14.default.resolve(dir2, name));
     try {
       const { bytes } = await safeDownload(file.url, import_node_path14.default.join(dir2, name), {
         signal: options.signal,
@@ -33179,7 +33191,6 @@ async function saveLinkedFiles(files, dir2, options = {}) {
       });
       left -= bytes;
       options.written?.push(import_node_path14.default.join(dir2, name));
-      options.onWritten?.(import_node_path14.default.resolve(dir2, name));
       saved.set(file.url, name);
     } catch (error) {
       if (options.signal?.aborted) throw new AbortError();
@@ -33289,15 +33300,6 @@ function saveTranscript(folder, title, transcript) {
 }
 
 // src/worker/runners.ts
-function emptyCleanup() {
-  return {
-    destinations: [...EMPTY_CLEANUP.destinations],
-    mergeTargets: [...EMPTY_CLEANUP.mergeTargets],
-    extras: [...EMPTY_CLEANUP.extras],
-    touched: [...EMPTY_CLEANUP.touched],
-    shield: EMPTY_CLEANUP.shield.map((image2) => ({ ...image2 }))
-  };
-}
 function runVideo(spec, ctx) {
   return runVideoDownload(
     spec.binaryPath,

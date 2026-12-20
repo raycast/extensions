@@ -459,11 +459,11 @@ type OtherPart =
 function other(
   base: string,
   part: OtherPart,
-  o: { runId: string; outcome?: Outcome; savedCount: number; finishedAt: number; items?: number },
+  o: { runId: string; outcome?: Outcome; savedCount: number; finishedAt: number; items?: number; untitled?: boolean },
 ): string {
   const folder = "/out";
   const createdAt = o.finishedAt - 60_000;
-  const init = { kind: part.kind, url: "https://example.com/page", folder, title: "Page" };
+  const init = { kind: part.kind, url: "https://example.com/page", folder, ...(o.untitled ? {} : { title: "Page" }) };
   const spec = { schema: 1, runId: o.runId, key: `key-${o.runId}`, createdAt, init, notify: false, ...part } as JobSpec;
   const session = new DownloadSession(init, createdAt);
   // The count a gallery's runner kept on the session as its files landed.
@@ -535,6 +535,33 @@ describe("settling the other kinds", () => {
     await settleFinishedJobs(env);
     const history = await loadHistory();
     expect(history[0]).toMatchObject({ id: runId, kind: "website", status: "done", filePath: note });
+  });
+  it("keeps a saved page's title when its claim is settled again", async () => {
+    // The save-webpage tool records the page's title, and a tool that died before its settled mark leaves the claim
+    // to be settled again: the entry that replaces the tool's must keep the title, which only the value carries.
+    const runId = "run-titled";
+    const dir = other(
+      root,
+      {
+        kind: "website",
+        url: "https://example.com/page",
+        folder: "/out",
+        save: { mode: "markdown", localImages: false },
+        titles: { done: "Saved", failed: "Save Failed" },
+      },
+      {
+        runId,
+        outcome: { ok: true, value: { filePath: "/out/Note.md", title: "Note" } },
+        savedCount: 1,
+        finishedAt: Date.now(),
+        untitled: true,
+      },
+    );
+    const claimed = claimResult(dir);
+    expect(claimed).toBeDefined();
+    await settleClaimed(readJob(dir)!, claimed!);
+    const history = await loadHistory();
+    expect(history[0]).toMatchObject({ id: runId, kind: "website", status: "done", title: "Note" });
   });
   it("never asks the YouTube limits about a job that is not a video", async () => {
     // A failure worded like a YouTube block, from a gallery of a YouTube link: still not the video limits' business.

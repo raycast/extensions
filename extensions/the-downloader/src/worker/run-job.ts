@@ -25,9 +25,9 @@ import { describeJobOutcome } from "../lib/job-outcome.js";
 import { processStartTime } from "../lib/jobs/process.js";
 import { AbortError, killProcessTree } from "../lib/run.js";
 import { NoTranscriptError } from "../lib/transcript-core.js";
-import { LiveStreamError } from "../lib/ytdlp.js";
+import { LiveStreamError, emptyCleanup } from "../lib/ytdlp.js";
 import { notify as systemNotify } from "./notify.js";
-import { RunnerDeps, emptyCleanup, runSpec, savedOf } from "./runners.js";
+import { RunnerDeps, runSpec, savedOf } from "./runners.js";
 
 // The worker runs a download job after Raycast has closed. Nothing may assume it is alive, so what it writes to the job
 // folder is its whole contract: state.json while it runs (progress, heartbeat, the tool's pid, what a stop would have

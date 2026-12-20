@@ -93,7 +93,14 @@ import { AbortError, errorSummary, isNoMediaError } from "../lib/run.js";
 import { ABOUT_URL, SUPPORTED_SITES_URL } from "../lib/docs.js";
 import { archiveNote, imagesNote, loadPageMarkdown, obsidianUrl } from "../lib/page-markdown.js";
 import { DownloadInit, DownloadSession, DownloadSnapshot } from "../lib/download-session.js";
-import { AlreadyRunningError, SettledElsewhereError, runBackgroundJob, runVideoJob } from "../lib/jobs/client.js";
+import {
+  AlreadyRunningError,
+  SettledElsewhereError,
+  jobOf,
+  runBackgroundJob,
+  runVideoJob,
+} from "../lib/jobs/client.js";
+import { interruptedToast } from "../lib/jobs/job-toasts.js";
 import { jobEnv, settleOnStart } from "../lib/jobs/env.js";
 import { jobToast } from "../lib/jobs/job-progress.js";
 import { galleryJob, galleryLoginHint, thumbnailJob, transcriptJob, websiteJob } from "../lib/jobs/other-jobs.js";
@@ -105,7 +112,7 @@ import { LinkedFile, linkedFileTitle, linkedFilesNote, loadLinkedFiles } from ".
 import { QUALITY_VALUES, QualityValue, estimateQuality, maxHeight, qualityTitle } from "../lib/estimate.js";
 import { formatCount, qualityName } from "../lib/media-info.js";
 import { formatClock, plural, progressMessage } from "../lib/format.js";
-import { transcriptTools } from "../transcript.js";
+import { transcriptJobTools } from "../transcript.js";
 import {
   downloadPath,
   getDenoPath,
@@ -242,23 +249,6 @@ function adoptSnapshot(session: DownloadSession, toast: Toast, s: DownloadSnapsh
   const { title, message } = jobToast(s);
   if (title !== undefined) toast.title = title;
   if (message !== undefined) toast.message = message;
-}
-
-/** The job a rejection names: every one after the job started does. */
-function jobOf(error: unknown): { runId: string; dir: string } | undefined {
-  const { runId, dir } = (error ?? {}) as { runId?: string; dir?: string };
-  return runId && dir ? { runId, dir } : undefined;
-}
-
-/** Paint a job whose worker died before it finished; true when `error` says it did. Nothing to retry from here. */
-function interruptedToast(toast: Toast, error: unknown): boolean {
-  if (!(error instanceof Error && error.name === "InterruptedError")) return false;
-  toast.style = Toast.Style.Failure;
-  toast.title = "Download Interrupted";
-  toast.message = error.message;
-  toast.primaryAction = undefined;
-  toast.secondaryAction = undefined;
-  return true;
 }
 
 const CLIP_INFO = [
@@ -946,6 +936,7 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
         recorded = succeedSession(session, toast, filePath, undefined, job.runId);
       } catch (error) {
         if (foreignJob(error, toast, session)) return;
+        // `job` is set already when painting the success threw after the job had finished.
         job = jobOf(error) ?? job;
         if (!interruptedToast(toast, error)) {
           // The Markdown mode runs no tool, so there's none to suggest updating.
@@ -976,9 +967,7 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
       session.working();
       let job: { runId: string; dir: string } | undefined;
       let recorded: Promise<void> | undefined;
-      // The worker fetches the captions into the job's own folder, not this command's scratch folder.
-      const { scratchRoot, ...tools } = transcriptTools();
-      void scratchRoot;
+      const tools = transcriptJobTools();
       await settleOnStart();
       try {
         const started = await runBackgroundJob(
@@ -1003,6 +992,7 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
         recorded = succeedSession(session, toast, filePath, undefined, job.runId);
       } catch (error) {
         if (foreignJob(error, toast, session)) return;
+        // `job` is set already when painting the success threw after the job had finished.
         job = jobOf(error) ?? job;
         if (!interruptedToast(toast, error)) {
           // Rebuilt from the job's result, so it is named like the class but is not an instance of it.
@@ -1080,6 +1070,7 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
         }
       } catch (error) {
         if (foreignJob(error, toast, session)) return;
+        // `job` is set already when painting the success threw after the job had finished.
         job = jobOf(error) ?? job;
         if (!interruptedToast(toast, error)) {
           if (isLoginRequiredError(error)) {
@@ -1142,6 +1133,7 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
         recorded = succeedSession(session, toast, filePath, undefined, job.runId);
       } catch (error) {
         if (foreignJob(error, toast, session)) return;
+        // `job` is set already when painting the success threw after the job had finished.
         job = jobOf(error) ?? job;
         if (!interruptedToast(toast, error)) {
           if (failToast(toast, error)) await hintOutdatedTool(toast, "yt-dlp");

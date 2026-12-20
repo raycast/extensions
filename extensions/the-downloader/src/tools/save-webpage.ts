@@ -7,11 +7,11 @@ import { requireDestination } from "../lib/destination.js";
 import { archiveNote } from "../lib/page-markdown.js";
 import { assertPublicHost } from "../lib/safe-fetch.js";
 import { markdownPath } from "../utils.js";
-import { AlreadyRunningError, SettledElsewhereError, readJob, runBackgroundJob } from "../lib/jobs/client.js";
+import { AlreadyRunningError, SettledElsewhereError, runBackgroundJob } from "../lib/jobs/client.js";
 import { jobEnv, settleOnStart } from "../lib/jobs/env.js";
 import type { WebsiteValue } from "../lib/jobs/files.js";
 import { websiteJob } from "../lib/jobs/other-jobs.js";
-import { settleClaimed, settledOutcome } from "../lib/jobs/settle.js";
+import { settleFailed, settledOutcome } from "../lib/jobs/settle.js";
 import { markSettledAfter } from "../lib/jobs/video-job.js";
 
 type Input = {
@@ -24,21 +24,6 @@ type Input = {
 function requireMarkdown(input: Input) {
   if ("format" in input && input.format !== undefined && input.format !== "markdown") {
     throw new Error("AI saves pages as Markdown only. For HTML, open Download and choose Complete or Lightweight.");
-  }
-}
-
-/**
- * Settle the job a failed save started now, rather than a minute later from another command: its history entry takes
- * the job's own words. Never throws: the error the tool is about to throw is the one the AI must get.
- */
-async function settleFailed(error: unknown): Promise<void> {
-  const { dir } = (error ?? {}) as { dir?: string };
-  if (!dir) return;
-  try {
-    const job = readJob(dir);
-    if (job?.result) await settleClaimed(job, job.result);
-  } catch {
-    /* settled at a later start */
   }
 }
 

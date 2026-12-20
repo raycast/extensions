@@ -95,6 +95,8 @@ type ProbeOptions = {
   /** Only these yt-dlp extractors (see `extractorArgs`). */
   extractors?: string;
   cookiesFromBrowser?: string;
+  /** Called with yt-dlp's pid, so a worker that dies mid-probe leaves a process the next command can end. */
+  onSpawn?: (pid: number) => void;
 };
 
 /**
@@ -119,6 +121,7 @@ async function runForJson(
     windowsHide: true,
     detached: process.platform !== "win32",
   });
+  if (subprocess.pid !== undefined) opts?.onSpawn?.(subprocess.pid);
   let timedOut = false;
   // SIGTERM first; whatever ignores it (a stalled deno) gets SIGKILL after a
   // grace period, as in runWithWatchdog, so the promise always settles.
@@ -434,6 +437,17 @@ export type CleanupState = {
 
 /** A run that has left nothing to undo. Never mutated. */
 export const EMPTY_CLEANUP: CleanupState = { destinations: [], mergeTargets: [], extras: [], touched: [], shield: [] };
+
+/** A copy: `EMPTY_CLEANUP` is shared and its arrays must never be handed out. */
+export function emptyCleanup(): CleanupState {
+  return {
+    destinations: [...EMPTY_CLEANUP.destinations],
+    mergeTargets: [...EMPTY_CLEANUP.mergeTargets],
+    extras: [...EMPTY_CLEANUP.extras],
+    touched: [...EMPTY_CLEANUP.touched],
+    shield: EMPTY_CLEANUP.shield.map((image) => ({ ...image })),
+  };
+}
 
 /**
  * Sentinel prefix wrapped around the final filepath so it can be picked out of

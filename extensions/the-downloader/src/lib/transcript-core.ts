@@ -27,7 +27,7 @@ export type TranscriptRunOptions = {
   signal?: AbortSignal;
   /** A browser spec whose logins yt-dlp uses (Video: Browser Cookies, in the Download form only). */
   cookiesFromBrowser?: string;
-  /** Called with the pid of the yt-dlp run that downloads the captions. */
+  /** Called with the pid of each yt-dlp run: the metadata probe, then the caption download. */
   onSpawn?: (pid: number) => void;
 };
 
@@ -242,6 +242,7 @@ export async function fetchSubtitlesWith(
     signal,
     timeoutMs: idleMs,
     cookiesFromBrowser,
+    onSpawn: o.onSpawn,
   });
 
   // Check if it's a live stream
@@ -261,9 +262,9 @@ export async function fetchSubtitlesWith(
   const languages = track ? [track] : wanted;
 
   // Per-call scratch directory under the scratch root. A fresh subdir per
-  // invocation avoids two concurrent transcript extractions (e.g. from the
-  // Download form and the extract-transcript tool at the same time) clobbering
-  // each other's files and rm-ing the directory under each other's feet.
+  // invocation avoids two concurrent transcript extractions (the link chat and
+  // the Read Link tool reading captions at the same time) clobbering each
+  // other's files and rm-ing the directory under each other's feet.
   const tmpDir = path.join(tools.scratchRoot, `transcript-${crypto.randomUUID()}`);
   fs.mkdirSync(tmpDir, { recursive: true });
 
