@@ -1,3 +1,6 @@
+import { readFileSync } from "node:fs";
+import { homedir } from "node:os";
+import { join } from "node:path";
 import { LaunchType, type LaunchProps } from "@raycast/api";
 import type { ReactTestInstance } from "react-test-renderer";
 import { describe, expect, it, vi } from "vitest";
@@ -7,6 +10,7 @@ import { flush, render } from "../test/render";
 import Command from "./installed-tools";
 import { listConfigFiles, parseConfigFiles } from "./mise/config";
 import * as exec from "./mise/exec";
+import * as version from "./mise/version";
 import { listInstalled, parseInstalled } from "./mise/installed";
 import { listRemote, parseRemote } from "./mise/remote";
 import configFixture from "./mise/fixtures/config-ls.json";
@@ -49,7 +53,7 @@ describe("Installed Tools", () => {
     expect(titles(root)).toEqual(["node", "npm:wrangler", "rust"]);
   });
 
-  it("runs mise upgrade with --bump --inactive -j 4 when the preferences ask for them", async () => {
+  it("bumps the active request without upgrading older retained installs", async () => {
     setup();
     mocks.getPreferenceValues.mockReturnValue({
       ...defaultPreferences,
@@ -65,7 +69,7 @@ describe("Installed Tools", () => {
     await flush(() => action?.props.onAction());
     expect(runMise).toHaveBeenCalledWith(
       expect.objectContaining({ path: "/bin/sh" }),
-      ["upgrade", "--bump", "--inactive", "-j", "4", "node"],
+      ["upgrade", "--bump", "-j", "4", "node"],
       expect.anything(),
     );
   });
@@ -88,7 +92,7 @@ describe("Installed Tools", () => {
     );
     expect(runMise).toHaveBeenLastCalledWith(
       expect.objectContaining({ path: "/bin/sh" }),
-      ["unuse", "--path", "/Users/lachlan/.config/mise/conf.d/tools.toml", "node@lts"],
+      ["unuse", "--path", "/Users/me/.config/mise/conf.d/tools.toml", "node@lts"],
       expect.anything(),
     );
 
@@ -135,8 +139,20 @@ describe("Installed Tools", () => {
     expect(items[0].props.accessories).toEqual([{ text: "2026-06-20" }]);
   });
 
-  it("shows the error with a Retry that refetches when mise ls fails", async () => {
+  it("waits for config checks before showing the empty list", async () => {
     setup();
+    vi.spyOn(version, "readVersion").mockResolvedValue({ version: "2026.12.5" });
+    useCachedPromiseFixtures.set(listInstalled, []);
+    useCachedPromiseFixtures.pending(listConfigFiles);
+    const { root } = await render(<Command {...launch} />);
+    expect(root.findByType(List).props.isLoading).toBe(true);
+    expect(root.findAllByType(List.EmptyView)).toEqual([]);
+  });
+
+  it("keeps the error and Retry visible when mise ls fails even if a config needs migration", async () => {
+    setup();
+    vi.spyOn(version, "readVersion").mockResolvedValue({ version: "2026.12.5" });
+    useCachedPromiseFixtures.set(listConfigFiles, [{ path: "/c.toml", tools: ["ubi:BurntSushi/ripgrep"] }]);
     useCachedPromiseFixtures.fail(listInstalled, new Error("boom"));
     const { root } = await render(<Command {...launch} />);
 
@@ -152,6 +168,30 @@ describe("Installed Tools", () => {
         ?.props.onAction(),
     );
     expect(useCachedPromiseFixtures.revalidateOf(listInstalled)).toHaveBeenCalledTimes(1);
+  });
+
+  it("says which config form mise 2026.12 removed, with the file, the docs, Retry and Copy Error", async () => {
+    setup();
+    const stderr = readFileSync(join(__dirname, "mise/fixtures/config-env-values-stderr.txt"), "utf8");
+    useCachedPromiseFixtures.fail(listInstalled, new exec.MiseExitError(["ls"], 1, stderr));
+    const { root } = await render(<Command {...launch} />);
+
+    const empty = root.findByType(List.EmptyView);
+    expect(empty.props).toMatchObject({
+      title: "mise config uses removed syntax",
+      description:
+        "mise 2026.12.0 removed syntax this config still uses, so mise can't read it. ~/.config/mise/config.toml: replace _.file = { values = […] } with _.file = { path = […] }",
+    });
+    const panel = await render(empty.props.actions);
+    expect(panel.root.findByType(Action.Open).props).toMatchObject({
+      title: "Open Config File",
+      target: join(homedir(), ".config/mise/config.toml"),
+    });
+    expect(panel.root.findByType(Action.OpenInBrowser).props.url).toBe(
+      "https://mise.jdx.dev/environments/#deprecated-syntax",
+    );
+    expect(panel.root.findAllByType(Action).map((n) => n.props.title)).toContain("Retry");
+    expect(panel.root.findByType(Action.CopyToClipboard).props.title).toBe("Copy Error");
   });
 
   it("shows the error in the version picker with a Retry that refetches when ls-remote fails", async () => {
@@ -175,6 +215,116 @@ describe("Installed Tools", () => {
         ?.props.onAction(),
     );
     expect(useCachedPromiseFixtures.revalidateOf(listRemote)).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([true, false])(
+    "offers to remove only the obsolete request when github already exists (accepted %s)",
+    async (accepted) => {
+      setup();
+      vi.spyOn(version, "readVersion").mockResolvedValue({ version: "2026.12.5" });
+      const path = "/Users/me/.config/mise/config.toml";
+      useCachedPromiseFixtures.set(listConfigFiles, [{ path, tools: ["ubi:owner/tool", "github:owner/tool"] }]);
+      mocks.confirmAlert.mockResolvedValue(accepted);
+      const run = vi.spyOn(exec, "runMise").mockResolvedValue({
+        code: 0,
+        stdout: '"ubi:owner/tool" = "14"\n"github:owner/tool" = {version="15",exe="app"}',
+        stderr: "",
+      });
+      const { root } = await render(<Command {...launch} />);
+      const row = root.findAllByType(List.Item).find((n) => n.props.title === "ubi:owner/tool");
+      const panel = await render(row?.props.actions);
+      await flush(() => panel.root.findAllByType(Action)[0].props.onAction());
+      expect(mocks.confirmAlert).toHaveBeenCalledWith(
+        expect.objectContaining({
+          message: expect.stringContaining("github:owner/tool"),
+          primaryAction: expect.objectContaining({ title: "Remove Old Request" }),
+        }),
+      );
+      expect(run.mock.calls.map((call) => call[1]).filter((args) => args[0] !== "config")).toEqual(
+        accepted ? [["unuse", "--no-prune", "--path", path, "ubi:owner/tool"]] : [],
+      );
+    },
+  );
+
+  it("stops if the github request appeared during confirmation", async () => {
+    setup();
+    vi.spyOn(version, "readVersion").mockResolvedValue({ version: "2026.12.5" });
+    useCachedPromiseFixtures.set(listConfigFiles, [
+      { path: "/Users/me/.config/mise/config.toml", tools: ["ubi:owner/tool"] },
+    ]);
+    mocks.confirmAlert.mockResolvedValue(true);
+    const run = vi
+      .spyOn(exec, "runMise")
+      .mockResolvedValueOnce({ code: 0, stdout: '"ubi:owner/tool" = "14"', stderr: "" })
+      .mockResolvedValueOnce({ code: 0, stdout: '"ubi:owner/tool" = "14"\n"github:owner/tool" = "15"', stderr: "" });
+    const { root } = await render(<Command {...launch} />);
+    const row = root.findAllByType(List.Item).find((n) => n.props.title === "ubi:owner/tool");
+    const panel = await render(row?.props.actions);
+    await flush(() => panel.root.findAllByType(Action)[0].props.onAction());
+    expect(run.mock.calls.map((call) => call[1][0])).toEqual(["config", "config"]);
+  });
+
+  it("lists ubi: tools under Needs Attention on mise 2026.11.15+ and switches one to github: at the same version", async () => {
+    setup();
+    vi.spyOn(version, "readVersion").mockResolvedValue({ version: "2026.12.5" });
+    useCachedPromiseFixtures.set(listConfigFiles, [
+      { path: "/Users/me/.config/mise/config.toml", tools: ["jq", "ubi:BurntSushi/ripgrep"] },
+    ]);
+    mocks.confirmAlert.mockResolvedValue(true);
+    const runMise = vi
+      .spyOn(exec, "runMise")
+      .mockResolvedValue({ code: 0, stdout: '"ubi:BurntSushi/ripgrep" = "14"', stderr: "" });
+    const { root } = await render(<Command {...launch} />);
+    const [attention] = root.findAllByType(List.Section);
+    expect(attention.props).toMatchObject({ title: "Needs Attention", subtitle: "1" });
+    expect(titles(attention)).toEqual(["ubi:BurntSushi/ripgrep"]);
+
+    const panel = await render(attention.findByType(List.Item).props.actions);
+    const action = panel.root
+      .findAllByType(Action)
+      .find((n) => n.props.title === "Switch to github:BurntSushi/ripgrep");
+    expect(action?.props.style).toBe("destructive");
+    await flush(() => action?.props.onAction());
+    expect(mocks.confirmAlert).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        primaryAction: { title: "Switch", style: "destructive" },
+        message: "Installs github:BurntSushi/ripgrep@14 and removes ubi:BurntSushi/ripgrep from config.toml.",
+      }),
+    );
+    expect(runMise.mock.calls.map((call) => call[1])).toEqual([
+      ["config", "get", "--file", "/Users/me/.config/mise/config.toml", "tools"],
+      ["config", "get", "--file", "/Users/me/.config/mise/config.toml", "tools"],
+      ["use", "--path", "/Users/me/.config/mise/config.toml", "github:BurntSushi/ripgrep@14"],
+      ["unuse", "--path", "/Users/me/.config/mise/config.toml", "ubi:BurntSushi/ripgrep"],
+    ]);
+  });
+
+  it("doesn't switch a ubi: tool that sets options, and points to the migration guide", async () => {
+    setup();
+    vi.spyOn(version, "readVersion").mockResolvedValue({ version: "2026.12.5" });
+    useCachedPromiseFixtures.set(listConfigFiles, [
+      { path: "/Users/me/.config/mise/config.toml", tools: ["ubi:BurntSushi/ripgrep"] },
+    ]);
+    const runMise = vi
+      .spyOn(exec, "runMise")
+      .mockResolvedValue({ code: 0, stdout: '"ubi:BurntSushi/ripgrep" = { version = "14", exe = "rg" }', stderr: "" });
+    const { root } = await render(<Command {...launch} />);
+    const item = root.findAllByType(List.Item).find((n) => n.props.title === "ubi:BurntSushi/ripgrep");
+    const panel = await render(item?.props.actions);
+    await flush(() => panel.root.findAllByType(Action)[0].props.onAction());
+    expect(mocks.showToast).toHaveBeenLastCalledWith(
+      expect.objectContaining({ style: "failure", title: "ubi:BurntSushi/ripgrep sets options" }),
+    );
+    expect(mocks.confirmAlert).not.toHaveBeenCalled();
+    expect(runMise).toHaveBeenCalledOnce();
+  });
+
+  it("leaves ubi: tools alone on a mise that still has the backend", async () => {
+    setup();
+    vi.spyOn(version, "readVersion").mockResolvedValue({ version: "2026.11.14" });
+    useCachedPromiseFixtures.set(listConfigFiles, [{ path: "/c.toml", tools: ["ubi:BurntSushi/ripgrep"] }]);
+    const { root } = await render(<Command {...launch} />);
+    expect(root.findAllByType(List.Section).map((n) => n.props.title)).toEqual(["Active", "Inactive"]);
   });
 
   it("renders MissingMise when the configured mise path does not exist", async () => {

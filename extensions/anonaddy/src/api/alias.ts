@@ -8,7 +8,7 @@ type CreateOptions = {
   domain: Domain;
   format: Format;
   local_part?: string;
-  recipients_ids?: string[];
+  recipient_ids?: string[];
 };
 
 // @see https://app.addy.io/docs/#aliases-POSTapi-v1-aliases
@@ -36,8 +36,11 @@ async function forget(id: string): Promise<void> {
   return fetch(`aliases/${id}/forget`, { method: "DELETE" });
 }
 
+// Includes deleted aliases (filter[deleted]=with) so the list can show them in a separate section.
 async function getAll(page = 1): Promise<Alias[]> {
-  const response = await fetch<Paginated<Alias>>(`aliases?page[number]=${page}&page[size]=${100}&with=recipients`);
+  const response = await fetch<Paginated<Alias>>(
+    `aliases?page[number]=${page}&page[size]=${100}&with=recipients&filter[deleted]=with`,
+  );
 
   return response.meta.current_page < response.meta.last_page
     ? [...response.data, ...(await getAll(page + 1))]
@@ -57,9 +60,24 @@ async function get(id?: string): Promise<Alias | Alias[]> {
   return id ? getOne(id) : getAll();
 }
 
+// @see https://app.addy.io/docs/#aliases-POSTapi-v1-pinned-aliases
+async function pin(id: string): Promise<void> {
+  return fetch(`pinned-aliases`, { body: { id }, method: "POST" });
+}
+
+// @see https://app.addy.io/docs/#aliases-DELETEapi-v1-pinned-aliases--id-
+async function unpin(id: string): Promise<void> {
+  return fetch(`pinned-aliases/${id}`, { method: "DELETE" });
+}
+
 // @see https://app.addy.io/docs/#aliases-DELETEapi-v1-aliases--id-
 async function remove(id: string): Promise<void> {
   return fetch(`aliases/${id}`, { method: "DELETE" });
+}
+
+// @see https://app.addy.io/docs/#aliases-PATCHapi-v1-aliases--id--restore
+async function restore(id: string): Promise<void> {
+  return fetch(`aliases/${id}/restore`, { method: "PATCH" });
 }
 
 // @see https://app.addy.io/docs/#aliases-POSTapi-v1-active-aliases
@@ -77,4 +95,4 @@ async function toggle(id: string, force?: boolean): Promise<void> {
 }
 
 export type { CreateOptions };
-export { create, edit, get, forget, remove, toggle };
+export { create, edit, get, forget, pin, remove, restore, toggle, unpin };

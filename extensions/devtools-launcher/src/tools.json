@@ -151,7 +151,21 @@
     "id": "hash-generator",
     "name": "Hash Generator",
     "category": "Generators",
-    "keywords": ["md5", "sha", "sha1", "sha256", "sha512", "hmac", "checksum", "keccak"]
+    "keywords": [
+      "md5",
+      "sha",
+      "sha1",
+      "sha256",
+      "sha512",
+      "hmac",
+      "checksum",
+      "keccak",
+      "hash identifier",
+      "identify hash",
+      "hashid",
+      "what hash",
+      "hashcat mode"
+    ]
   },
   {
     "id": "uuid-generator",
@@ -264,7 +278,17 @@
       "authorization header",
       "http auth",
       "rfc 7617",
-      "curl -u"
+      "curl -u",
+      "base58",
+      "base62",
+      "base36",
+      "ascii85",
+      "base85",
+      "z85",
+      "base45",
+      "base91",
+      "bitcoin address",
+      "eu dcc"
     ]
   },
   {
@@ -396,6 +420,12 @@
       "phonetic alphabet",
       "spelling alphabet",
       "icao",
+      "morse",
+      "morse code",
+      "bacon",
+      "baconian",
+      "bacon cipher",
+      "braille",
       "punycode",
       "idn",
       "idna",
@@ -441,13 +471,75 @@
     "id": "compression",
     "name": "Compression",
     "category": "Converters",
-    "keywords": ["gzip", "gunzip", "zlib", "deflate", "inflate", "compress", "decompress", "helm", "gz"]
+    "keywords": [
+      "gzip",
+      "gunzip",
+      "zlib",
+      "deflate",
+      "inflate",
+      "compress",
+      "decompress",
+      "helm",
+      "gz",
+      "brotli",
+      "br",
+      "zstd",
+      "zstandard",
+      "lz4",
+      "bzip2",
+      "bz2",
+      "lz-string",
+      "lzstring",
+      "zip",
+      "unzip",
+      "tar",
+      "archive"
+    ]
   },
   {
     "id": "curl-to-code",
     "name": "cURL to Code",
     "category": "Converters",
     "keywords": ["curl", "fetch", "python requests", "go", "php", "reqwest", "httpie", "http request"]
+  },
+  {
+    "id": "binary-decoder",
+    "name": "Binary Format Decoder",
+    "category": "Converters",
+    "keywords": [
+      "protobuf",
+      "protocol buffers",
+      "grpc",
+      "messagepack",
+      "msgpack",
+      "cbor",
+      "bson",
+      "mongodb",
+      "binary json",
+      "decode protobuf",
+      "varint"
+    ]
+  },
+  {
+    "id": "charset-converter",
+    "name": "Charset Converter",
+    "category": "Converters",
+    "keywords": [
+      "charset",
+      "encoding",
+      "code page",
+      "windows-1252",
+      "latin-1",
+      "iso-8859-1",
+      "shift_jis",
+      "gbk",
+      "big5",
+      "utf-16",
+      "bom",
+      "mojibake",
+      "garbled text",
+      "iconv"
+    ]
   },
   {
     "id": "docker-compose",
@@ -578,7 +670,27 @@
     "id": "timestamp",
     "name": "Timestamp",
     "category": "Time & Date",
-    "keywords": ["unix", "epoch", "date", "time", "milliseconds", "iso 8601", "time zone", "utc"]
+    "keywords": [
+      "unix",
+      "epoch",
+      "date",
+      "time",
+      "milliseconds",
+      "iso 8601",
+      "time zone",
+      "utc",
+      "filetime",
+      "ldap",
+      "active directory",
+      "webkit time",
+      "chrome time",
+      "cocoa",
+      "core data",
+      "objectid",
+      "mongodb",
+      "snowflake",
+      "discord id"
+    ]
   },
   {
     "id": "date-difference",
@@ -731,7 +843,12 @@
       "nfkc",
       "nfkd",
       "combining characters",
-      "unicode equivalence"
+      "unicode equivalence",
+      "entropy",
+      "shannon",
+      "frequency analysis",
+      "character frequency",
+      "chi-square"
     ]
   },
   {
@@ -759,6 +876,27 @@
     ]
   },
   {
+    "id": "text-extractor",
+    "name": "Extractor",
+    "category": "Text Tools",
+    "keywords": [
+      "extract",
+      "extractor",
+      "ioc",
+      "indicators",
+      "ip addresses",
+      "emails",
+      "urls",
+      "domains",
+      "defang",
+      "refang",
+      "hxxp",
+      "grep",
+      "log parsing",
+      "threat intel"
+    ]
+  },
+  {
     "id": "ascii-art",
     "name": "ASCII Art",
     "category": "Text Tools",
@@ -778,7 +916,20 @@
     "id": "unit-converter",
     "name": "Unit Converter",
     "category": "Utilities",
-    "keywords": ["units", "length", "weight", "temperature", "currency"]
+    "keywords": [
+      "units",
+      "length",
+      "weight",
+      "temperature",
+      "currency",
+      "coordinates",
+      "latitude",
+      "longitude",
+      "lat long",
+      "dms",
+      "geohash",
+      "gps"
+    ]
   },
   {
     "id": "chmod-calculator",
@@ -893,6 +1044,30 @@
     ]
   },
   {
+    "id": "pgp-tools",
+    "name": "PGP Tools",
+    "category": "Utilities",
+    "keywords": [
+      "pgp",
+      "gpg",
+      "gnupg",
+      "openpgp",
+      "encrypt",
+      "decrypt",
+      "sign",
+      "verify",
+      "signature",
+      "public key",
+      "private key",
+      "keypair",
+      "armored",
+      "fingerprint",
+      "revocation",
+      "clearsign",
+      "detached signature"
+    ]
+  },
+  {
     "id": "text-encryption",
     "name": "Text Encryption",
     "category": "Utilities",
@@ -906,7 +1081,63 @@
       "openssl enc",
       "password",
       "pbkdf2",
-      "symmetric"
+      "symmetric",
+      "aes-cbc",
+      "aes-ctr",
+      "aes-ecb",
+      "chacha20",
+      "xchacha20",
+      "poly1305",
+      "des",
+      "3des",
+      "triple des",
+      "rc4",
+      "openssl enc -K",
+      "iv"
+    ]
+  },
+  {
+    "id": "file-inspector",
+    "name": "File Inspector",
+    "category": "Utilities",
+    "keywords": [
+      "file type",
+      "magic bytes",
+      "file signature",
+      "strings",
+      "binwalk",
+      "embedded file",
+      "forensics",
+      "entropy",
+      "what file is this",
+      "file command",
+      "mime",
+      "extension"
+    ]
+  },
+  {
+    "id": "hex-viewer",
+    "name": "Hex Viewer",
+    "category": "Utilities",
+    "keywords": ["hex", "hexdump", "xxd", "hex editor", "hex viewer", "bytes", "offset", "od", "binary file"]
+  },
+  {
+    "id": "classic-ciphers",
+    "name": "Classic Ciphers",
+    "category": "Utilities",
+    "keywords": [
+      "rot13",
+      "rot47",
+      "caesar",
+      "vigenere",
+      "atbash",
+      "affine",
+      "rail fence",
+      "xor",
+      "xor brute force",
+      "ctf",
+      "cipher",
+      "decode puzzle"
     ]
   },
   {
@@ -978,6 +1209,24 @@
       "sql server",
       "sqlite",
       "foreign key"
+    ]
+  },
+  {
+    "id": "recipe",
+    "name": "Recipe",
+    "category": "Development Tools",
+    "keywords": [
+      "recipe",
+      "chain",
+      "pipeline",
+      "magic",
+      "auto decode",
+      "decode anything",
+      "cyberchef",
+      "multiple steps",
+      "transform",
+      "workflow",
+      "base64 gzip"
     ]
   }
 ]

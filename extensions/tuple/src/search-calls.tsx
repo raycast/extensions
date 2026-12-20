@@ -140,7 +140,9 @@ function CallBrowser() {
 }
 
 function CallItem({ call, onChange }: { call: StoredCall; onChange: () => void }) {
+  const summary = call.summary.trim();
   const accessories: List.Item.Accessory[] = [
+    { icon: Icon.Clock, text: durationLabel(call), tooltip: "Duration" },
     { icon: Icon.TwoPeople, text: `${call.participants.length}`, tooltip: participantNames(call) },
   ];
   if (call.recordings > 0) {
@@ -155,7 +157,7 @@ function CallItem({ call, onChange }: { call: StoredCall; onChange: () => void }
     <List.Item
       icon={Icon.Phone}
       title={callTitle(call)}
-      subtitle={durationLabel(call)}
+      subtitle={summary ? { value: summary, tooltip: summary } : undefined}
       accessories={accessories}
       actions={<CallActions callId={call.call_id} call={call} onChange={onChange} />}
     />

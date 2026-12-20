@@ -1,0 +1,164 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "dock-launcher",
+  "title": "Dock Launcher",
+  "description": "Launch your macOS Dock apps from the keyboard and organize them into custom groups and favorites.",
+  "icon": "icon.png",
+  "author": "Amorkovin",
+  "platforms": [
+    "macOS"
+  ],
+  "categories": [
+    "Applications",
+    "Productivity"
+  ],
+  "license": "MIT",
+  "commands": [
+    {
+      "name": "dock",
+      "title": "Dock Launcher",
+      "subtitle": "Apps",
+      "description": "Show the apps from your Dock and open one with the keyboard.",
+      "mode": "view"
+    }
+  ],
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "lint": "ray lint",
+    "fix-lint": "ray lint --fix",
+    "publish": "npx @raycast/api@latest publish"
+  },
+  "dependencies": {
+    "@raycast/api": "^2.17.1",
+    "@raycast/utils": "^2.3.3",
+    "plist": "^5.2.2"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "eslint": "^10.17.0",
+    "prettier": "^3.10.3",
+    "typescript": "^6.0.3"
+  },
+  "preferences": [
+    {
+      "name": "shortcutToggleMode",
+      "title": "Switch Favorites / All Apps",
+      "type": "textfield",
+      "required": false,
+      "default": "cmd+shift+a",
+      "placeholder": "cmd+shift+a",
+      "description": "Shortcut for \"Switch Favorites / All Apps\". Write it like cmd+shift+a: modifiers cmd, ctrl, opt, shift, then a key. Write none for no shortcut."
+    },
+    {
+      "name": "shortcutToggleFavorite",
+      "title": "Add to / Remove from Favorites",
+      "type": "textfield",
+      "required": false,
+      "default": "cmd+shift+f",
+      "placeholder": "cmd+shift+f",
+      "description": "Shortcut for \"Add to / Remove from Favorites\". Write it like cmd+shift+f: modifiers cmd, ctrl, opt, shift, then a key. Write none for no shortcut."
+    },
+    {
+      "name": "shortcutQuit",
+      "title": "Quit Application",
+      "type": "textfield",
+      "required": false,
+      "default": "ctrl+q",
+      "placeholder": "ctrl+q",
+      "description": "Shortcut for \"Quit Application\". Write it like ctrl+q: modifiers cmd, ctrl, opt, shift, then a key. Write none for no shortcut."
+    },
+    {
+      "name": "shortcutPickUp",
+      "title": "Pick Up to Move / Cancel Move",
+      "type": "textfield",
+      "required": false,
+      "default": "cmd+shift+m",
+      "placeholder": "cmd+shift+m",
+      "description": "Shortcut for \"Pick Up to Move / Cancel Move\". Write it like cmd+shift+m: modifiers cmd, ctrl, opt, shift, then a key. Write none for no shortcut."
+    },
+    {
+      "name": "shortcutMoveUp",
+      "title": "Move Up",
+      "type": "textfield",
+      "required": false,
+      "default": "cmd+shift+arrowUp",
+      "placeholder": "cmd+shift+arrowUp",
+      "description": "Shortcut for \"Move Up\". Write it like cmd+shift+arrowUp: modifiers cmd, ctrl, opt, shift, then a key. Write none for no shortcut."
+    },
+    {
+      "name": "shortcutMoveDown",
+      "title": "Move Down",
+      "type": "textfield",
+      "required": false,
+      "default": "cmd+shift+arrowDown",
+      "placeholder": "cmd+shift+arrowDown",
+      "description": "Shortcut for \"Move Down\". Write it like cmd+shift+arrowDown: modifiers cmd, ctrl, opt, shift, then a key. Write none for no shortcut."
+    },
+    {
+      "name": "shortcutRemove",
+      "title": "Remove from List",
+      "type": "textfield",
+      "required": false,
+      "default": "ctrl+x",
+      "placeholder": "ctrl+x",
+      "description": "Shortcut for \"Remove from List\". Write it like ctrl+x: modifiers cmd, ctrl, opt, shift, then a key. Write none for no shortcut."
+    },
+    {
+      "name": "shortcutSeparatorBelow",
+      "title": "Add Separator Below",
+      "type": "textfield",
+      "required": false,
+      "default": "cmd+s",
+      "placeholder": "cmd+s",
+      "description": "Shortcut for \"Add Separator Below\". Write it like cmd+s: modifiers cmd, ctrl, opt, shift, then a key. Write none for no shortcut."
+    },
+    {
+      "name": "shortcutSeparatorAbove",
+      "title": "Add Separator Above",
+      "type": "textfield",
+      "required": false,
+      "default": "cmd+d",
+      "placeholder": "cmd+d",
+      "description": "Shortcut for \"Add Separator Above\". Write it like cmd+d: modifiers cmd, ctrl, opt, shift, then a key. Write none for no shortcut."
+    },
+    {
+      "name": "shortcutRenameGroup",
+      "title": "Name / Rename Group",
+      "type": "textfield",
+      "required": false,
+      "default": "cmd+e",
+      "placeholder": "cmd+e",
+      "description": "Shortcut for \"Name / Rename Group\". Write it like cmd+e: modifiers cmd, ctrl, opt, shift, then a key. Write none for no shortcut."
+    },
+    {
+      "name": "shortcutRemoveSeparator",
+      "title": "Remove Separator Above Group",
+      "type": "textfield",
+      "required": false,
+      "default": "ctrl+shift+x",
+      "placeholder": "ctrl+shift+x",
+      "description": "Shortcut for \"Remove Separator Above Group\". Write it like ctrl+shift+x: modifiers cmd, ctrl, opt, shift, then a key. Write none for no shortcut."
+    },
+    {
+      "name": "shortcutAddApplication",
+      "title": "Add Application",
+      "type": "textfield",
+      "required": false,
+      "default": "cmd+n",
+      "placeholder": "cmd+n",
+      "description": "Shortcut for \"Add Application\". Write it like cmd+n: modifiers cmd, ctrl, opt, shift, then a key. Write none for no shortcut."
+    },
+    {
+      "name": "shortcutAddFromDock",
+      "title": "Add New Apps from Dock",
+      "type": "textfield",
+      "required": false,
+      "default": "cmd+r",
+      "placeholder": "cmd+r",
+      "description": "Shortcut for \"Add New Apps from Dock\". Write it like cmd+r: modifiers cmd, ctrl, opt, shift, then a key. Write none for no shortcut."
+    }
+  ]
+}

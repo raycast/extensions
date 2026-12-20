@@ -10,11 +10,11 @@ describe("parseConfigFiles", () => {
 
   it("keeps every global config file in mise's order", () => {
     expect(files.map((f) => f.path)).toEqual([
-      "/Users/lachlan/.config/mise/config.local.toml",
-      "/Users/lachlan/.config/mise/conf.d/tools.toml",
-      "/Users/lachlan/.config/mise/conf.d/tasks.toml",
-      "/Users/lachlan/.config/mise/conf.d/settings.toml",
-      "/Users/lachlan/.config/mise/conf.d/dotfiles.toml",
+      "/Users/me/.config/mise/config.local.toml",
+      "/Users/me/.config/mise/conf.d/tools.toml",
+      "/Users/me/.config/mise/conf.d/tasks.toml",
+      "/Users/me/.config/mise/conf.d/settings.toml",
+      "/Users/me/.config/mise/conf.d/dotfiles.toml",
     ]);
   });
 

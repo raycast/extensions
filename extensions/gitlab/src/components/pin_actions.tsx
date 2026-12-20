@@ -34,7 +34,7 @@ export function PinActions<T extends { id: number }>(props: {
       />
       {index > 0 && (
         <Action
-          title="Move Up in Pinned"
+          title="Move up in Pinned"
           icon={Icon.ArrowUp}
           shortcut={Keyboard.Shortcut.Common.MoveUp}
           onAction={() => moveBy(-1)}
