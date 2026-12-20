@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add NodeHelix MCP Server] - {PR_MERGE_DATE}
+
+- Add NodeHelix to the official registry: deploy and manage cloud servers, generate AI images and video, and run chat models. Hosted Streamable HTTP server at https://nodehelix.io/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in, NodeHelix account required.
+
 ## [Add Tensorust MCP Servers] - 2026-12-20
 
 - Add nine hosted Tensorust servers to the official entries: Sanctions Screening, Drone Airspace and TFR Check, LLM API Prices, LLM Cost Audit, LLM Router, LLM Budget, Coding Agent Memory, Company Ownership Data and SBOM Vulnerability Audit. Each connects directly over Streamable HTTP in Raycast with an `mcp-remote` fallback for other clients; free tools need no key and paid tools use OAuth sign-in.

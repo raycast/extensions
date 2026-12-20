@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "nodehelix",
+    title: "NodeHelix",
+    description:
+      "Deploy and manage cloud servers and run AI models from chat: create a VPS, start, stop and reboot it, manage firewall rules, snapshots and SSH keys, generate AI images and video, run chat models, and check wallet balance. Official server run by NodeHelix. Hosted Streamable HTTP server at https://nodehelix.io/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in with per-connection permissions and spend caps. A NodeHelix account is required; usage is billed from prepaid balance.",
+    icon: "https://nodehelix.io/brand/nodehelix-logo-512.png",
+    homepage: "https://nodehelix.io",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://nodehelix.io/mcp"],
+    },
+    remoteUrl: "https://nodehelix.io/mcp",
+  },
+  {
     name: "tensorust-sanctions-screening",
     title: "Tensorust Sanctions Screening",
     description:
