@@ -32,6 +32,16 @@ export interface EquippedBadge {
   status?: { text?: string; updated_at?: number } | null;
 }
 
+export interface UserAbout {
+  content?: string | null;
+  is_public?: boolean;
+  created_at?: string | null;
+  updated_at?: string | null;
+  emojiMap?: Record<string, string>;
+  achievement_count?: Record<string, string>;
+  constantsLabel?: Record<string, string>;
+}
+
 export interface RewardRecord {
   id?: string;
   user_id?: string;
@@ -388,6 +398,16 @@ export async function getEmojis(signal?: AbortSignal): Promise<Emoji[]> {
     throw new ApiError(UI.api.invalidEmojiMap, 0);
   }
   return emojis;
+}
+
+export async function getUserAbout(
+  username: string,
+  signal?: AbortSignal,
+): Promise<UserAbout | null> {
+  return request<UserAbout | null>(
+    `/users/${encodeURIComponent(username)}/about`,
+    { signal },
+  );
 }
 
 export interface TopicReactionPayload {

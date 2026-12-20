@@ -1,6 +1,6 @@
 English | [简体中文](README.zh-CN.md)
 
-# Rlibra
+# Rlibra - 2Libra Reader
 
 Browse 2Libra posts, comments, reactions, and rewards from Raycast.
 
@@ -15,8 +15,8 @@ Rlibra brings 2Libra into Raycast for fast, keyboard-driven reading and interact
 - **Anonymous access**: browse public posts and comments without creating an API key or configuring credentials.
 - **Multiple feeds**: switch between Latest, 24-hour Popular, and 7-day Popular.
 - **Full-site search**: enter at least two characters to search 2Libra posts. Results paginate automatically.
-- **Post details**: view Markdown content, images, emoji shortcodes, author badges, node details, tags, view counts, and access restrictions.
-- **Threaded comments**: read pinned comments and nested replies with floor references, linked user mentions, circular avatars, and reaction summaries.
+- **Unified details**: read post content and threaded comments in one Markdown detail, including images, emoji shortcodes, author badges, nodes, tags, view counts, and access restrictions.
+- **Profile**: signed-in users can open their 2Libra profile to view account details, attributes, introduction, and community counts.
 - **Optional 2Libra sign-in**: authenticate through OAuth 2.0 with PKCE using a local loopback callback. No backend service or client secret is required.
 - **Reactions**: react to posts and comments after signing in. Each action shows its coin cost and requires confirmation.
 - **Rewards**: reward posts and comments with 100 to 500 coins after reviewing the balance and confirming the amount.
@@ -24,9 +24,9 @@ Rlibra brings 2Libra into Raycast for fast, keyboard-driven reading and interact
 
 ## Commands
 
-| Command      | Description                                                                                                   |
-| ------------ | ------------------------------------------------------------------------------------------------------------- |
-| Browse Posts | Browse 2Libra feeds and search results, open post and comment details, and use signed-in interaction actions. |
+| Command      | Description                                                                                                                          |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------ |
+| Browse Posts | Browse 2Libra feeds and search results, open a unified post and comment detail, view your profile, and use signed-in interactions. |
 
 ## Setup
 
@@ -34,20 +34,22 @@ No API key, client ID, or additional configuration is required.
 
 1. Open Raycast and run **Browse Posts**.
 2. Clear the search field to browse feeds, or enter at least two characters to search 2Libra.
-3. Select a post to open its details, then open the comment thread when you want to read or interact with comments.
-4. Open the Action Panel and choose the 2Libra sign-in action when you want to react or reward.
+3. Select a post to read its content and comments in the unified detail view.
+4. To react or reward, open the Action Panel and choose **React / Reward...**, then select a post or comment.
+5. When signed in, open the account actions and choose **View Profile** to view your 2Libra profile.
 
 ### Anonymous and signed-in behavior
 
 - Anonymous browsing uses 2Libra's public read endpoints.
 - Signed-in requests include your Bearer token, which can provide account-specific fields and higher read quotas.
-- Reactions, coin balance checks, and rewards are available only after signing in.
+- Reactions, coin balance checks, rewards, and profile details are available only after signing in.
 
 ## Account and OAuth
 
 Rlibra uses a public OAuth 2.0 client with Authorization Code flow and PKCE:
 
-- The local callback listens on `http://127.0.0.1:17654/oauth/callback`. If that port is unavailable, the extension falls back to a temporary loopback port.
+- The local callback uses an ephemeral loopback port with the fixed path `/oauth/callback`; the listener closes as soon as authorization completes.
+- 2Libra requires an exact registered redirect URI and does not accept Raycast's shared redirect URI, so this public client uses the loopback flow.
 - The extension contains no server component and no `client_secret`.
 - Access and refresh tokens are stored in Raycast's OAuth storage, not in source files, logs, or plain-text files.
 - Token refresh is automatic. When a refresh response includes a new refresh token, it replaces the stored value.
@@ -57,7 +59,7 @@ Rlibra uses a public OAuth 2.0 client with Authorization Code flow and PKCE:
 
 | Scope           | Purpose                                                                      |
 | --------------- | ---------------------------------------------------------------------------- |
-| `profile`       | Display the signed-in user's identity.                                       |
+| `profile`       | Display the signed-in user's identity and profile details.                   |
 | `read`          | Read posts, comments, and user content with authenticated fields and quotas. |
 | `interact`      | Send or remove reactions on posts and comments.                              |
 | `read:economy`  | Read the current coin balance.                                               |
@@ -107,26 +109,6 @@ Daily spending limits are 3,000 coins per user and 20,000 coins per app. Current
 - Confirm that `2libra.com` is reachable from your network.
 - Set the standard `HTTP_PROXY` / `HTTPS_PROXY` environment variables or enable the system proxy. Rlibra attempts direct and proxied connections and falls back when appropriate.
 - Coin-spending operations are not repeatedly retried after an uncertain result. Reward retries reuse the same `Idempotency-Key` when 2Libra reports a pending request.
-
-## Development
-
-Requires Node.js and npm.
-
-```bash
-npm install
-npm run dev
-npm run build
-npm run lint
-```
-
-Run `npm run build` before submitting changes to verify the distribution build and TypeScript checks.
-
-### Technical notes
-
-- Rlibra uses the 2Libra OpenAPI v1 endpoints and the OAuth token endpoint.
-- API responses are parsed from the `{ c, m, d, t }` envelope, with field names matching the 2Libra documentation.
-- OAuth login uses PKCE with `S256` and a loopback redirect URI. Token exchange and refresh use the public-client flow without `client_secret`.
-- `GET /api/v1/me` validates the signed-in session and provides the account identity shown in Raycast.
 
 ## Support
 

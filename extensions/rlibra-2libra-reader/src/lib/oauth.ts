@@ -11,7 +11,6 @@ import { UI } from "./strings";
 export const OAUTH_CLIENT_ID = "012168bedd6b40e1895800422b07c456";
 export const OAUTH_AUTHORIZE_URL = "https://2libra.com/oauth/authorize";
 export const OAUTH_TOKEN_URL = "https://2libra.com/api/oauth/token";
-export const OAUTH_REDIRECT_PORT = 17654;
 export const OAUTH_CALLBACK_PATH = "/oauth/callback";
 export const OAUTH_SCOPES = [
   "profile",
@@ -152,13 +151,9 @@ export async function startLoopbackServer(): Promise<LoopbackServer> {
   let server: Server;
 
   try {
-    server = await listen(OAUTH_REDIRECT_PORT);
-  } catch (error) {
-    const code = (error as NodeJS.ErrnoException).code;
-    if (code !== "EADDRINUSE") {
-      throw new Error(UI.oauth.serverStartFailed);
-    }
     server = await listen(0);
+  } catch {
+    throw new Error(UI.oauth.serverStartFailed);
   }
 
   const address = server.address();

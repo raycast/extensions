@@ -10,7 +10,7 @@ import {
   Toast,
   useNavigation,
 } from "@raycast/api";
-import { randomUUID } from "node:crypto";
+import { randomInt, randomUUID } from "node:crypto";
 import { useEffect, useRef, useState } from "react";
 
 import {
@@ -31,7 +31,7 @@ import { UI } from "../lib/strings";
 
 export type RewardTarget =
   | { type: "post"; id: string; label: string }
-  | { type: "comment"; id: string; label: string };
+  | { type: "comment"; id: string; label: string; content?: string };
 
 interface RewardFormProps {
   target: RewardTarget;
@@ -47,9 +47,21 @@ interface RewardFormValues {
 }
 
 const pendingIdempotencyKeys = new Map<string, string>();
+const MAX_TARGET_LABEL_LENGTH = 36;
 
 function createIdempotencyKey(): string {
   return randomUUID().replace(/-/g, "");
+}
+
+function pickRandomRewardAmount(): number {
+  return randomInt(MIN_REWARD, MAX_REWARD + 1);
+}
+
+function truncateTargetLabel(label: string): string {
+  const normalized = label.replace(/\s+/g, " ").trim();
+  const characters = Array.from(normalized);
+  if (characters.length <= MAX_TARGET_LABEL_LENGTH) return normalized;
+  return `${characters.slice(0, MAX_TARGET_LABEL_LENGTH - 1).join("")}…`;
 }
 
 function wait(milliseconds: number): Promise<void> {
@@ -82,6 +94,7 @@ export function RewardForm({
   const { pop } = useNavigation();
   const [amount, setAmount] = useState("");
   const [amountError, setAmountError] = useState<string>();
+  const [isRandomAmount, setIsRandomAmount] = useState(false);
   const [balance, setBalance] = useState<number>();
   const [balanceError, setBalanceError] = useState<string>();
   const [balanceReloadKey, setBalanceReloadKey] = useState(0);
@@ -115,6 +128,11 @@ export function RewardForm({
     setAmountError(undefined);
   };
 
+  const handleRandomAmountChange = (checked: boolean) => {
+    setIsRandomAmount(checked);
+    setAmountError(undefined);
+  };
+
   const handleSubmit = async (values: RewardFormValues): Promise<boolean> => {
     if (actionLock.current) return false;
     if (isSelf) {
@@ -132,16 +150,21 @@ export function RewardForm({
       return false;
     }
 
-    const rawAmount = String(values.amount ?? "").trim();
-    if (!/^\d+$/.test(rawAmount)) {
-      setAmountError(UI.rewards.integerError(MIN_REWARD, MAX_REWARD));
-      return false;
-    }
+    let rewardAmount: number;
+    if (isRandomAmount) {
+      rewardAmount = pickRandomRewardAmount();
+    } else {
+      const rawAmount = String(values.amount ?? "").trim();
+      if (!/^\d+$/.test(rawAmount)) {
+        setAmountError(UI.rewards.integerError(MIN_REWARD, MAX_REWARD));
+        return false;
+      }
 
-    const rewardAmount = Number(rawAmount);
-    if (rewardAmount < MIN_REWARD || rewardAmount > MAX_REWARD) {
-      setAmountError(UI.rewards.rangeError(MIN_REWARD, MAX_REWARD));
-      return false;
+      rewardAmount = Number(rawAmount);
+      if (rewardAmount < MIN_REWARD || rewardAmount > MAX_REWARD) {
+        setAmountError(UI.rewards.rangeError(MIN_REWARD, MAX_REWARD));
+        return false;
+      }
     }
 
     if (balance === undefined) {
@@ -164,25 +187,27 @@ export function RewardForm({
 
     actionLock.current = true;
     try {
-      const confirmed = await confirmAlert({
-        title: UI.rewards.confirmTitle,
-        message: UI.rewards.confirmMessage(target.label, rewardAmount),
-        primaryAction: {
-          title: UI.rewards.confirmAction(rewardAmount),
-          style: Alert.ActionStyle.Destructive,
-        },
-        dismissAction: {
-          title: UI.rewards.cancel,
-          style: Alert.ActionStyle.Cancel,
-        },
-      });
-      if (!confirmed) return false;
+      if (!isRandomAmount) {
+        const confirmed = await confirmAlert({
+          title: UI.rewards.confirmTitle,
+          message: UI.rewards.confirmMessage(target.label, rewardAmount),
+          primaryAction: {
+            title: UI.rewards.confirmAction(rewardAmount),
+            style: Alert.ActionStyle.Destructive,
+          },
+          dismissAction: {
+            title: UI.rewards.cancel,
+            style: Alert.ActionStyle.Cancel,
+          },
+        });
+        if (!confirmed) return false;
+      }
 
       setIsSubmitting(true);
       const toast = await showToast({
         style: Toast.Style.Animated,
         title: UI.rewards.submitting,
-        message: UI.common.coins(rewardAmount),
+        message: isRandomAmount ? undefined : UI.common.coins(rewardAmount),
       });
 
       const payload: RewardPayload =
@@ -247,6 +272,7 @@ export function RewardForm({
       ? UI.common.coins(balance)
       : (balanceError ??
         (isBalanceLoading ? UI.rewards.loadingBalance : UI.common.unknown));
+  const targetLabel = truncateTargetLabel(target.label);
 
   return (
     <Form
@@ -268,17 +294,32 @@ export function RewardForm({
         </ActionPanel>
       }
     >
-      <Form.Description title={UI.rewards.targetLabel} text={target.label} />
+      <Form.Description title={UI.rewards.targetLabel} text={targetLabel} />
+      {target.type === "comment" && target.content ? (
+        <Form.Description
+          title={UI.rewards.commentContentLabel}
+          text={target.content}
+        />
+      ) : null}
       <Form.Description title={UI.rewards.balanceLabel} text={balanceText} />
-      <Form.TextField
-        id="amount"
-        title={UI.rewards.amountLabel}
-        placeholder={UI.rewards.amountPlaceholder(MIN_REWARD, MAX_REWARD)}
-        value={amount}
-        error={amountError}
-        info={UI.rewards.amountInfo}
-        onChange={handleAmountChange}
+      <Form.Checkbox
+        id="randomAmount"
+        label={UI.rewards.randomAmountLabel}
+        value={isRandomAmount}
+        info={UI.rewards.randomAmountInfo(MIN_REWARD, MAX_REWARD)}
+        onChange={handleRandomAmountChange}
       />
+      {!isRandomAmount ? (
+        <Form.TextField
+          id="amount"
+          title={UI.rewards.amountLabel}
+          placeholder={UI.rewards.amountPlaceholder(MIN_REWARD, MAX_REWARD)}
+          value={amount}
+          error={amountError}
+          info={UI.rewards.amountInfo}
+          onChange={handleAmountChange}
+        />
+      ) : null}
       <Form.Description
         title={UI.rewards.limitsLabel}
         text={UI.rewards.limitsDescription(

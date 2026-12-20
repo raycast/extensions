@@ -15,6 +15,15 @@ import { UI } from "./strings";
 
 const API_BASE = "https://2libra.com/api/v1";
 
+export interface UserAttributes {
+  experience_attr?: string | number;
+  diligence_attr?: string | number;
+  karma_attr?: string | number;
+  charm_attr?: string | number;
+  craft_attr?: string | number;
+  luck_attr?: string | number;
+}
+
 export interface CurrentUser {
   id: string;
   username: string;
@@ -27,6 +36,14 @@ export interface CurrentUser {
   role?: string;
   equipped_badges?: EquippedBadge[];
   show_setting?: boolean;
+  created_at?: string;
+  follower_count?: number;
+  following_count?: number;
+  post_count?: number;
+  comment_count?: number;
+  home_view?: number;
+  user_attributes?: UserAttributes | null;
+  has_readme?: boolean;
 }
 
 interface TokenPayload {

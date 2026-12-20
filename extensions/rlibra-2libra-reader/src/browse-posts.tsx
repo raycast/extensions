@@ -9,10 +9,14 @@ import {
   showToast,
   Toast,
 } from "@raycast/api";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { AboutView } from "./components/about";
-import { PostDetailView } from "./components/post-detail";
+import {
+  type PostLoadMoreResult,
+  PostDetailView,
+} from "./components/post-detail";
+import { ProfileView } from "./components/profile";
 import {
   type PostSummary,
   type PostsPage,
@@ -21,16 +25,32 @@ import {
   getLatestPosts,
   searchPosts,
 } from "./lib/api";
+import { getCachedAvatar, loadCircularAvatars } from "./lib/avatars";
 import { SITE_URL } from "./lib/constants";
-import { authorLabel, postUrl } from "./lib/format";
+import { authorLabel, formatRelativeTime, postUrl } from "./lib/format";
 import { UI } from "./lib/strings";
 import { type AuthState, useAuth } from "./lib/use-auth";
 
 type Feed = "latest" | "hot-24h" | "hot-7d";
 
+interface PaginationState {
+  feed: Feed;
+  debouncedQuery: string;
+  isFeedMode: boolean;
+  isSearchMode: boolean;
+  page: number;
+  totalPages: number;
+  total: number;
+  posts: PostSummary[];
+  isLoading: boolean;
+  isLoadingMore: boolean;
+}
+
 const PAGE_SIZE = 20;
 const SEARCH_PAGE_SIZE = 50;
 const SEARCH_DEBOUNCE_MS = 500;
+const TABULAR_DIGIT_ZERO = 0x1d7e2;
+const COUNT_PADDING = "\u2002";
 
 const FEED_OPTIONS: Array<{
   value: Feed;
@@ -71,14 +91,34 @@ function postKeywords(post: PostSummary): string[] {
   ].filter((value): value is string => Boolean(value));
 }
 
-function postIcon(post: PostSummary) {
+function postIcon(post: PostSummary, avatarSources: Record<string, string>) {
   const avatarUrl = post.author?.avatar_url;
   if (!avatarUrl) return post.author ? Icon.Person : Icon.EyeDisabled;
+  const source = avatarSources[avatarUrl] ?? getCachedAvatar(avatarUrl);
   return {
-    source: avatarUrl,
+    source: source ?? avatarUrl,
     mask: Image.Mask.Circle,
     fallback: Icon.Person,
   };
+}
+
+function postSubtitle(post: PostSummary): string {
+  return [
+    authorLabel(post.author),
+    post.node?.name ?? UI.common.unknownNode,
+    formatRelativeTime(post.created_at),
+  ].join(" · ");
+}
+
+function toTabularDigits(value: string): string {
+  return value.replace(/\d/g, (digit) =>
+    String.fromCodePoint(TABULAR_DIGIT_ZERO + Number(digit)),
+  );
+}
+
+function formatCount(value: number, width: number): string {
+  const count = Math.max(0, Math.trunc(value));
+  return toTabularDigits(String(count).padEnd(width, COUNT_PADDING));
 }
 
 export default function BrowsePostsCommand() {
@@ -97,6 +137,42 @@ export default function BrowsePostsCommand() {
   const latestRequest = useRef(0);
   const [selectedItemId, setSelectedItemId] = useState<string>();
   const selectedItemIdRef = useRef<string | undefined>(undefined);
+  const [avatarSources, setAvatarSources] = useState<Record<string, string>>(
+    {},
+  );
+  const loadMorePromiseRef = useRef<Promise<void> | null>(null);
+  const paginationRef = useRef<PaginationState>({
+    feed: "latest",
+    debouncedQuery: "",
+    isFeedMode: true,
+    isSearchMode: false,
+    page: 1,
+    totalPages: 1,
+    total: 0,
+    posts: [],
+    isLoading: true,
+    isLoadingMore: false,
+  });
+
+  const avatarUrls = useMemo(
+    () => [
+      ...new Set(
+        posts
+          .map((post) => post.author?.avatar_url)
+          .filter((url): url is string => Boolean(url)),
+      ),
+    ],
+    [posts],
+  );
+
+  const countColumnWidth = useMemo(() => {
+    const maxCount = posts.reduce(
+      (maximum, post) =>
+        Math.max(maximum, post.comment_count ?? 0, post.views ?? 0),
+      0,
+    );
+    return Math.max(3, String(maxCount).length);
+  }, [posts]);
 
   const inputQuery = searchText.trim();
   const isFeedMode = inputQuery.length === 0;
@@ -104,6 +180,18 @@ export default function BrowsePostsCommand() {
   const isSearchPending =
     inputQuery.length >= 2 && debouncedQuery !== inputQuery;
   const isSearchMode = inputQuery.length >= 2 && debouncedQuery === inputQuery;
+
+  const paginationState = paginationRef.current;
+  paginationState.feed = feed;
+  paginationState.debouncedQuery = debouncedQuery;
+  paginationState.isFeedMode = isFeedMode;
+  paginationState.isSearchMode = isSearchMode;
+  paginationState.page = page;
+  paginationState.totalPages = totalPages;
+  paginationState.total = total;
+  paginationState.posts = posts;
+  paginationState.isLoading = isLoading;
+  paginationState.isLoadingMore = isLoadingMore;
 
   useEffect(() => {
     const query = searchText.trim();
@@ -133,14 +221,30 @@ export default function BrowsePostsCommand() {
       setPage(1);
       setTotalPages(1);
       setTotal(0);
+      loadMorePromiseRef.current = null;
+      const pagination = paginationRef.current;
+      pagination.posts = [];
+      pagination.page = 1;
+      pagination.totalPages = 1;
+      pagination.total = 0;
+      pagination.isLoading = true;
+      pagination.isLoadingMore = false;
 
       request(controller.signal)
         .then((result) => {
           if (requestId !== latestRequest.current) return;
-          setPosts(result.posts ?? []);
-          setPage(result.page ?? 1);
-          setTotalPages(result.total_pages ?? 1);
-          setTotal(result.total ?? result.posts?.length ?? 0);
+          const nextPosts = result.posts ?? [];
+          const nextPage = result.page ?? 1;
+          const nextTotalPages = result.total_pages ?? 1;
+          const nextTotal = result.total ?? nextPosts.length;
+          paginationRef.current.posts = nextPosts;
+          paginationRef.current.page = nextPage;
+          paginationRef.current.totalPages = nextTotalPages;
+          paginationRef.current.total = nextTotal;
+          setPosts(nextPosts);
+          setPage(nextPage);
+          setTotalPages(nextTotalPages);
+          setTotal(nextTotal);
         })
         .catch((reason: unknown) => {
           if (
@@ -152,7 +256,10 @@ export default function BrowsePostsCommand() {
           setError(describeError(reason));
         })
         .finally(() => {
-          if (requestId === latestRequest.current) setIsLoading(false);
+          if (requestId === latestRequest.current) {
+            paginationRef.current.isLoading = false;
+            setIsLoading(false);
+          }
         });
     },
     [],
@@ -188,82 +295,144 @@ export default function BrowsePostsCommand() {
     return () => controller.abort();
   }, [debouncedQuery, isSearchMode, loadFirstPage, reloadKey]);
 
+  useEffect(() => {
+    if (avatarUrls.length === 0) return;
+
+    const controller = new AbortController();
+    let cancelled = false;
+    loadCircularAvatars(avatarUrls, controller.signal)
+      .then((loaded) => {
+        if (cancelled || Object.keys(loaded).length === 0) return;
+        setAvatarSources((previous) => ({ ...previous, ...loaded }));
+      })
+      .catch(() => undefined);
+
+    return () => {
+      cancelled = true;
+      controller.abort();
+    };
+  }, [avatarUrls]);
+
   const refresh = useCallback(() => {
     setReloadKey((value) => value + 1);
   }, []);
 
-  const loadMore = useCallback(async () => {
-    if (isLoading || isLoadingMore || page >= totalPages) return;
-    if (!isFeedMode && !isSearchMode) return;
+  const loadMore = useCallback(
+    async (
+      knownPostIds?: ReadonlySet<string>,
+    ): Promise<PostLoadMoreResult | undefined> => {
+      const buildResult = (): PostLoadMoreResult | undefined => {
+        const pagination = paginationRef.current;
+        if (pagination.isLoading) return undefined;
+        return {
+          posts: knownPostIds
+            ? pagination.posts.filter(
+                (post) => !knownPostIds.has(post.short_id),
+              )
+            : [],
+          hasMore: pagination.page < pagination.totalPages,
+        };
+      };
 
-    const requestId = latestRequest.current;
-    const nextPage = page + 1;
-    setIsLoadingMore(true);
-
-    try {
-      const result = isSearchMode
-        ? await searchPosts(debouncedQuery, nextPage, SEARCH_PAGE_SIZE)
-        : await fetchPage(feed, nextPage);
-      if (requestId !== latestRequest.current) return;
-
-      const nextPosts = result.posts ?? [];
-      const existingIds = new Set(posts.map((post) => post.short_id));
-      const newPosts = nextPosts.filter(
-        (post) => !existingIds.has(post.short_id),
-      );
-
-      setPosts((previous) => {
-        const seen = new Set(previous.map((post) => post.short_id));
-        return [
-          ...previous,
-          ...nextPosts.filter((post) => !seen.has(post.short_id)),
-        ];
-      });
-      if (selectedItemIdRef.current === "loading-more") {
-        const nextSelectedId =
-          newPosts[0]?.short_id ?? posts[posts.length - 1]?.short_id;
-        selectedItemIdRef.current = nextSelectedId;
-        setSelectedItemId(nextSelectedId);
+      const pending = loadMorePromiseRef.current;
+      if (pending) {
+        await pending;
+        return buildResult();
       }
-      setPage(result.page ?? nextPage);
-      setTotalPages(result.total_pages ?? totalPages);
-      setTotal(result.total ?? total);
-    } catch (reason) {
-      if (requestId !== latestRequest.current) return;
-      if (selectedItemIdRef.current === "loading-more") {
-        const nextSelectedId = posts[posts.length - 1]?.short_id;
-        selectedItemIdRef.current = nextSelectedId;
-        setSelectedItemId(nextSelectedId);
+
+      const pagination = paginationRef.current;
+      if (pagination.isLoading) return undefined;
+
+      const existing = buildResult();
+      if (knownPostIds && existing && existing.posts.length > 0) {
+        return existing;
       }
-      if (!isAbortError(reason)) {
-        void showToast({
-          style: Toast.Style.Failure,
-          title: UI.browse.loadMoreFailed,
-          message: describeError(reason),
-        });
-      }
-    } finally {
-      if (requestId === latestRequest.current) setIsLoadingMore(false);
-    }
-  }, [
-    debouncedQuery,
-    feed,
-    isFeedMode,
-    isLoading,
-    isLoadingMore,
-    isSearchMode,
-    page,
-    posts,
-    total,
-    totalPages,
-  ]);
+      if (!pagination.isFeedMode && !pagination.isSearchMode) return undefined;
+      if (pagination.page >= pagination.totalPages) return existing;
+
+      const requestId = latestRequest.current;
+      const nextPage = pagination.page + 1;
+      pagination.isLoadingMore = true;
+      setIsLoadingMore(true);
+
+      const request = (async (): Promise<void> => {
+        try {
+          const result = pagination.isSearchMode
+            ? await searchPosts(
+                pagination.debouncedQuery,
+                nextPage,
+                SEARCH_PAGE_SIZE,
+              )
+            : await fetchPage(pagination.feed, nextPage);
+          if (requestId !== latestRequest.current) return;
+
+          const nextPosts = result.posts ?? [];
+          const currentPosts = paginationRef.current.posts;
+          const existingIds = new Set(
+            currentPosts.map((post) => post.short_id),
+          );
+          const newPosts = nextPosts.filter(
+            (post) => !existingIds.has(post.short_id),
+          );
+          const mergedPosts = [...currentPosts, ...newPosts];
+          const resolvedPage = result.page ?? nextPage;
+          const resolvedTotalPages =
+            result.total_pages ?? paginationRef.current.totalPages;
+          const resolvedTotal = result.total ?? paginationRef.current.total;
+
+          paginationRef.current.posts = mergedPosts;
+          paginationRef.current.page = resolvedPage;
+          paginationRef.current.totalPages = resolvedTotalPages;
+          paginationRef.current.total = resolvedTotal;
+          setPosts(mergedPosts);
+          if (selectedItemIdRef.current === "loading-more") {
+            const nextSelectedId =
+              newPosts[0]?.short_id ?? mergedPosts.at(-1)?.short_id;
+            selectedItemIdRef.current = nextSelectedId;
+            setSelectedItemId(nextSelectedId);
+          }
+          setPage(resolvedPage);
+          setTotalPages(resolvedTotalPages);
+          setTotal(resolvedTotal);
+        } catch (reason) {
+          if (requestId !== latestRequest.current) return;
+          if (selectedItemIdRef.current === "loading-more") {
+            const nextSelectedId = paginationRef.current.posts.at(-1)?.short_id;
+            selectedItemIdRef.current = nextSelectedId;
+            setSelectedItemId(nextSelectedId);
+          }
+          if (!isAbortError(reason)) {
+            void showToast({
+              style: Toast.Style.Failure,
+              title: UI.browse.loadMoreFailed,
+              message: describeError(reason),
+            });
+          }
+        } finally {
+          if (requestId === latestRequest.current) {
+            paginationRef.current.isLoadingMore = false;
+            setIsLoadingMore(false);
+          }
+        }
+      })();
+
+      loadMorePromiseRef.current = request;
+      const clearRequest = () => {
+        if (loadMorePromiseRef.current === request) {
+          loadMorePromiseRef.current = null;
+        }
+      };
+      void request.then(clearRequest, clearRequest);
+      await request;
+      return buildResult();
+    },
+    [],
+  );
 
   const hasMore = page < totalPages;
   const visiblePosts = isShortQuery || isSearchPending ? [] : posts;
   const visibleError = isShortQuery || isSearchPending ? undefined : error;
-  const listIsLoading = isShortQuery
-    ? false
-    : isLoading || isLoadingMore || isSearchPending;
+  const listIsLoading = isShortQuery ? false : isLoading || isSearchPending;
   const lastPostId = visiblePosts.at(-1)?.short_id;
 
   const handleSelectionChange = useCallback(
@@ -292,13 +461,6 @@ export default function BrowsePostsCommand() {
       onSearchTextChange={setSearchText}
       selectedItemId={selectedItemId}
       onSelectionChange={handleSelectionChange}
-      navigationTitle={
-        auth.user
-          ? auth.user.username
-          : isFeedMode
-            ? UI.browse.navigationFeed
-            : UI.browse.navigationSearch
-      }
       searchBarPlaceholder={UI.browse.searchPlaceholder}
       searchBarAccessory={
         isFeedMode ? (
@@ -385,13 +547,13 @@ export default function BrowsePostsCommand() {
         />
       ) : (
         <>
-          {visiblePosts.map((post) => (
+          {visiblePosts.map((post, postIndex) => (
             <List.Item
               key={post.short_id}
               id={post.short_id}
-              icon={postIcon(post)}
+              icon={postIcon(post, avatarSources)}
               title={post.title?.trim() || UI.common.untitled}
-              subtitle={`${authorLabel(post.author)} · ${post.node?.name ?? UI.common.unknownNode}`}
+              subtitle={postSubtitle(post)}
               keywords={postKeywords(post)}
               accessories={[
                 ...(post.is_pinned
@@ -399,14 +561,14 @@ export default function BrowsePostsCommand() {
                   : []),
                 {
                   icon: Icon.SpeechBubble,
-                  text: String(post.comment_count ?? 0),
+                  text: formatCount(post.comment_count ?? 0, countColumnWidth),
                   tooltip: UI.common.comments,
                 },
                 ...(typeof post.views === "number"
                   ? [
                       {
                         icon: Icon.Eye,
-                        text: String(post.views),
+                        text: formatCount(post.views, countColumnWidth),
                         tooltip: UI.common.views,
                       },
                     ]
@@ -415,6 +577,8 @@ export default function BrowsePostsCommand() {
               actions={
                 <PostActions
                   post={post}
+                  posts={visiblePosts}
+                  postIndex={postIndex}
                   hasMore={hasMore}
                   onLoadMore={loadMore}
                   onRefresh={refresh}
@@ -439,14 +603,20 @@ export default function BrowsePostsCommand() {
 
 function PostActions({
   post,
+  posts,
+  postIndex,
   hasMore,
   onLoadMore,
   onRefresh,
   auth,
 }: {
   post: PostSummary;
+  posts: PostSummary[];
+  postIndex: number;
   hasMore: boolean;
-  onLoadMore: () => void;
+  onLoadMore: (
+    knownPostIds?: ReadonlySet<string>,
+  ) => Promise<PostLoadMoreResult | undefined>;
   onRefresh: () => void;
   auth: AuthState;
 }) {
@@ -463,6 +633,10 @@ function PostActions({
               auth={auth}
               shortId={post.short_id}
               summary={post}
+              posts={posts}
+              postIndex={postIndex}
+              hasMore={hasMore}
+              onLoadMore={onLoadMore}
             />
           }
         />
@@ -482,7 +656,9 @@ function PostActions({
           <Action
             title={UI.browse.loadMore}
             icon={Icon.ArrowDown}
-            onAction={onLoadMore}
+            onAction={() => {
+              void onLoadMore();
+            }}
           />
         ) : null}
         <Action
@@ -509,6 +685,11 @@ function AccountSection({ auth }: { auth: AuthState }) {
     <ActionPanel.Section title={UI.browse.accountSection}>
       {auth.user ? (
         <>
+          <Action.Push
+            title={UI.browse.viewProfile}
+            icon={Icon.Person}
+            target={<ProfileView auth={auth} />}
+          />
           <Action.OpenInBrowser
             title={`@${auth.user.username}`}
             url={`${SITE_URL}/user/${encodeURIComponent(auth.user.username)}/about`}
