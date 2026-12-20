@@ -1,6 +1,6 @@
 # Swift Package Index Changelog
 
-## [Fix Package Search] - {PR_MERGE_DATE}
+## [Fix Package Search] - 2026-12-20
 
 - Restored package search after the search proxy stopped returning JSON.
 
