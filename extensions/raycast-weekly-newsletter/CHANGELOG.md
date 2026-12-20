@@ -1,6 +1,6 @@
 # Raycast Weekly Newsletter Changelog
 
-## [Latest Posts Widget] - {PR_MERGE_DATE}
+## [Latest Posts Widget] - 2026-12-20
 
 - Added a Root Search widget that opens recent issues on Substack and lets you copy their links.
 
