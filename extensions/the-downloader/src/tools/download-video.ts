@@ -16,6 +16,7 @@ import path from "node:path";
 import { LiveStreamError, fetchVideoInfo, isLiveStream, isPlaylistProbe, outputTemplateIn } from "../lib/ytdlp.js";
 import { AlreadyRunningError, SettledElsewhereError, runVideoJob } from "../lib/jobs/client.js";
 import { jobEnv, settleOnStart } from "../lib/jobs/env.js";
+import { settledOutcome } from "../lib/jobs/settle.js";
 import { markSettledAfter, videoJob } from "../lib/jobs/video-job.js";
 import { getConfig, getVideoExtras } from "../lib/config.js";
 import { composeVideoFormat } from "../lib/video-format.js";
@@ -263,19 +264,27 @@ export default async function tool(input: Input) {
     }
     if (error instanceof SettledElsewhereError) {
       settledElsewhere = true;
-      throw new Error("The download finished. See it in Download History.");
+      // The other command recorded it; this one only says how it ended.
+      const elsewhere = settledOutcome(error.dir);
+      if (elsewhere && elsewhere.outcome.status !== "done") {
+        const { title, message } = elsewhere.outcome;
+        throw new Error(message ? `${title}: ${message}` : title);
+      }
+      if (!elsewhere?.outcome.filePath) throw new Error("The download finished. See it in Download History.");
+      filePath = elsewhere.outcome.filePath;
+    } else {
+      failed = true;
+      const { runId, dir, savedCount: saved } = error as { runId?: string; dir?: string; savedCount?: number };
+      if (runId && dir) job = { runId, dir };
+      savedCount = saved ?? savedCount;
+      if (isYouTube(url) && isYouTubeRateLimitError(error)) {
+        const notice = await recordYouTubeRateLimitHit({ url, cookiesFromBrowser, video, error });
+        if (notice) throw new Error(`${notice.title}: ${notice.message}`);
+      }
+      throw new Error(
+        `Failed to download ${audioFormat ? "audio" : "video"}: ${errorSummary(error instanceof Error ? error.message : String(error))}`,
+      );
     }
-    failed = true;
-    const { runId, dir, savedCount: saved } = error as { runId?: string; dir?: string; savedCount?: number };
-    if (runId && dir) job = { runId, dir };
-    savedCount = saved ?? savedCount;
-    if (isYouTube(url) && isYouTubeRateLimitError(error)) {
-      const notice = await recordYouTubeRateLimitHit({ url, cookiesFromBrowser, video, error });
-      if (notice) throw new Error(`${notice.title}: ${notice.message}`);
-    }
-    throw new Error(
-      `Failed to download ${audioFormat ? "audio" : "video"}: ${errorSummary(error instanceof Error ? error.message : String(error))}`,
-    );
   } finally {
     if (!settledElsewhere) {
       await settleYouTubeReservation({ reservationId: rateCheck.reservationId, actualCount: savedCount });
@@ -290,20 +299,23 @@ export default async function tool(input: Input) {
   }
 
   // Show AI downloads in the Download History too, under the job's id: a later settle of the job replaces this entry.
-  await recordDownload({
-    id: job?.runId ?? randomUUID(),
-    url,
-    kind,
-    status: "done",
-    title,
-    ...meta,
-    format: formatLabel,
-    folder: downloadPath,
-    filePath,
-    startedAt,
-    finishedAt: Date.now(),
-  });
-  if (job) await markSettledAfter(job.dir);
+  // Settled elsewhere, the command that settled it listed it and marked the job settled.
+  if (!settledElsewhere) {
+    await recordDownload({
+      id: job?.runId ?? randomUUID(),
+      url,
+      kind,
+      status: "done",
+      title,
+      ...meta,
+      format: formatLabel,
+      folder: downloadPath,
+      filePath,
+      startedAt,
+      finishedAt: Date.now(),
+    });
+    if (job) await markSettledAfter(job.dir);
+  }
 
   return {
     downloadedPath: filePath,

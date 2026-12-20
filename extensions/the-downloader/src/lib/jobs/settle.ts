@@ -81,6 +81,25 @@ export async function settleClaimed(job: Job, result: JobResult): Promise<Settle
   return { runId: spec.runId, outcome, snapshot };
 }
 
+/**
+ * How a job ended, for a command that watched it while another command settled it: the words its history entry got,
+ * without the cooldown notice (the settling command started that). Undefined when the result cannot be read.
+ */
+export function settledOutcome(dir: string): { outcome: VideoOutcome; finishedAt: number } | undefined {
+  const job = readJob(dir);
+  if (!job?.result) return undefined;
+  const { spec, result } = job;
+  const outcome = describeVideoOutcome({
+    outcome: result.outcome,
+    savedCount: result.savedCount,
+    list: spec.list,
+    noun: spec.noun,
+    verb: spec.verb,
+    folder: spec.init.folder,
+  });
+  return { outcome, finishedAt: result.finishedAt };
+}
+
 function removeDir(dir: string): void {
   try {
     fs.rmSync(dir, { recursive: true, force: true });

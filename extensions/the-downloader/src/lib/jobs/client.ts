@@ -65,9 +65,15 @@ export class AlreadyRunningError extends Error {
   }
 }
 
-/** Another command settled this job first; the caller must not record or count it. */
+/**
+ * Another command settled this job first; the caller must not record or count it. `dir` lets the caller read how the
+ * job ended (see `settledOutcome`).
+ */
 export class SettledElsewhereError extends Error {
-  constructor() {
+  constructor(
+    public readonly runId: string,
+    public readonly dir: string,
+  ) {
     super("Another command already finished this download.");
     this.name = "SettledElsewhereError";
   }
@@ -474,7 +480,7 @@ export async function runVideoJob(
     o.stopSignal?.removeEventListener("abort", onStop);
   }
   const result = claimResult(dir);
-  if (!result) throw Object.assign(new SettledElsewhereError(), { runId, dir, savedCount: 0 });
+  if (!result) throw Object.assign(new SettledElsewhereError(runId, dir), { savedCount: 0 });
   const { savedCount, outcome } = result;
   if (!outcome.ok) throw Object.assign(rebuildError(outcome.error), { runId, dir, savedCount });
   return { result: outcome.value, savedCount, runId, dir };

@@ -105,6 +105,7 @@ import {
 import { DownloadInit, DownloadSession, trackRunningDownload } from "../lib/download-session.js";
 import { AlreadyRunningError, SettledElsewhereError, runVideoJob } from "../lib/jobs/client.js";
 import { jobEnv, settleOnStart } from "../lib/jobs/env.js";
+import { finishSession, settledOutcome } from "../lib/jobs/settle.js";
 import { useRunningJobCount } from "../lib/jobs/use-running-jobs.js";
 import { markSettledAfter, videoJob } from "../lib/jobs/video-job.js";
 import { entryFromSnapshot, recordDownload } from "../lib/history.js";
@@ -1343,6 +1344,17 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
       }
       if (error instanceof SettledElsewhereError) {
         settledElsewhere = true;
+        // The other command recorded it; this one only says how it ended.
+        const elsewhere = settledOutcome(error.dir);
+        if (elsewhere && elsewhere.outcome.status !== "done") {
+          toast.style = Toast.Style.Failure;
+          toast.title = elsewhere.outcome.title;
+          toast.message = elsewhere.outcome.message;
+          toast.primaryAction = undefined;
+          toast.secondaryAction = undefined;
+          finishSession(session, elsewhere.outcome, elsewhere.finishedAt);
+          return;
+        }
         toast.style = Toast.Style.Success;
         toast.title = "Download Finished";
         toast.message = "See it in Download History.";

@@ -27,7 +27,13 @@ import {
   writeJsonAtomic,
 } from "../src/lib/jobs/files";
 import { INTERRUPTED_MESSAGE, JobEnv, claimResult, readJob } from "../src/lib/jobs/client";
-import { CLAIM_STALE_MS, KEEP_SETTLED_MS, settleClaimed, settleFinishedJobs } from "../src/lib/jobs/settle";
+import {
+  CLAIM_STALE_MS,
+  KEEP_SETTLED_MS,
+  settleClaimed,
+  settleFinishedJobs,
+  settledOutcome,
+} from "../src/lib/jobs/settle";
 
 let root = "";
 let env: JobEnv;
@@ -426,5 +432,43 @@ describe("readJob", () => {
     const claimed = JSON.parse(fs.readFileSync(path.join(dir, RESULT_FILE), "utf8")) as JobResult;
     writeJsonAtomic(path.join(dir, CLAIMED_FILE), { ...claimed, finishedAt: 2000 });
     expect(readJob(dir)?.result?.finishedAt).toBe(2000);
+  });
+});
+
+describe("settledOutcome", () => {
+  it("tells a watcher that a job another command settled failed", async () => {
+    const finishedAt = Date.now() - 1000;
+    const dir = finished(root, { runId: "run-1", outcome: interrupted(), savedCount: 0, finishedAt });
+    await settleFinishedJobs(env);
+    expect(settledOutcome(dir)).toEqual({
+      outcome: { status: "failed", title: "Download Interrupted", message: INTERRUPTED_MESSAGE },
+      finishedAt,
+    });
+  });
+  it("names the file of a job another command settled as done", async () => {
+    const dir = finished(root, {
+      runId: "run-1",
+      outcome: okFile("/out/Clip (a).mp4"),
+      savedCount: 1,
+      finishedAt: 1000,
+    });
+    claimResult(dir);
+    expect(settledOutcome(dir)?.outcome).toEqual({
+      status: "done",
+      title: "Downloaded",
+      message: "Clip (a).mp4",
+      filePath: "/out/Clip (a).mp4",
+    });
+  });
+  it("is undefined when the result cannot be read", () => {
+    const dir = finished(root, {
+      runId: "run-1",
+      outcome: okFile("/out/Clip (a).mp4"),
+      savedCount: 1,
+      finishedAt: 1000,
+    });
+    claimResult(dir);
+    fs.writeFileSync(path.join(dir, CLAIMED_FILE), "{not json");
+    expect(settledOutcome(dir)).toBeUndefined();
   });
 });

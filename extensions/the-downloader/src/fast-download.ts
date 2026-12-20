@@ -35,6 +35,7 @@ import { composeVideoFormat } from "./lib/video-format.js";
 import { LiveStreamError, fetchVideoInfo, isPlaylistProbe, outputTemplateIn, playlistTemplateIn } from "./lib/ytdlp.js";
 import { AlreadyRunningError, SettledElsewhereError, runVideoJob } from "./lib/jobs/client.js";
 import { jobEnv, settleOnStart } from "./lib/jobs/env.js";
+import { settledOutcome } from "./lib/jobs/settle.js";
 import { markSettledAfter, videoJob } from "./lib/jobs/video-job.js";
 import { ensureFreshTools, hintOutdatedTool } from "./lib/tool-updates.js";
 import { GalleryDownloadError, isLoginRequiredError, runGalleryDownload } from "./lib/gallerydl.js";
@@ -585,9 +586,12 @@ async function downloadWith(
       session.fail({ title: "Already Downloading", cancelled: true });
     } else if (error instanceof SettledElsewhereError) {
       settledElsewhere = true;
-      toast.style = Toast.Style.Success;
-      toast.title = "Download Finished";
-      toast.message = "See it in Download History.";
+      // The other command recorded it; this one only says how it ended.
+      const elsewhere = settledOutcome(error.dir);
+      const ended = elsewhere && elsewhere.outcome.status !== "done" ? elsewhere.outcome : undefined;
+      toast.style = ended ? Toast.Style.Failure : Toast.Style.Success;
+      toast.title = ended ? ended.title : "Download Finished";
+      toast.message = ended ? ended.message : "See it in Download History.";
       toast.primaryAction = undefined;
       toast.secondaryAction = undefined;
     } else if (error instanceof Error && error.name === "InterruptedError") {
