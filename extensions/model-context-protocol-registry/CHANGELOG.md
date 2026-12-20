@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add Valuecase MCP Server] - 2026-12-20
+
+- Add Valuecase to the official registry: create and manage customer onboarding portals and digital sales rooms from your AI assistant. Hosted Streamable HTTP server at https://mcp.valuecase.com/mcp with OAuth sign-in (dynamic client registration), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Requires a Valuecase account. Start with a 14-day free trial, no credit card required.
+
 ## [Update Keenable description] - 2026-12-20
 
 - Keenable: replace the outdated keyless figure (1,000 requests an hour) with "rate-limited per IP", matching Keenable's current rate-limit docs.

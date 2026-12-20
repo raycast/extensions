@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "valuecase",
+    title: "Valuecase",
+    description:
+      "Create and manage customer onboarding portals and digital sales rooms from your AI assistant: build Spaces from templates, edit content, update action plan tasks, and read form submissions and comments. Official server run by Valuecase. Hosted Streamable HTTP server at https://mcp.valuecase.com/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth sign-in with a Valuecase account (dynamic client registration). Start with a 14-day free trial, no credit card required.",
+    icon: "https://mcp.valuecase.com/logo.png",
+    homepage: "https://www.valuecase.com/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.valuecase.com/mcp"],
+    },
+    remoteUrl: "https://mcp.valuecase.com/mcp",
+  },
+  {
     name: "commentwatchdog",
     title: "CommentWatchDog",
     description:
