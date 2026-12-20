@@ -77,7 +77,7 @@ export default function Command() {
           title={post.text.split("\n")[0].slice(0, 80) || "(no text)"}
           subtitle={platformLabel(post.socialMedia)}
           accessories={[{ text: when(post.scheduledAt) }]}
-          keywords={[platformLabel(post.socialMedia)]}
+          keywords={[platformLabel(post.socialMedia), ...post.text.split(/\s+/).filter(Boolean)]}
           actions={
             <ActionPanel>
               <Action.OpenInBrowser url={`${APP_URL}/posts`} />
