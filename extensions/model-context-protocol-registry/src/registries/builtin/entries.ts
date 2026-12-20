@@ -9485,7 +9485,7 @@ export const COMMUNITY_ENTRIES: RegistryEntry[] = [
     name: "opus-growth",
     title: "Opus Growth",
     description:
-      "Manage ads from chat across Google, Meta, Microsoft, TikTok and LinkedIn: create and optimize campaigns, ad groups, creatives, audiences, bidding, keywords and extensions, plus reporting and SEO with Search Console, GA4, GTM, Google Business Profile and YouTube. Hosted remote Streamable HTTP server through `mcp-remote`; OAuth 2.1 sign-in with dynamic client registration and PKCE, no API key to paste.",
+      "Compare spend and conversions across Google Ads, Meta Ads, Microsoft Advertising, LinkedIn Ads, TikTok Ads, ChatGPT Ads, Apple Ads, Snapchat Ads and Reddit Ads. Review search terms, update campaign budgets and check results against GA4 and Search Console. Sign in with OAuth. A subscription is required after the seven-day trial.",
     icon: "https://raw.githubusercontent.com/opusgrowth/Opus-Growth-The-MCP-Connector-for-Ad-Platforms/main/assets/opus-growth-icon-orange-400.png",
     homepage: "https://opus-growth.com",
     configuration: {
