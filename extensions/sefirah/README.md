@@ -31,12 +31,3 @@ Nothing leaves your PC.
 ## Preference
 
 **Count Unread Texts From** (default: Last 7 Days). Sefirah never marks old threads as read, so the unread count only covers recent threads.
-
-## Develop
-
-```powershell
-npm install
-npm run dev
-```
-
-To publish to the Store, set `author` in `package.json` to your Raycast username.

@@ -371,7 +371,10 @@ export interface Summary {
 export async function getSummary(book: ContactBook, unreadWindowDays = 7): Promise<Summary> {
   const startOfDay = new Date();
   startOfDay.setHours(0, 0, 0, 0);
-  const since = unreadWindowDays > 0 ? Date.now() - unreadWindowDays * 86_400_000 : 0;
+  // Calendar days: "Today" (1) starts at local midnight, "Last 7 Days" at midnight six days ago.
+  const sinceDate = new Date(startOfDay);
+  sinceDate.setDate(sinceDate.getDate() - (unreadWindowDays - 1));
+  const since = unreadWindowDays > 0 ? sinceDate.getTime() : 0;
   const [counts] = await query<{ unread: number; missed: number; notifications: number }>(
     `SELECT
        (SELECT COUNT(*) FROM ConversationEntity WHERE HasRead = 0 AND LastMessageTimestamp >= ${since}) AS unread,

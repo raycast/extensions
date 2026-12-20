@@ -1,15 +1,8 @@
 import { Action, ActionPanel, Color, Icon, Image, List, Keyboard } from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
 import { useState } from "react";
-import {
-  CALL_TYPES,
-  CallType,
-  formatDuration,
-  getCallLog,
-  getContactBook,
-  launchSefirah,
-  relativeTime,
-} from "./lib/sefirah";
+import { CALL_TYPES, CallType, formatDuration, getCallLog, getContactBook, relativeTime } from "./lib/sefirah";
+import { openSefirah } from "./lib/ui";
 
 const ICONS: Partial<Record<CallType, Image.ImageLike>> = {
   Incoming: { source: Icon.ArrowDown, tintColor: Color.Green },
@@ -55,7 +48,7 @@ export default function CallLog() {
             <ActionPanel>
               <Action.CopyToClipboard title="Copy Phone Number" content={c.number} />
               <Action.Open title="Call Number" icon={Icon.Phone} target={`tel:${c.number}`} />
-              <Action title="Open Sefirah" icon={Icon.Mobile} onAction={launchSefirah} />
+              <Action title="Open Sefirah" icon={Icon.Mobile} onAction={openSefirah} />
               <Action
                 title="Refresh"
                 icon={Icon.ArrowClockwise}

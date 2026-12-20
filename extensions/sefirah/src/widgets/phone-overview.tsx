@@ -1,28 +1,32 @@
-import { Action, ActionPanel, Color, Icon, launchCommand, LaunchType, Widget } from "@raycast/api";
+import { Action, ActionPanel, Color, Icon, Widget } from "@raycast/api";
 import { usePhoneStatus } from "../lib/hooks";
-import { launchSefirah, relativeTime } from "../lib/sefirah";
-
-function open(name: string) {
-  return () => launchCommand({ name, type: LaunchType.UserInitiated });
-}
+import { relativeTime } from "../lib/sefirah";
+import { errorState, openCommand as open, openSefirah } from "../lib/ui";
 
 export default function PhoneOverviewWidget() {
   const { data, error, isLoading, revalidate } = usePhoneStatus({ silent: true });
 
   const common = (
     <>
-      <Action title="Open Sefirah" icon={Icon.Mobile} onAction={launchSefirah} />
+      <Action title="Open Sefirah" icon={Icon.Mobile} onAction={openSefirah} />
       <Action title="Refresh" icon={Icon.ArrowClockwise} onAction={revalidate} />
     </>
   );
 
+  // On a failed refresh useCachedPromise still holds the last data; show the error instead of stale counts.
   if (error || !data) {
+    const empty = error ? errorState(error) : { title: "Loading…", subtitle: undefined };
     return (
-      <Widget.Stats isLoading={isLoading} actions={<ActionPanel>{common}</ActionPanel>}>
-        <Widget.EmptyState
-          title={error ? "Sefirah not found" : "Loading…"}
-          subtitle={error ? "Install Sefirah and pair your phone" : undefined}
-        />
+      <Widget.Stats
+        isLoading={isLoading}
+        actions={
+          <ActionPanel>
+            <Action title="Retry" icon={Icon.ArrowClockwise} onAction={revalidate} />
+            <Action title="Open Sefirah" icon={Icon.Mobile} onAction={openSefirah} />
+          </ActionPanel>
+        }
+      >
+        <Widget.EmptyState title={empty.title} subtitle={empty.subtitle} />
       </Widget.Stats>
     );
   }
@@ -51,7 +55,7 @@ export default function PhoneOverviewWidget() {
             <Action
               title={connection.running ? "Open Sefirah" : "Start Sefirah"}
               icon={Icon.Mobile}
-              onAction={launchSefirah}
+              onAction={openSefirah}
             />
             <Action title="Show Phone Status" icon={Icon.Info} onAction={open("phone-status")} />
           </ActionPanel>

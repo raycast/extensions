@@ -1,13 +1,20 @@
-import { Action, ActionPanel, Color, Icon, launchCommand, LaunchType, Widget } from "@raycast/api";
+import { Action, ActionPanel, Color, Icon, Widget } from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
-import { getContactBook, getConversations, launchSefirah, relativeTime } from "../lib/sefirah";
+import { getContactBook, getConversations, relativeTime } from "../lib/sefirah";
+import { errorState, openCommand, openSefirah } from "../lib/ui";
 
 export default function RecentMessagesWidget() {
+  // Widgets can't show toasts, so the error is rendered on the card instead.
   const { data, error, isLoading, revalidate } = useCachedPromise(
     async () => getConversations(await getContactBook(), 12),
     [],
     { onError: () => {} },
   );
+  // useCachedPromise keeps the last data after a failed refresh; don't show it as current.
+  const conversations = error ? [] : (data ?? []);
+  const empty = error
+    ? errorState(error)
+    : { title: "No messages", subtitle: "Texts synced from your phone show here" };
 
   return (
     <Widget.List
@@ -15,21 +22,18 @@ export default function RecentMessagesWidget() {
       layout={Widget.List.Layout.Rows}
       actions={
         <ActionPanel>
-          <Action
-            title="Open Messages"
-            icon={Icon.Message}
-            onAction={() => launchCommand({ name: "messages", type: LaunchType.UserInitiated })}
-          />
-          <Action title="Open Sefirah" icon={Icon.Mobile} onAction={launchSefirah} />
-          <Action title="Refresh" icon={Icon.ArrowClockwise} onAction={revalidate} />
+          {error ? (
+            <Action title="Retry" icon={Icon.ArrowClockwise} onAction={revalidate} />
+          ) : (
+            <Action title="Open Messages" icon={Icon.Message} onAction={openCommand("messages")} />
+          )}
+          <Action title="Open Sefirah" icon={Icon.Mobile} onAction={openSefirah} />
+          {!error && <Action title="Refresh" icon={Icon.ArrowClockwise} onAction={revalidate} />}
         </ActionPanel>
       }
     >
-      <Widget.EmptyState
-        title={error ? "Sefirah not found" : "No messages"}
-        subtitle={error ? "Install Sefirah and pair your phone" : "Texts synced from your phone show here"}
-      />
-      {(data ?? []).map((c) => (
+      <Widget.EmptyState title={empty.title} subtitle={empty.subtitle} />
+      {conversations.map((c) => (
         <Widget.List.Item
           key={c.key}
           id={c.key}
@@ -45,13 +49,7 @@ export default function RecentMessagesWidget() {
               <Action
                 title="Open Conversation"
                 icon={Icon.Message}
-                onAction={() =>
-                  launchCommand({
-                    name: "messages",
-                    type: LaunchType.UserInitiated,
-                    context: { conversationKey: c.key },
-                  })
-                }
+                onAction={openCommand("messages", { conversationKey: c.key })}
               />
               <Action.CopyToClipboard title="Copy Last Message" content={c.lastMessage} />
             </ActionPanel>

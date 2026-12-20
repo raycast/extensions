@@ -1,6 +1,7 @@
-import { Action, ActionPanel, Color, Icon, launchCommand, LaunchType, List, Keyboard } from "@raycast/api";
+import { Action, ActionPanel, Color, Icon, List, Keyboard } from "@raycast/api";
 import { usePhoneStatus } from "./lib/hooks";
-import { dataDir, isDeviceConnected, launchSefirah, readUserSettings, relativeTime } from "./lib/sefirah";
+import { dataDir, isDeviceConnected, readUserSettings, relativeTime } from "./lib/sefirah";
+import { openCommand, openSefirah } from "./lib/ui";
 
 export default function PhoneStatus() {
   const { data, isLoading, error, revalidate } = usePhoneStatus();
@@ -21,7 +22,7 @@ export default function PhoneStatus() {
 
   const base = (
     <>
-      <Action title="Open Sefirah" icon={Icon.Mobile} onAction={launchSefirah} />
+      <Action title="Open Sefirah" icon={Icon.Mobile} onAction={openSefirah} />
       <Action
         title="Refresh"
         icon={Icon.ArrowClockwise}
@@ -31,7 +32,7 @@ export default function PhoneStatus() {
     </>
   );
 
-  const go = (name: string) => () => launchCommand({ name, type: LaunchType.UserInitiated });
+  const go = openCommand;
 
   return (
     <List isLoading={isLoading}>

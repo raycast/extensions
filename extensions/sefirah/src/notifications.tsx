@@ -1,6 +1,7 @@
 import { Action, ActionPanel, Icon, List, Keyboard } from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
-import { appIconPath, getNotifications, launchSefirah, relativeTime } from "./lib/sefirah";
+import { appIconPath, getNotifications, relativeTime } from "./lib/sefirah";
+import { openSefirah } from "./lib/ui";
 
 export default function Notifications() {
   const { data, isLoading, revalidate } = useCachedPromise(getNotifications, [200]);
@@ -30,7 +31,7 @@ export default function Notifications() {
               <ActionPanel>
                 <Action.CopyToClipboard title="Copy Text" content={n.text} />
                 <Action.CopyToClipboard title="Copy Title" content={n.title} />
-                <Action title="Open Sefirah" icon={Icon.Mobile} onAction={launchSefirah} />
+                <Action title="Open Sefirah" icon={Icon.Mobile} onAction={openSefirah} />
                 <Action
                   title="Refresh"
                   icon={Icon.ArrowClockwise}

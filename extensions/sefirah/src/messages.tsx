@@ -1,14 +1,8 @@
 import { Action, ActionPanel, Color, Icon, LaunchProps, List, Keyboard } from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
 import { useState } from "react";
-import {
-  Conversation,
-  getContactBook,
-  getConversations,
-  getMessages,
-  launchSefirah,
-  relativeTime,
-} from "./lib/sefirah";
+import { Conversation, getContactBook, getConversations, getMessages, relativeTime } from "./lib/sefirah";
+import { openSefirah } from "./lib/ui";
 
 function escapeMarkdown(text: string): string {
   return text.replace(/([\\`*_{}[\]()#+\-.!|>])/g, "\\$1").replace(/\n/g, "  \n");
@@ -59,7 +53,7 @@ export default function Messages(props: LaunchProps<{ launchContext?: { conversa
           detail={<Thread conversation={c} />}
           actions={
             <ActionPanel>
-              <Action title="Reply in Sefirah" icon={Icon.Reply} onAction={launchSefirah} />
+              <Action title="Reply in Sefirah" icon={Icon.Reply} onAction={openSefirah} />
               <Action.CopyToClipboard title="Copy Last Message" content={c.lastMessage} />
               {c.addresses[0] && (
                 <Action.CopyToClipboard
