@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Replace Datacircle with infracircle] - {PR_MERGE_DATE}
+## [Replace Datacircle with infracircle] - 2026-12-20
 
 - Replace Datacircle, whose API and MCP server are closed, with infracircle: find the best bare metal servers. Hosted Streamable HTTP server at https://infracircle.dev/mcp with no sign-in.
 
