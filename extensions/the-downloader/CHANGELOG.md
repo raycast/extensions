@@ -1,5 +1,11 @@
 # The Downloader Changelog
 
+## [Background Galleries and Webpages] - {PR_MERGE_DATE}
+
+- Gallery downloads, webpage saves (HTML and Markdown, with linked files), thumbnails and transcripts now run in the background too: they keep going after you leave the command or quit Raycast, show up under Downloading in Download History, and stop only with Stop Download.
+- The `download-images` and `save-webpage` AI tools use the same background worker.
+- Leaving the Download form or opening another command no longer asks to stop a running download.
+
 ## [Background Downloads] - {PR_MERGE_DATE}
 
 - **Downloads keep running** — video, audio and playlist downloads continue after you leave the command or quit Raycast. Leaving the download view no longer stops them; Stop Download does.

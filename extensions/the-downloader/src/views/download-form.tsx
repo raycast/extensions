@@ -124,7 +124,7 @@ import {
 } from "../utils.js";
 import { DownloadView } from "./download-view.js";
 import { DownloadHistory, HISTORY_SHORTCUT } from "./history-view.js";
-import { ChatAboutLinkAction, confirmCommandChange, openLinkChat } from "./chat-action.js";
+import { ChatAboutLinkAction, openLinkChat } from "./chat-action.js";
 import { JobView } from "./job-view.js";
 import { MediaPreview } from "./media-preview.js";
 import Installer from "./installer.js";
@@ -391,10 +391,7 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
       toast.message = "This download is still running. See it in Download History.";
       toast.primaryAction = {
         title: "Open Download History",
-        // Opening History replaces this command: a download running in it (a gallery) is asked about first.
-        onAction: async () => {
-          if (await confirmCommandChange("Download History")) await openCommand("history");
-        },
+        onAction: () => openCommand("history"),
       };
       toast.secondaryAction = undefined;
       session.fail({ title: "Already Downloading", cancelled: true });
@@ -1512,10 +1509,7 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
                   macOS: { modifiers: ["cmd", "shift"], key: "r" },
                   Windows: { modifiers: ["ctrl", "shift"], key: "r" },
                 }}
-                onAction={async () => {
-                  // Opening History replaces this command: a download running in it (a gallery) is asked about first.
-                  if (await confirmCommandChange("Download History")) await openCommand("history");
-                }}
+                onAction={() => openCommand("history")}
               />
             )}
             {validUrl && (

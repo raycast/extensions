@@ -44,7 +44,7 @@ import { uniqueFilePath } from "../lib/unique-path.js";
 import { downloadPath } from "../utils.js";
 import { settleOnStart } from "../lib/jobs/env.js";
 import { jobSnapshot, runningSubtitle, stopRunningJob, useRunningJobs } from "../lib/jobs/use-running-jobs.js";
-import { ChatAboutLinkAction, confirmCommandChange } from "./chat-action.js";
+import { ChatAboutLinkAction } from "./chat-action.js";
 import { JobView } from "./job-view.js";
 
 const FILTERS: { value: HistoryFilter; title: string; icon: Icon }[] = [
@@ -158,7 +158,6 @@ async function exportHistory(entries: HistoryEntry[], format: "csv" | "json") {
 /** Open the Download command, with a link to download again or empty for a new one. */
 async function openDownload(url?: string) {
   try {
-    if (!(await confirmCommandChange("Download"))) return;
     await launchCommand({ name: "index", type: LaunchType.UserInitiated, context: url ? { url } : undefined });
   } catch (error) {
     await showToast({
