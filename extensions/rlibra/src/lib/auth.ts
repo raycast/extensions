@@ -337,7 +337,9 @@ async function doLogin(): Promise<CurrentUser> {
 export function login(): Promise<CurrentUser> {
   if (!loginPromise) {
     const pending = (async () => {
-      if (sessionClearPromise) await sessionClearPromise;
+      while (sessionClearPromise) {
+        await sessionClearPromise;
+      }
       return doLogin();
     })();
     const tracked = pending.finally(() => {
