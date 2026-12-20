@@ -55,7 +55,6 @@ import {
   isPlaylistProbe,
   outputTemplateIn,
   playlistTemplateIn,
-  runThumbnailDownload,
 } from "../lib/ytdlp.js";
 import { clipLabel, clipSuffix, parseClip } from "../lib/clip.js";
 import { describeVideoNumbers, parseVideoNumbers } from "../lib/video-numbers.js";
@@ -88,39 +87,25 @@ import {
 } from "../lib/rate-limit.js";
 import { SPONSOR_CUTS, parseSponsorCut } from "../lib/sponsorblock.js";
 import { ensureFreshTools, hintOutdatedTool } from "../lib/tool-updates.js";
-import { saveTranscript } from "../lib/transcript-save.js";
-import { GalleryDownloadError, isLoginRequiredError, runGalleryDownload } from "../lib/gallerydl.js";
+import { GalleryDownloadError, isLoginRequiredError } from "../lib/gallerydl.js";
 import { resolveBrowser } from "../lib/browsers.js";
 import { AbortError, errorSummary, isNoMediaError } from "../lib/run.js";
 import { ABOUT_URL, SUPPORTED_SITES_URL } from "../lib/docs.js";
-import { reserveWebpagePath, runMonolithSave } from "../lib/monolith.js";
-import {
-  MarkdownSaveResult,
-  archiveNote,
-  imagesNote,
-  loadPageMarkdown,
-  obsidianUrl,
-  savePageAsMarkdown,
-} from "../lib/page-markdown.js";
-import { DownloadInit, DownloadSession, trackRunningDownload } from "../lib/download-session.js";
-import { AlreadyRunningError, SettledElsewhereError, runVideoJob } from "../lib/jobs/client.js";
+import { archiveNote, imagesNote, loadPageMarkdown, obsidianUrl } from "../lib/page-markdown.js";
+import { DownloadInit, DownloadSession, DownloadSnapshot } from "../lib/download-session.js";
+import { AlreadyRunningError, SettledElsewhereError, runBackgroundJob, runVideoJob } from "../lib/jobs/client.js";
 import { jobEnv, settleOnStart } from "../lib/jobs/env.js";
+import { jobToast } from "../lib/jobs/job-progress.js";
+import { galleryJob, galleryLoginHint, thumbnailJob, transcriptJob, websiteJob } from "../lib/jobs/other-jobs.js";
 import { finishSession, settledOutcome } from "../lib/jobs/settle.js";
 import { useRunningJobCount } from "../lib/jobs/use-running-jobs.js";
 import { markSettledAfter, videoJob } from "../lib/jobs/video-job.js";
 import { entryFromSnapshot, recordDownload } from "../lib/history.js";
-import {
-  LinkedFile,
-  LinkedFilesResult,
-  attachLinkedFiles,
-  linkedFileTitle,
-  linkedFilesNote,
-  loadLinkedFiles,
-} from "../lib/linked-files.js";
+import { LinkedFile, linkedFileTitle, linkedFilesNote, loadLinkedFiles } from "../lib/linked-files.js";
 import { QUALITY_VALUES, QualityValue, estimateQuality, maxHeight, qualityTitle } from "../lib/estimate.js";
 import { formatCount, qualityName } from "../lib/media-info.js";
 import { formatClock, plural, progressMessage } from "../lib/format.js";
-import extractTranscript, { NoTranscriptError } from "../transcript.js";
+import { transcriptTools } from "../transcript.js";
 import {
   downloadPath,
   getDenoPath,
@@ -251,6 +236,31 @@ function failToast(toast: Toast, error: unknown): boolean {
   return failureActions(toast, message);
 }
 
+/** Take a job's progress into its download view and toast. A field `jobToast` does not give is left as it is. */
+function adoptSnapshot(session: DownloadSession, toast: Toast, s: DownloadSnapshot): void {
+  session.adopt(s);
+  const { title, message } = jobToast(s);
+  if (title !== undefined) toast.title = title;
+  if (message !== undefined) toast.message = message;
+}
+
+/** The job a rejection names: every one after the job started does. */
+function jobOf(error: unknown): { runId: string; dir: string } | undefined {
+  const { runId, dir } = (error ?? {}) as { runId?: string; dir?: string };
+  return runId && dir ? { runId, dir } : undefined;
+}
+
+/** Paint a job whose worker died before it finished; true when `error` says it did. Nothing to retry from here. */
+function interruptedToast(toast: Toast, error: unknown): boolean {
+  if (!(error instanceof Error && error.name === "InterruptedError")) return false;
+  toast.style = Toast.Style.Failure;
+  toast.title = "Download Interrupted";
+  toast.message = error.message;
+  toast.primaryAction = undefined;
+  toast.secondaryAction = undefined;
+  return true;
+}
+
 const CLIP_INFO = [
   "Saves only part of the video. Type the start and the end time with a dash between them:",
   "",
@@ -297,6 +307,18 @@ async function copyPageAsMarkdown(url: string) {
   }
 }
 
+/** Put a saved transcript on the clipboard, read from its file when asked for. */
+async function copyTranscript(filePath: string) {
+  let transcript: string;
+  try {
+    transcript = fs.readFileSync(filePath, "utf-8");
+  } catch {
+    await showToast({ style: Toast.Style.Failure, title: "Couldn't Read the Transcript" });
+    return;
+  }
+  await Clipboard.copy(transcript);
+}
+
 type DownloadFormProps = {
   initialUrl: string;
   /** The Clip field's text, for a link opened with a moment to download. */ initialClip?: string;
@@ -330,11 +352,6 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
   // re-render would race with the click. Refs update inside the same event
   // loop turn that set them.
   const submitInFlight = useRef(false);
-  // Controller for the in-flight runner. Set on submit, used by the Stop
-  // toast action AND by the component-unmount cleanup so a dismissed form
-  // does not leave zombie yt-dlp / gallery-dl / monolith children
-  // attached to the user's Raycast process.
-  const activeAbort = useRef<AbortController | null>(null);
   // The running download's live view, so a second submit can bring it back
   // (with its Stop action) instead of covering its toast with an error.
   const activeSession = useRef<DownloadSession | null>(null);
@@ -349,37 +366,63 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
   // Controlled: the list of files is only fetched, and shown, while this is on.
   const [withLinked, setWithLinked] = useState<boolean>(Boolean(prefs.webpageLinkedFiles));
 
-  useEffect(() => {
-    return () => {
-      activeAbort.current?.abort();
-    };
-  }, []);
-
   /**
-   * Wire an AbortController to a toast: returns the signal for the runner
-   * options and a `done()` to call on completion. The toast's first action
-   * becomes "Stop Download", which aborts the in-flight child, and the
-   * controller is tracked so unmount cleanup can kill anything still running.
-   * A `background` download (a job the worker runs) is only stopped by Stop
-   * Download: it is not tracked, so leaving the form or the command lets it run on.
+   * Wire an AbortController to a toast and the download view: returns the
+   * signal that stops the job. The toast's first action becomes "Stop
+   * Download". Every download is a job the worker runs, so only Stop Download
+   * ends it: leaving the form or the command lets it run on.
    */
-  function startAbortable(
-    toast: Toast,
-    session?: DownloadSession,
-    background = false,
-  ): { signal: AbortSignal; done: () => void } {
+  function startAbortable(toast: Toast, session?: DownloadSession): AbortSignal {
     const controller = new AbortController();
-    if (!background) activeAbort.current = controller;
-    const untrack = background ? () => undefined : trackRunningDownload(controller);
     toast.primaryAction = { title: "Stop Download", onAction: () => controller.abort() };
     session?.onStop(() => controller.abort());
-    return {
-      signal: controller.signal,
-      done: () => {
-        untrack();
-        if (activeAbort.current === controller) activeAbort.current = null;
-      },
-    };
+    return controller.signal;
+  }
+
+  /**
+   * Paint a job this command does not own: one already running from another command, or one another command settled
+   * first. True when `error` was one of those; the caller then records nothing and marks nothing settled.
+   */
+  function foreignJob(error: unknown, toast: Toast, session: DownloadSession): boolean {
+    if (error instanceof AlreadyRunningError) {
+      // No job of this command's: the running one records itself when it ends.
+      toast.style = Toast.Style.Failure;
+      toast.title = "Already Downloading";
+      toast.message = "This download is still running. See it in Download History.";
+      toast.primaryAction = {
+        title: "Open Download History",
+        // Opening History replaces this command: a download running in it (a gallery) is asked about first.
+        onAction: async () => {
+          if (await confirmCommandChange("Download History")) await openCommand("history");
+        },
+      };
+      toast.secondaryAction = undefined;
+      session.fail({ title: "Already Downloading", cancelled: true });
+      // The running download itself, on top of this submit's view, which has nothing to show.
+      push(<JobView dir={error.dir} />);
+      return true;
+    }
+    if (error instanceof SettledElsewhereError) {
+      // The other command recorded it; this one only says how it ended.
+      const elsewhere = settledOutcome(error.dir);
+      if (elsewhere && elsewhere.outcome.status !== "done") {
+        toast.style = Toast.Style.Failure;
+        toast.title = elsewhere.outcome.title;
+        toast.message = elsewhere.outcome.message;
+        toast.primaryAction = undefined;
+        toast.secondaryAction = undefined;
+        finishSession(session, elsewhere.outcome, elsewhere.finishedAt);
+        return true;
+      }
+      toast.style = Toast.Style.Success;
+      toast.title = "Download Finished";
+      toast.message = "See it in Download History.";
+      toast.primaryAction = undefined;
+      toast.secondaryAction = undefined;
+      session.succeed({ title: "Download Finished", message: "See it in Download History." });
+      return true;
+    }
+    return false;
   }
 
   // A Spotify link is refused: the form shows no fields for it, as for a link it can't use, and says why.
@@ -852,52 +895,47 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
       const markdown = isMarkdownMode(mode);
       const toast = await showToast({ style: Toast.Style.Animated, title: "Saving Webpage" });
       const session = openSession({ kind: "website", url: submitUrl, folder, format: saveModeLabel(mode) }, false);
-      const { signal, done } = startAbortable(toast, session);
+      const signal = startAbortable(toast, session);
       session.working();
+      // The job once it started, and its history entry: as in the video flow below, the folder is marked settled after it.
+      let job: { runId: string; dir: string } | undefined;
+      let recorded: Promise<void> | undefined;
+      // The files the page links to, beside it: the ones picked in the form, or all it lists.
+      const wantsLinked = Boolean(values.linkedFiles ?? prefs.webpageLinkedFiles);
+      const picked = new Set((values.linkedFileItems as string[] | undefined) ?? []);
+      // Only this link's list: while another is loading, the form's is the previous link's.
+      const listed = linkedList && normalizeUrl(linkedList.url.trim()) === submitUrl ? linkedList.files : undefined;
+      await settleOnStart();
       try {
-        const saved:
-          MarkdownSaveResult | { filePath: string; archive?: undefined; images?: undefined; assets?: undefined } =
-          markdown
-            ? await savePageAsMarkdown(submitUrl, folder, {
-                signal,
-                localImages: Boolean(values.localImages ?? prefs.markdownImages),
-              })
-            : await runMonolithSave(getMonolithPath(), {
-                url: submitUrl,
-                outputPath: reserveWebpagePath(folder, submitUrl),
-                noJavaScript: mode === "lightweight",
-                idleMs: getIdleTimeoutMs(),
-                abortSignal: signal,
-              });
+        const started = await runBackgroundJob(
+          jobEnv(),
+          websiteJob({
+            init: session.getSnapshot(),
+            save: markdown
+              ? { mode: "markdown", localImages: Boolean(values.localImages ?? prefs.markdownImages) }
+              : {
+                  mode: "html",
+                  binaryPath: getMonolithPath(),
+                  noJavaScript: mode === "lightweight",
+                  idleMs: getIdleTimeoutMs(),
+                },
+            linked: wantsLinked
+              ? { files: listed && picked.size > 0 ? listed.filter((file) => picked.has(file.url)) : listed }
+              : undefined,
+            titles: { done: "Webpage Saved", failed: "Download Failed" },
+          }),
+          { stopSignal: signal, onSnapshot: (s) => adoptSnapshot(session, toast, s) },
+        );
+        job = { runId: started.runId, dir: started.dir };
+        const saved = started.value;
         const { filePath } = saved;
-        // The files the page links to, beside it: the ones picked in the form, or all it lists.
-        let linked: LinkedFilesResult | undefined;
-        if (values.linkedFiles ?? prefs.webpageLinkedFiles) {
-          toast.title = "Downloading Linked Files";
-          toast.message = undefined;
-          const picked = new Set((values.linkedFileItems as string[] | undefined) ?? []);
-          // Only this link's list: while another is loading, the form's is the previous link's.
-          const listed = linkedList && normalizeUrl(linkedList.url.trim()) === submitUrl ? linkedList.files : undefined;
-          linked = await attachLinkedFiles(
-            { filePath, markdown, assets: saved.assets },
-            listed && picked.size > 0 ? listed.filter((file) => picked.has(file.url)) : listed,
-            {
-              signal,
-              pageUrl: submitUrl,
-              onProgress: ({ index, total, name }) => {
-                toast.message = `${index} of ${total} · ${name}`;
-                session.working(`Linked file ${index} of ${total}: ${name}`);
-              },
-            },
-          );
-        }
         toast.style = Toast.Style.Success;
         toast.title = "Webpage Saved";
         // A page the site wouldn't show was read from the Internet Archive: say so.
         toast.message = [
           path.basename(filePath),
           imagesNote(saved.images),
-          linkedFilesNote(linked),
+          linkedFilesNote(saved.linked),
           archiveNote(saved.archive),
         ]
           .filter(Boolean)
@@ -908,13 +946,18 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
         toast.secondaryAction = inObsidian
           ? { title: "Open in Obsidian", onAction: () => open(inObsidian) }
           : { title: "Open File", onAction: () => open(filePath) };
-        succeedSession(session, toast, filePath);
+        recorded = succeedSession(session, toast, filePath, undefined, job.runId);
       } catch (error) {
-        // The Markdown mode runs no tool, so there's none to suggest updating.
-        if (failToast(toast, error) && !markdown) await hintOutdatedTool(toast, "monolith");
-        failSession(session, toast, error);
+        if (foreignJob(error, toast, session)) return;
+        job = jobOf(error) ?? job;
+        if (!interruptedToast(toast, error)) {
+          // The Markdown mode runs no tool, so there's none to suggest updating.
+          if (failToast(toast, error) && !markdown) await hintOutdatedTool(toast, "monolith");
+        }
+        recorded = failSession(session, toast, error, job?.runId);
       } finally {
-        done();
+        // Last, once the entry is in the history: until then a later start would settle the job again.
+        if (job) void markSettledAfter(job.dir, recorded);
       }
       return;
     }
@@ -932,28 +975,54 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
     if (ft === "transcript") {
       const toast = await showToast({ style: Toast.Style.Animated, title: "Extracting Transcript" });
       const session = openSession({ kind: "transcript", url: submitUrl, folder, format: "Plain text" }, true);
-      const { signal, done } = startAbortable(toast, session);
+      const signal = startAbortable(toast, session);
       session.working();
+      let job: { runId: string; dir: string } | undefined;
+      let recorded: Promise<void> | undefined;
+      // The worker fetches the captions into the job's own folder, not this command's scratch folder.
+      const { scratchRoot, ...tools } = transcriptTools();
+      void scratchRoot;
+      await settleOnStart();
       try {
-        // The same logins the details probe used, so a login-gated video that offered Transcript can give it.
-        const { transcript, title } = await extractTranscript(submitUrl, "en", signal, extras.cookiesFromBrowser);
-        const filePath = saveTranscript(folder, title, transcript);
+        const started = await runBackgroundJob(
+          jobEnv(),
+          // The same logins the details probe used, so a login-gated video that offered Transcript can give it.
+          transcriptJob({
+            init: session.getSnapshot(),
+            language: "en",
+            tools,
+            cookiesFromBrowser: extras.cookiesFromBrowser,
+          }),
+          { stopSignal: signal, onSnapshot: (s) => adoptSnapshot(session, toast, s) },
+        );
+        job = { runId: started.runId, dir: started.dir };
+        const { filePath } = started.value;
         toast.style = Toast.Style.Success;
         toast.title = "Transcript Saved";
         toast.message = path.basename(filePath);
         toast.primaryAction = { title: "Open", onAction: () => open(filePath) };
-        toast.secondaryAction = { title: "Copy Transcript", onAction: () => Clipboard.copy(transcript) };
-        succeedSession(session, toast, filePath);
+        // The worker wrote the file: it is read when asked for, and may have been moved or deleted since.
+        toast.secondaryAction = { title: "Copy Transcript", onAction: () => copyTranscript(filePath) };
+        recorded = succeedSession(session, toast, filePath, undefined, job.runId);
       } catch (error) {
-        if (error instanceof NoTranscriptError && error.reason !== "failed") {
-          toast.style = Toast.Style.Failure;
-          toast.title = "Transcript Unavailable";
-          toast.message = error.message;
-          toast.primaryAction = { title: "Chat About Link", onAction: () => openLinkChat(submitUrl) };
-        } else if (failToast(toast, error)) await hintOutdatedTool(toast, "yt-dlp");
-        failSession(session, toast, error);
+        if (foreignJob(error, toast, session)) return;
+        job = jobOf(error) ?? job;
+        if (!interruptedToast(toast, error)) {
+          // Rebuilt from the job's result, so it is named like the class but is not an instance of it.
+          if (
+            error instanceof Error &&
+            error.name === "NoTranscriptError" &&
+            (error as { reason?: string }).reason !== "failed"
+          ) {
+            toast.style = Toast.Style.Failure;
+            toast.title = "Transcript Unavailable";
+            toast.message = error.message;
+            toast.primaryAction = { title: "Chat About Link", onAction: () => openLinkChat(submitUrl) };
+          } else if (failToast(toast, error)) await hintOutdatedTool(toast, "yt-dlp");
+        }
+        recorded = failSession(session, toast, error, job?.runId);
       } finally {
-        done();
+        if (job) void markSettledAfter(job.dir, recorded);
       }
       return;
     }
@@ -971,23 +1040,30 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
       }
 
       const session = openSession({ kind: "gallery", url: submitUrl, folder }, false);
-      const { signal, done } = startAbortable(toast, session);
+      const signal = startAbortable(toast, session);
+      let job: { runId: string; dir: string } | undefined;
+      let recorded: Promise<void> | undefined;
+      await settleOnStart();
       try {
-        const { files } = await runGalleryDownload(
-          getGalleryDlPath(),
-          {
-            url: submitUrl,
-            destination: folder,
-            cookiesFromBrowser: browser.spec || undefined,
-            ...galleryLimits(),
-            idleMs: getIdleTimeoutMs(),
-            abortSignal: signal,
-          },
-          (p) => {
-            toast.message = `${p.files} files`;
-            session.count(p.files);
-          },
+        const started = await runBackgroundJob(
+          jobEnv(),
+          galleryJob({
+            init: session.getSnapshot(),
+            binaryPath: getGalleryDlPath(),
+            options: {
+              url: submitUrl,
+              destination: folder,
+              cookiesFromBrowser: browser.spec || undefined,
+              ...galleryLimits(),
+              idleMs: getIdleTimeoutMs(),
+            },
+            titles: { done: "Gallery Downloaded", failed: "Download Failed" },
+            loginHint: galleryLoginHint(browser.label),
+          }),
+          { stopSignal: signal, onSnapshot: (s) => adoptSnapshot(session, toast, s) },
         );
+        job = { runId: started.runId, dir: started.dir };
+        const { files } = started.value;
         if (files === 0) {
           // Exit 0 with nothing new is not a real "success" — surface it
           // honestly instead of a green "0 files" toast.
@@ -996,30 +1072,32 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
           toast.message = "gallery-dl found no new files — they may already exist, or the gallery needs a login.";
           toast.primaryAction = { title: "Open Extension Preferences", onAction: () => openExtensionPreferences() };
           toast.secondaryAction = undefined;
-          failSession(session, toast);
+          recorded = failSession(session, toast, undefined, job.runId);
         } else {
           toast.style = Toast.Style.Success;
           toast.title = "Gallery Downloaded";
           toast.message = `${files} files`;
           toast.primaryAction = { title: "Open Folder", onAction: () => open(folder) };
           toast.secondaryAction = undefined;
-          succeedSession(session, toast);
+          recorded = succeedSession(session, toast, undefined, undefined, job.runId);
         }
       } catch (error) {
-        if (isLoginRequiredError(error)) {
-          toast.style = Toast.Style.Failure;
-          toast.title = "Login Required";
-          toast.message = browser.label
-            ? `Sign in to the site in ${browser.label}, or change the browser in preferences.`
-            : "Set Cookies from Browser in preferences to use your browser's session.";
-          toast.primaryAction = { title: "Open Extension Preferences", onAction: () => openExtensionPreferences() };
-          toast.secondaryAction = undefined;
-        } else {
-          if (failToast(toast, error)) await hintOutdatedTool(toast, "gallery-dl");
+        if (foreignJob(error, toast, session)) return;
+        job = jobOf(error) ?? job;
+        if (!interruptedToast(toast, error)) {
+          if (isLoginRequiredError(error)) {
+            toast.style = Toast.Style.Failure;
+            toast.title = "Login Required";
+            toast.message = galleryLoginHint(browser.label);
+            toast.primaryAction = { title: "Open Extension Preferences", onAction: () => openExtensionPreferences() };
+            toast.secondaryAction = undefined;
+          } else {
+            if (failToast(toast, error)) await hintOutdatedTool(toast, "gallery-dl");
+          }
         }
-        failSession(session, toast, error);
+        recorded = failSession(session, toast, error, job?.runId);
       } finally {
-        done();
+        if (job) void markSettledAfter(job.dir, recorded);
       }
       return;
     }
@@ -1027,19 +1105,31 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
     if (ft === "image") {
       const toast = await showToast({ style: Toast.Style.Animated, title: "Downloading Thumbnail" });
       const session = openSession({ kind: "thumbnail", url: submitUrl, folder }, true);
-      const { signal, done } = startAbortable(toast, session);
+      const signal = startAbortable(toast, session);
       session.working();
+      let job: { runId: string; dir: string } | undefined;
+      let recorded: Promise<void> | undefined;
+      await settleOnStart();
       try {
         const denoPath = getDenoPath();
-        const { filePath } = await runThumbnailDownload(getytdlPath(), {
-          url: submitUrl,
-          outputTemplate: outputTemplateIn(folder),
-          cookiesFromBrowser: extras.cookiesFromBrowser,
-          forceIpv4: extras.forceIpv4,
-          denoPath: fs.existsSync(denoPath) ? denoPath : undefined,
-          idleMs: getIdleTimeoutMs(),
-          abortSignal: signal,
-        });
+        const started = await runBackgroundJob(
+          jobEnv(),
+          thumbnailJob({
+            init: session.getSnapshot(),
+            binaryPath: getytdlPath(),
+            options: {
+              url: submitUrl,
+              outputTemplate: outputTemplateIn(folder),
+              cookiesFromBrowser: extras.cookiesFromBrowser,
+              forceIpv4: extras.forceIpv4,
+              denoPath: fs.existsSync(denoPath) ? denoPath : undefined,
+              idleMs: getIdleTimeoutMs(),
+            },
+          }),
+          { stopSignal: signal, onSnapshot: (s) => adoptSnapshot(session, toast, s) },
+        );
+        job = { runId: started.runId, dir: started.dir };
+        const { filePath } = started.value;
         toast.style = Toast.Style.Success;
         toast.title = "Thumbnail Saved";
         toast.message = filePath ? path.basename(filePath) : undefined;
@@ -1052,12 +1142,16 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
         } else {
           toast.secondaryAction = undefined;
         }
-        succeedSession(session, toast, filePath);
+        recorded = succeedSession(session, toast, filePath, undefined, job.runId);
       } catch (error) {
-        if (failToast(toast, error)) await hintOutdatedTool(toast, "yt-dlp");
-        failSession(session, toast, error);
+        if (foreignJob(error, toast, session)) return;
+        job = jobOf(error) ?? job;
+        if (!interruptedToast(toast, error)) {
+          if (failToast(toast, error)) await hintOutdatedTool(toast, "yt-dlp");
+        }
+        recorded = failSession(session, toast, error, job?.runId);
       } finally {
-        done();
+        if (job) void markSettledAfter(job.dir, recorded);
       }
       return;
     }
@@ -1181,7 +1275,7 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
       list ? listTitle : undefined,
     );
     // The worker runs it, so it goes on after the form or Raycast closes: only Stop Download ends it.
-    const { signal, done } = startAbortable(toast, session, true);
+    const signal = startAbortable(toast, session);
     let savedCount = 0;
     // The background job, once it started: its id names the history entry, and its folder is marked settled at the end.
     let job: { runId: string; dir: string } | undefined;
@@ -1323,55 +1417,16 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
       }
       recorded = succeedSession(session, toast, filePath, undefined, job.runId);
     } catch (error) {
-      if (error instanceof AlreadyRunningError) {
-        // No job of this command's: the running one records itself when it ends.
-        toast.style = Toast.Style.Failure;
-        toast.title = "Already Downloading";
-        toast.message = "This download is still running. See it in Download History.";
-        toast.primaryAction = {
-          title: "Open Download History",
-          // Opening History replaces this command: a download running in it (a gallery) is asked about first.
-          onAction: async () => {
-            if (await confirmCommandChange("Download History")) await openCommand("history");
-          },
-        };
-        toast.secondaryAction = undefined;
-        session.fail({ title: "Already Downloading", cancelled: true });
-        // The running download itself, on top of this submit's view, which has nothing to show.
-        push(<JobView dir={error.dir} />);
-        return;
-      }
-      if (error instanceof SettledElsewhereError) {
-        settledElsewhere = true;
-        // The other command recorded it; this one only says how it ended.
-        const elsewhere = settledOutcome(error.dir);
-        if (elsewhere && elsewhere.outcome.status !== "done") {
-          toast.style = Toast.Style.Failure;
-          toast.title = elsewhere.outcome.title;
-          toast.message = elsewhere.outcome.message;
-          toast.primaryAction = undefined;
-          toast.secondaryAction = undefined;
-          finishSession(session, elsewhere.outcome, elsewhere.finishedAt);
-          return;
-        }
-        toast.style = Toast.Style.Success;
-        toast.title = "Download Finished";
-        toast.message = "See it in Download History.";
-        toast.primaryAction = undefined;
-        toast.secondaryAction = undefined;
-        session.succeed({ title: "Download Finished", message: "See it in Download History." });
+      if (foreignJob(error, toast, session)) {
+        // Another command settled it, so it also counted the videos against the hour: this one does not.
+        settledElsewhere = error instanceof SettledElsewhereError;
         return;
       }
       const { runId, dir, savedCount: saved } = error as { runId?: string; dir?: string; savedCount?: number };
       if (runId && dir) job = { runId, dir };
       // An error after the job finished (storage, right after a playlist saved files) keeps the count it reported.
       savedCount = saved ?? savedCount;
-      if (error instanceof Error && error.name === "InterruptedError") {
-        toast.style = Toast.Style.Failure;
-        toast.title = "Download Interrupted";
-        toast.message = error.message;
-        toast.primaryAction = undefined;
-        toast.secondaryAction = undefined;
+      if (interruptedToast(toast, error)) {
         recorded = failSession(session, toast, error, job?.runId);
         return;
       }
@@ -1408,7 +1463,6 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
       if (!settledElsewhere) {
         await settleYouTubeReservation({ reservationId: rateCheck.reservationId, actualCount: savedCount });
       }
-      done();
       // Last, once the entry is in the history: until then a later start would settle the job again.
       if (job && !settledElsewhere) {
         void markSettledAfter(job.dir, recorded);
