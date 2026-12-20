@@ -1,0 +1,115 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "noderings",
+  "title": "NodeRings",
+  "description": "Check domain availability and TLD pricing, manage Free GeoDNS zones and records, and control VPS instances on NodeRings — a marketplace for VPS providers.",
+  "icon": "noderings-icon.png",
+  "author": "shaygun",
+  "license": "MIT",
+  "platforms": [
+    "macOS",
+    "Windows"
+  ],
+  "categories": [
+    "Developer Tools",
+    "Web"
+  ],
+  "commands": [
+    {
+      "name": "search-domains",
+      "title": "Search Domains & TLD Pricing",
+      "description": "Browse public TLD pricing and check live domain availability on NodeRings.",
+      "mode": "view",
+      "keywords": [
+        "domain",
+        "tld",
+        "registrar",
+        "pricing",
+        "availability"
+      ]
+    },
+    {
+      "name": "manage-dns",
+      "title": "Manage Free GeoDNS",
+      "description": "List, create, and delete Free GeoDNS zones and DNS records on NodeRings.",
+      "mode": "view",
+      "keywords": [
+        "dns",
+        "geodns",
+        "zone",
+        "records",
+        "nameservers"
+      ]
+    },
+    {
+      "name": "manage-instances",
+      "title": "Manage VPS Instances",
+      "description": "Inspect IP addresses and specs, and start, stop, or reboot VPS instances on NodeRings.",
+      "mode": "view",
+      "keywords": [
+        "vps",
+        "vm",
+        "server",
+        "compute",
+        "instances",
+        "reboot"
+      ]
+    }
+  ],
+  "preferences": [
+    {
+      "name": "apiToken",
+      "title": "API Token",
+      "description": "NodeRings API bearer token. Optional for browsing public TLD pricing; required for live domain availability checks, Free GeoDNS management, and VPS instances.",
+      "type": "password",
+      "required": false
+    },
+    {
+      "name": "organizationId",
+      "title": "Organization ID",
+      "description": "Optional organization ID (sent as X-Organization-ID) if your token spans multiple organizations.",
+      "type": "textfield",
+      "required": false
+    },
+    {
+      "name": "apiBaseUrl",
+      "title": "API Base URL",
+      "description": "NodeRings API base URL.",
+      "type": "textfield",
+      "default": "https://api.noderings.com",
+      "required": false
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.18.1",
+    "@raycast/utils": "^2.3.3"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.0.4",
+    "@types/node": "^22.13.10",
+    "@types/react": "^19.0.10",
+    "eslint": "^9.22.0",
+    "prettier": "^3.5.3",
+    "typescript": "^5.8.2"
+  },
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "typecheck": "tsc --noEmit",
+    "prepublishOnly": "echo \"\\n\\nIt seems like you are trying to publish the Raycast extension to npm.\\n\\nIf you did intend to publish it to npm, remove the \\`prepublishOnly\\` script and rerun \\`npm publish\\` again.\\nIf you wanted to publish the Raycast Store instead, use \\`npm run publish\\` instead.\\n\\n\" && exit 1",
+    "publish": "npx @raycast/api@latest publish"
+  },
+  "keywords": [
+    "noderings",
+    "vps",
+    "cloud",
+    "domains",
+    "tld",
+    "dns",
+    "geodns",
+    "servers",
+    "devops"
+  ]
+}
