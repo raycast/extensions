@@ -64,6 +64,10 @@ export async function runKlack(...args: string[]): Promise<string> {
 
     return stdout;
   } catch (err) {
+    if ((err as NodeJS.ErrnoException).code === "ENOENT") {
+      binary = undefined;
+    }
+
     throw toCliError(err);
   }
 }

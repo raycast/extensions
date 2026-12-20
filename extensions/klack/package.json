@@ -175,6 +175,21 @@
       "description": "Returns whether Klack is enabled and sleeping, plus the current switch set and volume."
     }
   ],
+  "ai": {
+    "evals": [
+      {
+        "input": "@klack put Klack to sleep",
+        "mocks": {
+          "sleep": "Klack put to sleep."
+        },
+        "expected": [
+          {
+            "callsTool": "sleep"
+          }
+        ]
+      }
+    ]
+  },
   "dependencies": {
     "@raycast/api": "^2.18.1",
     "@raycast/utils": "^2.3.3"
