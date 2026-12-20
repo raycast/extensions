@@ -4,6 +4,66 @@
 
 - Add Roam to the official registry: the hosted MCP server at https://api.ro.am/mcp.
 
+## [Add Tensorust MCP Servers] - 2026-12-20
+
+- Add nine hosted Tensorust servers to the official entries: Sanctions Screening, Drone Airspace and TFR Check, LLM API Prices, LLM Cost Audit, LLM Router, LLM Budget, Coding Agent Memory, Company Ownership Data and SBOM Vulnerability Audit. Each connects directly over Streamable HTTP in Raycast with an `mcp-remote` fallback for other clients; free tools need no key and paid tools use OAuth sign-in.
+
+## [Add Polycool Polymarket MCP Server] - 2026-12-20
+
+- Add Polycool Polymarket to the official registry: free read-only Polymarket data (odds, top traders, smart money, whale trades, leaderboard). Hosted Streamable HTTP server at https://polycoolapp.com/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; no sign-in or API key required.
+
+## [Add A7s Analytics (A7s.ai) MCP Server] - 2026-12-20
+
+- Add A7s Analytics (A7s.ai) to the official registry: query web and AI traffic analytics, Google Search Console and SEO/GEO radars, Cloudflare edge and AI crawler telemetry, conversion funnels, and payment revenue attribution. Hosted Streamable HTTP server at https://a7s.ai/mcp with OAuth 2.1 sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Free plan available; payment connectors require Indie or Pro.
+
+## [Add Nano Studio Pro MCP Server] - 2026-12-20
+
+- Add Nano Studio Pro to the official registry: search your own images and videos by what is inside them, and make pictures, video, sprite sheets, 3D models, fonts, sounds and short films. Hosted Streamable HTTP server at https://nanostudiopro.com/api/mcp with OAuth 2.1 sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
+## [Add Actimate MCP Server] - 2026-12-20
+
+- Add Actimate to the official registry: manage tasks, habits, goals, notes, schedules, reminders and focus sessions. Hosted Streamable HTTP server at https://app.actimateai.io/mcp with OAuth sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Requires an Actimate Pro subscription.
+
+## [Add Rewuu Feedback Forms MCP Server] - 2026-12-20
+
+- Add Rewuu Feedback Forms to the official registry: create feedback forms and read the original conversations your customers write, from your assistant. Hosted Streamable HTTP server at https://rewuu.com/mcp with OAuth 2.1 sign-in as the Rewuu business owner, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. No API key is required.
+
+## [Add Multi Drive MCP Server] - 2026-12-20
+
+- Add Multi Drive, Lumman's hosted server for a person's Google Drive, OneDrive and Dropbox accounts: Streamable HTTP at https://drive.lumman.co/mcp with OAuth 2.1 sign-in, connected over HTTP in Raycast.
+
+## [Update Opus Growth MCP Server] - 2026-12-20
+
+- Update the Opus Growth description to cover all nine advertising networks and clarify the seven-day trial.
+
+## [Add IOConnex MCP Servers] - 2026-12-20
+
+- Add IOConnex Web Search, Doc Convert, Price Tracker and Agent Trust to the official registry: hosted Streamable HTTP servers run by IOConnex (search.ioconnex.dev, convert.ioconnex.dev, prices.ioconnex.dev, trust.ioconnex.dev) with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; no account or API key. Freemium: 50 free calls per IP per month (Agent Trust lookups free, 10 free paid writes), then x402 USDC per call on Base, Solana, Arbitrum or Polygon.
+
+## [Add Parlacall MCP Server] - 2026-12-20
+
+- Add Parlacall to the official registry: an MCP server for phone calls abroad. Check call rates, price a number, see balance and call history, and open a prefilled call page. Hosted Streamable HTTP server at https://parlacall.com/api/mcp with API-key auth, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
+## [Add TiHub MCP Server] - 2026-12-19
+
+- Add TiHub to the official registry: Databricks, Snowflake, Redshift, Glue and AWS cost estimates on public list prices. Hosted Streamable HTTP server at https://mcp.tihub.space/mcp with no authentication, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
+## [Add LinkBunny Placement Checker MCP Server] - 2026-12-19
+
+- Add LinkBunny Placement Checker to the official registry: check whether a published page links to the URL you expect, with the anchor text, rel values, nofollow, status and redirects, and the page's declared canonical. One read-only tool. Hosted Streamable HTTP server at https://mcp.getlinkbunny.com/mcp without credentials, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
+## [Add Nulio MCP Server] - 2026-12-19
+
+- Add Nulio to the official registry: ask your AI assistant about the data in your 1C:Enterprise databases with your own 1C rights. Hosted Streamable HTTP server at https://nulio.ru/mcp with OAuth 2.1 sign-in (dynamic client registration and PKCE), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
+## [Add Marchés du Maroc MCP Server] - 2026-12-19
+
+- Add Marchés du Maroc to the official registry: Moroccan public tenders, purchase orders, buyers, winning companies and price benchmarks, 14 read only tools. Hosted Streamable HTTP server at https://marchesdumaroc.com/mcp with OAuth sign-in or a free personal key, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
+## [Add Internet Aesthetics MCP Server] - 2026-12-19
+
+- Add Internet Aesthetics to the official registry: 168 named visual styles, from Frutiger Aero to Bauhaus, with palettes, fonts, rules and credited references to real websites, so an AI can design in a style. Hosted Streamable HTTP server at https://internetaesthetics.com/mcp without credentials, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
 ## [Add Navly MCP server] - 2026-12-18
 
 - Add Navly for bookmark and folder management, Markdown notes, account limits, and static Vibe site publishing. The local server requires a Navly account token.

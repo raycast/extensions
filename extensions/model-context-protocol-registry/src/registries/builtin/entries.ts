@@ -21,6 +21,273 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     remoteUrl: "https://api.ro.am/mcp",
   },
   {
+    name: "tensorust-sanctions-screening",
+    title: "Tensorust Sanctions Screening",
+    description:
+      "Screen company and person names against sanctions and restricted-party lists: OFAC SDN, UN, EU, UK, Canada, Australia, DoD 1260H, FAR Section 889, FCC Covered List and UFLPA. Free check of one company name against the US lists with no key; batch screening, KYB checks on owners and officers, 50% ownership exposure, point-in-time history and watchlist alerts with a Tensorust plan (OAuth sign-in).",
+    icon: "https://tensorust.com/img/v2/mascot-512.png",
+    homepage: "https://tensorust.com/restricted-parties",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://feed.tensorust.com/mcp"],
+    },
+    remoteUrl: "https://feed.tensorust.com/mcp",
+  },
+  {
+    name: "tensorust-drone-airspace-tfr",
+    title: "Tensorust Drone Airspace and TFR Check",
+    description:
+      "Can my drone fly here: live FAA Temporary Flight Restrictions at a point and drone Remote ID serial lookup to make and model, free with no key. Airspace checks, Remote ID track fusion with spoof detection and MISB ST 0601 KLV conformance and repair with a Tensorust plan (OAuth sign-in).",
+    icon: "https://tensorust.com/img/v2/mascot-512.png",
+    homepage: "https://uas.tensorust.com",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://uas.tensorust.com/api/mcp"],
+    },
+    remoteUrl: "https://uas.tensorust.com/api/mcp",
+  },
+  {
+    name: "tensorust-llm-api-prices",
+    title: "Tensorust LLM API Prices",
+    description:
+      "Current LLM API prices per 1M tokens (input, output, cache, batch), the same model compared across every provider that sells it, and token cost estimates, free with no key. Price change feed, price history, exact usage billing and a cheapest-model-mix optimizer with a Pro plan (OAuth sign-in).",
+    icon: "https://tensorust.com/img/v2/mascot-512.png",
+    homepage: "https://prices.tensorust.com",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://prices.tensorust.com/mcp"],
+    },
+    remoteUrl: "https://prices.tensorust.com/mcp",
+  },
+  {
+    name: "tensorust-llm-cost-audit",
+    title: "Tensorust LLM Cost Audit",
+    description:
+      "Audit an OpenAI, Anthropic or Gemini usage or billing export for monthly AI spend and savings, and estimate a workload's monthly cost on any model, free with no key. Spend overview by team, project and key, savings plan, anomaly alerts and budget caps with an AI Spend plan (OAuth sign-in).",
+    icon: "https://tensorust.com/img/v2/mascot-512.png",
+    homepage: "https://spend.tensorust.com/docs",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://spend.tensorust.com/mcp"],
+    },
+    remoteUrl: "https://spend.tensorust.com/mcp",
+  },
+  {
+    name: "tensorust-llm-router",
+    title: "Tensorust LLM Router",
+    description:
+      "Pick the cheapest LLM that keeps answer quality for each request, check an answer for hallucinated numbers, names and claims against its source, and report measured savings. Free demo mode with no key (rate limited); production use with a Tensorust key (OAuth sign-in).",
+    icon: "https://tensorust.com/img/v2/mascot-512.png",
+    homepage: "https://router.tensorust.com",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://router.tensorust.com/api/mcp"],
+    },
+    remoteUrl: "https://router.tensorust.com/api/mcp",
+  },
+  {
+    name: "tensorust-llm-budget",
+    title: "Tensorust LLM Budget",
+    description:
+      "Spend caps for AI agents: turn a monthly LLM budget into per-day and per-user caps for free with no key, then check, lease and settle budget before each model call, record spend and forecast month-end with a Tensorust plan (OAuth sign-in).",
+    icon: "https://tensorust.com/img/v2/mascot-512.png",
+    homepage: "https://budget.tensorust.com",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://budget.tensorust.com/api/budget/mcp"],
+    },
+    remoteUrl: "https://budget.tensorust.com/api/budget/mcp",
+  },
+  {
+    name: "tensorust-coding-agent-memory",
+    title: "Tensorust Coding Agent Memory",
+    description:
+      "Shared memory for a team's AI coding agents: before running a command, see what happened when teammates' agents ran it, which builds keep failing and which fixes were verified. Free command check with secret redaction and nothing stored, no key; team memory with a Tensorust plan (OAuth sign-in).",
+    icon: "https://tensorust.com/img/v2/mascot-512.png",
+    homepage: "https://scout.tensorust.com",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://scout.tensorust.com/api/scout/mcp"],
+    },
+    remoteUrl: "https://scout.tensorust.com/api/scout/mcp",
+  },
+  {
+    name: "tensorust-company-ownership-data",
+    title: "Tensorust Company Ownership Data",
+    description:
+      "Who owns a US company, home or aircraft: parent companies and control groups, owner of record for a street address, aircraft owner by N-number, private credit loan marks and federal contractor exposure. Free previews with no key; full results with a Tensorust key (OAuth sign-in).",
+    icon: "https://tensorust.com/img/v2/mascot-512.png",
+    homepage: "https://shop.tensorust.com/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://shop.tensorust.com/api/connector"],
+    },
+    remoteUrl: "https://shop.tensorust.com/api/connector",
+  },
+  {
+    name: "tensorust-sbom-vulnerability-audit",
+    title: "Tensorust SBOM Vulnerability Audit",
+    description:
+      "Check every dependency of a project for known vulnerabilities (CVE, GHSA, RustSec, PyPA): Cargo.lock, npm, PyPI and SBOM files, a public GitHub repo, or one package version. Free with no key.",
+    icon: "https://tensorust.com/img/v2/mascot-512.png",
+    homepage: "https://sbom.tensorust.com",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://sbom.tensorust.com/mcp"],
+    },
+    remoteUrl: "https://sbom.tensorust.com/mcp",
+  },
+  {
+    name: "polycool-polymarket",
+    title: "Polycool Polymarket",
+    description:
+      "Free read-only Polymarket data: live market odds, top traders by category, trader profiles, live trades, smart money moves, whale trades, the profit leaderboard and market statistics. 13 read-only tools; it places no orders and needs no wallet. Official server run by Polycool. Hosted Streamable HTTP server at https://polycoolapp.com/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; no sign-in or API key required.",
+    icon: "https://polycoolapp.com/favicon.png",
+    homepage: "https://polycoolapp.com/polymarket-mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://polycoolapp.com/mcp"],
+    },
+    remoteUrl: "https://polycoolapp.com/mcp",
+  },
+  {
+    name: "a7s-analytics",
+    title: "A7s Analytics",
+    description:
+      "Connect your AI assistant to A7s Analytics (A7s.ai) for web and AI traffic analytics, Google Search Console and SEO/GEO radars, Cloudflare edge and AI crawler telemetry, conversion funnels, and payment revenue attribution. Official server run by A7s.ai. Hosted Streamable HTTP server at https://a7s.ai/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in (PKCE S256 and dynamic client registration) with scoped permissions (stats:read, site:write, intelligence:spend), or an A7s.ai API key as a Bearer header. An A7s.ai account is required (Free plan includes 5 sites, 100K human page views/month, and 100 MCP/API queries/month; payment connectors require Indie or Pro).",
+    icon: "https://a7s.ai/logo.png",
+    homepage: "https://a7s.ai/docs/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://a7s.ai/mcp"],
+    },
+    remoteUrl: "https://a7s.ai/mcp",
+  },
+  {
+    name: "nano-studio-pro",
+    title: "Nano Studio Pro",
+    description:
+      "Search your own images and videos by what is inside them (objects, colors, textures and scenes, with bounding boxes), and make new ones: pictures on Nano Banana 3 and a layer canvas (8K, real transparency, up to 14 layers, depth maps), image-to-video on eight models, sprite and sticker sheets with frame coordinates, cutouts, 3D models, AI fonts, sounds and short films planned as storyboards. Every paid action can be quoted first with dry_run, and each token can carry a daily credit cap. Official server run by Nano Studio Pro. Hosted Streamable HTTP server at https://nanostudiopro.com/api/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in (PKCE, dynamic client registration), or a personal access token as a Bearer header. A Nano Studio Pro account is required (7-day free trial).",
+    icon: "https://nanostudiopro.com/brand/app-icon-512.png",
+    homepage: "https://nanostudiopro.com/docs/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://nanostudiopro.com/api/mcp"],
+    },
+    remoteUrl: "https://nanostudiopro.com/api/mcp",
+  },
+  {
+    name: "actimate",
+    title: "Actimate",
+    description:
+      "Manage your Actimate tasks, habits, goals, notes, schedules, reminders and focus sessions from your assistant. Official server run by Actimate. Hosted Streamable HTTP server at https://app.actimateai.io/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in (PKCE, dynamic client registration). An Actimate account with an active Pro subscription is required.",
+    icon: "https://www.actimate.io/connector-icon.png",
+    homepage: "https://www.actimate.io",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://app.actimateai.io/mcp"],
+    },
+    remoteUrl: "https://app.actimateai.io/mcp",
+  },
+  {
+    name: "rewuu-feedback-forms",
+    title: "Rewuu Feedback Forms",
+    description:
+      "Create feedback forms and read the original conversations your customers write, from your assistant. Official server run by Rewuu (AI customer feedback software). Hosted Streamable HTTP server at https://rewuu.com/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in as the Rewuu business owner, so no API key is required. You can also allow optional scopes to add rules your conversations follow or to start conversations from events; connected assistants cannot change or delete existing forms, conversations or rules, and never see withdrawn conversations or contact details.",
+    icon: "https://raw.githubusercontent.com/madashti23/rewuu-mcp/main/assets/logo-400.png",
+    homepage: "https://rewuu.com/docs/connecting-an-ai-assistant",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://rewuu.com/mcp"],
+    },
+    remoteUrl: "https://rewuu.com/mcp",
+  },
+  {
+    name: "parlacall",
+    title: "Parlacall",
+    description:
+      "MCP server for phone calls abroad. Ask what a call to a country or a number costs, check your balance and call history, and open Parlacall's call page with the number filled in. You press Call; no tool dials or spends money. Official server run by Parlacall. Hosted Streamable HTTP server at https://parlacall.com/api/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; uses a Parlacall API key from Settings. A Parlacall account is required.",
+    icon: "https://parlacall.com/apple-icon",
+    homepage: "https://parlacall.com/mcp",
+    apiKeyUrl: "https://parlacall.com/settings",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://parlacall.com/api/mcp", "--header", "Authorization:${PARLACALL_AUTH_HEADER}"],
+      env: {
+        PARLACALL_AUTH_HEADER: "Bearer YOUR_PARLACALL_API_KEY",
+      },
+    },
+    remoteUrl: "https://parlacall.com/api/mcp",
+    headers: {
+      Authorization: "Bearer YOUR_PARLACALL_API_KEY",
+    },
+  },
+  {
+    name: "tihub",
+    title: "TiHub",
+    description:
+      "Cloud and data cost estimates in your AI assistant: monthly Databricks, Snowflake, Amazon Redshift, AWS Glue and common AWS waste on 245 public list prices with official sources (checked 2026-12-12), with savings levers and read-only SQL or CLI commands to get real inputs; also small-business AI ideas and TiHub services. Official server run by TiHub. Hosted Streamable HTTP server at https://mcp.tihub.space/mcp with no authentication, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Read-only except one tool that sends a request to the TiHub team after the user confirms.",
+    icon: "https://tihub.space/logo.svg",
+    homepage: "https://mcp.tihub.space/",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.tihub.space/mcp"],
+    },
+    remoteUrl: "https://mcp.tihub.space/mcp",
+  },
+  {
+    name: "linkbunny-placement-checker",
+    title: "LinkBunny Placement Checker",
+    description:
+      "Check whether a published page links to the URL you expect. LinkBunny fetches the page's HTML and reports the outcome (found, not_found or indeterminate), each matching link's anchor text, rel values and nofollow, status and redirects for both URLs, and the page's declared canonical. One read-only tool, `inspect_placement`; it reads fetched HTML only, so links added by JavaScript can be missing. Official server run by LinkBunny. Hosted Streamable HTTP server at https://mcp.getlinkbunny.com/mcp with no account or API key, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.",
+    icon: "https://getlinkbunny.com/linkbunny-logo.png",
+    homepage: "https://getlinkbunny.com/tools/backlink-placement-checker",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.getlinkbunny.com/mcp"],
+    },
+    remoteUrl: "https://mcp.getlinkbunny.com/mcp",
+  },
+  {
+    name: "nulio",
+    title: "Nulio",
+    description:
+      "Ask your AI assistant about the data in your company's 1C:Enterprise databases, with the 1C rights of your own 1C user: list your databases, find objects and their fields, read catalogs, documents and register balances and turnovers, count rows and sums, run read-only 1C queries and read attached files. Changes to catalogs and documents go through a preview that the person confirms. A small connector on the office computer with 1C links it to Nulio; no inbound ports are opened. Official server run by Nulio. Hosted Streamable HTTP server at https://nulio.ru/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in (dynamic client registration and PKCE), no API key in the configuration. A Nulio organization with a connected 1C database is required; free for up to 5 databases and 5 employees.",
+    icon: "https://nulio.ru/icon-512.png",
+    homepage: "https://nulio.ru/docs/connect-ai/",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://nulio.ru/mcp"],
+    },
+    remoteUrl: "https://nulio.ru/mcp",
+  },
+  {
+    name: "marches-du-maroc",
+    title: "Marchés du Maroc",
+    description:
+      "Moroccan public procurement for your AI: search open and past tenders (appels d'offres) and purchase orders, read tender file documents, profile public buyers and winning companies, compare competitors, find open tenders that fit a company from its website, and get historical price bands by sector. 14 read only tools; every record links to its official notice. Independent site, not the official portal. Free and read only. Official server run by Marchés du Maroc. Hosted Streamable HTTP server at https://marchesdumaroc.com/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth sign-in (dynamic client registration and PKCE) or a free personal key from marchesdumaroc.com as a Bearer header. A free Marchés du Maroc account is required.",
+    icon: "https://raw.githubusercontent.com/walidboulanouar/marches-du-maroc-mcp/main/assets/logo/marches-du-maroc-512.png",
+    homepage: "https://marchesdumaroc.com/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://marchesdumaroc.com/mcp"],
+    },
+    remoteUrl: "https://marchesdumaroc.com/mcp",
+  },
+  {
+    name: "internet-aesthetics",
+    title: "Internet Aesthetics",
+    description:
+      "Look up 168 named visual styles, from Frutiger Aero and vaporwave to Bauhaus, with the palette, fonts, rules, what to avoid and credited references to real websites for each, so your AI designs in a named style instead of guessing. Official server run by Internet Aesthetics. Hosted Streamable HTTP server at https://internetaesthetics.com/mcp with no account or API key, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.",
+    icon: "https://internetaesthetics.com/icon-512.png",
+    homepage: "https://internetaesthetics.com/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://internetaesthetics.com/mcp"],
+    },
+    remoteUrl: "https://internetaesthetics.com/mcp",
+  },
+  {
     name: "navly",
     title: "Navly",
     description:
@@ -6146,6 +6413,19 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     remoteUrl: "https://calendar.lumman.co/mcp",
   },
   {
+    name: "multi-drive",
+    title: "Multi Drive",
+    description:
+      "Multi Drive puts all your Google Drive™, OneDrive and Dropbox accounts in Raycast. One question searches every drive by name, date changed or, where the drive allows, contents. It reads Word, Excel, PowerPoint and PDF files and Google Docs, Sheets and Slides. It moves and renames files and edits unshared Google Docs, never deleting a file; any drive can be read only. Hosted, with OAuth 2.1 sign-in and no API key.",
+    icon: "https://lumman.co/icon-drive-512.png",
+    homepage: "https://lumman.co/mcp/multi-drive",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://drive.lumman.co/mcp"],
+    },
+    remoteUrl: "https://drive.lumman.co/mcp",
+  },
+  {
     name: "multi-mail",
     title: "Multi Mail",
     description:
@@ -8781,6 +9061,58 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     },
     remoteUrl: "https://nindzia.com/mcp",
   },
+  {
+    name: "ioconnex-web-search",
+    title: "IOConnex Web Search",
+    description:
+      "Web search and fetch-as-clean-text for AI agents. Official server run by IOConnex. Hosted Streamable HTTP server at https://search.ioconnex.dev/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; no account or API key. 50 free calls per IP per month, then x402 USDC per call ($0.01) on Base, Solana, Arbitrum or Polygon; live price in the 402 challenge.",
+    icon: "https://ioconnex.dev/ioconnex-connector-icon.png",
+    homepage: "https://ioconnex.dev",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://search.ioconnex.dev/mcp"],
+    },
+    remoteUrl: "https://search.ioconnex.dev/mcp",
+  },
+  {
+    name: "ioconnex-doc-convert",
+    title: "IOConnex Doc Convert",
+    description:
+      "Document conversion and OCR for AI agents: PDF, Office documents and images to text and markdown. Official server run by IOConnex. Hosted Streamable HTTP server at https://convert.ioconnex.dev/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; no account or API key. 50 free calls per IP per month, then x402 USDC per call ($0.008) on Base, Solana, Arbitrum or Polygon; live price in the 402 challenge.",
+    icon: "https://ioconnex.dev/ioconnex-connector-icon.png",
+    homepage: "https://ioconnex.dev",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://convert.ioconnex.dev/mcp"],
+    },
+    remoteUrl: "https://convert.ioconnex.dev/mcp",
+  },
+  {
+    name: "ioconnex-price-tracker",
+    title: "IOConnex Price Tracker",
+    description:
+      "Price checking and best-price comparison for AI agents. Official server run by IOConnex. Hosted Streamable HTTP server at https://prices.ioconnex.dev/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; no account or API key. 50 free calls per IP per month, then x402 USDC per call ($0.005-$0.03) on Base, Solana, Arbitrum or Polygon; live price in the 402 challenge.",
+    icon: "https://ioconnex.dev/ioconnex-connector-icon.png",
+    homepage: "https://ioconnex.dev",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://prices.ioconnex.dev/mcp"],
+    },
+    remoteUrl: "https://prices.ioconnex.dev/mcp",
+  },
+  {
+    name: "ioconnex-agent-trust",
+    title: "IOConnex Agent Trust",
+    description:
+      "Trust-evidence registry for paid agent services: look up verification evidence before paying an agent service. Official server run by IOConnex. Hosted Streamable HTTP server at https://trust.ioconnex.dev/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; no account or API key. Lookups are free; paid writes get 10 free calls per IP per month, then x402 USDC per call (under $0.10) on Base, Solana, Arbitrum or Polygon. Sells verification evidence, never certifies truth.",
+    icon: "https://ioconnex.dev/ioconnex-connector-icon.png",
+    homepage: "https://ioconnex.dev",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://trust.ioconnex.dev/mcp"],
+    },
+    remoteUrl: "https://trust.ioconnex.dev/mcp",
+  },
 ];
 
 export const COMMUNITY_ENTRIES: RegistryEntry[] = [
@@ -9361,7 +9693,7 @@ export const COMMUNITY_ENTRIES: RegistryEntry[] = [
     name: "opus-growth",
     title: "Opus Growth",
     description:
-      "Manage ads from chat across Google, Meta, Microsoft, TikTok and LinkedIn: create and optimize campaigns, ad groups, creatives, audiences, bidding, keywords and extensions, plus reporting and SEO with Search Console, GA4, GTM, Google Business Profile and YouTube. Hosted remote Streamable HTTP server through `mcp-remote`; OAuth 2.1 sign-in with dynamic client registration and PKCE, no API key to paste.",
+      "Compare spend and conversions across Google Ads, Meta Ads, Microsoft Advertising, LinkedIn Ads, TikTok Ads, ChatGPT Ads, Apple Ads, Snapchat Ads and Reddit Ads. Review search terms, update campaign budgets and check results against GA4 and Search Console. Sign in with OAuth. A subscription is required after the seven-day trial.",
     icon: "https://raw.githubusercontent.com/opusgrowth/Opus-Growth-The-MCP-Connector-for-Ad-Platforms/main/assets/opus-growth-icon-orange-400.png",
     homepage: "https://opus-growth.com",
     configuration: {
