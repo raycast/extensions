@@ -1,6 +1,6 @@
 # Hyperduck History Changelog
 
-## [Update Screenshots] - {PR_MERGE_DATE}
+## [Update Screenshots] - 2026-12-20
 
 - Show the list, search and actions. Remove the screenshots of setup problems.
 
