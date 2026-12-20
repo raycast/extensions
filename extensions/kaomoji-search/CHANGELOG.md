@@ -1,4 +1,17 @@
-# Kaomoji Search Changelog
+# Kaomoji & Emoticons Changelog
+
+## [Emoticons, Categories & Zoom] - {PR_MERGE_DATE}
+
+- Rename to Kaomoji & Emoticons
+- Add thousands of dongers, Lenny faces and other text emoticons from Glyphy, in 42 new categories
+- Add a category dropdown
+- Search by several words, or by typing or pasting part of a face like `( ͡`
+- Rank Frequently Used and search results by how often and how recently a kaomoji was used, and add a Reset Ranking action
+- Make the grid the default layout, with zoom actions
+- Scale long kaomoji to fit their grid cell
+- Add an empty view
+- Load results a page at a time
+- Update screenshots
 
 ## [Use native copy/paste actions] - 2026-05-10
 

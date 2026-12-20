@@ -1,16 +1,14 @@
 import { Grid } from "@raycast/api";
-import { KaomojiActions } from "./KaomojiActions";
+import { ReactNode } from "react";
 import { getBase64SvgUrl } from "../utils/svg";
 import { SearchResult } from "../types";
 
 interface KaomojiGridItemProps {
   searchResult: SearchResult;
-  primaryAction: Preferences["primaryAction"];
-  toggleFavorite: (kaomoji: SearchResult) => void;
-  isFavorite: (kaomoji: SearchResult) => boolean;
+  actions: ReactNode;
 }
 
-export function KaomojiGridItem({ searchResult, primaryAction, toggleFavorite, isFavorite }: KaomojiGridItemProps) {
+export function KaomojiGridItem({ searchResult, actions }: KaomojiGridItemProps) {
   return (
     <Grid.Item
       content={{
@@ -20,14 +18,7 @@ export function KaomojiGridItem({ searchResult, primaryAction, toggleFavorite, i
         },
       }}
       title={searchResult.description}
-      actions={
-        <KaomojiActions
-          searchResult={searchResult}
-          primaryAction={primaryAction}
-          toggleFavorite={toggleFavorite}
-          isFavorite={isFavorite}
-        />
-      }
+      actions={actions}
     />
   );
 }
