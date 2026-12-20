@@ -2,11 +2,17 @@
 
 [Slashtype](https://slashtype.co/?utm_source=raycast) keeps your text snippets in one cloud library and types them on every Mac you use: type `/addr` in any app and it becomes your address. This extension brings that library into Raycast, and brings your Raycast snippets into it.
 
+## Check your export before you connect
+
+Run **Export Snippets** in Raycast. [Check the JSON in your browser](https://slashtype.co/raycast-snippets?utm_source=raycast&utm_medium=store#check-snippets) to see which keywords repeat, which snippets need a keyword, and which placeholders will appear as plain text. You can try the example without an account or a file.
+
+You can also open **Import Raycast Snippets**, press **⌘ K** and choose **Check Export in Browser**. Select the file in the browser to check it locally. The action opens the page without sending your file. Only submitting the import form in Raycast sends the file to your connected library.
+
 ## Commands
 
 - **Search Snippets**: search your library by keyword, name or text, then paste or copy a snippet.
 - **Create Snippet**: add a snippet to your library. Every Mac you connected types it after its next sync.
-- **Import Raycast Snippets**: run Raycast's own Export Snippets command, then choose the file it saved. Every snippet with a keyword comes into your library; a keyword your library already has is left as it is.
+- **Import Raycast Snippets**: run Raycast's own Export Snippets command, then choose the file it saved. New, valid keywords are added up to your library limit. Existing snippets stay as they are.
 
 ## Setup
 

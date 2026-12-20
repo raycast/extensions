@@ -11,6 +11,8 @@ export function siteLink(path: string): string {
 export const KEYS_PAGE = siteLink("/app/keys?app=raycast");
 export const LIBRARY_PAGE = siteLink("/app");
 export const PLAN_PAGE = siteLink("/app/plan");
+// The browser opens a fixed page. No file names, contents or pairing details are passed.
+export const CHECK_EXPORT_PAGE = siteLink("/raycast-snippets?utm_medium=extension") + "#check-snippets";
 
 /** The one command that installs Slashtype on a Mac, so the snippets type in every app there. */
 export const INSTALL_COMMAND = `curl -fsSL ${SITE}/install/raycast | sh`;
