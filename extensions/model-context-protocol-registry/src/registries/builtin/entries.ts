@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "appscend",
+    title: "AppScend",
+    description:
+      "Publish your iOS app: fix what Apple would reject, set up App Store Connect, submit. Before you submit, it checks the code, your App Store Connect setup and the running app for what Apple would reject (privacy manifest ITMS-91061, Sign in with Apple, account deletion, paywall 3.1.2, 4.3 spam), with the guideline and the fix, and your coding agent fixes each one. It sets up in-app purchases and subscriptions (Missing Metadata included), screenshots, review notes and a demo account, tests the app in the Simulator, uploads (Xcode or eas submit) and submits. Stuck in Waiting for Review, it drafts the expedite request; after a rejection it matches Apple's message to fixes and drafts your reply. For Expo, React Native, Flutter and Swift apps, including vibe-coded ones. Hosted Streamable HTTP server with OAuth sign-in, no API key to paste; work runs on your own Mac, and anything that publishes or spends asks you first. An AppScend account is required (scans are free; getting an app approved is a one-time pass per app). Raycast connects directly over HTTP; other clients use the local mcp-remote proxy, which requires Node.js.",
+    icon: "https://appscend.ai/icon.svg",
+    homepage: "https://appscend.ai/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://api.appscend.ai/mcp"],
+    },
+    remoteUrl: "https://api.appscend.ai/mcp",
+  },
+  {
     name: "valuecase",
     title: "Valuecase",
     description:
