@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Update Keenable description] - {PR_MERGE_DATE}
+## [Update Keenable description] - 2026-12-20
 
 - Keenable: replace the outdated keyless figure (1,000 requests an hour) with "rate-limited per IP", matching Keenable's current rate-limit docs.
 
