@@ -1,9 +1,8 @@
 # Arca Changelog
 
-## [Embed Cards & Dependency Updates] - 2026-12-19
+## [Embed Links, Mermaid & Raycast API Update] - {PR_MERGE_DATE}
 
-- Added inline embed cards for Arca documents, mindmaps and projects
-- Updated Raycast API, utilities and build dependencies
+- Render Arca document, mindmap and project embeds as links and Mermaid diagrams as fenced code blocks, and update the Raycast API to 2.18.1
 
 ## [Embed Documents, Mindmaps & Projects] - 2026-06-12
 

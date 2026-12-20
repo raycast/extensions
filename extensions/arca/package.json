@@ -18,18 +18,21 @@
     {
       "name": "create-task",
       "title": "Create Task",
+      "subtitle": "Arca",
       "description": "Creates a task in a specific list",
       "mode": "view"
     },
     {
       "name": "my-tasks",
       "title": "My Tasks",
+      "subtitle": "Arca",
       "description": "View all tasks assigned to you across all workspaces",
       "mode": "view"
     },
     {
       "name": "planned",
       "title": "Planned Tasks",
+      "subtitle": "Arca",
       "description": "View tasks with due or start dates, grouped by date",
       "mode": "view"
     }
