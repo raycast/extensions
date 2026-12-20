@@ -13,14 +13,10 @@ import {
 import fs from "node:fs";
 import { randomUUID } from "node:crypto";
 import path from "node:path";
-import {
-  LiveStreamError,
-  fetchVideoInfo,
-  isLiveStream,
-  isPlaylistProbe,
-  outputTemplateIn,
-  runVideoDownload,
-} from "../lib/ytdlp.js";
+import { LiveStreamError, fetchVideoInfo, isLiveStream, isPlaylistProbe, outputTemplateIn } from "../lib/ytdlp.js";
+import { AlreadyRunningError, SettledElsewhereError, runVideoJob } from "../lib/jobs/client.js";
+import { jobEnv, settleOnStart } from "../lib/jobs/env.js";
+import { markSettledAfter, videoJob } from "../lib/jobs/video-job.js";
 import { getConfig, getVideoExtras } from "../lib/config.js";
 import { composeVideoFormat } from "../lib/video-format.js";
 import {
@@ -196,38 +192,83 @@ export default async function tool(input: Input) {
 
   // Reserve a YouTube hourly slot before spawning yt-dlp, for the session these cookies make.
   await requireDestination(downloadPath, bestFormat?.filesize ?? bestFormat?.filesize_approx);
+  // Downloads that finished while no command was open count in the hour first.
+  await settleOnStart();
   const rateCheck = await reserveYouTubeDownload({ url, cookiesFromBrowser, count: 1, video });
   if (!rateCheck.allowed) {
     throw new Error(`${rateCheck.title}: ${rateCheck.message}`);
   }
 
+  const kind = audioFormat ? "audio" : "video";
+  const title = sanitizeVideoTitle(video.title);
+  // What the history shows as the format. It also tells two downloads of this link apart, so a video the site lists
+  // no formats for is named by the saved defaults it is downloaded with.
+  const formatLabel = audioFormat
+    ? audioFormat.toUpperCase()
+    : bestFormat
+      ? `${bestFormat.resolution} · ${bestFormat.ext.toUpperCase()}`
+      : `${config.videoQuality === "best" ? "Best" : config.videoQuality === "smallest" ? "Smallest" : `${config.videoQuality}p`} · ${config.videoContainer.toUpperCase()}`;
+  const meta = {
+    uploader: video.uploader ?? video.channel ?? undefined,
+    thumbnail: video.thumbnail ?? undefined,
+    source: video.extractor_key ?? undefined,
+    duration: video.duration || undefined,
+  };
+
   let filePath = "";
   let savedCount = 0;
+  // The background job, once it started: its id names the history entry, and its folder is marked settled at the end.
+  let job: { runId: string; dir: string } | undefined;
+  // Another command settled the job first: it recorded the download and counted it, so this one does neither.
+  let settledElsewhere = false;
+  let failed = false;
   try {
-    ({ filePath } = await runVideoDownload(
-      ytdlPath,
-      {
-        url,
-        format,
-        outputTemplate: outputTemplateIn(downloadPath),
-        forceIpv4,
-        ffmpegPath,
-        denoPath: deno,
-        idleMs: getIdleTimeoutMs(),
-        knownSitesOnly: true,
-        extractors,
-        cookiesFromBrowser,
-        // As a download from the form does: the saved metadata and SponsorBlock choices.
-        embedMetadata: extras.embedMetadata,
-        sponsorCut: extras.sponsorCut,
-        onFileSaved: (count) => {
-          savedCount = count;
+    // The worker runs it, so it finishes even when the chat is closed; Download History shows it then.
+    const started = await runVideoJob(
+      jobEnv(),
+      videoJob({
+        init: { kind, url, folder: downloadPath, title, format: formatLabel, meta },
+        binaryPath: ytdlPath,
+        options: {
+          url,
+          format,
+          outputTemplate: outputTemplateIn(downloadPath),
+          forceIpv4,
+          ffmpegPath,
+          denoPath: deno,
+          idleMs: getIdleTimeoutMs(),
+          knownSitesOnly: true,
+          extractors,
+          cookiesFromBrowser,
+          // As a download from the form does: the saved metadata and SponsorBlock choices.
+          embedMetadata: extras.embedMetadata,
+          sponsorCut: extras.sponsorCut,
         },
-      },
-      () => undefined,
-    ));
+        list: false,
+        noun: audioFormat ? "file" : "video",
+        verb: "Download",
+        rateCheck,
+        cookiesFromBrowser,
+        count: 1,
+      }),
+      {},
+    );
+    job = { runId: started.runId, dir: started.dir };
+    savedCount = started.savedCount;
+    ({ filePath } = started.result);
     if (filePath && savedCount === 0) savedCount = 1;
   } catch (error) {
+    if (error instanceof AlreadyRunningError) {
+      throw new Error("This download is already running. It will appear in Download History when it finishes.");
+    }
+    if (error instanceof SettledElsewhereError) {
+      settledElsewhere = true;
+      throw new Error("The download finished. See it in Download History.");
+    }
+    failed = true;
+    const { runId, dir, savedCount: saved } = error as { runId?: string; dir?: string; savedCount?: number };
+    if (runId && dir) job = { runId, dir };
+    savedCount = saved ?? savedCount;
     if (isYouTube(url) && isYouTubeRateLimitError(error)) {
       const notice = await recordYouTubeRateLimitHit({ url, cookiesFromBrowser, video, error });
       if (notice) throw new Error(`${notice.title}: ${notice.message}`);
@@ -236,34 +277,33 @@ export default async function tool(input: Input) {
       `Failed to download ${audioFormat ? "audio" : "video"}: ${errorSummary(error instanceof Error ? error.message : String(error))}`,
     );
   } finally {
-    await settleYouTubeReservation({ reservationId: rateCheck.reservationId, actualCount: savedCount });
+    if (!settledElsewhere) {
+      await settleYouTubeReservation({ reservationId: rateCheck.reservationId, actualCount: savedCount });
+    }
+    // A failed download is not listed (as before); its job is settled all the same, so no later start lists it.
+    if (failed && job) await markSettledAfter(job.dir);
   }
 
   if (!filePath) {
+    if (job) await markSettledAfter(job.dir);
     throw new Error("Could not determine downloaded file path");
   }
 
-  // Show AI downloads in the Download History too.
+  // Show AI downloads in the Download History too, under the job's id: a later settle of the job replaces this entry.
   await recordDownload({
-    id: randomUUID(),
+    id: job?.runId ?? randomUUID(),
     url,
-    kind: audioFormat ? "audio" : "video",
+    kind,
     status: "done",
-    title: sanitizeVideoTitle(video.title),
-    uploader: video.uploader ?? video.channel ?? undefined,
-    thumbnail: video.thumbnail ?? undefined,
-    source: video.extractor_key ?? undefined,
-    duration: video.duration || undefined,
-    format: audioFormat
-      ? audioFormat.toUpperCase()
-      : bestFormat
-        ? `${bestFormat.resolution} · ${bestFormat.ext.toUpperCase()}`
-        : undefined,
+    title,
+    ...meta,
+    format: formatLabel,
     folder: downloadPath,
     filePath,
     startedAt,
     finishedAt: Date.now(),
   });
+  if (job) await markSettledAfter(job.dir);
 
   return {
     downloadedPath: filePath,

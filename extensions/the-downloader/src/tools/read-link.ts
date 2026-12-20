@@ -1,5 +1,6 @@
 import { linkTextForAI } from "../lib/link-chat.js";
 import { loadLinkContext } from "../lib/link-loader.js";
+import { settleOnStart } from "../lib/jobs/env.js";
 
 type Input = {
   /**
@@ -25,6 +26,8 @@ const LANGUAGE_RE = /^[a-z]{2,3}(-[A-Za-z]{2,4})?$/;
  * link again is instant. Refuses local and private network addresses.
  */
 export default async function tool(input: Input) {
+  // Downloads that finished while no command was open: recorded and counted now, without holding up this tool.
+  void settleOnStart();
   const language = input.language && LANGUAGE_RE.test(input.language) ? input.language : "auto";
   // loadLinkContext rejects anything that isn't an http(s) link before a tool runs.
   // Pages that refuse apps or have no text fall back to the Internet Archive's copy, labelled as such.

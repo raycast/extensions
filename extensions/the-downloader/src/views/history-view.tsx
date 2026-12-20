@@ -42,6 +42,7 @@ import { siteName } from "../lib/media-info.js";
 import { markdownImage } from "../lib/svg.js";
 import { uniqueFilePath } from "../lib/unique-path.js";
 import { downloadPath } from "../utils.js";
+import { settleOnStart } from "../lib/jobs/env.js";
 import { ChatAboutLinkAction, confirmCommandChange } from "./chat-action.js";
 
 const FILTERS: { value: HistoryFilter; title: string; icon: Icon }[] = [
@@ -238,6 +239,10 @@ export function DownloadHistory() {
     };
     reload.current = load;
     void load();
+    // Downloads that finished while Raycast was closed go into the history first; read it again once they have.
+    void settleOnStart().then(() => {
+      if (active) void load();
+    });
     const timer = setInterval(load, 2000);
     return () => {
       active = false;

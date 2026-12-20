@@ -702,6 +702,12 @@ export function renewYouTubeReservation(reservationId: string, now = Date.now())
     const mine = held.get(reservationId);
     if (!mine) return;
     const state = await loadState();
+    // A background job's reservation that another command settled (it found the job finished first): this process
+    // never settles it itself, so the renewing stops here instead of putting the reservation back.
+    if (state.settled?.includes(reservationId)) {
+      release(reservationId);
+      return;
+    }
     state.reservations = [
       ...pruneReservations(state.reservations, now).filter((r) => r.id !== reservationId),
       { id: reservationId, bucket: mine.bucket, count: mine.count, expiresAt: now + RESERVATION_TTL_MS },

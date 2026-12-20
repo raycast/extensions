@@ -32,14 +32,10 @@ import { getConfig, getVideoExtras } from "./lib/config.js";
 import { destinationIssue } from "./lib/destination.js";
 import { failureActions, openCommand } from "./lib/command-actions.js";
 import { composeVideoFormat } from "./lib/video-format.js";
-import {
-  LiveStreamError,
-  fetchVideoInfo,
-  isPlaylistProbe,
-  outputTemplateIn,
-  playlistTemplateIn,
-  runVideoDownload,
-} from "./lib/ytdlp.js";
+import { LiveStreamError, fetchVideoInfo, isPlaylistProbe, outputTemplateIn, playlistTemplateIn } from "./lib/ytdlp.js";
+import { AlreadyRunningError, SettledElsewhereError, runVideoJob } from "./lib/jobs/client.js";
+import { jobEnv, settleOnStart } from "./lib/jobs/env.js";
+import { markSettledAfter, videoJob } from "./lib/jobs/video-job.js";
 import { ensureFreshTools, hintOutdatedTool } from "./lib/tool-updates.js";
 import { GalleryDownloadError, isLoginRequiredError, runGalleryDownload } from "./lib/gallerydl.js";
 import { resolveBrowser } from "./lib/browsers.js";
@@ -111,11 +107,15 @@ function track(kind: DownloadKind, url: string, format?: string, folder = downlo
   return new DownloadSession({ kind, url, folder, format });
 }
 
-/** Record the outcome the toast now shows. Cancelled downloads are not recorded. */
+/**
+ * Record the outcome the toast now shows. Cancelled downloads are not recorded. `runId` is a background job's: its
+ * entry takes that id, so settling the job again replaces it instead of adding one.
+ */
 function settle(
   session: DownloadSession,
   toast: Toast,
   outcome: { filePath?: string; error?: unknown; list?: { items: number; folder: string } },
+  runId?: string,
 ) {
   if (toast.style === Toast.Style.Success) {
     session.succeed({
@@ -128,7 +128,7 @@ function settle(
   } else {
     session.fail({ title: toast.title, message: toast.message, cancelled: isAbort(outcome.error) });
   }
-  return recordDownload(entryFromSnapshot(session.getSnapshot()));
+  return recordDownload(entryFromSnapshot(session.getSnapshot(), runId));
 }
 
 function paintCancelled(toast: Toast) {
@@ -187,6 +187,8 @@ async function linkAtHand(): Promise<string | undefined> {
 
 /** Run the download; resolves with the toast left on screen, whose actions may still be used. */
 async function download(props: LaunchProps<{ arguments: Arguments.FastDownload }>): Promise<Toast | undefined> {
+  // Downloads that finished while no command was open; a video download waits for it before it counts the hour.
+  const settling = settleOnStart();
   // Spotify downloads are gone: what they kept in the support folder goes too.
   void removeSpotdlLeftovers(environment.supportPath);
   // Trimmed: a pasted link often ends with a space or a newline.
@@ -414,11 +416,9 @@ async function download(props: LaunchProps<{ arguments: Arguments.FastDownload }
   let knownList = isYouTubeListUrl(url);
   const listCap = playlistMaxItems(config.videoMediaType === "audio" ? "audio" : "video");
   // A list takes its per-run limit, or what is left of the hourly YouTube limit when that is less.
-  const rateCheck = await reserveYouTubeDownload({
-    url,
-    cookiesFromBrowser: extras.cookiesFromBrowser,
-    ...(knownList ? planListReservation({ picked: 0, cap: listCap }) : { count: 1 }),
-  });
+  const plan = knownList ? planListReservation({ picked: 0, cap: listCap }) : { count: 1 };
+  await settling;
+  const rateCheck = await reserveYouTubeDownload({ url, cookiesFromBrowser: extras.cookiesFromBrowser, ...plan });
   if (!rateCheck.allowed) {
     return showToast({ style: Toast.Style.Failure, title: rateCheck.title, message: rateCheck.message });
   }
@@ -440,6 +440,12 @@ async function download(props: LaunchProps<{ arguments: Arguments.FastDownload }
   );
   let outcome: Parameters<typeof settle>[2] = {};
   let savedCount = 0;
+  // The background job, once it started: its id names the history entry, and its folder is marked settled at the end.
+  let job: { runId: string; dir: string } | undefined;
+  // Another command settled the job first: it recorded the download and counted it, so this one does neither.
+  let settledElsewhere = false;
+  // A job of the same download was running already: nothing of this one's to record.
+  let alreadyRunning = false;
   const kind = config.videoMediaType === "audio" ? "audio" : "video";
   let checkingPlaylist = !isYouTube(url) && !!listCap;
   try {
@@ -460,43 +466,47 @@ async function download(props: LaunchProps<{ arguments: Arguments.FastDownload }
     const archive = knownList
       ? preparePlaylistArchive({ supportPath: environment.supportPath, url, kind, folder: downloadPath })
       : undefined;
-    const {
-      filePath,
-      files,
-      total,
-      failure,
-      alreadySaved = 0,
-      blocked,
-      more,
-    } = await runVideoDownload(
-      ytdlPath,
-      {
-        url,
-        format,
-        outputTemplate: knownList ? playlistTemplateIn(downloadPath) : outputTemplateIn(downloadPath),
-        ffmpegPath,
-        denoPath: deno,
-        idleMs: getIdleTimeoutMs(),
-        abortSignal: signal,
+    // The worker runs it, so it goes on after Raycast closes: only Stop Download ends it.
+    const started = await runVideoJob(
+      jobEnv(),
+      videoJob({
+        init: session.getSnapshot(),
+        binaryPath: ytdlPath,
+        options: {
+          url,
+          format,
+          outputTemplate: knownList ? playlistTemplateIn(downloadPath) : outputTemplateIn(downloadPath),
+          ffmpegPath,
+          denoPath: deno,
+          idleMs: getIdleTimeoutMs(),
+          cookiesFromBrowser: extras.cookiesFromBrowser,
+          embedMetadata: extras.embedMetadata,
+          sponsorCut: extras.sponsorCut,
+          forceIpv4: extras.forceIpv4,
+          playlist: knownList || maxItems ? { maxItems } : undefined,
+          downloadArchive: archive,
+          extractors: galleryVideoExtractors(url),
+          // The pauses also come before a single video, so only where the link says it is a list.
+          sleep: knownList ? playlistSleep() : undefined,
+        },
+        list: knownList,
+        noun,
+        verb: "Run",
+        rateCheck,
         cookiesFromBrowser: extras.cookiesFromBrowser,
-        embedMetadata: extras.embedMetadata,
-        sponsorCut: extras.sponsorCut,
-        forceIpv4: extras.forceIpv4,
-        playlist: knownList || maxItems ? { maxItems } : undefined,
-        downloadArchive: archive,
-        extractors: galleryVideoExtractors(url),
-        // The pauses also come before a single video, so only where the link says it is a list.
-        sleep: knownList ? playlistSleep() : undefined,
-        onFileSaved: (count) => {
-          savedCount = count;
+        count: plan.count,
+      }),
+      {
+        stopSignal: signal,
+        onSnapshot: (s) => {
+          session.adopt(s);
+          toast.message = progressMessage(s) || toast.message;
         },
       },
-      () => undefined,
-      (event) => {
-        session.ytdlp(event);
-        if (event.type === "progress") toast.message = progressMessage(session.getSnapshot()) || toast.message;
-      },
     );
+    job = { runId: started.runId, dir: started.dir };
+    savedCount = started.savedCount;
+    const { filePath, files, total, failure, alreadySaved = 0, blocked, more } = started.result;
     savedCount = Math.max(savedCount, files.length || (filePath ? 1 : 0));
     const wasList = knownList || files.length > 1 || (total ?? 0) > 1;
     // One video whose file is there although yt-dlp failed after it: a failed download, as before the cap.
@@ -547,7 +557,33 @@ async function download(props: LaunchProps<{ arguments: Arguments.FastDownload }
     }
   } catch (error) {
     outcome = { error };
-    if (isAbort(error)) {
+    // A job's failure says which job it was and what it saved; a failure thrown above after the job ended does not.
+    const { runId, dir, savedCount: saved } = error as { runId?: string; dir?: string; savedCount?: number };
+    if (!(error instanceof AlreadyRunningError) && runId && dir) job = { runId, dir };
+    if (!(error instanceof AlreadyRunningError)) savedCount = saved ?? savedCount;
+    if (error instanceof AlreadyRunningError) {
+      // No job of this command's: the running one records itself when it ends.
+      alreadyRunning = true;
+      toast.style = Toast.Style.Failure;
+      toast.title = "Already Downloading";
+      toast.message = "This download is still running. See it in Download History.";
+      toast.primaryAction = { title: "Open Download History", onAction: () => openCommand("history") };
+      toast.secondaryAction = undefined;
+      session.fail({ title: "Already Downloading", cancelled: true });
+    } else if (error instanceof SettledElsewhereError) {
+      settledElsewhere = true;
+      toast.style = Toast.Style.Success;
+      toast.title = "Download Finished";
+      toast.message = "See it in Download History.";
+      toast.primaryAction = undefined;
+      toast.secondaryAction = undefined;
+    } else if (error instanceof Error && error.name === "InterruptedError") {
+      toast.style = Toast.Style.Failure;
+      toast.title = "Download Interrupted";
+      toast.message = error.message;
+      toast.primaryAction = undefined;
+      toast.secondaryAction = undefined;
+    } else if (isAbort(error)) {
       paintCancelled(toast);
       // A stopped playlist keeps what it saved: say so, and how to get the rest.
       if (knownList && savedCount > 0) {
@@ -576,8 +612,13 @@ async function download(props: LaunchProps<{ arguments: Arguments.FastDownload }
       }
     }
   } finally {
-    await settleYouTubeReservation({ reservationId: rateCheck.reservationId, actualCount: savedCount });
+    if (!settledElsewhere) {
+      await settleYouTubeReservation({ reservationId: rateCheck.reservationId, actualCount: savedCount });
+    }
   }
-  await settle(session, toast, outcome);
+  if (alreadyRunning || settledElsewhere) return toast;
+  await settle(session, toast, outcome, job?.runId);
+  // Last, once the entry is in the history: until then a later start would settle the job again.
+  if (job) await markSettledAfter(job.dir);
   return toast;
 }

@@ -1,0 +1,79 @@
+import { getPreferenceValues } from "@raycast/api";
+import { isYouTube } from "../detect.js";
+import type { DownloadInit } from "../download-session.js";
+import type { RateLimitCheck } from "../rate-limit.js";
+import type { VideoDownloadArgs } from "../ytdlp.js";
+import { NewJob, markSettled } from "./client.js";
+import type { VideoJobSpec } from "./files.js";
+
+// What a command hands the background worker: the same arguments it gave runVideoDownload, written to job.json. Only
+// plain data survives that file, so everything that lives in the command (the abort signal, the callbacks) stays here;
+// the worker sets up its own.
+
+const COMMAND_ONLY = new Set(["abortSignal", "onFileSaved", "onSpawn", "onCleanupState"]);
+
+function plainOptions(options: VideoDownloadArgs): VideoJobSpec["options"] {
+  const kept: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(options)) {
+    // Anything else that cannot be written to a file is dropped too, so a field added to the arguments later can't
+    // turn into an empty object in job.json.
+    if (COMMAND_ONLY.has(key) || typeof value === "function" || value instanceof AbortSignal) continue;
+    kept[key] = value;
+  }
+  return kept as VideoJobSpec["options"];
+}
+
+/** Only the fields of a download's start, so a session's snapshot can be passed as well. */
+function initOf(init: DownloadInit): DownloadInit {
+  const { kind, url, folder, title, format, meta } = init;
+  return { kind, url, folder, title, format, meta };
+}
+
+/** The job a call site's runVideoDownload arguments describe. */
+export function videoJob(o: {
+  init: DownloadInit;
+  binaryPath: string;
+  options: VideoDownloadArgs;
+  list: boolean;
+  noun: "video" | "file";
+  verb: "Download" | "Run";
+  rateCheck: RateLimitCheck;
+  cookiesFromBrowser?: string;
+  count: number;
+}): NewJob {
+  const { rateCheck } = o;
+  const reservationId = rateCheck.allowed ? rateCheck.reservationId : undefined;
+  const granted = rateCheck.allowed ? rateCheck.granted : undefined;
+  const { notifyWhenFinished } = getPreferenceValues<ExtensionPreferences>();
+  return {
+    kind: "video",
+    init: initOf(o.init),
+    binaryPath: o.binaryPath,
+    options: plainOptions(o.options),
+    list: o.list,
+    noun: o.noun,
+    verb: o.verb,
+    // The same bucket reserveYouTubeDownload counted it in, so the settle step releases what was held.
+    reservation: reservationId
+      ? { id: reservationId, bucket: rateCheck.session === "guest" ? "guest" : "account", count: granted ?? o.count }
+      : undefined,
+    youtube: isYouTube(o.init.url)
+      ? { cookiesFromBrowser: o.cookiesFromBrowser, session: rateCheck.session }
+      : undefined,
+    // On unless turned off; a preference Raycast has not stored yet reads as unset.
+    notify: notifyWhenFinished !== false,
+  };
+}
+
+/**
+ * Mark a job this command did the bookkeeping for as settled, once its history entry is `recorded`. Never throws: a
+ * job left unmarked is settled again at a later start, which replaces the same entry and counts nothing twice.
+ */
+export async function markSettledAfter(dir: string, recorded?: Promise<unknown>): Promise<void> {
+  try {
+    await recorded;
+    markSettled(dir);
+  } catch {
+    /* settled again at a later start */
+  }
+}

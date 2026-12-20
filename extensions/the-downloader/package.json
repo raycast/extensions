@@ -735,6 +735,15 @@
       "required": false
     },
     {
+      "name": "notifyWhenFinished",
+      "title": "Advanced: Notify When Finished",
+      "label": "Show a notification when a download finishes after you left it (macOS)",
+      "description": "Video and audio downloads keep running after you close Raycast. On macOS, a system notification says when one finishes or fails.",
+      "type": "checkbox",
+      "default": true,
+      "required": false
+    },
+    {
       "name": "limitYouTubeGuestPerHour",
       "title": "Limits: YouTube Videos per Hour (Guest)",
       "description": "Most YouTube videos per rolling hour without a signed-in browser. Default 30; 0 = no limit. At your own risk: you're responsible for any consequences (IP or account blocks, breaking a site's terms). Mass downloading isn't recommended.",

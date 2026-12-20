@@ -3,6 +3,7 @@ import { loadChats } from "../lib/chat-store.js";
 import { loadHistory } from "../lib/history.js";
 import { KIND_ICON } from "../lib/kinds.js";
 import { mentionUri, recentLinks, searchRecentLinks } from "../lib/mentions.js";
+import { settleOnStart } from "../lib/jobs/env.js";
 
 type Input = {
   /**
@@ -25,6 +26,8 @@ type Item = {
  * what the link says — a video's transcript, a post's caption or an article.
  */
 export default async function tool(input: Input): Promise<Item[]> {
+  // Downloads that finished while no command was open go into the history first, so they are offered too.
+  await settleOnStart();
   // Either store failing still leaves the other's links to offer.
   const [chats, history] = await Promise.all([loadChats().catch(() => []), loadHistory().catch(() => [])]);
   return searchRecentLinks(recentLinks(chats, history), input.query ?? "").map((link) => ({

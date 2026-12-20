@@ -7,6 +7,7 @@ import { videoToLink } from "../lib/sources/video.js";
 import { isValidUrl, normalizeUrl } from "../lib/url.js";
 import { fetchVideoInfo, isLiveStream } from "../lib/ytdlp.js";
 import { forceIpv4, getDenoPath, getIdleTimeoutMs, getytdlPath } from "../utils.js";
+import { settleOnStart } from "../lib/jobs/env.js";
 
 type Input = {
   /**
@@ -22,6 +23,8 @@ type Input = {
  * tags and description — and for videos, which caption languages exist.
  */
 export default async function tool(input: Input) {
+  // Downloads that finished while no command was open: recorded and counted now, without holding up this tool.
+  void settleOnStart();
   // The interactive commands gate URLs through isValidUrl; this model-driven
   // entry point must too (defense in depth against a prompt-injected value).
   const raw = typeof input.url === "string" ? input.url.trim() : "";

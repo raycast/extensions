@@ -10,6 +10,7 @@ import {
 } from "@raycast/api";
 import { isValidUrl } from "./utils.js";
 import { removeSpotdlLeftovers } from "./lib/removed-spotdl.js";
+import { settleOnStart } from "./lib/jobs/env.js";
 import { DownloadForm } from "./views/download-form.js";
 
 const { autoLoadUrlFromClipboard, autoLoadUrlFromSelectedText, enableBrowserExtensionSupport } =
@@ -21,6 +22,8 @@ export default function Command(props: LaunchProps) {
   const [startupDone, setStartupDone] = useState(false);
 
   useEffect(() => {
+    // Downloads that finished while no command was open: recorded and counted now, without holding up the form.
+    void settleOnStart();
     // Spotify downloads are gone: what they kept in the support folder goes too.
     void removeSpotdlLeftovers(environment.supportPath);
     (async () => {

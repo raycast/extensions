@@ -56,7 +56,6 @@ import {
   outputTemplateIn,
   playlistTemplateIn,
   runThumbnailDownload,
-  runVideoDownload,
 } from "../lib/ytdlp.js";
 import { clipLabel, clipSuffix, parseClip } from "../lib/clip.js";
 import { describeVideoNumbers, parseVideoNumbers } from "../lib/video-numbers.js";
@@ -104,6 +103,9 @@ import {
   savePageAsMarkdown,
 } from "../lib/page-markdown.js";
 import { DownloadInit, DownloadSession, trackRunningDownload } from "../lib/download-session.js";
+import { AlreadyRunningError, SettledElsewhereError, runVideoJob } from "../lib/jobs/client.js";
+import { jobEnv, settleOnStart } from "../lib/jobs/env.js";
+import { markSettledAfter, videoJob } from "../lib/jobs/video-job.js";
 import { entryFromSnapshot, recordDownload } from "../lib/history.js";
 import {
   LinkedFile,
@@ -140,7 +142,7 @@ import { MediaPreview } from "./media-preview.js";
 import Installer from "./installer.js";
 import { installed, missingTools } from "../lib/tool-setup.js";
 import { destinationIssue } from "../lib/destination.js";
-import { failureActions } from "../lib/command-actions.js";
+import { failureActions, openCommand } from "../lib/command-actions.js";
 import Updater from "./updater.js";
 import { Doctor } from "./doctor.js";
 
@@ -187,22 +189,25 @@ const formatTitle = (value: string) => FORMAT_TITLE[value] ?? value.toUpperCase(
 /**
  * Mirror a finished toast onto the download view and record it in the history.
  * `list` is for a playlist: how many videos it saved, and the folder they are in.
+ * `runId` is a background job's: its entry takes that id, so settling the job again replaces it instead of adding one.
+ * Resolves once the entry is recorded; callers don't wait for it, so the toast is never held up.
  */
 function succeedSession(
   session: DownloadSession,
   toast: Toast,
   filePath?: string,
   list?: { items: number; folder: string },
-) {
+  runId?: string,
+): Promise<void> {
   session.succeed({ filePath: filePath || undefined, title: toast.title, message: toast.message, ...list });
-  if (list?.items === 0) return;
-  void recordDownload(entryFromSnapshot(session.getSnapshot()));
+  if (list?.items === 0) return Promise.resolve();
+  return recordDownload(entryFromSnapshot(session.getSnapshot(), runId));
 }
 
 /** Mirror a failure toast (after `failToast` or a custom one) onto the download view and record it. */
-function failSession(session: DownloadSession, toast: Toast, error?: unknown) {
+function failSession(session: DownloadSession, toast: Toast, error?: unknown, runId?: string): Promise<void> {
   session.fail({ title: toast.title, message: toast.message, cancelled: error instanceof AbortError });
-  void recordDownload(entryFromSnapshot(session.getSnapshot()));
+  return recordDownload(entryFromSnapshot(session.getSnapshot(), runId));
 }
 
 /**
@@ -350,11 +355,17 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
    * options and a `done()` to call on completion. The toast's first action
    * becomes "Stop Download", which aborts the in-flight child, and the
    * controller is tracked so unmount cleanup can kill anything still running.
+   * A `background` download (a job the worker runs) is only stopped by Stop
+   * Download: it is not tracked, so leaving the form or the command lets it run on.
    */
-  function startAbortable(toast: Toast, session?: DownloadSession): { signal: AbortSignal; done: () => void } {
+  function startAbortable(
+    toast: Toast,
+    session?: DownloadSession,
+    background = false,
+  ): { signal: AbortSignal; done: () => void } {
     const controller = new AbortController();
-    activeAbort.current = controller;
-    const untrack = trackRunningDownload(controller);
+    if (!background) activeAbort.current = controller;
+    const untrack = background ? () => undefined : trackRunningDownload(controller);
     toast.primaryAction = { title: "Stop Download", onAction: () => controller.abort() };
     session?.onStop(() => controller.abort());
     return {
@@ -1118,6 +1129,8 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
     const plan = list
       ? planListReservation({ picked: picked.length, cap: maxItems, listed: playlistTotal })
       : { count: 1, upTo: false };
+    // Downloads that finished while no command was open count in the hour first.
+    await settleOnStart();
     const rateCheck = await reserveYouTubeDownload({
       url: submitUrl,
       cookiesFromBrowser: extras.cookiesFromBrowser,
@@ -1169,8 +1182,14 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
       true,
       list ? listTitle : undefined,
     );
-    const { signal, done } = startAbortable(toast, session);
+    // The worker runs it, so it goes on after the form or Raycast closes: only Stop Download ends it.
+    const { signal, done } = startAbortable(toast, session, true);
     let savedCount = 0;
+    // The background job, once it started: its id names the history entry, and its folder is marked settled at the end.
+    let job: { runId: string; dir: string } | undefined;
+    // Another command settled the job first: it recorded the download and counted it, so this one does neither.
+    let settledElsewhere = false;
+    let recorded: Promise<void> | undefined;
     // A playlist remembers its finished videos, so downloading it again (after
     // Stop, a block or a failure) skips them without asking the site about each.
     const kind = ft === "audio" ? "audio" : "video";
@@ -1186,53 +1205,56 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
         })
       : undefined;
     try {
-      const {
-        filePath,
-        files,
-        total,
-        failure,
-        alreadySaved = 0,
-        blocked,
-        more,
-      } = await runVideoDownload(
-        getytdlPath(),
-        {
-          url: submitUrl,
-          format,
-          outputTemplate: list
-            ? playlistTemplateIn(folder)
-            : suffix
-              ? suffixedTemplateIn(folder, suffix)
-              : outputTemplateIn(folder),
-          clip: cut,
-          // The original is asked for by name too, where the format has an audio stream
-          // of its own: what yt-dlp takes unasked depends on the selector (see `videoFormatSelector`).
-          audioLanguage: track && takesAudioLanguage(format.split("#")[0]) ? track.code : undefined,
-          subtitles,
-          playlist: list,
-          downloadArchive: archive,
-          extractors: galleryVideoExtractors(submitUrl),
-          sleep: list ? playlistSleep() : undefined,
-          sleepSubtitles: subtitles ? subtitleSleepSec() : undefined,
-          ffmpegPath: getffmpegPath(),
-          denoPath: fs.existsSync(denoPath) ? denoPath : undefined,
-          idleMs: getIdleTimeoutMs(),
-          abortSignal: signal,
+      const started = await runVideoJob(
+        jobEnv(),
+        videoJob({
+          init: session.getSnapshot(),
+          binaryPath: getytdlPath(),
+          options: {
+            url: submitUrl,
+            format,
+            outputTemplate: list
+              ? playlistTemplateIn(folder)
+              : suffix
+                ? suffixedTemplateIn(folder, suffix)
+                : outputTemplateIn(folder),
+            clip: cut,
+            // The original is asked for by name too, where the format has an audio stream
+            // of its own: what yt-dlp takes unasked depends on the selector (see `videoFormatSelector`).
+            audioLanguage: track && takesAudioLanguage(format.split("#")[0]) ? track.code : undefined,
+            subtitles,
+            playlist: list,
+            downloadArchive: archive,
+            extractors: galleryVideoExtractors(submitUrl),
+            sleep: list ? playlistSleep() : undefined,
+            sleepSubtitles: subtitles ? subtitleSleepSec() : undefined,
+            ffmpegPath: getffmpegPath(),
+            denoPath: fs.existsSync(denoPath) ? denoPath : undefined,
+            idleMs: getIdleTimeoutMs(),
+            cookiesFromBrowser: extras.cookiesFromBrowser,
+            embedMetadata: extras.embedMetadata,
+            // The form's own choice for this download; the preference where the field isn't shown.
+            sponsorCut: parseSponsorCut(values.sponsorBlock ?? extras.sponsorCut),
+            forceIpv4: extras.forceIpv4,
+          },
+          list: !!list,
+          noun,
+          verb: "Download",
+          rateCheck,
           cookiesFromBrowser: extras.cookiesFromBrowser,
-          embedMetadata: extras.embedMetadata,
-          // The form's own choice for this download; the preference where the field isn't shown.
-          sponsorCut: parseSponsorCut(values.sponsorBlock ?? extras.sponsorCut),
-          forceIpv4: extras.forceIpv4,
-          onFileSaved: (count) => {
-            savedCount = count;
+          count: plan.count,
+        }),
+        {
+          stopSignal: signal,
+          onSnapshot: (s) => {
+            session.adopt(s);
+            toast.message = progressMessage(s) || toast.message;
           },
         },
-        () => undefined,
-        (event) => {
-          session.ytdlp(event);
-          if (event.type === "progress") toast.message = progressMessage(session.getSnapshot()) || toast.message;
-        },
       );
+      job = { runId: started.runId, dir: started.dir };
+      savedCount = started.savedCount;
+      const { filePath, files, total, failure, alreadySaved = 0, blocked, more } = started.result;
       savedCount = Math.max(savedCount, files.length || (filePath ? 1 : 0));
       // `failure` with files saved, or several files: the link was a list even when
       // the form took it for one video (none of its first videos could be read).
@@ -1277,8 +1299,9 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
           toast.secondaryAction = failure
             ? { title: "Copy Error", onAction: () => Clipboard.copy(failure) }
             : undefined;
-          if (result.ok) succeedSession(session, toast, undefined, { items: files.length, folder: listFolder });
-          else failSession(session, toast);
+          recorded = result.ok
+            ? succeedSession(session, toast, undefined, { items: files.length, folder: listFolder }, job.runId)
+            : failSession(session, toast, undefined, job.runId);
           return;
         }
       }
@@ -1300,8 +1323,40 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
       } else {
         toast.secondaryAction = undefined;
       }
-      succeedSession(session, toast, filePath);
+      recorded = succeedSession(session, toast, filePath, undefined, job.runId);
     } catch (error) {
+      if (error instanceof AlreadyRunningError) {
+        // No job of this command's: the running one records itself when it ends.
+        toast.style = Toast.Style.Failure;
+        toast.title = "Already Downloading";
+        toast.message = "This download is still running. See it in Download History.";
+        toast.primaryAction = { title: "Open Download History", onAction: () => openCommand("history") };
+        toast.secondaryAction = undefined;
+        session.fail({ title: "Already Downloading", cancelled: true });
+        return;
+      }
+      if (error instanceof SettledElsewhereError) {
+        settledElsewhere = true;
+        toast.style = Toast.Style.Success;
+        toast.title = "Download Finished";
+        toast.message = "See it in Download History.";
+        toast.primaryAction = undefined;
+        toast.secondaryAction = undefined;
+        session.succeed({ title: "Download Finished", message: "See it in Download History." });
+        return;
+      }
+      const { runId, dir, savedCount: saved } = error as { runId?: string; dir?: string; savedCount?: number };
+      if (runId && dir) job = { runId, dir };
+      savedCount = saved ?? 0;
+      if (error instanceof Error && error.name === "InterruptedError") {
+        toast.style = Toast.Style.Failure;
+        toast.title = "Download Interrupted";
+        toast.message = error.message;
+        toast.primaryAction = undefined;
+        toast.secondaryAction = undefined;
+        recorded = failSession(session, toast, error, job?.runId);
+        return;
+      }
       if (!(error instanceof AbortError) && isYouTube(submitUrl) && isYouTubeRateLimitError(error)) {
         const notice = await recordYouTubeRateLimitHit({
           url: submitUrl,
@@ -1318,7 +1373,7 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
             onAction: () => Clipboard.copy(error instanceof Error ? error.message : String(error)),
           };
           toast.secondaryAction = undefined;
-          failSession(session, toast, error);
+          recorded = failSession(session, toast, error, job?.runId);
           return;
         }
       }
@@ -1330,10 +1385,16 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
         toast.secondaryAction ??= toast.primaryAction;
         toast.primaryAction = { title: "Open Folder", onAction: () => open(folder) };
       }
-      failSession(session, toast, error);
+      recorded = failSession(session, toast, error, job?.runId);
     } finally {
-      await settleYouTubeReservation({ reservationId: rateCheck.reservationId, actualCount: savedCount });
+      if (!settledElsewhere) {
+        await settleYouTubeReservation({ reservationId: rateCheck.reservationId, actualCount: savedCount });
+      }
       done();
+      // Last, once the entry is in the history: until then a later start would settle the job again.
+      if (job && !settledElsewhere) {
+        void markSettledAfter(job.dir, recorded);
+      }
     }
   }
 

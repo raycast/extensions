@@ -8,6 +8,7 @@ import { requireDestination } from "../lib/destination.js";
 import { archiveNote, savePageAsMarkdown } from "../lib/page-markdown.js";
 import { assertPublicHost } from "../lib/safe-fetch.js";
 import { markdownPath } from "../utils.js";
+import { settleOnStart } from "../lib/jobs/env.js";
 
 type Input = {
   /**
@@ -43,6 +44,8 @@ export const confirmation: Tool.Confirmation<Input> = async (input) => {
  * private network addresses.
  */
 export default async function tool(input: Input) {
+  // Downloads that finished while no command was open: recorded and counted now, without holding up this tool.
+  void settleOnStart();
   requireMarkdown(input);
   const url = aiLink(input.url);
   assertSource(url, "webpage");

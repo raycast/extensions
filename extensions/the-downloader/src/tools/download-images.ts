@@ -10,6 +10,7 @@ import { errorSummary } from "../lib/run.js";
 import { assertPublicHost } from "../lib/safe-fetch.js";
 import { downloadPath, getGalleryDlPath, getIdleTimeoutMs } from "../utils.js";
 import { requireDestination } from "../lib/destination.js";
+import { settleOnStart } from "../lib/jobs/env.js";
 
 type Input = {
   /**
@@ -48,6 +49,8 @@ export const confirmation: Tool.Confirmation<Input> = async (input) => {
  * local and private network addresses.
  */
 export default async function tool(input: Input) {
+  // Downloads that finished while no command was open: recorded and counted now, without holding up this tool.
+  void settleOnStart();
   const url = aiLink(input.url);
   assertSource(url, "gallery");
   await assertPublicHost(url, { action: "download" });
