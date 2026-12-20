@@ -20,7 +20,10 @@ export type Post = {
   shareUrl?: string | null;
 };
 
-type Page<T> = { data: T[] };
+type Page<T> = { data?: T[]; meta?: { hasNextPage?: boolean; totalPages?: number } };
+
+/** The most pages read for one list (100 items each). */
+const MAX_PAGES = 50;
 
 /** Platforms that take a post with text only; the others need a picture or a video. */
 export const TEXT_PLATFORMS = ["TWITTER", "LINKEDIN", "LINKEDIN_PAGE", "FACEBOOK", "THREADS", "BLUESKY", "MASTODON"];
@@ -64,6 +67,8 @@ export async function api<T>(path: string, init: { method?: string; body?: unkno
       "Content-Type": "application/json",
     },
     body: init.body === undefined ? undefined : JSON.stringify(init.body),
+    // Never follow a redirect: it could carry the X-API-Key header to another host.
+    redirect: "error",
   });
   const raw = await response.text();
   let payload: unknown = null;
@@ -81,21 +86,39 @@ export async function api<T>(path: string, init: { method?: string; body?: unkno
         : raw.slice(0, 200);
     throw new Error(text || `HTTP ${response.status}`);
   }
+  if (payload === null || typeof payload !== "object") {
+    throw new Error(`Social media studio sent an unexpected answer (HTTP ${response.status}).`);
+  }
   return payload as T;
 }
 
+/** Reads every page of a list endpoint. */
+async function listAll<T>(path: string): Promise<T[]> {
+  const items: T[] = [];
+  for (let page = 1; page <= MAX_PAGES; page++) {
+    const separator = path.includes("?") ? "&" : "?";
+    const result = await api<Page<T>>(`${path}${separator}limit=100&page=${page}`);
+    if (!Array.isArray(result.data)) {
+      throw new Error("Social media studio sent a list in an unexpected shape.");
+    }
+    items.push(...result.data);
+    const more = result.meta?.hasNextPage ?? result.data.length === 100;
+    if (!more || result.data.length === 0) break;
+  }
+  return items;
+}
+
 export async function listAccounts(): Promise<Account[]> {
-  const page = await api<Page<Account>>("/v1/accounts?limit=100");
-  return page.data ?? [];
+  return listAll<Account>("/v1/accounts");
 }
 
 export async function listScheduledPosts(): Promise<Post[]> {
-  const page = await api<Page<Post>>("/v1/posts?status=SCHEDULED&limit=100");
-  return (page.data ?? []).sort((a, b) => String(a.scheduledAt).localeCompare(String(b.scheduledAt)));
+  const posts = await listAll<Post>("/v1/posts?status=SCHEDULED");
+  return posts.sort((a, b) => String(a.scheduledAt).localeCompare(String(b.scheduledAt)));
 }
 
 export async function createPost(input: { text: string; platform: string; accountId: string; scheduledAt?: Date }) {
-  return api<Post>("/v1/posts", {
+  const post = await api<Post>("/v1/posts", {
     method: "POST",
     body: {
       text: input.text,
@@ -105,8 +128,12 @@ export async function createPost(input: { text: string; platform: string; accoun
       ...(input.scheduledAt ? { scheduledAt: input.scheduledAt.toISOString() } : {}),
     },
   });
+  if (!post?.id) throw new Error("Social media studio did not confirm the post.");
+  return post;
 }
 
 export async function unschedulePost(id: string) {
-  return api<Post>(`/v1/posts/${encodeURIComponent(id)}/unschedule`, { method: "POST" });
+  const post = await api<Post>(`/v1/posts/${encodeURIComponent(id)}/unschedule`, { method: "POST" });
+  if (!post?.id) throw new Error("Social media studio did not confirm the change.");
+  return post;
 }
