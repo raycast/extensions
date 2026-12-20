@@ -1,6 +1,6 @@
 # Pyth Prices Changelog
 
-## [Initial release] - {PR_MERGE_DATE}
+## [Initial release] - 2026-12-20
 
 - Follow live prices in a widget with 1m, 5m, 1h and 24h charts.
 - Search available feeds and inspect daily, weekly and monthly highs and lows.
