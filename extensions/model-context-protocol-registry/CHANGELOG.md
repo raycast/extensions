@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Update Alexein AI description] - 2026-12-20
+
+- Alexein AI's description now leads with its line, "Memory layer for your AI agents, your apps, and you", and no longer mentions routines, which aren't available yet.
+
 ## [Add ThriveDesk MCP Server] - 2026-12-20
 
 - Add ThriveDesk to the official registry: search, reply, tag, assign and report on ThriveDesk help desk conversations. Hosted Streamable HTTP server at https://mcp.thrivedesk.com with OAuth 2.1 sign-in (dynamic client registration), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
