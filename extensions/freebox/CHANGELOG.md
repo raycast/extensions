@@ -1,6 +1,6 @@
 # Freebox Changelog
 
-## [Initial Version] - {PR_MERGE_DATE}
+## [Initial Version] - 2026-12-20
 
 - Pair with a Freebox Server and monitor Internet status, traffic, temperatures, firmware and uptime.
 - Search active devices, copy IP addresses, display guest QR codes and manage Wi-Fi and downloads.
