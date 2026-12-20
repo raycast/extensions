@@ -30,7 +30,7 @@
       "name": "search",
       "title": "Search Web",
       "subtitle": "Bright Data",
-      "description": "Search Google or Bing and read any result as Markdown.",
+      "description": "Search Google or Bing and read results as Markdown.",
       "mode": "view",
       "arguments": [
         {
