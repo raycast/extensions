@@ -1,12 +1,13 @@
 import { SourceType, Video } from "../types.js";
 import { ToolId } from "./tools.js";
 import { galleryMayHaveVideo, needsJsRuntime } from "./detect.js";
+import { isMediaFileUrl } from "./direct-file.js";
 
-/** What the user wants out of a URL — the Download form's second field. */
-export type Filetype = "image" | "video" | "audio" | "transcript" | "website";
+/** What the user wants out of a URL — the Download form's second field. `file`: the link's file as it is. */
+export type Filetype = "image" | "video" | "audio" | "transcript" | "website" | "file";
 
-/** Filetype dropdown order (all five are always shown; detection only preselects). */
-export const FILETYPES: Filetype[] = ["video", "audio", "image", "transcript", "website"];
+/** Filetype dropdown order (detection decides which are shown and preselects one). */
+export const FILETYPES: Filetype[] = ["video", "audio", "image", "transcript", "website", "file"];
 
 /**
  * The Filetype detection preselects for a detected source. `audioPreferred` is the
@@ -18,6 +19,8 @@ export function defaultFiletype(source: SourceType, audioPreferred: boolean): Fi
       return "image";
     case "webpage":
       return "website";
+    case "file":
+      return "file";
     case "video":
     default:
       return audioPreferred ? "audio" : "video";
@@ -37,8 +40,9 @@ export function saveModeLabel(mode: string | undefined): string {
   return isMarkdownMode(mode) ? "Markdown" : mode === "lightweight" ? "Lightweight (no JavaScript)" : "Complete";
 }
 
-/** The tool a (source, filetype) selection runs. */
-export function resolveTool(source: SourceType, filetype: Filetype): ToolId {
+/** The tool a (source, filetype) selection runs; `extension` for a file the extension downloads itself. */
+export function resolveTool(source: SourceType, filetype: Filetype): ToolId | "extension" {
+  if (filetype === "file") return "extension";
   if (filetype === "website") return "monolith";
   if (filetype === "image") return source === "gallery" ? "gallery-dl" : "yt-dlp";
   // filetype === "video" || filetype === "audio" || filetype === "transcript"
@@ -57,11 +61,18 @@ export function resolveTool(source: SourceType, filetype: Filetype): ToolId {
 const SUPPORTED: Record<SourceType, Filetype[]> = {
   video: ["video", "audio", "image", "transcript"],
   gallery: ["image"],
-  webpage: ["video", "audio", "website"],
+  // File last and never preselected: a page that is a file after all (a download link without an extension).
+  webpage: ["video", "audio", "website", "file"],
+  // A link straight to a file is that file; a video or audio file may also be tried with yt-dlp (see `url` below).
+  file: ["file"],
 };
 
-/** The filetypes a detected source supports, in dropdown order. */
-export function supportedFiletypes(source: SourceType): Filetype[] {
+/**
+ * The filetypes a detected source supports, in dropdown order. A link straight to a video or audio file (`url`)
+ * offers Video and Audio as well.
+ */
+export function supportedFiletypes(source: SourceType, url = ""): Filetype[] {
+  if (source === "file" && isMediaFileUrl(url)) return ["video", "audio", "file"];
   return SUPPORTED[source] ?? FILETYPES;
 }
 
@@ -78,7 +89,8 @@ export type UnavailableFiletype = { filetype: Filetype; reason: string };
  */
 export function probesWithYtdlp(source: SourceType, url = ""): boolean {
   if (source === "gallery") return galleryMayHaveVideo(url);
-  return supportedFiletypes(source).some((ft) => resolveTool(source, ft) === "yt-dlp");
+  // A file that is no video or audio is never asked about: nothing yt-dlp says changes what it is.
+  return supportedFiletypes(source, url).some((ft) => resolveTool(source, ft) === "yt-dlp");
 }
 
 /** Formats that are a picture, whatever codec the extractor gave them. */
@@ -129,10 +141,24 @@ function mediaGaps(video: Video): Partial<Record<Filetype, string>> {
 export function probedFiletypes(
   source: SourceType,
   probe: LinkProbe | undefined,
+  url = "",
 ): { options: Filetype[]; unavailable: UnavailableFiletype[] } {
-  const base = supportedFiletypes(source);
+  const base = supportedFiletypes(source, url);
   const keep = { options: base, unavailable: [] };
   if (!probe) return keep;
+  if (source === "file") {
+    // A media file stays the file it is: only Video and Audio depend on what yt-dlp found.
+    if (!probesWithYtdlp(source, url)) return keep;
+    const gaps = probe.kind === "media" ? mediaGaps(probe.video) : {};
+    const unavailable: UnavailableFiletype[] = [];
+    const options = base.filter((ft) => {
+      if (resolveTool(source, ft) !== "yt-dlp") return true;
+      const reason = probe.kind === "no-media" ? "yt-dlp finds no video or audio in this file" : gaps[ft];
+      if (reason) unavailable.push({ filetype: ft, reason });
+      return !reason;
+    });
+    return { options, unavailable };
+  }
   if (source === "gallery") {
     // An album, a photo or no media leaves Image alone (never Website).
     if (probe.kind !== "media" || !isSingleVideo(probe.video)) return keep;
@@ -178,8 +204,8 @@ export function chooseFiletype(options: Filetype[], picked: Filetype | undefined
  * source's sensible default. Used when the URL changes under a filetype the
  * user previously picked (e.g. they had Video selected, then pasted Pinterest).
  */
-export function clampFiletype(source: SourceType, current: Filetype, audioPreferred: boolean): Filetype {
-  return supportedFiletypes(source).includes(current) ? current : defaultFiletype(source, audioPreferred);
+export function clampFiletype(source: SourceType, current: Filetype, audioPreferred: boolean, url = ""): Filetype {
+  return supportedFiletypes(source, url).includes(current) ? current : defaultFiletype(source, audioPreferred);
 }
 
 /** A short, human note explaining what the detected source supports and why. */
@@ -188,7 +214,9 @@ export function filetypeGuidance(source: SourceType): string {
     case "gallery":
       return "Image gallery — Image downloads every image with gallery-dl. Video and Audio are offered when yt-dlp finds a video at the link.";
     case "webpage":
-      return "Not a known media site — it will be saved as a webpage with monolith. If it hosts a video, choose Video or Audio to try yt-dlp.";
+      return "Not a known media site — it will be saved as a webpage with monolith. If it hosts a video, choose Video or Audio to try yt-dlp. If the link is a file, choose File.";
+    case "file":
+      return "A link straight to a file — File downloads it as it is, and can pause and go on where it stopped. For a video or audio file, Video and Audio try yt-dlp.";
     case "video":
     default:
       return "Video site — choose Video, Audio, Transcript, or the thumbnail Image.";
@@ -203,6 +231,8 @@ export function filetypeGuidance(source: SourceType): string {
  */
 export function requiredTools(source: SourceType, filetype: Filetype, url = "", webpageMode = ""): string[] {
   const tool = resolveTool(source, filetype);
+  // The extension downloads a file itself.
+  if (tool === "extension") return [];
   // The Markdown save mode reads the page itself; only the HTML modes run monolith.
   if (tool === "monolith") return isMarkdownMode(webpageMode) ? [] : ["monolith"];
   if (tool === "gallery-dl") return ["gallery-dl"];
@@ -226,7 +256,7 @@ export function installedAlternatives(
   url: string,
   isInstalled: (tool: string) => boolean,
 ): Filetype[] {
-  return supportedFiletypes(source).filter(
+  return supportedFiletypes(source, url).filter(
     (ft) => ft !== current && requiredTools(source, ft, url).every((tool) => isInstalled(tool)),
   );
 }

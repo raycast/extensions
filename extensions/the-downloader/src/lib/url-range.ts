@@ -1,7 +1,8 @@
-import { isDirectFileUrl } from "./direct-file.js";
+import { detectSource } from "./detect.js";
 
 // Numbered ranges in a link to files: `https://example.com/scans/page[001-025].jpg` is 25 links, page001.jpg to
-// page025.jpg. Only links to files are expanded (`isDirectFileUrl`); brackets in any other link stay as they are.
+// page025.jpg. Only links to files are expanded (`detectSource` says "file": a known gallery or video site's link is
+// not, whatever its extension); brackets in any other link stay as they are.
 // Counted, never listed in full: a range of a billion costs nothing until its first few links are asked for.
 // Worker-safe and pure.
 
@@ -64,7 +65,8 @@ export function readRange(url: string): RangeRead {
   };
   // Judged with every range at its first number: a link to files with brackets, or any other link as it is.
   const sample = url.slice(0, from) + tail.replace(RANGE_RE, (_, a: string) => a);
-  if (!isDirectFileUrl(sample) || !isDirectFileUrl(link(range, start))) return { kind: "none" };
+  const isFile = (address: string) => detectSource(address) === "file";
+  if (!isFile(sample) || !isFile(link(range, start))) return { kind: "none" };
   if (matches.length > 1) return { kind: "refused", reason: SECOND_RANGE_REASON };
   return { kind: "range", range };
 }

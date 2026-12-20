@@ -72,7 +72,8 @@ import {
 } from "./lib/live-form.js";
 import { jobEnv, settleOnStart } from "./lib/jobs/env.js";
 import { jobToast } from "./lib/jobs/job-progress.js";
-import { galleryJob, galleryLoginHint, websiteJob } from "./lib/jobs/other-jobs.js";
+import { fileJob, galleryJob, galleryLoginHint, websiteJob } from "./lib/jobs/other-jobs.js";
+import { readRange } from "./lib/url-range.js";
 import { finishSession, settledOutcome } from "./lib/jobs/settle.js";
 import { markSettledAfter, videoJob } from "./lib/jobs/video-job.js";
 import { ensureFreshTools, hintOutdatedTool } from "./lib/tool-updates.js";
@@ -367,6 +368,16 @@ async function downloadWith(
   const { cookiesFromBrowser, cookiesFromBrowserCustom, webpageSaveMode, markdownImages, webpageLinkedFiles } =
     getPreferenceValues<ExtensionPreferences>();
   const type = detectSource(url);
+  // A numbered range is many files: nothing of it is downloaded unseen. Download Links lists them to pick from.
+  const range = readRange(url);
+  if (range.kind === "refused") {
+    await showToast({ style: Toast.Style.Failure, title: "Can't Download This Link", message: range.reason });
+    return undefined;
+  }
+  if (range.kind === "range") {
+    await openCommand("download-links", { text: url });
+    return undefined;
+  }
   const savingNote = type === "webpage" && isMarkdownMode(webpageSaveMode);
   const issue = await destinationIssue(savingNote ? markdownPath : downloadPath, undefined, savingNote);
   if (issue)
@@ -532,6 +543,52 @@ async function downloadWith(
           toast.title = "Save Failed";
           toast.message = toastError(error);
           if (failureActions(toast, errorMessage(error)) && !markdown) await hintOutdatedTool(toast, "monolith");
+        }
+      }
+    }
+    await recordAndSettle(session, toast, outcome, job);
+    return toast;
+  }
+
+  if (type === "file") {
+    // The extension downloads it itself: no tool is needed.
+    const toast = await showToast({ style: Toast.Style.Animated, title: `Downloading File${from}` });
+    const session = track("file", url);
+    const { signal } = attachStop(toast, session);
+    let outcome: { filePath?: string; error?: unknown } = {};
+    let job: { runId: string; dir: string } | undefined;
+    await settling;
+    try {
+      const started = await runBackgroundJob(
+        jobEnv(),
+        fileJob({ init: session.getSnapshot(), titles: { done: "File Downloaded", failed: "Download Failed" } }),
+        // A pause, the person's or one after a lost connection, ends this command's wait: Download History resumes it.
+        { stopSignal: signal, onSnapshot: onJobSnapshot(session, toast, from), whenPaused: "reject" },
+      );
+      job = { runId: started.runId, dir: started.dir };
+      const { filePath } = started.value;
+      outcome = { filePath };
+      toast.style = Toast.Style.Success;
+      toast.title = "File Downloaded";
+      toast.message = path.basename(filePath);
+      // Shown, not opened: the file may be a program or an installer.
+      toast.primaryAction = { title: "Open Folder", onAction: () => showInFinder(filePath) };
+      toast.secondaryAction = undefined;
+    } catch (error) {
+      if (pausedToast(toast, error)) return toast;
+      if (foreignJob(error, toast, session)) return toast;
+      outcome = { error };
+      job = jobOf(error) ?? job;
+      if (!interruptedToast(toast, error)) {
+        if (isAbort(error)) {
+          paintCancelled(toast, session, error);
+        } else {
+          toast.style = Toast.Style.Failure;
+          toast.title = "Download Failed";
+          toast.message = toastError(error);
+          failureActions(toast, errorMessage(error));
+          // No tool downloaded it: Check Tools has nothing to say about it.
+          if (toast.secondaryAction?.title === "Check Tools") toast.secondaryAction = undefined;
         }
       }
     }

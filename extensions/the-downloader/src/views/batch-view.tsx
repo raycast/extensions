@@ -17,9 +17,12 @@ import {
 import {
   BatchLink,
   CHANNEL_REFUSAL,
+  CutRange,
   PLAYLIST_REFUSAL,
   batchCapText,
   classify,
+  cutRangeText,
+  expandLinks,
   extractLinks,
   linkKey,
   planBatch,
@@ -28,7 +31,7 @@ import { startBatch } from "../lib/batch-start.js";
 import { openCommand } from "../lib/command-actions.js";
 import { settleOnStart } from "../lib/jobs/env.js";
 import type { MediaChoice } from "../lib/jobs/batch-jobs.js";
-import { batchMaxLinks } from "../lib/limits.js";
+import { batchMaxLinks, rangeLimit } from "../lib/limits.js";
 import { DownloadHistory, HISTORY_SHORTCUT } from "./history-view.js";
 import { DESELECT_ALL, SELECT_ALL } from "./selection-shortcuts.js";
 
@@ -50,10 +53,14 @@ const TYPE_TAGS: Record<BatchLink["type"], { value: string; color: Color }> = {
   video: { value: "Video", color: Color.Blue },
   gallery: { value: "Gallery", color: Color.Purple },
   webpage: { value: "Webpage", color: Color.Orange },
+  file: { value: "File", color: Color.Green },
 };
 
-/** Every link of every source once, in the order of the sections: a link found twice is listed where it came first. */
-function rowsOf(found: Found, pasted: string[]): Row[] {
+/**
+ * Every link of every source once, in the order of the sections: a link found twice is listed where it came first. A
+ * numbered range in a link to files (`file[001-025].zip`) is its files, at most `limit` of them (see `expandLinks`).
+ */
+function rowsOf(found: Found, pasted: string[], limit: number): Row[] {
   const rows: Row[] = [];
   const seen = new Set<string>();
   const add = (source: Source, url: string, title?: string) => {
@@ -62,11 +69,16 @@ function rowsOf(found: Found, pasted: string[]): Row[] {
     seen.add(key);
     rows.push({ ...classify(url), key, source, title: title?.trim() || url });
   };
-  for (const url of found.clipboard) add("clipboard", url);
-  for (const url of found.selected) add("selected", url);
+  for (const url of expandLinks(found.clipboard, limit).links) add("clipboard", url);
+  for (const url of expandLinks(found.selected, limit).links) add("selected", url);
   for (const tab of found.tabs) add("tabs", tab.url, tab.title);
-  for (const url of pasted) add("pasted", url);
+  for (const url of expandLinks(pasted, limit).links) add("pasted", url);
   return rows;
+}
+
+/** The ranges in these texts' links that stand for more files than are listed. */
+function cutRanges(texts: string[][], limit: number): CutRange[] {
+  return texts.flatMap((links) => expandLinks(links, limit).cut);
 }
 
 /** The links in the clipboard, the selected text and (with Browser Extension Support) the browser's tabs. */
@@ -97,9 +109,19 @@ async function readSources(tabsAllowed: boolean): Promise<Found> {
   return { clipboard: extractLinks(clipboard), selected: extractLinks(selected), tabs };
 }
 
-export function BatchView() {
+/** `initialText`: links handed over to be listed as pasted (a numbered range from Download or Fast Download). */
+export function BatchView({ initialText = "" }: { initialText?: string } = {}) {
   const { push } = useNavigation();
   const cap = useMemo(() => batchMaxLinks(), []);
+  // How many files one numbered range is listed as: as many as one batch takes, or RANGE_LIMIT_UNLIMITED.
+  const limit = useMemo(() => rangeLimit(), []);
+  // A range told of once: its length and that only the first are listed.
+  const told = useRef(new Set<string>());
+  const tellCut = (ranges: CutRange[]) => {
+    const fresh = ranges.find((range) => !told.current.has(range.url));
+    for (const range of ranges) told.current.add(range.url);
+    if (fresh) void showToast({ style: Toast.Style.Failure, ...cutRangeText(fresh, cap) });
+  };
   const tabsAllowed = useMemo(
     () =>
       !!getPreferenceValues<ExtensionPreferences>().enableBrowserExtensionSupport &&
@@ -113,7 +135,7 @@ export function BatchView() {
 
   const [loading, setLoading] = useState(true);
   const [found, setFound] = useState<Found>({ clipboard: [], selected: [], tabs: [] });
-  const [searchText, setSearchText] = useState("");
+  const [searchText, setSearchText] = useState(initialText);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [media, setMedia] = useState<MediaChoice>("prefs");
   const [starting, setStarting] = useState(false);
@@ -121,7 +143,7 @@ export function BatchView() {
   const offered = useRef(new Set<string>());
 
   const pasted = useMemo(() => extractLinks(searchText), [searchText]);
-  const rows = useMemo(() => rowsOf(found, pasted), [found, pasted]);
+  const rows = useMemo(() => rowsOf(found, pasted, limit), [found, pasted, limit]);
   const picked = rows.filter((row) => !row.refusal && selected.has(row.key));
 
   const refuseOverCap = () => {
@@ -149,11 +171,18 @@ export function BatchView() {
       const sources = await readSources(tabsAllowed);
       if (gone) return;
       setFound(sources);
-      // The clipboard's and the selected text's links are what opening this command asks for: picked from the start.
-      const initial = rowsOf(sources, []).filter((row) => row.source === "clipboard" || row.source === "selected");
+      // The clipboard's and the selected text's links are what opening this command asks for: picked from the start,
+      // and so are the links it was opened with.
+      const handed = extractLinks(initialText);
+      const initial = rowsOf(sources, handed, limit).filter(
+        (row) => row.source === "clipboard" || row.source === "selected" || row.source === "pasted",
+      );
+      for (const row of initial) if (row.source === "pasted") offered.current.add(row.key);
       const { taken, over } = planBatch(initial, cap);
       setSelected(new Set(taken.map((row) => row.key)));
-      if (over.length > 0) refuseOverCap();
+      const cut = cutRanges([sources.clipboard, sources.selected, handed], limit);
+      if (cut.length > 0) tellCut(cut);
+      else if (over.length > 0) refuseOverCap();
       setLoading(false);
     })();
     return () => {
@@ -163,7 +192,7 @@ export function BatchView() {
 
   const onSearchTextChange = (text: string) => {
     setSearchText(text);
-    const nextRows = rowsOf(found, extractLinks(text));
+    const nextRows = rowsOf(found, extractLinks(text), limit);
     // A pasted link taken out of the search bar is no longer listed, and is no longer picked either: what the title
     // counts is what ⌘↵ queues. Pasted again, it is offered again.
     const listed = new Set(nextRows.map((row) => row.key));
@@ -174,7 +203,9 @@ export function BatchView() {
     for (const row of fresh) offered.current.add(row.key);
     const { next, over } = selectUpTo(fresh, kept, nextRows);
     if (next.size !== selected.size || [...next].some((key) => !selected.has(key))) setSelected(next);
-    if (over) refuseOverCap();
+    const cut = cutRanges([extractLinks(text)], limit).filter((range) => !told.current.has(range.url));
+    if (cut.length > 0) tellCut(cut);
+    else if (over) refuseOverCap();
   };
 
   const toggle = (row: Row) => {

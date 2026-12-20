@@ -13064,6 +13064,24 @@ function sanitizeVideoTitle(name) {
 // src/lib/js-runtime.ts
 var import_node_fs14 = __toESM(require("node:fs"), 1);
 
+// src/lib/direct-file.ts
+var MEDIA_EXTENSIONS = new Set(
+  ["mp4 m4v mov webm mkv avi wmv flv mpg mpeg 3gp ogv", "mp3 m4a wav flac ogg oga opus aac aiff aif wma alac"].flatMap((group) => group.split(" ")).filter(Boolean)
+);
+var FILE_EXTENSIONS = new Set(
+  [
+    "pdf ps eps djvu epub mobi azw azw3 fb2 cbz cbr doc docx odt rtf tex bib ris pages",
+    "ppt pptx pps ppsx odp key xls xlsx ods numbers csv tsv",
+    "zip 7z rar tar gz tgz bz2 tbz2 xz txz zst lz lzma cab",
+    "dmg pkg iso img exe msi deb rpm apk appimage",
+    "jpg jpeg png gif webp avif heic heif bmp tif tiff svg ico psd raw cr2 nef arw dng exr hdr",
+    "ttf otf woff woff2",
+    "srt vtt ass ssa",
+    "obj ply stl gltf glb fbx blend usd usdz abc 3mf step stp",
+    "parquet sqlite h5 hdf5 nc npy npz mat sav dta rds feather arrow"
+  ].flatMap((group) => group.split(" ")).concat([...MEDIA_EXTENSIONS])
+);
+
 // src/lib/detect.ts
 var PINTEREST_DOMAINS = [
   "at",
@@ -35101,6 +35119,8 @@ async function loadReadableArticle(url, signal) {
   }
   return page;
 }
+var NOT_A_PAGE = "This link isn't a web page";
+var SAVE_AS_FILE_HINT = "To save it as a file, choose File under Filetype in Download.";
 var ASSETS_FOLDER = "assets";
 var MAX_PAGE_IMAGES = 80;
 var MAX_IMAGE_BYTES2 = 10 * 1024 * 1024;
@@ -35141,7 +35161,15 @@ async function saveImages(urls, dir2, options = {}) {
   return saved;
 }
 async function savePageAsMarkdown(url, folder, options = {}) {
-  const page = await loadReadableArticle(url, options.signal);
+  let page;
+  try {
+    page = await loadReadableArticle(url, options.signal);
+  } catch (error) {
+    if (error instanceof Error && error.message.startsWith(NOT_A_PAGE)) {
+      throw new Error(`${error.message} ${SAVE_AS_FILE_HINT}`);
+    }
+    throw error;
+  }
   const now = /* @__PURE__ */ new Date();
   const urls = [];
   const markdown = pageMarkdown(page, now, (address) => {
@@ -35227,7 +35255,7 @@ function reserveAssetsDir(folder, name) {
 var MAX_LINKED_FILES = 50;
 var MAX_LINKED_FILE_BYTES = 500 * 1024 * 1024;
 var MAX_LINKED_TOTAL_BYTES = 2 * 1024 * 1024 * 1024;
-var FILE_EXTENSIONS = new Set(
+var FILE_EXTENSIONS2 = new Set(
   [
     "pdf ps eps djvu epub mobi doc docx odt rtf tex bib ris",
     "ppt pptx pps ppsx odp key xls xlsx ods csv tsv",
@@ -35249,7 +35277,7 @@ function filesAmong(links, page) {
     if (target.protocol !== "http:" && target.protocol !== "https:") continue;
     if (!sameSite(target.hostname, page.hostname)) continue;
     const ext = import_node_path20.default.posix.extname(target.pathname).slice(1).toLowerCase();
-    if (!FILE_EXTENSIONS.has(ext)) continue;
+    if (!FILE_EXTENSIONS2.has(ext)) continue;
     target.hash = "";
     const known = found.get(target.href);
     if (known) {

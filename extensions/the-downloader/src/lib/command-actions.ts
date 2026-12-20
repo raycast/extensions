@@ -3,9 +3,15 @@ import { showFailureToast } from "@raycast/utils";
 import { cookieIssue, needsLogin } from "./run.js";
 import { isSiteBlock } from "./site-block.js";
 
-const titles = { doctor: "Check Tools", history: "Download History", index: "Download" };
+const titles = {
+  doctor: "Check Tools",
+  history: "Download History",
+  index: "Download",
+  "download-links": "Download Links",
+};
 
-export async function openCommand(name: keyof typeof titles, context?: { url: string }) {
+/** `context`: a link for Download (`url`), or links for Download Links to list (`text`). */
+export async function openCommand(name: keyof typeof titles, context?: { url: string } | { text: string }) {
   try {
     await launchCommand({ name, type: LaunchType.UserInitiated, context });
   } catch (error) {

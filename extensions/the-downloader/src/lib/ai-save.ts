@@ -25,7 +25,12 @@ const TOOL_FOR: Record<SourceType, string> = {
   video: "download-video (the video or its audio)",
   gallery: "download-images (a post's or gallery's images)",
   webpage: "save-webpage (a page or article)",
+  file: "the Download command",
 };
+
+/** What an AI tool that saves files says of a link straight to a file: no tool downloads one (they are the person's). */
+export const FILE_LINK_REFUSAL =
+  "This is a link straight to a file (an archive, a document, a program…). No AI tool downloads files: open the link in The Downloader's Download command to save it.";
 
 /**
  * Refuses a link that belongs to another tool, saying which: a tool handed the
@@ -35,5 +40,6 @@ const TOOL_FOR: Record<SourceType, string> = {
 export function assertSource(url: string, wanted: SourceType): void {
   const source = detectSource(url);
   if (source === wanted) return;
+  if (source === "file") throw new Error(FILE_LINK_REFUSAL);
   throw new Error(`This link is for ${TOOL_FOR[source]}, not ${TOOL_FOR[wanted].split(" ")[0]}.`);
 }

@@ -161,6 +161,11 @@ export async function loadPageMarkdown(url: string, options: { signal?: AbortSig
   return { markdown: pageMarkdown(page), title: page.ctx.title, url: page.ctx.url, archive: page.ctx.archive };
 }
 
+/** How safe-fetch's refusal of an answer that isn't a page begins. */
+const NOT_A_PAGE = "This link isn't a web page";
+/** What the Markdown mode adds to it. */
+export const SAVE_AS_FILE_HINT = "To save it as a file, choose File under Filetype in Download.";
+
 /** The folder, beside a note, that holds the images of the notes saved there: `assets/<note name>/`. */
 export const ASSETS_FOLDER = "assets";
 /** Most images saved for one page; the rest stay links to the web. */
@@ -255,7 +260,16 @@ export async function savePageAsMarkdown(
     onWritten?: (file: string) => void;
   } = {},
 ): Promise<MarkdownSaveResult> {
-  const page = await loadReadableArticle(url, options.signal);
+  let page: Awaited<ReturnType<typeof loadReadableArticle>>;
+  try {
+    page = await loadReadableArticle(url, options.signal);
+  } catch (error) {
+    // A link that is a file, not a page (a PDF, an archive): the Download form saves those as they are.
+    if (error instanceof Error && error.message.startsWith(NOT_A_PAGE)) {
+      throw new Error(`${error.message} ${SAVE_AS_FILE_HINT}`);
+    }
+    throw error;
+  }
   const now = new Date();
   const urls: string[] = [];
   const markdown = pageMarkdown(page, now, (address) => {

@@ -9,7 +9,7 @@ import { composeVideoFormat } from "../video-format.js";
 import { outputTemplateIn } from "../ytdlp.js";
 import { AlreadyRunningError, NewJob, RivalState } from "./client.js";
 import type { JobSpec } from "./files.js";
-import { galleryJob, galleryLoginHint, websiteJob } from "./other-jobs.js";
+import { fileJob, galleryJob, galleryLoginHint, websiteJob } from "./other-jobs.js";
 import { videoJob } from "./video-job.js";
 
 // Download Links: each picked link becomes its own background job, built from the preferences the way Fast Download
@@ -56,6 +56,14 @@ export function mediaTypeOf(settings: BatchSettings, media: MediaChoice): "video
   return media === "prefs" ? (settings.config.videoMediaType === "audio" ? "audio" : "video") : media;
 }
 
+/**
+ * The wait before a batch's direct file asks its site (F9), in ms: 1 to 3 s at random with the limits on, as a batch's
+ * videos and galleries wait through their tools' own sleeps; none with the limits off. `random` is for tests.
+ */
+export function filePoliteWaitMs(limits: boolean, random: () => number = Math.random): number | undefined {
+  return limits ? Math.round(1000 + random() * 2000) : undefined;
+}
+
 /** The tag a link's job gets: the batch, the link's site, and whether its site's jobs go one at a time. */
 export function batchTag(o: { id: string; size: number; site: string; settings: BatchSettings }): BatchTag {
   return { id: o.id, size: o.size, site: o.site, oneAtATime: o.settings.limits, notify: o.settings.notify };
@@ -92,6 +100,13 @@ export function batchJob(o: {
         },
         titles: { done: "Downloaded", failed: "Download Failed" },
         loginHint: galleryLoginHint(browser.label || undefined),
+      });
+    }
+    if (link.type === "file") {
+      return fileJob({
+        init: { kind: "file", url, folder: settings.folder },
+        titles: { done: "File Downloaded", failed: "Download Failed" },
+        politeWaitMs: filePoliteWaitMs(settings.limits),
       });
     }
     if (link.type === "webpage") {

@@ -136,7 +136,15 @@ import {
 } from "../lib/jobs/job-toasts.js";
 import { jobEnv, settleOnStart } from "../lib/jobs/env.js";
 import { jobToast } from "../lib/jobs/job-progress.js";
-import { galleryJob, galleryLoginHint, thumbnailJob, transcriptJob, websiteJob } from "../lib/jobs/other-jobs.js";
+import {
+  fileJob,
+  galleryJob,
+  galleryLoginHint,
+  thumbnailJob,
+  transcriptJob,
+  websiteJob,
+} from "../lib/jobs/other-jobs.js";
+import { RangeRead, rangeText, readRange } from "../lib/url-range.js";
 import { finishSession, settledOutcome } from "../lib/jobs/settle.js";
 import { alreadyText, countsLine } from "../lib/jobs/queue-view.js";
 import { useJobCounts } from "../lib/jobs/use-running-jobs.js";
@@ -186,6 +194,7 @@ const FILETYPE_TITLE: Record<Filetype, string> = {
   image: "Image",
   transcript: "Transcript",
   website: "Website",
+  file: "File",
 };
 
 const FILETYPE_ICON: Record<Filetype, Icon> = {
@@ -194,6 +203,7 @@ const FILETYPE_ICON: Record<Filetype, Icon> = {
   image: Icon.Image,
   transcript: Icon.Document,
   website: Icon.Globe,
+  file: Icon.Box,
 };
 
 const QUALITY_TITLE: Record<string, string> = {
@@ -487,6 +497,8 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
   const spotifyLink = isValidUrl(url) && isSpotify(url);
   const validUrl = isValidUrl(url) && !spotifyLink;
   const source = useMemo(() => detectSource(url), [url]);
+  // A numbered range in a link to files (`file[001-025].zip`): its files are picked in Download Links.
+  const range: RangeRead = useMemo(() => (validUrl ? readRange(normalizeUrl(url)) : { kind: "none" }), [url, validUrl]);
 
   // Probe every link whose source has yt-dlp filetypes — whatever is picked —
   // so the Filetype dropdown offers only what this link can give: no Video for
@@ -494,8 +506,13 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
   // page with no media (a Wikipedia article), Video next to Image for a
   // gallery link that is a video (a Reddit or Instagram video).
   const shouldFetchMeta = useMemo(
-    () => validUrl && probesWithYtdlp(source, url) && installed("yt-dlp") && (!isYouTube(url) || installed("deno")),
-    [validUrl, source, url, refresh],
+    () =>
+      validUrl &&
+      range.kind === "none" &&
+      probesWithYtdlp(source, normalizeUrl(url)) &&
+      installed("yt-dlp") &&
+      (!isYouTube(url) || installed("deno")),
+    [validUrl, source, url, refresh, range.kind],
   );
 
   const {
@@ -565,7 +582,10 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
     : noMedia
       ? { kind: "no-media" }
       : undefined;
-  const { options: filetypeOptions, unavailable } = probedFiletypes(source, linkProbe);
+  const linkOptions = probedFiletypes(source, linkProbe, validUrl ? normalizeUrl(url) : "");
+  // A range is many files: File only, handed to Download Links.
+  const filetypeOptions = range.kind === "none" ? linkOptions.options : (["file"] as Filetype[]);
+  const unavailable = range.kind === "none" ? linkOptions.unavailable : [];
 
   // Keep Filetype valid for the URL: the source default until the user picks
   // one, and even then a type this link offers (e.g. Video was picked, then a
@@ -796,6 +816,11 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
         .join(" · ");
     } else if (shouldFetchMeta && metaLoading) {
       statusText = ytdlpBound ? "Fetching details…" : "Checking what this link offers…";
+    } else if (range.kind === "range") {
+      statusLabel = "Range";
+      statusText = `${rangeText(range.range)}. Download lists them in Download Links to pick from.`;
+    } else if (noMedia && source === "file") {
+      statusText = "yt-dlp finds no video or audio in this file, so it is downloaded as it is.";
     } else if (noMedia) {
       statusText = "No video or audio on this page, so it can only be saved as a webpage.";
     } else if (probeFailure && ytdlpBound) {
@@ -816,7 +841,9 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
     ? `Not available for this link: ${unavailable.map((u) => `${FILETYPE_TITLE[u.filetype]} (${u.reason})`).join(", ")}.`
     : "";
   const filetypeInfo = noMedia
-    ? "yt-dlp finds no video or audio on this page, so it can only be saved as a webpage."
+    ? source === "file"
+      ? "yt-dlp finds no video or audio in this file, so it is downloaded as it is."
+      : "yt-dlp finds no video or audio on this page, so it can only be saved as a webpage."
     : video
       ? ["These options were checked against this link.", unavailableNote].filter(Boolean).join(" ")
       : filetypeGuidance(source);
@@ -860,11 +887,13 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
 
   const urlError = spotifyLink
     ? SPOTIFY_REFUSAL.title
-    : url && !validUrl
-      ? "Enter a valid URL"
-      : ytdlpBound
-        ? liveRefusal(liveStatus, filetype)?.title
-        : undefined;
+    : range.kind === "refused"
+      ? range.reason
+      : url && !validUrl
+        ? "Enter a valid URL"
+        : ytdlpBound
+          ? liveRefusal(liveStatus, filetype)?.title
+          : undefined;
 
   /**
    * `pick`: Pick Items' choice for a gallery link, downloaded through the gallery branch below like the whole gallery
@@ -906,6 +935,17 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
         message: "Use a single video URL or clear the clip to download this playlist.",
         primaryAction: { title: "Clear Clip", onAction: () => setClipText("") },
       });
+      return;
+    }
+    // A numbered range is many files: they are listed in Download Links, where each is picked and seen (never
+    // downloaded unseen from here), and where same-site downloads go one at a time.
+    const submitRange = readRange(submitUrl);
+    if (submitRange.kind === "refused") {
+      await showToast({ style: Toast.Style.Failure, title: "Can't Download This Link", message: submitRange.reason });
+      return;
+    }
+    if (submitRange.kind === "range") {
+      push(<BatchView initialText={submitUrl} />);
       return;
     }
     const src = detectSource(submitUrl);
@@ -1111,6 +1151,47 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
         recorded = failSession(session, toast, error, job?.runId);
       } finally {
         // Last, once the entry is in the history: until then a later start would settle the job again.
+        if (job) void markSettledAfter(job.dir, recorded);
+      }
+      return;
+    }
+
+    if (ft === "file") {
+      const toast = await showToast({ style: Toast.Style.Animated, title: "Downloading File" });
+      const session = openSession({ kind: "file", url: submitUrl, folder }, false);
+      const signal = startAbortable(toast, session);
+      let job: { runId: string; dir: string } | undefined;
+      let recorded: Promise<void> | undefined;
+      await settleOnStart();
+      try {
+        const started = await runBackgroundJob(
+          jobEnv(),
+          fileJob({ init: session.getSnapshot(), titles: { done: "File Downloaded", failed: "Download Failed" } }),
+          {
+            stopSignal: signal,
+            onSnapshot: withQueue(toast, (s) => adoptSnapshot(session, toast, s)),
+            onStart: ({ dir }) => session.attachJob(dir),
+          },
+        );
+        job = { runId: started.runId, dir: started.dir };
+        const { filePath } = started.value;
+        toast.style = Toast.Style.Success;
+        toast.title = "File Downloaded";
+        toast.message = path.basename(filePath);
+        // Shown, not opened: the file may be a program or an installer.
+        toast.primaryAction = { title: "Open Folder", onAction: () => showInFinder(filePath) };
+        toast.secondaryAction = undefined;
+        recorded = succeedSession(session, toast, filePath, undefined, job.runId);
+      } catch (error) {
+        if (foreignJob(error, toast, session)) return;
+        job = jobOf(error) ?? job;
+        if (!interruptedToast(toast, error)) {
+          failToast(toast, error);
+          // No tool downloaded it: Check Tools has nothing to say about it.
+          if (toast.secondaryAction?.title === "Check Tools") toast.secondaryAction = undefined;
+        }
+        recorded = failSession(session, toast, error, job?.runId);
+      } finally {
         if (job) void markSettledAfter(job.dir, recorded);
       }
       return;

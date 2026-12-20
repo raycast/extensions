@@ -1,4 +1,5 @@
 import { SourceType } from "../types.js";
+import { isDirectFileUrl } from "./direct-file.js";
 import { normalizeUrl } from "./url.js";
 
 const GALLERY_DOMAINS = [
@@ -163,8 +164,10 @@ export const SPOTIFY_UNSUPPORTED = `${SPOTIFY_REFUSAL.title}. ${SPOTIFY_REFUSAL.
 
 /**
  * Detect which tool a URL routes to: a video/audio source (yt-dlp), an image
- * gallery (gallery-dl), or — for any other site — a webpage to save with
- * monolith. Video sites are an explicit allowlist; the catch-all is "webpage",
+ * gallery (gallery-dl), a link straight to a file (the extension's own
+ * download, told by the address's extension alone; the site lists come first,
+ * so `i.redd.it/x.jpg` stays a gallery link), or — for any other link — a
+ * webpage to save with monolith. Video sites are an explicit allowlist; the catch-all is "webpage",
  * so a plain URL is archived rather than handed to yt-dlp's generic extractor.
  * An unparseable URL also falls through to "webpage". A Spotify link is
  * refused before this is asked (see `isSpotify`).
@@ -175,6 +178,7 @@ export function detectSource(url: string): SourceType {
   if (isPinterest(host)) return "gallery";
   if (matches(host, GALLERY_DOMAINS)) return "gallery";
   if (matches(host, VIDEO_DOMAINS)) return "video";
+  if (isDirectFileUrl(normalizeUrl(url))) return "file";
   return "webpage";
 }
 

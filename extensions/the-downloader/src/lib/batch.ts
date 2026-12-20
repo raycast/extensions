@@ -2,11 +2,12 @@ import { SPOTIFY_REFUSAL, detectSource, isSpotify } from "./detect.js";
 import { isYouTubeChannelTabUrl, isYouTubeChannelUrl, isYouTubePlaylistUrl } from "./rate-limit.js";
 import { siteOf } from "./site.js";
 import { isValidUrl } from "./url.js";
+import { expandRange, readRange } from "./url-range.js";
 
 // Download Links: the links in a text, what each one is, and which of the picked ones a batch takes. No tool is asked
 // and nothing is fetched: a link is judged by its address alone.
 
-export type BatchLinkType = "video" | "gallery" | "webpage";
+export type BatchLinkType = "video" | "gallery" | "webpage" | "file";
 export type BatchLink = {
   url: string;
   /** The site, as the queue counts it (one batch job per site at a time). */
@@ -153,7 +154,42 @@ export function classify(url: string): BatchLink {
   // A list or a whole channel is many downloads: the Download form lists them and picks.
   if (isYouTubePlaylistUrl(url)) return { url, site, type, refusal: PLAYLIST_REFUSAL };
   if (isYouTubeChannelUrl(url) || isYouTubeChannelTabUrl(url)) return { url, site, type, refusal: CHANNEL_REFUSAL };
+  // A link to files with a second numbered range is not expanded, nor downloaded with its brackets.
+  const range = readRange(url);
+  if (range.kind === "refused") return { url, site, type, refusal: range.reason };
   return { url, site, type };
+}
+
+/** A numbered range that stands for more links than are listed. */
+export type CutRange = { url: string; total: number; listed: number };
+
+/**
+ * `links` with each numbered range in a link to files (`file[001-025].zip`) expanded into its files, in order, at
+ * most `limit` of each (the batch cap, or `RANGE_LIMIT_UNLIMITED` without one). `cut` names the ranges that stand for
+ * more than were listed. A range is counted, never listed in full.
+ */
+export function expandLinks(links: string[], limit: number): { links: string[]; cut: CutRange[] } {
+  const out: string[] = [];
+  const cut: CutRange[] = [];
+  for (const url of links) {
+    const { links: expanded, total, refusal } = expandRange(url, limit);
+    // A refused one stays as it is, to be listed with its reason.
+    if (refusal) {
+      out.push(url);
+      continue;
+    }
+    out.push(...expanded);
+    if (total > expanded.length) cut.push({ url, total, listed: expanded.length });
+  }
+  return { links: out, cut };
+}
+
+/** What Download Links says once of a range longer than it lists; never a way past the limit. */
+export function cutRangeText(range: CutRange, cap: number | undefined): { title: string; message: string } {
+  return {
+    title: `A numbered range of ${range.total.toLocaleString("en-US")} files`,
+    message: `The first ${range.listed} are listed.${cap !== undefined ? ` ${batchCapText(cap)}` : ""}`,
+  };
 }
 
 /**

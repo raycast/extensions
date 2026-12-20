@@ -1,4 +1,5 @@
-export type SourceType = "video" | "gallery" | "webpage";
+/** Where a link routes to; `file` is a link straight to a file (see `isDirectFileUrl`). */
+export type SourceType = "video" | "gallery" | "webpage" | "file";
 
 export type Format = {
   format_id: string;
