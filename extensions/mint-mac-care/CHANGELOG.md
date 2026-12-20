@@ -1,6 +1,6 @@
 # Mint Changelog
 
-## [Nine commands, and Mac Status as a list] - {PR_MERGE_DATE}
+## [Nine commands, and Mac Status as a list] - 2026-12-20
 
 - **Nine commands instead of 14**, so each one is a thing you came to do. Your hotkeys for the ones that stay keep working.
 - **Mac Status** is now a list of what can come back: Optimizable and Safe to clean, idle apps, and each organized folder, each with its Auto Care on or off. ↵ opens it where you act on it; ⌘⇧A turns its Auto Care on or off.
