@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "the-downloader",
   "title": "The Downloader",
-  "description": "Download videos and audio from the sites yt-dlp supports, image galleries and webpages, and chat with AI about any video or article.",
+  "description": "Download videos and audio from the sites yt-dlp supports, image galleries, webpages and files, and chat with AI about any video or article.",
   "type": "module",
   "icon": "icon.png",
   "author": "Stheno",
@@ -28,7 +28,7 @@
       "name": "index",
       "title": "Download",
       "subtitle": "The Downloader",
-      "description": "Download video, audio, galleries, webpages, or transcripts",
+      "description": "Download video, audio, galleries, webpages, files, or transcripts",
       "mode": "view",
       "preferences": [
         {
@@ -75,7 +75,7 @@
       "name": "download-links",
       "title": "Download Links",
       "subtitle": "The Downloader",
-      "description": "Download several links at once from your clipboard, selected text or browser tabs. Each one waits its turn in the queue as its own download; playlists and channels aren't taken.",
+      "description": "Download several links at once from your clipboard, selected text or browser tabs, and numbered ranges of files. Each one waits its turn in the queue as its own download; playlists and channels aren't taken.",
       "mode": "view",
       "keywords": [
         "batch",

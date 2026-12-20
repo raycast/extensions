@@ -1,5 +1,13 @@
 # The Downloader Changelog
 
+## [Direct Files] - {PR_MERGE_DATE}
+
+- **Direct files** — a link straight to a file (a PDF, an archive, a disk image or installer, a video or audio file, a picture, a font, a data file…) is now downloaded as that file by The Downloader itself, in the background and in the queue like any download, instead of being saved as a webpage. Download offers **File** for it (and Video and Audio for a video or audio file); a page link offers File last, for a page that turns out to be a file. Fast Download and Download Links take such links too. No extra tool is needed.
+- **Pause, resume and lost connections** — a file download can be paused and resumed: it goes on from the partial `.part` file, checked against the file's version, and starts over when the file changed. A lost connection is resumed by itself after a few waits; when it stays lost, what arrived is kept and the download shows as **Paused · the connection was lost**, to resume from Download History.
+- **Numbered ranges** — `file[001-025].zip` in Download, Fast Download or Download Links is listed in Download Links as its files to pick, at most as many as one batch takes (20 by default, 100 with that limit off).
+- **Safe by default** — local and private addresses are refused, a file never replaces one that is there, a site that refuses downloads (HTTP 429) holds that site's queue, and every file is marked as downloaded from the internet, as a browser marks it. No AI tool downloads files.
+- **Markdown mode** — a link that isn't a web page now says that File in Download saves it as a file.
+
 ## [Pick Gallery Items] - {PR_MERGE_DATE}
 
 - **Pick Items** — a new action in the Download form (⌘⇧I) for a gallery link downloaded as Image. It lists the gallery's files in a grid with previews; Enter selects an item, ⌘↵ downloads only the selected ones, as a normal gallery download with the same pauses and history. The list costs one extra question to the site, asked only when you choose Pick Items, and the previews are loaded from the site by Raycast. It lists up to Limits: Gallery Files per Run (60 by default; 100 with that limit off). A link that only leads to other galleries has nothing to pick, and a pick leaves out galleries a post links to; Download still takes them.
