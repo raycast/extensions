@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add Roam MCP Server] - {PR_MERGE_DATE}
+## [Add Roam MCP Server] - 2026-12-20
 
 - Add Roam to the official registry: the hosted MCP server at https://api.ro.am/mcp.
 
