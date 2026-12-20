@@ -15,7 +15,6 @@ import {
   removePartialDownloads,
   restoreShieldedImages,
 } from "../ytdlp.js";
-import { WATCH_FRESH_MS } from "../../worker/run-job.js";
 import {
   CLAIMED_FILE,
   JOB_FILE,
@@ -29,10 +28,13 @@ import {
   MarkerFile,
   PAUSED_FILE,
   PausedMarker,
+  PAUSING_FILE,
   QUEUED_FILE,
   QUEUE_FILE,
   QueueFile,
+  RESUMING_FILE,
   RESULT_FILE,
+  RUN_ARG_PREFIX,
   SETTLED_FILE,
   STARTED_FILE,
   STATE_FILE,
@@ -40,6 +42,7 @@ import {
   StopFileMode,
   VIEW_FILE,
   WATCH_FILE,
+  WATCH_FRESH_MS,
   ageMs,
   createJobDir,
   isLiveSpec,
@@ -81,6 +84,10 @@ const START_GRACE_MS = 10_000;
 const UNREADABLE_RESULT_POLLS = 10;
 /** How often a watcher of a waiting job moves the queue itself, in case the worker that would have was killed. */
 const WAITING_PUMP_MS = 2000;
+/** A claim to pause a job without a worker (PAUSING_FILE) older than this was left by a command that died. */
+const PAUSING_STALE_MS = 30_000;
+/** A resume (RESUMING_FILE) that has not finished after this was cut short, and the job is paused again. */
+const RESUMING_STALE_MS = 30_000;
 
 export type Job = {
   dir: string;
@@ -242,7 +249,7 @@ export async function jobLiveness(job: Job, now: number = Date.now()): Promise<L
   // renames one marker into the other between two looks; finding none of the three, the job is looked at once more.
   const markers = () => {
     const queued = fs.existsSync(path.join(job.dir, QUEUED_FILE));
-    const paused = fs.existsSync(path.join(job.dir, PAUSED_FILE));
+    const paused = isPausedOnDisk(job.dir);
     return { queued, paused, started: startedAt(job.dir, now) };
   };
   let seen = markers();
@@ -269,6 +276,24 @@ export async function jobLiveness(job: Job, now: number = Date.now()): Promise<L
   }
   return "dead";
 }
+
+/** A `paused` marker, or the one a resume under way took (see RESUMING_FILE): the job is still paused. */
+function isPausedOnDisk(dir: string): boolean {
+  return fs.existsSync(path.join(dir, PAUSED_FILE)) || fs.existsSync(path.join(dir, RESUMING_FILE));
+}
+
+/**
+ * Claim a waiting job's start, as every pump and Start Now does: the `started` marker made exclusively, naming this
+ * start. The name, or undefined when someone else claimed it first. Throws when the folder refuses the write.
+ */
+function claimStart(dir: string): string | undefined {
+  const run = randomUUID();
+  const marker: MarkerFile = { schema: 1, at: Date.now(), run };
+  return publishJsonExclusive(path.join(dir, STARTED_FILE), marker) ? run : undefined;
+}
+
+/** The worker's arguments for the start `run` claimed: it leaves as soon as the marker names another start. */
+const workerArgs = (dir: string, run: string) => [dir, `${RUN_ARG_PREFIX}${run}`];
 
 function ranksBefore(a: JobSpec, b: JobSpec): boolean {
   return a.createdAt !== b.createdAt ? a.createdAt < b.createdAt : a.runId < b.runId;
@@ -479,18 +504,15 @@ async function pump(
     if (free <= 0) break;
     const key = batchKey(job.spec);
     if (job.spec.batch?.oneAtATime && key && busy.has(key)) continue;
-    let claimed: boolean;
+    let claimed: string | undefined;
     try {
-      claimed = publishJsonExclusive(path.join(job.dir, STARTED_FILE), {
-        schema: 1,
-        at: Date.now(),
-      } satisfies MarkerFile);
+      claimed = claimStart(job.dir);
     } catch {
       // The folder is gone (cancelled and removed) or refuses a write: it is no job to start now.
       continue;
     }
     // Paused or ended (a cancel of a waiting job) while this pump looked: no worker, and no slot taken.
-    if (fs.existsSync(path.join(job.dir, PAUSED_FILE)) || hasResultFile(job.dir)) continue;
+    if (isPausedOnDisk(job.dir) || hasResultFile(job.dir)) continue;
     // Lost: another pump started it a moment ago, so it runs and takes its slot all the same.
     free--;
     if (key) busy.add(key);
@@ -498,7 +520,7 @@ async function pump(
     try {
       const worker = job.spec.worker;
       if (!worker) throw new Error(`No worker is named in ${job.dir}`);
-      await spawnWorker(worker, [job.dir]);
+      await spawnWorker(worker, workerArgs(job.dir, claimed));
       started.push(job.dir);
     } catch (error) {
       // `started` stays without a worker: the job reads as dead once the start grace is over and is settled as an
@@ -535,14 +557,13 @@ export async function startQueuedNow(dir: string): Promise<boolean> {
   try {
     const job = readJob(dir);
     if (!job || (await jobLiveness(job)) !== "queued") return false;
-    if (!publishJsonExclusive(path.join(dir, STARTED_FILE), { schema: 1, at: Date.now() } satisfies MarkerFile)) {
-      return false;
-    }
-    if (fs.existsSync(path.join(dir, PAUSED_FILE)) || hasResultFile(dir)) return false;
+    const run = claimStart(dir);
+    if (!run) return false;
+    if (isPausedOnDisk(dir) || hasResultFile(dir)) return false;
     let ok = false;
     try {
       if (!job.spec.worker) throw new Error(`No worker is named in ${dir}`);
-      await spawnWorker(job.spec.worker, [dir]);
+      await spawnWorker(job.spec.worker, workerArgs(dir, run));
       ok = true;
     } catch {
       /* `started` stays without a worker, which reads as dead after the grace */
@@ -713,7 +734,7 @@ export async function stopJob(dir: string, o?: { graceMs?: number; mode?: EndMod
 
 /** The job has a marker of a job without a worker: paused, or waiting and not started. */
 function mayBeIdle(dir: string): boolean {
-  if (fs.existsSync(path.join(dir, PAUSED_FILE))) return true;
+  if (isPausedOnDisk(dir)) return true;
   return fs.existsSync(path.join(dir, QUEUED_FILE)) && !fs.existsSync(path.join(dir, STARTED_FILE));
 }
 
@@ -804,29 +825,48 @@ function pauseWaiting(dir: string, reason: PausedMarker["reason"]): boolean {
  * Then the marker. Nothing happens to a job that has a result.
  */
 async function pauseWithoutWorker(dir: string, reason: PausedMarker["reason"]): Promise<void> {
-  const state = readJson<JobState>(path.join(dir, STATE_FILE));
-  if (state) await Promise.all(state.children.map((child) => killIdentified(child)));
-  if (hasResultFile(dir)) return;
-  if (state) {
-    const { cleanup } = state;
-    try {
-      // The cover first: it may have taken a saved picture's name, which the picture then gets back.
-      removePartialDownloads([], [], cleanup.extras);
-      restoreShieldedImages(cleanup.shield, cleanup.touched);
-    } catch {
-      /* what could not be put back keeps its hidden name, and with it the picture */
-    }
-    try {
-      writeJsonAtomic(path.join(dir, STATE_FILE), {
-        ...state,
-        children: [],
-        cleanup: { ...emptyCleanup(), destinations: cleanup.destinations, mergeTargets: cleanup.mergeTargets },
-      } satisfies JobState);
-    } catch {
-      /* the pictures are back already; a stop of the paused job finds them where they are */
-    }
+  if (isPausedOnDisk(dir) || hasResultFile(dir)) return;
+  const first = readJson<JobState>(path.join(dir, STATE_FILE));
+  if (first) await Promise.all(first.children.map((child) => killIdentified(child)));
+  // One pause at a time does the rest. Two that both worked from the state read above would undo each other: the
+  // first removes the cover written under a saved picture's name and puts the picture back, and the second would
+  // then remove the picture itself as that cover. The claim is held only for the synchronous steps below, so one
+  // that is old was left by a command that died during them, and is taken over.
+  const claim = path.join(dir, PAUSING_FILE);
+  const marker: MarkerFile = { schema: 1, at: Date.now() };
+  if (!publishJsonExclusive(claim, marker)) {
+    const age = ageMs(claim);
+    if (age === undefined || age < PAUSING_STALE_MS) return;
+    removeQuietly(claim);
+    if (!publishJsonExclusive(claim, marker)) return;
   }
-  publishPaused(dir, reason);
+  try {
+    // Read again under the claim: a pause that came first has put the pictures back and said so in the state.
+    if (isPausedOnDisk(dir) || hasResultFile(dir)) return;
+    const state = readJson<JobState>(path.join(dir, STATE_FILE));
+    if (state) {
+      const { cleanup } = state;
+      try {
+        // The cover first: it may have taken a saved picture's name, which the picture then gets back.
+        removePartialDownloads([], [], cleanup.extras);
+        restoreShieldedImages(cleanup.shield, cleanup.touched);
+      } catch {
+        /* what could not be put back keeps its hidden name, and with it the picture */
+      }
+      try {
+        writeJsonAtomic(path.join(dir, STATE_FILE), {
+          ...state,
+          children: [],
+          cleanup: { ...emptyCleanup(), destinations: cleanup.destinations, mergeTargets: cleanup.mergeTargets },
+        } satisfies JobState);
+      } catch {
+        /* the pictures are back already; a stop of the paused job finds them where they are */
+      }
+    }
+    publishPaused(dir, reason);
+  } finally {
+    removeQuietly(claim);
+  }
 }
 
 /**
@@ -907,26 +947,57 @@ export async function pauseJob(
       (await jobLiveness(requireJob(dir))) === "dead";
     if (gone) {
       await pauseWithoutWorker(dir, reason);
-      continue;
+      // Another command may be pausing it from the same state: its marker comes within moments.
+      const now = answered();
+      if (now) return now;
     }
     await sleep(POLL_MS);
   }
 }
 
 /**
- * Resume Download: a paused job is queued again and the queue moved, so it starts now if a slot is free. Its `stop`
- * and `started` go first and the marker is turned from `paused` into `queued` last, so the job reads as paused until
- * then and no pump can start it with the pause's stop file still there. The new worker goes on from the files on disk
- * and from the paused run's last state. Throws when the job is not paused.
+ * Resume Download: a paused job is queued again and the queue moved, so it starts now if a slot is free. The job is
+ * taken by renaming its `paused` marker to `resuming` (which still reads as paused), so of two resumes at once only
+ * one goes on; its `stop` and `started` go next and the marker is turned into `queued` last, so no pump can start it
+ * with the pause's stop file still there. The new worker goes on from the files on disk and from the paused run's last
+ * state. Throws when the job is not paused, or another command is resuming it.
  */
 export async function resumeJob(env: JobEnv, dir: string): Promise<void> {
   const job = requireJob(dir);
-  if ((await jobLiveness(job)) !== "paused") throw new Error("This download is not paused.");
+  const notPaused = () => new Error("This download is not paused.");
+  if ((await jobLiveness(job)) !== "paused") throw notPaused();
+  const paused = path.join(dir, PAUSED_FILE);
+  const resuming = path.join(dir, RESUMING_FILE);
+  const take = () => {
+    try {
+      fs.renameSync(paused, resuming);
+      return true;
+    } catch {
+      return false;
+    }
+  };
+  if (!take()) {
+    // A resume that died part way left the job taken; after a while it is paused again and can be taken anew. Its
+    // age is the rename's (the change time): the marker's own time is when the job was paused.
+    const taken = fs.statSync(resuming, { throwIfNoEntry: false });
+    if (!taken || Date.now() - taken.ctimeMs < RESUMING_STALE_MS) throw notPaused();
+    try {
+      fs.renameSync(resuming, paused);
+    } catch {
+      /* another command put it back first */
+    }
+    if (!take()) throw notPaused();
+  }
+  // A cancel that ended it as it was taken has the last word.
+  if (hasResultFile(dir)) {
+    removeQuietly(resuming);
+    return;
+  }
   fs.rmSync(path.join(dir, STOP_FILE), { force: true });
   fs.rmSync(path.join(dir, STARTED_FILE), { force: true });
   // Both markers for a moment, which reads as paused; then only `queued`.
   writeJsonAtomic(path.join(dir, QUEUED_FILE), { schema: 1, at: Date.now() } satisfies MarkerFile);
-  fs.rmSync(path.join(dir, PAUSED_FILE), { force: true });
+  fs.rmSync(resuming, { force: true });
   await pumpQueue(env);
 }
 

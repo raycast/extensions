@@ -1,8 +1,8 @@
 import fs from "node:fs";
 import path from "node:path";
-import { pauseQueuedForSite, pumpQueue } from "../lib/jobs/client.js";
-import { LOG_FILE } from "../lib/jobs/files.js";
-import { RunJobEnd, runJob } from "./run-job.js";
+import { LOG_FILE, RUN_ARG_PREFIX } from "../lib/jobs/files.js";
+import { workerExit } from "./exit.js";
+import { runJob } from "./run-job.js";
 
 // Entry of the detached download worker, bundled into assets/download-worker.cjs. It is started with
 // `stdio: "ignore"`, so anything worth reading after a crash goes to worker.log in the job folder.
@@ -10,9 +10,12 @@ import { RunJobEnd, runJob } from "./run-job.js";
 const LOG_LIMIT = 64 * 1024;
 
 const dir = process.argv[2];
-// Which finish of a dead recording this worker is (`recovering.<n>`); absent for a job's own run.
-const recoveryArg = process.argv[3];
-const recovery = recoveryArg === undefined ? 0 : Number(recoveryArg);
+// The second argument, when there is one: `run:<id>`, the start a pump or Start Now made for this worker (see
+// STARTED_FILE), or a number, which finish of a dead recording this worker is (`recovering.<n>`). A worker started by
+// the previous version's commands gets neither, and runs as it did.
+const second = process.argv[3];
+const run = second?.startsWith(RUN_ARG_PREFIX) ? second.slice(RUN_ARG_PREFIX.length) : undefined;
+const recovery = second === undefined || run !== undefined ? 0 : Number(second);
 
 function log(dir: string, error: unknown): void {
   try {
@@ -32,43 +35,20 @@ function log(dir: string, error: unknown): void {
   }
 }
 
-function fail(error: unknown): never {
-  if (dir) log(dir, error);
+if (!dir || !Number.isInteger(recovery) || recovery < 0 || run === "") {
+  process.stderr.write("usage: download-worker <job folder> [recovery attempt | run:<id>]\n");
   process.exit(2);
 }
 
-if (!dir || !Number.isInteger(recovery) || recovery < 0) {
-  process.stderr.write("usage: download-worker <job folder> [recovery attempt]\n");
-  process.exit(2);
-}
-
-/**
- * Move the queue before leaving, whichever way the job ended: this worker's slot is free now, and with Raycast closed
- * nobody else would start the next waiting job. A job the site refused first holds the jobs waiting for that site
- * (they are paused, and the person resumes them once the site lets downloads through again), so that none starts
- * into the block. pumpQueue never throws; the catch is for anything around it.
- */
-async function pumpThenExit(code: number, end?: RunJobEnd): Promise<never> {
-  const root = path.dirname(path.resolve(dir));
-  try {
-    if (end?.blockedSite) await pauseQueuedForSite(root, end.blockedSite);
-  } catch (error) {
-    log(dir, error);
-  }
-  try {
-    await pumpQueue({ jobsRoot: root });
-  } catch (error) {
-    log(dir, error);
-  }
-  process.exit(code);
-}
+const { leave, fail } = workerExit({ dir, log: (error) => log(dir, error), exit: (code) => process.exit(code) });
 
 process.on("uncaughtException", fail);
 process.on("unhandledRejection", fail);
-runJob(dir, { recovery }).then(
-  (end) => pumpThenExit(0, end),
+runJob(dir, { recovery, ...(run !== undefined ? { run } : {}) }).then(
+  // A run that ended with a site block held the site's waiting jobs itself, before its result.
+  () => leave(0, true),
   (error: unknown) => {
     log(dir, error);
-    return pumpThenExit(2);
+    return leave(2, false);
   },
 );

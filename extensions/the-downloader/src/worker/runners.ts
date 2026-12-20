@@ -36,6 +36,7 @@ import { saveTranscript } from "../lib/transcript-save.js";
 import {
   CleanupState,
   VideoDownloadResult,
+  downloadCap,
   emptyCleanup,
   runThumbnailDownload,
   runVideoDownload,
@@ -57,8 +58,16 @@ export type RunnerContext = {
   dir: string;
   /** A tool was started; the function it returns is called once that tool has exited (see `OnSpawn`). */
   onSpawn: OnSpawn;
-  /** How many files are saved so far, for a job that is stopped or dies. */
-  onFileSaved: (count: number) => void;
+  /**
+   * How many files this run saved so far, for a job that is stopped or dies, and the one just saved when the runner
+   * knows its path (a video).
+   */
+  onFileSaved: (count: number, filePath?: string) => void;
+  /**
+   * A resumed job: what its paused runs saved before this run (`files` by path, as far as they were named). A list
+   * with a per-run limit takes only what is left of it.
+   */
+  earlier?: { count: number; files: string[] };
   onCleanupState: (state: CleanupState) => void;
   /**
    * Only a live recording listens: aborted to end it and keep it, with the reason as the signal's reason
@@ -375,12 +384,34 @@ export async function finishInterrupted(
   };
 }
 
+/**
+ * A resumed list with a per-run limit (`--max-downloads`, which counts the videos one run saves) takes what is left of
+ * the limit: the paused runs' videos are in the archive and skipped, so the full limit again would save that many
+ * more, past what was asked and past what the YouTube hour reserved. A picked list and a list's first N videos name
+ * the same videos in every run, and need nothing. Undefined: the limit is used up, and nothing is to run.
+ */
+function resumedOptions(spec: VideoJobSpec, ctx: RunnerContext): VideoJobSpec["options"] | undefined {
+  const cap = downloadCap(spec.options);
+  const earlier = ctx.earlier?.count ?? 0;
+  if (cap === undefined || earlier <= 0) return spec.options;
+  const left = cap - earlier;
+  if (left <= 0) return undefined;
+  return { ...spec.options, playlist: { ...spec.options.playlist, maxItems: left } };
+}
+
 function runVideo(spec: VideoJobSpec, ctx: RunnerContext): Promise<VideoDownloadResult> {
   if (spec.options.live) return runLiveVideo(spec, spec.options.live, ctx);
+  const options = resumedOptions(spec, ctx);
+  if (!options) {
+    // The paused runs saved the whole limit (the pause came as the tool was leaving): the list is done as a run that
+    // reached its limit is, with the files they saved, and the next videos are for another download.
+    const files = [...(ctx.earlier?.files ?? [])];
+    return Promise.resolve({ filePath: files.at(-1) ?? "", files, more: true });
+  }
   return runVideoDownload(
     spec.binaryPath,
     {
-      ...spec.options,
+      ...options,
       abortSignal: ctx.signal,
       pauseSignal: ctx.pauseSignal,
       onFileSaved: ctx.onFileSaved,

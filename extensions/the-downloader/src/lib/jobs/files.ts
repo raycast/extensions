@@ -24,19 +24,33 @@ export const WATCH_FILE = "watching";
 /** Kept fresh by a command that shows a job it does not own: no notification then, but it settles nothing. */
 export const VIEW_FILE = "viewing";
 export const LOG_FILE = "worker.log";
+/** How fresh the watching or viewing file must be for the worker to leave the outcome to that command. */
+export const WATCH_FRESH_MS = 5000;
 /** `{ schema: 1, at }`: the job waits for a free slot. Written once a start has won its election. */
 export const QUEUED_FILE = "queued";
 /**
- * `{ schema: 1, at }`: somebody started (or is starting) the job's worker. Made exclusively, so a waiting job is
- * started by exactly one pump; `at` is when its worker's start began, which the start grace counts from.
+ * `{ schema: 1, at, run? }`: somebody started (or is starting) the job's worker. Made exclusively, so a waiting job is
+ * started by exactly one pump; `at` is when its worker's start began, which the start grace counts from. `run` names
+ * that start: its worker is told it (`run:<id>`), and a worker whose start is no longer the marker's (the job was
+ * paused and resumed meanwhile, and another worker runs it now) leaves without touching anything.
  */
 export const STARTED_FILE = "started";
 /** `{ schema: 1, at, reason: "user" | "blocked" }`: the job is paused and waits for a resume, not for a slot. */
 export const PAUSED_FILE = "paused";
+/**
+ * The paused marker under another name while one command resumes the job: renaming `paused` to it is how a resume
+ * takes the job, so only one of two resumes goes on. The job still reads as paused until the resume is done.
+ */
+export const RESUMING_FILE = "resuming";
+/**
+ * `{ schema: 1, at }`: one command is pausing a job whose worker is gone (putting its pictures back, rewriting its
+ * state). Made exclusively, so two such pauses never undo each other's work.
+ */
+export const PAUSING_FILE = "pausing";
 /** In the jobs root: `{ schema: 1, max: number | null }`, how many downloads run at once (null: no cap). */
 export const QUEUE_FILE = "queue.json";
 
-export type MarkerFile = { schema: 1; at: number };
+export type MarkerFile = { schema: 1; at: number; run?: string };
 export type PausedMarker = MarkerFile & { reason: "user" | "blocked" };
 export type QueueFile = { schema: 1; max: number | null };
 
@@ -57,6 +71,20 @@ export function readStopMode(dir: string): StopFileMode | undefined {
   if (text === "" || text === "cancel") return "cancel";
   if (text === "finish" || text === "pause") return text;
   return "unknown";
+}
+
+/** The argument a worker is started with to name its start (see `STARTED_FILE`). */
+export const RUN_ARG_PREFIX = "run:";
+
+/**
+ * Whether the job's worker start is still the one named `run`: "other" when the `started` marker is gone or names
+ * another start, "unknown" when it is there but cannot be read (a moment in which it is being written).
+ */
+export function startOwner(dir: string, run: string): "mine" | "other" | "unknown" {
+  const file = path.join(dir, STARTED_FILE);
+  const marker = readJson<MarkerFile>(file);
+  if (marker) return marker.run === run ? "mine" : "other";
+  return fs.existsSync(file) ? "unknown" : "other";
 }
 
 /**
@@ -218,6 +246,11 @@ export type JobState = {
   heartbeatAt: number;
   snapshot: DownloadSnapshot;
   savedCount: number;
+  /**
+   * The files a video's runs saved, so far and in every paused run before this one: a file a resumed run reports
+   * again (it was saved just as the pause came) is counted once. Missing in a state from before pause existed.
+   */
+  savedFiles?: string[];
   children: ProcessRef[];
   cleanup: CleanupState;
   /**

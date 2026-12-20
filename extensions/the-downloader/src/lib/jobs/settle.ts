@@ -11,7 +11,6 @@ import {
 } from "../rate-limit.js";
 import { JobOutcome, describeJobOutcome, downloadsCounted } from "../job-outcome.js";
 import type { VideoDownloadResult } from "../ytdlp.js";
-import { WATCH_FRESH_MS } from "../../worker/run-job.js";
 import {
   CLAIMED_FILE,
   JobResult,
@@ -19,6 +18,7 @@ import {
   SETTLED_FILE,
   VideoJobSpec,
   WATCH_FILE,
+  WATCH_FRESH_MS,
   WebsiteValue,
   ageMs,
   listJobDirs,

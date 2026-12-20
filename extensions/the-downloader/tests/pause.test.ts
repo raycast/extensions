@@ -10,9 +10,11 @@ import {
   JobResult,
   JobSpec,
   JobState,
+  MarkerFile,
   PAUSED_FILE,
   PausedMarker,
   QUEUED_FILE,
+  RESUMING_FILE,
   RESULT_FILE,
   STARTED_FILE,
   STATE_FILE,
@@ -27,6 +29,7 @@ import {
 import { isSameProcess, processStartTime } from "../src/lib/jobs/process";
 import {
   JobEnv,
+  Liveness,
   NewJob,
   NotPausableError,
   PausedJobError,
@@ -35,7 +38,9 @@ import {
   listJobs,
   pauseJob,
   pauseQueuedForSite,
+  pumpQueue,
   readJob,
+  reconcileDeadJob,
   requestStop,
   resumeJob,
   runBackgroundJob,
@@ -48,6 +53,8 @@ import {
 import { settleFinishedJobs } from "../src/lib/jobs/settle";
 import { AbortError, PausedError } from "../src/lib/run";
 import { CleanupState, runVideoDownload } from "../src/lib/ytdlp";
+import { describeJobOutcome } from "../src/lib/job-outcome";
+import { workerExit } from "../src/worker/exit";
 import { endedWithSiteBlock, runJob } from "../src/worker/run-job";
 
 // Pause keeps, cancel removes. The real worker, built once, runs a stand-in tool that saves `item1.mp4`, then writes
@@ -59,6 +66,7 @@ let workerPath = "";
 let tool = "";
 let gate = "";
 let fakeWorker = "";
+let capped = "";
 let base = "";
 let env: JobEnv;
 let log = "";
@@ -115,6 +123,46 @@ process.exit(0);
 `,
     { mode: 0o755 },
   );
+  // A list of ten videos as yt-dlp downloads it with an archive and a per-run limit: archived videos are skipped, each
+  // new one is saved and recorded, and the run ends with 101 once `--max-downloads` new ones are saved. With
+  // CAP_HOLD_AFTER it waits for a `go` file after that many, as a run caught by a pause. Each start is logged.
+  capped = path.join(bin, "capped-tool.mjs");
+  fs.writeFileSync(
+    capped,
+    `#!/usr/bin/env node
+import fs from "node:fs";
+import path from "node:path";
+process.on("SIGTERM", () => process.exit(143));
+const args = process.argv.slice(2);
+const opt = (name) => (args.includes(name) ? args[args.indexOf(name) + 1] : undefined);
+const folder = path.dirname(opt("-o"));
+const archive = opt("--download-archive");
+const max = Number(opt("--max-downloads") ?? Infinity);
+const hold = Number(process.env.CAP_HOLD_AFTER ?? 0);
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const say = (line) => new Promise((r) => process.stdout.write(line + "\\n", () => r()));
+fs.appendFileSync(process.env.CAP_LOG, "start " + (opt("--max-downloads") ?? "-") + "\\n");
+const done = new Set(fs.existsSync(archive) ? fs.readFileSync(archive, "utf8").split("\\n").filter(Boolean) : []);
+let saved = 0;
+for (let i = 1; i <= 10; i++) {
+  const id = "v" + i;
+  await say("[download] Downloading item " + i + " of 10");
+  if (done.has(id)) {
+    await say("[download] " + id + ": has already been recorded in the archive");
+    continue;
+  }
+  const file = path.join(folder, id + ".mp4");
+  fs.writeFileSync(file, "x");
+  await say("THE-DOWNLOADER-FILEPATH:" + file);
+  fs.appendFileSync(archive, id + "\\n");
+  saved++;
+  if (saved === hold) while (!fs.existsSync(path.join(folder, "go"))) await sleep(30);
+  if (saved >= max) process.exit(101);
+}
+process.exit(0);
+`,
+    { mode: 0o755 },
+  );
   fakeWorker = path.join(bin, "fake-worker.mjs");
   fs.writeFileSync(
     fakeWorker,
@@ -135,7 +183,9 @@ beforeEach(() => {
 });
 
 afterEach(async () => {
-  for (const k of Object.keys(process.env)) if (k.startsWith("FAKE_") || k === "TOOL_TAG") delete process.env[k];
+  for (const k of Object.keys(process.env)) {
+    if (k.startsWith("FAKE_") || k.startsWith("CAP_") || k === "TOOL_TAG") delete process.env[k];
+  }
   for (const job of listJobs(env.jobsRoot)) {
     if (!job.state) continue;
     for (const ref of [job.state.worker, ...job.state.children]) {
@@ -820,4 +870,319 @@ describe("a site that refused", () => {
     expect(await jobLiveness(readJob(elsewhere)!)).toBe("queued");
     expect(await pauseQueuedForSite(env.jobsRoot, "")).toBe(0);
   });
+});
+
+const quiet = { notify: async () => undefined };
+const sleepMs = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** What resumeJob leaves for a worker run in this process (no pump: this process is the worker). */
+function resumeByHand(dir: string) {
+  fs.rmSync(path.join(dir, STOP_FILE), { force: true });
+  fs.rmSync(path.join(dir, PAUSED_FILE), { force: true });
+}
+
+describe("a resumed list with a per-run limit", () => {
+  /** A list of ten capped at five, with its archive, run by the capped tool in this process. */
+  function cappedJob() {
+    const { dir, folder } = inProcessJob({ list: true, binaryPath: capped });
+    const spec = readJson<VideoJobSpec>(path.join(dir, JOB_FILE))!;
+    const archive = `${folder}.archive`;
+    writeJsonAtomic(path.join(dir, JOB_FILE), {
+      ...spec,
+      options: { ...spec.options, playlist: { maxItems: 5 }, downloadArchive: archive },
+    });
+    process.env.CAP_LOG = `${folder}.log`;
+    const starts = () => fs.readFileSync(`${folder}.log`, "utf8").trim().split("\n");
+    const videos = () => fs.readdirSync(folder).filter((f) => f.endsWith(".mp4"));
+    return { dir, folder, starts, videos };
+  }
+
+  /** Run it until `n` videos are saved, pause it there, and leave it as a resume does. */
+  async function pauseAfter(dir: string, n: number) {
+    process.env.CAP_HOLD_AFTER = String(n);
+    const pausing = (async () => {
+      await waitFor(() => stateOf(dir)?.savedCount === n);
+      requestStop(dir, "pause");
+    })();
+    await runJob(dir, quiet);
+    await pausing;
+    expect(has(dir, PAUSED_FILE)).toBe(true);
+    delete process.env.CAP_HOLD_AFTER;
+    resumeByHand(dir);
+  }
+
+  it("takes only what is left of the limit, so the job saves what was asked and no more", async () => {
+    const { dir, starts, videos } = cappedJob();
+    await pauseAfter(dir, 2);
+    await runJob(dir, quiet);
+    expect(starts()).toEqual(["start 5", "start 3"]);
+    expect(videos().sort()).toEqual(["v1.mp4", "v2.mp4", "v3.mp4", "v4.mp4", "v5.mp4"]);
+    const result = resultOf(dir)!;
+    expect(result.outcome.ok).toBe(true);
+    expect(result.savedCount).toBe(5);
+  }, 30000);
+
+  it("ends at once as a list that reached its limit when the paused run saved all of it", async () => {
+    const { dir, folder, starts, videos } = cappedJob();
+    await pauseAfter(dir, 5);
+    await runJob(dir, quiet);
+    // No second run of the tool, and no sixth video.
+    expect(starts()).toEqual(["start 5"]);
+    expect(videos()).toHaveLength(5);
+    const result = resultOf(dir)!;
+    expect(result.savedCount).toBe(5);
+    expect(result.outcome).toMatchObject({ ok: true, value: { more: true, filePath: path.join(folder, "v5.mp4") } });
+    const spec = readJson<VideoJobSpec>(path.join(dir, JOB_FILE))!;
+    expect(describeJobOutcome(spec, result)).toMatchObject({
+      status: "done",
+      title: "Playlist Downloaded",
+      message: "5 videos saved. Download it again for the next ones.",
+    });
+  }, 30000);
+});
+
+describe("a file saved as the pause came", () => {
+  it("is counted once when the resumed run reports it again", async () => {
+    const { dir, folder } = inProcessJob({ list: true });
+    const spec = readJson<VideoJobSpec>(path.join(dir, JOB_FILE))!;
+    writeJsonAtomic(path.join(dir, JOB_FILE), { ...spec, options: { ...spec.options, playlist: {} } });
+    const first = path.join(folder, "A (a).mp4");
+    const stream = path.join(folder, "B (b).f137.mp4");
+    process.env.FAKE_TOUCH = JSON.stringify([first, `${stream}.part`]);
+    process.env.FAKE_STDOUT = [`THE-DOWNLOADER-FILEPATH:${first}`, `[download] Destination: ${stream}`].join("\n");
+    process.env.FAKE_HANG_MS = "30000";
+    const pausing = (async () => {
+      await waitFor(() => stateOf(dir)?.cleanup.destinations.length && stateOf(dir)?.savedCount === 1);
+      requestStop(dir, "pause");
+    })();
+    await runJob(dir, quiet);
+    await pausing;
+    expect(stateOf(dir)!.savedFiles).toEqual([first]);
+
+    resumeByHand(dir);
+    // yt-dlp meets the first file on disk and reports it again, then saves the second.
+    const second = path.join(folder, "B (b).mp4");
+    process.env.FAKE_TOUCH = JSON.stringify([second]);
+    process.env.FAKE_STDOUT = [`THE-DOWNLOADER-FILEPATH:${first}`, `THE-DOWNLOADER-FILEPATH:${second}`].join("\n");
+    process.env.FAKE_HANG_MS = "0";
+    await runJob(dir, quiet);
+    expect(resultOf(dir)!.savedCount).toBe(2);
+    expect(stateOf(dir)!.savedFiles).toEqual([first, second]);
+  }, 20000);
+});
+
+describe("a site that refused, as its worker ends", () => {
+  it("holds the site's waiting jobs before the result, so a pump while it notifies starts none", async () => {
+    const folder = out("blocked");
+    fs.mkdirSync(folder, { recursive: true });
+    const dir = createJobDir(env.jobsRoot, "blocked");
+    const url = "https://www.a.example/watch";
+    const spec: VideoJobSpec = {
+      schema: 1,
+      runId: "blocked",
+      key: "blocked",
+      kind: "video",
+      createdAt: Date.now(),
+      init: { kind: "video", url, folder, title: "Clip" },
+      binaryPath: FAKE,
+      options: { url, format: "best#mp4", outputTemplate: path.join(folder, "%(title)s.%(ext)s"), ffmpegPath: "ffmpeg" },
+      list: false,
+      noun: "video",
+      verb: "Download",
+      notify: true,
+    };
+    writeJsonAtomic(path.join(dir, JOB_FILE), spec);
+    // Another host of the same site, and another site.
+    const same = handMade("same", { url: "https://vm.a.example/other" });
+    handMade("other", { url: "https://b.example/watch" });
+    process.env.FAKE_STDERR = "ERROR: [generic] a: HTTP Error 429: Too Many Requests";
+    process.env.FAKE_EXIT = "1";
+    let resultThere = false;
+    let sameThen: Liveness | undefined;
+    const end = await runJob(dir, {
+      notify: async () => {
+        // The result is out, so the slot reads as free: a pump of anyone's now must not start the site's next job.
+        resultThere = has(dir, RESULT_FILE);
+        sameThen = await jobLiveness(readJob(same)!);
+        await pumpQueue({ jobsRoot: env.jobsRoot });
+      },
+    });
+    expect(end).toEqual({ blockedSite: "a.example" });
+    expect(resultThere).toBe(true);
+    expect(sameThen).toBe("paused");
+    await waitFor(() => logLines().includes("worker other"));
+    await sleepMs(300);
+    expect(logLines()).not.toContain("worker same");
+    expect(readJob(same)!.paused).toMatchObject({ reason: "blocked" });
+  }, 20000);
+});
+
+describe("a worker that crashes", () => {
+  it("holds a refusing site's waiting jobs and moves the queue before it exits", async () => {
+    const dir = handMade("crashed", { url: "https://a.example/watch", markers: ["started"] });
+    writeJsonAtomic(path.join(dir, RESULT_FILE), {
+      schema: 1,
+      runId: "crashed",
+      finishedAt: Date.now(),
+      savedCount: 0,
+      outcome: { ok: false, error: { name: "Error", message: "ERROR: [generic] a: HTTP Error 429: Too Many Requests" } },
+      snapshot: { kind: "video", url: "https://a.example/watch", folder: out("crashed"), status: "running" },
+    });
+    const same = handMade("same", { url: "https://www.a.example/other" });
+    handMade("other", { url: "https://b.example/watch" });
+    const exits: number[] = [];
+    const logged: unknown[] = [];
+    const { fail } = workerExit({ dir, log: (e) => logged.push(e), exit: (code) => exits.push(code) });
+    expect(() => fail(new Error("boom"))).not.toThrow();
+    await waitFor(() => exits.length > 0);
+    expect(exits).toEqual([2]);
+    expect(logged).toHaveLength(1);
+    expect(readJob(same)!.paused).toMatchObject({ reason: "blocked" });
+    await waitFor(() => logLines().includes("worker other"));
+    expect(logLines()).not.toContain("worker same");
+  }, 20000);
+});
+
+describe("two pauses of a dead worker at once", () => {
+  it("put a shielded picture back once, and the second removes nothing", async () => {
+    const dir = handMade("dead", { markers: ["started"] });
+    writeJsonAtomic(path.join(dir, STARTED_FILE), { schema: 1, at: Date.now() - 120_000 });
+    const folder = out("dead");
+    const part = path.join(folder, "Clip (a).f137.mp4");
+    fs.writeFileSync(`${part}.part`, "half");
+    const picture = path.join(folder, "Clip (a).webp");
+    const keep = path.join(folder, ".k-0.keep");
+    fs.writeFileSync(keep, "mine");
+    const kept = fs.statSync(keep);
+    fs.writeFileSync(picture, "cover!");
+    writeJsonAtomic(path.join(dir, STATE_FILE), {
+      schema: 1,
+      runId: "dead",
+      worker: { pid: 999_999, startedAt: "gone" },
+      heartbeatAt: Date.now() - 60_000,
+      snapshot: { kind: "video", url: "https://dead.example/watch", folder, status: "running" },
+      savedCount: 0,
+      children: [],
+      cleanup: {
+        destinations: [part],
+        mergeTargets: [],
+        extras: [picture],
+        touched: [picture],
+        shield: [{ file: picture, keep, size: kept.size, mtimeMs: kept.mtimeMs }],
+      },
+    });
+    requestStop(dir, "pause");
+    const job = readJob(dir)!;
+    await Promise.all([reconcileDeadJob(job), reconcileDeadJob(job), pauseJob(dir, { graceMs: 0 })]);
+    expect(fs.readFileSync(picture, "utf8")).toBe("mine");
+    expect(fs.existsSync(keep)).toBe(false);
+    expect(fs.readFileSync(`${part}.part`, "utf8")).toBe("half");
+    expect(await jobLiveness(readJob(dir)!)).toBe("paused");
+    expect(stateOf(dir)!.cleanup).toEqual({ destinations: [part], mergeTargets: [], extras: [], touched: [], shield: [] });
+    expect(has(dir, "pausing")).toBe(false);
+  });
+});
+
+describe("a pause of a worker that does not answer, with its tools", () => {
+  it("ends the worker and its recorded tools before it puts the pictures back", async () => {
+    const dir = handMade("stuck2", { markers: ["started"] });
+    const folder = out("stuck2");
+    const part = path.join(folder, "Clip (a).f137.mp4");
+    fs.writeFileSync(`${part}.part`, "half");
+    const picture = path.join(folder, "Clip (a).webp");
+    const keep = path.join(folder, ".k-0.keep");
+    fs.writeFileSync(keep, "mine");
+    const kept = fs.statSync(keep);
+    fs.writeFileSync(picture, "cover!");
+    const stubborn = () =>
+      spawn(process.execPath, ["-e", "process.on('SIGTERM', () => undefined); setInterval(() => {}, 1000)"], {
+        detached: true,
+        stdio: "ignore",
+      });
+    const refs: { pid: number; startedAt: string }[] = [];
+    for (const child of [stubborn(), stubborn()]) {
+      const pid = await waitFor(() => child.pid);
+      refs.push({ pid, startedAt: (await processStartTime(pid)) ?? "" });
+    }
+    const [worker, tool] = refs;
+    expect(worker.startedAt).not.toBe("");
+    expect(tool.startedAt).not.toBe("");
+    writeJsonAtomic(path.join(dir, STATE_FILE), {
+      schema: 1,
+      runId: "stuck2",
+      worker,
+      heartbeatAt: Date.now(),
+      snapshot: { kind: "video", url: "https://stuck2.example/watch", folder, status: "running" },
+      savedCount: 0,
+      children: [tool],
+      cleanup: {
+        destinations: [part],
+        mergeTargets: [],
+        extras: [picture],
+        touched: [picture],
+        shield: [{ file: picture, keep, size: kept.size, mtimeMs: kept.mtimeMs }],
+      },
+    });
+    expect(await pauseJob(dir, { graceMs: 300 })).toBe("paused");
+    expect(await isSameProcess(worker)).toBe("different");
+    expect(await isSameProcess(tool)).toBe("different");
+    expect(fs.readFileSync(picture, "utf8")).toBe("mine");
+    expect(fs.existsSync(keep)).toBe(false);
+    expect(fs.readFileSync(`${part}.part`, "utf8")).toBe("half");
+    expect(stateOf(dir)!.children).toEqual([]);
+    expect(has(dir, RESULT_FILE)).toBe(false);
+  }, 30000);
+});
+
+describe("a worker whose start is over", () => {
+  it("leaves at once, running and writing nothing, when the job was started again for another run", async () => {
+    const { dir, folder } = inProcessJob();
+    writeJsonAtomic(path.join(dir, STARTED_FILE), { schema: 1, at: Date.now(), run: "new" } satisfies MarkerFile);
+    process.env.FAKE_TOUCH = JSON.stringify([path.join(folder, "touched")]);
+    requestStop(dir, "pause");
+    expect(await runJob(dir, { ...quiet, run: "old" })).toEqual({});
+    expect(has(dir, STATE_FILE)).toBe(false);
+    expect(has(dir, RESULT_FILE)).toBe(false);
+    // Not even the pause asked of the newer run is marked by it.
+    expect(has(dir, PAUSED_FILE)).toBe(false);
+    expect(fs.readdirSync(folder)).toEqual([]);
+  });
+
+  it("ends its tool and leaves the files, the state and the result to the newer run when that one takes over", async () => {
+    const { dir, folder } = inProcessJob();
+    writeJsonAtomic(path.join(dir, STARTED_FILE), { schema: 1, at: Date.now(), run: "r1" } satisfies MarkerFile);
+    const stream = path.join(folder, "Clip (a).f137.mp4");
+    process.env.FAKE_TOUCH = JSON.stringify([`${stream}.part`]);
+    process.env.FAKE_STDOUT = `[download] Destination: ${stream}`;
+    process.env.FAKE_HANG_MS = "30000";
+    const running = runJob(dir, { ...quiet, run: "r1" });
+    await waitFor(() => stateOf(dir)?.cleanup.destinations.length);
+    writeJsonAtomic(path.join(dir, STARTED_FILE), { schema: 1, at: Date.now(), run: "r2" } satisfies MarkerFile);
+    const started = Date.now();
+    expect(await running).toEqual({});
+    expect(Date.now() - started).toBeLessThan(10_000);
+    expect(has(dir, RESULT_FILE)).toBe(false);
+    expect(has(dir, PAUSED_FILE)).toBe(false);
+    expect(fs.existsSync(`${stream}.part`)).toBe(true);
+    // Its last state still names the run's files: no final state of its own was written over the newer run's.
+    expect(stateOf(dir)!.cleanup.destinations).toEqual([stream]);
+  }, 20000);
+
+  it("lets one of two resumes at once go on, with one worker", async () => {
+    const dir = handMade("twice", { markers: ["started", "paused"] });
+    requestStop(dir, "pause");
+    const settled = await Promise.allSettled([resumeJob(env, dir), resumeJob(env, dir)]);
+    expect(settled.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+    expect(settled.find((r) => r.status === "rejected")).toMatchObject({
+      reason: { message: "This download is not paused." },
+    });
+    await waitFor(() => logLines().includes("worker twice"));
+    await sleepMs(1000);
+    expect(logLines().filter((l) => l === "worker twice")).toHaveLength(1);
+    // Started by name, and no longer paused or being resumed.
+    expect(readJson<MarkerFile>(path.join(dir, STARTED_FILE))!.run).toEqual(expect.any(String));
+    expect(has(dir, RESUMING_FILE)).toBe(false);
+    expect(has(dir, PAUSED_FILE)).toBe(false);
+    expect(has(dir, STOP_FILE)).toBe(false);
+  }, 20000);
 });

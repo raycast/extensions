@@ -477,8 +477,11 @@ export type VideoDownloadArgs = {
   sleep?: { requests?: number; interval?: number; maxInterval?: number };
   /** Polite yt-dlp delay (seconds) before fetching subtitles. */
   sleepSubtitles?: number;
-  /** Called each time a finished file is moved into place (lets callers track partial progress on abort). */
-  onFileSaved?: (count: number) => void;
+  /**
+   * Called each time a finished file is moved into place, with how many this run has saved and that file's path (lets
+   * callers track partial progress on abort).
+   */
+  onFileSaved?: (count: number, filePath: string) => void;
   /** Called once with yt-dlp's pid right after it starts (see `OnSpawn`). */
   onSpawn?: OnSpawn;
   /** Called with a fresh copy of what a stop would have to undo, whenever any of its lists changes. */
@@ -589,7 +592,7 @@ function pickedItems(a: VideoDownloadArgs): number[] {
  * downloaded by itself with a per-run limit and has its archive. yt-dlp then
  * ends with `MAX_DOWNLOADS_EXIT` once that many are saved.
  */
-function downloadCap(a: VideoDownloadArgs): number | undefined {
+export function downloadCap(a: VideoDownloadArgs): number | undefined {
   return a.playlist && a.downloadArchive && pickedItems(a).length === 0 ? playlistMax(a) : undefined;
 }
 
@@ -1035,7 +1038,7 @@ export async function runVideoDownload(
     if (tagged) {
       filePath = tagged[1].trim();
       files.push(filePath);
-      options.onFileSaved?.(files.length);
+      options.onFileSaved?.(files.length, filePath);
       // This video is finished, and so are its captions: a playlist's next video starts its own.
       captions = [];
     }
@@ -1301,7 +1304,7 @@ async function runLiveRecording(
     if (tagged) {
       filePath = tagged[1].trim();
       files.push(filePath);
-      options.onFileSaved?.(files.length);
+      options.onFileSaved?.(files.length, filePath);
     }
   };
   let stderrBuffer = "";

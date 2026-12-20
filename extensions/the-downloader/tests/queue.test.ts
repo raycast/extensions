@@ -193,7 +193,22 @@ describe("site", () => {
     expect(siteOf("https://www.youtube-nocookie.com/embed/a")).toBe("youtube.com");
     expect(siteOf("https://mobile.twitter.com/x")).toBe("twitter.com");
     expect(siteOf("https://vimeo.com/1")).toBe("vimeo.com");
-    expect(siteOf("https://player.vimeo.com/1")).toBe("player.vimeo.com");
+    // A site's other hosts are the same site: a block on one holds the links to the others.
+    expect(siteOf("https://player.vimeo.com/1")).toBe("vimeo.com");
+    expect(siteOf("https://www.tiktok.com/@a/video/1")).toBe("tiktok.com");
+    expect(siteOf("https://vm.tiktok.com/ZM1/")).toBe("tiktok.com");
+    expect(siteOf("https://a.b.c.example.org./x")).toBe("example.org");
+    // Under a country code's usual second level the site is three labels; under any other, two.
+    expect(siteOf("https://www.bbc.co.uk/iplayer")).toBe("bbc.co.uk");
+    expect(siteOf("https://news.abc.net.au/x")).toBe("abc.net.au");
+    expect(siteOf("https://video.example.com.br/x")).toBe("example.com.br");
+    expect(siteOf("https://www.example.de/x")).toBe("example.de");
+    expect(siteOf("https://sub.example.io/x")).toBe("example.io");
+    expect(siteOf("https://co.uk/x")).toBe("co.uk");
+    // An address or this machine stays whole, without its port.
+    expect(siteOf("http://127.0.0.1:8080/a")).toBe("127.0.0.1");
+    expect(siteOf("http://[::1]:9000/a")).toBe("[::1]");
+    expect(siteOf("http://localhost:3000/a")).toBe("localhost");
     expect(siteOf("not a link")).toBe("");
   });
   it("caps three downloads by default", () => {

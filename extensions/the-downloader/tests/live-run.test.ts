@@ -436,6 +436,8 @@ describe("runWithWatchdog interrupt", () => {
     process.env.FAKE_INT = "ignore";
     // Ignores SIGTERM too, so the tool is still being ended (until SIGKILL) when the cancel comes.
     process.env.FAKE_TERM = "ignore";
+    // Printed once its signal handlers are in place: an interrupt before that would end the tool by Node's default.
+    process.env.FAKE_STDOUT = "ready";
     const interrupt = new AbortController();
     const cancel = new AbortController();
     const run = runWithWatchdog(FAKE, [], {
@@ -443,10 +445,13 @@ describe("runWithWatchdog interrupt", () => {
       interruptSignal: interrupt.signal,
       interruptGraceMs: 100,
       abortSignal: cancel.signal,
+      onStdoutLine: (line) => {
+        if (line !== "ready") return;
+        interrupt.abort();
+        // The grace is over about 100 ms later: the tool is being ended as an interrupted one.
+        setTimeout(() => cancel.abort(), 500);
+      },
     });
-    setTimeout(() => interrupt.abort(), 100);
-    // The grace is over at about 200 ms: the tool is being ended as an interrupted one.
-    setTimeout(() => cancel.abort(), 600);
     await expect(run).rejects.toBeInstanceOf(AbortError);
   }, 10_000);
 

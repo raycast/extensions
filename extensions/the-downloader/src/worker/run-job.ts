@@ -14,9 +14,11 @@ import {
   PAUSED_FILE,
   ProcessRef,
   RESULT_FILE,
+  RESUMING_FILE,
   STATE_FILE,
   VIEW_FILE,
   WATCH_FILE,
+  WATCH_FRESH_MS,
   ageMs,
   isLiveSpec,
   isPausableSpec,
@@ -26,8 +28,10 @@ import {
   readJson,
   readStopMode,
   recoveryFile,
+  startOwner,
   writeJsonAtomic,
 } from "../lib/jobs/files.js";
+import { pauseQueuedForSite } from "../lib/jobs/client.js";
 import { GalleryDownloadError } from "../lib/gallerydl.js";
 import { StreamNotStartedError } from "../lib/live.js";
 import { FinishError } from "../lib/live-finish.js";
@@ -68,7 +72,7 @@ import {
 export const HEARTBEAT_MS = 2000;
 export const STATE_WRITE_MS = 250;
 export const STOP_POLL_MS = 300;
-export const WATCH_FRESH_MS = 5000;
+export { WATCH_FRESH_MS };
 
 const RESULT_ATTEMPTS = 5;
 const RESULT_RETRY_MS = 200;
@@ -174,6 +178,22 @@ export function endedWithSiteBlock(spec: JobSpec, outcome: JobResult["outcome"])
 }
 
 /**
+ * The site to hold the waiting jobs of, when the job in `dir` has a result that says the site refused it: for a worker
+ * on its way out after a crash, which cannot know whether the run held them before it wrote the result.
+ */
+export function blockedSiteOf(dir: string): string | undefined {
+  try {
+    const spec = readJson<JobSpec>(path.join(dir, JOB_FILE));
+    const result =
+      readJson<JobResult>(path.join(dir, CLAIMED_FILE)) ?? readJson<JobResult>(path.join(dir, RESULT_FILE));
+    if (!spec || !result || !spec.init) return undefined;
+    return endedWithSiteBlock(spec, result.outcome) ? siteOf(spec.init.url) || undefined : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
  * Run the job in `dir` to its end. Leaves a result.json, unless the job was paused (then a `paused` marker, and the
  * last state naming the partial files) or was not this worker's to run; never throws for a failed download.
  */
@@ -188,6 +208,13 @@ export async function runJob(
      * made that mark); 0 or none for the job's own run.
      */
     recovery?: number;
+    /**
+     * The start this worker was started for (`run:<id>`, the name in the `started` marker that start made). Once the
+     * marker names another start, the job was paused and resumed and another worker runs it: this one leaves without
+     * a result and without touching the job's files. None for a worker started without one (a recording, a recovery,
+     * or a command of the previous version), which runs as before.
+     */
+    run?: string;
   },
 ): Promise<RunJobEnd> {
   const startTime = deps?.processStartTime ?? processStartTime;
@@ -198,11 +225,18 @@ export async function runJob(
   // A second worker on a finished job must neither run the download again nor overwrite its result.
   if (fs.existsSync(path.join(dir, RESULT_FILE)) || fs.existsSync(path.join(dir, CLAIMED_FILE))) return {};
   const isLive = isLiveSpec(spec);
+  const run = isLive ? undefined : deps?.run;
+  // Started for a run that is over: a worker that came up late, after its job was paused (judged dead), resumed and
+  // started again. The newer worker runs it; this one must not run the download beside it, nor mark anything.
+  const lostRun = () => run !== undefined && startOwner(dir, run) === "other";
+  if (lostRun()) return {};
   // Only a video or a gallery listens for a pause; every other kind runs on (a recording has Stop and Save).
   const pausable = isPausableSpec(spec);
   // Paused before this worker came up (a pump started it as the job was paused): nothing is run and nothing deleted,
   // and the job stays paused. A pause asked of a job whose worker had not started yet is marked here.
-  if (!isLive && fs.existsSync(path.join(dir, PAUSED_FILE))) return {};
+  // A job a resume has taken (RESUMING_FILE) is still paused until that resume has queued it.
+  if (!isLive && (fs.existsSync(path.join(dir, PAUSED_FILE)) || fs.existsSync(path.join(dir, RESUMING_FILE))))
+    return {};
   if (pausable && readStopMode(dir) === "pause") {
     publishPaused(dir, "user");
     return {};
@@ -231,6 +265,10 @@ export async function runJob(
   const carried = previous?.runId === spec.runId ? previous : undefined;
   const previousCleanup = keptCleanup(carried?.cleanup);
   const previousSaved = carried?.savedCount ?? 0;
+  // A video's saved files, by name, so a file a resumed run reports again is counted once. A state from before names
+  // were kept counts its files by number.
+  let savedFiles = [...(carried?.savedFiles ?? [])];
+  const earlierUnnamed = Math.max(0, previousSaved - savedFiles.length);
   const resultFile = path.join(dir, RESULT_FILE);
   const claimedFile = path.join(dir, CLAIMED_FILE);
   let worker: ProcessRef = { pid: process.pid, startedAt: "" };
@@ -273,6 +311,7 @@ export async function runJob(
         heartbeatAt: Date.now(),
         snapshot: session.getSnapshot(),
         savedCount: fileSavedCount,
+        ...(savedFiles.length > 0 ? { savedFiles } : {}),
         children,
         cleanup,
         ...(live ? { live } : {}),
@@ -326,6 +365,11 @@ export async function runJob(
   // any other kind runs on through one. Anything else is a cancel of a download.
   const checkStop = () => {
     if (isLive && fs.existsSync(recoveryFile(dir, recovery + 1))) return release();
+    // Another worker runs this job now (see `lostRun`): the tool ends, and nothing is kept, removed or written here.
+    if (!isLive) {
+      if (releaser.signal.aborted) return;
+      if (lostRun()) return release();
+    }
     if (fs.existsSync(resultFile) || fs.existsSync(claimedFile)) {
       if (isLive) release();
       else controller.abort();
@@ -352,6 +396,7 @@ export async function runJob(
   const onSignal = () => {
     if (ended) return;
     if (!isLive) {
+      if (releaser.signal.aborted) return;
       if (pausable && readStopMode(dir) === "pause") pauser.abort();
       else controller.abort();
       return;
@@ -421,10 +466,17 @@ export async function runJob(
           signal: controller.signal,
           ...(pausable ? { pauseSignal: pauser.signal } : {}),
           dir,
-          onFileSaved: (count) => {
-            // This run's count: a resumed run goes on from the files the paused runs saved.
-            fileSavedCount = previousSaved + count;
+          onFileSaved: (count, filePath) => {
+            // A resumed run goes on from the files the paused runs saved. A file it names is counted once, whichever
+            // runs reported it.
+            if (filePath === undefined) {
+              fileSavedCount = previousSaved + count;
+              return;
+            }
+            if (!savedFiles.includes(filePath)) savedFiles = [...savedFiles, filePath];
+            fileSavedCount = earlierUnnamed + savedFiles.length;
           },
+          ...(previousSaved > 0 ? { earlier: { count: previousSaved, files: [...savedFiles] } } : {}),
           onSpawn: (pid) => {
             tools.add(pid);
             void startTime(pid).then((startedAt) => {
@@ -490,6 +542,10 @@ export async function runJob(
       unsubscribe?.();
     }
 
+    // Another worker took the job over while this one ran (see `lostRun`): its state, its files and its result are
+    // that worker's.
+    if (!isLive && !releaser.signal.aborted && lostRun()) releaser.abort();
+    if (!isLive && releaser.signal.aborted) return {};
     children = [];
     if (pausedRun) {
       // Paused: the tool has exited and the shielded pictures are back. The last state names the partial files
@@ -518,6 +574,13 @@ export async function runJob(
     // Let go of: whoever took the recording over writes its result.
     // A later attempt marked since the last poll took the recording over as well.
     const superseded = isLive && fs.existsSync(recoveryFile(dir, recovery + 1));
+    // The site refused: the jobs waiting for it are held before the result says this job is over. From that moment
+    // its slot reads as free, and any pump (a watcher's, another worker's, a view's) would start the next one for the
+    // same site into the block; held first, none can.
+    if (!releaser.signal.aborted && !superseded && endedWithSiteBlock(spec, outcome)) {
+      const site = siteOf(spec.init.url);
+      if (site) await pauseQueuedForSite(path.dirname(path.resolve(dir)), site);
+    }
     published =
       !releaser.signal.aborted &&
       !superseded &&
@@ -541,7 +604,7 @@ export async function runJob(
 
   // An unpublished result means the job was already reported as interrupted; a notification would contradict it.
   if (!published) return {};
-  // The site refused: the jobs waiting for it are held (see the worker's way out), so none starts into the block.
+  // The site refused: the jobs waiting for it were held above, before the result.
   const end: RunJobEnd = endedWithSiteBlock(spec, outcome) ? { blockedSite: siteOf(spec.init.url) || undefined } : {};
   if (!spec.notify) return end;
   // A command that is watching, or only showing the job, shows the outcome itself.
