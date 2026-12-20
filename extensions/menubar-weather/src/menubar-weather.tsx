@@ -18,8 +18,8 @@ import { OpenMeteoWeather } from "./types/types";
 
 export default function MenubarWeather() {
   const { tempUnit, windUnit } = getUnits();
-  const { data: kLocation, isLoading: isLocationLoading } = useLocation();
-  const { data: weatherData, isLoading } = useLatestWeather(kLocation);
+  const { data: kLocation, isLoading: isLocationLoading, error: locationError } = useLocation();
+  const { data: weatherData, isLoading, error: weatherError } = useLatestWeather(kLocation);
 
   const weather: OpenMeteoWeather | undefined = useMemo(() => {
     // useCachedPromise with keepPreviousData can hand back stale data, so
@@ -60,7 +60,7 @@ export default function MenubarWeather() {
     >
       {!weather ? (
         <MenuBarExtra.Item
-          title={weatherDescription}
+          title={locationError?.message ?? weatherError?.message ?? weatherDescription}
           icon={getWeatherIcon(undefined)}
           onAction={() => {
             Clipboard.copy(weatherDescription).then(() => null);
@@ -353,18 +353,18 @@ export default function MenubarWeather() {
               />
             )}
           </MenuBarExtra.Section>
-          <MenuBarExtra.Section>
-            <MenuBarExtra.Item
-              title={"Settings…"}
-              icon={getMenuIcon("Settings")}
-              shortcut={{ modifiers: ["cmd"], key: "," }}
-              onAction={() => {
-                openCommandPreferences().then(() => null);
-              }}
-            />
-          </MenuBarExtra.Section>
         </>
       )}
+      <MenuBarExtra.Section>
+        <MenuBarExtra.Item
+          title={"Settings…"}
+          icon={getMenuIcon("Settings")}
+          shortcut={{ modifiers: ["cmd"], key: "," }}
+          onAction={() => {
+            openCommandPreferences().then(() => null);
+          }}
+        />
+      </MenuBarExtra.Section>
     </MenuBarExtra>
   );
 }

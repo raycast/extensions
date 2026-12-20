@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import type { KLocation } from "./types/types";
+import "swift:../swift/Location";
 // macOS only presents a Location Services prompt to an app bundle with a usage description.
 // This helper app wraps Raycast's compiled Swift bridge so the permission is attributed to this extension.
 const APP_VERSION = 2;
