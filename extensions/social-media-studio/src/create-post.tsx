@@ -1,4 +1,5 @@
 import { Action, ActionPanel, Form, Icon, open, openExtensionPreferences, showToast, Toast } from "@raycast/api";
+import { useRef } from "react";
 import { showFailureToast, useForm, usePromise } from "@raycast/utils";
 import { accountLabel, APP_URL, createPost, listAccounts, TEXT_PLATFORMS } from "./api";
 
@@ -22,10 +23,16 @@ export default function Command() {
     { failureToastOptions: { title: "Could not load your accounts" } },
   );
 
+  // Ignores a second submit while the first request is still running, so a post is never sent twice.
+  const sending = useRef(false);
+  const latestText = useRef("");
+
   const { handleSubmit, itemProps, reset } = useForm<Values>({
     async onSubmit(values) {
+      if (sending.current) return;
       const account = accounts?.find((item) => `${item.platform}|${item.accountId}` === values.account);
       if (!account) return;
+      sending.current = true;
       const toast = await showToast({ style: Toast.Style.Animated, title: "Sending post" });
       try {
         await createPost({
@@ -41,10 +48,13 @@ export default function Command() {
           title: "Open in Browser",
           onAction: () => open(`${APP_URL}/posts`),
         };
-        reset({ text: "", scheduledAt: null });
+        // Clear the form only if nobody changed it while the request was running.
+        if (latestText.current === values.text) reset({ text: "", scheduledAt: null });
       } catch (error) {
         await toast.hide();
         await showFailureToast(error, { title: "Social media studio refused the post" });
+      } finally {
+        sending.current = false;
       }
     },
     validation: {
@@ -53,6 +63,8 @@ export default function Command() {
       scheduledAt: (value) => (value && value.getTime() < Date.now() ? "Pick a time in the future" : undefined),
     },
   });
+
+  latestText.current = itemProps.text.value ?? "";
 
   const noAccounts = !isLoading && !error && accounts !== undefined && accounts.length === 0;
 
