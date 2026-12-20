@@ -6,7 +6,7 @@ import { Video } from "../types.js";
 import { sanitizeVideoTitle } from "./video-title.js";
 import { runtimeFor } from "./js-runtime.js";
 import { LiveStreamError, fetchVideoInfo, isLiveStream, outputTemplateIn, ytDlpEncoding } from "./ytdlp.js";
-import { runWithWatchdog } from "./run.js";
+import { OnSpawn, runWithWatchdog } from "./run.js";
 import { ytdlpTarget } from "./url.js";
 
 // Transcripts without Raycast: every tool path and setting comes in `TranscriptTools`, so the detached
@@ -28,7 +28,7 @@ export type TranscriptRunOptions = {
   /** A browser spec whose logins yt-dlp uses (Video: Browser Cookies, in the Download form only). */
   cookiesFromBrowser?: string;
   /** Called with the pid of each yt-dlp run: the metadata probe, then the caption download. */
-  onSpawn?: (pid: number) => void;
+  onSpawn?: OnSpawn;
 };
 
 /** Why there's no transcript: no captions at all, none in the chosen language, or the caption download failed. */

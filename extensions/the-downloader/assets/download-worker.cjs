@@ -2496,6 +2496,21 @@ function errorSummary(text, max = 500, { loginHint = LOGIN_HINT, videoSite = fal
   const picked = failureLine(text).replace(/\s*Use --cookies\b[\s\S]*$/, ` ${loginHint}`);
   return picked.length > max ? `${picked.slice(0, max)}\u2026` : picked;
 }
+function reportSpawn(child, onSpawn) {
+  if (!onSpawn || typeof child.pid !== "number") return;
+  let exited;
+  try {
+    exited = onSpawn(child.pid);
+  } catch {
+  }
+  if (typeof exited !== "function") return;
+  child.once("exit", () => {
+    try {
+      exited();
+    } catch {
+    }
+  });
+}
 var INTERRUPT_GRACE_MS = 3e4;
 var AbortError = class extends Error {
   constructor() {
@@ -2552,12 +2567,7 @@ function runWithWatchdog(binary, args, options) {
       // Windows has no POSIX process groups; fall back to a direct child kill.
       detached: isPosix
     });
-    if (options.onSpawn && typeof child.pid === "number") {
-      try {
-        options.onSpawn(child.pid);
-      } catch {
-      }
-    }
+    reportSpawn(child, options.onSpawn);
     let stdout = "";
     let stderr = "";
     let stdoutLineBuffer = "";
@@ -11025,6 +11035,7 @@ var YOUTUBE_COOLDOWN_MS = {
   account: 60 * 60 * 1e3,
   premium: 60 * 60 * 1e3
 };
+var LIVE_WAIT_GIVE_UP_MS = 24 * 60 * 60 * 1e3;
 
 // src/lib/url.ts
 function normalizeUrl(url) {
@@ -11597,7 +11608,7 @@ async function runLiveRecording(binaryPath, options, live, onEvent) {
   };
   const reportFiles = () => {
     try {
-      options.onRecordingFiles?.(recordingFiles(destinations));
+      options.onRecordingFiles?.([...recordingFiles(destinations), ...mergeTargets]);
     } catch {
     }
   };
@@ -11632,7 +11643,10 @@ async function runLiveRecording(binaryPath, options, live, onEvent) {
       }
     }
     const mergeTarget = MERGE_TARGET_RE.exec(line.trim());
-    if (mergeTarget) mergeTargets.push(mergeTarget[1]);
+    if (mergeTarget) {
+      mergeTargets.push(mergeTarget[1]);
+      reportFiles();
+    }
     const event = parseYtdlpLine(line);
     if (event) {
       if (event.type === "postprocess") postProcessing = true;
@@ -34008,7 +34022,13 @@ function discard(files) {
 async function runLiveVideo(spec, live, ctx) {
   let phase = live.wait ? "waiting" : "recording";
   let files = [];
+  const named = /* @__PURE__ */ new Set();
   const report = () => ctx.onLive?.({ phase, leftovers: [...files] });
+  const discardAll = (more = []) => {
+    discard([...named, ...files, ...more]);
+    files = [];
+    report();
+  };
   const enter = (next) => {
     if (phase === next) return;
     phase = next;
@@ -34026,8 +34046,8 @@ async function runLiveVideo(spec, live, ctx) {
   if (ctx.finishSignal?.aborted) onFinish();
   else ctx.finishSignal?.addEventListener("abort", onFinish, { once: true });
   const settings = spec.live;
-  const waitGiveUpMs = settings?.waitGiveUpMs;
-  let giveUp = live.wait && waitGiveUpMs !== void 0 ? setTimeout(() => finishFor("gave-up"), waitGiveUpMs) : void 0;
+  const waitGiveUpMs = settings?.waitGiveUpMs ?? LIVE_WAIT_GIVE_UP_MS;
+  let giveUp = live.wait ? setTimeout(() => finishFor("gave-up"), Math.min(waitGiveUpMs, MAX_TIMER_MS)) : void 0;
   let diskTimer;
   let checking = false;
   const checkDisk = async () => {
@@ -34061,8 +34081,9 @@ async function runLiveVideo(spec, live, ctx) {
         onFileSaved: ctx.onFileSaved,
         onSpawn: ctx.onSpawn,
         onCleanupState: ctx.onCleanupState,
-        onRecordingFiles: (named) => {
-          files = named;
+        onRecordingFiles: (listed) => {
+          files = listed;
+          for (const file of listed) named.add(file);
           phase = phase === "finishing" ? phase : "recording";
           report();
           recordingStarted();
@@ -34079,8 +34100,9 @@ async function runLiveVideo(spec, live, ctx) {
       }
     );
   } catch (error) {
+    if (error instanceof AbortError && !ctx.releaseSignal?.aborted) discardAll();
     if (error instanceof AbortError && reason === "gave-up" && !ctx.signal.aborted) {
-      throw new StreamNotStartedError(waitGiveUpMs ?? 0);
+      throw new StreamNotStartedError(waitGiveUpMs);
     }
     throw error;
   } finally {
@@ -34092,12 +34114,13 @@ async function runLiveVideo(spec, live, ctx) {
   const inputs = value.filePath ? [value.filePath] : result.leftovers;
   if (ctx.releaseSignal?.aborted) return value;
   if (ctx.signal.aborted) {
-    discard([...inputs, ...result.leftovers]);
+    discardAll([...inputs, ...result.leftovers]);
     throw new AbortError();
   }
   const endedBy = result.endedBy === "finish" && reason && reason !== "gave-up" ? reason : result.endedBy;
   if (!settings) return { ...value, live: { ...result, endedBy } };
   files = inputs;
+  for (const file of inputs) named.add(file);
   phase = "finishing";
   report();
   let filePath;
@@ -34109,12 +34132,15 @@ async function runLiveVideo(spec, live, ctx) {
       outputBase: finishedBase(inputs[0]),
       title: settings.finish.title,
       url: spec.options.url,
-      signal: ctx.signal,
+      // A release that comes while the finish is under way, or between its steps, ends it as well: a finish of
+      // this recording elsewhere has begun, and two would race for the same files.
+      signal: ctx.releaseSignal ? AbortSignal.any([ctx.signal, ctx.releaseSignal]) : ctx.signal,
       onSpawn: ctx.onSpawn
     }));
   } catch (error) {
+    if (ctx.releaseSignal?.aborted && !ctx.signal.aborted) throw error;
     if (error instanceof AbortError) {
-      discard(inputs);
+      discardAll([...inputs, ...result.leftovers]);
       throw error;
     }
     const failed = error instanceof FinishError ? error : new FinishError(String(error), existing(inputs));
@@ -34122,7 +34148,7 @@ async function runLiveVideo(spec, live, ctx) {
     report();
     throw failed;
   }
-  files = [];
+  files = [filePath];
   report();
   ctx.onFileSaved(1);
   return {
@@ -34159,19 +34185,21 @@ async function finishInterrupted(spec, leftovers, ctx) {
       outputBase,
       title: spec.live.finish.title,
       url: spec.options.url,
-      signal: ctx.signal,
+      signal: ctx.releaseSignal ? AbortSignal.any([ctx.signal, ctx.releaseSignal]) : ctx.signal,
       onSpawn: ctx.onSpawn
     }));
   } catch (error) {
+    if (ctx.releaseSignal?.aborted && !ctx.signal.aborted) throw error;
     if (error instanceof AbortError) {
       discard(inputs);
+      ctx.onLive?.({ phase: "finishing", leftovers: [] });
       throw error;
     }
     const failed = error instanceof FinishError ? error : new FinishError(String(error), existing(inputs));
     ctx.onLive?.({ phase: "finishing", leftovers: failed.kept });
     throw new InterruptedRecordingError(failed.message, failed.kept);
   }
-  ctx.onLive?.({ phase: "finishing", leftovers: [] });
+  ctx.onLive?.({ phase: "finishing", leftovers: [filePath] });
   ctx.onFileSaved(1);
   return { filePath, files: [filePath], live: { endedBy: "interrupted", leftovers: [] } };
 }
@@ -34319,18 +34347,21 @@ async function writeResult(dir2, result) {
     }
   }
 }
-function endTools(pids) {
+function endTools(pids, signal) {
   for (const pid of pids) {
-    killProcessTree({
-      pid,
-      kill: (signal) => {
-        try {
-          return process.kill(pid, signal);
-        } catch {
-          return false;
+    killProcessTree(
+      {
+        pid,
+        kill: (sig) => {
+          try {
+            return process.kill(pid, sig);
+          } catch {
+            return false;
+          }
         }
-      }
-    });
+      },
+      signal
+    );
   }
 }
 async function runJob(dir2, deps) {
@@ -34393,10 +34424,13 @@ async function runJob(dir2, deps) {
     if (wait <= 0) writeState();
     else stateTimer = setTimeout(writeState, wait);
   };
+  let releaseKill;
   const release = () => {
     if (releaser.signal.aborted) return;
     releaser.abort();
     endTools(tools);
+    releaseKill = setTimeout(() => endTools(tools, "SIGKILL"), KILL_GRACE_MS);
+    releaseKill.unref?.();
   };
   const stopMode = () => {
     let text;
@@ -34487,6 +34521,7 @@ async function runJob(dir2, deps) {
               children = [...children, { pid, startedAt: startedAt ?? "" }];
               writeState();
             });
+            return () => tools.delete(pid);
           },
           onCleanupState: (state) => {
             if (ended) return;
@@ -34541,6 +34576,7 @@ async function runJob(dir2, deps) {
     process.off("SIGTERM", onSignal);
     process.off("SIGINT", onSignal);
     process.off("exit", onExit2);
+    if (releaseKill) clearTimeout(releaseKill);
   }
   if (!published || !spec.notify) return;
   try {

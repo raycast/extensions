@@ -151,6 +151,31 @@ export function errorSummary(
   return picked.length > max ? `${picked.slice(0, max)}…` : picked;
 }
 
+/**
+ * Told a spawned tool's pid, so a caller can record which process to end later. A function it returns is called
+ * once that tool has exited: from then on its pid may be given to another process and must not be signalled.
+ */
+export type OnSpawn = (pid: number) => unknown;
+
+/** Call `onSpawn` for `child`, and what it returned once the child has exited. A listener that fails is ignored. */
+export function reportSpawn(child: Pick<ChildProcess, "pid" | "once">, onSpawn: OnSpawn | undefined): void {
+  if (!onSpawn || typeof child.pid !== "number") return;
+  let exited: unknown;
+  try {
+    exited = onSpawn(child.pid);
+  } catch {
+    /* a listener that fails must not take the run down with it */
+  }
+  if (typeof exited !== "function") return;
+  child.once("exit", () => {
+    try {
+      (exited as () => void)();
+    } catch {
+      /* as above */
+    }
+  });
+}
+
 export type RunOptions = {
   /** Maximum ms of silence (no stdout/stderr) before the child is killed and the promise rejects. */
   idleMs: number;
@@ -173,8 +198,8 @@ export type RunOptions = {
   idleKillMessage?: string;
   /** Aborting the signal kills the child and rejects with an AbortError. Used for cancel buttons and component-unmount cleanup. */
   abortSignal?: AbortSignal;
-  /** Called once with the child's pid right after it is spawned, so a caller can record which process to end later. */
-  onSpawn?: (pid: number) => void;
+  /** Called once with the child's pid right after it is spawned (see `OnSpawn`). */
+  onSpawn?: OnSpawn;
   /**
    * Aborting the signal asks the tool to finish what it has (a live recording's Stop and Save): `SIGINT` to the
    * child alone on POSIX, which yt-dlp takes as Ctrl+C and answers by closing the file and running its
@@ -288,13 +313,7 @@ export function runWithWatchdog(binary: string, args: string[], options: RunOpti
       detached: isPosix,
     });
     // No pid means the spawn failed; the `error` event below reports that.
-    if (options.onSpawn && typeof child.pid === "number") {
-      try {
-        options.onSpawn(child.pid);
-      } catch {
-        /* a listener that fails must not take the run down with it */
-      }
-    }
+    reportSpawn(child, options.onSpawn);
     let stdout = "";
     let stderr = "";
     let stdoutLineBuffer = "";

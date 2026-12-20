@@ -1,4 +1,4 @@
-import { DEFAULT_IDLE_MS, runWithWatchdog } from "./run.js";
+import { DEFAULT_IDLE_MS, OnSpawn, runWithWatchdog } from "./run.js";
 import { isSiteBlock } from "./site-block.js";
 
 export type GalleryDownloadOptions = {
@@ -16,7 +16,7 @@ export type GalleryDownloadOptions = {
   /** Aborting cancels the download mid-flight. */
   abortSignal?: AbortSignal;
   /** Called once with the tool's pid right after it is spawned, so the worker can end it later. */
-  onSpawn?: (pid: number) => void;
+  onSpawn?: OnSpawn;
 };
 
 /** Build gallery-dl CLI args. `-d` is the base dir; gallery-dl creates per-site subfolders. */

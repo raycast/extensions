@@ -29,7 +29,7 @@ import { StreamNotStartedError } from "../lib/live.js";
 import { FinishError } from "../lib/live-finish.js";
 import { describeJobOutcome } from "../lib/job-outcome.js";
 import { processStartTime } from "../lib/jobs/process.js";
-import { AbortError, killProcessTree } from "../lib/run.js";
+import { AbortError, KILL_GRACE_MS, killProcessTree } from "../lib/run.js";
 import { NoTranscriptError } from "../lib/transcript-core.js";
 import { LiveStreamError, emptyCleanup } from "../lib/ytdlp.js";
 import { notify as systemNotify } from "./notify.js";
@@ -92,21 +92,25 @@ async function writeResult(dir: string, result: JobResult): Promise<boolean> {
 }
 
 /**
- * End the tools with these pids, and what they started. Synchronous on POSIX, so it works from an `exit` listener.
- * Only for this worker's own children that have not been reaped: their pids cannot have been given to anyone else.
+ * End the tools with these pids, and what they started (`SIGTERM` unless told otherwise). Synchronous on POSIX, so
+ * it works from an `exit` listener. Only for this worker's own children that have not been reaped: their pids cannot
+ * have been given to anyone else.
  */
-export function endTools(pids: Iterable<number>): void {
+export function endTools(pids: Iterable<number>, signal?: NodeJS.Signals): void {
   for (const pid of pids) {
-    killProcessTree({
-      pid,
-      kill: (signal?: NodeJS.Signals | number) => {
-        try {
-          return process.kill(pid, signal);
-        } catch {
-          return false;
-        }
+    killProcessTree(
+      {
+        pid,
+        kill: (sig?: NodeJS.Signals | number) => {
+          try {
+            return process.kill(pid, sig);
+          } catch {
+            return false;
+          }
+        },
       },
-    });
+      signal,
+    );
   }
 }
 
@@ -198,10 +202,15 @@ export async function runJob(
   };
   // A recording declared over elsewhere: its tools end at once and nothing is finished or deleted here, since whoever
   // declared it finishes it from what is on disk.
+  // A tool that ignores the SIGTERM (a wait, a stuck network call) gets SIGKILL after the grace, as a stop's does:
+  // otherwise it would keep the worker, and the files, busy. Only tools that have not exited are still in `tools`.
+  let releaseKill: ReturnType<typeof setTimeout> | undefined;
   const release = () => {
     if (releaser.signal.aborted) return;
     releaser.abort();
     endTools(tools);
+    releaseKill = setTimeout(() => endTools(tools, "SIGKILL"), KILL_GRACE_MS);
+    releaseKill.unref?.();
   };
   /**
    * What a recording's stop file asks for: `finish` (Stop and Save) or a cancel (Discard Recording, and anything else
@@ -314,6 +323,9 @@ export async function runJob(
               // At once, not throttled: a worker killed before this write would leave a tool nobody knows about.
               writeState();
             });
+            // Exited: its pid may soon be another process's, which neither the crash handler nor a release may
+            // signal. A recording's finish can run for minutes after its recorder has exited.
+            return () => tools.delete(pid);
           },
           onCleanupState: (state) => {
             if (ended) return;
@@ -384,6 +396,7 @@ export async function runJob(
     process.off("SIGTERM", onSignal);
     process.off("SIGINT", onSignal);
     process.off("exit", onExit);
+    if (releaseKill) clearTimeout(releaseKill);
   }
 
   // An unpublished result means the job was already reported as interrupted; a notification would contradict it.

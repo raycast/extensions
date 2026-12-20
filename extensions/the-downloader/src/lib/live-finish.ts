@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { randomBytes } from "node:crypto";
-import { AbortError, DEFAULT_IDLE_MS, runWithWatchdog } from "./run.js";
+import { AbortError, DEFAULT_IDLE_MS, OnSpawn, runWithWatchdog } from "./run.js";
 import { uniqueFilePath } from "./unique-path.js";
 
 /** What a finished recording is: a video container, or an audio file of the asked format. */
@@ -94,7 +94,7 @@ async function probe(ffmpegPath: string, inputs: string[], run: RunExtras): Prom
   return seen.size === inputs.length ? probed : undefined;
 }
 
-type RunExtras = { idleMs: number; abortSignal?: AbortSignal; onSpawn?: (pid: number) => void };
+type RunExtras = { idleMs: number; abortSignal?: AbortSignal; onSpawn?: OnSpawn };
 
 /** The plan for one finish: the final extension, ffmpeg's stream arguments and muxer, and whether the input already is it. */
 type Plan = { ext: string; streams: string[]; muxer: string; asIs: boolean } | { error: string };
@@ -233,7 +233,7 @@ export async function finishRecording(o: {
   title?: string;
   url?: string;
   signal?: AbortSignal;
-  onSpawn?: (pid: number) => void;
+  onSpawn?: OnSpawn;
   idleMs?: number;
 }): Promise<{ filePath: string }> {
   const inputs = [...new Set(o.inputs)];

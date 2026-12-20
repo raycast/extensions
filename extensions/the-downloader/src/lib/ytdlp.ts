@@ -14,6 +14,7 @@ import {
   DEFAULT_IDLE_MS,
   KILL_GRACE_MS,
   MAX_TIMER_MS,
+  OnSpawn,
   RunResult,
   killProcessTree,
   runWithWatchdog,
@@ -108,7 +109,7 @@ type ProbeOptions = {
   extractors?: string;
   cookiesFromBrowser?: string;
   /** Called with yt-dlp's pid, so a worker that dies mid-probe leaves a process the next command can end. */
-  onSpawn?: (pid: number) => void;
+  onSpawn?: OnSpawn;
 };
 
 /**
@@ -429,8 +430,8 @@ export type VideoDownloadArgs = {
   sleepSubtitles?: number;
   /** Called each time a finished file is moved into place (lets callers track partial progress on abort). */
   onFileSaved?: (count: number) => void;
-  /** Called once with yt-dlp's pid right after it starts. */
-  onSpawn?: (pid: number) => void;
+  /** Called once with yt-dlp's pid right after it starts (see `OnSpawn`). */
+  onSpawn?: OnSpawn;
   /** Called with a fresh copy of what a stop would have to undo, whenever any of its lists changes. */
   onCleanupState?: (state: CleanupState) => void;
   /**
@@ -441,8 +442,9 @@ export type VideoDownloadArgs = {
   /** Aborting it ends a recording and keeps it (Stop and Save); `abortSignal` ends it and discards it. Only with `live`. */
   finishSignal?: AbortSignal;
   /**
-   * Only with `live`: called with every file that may hold the recording (`recordingFiles`), existing or not,
-   * each time yt-dlp names a new one, so a recording whose worker dies can be found and finished.
+   * Only with `live`: called with every file that may hold the recording (`recordingFiles`, and the file a
+   * from-start recording's streams are merged into), existing or not, each time yt-dlp names a new one, so a
+   * recording whose worker dies can be found and finished.
    */
   onRecordingFiles?: (files: string[]) => void;
 };
@@ -1177,7 +1179,7 @@ async function runLiveRecording(
   };
   const reportFiles = () => {
     try {
-      options.onRecordingFiles?.(recordingFiles(destinations));
+      options.onRecordingFiles?.([...recordingFiles(destinations), ...mergeTargets]);
     } catch {
       /* a listener that fails must not take the recording down with it */
     }
@@ -1214,7 +1216,11 @@ async function runLiveRecording(
       }
     }
     const mergeTarget = MERGE_TARGET_RE.exec(line.trim());
-    if (mergeTarget) mergeTargets.push(mergeTarget[1]);
+    if (mergeTarget) {
+      mergeTargets.push(mergeTarget[1]);
+      // The merge then deletes the streams: from then on the merged file is the recording.
+      reportFiles();
+    }
     const event = parseYtdlpLine(line);
     if (event) {
       if (event.type === "postprocess") postProcessing = true;

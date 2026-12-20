@@ -269,6 +269,36 @@ describe("runVideoDownload, live", () => {
     expect(fs.readdirSync(out)).toEqual([]);
   }, 10_000);
 
+  it("names the file a from-start recording is merged into as soon as the merge starts", async () => {
+    const out = dir();
+    const video = path.join(out, "ISS (abc).f160.mp4");
+    const merged = path.join(out, "ISS (abc).mp4");
+    setup({ stdout: [`[download] Destination: ${video}`], touch: [`${video}.part`] });
+    process.env.FAKE_HANG_MS = "10000";
+    process.env.FAKE_INT_RENAME = JSON.stringify([`${video}.part`, merged]);
+    process.env.FAKE_INT_STDOUT = [
+      `[Merger] Merging formats into "${merged}"`,
+      `THE-DOWNLOADER-FILEPATH:${merged}`,
+    ].join("\n");
+    const finish = new AbortController();
+    const named: string[][] = [];
+    const result = await runVideoDownload(
+      FAKE,
+      args(out, {
+        live: { fromStart: true },
+        finishSignal: finish.signal,
+        onRecordingFiles: (files) => {
+          named.push(files);
+          if (files.includes(`${video}.part`)) finish.abort();
+        },
+      }),
+      () => undefined,
+    );
+    expect(result.filePath).toBe(merged);
+    expect(named.at(-1)).toContain(merged);
+    expect(named.at(-1)).toContain(`${video}.part`);
+  }, 10_000);
+
   it("reports waiting, and the idle watchdog leaves a wait alone", async () => {
     const out = dir();
     const file = path.join(out, "ISS (abc).mp4");
@@ -441,4 +471,16 @@ describe("runWithWatchdog interrupt", () => {
       kill.mockRestore();
     }
   }, 10_000);
+
+  it("tells the spawn listener when its tool has exited", async () => {
+    const events: string[] = [];
+    await runWithWatchdog(process.execPath, ["-e", "setTimeout(() => {}, 100)"], {
+      idleMs: 60_000,
+      onSpawn: () => {
+        events.push("spawned");
+        return () => events.push("exited");
+      },
+    });
+    expect(events).toEqual(["spawned", "exited"]);
+  });
 });

@@ -1,6 +1,6 @@
 import * as fs from "node:fs";
 import path from "node:path";
-import { DEFAULT_IDLE_MS, runWithWatchdog } from "./run.js";
+import { DEFAULT_IDLE_MS, OnSpawn, runWithWatchdog } from "./run.js";
 import { uniqueFilePath } from "./unique-path.js";
 
 export type MonolithSaveOptions = {
@@ -14,7 +14,7 @@ export type MonolithSaveOptions = {
   /** Aborting cancels the save mid-flight. */
   abortSignal?: AbortSignal;
   /** Called once with the tool's pid right after it is spawned, so the worker can end it later. */
-  onSpawn?: (pid: number) => void;
+  onSpawn?: OnSpawn;
 };
 
 /**

@@ -67,3 +67,9 @@ export const GALLERY_SLEEP = {
   download: "1-3",
   request: 1,
 } as const;
+
+/**
+ * How long a live job waits for a stream that has not started before it gives up (`The stream didn't start within
+ * 24 hours.`). The idle watchdog is off while yt-dlp waits, so without this a wait would never end.
+ */
+export const LIVE_WAIT_GIVE_UP_MS = 24 * 60 * 60 * 1000;

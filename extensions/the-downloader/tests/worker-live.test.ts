@@ -1,5 +1,5 @@
 // tests/worker-live.test.ts
-import { describe, it, expect, afterEach } from "vitest";
+import { describe, it, expect, afterEach, vi } from "vitest";
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
@@ -11,6 +11,7 @@ import {
   createJobDir,
   jobsRoot,
   readJson,
+  recoveryFile,
   touch,
   writeJsonAtomic,
 } from "../src/lib/jobs/files";
@@ -18,7 +19,14 @@ import { StreamNotStartedError } from "../src/lib/live";
 import { VideoDownloadResult } from "../src/lib/ytdlp";
 import { runJob } from "../src/worker/run-job";
 
+// A wait without a limit of its own gives up after the default; a short one here, so the test can see it.
+vi.mock("../src/lib/limit-constants", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../src/lib/limit-constants")>()),
+  LIVE_WAIT_GIVE_UP_MS: 500,
+}));
+
 const LIVE = path.resolve("tests/fixtures/fake-live-ytdlp.mjs");
+const FFMPEG = path.resolve("tests/fixtures/fake-ffmpeg.mjs");
 const YTDLP = path.resolve("tests/fixtures/fake-ytdlp.mjs");
 const STATS = "frame=  {n}0 fps= 15 q=-1.0 size=     {n}00KiB time=00:00:{nn}.00 bitrate= 104.8kbits/s speed=1.0x";
 
@@ -153,7 +161,8 @@ d("the worker, recording a live stream", () => {
     expect(formatOf(file)).toContain("mp4");
     expect(fs.readdirSync(out)).toEqual(["ISS (abc).mp4"]);
     expect(resultOf(dir).savedCount).toBe(1);
-    expect(stateOf(dir)!.live).toEqual({ phase: "finishing", leftovers: [] });
+    // A settle that found the worker dead now would find the recording saved, not lost.
+    expect(stateOf(dir)!.live).toEqual({ phase: "finishing", leftovers: [file] });
   }, 20000);
 
   it("discards the recording on a cancel", async () => {
@@ -167,6 +176,35 @@ d("the worker, recording a live stream", () => {
     await stop;
     expect(resultOf(dir).outcome).toEqual({ ok: false, error: { name: "AbortError", message: "aborted" } });
     expect(fs.readdirSync(out)).toEqual([]);
+    // Nothing deleted is named as something to finish.
+    expect(stateOf(dir)!.live?.leftovers).toEqual([]);
+  }, 20000);
+
+  it("a cancel while the recording is being finished leaves nothing of it", async () => {
+    const { dir, out } = job({ spec: { finish: { ffmpegPath: FFMPEG, target: { kind: "video", container: "mp4" } } } });
+    // Two streams; yt-dlp closes one into the file it reports and leaves the other's .part.
+    const one = path.join(out, "ISS (abc).f1.mp4");
+    const two = path.join(out, "ISS (abc).f2.mp4");
+    const file = path.join(out, "ISS (abc).mp4");
+    process.env.FAKE_TOUCH = JSON.stringify([`${one}.part`, `${two}.part`]);
+    process.env.FAKE_STDOUT = [`[download] Destination: ${one}`, `[download] Destination: ${two}`].join("\n");
+    process.env.FAKE_TICK = STATS;
+    process.env.FAKE_TICKS = "500";
+    process.env.FAKE_TICK_MS = "30";
+    process.env.FAKE_INT_RENAME = JSON.stringify([`${one}.part`, file]);
+    process.env.FAKE_INT_STDOUT = `THE-DOWNLOADER-FILEPATH:${file}`;
+    process.env.FAKE_FF_PROBE_HANG_MS = "10000";
+    const stop = (async () => {
+      await stateWhen(dir, recording);
+      fs.writeFileSync(path.join(dir, "stop"), "finish");
+      await stateWhen(dir, (state) => state.live?.phase === "finishing");
+      fs.writeFileSync(path.join(dir, "stop"), "cancel");
+    })();
+    await runJob(dir);
+    await stop;
+    expect(resultOf(dir).outcome).toMatchObject({ ok: false, error: { name: "AbortError" } });
+    expect(fs.readdirSync(out)).toEqual([]);
+    expect(stateOf(dir)!.live?.leftovers).toEqual([]);
   }, 20000);
 
   it("takes a stop file that says anything else as a cancel", async () => {
@@ -311,6 +349,58 @@ d("the worker, recording a live stream", () => {
   }, 20000);
 });
 
+d("the worker, letting go of a recording", () => {
+  it("lets go during the finish: no finish starts after a release, and no exited tool is signalled", async () => {
+    const { dir, out } = job({ spec: { finish: { ffmpegPath: FFMPEG, target: { kind: "video", container: "mp4" } } } });
+    const file = fromNow(out);
+    // A settle judges the worker dead while ffmpeg reads the recording: it marks a finish of its own.
+    process.env.FAKE_FF_ON_PROBE = recoveryFile(dir, 1);
+    process.env.FAKE_FF_PROBE_HANG_MS = "1500";
+    const converted = path.join(out, "converted");
+    process.env.FAKE_FF_ON_CONVERT = converted;
+    const kill = vi.spyOn(process, "kill");
+    let recorder = 0;
+    let calls: unknown[][] = [];
+    try {
+      const stop = (async () => {
+        const state = await stateWhen(dir, recording);
+        recorder = state!.children[0].pid;
+        fs.writeFileSync(path.join(dir, "stop"), "finish");
+      })();
+      await runJob(dir);
+      await stop;
+      calls = [...kill.mock.calls];
+    } finally {
+      kill.mockRestore();
+    }
+    expect(fs.existsSync(converted)).toBe(false);
+    // The recorder had exited and been reaped long before the release: its group was never signalled.
+    expect(recorder).toBeGreaterThan(0);
+    // It was asked to finish while it ran.
+    expect(calls).toContainEqual([recorder, "SIGINT"]);
+    expect(calls.filter(([target]) => target === -recorder || target === recorder).length).toBe(1);
+    // Nothing deleted, nothing published: the recording is the other finish's.
+    expect(fs.existsSync(file)).toBe(true);
+    expect(fs.existsSync(path.join(dir, "result.json"))).toBe(false);
+  }, 20000);
+
+  it("ends a tool that ignores the release's SIGTERM", async () => {
+    const { dir, out } = job();
+    fromNow(out);
+    process.env.FAKE_TICKS = "3000";
+    process.env.FAKE_TERM = "ignore";
+    const started = Date.now();
+    const declare = (async () => {
+      await stateWhen(dir, recording);
+      fs.writeFileSync(recoveryFile(dir, 1), "{}");
+    })();
+    await runJob(dir);
+    await declare;
+    expect(Date.now() - started).toBeLessThan(15_000);
+    expect(fs.readdirSync(out)).toEqual(["ISS (abc).mp4.part"]);
+  }, 30000);
+});
+
 describe("the worker, waiting for a live stream", () => {
   const waitLines = ["[wait] Waiting for 00:05:00 - Press Ctrl+C to try now"];
 
@@ -328,6 +418,20 @@ describe("the worker, waiting for a live stream", () => {
     const outcome = resultOf(dir).outcome;
     expect(outcome).toMatchObject({ ok: false, error: { name: "StreamNotStartedError" } });
     expect(fs.readdirSync(out)).toEqual([]);
+  }, 20000);
+
+  it("gives up after 24 hours when the job sets no limit of its own", async () => {
+    const { dir, out } = job({ live: { wait: { min: 300, max: 3600 } } });
+    process.env.FAKE_STDOUT = waitLines.join("\n");
+    process.env.FAKE_HANG_MS = "20000";
+    const started = Date.now();
+    await runJob(dir);
+    expect(Date.now() - started).toBeLessThan(10_000);
+    expect(resultOf(dir).outcome).toMatchObject({ ok: false, error: { name: "StreamNotStartedError" } });
+    expect(fs.readdirSync(out)).toEqual([]);
+    // The default the mock above shortens.
+    const actual = await vi.importActual<typeof import("../src/lib/limit-constants")>("../src/lib/limit-constants");
+    expect(actual.LIVE_WAIT_GIVE_UP_MS).toBe(24 * 3600_000);
   }, 20000);
 
   it("says how long it waited", () => {
