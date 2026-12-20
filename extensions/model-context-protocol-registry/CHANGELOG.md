@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Update Opus Growth MCP Server] - {PR_MERGE_DATE}
+## [Update Opus Growth MCP Server] - 2026-12-20
 
 - Update the Opus Growth description to cover all nine advertising networks and clarify the seven-day trial.
 
