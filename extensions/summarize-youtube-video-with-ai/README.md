@@ -40,7 +40,7 @@ Choose the OpenAI endpoint you want to use.
 
 ### OpenAI Model
 
-Choose the model you want to use. (default: `gpt-5-mini`).
+Choose the model you want to use. (default: `gpt-6.1-terra`).
 
 ### Language
 

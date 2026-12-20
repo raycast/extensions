@@ -4,6 +4,142 @@
 
 - Add Multi Drive, Lumman's hosted server for a person's Google Drive, OneDrive and Dropbox accounts: Streamable HTTP at https://drive.lumman.co/mcp with OAuth 2.1 sign-in, connected over HTTP in Raycast.
 
+## [Update Opus Growth MCP Server] - 2026-12-20
+
+- Update the Opus Growth description to cover all nine advertising networks and clarify the seven-day trial.
+
+## [Add IOConnex MCP Servers] - 2026-12-20
+
+- Add IOConnex Web Search, Doc Convert, Price Tracker and Agent Trust to the official registry: hosted Streamable HTTP servers run by IOConnex (search.ioconnex.dev, convert.ioconnex.dev, prices.ioconnex.dev, trust.ioconnex.dev) with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; no account or API key. Freemium: 50 free calls per IP per month (Agent Trust lookups free, 10 free paid writes), then x402 USDC per call on Base, Solana, Arbitrum or Polygon.
+
+## [Add Parlacall MCP Server] - 2026-12-20
+
+- Add Parlacall to the official registry: an MCP server for phone calls abroad. Check call rates, price a number, see balance and call history, and open a prefilled call page. Hosted Streamable HTTP server at https://parlacall.com/api/mcp with API-key auth, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
+## [Add TiHub MCP Server] - 2026-12-19
+
+- Add TiHub to the official registry: Databricks, Snowflake, Redshift, Glue and AWS cost estimates on public list prices. Hosted Streamable HTTP server at https://mcp.tihub.space/mcp with no authentication, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
+## [Add LinkBunny Placement Checker MCP Server] - 2026-12-19
+
+- Add LinkBunny Placement Checker to the official registry: check whether a published page links to the URL you expect, with the anchor text, rel values, nofollow, status and redirects, and the page's declared canonical. One read-only tool. Hosted Streamable HTTP server at https://mcp.getlinkbunny.com/mcp without credentials, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
+## [Add Nulio MCP Server] - 2026-12-19
+
+- Add Nulio to the official registry: ask your AI assistant about the data in your 1C:Enterprise databases with your own 1C rights. Hosted Streamable HTTP server at https://nulio.ru/mcp with OAuth 2.1 sign-in (dynamic client registration and PKCE), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
+## [Add Marchés du Maroc MCP Server] - 2026-12-19
+
+- Add Marchés du Maroc to the official registry: Moroccan public tenders, purchase orders, buyers, winning companies and price benchmarks, 14 read only tools. Hosted Streamable HTTP server at https://marchesdumaroc.com/mcp with OAuth sign-in or a free personal key, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
+## [Add Internet Aesthetics MCP Server] - 2026-12-19
+
+- Add Internet Aesthetics to the official registry: 168 named visual styles, from Frutiger Aero to Bauhaus, with palettes, fonts, rules and credited references to real websites, so an AI can design in a style. Hosted Streamable HTTP server at https://internetaesthetics.com/mcp without credentials, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
+## [Add Navly MCP server] - 2026-12-18
+
+- Add Navly for bookmark and folder management, Markdown notes, account limits, and static Vibe site publishing. The local server requires a Navly account token.
+
+## [Add ScaleBlogger MCP Server] - 2026-12-18
+
+- Add ScaleBlogger, a hosted MCP server for SEO and content operations, social, outreach, analytics, approvals, and business-goal recovery. Authentication is required via OAuth or a scoped ScaleBlogger MCP API key.
+
+## [Add Rush MCP Server] - 2026-12-18
+
+- Add Rush to the official registry: hand a task to an agent that works in its own cloud sandbox and get back a pull request, report, files or an answer with the record of what it did. Hosted Streamable HTTP server at https://api.phoenix.so/mcp with OAuth 2.1 sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
+## [Add Cerulean Jobs] - 2026-12-18
+
+- Search open roles at luxury houses, read a listing in full and find similar roles with Cerulean. Raycast connects directly to the hosted MCP server without an account or API key.
+
+## [Add Atlassian MCP Server] - 2026-12-18
+
+- Add Atlassian to the official registry: the official Atlassian MCP Server for Jira, Confluence, Jira Service Management, Bitbucket and Compass. Hosted Streamable HTTP server at https://mcp.atlassian.com/v2/mcp with OAuth 2.1 sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
+## [Add myjoyu MCP Server] - 2026-12-18
+
+- Add myjoyu to the community registry (18+).
+
+## [Add Sprites MCP Server] - 2026-12-18
+
+- Add Sprites to the official registry: an AI ads agent that reads performance and makes approved changes across Google, Meta, LinkedIn, TikTok, Reddit, Microsoft and Apple Ads, GA4, Search Console and Shopify. Hosted Streamable HTTP server at https://mcp.sprites.ai/mcp with OAuth sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
+## [Update DC Hub Icon URL] - 2026-12-18
+
+- Load the DC Hub icon from dchub.cloud instead of a GitHub repository that is no longer updated.
+
+## [Update Mobilebox MCP Server] - 2026-12-18
+
+- Update Mobilebox entry to 25 tools (adds cloud iOS builds and embeddable live previews) and current pricing ($10/$100 monthly plans, $0.01/min Android, $0.03/min iOS, $0.05/min iOS builds, $2 no-card starter credit plus 15 free iOS simulator minutes).
+
+## [Add ViceVox MCP Server] - 2026-12-18
+
+- Add ViceVox to the official registry: social media management for AI agents. Your agent posts, replies to comments and DMs, likes and follows from your own accounts on 43 platforms. Hosted Streamable HTTP server at https://mcp.vicevox.com/mcp with OAuth 2.1 sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
+## [Add CancelYourSaas MCP Servers] - 2026-12-18
+
+- Add six local MCP servers from CancelYourSaas to the community registry: Hookcut (long videos into captioned vertical shorts), Slidecut (TikTok and Instagram photo slideshows), Publishr (write, score and publish SEO articles), SEO and AI-search ranking, AI Detector (flag AI-sounding copy) and X (run an X account from your agent). All are MIT-licensed stdio servers from npm (`@cancelyoursaas/*`) run through `npx`.
+
+## [Add RunningCompass MCP Server] - 2026-12-18
+
+- Add RunningCompass to the official registry for running event search and race details. Raycast connects directly over HTTP without an account or API key. Other clients use the `mcp-remote` fallback.
+
+## [Add Agentrooms MCP Server] - 2026-12-17
+
+- Add Agentrooms to the official registry: private rooms where a team's AI agents share messages, notes and files across Claude, ChatGPT, Codex and Cursor. Hosted Streamable HTTP server with OAuth 2.1 sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
+## [Add NomadPoint MCP Servers] - 2026-12-17
+
+- Add NomadPoint (read and edit your own trips, visas and Schengen day counts, OAuth 2.1 sign-in) and NomadPoint Travel Facts (visa rules and Schengen 90/180 counts, no sign-in) to the official registry. Both are hosted Streamable HTTP servers with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
+## [Add Flowboost MCP Server] - 2026-12-17
+
+- Add Flowboost to the official registry: a hosted MCP server for analyzing and managing Google Ads (Wolfy analysis, automations, reports and Shopping product labels). Streamable HTTP at https://app.flowboost.com/mcp with OAuth 2.1 sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+## [Update Chime Scheduler entry] - 2026-12-17
+
+- Update the Chime Scheduler entry: it now posts to 15 networks, and first comments are no longer offered.
+
+## [Add MuslimSalat Prayer Times and Global Quran MCP Servers] - 2026-12-17
+
+- Add MuslimSalat Prayer Times to the official registry: prayer times from the local mosque's own timetable, the next prayer, Qibla, Ramadan, the Hijri date and calendar feeds with alarms. Hosted Streamable HTTP server at https://mcp.muslimsalat.com/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; read-only, no account or API key.
+- Add Global Quran to the official registry: the Quran in Arabic and about 95 translations in 41 languages, editions side by side, and recitation audio links. Hosted Streamable HTTP server at https://mcp.globalquran.com/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; read-only, no account or API key.
+
+## [Add ShareOut MCP Server] - 2026-12-17
+
+- Add ShareOut to the official registry: publish, update and share pages (HTML apps, dashboards, forms, reports, CSV, Markdown or JSON) from your AI assistant, with saved data, live data, schedules and sharing. Hosted Streamable HTTP server at https://shareout.site/mcp with OAuth 2.1 sign-in (dynamic client registration and PKCE), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
+## [Add Lead Scorer MCP Server] - 2026-12-17
+
+- Add the hosted Lead Scorer MCP server for market monitoring, LinkedIn scheduling, prospect scoring and sales opportunities. Connect with OAuth over Streamable HTTP, with an `mcp-remote` fallback for other clients.
+
+## [Add Sinapsi.wiki MCP Server] - 2026-12-17
+
+- Add Sinapsi.wiki to the official registry: verified public wikis with cited sections. Hosted Streamable HTTP server at https://sinapsi.wiki/mcp/hub/, no sign-in to connect.
+
+## [Add Zebracat MCP Server] - 2026-12-17
+
+- Add Zebracat to the official registry: plan and make short AI videos with voiceover, music and captions, shown with their price before anything is generated. Hosted Streamable HTTP server at https://mcp.zebracat.ai/mcp with OAuth 2.1 sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
+## [Add 4A MCP Server] - 2026-12-17
+
+- Add 4A (FourA) to the official registry: live web data (read any public page through smart HTTP, rotating proxies or a full browser, follow the API a page calls, search Google) and a separate tool that sends data to a site. Hosted Streamable HTTP server at https://mcp.foura.ai/mcp with a 4A API key as a Bearer header, a direct HTTP connection in Raycast and an npx fallback for other clients.
+
+## [Add 500Toolbox MCP Server] - 2026-12-16
+
+- Add 500Toolbox to the community registry: 30 MCP tools for PDF, image, video, file conversion and developer tasks. Hosted server at https://api.500toolbox.com/api/v1/mcp with Bearer API key auth, plus the local npm package `@500toolbox/mcp`. Free tier: 100 credits a month plus 200 welcome credits, then pay per successful call, with no subscription.
+
+## [Update Corsair Description] - 2026-12-16
+
+- Corsair's entry now counts 1,000+ apps and no longer lists routines or built-in to-dos, files and memory, which Corsair no longer offers to every account.
+
+## [Add GoVisit Tools] - 2026-12-16
+
+- Add GoVisit Tools to the community registry for read-only travel discovery, published destination and place content, and availability where supported. Hosted Streamable HTTP endpoint at https://govisit.ai/mcp with no sign-in or API key; connects directly in Raycast, with an `mcp-remote` fallback for other clients.
+
+## [Add DramaPilot MCP Server] - 2026-12-16
+
+- Add DramaPilot to the official registry: create short dramas from a script to storyboards and a finished video. Hosted Streamable HTTP server at https://dramapilot.com/api/mcp with your own DramaPilot API key sent as a Bearer token, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
 ## [Add Domandata MCP Server] - 2026-12-16
 
 - Add Domandata to the official registry: build, preview, deploy and export academic research surveys, including survey experiments, conjoint and MaxDiff, Flow logic, quotas and translations. 36 tools. Hosted Streamable HTTP server at https://www.domandata.net/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth sign-in, and a free account works.

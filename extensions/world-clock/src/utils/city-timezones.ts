@@ -1,0 +1,48 @@
+// Cities people search for that are not part of their timezone's IANA name.
+const CITY_TIMEZONES: Record<string, string[]> = {
+  "Africa/Cairo": ["Cairo"],
+  "Africa/Johannesburg": ["Johannesburg", "Cape Town"],
+  "Africa/Lagos": ["Lagos"],
+  "Africa/Nairobi": ["Nairobi"],
+  "America/Chicago": ["Chicago", "Dallas", "Houston", "Austin"],
+  "America/Denver": ["Denver", "Salt Lake City"],
+  "America/Los_Angeles": ["Los Angeles", "San Francisco", "Seattle", "San Diego", "Las Vegas", "Silicon Valley"],
+  "America/Mexico_City": ["Mexico City"],
+  "America/New_York": ["New York", "NYC", "Boston", "Washington DC", "Miami", "Atlanta", "Philadelphia"],
+  "America/Phoenix": ["Phoenix"],
+  "America/Sao_Paulo": ["Sao Paulo", "Rio de Janeiro"],
+  "America/Toronto": ["Toronto", "Montreal", "Ottawa"],
+  "America/Vancouver": ["Vancouver"],
+  "Asia/Bangkok": ["Bangkok"],
+  "Asia/Dubai": ["Dubai", "Abu Dhabi"],
+  "Asia/Ho_Chi_Minh": ["Ho Chi Minh City", "Saigon", "Hanoi"],
+  "Asia/Hong_Kong": ["Hong Kong"],
+  "Asia/Jakarta": ["Jakarta"],
+  "Asia/Jerusalem": ["Jerusalem", "Tel Aviv"],
+  "Asia/Kolkata": ["Mumbai", "New Delhi", "Delhi", "Bangalore", "Bengaluru", "Kolkata"],
+  "Asia/Manila": ["Manila"],
+  "Asia/Riyadh": ["Riyadh"],
+  "Asia/Seoul": ["Seoul"],
+  "Asia/Shanghai": ["Beijing", "Shanghai", "Shenzhen", "Guangzhou"],
+  "Asia/Singapore": ["Singapore"],
+  "Asia/Taipei": ["Taipei", "Kaohsiung", "Taichung"],
+  "Asia/Tokyo": ["Tokyo", "Osaka", "Kyoto"],
+  "Australia/Melbourne": ["Melbourne"],
+  "Australia/Sydney": ["Sydney", "Canberra"],
+  "Europe/Amsterdam": ["Amsterdam"],
+  "Europe/Berlin": ["Berlin", "Munich", "Frankfurt", "Hamburg"],
+  "Europe/Dublin": ["Dublin"],
+  "Europe/Istanbul": ["Istanbul"],
+  "Europe/London": ["London", "Manchester", "Edinburgh"],
+  "Europe/Madrid": ["Madrid", "Barcelona"],
+  "Europe/Paris": ["Paris"],
+  "Europe/Rome": ["Rome", "Milan"],
+  "Europe/Stockholm": ["Stockholm"],
+  "Europe/Zurich": ["Zurich", "Geneva"],
+  "Pacific/Auckland": ["Auckland", "Wellington"],
+};
+
+export const getTimezoneKeywords = (timezone: string) => {
+  const cities = CITY_TIMEZONES[timezone] ?? [];
+  return [...timezone.toLowerCase().split("/"), ...cities];
+};

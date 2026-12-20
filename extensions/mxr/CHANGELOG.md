@@ -1,5 +1,14 @@
 # mxr changelog
 
+## [Remote daemon support] - 2026-12-17
+
+- Read the remote daemon selected by `mxr connect` from `client-connection.json` without running a local mxr daemon on your Mac.
+- Verify local workspace identity before taking the own-host local bridge shortcut so an unrelated local daemon cannot override a paired remote mailbox.
+- Pin the resolved target and selection generation per active command so switching connections does not mix mailbox data or drafts between workspaces.
+- Verify remote readiness and surface actionable errors for revoked, expired, stopping, incompatible, unreachable, or grant-limited connections.
+- Hide Open in mxr when a remote host runs bare `mxr serve` without `--public-origin`.
+- Sort overdue tasks first and highlight overdue due dates in red across Now, Todos and the Due Soon widget.
+
 ## [Initial release] - 2026-12-15
 
 - Search synced email and read conversations in Raycast.
