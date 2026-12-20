@@ -1,6 +1,6 @@
 # Grok Build Changelog
 
-## [Update logo] - {PR_MERGE_DATE}
+## [Update logo] - 2026-12-20
 
 - Update Grok Build logo
 
