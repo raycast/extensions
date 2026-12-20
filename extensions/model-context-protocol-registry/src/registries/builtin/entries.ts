@@ -19,6 +19,8 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
       args: ["-y", "mcp-remote", "https://mcp.grades.com/mcp"],
     },
     remoteUrl: "https://mcp.grades.com/mcp",
+  },
+  {
     name: "storemundi",
     title: "StoreMundi",
     description:
