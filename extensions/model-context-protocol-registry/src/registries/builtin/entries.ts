@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "tickertiles",
+    title: "TickerTiles",
+    description:
+      "Ask why a US stock moved and get TickerTiles' own explanation of the day's notable moves with a dated link to the numbers, see how much of a stock's move on any session was the market, its sector or the company, check where a stock or fund stands technically as of the last close, and build your own TickerTiles watchlists and dashboards by asking (they show in the TickerTiles iPhone app within seconds). No prices or live data in chat, no trading, no brokerage access. Official server run by TickerTiles. Hosted Streamable HTTP server at https://mcp.tickertiles.com/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in (PKCE, dynamic client registration and client ID metadata documents) with Apple, Google or a TickerTiles email and password. A free TickerTiles account is enough; one is made as you sign in with Apple or Google.",
+    icon: "https://mcp.tickertiles.com/icon-512.png",
+    homepage: "https://tickertiles.com/?ref=raycast",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.tickertiles.com/mcp"],
+    },
+    remoteUrl: "https://mcp.tickertiles.com/mcp",
+  },
+  {
     name: "touchdrop-b2b-postcards",
     title: "TouchDrop B2B Postcards",
     description:
