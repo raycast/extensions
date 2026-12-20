@@ -11,7 +11,7 @@
 - Scale long kaomoji to fit their grid cell
 - Add an empty view
 - Load results a page at a time
-- Update screenshots
+- Update icon and screenshots
 
 ## [Use native copy/paste actions] - 2026-05-10
 
