@@ -17,7 +17,7 @@ export default function SearchPeople() {
     pagination,
   } = useFetch(
     (options) =>
-      `https://api.pantheon.world/place?` +
+      `https://api.pantheon.world/person?` +
       new URLSearchParams({ offset: String(options.page * LIMIT), limit: LIMIT.toString() }).toString() +
       (query.val ? `&${query.key}=fts.${query.val.replaceAll(" ", `%26`)}:*` : ""),
     {
