@@ -3167,7 +3167,10 @@ function moveToFreeName(from, folder, base, ext, replaceable = []) {
       import_node_fs3.default.renameSync(from, final);
       return final;
     }
-    import_node_fs3.default.unlinkSync(from);
+    try {
+      import_node_fs3.default.unlinkSync(from);
+    } catch {
+    }
     return final;
   }
   throw new Error(`No free name for ${base}.${ext} in ${folder}`);
@@ -11222,7 +11225,16 @@ async function runForJson(ytdlPath, args, opts, stopOn) {
     windowsHide: true,
     detached: process.platform !== "win32"
   });
-  if (subprocess.pid !== void 0) opts?.onSpawn?.(subprocess.pid);
+  const exited = subprocess.pid !== void 0 ? opts?.onSpawn?.(subprocess.pid) : void 0;
+  if (typeof exited === "function") {
+    const gone = () => {
+      try {
+        exited();
+      } catch {
+      }
+    };
+    void subprocess.then(gone, gone);
+  }
   let timedOut = false;
   let killTimer;
   const stop = () => {
@@ -34726,7 +34738,8 @@ async function runJob(dir2, deps) {
     writeState();
     const snapshot = finalSnapshot(session, spec);
     savedCount = Math.max(fileSavedCount, savedOf(spec, outcome));
-    published = !releaser.signal.aborted && await writeResult(dir2, {
+    const superseded = isLive && import_node_fs18.default.existsSync(recoveryFile(dir2, recovery2 + 1));
+    published = !releaser.signal.aborted && !superseded && await writeResult(dir2, {
       schema: 1,
       runId: spec.runId,
       finishedAt: Date.now(),

@@ -406,8 +406,11 @@ export async function runJob(
     const snapshot: DownloadSnapshot = finalSnapshot(session, spec);
     savedCount = Math.max(fileSavedCount, savedOf(spec, outcome));
     // Let go of: whoever took the recording over writes its result.
+    // A later attempt marked since the last poll took the recording over as well.
+    const superseded = isLive && fs.existsSync(recoveryFile(dir, recovery + 1));
     published =
       !releaser.signal.aborted &&
+      !superseded &&
       (await writeResult(dir, {
         schema: 1,
         runId: spec.runId,

@@ -179,7 +179,13 @@ export function moveToFreeName(
       fs.renameSync(from, final);
       return final;
     }
-    fs.unlinkSync(from);
+    // The file is under its final name now. A temporary name that cannot be removed is junk beside it, not a reason
+    // to call the finish failed.
+    try {
+      fs.unlinkSync(from);
+    } catch {
+      /* left behind */
+    }
     return final;
   }
   throw new Error(`No free name for ${base}.${ext} in ${folder}`);

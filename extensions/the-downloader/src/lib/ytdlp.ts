@@ -142,7 +142,18 @@ async function runForJson(
     windowsHide: true,
     detached: process.platform !== "win32",
   });
-  if (subprocess.pid !== undefined) opts?.onSpawn?.(subprocess.pid);
+  // What the listener returns is called once the probe has exited: from then on its pid may belong to another process.
+  const exited: unknown = subprocess.pid !== undefined ? opts?.onSpawn?.(subprocess.pid) : undefined;
+  if (typeof exited === "function") {
+    const gone = () => {
+      try {
+        exited();
+      } catch {
+        /* a listener that fails must not take the probe down with it */
+      }
+    };
+    void subprocess.then(gone, gone);
+  }
   let timedOut = false;
   // SIGTERM first; whatever ignores it (a stalled deno) gets SIGKILL after a
   // grace period, as in runWithWatchdog, so the promise always settles.
