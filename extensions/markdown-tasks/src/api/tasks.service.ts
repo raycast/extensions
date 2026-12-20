@@ -4,6 +4,7 @@ import { DateTime } from "luxon";
 import { ANY_MARKER, convertDates, dateToken, DateFormat, FIELDS, lineFormat, markerSource } from "./dateMarkers";
 import type { DateField } from "./dateMarkers";
 import { fenceTracker } from "./fence";
+import { hasTaskTag, hideTaskTag, withTaskTag } from "./taskTag";
 import { updateNote } from "./noteWrite";
 import { parsedYAMLFrontmatter } from "./frontmatter";
 import { getMarkdownFilePaths } from "./taskRoot";
@@ -114,7 +115,9 @@ export function parseTasks(content: string, relativePath: string, inProject: boo
     const match = raw.match(TASK_LINE);
     if (!match) return;
     const body = match[4];
-    const title = stripMarkers(body);
+    if (!hasTaskTag(body)) return;
+    const fullTitle = stripMarkers(body);
+    const title = hideTaskTag(fullTitle);
     if (!title) return;
     const char = match[3].toLowerCase();
     const status: TaskStatus = char === "x" ? "completed" : char === "-" ? "cancelled" : "open";
@@ -124,7 +127,8 @@ export function parseTasks(content: string, relativePath: string, inProject: boo
       line,
       status,
       completed: status !== "open",
-      waiting: hasWaitingTag(title),
+      // From the full title: a hidden task tag must not change which list the task is in.
+      waiting: hasWaitingTag(fullTitle),
       start: readMarker(body, "start"),
       scheduled: readMarker(body, "scheduled"),
       due: readMarker(body, "due"),
@@ -272,12 +276,13 @@ export const lineEdits = {
     const tagged = hasWaitingTag(title) ? line : lineEdits.setTitle(line, `${title} ${WAITING_TAG}`);
     return followUp === undefined ? tagged : lineEdits.setWhen(tagged, followUp);
   },
-  /** Replaces the title text, keeping indent, status and markers. */
+  /** Replaces the title text, keeping indent, status, markers and the task tag. */
   setTitle(line: string, title: string): string {
     const match = line.match(TASK_LINE);
     if (!match) return line;
     const markers = [...match[4].matchAll(ANY_MARKER)].map((m) => m[0]).join(" ");
-    return `${match[1]}${match[2]} [${match[3]}] ${title.trim().replace(/\s*\n\s*/g, " ")}${
+    // The tag may be hidden from the edited title; keep it so the task stays a task.
+    return `${match[1]}${match[2]} [${match[3]}] ${withTaskTag(title.trim().replace(/\s*\n\s*/g, " "))}${
       markers ? " " + markers : ""
     }`;
   },
@@ -328,7 +333,8 @@ export function convertNoteDates(content: string, format: DateFormat): { content
   const inCode = fenceTracker();
   let tasks = 0;
   const lines = content.split(/\r?\n/).map((line) => {
-    if (inCode(line) || !TASK_LINE.test(line)) return line;
+    const body = inCode(line) ? undefined : line.match(TASK_LINE)?.[4];
+    if (body === undefined || !hasTaskTag(body)) return line;
     const converted = convertDates(line, format);
     if (converted !== line) tasks++;
     return converted;

@@ -1,6 +1,6 @@
 # Shell History
 
-Search shell command history from zsh, bash, and fish.
+Search shell command history from zsh, bash, fish, and nushell.
 
 **Note**
 

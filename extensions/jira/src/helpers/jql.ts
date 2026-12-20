@@ -42,11 +42,11 @@ export function or(...clauses: Array<string | undefined | null | false>): string
   return parts.join(" OR ");
 }
 
-/** Field equals an allowlisted identifier (e.g. project = ABC). */
+/** Field equals an allowlisted identifier (e.g. project = "ABC"), quoted because it can be a reserved JQL word. */
 export function eqIdentifier(field: string, value: string | undefined | null): string | undefined {
   const ident = sanitizeJqlIdentifier(value);
   if (!ident) return undefined;
-  return `${field} = ${ident}`;
+  return eqString(field, ident);
 }
 
 /** Field equals a quoted string (e.g. project = "ABC"). */
@@ -60,16 +60,16 @@ export function containsText(field: string, value: string): string {
 }
 
 /**
- * Inject `AND project = <KEY>` into a JQL string safely.
+ * Inject `AND project = "<KEY>"` into a JQL string safely.
  * If `projectKey` is missing or invalid, returns the original JQL unchanged.
  */
 export function withProjectFilter(jql: string, projectKey: string | undefined | null): string {
-  const key = sanitizeJqlIdentifier(projectKey);
-  if (!key) return jql;
+  const filter = eqIdentifier("project", projectKey);
+  if (!filter) return jql;
 
   const orderIdx = jql.indexOf(" ORDER BY ");
   if (orderIdx === -1) {
-    return `${jql} AND project = ${key}`;
+    return `${jql} AND ${filter}`;
   }
-  return `${jql.slice(0, orderIdx)} AND project = ${key}${jql.slice(orderIdx)}`;
+  return `${jql.slice(0, orderIdx)} AND ${filter}${jql.slice(orderIdx)}`;
 }

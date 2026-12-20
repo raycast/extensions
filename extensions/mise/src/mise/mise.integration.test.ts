@@ -1,11 +1,11 @@
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
 import { homedir, tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { AUDIT_SINCE, listVulnerabilities } from "./audit";
 import { searchBackend } from "./backends";
 import { listConfigFiles } from "./config";
-import { runMise } from "./exec";
+import { MiseExitError, runMise } from "./exec";
 import { listInstalled } from "./installed";
 import { resolveMise, type MiseLocation } from "./locate";
 import {
@@ -25,6 +25,14 @@ import {
 import { GLOBAL_FLAG_SINCE, listOutdated } from "./outdated";
 import { listRegistry } from "./registry";
 import { listRemote } from "./remote";
+import {
+  CONFIG_FORMS_REMOVED_IN,
+  readToolRequest,
+  removedBackendTools,
+  removedConfigError,
+  switchToGithub,
+  UBI_REMOVED_IN,
+} from "./removed";
 import { canEditTask, listTasks, previewAddTask, splitCommand, TASK_EDITING_SINCE } from "./tasks";
 import { atLeast, readVersion } from "./version";
 
@@ -327,11 +335,11 @@ describe("vulnerability audit against the real mise and OSV.dev, in an isolated 
           MISE_DATA_DIR: dir("data"),
           MISE_CACHE_DIR: dir("cache"),
           MISE_STATE_DIR: dir("state"),
+          // runMise starts in the real home. Its local config can override the pinned jq.
+          MISE_CEILING_PATHS: homedir(),
         },
       };
       try {
-        // runMise works from the real home directory, where mise also reads ~/.config/mise as a local
-        // config, so install only jq and look for it among whatever else the audit reports.
         expect(await runMise(isolated, ["install", "jq@1.8.1"])).toMatchObject({ code: 0 });
         const jq = (await listVulnerabilities(isolated)).find((v) => v.tool === "jq" && v.version === "1.8.1");
         expect(jq?.advisories.length).toBeGreaterThan(0);
@@ -349,4 +357,101 @@ describe("vulnerability audit against the real mise and OSV.dev, in an isolated 
     },
     NETWORK_TIMEOUT * 4,
   );
+});
+
+describe("ubi: tools on a mise without the ubi backend, in an isolated config", () => {
+  it("finds them, reads each entry as written and checks the github: switch with --dry-run", async (ctx) => {
+    if (!atLeast(loc().version, UBI_REMOVED_IN)) return ctx.skip(`mise is older than ${UBI_REMOVED_IN}`);
+    const root = await mkdtemp(join(tmpdir(), "mise-ubi-"));
+    const dir = (name: string) => join(root, name);
+    await mkdir(dir("home"));
+    await mkdir(dir("config"));
+    const config = join(dir("config"), "config.toml");
+    await writeFile(
+      config,
+      '[tools]\n"ubi:BurntSushi/ripgrep" = "14"\n"ubi:sharkdp/fd" = { version = "10", exe = "fd" }\n',
+    );
+    const isolated: MiseLocation = {
+      ...loc(),
+      env: {
+        PATH: loc().env.PATH,
+        MISE_YES: "1",
+        NO_COLOR: "1",
+        HOME: dir("home"),
+        MISE_CONFIG_DIR: dir("config"),
+        MISE_DATA_DIR: dir("data"),
+        MISE_CACHE_DIR: dir("cache"),
+        MISE_STATE_DIR: dir("state"),
+      },
+    };
+    try {
+      const tools = removedBackendTools(await listConfigFiles(isolated)).filter((t) => t.configFile === config);
+      expect(tools.map((t) => t.name)).toEqual(["ubi:BurntSushi/ripgrep", "ubi:sharkdp/fd"]);
+      expect(await readToolRequest(isolated, tools[0])).toEqual({ version: "14" });
+      expect(await readToolRequest(isolated, tools[1])).toHaveProperty("options");
+      const op = switchToGithub(tools[0], { version: "14" });
+      const result = await runMise(isolated, [...op.args, "--dry-run"]);
+      expect(result.code, result.stderr).toBe(0);
+      await writeFile(
+        config,
+        '[tools]\n"ubi:BurntSushi/ripgrep" = "14"\n"github:BurntSushi/ripgrep" = { version = "15", exe = "rg" }\n',
+      );
+      const conflict = await readToolRequest(isolated, tools[0]);
+      if (!("existing" in conflict)) throw new Error("Expected an existing github request");
+      const cleanup = await runMise(isolated, switchToGithub(tools[0], conflict).args);
+      expect(cleanup.code, cleanup.stderr).toBe(0);
+      const remaining = await runMise(isolated, ["config", "get", "--file", config, "tools"]);
+      expect(remaining.stdout).not.toContain("ubi:");
+      expect(remaining.stdout).toContain("github:BurntSushi/ripgrep");
+      expect(remaining.stdout).toContain('version = "15"');
+      expect(remaining.stdout).toContain('exe = "rg"');
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("config forms mise 2026.12 removed, in an isolated config", () => {
+  it.for([
+    ['[env]\nmise.file = "a.env"\n', { removed: "env.mise.*", replacement: "env._.*" }],
+    [
+      '[env]\n_.file = { value = "a.env" }\n',
+      { removed: "_.file = { value = … }", replacement: "_.file = { path = … }" },
+    ],
+    [
+      '[vars]\n_.source = { values = ["a.sh"] }\n',
+      { removed: "_.source = { values = […] }", replacement: "_.source = { path = […] }" },
+    ],
+  ] as const)("recognises mise's error for %j", async ([toml, form], ctx) => {
+    if (!atLeast(loc().version, CONFIG_FORMS_REMOVED_IN))
+      return ctx.skip(`mise is older than ${CONFIG_FORMS_REMOVED_IN}`);
+    const root = await realpath(await mkdtemp(join(tmpdir(), "mise-removed-config-")));
+    const dir = (name: string) => join(root, name);
+    await mkdir(dir("home"));
+    await mkdir(dir("config"));
+    const config = join(dir("config"), "config.toml");
+    // A blank line between the header and the directive under [vars] keeps the key out of mise's
+    // excerpt, so the config file has to be read.
+    await writeFile(config, toml.replace("[vars]\n", "[vars]\n\n\n\n"));
+    const isolated: MiseLocation = {
+      ...loc(),
+      env: {
+        PATH: loc().env.PATH,
+        MISE_YES: "1",
+        NO_COLOR: "1",
+        HOME: dir("home"),
+        MISE_CONFIG_DIR: dir("config"),
+        MISE_DATA_DIR: dir("data"),
+        MISE_CACHE_DIR: dir("cache"),
+        MISE_STATE_DIR: dir("state"),
+      },
+    };
+    try {
+      const error = await listInstalled(isolated).catch((e: unknown) => e);
+      expect(error).toBeInstanceOf(MiseExitError);
+      expect(removedConfigError((error as MiseExitError).stderr)).toEqual({ configFile: config, forms: [form] });
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
 });

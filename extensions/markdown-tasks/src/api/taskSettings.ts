@@ -5,6 +5,7 @@ import { findProjects, ProjectQuery } from "./captureTask.service";
 import { scanTasks } from "./tasks.service";
 import { OpenWith, parseOpenWith } from "./opener";
 import { DateFormat, setDateFormat } from "./dateMarkers";
+import { setTaskTag } from "./taskTag";
 
 /** Extension-level preferences shared by every command and widget. */
 export interface TaskSettings {
@@ -23,6 +24,8 @@ export interface TaskSettings {
   waitingFollowUpDays: number | null;
   /** How new dates are written; both formats are always read */
   dateFormat: DateFormat;
+  /** When set, only checkboxes with this tag are tasks */
+  taskTag: string;
 }
 
 function waitingDays(value: string): number | null {
@@ -34,6 +37,7 @@ export function getTaskSettings(): TaskSettings {
   const p = getPreferenceValues<Preferences>();
   const dateFormat: DateFormat = p.dateFormat === "dataview" ? "dataview" : "emoji";
   setDateFormat(dateFormat);
+  setTaskTag(p.taskTag ?? "", p.hideTaskTag === true);
   return {
     folder: p.tasksFolder || "",
     inboxNotePath: p.inboxNotePath || "Inbox.md",
@@ -46,6 +50,7 @@ export function getTaskSettings(): TaskSettings {
     openWith: parseOpenWith(p.openWith),
     waitingFollowUpDays: waitingDays(p.waitingFollowUp || "3"),
     dateFormat,
+    taskTag: (p.taskTag ?? "").trim(),
   };
 }
 

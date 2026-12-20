@@ -2,7 +2,7 @@
 
 Restore complete Mac workspaces from Raycast.
 
-This is a companion to the native SnapState app. The extension only reads a small local index containing workspace names and counts, then asks SnapState to perform the native capture or restore. Window positions, titles, browser URLs, and full workspace snapshots stay inside SnapState.
+This is a companion to the native SnapState app, the paid Mac app that restores saved window layouts across apps and displays. [Get SnapState](https://getsnapstate.com/?utm_source=raycast&utm_medium=store&utm_campaign=raycast-store) before using these commands. The extension only reads a small local index containing workspace names and counts, then asks SnapState to perform the native capture or restore. Window positions, titles, browser URLs, and full workspace snapshots stay inside SnapState.
 
 ## Commands
 

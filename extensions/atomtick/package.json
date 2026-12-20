@@ -43,6 +43,23 @@
       "description": "IANA timezone (e.g. Europe/Berlin) to force a specific timezone. Leave empty to automatically follow your Mac's current system timezone.",
       "placeholder": "System default",
       "required": false
+    },
+    {
+      "name": "showGmtHand",
+      "type": "checkbox",
+      "title": "GMT Hand",
+      "label": "Show 24-hour GMT hand",
+      "description": "Display a 24-hour GMT hand and inner 24-hour scale on the analog clock face for a second timezone.",
+      "default": false,
+      "required": false
+    },
+    {
+      "name": "gmtTimezone",
+      "type": "textfield",
+      "title": "GMT Hand Timezone",
+      "description": "IANA timezone (e.g. UTC, America/New_York, Asia/Kolkata) for the 24-hour GMT hand. Leave empty to use UTC.",
+      "placeholder": "UTC",
+      "required": false
     }
   ],
   "dependencies": {
