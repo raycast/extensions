@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add Tensorust MCP Servers] - {PR_MERGE_DATE}
+## [Add Tensorust MCP Servers] - 2026-12-20
 
 - Add nine hosted Tensorust servers to the official entries: Sanctions Screening, Drone Airspace and TFR Check, LLM API Prices, LLM Cost Audit, LLM Router, LLM Budget, Coding Agent Memory, Company Ownership Data and SBOM Vulnerability Audit. Each connects directly over Streamable HTTP in Raycast with an `mcp-remote` fallback for other clients; free tools need no key and paid tools use OAuth sign-in.
 
