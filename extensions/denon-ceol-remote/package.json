@@ -16,7 +16,7 @@
   "commands": [
     {
       "name": "power-on",
-      "title": "Power on",
+      "title": "Power On",
       "subtitle": "Denon CEOL",
       "description": "Turn on a supported Denon CEOL receiver.",
       "mode": "no-view"
@@ -30,7 +30,7 @@
     },
     {
       "name": "volume-up",
-      "title": "Volume up",
+      "title": "Volume Up",
       "subtitle": "Denon CEOL",
       "description": "Increase the volume on a supported Denon CEOL receiver.",
       "mode": "no-view"
@@ -59,14 +59,14 @@
     },
     {
       "name": "mute-on",
-      "title": "Mute on",
+      "title": "Mute On",
       "subtitle": "Denon CEOL",
       "description": "Mute a supported Denon CEOL receiver.",
       "mode": "no-view"
     },
     {
       "name": "mute-off",
-      "title": "Mute off",
+      "title": "Mute Off",
       "subtitle": "Denon CEOL",
       "description": "Unmute a supported Denon CEOL receiver.",
       "mode": "no-view"

@@ -15,7 +15,7 @@ This independent extension targets these two models. Discover may also list othe
 
 - Raycast installed on macOS.
 - A supported Denon CEOL receiver on the same LAN.
-- Network Standby enabled on the receiver if you want Power on to work while the unit is in standby.
+- Network Standby enabled on the receiver if you want Power On to work while the unit is in standby.
 - A stable receiver IP address. A DHCP reservation in your router is recommended.
 
 ## First-Time Setup
@@ -33,13 +33,13 @@ If you do not know the receiver IP address, run the Discover command first. It c
 
 ## Commands
 
-- Power on
+- Power On
 - Standby
-- Volume up
+- Volume Up
 - Volume down
 - Set Volume
-- Mute on
-- Mute off
+- Mute On
+- Mute Off
 - Set Input
 - Set Sleep Timer
 - Remote (search for Status)
@@ -52,7 +52,7 @@ Open Remote to see the current input, volume, mute and power. Press Return on a 
 
 ### Volume shortcuts
 
-Assign hotkeys to **Volume up** and **Volume Down** in Raycast settings to adjust the receiver from other apps. Rapid presses for the same receiver are combined after a 180 ms pause. For example, three increases and one decrease request a two-step increase. Remote groups its own shortcuts separately and queues presses received while a request is in progress.
+Assign hotkeys to **Volume Up** and **Volume Down** in Raycast settings to adjust the receiver from other apps. Rapid presses for the same receiver are combined after a 180 ms pause. For example, three increases and one decrease request a two-step increase. Remote groups its own shortcuts separately and queues presses received while a request is in progress.
 
 The extension reads the current volume before applying the change and caps increases at Maximum Volume. The extension retries a refused connection once before sending an action. If a command times out after sending, refresh before trying again.
 
@@ -90,6 +90,6 @@ Control commands connect to the configured host over TCP. Discover listens for l
 ## Troubleshooting
 
 - If commands fail, confirm the receiver and Mac are on the same LAN.
-- If Power on fails from standby, enable Network Standby on the receiver.
+- If Power On fails from standby, enable Network Standby on the receiver.
 - If the receiver IP changes, set a DHCP reservation in your router and update the Host preference.
 - If direct Set Volume is blocked, raise the Maximum Volume preference intentionally. The protocol supports `0` to `60`, but the extension defaults to a safer maximum of `25`.
