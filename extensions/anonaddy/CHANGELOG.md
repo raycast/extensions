@@ -1,6 +1,6 @@
 # Addy Changelog
 
-## [Pin and unpin aliases] - {PR_MERGE_DATE}
+## [Pin and unpin aliases] - 2026-12-20
 
 ### Added
 
