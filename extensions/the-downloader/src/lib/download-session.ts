@@ -298,6 +298,18 @@ export class DownloadSession {
     );
   }
 
+  /** Take a snapshot written by the worker. Ignored once this session has ended. */
+  adopt(snapshot: DownloadSnapshot) {
+    if (this.snapshot.status !== "running") return;
+    // The command ends the session itself, through `succeed` or `fail` with the final wording:
+    // a worker's snapshot that has ended already only brings its progress.
+    this.snapshot =
+      snapshot.status === "running"
+        ? snapshot
+        : { ...snapshot, status: "running", finishedAt: undefined, resultTitle: undefined, resultMessage: undefined };
+    this.flush();
+  }
+
   /** Fold a speed reading into a time-weighted moving average. A missing reading keeps the last average. */
   private smoothSpeed(raw: number | undefined, now: number): number | undefined {
     if (raw === undefined) return this.smoothedSpeed;
