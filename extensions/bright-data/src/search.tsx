@@ -41,19 +41,21 @@ export default function Command(props: LaunchProps<{ arguments: Arguments.Search
             key={result.link}
             title={result.title}
             icon={Icon.Globe}
-            keywords={[hostOf(result.link)]}
+            keywords={[hostOf(result.displayLink?.split(" ")[0] ?? result.link)]}
             detail={
               <List.Item.Detail
-                markdown={`### ${result.title}\n\n${result.description || "_No description._"}\n\n${result.link}`}
+                markdown={`### ${result.title}\n\n${result.description || "_No description._"}\n\n${result.displayLink ?? result.link}`}
               />
             }
             actions={
               <ActionPanel>
-                <Action.Push
-                  title="Read Page"
-                  icon={Icon.Document}
-                  target={<PageDetail url={result.link} navigationTitle={hostOf(result.link)} />}
-                />
+                {result.displayLink ? null : (
+                  <Action.Push
+                    title="Read Page"
+                    icon={Icon.Document}
+                    target={<PageDetail url={result.link} navigationTitle={hostOf(result.link)} />}
+                  />
+                )}
                 <Action.OpenInBrowser url={result.link} />
                 <Action.CopyToClipboard title="Copy URL" content={result.link} />
                 <Action.CopyToClipboard

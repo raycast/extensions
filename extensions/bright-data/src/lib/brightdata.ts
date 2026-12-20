@@ -18,6 +18,8 @@ export type SearchResult = {
   title: string;
   link: string;
   description: string;
+  /** Set only when Google hid the address: link is then a Google redirect, and this is the address or site name Google displays. */
+  displayLink?: string;
 };
 
 export type SearchResponse = {
@@ -47,6 +49,9 @@ export class BrightDataError extends Error {
     this.name = "BrightDataError";
   }
 }
+
+/** A zone is missing and could not be created. Setting an existing zone in the preferences fixes it. */
+export class ZoneSetupError extends BrightDataError {}
 
 /** The scraper run itself failed, so checking it again cannot help. */
 class ScraperRunFailedError extends BrightDataError {}
@@ -184,7 +189,7 @@ async function ensureZone({ name, plan }: ZoneSpec): Promise<void> {
       });
     } catch (error) {
       const reason = error instanceof Error ? error.message : String(error);
-      throw new BrightDataError(
+      throw new ZoneSetupError(
         `Could not create the Bright Data zone "${name}" (${reason}). Create it in the Bright Data control panel, or set an existing zone in the extension preferences.`,
       );
     }
@@ -222,6 +227,17 @@ function searchUrl(query: string, engine: SearchEngine, country?: string, page =
   return url.href;
 }
 
+/**
+ * How many top Google results to ask for with their real address. Bright Data's response time
+ * climbs steeply with this number: a few seconds for 4, often 40 seconds for all of them.
+ */
+const GOOGLE_RESOLVED_LINKS = "4";
+
+/** Google hides some result addresses behind google.com/goto redirects, which open in a browser but cannot be read. */
+export function isGoogleRedirect(url: string): boolean {
+  return /^https?:\/\/(www\.)?google\.[a-z.]+\/goto\?/i.test(url);
+}
+
 const ENGINE_NAMES: Record<SearchEngine, string> = { google: "Google", bing: "Bing" };
 
 /** Runs one search on one engine. Throws a BrightDataError when the engine returns no usable answer. */
@@ -240,9 +256,10 @@ async function searchOnce(
       // Google: brd_json=1 in the URL returns the full parsed results, whose links are always absolute.
       ...(engine === "bing" ? { data_format: "parsed_bing" } : {}),
       ...(engine === "bing" && country ? { country: country.toLowerCase() } : {}),
+      ...(engine === "google" ? { headers: { "x-unblock-resolve-links": GOOGLE_RESOLVED_LINKS } } : {}),
     },
-    // Country-targeted Bing searches route through local IPs and can take much longer. Google answers
-    // within about 10 seconds when it works, so a slower attempt fails over to Bing sooner.
+    // Country-targeted Bing searches route through local IPs and can take much longer. Google usually
+    // answers within about 15 seconds when it works, so a slower attempt fails over to Bing sooner.
     engine === "bing" ? (country ? 90000 : 60000) : 30000,
     // A failed query is locked for about 15 seconds, so an immediate retry cannot succeed.
     1,
@@ -259,11 +276,19 @@ async function searchOnce(
   }
   const seen = new Set<string>();
   return (data.organic ?? [])
-    .map((entry) => ({
-      title: typeof entry.title === "string" ? entry.title.trim() : "",
-      link: typeof entry.link === "string" ? entry.link.trim() : "",
-      description: typeof entry.description === "string" ? entry.description.trim() : "",
-    }))
+    .map((entry) => {
+      const text = (value: unknown) => (typeof value === "string" ? value.trim() : "");
+      const link = text(entry.link);
+      const shown = text(entry.display_link);
+      // Forum results show a comment count instead of an address: name the site instead.
+      const displayLink = /^https?:/i.test(shown) ? shown : text(entry.source) || "Address hidden by Google";
+      return {
+        title: text(entry.title),
+        link,
+        description: text(entry.description),
+        ...(isGoogleRedirect(link) ? { displayLink } : {}),
+      };
+    })
     .filter((entry) => {
       if (!entry.title || !/^https?:\/\//i.test(entry.link) || seen.has(entry.link)) {
         return false;
@@ -318,10 +343,14 @@ function pageError(response: Response, url: string, body: string): BrightDataErr
   if (code === "dns_failed" || /resolve host/i.test(message ?? "")) {
     return new BrightDataError(`Site not found: ${new URL(url).hostname} does not resolve. Check the URL.`);
   }
+  if (code === "invalid_path") {
+    return new BrightDataError("Bright Data cannot read this address. Open it in the browser instead.");
+  }
   if (targetStatus === 404) {
     return new BrightDataError(`The page was not found (HTTP 404): ${url}`);
   }
-  if (!body) {
+  // Some failures repeat Bright Data's error message as the body: never show that as the page.
+  if (!body || body === message) {
     return new BrightDataError(
       `The page could not be loaded${message ? `: ${message}` : targetStatus ? ` (HTTP ${targetStatus})` : " and returned no content"}.`,
     );
@@ -331,6 +360,11 @@ function pageError(response: Response, url: string, body: string): BrightDataErr
 
 /** Loads a public page through Bright Data and returns it as Markdown. */
 export async function readPage(url: string): Promise<string> {
+  if (isGoogleRedirect(url)) {
+    throw new BrightDataError(
+      "Google hid the address of this result behind a redirect link, so it cannot be read here. Open it in the browser, or read another result.",
+    );
+  }
   const zone = { name: unlockerZone(), plan: { type: "unblocker" } };
   return withZone(zone, async () => {
     const { response, body: markdown } = await requestWithRetry(

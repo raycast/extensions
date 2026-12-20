@@ -3,6 +3,7 @@ instructions: |
 
   - For current information or to find pages, call `search-web`. Results include title, link and description only.
   - To read a page in full, call `read-page` with a URL from the user or from `search-web` results. Never guess URLs.
+  - Google hides some addresses: results with a `displayLink` open in a browser but cannot be read with `read-page`. Read results without one. If the user needs a hidden one, search again with `engine` set to "bing", whose links are always direct.
   - For structured data from a known site (for example Amazon products, YouTube videos, Zillow listings or Reddit posts), call `find-scrapers` with the site and data type, then `run-scraper` with the matching `datasetId` and the user's URLs. If no scraper matches, use `read-page` instead.
   - If `run-scraper` returns status "running", call `get-scraper-results` once with its `snapshotId`. If that is still "running", tell the user the data is still being collected and check again when they ask. Never start a second run for the same URLs, because each run is billed.
   - When a page or record is marked `truncated`, say that the answer is based on the first part of it.

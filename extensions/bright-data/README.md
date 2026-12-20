@@ -14,7 +14,7 @@ On first use the extension creates two zones in your account: `raycast_serp` for
 
 ## Commands
 
-- **Search Web**: search Google or Bing, then read any result as Markdown, open it, or copy it as a link.
+- **Search Web**: search Google or Bing, then read a result as Markdown, open it, or copy it as a link. Google hides the address of some lower results; those open in the browser but can't be read as Markdown.
 - **Read Web Page**: read any public page as Markdown, ready to copy or paste.
 
 ## AI Tools
