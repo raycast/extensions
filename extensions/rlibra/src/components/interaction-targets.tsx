@@ -170,6 +170,7 @@ export function InteractionTargetsView({
   useEffect(() => {
     if (items.length === 0 && comments.length > 0) {
       setItems(comments);
+      setLoadCommentsError(undefined);
     }
   }, [comments, items.length]);
 

@@ -260,7 +260,7 @@ Sign-in uses the serverless public-client PKCE flow without \`client_secret\`. T
 - \`read:economy\`: Read your coin balance.
 - \`write:economy\`: Submit rewards and other interactions that may change coin balance.
 
-Reactions follow 2Libra's site rules: standard reactions cost 20 coins; thumbs-up and heart reactions cost 45 coins on posts (24 to the author) and 35 coins on comments (16 to the author). Each reaction shows the cost and requires confirmation before submission. Rewards show the current balance and amount and require confirmation before submission.
+Reactions follow 2Libra's site rules: standard reactions cost 20 coins; thumbs-up and heart reactions cost 45 coins on posts (24 to the author) and 35 coins on comments (16 to the author). Each reaction shows the cost and requires confirmation before submission. Rewards show the current balance; fixed amounts require confirmation before submission, while random rewards are submitted immediately and the success toast shows the exact amount.
 
 Rewards range from 100 to 500 coins, with daily limits of 3,000 coins per user and 20,000 coins per app. You cannot reward your own content or reward the same post or comment more than once.
 
