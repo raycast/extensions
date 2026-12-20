@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add Dessn MCP Server] - 2026-12-20
+
+- Add Dessn to the official registry: visualize your codebase and build as a team on a canvas of your real app (user journeys, each page's states, design-system drift, variations side by side). Hosted Streamable HTTP server at https://mcp.dessn.ai/mcp with OAuth sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
 ## [Add Roam MCP Server] - 2026-12-20
 
 - Add Roam to the official registry: the hosted MCP server at https://api.ro.am/mcp.
