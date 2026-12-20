@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add Rewuu Feedback Forms MCP Server] - {PR_MERGE_DATE}
+## [Add Rewuu Feedback Forms MCP Server] - 2026-12-20
 
 - Add Rewuu Feedback Forms to the official registry: create feedback forms and read the original conversations your customers write, from your assistant. Hosted Streamable HTTP server at https://rewuu.com/mcp with OAuth 2.1 sign-in as the Rewuu business owner, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. No API key is required.
 
