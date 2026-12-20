@@ -67,10 +67,11 @@ const buildThemedText = (text: string, size: number, height: number, tint: "prim
 // A 24-hour bar labeled 0 to 24, with daylight from 6:00 to 18:00 and a dot at the current hour.
 // Its colors read on both light and dark windows, because Raycast ignores prefers-color-scheme in SVGs.
 const buildDayBar = (date: Date) => {
-  const x0 = 16;
-  const width = 768;
   const thickness = 22;
   const radius = 22.7;
+  // Side padding fits the dot, with its stroke, at 0:00 and 24:00.
+  const x0 = Math.ceil(radius + 1);
+  const width = 800 - 2 * x0;
   const barY = 25;
   const labelY = 70;
   const xAt = (hour: number) => x0 + (hour / 24) * width;
@@ -100,19 +101,28 @@ const buildDayBar = (date: Date) => {
 };
 
 // "Tomorrow, Mon, Dec 21 · 13h ahead", compared with this computer's own time.
+// Both wall clocks are read as UTC, so this computer's daylight saving rules never shift the difference.
 const describeDate = (dateTime: string) => {
   const now = new Date();
   const date = new Date(dateTime);
-  const minutes = Math.round((date.getTime() - now.getTime()) / 60000 / 15) * 15;
+  const there = Date.parse(`${dateTime}Z`);
+  const here = Date.UTC(
+    now.getFullYear(),
+    now.getMonth(),
+    now.getDate(),
+    now.getHours(),
+    now.getMinutes(),
+    now.getSeconds(),
+  );
+  const minutes = Math.round((there - here) / 60000 / 15) * 15;
   const abs = Math.abs(minutes);
   const offset =
     minutes === 0
       ? "Same time as here"
       : `${Math.floor(abs / 60)}h${abs % 60 ? ` ${abs % 60}m` : ""} ${minutes > 0 ? "ahead" : "behind"}`;
-  const days = Math.round(
-    (new Date(date.toDateString()).getTime() - new Date(now.toDateString()).getTime()) / 86400000,
-  );
-  const day = days > 0 ? "Tomorrow, " : days < 0 ? "Yesterday, " : "";
+  const days = Math.floor(there / 86400000) - Math.floor(here / 86400000);
+  // Timezones can be two calendar days apart, such as Pago Pago and Kiritimati; then the date alone says it.
+  const day = days === 1 ? "Tomorrow, " : days === -1 ? "Yesterday, " : "";
   return `${day}${format(date, "EEE, MMM d")}  ·  ${offset}`;
 };
 
