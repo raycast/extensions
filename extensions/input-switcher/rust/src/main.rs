@@ -4,7 +4,8 @@ use windows::core::{PCWSTR, PWSTR};
 use windows::Win32::Foundation::{CloseHandle, ERROR_SUCCESS, HWND, LPARAM, WPARAM};
 use windows::Win32::Globalization::GetLocaleInfoW;
 use windows::Win32::System::Registry::{
-  RegCloseKey, RegEnumKeyExW, RegOpenKeyExW, RegQueryValueExW, HKEY, HKEY_LOCAL_MACHINE, KEY_READ,
+  RegCloseKey, RegEnumKeyExW, RegEnumValueW, RegOpenKeyExW, RegQueryValueExW, HKEY,
+  HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, KEY_READ,
 };
 use windows::Win32::System::Threading::{
   AttachThreadInput, GetCurrentThreadId, OpenProcess, QueryFullProcessImageNameW,
@@ -24,6 +25,9 @@ use std::collections::{HashMap, HashSet};
 use std::time::Duration;
 
 const KLID_REGISTRY_PATH: &str = r"SYSTEM\CurrentControlSet\Control\Keyboard Layouts";
+const USER_PROFILE_REGISTRY_PATH: &str = r"Control Panel\International\User Profile";
+const PRELOAD_REGISTRY_PATH: &str = r"Keyboard Layout\Preload";
+const SUBSTITUTES_REGISTRY_PATH: &str = r"Keyboard Layout\Substitutes";
 const LOCALE_SENGLISHDISPLAYNAME: u32 = 0x1072;
 
 #[derive(Serialize, Clone)]
@@ -84,11 +88,11 @@ unsafe fn read_reg_string(hkey: HKEY, value_name: &str) -> Option<String> {
   }
 }
 
-unsafe fn open_registry_key(path: &str) -> Option<HKEY> {
+unsafe fn open_registry_key_under(root: HKEY, path: &str) -> Option<HKEY> {
   let path_w = wide(path);
   let mut hkey = HKEY::default();
   if RegOpenKeyExW(
-    HKEY_LOCAL_MACHINE,
+    root,
     PCWSTR(path_w.as_ptr()),
     0,
     KEY_READ,
@@ -99,6 +103,10 @@ unsafe fn open_registry_key(path: &str) -> Option<HKEY> {
   } else {
     None
   }
+}
+
+unsafe fn open_registry_key(path: &str) -> Option<HKEY> {
+  open_registry_key_under(HKEY_LOCAL_MACHINE, path)
 }
 
 /// Resolves a layout's human readable title: indirect display name ("@input.dll,-5020")
@@ -163,7 +171,7 @@ unsafe fn registered_layouts() -> RegisteredLayouts {
   let mut klids = HashSet::new();
   let mut variants = HashMap::new();
 
-  for key in enum_subkeys(KLID_REGISTRY_PATH) {
+  for key in enum_subkeys(HKEY_LOCAL_MACHINE, KLID_REGISTRY_PATH) {
     if !is_klid(&key) {
       continue;
     }
@@ -236,9 +244,9 @@ fn find_klid(raw: usize, layouts: &RegisteredLayouts) -> Option<String> {
   None
 }
 
-unsafe fn enum_subkeys(path: &str) -> Vec<String> {
+unsafe fn enum_subkeys(root: HKEY, path: &str) -> Vec<String> {
   let mut result = Vec::new();
-  let Some(hkey) = open_registry_key(path) else {
+  let Some(hkey) = open_registry_key_under(root, path) else {
     return result;
   };
   let mut index = 0u32;
@@ -263,6 +271,145 @@ unsafe fn enum_subkeys(path: &str) -> Vec<String> {
   }
   let _ = RegCloseKey(hkey);
   result
+}
+
+unsafe fn enum_value_names(hkey: HKEY) -> Vec<String> {
+  let mut result = Vec::new();
+  let mut index = 0u32;
+  loop {
+    let mut name_buf = [0u16; 256];
+    let mut name_len = name_buf.len() as u32;
+    let status = RegEnumValueW(
+      hkey,
+      index,
+      PWSTR(name_buf.as_mut_ptr()),
+      &mut name_len,
+      None,
+      None,
+      None,
+      None,
+    );
+    if status != ERROR_SUCCESS {
+      break;
+    }
+    result.push(String::from_utf16_lossy(&name_buf[..name_len as usize]));
+    index += 1;
+  }
+  result
+}
+
+/// Parses a User Profile input-method value name such as "0409:00000409".
+///
+/// The prefix is the language id. The suffix is either a KLID or, for TSF input
+/// methods such as Microsoft Pinyin, a GUID. GUID entries still enable their
+/// language even though they have no KLID.
+fn profile_input_method(value_name: &str) -> Option<(u16, Option<String>)> {
+  let (langid, input) = value_name.split_once(':')?;
+  let langid = u16::from_str_radix(langid.trim(), 16).ok()?;
+  let input = input.trim().to_lowercase();
+  Some((langid, is_klid(&input).then_some(input)))
+}
+
+#[derive(Default)]
+struct EnabledLayouts {
+  /// Enabled keyboard layout KLIDs.
+  klids: HashSet<String>,
+  /// Languages enabled for this user, including languages whose only input
+  /// methods are GUID-based TSF input methods.
+  langids: HashSet<u16>,
+  /// Languages with at least one GUID-based TSF input method.
+  guid_langids: HashSet<u16>,
+}
+
+impl EnabledLayouts {
+  fn is_empty(&self) -> bool {
+    self.klids.is_empty() && self.langids.is_empty()
+  }
+
+  fn add_klid(&mut self, klid: String) {
+    if let Some(langid) = klid_langid(&klid) {
+      self.langids.insert(langid);
+    }
+    self.klids.insert(klid);
+  }
+}
+
+/// Layouts enabled in the current user's language settings.
+///
+/// GetKeyboardLayoutList reports every layout loaded in the system, including
+/// layouts the user removed from Settings (they can stay loaded until a reboot
+/// or because another session still uses them). The user's Preferences list is
+/// the source of truth for which layouts should be offered.
+unsafe fn enabled_layouts() -> EnabledLayouts {
+  let mut enabled = EnabledLayouts::default();
+
+  // Windows 10/11 Settings language list: HKCU\Control Panel\International\User Profile\<lang>
+  for language in enum_subkeys(HKEY_CURRENT_USER, USER_PROFILE_REGISTRY_PATH) {
+    let path = format!("{USER_PROFILE_REGISTRY_PATH}\\{language}");
+    if let Some(hkey) = open_registry_key_under(HKEY_CURRENT_USER, &path) {
+      for name in enum_value_names(hkey) {
+        if let Some((langid, klid)) = profile_input_method(&name) {
+          enabled.langids.insert(langid);
+          match klid {
+            Some(klid) => enabled.add_klid(klid),
+            None => {
+              enabled.guid_langids.insert(langid);
+            }
+          }
+        }
+      }
+      let _ = RegCloseKey(hkey);
+    }
+  }
+
+  // Preload list: HKCU\Keyboard Layout\Preload. Covers older configurations where
+  // the User Profile key may not list every layout.
+  if let Some(hkey) = open_registry_key_under(HKEY_CURRENT_USER, PRELOAD_REGISTRY_PATH) {
+    for name in enum_value_names(hkey) {
+      if let Some(value) = read_reg_string(hkey, &name) {
+        let value = value.trim().to_lowercase();
+        if is_klid(&value) {
+          enabled.add_klid(value);
+        }
+      }
+    }
+    let _ = RegCloseKey(hkey);
+  }
+
+  // Substituted layouts report the replacement's KLID, so include substitute targets.
+  if let Some(hkey) = open_registry_key_under(HKEY_CURRENT_USER, SUBSTITUTES_REGISTRY_PATH) {
+    for name in enum_value_names(hkey) {
+      if !enabled.klids.contains(&name.to_lowercase()) {
+        continue;
+      }
+      if let Some(value) = read_reg_string(hkey, &name) {
+        let value = value.trim().to_lowercase();
+        if is_klid(&value) {
+          enabled.add_klid(value);
+        }
+      }
+    }
+    let _ = RegCloseKey(hkey);
+  }
+
+  enabled
+}
+
+fn layout_enabled(
+  klid: Option<&str>,
+  langid: u16,
+  language_default_handle: bool,
+  enabled: &EnabledLayouts,
+) -> bool {
+  match klid {
+    Some(klid) if enabled.klids.contains(klid) => true,
+    // TSF input methods report the language's default handle, but their KLID is
+    // not in the profile because the profile stores a GUID instead.
+    Some(_) => language_default_handle && enabled.guid_langids.contains(&langid),
+    // Layouts unknown to the KLID registry (e.g. some TSF input methods) can
+    // only be matched by language.
+    None => enabled.langids.contains(&langid),
+  }
 }
 
 unsafe fn focused_target() -> Result<(HWND, u32), String> {
@@ -341,6 +488,7 @@ unsafe fn list_layouts_impl() -> Result<Vec<KeyboardLayout>, String> {
   }
 
   let registry = registered_layouts();
+  let enabled = enabled_layouts();
   let active_hkl = get_active_hkl();
   let active_raw = active_hkl.0 as usize;
   let active_langid = (active_raw & 0xFFFF) as u16;
@@ -354,7 +502,19 @@ unsafe fn list_layouts_impl() -> Result<Vec<KeyboardLayout>, String> {
       continue;
     }
     let langid = (raw & 0xFFFF) as u16;
+    let language_default_handle = ((raw >> 16) & 0xFFFF) == langid as usize;
     let klid = find_klid(raw, &registry);
+    // Drop layouts that are loaded in the system but no longer enabled for this user.
+    if !enabled.is_empty()
+      && !layout_enabled(
+        klid.as_deref(),
+        langid,
+        language_default_handle,
+        &enabled,
+      )
+    {
+      continue;
+    }
     let id = klid.clone().unwrap_or_else(|| format!("hkl:{raw:08x}"));
     let title = resolve_layout_title(klid.as_ref(), langid);
     layouts.push(KeyboardLayout {
@@ -578,5 +738,49 @@ mod tests {
     assert_eq!(klid_langid("00010409"), Some(0x0409));
     assert_eq!(klid_langid("e00e0411"), Some(0x0411));
     assert_eq!(klid_langid("nope"), None);
+  }
+
+  #[test]
+  fn parses_user_profile_input_method_value_names() {
+    assert_eq!(
+      profile_input_method("0409:00000409"),
+      Some((0x0409, Some("00000409".to_string())))
+    );
+    assert_eq!(
+      profile_input_method("0843:00000843"),
+      Some((0x0843, Some("00000843".to_string())))
+    );
+    // TSF input methods use a GUID rather than a KLID, but still enable their language.
+    assert_eq!(
+      profile_input_method("0804:{81D4E9C9-1D3B-41BC-9E6C-4B40BF79E35E}"),
+      Some((0x0804, None))
+    );
+    assert_eq!(profile_input_method("CachedLanguageName"), None);
+  }
+
+  #[test]
+  fn filters_layouts_to_enabled_layouts() {
+    let mut enabled = EnabledLayouts::default();
+    enabled.add_klid("00000409".to_string());
+    enabled.add_klid("00000843".to_string());
+
+    // Russian (0419) is loaded system-wide but removed from the user's settings.
+    assert!(!layout_enabled(Some("00000419"), 0x0419, true, &enabled));
+    assert!(layout_enabled(Some("00000409"), 0x0409, true, &enabled));
+    // A removed variant of a still-enabled language stays hidden.
+    assert!(!layout_enabled(Some("00010409"), 0x0409, false, &enabled));
+  }
+
+  #[test]
+  fn keeps_guid_based_input_methods() {
+    let mut enabled = EnabledLayouts::default();
+    enabled.add_klid("00000409".to_string());
+    enabled.langids.insert(0x0804);
+    enabled.guid_langids.insert(0x0804);
+
+    // Microsoft Pinyin's KLID is not in the profile, but its language is enabled.
+    assert!(layout_enabled(Some("00000804"), 0x0804, true, &enabled));
+    // A removed language that still has a base handle is not resurrected.
+    assert!(!layout_enabled(Some("00000419"), 0x0419, true, &enabled));
   }
 }

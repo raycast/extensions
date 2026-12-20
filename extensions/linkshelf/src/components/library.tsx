@@ -32,7 +32,7 @@ export function PreferencesList() {
       <List.EmptyView
         icon={Icon.Key}
         title="Connect Your LinkShelf Account"
-        description="Generate a Raycast token in your LinkShelf dashboard, then enter it in preferences."
+        description="In the LinkShelf dashboard, click your name → Integrations → Raycast. Select Generate, then Copy. Paste it into LinkShelf API Token in Extension Preferences."
         actions={
           <ActionPanel>
             <Action title="Open Extension Preferences" icon={Icon.Gear} onAction={openExtensionPreferences} />

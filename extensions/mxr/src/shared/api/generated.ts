@@ -610,6 +610,9 @@ export interface components {
           type: "gmail";
         }
       | {
+          type: "jmap";
+        }
+      | {
           client_id?: string | null;
           token_ref: string;
           type: "outlook_personal";
@@ -625,6 +628,8 @@ export interface components {
           password?: string | null;
           password_ref: string;
           port: number;
+          tls_cert_sha256?: string | null;
+          tls_mode?: string | null;
           type: "smtp";
           use_tls: boolean;
           username: string;
@@ -649,6 +654,7 @@ export interface components {
           password_ref: string;
           port: number;
           tls_cert_sha256?: string | null;
+          tls_mode?: string | null;
           type: "imap";
           use_tls: boolean;
           username: string;
@@ -662,6 +668,29 @@ export interface components {
           client_id?: string | null;
           token_ref: string;
           type: "outlook_work";
+        }
+      | {
+          auth_required?: boolean;
+          bearer_token?: string | null;
+          bearer_token_ref?: string | null;
+          password?: string | null;
+          password_ref?: string;
+          session_url: string;
+          type: "jmap";
+          username: string;
+        }
+      | {
+          auth_required?: boolean;
+          host: string;
+          leave_on_server?: boolean;
+          password?: string | null;
+          password_ref: string;
+          port: number;
+          tls_cert_sha256?: string | null;
+          tls_mode?: string | null;
+          type: "pop3";
+          use_tls?: boolean;
+          username: string;
         }
       | {
           type: "fake";

@@ -140,7 +140,10 @@ function parsePersistedConversations(raw: string): PersistedConversations {
   return {
     version: STORAGE_VERSION,
     updatedAt: typeof parsed.updatedAt === "number" ? parsed.updatedAt : Date.now(),
-    conversations: parsed.conversations,
+    conversations: parsed.conversations.map((conversation) => ({
+      ...conversation,
+      messages: conversation.messages.map((message) => ({ ...message, status: migrateMessageStatus(message.status) })),
+    })),
   };
 }
 
@@ -182,13 +185,29 @@ function isMessage(value: unknown): value is Message {
   );
 }
 
+const LEGACY_STATUSES = ["streaming", "done", "cancelled", "error", "interrupted"];
+const CURRENT_STATUSES = ["Sending", "Generating", "Done", "No Content", "Request Error", "Cancelled", "Interrupted"];
+
 function isMessageStatus(value: unknown): boolean {
-  return (
-    value === undefined ||
-    value === "streaming" ||
-    value === "done" ||
-    value === "cancelled" ||
-    value === "error" ||
-    value === "interrupted"
-  );
+  return value === undefined || LEGACY_STATUSES.includes(value as string) || CURRENT_STATUSES.includes(value as string);
+}
+
+function migrateMessageStatus(status: unknown): Message["status"] {
+  if (status === undefined) {
+    return undefined;
+  }
+  switch (status) {
+    case "streaming":
+      return "Interrupted";
+    case "done":
+      return "Done";
+    case "cancelled":
+      return "Cancelled";
+    case "error":
+      return "Request Error";
+    case "interrupted":
+      return "Interrupted";
+    default:
+      return status as Message["status"];
+  }
 }

@@ -6,6 +6,7 @@ import type { Todo } from "./bridge/types";
 import { AccountDropdown } from "./components/AccountDropdown";
 import { useAccountBadge } from "./components/accountBadge";
 import { useLiveRefresh } from "./components/live";
+import { withCommandSession } from "./components/session";
 import { MailLoadError, SearchSection, useMailSearch } from "./components/MailRow";
 import { ReadAction } from "./components/ThreadDetail";
 import { SyncAction, useSyncNow } from "./components/SyncAction";
@@ -14,7 +15,7 @@ import { arrival, when } from "./components/time";
 import { useWebBase, web } from "./components/web";
 import { keyFor } from "./components/keys";
 
-export default function TodoCommand() {
+function TodoCommand() {
   const [account, setAccount] = useState<string>();
   const { data, error, isLoading, revalidate } = useMailList(getTodo, [account]);
   const webBase = useWebBase();
@@ -24,7 +25,9 @@ export default function TodoCommand() {
     if (search.searching) search.revalidate();
   });
   const shown = (todos: Todo[] | undefined) =>
-    (todos ?? []).filter((todo) => search.keep(todo.title, todo.counterparty, todo.when_label));
+    (todos ?? [])
+      .filter((todo) => search.keep(todo.title, todo.counterparty, todo.when_label))
+      .sort((a, b) => Number(Boolean(b.overdue)) - Number(Boolean(a.overdue)));
 
   const item = (todo: Todo) => {
     const resolution = todo.resolution;
@@ -45,7 +48,9 @@ export default function TodoCommand() {
         }
         accessories={[
           ...badge(todo.account_id),
-          { text: todo.when_label ?? undefined, tooltip: todo.why ?? undefined },
+          todo.overdue && todo.when_label
+            ? { tag: { value: todo.when_label, color: Color.Red }, tooltip: todo.why ?? undefined }
+            : { text: todo.when_label ?? undefined, tooltip: todo.why ?? undefined },
           ...(todo.source_date ? [arrival(todo.source_date, "Received")] : []),
         ]}
         actions={
@@ -170,3 +175,5 @@ export default function TodoCommand() {
     </List>
   );
 }
+
+export default withCommandSession(TodoCommand);

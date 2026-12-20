@@ -8,20 +8,22 @@ export default function DueSoon() {
   return (
     <Widget.List layout={now?.due_soon.todos.length === 1 ? "tiles" : "rows"} isLoading={isLoading} actions={actions}>
       {empty}
-      {now?.due_soon.todos.map(({ todo }) => (
-        <Widget.List.Item
-          key={todo.id}
-          id={todo.id}
-          icon={
-            todo.overdue
-              ? { source: Icon.Alarm, tintColor: Color.Red }
-              : { source: Icon.Calendar, tintColor: Color.Green }
-          }
-          title={showTaskTitles ? todo.title : todo.when_label.charAt(0).toUpperCase() + todo.when_label.slice(1)}
-          subtitle={showTaskTitles ? todo.when_label : undefined}
-          actions={showInNow(todo.id)}
-        />
-      ))}
+      {[...(now?.due_soon.todos ?? [])]
+        .sort((a, b) => Number(Boolean(b.todo.overdue)) - Number(Boolean(a.todo.overdue)))
+        .map(({ todo }) => (
+          <Widget.List.Item
+            key={todo.id}
+            id={todo.id}
+            icon={
+              todo.overdue
+                ? { source: Icon.Alarm, tintColor: Color.Red }
+                : { source: Icon.Calendar, tintColor: Color.Green }
+            }
+            title={showTaskTitles ? todo.title : todo.when_label.charAt(0).toUpperCase() + todo.when_label.slice(1)}
+            subtitle={showTaskTitles ? todo.when_label : undefined}
+            actions={showInNow(todo.id)}
+          />
+        ))}
     </Widget.List>
   );
 }

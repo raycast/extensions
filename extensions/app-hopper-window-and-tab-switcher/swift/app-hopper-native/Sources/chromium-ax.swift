@@ -578,63 +578,17 @@ enum ChromiumHelper {
   }
 
   static func handleFocus(args: [String]) throws {
-    guard AXIsProcessTrusted() else {
-      throw NSError(
-        domain: "ChromiumAX",
-        code: 1,
-        userInfo: [NSLocalizedDescriptionKey: "Accessibility permission is required to switch Chromium tabs."]
-      )
-    }
-    guard args.count >= 4 else {
-      throw NSError(
-        domain: "ChromiumAX",
-        code: 2,
-        userInfo: [NSLocalizedDescriptionKey: "Missing arguments for focus command."]
-      )
-    }
-
-    let appName = args[0]
+    let target = try resolveBrowserFocusTarget(
+      args: args, domain: "ChromiumAX", browser: "Chromium", maxElementId: 2000, enhancedUI: true,
+      isValidTabId: { TabReferenceStore.isRetainedID($0) || parseTabIndex($0) != nil }
+    )
+    let appName = target.appName
     let policy = chromiumBrowserPolicy(appName: appName)
-    let windowIdStr = args[1]
-    let tabIdStr = args[2]
-    guard TabReferenceStore.isRetainedID(tabIdStr) || parseTabIndex(tabIdStr) != nil else {
-      throw NSError(domain: "ChromiumAX", code: 3,
-        userInfo: [NSLocalizedDescriptionKey: "Invalid tab ID."])
-    }
-    let expectedTitle = args[3]
-    let explicitPid = args.count > 4 ? Int32(args[4]) : nil
-
-    guard let rawWid = UInt32(windowIdStr), rawWid > 0 else {
-      throw NSError(domain: "ChromiumAX", code: 3, userInfo: [NSLocalizedDescriptionKey: "Invalid Chromium window ID."])
-    }
-    let targetWid = CGWindowID(rawWid)
-
-    let pids: [Int32]
-    if let pid = explicitPid, pid > 0 {
-      pids = [pid]
-    } else {
-      pids = findBrowserPIDs(appName: appName, nativeWindows: [])
-    }
-
-    guard !pids.isEmpty else {
-      throw NSError(domain: "ChromiumAX", code: 4, userInfo: [NSLocalizedDescriptionKey: "Browser is not running"])
-    }
-
-    var foundWindow: AXUIElement?
-    var ownerPid: Int32 = pids[0]
-
-    for pid in pids {
-      let discovered = discoverAXWindows(pid: pid, expectedWindowIds: [targetWid], maxElementId: 2000, enhancedUI: true)
-      if let win = discovered[targetWid] {
-        foundWindow = win
-        ownerPid = pid
-        break
-      }
-    }
-
-    guard let targetWindow = foundWindow else {
-      throw NSError(domain: "ChromiumAX", code: 5, userInfo: [NSLocalizedDescriptionKey: "Browser window no longer exists"])
-    }
+    let tabIdStr = target.tabId
+    let expectedTitle = target.expectedTitle
+    let targetWid = target.windowId
+    let targetWindow = target.window
+    let ownerPid = target.pid
 
     var tabButtons: [AXUIElement] = []
     collectChromiumTabs(targetWindow, maxDepth: policy.tabSearchDepth, includeVivaldiUI: policy.isVivaldi, out: &tabButtons)
