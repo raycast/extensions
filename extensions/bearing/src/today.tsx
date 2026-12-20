@@ -34,7 +34,7 @@ export default function Today() {
       const a = +at(s.start),
         b = +at(s.end);
       if (b <= t) continue;
-      if (a > t) free += Math.min(a, end) - t;
+      if (a > t) free += Math.max(0, Math.min(a, end) - t);
       t = Math.max(t, b);
     }
     return free + Math.max(0, end - t);

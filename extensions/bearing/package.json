@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "bearing",
   "title": "Bearing",
-  "description": "Your day at a glance in the menu bar. Add, complete and schedule tasks and run focus sessions in the Bearing planner.",
+  "description": "View your day, add, complete and schedule tasks with a Bearing account, and run focus sessions in the Bearing app.",
   "icon": "icon.png",
   "author": "purv_taparia",
   "license": "MIT",
@@ -18,13 +18,15 @@
       "type": "password",
       "required": false,
       "title": "Remote Key",
-      "description": "Optional, only for Bearing accounts without Google sign-in. From Bearing › Settings › Agents › Remote. Without the app running, Raycast otherwise asks you to sign in with your Bearing account."
+      "description": "Optional, only for Bearing accounts without Google sign-in. From Bearing › Settings › Agents › Remote. Without the app running, Raycast otherwise asks you to sign in with your Bearing account.",
+      "placeholder": "Paste Your Remote Key"
     }
   ],
   "commands": [
     {
       "name": "today",
       "title": "Today",
+      "subtitle": "Bearing",
       "description": "Your schedule, focus session and tasks due, with free time left.",
       "mode": "view"
     },
@@ -39,18 +41,21 @@
     {
       "name": "tasks",
       "title": "Search Tasks",
+      "subtitle": "Bearing",
       "description": "Open tasks by due date. Complete, focus on, schedule, reschedule or edit them.",
       "mode": "view"
     },
     {
       "name": "new-task",
       "title": "New Task",
+      "subtitle": "Bearing",
       "description": "Add a task with a class, due date and priority.",
       "mode": "view"
     },
     {
       "name": "add-task",
       "title": "Quick Add Task",
+      "subtitle": "Bearing",
       "description": "Add a task in plain words, like \"essay due Friday\".",
       "mode": "no-view",
       "arguments": [
@@ -65,6 +70,7 @@
     {
       "name": "start-focus",
       "title": "Start Focus",
+      "subtitle": "Bearing",
       "description": "Start a focus session.",
       "mode": "no-view",
       "arguments": [
@@ -77,8 +83,24 @@
       ]
     },
     {
+      "name": "complete-task",
+      "title": "Complete Task",
+      "subtitle": "Bearing",
+      "description": "Complete the open task whose title matches what you type.",
+      "mode": "no-view",
+      "arguments": [
+        {
+          "name": "task",
+          "type": "text",
+          "placeholder": "Task title",
+          "required": true
+        }
+      ]
+    },
+    {
       "name": "stop-focus",
       "title": "Stop Focus",
+      "subtitle": "Bearing",
       "description": "End the current focus session.",
       "mode": "no-view"
     }

@@ -1,5 +1,6 @@
 import { Action, ActionPanel, Icon, launchCommand, LaunchType, open } from "@raycast/api";
 import { showFailureToast, useCachedPromise } from "@raycast/utils";
+import { useEffect } from "react";
 import { allDay, at, quietToday, signIn, Slot } from "./bearing";
 
 /** Runs a click's work and shows a toast if it fails, instead of an unhandled rejection. */
@@ -13,6 +14,11 @@ export function useDay() {
     keepPreviousData: true,
     onError: () => undefined, // the widget shows its own error state
   });
+  // A widget's own interval only runs while it's hidden, so refresh while it's on screen too.
+  useEffect(() => {
+    const id = setInterval(revalidate, 60_000);
+    return () => clearInterval(id);
+  }, [revalidate]);
 
   const now = Date.now();
   const timed = (data?.schedule ?? []).filter((s) => !allDay(s));

@@ -10,12 +10,13 @@ import {
   Toast,
 } from "@raycast/api";
 import { OAuthService, showFailureToast } from "@raycast/utils";
+import { execFile } from "node:child_process";
 
 // Bearing's local server (Sources/Agents.swift). It answers on this Mac only.
 const SERVER = "http://127.0.0.1:7319";
 // Bearing's hosted server (web/api/mcp.js) reads the same synced data, so Raycast works where Bearing isn't running.
 const CLOUD = "https://bearing-planner.vercel.app/api/mcp";
-const { remoteKey } = getPreferenceValues<{ remoteKey?: string }>();
+const { remoteKey } = getPreferenceValues<Preferences>();
 
 /** True when Bearing answers on this Mac. Re-checked every 30 s, so starting or quitting Bearing is noticed. */
 let up: { at: number; ok: Promise<boolean> } | undefined;
@@ -23,11 +24,14 @@ const local = () => {
   if (!up || Date.now() - up.at > 30_000) up = { at: Date.now(), ok: probe() };
   return up.ok;
 };
-// Bearing answers a tokenless MCP call with 401 and its own message. Anything else on the port isn't Bearing, so it never gets the token.
+// The port counts as Bearing only if the OS says your own Bearing process listens on it, so another user's listener never gets the token.
 const probe = () =>
-  fetch(`${SERVER}/mcp`, { method: "POST", body: "{}", signal: AbortSignal.timeout(800) })
-    .then(async (r) => r.status === 401 && /Bearing/.test(String(((await r.json()) as { error?: unknown }).error)))
-    .catch(() => false);
+  new Promise<boolean>((resolve) =>
+    execFile("/usr/sbin/lsof", ["-nP", "-iTCP:7319", "-sTCP:LISTEN", "-Fcu"], { timeout: 2000 }, (_e, out) => {
+      const f = String(out ?? "").split("\n");
+      resolve(f.includes("cBearing") && f.includes(`u${process.getuid?.()}`));
+    }),
+  );
 /** Uses the cloud when Bearing isn't running here. */
 const cloud = async () => !(await local());
 
@@ -210,4 +214,12 @@ export const priorities = [
 export const tint = (p: number) => priorities.find((x) => x.value === p)?.color ?? Color.SecondaryText;
 
 /** Calendar all-day events come as midnight to midnight. */
-export const allDay = (s: Slot) => s.start.endsWith("00:00") && +at(s.end) - +at(s.start) >= 86_400_000;
+export const allDay = (s: Slot) =>
+  s.start.endsWith(" 00:00") && s.end.endsWith(" 00:00") && s.end.slice(0, 10) > s.start.slice(0, 10);
+
+// Changes from widgets and the menu bar run in a command: Bearing may wait for you to allow them, which outlasts a widget action.
+export const completeTask = (t: Pick<Task, "id" | "title">) =>
+  launchCommand({ name: "complete-task", type: LaunchType.UserInitiated, arguments: { task: t.title }, context: t });
+export const startFocus = (title = "") =>
+  launchCommand({ name: "start-focus", type: LaunchType.UserInitiated, arguments: { title } });
+export const stopFocus = () => launchCommand({ name: "stop-focus", type: LaunchType.UserInitiated });

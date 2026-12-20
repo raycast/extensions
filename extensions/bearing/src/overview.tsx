@@ -1,15 +1,16 @@
-import { Color, Icon, launchCommand, LaunchType, MenuBarExtra, open, Keyboard } from "@raycast/api";
+import { Color, Icon, launchCommand, LaunchType, MenuBarExtra, open, Keyboard, showHUD } from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
-import { act, allDay, at, call, clock, quietToday, tint, until } from "./bearing";
-import { safely } from "./day";
+import { allDay, at, clock, completeTask, quietToday, startFocus, stopFocus, tint, until } from "./bearing";
 
 const short = (s: string, n = 22) => (s.length > n ? s.slice(0, n - 1) + "…" : s);
-const view = (name: string) =>
-  safely(() => launchCommand({ name, type: LaunchType.UserInitiated }), "Couldn't open it")();
-const app = (page: string) => safely(() => open(`bearing://${page}`), "Couldn't open Bearing")();
+// The menu bar reports with a HUD, never a toast. Changes run in their own commands, which report for themselves.
+const menu = (work: () => Promise<unknown>) =>
+  work().catch((e) => showHUD(`Bearing: ${e instanceof Error ? e.message : String(e)}`));
+const view = (name: string) => menu(() => launchCommand({ name, type: LaunchType.UserInitiated }));
+const app = (page: string) => menu(() => open(`bearing://${page}`));
 
 export default function Overview() {
-  const { data, isLoading, error, revalidate } = useCachedPromise(quietToday, [], {
+  const { data, isLoading, error } = useCachedPromise(quietToday, [], {
     keepPreviousData: true,
     onError: () => undefined, // shown in the menu instead
   });
@@ -27,10 +28,6 @@ export default function Overview() {
       : next && +at(next.start) - now < 2 * 3_600_000
         ? `${short(next.title)} in ${until(+at(next.start) - now)}`
         : undefined;
-
-  const done = async (fn: () => Promise<unknown>, msg: string) => {
-    if (await act("Working", fn, msg)) revalidate();
-  };
 
   return (
     <MenuBarExtra
@@ -61,17 +58,13 @@ export default function Overview() {
                 icon={{ source: Icon.BullsEye, tintColor: Color.Green }}
                 onAction={() => app("focus")}
               />
-              <MenuBarExtra.Item
-                title="Stop Focus"
-                icon={Icon.Stop}
-                onAction={() => done(() => call("stop_focus"), "Focus ended")}
-              />
+              <MenuBarExtra.Item title="Stop Focus" icon={Icon.Stop} onAction={() => menu(stopFocus)} />
             </>
           ) : (
             <MenuBarExtra.Item
               title={current ? `Focus on ${short(current.title, 30)}` : "Start Focus"}
               icon={Icon.Play}
-              onAction={() => done(() => call("start_focus", { title: current?.title ?? "" }), "Focusing")}
+              onAction={() => menu(() => startFocus(current?.title))}
             />
           )}
         </MenuBarExtra.Section>
@@ -103,11 +96,7 @@ export default function Overview() {
               subtitle={t.due && t.due < data.today ? "overdue" : undefined}
               icon={{ source: Icon.Circle, tintColor: tint(t.priority) }}
               tooltip="Click to complete · ⌥-click to open Tasks"
-              onAction={(e) =>
-                e.type === "left-click"
-                  ? done(() => call("complete_task", { id: t.id }), `Completed ${t.title}`)
-                  : view("tasks")
-              }
+              onAction={(e) => (e.type === "left-click" ? menu(() => completeTask(t)) : view("tasks"))}
               alternate={
                 <MenuBarExtra.Item
                   title={`Open “${short(t.title, 30)}” in Tasks`}

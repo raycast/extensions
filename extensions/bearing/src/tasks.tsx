@@ -4,7 +4,11 @@ import { useState } from "react";
 import { act, call, day, key, priorities, read, run, Task, tint } from "./bearing";
 import { TaskForm } from "./new-task";
 
-const plus = (n: number) => key(new Date(Date.now() + n * 86_400_000));
+const plus = (n: number) => {
+  const d = new Date();
+  d.setDate(d.getDate() + n); // calendar days, so a DST change can't skip one
+  return key(d);
+};
 const nextMonday = () => plus((8 - new Date().getDay()) % 7 || 7);
 
 export default function Tasks() {

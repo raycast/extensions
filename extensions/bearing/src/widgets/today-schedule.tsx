@@ -1,6 +1,6 @@
 import { Action, ActionPanel, Color, Icon, Widget } from "@raycast/api";
-import { useDay } from "../day";
-import { at, call, clock, run } from "../bearing";
+import { safely, useDay } from "../day";
+import { at, clock, startFocus } from "../bearing";
 
 /** The rest of today's blocks and events. */
 export default function TodaySchedule() {
@@ -25,7 +25,7 @@ export default function TodaySchedule() {
                 <Action
                   title="Focus on This"
                   icon={Icon.Play}
-                  onAction={() => run("Couldn't start focus", () => call("start_focus", { title: s.title }))}
+                  onAction={safely(() => startFocus(s.title), "Couldn't start focus")}
                 />
               </ActionPanel>
             }

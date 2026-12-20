@@ -1,10 +1,10 @@
 import { Action, ActionPanel, Color, Icon, Widget } from "@raycast/api";
-import { useDay } from "../day";
-import { act, call, tint } from "../bearing";
+import { safely, useDay } from "../day";
+import { completeTask, tint } from "../bearing";
 
 /** Open tasks due today or overdue. Click one to complete it. */
 export default function DueTasks() {
-  const { data, isLoading, empty, actions, revalidate } = useDay();
+  const { data, isLoading, empty, actions } = useDay();
   return (
     <Widget.List isLoading={isLoading} actions={actions} layout={Widget.List.Layout.Rows}>
       <Widget.EmptyState {...(empty ?? { title: "All Clear", subtitle: "Nothing due today" })} />
@@ -22,10 +22,7 @@ export default function DueTasks() {
               <Action
                 title="Complete"
                 icon={Icon.CheckCircle}
-                onAction={async () => {
-                  if (await act("Completing", () => call("complete_task", { id: t.id }), `Completed ${t.title}`))
-                    revalidate();
-                }}
+                onAction={safely(() => completeTask(t), "Couldn't complete the task")}
               />
             </ActionPanel>
           }

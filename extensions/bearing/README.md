@@ -19,6 +19,7 @@ On a Mac without Bearing running, Raycast asks you to sign in with your Bearing 
 - **Add Task**: type it in plain words, like "essay due Friday"
 - **Tasks**: search, complete, focus on a task, or block time for it
 - **Today**: time blocks and calendar events
+- **Complete Task**: type part of a task's name
 - **Start Focus** and **Stop Focus**
 - **Bearing Overview**: the menu bar shows what you're doing now and what's next
 
