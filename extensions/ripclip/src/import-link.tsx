@@ -47,7 +47,7 @@ export default function ImportLink() {
     >
       <Form.TextField
         title="Video link"
-        placeholder="Kick or Twitch VOD, podcast episode, Drive or Dropbox link"
+        placeholder="Kick, Twitch, YouTube, TikTok or X link, podcast episode or file link"
         {...itemProps.url}
       />
       <Form.Checkbox label="I own this video or have permission to use it" {...itemProps.rights} />

@@ -1,4 +1,5 @@
 export const HLTB_BASE_URL = "https://howlongtobeat.com/";
+export const HLTB_USER_AGENT = "Raycast-HowLongToBeat (+https://www.raycast.com/Cronos87/howlongtobeat)";
 export const HLTB_DETAIL_URL = `${HLTB_BASE_URL}game/`;
 export const HLTB_IMAGE_URL = `${HLTB_BASE_URL}games/`;
 export const HLTB_API_SEARCH_ENDPOINT = "/api/search/site/";

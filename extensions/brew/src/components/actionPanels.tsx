@@ -842,6 +842,12 @@ export function OutdatedActionSections(
      */
     omitUpgradeCommand?: boolean;
     /**
+     * Batch upgrade command actions (copy / run in terminal for the selection),
+     * shown in the same section as this row's own Copy / Run Upgrade command
+     * actions. Rendered even when `omitUpgradeCommand` hides the row's own.
+     */
+    upgradeCommandActions?: React.ComponentProps<typeof ActionPanel.Section>["children"];
+    /**
      * Actions that belong beside Pin — Show Upgrades' selection actions, which
      * act on the same row and so share its section rather than opening one of
      * their own. Typed off ActionPanel.Section: see ViewSection.
@@ -865,23 +871,28 @@ export function OutdatedActionSections(
           )}
         </ActionPanel.Section>
       )}
-      {!(props.omitUpgradeCommand ?? pinned) && (
+      {(!(props.omitUpgradeCommand ?? pinned) || props.upgradeCommandActions != undefined) && (
         <ActionPanel.Section>
-          <Action.CopyToClipboard
-            title="Copy Upgrade Command"
-            content={brewUpgradeCommand(outdated)}
-            shortcut={{ modifiers: ["cmd", "opt"], key: "c" }}
-          />
-          {!busy && (
-            <Action
-              title={`Run Upgrade in ${terminalName}`}
-              icon={terminalIcon}
-              shortcut={{ modifiers: ["cmd", "shift"], key: "t" }}
-              onAction={async () => {
-                if (await ensureTrusted(outdated)) await runCommandInTerminal(brewUpgradeCommand(outdated));
-              }}
-            />
+          {!(props.omitUpgradeCommand ?? pinned) && (
+            <>
+              <Action.CopyToClipboard
+                title="Copy Upgrade Command"
+                content={brewUpgradeCommand(outdated)}
+                shortcut={{ modifiers: ["cmd", "opt"], key: "c" }}
+              />
+              {!busy && (
+                <Action
+                  title={`Run Upgrade in ${terminalName}`}
+                  icon={terminalIcon}
+                  shortcut={{ modifiers: ["cmd", "shift"], key: "t" }}
+                  onAction={async () => {
+                    if (await ensureTrusted(outdated)) await runCommandInTerminal(brewUpgradeCommand(outdated));
+                  }}
+                />
+              )}
+            </>
           )}
+          {props.upgradeCommandActions}
         </ActionPanel.Section>
       )}
       <ActionPanel.Section>

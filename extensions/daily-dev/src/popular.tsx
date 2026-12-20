@@ -2,10 +2,11 @@ import { List } from "@raycast/api";
 import { useCachedState } from "@raycast/utils";
 import { PostList } from "./components/PostList";
 import { usePosts } from "./lib/usePosts";
+import { withDailyDevAuth } from "./lib/auth";
 
 const TAGS = ["", "ai", "javascript", "python", "react", "devops", "rust", "golang", "security", "webdev"];
 
-export default function Command() {
+function Command() {
   // Read the saved tag before the first request, so opening the command costs one API call, not two.
   const [tag, setTag] = useCachedState("popular-tag", "");
   const { data, isLoading, pagination, error, revalidate } = usePosts("/feeds/popular", { tags: tag || undefined });
@@ -28,3 +29,5 @@ export default function Command() {
     />
   );
 }
+
+export default withDailyDevAuth(Command);

@@ -1,4 +1,4 @@
-import axios, { AxiosInstance, isAxiosError } from 'axios';
+import axios, { AxiosError, AxiosInstance, isAxiosError } from 'axios';
 import { Cache } from '@raycast/api';
 import { collectPaginatedItems } from './pagination';
 
@@ -515,25 +515,32 @@ interface ZoneAnalyticsPoint {
   threats: number;
 }
 
-interface ZoneAnalyticsTotals {
-  since?: string;
-  until?: string;
-  requests?: { all?: number; cached?: number };
-  bandwidth?: { all?: number; cached?: number };
-  pageviews?: { all?: number };
-  uniques?: { all?: number };
-  threats?: { all?: number };
+interface ZoneAnalyticsGroup {
+  dimensions?: { start: string };
+  sum: {
+    requests: number;
+    cachedRequests: number;
+    bytes: number;
+    cachedBytes: number;
+    pageViews: number;
+    threats: number;
+  };
+  uniq: { uniques: number };
 }
 
 interface ZoneAnalyticsResponse {
-  result: {
-    totals?: ZoneAnalyticsTotals;
-    timeseries?: ZoneAnalyticsTotals[];
-  };
-  query?: {
-    since?: string;
-    until?: string;
-  };
+  data?: {
+    viewer: {
+      zones: Array<{
+        totals: ZoneAnalyticsGroup[];
+        timeseries: ZoneAnalyticsGroup[];
+      }>;
+    };
+  } | null;
+  errors?: Array<{
+    message: string;
+    extensions?: { code?: string };
+  }> | null;
 }
 
 type ZoneSettingValue =
@@ -600,6 +607,40 @@ interface WorkerRoute {
   pattern: string;
   script?: string;
 }
+
+const HOUR = 60 * 60 * 1000;
+
+function zoneAnalyticsQuery(
+  node: string,
+  dimension: string,
+  type: string,
+): string {
+  const filter = `filter: { ${dimension}_gt: $since, ${dimension}_leq: $until }`;
+  const metrics =
+    'sum { requests cachedRequests bytes cachedBytes pageViews threats } uniq { uniques }';
+  return `query ZoneAnalytics($zoneId: String!, $since: ${type}!, $until: ${type}!) {
+    viewer {
+      zones(filter: { zoneTag: $zoneId }) {
+        totals: ${node}(limit: 1, ${filter}) { ${metrics} }
+        timeseries: ${node}(limit: 100, orderBy: [${dimension}_ASC], ${filter}) {
+          dimensions { start: ${dimension} }
+          ${metrics}
+        }
+      }
+    }
+  }`;
+}
+
+const HOURLY_ANALYTICS_QUERY = zoneAnalyticsQuery(
+  'httpRequests1hGroups',
+  'datetime',
+  'Time',
+);
+const DAILY_ANALYTICS_QUERY = zoneAnalyticsQuery(
+  'httpRequests1dGroups',
+  'date',
+  'Date',
+);
 
 class Service {
   client: AxiosInstance;
@@ -680,39 +721,63 @@ class Service {
     since: Date,
     until: Date,
   ): Promise<ZoneAnalytics> {
-    const response = await this.client.get<ZoneAnalyticsResponse>(
-      `zones/${zoneId}/analytics/dashboard`,
-      {
-        params: {
-          since: since.toISOString(),
-          until: until.toISOString(),
-          continuous: false,
-        },
+    // Hourly data is limited to 3 days on the Free plan, so longer periods use
+    // daily groups, which count whole UTC days up to and including today.
+    const hourly = until.getTime() - since.getTime() <= 24 * HOUR;
+    const response = await this.client.post<ZoneAnalyticsResponse>('graphql', {
+      query: hourly ? HOURLY_ANALYTICS_QUERY : DAILY_ANALYTICS_QUERY,
+      variables: {
+        zoneId,
+        since: hourly ? since.toISOString() : since.toISOString().slice(0, 10),
+        until: hourly ? until.toISOString() : until.toISOString().slice(0, 10),
       },
-    );
-    const totals = response.data.result.totals;
+    });
+    const error = response.data.errors?.[0];
+    if (error) {
+      // GraphQL reports missing permissions with HTTP 200. Surface them as 403
+      // so they are handled like those of every other endpoint.
+      if (error.extensions?.code === 'authz') {
+        throw new AxiosError(
+          error.message,
+          AxiosError.ERR_BAD_REQUEST,
+          response.config,
+          response.request,
+          { ...response, status: 403 },
+        );
+      }
+      throw new Error(error.message);
+    }
+
+    const zone = response.data.data?.viewer.zones[0];
+    const totals = zone?.totals[0];
+    const bucket = hourly ? HOUR : 24 * HOUR;
+    // Only buckets starting after `since` are counted, so report the start of
+    // the first one instead of the requested time.
+    const firstBucket = (Math.floor(since.getTime() / bucket) + 1) * bucket;
     return {
-      since: response.data.query?.since ?? since.toISOString(),
-      until: response.data.query?.until ?? until.toISOString(),
-      requests: totals?.requests?.all ?? 0,
-      cachedRequests: totals?.requests?.cached ?? 0,
-      bandwidth: totals?.bandwidth?.all ?? 0,
-      cachedBandwidth: totals?.bandwidth?.cached ?? 0,
-      pageViews: totals?.pageviews?.all ?? 0,
-      uniqueVisitors: totals?.uniques?.all ?? 0,
-      threats: totals?.threats?.all ?? 0,
-      timeseries: (response.data.result.timeseries ?? [])
-        .filter((point): point is ZoneAnalyticsTotals & { since: string } =>
-          Boolean(point.since),
-        )
-        .map((point) => ({
-          since: point.since,
-          until: point.until ?? point.since,
-          requests: point.requests?.all ?? 0,
-          bandwidth: point.bandwidth?.all ?? 0,
-          uniqueVisitors: point.uniques?.all ?? 0,
-          threats: point.threats?.all ?? 0,
-        })),
+      since: new Date(firstBucket).toISOString(),
+      until: until.toISOString(),
+      requests: totals?.sum.requests ?? 0,
+      cachedRequests: totals?.sum.cachedRequests ?? 0,
+      bandwidth: totals?.sum.bytes ?? 0,
+      cachedBandwidth: totals?.sum.cachedBytes ?? 0,
+      pageViews: totals?.sum.pageViews ?? 0,
+      uniqueVisitors: totals?.uniq.uniques ?? 0,
+      threats: totals?.sum.threats ?? 0,
+      timeseries: (zone?.timeseries ?? []).flatMap((group) => {
+        if (!group.dimensions) return [];
+        const start = new Date(group.dimensions.start);
+        return [
+          {
+            since: start.toISOString(),
+            until: new Date(start.getTime() + bucket).toISOString(),
+            requests: group.sum.requests,
+            bandwidth: group.sum.bytes,
+            uniqueVisitors: group.uniq.uniques,
+            threats: group.sum.threats,
+          },
+        ];
+      }),
     };
   }
 

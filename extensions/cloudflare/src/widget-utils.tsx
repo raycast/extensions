@@ -23,7 +23,7 @@ export interface ZoneContext {
   zone: Zone;
 }
 
-type WidgetData<T> = { status: 'signed-out' } | { status: 'ready'; value: T };
+class SignedOutError extends Error {}
 
 /**
  * Loads widget data with stored credentials only. Automatic widget refreshes
@@ -38,16 +38,18 @@ export function useCloudflareWidgetData<T, A extends unknown[]>(
   const { data, error, isLoading, revalidate } = useCachedPromise(
     // The widget's name is part of the cache key: the cache is shared by the
     // whole extension, and widgets without arguments would otherwise collide.
-    async (_widget: string, ...loadArgs: A): Promise<WidgetData<T>> => {
+    async (_widget: string, ...loadArgs: A): Promise<T> => {
       const service = await getStoredCloudflareService();
-      if (!service) return { status: 'signed-out' };
-      return { status: 'ready', value: await load(service, ...loadArgs) };
+      // Thrown rather than returned, as a cached signed-out result would hide
+      // the errors of later refreshes.
+      if (!service) throw new SignedOutError('Not signed in to Cloudflare');
+      return load(service, ...loadArgs);
     },
     [environment.entryPointName, ...args] as [string, ...A],
     { keepPreviousData: true, onError: () => undefined },
   );
   const isSignedOut =
-    data?.status === 'signed-out' ||
+    error instanceof SignedOutError ||
     (isAxiosError(error) && error.response?.status === 401);
 
   const isForbidden = isAxiosError(error) && error.response?.status === 403;
@@ -90,7 +92,7 @@ export function useCloudflareWidgetData<T, A extends unknown[]>(
   }
 
   return {
-    value: !isSignedOut && data?.status === 'ready' ? data.value : undefined,
+    value: isSignedOut ? undefined : data,
     error,
     isLoading,
     isSignedOut,
@@ -119,7 +121,9 @@ export function widgetEmptyState(
           ? usesPersonalAccessToken
             ? 'Your API token lacks the required permission'
             : 'Reconnect Cloudflare to grant the required permission'
-          : 'Check your connection and try again',
+          : status
+            ? `Cloudflare request failed (${status})`
+            : 'Check your connection and try again',
     };
   }
   return empty;

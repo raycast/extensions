@@ -35,10 +35,23 @@ export type OrcaAgent = {
   /** The last thing the user asked this agent, truncated by Orca. */
   prompt?: string | null;
   lastAssistantMessage?: string | null;
+  /** The names Orca may give the agent; a chat has no pane title to fall back on. */
+  conversationName?: string | null;
+  displayName?: string | null;
+  taskTitle?: string | null;
+  updatedAt?: number;
+  /** How Orca shows the agent in its sidebar. */
+  activity?: {
+    /** This agent's own unread dot, where the worktree's covers all its panes. */
+    unread?: boolean | null;
+    title?: string | null;
+  };
 };
 
 export type OrcaWorktree = {
   path: string;
+  worktreeId?: string;
+  branch?: string;
   /** Orca's unread dot. It marks the whole worktree, not one pane in it. */
   unread?: boolean | null;
   agents?: OrcaAgent[];
@@ -55,6 +68,11 @@ export type AgentRow = OrcaTerminal & {
   unread?: boolean;
   /** The agent's conversation, readable with `orca agent read`. */
   orcaSessionId?: string;
+  /**
+   * An Orca chat: an agent with no terminal pane. Its handle is the agent's
+   * `orca_session_id:` address, which `orca terminal switch` does not take.
+   */
+  chat?: true;
 };
 
 /** An agent that finished and has not been looked at since. */
@@ -99,7 +117,7 @@ export function mergeAgents(
     }
   }
 
-  return terminals.map((terminal) => {
+  const terminalRows = terminals.map((terminal) => {
     const agent = agents.get(paneKey(terminal));
     const flagged = unread.has(terminal.worktreePath);
     // A pane Orca restored is listed under a `pty:` tab and leaf id, so its
@@ -119,6 +137,53 @@ export function mergeAgents(
       lastAssistantMessage: agent.lastAssistantMessage,
     };
   });
+
+  // An agent no terminal claims, by pane key or by handle, is an Orca chat:
+  // `terminal list` never reports it, so without its own row it is not listed.
+  const paneKeys = new Set(terminals.map(paneKey));
+  const handles = new Set(terminals.map((terminal) => terminal.handle));
+  const chatRows: AgentRow[] = worktrees.flatMap((worktree) =>
+    (worktree.agents ?? [])
+      .filter(
+        (agent) =>
+          !paneKeys.has(agent.paneKey) &&
+          !(agent.address && handles.has(agent.address)),
+      )
+      .map((agent) => chatRow(agent, worktree)),
+  );
+
+  return [...terminalRows, ...chatRows];
+}
+
+/** A row for an agent that runs in an Orca chat, filled from the agent and its worktree. */
+function chatRow(agent: OrcaAgent, worktree: OrcaWorktree): AgentRow {
+  const session = agent.orcaSessionId
+    ? { orcaSessionId: agent.orcaSessionId }
+    : {};
+  return {
+    chat: true,
+    handle: agent.address ?? agent.paneKey,
+    worktreePath: worktree.path,
+    worktreeId: worktree.worktreeId ?? "",
+    branch: worktree.branch,
+    title:
+      agent.conversationName ||
+      agent.displayName ||
+      agent.taskTitle ||
+      agent.activity?.title ||
+      null,
+    connected: true,
+    lastOutputAt: agent.updatedAt ?? agent.stateStartedAt ?? null,
+    agentIdentity: agent.agentType,
+    ...session,
+    // A chat has its own unread dot; the worktree's covers every agent in it.
+    unread: agent.activity?.unread ?? worktree.unread === true,
+    state: agent.state,
+    toolName: agent.toolName,
+    stateStartedAt: agent.stateStartedAt,
+    prompt: agent.prompt,
+    lastAssistantMessage: agent.lastAssistantMessage,
+  };
 }
 
 export function filterRows(

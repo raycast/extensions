@@ -1,0 +1,323 @@
+{
+  "vulnerabilities": [
+    {
+      "tool": "jq",
+      "version": "1.8.1",
+      "id": "CVE-2026-32316",
+      "aliases": ["GHSA-q3h9-m34w-h76f"],
+      "severity": "high",
+      "cvss": {
+        "vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:L/A:H",
+        "score": 8.2
+      },
+      "summary": "jq: Integer overflow in jvp_string_append() allows Heap-based Buffer Overflow",
+      "fixed": [],
+      "url": "https://osv.dev/vulnerability/CVE-2026-32316",
+      "source": {
+        "type": "mise.toml",
+        "path": "/Users/me/.config/mise/config.toml"
+      }
+    },
+    {
+      "tool": "jq",
+      "version": "1.8.1",
+      "id": "CVE-2026-33947",
+      "aliases": ["GHSA-xwrw-4f8h-rjvg"],
+      "severity": "medium",
+      "cvss": {
+        "vector": "CVSS:3.1/AV:L/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H",
+        "score": 6.2
+      },
+      "summary": "jq: Unbounded Recursion in jv_setpath(), jv_getpath() and delpaths_sorted()",
+      "fixed": [],
+      "url": "https://osv.dev/vulnerability/CVE-2026-33947",
+      "source": {
+        "type": "mise.toml",
+        "path": "/Users/me/.config/mise/config.toml"
+      }
+    },
+    {
+      "tool": "jq",
+      "version": "1.8.1",
+      "id": "CVE-2026-33948",
+      "aliases": ["GHSA-32cx-cvvh-2wj9"],
+      "severity": "medium",
+      "cvss": {
+        "vector": "CVSS:4.0/AV:N/AC:L/AT:P/PR:N/UI:N/VC:N/VI:L/VA:N/SC:N/SI:N/SA:N/E:P",
+        "score": 6.3
+      },
+      "summary": "jq: Embedded-NUL Truncation in CLI JSON Input Path Causes Prefix-Only Validation of Malformed Input",
+      "fixed": [],
+      "url": "https://osv.dev/vulnerability/CVE-2026-33948",
+      "source": {
+        "type": "mise.toml",
+        "path": "/Users/me/.config/mise/config.toml"
+      }
+    },
+    {
+      "tool": "jq",
+      "version": "1.8.1",
+      "id": "CVE-2026-39956",
+      "aliases": ["GHSA-6gc3-3g9p-xx28"],
+      "severity": "medium",
+      "cvss": {
+        "vector": "CVSS:3.1/AV:L/AC:L/PR:N/UI:R/S:U/C:L/I:N/A:H",
+        "score": 6.1
+      },
+      "summary": "jq: Missing runtime type checks for _strindices lead to crash and limited memory disclosure",
+      "fixed": [],
+      "url": "https://osv.dev/vulnerability/CVE-2026-39956",
+      "source": {
+        "type": "mise.toml",
+        "path": "/Users/me/.config/mise/config.toml"
+      }
+    },
+    {
+      "tool": "jq",
+      "version": "1.8.1",
+      "id": "CVE-2026-39979",
+      "aliases": ["GHSA-2hhh-px8h-355p"],
+      "severity": "medium",
+      "cvss": {
+        "vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:L/VI:N/VA:L/SC:N/SI:N/SA:N",
+        "score": 6.9
+      },
+      "summary": "jq: Out-of-Bounds Read in jv_parse_sized() Error Formatting for Non-NUL-Terminated Counted Buffers",
+      "fixed": [],
+      "url": "https://osv.dev/vulnerability/CVE-2026-39979",
+      "source": {
+        "type": "mise.toml",
+        "path": "/Users/me/.config/mise/config.toml"
+      }
+    },
+    {
+      "tool": "jq",
+      "version": "1.8.1",
+      "id": "CVE-2026-40164",
+      "aliases": ["GHSA-wwj8-gxm6-jc29"],
+      "severity": "high",
+      "cvss": {
+        "vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H",
+        "score": 7.5
+      },
+      "summary": "jq: Algorithmic complexity DoS via hardcoded MurmurHash3 seed",
+      "fixed": [],
+      "url": "https://osv.dev/vulnerability/CVE-2026-40164",
+      "source": {
+        "type": "mise.toml",
+        "path": "/Users/me/.config/mise/config.toml"
+      }
+    },
+    {
+      "tool": "jq",
+      "version": "1.8.1",
+      "id": "CVE-2026-40612",
+      "aliases": ["GHSA-r7m6-x9c7-h69j"],
+      "severity": "medium",
+      "cvss": {
+        "vector": "CVSS:4.0/AV:L/AC:L/AT:N/PR:N/UI:P/VC:N/VI:N/VA:H/SC:N/SI:N/SA:N/E:P",
+        "score": 6.8
+      },
+      "summary": "jq: Stack overflow via unbounded recursion in jv_contains",
+      "fixed": [],
+      "url": "https://osv.dev/vulnerability/CVE-2026-40612",
+      "source": {
+        "type": "mise.toml",
+        "path": "/Users/me/.config/mise/config.toml"
+      }
+    },
+    {
+      "tool": "jq",
+      "version": "1.8.1",
+      "id": "CVE-2026-41256",
+      "aliases": ["GHSA-vf2h-chrj-q3fg"],
+      "severity": "medium",
+      "cvss": {
+        "vector": "CVSS:3.1/AV:L/AC:L/PR:N/UI:R/S:U/C:N/I:H/A:N",
+        "score": 5.5
+      },
+      "summary": "jq: Embedded NUL truncates top-level jq programs loaded with -f",
+      "fixed": [],
+      "url": "https://osv.dev/vulnerability/CVE-2026-41256",
+      "source": {
+        "type": "mise.toml",
+        "path": "/Users/me/.config/mise/config.toml"
+      }
+    },
+    {
+      "tool": "jq",
+      "version": "1.8.1",
+      "id": "CVE-2026-41257",
+      "aliases": ["GHSA-4jm8-m363-4539"],
+      "severity": "high",
+      "cvss": {
+        "vector": "CVSS:4.0/AV:L/AC:H/AT:N/PR:N/UI:P/VC:H/VI:H/VA:H/SC:N/SI:N/SA:N/E:P",
+        "score": 7.3
+      },
+      "summary": "jq: Signed-int overflow in `stack_reallocate` (jq VM stack)",
+      "fixed": [],
+      "url": "https://osv.dev/vulnerability/CVE-2026-41257",
+      "source": {
+        "type": "mise.toml",
+        "path": "/Users/me/.config/mise/config.toml"
+      }
+    },
+    {
+      "tool": "jq",
+      "version": "1.8.1",
+      "id": "CVE-2026-43894",
+      "aliases": ["GHSA-5v7p-2r57-2g4g"],
+      "severity": "medium",
+      "cvss": {
+        "vector": "CVSS:3.1/AV:L/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H",
+        "score": 6.2
+      },
+      "summary": "jq: Wild stack write via signed-integer overflow in decNumber D2U() macro",
+      "fixed": [],
+      "url": "https://osv.dev/vulnerability/CVE-2026-43894",
+      "source": {
+        "type": "mise.toml",
+        "path": "/Users/me/.config/mise/config.toml"
+      }
+    },
+    {
+      "tool": "jq",
+      "version": "1.8.1",
+      "id": "CVE-2026-43895",
+      "aliases": ["GHSA-7q7g-mrq3-phxr"],
+      "severity": "medium",
+      "cvss": {
+        "vector": "CVSS:3.1/AV:L/AC:L/PR:L/UI:N/S:U/C:L/I:L/A:N",
+        "score": 4.4
+      },
+      "summary": "jq: Embedded NUL in jq import paths causes local redaction-policy bypass and preserves sensitive fields in published artifacts",
+      "fixed": [],
+      "url": "https://osv.dev/vulnerability/CVE-2026-43895",
+      "source": {
+        "type": "mise.toml",
+        "path": "/Users/me/.config/mise/config.toml"
+      }
+    },
+    {
+      "tool": "jq",
+      "version": "1.8.1",
+      "id": "CVE-2026-43896",
+      "aliases": ["GHSA-mg96-6h3q-g846"],
+      "severity": "medium",
+      "cvss": {
+        "vector": "CVSS:3.1/AV:L/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H",
+        "score": 6.2
+      },
+      "summary": "jq: Stack Overflow in Recursive Object Merge",
+      "fixed": [],
+      "url": "https://osv.dev/vulnerability/CVE-2026-43896",
+      "source": {
+        "type": "mise.toml",
+        "path": "/Users/me/.config/mise/config.toml"
+      }
+    },
+    {
+      "tool": "jq",
+      "version": "1.8.1",
+      "id": "CVE-2026-44777",
+      "aliases": ["GHSA-rmpv-jgvr-wpr9"],
+      "severity": "medium",
+      "cvss": {
+        "vector": "CVSS:4.0/AV:L/AC:L/AT:N/PR:N/UI:P/VC:N/VI:N/VA:H/SC:N/SI:N/SA:N/E:P",
+        "score": 6.8
+      },
+      "summary": "jq: stack overflow in module loading on mutual `include`",
+      "fixed": [],
+      "url": "https://osv.dev/vulnerability/CVE-2026-44777",
+      "source": {
+        "type": "mise.toml",
+        "path": "/Users/me/.config/mise/config.toml"
+      }
+    },
+    {
+      "tool": "jq",
+      "version": "1.8.1",
+      "id": "CVE-2026-47770",
+      "aliases": ["GHSA-3pgx-frr7-3jxp"],
+      "severity": "medium",
+      "cvss": {
+        "vector": "CVSS:4.0/AV:L/AC:L/AT:N/PR:N/UI:P/VC:N/VI:N/VA:H/SC:N/SI:N/SA:N",
+        "score": 6.8
+      },
+      "summary": "jq: stack overflow in deep structural equality",
+      "fixed": [],
+      "url": "https://osv.dev/vulnerability/CVE-2026-47770",
+      "source": {
+        "type": "mise.toml",
+        "path": "/Users/me/.config/mise/config.toml"
+      }
+    },
+    {
+      "tool": "jq",
+      "version": "1.8.1",
+      "id": "CVE-2026-49839",
+      "aliases": ["GHSA-cfh2-vwfq-qfmm"],
+      "severity": "high",
+      "cvss": {
+        "vector": "CVSS:3.1/AV:L/AC:L/PR:N/UI:R/S:U/C:N/I:H/A:H",
+        "score": 7.1
+      },
+      "summary": "jq --rawfile invalid-state reuse after String too long causes heap-buffer-overflow",
+      "fixed": [],
+      "url": "https://osv.dev/vulnerability/CVE-2026-49839",
+      "source": {
+        "type": "mise.toml",
+        "path": "/Users/me/.config/mise/config.toml"
+      }
+    },
+    {
+      "tool": "jq",
+      "version": "1.8.1",
+      "id": "CVE-2026-54679",
+      "aliases": ["GHSA-29gj-222p-j7vx"],
+      "severity": "medium",
+      "cvss": {
+        "vector": "CVSS:4.0/AV:L/AC:L/AT:N/PR:N/UI:N/VC:N/VI:N/VA:H/SC:N/SI:N/SA:N",
+        "score": 6.9
+      },
+      "summary": "jq: potential integer overflow in jvp_string_append",
+      "fixed": [],
+      "url": "https://osv.dev/vulnerability/CVE-2026-54679",
+      "source": {
+        "type": "mise.toml",
+        "path": "/Users/me/.config/mise/config.toml"
+      }
+    },
+    {
+      "tool": "jq",
+      "version": "1.8.1",
+      "id": "OSV-2024-396",
+      "aliases": [],
+      "severity": null,
+      "cvss": null,
+      "summary": "UNKNOWN READ in jvp_object_free",
+      "fixed": [],
+      "url": "https://osv.dev/vulnerability/OSV-2024-396",
+      "source": {
+        "type": "mise.toml",
+        "path": "/Users/me/.config/mise/config.toml"
+      }
+    },
+    {
+      "tool": "jq",
+      "version": "1.8.1",
+      "id": "OSV-2024-440",
+      "aliases": [],
+      "severity": null,
+      "cvss": null,
+      "summary": "UNKNOWN READ",
+      "fixed": [],
+      "url": "https://osv.dev/vulnerability/OSV-2024-440",
+      "source": {
+        "type": "mise.toml",
+        "path": "/Users/me/.config/mise/config.toml"
+      }
+    }
+  ],
+  "unchecked": []
+}
