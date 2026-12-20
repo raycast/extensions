@@ -1,4 +1,4 @@
-import { showFailureToast, usePromise } from "@raycast/utils";
+import { usePromise } from "@raycast/utils";
 import {
   Action,
   ActionPanel,
@@ -20,11 +20,7 @@ export default function Command() {
     error,
     revalidate,
   } = usePromise(discoverDenonDevices, [], {
-    async onError(error) {
-      await showFailureToast(error, {
-        title: "Could not discover Denon devices",
-      });
-    },
+    failureToastOptions: { title: "Could not discover Denon devices" },
   });
 
   function refresh() {
