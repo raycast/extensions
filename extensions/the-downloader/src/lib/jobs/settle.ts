@@ -42,8 +42,8 @@ export function finishSession(session: DownloadSession, outcome: VideoOutcome, f
 export async function settleClaimed(job: Job, result: JobResult): Promise<SettledJob> {
   const { spec } = job;
   // Every step below can run twice (a claim that went stale is settled again) and must leave things as one run would:
-  // the cooldown takes the later end of what is stored and the same time, the history entry replaces its own id, and
-  // the reservation id is counted once. The settled mark comes last, so a crash before it is repaired by running again.
+  // the cooldown takes the later end of what is stored and the same time, the reservation id is counted once, and the
+  // history entry replaces its own id. The settled mark comes last, so a crash before it is repaired by running again.
   const failure = result.outcome.ok ? result.outcome.value.failure : result.outcome.error.message;
   const rateLimited = !!spec.youtube && failure !== undefined && isYouTubeRateLimitError(failure);
   const notice =
@@ -72,9 +72,11 @@ export async function settleClaimed(job: Job, result: JobResult): Promise<Settle
   finishSession(session, outcome, result.finishedAt);
   const snapshot = session.getSnapshot();
 
+  // The count before the history entry, which takes about half a second: a command unloaded during that write leaves
+  // the claim fresh for a minute, in which every other command skips the job, and its downloads must count meanwhile.
+  if (spec.reservation) await settleReservation(spec.reservation, result.savedCount, result.finishedAt);
   // A list that found everything saved already is not a download to list.
   if (outcome.list?.items !== 0) await recordDownload(entryFromSnapshot(snapshot, spec.runId));
-  if (spec.reservation) await settleReservation(spec.reservation, result.savedCount, result.finishedAt);
   markSettled(job.dir);
   return { runId: spec.runId, outcome, snapshot };
 }

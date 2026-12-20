@@ -189,6 +189,19 @@ async function linkAtHand(): Promise<string | undefined> {
 async function download(props: LaunchProps<{ arguments: Arguments.FastDownload }>): Promise<Toast | undefined> {
   // Downloads that finished while no command was open; a video download waits for it before it counts the hour.
   const settling = settleOnStart();
+  try {
+    return await downloadWith(props, settling);
+  } finally {
+    // Every way out waits for it, also the early ones: a command that ends half way through a settle leaves a fresh
+    // claim that every other command skips for a minute.
+    await settling;
+  }
+}
+
+async function downloadWith(
+  props: LaunchProps<{ arguments: Arguments.FastDownload }>,
+  settling: Promise<void>,
+): Promise<Toast | undefined> {
   // Spotify downloads are gone: what they kept in the support folder goes too.
   void removeSpotdlLeftovers(environment.supportPath);
   // Trimmed: a pasted link often ends with a space or a newline.

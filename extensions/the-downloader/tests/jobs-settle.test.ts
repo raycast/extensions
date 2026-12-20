@@ -309,6 +309,23 @@ describe("settleFinishedJobs", () => {
     expect(await loadHistory()).toHaveLength(2);
   });
 
+  it("counts a job toward the hour before its history entry is written", async () => {
+    finished(root, guestJob("run-a", { id: "res-a", bucket: "guest", count: 1 }));
+    const setItem = LocalStorage.setItem.bind(LocalStorage);
+    // What the hour holds when the history entry is written: a command unloaded during that slow write must not
+    // leave the download uncounted.
+    let countedFirst: number | undefined;
+    vi.spyOn(LocalStorage, "setItem").mockImplementation(async (key: string, value: string) => {
+      if (key === "download-history-v1" && countedFirst === undefined) {
+        countedFirst = (await readRateState()).guest.length;
+      }
+      return setItem(key, value);
+    });
+    expect((await settleFinishedJobs(env)).map((s) => s.runId)).toEqual(["run-a"]);
+    expect(countedFirst).toBe(1);
+    expect(await loadHistory()).toHaveLength(1);
+  });
+
   it("leaves the cooldown where the first settle put it when a job is settled twice", async () => {
     const finishedAt = Date.now() - 60_000;
     const dir = finished(root, {
