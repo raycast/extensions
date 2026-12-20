@@ -1,6 +1,6 @@
 # AI by Vercel Changelog
 
-## [Token Pass] - {PR_MERGE_DATE}
+## [Token Pass] - 2026-12-20
 
 - Identify Vercel models and Token Pass eligibility in the Raycast AI model picker.
 - Restrict Raycast AI and both Ask commands to Vercel Token Pass models with the optional **Use Token Pass only** setting.
