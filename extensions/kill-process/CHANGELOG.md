@@ -1,6 +1,6 @@
 # Kill Process Changelog
 
-## [macOS Physical Footprint and Responsibility Grouping] - {PR_MERGE_DATE}
+## [macOS Physical Footprint and Responsibility Grouping] - 2026-12-20
 
 - Report macOS physical memory footprint (`ri_phys_footprint`) via native Swift `proc_pid_rusage` (with fallback to `ps rss` for protected system processes)
 - Group external helper processes and multi-process binaries under their responsible owner via macOS `responsibility_get_pid_responsible_for_pid`
