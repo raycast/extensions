@@ -1,3 +1,4 @@
+import { showFailureToast } from "@raycast/utils";
 import { hasHost, ReceiverSetup } from "./lib/setup";
 import {
   Action,
@@ -69,11 +70,10 @@ export function SleepTimerPicker({
               ? "Timer cancellation sent"
               : `Sleep timer sent · ${label(minutes)}`,
           );
-        } catch {
-          await showToast(
-            Toast.Style.Failure,
-            "Timer sent, but estimate could not be saved",
-          );
+        } catch (error) {
+          await showFailureToast(error, {
+            title: "Timer sent, but estimate could not be saved",
+          });
         }
         if (close)
           await closeMainWindow({
@@ -81,11 +81,7 @@ export function SleepTimerPicker({
             popToRootType: PopToRootType.Immediate,
           });
       } catch (error) {
-        await showToast(
-          Toast.Style.Failure,
-          "Could not set sleep timer",
-          error instanceof Error ? error.message : "Check the receiver",
-        );
+        await showFailureToast(error, { title: "Could not set sleep timer" });
       } finally {
         setSending(false);
       }

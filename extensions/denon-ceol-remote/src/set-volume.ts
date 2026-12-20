@@ -1,3 +1,4 @@
+import { showFailureToast } from "@raycast/utils";
 import { hasHost } from "./lib/setup";
 import { refreshMenu } from "./lib/menu-refresh";
 import {
@@ -25,10 +26,6 @@ export default async function Command(
       title: `Volume ${level} sent`,
     });
   } catch (error) {
-    await showToast({
-      style: Toast.Style.Failure,
-      title: "Could not set Denon volume",
-      message: error instanceof Error ? error.message : "Unknown error",
-    });
+    await showFailureToast(error, { title: "Could not set Denon volume" });
   }
 }

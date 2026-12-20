@@ -1,3 +1,4 @@
+import { showFailureToast } from "@raycast/utils";
 import { hasHost, ReceiverSetup } from "./lib/setup";
 import { refreshMenu } from "./lib/menu-refresh";
 import {
@@ -77,7 +78,10 @@ export function InputPicker({ current, onSwitch, onFavorites }: PickerProps) {
         current ?? readInput(),
       ]);
       if (saved.status === "fulfilled") setFavorites(saved.value);
-      else await showToast(Toast.Style.Failure, "Could not load favorites");
+      else
+        await showFailureToast(saved.reason, {
+          title: "Could not load favorites",
+        });
       if (input.status === "fulfilled") setActive(input.value);
       setLoading(false);
     }
@@ -108,11 +112,7 @@ export function InputPicker({ current, onSwitch, onFavorites }: PickerProps) {
         );
       else await showToast(Toast.Style.Success, "Input changed");
     } catch (error) {
-      await showToast(
-        Toast.Style.Failure,
-        "Could not switch input",
-        String(error),
-      );
+      await showFailureToast(error, { title: "Could not switch input" });
     } finally {
       setLoading(false);
     }
@@ -124,8 +124,8 @@ export function InputPicker({ current, onSwitch, onFavorites }: PickerProps) {
       await setFavoriteInputs(next);
       setFavorites(next);
       onFavorites?.(next);
-    } catch {
-      await showToast(Toast.Style.Failure, "Could not save favorites");
+    } catch (error) {
+      await showFailureToast(error, { title: "Could not save favorites" });
     }
   }
 

@@ -1,3 +1,4 @@
+import { showFailureToast } from "@raycast/utils";
 import { hasHost } from "./setup";
 import { refreshMenu } from "./menu-refresh";
 import {
@@ -22,11 +23,7 @@ export async function runNoViewCommand(
     await refreshMenu();
     await showToast({ style: Toast.Style.Success, title: successTitle });
   } catch (error) {
-    await showToast({
-      style: Toast.Style.Failure,
-      title: "Denon command failed",
-      message: error instanceof Error ? error.message : "Unknown error",
-    });
+    await showFailureToast(error, { title: "Denon command failed" });
   }
 }
 
@@ -49,10 +46,6 @@ export async function runVolumeShortcut(step: 1 | -1) {
       },
     );
   } catch (error) {
-    await showToast(
-      Toast.Style.Failure,
-      "Could not adjust volume",
-      error instanceof Error ? error.message : "Check the receiver",
-    );
+    await showFailureToast(error, { title: "Could not adjust volume" });
   }
 }

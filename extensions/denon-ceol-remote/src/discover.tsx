@@ -1,3 +1,4 @@
+import { showFailureToast } from "@raycast/utils";
 import {
   Action,
   ActionPanel,
@@ -27,10 +28,8 @@ export default function Command() {
       const message =
         caught instanceof Error ? caught.message : "Unknown error";
       setError(message);
-      await showToast({
-        style: Toast.Style.Failure,
+      await showFailureToast(caught, {
         title: "Could not discover Denon devices",
-        message,
       });
     } finally {
       setLoading(false);

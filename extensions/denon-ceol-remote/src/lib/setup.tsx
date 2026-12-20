@@ -1,3 +1,4 @@
+import { showFailureToast } from "@raycast/utils";
 import {
   Action,
   ActionPanel,
@@ -7,8 +8,6 @@ import {
   LaunchType,
   List,
   openExtensionPreferences,
-  showToast,
-  Toast,
 } from "@raycast/api";
 
 export function hasHost() {
@@ -18,9 +17,8 @@ export function hasHost() {
 async function openDiscovery() {
   try {
     await launchCommand({ name: "discover", type: LaunchType.UserInitiated });
-  } catch {
-    await showToast({
-      style: Toast.Style.Failure,
+  } catch (error) {
+    await showFailureToast(error, {
       title: "Could not open Discover",
       message: "Check that Discover is enabled or choose Enter Host Manually.",
     });

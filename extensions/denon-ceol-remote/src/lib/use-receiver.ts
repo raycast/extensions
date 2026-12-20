@@ -1,4 +1,5 @@
-import { showHUD, showToast, Toast } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
+import { showHUD } from "@raycast/api";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   nextMuteCommand,
@@ -31,9 +32,9 @@ export function useReceiver({ menu = false, snapshot = false } = {}) {
   const [enqueue] = useState(createReceiverQueue);
 
   const reportFailure = useCallback(
-    (title: string, message: string) => {
+    (title: string, message: string, error: unknown = message) => {
       if (menu) return showHUD(`${title}: ${message}`);
-      return showToast({ style: Toast.Style.Failure, title, message });
+      return showFailureToast(error, { title, message });
     },
     [menu],
   );
@@ -93,6 +94,7 @@ export function useReceiver({ menu = false, snapshot = false } = {}) {
               ? "Could not run command"
               : "Receiver unavailable",
           message,
+          caught,
         );
       }
       // A failed status refresh does not undo a successful write.
@@ -135,11 +137,10 @@ export function useReceiver({ menu = false, snapshot = false } = {}) {
           cached ? undefined : execute(),
           getFavoriteInputs()
             .then(setFavorites)
-            .catch(async () => {
+            .catch(async (error) => {
               if (menu) setError("Could not load favorites");
               else
-                await showToast({
-                  style: Toast.Style.Failure,
+                await showFailureToast(error, {
                   title: "Could not load favorites",
                 });
             }),
