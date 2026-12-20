@@ -11,7 +11,7 @@ import OpenAllMenuItem from "./menu-items/OpenAllMenuItem";
  * @param props.pinActions The actions to display for each pin. Only used in list view.
  * @returns A list of menu items or list items.
  */
-export default function RecentApplicationsList(props: { pinActions?: JSX.Element }) {
+export default function RecentApplicationsList(props: { pinActions?: React.JSX.Element }) {
   const { pinActions } = props;
   const { recentApplications, loadingRecentApplications } = useRecentApplications();
   const preferences = getPreferenceValues<ExtensionPreferences>();

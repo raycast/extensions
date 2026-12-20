@@ -11,6 +11,12 @@ export function itemImageUrl(image: string | null): string {
   return resolveImage(image, "items") ?? DEFAULT_ITEM_IMAGE;
 }
 
+export function productImageUrl(image: string): string | undefined {
+  const url = URL.parse(image);
+  if (!url || !["http:", "https:"].includes(url.protocol) || url.username || url.password) return undefined;
+  return itemImageUrl(url.href);
+}
+
 /**
  * A markdown image capped at `height`. Item images can be external URLs that
  * already carry a query string, so the separator can't be a bare `?`.

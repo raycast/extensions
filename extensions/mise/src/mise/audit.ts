@@ -14,6 +14,8 @@ export type Advisory = {
   aliases: string[];
   // mise reports null when the advisory has no severity.
   severity?: Severity;
+  // CVSS base score, 0–10, and its vector. mise 2026.12.0 (jdx/mise#16273) added them; null when unrated.
+  cvss?: { score: number; vector: string };
   summary: string;
   // Often empty: an advisory can name its fixes only as commits.
   fixed: string[];
@@ -26,6 +28,10 @@ export type VulnerableTool = {
   version: string;
   advisories: Advisory[];
   severity?: Severity;
+  // The highest CVSS score among the advisories.
+  score?: number;
+  // The config file that requested this version. mise 2026.12.2 (jdx/mise#16400) added it.
+  sourcePath?: string;
 };
 
 // `unchecked` lists the versions mise has no advisory source for, such as most core tools; it isn't shown.
@@ -45,7 +51,12 @@ export function parseAudit(raw: unknown): VulnerableTool[] {
     const advisory = parseAdvisory(entry);
     tool.advisories.push(advisory);
     tool.severity = highest(tool.severity, advisory.severity);
+    if (advisory.cvss && advisory.cvss.score > (tool.score ?? -1)) tool.score = advisory.cvss.score;
+    if (!tool.sourcePath && isRecord(entry.source) && typeof entry.source.path === "string") {
+      tool.sourcePath = entry.source.path;
+    }
   }
+  for (const tool of byVersion.values()) tool.advisories.sort((a, b) => (b.cvss?.score ?? -1) - (a.cvss?.score ?? -1));
   return [...byVersion.values()];
 }
 
@@ -61,6 +72,10 @@ function parseAdvisory(entry: Record<string, unknown>): Advisory {
   const severity = SEVERITIES.find((known) => known === entry.severity);
   if (severity) advisory.severity = severity;
   if (typeof entry.url === "string") advisory.url = entry.url;
+  const { cvss } = entry;
+  if (isRecord(cvss) && typeof cvss.score === "number" && typeof cvss.vector === "string") {
+    advisory.cvss = { score: cvss.score, vector: cvss.vector };
+  }
   return advisory;
 }
 

@@ -238,4 +238,5 @@ export {
   brewAdoptCaskArgs,
   brewUninstallCommand,
   brewUpgradeCommand,
+  brewUpgradePackagesCommand,
 } from "./helpers";

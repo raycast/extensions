@@ -1,3 +1,4 @@
+import fs from "fs";
 import util from "util";
 import child_process from "child_process";
 import os from "os";
@@ -11,9 +12,25 @@ const exec = util.promisify(child_process.exec);
 const execFile = util.promisify(child_process.execFile);
 
 /**
- * List all currently-mounted volumes
+ * List all currently-mounted volumes, showing a failure toast and returning
+ * an empty list when listing fails
  */
 export async function listVolumes(): Promise<Volume[]> {
+  try {
+    return await readVolumes();
+  } catch (e) {
+    const error = e instanceof Error ? e : new Error(String(e));
+    console.log(error.message);
+    showToast({ style: Toast.Style.Failure, title: "Error listing volumes", message: error.message });
+    return [];
+  }
+}
+
+/**
+ * List all currently-mounted volumes. Throws when listing fails, so callers
+ * that cannot show a toast (the widget) can handle the error themselves.
+ */
+export async function readVolumes(): Promise<Volume[]> {
   switch (os.platform()) {
     case "darwin":
       return listVolumesMac();
@@ -32,17 +49,8 @@ async function listVolumesMac(): Promise<Volume[]> {
     timeout: 0,
   };
 
-  let volumes: Volume[] = [];
-  try {
-    const { stdout } = await exec(exePath, options);
-    volumes = getVolumesFromLsCommandMac(stdout);
-  } catch (e) {
-    const error = e instanceof Error ? e : new Error(String(e));
-    console.log(error.message);
-    showToast({ style: Toast.Style.Failure, title: "Error listing volumes", message: error.message });
-  }
-
-  return volumes;
+  const { stdout } = await exec(exePath, options);
+  return getVolumesFromLsCommandMac(stdout);
 }
 
 function getVolumesFromLsCommandMac(raw: string): Volume[] {
@@ -62,25 +70,16 @@ function getVolumesFromLsCommandMac(raw: string): Volume[] {
 }
 
 async function listVolumesWindows(): Promise<Volume[]> {
-  let volumes: Volume[] = [];
-  try {
-    // Use PowerShell to list removable drives (DriveType=2)
-    const { stdout } = await exec(
-      "powershell -NoProfile -NonInteractive -Command \"Get-CimInstance -ClassName Win32_LogicalDisk -Filter 'DriveType=2' | Select-Object DeviceID, VolumeName | ConvertTo-Csv -NoTypeInformation\"",
-      {
-        timeout: 10000,
-        windowsHide: true, // Prevents console handle from interfering with event loop
-      },
-    );
+  // Use PowerShell to list removable drives (DriveType=2)
+  const { stdout } = await exec(
+    "powershell -NoProfile -NonInteractive -Command \"Get-CimInstance -ClassName Win32_LogicalDisk -Filter 'DriveType=2' | Select-Object DeviceID, VolumeName | ConvertTo-Csv -NoTypeInformation\"",
+    {
+      timeout: 10000,
+      windowsHide: true, // Prevents console handle from interfering with event loop
+    },
+  );
 
-    volumes = getVolumesFromPowerShellWindows(stdout);
-  } catch (e) {
-    const error = e instanceof Error ? e : new Error(String(e));
-    console.log(error.message);
-    showToast({ style: Toast.Style.Failure, title: "Error listing volumes", message: error.message });
-  }
-
-  return volumes;
+  return getVolumesFromPowerShellWindows(stdout);
 }
 
 function getVolumesFromPowerShellWindows(raw: string): Volume[] {
@@ -134,11 +133,13 @@ function getVolumesFromPowerShellWindows(raw: string): Volume[] {
  * Very much based on the node-eject-media package, updated for
  * more modern JS
  * https://github.com/jayalfredprufrock/node-eject-media/blob/master/index.js
+ *
+ * timeoutMs: macOS only; 0 = no limit
  */
-export async function ejectVolume(volume: Volume): Promise<void> {
+export async function ejectVolume(volume: Volume, timeoutMs = 0): Promise<void> {
   switch (os.platform()) {
     case "darwin":
-      await ejectVolumeMac(volume);
+      await ejectVolumeMac(volume, timeoutMs);
       break;
 
     case "win32":
@@ -150,14 +151,54 @@ export async function ejectVolume(volume: Volume): Promise<void> {
   }
 }
 
-async function ejectVolumeMac(volume: Volume): Promise<void> {
-  // NOTE: Timeout of 0 should mean that it will wait infinitely
-  const options = { timeout: 0 };
-  const exePath = '/usr/sbin/diskutil eject "' + volume.name + '"';
+/**
+ * timeoutMs: 0 = no limit
+ */
+async function ejectVolumeMac(volume: Volume, timeoutMs: number): Promise<void> {
+  const options = { timeout: timeoutMs };
 
   // NOTE: This could potentially let an error go through, however the calling function
   // should handle it, and show toasts appropriately
-  await exec(exePath, options);
+  // Pass the mount point: diskutil resolves a bare name to the first volume with
+  // that name, which can be a different volume (e.g. another "Recovery")
+  await execFile("/usr/sbin/diskutil", ["eject", volumePath(volume)], options);
+}
+
+/**
+ * Path of a listed volume: its mount point on macOS, the drive root on Windows
+ */
+export function volumePath(volume: Volume): string {
+  return os.platform() === "win32" ? `${volume.name.split(":")[0]}:\\` : path.join("/Volumes", volume.name);
+}
+
+/**
+ * Widget order on macOS: browsable volumes first, then `nobrowse` mounts, then
+ * aliases such as Macintosh HD. Keeps the listed order inside each group, and
+ * the listed order when the mounts cannot be read.
+ */
+export async function orderVolumesForWidget(volumes: Volume[]): Promise<Volume[]> {
+  if (os.platform() !== "darwin") return volumes;
+  try {
+    const [{ stdout }, entries] = await Promise.all([
+      execFile("/sbin/mount", [], { timeout: 2000 }),
+      // Dirent types come from /Volumes itself, so no mounted volume is touched
+      fs.promises.readdir("/Volumes", { withFileTypes: true }),
+    ]);
+    const aliases = new Set(entries.filter((entry) => entry.isSymbolicLink()).map((entry) => entry.name));
+    return rankVolumes(volumes, stdout, aliases);
+  } catch {
+    return volumes;
+  }
+}
+
+function rankVolumes(volumes: Volume[], mountOutput: string, aliases: Set<string>): Volume[] {
+  const hidden = new Set<string>();
+  for (const line of mountOutput.split("\n")) {
+    const match = line.match(/ on (\/.*) \(([^)]*)\)$/);
+    if (match && match[2].split(", ").includes("nobrowse")) hidden.add(match[1]);
+  }
+  const rank = (volume: Volume) => (aliases.has(volume.name) ? 2 : hidden.has(volumePath(volume)) ? 1 : 0);
+  return [...volumes].sort((a, b) => rank(a) - rank(b));
 }
 
 async function ejectVolumeWindows(volume: Volume): Promise<void> {

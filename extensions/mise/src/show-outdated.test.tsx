@@ -8,10 +8,12 @@ import { Action, defaultPreferences, Detail, List, mocks } from "../test/raycast
 import { runAppleScript, useCachedPromiseFixtures } from "../test/raycast-utils";
 import { flush, render } from "../test/render";
 import * as exec from "./mise/exec";
+import * as repairs from "./mise/upgradeRepair";
 import { listVulnerabilities, parseAudit, type Severity, type VulnerableTool } from "./mise/audit";
 import { listOutdated, parseOutdated, parseUnchecked } from "./mise/outdated";
 import * as version from "./mise/version";
 import auditFixture from "./mise/fixtures/audit.json";
+import audit2026125Fixture from "./mise/fixtures/audit-2026.12.5.json";
 import outdatedFixture from "./mise/fixtures/outdated.json";
 import inactiveFixture from "./mise/fixtures/outdated-inactive.json";
 import notInstalledFixture from "./mise/fixtures/outdated-not-installed.json";
@@ -169,6 +171,57 @@ describe("Show Outdated Tools", () => {
 });
 
 describe("Show Outdated Tools scope", () => {
+  it("offers a review after a Terminal error and only retries the selected tool on acceptance", async () => {
+    useCachedPromiseFixtures.set(listOutdated, parseOutdated(outdatedFixture));
+    const run = vi.spyOn(exec, "runMise").mockResolvedValue({ code: 0, stdout: "", stderr: "" });
+    const apply = vi.fn();
+    const review = vi.spyOn(repairs, "reviewUpgrade").mockImplementation(async (_location, _issue, retry) => ({
+      title: "Signer change",
+      message: "Review both signers",
+      action: "Repair",
+      apply: apply.mockResolvedValue(retry),
+    }));
+    const { root } = await render(<Command {...launch} />);
+    const panel = await render(root.findAllByType(List.Item)[0].props.actions);
+    const action = (title: string) => panel.root.findAllByType(Action).find((n) => n.props.title === title);
+    await flush(() => action("Upgrade All in Terminal")?.props.onAction());
+    expect(runAppleScript.mock.lastCall?.[0]).toContain("Review Upgrade Repair");
+    expect(review).not.toHaveBeenCalled();
+    mocks.confirmAlert.mockResolvedValueOnce(false);
+    await flush(() => action("Review Upgrade Repair")?.props.onAction());
+    expect(review).toHaveBeenCalledWith(expect.anything(), { name: "gh", version: "2.101.0" }, expect.anything());
+    expect(apply).not.toHaveBeenCalled();
+    expect(run).not.toHaveBeenCalled();
+    mocks.confirmAlert.mockResolvedValueOnce(true);
+    await flush(() => action("Review Upgrade Repair")?.props.onAction());
+    expect(apply).toHaveBeenCalledOnce();
+    expect(run).toHaveBeenCalledWith(expect.anything(), ["upgrade", "gh"], expect.anything());
+  });
+
+  it("runs the same scoped Upgrade All steps from the list and in Terminal", async () => {
+    vi.spyOn(version, "readVersion").mockResolvedValue({ version: "2026.12.5" });
+    mocks.getPreferenceValues.mockReturnValue({ ...defaultPreferences, includeInactive: true, upgradeBump: true });
+    const run = vi.spyOn(exec, "runMise").mockResolvedValue({ code: 0, stdout: "", stderr: "" });
+    const [gh] = parseOutdated(outdatedFixture).tools;
+    const [, jq] = parseOutdated(inactiveFixture).tools;
+    useCachedPromiseFixtures.set(listOutdated, { tools: [gh, { ...jq, inactive: true }], unchecked: [] });
+    const { root } = await render(<Command {...launch} />);
+    const [, inactive] = root.findAllByType(List.Item);
+    expect(inactive.props.accessories).toEqual([{ tag: "Inactive" }]);
+    const panel = await render(inactive.props.actions);
+    const action = (title: string) => panel.root.findAllByType(Action).find((n) => n.props.title === title);
+    await flush(() => action("Upgrade All")?.props.onAction());
+    expect(run.mock.calls.map((call) => call[1])).toEqual([
+      ["upgrade", "--global", "--bump"],
+      ["upgrade", "--inactive", "--", "jq"],
+    ]);
+    await flush(() => action("Upgrade All in Terminal")?.props.onAction());
+    expect(runAppleScript.mock.lastCall?.[0]).toContain("/bin/sh upgrade --global --bump");
+    expect(runAppleScript.mock.lastCall?.[0]).toContain("/bin/sh upgrade --inactive -- jq");
+    await flush(() => action("Upgrade")?.props.onAction());
+    expect(run).toHaveBeenLastCalledWith(expect.anything(), ["upgrade", "--inactive", "jq"], expect.anything());
+  });
+
   it.each([
     ["2026.10.7", ["--global"]],
     ["2026.11.0", ["--global"]],
@@ -188,7 +241,7 @@ describe("Show Outdated Tools scope", () => {
     await flush(() => action("Upgrade")?.props.onAction());
     expect(runMise).toHaveBeenLastCalledWith(expect.anything(), ["upgrade", ...scope, "gh"], expect.anything());
     await flush(() => action("Upgrade All in Terminal")?.props.onAction());
-    expect(runAppleScript.mock.lastCall?.[0]).toContain(["/bin/sh upgrade", ...scope].join(" ") + '"');
+    expect(runAppleScript.mock.lastCall?.[0]).toContain(["/bin/sh upgrade", ...scope].join(" ") + " ||");
     expect(action("Copy Upgrade Command")).toBeUndefined();
     const copy = panel.root.findAllByType(Action.CopyToClipboard).find((n) => n.props.title === "Copy Upgrade Command");
     expect(copy?.props.content).toBe(["mise upgrade", ...scope, "gh"].join(" "));
@@ -290,6 +343,17 @@ describe("Show Outdated Tools vulnerabilities", () => {
       { tag: { value: "unknown", color: "SecondaryText" } },
     ]);
     expect(root.findAllByType(List.Item).map((n) => n.props.title)).not.toContain("node");
+  });
+
+  it("adds the highest CVSS score to the severity tag and opens the config that asked for the version", async () => {
+    withAudit("2026.12.5");
+    useCachedPromiseFixtures.set(listOutdated, parseOutdated({}));
+    useCachedPromiseFixtures.set(listVulnerabilities, parseAudit(audit2026125Fixture));
+    const { root } = await render(<Command {...launch} />);
+    const [jq] = vulnerableSection(root)?.findAllByType(List.Item) ?? [];
+    expect(jq.props.accessories[1]).toEqual({ tag: { value: "high 8.2", color: "Red" }, tooltip: "CVSS 8.2" });
+    const open = (await actionsOf(jq)).findAllByType(Action.Open).find((n) => n.props.title === "Open Config File");
+    expect(open?.props.target).toBe("/Users/me/.config/mise/config.toml");
   });
 
   it("lists vulnerable tools above the outdated ones", async () => {

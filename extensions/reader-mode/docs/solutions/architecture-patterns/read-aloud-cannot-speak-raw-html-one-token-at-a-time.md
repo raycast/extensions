@@ -19,6 +19,15 @@ tags: [read-aloud, say, marked, turndown, raw-html, speech, codex-redesign]
 
 # Read Aloud cannot speak raw HTML one marked token at a time
 
+> **Resolved (2026-12-15, mirror issue #7).** `speakBlocks` in `src/utils/read-aloud.ts` now follows the single-pass design under Guidance. `renderWithoutFootnotes` lexes the article, removes footnote references from plain text tokens (brackets written as character references, such as `&#91;^1]`, included), and renders it. Only there can a reference be told apart from `[^…]` in a link, in code or after an escape. linkedom parses the result once, and an iterative walk skips `SILENT_TAGS`. A link reads as "a link" when it is empty or its children are all text that together hold one URL. It is judged from its own children, never its flattened contents: flattening silenced a link that wrapped paragraphs and rescanned every nested link (R14, R17 in review). Any other link is read through like any element. Accepted residuals, chosen by Chris after Codex design rounds:
+- A URL written out as text in raw HTML is read as written. Rewriting URLs in text nodes broke code context and labels like `Foo_(bar)`.
+- A URL-labeled link inside `<code>` reads as "a link".
+- A URL label wrapped in formatting, such as `[*https://x*](u)`, is read as written, and a link holding only an image is silent.
+- Footnote-shaped text inside a link label or a raw-HTML `<code>` is dropped (issue #11, predates this fix).
+- A footnote id containing `&` or `[`, such as `[^a&amp;b]`, is read aloud. Excluding both from the id keeps a long run of openers linear; real ids are numbers or words.
+
+Two attempts in review failed. An inline marked extension took over links like `[^x](url)`, and its `start` hook rescanned the rest of the input at every inline run. marked's `walkTokens` option is quadratic in the number of tokens: 19.6 s against 70 ms at 240 KB. Inline `code` is still spoken, because it is usually a word in the sentence; only `pre` blocks are silent. The five cases below are tests in `tests/reader.test.ts`. The token walkers and the line numbers cited below are history.
+
 ## Context
 
 Read Aloud builds its speech from the article's Markdown. It parses the Markdown with `marked` and walks the tokens (`speakBlocks` and `speakInlineToken` in `src/utils/read-aloud.ts`). Raw HTML arrives as `html` tokens, and both walkers drop them: `// code, hr, html, space, def: nothing to say.` at `src/utils/read-aloud.ts:81` and `// image, html, checkbox: nothing to say.` at `src/utils/read-aloud.ts:117`.

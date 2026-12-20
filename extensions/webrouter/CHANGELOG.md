@@ -1,5 +1,9 @@
 # WebRouter Changelog
 
+## [Optional Domain Filter for Search Web] - 2026-12-18
+
+- Added an optional **Domain** argument to **Search Web** to filter results using WebRouter's `--include-domain` option
+
 ## [Initial Version] - 2026-12-10
 
 - Add the Search Web command: search the web, then open, copy or read each result

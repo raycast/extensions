@@ -20,7 +20,6 @@ import { useEffect, useState } from "react";
 import { removeTask, setHabitCompleted, updateTask } from "./api";
 import { formatDayKey } from "./dates";
 import { getDeadlineFields } from "./deadlines";
-import { withEmoji } from "./emojis";
 import HabitForm from "./habit-form";
 import { refreshMenuBar } from "./menu-bar-refresh";
 import { oauthService } from "./oauth";
@@ -194,7 +193,7 @@ function Today() {
         title: "Undo",
       },
       style: Toast.Style.Success,
-      title: `Moved to ${withEmoji(taskList)}`,
+      title: `Moved to ${taskList.name}`,
     });
   }
 
@@ -241,7 +240,7 @@ function Today() {
       return;
     }
 
-    toast.title = `Task created in ${withEmoji(taskList)}`;
+    toast.title = `Task created in ${taskList.name}`;
 
     toast.primaryAction = {
       onAction: () => open(getWebUrl(`/tasks/${taskList.slug}`)),
