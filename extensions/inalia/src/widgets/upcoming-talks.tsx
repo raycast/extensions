@@ -10,8 +10,8 @@ async function upcoming() {
 }
 
 export default function UpcomingTalks() {
-  const { data, error, isLoading } = usePromise(upcoming, [], { onError: () => {} });
-  const { title, subtitle, actions } = fallback(error);
+  const { data, error, isLoading, revalidate } = usePromise(upcoming, [], { onError: () => {} });
+  const { title, subtitle, actions } = fallback(revalidate, error);
   return (
     <Widget.List layout="rows" isLoading={isLoading} actions={actions}>
       <Widget.EmptyState title={title} subtitle={subtitle} />

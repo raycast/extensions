@@ -10,7 +10,6 @@ import {
 } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
 import { launch as launchCommand } from "./launch";
-import login from "./login";
 import { talks, engagement } from "./api";
 import { current } from "./model";
 import { LoginRequired } from "./auth";
@@ -46,7 +45,7 @@ export default function Status() {
     >
       <MenuBarExtra.Item
         title={needsLogin ? "Log in to Inalia" : error ? "Check Inalia" : (t?.title ?? "Search Talks")}
-        onAction={needsLogin ? login : () => launch(t ? "current-talk" : "search-talks")}
+        onAction={() => launch(needsLogin ? "login" : t ? "current-talk" : "search-talks")}
       />
       {t && (
         <>

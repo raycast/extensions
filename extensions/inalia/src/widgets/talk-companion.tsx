@@ -40,7 +40,7 @@ export default function TalkCompanion() {
     return (
       <Widget.Status
         isLoading={isLoading}
-        {...fallback(error, data === "multiple" ? "Choose a talk" : undefined)}
+        {...fallback(revalidate, error, data === "multiple" ? "Choose a talk" : undefined)}
       />
     );
   }

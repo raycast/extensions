@@ -1,6 +1,6 @@
 import { Action, ActionPanel, Icon } from "@raycast/api";
 import { launch } from "../launch";
-import login from "../login";
+import { signIn } from "../login";
 import { LoginRequired } from "../auth";
 import { deckUrl, Talk } from "../model";
 
@@ -8,7 +8,7 @@ function command(name: string, title: string, icon: Icon, talk?: Talk) {
   return <Action title={title} icon={icon} onAction={() => launch(name, talk?.id)} />;
 }
 
-export function fallback(error?: Error, title = "No upcoming talks") {
+export function fallback(revalidate: () => Promise<unknown>, error?: Error, title = "No upcoming talks") {
   const signedOut = error instanceof LoginRequired;
   return {
     title: signedOut ? "Log in to Inalia" : error ? "Could not load talks" : title,
@@ -16,7 +16,13 @@ export function fallback(error?: Error, title = "No upcoming talks") {
     actions: (
       <ActionPanel>
         {signedOut ? (
-          <Action title="Log in to Inalia" icon={Icon.Person} onAction={login} />
+          <Action
+            title="Log in to Inalia"
+            icon={Icon.Person}
+            onAction={async () => {
+              if (await signIn()) await revalidate();
+            }}
+          />
         ) : (
           command("search-talks", "Search Talks", Icon.MagnifyingGlass)
         )}
