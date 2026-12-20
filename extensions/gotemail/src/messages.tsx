@@ -6,12 +6,13 @@ import {
   Icon,
   Keyboard,
   List,
+  openExtensionPreferences,
   showToast,
   Toast,
   useNavigation,
 } from "@raycast/api";
 import { showFailureToast, usePromise } from "@raycast/utils";
-import { change, Change, FullMessage, GotEmailError, Message, notFound, open, read, sender } from "./gotemail";
+import { change, Change, FullMessage, Message, notFound, open, read, sender, taken } from "./gotemail";
 import { ReplyForm } from "./reply-form";
 
 /// A list of messages with GotEmail's actions, for Search Mail and Unread Mail.
@@ -36,13 +37,14 @@ export function MessageList(props: {
       {error ? (
         <List.EmptyView
           icon={Icon.Warning}
-          title={error.message}
+          title={error.message === notFound ? "GotEmail isn't installed" : "Couldn't read your mail"}
+          description={error.message}
           actions={
-            error.message === notFound ? (
-              <ActionPanel>
-                <Action.OpenInBrowser title="Get GotEmail" url="https://gotemail.net" />
-              </ActionPanel>
-            ) : undefined
+            <ActionPanel>
+              {error.message === notFound && <Action.OpenInBrowser title="Get GotEmail" url="https://gotemail.net" />}
+              <Action title="Retry" icon={Icon.ArrowClockwise} onAction={props.revalidate} />
+              <Action title="Open Extension Preferences" icon={Icon.Gear} onAction={openExtensionPreferences} />
+            </ActionPanel>
           }
         />
       ) : (
@@ -76,50 +78,58 @@ function MessageItem({ message, revalidate }: { message: Message; revalidate: ()
 export function MessageActions({
   message,
   revalidate,
-  inDetail,
+  refresh,
 }: {
   message: Message;
+  /// Reads the list again.
   revalidate: () => void;
-  inDetail?: boolean;
+  /// In the reading view: reads the message again, so its actions follow what was just done.
+  refresh?: () => void;
 }) {
   const { push, pop } = useNavigation();
   async function apply(verb: Change, done: string) {
-    const toast = await showToast({ style: Toast.Style.Animated, title: done.replace(/ed$/, "ing…") });
+    const toast = await showToast({ style: Toast.Style.Animated, title: "Asking GotEmail…" });
     try {
       const outcome = await change(verb, [message.id]);
-      if (outcome.outcome === "approved" || outcome.outcome === "editing") {
-        toast.style = Toast.Style.Success;
-        toast.title = done;
-      } else if (outcome.outcome === "waiting") {
-        toast.style = Toast.Style.Success;
-        toast.title = "Waiting for you in GotEmail";
-      } else {
+      if (!taken(outcome)) {
+        // Turned down, failed or expired: nothing changed, so nothing closes or reloads.
         toast.style = Toast.Style.Failure;
-        toast.title = outcome.detail || "Not done";
+        toast.title = outcome.outcome === "rejected" ? "Turned down in GotEmail" : outcome.detail || "Not done";
+        return;
       }
-      if (inDetail && (verb === "archive" || verb === "spam" || verb === "delete")) pop();
+      toast.style = Toast.Style.Success;
+      if (outcome.outcome === "waiting") {
+        toast.title = "Waiting for you in GotEmail";
+        return;
+      }
+      toast.title = done;
+      const leaves = verb === "archive" || verb === "spam" || verb === "delete";
+      if (refresh && leaves) pop();
+      else refresh?.();
       revalidate();
     } catch (error) {
-      await showFailureToast(error, {
-        title: error instanceof GotEmailError ? error.message : "GotEmail didn't do it",
-      });
+      await toast.hide();
+      await showFailureToast(error, { title: "GotEmail didn't do it" });
+    }
+  }
+  async function show() {
+    try {
+      await open(message.id);
+    } catch (error) {
+      await showFailureToast(error, { title: "GotEmail didn't open the message" });
     }
   }
   return (
     <ActionPanel>
       <ActionPanel.Section>
-        {!inDetail && (
+        {!refresh && (
           <Action
             title="Read Message"
             icon={Icon.Eye}
             onAction={() => push(<MessageDetail message={message} revalidate={revalidate} />)}
           />
         )}
-        <Action
-          title="Open in GotEmail"
-          icon={Icon.AppWindow}
-          onAction={() => open(message.id).catch(() => undefined)}
-        />
+        <Action title="Open in GotEmail" icon={Icon.AppWindow} onAction={show} />
         <Action
           title="Reply"
           icon={Icon.Reply}
@@ -189,12 +199,12 @@ export function MessageActions({
 
 /// A message whole, as GotEmail keeps it on this Mac.
 function MessageDetail({ message, revalidate }: { message: Message; revalidate: () => void }) {
-  const { data, isLoading, error } = usePromise(read, [message.id]);
+  const { data, isLoading, error, revalidate: refresh } = usePromise(read, [message.id]);
   return (
     <Detail
       isLoading={isLoading}
       navigationTitle={message.subject || "(no subject)"}
-      markdown={error ? `**${error.message}**` : data ? markdown(data) : ""}
+      markdown={error ? `**${literal(error.message)}**` : data ? markdown(data) : ""}
       metadata={
         data ? (
           <Detail.Metadata>
@@ -219,15 +229,34 @@ function MessageDetail({ message, revalidate }: { message: Message; revalidate: 
           </Detail.Metadata>
         ) : undefined
       }
-      actions={<MessageActions message={data ?? message} revalidate={revalidate} inDetail />}
+      actions={<MessageActions message={data ?? message} revalidate={revalidate} refresh={refresh} />}
     />
   );
 }
 
-/// The text as it came, kept from being read as Markdown.
+/// Words from a mail, kept from being read as Markdown, HTML or LaTeX. The subject and the text
+/// are the sender's: unescaped, an image written in either would be fetched when the message is
+/// read, and tell the sender so (tried against a local server: none is). Brackets, parentheses
+/// and full stops stay as they are: Raycast reads a backslash before ( or [ as the start of a
+/// formula, and shows the backslashes inside a web address. A word joiner, which shows nothing,
+/// parts the pairs that would make an image, a link or a numbered list.
+const joiner = "\u2060";
+const literal = (text: string) =>
+  text
+    .replace(/([\\`*_~<|$])/g, "\\$1")
+    .replace(/\\\\(?=[()[\]])/g, `\\\\${joiner}`)
+    .replace(/!\[/g, `!${joiner}[`)
+    .replace(/\](?=[([:])/g, `]${joiner}`)
+    .replace(/^([ \t]*)([#>+=-])/gm, "$1\\$2")
+    .replace(/^([ \t]*\d+)(?=[.)])/gm, `$1${joiner}`)
+    .replace(/^[ \t]+/gm, (space) => "\u00a0".repeat(space.replace(/\t/g, "    ").length));
+
+/// The message as it came: its subject as the heading, its text line for line.
 function markdown(message: FullMessage): string {
+  const subject = literal((message.subject || "(no subject)").replace(/\s+/g, " ").trim());
   const text =
-    message.text ?? "_GotEmail has not downloaded this message's text yet. Open it in GotEmail to download it._";
-  const escaped = text.replace(/([\\`*_{}[\]()#+\-.!|>])/g, "\\$1");
-  return `## ${message.subject || "(no subject)"}\n\n${escaped.replace(/\n/g, "  \n")}`;
+    message.text === null
+      ? "_GotEmail has not downloaded this message's text yet. Open it in GotEmail to download it._"
+      : literal(message.text).replace(/\n/g, "  \n");
+  return `## ${subject}\n\n${text}`;
 }

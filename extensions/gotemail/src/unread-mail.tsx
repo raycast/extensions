@@ -4,7 +4,7 @@ import { MessageList } from "./messages";
 
 /// The unread mail of all the inboxes.
 export default function Command() {
-  const { data, isLoading, error, revalidate } = usePromise(() => inbox(true, 100));
+  const { data, isLoading, error, revalidate } = usePromise(() => inbox(true, 200));
   return (
     <MessageList
       messages={data}

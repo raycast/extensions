@@ -1,6 +1,6 @@
 import { Action, ActionPanel, Form, Icon, popToRoot, showToast, Toast } from "@raycast/api";
 import { showFailureToast, usePromise } from "@raycast/utils";
-import { accounts, addresses, GotEmailError, send } from "./gotemail";
+import { accounts, addresses, send } from "./gotemail";
 import { say } from "./reply-form";
 
 /// A new message, from the account chosen; GotEmail shows it before it goes.
@@ -18,21 +18,18 @@ export default function Command() {
     }
     const toast = await showToast({ style: Toast.Style.Animated, title: "Waiting for you in GotEmail…" });
     try {
-      say(
-        toast,
-        await send({
-          to,
-          cc: addresses(values.cc),
-          subject: values.subject,
-          body: values.body,
-          account: values.account || undefined,
-        }),
-      );
-      await popToRoot();
-    } catch (error) {
-      await showFailureToast(error, {
-        title: error instanceof GotEmailError ? error.message : "GotEmail didn't take it",
+      const outcome = await send({
+        to,
+        cc: addresses(values.cc),
+        subject: values.subject,
+        body: values.body,
+        account: values.account || undefined,
       });
+      // The form stays, with what was written, unless GotEmail took the message.
+      if (say(toast, outcome)) await popToRoot();
+    } catch (error) {
+      await toast.hide();
+      await showFailureToast(error, { title: "GotEmail didn't take the message" });
     }
   }
   return (
@@ -51,8 +48,8 @@ export default function Command() {
       </Form.Dropdown>
       <Form.TextField id="to" title="To" placeholder="name@example.com" />
       <Form.TextField id="cc" title="Cc" placeholder="Optional" />
-      <Form.TextField id="subject" title="Subject" />
-      <Form.TextArea id="body" title="Message" enableMarkdown={false} />
+      <Form.TextField id="subject" title="Subject" placeholder="Message subject" />
+      <Form.TextArea id="body" title="Message" placeholder="Write your message" enableMarkdown={false} />
       <Form.Description text="GotEmail shows the message to you before it goes; nothing is sent until you approve it there." />
     </Form>
   );

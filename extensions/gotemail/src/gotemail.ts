@@ -1,4 +1,4 @@
-import { getPreferenceValues } from "@raycast/api";
+import { getApplications, getPreferenceValues } from "@raycast/api";
 import { execFile } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 
@@ -39,28 +39,28 @@ export type Outcome = {
   detail?: string;
 };
 
-const candidates = [
-  "/opt/homebrew/bin/gotemail",
-  "/usr/local/bin/gotemail",
-  "/Applications/GotEmail.app/Contents/MacOS/GotEmail",
-  `${process.env.HOME}/Applications/GotEmail.app/Contents/MacOS/GotEmail`,
-];
+const bundleId = "com.voprex.gotemail";
+const apps = ["/Applications/GotEmail.app", `${process.env.HOME}/Applications/GotEmail.app`];
+const executable = "/Contents/MacOS/GotEmail";
+const candidates = ["/opt/homebrew/bin/gotemail", "/usr/local/bin/gotemail", ...apps.map((app) => app + executable)];
 
 /// The command and the words that make it the command line: a link named gotemail, or the
 /// app's executable with --cli. An app older than 1.7.0 has no command line: started with
 /// --cli it would open its window, so it is never run.
 export function command(): { file: string; prefix: string[] } | { tooOld: true } | null {
-  const chosen = getPreferenceValues<{ cliPath?: string }>().cliPath?.trim();
-  const found = [chosen, ...candidates].find((path): path is string => !!path && existsSync(path));
+  // The preference's file picker gives the app itself when GotEmail.app is chosen: the command is inside it.
+  const chosen = getPreferenceValues<Preferences>().cliPath?.trim().replace(/\/+$/, "");
+  const picked = chosen?.endsWith(".app") ? chosen + executable : chosen;
+  const found = [picked, ...candidates].find((path): path is string => !!path && existsSync(path));
   if (!found) return null;
   if (found.endsWith("/gotemail")) return { file: found, prefix: [] };
   return hasCommandLine(found) ? { file: found, prefix: ["--cli"] } : { tooOld: true };
 }
 
 /// Whether the app around the executable is 1.7.0 or later.
-function hasCommandLine(executable: string): boolean {
+function hasCommandLine(path: string): boolean {
   try {
-    const plist = readFileSync(executable.replace(/\/MacOS\/[^/]+$/, "/Info.plist"), "utf8");
+    const plist = readFileSync(path.replace(/\/MacOS\/[^/]+$/, "/Info.plist"), "utf8");
     const version = /<key>CFBundleShortVersionString<\/key>\s*<string>([\d.]+)<\/string>/.exec(plist)?.[1] ?? "0";
     const [major = 0, minor = 0] = version.split(".").map(Number);
     return major > 1 || (major === 1 && minor >= 7);
@@ -77,6 +77,17 @@ export class GotEmailError extends Error {
   ) {
     super(message);
   }
+}
+
+/// GotEmail.app wherever it is installed, found by its bundle id; the one in /Applications first.
+export async function application(): Promise<string | null> {
+  const installed = (await getApplications()).filter((app) => app.bundleId === bundleId).map((app) => app.path);
+  return (
+    installed.find((path) => path.startsWith("/Applications/")) ??
+    installed[0] ??
+    apps.find((path) => existsSync(path)) ??
+    null
+  );
 }
 
 export const notFound = "GotEmail isn't installed. Get it at gotemail.net.";
@@ -145,6 +156,11 @@ export function send(fields: {
   words.push("--reason", "Written in Raycast");
   return run<Outcome>(words, fields.body);
 }
+
+/// Whether GotEmail took the request: done, opened for the user to finish, or waiting for them there.
+/// Turned down, failed and expired requests changed nothing.
+export const taken = (outcome: Outcome) =>
+  outcome.outcome === "approved" || outcome.outcome === "editing" || outcome.outcome === "waiting";
 
 /// "Ana Lima" or her address when the mail has no name.
 export const sender = (message: Message) => message.from.name || message.from.email;

@@ -1,6 +1,6 @@
 import { Action, ActionPanel, Form, Icon, showToast, Toast, useNavigation } from "@raycast/api";
 import { showFailureToast } from "@raycast/utils";
-import { GotEmailError, Message, Outcome, send, sender } from "./gotemail";
+import { Message, Outcome, send, sender, taken } from "./gotemail";
 
 /// A reply in the message's thread; GotEmail shows it before it goes.
 export function ReplyForm({ message }: { message: Message }) {
@@ -12,12 +12,11 @@ export function ReplyForm({ message }: { message: Message }) {
     }
     const toast = await showToast({ style: Toast.Style.Animated, title: "Waiting for you in GotEmail…" });
     try {
-      say(toast, await send({ replyTo: message.id, all: values.all, body: values.body }));
-      pop();
+      // The form stays, with what was written, unless GotEmail took the reply.
+      if (say(toast, await send({ replyTo: message.id, all: values.all, body: values.body }))) pop();
     } catch (error) {
-      await showFailureToast(error, {
-        title: error instanceof GotEmailError ? error.message : "GotEmail didn't take it",
-      });
+      await toast.hide();
+      await showFailureToast(error, { title: "GotEmail didn't take the reply" });
     }
   }
   return (
@@ -40,8 +39,8 @@ export function ReplyForm({ message }: { message: Message }) {
   );
 }
 
-/// What came of a message to send, in its toast.
-export function say(toast: Toast, outcome: Outcome) {
+/// What came of a message to send, in its toast. True when GotEmail took it, so its form can close.
+export function say(toast: Toast, outcome: Outcome): boolean {
   switch (outcome.outcome) {
     case "approved":
       toast.style = Toast.Style.Success;
@@ -64,4 +63,5 @@ export function say(toast: Toast, outcome: Outcome) {
       toast.style = Toast.Style.Failure;
       toast.title = outcome.detail || "It was not sent";
   }
+  return taken(outcome);
 }
