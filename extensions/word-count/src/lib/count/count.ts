@@ -83,7 +83,7 @@ export const count = (text: string, includeWhitespace: boolean): ICountResult =>
     const cjkEnding = code === 0x3002 || code === 0xff01 || code === 0xff1f;
     if (westernEnding || cjkEnding) {
       inSentence = false;
-    } else if (!inSentence && !`"'”’」』)）】》〕〉］`.includes(text[i])) {
+    } else if (!inSentence && !`"'”’」』)]}）】》〕〉］`.includes(text[i])) {
       sentences++;
       inSentence = true;
     }

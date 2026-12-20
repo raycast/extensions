@@ -67,6 +67,8 @@ describe("count function", () => {
     ["〔本当？〕", 1],
     ["〈本当？〉", 1],
     ["［本当？］", 1],
+    ["[你好。]", 1],
+    ["{你好。}", 1],
     ["First.\nSecond.", 2],
     ["Done!!!", 1],
     ["Version 3.14 is here. Next", 2],
