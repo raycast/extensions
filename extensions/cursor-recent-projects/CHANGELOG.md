@@ -2,7 +2,7 @@
 
 ## [Update logo] - {PR_MERGE_DATE}
 
-- Update Gork Build logo
+- Update Grok Build logo
 
 ## [Fix Opening Folders on Windows] - 2026-12-15
 
