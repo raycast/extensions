@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add IndieCRM MCP Server] - 2026-12-20
+
+- Add the official IndieCRM server for reviewing sales pipelines, finding follow-ups and recording activity. Raycast connects to https://indiecrm.app/mcp over Streamable HTTP with OAuth. Other clients can use the `mcp-remote` fallback.
+
 ## [Add Dessn MCP Server] - 2026-12-20
 
 - Add Dessn to the official registry: visualize your codebase and build as a team on a canvas of your real app (user journeys, each page's states, design-system drift, variations side by side). Hosted Streamable HTTP server at https://mcp.dessn.ai/mcp with OAuth sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
