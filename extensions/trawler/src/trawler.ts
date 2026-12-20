@@ -1,4 +1,5 @@
 import { Application, closeMainWindow, getApplications, open, showToast, Toast } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 
 const MAC_APP_STORE = "https://apps.apple.com/app/id6839450548";
 const WEBSITE = "https://gettrawler.app";
@@ -41,19 +42,23 @@ export function inFolder(folder: string): string {
 
 /** Opens Trawler at a search and closes Raycast, or explains what went wrong. */
 export async function openTrawlerSearch(query: string): Promise<void> {
-  const trawler = await findTrawler();
-  if (!trawler) {
-    await showNotInstalled();
-    return;
-  }
+  await withTrawler((trawler) => open(searchLink(query), trawler));
+}
+
+/**
+ * Finds Trawler and runs `action` with it, then closes Raycast. Says so if Trawler isn't installed,
+ * and shows any failure, including one while looking for the app.
+ */
+export async function withTrawler(action: (trawler: Application) => Promise<void>): Promise<void> {
   try {
-    await open(searchLink(query), trawler);
+    const trawler = await findTrawler();
+    if (!trawler) {
+      await showNotInstalled();
+      return;
+    }
+    await action(trawler);
     await closeMainWindow();
   } catch (error) {
-    await showToast({
-      style: Toast.Style.Failure,
-      title: "Could not open Trawler",
-      message: error instanceof Error ? error.message : String(error),
-    });
+    await showFailureToast(error, { title: "Could not open Trawler" });
   }
 }

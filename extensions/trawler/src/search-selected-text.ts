@@ -9,7 +9,8 @@ export default async function Command() {
     // No text selected, or Raycast isn't allowed to read the selection.
   }
   // One line, and short enough to be a search rather than a paragraph.
-  const query = text.replace(/\s+/g, " ").trim().slice(0, 200);
+  // Cut by whole characters, so an emoji at the end is never split in half.
+  const query = Array.from(text.replace(/\s+/g, " ").trim()).slice(0, 200).join("");
   if (!query) {
     await showToast({
       style: Toast.Style.Failure,
