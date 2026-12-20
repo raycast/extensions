@@ -1173,7 +1173,7 @@ function notify(title, message) {
 
 // src/worker/run-job.ts
 var HEARTBEAT_MS = 2e3;
-var STATE_WRITE_MS = 500;
+var STATE_WRITE_MS = 250;
 var STOP_POLL_MS = 300;
 var WATCH_FRESH_MS = 5e3;
 var RESULT_ATTEMPTS = 5;

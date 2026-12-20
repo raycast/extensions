@@ -29,7 +29,7 @@ import { notify as systemNotify } from "./notify.js";
 // to undo) and result.json once it is done.
 
 export const HEARTBEAT_MS = 2000;
-export const STATE_WRITE_MS = 500;
+export const STATE_WRITE_MS = 250;
 export const STOP_POLL_MS = 300;
 export const WATCH_FRESH_MS = 5000;
 

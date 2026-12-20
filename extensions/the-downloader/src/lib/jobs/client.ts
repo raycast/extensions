@@ -35,7 +35,7 @@ export type JobEnv = { jobsRoot: string; workerPath: string; execPath?: string }
 
 export const HEARTBEAT_STALE_MS = 10_000;
 export const UNKNOWN_DEAD_AFTER_MS = 10 * 60_000;
-export const POLL_MS = 400;
+export const POLL_MS = 250;
 export const STOP_GRACE_MS = 15_000;
 export const INTERRUPTED_MESSAGE = "The download stopped before it finished. Start it again.";
 
