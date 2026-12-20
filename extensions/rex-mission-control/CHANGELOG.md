@@ -1,6 +1,6 @@
 # Rex Mission Control Changelog
 
-## [Session Folders, Command Presets, and Search Rex Session Output] - {PR_MERGE_DATE}
+## [Session Folders, Command Presets, and Search Rex Session Output] - 2026-12-20
 
 - New Session takes the session name from root search.
 - New sessions on this Mac start in a folder you choose in the New Session form, or in a new folder named after the session. Add New Session Folder preferences for where that is and whether a new folder is the default.
