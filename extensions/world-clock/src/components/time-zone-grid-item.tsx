@@ -10,7 +10,7 @@ import {
 } from "../utils/common-utils";
 import { ActionOnTimezone } from "./action-on-timezone";
 import { ActionOnStarredTimezone } from "./action-on-starred-timezone";
-import { City, getTimezoneKeywords } from "../utils/city-timezones";
+import { City } from "../utils/city-timezones";
 import { buildClockCard } from "../utils/clock-card";
 import { cardStyle } from "../types/preferences";
 
@@ -38,7 +38,6 @@ export function TimeZoneGridItem(props: {
       }}
       subtitle={formatMenubarDate(dateTime)}
       title={city ? city.name : timezone}
-      keywords={city ? city.keywords : getTimezoneKeywords(timezone)}
       actions={
         <ActionOnTimezone
           currentTime={currentTime}
@@ -61,7 +60,6 @@ export function StarredTimeZoneGridItem(props: {
   mutate: () => Promise<void>;
 }) {
   const { index, timezone, starTimezones, mutate } = props;
-  const keywords = getTimezoneKeywords(timezone.timezone);
   return (
     <Grid.Item
       id={JSON.stringify({ type: "star", index: index, region: timezone.timezone })}
@@ -78,7 +76,6 @@ export function StarredTimeZoneGridItem(props: {
         tooltip: `${starTimezones[index].timezone}${isEmpty(starTimezones[index].alias) ? "" : `\n${starTimezones[index].alias}`}
 ${buildFullDateTime(new Date(starTimezones[index].unixtime))}${buildIntervalTime(starTimezones[index].unixtime)}`,
       }}
-      keywords={keywords}
       title={isEmpty(starTimezones[index].alias) ? timezone.timezone : starTimezones[index].alias + ""}
       subtitle={starTimezones[index].date_time + buildIntervalTime(starTimezones[index].unixtime)}
       accessory={{

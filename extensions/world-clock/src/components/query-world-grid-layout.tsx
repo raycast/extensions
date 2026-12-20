@@ -5,12 +5,14 @@ import { cardStyle, columns, rememberTag } from "../types/preferences";
 import { StarredTimeZoneGridItem, TimeZoneGridItem } from "./time-zone-grid-item";
 import { GridEmptyView } from "./grid-empty-view";
 import { useStarTimezones } from "../hooks/useStarTimezones";
-import { allTimezones, searchCities } from "../utils/city-timezones";
+import { matchesStarred, searchCities, searchTimezones } from "../utils/city-timezones";
 
 export function QueryWorldGridLayout() {
   const [tag, setTag] = useState<string>("");
   const [searchText, setSearchText] = useState<string>("");
   const cities = useMemo(() => searchCities(searchText), [searchText]);
+  // Raw timezones only show when no city matches, such as for "UTC" or "Europe/Rome".
+  const timezones = useMemo(() => (cities.length === 0 ? searchTimezones(searchText) : []), [cities, searchText]);
 
   const { data: starTimezonesData, isLoading: starTimezonesLoading, mutate: starTimezonesMutate } = useStarTimezones();
 
@@ -19,6 +21,8 @@ export function QueryWorldGridLayout() {
   };
 
   const starTimezones = Array.isArray(starTimezonesData) ? starTimezonesData : [];
+  // Keep each starred timezone's index, because its actions edit starTimezones by index.
+  const starredIndexes = starTimezones.flatMap((value, index) => (matchesStarred(value, searchText) ? [index] : []));
 
   return (
     <Grid
@@ -26,9 +30,8 @@ export function QueryWorldGridLayout() {
       columns={parseInt(columns)}
       isLoading={starTimezonesLoading}
       searchBarPlaceholder={"Search timezones or cities"}
-      filtering={{ keepSectionOrder: true }}
+      filtering={false}
       onSearchTextChange={setSearchText}
-      throttle={true}
       searchBarAccessory={
         starTimezones.length !== 0 ? (
           <Grid.Dropdown onChange={setTag} tooltip={"Filter tags"} storeValue={rememberTag}>
@@ -39,19 +42,23 @@ export function QueryWorldGridLayout() {
         ) : null
       }
     >
-      <GridEmptyView title={"No timezones"} command={true} extension={true} />
+      <GridEmptyView
+        title={searchText ? "No cities or timezones" : "Search for a city or timezone"}
+        command={true}
+        extension={true}
+      />
       {(tag === "All" || tag === "Starred") && (
         <Grid.Section
           title={"Starred"}
           aspectRatio={cardStyle === "Icon" ? undefined : "4/3"}
           inset={cardStyle === "Icon" ? undefined : Grid.Inset.Zero}
         >
-          {starTimezones.map((value, index) => {
+          {starredIndexes.map((index) => {
             return (
               <StarredTimeZoneGridItem
                 key={index}
                 index={index}
-                timezone={value}
+                timezone={starTimezones[index]}
                 starTimezones={starTimezones}
                 mutate={mutate}
               />
@@ -75,8 +82,8 @@ export function QueryWorldGridLayout() {
               );
             })}
           </Grid.Section>
-          <Grid.Section title={starTimezones.length === 0 ? "All" : "Other"}>
-            {allTimezones.map((value, index) => {
+          <Grid.Section title={"Timezones"}>
+            {timezones.map((value, index) => {
               return (
                 <TimeZoneGridItem
                   key={index}
