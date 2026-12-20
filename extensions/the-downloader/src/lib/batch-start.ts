@@ -1,13 +1,13 @@
 import { randomUUID } from "node:crypto";
 import fs from "node:fs";
 import { Toast, environment, getPreferenceValues, openExtensionPreferences, showToast } from "@raycast/api";
-import type { BatchLink } from "./batch.js";
+import { type BatchLink, batchCapText } from "./batch.js";
 import { resolveBrowser } from "./browsers.js";
 import { openCommand } from "./command-actions.js";
 import { getConfig, getVideoExtras } from "./config.js";
 import { destinationIssue } from "./destination.js";
 import { plural } from "./format.js";
-import { galleryLimits, limitsEnabled, playlistSleep } from "./limits.js";
+import { batchMaxLinks, galleryLimits, limitsEnabled, playlistSleep } from "./limits.js";
 import { preparePlaylistArchive } from "./playlist-archive.js";
 import { releaseYouTubeHold, reserveYouTubeDownload, settleYouTubeReservation } from "./rate-limit.js";
 import { ensureFreshTools } from "./tool-updates.js";
@@ -82,6 +82,9 @@ async function refuse(title: string, message: string, primaryAction?: Toast.Acti
  * command's settle at start: the hour's YouTube count includes what it settles.
  */
 export async function startBatch(links: BatchLink[], media: MediaChoice, settling: Promise<void>): Promise<boolean> {
+  // Limits: Links per Batch holds here, whatever the view passes: more links than it allows and none is queued.
+  const cap = batchMaxLinks();
+  if (cap !== undefined && links.length > cap) return refuse("Too Many Links", batchCapText(cap));
   const settings = readBatchSettings();
 
   const missing = toolsNeeded(links, settings).find((tool) => !tool.path || !fs.existsSync(tool.path));
@@ -133,6 +136,12 @@ export async function startBatch(links: BatchLink[], media: MediaChoice, settlin
       giveBack: (reservationId) => settleYouTubeReservation({ reservationId, actualCount: 0 }),
       // Nobody here watches the job: its reservation is renewed and settled from its job.json by the settle step.
       letGo: (reservationId) => releaseYouTubeHold(reservationId),
+      cap,
+      // The `open` mark is kept fresh link by link, so that one this command left when it was closed half way goes
+      // stale soon (BATCH_OPEN_STALE_MS) and the batch's notification is not held back for long.
+      onLink: () => {
+        if (settings.notify) openBatch(env.jobsRoot, id);
+      },
     });
     queued = report.queued;
     const said = batchSummary(report);

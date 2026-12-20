@@ -11,14 +11,15 @@ import {
   resumeJob,
   startQueuedNow,
 } from "../lib/jobs/client.js";
-import { jobEnv } from "../lib/jobs/env.js";
+import { jobEnv, settleOnStart } from "../lib/jobs/env.js";
 import {
   JobLists,
-  ListedJob,
   pauseAllTargets,
   pauseAllText,
+  pauseEverything,
   queueText,
   resumeAllText,
+  resumeInTurn,
   resumeVerdict,
 } from "../lib/jobs/queue-view.js";
 
@@ -123,7 +124,9 @@ export async function resumeDownload(dir: string): Promise<void> {
     try {
       const job = readJob(dir);
       if (!job) throw new Error("This download is gone.");
-      const refused = await resumeOne(job);
+      // Settled first: a block that ended a download a moment ago starts its cooldown before this resume is judged.
+      const said = await resumeInTurn([job], { settle: () => settleOnStart({ viewing: true }), resumeOne });
+      const refused = said.refused[0];
       if (refused) {
         toast.style = Toast.Style.Failure;
         toast.title = refused.title;
@@ -176,30 +179,30 @@ export async function startDownloadNow(dir: string): Promise<void> {
 }
 
 /**
- * Pause every download that can be: the waiting ones first, so that none of them starts in a slot a running one's
- * pause frees, then the running ones all at once (each may take up to STOP_GRACE_MS).
+ * Pause every download that can be, as the jobs folder has them now (see `pauseEverything`): the waiting ones first,
+ * so that none of them starts in a slot a running one's pause frees, then the running ones all at once (each may take
+ * up to STOP_GRACE_MS), then any that started meanwhile.
  */
-export async function pauseAllDownloads(lists: JobLists): Promise<void> {
+export async function pauseAllDownloads(): Promise<void> {
   if (pausingAll) return;
   pausingAll = true;
   try {
-    const targets = pauseAllTargets(lists).filter((j) => !pausing.has(j.job.dir));
-    if (targets.length === 0) return;
-    const toast = await showToast({ style: Toast.Style.Animated, title: "Pausing Downloads…" });
-    let paused = 0;
-    let failed = 0;
-    const pauseOne = async (j: ListedJob) => {
-      pausing.add(j.job.dir);
-      try {
-        if ((await pauseJob(j.job.dir)) === "paused") paused++;
-      } catch {
-        failed++;
-      } finally {
-        pausing.delete(j.job.dir);
-      }
-    };
-    for (const j of targets.filter((t) => t.liveness === "queued")) await pauseOne(j);
-    await Promise.all(targets.filter((t) => t.liveness !== "queued").map(pauseOne));
+    let toast: Toast | undefined;
+    const { paused, failed } = await pauseEverything(jobEnv().jobsRoot, {
+      skip: (dir) => pausing.has(dir),
+      onStart: async () => {
+        toast = await showToast({ style: Toast.Style.Animated, title: "Pausing Downloads…" });
+      },
+      pause: async (dir) => {
+        pausing.add(dir);
+        try {
+          return await pauseJob(dir);
+        } finally {
+          pausing.delete(dir);
+        }
+      },
+    });
+    if (!toast) return;
     const said = pauseAllText(paused, failed);
     toast.style = said.ok ? Toast.Style.Success : Toast.Style.Failure;
     toast.title = said.title;
@@ -220,20 +223,20 @@ export async function resumeAllDownloads(lists: JobLists): Promise<void> {
     const targets = lists.paused.filter((j) => !resuming.has(j.job.dir));
     if (targets.length === 0) return;
     const toast = await showToast({ style: Toast.Style.Animated, title: "Resuming Downloads…" });
-    let resumed = 0;
-    const refused: { title: string; message: string }[] = [];
-    for (const j of targets) {
-      resuming.add(j.job.dir);
-      try {
-        const why = await resumeOne(j.job);
-        if (why) refused.push(why);
-        else resumed++;
-      } catch (error) {
-        refused.push({ title: "Couldn't Resume Download", message: errorText(error) });
-      } finally {
-        resuming.delete(j.job.dir);
-      }
-    }
+    // Settled once for all of them first: a cooldown a block has just started holds back the YouTube ones.
+    const { resumed, refused } = await resumeInTurn(targets, {
+      settle: () => settleOnStart({ viewing: true }),
+      resumeOne: async (j) => {
+        resuming.add(j.job.dir);
+        try {
+          return await resumeOne(j.job);
+        } catch (error) {
+          return { title: "Couldn't Resume Download", message: errorText(error) };
+        } finally {
+          resuming.delete(j.job.dir);
+        }
+      },
+    });
     const said = resumeAllText(resumed, refused);
     toast.style = said.ok ? Toast.Style.Success : Toast.Style.Failure;
     toast.title = said.title;
@@ -288,7 +291,7 @@ export function AllDownloadsActions({ lists }: { lists: JobLists }) {
           title="Pause All Downloads"
           icon={Icon.Pause}
           shortcut={PAUSE_ALL_SHORTCUT}
-          onAction={() => void pauseAllDownloads(lists)}
+          onAction={() => void pauseAllDownloads()}
         />
       )}
       {canResumeAny && (

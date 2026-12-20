@@ -21,10 +21,11 @@ export function jobEnv(): JobEnv {
  * Settle the downloads that finished while no command was open. Every command, widget and tool calls this as it
  * starts. Never throws: a start must not fail over bookkeeping, and what is not settled now is settled next time.
  */
-export async function settleOnStart(): Promise<void> {
+export async function settleOnStart(o: { viewing?: boolean } = {}): Promise<void> {
   try {
     if (typeof environment?.supportPath !== "string" || typeof environment?.assetsPath !== "string") return;
-    await settleFinishedJobs(jobEnv());
+    // `viewing`: called from a view that shows the downloads' outcomes (see `settleFinishedJobs`).
+    await settleFinishedJobs(jobEnv(), Date.now(), { seen: o.viewing ? () => true : undefined });
   } catch {
     /* tried again at the next start */
   }

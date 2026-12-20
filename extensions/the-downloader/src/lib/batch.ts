@@ -19,10 +19,18 @@ export type BatchLink = {
 export const PLAYLIST_REFUSAL = "A playlist: open it in Download.";
 export const CHANNEL_REFUSAL = "A channel: open it in Download.";
 
-/** What starts a link in a text. The address runs to the first space, angle bracket or quote. */
-const CANDIDATE_RE = /https?:\/\/[^\s<>"'`“”‘’«»„]+/gi;
-/** Punctuation that ends a sentence or wraps a link in prose or Markdown, never the end of a real link. */
-const TRAILING_RE = /[.,;:!?*]$/;
+/**
+ * What starts a link in a text. The address runs to the first space, angle bracket or double or curly quote. A
+ * straight apostrophe does not end it: it is part of many real links (`…/wiki/Conan_O'Brien`).
+ */
+const CANDIDATE_RE = /https?:\/\/[^\s<>"`“”‘’«»„]+/gi;
+/**
+ * Punctuation that ends a sentence or closes a quote around a link in prose, never the last character of a real link.
+ * An apostrophe inside a link stays; one at its end is the closing quote of `'https://…'`.
+ */
+const TRAILING_RE = /[.,;:!?']$/;
+/** Markdown emphasis: dropped from a link's end only when the same characters open it (`_…_`, `**…**`). */
+const EMPHASIS_RE = /[*_]+$/;
 const CLOSERS: Record<string, string> = { ")": "(", "]": "[", "}": "{" };
 
 function count(text: string, char: string): number {
@@ -31,14 +39,25 @@ function count(text: string, char: string): number {
   return n;
 }
 
-/** A candidate without what follows the link in the text: a full stop, a closing bracket it does not open. */
-function trimLink(candidate: string): string {
+/**
+ * A candidate without what follows the link in the text: a full stop, a closing quote, a closing bracket it does not
+ * open, and the emphasis that opened it (`opener`, the `*` or `_` run right before it: `**https://…**`). A link's own
+ * trailing `_` or `*` (`https://e.com/a_`) is kept when nothing opened it so.
+ */
+function trimLink(candidate: string, opener = ""): string {
   let link = candidate;
+  let emphasis = opener;
   for (;;) {
     const last = link.slice(-1);
     if (!last) return link;
     if (TRAILING_RE.test(last)) {
       link = link.slice(0, -1);
+      continue;
+    }
+    // Emphasis closes in the reverse order it opened: `_*https://…*_`.
+    if (emphasis && last === emphasis[0]) {
+      link = link.slice(0, -1);
+      emphasis = emphasis.slice(1);
       continue;
     }
     // `(see https://e.com/a)` loses its `)`; `https://en.wikipedia.org/wiki/Foo_(bar)` keeps it.
@@ -74,9 +93,11 @@ export function extractLinks(text: string): string[] {
   const links: string[] = [];
   const seen = new Set<string>();
   for (const match of text.matchAll(CANDIDATE_RE)) {
+    // The emphasis right before the link, which closes after it: `_https://…_`, `**https://…**`.
+    const opener = EMPHASIS_RE.exec(text.slice(0, match.index))?.[0] ?? "";
     // `[https://a](https://a)`: a Markdown link whose text is the link itself reads as one run of characters.
-    for (const piece of match[0].split("](")) {
-      const link = trimLink(piece);
+    for (const [i, piece] of match[0].split("](").entries()) {
+      const link = trimLink(piece, i === 0 ? opener : "");
       if (!/^https?:\/\/./i.test(link) || !isValidUrl(link)) continue;
       const key = linkKey(link);
       if (seen.has(key)) continue;

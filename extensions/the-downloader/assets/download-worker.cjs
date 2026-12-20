@@ -12543,7 +12543,7 @@ function describeJobOutcome(spec, result, notice) {
 var BATCH_MARK_PREFIX = "batch-";
 var OPEN_FILE = "open";
 var NOTIFIED_FILE = "notified";
-var BATCH_OPEN_STALE_MS = 10 * 6e4;
+var BATCH_OPEN_STALE_MS = 6e4;
 var NOTIFY_TITLE = "The Downloader";
 function markDir(root, id) {
   return /^[A-Za-z0-9-]{1,64}$/.test(id) ? import_node_path15.default.join(root, `${BATCH_MARK_PREFIX}${id}`) : void 0;
@@ -12582,19 +12582,23 @@ function batchFinishedText(counts) {
   ].filter(Boolean);
   return parts.length > 0 ? `Batch finished \xB7 ${parts.join(", ")}` : void 0;
 }
-async function notifyBatchIfDone(root, id, notify2, now = Date.now()) {
+async function notifyBatchIfDone(root, id, notify2, now = Date.now(), o2 = {}) {
   const dir2 = markDir(root, id);
   if (!dir2 || stillOpen(dir2, now)) return false;
   const counts = await batchCounts(root, id, now);
-  if (!counts || counts.shown) return false;
+  if (!counts || counts.shown && !o2.seen) return false;
   const text = batchFinishedText(counts);
-  if (!text) return false;
   try {
+    if (!text) {
+      if (import_node_fs13.default.existsSync(dir2)) publishJsonExclusive(import_node_path15.default.join(dir2, NOTIFIED_FILE), { schema: 1, at: now });
+      return false;
+    }
     import_node_fs13.default.mkdirSync(dir2, { recursive: true, mode: 448 });
     if (!publishJsonExclusive(import_node_path15.default.join(dir2, NOTIFIED_FILE), { schema: 1, at: now })) return false;
   } catch {
     return false;
   }
+  if (o2.seen) return false;
   await notify2(NOTIFY_TITLE, text);
   return true;
 }

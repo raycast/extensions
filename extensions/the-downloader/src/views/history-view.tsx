@@ -273,7 +273,8 @@ export function DownloadHistory() {
     reload.current = load;
     void load();
     // Downloads that finished while Raycast was closed go into the history first; read it again once they have.
-    void settleOnStart().then(() => {
+    // Download History shows what ended: a batch it sees over gets no notification on top (see `settleFinishedJobs`).
+    void settleOnStart({ viewing: true }).then(() => {
       if (active) void load();
     });
     const timer = setInterval(load, 2000);

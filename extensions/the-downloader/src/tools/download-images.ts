@@ -17,7 +17,7 @@ import {
   jobOf,
   runBackgroundJob,
 } from "../lib/jobs/client.js";
-import { PAUSED_TOOL_TEXT, alreadyToolText } from "../lib/jobs/queue-view.js";
+import { alreadyToolText, pausedToolText } from "../lib/jobs/queue-view.js";
 import { jobEnv, settleOnStart } from "../lib/jobs/env.js";
 import { galleryJob, galleryLoginHint } from "../lib/jobs/other-jobs.js";
 import { settleFailed, settledOutcome } from "../lib/jobs/settle.js";
@@ -102,7 +102,7 @@ export default async function tool(input: Input) {
     job = { runId: started.runId, dir: started.dir };
     ({ files } = started.value);
   } catch (error) {
-    if (error instanceof PausedJobError) return PAUSED_TOOL_TEXT;
+    if (error instanceof PausedJobError) return pausedToolText(error.reason);
     if (error instanceof AlreadyRunningError) throw new Error(alreadyToolText(error.state));
     if (error instanceof SettledElsewhereError) {
       // The other command recorded it; this one only says how it ended.

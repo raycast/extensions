@@ -7,7 +7,7 @@ import type { VideoDownloadResult } from "../ytdlp.js";
 import { describeJobOutcome, downloadsCounted } from "../job-outcome.js";
 import { openCommand } from "../command-actions.js";
 import { PausedJobError, readJob } from "./client.js";
-import { queueToastTitle } from "./queue-view.js";
+import { pausedToastText, queueToastTitle } from "./queue-view.js";
 import { finishSession } from "./settle.js";
 
 // Toasts the commands share for their background jobs. Raycast-bound: nothing the worker reaches may import this.
@@ -24,14 +24,16 @@ export function interruptedToast(toast: Toast, error: unknown): boolean {
 }
 
 /**
- * Paint a job the person paused while this command waited for it (`whenPaused: "reject"`); true when `error` says so.
- * Nothing went wrong, so it is no failure: the download is in Download History, and goes on from there.
+ * Paint a job paused while this command waited for it (`whenPaused: "reject"`); true when `error` says so. The
+ * person's own pause is no failure: the download is in Download History, and goes on from there. A job held because
+ * its site is refusing downloads says that instead, as a failure, since nobody paused it.
  */
 export function pausedToast(toast: Toast, error: unknown): boolean {
   if (!(error instanceof PausedJobError)) return false;
-  toast.style = Toast.Style.Success;
-  toast.title = "Paused";
-  toast.message = "Resume it in Download History.";
+  const said = pausedToastText(error.reason);
+  toast.style = said.ok ? Toast.Style.Success : Toast.Style.Failure;
+  toast.title = said.title;
+  toast.message = said.message;
   toast.primaryAction = { title: "Open Download History", onAction: () => openCommand("history") };
   toast.secondaryAction = undefined;
   return true;

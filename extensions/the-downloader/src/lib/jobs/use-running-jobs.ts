@@ -134,7 +134,8 @@ function usePolledJobs(mode: RunningMode, onSettled?: () => void): JobLists {
         if (changed) setLists(lists);
         if (ended) {
           // Recorded in the history (unless the command watching it does that), then shown there.
-          await settleOnStart();
+          // Download History (`full`) shows what ended; the Download form's count does not.
+          await settleOnStart({ viewing: mode === "full" });
           if (active) settledRef.current?.();
         }
       } catch {

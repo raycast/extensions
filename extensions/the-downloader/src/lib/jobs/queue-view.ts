@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import type { DownloadSnapshot, QueueSnapshot } from "../download-session.js";
 import { plural } from "../format.js";
-import { Job, Liveness, RivalState, canPause, jobSnapshot, queueOverlay } from "./client.js";
+import { Job, Liveness, RivalState, canPause, jobLiveness, jobSnapshot, listJobs, queueOverlay } from "./client.js";
 import { JobSpec, MarkerFile, QUEUED_FILE, isLiveSpec, readJson } from "./files.js";
 
 // How the views show the queue: the words for a waiting or paused job, the lists Download History groups them in,
@@ -156,6 +156,74 @@ export function pauseAllTargets(lists: JobLists): ListedJob[] {
   return [...lists.queued, ...lists.running].filter((j) => canPause(j.job, j.liveness));
 }
 
+/** How many rounds Pause All looks again for a download that started while it paused the others. */
+const PAUSE_ALL_ROUNDS = 4;
+
+/**
+ * Pause All Downloads, from the jobs folder as it is now rather than from a list drawn a moment ago: a job queued since,
+ * or queued under QUEUED_SHOW_AFTER_MS ago (which no list shows yet), is paused too. The waiting ones first, one by
+ * one, so that none starts in a slot a pause frees; then the running ones at once. Then it looks again: a job may have
+ * started meanwhile (a pump that had claimed it before its pause), or been queued; it is paused as well. Each job is
+ * tried once. `pause` is `pauseJob` (and says "finished" for one that ended first); `skip` leaves out a job another
+ * pause is already pausing. `onStart` runs once, when there is something to pause.
+ */
+export async function pauseEverything(
+  root: string,
+  o: {
+    pause: (dir: string) => Promise<"paused" | "finished">;
+    skip?: (dir: string) => boolean;
+    onStart?: () => void | Promise<void>;
+  },
+): Promise<{ paused: number; failed: number; tried: number }> {
+  const tried = new Set<string>();
+  let paused = 0;
+  let failed = 0;
+  let started = false;
+  const pauseOne = async (dir: string) => {
+    tried.add(dir);
+    try {
+      if ((await o.pause(dir)) === "paused") paused++;
+    } catch {
+      failed++;
+    }
+  };
+  for (let round = 0; round < PAUSE_ALL_ROUNDS; round++) {
+    const checked = await Promise.all(listJobs(root).map(async (job) => ({ job, liveness: await jobLiveness(job) })));
+    const targets = checked.filter((j) => canPause(j.job, j.liveness) && !tried.has(j.job.dir) && !o.skip?.(j.job.dir));
+    if (targets.length === 0) break;
+    if (!started) {
+      started = true;
+      await o.onStart?.();
+    }
+    for (const j of targets.filter((t) => t.liveness === "queued")) await pauseOne(j.job.dir);
+    await Promise.all(targets.filter((t) => t.liveness !== "queued").map((t) => pauseOne(t.job.dir)));
+  }
+  return { paused, failed, tried: tried.size };
+}
+
+/**
+ * Resume Download and Resume All Downloads: the downloads that finished while no command was open are settled first,
+ * once, so that a YouTube block one of them ended with has started its cooldown before any resume is judged by it.
+ * Then each job is resumed in turn (`resumeOne` says why one was not). `settle` is `settleOnStart`.
+ */
+export async function resumeInTurn<T>(
+  jobs: T[],
+  o: {
+    settle: () => Promise<void>;
+    resumeOne: (job: T) => Promise<{ title: string; message: string } | undefined>;
+  },
+): Promise<{ resumed: number; refused: { title: string; message: string }[] }> {
+  await o.settle();
+  let resumed = 0;
+  const refused: { title: string; message: string }[] = [];
+  for (const job of jobs) {
+    const why = await o.resumeOne(job);
+    if (why) refused.push(why);
+    else resumed++;
+  }
+  return { resumed, refused };
+}
+
 /** A resume's verdict: go ahead, or the reason it is refused (in the cooldown's own words). */
 export type ResumeVerdict = { ok: true } | { ok: false; title: string; message: string };
 
@@ -226,6 +294,30 @@ export function alreadyToolText(state: RivalState): string {
 /** What an AI tool returns when the person paused the download it waited for. */
 export const PAUSED_TOOL_TEXT =
   "The user paused this download. It is not finished: they can resume it in Download History.";
+
+/**
+ * What an AI tool returns when the download it waited for was held because its site is refusing downloads: nobody
+ * paused it, and saying so would be untrue. No way around the block is suggested.
+ */
+export const BLOCKED_TOOL_TEXT =
+  "The site is refusing downloads for now, so this download is held in Download History and is not finished. It can be resumed there later.";
+
+/** The tool's answer for a pause with this reason (`PausedJobError.reason`). */
+export function pausedToolText(reason?: "user" | "blocked"): string {
+  return reason === "blocked" ? BLOCKED_TOOL_TEXT : PAUSED_TOOL_TEXT;
+}
+
+/** A toast's end for a pause with this reason: the person's own pause is no failure; a site's block is. */
+export function pausedToastText(reason?: "user" | "blocked"): { ok: boolean; title: string; message: string } {
+  if (reason === "blocked") {
+    return {
+      ok: false,
+      title: "Site Refusing Downloads",
+      message: "The download is held in Download History. Resume it there later.",
+    };
+  }
+  return { ok: true, title: "Paused", message: "Resume it in Download History." };
+}
 
 /** A toast's title while its job waits or is paused, or undefined while it runs. */
 export function queueToastTitle(s: DownloadSnapshot): string | undefined {

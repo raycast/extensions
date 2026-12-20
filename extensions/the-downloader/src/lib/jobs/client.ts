@@ -154,12 +154,15 @@ export class NotPausableError extends Error {
 /**
  * The job a watcher waits for was paused, and the watcher asked to hear of it (`whenPaused: "reject"`). Carries what
  * every rejection of `runBackgroundJob` does; nothing about the job is settled: it ends later, after a resume.
+ * `reason` is the pause's: `blocked` when nobody paused it but a site's block held it in the queue (see
+ * `pauseQueuedForSite`), which must not read as the person's own pause.
  */
 export class PausedJobError extends Error {
   constructor(
     public readonly runId: string,
     public readonly dir: string,
     public readonly savedCount: number = 0,
+    public readonly reason?: PausedMarker["reason"],
   ) {
     super("This download is paused.");
     this.name = "PausedJobError";
@@ -677,7 +680,9 @@ async function waitForResult(
       if (ended) return ended;
     }
     if (liveness === "paused" && o.whenPaused === "reject") {
-      throw new PausedJobError(job.spec.runId, dir, job.state?.savedCount ?? 0);
+      // The marker as it is now: the job read above may predate a pause whose reason was changed since.
+      const marker = readJson<PausedMarker>(path.join(dir, PAUSED_FILE)) ?? job.paused;
+      throw new PausedJobError(job.spec.runId, dir, job.state?.savedCount ?? 0, marker?.reason);
     }
     if (liveness === "queued" && Date.now() - pumpedAt >= WAITING_PUMP_MS) {
       pumpedAt = Date.now();

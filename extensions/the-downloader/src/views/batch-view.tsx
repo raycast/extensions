@@ -138,8 +138,12 @@ export function BatchView() {
   };
 
   /** Add `candidates` (in order) to the selection while the cap allows; true when some did not fit. */
-  const selectUpTo = (candidates: Row[], current: Set<string>): { next: Set<string>; over: boolean } => {
-    const already = rows.filter((row) => !row.refusal && current.has(row.key)).length;
+  const selectUpTo = (
+    candidates: Row[],
+    current: Set<string>,
+    shown: Row[] = rows,
+  ): { next: Set<string>; over: boolean } => {
+    const already = shown.filter((row) => !row.refusal && current.has(row.key)).length;
     const fresh = candidates.filter((row) => !row.refusal && !current.has(row.key));
     const { taken, over } = planBatch(fresh, cap === undefined ? undefined : Math.max(0, cap - already));
     const next = new Set(current);
@@ -168,14 +172,17 @@ export function BatchView() {
 
   const onSearchTextChange = (text: string) => {
     setSearchText(text);
+    const nextRows = rowsOf(found, extractLinks(text));
+    // A pasted link taken out of the search bar is no longer listed, and is no longer picked either: what the title
+    // counts is what ⌘↵ queues. Pasted again, it is offered again.
+    const listed = new Set(nextRows.map((row) => row.key));
+    const kept = new Set([...selected].filter((key) => listed.has(key)));
+    for (const key of offered.current) if (!listed.has(key)) offered.current.delete(key);
     // A link pasted into the search bar is picked as it appears (unless the cap is reached), once.
-    const fresh = rowsOf(found, extractLinks(text)).filter(
-      (row) => row.source === "pasted" && !offered.current.has(row.key),
-    );
-    if (fresh.length === 0) return;
+    const fresh = nextRows.filter((row) => row.source === "pasted" && !offered.current.has(row.key));
     for (const row of fresh) offered.current.add(row.key);
-    const { next, over } = selectUpTo(fresh, selected);
-    setSelected(next);
+    const { next, over } = selectUpTo(fresh, kept, nextRows);
+    if (next.size !== selected.size || [...next].some((key) => !selected.has(key))) setSelected(next);
     if (over) refuseOverCap();
   };
 
@@ -206,6 +213,9 @@ export function BatchView() {
       });
       return;
     }
+    // Never more than the cap, whatever the selection holds (startBatch refuses such a batch as well).
+    const { over } = planBatch(picked, cap);
+    if (over.length > 0) return refuseOverCap();
     busy.current = true;
     setStarting(true);
     try {

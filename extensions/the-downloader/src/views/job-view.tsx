@@ -47,7 +47,8 @@ export function JobView({ dir }: { dir: string }) {
         const result = await watchJob(dir, { onSnapshot: (s) => session.adopt(s), signal, viewer: true });
         // Whoever settles the job records it; this view only shows how it ended. Settling here (when nobody else is
         // watching) gives the outcome the cooldown's wording when the job started one.
-        const settled = await settleFinishedJobs(jobEnv());
+        // This view shows how the job ended: the batch it ends (if it does) is told here, not by a notification on top.
+        const settled = await settleFinishedJobs(jobEnv(), Date.now(), { seen: (id) => id === spec.batch?.id });
         if (signal.aborted) return;
         const entry = settled.find((s) => s.runId === result.runId);
         session.adopt(result.snapshot);

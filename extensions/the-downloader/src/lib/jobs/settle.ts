@@ -34,6 +34,8 @@ import {
   readJob,
   reconcileDeadJob,
 } from "./client.js";
+import { batchesNotYetTold, notifyBatchIfDone } from "./batch-notify.js";
+import { notify as systemNotify } from "../../worker/notify.js";
 
 // The bookkeeping a download's command would have done had it been open when the download finished: the history entry,
 // the YouTube cooldown and the hourly count. The worker cannot reach LocalStorage, so whichever command starts next
@@ -207,9 +209,21 @@ async function settleJob(job: Job, now: number): Promise<SettledJob | undefined>
  * Settle every finished job no command is watching, reconcile dead ones, renew running and waiting ones'
  * reservations, delete settled folders older than KEEP_SETTLED_MS, and then move the queue: the slots of jobs that
  * ended while nothing was open are free now. A waiting or paused job is never reconciled. Never throws.
+ *
+ * Last, a batch of links that is over and has not had its notification gets it (see `notifyBatchIfDone`): its last
+ * job may have ended with no worker to post it (removed from the queue, stopped while paused, closed as dead), or
+ * while a command showed it. `seen`: the batches whose outcome the view this settle runs in shows (all of them in
+ * Download History, the job's own in a download's view); such a batch is marked as told without a notification.
+ * `notify` is for tests.
  */
-export async function settleFinishedJobs(env: JobEnv, now: number = Date.now()): Promise<SettledJob[]> {
+export async function settleFinishedJobs(
+  env: JobEnv,
+  now: number = Date.now(),
+  o: { seen?: (batchId: string) => boolean; notify?: (title: string, message: string) => Promise<void> } = {},
+): Promise<SettledJob[]> {
   const settled: SettledJob[] = [];
+  // Batches a job settled here belongs to: one whose mark folder went (paused for days) is looked at all the same.
+  const batches = new Set<string>();
   let dirs: string[] = [];
   try {
     dirs = listJobDirs(env.jobsRoot);
@@ -229,10 +243,18 @@ export async function settleFinishedJobs(env: JobEnv, now: number = Date.now()):
       }
       const done = await settleJob(job, now);
       if (done) settled.push(done);
+      if (done && job.spec.batch?.notify) batches.add(job.spec.batch.id);
     } catch {
       /* tried again at the next start */
     }
   }
   await pumpQueue({ jobsRoot: env.jobsRoot, maxAtOnce: env.maxAtOnce });
+  for (const id of new Set([...batches, ...batchesNotYetTold(env.jobsRoot)])) {
+    try {
+      await notifyBatchIfDone(env.jobsRoot, id, o.notify ?? systemNotify, now, { seen: o.seen?.(id) });
+    } catch {
+      /* looked at again at the next start */
+    }
+  }
   return settled;
 }

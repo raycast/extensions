@@ -1,4 +1,4 @@
-import type { BatchLink } from "../batch.js";
+import { type BatchLink, batchCapText } from "../batch.js";
 import type { DownloaderConfig, VideoExtras } from "../config.js";
 import { galleryVideoExtractors, isYouTube } from "../detect.js";
 import { videoFormatLabel, webpageSave } from "../download-parts.js";
@@ -204,6 +204,14 @@ export const LEFT_OUT = {
   failed: "couldn't start",
 } as const;
 
+/** A batch with more links than Limits: Links per Batch allows: none of them is queued. */
+export class BatchTooLargeError extends Error {
+  constructor(public readonly cap: number) {
+    super(batchCapText(cap));
+    this.name = "BatchTooLargeError";
+  }
+}
+
 export type BatchReport = {
   /** Jobs this batch queued (started or waiting: queued, for the person). */
   queued: number;
@@ -228,12 +236,21 @@ export async function queueBatch(
     start: (job: NewJob) => Promise<{ runId: string; dir: string }>;
     giveBack: (reservationId: string | undefined) => Promise<void>;
     letGo: (reservationId: string | undefined) => void;
+    /**
+     * Limits: Links per Batch (`batchMaxLinks()`). More links than this and nothing is queued (BatchTooLargeError):
+     * the view keeps to it, but the cap must hold whatever a view passes.
+     */
+    cap?: number;
+    /** Called before each link: the batch's `open` mark is kept fresh while links are still being queued. */
+    onLink?: () => void;
   },
 ): Promise<BatchReport> {
+  if (o.cap !== undefined && links.length > o.cap) throw new BatchTooLargeError(o.cap);
   const report: BatchReport = { queued: 0, already: { running: 0, queued: 0, paused: 0 }, leftOut: [] };
   let cooldown = false;
   const notReserved = { allowed: true, session: "guest" } as RateLimitCheck;
   for (const link of links) {
+    o.onLink?.();
     const youtubeVideo = link.type === "video" && isYouTube(link.url);
     if (youtubeVideo && cooldown) {
       report.leftOut.push({ url: link.url, reason: LEFT_OUT.cooldown });

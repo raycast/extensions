@@ -16,6 +16,7 @@ import {
 import { SPOTIFY_REFUSAL } from "../src/lib/detect";
 import {
   BatchSettings,
+  BatchTooLargeError,
   LEFT_OUT,
   batchJob,
   batchSummary,
@@ -28,16 +29,34 @@ import {
 import {
   BATCH_OPEN_STALE_MS,
   batchFinishedText,
+  batchesNotYetTold,
   closeBatch,
   notifyBatchIfDone,
   openBatch,
 } from "../src/lib/jobs/batch-notify";
-import { AlreadyRunningError, NewJob } from "../src/lib/jobs/client";
+import {
+  AlreadyRunningError,
+  NewJob,
+  PausedJobError,
+  pauseJob,
+  pauseQueuedForSite,
+  stopJob,
+  watchJob,
+} from "../src/lib/jobs/client";
+import {
+  PAUSED_TOOL_TEXT,
+  pauseEverything,
+  pausedToastText,
+  pausedToolText,
+  resumeInTurn,
+} from "../src/lib/jobs/queue-view";
+import { settleFinishedJobs } from "../src/lib/jobs/settle";
 import {
   JobResult,
   JobSpec,
   PAUSED_FILE,
   QUEUED_FILE,
+  STARTED_FILE,
   VideoJobSpec,
   createJobDir,
   touch,
@@ -643,5 +662,244 @@ describe("a batch video that turns out to be a list", () => {
   it("is a plain download when the link is one video", async () => {
     const said = await run([]);
     expect(said).toMatchObject({ status: "done", title: "Downloaded", message: "First (1).mp4" });
+  });
+});
+
+// Review fixes: the links found in quotes and emphasis, the cap at the start, and the notification after an end with no
+// worker to post it.
+describe("extractLinks around quotes and emphasis", () => {
+  it("keeps an apostrophe inside a link", () => {
+    expect(extractLinks("https://en.wikipedia.org/wiki/Conan_O'Brien")).toEqual([
+      "https://en.wikipedia.org/wiki/Conan_O'Brien",
+    ]);
+    expect(extractLinks("See https://en.wikipedia.org/wiki/Conan_O'Brien.")).toEqual([
+      "https://en.wikipedia.org/wiki/Conan_O'Brien",
+    ]);
+  });
+  it("drops the quotes a link is wrapped in", () => {
+    expect(extractLinks(`'https://en.wikipedia.org/wiki/Conan_O'Brien'`)).toEqual([
+      "https://en.wikipedia.org/wiki/Conan_O'Brien",
+    ]);
+    expect(extractLinks(`"https://en.wikipedia.org/wiki/Conan_O'Brien"`)).toEqual([
+      "https://en.wikipedia.org/wiki/Conan_O'Brien",
+    ]);
+    expect(extractLinks(`'https://example.com/a', 'https://example.com/b'.`)).toEqual([
+      "https://example.com/a",
+      "https://example.com/b",
+    ]);
+    expect(extractLinks(`"https://example.com/c"`)).toEqual(["https://example.com/c"]);
+  });
+  it("drops emphasis only when the same characters open the link", () => {
+    expect(extractLinks("_https://example.com/a_")).toEqual(["https://example.com/a"]);
+    expect(extractLinks("*https://example.com/b*")).toEqual(["https://example.com/b"]);
+    expect(extractLinks("**https://example.com/c**.")).toEqual(["https://example.com/c"]);
+    expect(extractLinks("_*https://example.com/d*_")).toEqual(["https://example.com/d"]);
+    // A link's own last character, with nothing opening it so.
+    expect(extractLinks("https://example.com/e_")).toEqual(["https://example.com/e_"]);
+    expect(extractLinks("https://example.com/f*")).toEqual(["https://example.com/f*"]);
+  });
+  it("keeps a link's own balanced parentheses and drops a closing one after it", () => {
+    expect(extractLinks("https://en.wikipedia.org/wiki/Mercury_(planet)")).toEqual([
+      "https://en.wikipedia.org/wiki/Mercury_(planet)",
+    ]);
+    expect(extractLinks("(see https://example.com/g).")).toEqual(["https://example.com/g"]);
+    expect(extractLinks("(see https://en.wikipedia.org/wiki/Mercury_(planet)).")).toEqual([
+      "https://en.wikipedia.org/wiki/Mercury_(planet)",
+    ]);
+  });
+});
+
+describe("queueBatch and the cap", () => {
+  const effects = () => {
+    const started: string[] = [];
+    let touched = 0;
+    return {
+      started,
+      touched: () => touched,
+      o: {
+        build: (link: { url: string }) =>
+          ({ kind: "website", init: { kind: "website", url: link.url, folder: "/out" } }) as unknown as NewJob,
+        reserve: async () => allowed(),
+        start: async (job: NewJob) => {
+          started.push(job.init.url);
+          return { runId: "r", dir: "/d" };
+        },
+        giveBack: async () => undefined,
+        letGo: () => undefined,
+        onLink: () => {
+          touched++;
+        },
+      },
+    };
+  };
+  const pages = (n: number) => Array.from({ length: n }, (_, i) => classify(`https://example.com/p${i}`));
+
+  it("queues nothing when there are more links than the cap, whatever the view passed", async () => {
+    const e = effects();
+    const error = await queueBatch(pages(40), { ...e.o, cap: 20 }).catch((err: unknown) => err);
+    expect(error).toBeInstanceOf(BatchTooLargeError);
+    expect((error as Error).message).toBe("Up to 20 links at once (Limits: Links per Batch).");
+    expect(e.started).toEqual([]);
+  });
+  it("queues up to the cap, and all without one", async () => {
+    const e = effects();
+    expect((await queueBatch(pages(20), { ...e.o, cap: 20 })).queued).toBe(20);
+    expect((await queueBatch(pages(25), { ...e.o, cap: undefined })).queued).toBe(25);
+  });
+  it("keeps the batch's open mark fresh link by link", async () => {
+    const e = effects();
+    await queueBatch(pages(3), e.o);
+    expect(e.touched()).toBe(3);
+  });
+});
+
+describe("the batch notification after an end with no worker", () => {
+  const posted: string[][] = [];
+  const notify = async (title: string, message: string) => {
+    posted.push([title, message]);
+  };
+  beforeEach(() => {
+    posted.length = 0;
+  });
+  function rootWithBatch() {
+    const root = batchRoot();
+    openBatch(root, "b-1");
+    closeBatch(root, "b-1", true);
+    return root;
+  }
+
+  it("goes stale a minute after the command last touched its open mark", async () => {
+    const root = batchRoot();
+    addJob(root, "a", "done");
+    openBatch(root, "b-1");
+    expect(await notifyBatchIfDone(root, "b-1", notify, Date.now() + 30_000)).toBe(false);
+    expect(await notifyBatchIfDone(root, "b-1", notify, Date.now() + 61_000)).toBe(true);
+  });
+  it("is posted by the settle step once the last job is removed from the queue", async () => {
+    const root = rootWithBatch();
+    addJob(root, "a", "done");
+    const waiting = addJob(root, "b", "queued");
+    // Remove from Queue: a stop of a waiting job, which no worker answers.
+    await stopJob(waiting);
+    expect(batchesNotYetTold(root)).toEqual(["b-1"]);
+    await settleFinishedJobs({ jobsRoot: root, workerPath: "/none" }, Date.now(), { notify });
+    expect(posted).toEqual([["The Downloader", "Batch finished · 1 saved"]]);
+    // Once.
+    await settleFinishedJobs({ jobsRoot: root, workerPath: "/none" }, Date.now(), { notify });
+    expect(posted).toHaveLength(1);
+    expect(batchesNotYetTold(root)).toEqual([]);
+  });
+  it("is posted once a command that showed a job has gone, by a later settle", async () => {
+    const root = rootWithBatch();
+    const dir = addJob(root, "a", "done");
+    touch(path.join(dir, "viewing"));
+    const env = { jobsRoot: root, workerPath: "/none" };
+    await settleFinishedJobs(env, Date.now(), { notify });
+    expect(posted).toEqual([]);
+    await settleFinishedJobs(env, Date.now() + 60_000, { notify });
+    expect(posted).toEqual([["The Downloader", "Batch finished · 1 saved"]]);
+  });
+  it("is marked as told without a notification by a settle in a view that shows it", async () => {
+    const root = rootWithBatch();
+    addJob(root, "a", "done");
+    const env = { jobsRoot: root, workerPath: "/none" };
+    await settleFinishedJobs(env, Date.now(), { notify, seen: (id) => id === "other" });
+    expect(posted).toHaveLength(1);
+    const shown = rootWithBatch();
+    addJob(shown, "a", "done");
+    await settleFinishedJobs({ jobsRoot: shown, workerPath: "/none" }, Date.now(), { notify, seen: () => true });
+    await settleFinishedJobs({ jobsRoot: shown, workerPath: "/none" }, Date.now(), { notify });
+    expect(posted).toHaveLength(1);
+  });
+});
+
+describe("a watcher of a job a site's block held", () => {
+  it("rejects with the pause's reason, and the tool and toast say the site refuses", async () => {
+    const root = batchRoot();
+    const dir = addJob(root, "a", "queued");
+    expect(await pauseQueuedForSite(root, "example.com")).toBe(1);
+    const error = (await watchJob(dir, { whenPaused: "reject" }).catch((e: unknown) => e)) as PausedJobError;
+    expect(error).toBeInstanceOf(PausedJobError);
+    expect(error.reason).toBe("blocked");
+    expect(pausedToolText(error.reason)).toBe(
+      "The site is refusing downloads for now, so this download is held in Download History and is not finished. It can be resumed there later.",
+    );
+    expect(pausedToolText("user")).toBe(PAUSED_TOOL_TEXT);
+    expect(pausedToastText("blocked")).toEqual({
+      ok: false,
+      title: "Site Refusing Downloads",
+      message: "The download is held in Download History. Resume it there later.",
+    });
+    expect(pausedToastText("user")).toEqual({ ok: true, title: "Paused", message: "Resume it in Download History." });
+    // Nothing a tool or toast says points at a way around the block.
+    for (const text of [pausedToolText("blocked"), pausedToastText("blocked").message]) {
+      expect(text).not.toMatch(/cookie|sign in|log in|login/i);
+    }
+  });
+  it("rejects with the person's reason for their own pause", async () => {
+    const root = batchRoot();
+    const dir = addJob(root, "a", "paused");
+    const error = (await watchJob(dir, { whenPaused: "reject" }).catch((e: unknown) => e)) as PausedJobError;
+    expect(error.reason).toBe("user");
+  });
+});
+
+describe("Pause All and Resume from what is on disk", () => {
+  function running(root: string, runId: string) {
+    const dir = addJob(root, runId, "queued");
+    // Started a moment ago, as a pump starts it: running until its worker writes a state.
+    writeJsonAtomic(path.join(dir, STARTED_FILE), { schema: 1, at: Date.now() });
+    fs.rmSync(path.join(dir, QUEUED_FILE));
+    return dir;
+  }
+
+  it("pauses a job queued a moment ago, and one queued while it paused the running ones", async () => {
+    const root = batchRoot();
+    // Under a second old: no list shows it yet.
+    const fresh = addJob(root, "q1", "queued");
+    const run = running(root, "r1");
+    let late = "";
+    const order: string[] = [];
+    const said = await pauseEverything(root, {
+      pause: async (dir) => {
+        order.push(path.basename(dir));
+        if (dir === run) {
+          // Queued while the running one was being paused.
+          late = addJob(root, "q2", "queued");
+          writeJsonAtomic(path.join(dir, PAUSED_FILE), { schema: 1, at: Date.now(), reason: "user" });
+          return "paused";
+        }
+        return pauseJob(dir);
+      },
+    });
+    expect(order).toEqual(["q1", "r1", "q2"]);
+    expect(said).toEqual({ paused: 3, failed: 0, tried: 3 });
+    for (const dir of [fresh, late]) expect(fs.existsSync(path.join(dir, PAUSED_FILE))).toBe(true);
+  });
+  it("says nothing when there is nothing to pause", async () => {
+    const root = batchRoot();
+    addJob(root, "a", "done");
+    let started = false;
+    const said = await pauseEverything(root, { pause: pauseJob, onStart: () => void (started = true) });
+    expect(said.tried).toBe(0);
+    expect(started).toBe(false);
+  });
+  it("settles once before any resume is judged", async () => {
+    let cooldown = false;
+    const steps: string[] = [];
+    const said = await resumeInTurn(["a", "b"], {
+      settle: async () => {
+        steps.push("settle");
+        // The settle records the block a job ended with a moment ago.
+        cooldown = true;
+      },
+      resumeOne: async (job) => {
+        steps.push(job);
+        return cooldown ? { title: "YouTube Cooldown Active", message: "Try again in 10 minutes." } : undefined;
+      },
+    });
+    expect(steps).toEqual(["settle", "a", "b"]);
+    expect(said.resumed).toBe(0);
+    expect(said.refused).toHaveLength(2);
   });
 });

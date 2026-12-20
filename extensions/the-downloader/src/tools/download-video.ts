@@ -17,7 +17,7 @@ import { LiveStreamError, fetchVideoInfo, isLiveStream, isPlaylistProbe, outputT
 import { isUpcomingStreamError } from "../lib/live.js";
 import { LIVE_TEXT, liveStatusOf } from "../lib/live-form.js";
 import { AlreadyRunningError, PausedJobError, SettledElsewhereError, runVideoJob } from "../lib/jobs/client.js";
-import { PAUSED_TOOL_TEXT, alreadyToolText } from "../lib/jobs/queue-view.js";
+import { alreadyToolText, pausedToolText } from "../lib/jobs/queue-view.js";
 import { jobEnv, settleOnStart } from "../lib/jobs/env.js";
 import { settledOutcome } from "../lib/jobs/settle.js";
 import { markSettledAfter, videoJob } from "../lib/jobs/video-job.js";
@@ -272,7 +272,7 @@ export default async function tool(input: Input) {
   } catch (error) {
     if (error instanceof PausedJobError) {
       paused = true;
-      return PAUSED_TOOL_TEXT;
+      return pausedToolText(error.reason);
     }
     if (error instanceof AlreadyRunningError) throw new Error(alreadyToolText(error.state));
     if (error instanceof SettledElsewhereError) {
