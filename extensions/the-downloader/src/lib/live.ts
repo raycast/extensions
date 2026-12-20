@@ -50,11 +50,22 @@ const two = (n: number) => String(n).padStart(2, "0");
  * `Title (id) 2026-12-20 05.02.07`, so two recordings of one stream never share a name. To the second, not the
  * minute: a recording stopped and started again within a minute would otherwise write over the first one's
  * `.part`. Local time, as the person reads the clock. The title is cut shorter than a video's to make room.
+ * `fulltitle` first: recording from now, yt-dlp adds the date and minute to `title` (`… 2026-12-20 07:05`), which
+ * would put two times in the name; `title` where a site gives no `fulltitle`.
  */
 export function liveTemplateIn(folder: string, startedAt: Date): string {
   const d = startedAt;
   const stamp = `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())} ${two(d.getHours())}.${two(d.getMinutes())}.${two(d.getSeconds())}`;
-  return path.join(folder.replace(/%/g, "%%"), `%(title).160B (%(id)s) ${stamp}.%(ext)s`);
+  return path.join(folder.replace(/%/g, "%%"), `%(fulltitle,title).160B (%(id)s) ${stamp}.%(ext)s`);
+}
+
+/**
+ * YouTube's refusal of a stream that has not started (`This live event will begin in 3 hours.`) or of a premiere
+ * (`Premieres in 10 hours`, `Premiere will begin shortly`). yt-dlp fails on it, since there is nothing to download
+ * yet, unless it is asked to wait or to answer without formats.
+ */
+export function isUpcomingStreamError(message: string): boolean {
+  return /\blive event will begin\b|\bPremieres? in\b|\bPremiere will begin\b/i.test(message);
 }
 
 /**

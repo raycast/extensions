@@ -5,7 +5,8 @@ import { linkInfoForAI } from "../lib/link-chat.js";
 import { linkKindOf, loadLinkContext } from "../lib/link-loader.js";
 import { videoToLink } from "../lib/sources/video.js";
 import { isValidUrl, normalizeUrl } from "../lib/url.js";
-import { fetchVideoInfo, isLiveStream } from "../lib/ytdlp.js";
+import { fetchVideoOrUpcomingInfo } from "../lib/ytdlp.js";
+import { liveStatusOf } from "../lib/live-form.js";
 import { forceIpv4, getDenoPath, getIdleTimeoutMs, getytdlPath } from "../utils.js";
 import { settleOnStart } from "../lib/jobs/env.js";
 
@@ -37,7 +38,8 @@ export default async function tool(input: Input) {
   if (!fs.existsSync(ytdlPath)) {
     throw new Error("yt-dlp is not installed. Open The Downloader → Check Tools → yt-dlp.");
   }
-  const video = await fetchVideoInfo(ytdlPath, url, forceIpv4, runtimeFor(url, getDenoPath()), {
+  // A stream that hasn't started gets a second look, which tells when it is scheduled to.
+  const video = await fetchVideoOrUpcomingInfo(ytdlPath, url, forceIpv4, runtimeFor(url, getDenoPath()), {
     timeoutMs: getIdleTimeoutMs(),
   }).catch((error: unknown) => {
     throw new Error(
@@ -48,5 +50,13 @@ export default async function tool(input: Input) {
     );
   });
   const info = linkInfoForAI(videoToLink(url, video, { segments: [] }));
-  return isLiveStream(video) ? `${info}\nThis is a live or upcoming stream; its transcript can't be read yet.\n` : info;
+  switch (liveStatusOf(video)) {
+    case "live":
+    case "upcoming":
+      return `${info}\nThis is a live or upcoming stream; its transcript can't be read yet. It can be recorded from the Download command (Record Live Stream, or Record When It Starts for one that hasn't started).\n`;
+    case "ended":
+      return `${info}\nThis stream just ended; its recording isn't ready yet, so neither it nor its transcript can be downloaded until it is.\n`;
+    default:
+      return info;
+  }
 }

@@ -14,6 +14,8 @@ import fs from "node:fs";
 import { randomUUID } from "node:crypto";
 import path from "node:path";
 import { LiveStreamError, fetchVideoInfo, isLiveStream, isPlaylistProbe, outputTemplateIn } from "../lib/ytdlp.js";
+import { isUpcomingStreamError } from "../lib/live.js";
+import { LIVE_TEXT, liveStatusOf } from "../lib/live-form.js";
 import { AlreadyRunningError, SettledElsewhereError, runVideoJob } from "../lib/jobs/client.js";
 import { jobEnv, settleOnStart } from "../lib/jobs/env.js";
 import { settledOutcome } from "../lib/jobs/settle.js";
@@ -152,6 +154,8 @@ export default async function tool(input: Input) {
     }
     // A photo, an album or a post that only links a video elsewhere: nothing for yt-dlp.
     const message = error instanceof Error ? error.message : String(error);
+    // A stream that hasn't started is refused as a live one is.
+    if (isUpcomingStreamError(message)) throw new LiveStreamError(LIVE_TEXT.toolRefusal);
     if (source === "gallery" && !isSiteBlock(message) && isNoMediaError(message)) throw new Error(NO_GALLERY_VIDEO);
     throw new Error(errorSummary(message, 500, { videoSite: source === "video" }));
   }
@@ -159,9 +163,11 @@ export default async function tool(input: Input) {
     throw new Error(NO_GALLERY_VIDEO);
   }
 
-  // Check if it's a live stream
+  // A live stream is recorded by the Download command: a recording has no end this tool could wait for.
   if (isLiveStream(video)) {
-    throw new LiveStreamError();
+    throw new LiveStreamError(
+      liveStatusOf(video) === "ended" ? `${LIVE_TEXT.endedTitle}. ${LIVE_TEXT.endedMessage}` : LIVE_TEXT.toolRefusal,
+    );
   }
 
   // The question asked before this was about one video. A playlist or channel

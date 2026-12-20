@@ -245,9 +245,9 @@ export async function fetchSubtitlesWith(
     onSpawn: o.onSpawn,
   });
 
-  // Check if it's a live stream
+  // A stream has no captions to read until it is a video.
   if (isLiveStream(video)) {
-    throw new LiveStreamError();
+    throw new LiveStreamError("A live stream has no transcript yet");
   }
 
   const wanted = subtitleLanguages(requested, video.language);

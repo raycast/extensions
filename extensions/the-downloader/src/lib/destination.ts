@@ -52,6 +52,23 @@ export async function destinationIssue(
   return undefined;
 }
 
+/**
+ * Bytes free for a new file in `folder` (or the nearest folder above it that exists), or undefined when that can't be
+ * told. `destinationIssue` says whether the folder can be used at all.
+ */
+export async function freeBytes(folder: string): Promise<number | undefined> {
+  let target = folder;
+  for (;;) {
+    const disk = await fs
+      .statfs(target)
+      .catch((error: NodeJS.ErrnoException) => (error.code === "ENOENT" ? null : undefined));
+    if (disk) return disk.blocks > 0 ? disk.bavail * disk.bsize : undefined;
+    const parent = path.dirname(target);
+    if (disk === undefined || parent === target) return undefined;
+    target = parent;
+  }
+}
+
 export async function requireDestination(folder: string, estimate?: number, allowNew = false) {
   const issue = await destinationIssue(folder, estimate, allowNew);
   if (issue) throw new Error(`${issue} Check the destination in The Downloader's preferences.`);

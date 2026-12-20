@@ -25,6 +25,7 @@ import {
   LiveOptions,
   LiveResult,
   RecordingMeter,
+  isUpcomingStreamError,
   liveLeftovers,
   liveToolError,
   parseFfmpegStats,
@@ -111,6 +112,12 @@ type ProbeOptions = {
   cookiesFromBrowser?: string;
   /** Called with yt-dlp's pid, so a worker that dies mid-probe leaves a process the next command can end. */
   onSpawn?: OnSpawn;
+  /**
+   * Answer for a video that has nothing to download yet (`--ignore-no-formats-error`): a stream that hasn't started
+   * fails the probe otherwise, with the site's "will begin in …" as the error. Only for a second look at such a link:
+   * on every other link it would turn a refusal (a login, a region) into details with nothing to download.
+   */
+  allowNoFormats?: boolean;
 };
 
 /**
@@ -219,6 +226,7 @@ export async function fetchVideoInfo(
     "--ignore-errors",
     "--max-downloads",
     "1",
+    opts?.allowNoFormats ? "--ignore-no-formats-error" : "",
     ...extractorArgs(opts),
     ...cookieArgs(opts?.cookiesFromBrowser),
     "--no-warnings",
@@ -250,6 +258,28 @@ export async function fetchVideoInfo(
   const video = extractDumpJson(stdout);
   // Read through another address: the video's page is still the link that was given.
   return target === url ? video : { ...video, webpage_url: url };
+}
+
+/**
+ * `fetchVideoInfo`, and for a stream that has not started, which yt-dlp refuses for having nothing to download yet,
+ * a second look that answers without formats: its title, `live_status: is_upcoming` and the time it is scheduled
+ * for. Every other link costs the one request it always did.
+ */
+export async function fetchVideoOrUpcomingInfo(
+  ytdlPath: string,
+  url: string,
+  forceIpv4: boolean,
+  denoPath?: string,
+  opts?: ProbeOptions,
+): Promise<Video> {
+  try {
+    return await fetchVideoInfo(ytdlPath, url, forceIpv4, denoPath, opts);
+  } catch (error) {
+    if (error instanceof AbortError || !isUpcomingStreamError(error instanceof Error ? error.message : String(error))) {
+      throw error;
+    }
+    return fetchVideoInfo(ytdlPath, url, forceIpv4, denoPath, { ...opts, allowNoFormats: true });
+  }
 }
 
 /** One video of a playlist, as the Download form lists it. `index` is its 1-based place in the playlist. */
@@ -354,8 +384,8 @@ export function isLiveStream(video: Video): boolean {
 
 /** A download that yt-dlp skipped because the stream is live right now. */
 export class LiveStreamError extends Error {
-  constructor() {
-    super("Live streams are not supported");
+  constructor(message = "Live streams are not supported") {
+    super(message);
     this.name = "LiveStreamError";
   }
 }

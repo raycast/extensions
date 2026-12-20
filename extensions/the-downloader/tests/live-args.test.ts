@@ -167,12 +167,14 @@ describe("buildVideoDownloadArgs with live", () => {
 describe("liveTemplateIn", () => {
   it("names a recording after its start, to the second", () => {
     const at = new Date(2026, 11, 20, 5, 2, 7);
-    expect(liveTemplateIn("/out", at)).toBe(path.join("/out", "%(title).160B (%(id)s) 2026-12-20 05.02.07.%(ext)s"));
+    expect(liveTemplateIn("/out", at)).toBe(
+      path.join("/out", "%(fulltitle,title).160B (%(id)s) 2026-12-20 05.02.07.%(ext)s"),
+    );
   });
   it("doubles a % in the folder's name", () => {
     const at = new Date(2026, 0, 2, 13, 4, 5);
     expect(liveTemplateIn("/100% Legal", at)).toBe(
-      path.join("/100%% Legal", "%(title).160B (%(id)s) 2026-01-02 13.04.05.%(ext)s"),
+      path.join("/100%% Legal", "%(fulltitle,title).160B (%(id)s) 2026-01-02 13.04.05.%(ext)s"),
     );
   });
 });

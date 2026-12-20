@@ -686,7 +686,8 @@ function rebuildError(error: JobError): Error {
     case "AbortError":
       return new AbortError();
     case "LiveStreamError":
-      return new LiveStreamError();
+      // Its own words: a transcript's refusal is not a video's.
+      return new LiveStreamError(error.message || undefined);
     case "InterruptedError":
       return Object.assign(new Error(INTERRUPTED_MESSAGE), { name: "InterruptedError" });
     case "GalleryDownloadError":

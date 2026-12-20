@@ -12,6 +12,7 @@ import {
   YOUTUBE_HOURLY_LIMIT,
   YouTubeSessionKind,
 } from "./limit-constants.js";
+import { maxRecordingSeconds, recordingsAtOnce } from "./live-form.js";
 
 /**
  * Download limits and polite pacing for The Downloader.
@@ -111,6 +112,19 @@ export function playlistMaxItems(mediaType: "video" | "audio"): number | undefin
   return mediaType === "audio"
     ? readLimit("limitPlaylistAudio", PLAYLIST_AUDIO_MAX_ITEMS)
     : readLimit("limitPlaylistVideos", PLAYLIST_MAX_ITEMS);
+}
+
+/**
+ * Most recorded content one live recording keeps, in seconds (`Live: Maximum Recording Length`); undefined for No
+ * Limit. Not lifted by Disable Download Limits: it guards the disk, and has its own No Limit.
+ */
+export function liveMaxSeconds(): number | undefined {
+  return maxRecordingSeconds(preferences().liveMaxRecordingLength);
+}
+
+/** Most live recordings at once, waiting ones included (`Limits: Live Recordings at Once`); undefined with limits off. */
+export function liveRecordingsLimit(): number | undefined {
+  return recordingsAtOnce(preferences().limitLiveRecordings, limitsEnabled());
 }
 
 /** Polite playlist sleep options for yt-dlp, or `undefined` when limits are off. */

@@ -595,6 +595,40 @@
       "required": false
     },
     {
+      "name": "liveMaxRecordingLength",
+      "title": "Live: Maximum Recording Length",
+      "description": "Most of a live stream one recording keeps, counted in recorded time. The recording is saved when it reaches it. With No Limit a recording runs until the stream ends or you stop it, and can fill the disk.",
+      "type": "dropdown",
+      "default": "4",
+      "required": false,
+      "data": [
+        {
+          "title": "1 Hour",
+          "value": "1"
+        },
+        {
+          "title": "2 Hours",
+          "value": "2"
+        },
+        {
+          "title": "4 Hours",
+          "value": "4"
+        },
+        {
+          "title": "8 Hours",
+          "value": "8"
+        },
+        {
+          "title": "12 Hours",
+          "value": "12"
+        },
+        {
+          "title": "No Limit",
+          "value": "none"
+        }
+      ]
+    },
+    {
       "name": "cookiesFromBrowser",
       "title": "Cookies from Browser",
       "description": "Use this browser's logins for Instagram, Reddit and other sites that need one (Download and Chat) — and for videos too when Video: Browser Cookies is on.",
@@ -787,6 +821,32 @@
       "type": "textfield",
       "default": "60",
       "required": false
+    },
+    {
+      "name": "limitLiveRecordings",
+      "title": "Limits: Live Recordings at Once",
+      "description": "Most live streams recorded at the same time, a recording waiting for its stream to start included. Other downloads run beside them. At your own risk: you're responsible for any consequences (IP or account blocks, breaking a site's terms).",
+      "type": "dropdown",
+      "default": "1",
+      "required": false,
+      "data": [
+        {
+          "title": "1",
+          "value": "1"
+        },
+        {
+          "title": "2",
+          "value": "2"
+        },
+        {
+          "title": "3",
+          "value": "3"
+        },
+        {
+          "title": "5",
+          "value": "5"
+        }
+      ]
     },
     {
       "name": "disableDownloadLimits",

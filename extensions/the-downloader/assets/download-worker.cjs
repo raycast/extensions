@@ -11242,6 +11242,7 @@ async function fetchVideoInfo(ytdlPath, url, forceIpv4, denoPath, opts) {
     "--ignore-errors",
     "--max-downloads",
     "1",
+    opts?.allowNoFormats ? "--ignore-no-formats-error" : "",
     ...extractorArgs(opts),
     ...cookieArgs(opts?.cookiesFromBrowser),
     "--no-warnings",
@@ -11271,8 +11272,8 @@ function isLiveStream(video) {
   return LIVE_STATUSES.has(video.live_status ?? "");
 }
 var LiveStreamError = class extends Error {
-  constructor() {
-    super("Live streams are not supported");
+  constructor(message = "Live streams are not supported") {
+    super(message);
     this.name = "LiveStreamError";
   }
 };
@@ -12465,7 +12466,7 @@ async function fetchSubtitlesWith(tools, url, requested, o2 = {}) {
     onSpawn: o2.onSpawn
   });
   if (isLiveStream(video)) {
-    throw new LiveStreamError();
+    throw new LiveStreamError("A live stream has no transcript yet");
   }
   const wanted = subtitleLanguages(requested, video.language);
   const listed = Object.keys(video.subtitles ?? {}).length + Object.keys(video.automatic_captions ?? {}).length > 0;

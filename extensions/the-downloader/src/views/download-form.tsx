@@ -50,12 +50,26 @@ import {
   PlaylistInfo,
   suffixedTemplateIn,
   fetchPlaylist,
-  fetchVideoInfo,
+  fetchVideoOrUpcomingInfo,
   isLiveStream,
   isPlaylistProbe,
   outputTemplateIn,
   playlistTemplateIn,
 } from "../lib/ytdlp.js";
+import {
+  LIVE_TEXT,
+  alreadyRecordingMessage,
+  liveLimitText,
+  liveRefusal,
+  liveStatusOf,
+  liveStatusText,
+  liveSubmitTitle,
+  offersFromStart,
+  recordingParts,
+  recordingSpaceIssue,
+  scheduledStart,
+  streamTitle,
+} from "../lib/live-form.js";
 import { clipLabel, clipSuffix, parseClip } from "../lib/clip.js";
 import { describeVideoNumbers, parseVideoNumbers } from "../lib/video-numbers.js";
 import { playlistFolderIn, preparePlaylistArchive } from "../lib/playlist-archive.js";
@@ -66,6 +80,8 @@ import { getVideoExtras } from "../lib/config.js";
 import {
   allowChannelDownload,
   galleryLimits,
+  liveMaxSeconds,
+  liveRecordingsLimit,
   playlistMaxItems,
   playlistPickLimit,
   playlistSleep,
@@ -99,8 +115,15 @@ import {
   jobOf,
   runBackgroundJob,
   runVideoJob,
+  runningRecordings,
 } from "../lib/jobs/client.js";
-import { interruptedToast } from "../lib/jobs/job-toasts.js";
+import {
+  interruptedToast,
+  paintRecordingOutcome,
+  recordingOutcome,
+  recordingStops,
+  recordingToastActions,
+} from "../lib/jobs/job-toasts.js";
 import { jobEnv, settleOnStart } from "../lib/jobs/env.js";
 import { jobToast } from "../lib/jobs/job-progress.js";
 import { galleryJob, galleryLoginHint, thumbnailJob, transcriptJob, websiteJob } from "../lib/jobs/other-jobs.js";
@@ -136,7 +159,7 @@ import { JobView } from "./job-view.js";
 import { MediaPreview } from "./media-preview.js";
 import Installer from "./installer.js";
 import { installed, missingTools } from "../lib/tool-setup.js";
-import { destinationIssue } from "../lib/destination.js";
+import { destinationIssue, freeBytes } from "../lib/destination.js";
 import { failureActions, openCommand } from "../lib/command-actions.js";
 import Updater from "./updater.js";
 import { Doctor } from "./doctor.js";
@@ -226,8 +249,12 @@ function failToast(toast: Toast, error: unknown): boolean {
   if (error instanceof LiveStreamError) {
     // Not a tool problem, so no "update yt-dlp" hint.
     toast.style = Toast.Style.Failure;
-    toast.title = error.message;
-    toast.message = "Try again once the stream has ended.";
+    // yt-dlp skipped a stream the form didn't know was live yet: it can be recorded once the details are in.
+    const skipped = error.message === new LiveStreamError().message;
+    toast.title = skipped ? "This is a live stream" : error.message;
+    toast.message = skipped
+      ? `Wait for its details to load, then choose ${LIVE_TEXT.recordAction}.`
+      : "Try again once the stream has ended.";
     return false;
   }
   const message = error instanceof Error ? error.message : "Unknown error";
@@ -443,7 +470,8 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
           const cooldown = await checkYouTubeCooldown({ url: u, cookiesFromBrowser });
           if (cooldown.blocked) return { url: u, error: new Error(cooldown.message) };
         }
-        const data = await fetchVideoInfo(
+        // A stream that hasn't started gets a second look, which tells when it is scheduled to.
+        const data = await fetchVideoOrUpcomingInfo(
           getytdlPath(),
           u,
           prefs.forceIpv4,
@@ -460,7 +488,9 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
           },
         );
         if (cookiesFromBrowser && isYouTube(u)) void rememberYouTubeSession(u, cookiesFromBrowser, data);
-        return { url: u, video: { ...data, title: sanitizeVideoTitle(data.title) } };
+        // A live stream's title carries the date and minute yt-dlp adds to it: shown and saved without.
+        const title = isLiveStream(data) ? streamTitle(data) : data.title;
+        return { url: u, video: { ...data, title: sanitizeVideoTitle(title) } };
       } catch (error) {
         if (error instanceof AbortError) throw error;
         if (isYouTube(u) && isYouTubeRateLimitError(error)) {
@@ -611,7 +641,11 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
   // previous link's. A live link submitted before its probe ends is still refused
   // by yt-dlp itself (see `buildVideoDownloadArgs`).
   // A playlist whose first video is live still has the others (yt-dlp skips the live one).
-  const liveStream = !metaLoading && !!video && isLiveStream(video) && !asPlaylist;
+  const liveStatus = !metaLoading && video && !asPlaylist ? liveStatusOf(video) : undefined;
+  // A stream that is live or hasn't started is recorded as Video or Audio: the options of a video file go.
+  const liveLink = liveStatus === "live" || liveStatus === "upcoming" ? liveStatus : undefined;
+  const recording = !!liveLink && ytdlpBound && (filetype === "video" || filetype === "audio");
+  const maxLiveSeconds = recording ? liveMaxSeconds() : undefined;
 
   /** Start a download view for this submit. yt-dlp metadata, when fetched, fills in the title and details. */
   function openSession(
@@ -631,6 +665,8 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
             duration: listTitle ? undefined : meta.duration || undefined,
             thumbnail: meta.thumbnail ?? undefined,
             source: meta.extractor_key ?? undefined,
+            // A stream that hasn't started: when it is scheduled to, for the wait's toast and view.
+            ...(init.live && scheduledStart(meta) ? { startsAt: scheduledStart(meta) } : {}),
           }
         : undefined,
     });
@@ -772,8 +808,8 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
     ? SPOTIFY_REFUSAL.title
     : url && !validUrl
       ? "Enter a valid URL"
-      : liveStream && (filetype === "video" || filetype === "audio" || filetype === "transcript")
-        ? "Live streams are not supported"
+      : ytdlpBound
+        ? liveRefusal(liveStatus, filetype)?.title
         : undefined;
 
   async function handleSubmit(values: Form.Values) {
@@ -818,11 +854,13 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
     const markdown = ft === "website" && isMarkdownMode(saveMode);
     const folder = (values.destination as string[] | undefined)?.[0] ?? (markdown ? markdownPath : downloadPath);
 
-    if (liveStream && (ft === "video" || ft === "audio" || ft === "transcript")) {
-      await showToast({ style: Toast.Style.Failure, title: "Live streams are not supported" });
+    const refusal = resolveTool(src, ft) === "yt-dlp" ? liveRefusal(liveStatus, ft) : undefined;
+    if (refusal) {
+      await showToast({ style: Toast.Style.Failure, ...refusal });
       return;
     }
-    if (clipError) {
+    // The clip field is hidden for a recording: a clip typed for another link doesn't hold it up.
+    if (clipError && !recording) {
       await showToast({ style: Toast.Style.Failure, title: "Clip", message: clipError });
       return;
     }
@@ -844,7 +882,7 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
     submitInFlight.current = true;
     try {
       let bytes: number | undefined;
-      if (ft === "video" && estimates && !clipText.trim() && submitUrl === normalizeUrl(url)) {
+      if (ft === "video" && estimates && !recording && !clipText.trim() && submitUrl === normalizeUrl(url)) {
         if (values.exactFormat && values.exactFormat !== "auto") {
           const format = formats.find((item) => getFormatValue(item) === values.exactFormat);
           bytes = format?.filesize ?? format?.filesize_approx;
@@ -853,11 +891,13 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
         }
       }
       const issue = await destinationIssue(folder, bytes, markdown);
-      if (issue) {
+      // A recording grows for hours: it needs room to start with (the worker saves it below the same floor).
+      const spaceIssue = issue ?? (recording ? recordingSpaceIssue(await freeBytes(folder)) : undefined);
+      if (spaceIssue) {
         await showToast({
           style: Toast.Style.Failure,
           title: "Check Download Folder",
-          message: issue,
+          message: spaceIssue,
           primaryAction: { title: "Open Extension Preferences", onAction: openExtensionPreferences },
         });
         return;
@@ -1142,6 +1182,12 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
       } finally {
         if (job) void markSettledAfter(job.dir, recorded);
       }
+      return;
+    }
+
+    // A stream that is live or hasn't started: recorded, not downloaded. Only with this link's details in.
+    if (liveLink && video && (ft === "video" || ft === "audio") && submitUrl === normalizeUrl(url)) {
+      await runRecording(submitUrl, ft, folder, values, extras, liveLink, video);
       return;
     }
 
@@ -1459,6 +1505,162 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
     }
   }
 
+  /**
+   * Record a stream that is live, or wait for one that hasn't started and record it then. The worker runs it, so it
+   * goes on after the form or Raycast closes. Stop and Save keeps what was recorded; Discard Recording and Cancel
+   * Waiting keep nothing. The end is worded as its history entry and notification word it.
+   */
+  async function runRecording(
+    submitUrl: string,
+    ft: "video" | "audio",
+    folder: string,
+    values: Form.Values,
+    extras: ReturnType<typeof getVideoExtras>,
+    status: "live" | "upcoming",
+    stream: Video,
+  ) {
+    const audioFormat = String(values.audioFmt ?? prefs.audioFormat);
+    const container = String(values.container ?? prefs.videoContainer);
+    const quality = String(values.quality ?? prefs.videoQuality);
+    const format = composeVideoFormat({ mediaType: ft, quality, container, audioFormat });
+    // Downloads that finished while no command was open count first, in the hour and among the recordings.
+    await settleOnStart();
+    // A wait counts as a recording; one being saved doesn't (it no longer records).
+    const limit = liveRecordingsLimit();
+    if (limit !== undefined && (await runningRecordings(jobEnv())).length >= limit) {
+      await showToast({
+        style: Toast.Style.Failure,
+        title: LIVE_TEXT.alreadyRecording,
+        message: alreadyRecordingMessage(limit),
+        primaryAction: { title: "Open Download History", onAction: () => openCommand("history") },
+      });
+      return;
+    }
+    // A recording, or a wait for one, is one download of the hour, reserved and held as a video's is.
+    const rateCheck = await reserveYouTubeDownload({
+      url: submitUrl,
+      cookiesFromBrowser: extras.cookiesFromBrowser,
+      count: 1,
+      upTo: false,
+      video: stream,
+    });
+    if (!rateCheck.allowed) {
+      await showToast({ style: Toast.Style.Failure, title: rateCheck.title, message: rateCheck.message });
+      return;
+    }
+    const parts = recordingParts({
+      url: submitUrl,
+      folder,
+      status,
+      audio: ft === "audio",
+      container,
+      audioFormat,
+      fromStart: Boolean(values.fromStart),
+      maxSeconds: liveMaxSeconds(),
+      ffmpegPath: getffmpegPath(),
+      title: stream.title,
+      startedAt: new Date(),
+    });
+    // The soundtrack picked, where the stream offers several.
+    const track = soundtracks.find((s) => s.code === values.audioLanguage) ?? soundtracks[0];
+    const audioLanguage = track && takesAudioLanguage(format.split("#")[0]) ? track.code : undefined;
+    const dub = track && !track.original && audioLanguage ? track : undefined;
+    const formatLabel = [
+      ft === "audio" ? formatTitle(audioFormat) : `${QUALITY_TITLE[quality] ?? "Best"} · ${formatTitle(container)}`,
+      parts.live.fromStart ? "From the Start" : undefined,
+      dub ? `Audio: ${dub.title}` : undefined,
+    ]
+      .filter(Boolean)
+      .join(" · ");
+    const toast = await showToast({
+      style: Toast.Style.Animated,
+      title: status === "upcoming" ? LIVE_TEXT.waitingToast : LIVE_TEXT.recordingToast,
+    });
+    const session = openSession(
+      { kind: ft, url: submitUrl, folder, format: formatLabel, live: { phase: parts.phase } },
+      true,
+    );
+    // Two stops, not one: the view's Stop and Save must save, its Discard Recording must not.
+    const stops = recordingStops();
+    session.onStop(stops.stop);
+    let phase = parts.phase;
+    recordingToastActions(toast, phase, stops.stop);
+    const denoPath = getDenoPath();
+    let job: { runId: string; dir: string } | undefined;
+    let savedCount = 0;
+    let settledElsewhere = false;
+    let recorded: Promise<void> | undefined;
+    let failure: unknown;
+    try {
+      try {
+        const started = await runVideoJob(
+          jobEnv(),
+          videoJob({
+            init: session.getSnapshot(),
+            binaryPath: getytdlPath(),
+            options: {
+              url: submitUrl,
+              format,
+              outputTemplate: parts.outputTemplate,
+              audioLanguage,
+              extractors: galleryVideoExtractors(submitUrl),
+              ffmpegPath: getffmpegPath(),
+              denoPath: fs.existsSync(denoPath) ? denoPath : undefined,
+              idleMs: getIdleTimeoutMs(),
+              cookiesFromBrowser: extras.cookiesFromBrowser,
+              forceIpv4: extras.forceIpv4,
+              live: parts.live,
+            },
+            live: parts.spec,
+            list: false,
+            noun: ft === "audio" ? "file" : "video",
+            verb: "Download",
+            rateCheck,
+            cookiesFromBrowser: extras.cookiesFromBrowser,
+            count: 1,
+          }),
+          {
+            stopSignal: stops.cancel,
+            finishSignal: stops.finish,
+            onSnapshot: (s) => {
+              adoptSnapshot(session, toast, s);
+              // A wait that turned into a recording stops with Stop and Save now; one being saved, not at all.
+              const now = s.live?.phase ?? phase;
+              if (now !== phase) recordingToastActions(toast, (phase = now), stops.stop);
+            },
+          },
+        );
+        job = { runId: started.runId, dir: started.dir };
+        savedCount = Math.max(started.savedCount, started.result.filePath ? 1 : 0);
+      } catch (error) {
+        if (foreignJob(error, toast, session)) {
+          // Another command settled it, so it also counted it against the hour: this one does not.
+          settledElsewhere = error instanceof SettledElsewhereError;
+          return;
+        }
+        job = jobOf(error);
+        savedCount = (error as { savedCount?: number }).savedCount ?? 0;
+        failure = error;
+      }
+      const ended = job ? await recordingOutcome(job.dir, extras.cookiesFromBrowser) : undefined;
+      if (ended) {
+        paintRecordingOutcome(toast, ended.outcome, folder);
+        finishSession(session, ended.outcome, ended.finishedAt);
+        recorded = recordDownload(entryFromSnapshot(session.getSnapshot(), job?.runId));
+      } else {
+        // Nothing the job wrote to read: it never started, or its result is gone. The error says what happened.
+        if (!interruptedToast(toast, failure)) failToast(toast, failure);
+        recorded = failSession(session, toast, failure, job?.runId);
+      }
+    } finally {
+      if (!settledElsewhere) {
+        await settleYouTubeReservation({ reservationId: rateCheck.reservationId, actualCount: savedCount });
+      }
+      // Last, once the entry is in the history: until then a later start would settle the job again.
+      if (job && !settledElsewhere) void markSettledAfter(job.dir, recorded);
+    }
+  }
+
   return (
     <Form
       isLoading={metaLoading || (playlistLink && listLoading)}
@@ -1466,7 +1668,9 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
         <ActionPanel>
           <Action.SubmitForm
             icon={Icon.Download}
-            title={missingTool ? "Review Required Tools" : "Download"}
+            title={
+              missingTool ? "Review Required Tools" : liveLink && recording ? liveSubmitTitle(liveLink) : "Download"
+            }
             onSubmit={handleSubmit}
           />
           <ActionPanel.Section>
@@ -1538,6 +1742,10 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
       <Form.Description title={statusLabel} text={statusText} />
       {detailsText && <Form.Description title="Details" text={detailsText} />}
       {budgetText && <Form.Description title="Limit" text={budgetText} />}
+      {validUrl && liveLink && video && (
+        <Form.Description title="Live" text={liveStatusText(liveLink, scheduledStart(video))} />
+      )}
+      {recording && <Form.Description title="Length" text={liveLimitText(maxLiveSeconds)} />}
       {runningCount > 0 && (
         <Form.Description title="Running" text={`${plural(runningCount, "download")} in the background.`} />
       )}
@@ -1614,7 +1822,7 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
                 <Form.Dropdown.Item value="mkv" title="MKV" />
                 <Form.Dropdown.Item value="webm" title="WebM" />
               </Form.Dropdown>
-              {prefs.exactFormatSelection && !asPlaylist && (
+              {prefs.exactFormatSelection && !asPlaylist && !recording && (
                 <Form.Dropdown
                   id="exactFormat"
                   title="Exact Format"
@@ -1628,7 +1836,7 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
                 </Form.Dropdown>
               )}
               {/* Not with a clip: the captions would keep the whole video's timing. */}
-              {tracks.length > 0 && !asPlaylist && !clip && (
+              {tracks.length > 0 && !asPlaylist && !clip && !recording && (
                 <Form.Dropdown
                   id="subtitles"
                   // A new link starts at None: its tracks are its own.
@@ -1698,7 +1906,7 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
             </Form.Dropdown>
           )}
 
-          {mediaFiletype && (!asPlaylist || !!clipText.trim()) && (
+          {mediaFiletype && !recording && (!asPlaylist || !!clipText.trim()) && (
             <Form.TextField
               id="clip"
               title="Clip"
@@ -1711,7 +1919,7 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
           )}
 
           {/* Not with a clip: SponsorBlock's times are the whole video's. */}
-          {mediaFiletype && isYouTube(url) && !clip && (
+          {mediaFiletype && isYouTube(url) && !clip && !recording && (
             <Form.Dropdown
               id="sponsorBlock"
               title="SponsorBlock"
@@ -1722,6 +1930,18 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
                 <Form.Dropdown.Item key={cut.value} value={cut.value} title={cut.title} />
               ))}
             </Form.Dropdown>
+          )}
+
+          {recording && offersFromStart(url) && (
+            <Form.Checkbox
+              id="fromStart"
+              // A new link starts from now.
+              key={`fromStart-${url}`}
+              title="From the Start"
+              label="Record from the beginning of the stream"
+              defaultValue={false}
+              info={LIVE_TEXT.fromStartInfo}
+            />
           )}
 
           {asPlaylist && listReady && playlist && playlist.entries.length > 0 && (

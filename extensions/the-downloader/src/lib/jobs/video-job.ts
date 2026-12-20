@@ -32,8 +32,9 @@ function plainOptions(options: VideoDownloadArgs): VideoJobSpec["options"] {
 
 /** Only the fields of a download's start, so a session's snapshot can be passed as well. */
 export function initOf(init: DownloadInit): DownloadInit {
-  const { kind, url, folder, title, format, meta } = init;
-  return { kind, url, folder, title, format, meta };
+  const { kind, url, folder, title, format, meta, live } = init;
+  // A recording starts waiting or recording, whatever a snapshot has made of it since.
+  return { kind, url, folder, title, format, meta, ...(live ? { live: { phase: live.phase } } : {}) };
 }
 
 /** The job a call site's runVideoDownload arguments describe. */
@@ -47,6 +48,8 @@ export function videoJob(o: {
   rateCheck: RateLimitCheck;
   cookiesFromBrowser?: string;
   count: number;
+  /** A live recording (with `options.live`): how the worker finishes it, its disk floor and how long it waits. */
+  live?: VideoJobSpec["live"];
 }): NewJobOf<"video"> {
   const { rateCheck } = o;
   const reservationId = rateCheck.allowed ? rateCheck.reservationId : undefined;
@@ -69,6 +72,7 @@ export function videoJob(o: {
       : undefined,
     // On unless turned off; a preference Raycast has not stored yet reads as unset.
     notify: notifyWhenFinished !== false,
+    ...(o.live ? { live: o.live } : {}),
   };
 }
 

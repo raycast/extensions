@@ -13,7 +13,14 @@ import {
   showToast,
 } from "@raycast/api";
 import { detectSource, galleryVideoExtractors, isSpotify, isYouTube, SPOTIFY_REFUSAL } from "./lib/detect.js";
-import { allowChannelDownload, galleryLimits, playlistMaxItems, playlistSleep } from "./lib/limits.js";
+import {
+  allowChannelDownload,
+  galleryLimits,
+  liveMaxSeconds,
+  liveRecordingsLimit,
+  playlistMaxItems,
+  playlistSleep,
+} from "./lib/limits.js";
 import {
   isYouTubeChannelUrl,
   isYouTubeListUrl,
@@ -28,17 +35,37 @@ import { plural, progressMessage } from "./lib/format.js";
 import { removeSpotdlLeftovers } from "./lib/removed-spotdl.js";
 import { preparePlaylistArchive } from "./lib/playlist-archive.js";
 import { playlistOutcome } from "./lib/playlist-outcome.js";
-import { getConfig, getVideoExtras } from "./lib/config.js";
-import { destinationIssue } from "./lib/destination.js";
+import { DownloaderConfig, VideoExtras, getConfig, getVideoExtras } from "./lib/config.js";
+import { destinationIssue, freeBytes } from "./lib/destination.js";
 import { failureActions, openCommand } from "./lib/command-actions.js";
 import { composeVideoFormat } from "./lib/video-format.js";
 import { LiveStreamError, fetchVideoInfo, isPlaylistProbe, outputTemplateIn, playlistTemplateIn } from "./lib/ytdlp.js";
-import { AlreadyRunningError, SettledElsewhereError, jobOf, runBackgroundJob, runVideoJob } from "./lib/jobs/client.js";
-import { interruptedToast } from "./lib/jobs/job-toasts.js";
+import {
+  AlreadyRunningError,
+  SettledElsewhereError,
+  jobOf,
+  runBackgroundJob,
+  runVideoJob,
+  runningRecordings,
+} from "./lib/jobs/client.js";
+import {
+  interruptedToast,
+  paintRecordingOutcome,
+  recordingOutcome,
+  recordingStops,
+  recordingToastActions,
+} from "./lib/jobs/job-toasts.js";
+import {
+  LIVE_TEXT,
+  alreadyRecordingMessage,
+  recordingParts,
+  recordingSpaceIssue,
+  streamFromFailure,
+} from "./lib/live-form.js";
 import { jobEnv, settleOnStart } from "./lib/jobs/env.js";
 import { jobToast } from "./lib/jobs/job-progress.js";
 import { galleryJob, galleryLoginHint, websiteJob } from "./lib/jobs/other-jobs.js";
-import { settledOutcome } from "./lib/jobs/settle.js";
+import { finishSession, settledOutcome } from "./lib/jobs/settle.js";
 import { markSettledAfter, videoJob } from "./lib/jobs/video-job.js";
 import { ensureFreshTools, hintOutdatedTool } from "./lib/tool-updates.js";
 import { GalleryDownloadError, isLoginRequiredError } from "./lib/gallerydl.js";
@@ -533,6 +560,8 @@ async function downloadWith(
   let settledElsewhere = false;
   // A job of the same download was running already: nothing of this one's to record.
   let alreadyRunning = false;
+  // The link is a stream, live or not started yet: yt-dlp skipped it, so it is recorded instead (below).
+  let stream: "live" | "upcoming" | undefined;
   const kind = config.videoMediaType === "audio" ? "audio" : "video";
   let checkingPlaylist = !isYouTube(url) && !!listCap;
   try {
@@ -648,7 +677,11 @@ async function downloadWith(
     const { runId, dir, savedCount: saved } = error as { runId?: string; dir?: string; savedCount?: number };
     if (!(error instanceof AlreadyRunningError) && runId && dir) job = { runId, dir };
     if (!(error instanceof AlreadyRunningError)) savedCount = saved ?? savedCount;
-    if (foreignJob(error, toast, session)) {
+    // Fast Download reads no details first, so a stream shows only as the video it couldn't be. A list skips it.
+    stream = knownList ? undefined : streamFromFailure(error);
+    if (stream) {
+      /* recorded below, once this attempt has given its hour back */
+    } else if (foreignJob(error, toast, session)) {
       alreadyRunning = error instanceof AlreadyRunningError;
       settledElsewhere = error instanceof SettledElsewhereError;
     } else if (!interruptedToast(toast, error)) {
@@ -686,9 +719,171 @@ async function downloadWith(
       await settleYouTubeReservation({ reservationId: rateCheck.reservationId, actualCount: savedCount });
     }
   }
+  if (stream) {
+    // The attempt that found the stream saved nothing and is not listed: its job only needs letting go.
+    if (job) await markSettledAfter(job.dir);
+    return recordStream({ url, from, status: stream, toast, config, extras, ytdlPath, ffmpegPath, deno });
+  }
   if (alreadyRunning || settledElsewhere) return toast;
   await settle(session, toast, outcome, job?.runId);
   // Last, once the entry is in the history: until then a later start would settle the job again.
   if (job) await markSettledAfter(job.dir);
+  return toast;
+}
+
+/**
+ * Record a stream Fast Download was given: from now (never from the start, which is the form's choice to make), or
+ * once it starts. The worker runs it, so it goes on after the command ends; Stop and Save on the toast keeps it, and
+ * Download History can stop it later. Resolves with the toast, once the recording ended.
+ */
+async function recordStream(o: {
+  url: string;
+  from: string;
+  status: "live" | "upcoming";
+  toast: Toast;
+  config: DownloaderConfig;
+  extras: VideoExtras;
+  ytdlPath: string;
+  ffmpegPath: string;
+  deno?: string;
+}): Promise<Toast> {
+  const { url, from, status, toast, config, extras } = o;
+  const fail = (title: string, message: string, primaryAction?: Toast.ActionOptions) => {
+    toast.style = Toast.Style.Failure;
+    toast.title = title;
+    toast.message = message;
+    toast.primaryAction = primaryAction;
+    toast.secondaryAction = undefined;
+    return toast;
+  };
+  // A wait counts as a recording; one being saved doesn't (it no longer records).
+  const limit = liveRecordingsLimit();
+  if (limit !== undefined && (await runningRecordings(jobEnv())).length >= limit) {
+    return fail(LIVE_TEXT.alreadyRecording, alreadyRecordingMessage(limit), {
+      title: "Open Download History",
+      onAction: () => openCommand("history"),
+    });
+  }
+  // A recording grows for hours: it needs room to start with (the worker saves it below the same floor).
+  const spaceIssue = recordingSpaceIssue(await freeBytes(downloadPath));
+  if (spaceIssue) {
+    return fail("Check Download Folder", spaceIssue, {
+      title: "Open Extension Preferences",
+      onAction: openExtensionPreferences,
+    });
+  }
+  // A recording, or a wait for one, is one download of the hour, reserved and held as a video's is.
+  const rateCheck = await reserveYouTubeDownload({ url, cookiesFromBrowser: extras.cookiesFromBrowser, count: 1 });
+  if (!rateCheck.allowed) return fail(rateCheck.title, rateCheck.message);
+
+  const audio = config.videoMediaType === "audio";
+  const parts = recordingParts({
+    url,
+    folder: downloadPath,
+    status,
+    audio,
+    container: config.videoContainer,
+    audioFormat: config.audioFormat,
+    maxSeconds: liveMaxSeconds(),
+    ffmpegPath: o.ffmpegPath,
+    startedAt: new Date(),
+  });
+  const session = new DownloadSession({
+    kind: audio ? "audio" : "video",
+    url,
+    folder: downloadPath,
+    format: audio
+      ? config.audioFormat.toUpperCase()
+      : `${config.videoQuality === "best" ? "Best" : config.videoQuality === "smallest" ? "Smallest" : `${config.videoQuality}p`} · ${config.videoContainer.toUpperCase()}`,
+    live: { phase: parts.phase },
+  });
+  toast.style = Toast.Style.Animated;
+  toast.title = `${status === "upcoming" ? LIVE_TEXT.waitingToast : LIVE_TEXT.recordingToast}${from}`;
+  toast.message = undefined;
+  const stops = recordingStops();
+  let phase = parts.phase;
+  recordingToastActions(toast, phase, stops.stop);
+
+  let job: { runId: string; dir: string } | undefined;
+  let savedCount = 0;
+  let settledElsewhere = false;
+  let failure: unknown;
+  try {
+    try {
+      const started = await runVideoJob(
+        jobEnv(),
+        videoJob({
+          init: session.getSnapshot(),
+          binaryPath: o.ytdlPath,
+          options: {
+            url,
+            format: composeVideoFormat({
+              mediaType: config.videoMediaType,
+              quality: config.videoQuality,
+              container: config.videoContainer,
+              audioFormat: config.audioFormat,
+            }),
+            outputTemplate: parts.outputTemplate,
+            ffmpegPath: o.ffmpegPath,
+            denoPath: o.deno,
+            idleMs: getIdleTimeoutMs(),
+            cookiesFromBrowser: extras.cookiesFromBrowser,
+            forceIpv4: extras.forceIpv4,
+            extractors: galleryVideoExtractors(url),
+            live: parts.live,
+          },
+          live: parts.spec,
+          list: false,
+          noun: audio ? "file" : "video",
+          verb: "Run",
+          rateCheck,
+          cookiesFromBrowser: extras.cookiesFromBrowser,
+          count: 1,
+        }),
+        {
+          stopSignal: stops.cancel,
+          finishSignal: stops.finish,
+          onSnapshot: (s) => {
+            adoptSnapshot(session, toast, s, from);
+            // A wait that turned into a recording stops with Stop and Save now; one being saved, not at all.
+            const now = s.live?.phase ?? phase;
+            if (now !== phase) recordingToastActions(toast, (phase = now), stops.stop);
+          },
+        },
+      );
+      job = { runId: started.runId, dir: started.dir };
+      savedCount = Math.max(started.savedCount, started.result.filePath ? 1 : 0);
+    } catch (error) {
+      if (foreignJob(error, toast, session)) {
+        // Another command settled it, so it also counted it against the hour: this one does not.
+        settledElsewhere = error instanceof SettledElsewhereError;
+        return toast;
+      }
+      job = jobOf(error);
+      savedCount = (error as { savedCount?: number }).savedCount ?? 0;
+      failure = error;
+    }
+    const ended = job ? await recordingOutcome(job.dir, extras.cookiesFromBrowser) : undefined;
+    if (ended) {
+      paintRecordingOutcome(toast, ended.outcome, downloadPath);
+      finishSession(session, ended.outcome, ended.finishedAt);
+      await recordDownload(entryFromSnapshot(session.getSnapshot(), job?.runId));
+    } else if (!interruptedToast(toast, failure)) {
+      // Nothing the job wrote to read: it never started, or its result is gone. The error says what happened.
+      if (isAbort(failure)) paintCancelled(toast);
+      else
+        fail("Recording Failed", toastError(failure), {
+          title: "Copy Error",
+          onAction: () => Clipboard.copy(errorMessage(failure)),
+        });
+      await settle(session, toast, { error: failure }, job?.runId);
+    }
+  } finally {
+    if (!settledElsewhere) {
+      await settleYouTubeReservation({ reservationId: rateCheck.reservationId, actualCount: savedCount });
+    }
+    // Last, once the entry is in the history: until then a later start would settle the job again.
+    if (job && !settledElsewhere) await markSettledAfter(job.dir);
+  }
   return toast;
 }

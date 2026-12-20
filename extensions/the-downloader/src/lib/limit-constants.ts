@@ -73,3 +73,23 @@ export const GALLERY_SLEEP = {
  * 24 hours.`). The idle watchdog is off while yt-dlp waits, so without this a wait would never end.
  */
 export const LIVE_WAIT_GIVE_UP_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * `--wait-for-video` for a stream that has not started, in seconds: yt-dlp waits until the scheduled start, held
+ * between these two, and looks again. Far ahead it looks hourly; once the scheduled time has passed, or when the
+ * site gives none, it picks a time in the range at random, so a stream that runs late is not asked about every
+ * few seconds.
+ */
+export const LIVE_WAIT_RANGE_SEC = { min: 300, max: 3600 } as const;
+
+/**
+ * Free space a live recording needs in its folder: a start is refused below it, and a running recording is stopped
+ * and saved below it (or below what finishing it needs, whichever is more).
+ */
+export const LIVE_MIN_FREE_BYTES = 1_000_000_000;
+
+/** Default for the most recorded content, in hours (the `Live: Maximum Recording Length` preference). */
+export const LIVE_MAX_HOURS = 4;
+
+/** Default for the most live recordings, waiting ones included, that run at once (`Limits: Live Recordings at Once`). */
+export const LIVE_RECORDINGS_AT_ONCE = 1;
