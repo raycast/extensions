@@ -87,6 +87,22 @@ describe("parseCleanup", () => {
       roots,
     );
     expect(items[0].name).toBe("bootsnap");
+    expect(items[0].label).toBe("7413b7d"); // Homebrew keeps one folder per Ruby setup, so two can show at once
+  });
+
+  it("tells a bottle from its manifest, which share a name and version", () => {
+    const { items } = parseCleanup(
+      [
+        "Would remove: /Users/me/Library/Caches/Homebrew/node--26.15.0 (21.2MB)",
+        "Would remove: /Users/me/Library/Caches/Homebrew/node_bottle_manifest--26.15.0 (39.3KB)",
+      ].join("\n"),
+      "",
+      roots,
+    );
+    expect(items.map(({ name, version, label }) => [name, version, label])).toEqual([
+      ["node", "26.15.0", undefined],
+      ["node", "26.15.0", "Manifest"],
+    ]);
   });
 
   it("reports the failed keg and why Homebrew skipped another", () => {

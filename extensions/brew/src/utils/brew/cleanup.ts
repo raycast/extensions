@@ -229,3 +229,23 @@ export async function kegTap(path: string): Promise<string | undefined> {
     return undefined;
   }
 }
+
+/**
+ * Why `brew cleanup <name>` should not run, given what its own dry run lists.
+ * The name can resolve to another formula (a rename), so this reads what brew
+ * would remove, not the row it was started from.
+ */
+export function singleCleanupProblem(
+  items: CleanupItem[],
+  blocked: BlockedKeg[],
+  skips: string[],
+  name: string,
+): string | undefined {
+  if (items.length === 0) return `Homebrew won't clean up ${name} on its own. Clean up everything instead.`;
+  const blockedPaths = new Set(blocked.map((keg) => keg.path));
+  const stuck = items.find((item) => item.path && blockedPaths.has(item.path));
+  if (stuck) return `Fix the permissions of ${[stuck.name, stuck.version].filter(Boolean).join(" ")} first.`;
+  const skipped = items.find((item) => skips.includes(item.name));
+  if (skipped) return `This would clean up ${skipped.name}, which you skip.`;
+  return undefined;
+}

@@ -22,6 +22,8 @@ export interface CleanupItem {
   version?: string;
   /** What sets a row apart when it has no version: "6 files", "Broken link". */
   detail?: string;
+  /** Tells apart rows that share a name and version: a bottle's "Manifest", a cache folder's hash. */
+  label?: string;
   path?: string;
   size?: string;
   bytes: number;
@@ -88,22 +90,26 @@ export function kegParts(path: string, cellar: string): { name: string; version:
 
 const dependencyId = (name: string) => `dependency:${name}`;
 
-function describePath(path: string, roots: Roots): Pick<CleanupItem, "kind" | "name" | "version"> {
+function describePath(path: string, roots: Roots): Pick<CleanupItem, "kind" | "name" | "version" | "label"> {
   const keg = kegParts(path, roots.cellar);
   if (keg) return { kind: "keg", ...keg };
 
   const file = basename(path);
   const separator = file.indexOf("--");
   if (separator > 0) {
+    const name = file.slice(0, separator);
     return {
       kind: "download",
-      name: file.slice(0, separator).replace(/_bottle_manifest$/, ""),
+      name: name.replace(/_bottle_manifest$/, ""),
       version: file.slice(separator + 2).replace(ARCHIVE_EXTENSION, ""),
+      ...(name.endsWith("_bottle_manifest") && { label: "Manifest" }),
     };
   }
   if (path.includes("/vendor/portable-ruby/")) return { kind: "other", name: "portable-ruby", version: file };
-  // Bootsnap keeps one folder per hash; the hash means nothing to a reader.
-  return { kind: "other", name: /^[0-9a-f]{32,}$/.test(file) ? basename(dirname(path)) : file };
+  // Bootsnap keeps one folder per hash: named after its parent, with a short hash to tell two apart.
+  return /^[0-9a-f]{32,}$/.test(file)
+    ? { kind: "other", name: basename(dirname(path)), label: file.slice(0, 7) }
+    : { kind: "other", name: file };
 }
 
 /** One removal, from a single line of either a dry run or a real one. */

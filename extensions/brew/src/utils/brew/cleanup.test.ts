@@ -17,6 +17,7 @@ import {
   fixGroup,
   inspectKeg,
   kegTap,
+  singleCleanupProblem,
   isCellarKeg,
   itemsOfPackage,
   planCleanup,
@@ -24,7 +25,7 @@ import {
   snapshotCleanup,
   type BlockedKeg,
 } from "./cleanup";
-import { parseCleanup } from "./cleanup-output";
+import { parseCleanup, type CleanupItem } from "./cleanup-output";
 
 const roots = { cellar: "/opt/homebrew/Cellar", repository: "/opt/homebrew" };
 
@@ -303,5 +304,31 @@ describe("kegTap", () => {
 
   it("has no tap without a receipt", async () => {
     expect(await kegTap(join(tmpdir(), "no-such-keg"))).toBeUndefined();
+  });
+});
+
+describe("singleCleanupProblem", () => {
+  const item = (kind: CleanupItem["kind"], name: string, path = `/opt/homebrew/Cellar/${name}/1.0`) =>
+    ({ id: path, path, kind, name, bytes: 1 }) as CleanupItem;
+
+  it("allows what brew would remove by name", () => {
+    expect(
+      singleCleanupProblem([item("download", "t3-code", "/c/t3-code--0.1.16")], [], [], "t3-code"),
+    ).toBeUndefined();
+  });
+
+  it("refuses when brew would remove nothing, such as a download whose formula is gone", () => {
+    expect(singleCleanupProblem([], [], [], "gone")).toMatch(/gone/);
+  });
+
+  it("refuses a run that would reach a blocked version, even under another name after a rename", () => {
+    const keg = item("keg", "newname");
+    expect(singleCleanupProblem([keg], [{ path: keg.path, name: "newname" } as BlockedKeg], [], "oldname")).toMatch(
+      /permission/,
+    );
+  });
+
+  it("refuses a run that would reach a package you skip", () => {
+    expect(singleCleanupProblem([item("keg", "newname")], [], ["newname"], "oldname")).toMatch(/newname/);
   });
 });

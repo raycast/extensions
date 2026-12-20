@@ -273,6 +273,23 @@ export async function brewCleanupScan(pruneAll: boolean, exempt: string[], cance
   return { items, skipped, blocked };
 }
 
+/**
+ * What `brew cleanup <name>` would remove, asked of brew itself: the name can
+ * resolve to another formula after a rename, or to nothing at all.
+ */
+export async function brewCleanupPreview(
+  pruneAll: boolean,
+  name: string,
+  exempt: string[],
+  cancel?: AbortSignal,
+): Promise<CleanupItem[]> {
+  const { stdout, stderr } = await execBrew(
+    ["cleanup", "--dry-run", ...pruneArgs(pruneAll), shellQuote(name)].join(" "),
+    { signal: cancel, env: cleanupEnv(exempt) }, // the same environment the run gets
+  );
+  return parseCleanup(stdout, stderr, cleanupRoots()).items;
+}
+
 export interface CleanupResult {
   removed: CleanupItem[];
   skipped: CleanupSkip[];

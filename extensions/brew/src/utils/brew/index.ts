@@ -83,6 +83,7 @@ export {
   brewUpgradeSingleWithProgress,
   brewUpgradeAll,
   brewCleanup,
+  brewCleanupPreview,
   brewCleanupScan,
   brewCleanupCommand,
   brewFixKegs,
@@ -93,7 +94,7 @@ export {
 } from "./actions";
 
 export type { CleanupResult, CleanupScan } from "./actions";
-export { fixGroup, itemsOfPackage, kegTap, planCleanup } from "./cleanup";
+export { fixGroup, itemsOfPackage, kegTap, planCleanup, singleCleanupProblem } from "./cleanup";
 export type { BlockedKeg } from "./cleanup";
 export type { CleanupItem, CleanupSkip } from "./cleanup-output";
 

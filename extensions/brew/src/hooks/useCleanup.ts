@@ -12,6 +12,7 @@ import { usePromise } from "@raycast/utils";
 import {
   actionsLogger,
   brewCleanup,
+  brewCleanupPreview,
   brewIdentifier,
   brewCleanupScan,
   confirmAndRun,
@@ -21,11 +22,11 @@ import {
   formatCount,
   isAbortError,
   isBrewLockError,
-  itemsOfPackage,
   kegTap,
   markOutdatedSnapshotDirty,
   planCleanup,
   showActionToast,
+  singleCleanupProblem,
   showBrewFailureToast,
   upgradeSkipReason,
   type BlockedKeg,
@@ -123,7 +124,23 @@ export function useCleanup(pruneAll: boolean) {
       if (!data || !ready || running.current) return;
       running.current = true;
       try {
-        const plan = planCleanup(only ? itemsOfPackage(data.items, only) : data.items, data.blocked);
+        let items = data.items;
+        if (only) {
+          const checking = await showToast({ style: Toast.Style.Animated, title: `Checking ${only}…` });
+          try {
+            items = await brewCleanupPreview(pruneAll, only, [...data.skips, ...data.blocked.map((keg) => keg.name)]);
+          } catch (err) {
+            await showBrewFailureToast(`Couldn't Check ${only}`, ensureError(err));
+            return;
+          }
+          const problem = singleCleanupProblem(items, data.blocked, data.skips, only);
+          if (problem) {
+            await showToast({ style: Toast.Style.Failure, title: `Can't Clean Up ${only} Alone`, message: problem });
+            return;
+          }
+          await checking.hide();
+        }
+        const plan = planCleanup(items, data.blocked);
         if (!(await confirmAlert(confirmation(plan, data.blocked, only)))) return;
 
         const toast = showActionToast({ title: "Cleaning up…", cancelable: true });
@@ -308,7 +325,9 @@ function confirmation(plan: { items: CleanupItem[]; bytes: number }, blocked: Bl
   const dependencies = plan.items.filter((item) => item.kind === "dependency").length;
   const downloads = plan.items.filter((item) => item.kind === "download").length;
   const message = [
-    only && downloads > 0 ? `This includes ${formatCount(downloads, "cached download")}.` : undefined,
+    only && downloads > 0 && downloads < plan.items.length
+      ? `This includes ${formatCount(downloads, "cached download")}.`
+      : undefined,
     plan.bytes > 0 ? `Frees about ${formatBrewSize(plan.bytes)}.` : undefined,
     dependencies > 0
       ? `Uninstalls ${formatCount(dependencies, "formula", "formulae")} that nothing needs any more.`
@@ -319,8 +338,14 @@ function confirmation(plan: { items: CleanupItem[]; bytes: number }, blocked: Bl
         ? `${blocked[0].name} ${blocked[0].version} stays until you fix its permissions.`
         : `${blocked.length} versions stay until you fix their permissions.`,
   ];
+  // Named from brew's own dry run: after a rename, the name points to another formula.
+  const names = [...new Set(plan.items.map((item) => item.name))].join(", ");
   return {
-    title: only ? `Clean up old versions of ${only}?` : `Clean up ${formatCount(plan.items.length, "item")}?`,
+    title: !only
+      ? `Clean up ${formatCount(plan.items.length, "item")}?`
+      : downloads === plan.items.length
+        ? `Clean up cached downloads of ${names}?`
+        : `Clean up old versions of ${names}?`,
     message: message.filter(Boolean).join(" "),
     primaryAction: { title: "Clean Up", style: Alert.ActionStyle.Destructive },
   };

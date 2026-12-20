@@ -219,7 +219,7 @@ function CleanUpContent() {
       id={item.id}
       icon={icon}
       title={item.name}
-      subtitle={item.version ?? item.detail}
+      subtitle={[item.version ?? item.detail, item.label].filter(Boolean).join(" · ")}
       accessories={[{ text: status ?? item.size }]}
       actions={<ActionPanel>{actions}</ActionPanel>}
     />
@@ -240,7 +240,7 @@ function CleanUpContent() {
         )}
         <ActionPanel.Section>
           {ready &&
-            item.kind === "keg" &&
+            (item.kind === "keg" || item.kind === "download") &&
             !blocked.some((keg) => keg.name === item.name) &&
             !data?.skips.includes(item.name) && (
               <Action
