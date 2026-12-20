@@ -6,7 +6,8 @@
   "icon": "icon.png",
   "author": "henrikruscon",
   "contributors": [
-    "jace"
+    "jace",
+    "0x5b62656e5d"
   ],
   "categories": [
     "Applications",
@@ -44,6 +45,16 @@
       "keywords": [
         "disable",
         "mute"
+      ]
+    },
+    {
+      "name": "sleep",
+      "title": "Sleep Klack",
+      "subtitle": "Klack",
+      "description": "Puts Klack to sleep",
+      "mode": "no-view",
+      "keywords": [
+        "pause"
       ]
     },
     {
@@ -139,6 +150,11 @@
       "description": "Disable Klack typing sounds."
     },
     {
+      "name": "sleep",
+      "title": "Sleep Klack",
+      "description": "Put Klack into sleep mode."
+    },
+    {
       "name": "wake-up",
       "title": "Wake Klack",
       "description": "Wake Klack from sleep mode."
@@ -146,7 +162,7 @@
     {
       "name": "set-switch",
       "title": "Set Switch Set",
-      "description": "Set the active mechanical-switch sound set. Accepts switch names like \"Cream\", \"Crystal Purple\", \"Super Red\", or \"None\"."
+      "description": "Set the active mechanical-switch sound set. Accepts switch names like \"Aqua Pop\", \"Cream\", \"Crystal Purple\", \"Super Red\", or \"None\"."
     },
     {
       "name": "set-volume",
@@ -160,15 +176,15 @@
     }
   ],
   "dependencies": {
-    "@raycast/api": "^1.104.17",
-    "@raycast/utils": "^2.2.2"
+    "@raycast/api": "^2.18.1",
+    "@raycast/utils": "^2.3.3"
   },
   "devDependencies": {
-    "@raycast/eslint-config": "^2.1.1",
-    "@types/node": "^22.13.10",
-    "@types/react": "^19.0.10",
-    "eslint": "^9.39.2",
-    "prettier": "^3.7.4",
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "^26.6.5",
+    "@types/react": "^19.3.0",
+    "eslint": "^10.17.0",
+    "prettier": "^3.10.3",
     "typescript": "^5.9.3"
   },
   "scripts": {

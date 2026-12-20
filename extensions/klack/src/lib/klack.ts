@@ -1,69 +1,124 @@
 import { getApplications } from "@raycast/api";
-import { runAppleScript } from "@raycast/utils";
-import { isInstallVerifiedFresh, markInstallVerified, writeCachedState } from "./cache";
+import { execFile } from "node:child_process";
+import { existsSync } from "node:fs";
+import { join } from "node:path";
+import { promisify } from "node:util";
+import { readCachedAppPath, writeCachedAppPath, writeCachedState } from "./cache";
 import { KLACK_BUNDLE_ID } from "./constants";
-import { KlackError, classifyAppleScriptError } from "./errors";
-import type { SwitchName } from "./types";
+import { KlackError, toCliError } from "./errors";
+import type { KlackState, SwitchName } from "./types";
 
-let installCheck: Promise<void> | null = null;
+const execFileAsync = promisify(execFile);
+const TIMEOUT_MS = 10_000;
 
-export async function ensureInstalled() {
-  if (isInstallVerifiedFresh()) return;
-  if (installCheck) return installCheck;
-  // Clear on any rejection so a transient getApplications() failure doesn't poison every future caller.
-  installCheck = (async () => {
-    try {
-      const apps = await getApplications();
-      if (!apps.some((a) => a.bundleId === KLACK_BUNDLE_ID)) {
-        throw new KlackError(
-          "not-installed",
-          "Install Klack from tryklack.com or the Mac App Store to use this extension.",
-        );
-      }
-      markInstallVerified();
-    } catch (err) {
-      installCheck = null;
-      throw err;
-    }
-  })();
-  return installCheck;
+let binary: Promise<string> | undefined;
+
+async function findApp(): Promise<string> {
+  const app = (await getApplications()).find((a) => a.bundleId === KLACK_BUNDLE_ID);
+
+  if (!app) {
+    throw new KlackError(
+      "not-installed",
+      "Install Klack from tryklack.com or the Mac App Store to use this extension.",
+    );
+  }
+
+  writeCachedAppPath(app.path);
+
+  return app.path;
 }
 
-async function tell<T>(script: string, parseResult: (raw: string) => T): Promise<T> {
-  await ensureInstalled();
+async function hasCli(appPath: string): Promise<boolean> {
+  const { stdout } = await execFileAsync("/usr/bin/defaults", [
+    "read",
+    join(appPath, "Contents", "Info"),
+    "CFBundleShortVersionString",
+  ]);
+
+  const [major, minor = 0] = stdout.trim().split(".").map(Number);
+
+  return major > 2 || (major === 2 && minor >= 3);
+}
+
+async function findBinary(): Promise<string> {
+  const cachedPath = readCachedAppPath();
+  const appPath = cachedPath && existsSync(cachedPath) ? cachedPath : await findApp();
+
+  if (!(await hasCli(appPath))) {
+    throw new KlackError("needs-update", "Install Klack 2.3 or later from tryklack.com or the Mac App Store.");
+  }
+
+  return join(appPath, "Contents", "MacOS", "Klack");
+}
+
+export async function runKlack(...args: string[]): Promise<string> {
+  binary ??= findBinary().catch((err) => {
+    binary = undefined;
+    throw err;
+  });
+
+  const path = await binary;
+
   try {
-    return parseResult(await runAppleScript(`tell application "Klack" to ${script}`));
+    const { stdout } = await execFileAsync(path, args, { timeout: TIMEOUT_MS });
+
+    return stdout;
   } catch (err) {
-    throw classifyAppleScriptError(err);
+    throw toCliError(err);
   }
 }
 
-const asBool = (r: string) => r === "true";
-const asInt = (r: string) => Number(r);
+export async function getState(): Promise<KlackState> {
+  const { enabled, sleeping, switch: switchName, volume } = JSON.parse(await runKlack("status", "--json"));
+  const state: KlackState = { enabled, sleeping, switch: switchName, volume };
 
-async function mutateBool(script: string, key: "enabled" | "sleeping") {
-  const value = await tell(script, asBool);
-  writeCachedState({ [key]: value });
-  return value;
+  writeCachedState(state);
+
+  return state;
 }
 
 export const klack = {
-  toggle: () => mutateBool("toggle", "enabled"),
-  turnOn: () => mutateBool("turn on", "enabled"),
-  turnOff: () => mutateBool("turn off", "enabled"),
-  wakeUp: () => mutateBool("wake up", "sleeping"),
-  isEnabled: () => tell("current status", asBool),
-  isSleeping: () => tell("current sleep status", asBool),
-  // AppleScript enumerator: lowercased, unquoted ("japanese black", not "Japanese Black").
+  toggle: async () => {
+    await runKlack("toggle");
+
+    return (await getState()).enabled;
+  },
+  turnOn: async () => {
+    await runKlack("on");
+
+    writeCachedState({ enabled: true });
+  },
+  turnOff: async () => {
+    await runKlack("off");
+
+    writeCachedState({ enabled: false });
+  },
+  sleep: async () => {
+    await runKlack("sleep");
+
+    writeCachedState({ sleeping: true });
+  },
+  wakeUp: async () => {
+    await runKlack("wake");
+
+    writeCachedState({ sleeping: false });
+  },
+  isEnabled: async () => (await getState()).enabled,
+  isSleeping: async () => (await getState()).sleeping,
   setSwitch: async (name: SwitchName) => {
-    await tell(`switch ${name.toLowerCase()}`, () => undefined);
+    await runKlack("switch", name);
+
     writeCachedState({ switch: name });
   },
-  currentSwitch: () => tell("current switch", (r) => r.trim()),
+  currentSwitch: async () => (await getState()).switch,
   setVolume: async (value: number) => {
-    const applied = await tell(`volume ${Math.max(0, Math.min(100, Math.round(value)))}`, asInt);
-    writeCachedState({ volume: applied });
-    return applied;
+    const volume = Math.max(0, Math.min(100, Math.round(value)));
+
+    await runKlack("volume", String(volume));
+
+    writeCachedState({ volume });
+
+    return volume;
   },
-  currentVolume: () => tell("current volume", asInt),
+  currentVolume: async () => (await getState()).volume,
 };
