@@ -10,10 +10,9 @@ import {
   showToast,
   Toast,
 } from "@raycast/api";
-import type { RawControlPreferences } from "./preferences";
 
 export function hasHost() {
-  return Boolean(getPreferenceValues<RawControlPreferences>().host?.trim());
+  return Boolean(getPreferenceValues<Preferences>().host?.trim());
 }
 
 async function openDiscovery() {

@@ -31,7 +31,7 @@ function label(value: DenonSleepTimerValue) {
 }
 
 export default function Command(
-  props: LaunchProps<{ arguments: { minutes?: string } }>,
+  props: LaunchProps<{ arguments: Arguments.SetSleepTimer }>,
 ) {
   if (!hasHost()) return <ReceiverSetup />;
   return <SleepTimerPicker inlineMinutes={props.arguments?.minutes} />;

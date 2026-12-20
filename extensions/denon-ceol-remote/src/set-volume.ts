@@ -10,12 +10,8 @@ import { sendCommand } from "./lib/denon";
 import { formatSetVolumeCommand, parseSetVolumeInput } from "./lib/format";
 import { getControlPreferences } from "./lib/preferences";
 
-interface Arguments {
-  level: string;
-}
-
 export default async function Command(
-  props: LaunchProps<{ arguments: Arguments }>,
+  props: LaunchProps<{ arguments: Arguments.SetVolume }>,
 ) {
   if (!hasHost()) return openExtensionPreferences();
   try {

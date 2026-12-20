@@ -1,10 +1,3 @@
-export interface RawControlPreferences {
-  host?: string;
-  port?: string;
-  timeoutMs?: string;
-  maxSetVolume?: string;
-}
-
 export interface ControlPreferences {
   host: string;
   port: number;
@@ -33,7 +26,7 @@ function parseIntegerPreference(
 }
 
 export function parseControlPreferences(
-  raw: RawControlPreferences,
+  raw: Partial<Preferences>,
 ): ControlPreferences {
   const host = raw.host?.trim();
 
@@ -66,5 +59,5 @@ export function parseControlPreferences(
 
 export async function getControlPreferences(): Promise<ControlPreferences> {
   const { getPreferenceValues } = await import("@raycast/api");
-  return parseControlPreferences(getPreferenceValues<RawControlPreferences>());
+  return parseControlPreferences(getPreferenceValues<Preferences>());
 }
