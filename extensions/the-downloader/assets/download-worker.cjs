@@ -2667,10 +2667,12 @@ var AbortError = class extends Error {
   }
 };
 var PausedError = class extends Error {
-  constructor() {
+  constructor(reason) {
     super("paused");
+    this.reason = reason;
     this.name = "PausedError";
   }
+  reason;
 };
 function eitherSignal(...signals2) {
   const given = signals2.filter((s) => s !== void 0);
@@ -33774,7 +33776,9 @@ function request(url, targets, headers, signal) {
           "user-agent": headers.userAgent,
           accept: headers.accept,
           "accept-encoding": headers.acceptEncoding,
-          "accept-language": "en;q=0.9, *;q=0.5"
+          "accept-language": "en;q=0.9, *;q=0.5",
+          ...headers.range ? { range: headers.range } : {},
+          ...headers.range && headers.ifRange ? { "if-range": headers.ifRange } : {}
         },
         // Connect only to addresses that were checked — never a fresh lookup. All of
         // them, so Node can fall back from a dead one (Happy Eyeballs).
@@ -33814,7 +33818,7 @@ async function readBody(hop, maxBytes, signal) {
   }
   return Buffer.concat(chunks);
 }
-async function reach(url, options, signal, acceptEncoding = "gzip, deflate, br") {
+async function reach(url, options, signal, acceptEncoding = "gzip, deflate, br", range = {}) {
   const resolve3 = options.resolve ?? systemResolve;
   const allow = options.allowAddress ?? ((ip) => !isBlockedAddress(ip));
   const maxRedirects = options.maxRedirects ?? DEFAULT_MAX_REDIRECTS;
@@ -33830,7 +33834,7 @@ async function reach(url, options, signal, acceptEncoding = "gzip, deflate, br")
     const hop = await request(
       current,
       targets,
-      { accept: acceptHeader, userAgent: options.userAgent ?? USER_AGENT, acceptEncoding },
+      { accept: acceptHeader, userAgent: options.userAgent ?? USER_AGENT, acceptEncoding, ...range },
       signal
     );
     if (hop.status >= 300 && hop.status < 400 && hop.location) {

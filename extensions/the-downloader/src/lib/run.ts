@@ -230,10 +230,11 @@ export class AbortError extends Error {
 
 /**
  * Thrown by a download whose pause signal fired: its tool was ended as for a stop, but its partial files are left for
- * a resume to go on from.
+ * a resume to go on from. `reason` is set when nobody asked for the pause: `interrupted`, a direct file whose
+ * connection stayed lost, which keeps what it downloaded and waits to be resumed.
  */
 export class PausedError extends Error {
-  constructor() {
+  constructor(readonly reason?: "interrupted") {
     super("paused");
     this.name = "PausedError";
   }

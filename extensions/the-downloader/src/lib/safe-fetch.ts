@@ -227,7 +227,8 @@ export async function assertPublicHost(
   }
 }
 
-function decoder(encoding: string | undefined): Transform | undefined {
+/** What unpacks a transfer sent with this `Content-Encoding`; undefined for the bytes as they are. */
+export function decoder(encoding: string | undefined): Transform | undefined {
   switch ((encoding ?? "").trim().toLowerCase()) {
     case "gzip":
     case "x-gzip":
@@ -243,10 +244,13 @@ function decoder(encoding: string | undefined): Transform | undefined {
 
 type Hop = { status: number; location?: string; contentType: string; response: http.IncomingMessage };
 
+/** What a resumed download adds to its request: the bytes it still needs, and the file version they must be of. */
+export type RangeHeaders = { range?: string; ifRange?: string };
+
 function request(
   url: URL,
   targets: Target[],
-  headers: { accept: string; userAgent: string; acceptEncoding: string },
+  headers: { accept: string; userAgent: string; acceptEncoding: string } & RangeHeaders,
   signal: AbortSignal,
 ) {
   const client = url.protocol === "https:" ? https : http;
@@ -263,6 +267,8 @@ function request(
           accept: headers.accept,
           "accept-encoding": headers.acceptEncoding,
           "accept-language": "en;q=0.9, *;q=0.5",
+          ...(headers.range ? { range: headers.range } : {}),
+          ...(headers.range && headers.ifRange ? { "if-range": headers.ifRange } : {}),
         },
         // Connect only to addresses that were checked — never a fresh lookup. All of
         // them, so Node can fall back from a dead one (Happy Eyeballs).
@@ -317,6 +323,8 @@ async function reach(
   signal: AbortSignal,
   /** What the server may compress the answer with; `identity` asks for the bytes as they are. */
   acceptEncoding = "gzip, deflate, br",
+  /** Sent on every hop: a redirect to a signed address still asks for the same bytes. */
+  range: RangeHeaders = {},
 ): Promise<{ hop: Hop; url: URL }> {
   const resolve = options.resolve ?? systemResolve;
   const allow = options.allowAddress ?? ((ip: string) => !isBlockedAddress(ip));
@@ -336,7 +344,7 @@ async function reach(
     const hop = await request(
       current,
       targets,
-      { accept: acceptHeader, userAgent: options.userAgent ?? USER_AGENT, acceptEncoding },
+      { accept: acceptHeader, userAgent: options.userAgent ?? USER_AGENT, acceptEncoding, ...range },
       signal,
     );
 
@@ -361,6 +369,38 @@ async function reach(
     }
     return { hop, url: current };
   }
+}
+
+/** An answer whose body is still to read (see `openFileResponse`). */
+export type FileResponse = {
+  /** The address that answered, after redirects. */
+  url: URL;
+  status: number;
+  contentType: string;
+  headers: http.IncomingHttpHeaders;
+  body: http.IncomingMessage;
+};
+
+/**
+ * GET `url` for a file to be written as it arrives, through the same guard as `safeFetch` (every hop checked and its
+ * checked address pinned, redirects followed by hand, http(s) only, an error status thrown as `HttpError`), asking for
+ * the bytes as they are. `range` asks for the rest of a file (a resume). The body is the caller's to read or destroy;
+ * `signal` ends the request at any point, the body's reading included. No deadline of its own.
+ */
+export async function openFileResponse(
+  url: string,
+  options: Pick<SafeFetchOptions, "maxRedirects" | "userAgent" | "resolve" | "allowAddress">,
+  signal: AbortSignal,
+  range: RangeHeaders = {},
+): Promise<FileResponse> {
+  const { hop, url: reached } = await reach(url, options, signal, "identity", range);
+  return {
+    url: reached,
+    status: hop.status,
+    contentType: hop.contentType,
+    headers: hop.response.headers,
+    body: hop.response,
+  };
 }
 
 /**
