@@ -18,7 +18,7 @@ import { OpenMeteoWeather } from "./types/types";
 
 export default function MenubarWeather() {
   const { tempUnit, windUnit } = getUnits();
-  const { data: kLocation } = useLocation();
+  const { data: kLocation, isLoading: isLocationLoading } = useLocation();
   const { data: weatherData, isLoading } = useLatestWeather(kLocation);
 
   const weather: OpenMeteoWeather | undefined = useMemo(() => {
@@ -53,7 +53,7 @@ export default function MenubarWeather() {
 
   return (
     <MenuBarExtra
-      isLoading={isLoading}
+      isLoading={isLoading || isLocationLoading}
       tooltip={weatherDescription}
       title={menuItems.join(" | ")}
       icon={getWeatherIcon(weather?.current_weather?.weathercode, true)}

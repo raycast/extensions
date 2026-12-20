@@ -1,6 +1,7 @@
 export interface Preferences {
   iconStyle: string;
   cityName: string;
+  useCurrentLocation?: boolean;
   latitude: string;
   longitude: string;
   tempUnits: string;

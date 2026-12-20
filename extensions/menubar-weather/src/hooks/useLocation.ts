@@ -1,13 +1,19 @@
-import { KLocation } from "../types/types";
+import { getPreferenceValues } from "@raycast/api";
+import { useCachedPromise, usePromise } from "@raycast/utils";
+import { Preferences } from "../types/preferences";
 import { getGeoLocation } from "../utils/weather-utils";
-import { useCachedPromise } from "@raycast/utils";
 
 export function useLocation() {
-  return useCachedPromise(
-    () => {
-      return getGeoLocation() as Promise<KLocation>;
-    },
-    [],
-    { keepPreviousData: true },
-  );
+  const { useCurrentLocation = false } = getPreferenceValues<Preferences>();
+  const currentLocation = usePromise(() => getGeoLocation(), [], {
+    execute: useCurrentLocation,
+    failureToastOptions: { title: "Unable to get weather location" },
+  });
+
+  const configuredLocation = useCachedPromise(() => getGeoLocation(), [], {
+    execute: !useCurrentLocation,
+    keepPreviousData: false,
+  });
+
+  return useCurrentLocation ? currentLocation : configuredLocation;
 }

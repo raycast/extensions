@@ -2,12 +2,14 @@ import { getPreferenceValues } from "@raycast/api";
 import { Preferences } from "../types/preferences";
 import { Daily, KLocation } from "../types/types";
 import { weatherDescriptions } from "./icon-utils";
-import { getLocationFromAddress } from "swift:../../swift/Location";
+import * as locationBridge from "swift:../../swift/Location";
+import { getCurrentLocation } from "../location-app";
 
 // preferences
 export const {
   iconStyle,
   cityName,
+  useCurrentLocation = false,
   tempUnits,
   windSpeedUnits,
   precipitationUnits,
@@ -25,11 +27,16 @@ export const {
 } = getPreferenceValues<Preferences>();
 
 export async function getGeoLocation(): Promise<KLocation> {
+  if (useCurrentLocation) {
+    return getCurrentLocation().catch((error: unknown) => {
+      throw new Error(error instanceof Error ? error.message : "Unable to get the current location.");
+    });
+  }
   try {
     if (latitude && longitude && !isNaN(parseFloat(latitude)) && !isNaN(parseFloat(longitude))) {
       return { latitude: parseFloat(latitude.trim()), longitude: parseFloat(longitude.trim()) };
     }
-    return await getLocationFromAddress(cityName);
+    return await locationBridge.getLocationFromAddress(cityName);
   } catch (e) {
     console.error(e);
   }
