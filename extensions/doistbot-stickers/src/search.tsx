@@ -1,17 +1,6 @@
-import {
-  Action,
-  ActionPanel,
-  Cache,
-  Clipboard,
-  Grid,
-  Icon,
-  LocalStorage,
-  Toast,
-  environment,
-  showHUD,
-  showToast,
-} from "@raycast/api";
-import { useEffect, useMemo, useState } from "react";
+import { Action, ActionPanel, Clipboard, Grid, Icon, environment, showHUD } from "@raycast/api";
+import { showFailureToast, useCachedPromise, useLocalStorage, usePromise } from "@raycast/utils";
+import { useMemo, useState } from "react";
 import { loadCatalog, offlineStickers, previewFile, pruneCache, stickerFile, type Sticker } from "./catalog";
 import { gridColumns, keywords, mostUsed, recordUse, sectionsFor, type Usage } from "./picker";
 
@@ -19,13 +8,7 @@ const layout = { columns: gridColumns, inset: Grid.Inset.Zero };
 const pageSize = layout.columns * 6;
 
 const catalogUrl = "https://doistbot-stickers.doist.workers.dev/stickers.json";
-const cache = new Cache();
 const usageKey = `usage:${catalogUrl}`;
-
-function cachedCatalog(): Sticker[] {
-  const previous = cache.get(catalogUrl);
-  return previous ? JSON.parse(previous) : [];
-}
 
 function sectionTitle(name: string) {
   return name.replace(/\b\w/g, (letter) => letter.toUpperCase());
@@ -34,68 +17,43 @@ function sectionTitle(name: string) {
 type TileProps = Omit<Grid.Item.Props, "content"> & { sticker: Sticker };
 
 function StickerTile({ sticker, ...props }: TileProps) {
-  const [preview, setPreview] = useState<string>();
-  useEffect(() => {
-    let active = true;
-    previewFile(sticker, environment.supportPath)
-      .catch(() => Icon.Image)
-      .then((file) => {
-        if (active) setPreview(file);
-      });
-    return () => {
-      active = false;
-    };
-  }, [sticker]);
+  // Use a placeholder so one outage doesn't trigger a toast for every visible sticker.
+  const { data: preview } = usePromise(
+    (item: Sticker) => previewFile(item, environment.supportPath).catch(() => Icon.Image),
+    [sticker],
+  );
   return <Grid.Item {...props} content={{ value: preview ?? { color: "transparent" }, tooltip: sticker.name }} />;
 }
 
 export default function Search() {
-  const [catalog, setCatalog] = useState(cachedCatalog);
-  const [status, setStatus] = useState<"loading" | "ready" | "offline">("loading");
-  const [usage, setUsage] = useState<Usage>();
+  const {
+    data: catalog,
+    isLoading: loadingCatalog,
+    error,
+  } = useCachedPromise(loadCatalog, [catalogUrl], {
+    failureToastOptions: { title: "Could not load the catalog" },
+    onData(stickers) {
+      return pruneCache(stickers, environment.supportPath).catch((error) =>
+        console.warn("Could not remove outdated stickers", error),
+      );
+    },
+  });
+  const { value: usage, setValue: setUsage, isLoading: loadingUsage } = useLocalStorage<Usage>(usageKey, {});
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState("");
   const [limit, setLimit] = useState(pageSize);
 
-  useEffect(() => {
-    let active = true;
-    LocalStorage.getItem<string>(usageKey)
-      .then((value) => {
-        if (active) setUsage(value ? JSON.parse(value) : {});
-      })
-      .catch(() => {
-        if (active) setUsage({});
-      });
-
-    loadCatalog(catalogUrl)
-      .then((stickers) => {
-        if (!active) return;
-        setCatalog(stickers);
-        setStatus("ready");
-        cache.set(catalogUrl, JSON.stringify(stickers));
-        void pruneCache(stickers, environment.supportPath).catch((error) =>
-          console.warn("Could not remove outdated stickers", error),
-        );
-      })
-      .catch((error) => {
-        if (!active) return;
-        setStatus("offline");
-        return showToast({ style: Toast.Style.Failure, title: "Could not load the catalog", message: String(error) });
-      });
-    return () => {
-      active = false;
-    };
-  }, []);
-
-  const offline = status === "offline";
+  const offline = Boolean(error);
   const stickers = useMemo(() => {
+    if (!catalog) return [];
     const available = offline ? offlineStickers(catalog, environment.supportPath) : catalog;
     return available.map((sticker) => ({ ...sticker, keywords: keywords(sticker) }));
   }, [catalog, offline]);
   const categories = [...new Set(stickers.map((sticker) => sticker.category))].sort();
-  const sections = usage ? sectionsFor(stickers, usage, query, filter) : [];
+  const waitingForUsage = loadingUsage && !usage;
+  const sections = waitingForUsage ? [] : sectionsFor(stickers, usage ?? {}, query, filter);
   const total = sections.reduce((count, section) => count + section.items.length, 0);
-  const loading = status === "loading" || !usage;
+  const loading = loadingCatalog || waitingForUsage;
 
   async function placeSticker(sticker: Sticker, action: "paste" | "copy") {
     try {
@@ -103,19 +61,13 @@ export default function Search() {
       if (action === "paste") await Clipboard.paste({ file });
       else await Clipboard.copy({ file });
     } catch (error) {
-      await showToast({
-        style: Toast.Style.Failure,
+      await showFailureToast(error, {
         title: action === "paste" ? "Could not paste" : "Could not copy",
-        message: String(error),
       });
       return;
     }
 
-    const next = recordUse(usage ?? {}, sticker.id);
-    setUsage(next);
-    await LocalStorage.setItem(usageKey, JSON.stringify(next)).catch((error) =>
-      console.warn("Could not save sticker usage", error),
-    );
+    await setUsage(recordUse(usage ?? {}, sticker.id));
     if (action === "copy") await showHUD(`Copied ${sticker.name}`);
   }
 
