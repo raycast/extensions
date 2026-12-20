@@ -2880,11 +2880,40 @@ function runWithWatchdog(binary, args, options) {
   });
 }
 
+// src/lib/video-numbers.ts
+function compressNumbers(items, dash = "-", separator = ",") {
+  const parts = [];
+  for (let i2 = 0; i2 < items.length; i2++) {
+    let j = i2;
+    while (j + 1 < items.length && items[j + 1] === items[j] + 1) j++;
+    parts.push(j > i2 ? `${items[i2]}${dash}${items[j]}` : String(items[i2]));
+    i2 = j;
+  }
+  return parts.join(separator);
+}
+
 // src/lib/gallerydl.ts
+function fileCap(maxFiles) {
+  return maxFiles && Number.isInteger(maxFiles) && maxFiles > 0 ? maxFiles : void 0;
+}
+function galleryPositions(items, maxFiles) {
+  const positions = [
+    ...new Set(items.filter((n2) => typeof n2 === "number" && Number.isSafeInteger(n2) && n2 > 0))
+  ].sort((a2, b) => a2 - b);
+  const cap = fileCap(maxFiles);
+  return cap === void 0 ? positions : positions.slice(0, cap);
+}
 function buildGalleryArgs(o2) {
   const args = ["-d", o2.destination];
   if (o2.cookiesFromBrowser) args.push("--cookies-from-browser", o2.cookiesFromBrowser);
-  if (o2.maxFiles && Number.isInteger(o2.maxFiles) && o2.maxFiles > 0) args.push("--range", `1-${o2.maxFiles}`);
+  if (o2.items !== void 0) {
+    const positions = galleryPositions(Array.isArray(o2.items) ? o2.items : [], o2.maxFiles);
+    if (positions.length === 0) throw new Error("No gallery items were picked, so nothing was downloaded.");
+    args.push("--range", compressNumbers(positions), "--chapter-filter", "False");
+  } else {
+    const cap = fileCap(o2.maxFiles);
+    if (cap !== void 0) args.push("--range", `1-${cap}`);
+  }
   if (o2.sleep) args.push("--sleep", o2.sleep);
   if (o2.sleepRequest && o2.sleepRequest > 0) args.push("--sleep-request", String(o2.sleepRequest));
   args.push(o2.url);
@@ -11061,18 +11090,6 @@ function parseYtdlpLine(raw) {
     return { type: "postprocess", step };
   }
   return void 0;
-}
-
-// src/lib/video-numbers.ts
-function compressNumbers(items, dash = "-", separator = ",") {
-  const parts = [];
-  for (let i2 = 0; i2 < items.length; i2++) {
-    let j = i2;
-    while (j + 1 < items.length && items[j + 1] === items[j] + 1) j++;
-    parts.push(j > i2 ? `${items[i2]}${dash}${items[j]}` : String(items[i2]));
-    i2 = j;
-  }
-  return parts.join(separator);
 }
 
 // src/lib/subtitles.ts

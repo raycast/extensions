@@ -3,6 +3,7 @@ import {
   BATCH_MAX_LINKS,
   DOWNLOADS_AT_ONCE,
   GALLERY_MAX_FILES,
+  GALLERY_PICK_LIMIT_UNLIMITED,
   GALLERY_SLEEP,
   LIMITS_ENABLED,
   PLAYLIST_AUDIO_MAX_ITEMS,
@@ -107,6 +108,14 @@ export function playlistPickLimit(): number {
   if (caps.some((cap) => cap === undefined)) return PLAYLIST_PICK_LIMIT_UNLIMITED;
   const largest = Math.max(...(caps as number[]));
   return Math.min(PLAYLIST_PICK_LIMIT_UNLIMITED, Math.max(PLAYLIST_PICK_LIMIT, largest));
+}
+
+/**
+ * Most items Pick Items lists for a gallery: as many as one run may save (`Limits: Gallery Files per Run`), so every
+ * item listed can be picked; with that limit off, `GALLERY_PICK_LIMIT_UNLIMITED`.
+ */
+export function galleryPickLimit(): number {
+  return galleryLimits().maxFiles ?? GALLERY_PICK_LIMIT_UNLIMITED;
 }
 
 /** Per-run playlist cap for `audio` vs `video`, or `undefined` for no cap. */

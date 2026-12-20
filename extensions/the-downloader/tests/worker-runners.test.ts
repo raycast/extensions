@@ -143,6 +143,38 @@ describe("the worker's runners", () => {
     expect(result.savedCount).toBe(2);
   });
 
+  it("runs a picked gallery with only its positions and no linked galleries", async () => {
+    const argsFile = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "runner-args-")), "args.jsonl");
+    process.env.FAKE_ARGS = argsFile;
+    process.env.FAKE_FILES = "3";
+    const { dir, folder } = job((out) => {
+      const part = gallery(out) as Omit<GalleryJobSpec, keyof Base>;
+      return { ...part, options: { ...part.options, maxFiles: 60, sleep: "1-3", items: [7, 2, 8, 9] } };
+    });
+    await run(dir);
+    const result = resultOf(dir);
+    expect(result.outcome).toEqual({ ok: true, value: { files: 3 } });
+    expect(
+      fs
+        .readFileSync(argsFile, "utf8")
+        .trim()
+        .split("\n")
+        .map((line) => JSON.parse(line)),
+    ).toEqual([["-d", folder, "--range", "2,7-9", "--chapter-filter", "False", "--sleep", "1-3", PAGE]]);
+  });
+
+  it("fails a picked gallery whose order lost its positions instead of downloading all of it", async () => {
+    const argsFile = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "runner-args-")), "args.jsonl");
+    process.env.FAKE_ARGS = argsFile;
+    const { dir } = job((out) => {
+      const part = gallery(out) as Omit<GalleryJobSpec, keyof Base>;
+      return { ...part, options: { ...part.options, items: [] } };
+    });
+    await run(dir);
+    expect(resultOf(dir).outcome).toMatchObject({ ok: false, error: { message: /No gallery items were picked/ } });
+    expect(fs.existsSync(argsFile)).toBe(false);
+  });
+
   it("stops a gallery when the stop file appears", async () => {
     notes.length = 0;
     const { dir } = job(gallery);

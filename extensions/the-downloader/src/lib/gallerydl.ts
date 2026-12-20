@@ -1,5 +1,6 @@
 import { AbortError, DEFAULT_IDLE_MS, OnSpawn, PausedError, eitherSignal, runWithWatchdog } from "./run.js";
 import { isSiteBlock } from "./site-block.js";
+import { compressNumbers } from "./video-numbers.js";
 
 export type GalleryDownloadOptions = {
   url: string;
@@ -7,6 +8,11 @@ export type GalleryDownloadOptions = {
   cookiesFromBrowser?: string;
   /** Cap how many files gallery-dl downloads in one run (`--range 1-<n>`). */
   maxFiles?: number;
+  /**
+   * Only these files, by their 1-based position in the gallery's own list (Pick Items): `--range 2,5,7-9` in place of
+   * the cap's range, and no linked gallery (each would count its files from 1 again). See `galleryPositions`.
+   */
+  items?: number[];
   /** Polite pause between files (`--sleep`, e.g. `"1-3"`). */
   sleep?: string;
   /** Polite pause between API requests (`--sleep-request`, seconds). */
@@ -24,11 +30,40 @@ export type GalleryDownloadOptions = {
   onSpawn?: OnSpawn;
 };
 
+/** A usable file cap: a positive whole number, else none. */
+function fileCap(maxFiles: number | undefined): number | undefined {
+  return maxFiles && Number.isInteger(maxFiles) && maxFiles > 0 ? maxFiles : undefined;
+}
+
+/**
+ * The positions of a pick as gallery-dl's `--range` takes them: whole numbers from 1 (anything else is dropped, so
+ * only numbers ever reach the command line), each once, in order. With a cap, only the lowest `maxFiles` of them: a
+ * pick never saves more than one run may.
+ */
+export function galleryPositions(items: readonly unknown[], maxFiles?: number): number[] {
+  const positions = [
+    ...new Set(items.filter((n): n is number => typeof n === "number" && Number.isSafeInteger(n) && n > 0)),
+  ].sort((a, b) => a - b);
+  const cap = fileCap(maxFiles);
+  return cap === undefined ? positions : positions.slice(0, cap);
+}
+
 /** Build gallery-dl CLI args. `-d` is the base dir; gallery-dl creates per-site subfolders. */
 export function buildGalleryArgs(o: GalleryDownloadOptions): string[] {
   const args = ["-d", o.destination];
   if (o.cookiesFromBrowser) args.push("--cookies-from-browser", o.cookiesFromBrowser);
-  if (o.maxFiles && Number.isInteger(o.maxFiles) && o.maxFiles > 0) args.push("--range", `1-${o.maxFiles}`);
+  if (o.items !== undefined) {
+    const positions = galleryPositions(Array.isArray(o.items) ? o.items : [], o.maxFiles);
+    // A pick left with no position must never become a download of the whole gallery.
+    if (positions.length === 0) throw new Error("No gallery items were picked, so nothing was downloaded.");
+    // The positions count the files of the link's own extractor. A linked gallery (a child extractor) counts its own
+    // from 1 again and the listing did not follow it, so children are left out: `--chapter-filter` is the name of
+    // `--child-filter` that gallery-dl 1.32 still takes.
+    args.push("--range", compressNumbers(positions), "--chapter-filter", "False");
+  } else {
+    const cap = fileCap(o.maxFiles);
+    if (cap !== undefined) args.push("--range", `1-${cap}`);
+  }
   if (o.sleep) args.push("--sleep", o.sleep);
   if (o.sleepRequest && o.sleepRequest > 0) args.push("--sleep-request", String(o.sleepRequest));
   args.push(o.url);

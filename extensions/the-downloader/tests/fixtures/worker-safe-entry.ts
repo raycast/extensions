@@ -5,8 +5,19 @@ import * as transcriptSave from "../../src/lib/transcript-save";
 import * as videoTitle from "../../src/lib/video-title";
 import * as jsRuntime from "../../src/lib/js-runtime";
 import * as gallerydl from "../../src/lib/gallerydl";
+import * as galleryPick from "../../src/lib/gallery-pick";
 import * as monolith from "../../src/lib/monolith";
 import * as pageMarkdown from "../../src/lib/page-markdown";
 import * as linkedFiles from "../../src/lib/linked-files";
 
-console.log(transcriptCore, transcriptSave, videoTitle, jsRuntime, gallerydl, monolith, pageMarkdown, linkedFiles);
+console.log(
+  transcriptCore,
+  transcriptSave,
+  videoTitle,
+  jsRuntime,
+  gallerydl,
+  galleryPick,
+  monolith,
+  pageMarkdown,
+  linkedFiles,
+);

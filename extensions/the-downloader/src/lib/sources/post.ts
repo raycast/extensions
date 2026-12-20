@@ -177,9 +177,9 @@ const SHORT_LINK_EXTRACTORS = new Set(["pinterest/pinit", "reddit/redirect"]);
  * a pasted link gets: an http(s) link to a gallery site. A profile also prints
  * only queue records (its boards or sections), but its first board isn't the
  * profile, so it stays "found nothing". A local address or another kind of
- * site is never read.
+ * site is never read. Pick Items follows a short link the same way.
  */
-function queuedPostUrl(json: unknown): string | undefined {
+export function queuedPostUrl(json: unknown): string | undefined {
   const records = Array.isArray(json) ? (json as unknown[][]).filter(Array.isArray) : [];
   if (records.length !== 1 || records[0][0] !== 6) return undefined;
   const [, target, meta] = records[0] as [number, unknown, Meta | undefined];

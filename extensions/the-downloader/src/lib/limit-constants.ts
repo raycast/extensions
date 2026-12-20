@@ -62,6 +62,9 @@ export const SUBTITLE_SLEEP_SEC = 2;
 /** Default for the most files downloaded from an image gallery in one run (`gallery-dl --range`). */
 export const GALLERY_MAX_FILES = 60;
 
+/** Most items Pick Items lists when there is no per-run gallery cap (see `galleryPickLimit`). */
+export const GALLERY_PICK_LIMIT_UNLIMITED = 100;
+
 /** Polite gallery-dl delays (seconds). */
 export const GALLERY_SLEEP = {
   download: "1-3",
