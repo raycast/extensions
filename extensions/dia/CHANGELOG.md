@@ -1,6 +1,6 @@
 # Dia Changelog
 
-## [Fix New Tab on macOS] - {PR_MERGE_DATE}
+## [Fix New Tab on macOS] - 2026-12-20
 
 - Fixed **New Tab** on macOS opening an invalid `chrome://new-tab-page/` URL by creating tabs through Dia's AppleScript API instead (#35216).
 
