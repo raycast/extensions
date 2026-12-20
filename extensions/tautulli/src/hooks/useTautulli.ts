@@ -13,7 +13,7 @@ export default function useTautulli({ onError }: Options = {}) {
     parseResponse: parseTautulliResponse<StreamResponse>,
     onError,
   });
-  const { data: serverInfo } = useFetch(tautulliApi("get_server_info"), {
+  const { data: serverInfo, revalidate: revalidateServerInfo } = useFetch(tautulliApi("get_server_info"), {
     parseResponse: parseTautulliResponse<ServerInfoResponse>,
     onError,
   });
@@ -29,12 +29,14 @@ export default function useTautulli({ onError }: Options = {}) {
     };
   }, [revalidate]);
 
+  const reload = () => Promise.all([revalidate(), revalidateServerInfo()]);
+
   const sessions = data?.response.data?.sessions ?? [];
 
   return {
     isLoading,
     error,
-    revalidate,
+    reload,
     serverId,
     sessions,
   };

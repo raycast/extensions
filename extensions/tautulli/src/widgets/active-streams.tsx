@@ -17,7 +17,7 @@ const ignoreError = () => {};
 const MAX_STREAMS = 12;
 
 export default function ActiveStreams() {
-  const { isLoading, error, revalidate, serverId, sessions } = useTautulli({ onError: ignoreError });
+  const { isLoading, error, reload, serverId, sessions } = useTautulli({ onError: ignoreError });
 
   // After a failed request, the last known sessions may have ended, so show the error instead.
   const streams = error ? [] : sessions.slice(0, MAX_STREAMS);
@@ -34,7 +34,7 @@ export default function ActiveStreams() {
             onAction={() => launchCommand({ name: "view-tautulli-streams", type: LaunchType.UserInitiated })}
           />
           <Action.OpenInBrowser title="Open Tautulli" url={preferences.tautulliUrl} />
-          <Action title="Reload Streams" icon={Icon.ArrowClockwise} onAction={() => revalidate()} />
+          <Action title="Reload Streams" icon={Icon.ArrowClockwise} onAction={reload} />
         </ActionPanel>
       }
     >
