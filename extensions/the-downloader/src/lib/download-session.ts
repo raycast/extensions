@@ -2,7 +2,7 @@ import { clockTime, formatBytes } from "./format.js";
 import { YtdlpEvent } from "./progress.js";
 
 /** What is being downloaded; decides the stages, the counter wording and the accent color. */
-export type DownloadKind = "video" | "audio" | "gallery" | "website" | "transcript" | "thumbnail";
+export type DownloadKind = "video" | "audio" | "gallery" | "website" | "transcript" | "thumbnail" | "file";
 
 export type DownloadStatus = "running" | "done" | "failed" | "cancelled";
 
@@ -68,9 +68,10 @@ export type DownloadInit = {
 
 /**
  * A background job that waits in the queue (`ahead`: waiting jobs that start before it) or is paused (`blocked`: held
- * because its site refused a download).
+ * because its site refused a download; `interrupted`: a direct file whose connection stayed lost).
  */
-export type QueueSnapshot = { state: "queued"; ahead: number } | { state: "paused"; reason?: "blocked" };
+export type QueueSnapshot =
+  { state: "queued"; ahead: number } | { state: "paused"; reason?: "blocked" | "interrupted" };
 
 export type DownloadSnapshot = DownloadInit & {
   /** Set only by a command's view of a job (see `queueOverlay`), never by a worker. */
@@ -400,6 +401,11 @@ export class DownloadSession {
       patch.itemSamples = pushSample(this.snapshot.itemSamples, items);
     }
     this.update(patch);
+  }
+
+  /** The name the download is shown under, once the runner knows it (a direct file's name). */
+  retitle(title: string) {
+    if (this.snapshot.title !== title) this.update({ title }, true);
   }
 
   /** Mark a runner without progress output (monolith, transcripts, thumbnails) as working; `detail` says on what. */

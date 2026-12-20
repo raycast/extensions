@@ -1,7 +1,17 @@
 import fs from "node:fs";
 import path from "node:path";
 import { describeJobOutcome } from "../job-outcome.js";
-import { VIEW_FILE, WATCH_FILE, WATCH_FRESH_MS, ageMs, publishJsonExclusive, writeJsonAtomic } from "./files.js";
+import {
+  PAUSED_FILE,
+  PausedMarker,
+  VIEW_FILE,
+  WATCH_FILE,
+  WATCH_FRESH_MS,
+  ageMs,
+  publishJsonExclusive,
+  readJson,
+  writeJsonAtomic,
+} from "./files.js";
 import { jobLiveness, listJobs } from "./client.js";
 
 // The one notification a batch of links gets (Download Links), when its last job ends. Its jobs are told not to notify
@@ -60,14 +70,19 @@ function stillOpen(dir: string, now: number): boolean {
   return age !== undefined && age < BATCH_OPEN_STALE_MS;
 }
 
-/** How a batch's jobs ended; undefined while one of them still runs, waits or is paused. */
+/**
+ * How a batch's jobs ended; undefined while one of them still runs, waits or is paused. A direct file that paused
+ * itself when its connection stayed lost counts as `interrupted`, not as one still to come: nobody paused it, so the
+ * batch's one notification is how the person learns of it. Resumed later, it ends without a second one.
+ */
 export async function batchCounts(
   root: string,
   id: string,
   now: number = Date.now(),
-): Promise<{ saved: number; failed: number; shown: boolean } | undefined> {
+): Promise<{ saved: number; failed: number; interrupted: number; shown: boolean } | undefined> {
   let saved = 0;
   let failed = 0;
+  let interrupted = 0;
   let shown = false;
   const fresh = (dir: string, file: string) => {
     const age = ageMs(path.join(dir, file), now);
@@ -76,6 +91,10 @@ export async function batchCounts(
   for (const job of listJobs(root)) {
     if (job.spec.batch?.id !== id) continue;
     const liveness = await jobLiveness(job, now);
+    if (liveness === "paused" && readJson<PausedMarker>(path.join(job.dir, PAUSED_FILE))?.reason === "interrupted") {
+      interrupted++;
+      continue;
+    }
     if (liveness === "running" || liveness === "queued" || liveness === "paused") return undefined;
     if (fresh(job.dir, WATCH_FILE) || fresh(job.dir, VIEW_FILE)) shown = true;
     // A dead job is settled as interrupted by the next command: a failure.
@@ -88,14 +107,18 @@ export async function batchCounts(
     if (said.status === "done") saved++;
     else if (said.status === "failed") failed++;
   }
-  return { saved, failed, shown };
+  return { saved, failed, interrupted, shown };
 }
 
-/** `Batch finished · 9 saved, 1 failed`, naming only what is there; undefined when nothing was saved or failed. */
-export function batchFinishedText(counts: { saved: number; failed: number }): string | undefined {
+/**
+ * `Batch finished · 9 saved, 1 failed`, naming only what is there (and `1 paused: the connection was lost`);
+ * undefined when nothing was saved, failed or paused itself.
+ */
+export function batchFinishedText(counts: { saved: number; failed: number; interrupted?: number }): string | undefined {
   const parts = [
     counts.saved > 0 ? `${counts.saved} saved` : "",
     counts.failed > 0 ? `${counts.failed} failed` : "",
+    (counts.interrupted ?? 0) > 0 ? `${counts.interrupted} paused: the connection was lost` : "",
   ].filter(Boolean);
   return parts.length > 0 ? `Batch finished · ${parts.join(", ")}` : undefined;
 }

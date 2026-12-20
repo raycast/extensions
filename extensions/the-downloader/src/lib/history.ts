@@ -25,12 +25,12 @@ export type HistoryEntry = {
   finishedAt: number;
 };
 
-export type HistoryFilter = "all" | "video" | "audio" | "images" | "website" | "transcript" | "failed";
+export type HistoryFilter = "all" | "video" | "audio" | "images" | "website" | "transcript" | "file" | "failed";
 
 const STORAGE_KEY = "download-history-v1";
 export const HISTORY_LIMIT = 300;
 
-const KINDS: DownloadKind[] = ["video", "audio", "gallery", "website", "transcript", "thumbnail"];
+const KINDS: DownloadKind[] = ["video", "audio", "gallery", "website", "transcript", "thumbnail", "file"];
 
 /**
  * Spotify downloads were removed in December 2026. What an earlier version

@@ -23,7 +23,7 @@ function statusIcon(s: DownloadSnapshot): StatusIcon {
       if (s.queue) {
         return s.queue.state === "queued"
           ? { source: Icon.Clock, tintColor: Color.SecondaryText }
-          : { source: Icon.Pause, tintColor: s.queue.reason === "blocked" ? Color.Orange : Color.SecondaryText };
+          : { source: Icon.Pause, tintColor: s.queue.reason ? Color.Orange : Color.SecondaryText };
       }
       if (s.live) return liveStatusIcon(s);
       return { source: Icon.CircleProgress, tintColor: Color.Blue };

@@ -13,7 +13,7 @@ import {
   listJobs,
   queueOverlay,
 } from "./client.js";
-import { JobSpec, MarkerFile, QUEUED_FILE, VideoJobSpec, isLiveSpec, readJson } from "./files.js";
+import { JobSpec, MarkerFile, PausedMarker, QUEUED_FILE, VideoJobSpec, isLiveSpec, readJson } from "./files.js";
 
 // How the views show the queue: the words for a waiting or paused job, the lists Download History groups them in,
 // and the decisions its actions make. No Raycast here, so all of it is tested; the views only paint it.
@@ -22,6 +22,7 @@ import { JobSpec, MarkerFile, QUEUED_FILE, VideoJobSpec, isLiveSpec, readJson } 
 export function queueText(q: QueueSnapshot, s?: DownloadSnapshot): string {
   if (q.state === "queued") return q.ahead > 0 ? `Queued · ${q.ahead} ahead` : "Queued · next";
   if (q.reason === "blocked") return "Paused · the site is refusing downloads";
+  if (q.reason === "interrupted") return "Paused · the connection was lost";
   // How far its runs got. A job that never ran has no progress, and says only that it is paused.
   if (s?.percent !== undefined && s.stage !== "process" && s.stage !== "prepare") {
     return `Paused · ${Math.floor(s.percent)}%`;
@@ -152,8 +153,8 @@ export function viewQueueActions(s: DownloadSnapshot): ViewQueueActions {
   if (s.queue?.state === "queued")
     return { pause: true, resume: false, startNow: true, stopTitle: "Remove from Queue" };
   if (s.queue?.state === "paused") return { ...none, resume: true };
-  // Running: only a video or a gallery goes on from what is on disk (see `isPausableSpec`).
-  return { ...none, pause: s.kind === "video" || s.kind === "audio" || s.kind === "gallery" };
+  // Running: only a video, a gallery or a direct file goes on from what is on disk (see `isPausableSpec`).
+  return { ...none, pause: s.kind === "video" || s.kind === "audio" || s.kind === "gallery" || s.kind === "file" };
 }
 
 /** What Stop says for a job in this state: a waiting job is only taken out of the queue. */
@@ -355,13 +356,24 @@ export const PAUSED_TOOL_TEXT =
 export const BLOCKED_TOOL_TEXT =
   "The site is refusing downloads for now, so this download is held in Download History and is not finished. It can be resumed there later.";
 
+/** What an AI tool returns when the download it waited for paused itself after its connection stayed lost. */
+export const INTERRUPTED_TOOL_TEXT =
+  "The connection was lost, so this download is paused in Download History and is not finished. It can be resumed there.";
+
 /** The tool's answer for a pause with this reason (`PausedJobError.reason`). */
-export function pausedToolText(reason?: "user" | "blocked"): string {
+export function pausedToolText(reason?: PausedMarker["reason"]): string {
+  if (reason === "interrupted") return INTERRUPTED_TOOL_TEXT;
   return reason === "blocked" ? BLOCKED_TOOL_TEXT : PAUSED_TOOL_TEXT;
 }
 
-/** A toast's end for a pause with this reason: the person's own pause is no failure; a site's block is. */
-export function pausedToastText(reason?: "user" | "blocked"): { ok: boolean; title: string; message: string } {
+/**
+ * A toast's end for a pause with this reason: the person's own pause is no failure; a site's block is, and so is a
+ * connection that stayed lost (nobody paused it).
+ */
+export function pausedToastText(reason?: PausedMarker["reason"]): { ok: boolean; title: string; message: string } {
+  if (reason === "interrupted") {
+    return { ok: false, title: "Download Paused", message: "The connection was lost. Resume it in Download History." };
+  }
   if (reason === "blocked") {
     return {
       ok: false,

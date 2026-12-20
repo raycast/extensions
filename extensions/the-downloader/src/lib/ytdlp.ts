@@ -628,6 +628,11 @@ export type CleanupState = {
   coverFolder?: string;
   /** Files of `coverFolder` that are complete media whenever they exist under this name (`discardCoverFolder`). */
   finished?: string[];
+  /**
+   * A direct file's `.part`, by its exact path: a pause keeps it for the resume, a stop or a dead worker's cleanup
+   * removes it. Unlike `extras`, a pause that has to end a worker leaves it. Only on a run that has one.
+   */
+  parts?: string[];
 };
 
 /** A run that has left nothing to undo. Never mutated. */
@@ -659,7 +664,13 @@ export function pausedCleanup(state: CleanupState): CleanupState {
     destinations: [...state.destinations],
     mergeTargets: [...state.mergeTargets],
     ...coverFolderPart(state),
+    ...partsOf(state),
   };
+}
+
+/** A state's direct-file parts, as a field to spread: nothing when it has none. */
+export function partsOf(state: Pick<CleanupState, "parts">): Partial<CleanupState> {
+  return state.parts?.length ? { parts: [...state.parts] } : {};
 }
 
 /**
@@ -1290,7 +1301,7 @@ export function removePartialDownloads(
  * the lists' paths are in may be the person's own download folder that happens to be named like one.
  */
 export function cleanUpRun(state: CleanupState): void {
-  removePartialDownloads(state.destinations, state.mergeTargets, state.extras);
+  removePartialDownloads(state.destinations, state.mergeTargets, [...state.extras, ...(state.parts ?? [])]);
   restoreShieldedImages(state.shield, state.touched);
   discardCoverFolderOf(state);
 }

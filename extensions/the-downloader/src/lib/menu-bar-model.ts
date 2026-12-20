@@ -179,7 +179,8 @@ export function menuModel(input: {
       dir: listed.job.dir,
       title: titles[i],
       liveness: listed.liveness,
-      blocked: listed.snapshot.queue?.state === "paused" && listed.snapshot.queue.reason === "blocked",
+      // Nobody paused it (a site's block, a lost connection): drawn apart from the person's own pauses.
+      blocked: listed.snapshot.queue?.state === "paused" && listed.snapshot.queue.reason !== undefined,
       actions: jobActions(listed),
     },
   }));

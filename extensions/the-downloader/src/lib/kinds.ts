@@ -14,6 +14,7 @@ const KIND_TITLE: Record<DownloadKind, string> = {
   website: "Webpage",
   transcript: "Transcript",
   thumbnail: "Thumbnail",
+  file: "File",
 };
 
 export const KIND_COLOR: Record<DownloadKind, Color> = {
@@ -23,6 +24,7 @@ export const KIND_COLOR: Record<DownloadKind, Color> = {
   website: Color.Blue,
   transcript: Color.Yellow,
   thumbnail: Color.Yellow,
+  file: Color.Green,
 };
 
 export const KIND_ICON: Record<DownloadKind, Icon> = {
@@ -32,6 +34,7 @@ export const KIND_ICON: Record<DownloadKind, Icon> = {
   website: Icon.Globe,
   transcript: Icon.Document,
   thumbnail: Icon.Image,
+  file: Icon.Box,
 };
 
 export function kindTitle(kind: DownloadKind): string {

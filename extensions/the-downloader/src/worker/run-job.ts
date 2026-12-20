@@ -12,6 +12,7 @@ import {
   JobState,
   LiveState,
   PAUSED_FILE,
+  PausedMarker,
   ProcessRef,
   RESULT_FILE,
   resumeClaims,
@@ -57,6 +58,7 @@ import {
   removePartialDownloads,
   coverFolderPart,
   discardCoverFolderOf,
+  partsOf,
 } from "../lib/ytdlp.js";
 import { notify as systemNotify } from "./notify.js";
 import {
@@ -154,6 +156,7 @@ function keptCleanup(state: CleanupState | undefined): CleanupState {
     mergeTargets: [...(state?.mergeTargets ?? [])],
     extras: [...(state?.extras ?? [])],
     ...(state ? coverFolderPart(state) : {}),
+    ...(state ? partsOf(state) : {}),
   };
 }
 
@@ -172,6 +175,8 @@ function mergeCleanup(previous: CleanupState, current: CleanupState): CleanupSta
       coverFolder: current.coverFolder ?? previous.coverFolder,
       finished: unique([...(previous.finished ?? []), ...(current.finished ?? [])]),
     }),
+    // A direct file's one part, which a run reports gone once the file has its name: the current run's word stands.
+    ...partsOf(current.parts !== undefined ? current : previous),
   };
 }
 
@@ -288,8 +293,9 @@ export async function runJob(
   let fileSavedCount = previousSaved;
   // A pause: the runner ends its tool and keeps its partial files (`pauseSignal`).
   const pauser = new AbortController();
-  // Set when the run ended on a pause: no result is written, only the paused marker.
+  // Set when the run ended on a pause: no result is written, only the paused marker, with this reason.
   let pausedRun = false;
+  let pausedReason: PausedMarker["reason"] = "user";
   // Set once the download has settled: from then on only the final state is written.
   let ended = false;
   let lastStateWrite = 0;
@@ -506,6 +512,8 @@ export async function runJob(
             cleanup = mergeCleanup(previousCleanup, state);
             writeState();
           },
+          // A direct file's download runs in this process: a release has no tool to end, so it ends the download.
+          ...(spec.kind === "file" ? { releaseSignal: releaser.signal } : {}),
           ...(isLive
             ? {
                 finishSignal: finisher.signal,
@@ -527,6 +535,9 @@ export async function runJob(
       } catch (error) {
         if (error instanceof PausedError && !controller.signal.aborted) {
           pausedRun = true;
+          // A pause the download asked for itself (its connection stayed lost); the person's pause, even one that came
+          // while it waited to reconnect, stays theirs.
+          if (error.reason === "interrupted" && !pauser.signal.aborted) pausedReason = "interrupted";
           outcome = { ok: false, error: { name: "AbortError", message: "paused" } };
         } else if (error instanceof PausedError) {
           // A stop came while the run was pausing: it is a stop, and what the pause kept goes with it.
@@ -564,13 +575,16 @@ export async function runJob(
       // the marker comes after it, so whoever finds the job paused finds that state. No result: the job goes on.
       writeState();
       // A stop or a settle that declared the job over meanwhile has the last word; its result stands.
-      if (!fs.existsSync(resultFile) && !fs.existsSync(claimedFile)) publishPaused(dir, "user");
+      if (fs.existsSync(resultFile) || fs.existsSync(claimedFile)) return {};
+      publishPaused(dir, pausedReason);
+      // Nobody asked for this pause, so somebody is told: the person who paused a download knows.
+      if (pausedReason === "interrupted") await tellInterrupted(dir, spec, deps?.notify ?? systemNotify);
       return {};
     }
     // A stop: the runner removed what this run left, and what the paused runs before it left goes too, as does what
     // this run kept when the stop came as it was pausing (the runner's last report named it).
     if (pausable && !outcome.ok && outcome.error.name === "AbortError") {
-      removePartialDownloads(cleanup.destinations, cleanup.mergeTargets, cleanup.extras);
+      removePartialDownloads(cleanup.destinations, cleanup.mergeTargets, [...cleanup.extras, ...(cleanup.parts ?? [])]);
       // The cover folder a paused run kept its partial files in, which this run's own end may not have seen.
       discardCoverFolderOf(cleanup);
     }
@@ -647,6 +661,35 @@ export async function runJob(
     /* the result is written; a notification that fails changes nothing */
   }
   return end;
+}
+
+/** What the one notification of a download that paused itself says. */
+export const INTERRUPTED_NOTICE = "Download Paused · The connection was lost. Resume it in Download History.";
+
+/**
+ * A download that paused itself after its connection stayed lost: its own notification (unless a command watches or
+ * shows it, and says so itself), or, for a batch's job, the batch's, which counts it as paused (see `batchCounts`).
+ */
+async function tellInterrupted(
+  dir: string,
+  spec: JobSpec,
+  notify: (title: string, message: string) => Promise<void>,
+): Promise<void> {
+  try {
+    if (spec.batch) {
+      if (spec.batch.notify) await notifyBatchIfDone(path.dirname(path.resolve(dir)), spec.batch.id, notify);
+      return;
+    }
+    if (!spec.notify) return;
+    const fresh = (file: string) => {
+      const age = ageMs(path.join(dir, file));
+      return age !== undefined && age <= WATCH_FRESH_MS;
+    };
+    if (fresh(WATCH_FILE) || fresh(VIEW_FILE)) return;
+    await notify(NOTIFY_TITLE, INTERRUPTED_NOTICE);
+  } catch {
+    /* the marker is written; a notification that fails changes nothing */
+  }
 }
 
 /** A gallery's value, or its error, with the files the paused runs before this one saved. */

@@ -612,7 +612,9 @@ export function queueOverlay(
   all: { job: Job; liveness: Liveness }[],
 ): QueueSnapshot | undefined {
   if (liveness === "paused")
-    return job.paused?.reason === "blocked" ? { state: "paused", reason: "blocked" } : { state: "paused" };
+    return job.paused?.reason === "blocked" || job.paused?.reason === "interrupted"
+      ? { state: "paused", reason: job.paused.reason }
+      : { state: "paused" };
   if (liveness !== "queued") return undefined;
   const ahead = all.filter(
     (other) =>

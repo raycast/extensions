@@ -22,7 +22,7 @@ function openJob(dir: string): { session: DownloadSession; spec?: JobSpec } {
   // still recording with Stop and Save on offer. A paused job reads as paused from the start, not as the run it
   // paused (the watch's first look, a moment later, says the same).
   if (job.state || job.paused) {
-    const reason = job.paused?.reason === "blocked" ? ("blocked" as const) : undefined;
+    const reason = job.paused?.reason === "user" ? undefined : job.paused?.reason;
     session.adopt(job.paused ? { ...jobSnapshot(job), queue: { state: "paused", reason } } : jobSnapshot(job));
   }
   // Set before the first render, so Stop Download and the queue's actions are there from the start.

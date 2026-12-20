@@ -14,6 +14,8 @@ import {
 } from "../lib/live-finish.js";
 import { AbortError, MAX_TIMER_MS, OnSpawn } from "../lib/run.js";
 import type {
+  FileJobSpec,
+  FileValue,
   GalleryJobSpec,
   GalleryValue,
   JobResult,
@@ -28,7 +30,9 @@ import type {
   WebsiteJobSpec,
   WebsiteValue,
 } from "../lib/jobs/files.js";
+import { RESUME_NOTE, downloadDirectFile } from "../lib/direct-download.js";
 import { attachLinkedFiles } from "../lib/linked-files.js";
+import type { SafeFetchOptions } from "../lib/safe-fetch.js";
 import { reserveWebpagePath, runMonolithSave } from "../lib/monolith.js";
 import { MarkdownSaveResult, savePageAsMarkdown } from "../lib/page-markdown.js";
 import { extractTranscriptWith } from "../lib/transcript-core.js";
@@ -75,8 +79,9 @@ export type RunnerContext = {
    */
   finishSignal?: AbortSignal;
   /**
-   * Only a live recording listens: the job was declared over elsewhere and its tools were ended. Whoever declared
-   * it finishes the recording from what is on disk, so the runner finishes nothing and deletes nothing.
+   * The job was declared over elsewhere and its tools were ended. A live recording: whoever declared it finishes the
+   * recording from what is on disk, so the runner finishes nothing and deletes nothing. A direct file, whose download
+   * runs in this process with no tool to end: another worker runs the job now, and the part is that worker's.
    */
   releaseSignal?: AbortSignal;
   /** A live recording's phase and files, to be written at once (see `JobState.live`). */
@@ -87,6 +92,10 @@ export type RunnerContext = {
 export type RunnerDeps = {
   savePageAsMarkdown?: typeof savePageAsMarkdown;
   attachLinkedFiles?: typeof attachLinkedFiles;
+  /** A direct file's lookups and the addresses it may reach: tests serve files from 127.0.0.1. */
+  fileFetch?: Pick<SafeFetchOptions, "resolve" | "allowAddress">;
+  /** A direct file's waits between tries and its idle time, short in tests. */
+  fileTiming?: { waitsMs?: number[]; idleMs?: number };
 };
 
 /** How often a recording checks the free space where it writes. */
@@ -516,6 +525,50 @@ async function runTranscript(spec: TranscriptJobSpec, ctx: RunnerContext): Promi
   return { filePath: saveTranscript(spec.folder, title, transcript), title };
 }
 
+/** How often a direct file's speed is measured, from the bytes that arrived since. */
+const SPEED_WINDOW_MS = 500;
+
+/**
+ * A link straight to a file. Its part is reported as soon as it exists (a stop of a paused job and a dead worker's
+ * settle remove it) and reported gone once the file has its name. A connection that stays lost ends the run as a
+ * pause of its own (`PausedError("interrupted")`), with the part kept for a resume.
+ */
+async function runFile(spec: FileJobSpec, ctx: RunnerContext, deps?: RunnerDeps): Promise<FileValue> {
+  const { session } = ctx;
+  let windowAt = Date.now();
+  let windowBytes: number | undefined;
+  let speed: number | undefined;
+  const { filePath, bytes } = await downloadDirectFile({
+    url: spec.url,
+    folder: spec.folder,
+    noteFile: path.join(ctx.dir, RESUME_NOTE),
+    signal: ctx.signal,
+    pauseSignal: ctx.pauseSignal,
+    releaseSignal: ctx.releaseSignal,
+    fetch: deps?.fileFetch,
+    timing: deps?.fileTiming,
+    politeWaitMs: spec.politeWaitMs,
+    onPart: (part) => ctx.onCleanupState({ ...emptyCleanup(), parts: part ? [part] : [] }),
+    onName: (name) => session.retitle(name),
+    onProgress: ({ bytes, total }) => {
+      const now = Date.now();
+      // Measured from this run's first bytes: a resumed part's bytes did not arrive at any speed.
+      if (windowBytes === undefined) {
+        windowBytes = bytes;
+        windowAt = now;
+      } else if (now - windowAt >= SPEED_WINDOW_MS) {
+        speed = ((bytes - windowBytes) * 1000) / (now - windowAt);
+        windowBytes = bytes;
+        windowAt = now;
+      }
+      const percent = total ? Math.min(100, (bytes / total) * 100) : undefined;
+      session.ytdlp({ type: "progress", progress: { downloadedBytes: bytes, totalBytes: total, percent, speed } });
+    },
+  });
+  ctx.onFileSaved(1, filePath);
+  return { filePath, bytes };
+}
+
 /** Run the job's download; resolves with what its kind saved, rejects as the download does. */
 export function runSpec(spec: JobSpec, ctx: RunnerContext, deps?: RunnerDeps): Promise<JobValue> {
   switch (spec.kind) {
@@ -529,6 +582,8 @@ export function runSpec(spec: JobSpec, ctx: RunnerContext, deps?: RunnerDeps): P
       return runThumbnail(spec, ctx);
     case "transcript":
       return runTranscript(spec, ctx);
+    case "file":
+      return runFile(spec, ctx, deps);
   }
 }
 

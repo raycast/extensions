@@ -1,7 +1,14 @@
 import { getPreferenceValues } from "@raycast/api";
 import type { DownloadInit } from "../download-session.js";
 import type { NewJobOf } from "./client.js";
-import type { GalleryJobSpec, JobTitles, ThumbnailJobSpec, TranscriptJobSpec, WebsiteJobSpec } from "./files.js";
+import type {
+  FileJobSpec,
+  GalleryJobSpec,
+  JobTitles,
+  ThumbnailJobSpec,
+  TranscriptJobSpec,
+  WebsiteJobSpec,
+} from "./files.js";
 import { initOf } from "./video-job.js";
 
 // The orders for the kinds that are not videos, built from what each command already has. Like videoJob, only plain
@@ -85,6 +92,23 @@ export function transcriptJob(o: {
     language: o.language,
     tools: o.tools,
     cookiesFromBrowser: o.cookiesFromBrowser,
+    notify: notifyWhenFinished(),
+  };
+}
+
+/** A link straight to a file: its link and folder are the download's own. */
+export function fileJob(o: {
+  init: DownloadInit;
+  titles: JobTitles;
+  politeWaitMs?: FileJobSpec["politeWaitMs"];
+}): NewJobOf<"file"> {
+  return {
+    kind: "file",
+    init: initOf(o.init),
+    url: o.init.url,
+    folder: o.init.folder,
+    titles: o.titles,
+    ...(o.politeWaitMs ? { politeWaitMs: o.politeWaitMs } : {}),
     notify: notifyWhenFinished(),
   };
 }

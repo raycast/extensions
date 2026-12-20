@@ -66,7 +66,7 @@ describe("job files", () => {
     touch(file);
     expect(ageMs(file, Date.now() + 5000)).toBeGreaterThanOrEqual(5000);
   });
-  it("knows exactly the five kinds of job", () => {
-    expect([...JOB_KINDS].sort()).toEqual(["gallery", "thumbnail", "transcript", "video", "website"]);
+  it("knows exactly the six kinds of job", () => {
+    expect([...JOB_KINDS].sort()).toEqual(["file", "gallery", "thumbnail", "transcript", "video", "website"]);
   });
 });

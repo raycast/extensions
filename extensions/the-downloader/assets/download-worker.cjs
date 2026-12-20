@@ -2126,8 +2126,8 @@ var require_readability = __commonJS({
 });
 
 // src/worker/main.ts
-var import_node_fs21 = __toESM(require("node:fs"), 1);
-var import_node_path24 = __toESM(require("node:path"), 1);
+var import_node_fs24 = __toESM(require("node:fs"), 1);
+var import_node_path25 = __toESM(require("node:path"), 1);
 
 // src/lib/jobs/files.ts
 var import_node_crypto = require("node:crypto");
@@ -2201,9 +2201,9 @@ function isLiveSpec(spec) {
   return spec.kind === "video" && spec.options.live !== void 0;
 }
 function isPausableSpec(spec) {
-  return spec.kind === "video" && !isLiveSpec(spec) || spec.kind === "gallery";
+  return spec.kind === "video" && !isLiveSpec(spec) || spec.kind === "gallery" || spec.kind === "file";
 }
-var JOB_KINDS = ["video", "gallery", "website", "thumbnail", "transcript"];
+var JOB_KINDS = ["video", "gallery", "website", "thumbnail", "transcript", "file"];
 var FILE_MODE = 384;
 function listJobDirs(root) {
   let entries2;
@@ -2268,7 +2268,7 @@ function ageMs(file, now = Date.now()) {
 }
 
 // src/worker/exit.ts
-var import_node_path23 = __toESM(require("node:path"), 1);
+var import_node_path24 = __toESM(require("node:path"), 1);
 
 // src/lib/jobs/client.ts
 var import_node_child_process9 = require("node:child_process");
@@ -2494,6 +2494,10 @@ var DownloadSession = class {
       patch.itemSamples = pushSample(this.snapshot.itemSamples, items);
     }
     this.update(patch);
+  }
+  /** The name the download is shown under, once the runner knows it (a direct file's name). */
+  retitle(title) {
+    if (this.snapshot.title !== title) this.update({ title }, true);
   }
   /** Mark a runner without progress output (monolith, transcripts, thumbnails) as working; `detail` says on what. */
   working(detail) {
@@ -8220,17 +8224,17 @@ var writeToFiles = (chunks, stdioItems, outputFiles) => {
   const writtenPaths = /* @__PURE__ */ new Set();
   for (const stdioItem of fileItems) {
     const { type, append: append4 } = stdioItem;
-    const path28 = type === "fileNumber" ? stdioItem.path : getFileTarget(stdioItem);
-    if (writtenPaths.has(path28)) {
+    const path29 = type === "fileNumber" ? stdioItem.path : getFileTarget(stdioItem);
+    if (writtenPaths.has(path29)) {
       continue;
     }
-    writtenPaths.add(path28);
-    if (append4 || outputFiles.has(path28)) {
-      (0, import_node_fs8.appendFileSync)(path28, contents);
+    writtenPaths.add(path29);
+    if (append4 || outputFiles.has(path29)) {
+      (0, import_node_fs8.appendFileSync)(path29, contents);
     } else {
-      (0, import_node_fs8.writeFileSync)(path28, contents);
+      (0, import_node_fs8.writeFileSync)(path29, contents);
     }
-    outputFiles.add(path28);
+    outputFiles.add(path29);
   }
 };
 
@@ -11285,9 +11289,9 @@ var WAIT_RE = /^\[wait\] Waiting for (\d+):(\d{2}):(\d{2})\b/;
 function parseWaitLine(raw, now = Date.now()) {
   const line = raw.trim();
   if (!line.startsWith("[wait]")) return void 0;
-  const wait = WAIT_RE.exec(line);
-  if (wait) {
-    const seconds = Number(wait[1]) * 3600 + Number(wait[2]) * 60 + Number(wait[3]);
+  const wait2 = WAIT_RE.exec(line);
+  if (wait2) {
+    const seconds = Number(wait2[1]) * 3600 + Number(wait2[2]) * 60 + Number(wait2[3]);
     return { kind: "wait", startsAt: now + seconds * 1e3 };
   }
   if (line.startsWith("[wait] Remaining time")) return { kind: "tick" };
@@ -11557,8 +11561,12 @@ function pausedCleanup(state) {
     ...emptyCleanup(),
     destinations: [...state.destinations],
     mergeTargets: [...state.mergeTargets],
-    ...coverFolderPart(state)
+    ...coverFolderPart(state),
+    ...partsOf(state)
   };
+}
+function partsOf(state) {
+  return state.parts?.length ? { parts: [...state.parts] } : {};
 }
 var FILEPATH_TAG = "THE-DOWNLOADER-FILEPATH:";
 var FILEPATH_LINE_RE = new RegExp(`^${FILEPATH_TAG}(.+)$`);
@@ -12149,10 +12157,10 @@ async function runLiveRecording(binaryPath, options, live, onEvent) {
     if (live.maxSeconds !== void 0 && (reading.seconds ?? 0) >= live.maxSeconds) stopFor("cap");
   };
   const onStdoutLine = (line) => {
-    const wait = parseWaitLine(line);
-    if (wait) {
-      waiting = wait.kind !== "ended";
-      if (wait.kind === "wait") emit({ type: "waiting", startsAt: wait.startsAt });
+    const wait2 = parseWaitLine(line);
+    if (wait2) {
+      waiting = wait2.kind !== "ended";
+      if (wait2.kind === "wait") emit({ type: "waiting", startsAt: wait2.startsAt });
       return;
     }
     const fragments = parseLiveProgress(line);
@@ -12572,8 +12580,8 @@ async function pauseQueuedForSite(root, site) {
 }
 
 // src/worker/run-job.ts
-var import_node_fs20 = __toESM(require("node:fs"), 1);
-var import_node_path22 = __toESM(require("node:path"), 1);
+var import_node_fs23 = __toESM(require("node:fs"), 1);
+var import_node_path23 = __toESM(require("node:path"), 1);
 
 // src/lib/jobs/batch-notify.ts
 var import_node_fs13 = __toESM(require("node:fs"), 1);
@@ -12827,6 +12835,11 @@ function describeJobOutcome(spec, result, notice) {
       }
       return { status: "failed", title: "Download Failed", message: errorSummary(error.message) };
     }
+    case "file": {
+      if (!outcome.ok)
+        return { status: "failed", title: spec.titles.failed, message: errorSummary(outcome.error.message) };
+      return savedFile(spec.titles.done, outcome.value.filePath);
+    }
   }
 }
 
@@ -12846,6 +12859,7 @@ function stillOpen(dir2, now) {
 async function batchCounts(root, id, now = Date.now()) {
   let saved = 0;
   let failed = 0;
+  let interrupted = 0;
   let shown = false;
   const fresh = (dir2, file) => {
     const age = ageMs(import_node_path15.default.join(dir2, file), now);
@@ -12854,6 +12868,10 @@ async function batchCounts(root, id, now = Date.now()) {
   for (const job of listJobs(root)) {
     if (job.spec.batch?.id !== id) continue;
     const liveness = await jobLiveness(job, now);
+    if (liveness === "paused" && readJson(import_node_path15.default.join(job.dir, PAUSED_FILE))?.reason === "interrupted") {
+      interrupted++;
+      continue;
+    }
     if (liveness === "running" || liveness === "queued" || liveness === "paused") return void 0;
     if (fresh(job.dir, WATCH_FILE) || fresh(job.dir, VIEW_FILE)) shown = true;
     if (!job.result) {
@@ -12864,12 +12882,13 @@ async function batchCounts(root, id, now = Date.now()) {
     if (said.status === "done") saved++;
     else if (said.status === "failed") failed++;
   }
-  return { saved, failed, shown };
+  return { saved, failed, interrupted, shown };
 }
 function batchFinishedText(counts) {
   const parts = [
     counts.saved > 0 ? `${counts.saved} saved` : "",
-    counts.failed > 0 ? `${counts.failed} failed` : ""
+    counts.failed > 0 ? `${counts.failed} failed` : "",
+    (counts.interrupted ?? 0) > 0 ? `${counts.interrupted} paused: the connection was lost` : ""
   ].filter(Boolean);
   return parts.length > 0 ? `Batch finished \xB7 ${parts.join(", ")}` : void 0;
 }
@@ -13346,13 +13365,932 @@ function notify(title, message) {
 }
 
 // src/worker/runners.ts
+var import_node_fs22 = __toESM(require("node:fs"), 1);
+var import_promises13 = __toESM(require("node:fs/promises"), 1);
+var import_node_path22 = __toESM(require("node:path"), 1);
+
+// src/lib/direct-download.ts
 var import_node_fs19 = __toESM(require("node:fs"), 1);
 var import_promises12 = __toESM(require("node:fs/promises"), 1);
-var import_node_path21 = __toESM(require("node:path"), 1);
+var import_node_path18 = __toESM(require("node:path"), 1);
+var import_node_stream10 = require("node:stream");
+
+// src/lib/download-mark.ts
+var import_node_child_process11 = require("node:child_process");
+var import_node_crypto6 = require("node:crypto");
+var import_node_fs16 = __toESM(require("node:fs"), 1);
+var XATTR = "/usr/bin/xattr";
+var MARK_TIMEOUT_MS = 5e3;
+function quarantineValue(now = Date.now(), id = (0, import_node_crypto6.randomUUID)()) {
+  return `0081;${Math.floor(now / 1e3).toString(16)};The Downloader;${id.toUpperCase()}`;
+}
+function zoneIdentifier(url) {
+  const host = /^https?:\/\/[^\s]+$/i.test(url) ? `HostUrl=${url}\r
+` : "";
+  return `[ZoneTransfer]\r
+ZoneId=3\r
+${host}`;
+}
+async function markDownloaded(file, url, platform2 = process.platform) {
+  try {
+    if (platform2 === "darwin") {
+      await new Promise((resolve3) => {
+        (0, import_node_child_process11.execFile)(
+          XATTR,
+          ["-w", "com.apple.quarantine", quarantineValue(), file],
+          { timeout: MARK_TIMEOUT_MS },
+          () => resolve3()
+        );
+      });
+    } else if (platform2 === "win32") {
+      await import_node_fs16.default.promises.writeFile(`${file}:Zone.Identifier`, zoneIdentifier(url));
+    }
+  } catch {
+  }
+}
+
+// src/lib/download-name.ts
+var import_node_fs17 = __toESM(require("node:fs"), 1);
+var import_node_path17 = __toESM(require("node:path"), 1);
+var UNSAFE = /[<>:"/\\|?*\u0000-\u001f\u007f]+/g;
+var MAX_NAME_BYTES = 200;
+function safeFileName(raw, fallback = "file") {
+  const ext = import_node_path17.default.extname(raw);
+  let stem = raw.slice(0, raw.length - ext.length).replace(UNSAFE, " ").replace(/\s+/g, " ").trim().replace(/^[. ]+|[. ]+$/g, "");
+  let safeExt = ext.replace(UNSAFE, "").replace(/\s+/g, "").toLowerCase();
+  if (safeExt.length > 16 || safeExt === ".") safeExt = "";
+  while (stem && Buffer.byteLength(stem + safeExt, "utf8") > MAX_NAME_BYTES) stem = [...stem].slice(0, -1).join("");
+  return `${safeDeviceName(stem) || fallback}${safeExt}`;
+}
+function lastSegment(address) {
+  const raw = address.pathname.split("/").filter(Boolean).pop() ?? "";
+  try {
+    return decodeURIComponent(raw);
+  } catch {
+    return raw;
+  }
+}
+function extValue(value) {
+  const match = /^([^']*)'[^']*'(.*)$/.exec(value.trim());
+  if (!match) return void 0;
+  const charset = match[1].toLowerCase();
+  try {
+    if (charset === "utf-8" || charset === "") return decodeURIComponent(match[2]);
+    if (charset === "iso-8859-1") {
+      return match[2].replace(/%([0-9a-f]{2})/gi, (_, hex) => String.fromCharCode(parseInt(hex, 16)));
+    }
+  } catch {
+    return void 0;
+  }
+  return void 0;
+}
+function dispositionName(header) {
+  if (!header) return void 0;
+  const params = /* @__PURE__ */ new Map();
+  const re = /;\s*([^\s=;]+)\s*=\s*("(?:[^"\\]|\\.)*"|[^;]*)/g;
+  for (let match = re.exec(header); match; match = re.exec(header)) {
+    const name = match[1].toLowerCase();
+    let value = match[2].trim();
+    if (value.startsWith('"')) value = value.slice(1, -1).replace(/\\(.)/g, "$1");
+    if (!params.has(name)) params.set(name, value);
+  }
+  const extended = params.get("filename*");
+  const decoded = extended !== void 0 ? extValue(extended) : void 0;
+  if (decoded?.trim()) return decoded;
+  const plain2 = params.get("filename");
+  return plain2?.trim() ? plain2 : void 0;
+}
+var TYPE_EXTENSIONS = {
+  "application/pdf": ".pdf",
+  "application/zip": ".zip",
+  "application/x-zip-compressed": ".zip",
+  "application/gzip": ".gz",
+  "application/x-gzip": ".gz",
+  "application/x-tar": ".tar",
+  "application/x-7z-compressed": ".7z",
+  "application/vnd.rar": ".rar",
+  "application/x-rar-compressed": ".rar",
+  "application/x-bzip2": ".bz2",
+  "application/x-xz": ".xz",
+  "application/zstd": ".zst",
+  "application/epub+zip": ".epub",
+  "application/msword": ".doc",
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document": ".docx",
+  "application/vnd.ms-excel": ".xls",
+  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": ".xlsx",
+  "application/vnd.ms-powerpoint": ".ppt",
+  "application/vnd.openxmlformats-officedocument.presentationml.presentation": ".pptx",
+  "application/vnd.oasis.opendocument.text": ".odt",
+  "application/vnd.oasis.opendocument.spreadsheet": ".ods",
+  "application/vnd.oasis.opendocument.presentation": ".odp",
+  "application/rtf": ".rtf",
+  "application/x-apple-diskimage": ".dmg",
+  "application/x-iso9660-image": ".iso",
+  "application/vnd.android.package-archive": ".apk",
+  "application/x-msdownload": ".exe",
+  "application/x-msi": ".msi",
+  "application/x-debian-package": ".deb",
+  "application/x-rpm": ".rpm",
+  "application/json": ".json",
+  "application/xml": ".xml",
+  "text/csv": ".csv",
+  "text/tab-separated-values": ".tsv",
+  "text/plain": ".txt",
+  "text/markdown": ".md",
+  "text/vtt": ".vtt",
+  "application/x-subrip": ".srt",
+  "image/jpeg": ".jpg",
+  "image/png": ".png",
+  "image/gif": ".gif",
+  "image/webp": ".webp",
+  "image/avif": ".avif",
+  "image/heic": ".heic",
+  "image/bmp": ".bmp",
+  "image/tiff": ".tif",
+  "image/svg+xml": ".svg",
+  "video/mp4": ".mp4",
+  "video/webm": ".webm",
+  "video/quicktime": ".mov",
+  "video/x-matroska": ".mkv",
+  "video/x-msvideo": ".avi",
+  "audio/mpeg": ".mp3",
+  "audio/mp4": ".m4a",
+  "audio/x-m4a": ".m4a",
+  "audio/wav": ".wav",
+  "audio/x-wav": ".wav",
+  "audio/flac": ".flac",
+  "audio/ogg": ".ogg",
+  "audio/opus": ".opus",
+  "font/ttf": ".ttf",
+  "font/otf": ".otf",
+  "font/woff": ".woff",
+  "font/woff2": ".woff2"
+};
+function extensionForType(contentType) {
+  return TYPE_EXTENSIONS[contentType.split(";")[0].trim().toLowerCase()] ?? "";
+}
+function downloadFileName(o2) {
+  const fromHeader = dispositionName(o2.disposition);
+  const answered = lastSegment(o2.answered);
+  const linked = lastSegment(o2.link);
+  const raw = fromHeader ?? (import_node_path17.default.extname(answered) ? answered : linked || answered);
+  let name = safeFileName(raw, "download");
+  if (!import_node_path17.default.extname(name)) name += extensionForType(o2.contentType);
+  return name;
+}
+function freeFilePath(folder, name, exists = (p) => import_node_fs17.default.existsSync(p)) {
+  const ext = import_node_path17.default.extname(name);
+  const stem = name.slice(0, name.length - ext.length);
+  for (let n2 = 1; ; n2++) {
+    const candidate = import_node_path17.default.join(folder, n2 === 1 ? name : `${stem} (${n2})${ext}`);
+    if (!exists(candidate) && !exists(`${candidate}.part`)) return candidate;
+  }
+}
+
+// src/lib/safe-fetch.ts
+var import_node_dns = __toESM(require("node:dns"), 1);
+var import_node_fs18 = __toESM(require("node:fs"), 1);
+var import_node_http = __toESM(require("node:http"), 1);
+var import_node_https = __toESM(require("node:https"), 1);
+var import_node_net = __toESM(require("node:net"), 1);
+var import_node_zlib = __toESM(require("node:zlib"), 1);
+var BlockedAddressError = class extends Error {
+  constructor(host, action = "read") {
+    super(`Won't ${action} ${host}: it's a local or private network address.`);
+    this.name = "BlockedAddressError";
+  }
+};
+var HttpError = class extends Error {
+  constructor(status, host) {
+    super(`HTTP ${status} from ${host}`);
+    this.status = status;
+    this.host = host;
+    this.name = "HttpError";
+  }
+  status;
+  host;
+};
+var BLOCKED = new import_node_net.default.BlockList();
+for (const [address, prefix] of [
+  ["0.0.0.0", 8],
+  // "this network", unspecified
+  ["10.0.0.0", 8],
+  // private
+  ["100.64.0.0", 10],
+  // carrier-grade NAT
+  ["127.0.0.0", 8],
+  // loopback
+  ["169.254.0.0", 16],
+  // link-local (and cloud metadata services)
+  ["172.16.0.0", 12],
+  // private
+  ["192.0.0.0", 24],
+  // IETF protocol assignments
+  ["192.0.2.0", 24],
+  // documentation
+  ["192.168.0.0", 16],
+  // private
+  ["198.51.100.0", 24],
+  // documentation
+  ["203.0.113.0", 24],
+  // documentation
+  ["224.0.0.0", 4],
+  // multicast
+  ["240.0.0.0", 4]
+  // reserved, broadcast
+]) {
+  BLOCKED.addSubnet(address, prefix, "ipv4");
+}
+for (const [address, prefix] of [
+  ["::", 96],
+  // unspecified, loopback, IPv4-compatible
+  ["100::", 64],
+  // discard
+  ["2001:db8::", 32],
+  // documentation
+  ["fc00::", 7],
+  // unique local (private)
+  ["fe80::", 10],
+  // link-local
+  ["fec0::", 10],
+  // site-local (deprecated)
+  ["ff00::", 8]
+  // multicast
+]) {
+  BLOCKED.addSubnet(address, prefix, "ipv6");
+}
+function ipv6Groups(ip) {
+  let text = ip.toLowerCase();
+  const dotted = /(\d+)\.(\d+)\.(\d+)\.(\d+)$/.exec(text);
+  if (dotted) {
+    const [a2, b, c3, d] = dotted.slice(1).map(Number);
+    text = `${text.slice(0, dotted.index)}${(a2 << 8 | b).toString(16)}:${(c3 << 8 | d).toString(16)}`;
+  }
+  const halves = text.split("::");
+  if (halves.length > 2) return void 0;
+  const parse5 = (part) => part ? part.split(":").map((g) => parseInt(g, 16)) : [];
+  const left = parse5(halves[0]);
+  const right = halves.length === 2 ? parse5(halves[1]) : [];
+  const fill = halves.length === 2 ? 8 - left.length - right.length : 0;
+  if (fill < 0) return void 0;
+  const groups = [...left, ...Array(fill).fill(0), ...right];
+  return groups.length === 8 && groups.every((g) => Number.isInteger(g) && g >= 0 && g <= 65535) ? groups : void 0;
+}
+function embeddedIpv4(ip) {
+  const g = ipv6Groups(ip);
+  if (!g) return void 0;
+  const mapped = g.slice(0, 5).every((x) => x === 0) && g[5] === 65535;
+  const nat64 = g[0] === 100 && g[1] === 65435 && g.slice(2, 6).every((x) => x === 0);
+  if (!mapped && !nat64) return void 0;
+  return [g[6] >> 8, g[6] & 255, g[7] >> 8, g[7] & 255].join(".");
+}
+function isBlockedAddress(ip) {
+  const version = import_node_net.default.isIP(ip);
+  if (version === 4) return BLOCKED.check(ip, "ipv4");
+  if (version === 6) {
+    const v4 = embeddedIpv4(ip);
+    return v4 ? BLOCKED.check(v4, "ipv4") : BLOCKED.check(ip, "ipv6");
+  }
+  return true;
+}
+var LOCAL_SUFFIXES = [".localhost", ".local", ".internal", ".home.arpa"];
+function isBlockedHostname(host) {
+  const name = host.toLowerCase().replace(/\.$/, "");
+  return name === "localhost" || LOCAL_SUFFIXES.some((suffix) => name.endsWith(suffix));
+}
+var DEFAULT_TIMEOUT_MS = 15e3;
+var DEFAULT_MAX_BYTES = 5 * 1024 * 1024;
+var DEFAULT_MAX_REDIRECTS = 5;
+var USER_AGENT = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15";
+var systemResolve = async (host) => (await import_node_dns.default.promises.lookup(host, { all: true, verbatim: true })).map((a2) => ({
+  address: a2.address,
+  family: a2.family === 6 ? 6 : 4
+}));
+function abortError() {
+  return Object.assign(new Error("The request was stopped."), { name: "AbortError" });
+}
+function untilStopped(promise, signal) {
+  return new Promise((resolve3, reject) => {
+    const stop = () => reject(abortError());
+    if (signal.aborted) stop();
+    else signal.addEventListener("abort", stop, { once: true });
+    promise.then(
+      (value) => {
+        signal.removeEventListener("abort", stop);
+        resolve3(value);
+      },
+      (error) => {
+        signal.removeEventListener("abort", stop);
+        reject(error);
+      }
+    );
+  });
+}
+function formatSize(bytes) {
+  return bytes >= 1024 * 1024 ? `${Math.round(bytes / (1024 * 1024))} MB` : `${Math.ceil(bytes / 1024)} KB`;
+}
+async function checkedAddresses(host, resolve3, allow) {
+  if (isBlockedHostname(host)) throw new BlockedAddressError(host);
+  const literal = import_node_net.default.isIP(host);
+  if (literal) {
+    if (!allow(host)) throw new BlockedAddressError(host);
+    return [{ address: host, family: literal === 6 ? 6 : 4 }];
+  }
+  const addresses = await resolve3(host);
+  if (addresses.length === 0) throw new Error(`Couldn't find ${host}.`);
+  if (addresses.some((a2) => !allow(a2.address))) throw new BlockedAddressError(host);
+  return addresses;
+}
+function decoder(encoding) {
+  switch ((encoding ?? "").trim().toLowerCase()) {
+    case "gzip":
+    case "x-gzip":
+      return import_node_zlib.default.createGunzip();
+    case "deflate":
+      return import_node_zlib.default.createInflate();
+    case "br":
+      return import_node_zlib.default.createBrotliDecompress();
+    default:
+      return void 0;
+  }
+}
+function request(url, targets, headers, signal) {
+  const client = url.protocol === "https:" ? import_node_https.default : import_node_http.default;
+  return new Promise((resolve3, reject) => {
+    const req = client.request(
+      {
+        protocol: url.protocol,
+        hostname: url.hostname,
+        port: url.port || void 0,
+        path: `${url.pathname}${url.search}`,
+        method: "GET",
+        headers: {
+          "user-agent": headers.userAgent,
+          accept: headers.accept,
+          "accept-encoding": headers.acceptEncoding,
+          "accept-language": "en;q=0.9, *;q=0.5",
+          ...headers.range ? { range: headers.range } : {},
+          ...headers.range && headers.ifRange ? { "if-range": headers.ifRange } : {}
+        },
+        // Connect only to addresses that were checked — never a fresh lookup. All of
+        // them, so Node can fall back from a dead one (Happy Eyeballs).
+        lookup: (_host, options, callback) => {
+          if (options.all) callback(null, targets);
+          else callback(null, targets[0].address, targets[0].family);
+        },
+        signal
+      },
+      (response) => resolve3({
+        status: response.statusCode ?? 0,
+        location: response.headers.location,
+        contentType: String(response.headers["content-type"] ?? ""),
+        response
+      })
+    );
+    req.on("error", reject);
+    req.end();
+  });
+}
+async function readBody(hop, maxBytes, signal) {
+  const unzip = decoder(hop.response.headers["content-encoding"]);
+  const stream = unzip ? hop.response.pipe(unzip) : hop.response;
+  if (unzip) hop.response.on("error", (error) => unzip.destroy(error));
+  const chunks = [];
+  let size = 0;
+  try {
+    for await (const chunk of stream) {
+      if (signal.aborted) throw abortError();
+      size += chunk.length;
+      if (size > maxBytes) throw new Error(`The page is larger than ${formatSize(maxBytes)}.`);
+      chunks.push(chunk);
+    }
+  } finally {
+    hop.response.destroy();
+    unzip?.destroy();
+  }
+  return Buffer.concat(chunks);
+}
+async function reach(url, options, signal, acceptEncoding = "gzip, deflate, br", range = {}) {
+  const resolve3 = options.resolve ?? systemResolve;
+  const allow = options.allowAddress ?? ((ip) => !isBlockedAddress(ip));
+  const maxRedirects = options.maxRedirects ?? DEFAULT_MAX_REDIRECTS;
+  const acceptHeader = options.accept?.length ? `${options.accept.map((a2) => a2.endsWith("/") ? `${a2}*` : a2).join(", ")}, */*;q=0.1` : "*/*";
+  let current = new URL(url);
+  for (let redirects = 0; ; redirects++) {
+    if (current.protocol !== "http:" && current.protocol !== "https:") {
+      throw new Error("Only http and https links can be read.");
+    }
+    const host = current.hostname.replace(/^\[|\]$/g, "");
+    const targets = await untilStopped(checkedAddresses(host, resolve3, allow), signal);
+    if (signal.aborted) throw abortError();
+    const hop = await request(
+      current,
+      targets,
+      { accept: acceptHeader, userAgent: options.userAgent ?? USER_AGENT, acceptEncoding, ...range },
+      signal
+    );
+    if (hop.status >= 300 && hop.status < 400 && hop.location) {
+      hop.response.destroy();
+      if (redirects >= maxRedirects) throw new Error("The link redirects too many times.");
+      current = new URL(hop.location, current);
+      continue;
+    }
+    if (hop.status >= 400 || hop.status < 200) {
+      hop.response.destroy();
+      throw new HttpError(hop.status, host);
+    }
+    const type = hop.contentType.split(";")[0].trim().toLowerCase();
+    const accepted = [...options.accept ?? [], ...options.acceptAlso ?? []];
+    if (options.accept?.length && !accepted.some((a2) => a2.endsWith("/") ? type.startsWith(a2) : type === a2)) {
+      hop.response.destroy();
+      throw new Error(`This link isn't a web page (${type || "unknown type"}).`);
+    }
+    return { hop, url: current };
+  }
+}
+async function openFileResponse(url, options, signal, range = {}) {
+  const { hop, url: reached } = await reach(url, options, signal, "identity", range);
+  return {
+    url: reached,
+    status: hop.status,
+    contentType: hop.contentType,
+    headers: hop.response.headers,
+    body: hop.response
+  };
+}
+async function safeFetch(url, options = {}) {
+  const controller = new AbortController();
+  let timedOut = false;
+  const timer = setTimeout(() => {
+    timedOut = true;
+    controller.abort();
+  }, options.timeoutMs ?? DEFAULT_TIMEOUT_MS);
+  const stop = () => controller.abort();
+  if (options.signal?.aborted) controller.abort();
+  options.signal?.addEventListener("abort", stop);
+  try {
+    const { hop, url: reached } = await reach(url, options, controller.signal);
+    const body = await readBody(hop, options.maxBytes ?? DEFAULT_MAX_BYTES, controller.signal);
+    return { url: reached.toString(), status: hop.status, contentType: hop.contentType, body };
+  } catch (error) {
+    if (timedOut) throw new Error("The page took too long to load.");
+    if (options.signal?.aborted) throw abortError();
+    throw error;
+  } finally {
+    clearTimeout(timer);
+    options.signal?.removeEventListener("abort", stop);
+  }
+}
+var DEFAULT_IDLE_MS2 = 3e4;
+async function safeDownload(url, filePath, options) {
+  const controller = new AbortController();
+  let timedOut = false;
+  let timer;
+  const arm = (ms) => {
+    if (timer) clearTimeout(timer);
+    timer = setTimeout(() => {
+      timedOut = true;
+      controller.abort();
+    }, ms);
+  };
+  arm(options.timeoutMs ?? DEFAULT_TIMEOUT_MS);
+  const stop = () => controller.abort();
+  if (options.signal?.aborted) controller.abort();
+  options.signal?.addEventListener("abort", stop);
+  let handle;
+  let created = false;
+  try {
+    const { hop, url: reached } = await reach(url, options, controller.signal, "identity");
+    const type = hop.contentType.split(";")[0].trim().toLowerCase();
+    if (options.refuse?.includes(type)) {
+      hop.response.destroy();
+      throw new Error(`This link isn't a file (${type}).`);
+    }
+    const tooLarge = () => new Error(`The file is larger than ${formatSize(options.maxBytes)}.`);
+    const encoding = String(hop.response.headers["content-encoding"] ?? "").trim().toLowerCase();
+    const gzipFile = /\.(gz|tgz)$/i.test(filePath) && (encoding === "gzip" || encoding === "x-gzip");
+    const unzip = gzipFile ? void 0 : decoder(encoding);
+    const announced = Number(hop.response.headers["content-length"]);
+    if (!unzip && Number.isFinite(announced) && announced > options.maxBytes) {
+      hop.response.destroy();
+      throw tooLarge();
+    }
+    const stream = unzip ? hop.response.pipe(unzip) : hop.response;
+    if (unzip) hop.response.on("error", (error) => unzip.destroy(error));
+    const idleMs = options.idleMs ?? DEFAULT_IDLE_MS2;
+    let bytes = 0;
+    try {
+      arm(idleMs);
+      handle = await import_node_fs18.default.promises.open(filePath, "wx");
+      created = true;
+      for await (const chunk of stream) {
+        if (controller.signal.aborted) throw abortError();
+        bytes += chunk.length;
+        if (bytes > options.maxBytes) throw tooLarge();
+        await handle.write(chunk);
+        options.onBytes?.(bytes);
+        arm(idleMs);
+      }
+    } finally {
+      hop.response.destroy();
+      unzip?.destroy();
+    }
+    await handle.close();
+    handle = void 0;
+    return { url: reached.toString(), contentType: hop.contentType, bytes };
+  } catch (error) {
+    await handle?.close().catch(() => void 0);
+    if (created) import_node_fs18.default.rmSync(filePath, { force: true });
+    if (options.signal?.aborted) throw abortError();
+    if (timedOut) throw new Error("The download stalled.");
+    throw error;
+  } finally {
+    if (timer) clearTimeout(timer);
+    options.signal?.removeEventListener("abort", stop);
+  }
+}
+
+// src/lib/direct-download.ts
+var RESUME_NOTE = "file-resume.json";
+var WEB_PAGE_MESSAGE = "This link answers with a web page, not a file.";
+var WEB_PAGE_TYPES = ["text/html", "application/xhtml+xml"];
+var DISK_MARGIN_BYTES = 64 * 1024 * 1024;
+var RECONNECT_WAITS_MS = [2e3, 5e3, 15e3, 3e4, 6e4];
+var TRIES_WITHOUT_PROGRESS = 5;
+var MIN_PROGRESS_BYTES = 1024 * 1024;
+var MAX_RECONNECTS = 20;
+var FILE_IDLE_MS = 3e4;
+var RETRY_STATUSES = /* @__PURE__ */ new Set([408, 500, 502, 503, 504]);
+var RETRY_CODES = /* @__PURE__ */ new Set([
+  "ECONNRESET",
+  "ECONNREFUSED",
+  "ECONNABORTED",
+  "ETIMEDOUT",
+  "EPIPE",
+  "ENETUNREACH",
+  "ENETDOWN",
+  "EHOSTUNREACH",
+  "EHOSTDOWN",
+  "EAI_AGAIN",
+  "ENOTFOUND",
+  "EADDRNOTAVAIL",
+  "ERR_STREAM_PREMATURE_CLOSE",
+  "UND_ERR_SOCKET"
+]);
+var BrokenTransferError = class extends Error {
+  constructor() {
+    super("The connection was lost before the file was complete.");
+    this.name = "BrokenTransferError";
+  }
+};
+var StalledError = class extends Error {
+  constructor() {
+    super("The download stalled.");
+    this.name = "StalledError";
+  }
+};
+var DiskSpaceError = class extends Error {
+  constructor(needed) {
+    super(`Not enough free space for this file: it needs about ${formatMb(needed)} more.`);
+    this.name = "DiskSpaceError";
+  }
+};
+function formatMb(bytes) {
+  return bytes >= 1024 ** 3 ? `${(bytes / 1024 ** 3).toFixed(1)} GB` : `${Math.ceil(bytes / 1024 ** 2)} MB`;
+}
+function isRetryable(error) {
+  if (error instanceof BrokenTransferError || error instanceof StalledError) return true;
+  if (error instanceof HttpError) return RETRY_STATUSES.has(error.status);
+  if (error instanceof BlockedAddressError || error instanceof DiskSpaceError) return false;
+  const code = error?.code;
+  if (code && RETRY_CODES.has(code)) return true;
+  return error instanceof Error && (error.message === "aborted" || /socket hang up/i.test(error.message));
+}
+function readNote(file, url, folder) {
+  try {
+    const note = JSON.parse(import_node_fs19.default.readFileSync(file, "utf8"));
+    if (note?.schema !== 1 || note.url !== url) return void 0;
+    const dir2 = import_node_path18.default.resolve(folder);
+    if (import_node_path18.default.dirname(import_node_path18.default.resolve(note.finalPath)) !== dir2) return void 0;
+    if (import_node_path18.default.resolve(note.partPath) !== `${import_node_path18.default.resolve(note.finalPath)}.part`) return void 0;
+    return note;
+  } catch {
+    return void 0;
+  }
+}
+function writeNote(file, note) {
+  const tmp = `${file}.${process.pid}.tmp`;
+  import_node_fs19.default.writeFileSync(tmp, JSON.stringify(note), { mode: 384 });
+  import_node_fs19.default.renameSync(tmp, file);
+}
+function sizeOf(file) {
+  try {
+    const stat = import_node_fs19.default.statSync(file);
+    return stat.isFile() ? stat.size : void 0;
+  } catch {
+    return void 0;
+  }
+}
+function removeQuietly2(file) {
+  try {
+    import_node_fs19.default.rmSync(file, { force: true });
+  } catch {
+  }
+}
+function parseContentRange(header) {
+  const match = /^\s*bytes\s+(\d+)-(\d+)\/(\d+|\*)\s*$/i.exec(header ?? "");
+  if (!match) return void 0;
+  const start = Number(match[1]);
+  const end = Number(match[2]);
+  if (end < start) return void 0;
+  return { start, end, total: match[3] === "*" ? void 0 : Number(match[3]) };
+}
+function validatorOf(note) {
+  return note.etag ?? note.lastModified;
+}
+function wait(ms, signals2) {
+  return new Promise((resolve3, reject) => {
+    if (signals2.some((s) => s.aborted)) return reject(new AbortError());
+    const done = () => {
+      clearTimeout(timer);
+      for (const s of signals2) s.removeEventListener("abort", done);
+      reject(new AbortError());
+    };
+    const timer = setTimeout(() => {
+      for (const s of signals2) s.removeEventListener("abort", done);
+      resolve3();
+    }, ms);
+    for (const s of signals2) s.addEventListener("abort", done, { once: true });
+  });
+}
+function moveIntoPlace(partPath, finalPath) {
+  const next = () => freeFilePath(import_node_path18.default.dirname(finalPath), import_node_path18.default.basename(finalPath));
+  let target = finalPath;
+  for (; ; ) {
+    try {
+      import_node_fs19.default.linkSync(partPath, target);
+      removeQuietly2(partPath);
+      return target;
+    } catch (error) {
+      const code = error.code ?? "";
+      if (code === "EEXIST") {
+        target = next();
+        continue;
+      }
+      if (!NO_HARD_LINKS.has(code)) throw error;
+    }
+    if (import_node_fs19.default.existsSync(target)) {
+      target = next();
+      continue;
+    }
+    import_node_fs19.default.renameSync(partPath, target);
+    return target;
+  }
+}
+var NO_HARD_LINKS = /* @__PURE__ */ new Set(["EPERM", "ENOTSUP", "ENOSYS", "EOPNOTSUPP", "EXDEV", "EINVAL"]);
+async function folderFreeBytes(folder) {
+  try {
+    const disk = await import_promises12.default.statfs(folder);
+    return disk.blocks > 0 ? disk.bavail * disk.bsize : void 0;
+  } catch {
+    return void 0;
+  }
+}
+async function downloadDirectFile(o2) {
+  const waits = o2.timing?.waitsMs ?? RECONNECT_WAITS_MS;
+  const idleMs = o2.timing?.idleMs ?? FILE_IDLE_MS;
+  const signals2 = [o2.signal, o2.pauseSignal, o2.releaseSignal].filter((s) => s !== void 0);
+  const link = new URL(o2.url);
+  let note = readNote(o2.noteFile, o2.url, o2.folder);
+  if (note && sizeOf(note.partPath) === void 0) note = void 0;
+  if (note) {
+    o2.onPart?.(note.partPath);
+    o2.onName?.(import_node_path18.default.basename(note.finalPath));
+  }
+  const ended = () => {
+    if (o2.releaseSignal?.aborted) return new AbortError();
+    if (o2.signal.aborted) {
+      if (note) {
+        removeQuietly2(note.partPath);
+        o2.onPart?.(void 0);
+      }
+      removeQuietly2(o2.noteFile);
+      return new AbortError();
+    }
+    if (o2.pauseSignal?.aborted) return new PausedError();
+    return void 0;
+  };
+  const fail2 = (error) => {
+    if (note) {
+      removeQuietly2(note.partPath);
+      o2.onPart?.(void 0);
+    }
+    removeQuietly2(o2.noteFile);
+    return error;
+  };
+  let fresh = false;
+  const attempt = async (onBytes) => {
+    const have = note ? sizeOf(note.partPath) ?? 0 : 0;
+    const ranged = !fresh && note !== void 0 && note.identity && have > 0;
+    const controller = new AbortController();
+    let stalled = false;
+    let timer;
+    const arm = () => {
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => {
+        stalled = true;
+        controller.abort();
+      }, idleMs);
+    };
+    const stop = () => controller.abort();
+    for (const s of signals2) s.addEventListener("abort", stop);
+    if (signals2.some((s) => s.aborted)) controller.abort();
+    let handle;
+    let body;
+    try {
+      arm();
+      let response;
+      try {
+        response = await openFileResponse(
+          o2.url,
+          o2.fetch ?? {},
+          controller.signal,
+          ranged && note ? { range: `bytes=${have}-`, ifRange: validatorOf(note) } : {}
+        );
+      } catch (error) {
+        if (error instanceof HttpError && error.status === 416 && ranged && note) {
+          return note.size !== void 0 && have === note.size ? "complete" : "restart";
+        }
+        throw error;
+      }
+      body = response.body;
+      const type = response.contentType.split(";")[0].trim().toLowerCase();
+      if (WEB_PAGE_TYPES.includes(type)) throw new Error(WEB_PAGE_MESSAGE);
+      if (response.status !== 200 && response.status !== 206) {
+        throw new HttpError(response.status, response.url.hostname);
+      }
+      let offset = 0;
+      let total;
+      if (response.status === 206) {
+        const range = parseContentRange(String(response.headers["content-range"] ?? ""));
+        if (!range) {
+          if (ranged) return "restart";
+          throw new Error("The server sent part of a file it wasn't asked for.");
+        }
+        if (!ranged) {
+          if (range.start !== 0) throw new Error("The server sent part of a file it wasn't asked for.");
+        } else if (range.start !== have) {
+          return "restart";
+        } else if (note && !validatorOf(note) && (range.total === void 0 || range.total !== note.size)) {
+          return "restart";
+        }
+        offset = range.start;
+        total = range.total;
+      }
+      const encoding = String(response.headers["content-encoding"] ?? "").trim().toLowerCase();
+      const name = note ? import_node_path18.default.basename(note.finalPath) : downloadFileName({
+        disposition: response.headers["content-disposition"],
+        answered: response.url,
+        link,
+        contentType: response.contentType
+      });
+      const gzipFile = /\.(gz|tgz)$/i.test(name) && (encoding === "gzip" || encoding === "x-gzip");
+      const unzip = gzipFile ? void 0 : decoder(encoding);
+      if (unzip && offset > 0) return "restart";
+      if (response.status === 200) {
+        const length = Number(response.headers["content-length"]);
+        total = !unzip && Number.isFinite(length) && length >= 0 ? length : void 0;
+      }
+      if (!note) {
+        for (; ; ) {
+          const finalPath = freeFilePath(o2.folder, name);
+          const partPath = `${finalPath}.part`;
+          try {
+            handle = await import_promises12.default.open(partPath, "wx");
+          } catch (error) {
+            if (error.code === "EEXIST") continue;
+            throw error;
+          }
+          note = { schema: 1, url: o2.url, partPath, finalPath, identity: !unzip };
+          o2.onPart?.(partPath);
+          o2.onName?.(import_node_path18.default.basename(finalPath));
+          break;
+        }
+      } else {
+        handle = await import_promises12.default.open(note.partPath, offset === 0 ? "w" : "a");
+      }
+      if (total !== void 0) {
+        const free = await (o2.freeBytes ?? folderFreeBytes)(o2.folder);
+        const needed = total - offset + DISK_MARGIN_BYTES;
+        if (free !== void 0 && free < needed) throw new DiskSpaceError(total - offset);
+      }
+      const etag = String(response.headers.etag ?? "").trim();
+      const lastModified = String(response.headers["last-modified"] ?? "").trim();
+      note = {
+        ...note,
+        size: total,
+        etag: etag && !/^W\//i.test(etag) ? etag : void 0,
+        lastModified: lastModified || void 0,
+        identity: !unzip
+      };
+      writeNote(o2.noteFile, note);
+      fresh = false;
+      const stream = unzip ? (0, import_node_stream10.pipeline)(response.body, unzip, () => void 0) : response.body;
+      if (unzip) {
+        const end = () => unzip.destroy(Object.assign(new Error("aborted"), { code: "ECONNRESET" }));
+        if (controller.signal.aborted) end();
+        else controller.signal.addEventListener("abort", end, { once: true });
+      }
+      let bytes = offset;
+      try {
+        for await (const chunk of stream) {
+          if (controller.signal.aborted) throw new AbortError();
+          await handle.write(chunk);
+          bytes += chunk.length;
+          onBytes(chunk.length);
+          o2.onProgress?.({ bytes, total });
+          arm();
+        }
+      } finally {
+        unzip?.destroy();
+      }
+      await handle.close();
+      handle = void 0;
+      if (total !== void 0 && bytes < total) throw new BrokenTransferError();
+      if (total !== void 0 && bytes > total) {
+        throw new Error("The server sent more of the file than it said it would. Nothing was kept.");
+      }
+      return "complete";
+    } catch (error) {
+      if (stalled) throw new StalledError();
+      throw error;
+    } finally {
+      if (timer) clearTimeout(timer);
+      for (const s of signals2) s.removeEventListener("abort", stop);
+      body?.destroy();
+      await handle?.close().catch(() => void 0);
+    }
+  };
+  try {
+    if (o2.politeWaitMs && o2.politeWaitMs > 0 && !note) await wait(o2.politeWaitMs, signals2);
+  } catch {
+    throw ended() ?? new AbortError();
+  }
+  let triesInRow = 0;
+  let reconnects = 0;
+  let lastError;
+  for (; ; ) {
+    const stop = ended();
+    if (stop) throw stop;
+    let gained = 0;
+    let outcome;
+    try {
+      outcome = await attempt((n2) => gained += n2);
+    } catch (error) {
+      const stop2 = ended();
+      if (stop2) throw stop2;
+      if (!isRetryable(error)) throw fail2(error);
+      lastError = error;
+      triesInRow = gained >= MIN_PROGRESS_BYTES ? 1 : triesInRow + 1;
+      if (triesInRow > TRIES_WITHOUT_PROGRESS || reconnects >= MAX_RECONNECTS) {
+        if (note && (sizeOf(note.partPath) ?? 0) > 0) throw new PausedError("interrupted");
+        throw fail2(lastError);
+      }
+      reconnects++;
+      try {
+        await wait(waits[Math.min(triesInRow - 1, waits.length - 1)], signals2);
+      } catch {
+        throw ended() ?? new AbortError();
+      }
+      continue;
+    }
+    if (outcome === "restart") {
+      if (fresh) throw fail2(new Error("The server's answers to a resumed download didn't fit together."));
+      fresh = true;
+      if (note) {
+        try {
+          import_node_fs19.default.truncateSync(note.partPath, 0);
+        } catch {
+        }
+      }
+      continue;
+    }
+    const current = note;
+    const size = sizeOf(current.partPath) ?? 0;
+    if (current.size !== void 0 && size !== current.size) {
+      throw fail2(new Error("The file on disk isn't the size the server said. Nothing was kept."));
+    }
+    const filePath = moveIntoPlace(current.partPath, current.finalPath);
+    o2.onPart?.(void 0);
+    removeQuietly2(o2.noteFile);
+    await (o2.mark ?? markDownloaded)(filePath, o2.url);
+    return { filePath, bytes: size };
+  }
+}
 
 // src/lib/linked-files.ts
-var import_node_fs17 = __toESM(require("node:fs"), 1);
-var import_node_path19 = __toESM(require("node:path"), 1);
+var import_node_fs20 = __toESM(require("node:fs"), 1);
+var import_node_path20 = __toESM(require("node:path"), 1);
 
 // node_modules/linkedom/esm/shared/symbols.js
 var CHANGED = /* @__PURE__ */ Symbol("changed");
@@ -33064,27 +34002,6 @@ function decodeHtml(body, contentType) {
   return textDecoder2(charsetOf(contentType, body)).decode(body);
 }
 
-// src/lib/download-name.ts
-var import_node_path17 = __toESM(require("node:path"), 1);
-var UNSAFE = /[<>:"/\\|?*\u0000-\u001f\u007f]+/g;
-var MAX_NAME_BYTES = 200;
-function safeFileName(raw, fallback = "file") {
-  const ext = import_node_path17.default.extname(raw);
-  let stem = raw.slice(0, raw.length - ext.length).replace(UNSAFE, " ").replace(/\s+/g, " ").trim().replace(/^[. ]+|[. ]+$/g, "");
-  let safeExt = ext.replace(UNSAFE, "").replace(/\s+/g, "").toLowerCase();
-  if (safeExt.length > 16 || safeExt === ".") safeExt = "";
-  while (stem && Buffer.byteLength(stem + safeExt, "utf8") > MAX_NAME_BYTES) stem = [...stem].slice(0, -1).join("");
-  return `${safeDeviceName(stem) || fallback}${safeExt}`;
-}
-function lastSegment(address) {
-  const raw = address.pathname.split("/").filter(Boolean).pop() ?? "";
-  try {
-    return decodeURIComponent(raw);
-  } catch {
-    return raw;
-  }
-}
-
 // src/lib/markdown-text.ts
 var FENCE = /^(?:[ \t>]|[-*+][ \t]|\d+[.)][ \t])*(`{3,}|~{3,})([^\n]*)$/;
 var MASK = "\uFFFC";
@@ -33235,9 +34152,9 @@ function markdownLinks(markdown, baseUrl) {
 }
 
 // src/lib/page-markdown.ts
-var import_node_crypto6 = require("node:crypto");
-var fs13 = __toESM(require("node:fs"), 1);
-var path21 = __toESM(require("node:path"), 1);
+var import_node_crypto7 = require("node:crypto");
+var fs16 = __toESM(require("node:fs"), 1);
+var path22 = __toESM(require("node:path"), 1);
 
 // src/lib/html-markdown.ts
 var ELEMENT = 1;
@@ -33595,359 +34512,6 @@ var STOPWORDS = new Set(
 );
 var segmenter = typeof Intl.Segmenter === "function" ? new Intl.Segmenter(void 0, { granularity: "word" }) : void 0;
 
-// src/lib/safe-fetch.ts
-var import_node_dns = __toESM(require("node:dns"), 1);
-var import_node_fs16 = __toESM(require("node:fs"), 1);
-var import_node_http = __toESM(require("node:http"), 1);
-var import_node_https = __toESM(require("node:https"), 1);
-var import_node_net = __toESM(require("node:net"), 1);
-var import_node_zlib = __toESM(require("node:zlib"), 1);
-var BlockedAddressError = class extends Error {
-  constructor(host, action = "read") {
-    super(`Won't ${action} ${host}: it's a local or private network address.`);
-    this.name = "BlockedAddressError";
-  }
-};
-var HttpError = class extends Error {
-  constructor(status, host) {
-    super(`HTTP ${status} from ${host}`);
-    this.status = status;
-    this.host = host;
-    this.name = "HttpError";
-  }
-  status;
-  host;
-};
-var BLOCKED = new import_node_net.default.BlockList();
-for (const [address, prefix] of [
-  ["0.0.0.0", 8],
-  // "this network", unspecified
-  ["10.0.0.0", 8],
-  // private
-  ["100.64.0.0", 10],
-  // carrier-grade NAT
-  ["127.0.0.0", 8],
-  // loopback
-  ["169.254.0.0", 16],
-  // link-local (and cloud metadata services)
-  ["172.16.0.0", 12],
-  // private
-  ["192.0.0.0", 24],
-  // IETF protocol assignments
-  ["192.0.2.0", 24],
-  // documentation
-  ["192.168.0.0", 16],
-  // private
-  ["198.51.100.0", 24],
-  // documentation
-  ["203.0.113.0", 24],
-  // documentation
-  ["224.0.0.0", 4],
-  // multicast
-  ["240.0.0.0", 4]
-  // reserved, broadcast
-]) {
-  BLOCKED.addSubnet(address, prefix, "ipv4");
-}
-for (const [address, prefix] of [
-  ["::", 96],
-  // unspecified, loopback, IPv4-compatible
-  ["100::", 64],
-  // discard
-  ["2001:db8::", 32],
-  // documentation
-  ["fc00::", 7],
-  // unique local (private)
-  ["fe80::", 10],
-  // link-local
-  ["fec0::", 10],
-  // site-local (deprecated)
-  ["ff00::", 8]
-  // multicast
-]) {
-  BLOCKED.addSubnet(address, prefix, "ipv6");
-}
-function ipv6Groups(ip) {
-  let text = ip.toLowerCase();
-  const dotted = /(\d+)\.(\d+)\.(\d+)\.(\d+)$/.exec(text);
-  if (dotted) {
-    const [a2, b, c3, d] = dotted.slice(1).map(Number);
-    text = `${text.slice(0, dotted.index)}${(a2 << 8 | b).toString(16)}:${(c3 << 8 | d).toString(16)}`;
-  }
-  const halves = text.split("::");
-  if (halves.length > 2) return void 0;
-  const parse5 = (part) => part ? part.split(":").map((g) => parseInt(g, 16)) : [];
-  const left = parse5(halves[0]);
-  const right = halves.length === 2 ? parse5(halves[1]) : [];
-  const fill = halves.length === 2 ? 8 - left.length - right.length : 0;
-  if (fill < 0) return void 0;
-  const groups = [...left, ...Array(fill).fill(0), ...right];
-  return groups.length === 8 && groups.every((g) => Number.isInteger(g) && g >= 0 && g <= 65535) ? groups : void 0;
-}
-function embeddedIpv4(ip) {
-  const g = ipv6Groups(ip);
-  if (!g) return void 0;
-  const mapped = g.slice(0, 5).every((x) => x === 0) && g[5] === 65535;
-  const nat64 = g[0] === 100 && g[1] === 65435 && g.slice(2, 6).every((x) => x === 0);
-  if (!mapped && !nat64) return void 0;
-  return [g[6] >> 8, g[6] & 255, g[7] >> 8, g[7] & 255].join(".");
-}
-function isBlockedAddress(ip) {
-  const version = import_node_net.default.isIP(ip);
-  if (version === 4) return BLOCKED.check(ip, "ipv4");
-  if (version === 6) {
-    const v4 = embeddedIpv4(ip);
-    return v4 ? BLOCKED.check(v4, "ipv4") : BLOCKED.check(ip, "ipv6");
-  }
-  return true;
-}
-var LOCAL_SUFFIXES = [".localhost", ".local", ".internal", ".home.arpa"];
-function isBlockedHostname(host) {
-  const name = host.toLowerCase().replace(/\.$/, "");
-  return name === "localhost" || LOCAL_SUFFIXES.some((suffix) => name.endsWith(suffix));
-}
-var DEFAULT_TIMEOUT_MS = 15e3;
-var DEFAULT_MAX_BYTES = 5 * 1024 * 1024;
-var DEFAULT_MAX_REDIRECTS = 5;
-var USER_AGENT = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15";
-var systemResolve = async (host) => (await import_node_dns.default.promises.lookup(host, { all: true, verbatim: true })).map((a2) => ({
-  address: a2.address,
-  family: a2.family === 6 ? 6 : 4
-}));
-function abortError() {
-  return Object.assign(new Error("The request was stopped."), { name: "AbortError" });
-}
-function untilStopped(promise, signal) {
-  return new Promise((resolve3, reject) => {
-    const stop = () => reject(abortError());
-    if (signal.aborted) stop();
-    else signal.addEventListener("abort", stop, { once: true });
-    promise.then(
-      (value) => {
-        signal.removeEventListener("abort", stop);
-        resolve3(value);
-      },
-      (error) => {
-        signal.removeEventListener("abort", stop);
-        reject(error);
-      }
-    );
-  });
-}
-function formatSize(bytes) {
-  return bytes >= 1024 * 1024 ? `${Math.round(bytes / (1024 * 1024))} MB` : `${Math.ceil(bytes / 1024)} KB`;
-}
-async function checkedAddresses(host, resolve3, allow) {
-  if (isBlockedHostname(host)) throw new BlockedAddressError(host);
-  const literal = import_node_net.default.isIP(host);
-  if (literal) {
-    if (!allow(host)) throw new BlockedAddressError(host);
-    return [{ address: host, family: literal === 6 ? 6 : 4 }];
-  }
-  const addresses = await resolve3(host);
-  if (addresses.length === 0) throw new Error(`Couldn't find ${host}.`);
-  if (addresses.some((a2) => !allow(a2.address))) throw new BlockedAddressError(host);
-  return addresses;
-}
-function decoder(encoding) {
-  switch ((encoding ?? "").trim().toLowerCase()) {
-    case "gzip":
-    case "x-gzip":
-      return import_node_zlib.default.createGunzip();
-    case "deflate":
-      return import_node_zlib.default.createInflate();
-    case "br":
-      return import_node_zlib.default.createBrotliDecompress();
-    default:
-      return void 0;
-  }
-}
-function request(url, targets, headers, signal) {
-  const client = url.protocol === "https:" ? import_node_https.default : import_node_http.default;
-  return new Promise((resolve3, reject) => {
-    const req = client.request(
-      {
-        protocol: url.protocol,
-        hostname: url.hostname,
-        port: url.port || void 0,
-        path: `${url.pathname}${url.search}`,
-        method: "GET",
-        headers: {
-          "user-agent": headers.userAgent,
-          accept: headers.accept,
-          "accept-encoding": headers.acceptEncoding,
-          "accept-language": "en;q=0.9, *;q=0.5",
-          ...headers.range ? { range: headers.range } : {},
-          ...headers.range && headers.ifRange ? { "if-range": headers.ifRange } : {}
-        },
-        // Connect only to addresses that were checked — never a fresh lookup. All of
-        // them, so Node can fall back from a dead one (Happy Eyeballs).
-        lookup: (_host, options, callback) => {
-          if (options.all) callback(null, targets);
-          else callback(null, targets[0].address, targets[0].family);
-        },
-        signal
-      },
-      (response) => resolve3({
-        status: response.statusCode ?? 0,
-        location: response.headers.location,
-        contentType: String(response.headers["content-type"] ?? ""),
-        response
-      })
-    );
-    req.on("error", reject);
-    req.end();
-  });
-}
-async function readBody(hop, maxBytes, signal) {
-  const unzip = decoder(hop.response.headers["content-encoding"]);
-  const stream = unzip ? hop.response.pipe(unzip) : hop.response;
-  if (unzip) hop.response.on("error", (error) => unzip.destroy(error));
-  const chunks = [];
-  let size = 0;
-  try {
-    for await (const chunk of stream) {
-      if (signal.aborted) throw abortError();
-      size += chunk.length;
-      if (size > maxBytes) throw new Error(`The page is larger than ${formatSize(maxBytes)}.`);
-      chunks.push(chunk);
-    }
-  } finally {
-    hop.response.destroy();
-    unzip?.destroy();
-  }
-  return Buffer.concat(chunks);
-}
-async function reach(url, options, signal, acceptEncoding = "gzip, deflate, br", range = {}) {
-  const resolve3 = options.resolve ?? systemResolve;
-  const allow = options.allowAddress ?? ((ip) => !isBlockedAddress(ip));
-  const maxRedirects = options.maxRedirects ?? DEFAULT_MAX_REDIRECTS;
-  const acceptHeader = options.accept?.length ? `${options.accept.map((a2) => a2.endsWith("/") ? `${a2}*` : a2).join(", ")}, */*;q=0.1` : "*/*";
-  let current = new URL(url);
-  for (let redirects = 0; ; redirects++) {
-    if (current.protocol !== "http:" && current.protocol !== "https:") {
-      throw new Error("Only http and https links can be read.");
-    }
-    const host = current.hostname.replace(/^\[|\]$/g, "");
-    const targets = await untilStopped(checkedAddresses(host, resolve3, allow), signal);
-    if (signal.aborted) throw abortError();
-    const hop = await request(
-      current,
-      targets,
-      { accept: acceptHeader, userAgent: options.userAgent ?? USER_AGENT, acceptEncoding, ...range },
-      signal
-    );
-    if (hop.status >= 300 && hop.status < 400 && hop.location) {
-      hop.response.destroy();
-      if (redirects >= maxRedirects) throw new Error("The link redirects too many times.");
-      current = new URL(hop.location, current);
-      continue;
-    }
-    if (hop.status >= 400 || hop.status < 200) {
-      hop.response.destroy();
-      throw new HttpError(hop.status, host);
-    }
-    const type = hop.contentType.split(";")[0].trim().toLowerCase();
-    const accepted = [...options.accept ?? [], ...options.acceptAlso ?? []];
-    if (options.accept?.length && !accepted.some((a2) => a2.endsWith("/") ? type.startsWith(a2) : type === a2)) {
-      hop.response.destroy();
-      throw new Error(`This link isn't a web page (${type || "unknown type"}).`);
-    }
-    return { hop, url: current };
-  }
-}
-async function safeFetch(url, options = {}) {
-  const controller = new AbortController();
-  let timedOut = false;
-  const timer = setTimeout(() => {
-    timedOut = true;
-    controller.abort();
-  }, options.timeoutMs ?? DEFAULT_TIMEOUT_MS);
-  const stop = () => controller.abort();
-  if (options.signal?.aborted) controller.abort();
-  options.signal?.addEventListener("abort", stop);
-  try {
-    const { hop, url: reached } = await reach(url, options, controller.signal);
-    const body = await readBody(hop, options.maxBytes ?? DEFAULT_MAX_BYTES, controller.signal);
-    return { url: reached.toString(), status: hop.status, contentType: hop.contentType, body };
-  } catch (error) {
-    if (timedOut) throw new Error("The page took too long to load.");
-    if (options.signal?.aborted) throw abortError();
-    throw error;
-  } finally {
-    clearTimeout(timer);
-    options.signal?.removeEventListener("abort", stop);
-  }
-}
-var DEFAULT_IDLE_MS2 = 3e4;
-async function safeDownload(url, filePath, options) {
-  const controller = new AbortController();
-  let timedOut = false;
-  let timer;
-  const arm = (ms) => {
-    if (timer) clearTimeout(timer);
-    timer = setTimeout(() => {
-      timedOut = true;
-      controller.abort();
-    }, ms);
-  };
-  arm(options.timeoutMs ?? DEFAULT_TIMEOUT_MS);
-  const stop = () => controller.abort();
-  if (options.signal?.aborted) controller.abort();
-  options.signal?.addEventListener("abort", stop);
-  let handle;
-  let created = false;
-  try {
-    const { hop, url: reached } = await reach(url, options, controller.signal, "identity");
-    const type = hop.contentType.split(";")[0].trim().toLowerCase();
-    if (options.refuse?.includes(type)) {
-      hop.response.destroy();
-      throw new Error(`This link isn't a file (${type}).`);
-    }
-    const tooLarge = () => new Error(`The file is larger than ${formatSize(options.maxBytes)}.`);
-    const encoding = String(hop.response.headers["content-encoding"] ?? "").trim().toLowerCase();
-    const gzipFile = /\.(gz|tgz)$/i.test(filePath) && (encoding === "gzip" || encoding === "x-gzip");
-    const unzip = gzipFile ? void 0 : decoder(encoding);
-    const announced = Number(hop.response.headers["content-length"]);
-    if (!unzip && Number.isFinite(announced) && announced > options.maxBytes) {
-      hop.response.destroy();
-      throw tooLarge();
-    }
-    const stream = unzip ? hop.response.pipe(unzip) : hop.response;
-    if (unzip) hop.response.on("error", (error) => unzip.destroy(error));
-    const idleMs = options.idleMs ?? DEFAULT_IDLE_MS2;
-    let bytes = 0;
-    try {
-      arm(idleMs);
-      handle = await import_node_fs16.default.promises.open(filePath, "wx");
-      created = true;
-      for await (const chunk of stream) {
-        if (controller.signal.aborted) throw abortError();
-        bytes += chunk.length;
-        if (bytes > options.maxBytes) throw tooLarge();
-        await handle.write(chunk);
-        options.onBytes?.(bytes);
-        arm(idleMs);
-      }
-    } finally {
-      hop.response.destroy();
-      unzip?.destroy();
-    }
-    await handle.close();
-    handle = void 0;
-    return { url: reached.toString(), contentType: hop.contentType, bytes };
-  } catch (error) {
-    await handle?.close().catch(() => void 0);
-    if (created) import_node_fs16.default.rmSync(filePath, { force: true });
-    if (options.signal?.aborted) throw abortError();
-    if (timedOut) throw new Error("The download stalled.");
-    throw error;
-  } finally {
-    if (timer) clearTimeout(timer);
-    options.signal?.removeEventListener("abort", stop);
-  }
-}
-
 // src/lib/link-images.ts
 var MAX_IMAGE_BYTES = 10 * 1024 * 1024;
 function imageExtension(body) {
@@ -33968,10 +34532,10 @@ function imageExtension(body) {
 }
 
 // src/lib/monolith.ts
-var fs12 = __toESM(require("node:fs"), 1);
-var import_node_path18 = __toESM(require("node:path"), 1);
+var fs15 = __toESM(require("node:fs"), 1);
+var import_node_path19 = __toESM(require("node:path"), 1);
 function buildMonolithArgs(o2) {
-  const args = ["--output", import_node_path18.default.basename(o2.outputPath)];
+  const args = ["--output", import_node_path19.default.basename(o2.outputPath)];
   if (o2.noJavaScript) args.push("--no-js");
   args.push(o2.url);
   return args;
@@ -33990,15 +34554,15 @@ function webpageFilename(url) {
   }
   return `${safe || "webpage"}.html`;
 }
-function webpageOutputPath(folder, url, exists = fs12.existsSync) {
+function webpageOutputPath(folder, url, exists = fs15.existsSync) {
   return uniqueFilePath(folder, webpageFilename(url).replace(/\.html$/, ""), "html", exists);
 }
 function reserveWebpagePath(folder, url) {
-  const taken = (p) => fs12.lstatSync(p, { throwIfNoEntry: false }) !== void 0;
+  const taken = (p) => fs15.lstatSync(p, { throwIfNoEntry: false }) !== void 0;
   for (; ; ) {
     const candidate = webpageOutputPath(folder, url, taken);
     try {
-      fs12.writeFileSync(candidate, "", { flag: "wx" });
+      fs15.writeFileSync(candidate, "", { flag: "wx" });
       return candidate;
     } catch (error) {
       if (error.code !== "EEXIST") throw error;
@@ -34007,7 +34571,7 @@ function reserveWebpagePath(folder, url) {
 }
 function releaseEmpty(filePath) {
   try {
-    if (fs12.statSync(filePath).size === 0) fs12.unlinkSync(filePath);
+    if (fs15.statSync(filePath).size === 0) fs15.unlinkSync(filePath);
   } catch {
   }
 }
@@ -34015,7 +34579,7 @@ async function runMonolithSave(binaryPath, options) {
   let result;
   try {
     result = await runWithWatchdog(binaryPath, buildMonolithArgs(options), {
-      cwd: import_node_path18.default.dirname(options.outputPath),
+      cwd: import_node_path19.default.dirname(options.outputPath),
       idleMs: options.idleMs ?? DEFAULT_IDLE_MS,
       abortSignal: options.abortSignal,
       onSpawn: options.onSpawn
@@ -34563,10 +35127,10 @@ async function saveImages(urls, dir2, options = {}) {
         if (!extension) continue;
         bytes += response.body.length;
         const name = `image-${String(index + 1).padStart(2, "0")}.${extension}`;
-        fs13.mkdirSync(dir2, { recursive: true });
-        fs13.writeFileSync(path21.join(dir2, name), response.body, { flag: "wx" });
-        options.written?.push(path21.join(dir2, name));
-        options.onWritten?.(path21.resolve(dir2, name));
+        fs16.mkdirSync(dir2, { recursive: true });
+        fs16.writeFileSync(path22.join(dir2, name), response.body, { flag: "wx" });
+        options.written?.push(path22.join(dir2, name));
+        options.onWritten?.(path22.resolve(dir2, name));
         saved.set(list2[index], name);
       } catch {
       }
@@ -34584,15 +35148,15 @@ async function savePageAsMarkdown(url, folder, options = {}) {
     if (!urls.includes(address)) urls.push(address);
     return address;
   });
-  fs13.mkdirSync(folder, { recursive: true });
+  fs16.mkdirSync(folder, { recursive: true });
   const base = markdownBasename(page.ctx.title, page.ctx.url);
-  const taken = (p) => fs13.lstatSync(p, { throwIfNoEntry: false }) !== void 0;
+  const taken = (p) => fs16.lstatSync(p, { throwIfNoEntry: false }) !== void 0;
   let filePath;
   for (; ; ) {
     filePath = uniqueFilePath(folder, base, "md", taken);
     try {
-      fs13.writeFileSync(filePath, markdown, { flag: "wx" });
-      options.onWritten?.(path21.resolve(filePath));
+      fs16.writeFileSync(filePath, markdown, { flag: "wx" });
+      options.onWritten?.(path22.resolve(filePath));
       break;
     } catch (error) {
       if (error.code !== "EEXIST") throw error;
@@ -34604,12 +35168,12 @@ async function savePageAsMarkdown(url, folder, options = {}) {
   let dir2;
   const removeIfEmpty2 = (folderPath) => {
     try {
-      fs13.rmdirSync(folderPath);
+      fs16.rmdirSync(folderPath);
     } catch {
     }
   };
   try {
-    const assets = reserveAssetsDir(folder, path21.basename(filePath, ".md"));
+    const assets = reserveAssetsDir(folder, path22.basename(filePath, ".md"));
     dir2 = assets.dir;
     const saved = await saveImages(urls, dir2, { signal: options.signal, written, onWritten: options.onWritten });
     if (saved.size > 0) {
@@ -34620,7 +35184,7 @@ async function savePageAsMarkdown(url, folder, options = {}) {
       replaceFile(filePath, pageMarkdown(page, now, local));
     } else {
       removeIfEmpty2(dir2);
-      removeIfEmpty2(path21.join(folder, ASSETS_FOLDER));
+      removeIfEmpty2(path22.join(folder, ASSETS_FOLDER));
     }
     return {
       ...result,
@@ -34628,30 +35192,30 @@ async function savePageAsMarkdown(url, folder, options = {}) {
       ...saved.size > 0 ? { assets: { ...assets, files: written } } : {}
     };
   } catch (error) {
-    fs13.rmSync(filePath, { force: true });
-    for (const file of written) fs13.rmSync(file, { force: true });
+    fs16.rmSync(filePath, { force: true });
+    for (const file of written) fs16.rmSync(file, { force: true });
     if (dir2) removeIfEmpty2(dir2);
-    removeIfEmpty2(path21.join(folder, ASSETS_FOLDER));
+    removeIfEmpty2(path22.join(folder, ASSETS_FOLDER));
     throw error;
   }
 }
 function replaceFile(filePath, text) {
-  const draft = path21.join(path21.dirname(filePath), `.${(0, import_node_crypto6.randomUUID)()}.tmp`);
+  const draft = path22.join(path22.dirname(filePath), `.${(0, import_node_crypto7.randomUUID)()}.tmp`);
   try {
-    fs13.writeFileSync(draft, text, { flag: "wx" });
-    fs13.renameSync(draft, filePath);
+    fs16.writeFileSync(draft, text, { flag: "wx" });
+    fs16.renameSync(draft, filePath);
   } catch (error) {
-    fs13.rmSync(draft, { force: true });
+    fs16.rmSync(draft, { force: true });
     throw error;
   }
 }
 function reserveAssetsDir(folder, name) {
-  fs13.mkdirSync(path21.join(folder, ASSETS_FOLDER), { recursive: true });
+  fs16.mkdirSync(path22.join(folder, ASSETS_FOLDER), { recursive: true });
   for (let n2 = 1; ; n2++) {
     const candidate = n2 === 1 ? name : `${name} (${n2})`;
-    const dir2 = path21.join(folder, ASSETS_FOLDER, candidate);
+    const dir2 = path22.join(folder, ASSETS_FOLDER, candidate);
     try {
-      fs13.mkdirSync(dir2);
+      fs16.mkdirSync(dir2);
       return { dir: dir2, name: candidate };
     } catch (error) {
       if (error.code !== "EEXIST") throw error;
@@ -34684,7 +35248,7 @@ function filesAmong(links, page) {
   for (const { target, label } of links) {
     if (target.protocol !== "http:" && target.protocol !== "https:") continue;
     if (!sameSite(target.hostname, page.hostname)) continue;
-    const ext = import_node_path19.default.posix.extname(target.pathname).slice(1).toLowerCase();
+    const ext = import_node_path20.default.posix.extname(target.pathname).slice(1).toLowerCase();
     if (!FILE_EXTENSIONS.has(ext)) continue;
     target.hash = "";
     const known = found.get(target.href);
@@ -34732,7 +35296,7 @@ async function loadLinkedFiles(url, options = {}) {
   return isMarkdownFile(type, response.url) ? findLinkedFilesInMarkdown(text, response.url) : [];
 }
 function freeName(name, taken) {
-  const ext = import_node_path19.default.extname(name);
+  const ext = import_node_path20.default.extname(name);
   const stem = name.slice(0, name.length - ext.length);
   for (let n2 = 1; ; n2++) {
     const candidate = n2 === 1 ? name : `${stem} (${n2})${ext}`;
@@ -34743,8 +35307,8 @@ async function saveLinkedFiles(files, dir2, options = {}) {
   const saved = /* @__PURE__ */ new Map();
   const failed = [];
   let left = MAX_LINKED_TOTAL_BYTES;
-  import_node_fs17.default.mkdirSync(dir2, { recursive: true });
-  const taken = new Set(import_node_fs17.default.readdirSync(dir2).map((name) => name.toLowerCase()));
+  import_node_fs20.default.mkdirSync(dir2, { recursive: true });
+  const taken = new Set(import_node_fs20.default.readdirSync(dir2).map((name) => name.toLowerCase()));
   for (const [index, file] of files.entries()) {
     if (options.signal?.aborted) throw new AbortError();
     if (left <= 0) {
@@ -34754,15 +35318,15 @@ async function saveLinkedFiles(files, dir2, options = {}) {
     const name = freeName(file.name, taken);
     taken.add(name.toLowerCase());
     options.onProgress?.({ index: index + 1, total: files.length, name });
-    options.onWritten?.(import_node_path19.default.resolve(dir2, name));
+    options.onWritten?.(import_node_path20.default.resolve(dir2, name));
     try {
-      const { bytes } = await safeDownload(file.url, import_node_path19.default.join(dir2, name), {
+      const { bytes } = await safeDownload(file.url, import_node_path20.default.join(dir2, name), {
         signal: options.signal,
         maxBytes: Math.min(MAX_LINKED_FILE_BYTES, left),
         refuse: ["text/html", "application/xhtml+xml"]
       });
       left -= bytes;
-      options.written?.push(import_node_path19.default.join(dir2, name));
+      options.written?.push(import_node_path20.default.join(dir2, name));
       saved.set(file.url, name);
     } catch (error) {
       if (options.signal?.aborted) throw new AbortError();
@@ -34783,17 +35347,17 @@ function linkKey(address) {
 var escapeLinkText = (text) => text.replace(/[\\`*_[\]<]/g, "\\$&");
 function removeIfEmpty(folder) {
   try {
-    import_node_fs17.default.rmdirSync(folder);
+    import_node_fs20.default.rmdirSync(folder);
   } catch {
   }
 }
 async function attachLinkedFiles(page, files, options = {}) {
-  const folder = import_node_path19.default.dirname(page.filePath);
+  const folder = import_node_path20.default.dirname(page.filePath);
   const written = [];
   let reserved;
   const dropOwnFolders = () => {
     if (reserved) removeIfEmpty(reserved.dir);
-    removeIfEmpty(import_node_path19.default.join(folder, ASSETS_FOLDER));
+    removeIfEmpty(import_node_path20.default.join(folder, ASSETS_FOLDER));
   };
   let total = files?.length ?? 0;
   try {
@@ -34808,7 +35372,7 @@ async function attachLinkedFiles(page, files, options = {}) {
     }
     if (files.length === 0) return { saved: 0, total: 0, failed: [] };
     if (!page.assets) {
-      reserved = reserveAssetsDir(folder, import_node_path19.default.basename(page.filePath, import_node_path19.default.extname(page.filePath)));
+      reserved = reserveAssetsDir(folder, import_node_path20.default.basename(page.filePath, import_node_path20.default.extname(page.filePath)));
     }
     const assets = page.assets ?? reserved;
     const { saved, failed } = await saveLinkedFiles(files, assets.dir, { ...options, written });
@@ -34820,7 +35384,7 @@ async function attachLinkedFiles(page, files, options = {}) {
       const local = new Map(
         [...saved].map(([url, name]) => [linkKey(url), assetLink([ASSETS_FOLDER, assets.name, name])])
       );
-      const note = import_node_fs17.default.readFileSync(page.filePath, "utf8");
+      const note = import_node_fs20.default.readFileSync(page.filePath, "utf8");
       const linked = /* @__PURE__ */ new Set();
       let pointed = rewriteLinkTargets(note, ({ address, html }) => {
         const copy = html ? void 0 : local.get(linkKey(address));
@@ -34845,14 +35409,14 @@ ${unlinked.join("\n")}
     }
     return { saved: saved.size, total: files.length, failed, dir: assets.dir };
   } catch (error) {
-    for (const file of written) import_node_fs17.default.rmSync(file, { force: true });
+    for (const file of written) import_node_fs20.default.rmSync(file, { force: true });
     if (!(error instanceof AbortError)) {
       dropOwnFolders();
       const reason = error instanceof Error ? error.message : String(error);
       return { saved: 0, total, failed: (files ?? []).map((file) => ({ name: file.name, reason })) };
     }
-    import_node_fs17.default.rmSync(page.filePath, { force: true });
-    for (const file of page.assets?.files ?? []) import_node_fs17.default.rmSync(file, { force: true });
+    import_node_fs20.default.rmSync(page.filePath, { force: true });
+    for (const file of page.assets?.files ?? []) import_node_fs20.default.rmSync(file, { force: true });
     if (page.assets) removeIfEmpty(page.assets.dir);
     dropOwnFolders();
     throw error;
@@ -34860,14 +35424,14 @@ ${unlinked.join("\n")}
 }
 
 // src/lib/transcript-save.ts
-var import_node_fs18 = __toESM(require("node:fs"), 1);
-var import_node_path20 = __toESM(require("node:path"), 1);
+var import_node_fs21 = __toESM(require("node:fs"), 1);
+var import_node_path21 = __toESM(require("node:path"), 1);
 function saveTranscript(folder, title, transcript) {
   const filePath = uniqueFilePath(folder, title, "txt");
-  if (import_node_path20.default.dirname(import_node_path20.default.resolve(filePath)) !== import_node_path20.default.resolve(folder)) {
+  if (import_node_path21.default.dirname(import_node_path21.default.resolve(filePath)) !== import_node_path21.default.resolve(folder)) {
     throw new Error("Refusing to write the transcript outside the chosen folder.");
   }
-  import_node_fs18.default.writeFileSync(filePath, transcript, "utf-8");
+  import_node_fs21.default.writeFileSync(filePath, transcript, "utf-8");
   return filePath;
 }
 
@@ -34877,7 +35441,7 @@ var FINISH_ROOM_FACTOR = 1.05;
 async function sizeOnDisk(files) {
   const sizes = await Promise.all(
     [...new Set(files)].map(
-      (file) => import_promises12.default.stat(file).then(
+      (file) => import_promises13.default.stat(file).then(
         (stat) => stat.isFile() ? stat.size : 0,
         () => 0
       )
@@ -34887,7 +35451,7 @@ async function sizeOnDisk(files) {
 }
 var existing = (files) => files.filter((file) => {
   try {
-    return import_node_fs19.default.statSync(file).isFile();
+    return import_node_fs22.default.statSync(file).isFile();
   } catch {
     return false;
   }
@@ -34895,7 +35459,7 @@ var existing = (files) => files.filter((file) => {
 function discard(files) {
   for (const file of files) {
     try {
-      import_node_fs19.default.rmSync(file, { force: true });
+      import_node_fs22.default.rmSync(file, { force: true });
     } catch {
     }
   }
@@ -34938,8 +35502,8 @@ async function runLiveVideo(spec, live, ctx) {
       const recorded = await sizeOnDisk(files);
       const floor = Math.max(settings?.minFreeBytes ?? 0, recorded * FINISH_ROOM_FACTOR);
       if (floor <= 0) return;
-      const folder = files.length > 0 ? import_node_path21.default.dirname(files[0]) : spec.init.folder;
-      const disk = await import_promises12.default.statfs(folder);
+      const folder = files.length > 0 ? import_node_path22.default.dirname(files[0]) : spec.init.folder;
+      const disk = await import_promises13.default.statfs(folder);
       if (disk.blocks > 0 && disk.bavail * disk.bsize < floor) finishFor("disk");
     } catch {
     } finally {
@@ -35197,6 +35761,41 @@ async function runTranscript(spec, ctx) {
   );
   return { filePath: saveTranscript(spec.folder, title, transcript), title };
 }
+var SPEED_WINDOW_MS = 500;
+async function runFile(spec, ctx, deps) {
+  const { session } = ctx;
+  let windowAt = Date.now();
+  let windowBytes;
+  let speed;
+  const { filePath, bytes } = await downloadDirectFile({
+    url: spec.url,
+    folder: spec.folder,
+    noteFile: import_node_path22.default.join(ctx.dir, RESUME_NOTE),
+    signal: ctx.signal,
+    pauseSignal: ctx.pauseSignal,
+    releaseSignal: ctx.releaseSignal,
+    fetch: deps?.fileFetch,
+    timing: deps?.fileTiming,
+    politeWaitMs: spec.politeWaitMs,
+    onPart: (part) => ctx.onCleanupState({ ...emptyCleanup(), parts: part ? [part] : [] }),
+    onName: (name) => session.retitle(name),
+    onProgress: ({ bytes: bytes2, total }) => {
+      const now = Date.now();
+      if (windowBytes === void 0) {
+        windowBytes = bytes2;
+        windowAt = now;
+      } else if (now - windowAt >= SPEED_WINDOW_MS) {
+        speed = (bytes2 - windowBytes) * 1e3 / (now - windowAt);
+        windowBytes = bytes2;
+        windowAt = now;
+      }
+      const percent = total ? Math.min(100, bytes2 / total * 100) : void 0;
+      session.ytdlp({ type: "progress", progress: { downloadedBytes: bytes2, totalBytes: total, percent, speed } });
+    }
+  });
+  ctx.onFileSaved(1, filePath);
+  return { filePath, bytes };
+}
 function runSpec(spec, ctx, deps) {
   switch (spec.kind) {
     case "video":
@@ -35209,6 +35808,8 @@ function runSpec(spec, ctx, deps) {
       return runThumbnail(spec, ctx);
     case "transcript":
       return runTranscript(spec, ctx);
+    case "file":
+      return runFile(spec, ctx, deps);
   }
 }
 function savedOf(spec, outcome) {
@@ -35243,8 +35844,8 @@ var sleep = (ms) => new Promise((resolve3) => setTimeout(resolve3, ms));
 async function writeResult(dir2, result) {
   for (let attempt = 1; ; attempt++) {
     try {
-      if (import_node_fs20.default.existsSync(import_node_path22.default.join(dir2, CLAIMED_FILE))) return false;
-      return publishJsonExclusive(import_node_path22.default.join(dir2, RESULT_FILE), result);
+      if (import_node_fs23.default.existsSync(import_node_path23.default.join(dir2, CLAIMED_FILE))) return false;
+      return publishJsonExclusive(import_node_path23.default.join(dir2, RESULT_FILE), result);
     } catch (error) {
       if (attempt >= RESULT_ATTEMPTS) throw error;
       await sleep(RESULT_RETRY_MS);
@@ -35274,7 +35875,8 @@ function keptCleanup(state) {
     destinations: [...state?.destinations ?? []],
     mergeTargets: [...state?.mergeTargets ?? []],
     extras: [...state?.extras ?? []],
-    ...state ? coverFolderPart(state) : {}
+    ...state ? coverFolderPart(state) : {},
+    ...state ? partsOf(state) : {}
   };
 }
 var unique = (items) => [...new Set(items)];
@@ -35289,7 +35891,9 @@ function mergeCleanup(previous, current) {
     ...coverFolderPart({
       coverFolder: current.coverFolder ?? previous.coverFolder,
       finished: unique([...previous.finished ?? [], ...current.finished ?? []])
-    })
+    }),
+    // A direct file's one part, which a run reports gone once the file has its name: the current run's word stands.
+    ...partsOf(current.parts !== void 0 ? current : previous)
   };
 }
 function endedWithSiteBlock(spec, outcome) {
@@ -35303,8 +35907,8 @@ function endedWithSiteBlock(spec, outcome) {
 }
 function blockedSiteOf(dir2) {
   try {
-    const spec = readJson(import_node_path22.default.join(dir2, JOB_FILE));
-    const result = readJson(import_node_path22.default.join(dir2, CLAIMED_FILE)) ?? readJson(import_node_path22.default.join(dir2, RESULT_FILE));
+    const spec = readJson(import_node_path23.default.join(dir2, JOB_FILE));
+    const result = readJson(import_node_path23.default.join(dir2, CLAIMED_FILE)) ?? readJson(import_node_path23.default.join(dir2, RESULT_FILE));
     if (!spec || !result || !spec.init) return void 0;
     return endedWithSiteBlock(spec, result.outcome) ? siteOf(spec.init.url) || void 0 : void 0;
   } catch {
@@ -35313,16 +35917,16 @@ function blockedSiteOf(dir2) {
 }
 async function runJob(dir2, deps) {
   const startTime = deps?.processStartTime ?? processStartTime;
-  const spec = readJson(import_node_path22.default.join(dir2, JOB_FILE));
+  const spec = readJson(import_node_path23.default.join(dir2, JOB_FILE));
   if (!spec) throw new Error(`No readable ${JOB_FILE} in ${dir2}`);
   if (!JOB_KINDS.includes(spec.kind)) throw new Error(`Unsupported job kind in ${dir2}`);
-  if (import_node_fs20.default.existsSync(import_node_path22.default.join(dir2, RESULT_FILE)) || import_node_fs20.default.existsSync(import_node_path22.default.join(dir2, CLAIMED_FILE))) return {};
+  if (import_node_fs23.default.existsSync(import_node_path23.default.join(dir2, RESULT_FILE)) || import_node_fs23.default.existsSync(import_node_path23.default.join(dir2, CLAIMED_FILE))) return {};
   const isLive = isLiveSpec(spec);
   const run3 = isLive ? void 0 : deps?.run;
   const lostRun = () => run3 !== void 0 && startOwner(dir2, run3) === "other";
   if (lostRun()) return {};
   const pausable = isPausableSpec(spec);
-  if (!isLive && (import_node_fs20.default.existsSync(import_node_path22.default.join(dir2, PAUSED_FILE)) || resumeClaims(dir2).length > 0)) return {};
+  if (!isLive && (import_node_fs23.default.existsSync(import_node_path23.default.join(dir2, PAUSED_FILE)) || resumeClaims(dir2).length > 0)) return {};
   if (pausable && readStopMode(dir2) === "pause") {
     publishPaused(dir2, "user");
     return {};
@@ -35334,7 +35938,7 @@ async function runJob(dir2, deps) {
   const finisher = new AbortController();
   const releaser = new AbortController();
   let live;
-  const stateFile = import_node_path22.default.join(dir2, STATE_FILE);
+  const stateFile = import_node_path23.default.join(dir2, STATE_FILE);
   const before2 = recovery2 > 0 ? readJson(stateFile) : void 0;
   const previous = isLive ? void 0 : readJson(stateFile);
   const carried = previous?.runId === spec.runId ? previous : void 0;
@@ -35342,14 +35946,15 @@ async function runJob(dir2, deps) {
   const previousSaved = carried?.savedCount ?? 0;
   let savedFiles = [...carried?.savedFiles ?? []];
   const earlierUnnamed = Math.max(0, previousSaved - savedFiles.length);
-  const resultFile = import_node_path22.default.join(dir2, RESULT_FILE);
-  const claimedFile = import_node_path22.default.join(dir2, CLAIMED_FILE);
+  const resultFile = import_node_path23.default.join(dir2, RESULT_FILE);
+  const claimedFile = import_node_path23.default.join(dir2, CLAIMED_FILE);
   let worker = { pid: process.pid, startedAt: "" };
   let children = [];
   let cleanup = mergeCleanup(previousCleanup, emptyCleanup());
   let fileSavedCount = previousSaved;
   const pauser = new AbortController();
   let pausedRun = false;
+  let pausedReason = "user";
   let ended = false;
   let lastStateWrite = 0;
   let stateTimer;
@@ -35385,9 +35990,9 @@ async function runJob(dir2, deps) {
   };
   const onSessionChange = () => {
     if (ended || stateTimer) return;
-    const wait = STATE_WRITE_MS - (Date.now() - lastStateWrite);
-    if (wait <= 0) writeState();
-    else stateTimer = setTimeout(writeState, wait);
+    const wait2 = STATE_WRITE_MS - (Date.now() - lastStateWrite);
+    if (wait2 <= 0) writeState();
+    else stateTimer = setTimeout(writeState, wait2);
   };
   let releaseKill;
   let releasing;
@@ -35410,12 +36015,12 @@ async function runJob(dir2, deps) {
     ).then(() => void 0);
   };
   const checkStop = () => {
-    if (isLive && import_node_fs20.default.existsSync(recoveryFile(dir2, recovery2 + 1))) return release();
+    if (isLive && import_node_fs23.default.existsSync(recoveryFile(dir2, recovery2 + 1))) return release();
     if (!isLive) {
       if (releaser.signal.aborted) return;
       if (lostRun()) return release();
     }
-    if (import_node_fs20.default.existsSync(resultFile) || import_node_fs20.default.existsSync(claimedFile)) {
+    if (import_node_fs23.default.existsSync(resultFile) || import_node_fs23.default.existsSync(claimedFile)) {
       if (isLive) release();
       else controller.abort();
       return;
@@ -35519,6 +36124,8 @@ async function runJob(dir2, deps) {
             cleanup = mergeCleanup(previousCleanup, state);
             writeState();
           },
+          // A direct file's download runs in this process: a release has no tool to end, so it ends the download.
+          ...spec.kind === "file" ? { releaseSignal: releaser.signal } : {},
           ...isLive ? {
             finishSignal: finisher.signal,
             releaseSignal: releaser.signal,
@@ -35534,6 +36141,7 @@ async function runJob(dir2, deps) {
       } catch (error) {
         if (error instanceof PausedError && !controller.signal.aborted) {
           pausedRun = true;
+          if (error.reason === "interrupted" && !pauser.signal.aborted) pausedReason = "interrupted";
           outcome = { ok: false, error: { name: "AbortError", message: "paused" } };
         } else if (error instanceof PausedError) {
           outcome = { ok: false, error: jobError(new AbortError()) };
@@ -35561,11 +36169,13 @@ async function runJob(dir2, deps) {
     children = [];
     if (pausedRun) {
       writeState();
-      if (!import_node_fs20.default.existsSync(resultFile) && !import_node_fs20.default.existsSync(claimedFile)) publishPaused(dir2, "user");
+      if (import_node_fs23.default.existsSync(resultFile) || import_node_fs23.default.existsSync(claimedFile)) return {};
+      publishPaused(dir2, pausedReason);
+      if (pausedReason === "interrupted") await tellInterrupted(dir2, spec, deps?.notify ?? notify);
       return {};
     }
     if (pausable && !outcome.ok && outcome.error.name === "AbortError") {
-      removePartialDownloads(cleanup.destinations, cleanup.mergeTargets, cleanup.extras);
+      removePartialDownloads(cleanup.destinations, cleanup.mergeTargets, [...cleanup.extras, ...cleanup.parts ?? []]);
       discardCoverFolderOf(cleanup);
     }
     if (spec.kind === "gallery" && previousSaved > 0) outcome = withEarlierFiles(outcome, previousSaved);
@@ -35573,10 +36183,10 @@ async function runJob(dir2, deps) {
     writeState();
     const snapshot = finalSnapshot(session, spec);
     savedCount = Math.max(fileSavedCount, savedOf(spec, outcome));
-    const superseded = isLive && import_node_fs20.default.existsSync(recoveryFile(dir2, recovery2 + 1));
+    const superseded = isLive && import_node_fs23.default.existsSync(recoveryFile(dir2, recovery2 + 1));
     if (!releaser.signal.aborted && !superseded && endedWithSiteBlock(spec, outcome)) {
       const site = siteOf(spec.init.url);
-      if (site) await pauseQueuedForSite(import_node_path22.default.dirname(import_node_path22.default.resolve(dir2)), site);
+      if (site) await pauseQueuedForSite(import_node_path23.default.dirname(import_node_path23.default.resolve(dir2)), site);
     }
     published = !releaser.signal.aborted && !superseded && await writeResult(dir2, {
       schema: 1,
@@ -35599,7 +36209,7 @@ async function runJob(dir2, deps) {
   if (spec.batch) {
     if (spec.batch.notify) {
       try {
-        await notifyBatchIfDone(import_node_path22.default.dirname(import_node_path22.default.resolve(dir2)), spec.batch.id, deps?.notify ?? notify);
+        await notifyBatchIfDone(import_node_path23.default.dirname(import_node_path23.default.resolve(dir2)), spec.batch.id, deps?.notify ?? notify);
       } catch {
       }
     }
@@ -35608,7 +36218,7 @@ async function runJob(dir2, deps) {
   if (!spec.notify) return end;
   try {
     const fresh = (file) => {
-      const age = ageMs(import_node_path22.default.join(dir2, file));
+      const age = ageMs(import_node_path23.default.join(dir2, file));
       return age !== void 0 && age <= WATCH_FRESH_MS;
     };
     if (fresh(WATCH_FILE) || fresh(VIEW_FILE)) return end;
@@ -35618,6 +36228,23 @@ async function runJob(dir2, deps) {
   } catch {
   }
   return end;
+}
+var INTERRUPTED_NOTICE = "Download Paused \xB7 The connection was lost. Resume it in Download History.";
+async function tellInterrupted(dir2, spec, notify2) {
+  try {
+    if (spec.batch) {
+      if (spec.batch.notify) await notifyBatchIfDone(import_node_path23.default.dirname(import_node_path23.default.resolve(dir2)), spec.batch.id, notify2);
+      return;
+    }
+    if (!spec.notify) return;
+    const fresh = (file) => {
+      const age = ageMs(import_node_path23.default.join(dir2, file));
+      return age !== void 0 && age <= WATCH_FRESH_MS;
+    };
+    if (fresh(WATCH_FILE) || fresh(VIEW_FILE)) return;
+    await notify2(NOTIFY_TITLE2, INTERRUPTED_NOTICE);
+  } catch {
+  }
 }
 function withEarlierFiles(outcome, earlier) {
   if (outcome.ok) {
@@ -35652,7 +36279,7 @@ function workerExit(o2) {
   let leaving = false;
   let crashTimer;
   const pumpBeforeExit = async (held) => {
-    const root = import_node_path23.default.dirname(import_node_path23.default.resolve(o2.dir));
+    const root = import_node_path24.default.dirname(import_node_path24.default.resolve(o2.dir));
     if (!held) {
       try {
         const site = blockedSiteOf(o2.dir);
@@ -35693,16 +36320,16 @@ var run2 = second?.startsWith(RUN_ARG_PREFIX) ? second.slice(RUN_ARG_PREFIX.leng
 var recovery = second === void 0 || run2 !== void 0 ? 0 : Number(second);
 function log(dir2, error) {
   try {
-    const file = import_node_path24.default.join(dir2, LOG_FILE);
+    const file = import_node_path25.default.join(dir2, LOG_FILE);
     const text = `${(/* @__PURE__ */ new Date()).toISOString()} ${error instanceof Error ? error.stack ?? error.message : String(error)}
 `;
     let previous = "";
     try {
-      previous = import_node_fs21.default.readFileSync(file, "utf8");
+      previous = import_node_fs24.default.readFileSync(file, "utf8");
     } catch {
     }
     const all = Buffer.from(previous + text, "utf8");
-    import_node_fs21.default.writeFileSync(file, all.length > LOG_LIMIT ? all.subarray(all.length - LOG_LIMIT) : all, { mode: 384 });
+    import_node_fs24.default.writeFileSync(file, all.length > LOG_LIMIT ? all.subarray(all.length - LOG_LIMIT) : all, { mode: 384 });
   } catch {
   }
 }

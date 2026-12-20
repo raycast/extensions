@@ -68,6 +68,7 @@ const KIND_LABEL: Record<DownloadKind, string> = {
   website: "Webpage",
   transcript: "Transcript",
   thumbnail: "Thumbnail",
+  file: "File",
 };
 
 /**

@@ -1,6 +1,7 @@
 import path from "node:path";
 import { isLoginRequiredError } from "./gallerydl.js";
 import {
+  type FileValue,
   type GalleryValue,
   type JobError,
   type JobResult,
@@ -127,6 +128,11 @@ export function describeJobOutcome(
         return { status: "failed", title: "Transcript Unavailable", message: error.message };
       }
       return { status: "failed", title: "Download Failed", message: errorSummary(error.message) };
+    }
+    case "file": {
+      if (!outcome.ok)
+        return { status: "failed", title: spec.titles.failed, message: errorSummary(outcome.error.message) };
+      return savedFile(spec.titles.done, (outcome.value as FileValue).filePath);
     }
   }
 }

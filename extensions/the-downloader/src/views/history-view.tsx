@@ -58,6 +58,7 @@ const FILTERS: { value: HistoryFilter; title: string; icon: Icon }[] = [
   { value: "images", title: "Images & Galleries", icon: Icon.Image },
   { value: "website", title: "Webpages", icon: Icon.Globe },
   { value: "transcript", title: "Transcripts", icon: Icon.Document },
+  { value: "file", title: "Files", icon: Icon.Box },
   { value: "failed", title: "Failed", icon: Icon.XMarkCircle },
 ];
 
@@ -470,7 +471,8 @@ export function DownloadHistory() {
         <List.Section title="Paused">
           {pausedRows.map((listed) => {
             const row = runningRow(listed.snapshot, hostOf(listed.job.spec.init.url));
-            const blocked = listed.snapshot.queue?.state === "paused" && listed.snapshot.queue.reason === "blocked";
+            // Nobody paused it (a site's block, a lost connection): it wants a look.
+            const blocked = listed.snapshot.queue?.state === "paused" && listed.snapshot.queue.reason !== undefined;
             return (
               <List.Item
                 key={listed.job.spec.runId}

@@ -35,6 +35,7 @@ const ACCENT: Record<DownloadKind, string> = {
   website: theme.blue,
   transcript: theme.yellow,
   thumbnail: theme.yellow,
+  file: theme.green,
 };
 
 /** Kinds that report a running count instead of a percentage, and what they count. */
@@ -182,11 +183,13 @@ function ring(s: DownloadSnapshot, now: number, accent: string): string {
       small =
         s.queue.reason === "blocked"
           ? "site refusing"
-          : noun
-            ? plural(s.items, noun)
-            : s.percent !== undefined
-              ? `at ${Math.floor(s.percent)}%`
-              : "";
+          : s.queue.reason === "interrupted"
+            ? "connection lost"
+            : noun
+              ? plural(s.items, noun)
+              : s.percent !== undefined
+                ? `at ${Math.floor(s.percent)}%`
+                : "";
     }
     bigSize = 26;
     bigColor = theme.muted;

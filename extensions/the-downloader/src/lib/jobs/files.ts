@@ -35,7 +35,10 @@ export const QUEUED_FILE = "queued";
  * paused and resumed meanwhile, and another worker runs it now) leaves without touching anything.
  */
 export const STARTED_FILE = "started";
-/** `{ schema: 1, at, reason: "user" | "blocked" }`: the job is paused and waits for a resume, not for a slot. */
+/**
+ * `{ schema: 1, at, reason: "user" | "blocked" | "interrupted" }`: the job is paused and waits for a resume, not for a
+ * slot. `interrupted`: a direct file paused itself when its connection stayed lost (nobody asked for it).
+ */
 export const PAUSED_FILE = "paused";
 /**
  * The paused marker under another name while one command resumes the job: renaming `paused` to `resuming.<id>` (an id
@@ -66,7 +69,7 @@ export const PAUSING_FILE = "pausing";
 export const QUEUE_FILE = "queue.json";
 
 export type MarkerFile = { schema: 1; at: number; run?: string };
-export type PausedMarker = MarkerFile & { reason: "user" | "blocked" };
+export type PausedMarker = MarkerFile & { reason: "user" | "blocked" | "interrupted" };
 export type QueueFile = { schema: 1; max: number | null };
 
 /**
@@ -219,7 +222,17 @@ export type TranscriptJobSpec = JobSpecBase & {
   tools: Omit<TranscriptTools, "scratchRoot">;
   cookiesFromBrowser?: string;
 };
-export type JobSpec = VideoJobSpec | GalleryJobSpec | WebsiteJobSpec | ThumbnailJobSpec | TranscriptJobSpec;
+/** A link straight to a file, downloaded by the worker's own HTTP code (see `direct-download.ts`). */
+export type FileJobSpec = JobSpecBase & {
+  kind: "file";
+  url: string;
+  folder: string;
+  titles: JobTitles;
+  /** A batch's same-site file waits this long first (with the limits on), as its videos do through yt-dlp's sleeps. */
+  politeWaitMs?: number;
+};
+export type JobSpec =
+  VideoJobSpec | GalleryJobSpec | WebsiteJobSpec | ThumbnailJobSpec | TranscriptJobSpec | FileJobSpec;
 
 /** A live recording: a video job told to record (`options.live`). */
 export function isLiveSpec(spec: JobSpec): spec is VideoJobSpec & { options: { live: object } } {
@@ -227,13 +240,14 @@ export function isLiveSpec(spec: JobSpec): spec is VideoJobSpec & { options: { l
 }
 /**
  * A running job of this kind can be paused and resumed from what is on disk: a video (yt-dlp goes on from its
- * `.part` files, a list skips what it saved) or a gallery (gallery-dl skips saved files). Not a recording (it has
- * Stop and Save) nor the kinds that take seconds (a webpage, a thumbnail, a transcript).
+ * `.part` files, a list skips what it saved), a gallery (gallery-dl skips saved files) or a direct file (a Range
+ * request goes on from its `.part`). Not a recording (it has Stop and Save) nor the kinds that take seconds (a
+ * webpage, a thumbnail, a transcript).
  */
 export function isPausableSpec(spec: JobSpec): boolean {
-  return (spec.kind === "video" && !isLiveSpec(spec)) || spec.kind === "gallery";
+  return (spec.kind === "video" && !isLiveSpec(spec)) || spec.kind === "gallery" || spec.kind === "file";
 }
-export const JOB_KINDS = ["video", "gallery", "website", "thumbnail", "transcript"] as const;
+export const JOB_KINDS = ["video", "gallery", "website", "thumbnail", "transcript", "file"] as const;
 
 export type GalleryValue = { files: number };
 export type WebsiteValue = {
@@ -245,12 +259,14 @@ export type WebsiteValue = {
 };
 export type ThumbnailValue = { filePath: string };
 export type TranscriptValue = { filePath: string; title: string };
+export type FileValue = { filePath: string; bytes: number };
 export type JobValues = {
   video: VideoDownloadResult;
   gallery: GalleryValue;
   website: WebsiteValue;
   thumbnail: ThumbnailValue;
   transcript: TranscriptValue;
+  file: FileValue;
 };
 export type JobValue = JobValues[keyof JobValues];
 
