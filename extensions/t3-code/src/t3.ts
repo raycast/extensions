@@ -4,9 +4,9 @@ import { homedir } from "node:os";
 import { extname, basename, isAbsolute, join } from "node:path";
 import { promisify } from "node:util";
 import { randomUUID } from "node:crypto";
-import { getPreferenceValues } from "@raycast/api";
+import { getPreferenceValues, open } from "@raycast/api";
 import { openRpc, RpcConnection } from "./rpc";
-import { threadDeepLink } from "./thread-links";
+import { registeredThreadLink, threadDeepLink } from "./thread-links";
 
 const run = promisify(execFile);
 
@@ -798,16 +798,38 @@ export function paletteThreads(snapshot: ShellSnapshot): PaletteThread[] {
   }));
 }
 
-/** Open supported desktops by ID; keep palette navigation for older installations. */
+/** Open by ID; keep palette navigation for older macOS installations. */
 export async function focusThread(
   target: PaletteThread,
   server?: Server,
 ): Promise<"opened" | "ambiguous" | "unfocused"> {
-  const name = await appName();
   const { environmentId } = await serverDescriptor(
     server?.origin ?? (await resolveOrigin()),
     server?.token,
   );
+  if (process.platform !== "darwin") {
+    const url = registeredThreadLink(environmentId, target.id);
+    if (!url) {
+      throw new Error(
+        "This T3 Code server did not provide a valid thread link.",
+      );
+    }
+    try {
+      if (process.platform === "linux") {
+        await run("xdg-open", [url]);
+      } else {
+        await open(url);
+      }
+    } catch (cause) {
+      throw new Error(
+        "Could not open the thread. Install a recent T3 Code desktop build and register its t3code:// handler.",
+        { cause },
+      );
+    }
+    return "opened";
+  }
+
+  const name = await appName();
   const url = threadDeepLink(
     environmentId,
     target.id,

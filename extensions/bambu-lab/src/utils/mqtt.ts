@@ -1,12 +1,21 @@
 import { useEffect, useState, useRef } from "react";
 import mqtt, { IClientOptions, MqttClient } from "mqtt";
 import { PrinterConnection, PrinterStatus } from "./types";
+import { mqttHost } from "./cloud";
 import { MQTT_CONFIG, SEQUENCE_IDS } from "./constants";
 
 function connectPrinter(
   printer: PrinterConnection,
   options: Pick<IClientOptions, "reconnectPeriod" | "connectTimeout"> = {},
 ) {
+  if (printer.connection === "cloud") {
+    if (!printer.cloud) throw new Error("Sign in to Bambu Cloud to reach this printer.");
+    return mqtt.connect(`mqtts://${mqttHost(printer.cloud.region)}:${MQTT_CONFIG.PORT}`, {
+      ...options,
+      username: printer.cloud.username,
+      password: printer.cloud.token,
+    });
+  }
   return mqtt.connect(`mqtts://${printer.ipAddress}:${MQTT_CONFIG.PORT}`, {
     ...options,
     username: MQTT_CONFIG.USERNAME,
@@ -123,7 +132,13 @@ export function useMQTT(printer: PrinterConnection, options: UseMQTTOptions = {}
   useEffect(() => {
     setIsConnecting(true);
 
-    const mqttClient = connectPrinter(printer);
+    let mqttClient: MqttClient;
+    try {
+      mqttClient = connectPrinter(printer);
+    } catch {
+      setIsConnecting(false);
+      return;
+    }
 
     mqttClient.on("connect", () => {
       setIsConnected(true);
@@ -160,7 +175,14 @@ export function useMQTT(printer: PrinterConnection, options: UseMQTTOptions = {}
         mqttClient.end();
       }
     };
-  }, [printer.ipAddress, printer.accessCode, printer.serialNumber, subscribeToReports, pushAllOnConnect]);
+  }, [
+    printer.ipAddress,
+    printer.accessCode,
+    printer.serialNumber,
+    printer.cloud?.token,
+    subscribeToReports,
+    pushAllOnConnect,
+  ]);
 
   const waitForConnection = async (): Promise<boolean> => {
     if (isConnected && clientRef.current?.connected) return true;

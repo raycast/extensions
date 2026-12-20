@@ -19,7 +19,8 @@ async function checkPlayerInstalled(player: string): Promise<boolean> {
 
 async function getDirectStreamUrl(plsUrl: string): Promise<string | null> {
   try {
-    const response = await fetch(plsUrl);
+    // Leave room in the widget action for launching Music and refreshing the card.
+    const response = await fetch(plsUrl, { signal: AbortSignal.timeout(5_000) });
     const plsContent = await response.text();
 
     // Parse PLS file to find first stream URL

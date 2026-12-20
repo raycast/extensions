@@ -3,6 +3,7 @@ import { fixedVersion, listVulnerabilities, parseAudit, severityName } from "./a
 import * as exec from "./exec";
 import { MiseOutputError } from "./exec";
 import fixture from "./fixtures/audit.json";
+import fixture2026125 from "./fixtures/audit-2026.12.5.json";
 
 describe("parseAudit", () => {
   const vulnerable = parseAudit(fixture);
@@ -27,6 +28,23 @@ describe("parseAudit", () => {
       fixed: [],
       url: "https://osv.dev/vulnerability/CVE-2026-0002",
     });
+  });
+
+  it("reads the CVSS score and config file mise 2026.12 adds, listing the highest-scored advisory first", () => {
+    const [jq] = parseAudit(fixture2026125);
+    expect(jq).toMatchObject({
+      tool: "jq",
+      version: "1.8.1",
+      score: 8.2,
+      sourcePath: "/Users/me/.config/mise/config.toml",
+    });
+    expect(jq.advisories[0]).toMatchObject({
+      id: "CVE-2026-32316",
+      cvss: { score: 8.2, vector: "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:L/A:H" },
+    });
+    const scores = jq.advisories.map((a) => a.cvss?.score ?? -1);
+    expect(scores).toEqual([...scores].sort((a, b) => b - a));
+    expect(jq.advisories.at(-1)).not.toHaveProperty("cvss");
   });
 
   it("returns nothing for a clean audit", () => {

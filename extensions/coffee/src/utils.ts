@@ -7,6 +7,7 @@ import {
   windowsStopCaffeinateIfMatches,
 } from "./windowsApi";
 import { parseCaffeinateTimeout } from "./duration";
+import { getSleepOptions, SleepOptions } from "./sleepOptions";
 import { getUserStopDecision } from "./userStopPolicy";
 import {
   CaffeinationReason,
@@ -31,6 +32,27 @@ export type { Schedule, CaffeinationReason, CaffeinationState, LegacySession, Se
 type Updates = {
   menubar: boolean;
   status: boolean;
+};
+
+/** The durations the menu bar and the widget offer. */
+export const DURATION_PRESETS: { label: string; seconds: number }[] = [
+  { label: "10 Minutes", seconds: 10 * 60 },
+  { label: "30 Minutes", seconds: 30 * 60 },
+  { label: "1 Hour", seconds: 1 * 3600 },
+  { label: "2 Hours", seconds: 2 * 3600 },
+  { label: "4 Hours", seconds: 4 * 3600 },
+  { label: "8 Hours", seconds: 8 * 3600 },
+  { label: "12 Hours", seconds: 12 * 3600 },
+];
+
+/** What the menu bar and the widget build on before the first scan lands. */
+export const EMPTY_STATE: CaffeinationState = {
+  isRunning: false,
+  isManaged: false,
+  sessionId: null,
+  externalCount: process.platform === "win32" ? null : 0,
+  totalSeconds: null,
+  startTime: null,
 };
 
 const CAFFEINATION_REASON_KEY = "caffeinationReason";
@@ -127,10 +149,14 @@ export async function startCaffeinate(
     await setWindowsSessionInfo(started.sessionId, { reason, prevention: started.prevention });
     session = started;
   } else {
-    const { preventDisplay, allowScreenSaver } = getPreferenceValues<Preferences>();
-    const { sessionId, prevention } = await startMacCaffeinate(generateArgs(timeout !== null, extraArgs), reason, {
-      allowScreenSaver: preventDisplay && allowScreenSaver,
-    });
+    const options = await getSleepOptions();
+    const { sessionId, prevention } = await startMacCaffeinate(
+      generateArgs(options, timeout !== null, extraArgs),
+      reason,
+      {
+        allowScreenSaver: options.preventDisplay && options.allowScreenSaver,
+      },
+    );
     session = { sessionId, prevention };
   }
 
@@ -226,7 +252,8 @@ export async function stopCaffeinateIfMatches(
   return result;
 }
 
-async function update(updates: Updates) {
+/** Refresh the menu bar and the status command after something changed what they show. */
+export async function update(updates: Updates) {
   const tasks: Promise<void>[] = [];
   if (updates.menubar) {
     tasks.push(tryLaunchCommand("index", {}));
@@ -245,8 +272,7 @@ async function tryLaunchCommand(commandName: string, context: { skipScheduleMoni
   }
 }
 
-function generateArgs(timed: boolean, extraArgs: string[]) {
-  const preferences = getPreferenceValues<Preferences>();
+function generateArgs(preferences: SleepOptions, timed: boolean, extraArgs: string[]) {
   const flags = [];
 
   if (preferences.preventDisplay) flags.push("d");

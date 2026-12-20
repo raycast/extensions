@@ -3,6 +3,14 @@ import fs from "node:fs";
 import test from "node:test";
 
 import type { AgentId } from "./types.ts";
+import { buildCodexAccountCandidates, codexAccountKey, resolveCodexAccountKey } from "../codex/accounts.ts";
+import {
+  AUTOMATIC_ACCOUNT,
+  duplicateWidgetPin,
+  parseWidgetAccountSelections,
+  resolveWidgetSlots,
+  widgetAccountLabels,
+} from "./widget-config.ts";
 import { buildWidgetGauges } from "./widget-gauges.ts";
 import type { WidgetAgentReading, WidgetDisplayOptions } from "./widget-gauges.ts";
 import { WIDGET_ICONS } from "./widget-icon.ts";
@@ -156,6 +164,193 @@ test("gauges open the Agent Usage row of the account they show", () => {
   assert.equal(gauge.detailsId, "claude-work");
   const [single] = buildWidgetGauges([{ agentId: "openrouter", metric: "headline" }], readings, base);
   assert.equal(single.detailsId, "openrouter");
+});
+
+test("the same quota can show separate accounts and keep their details links", () => {
+  const saved = parseWidgetAccountSelections(
+    '[{"agentId":"claude","accountId":"work"},{"agentId":"claude","accountId":"personal"}]',
+  );
+  const slots = resolveWidgetSlots(["claude:5h", "claude:5h"], ["claude"], () => true, saved);
+  const work = { ...claude, rowId: "claude-work", accountLabel: "Renamed" };
+  const personal = {
+    ...claude,
+    rowId: "claude-personal",
+    accountLabel: "Personal",
+    windows: [{ key: "5h", label: "5h", remaining: 75 }],
+  };
+  const accounts = new Map([
+    ["claude", personal],
+    ["claude-personal", personal],
+    ["claude-work", work],
+  ]);
+  const gauges = buildWidgetGauges(slots, accounts, base);
+  assert.deepEqual(
+    gauges.map(({ detailsId, value, subtitle }) => [detailsId, value, subtitle]),
+    [
+      ["claude-work", "20% used", "Renamed · 5h"],
+      ["claude-personal", "25% used", "Personal · 5h"],
+    ],
+  );
+  assert.equal(new Set(gauges.map((g) => g.id)).size, 2);
+  // Changing the second quota in preferences can create a duplicate pin.
+  assert.deepEqual(buildWidgetGauges([slots[0], slots[0]], accounts, base), gauges);
+  accounts.delete("claude-work");
+  assert.deepEqual(buildWidgetGauges(slots, accounts, base), [gauges[1]]);
+  accounts.set("claude-backup", { ...work, rowId: "claude-backup", accountLabel: "Backup" });
+  assert.deepEqual(
+    buildWidgetGauges(slots, accounts, base).map((gauge) => gauge.detailsId),
+    ["claude-backup", "claude-personal"],
+  );
+  accounts.set("claude-work", work);
+  assert.deepEqual(buildWidgetGauges(slots, accounts, base), gauges);
+});
+
+test("repeated Copilot slots use the first two accounts and leave the Claude slot in place", () => {
+  const [work, personal, other] = ["work", "personal", "other"].map((account, index): WidgetAgentReading => ({
+    id: "copilot",
+    name: "Copilot",
+    rowId: `copilot-${account}`,
+    accountLabel: account,
+    remaining: 90 - index * 10,
+    text: "",
+    windows: [],
+  }));
+  const accounts = new Map([
+    ["claude", claude],
+    ["copilot", work],
+    ["copilot-work", work],
+    ["copilot-personal", personal],
+    ["copilot-other", other],
+  ]);
+  const values = ["copilot", "copilot", "claude"];
+  const order = ["copilot", "claude"] as const;
+  const slots = resolveWidgetSlots(values, order, () => true);
+  const gauges = buildWidgetGauges(slots, accounts, base);
+  assert.deepEqual(
+    gauges.map(({ detailsId, value }) => [detailsId, value]),
+    [
+      ["copilot-work", "10% used"],
+      ["copilot-personal", "20% used"],
+      ["claude", "85% used"],
+    ],
+  );
+
+  const pinned = resolveWidgetSlots(values, order, () => true, [undefined, { agentId: "copilot", accountId: "work" }]);
+  assert.deepEqual(
+    buildWidgetGauges(pinned, accounts, base).map(({ detailsId }) => detailsId),
+    ["copilot-personal", "copilot-work", "claude"],
+  );
+
+  accounts.delete("copilot-personal");
+  accounts.delete("copilot-other");
+  assert.deepEqual(
+    buildWidgetGauges(slots, accounts, base).map(({ detailsId }) => detailsId),
+    ["copilot-work", "claude"],
+  );
+});
+
+test("a Codex pin follows the login to its stored row after an active account switch", () => {
+  const work = {
+    id: "codex-active",
+    label: "Work",
+    userId: "alex",
+    accountId: "work",
+    token: "original",
+    source: "active" as const,
+    authFilePath: "auth.json",
+  };
+  const [original] = buildCodexAccountCandidates([work], []);
+  const [active, stored] = buildCodexAccountCandidates(
+    [
+      { ...work, label: "Personal", accountId: "personal", token: "personal" },
+      { ...work, source: "stored", id: "codex-stored", token: "refreshed" },
+    ],
+    [],
+  );
+  const labels = widgetAccountLabels(
+    [active, stored].map(({ label }) => ({ accountLabel: label, accountDisplayName: "Alex" })),
+  );
+  assert.deepEqual(labels, ["Personal (Alex)", "Work (Alex)"]);
+  const accounts = new Map<string, WidgetAgentReading>();
+  for (const [index, account] of [active, stored].entries()) {
+    const reading: WidgetAgentReading = {
+      id: "codex",
+      name: "Codex",
+      rowId: `codex-${account.id}`,
+      accountLabel: labels[index],
+      remaining: index ? 80 : 40,
+      text: "",
+      windows: [],
+    };
+    if (!index) accounts.set("codex", reading);
+    accounts.set(`codex-${codexAccountKey(account)}`, reading);
+  }
+  const slots = resolveWidgetSlots(["codex", "codex"], ["codex"], () => true, [
+    { agentId: "codex", accountId: codexAccountKey(original) },
+  ]);
+  const [pinned, automatic] = buildWidgetGauges(slots, accounts, base);
+  assert.equal(pinned.detailsId, "codex-codex-stored");
+  assert.equal(pinned.subtitle, "Work (Alex)");
+  assert.match(pinned.tooltip, /Work \(Alex\): 20% used/);
+  assert.equal(automatic.subtitle, "Personal (Alex)");
+  accounts.delete(`codex-${codexAccountKey(stored)}`);
+  assert.deepEqual(buildWidgetGauges(slots, accounts, base), [automatic]);
+  assert.equal(codexAccountKey({ ...original, userId: null, accountId: null }), original.id);
+});
+
+test("Codex pins follow a unique account across sources without conflating team members", () => {
+  const manual = { id: "manual", label: "Work", accountId: "team", token: "manual-token" };
+  const work = { ...manual, id: "active", source: "active" as const, authFilePath: "auth.json", userId: "alex" };
+  const original = buildCodexAccountCandidates([work], [manual]).map(codexAccountKey);
+  assert.equal(original.length, 1);
+  const [personal, configured] = buildCodexAccountCandidates(
+    [{ ...work, token: "personal", accountId: "personal" }],
+    [manual],
+  ).map(codexAccountKey);
+  assert.equal(resolveCodexAccountKey(original[0], [personal, configured]), configured);
+  assert.equal(resolveCodexAccountKey(configured, original), original[0]);
+  assert.equal(resolveCodexAccountKey(manual.id, [personal, configured]), configured);
+
+  const [unknown] = buildCodexAccountCandidates([{ ...work, userId: null }], []).map(codexAccountKey);
+  const [other] = buildCodexAccountCandidates([{ ...work, userId: "sam" }], []).map(codexAccountKey);
+  assert.equal(resolveCodexAccountKey(unknown, [personal, ...original]), original[0]);
+  assert.equal(resolveCodexAccountKey(unknown, [other, ...original]), unknown);
+  assert.equal(resolveCodexAccountKey(original[0], [other, ...original]), original[0]);
+  assert.equal(resolveCodexAccountKey(original[0], [other]), original[0]);
+});
+
+test("a missing pin labels the only remaining account while automatic keeps the provider name", () => {
+  const personal = { ...claude, rowId: "claude-personal", accountLabel: "Personal", singleAccount: true };
+  const rows = new Map([["claude", personal]]);
+  const slot = { agentId: "claude", metric: "5h" } as const;
+  const [fallback] = buildWidgetGauges([{ ...slot, accountId: "work" }], rows, base);
+  assert.equal(fallback.detailsId, "claude-personal");
+  assert.equal(fallback.subtitle, "Personal · 5h");
+  assert.match(fallback.tooltip, /Claude 5h · Personal/);
+  assert.equal(buildWidgetGauges([slot], rows, base)[0].subtitle, "Claude 5h");
+});
+
+test("duplicate pins identify the conflicting slots and allow automatic picks or different quotas", () => {
+  const fields = [0, 2].map((index) => ({ index, agentId: "claude" as const, metric: "5h", options: [] }));
+  const values = { "account-0": "work", "account-2": "work" };
+  assert.match(duplicateWidgetPin(fields, values) ?? "", /Agent 1.*Agent 3/);
+  assert.equal(
+    duplicateWidgetPin(fields, { "account-0": AUTOMATIC_ACCOUNT, "account-2": AUTOMATIC_ACCOUNT }),
+    undefined,
+  );
+  fields[1].metric = "week";
+  assert.equal(duplicateWidgetPin(fields, values), undefined);
+});
+
+test("changing a slot's provider or switching to Auto ignores the saved account", () => {
+  const account = { agentId: "copilot", accountId: "work" } as const;
+  assert.deepEqual(
+    resolveWidgetSlots(["codex", "auto"], ["codex", "copilot"], () => true, [account, account]),
+    [
+      { agentId: "codex", metric: "headline" },
+      { agentId: "copilot", metric: "headline" },
+    ],
+  );
 });
 
 test("agents without a percentage show their text without a fraction", () => {

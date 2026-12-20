@@ -1,0 +1,106 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "rtk",
+  "title": "RTK",
+  "description": "Track estimated token savings and review recent commands from the local RTK CLI.",
+  "icon": "icon.png",
+  "author": "Exist",
+  "license": "MIT",
+  "platforms": [
+    "macOS"
+  ],
+  "categories": [
+    "Developer Tools",
+    "Productivity"
+  ],
+  "keywords": [
+    "rust",
+    "token",
+    "killer",
+    "savings",
+    "compression",
+    "ai"
+  ],
+  "commands": [
+    {
+      "name": "token-savings",
+      "title": "Token Savings",
+      "description": "Compare the estimated token savings of RTK by day and period.",
+      "mode": "view",
+      "subtitle": "RTK"
+    },
+    {
+      "name": "command-history",
+      "title": "Command History",
+      "description": "Search recent RTK command types and inspect their estimated savings.",
+      "mode": "view",
+      "subtitle": "RTK"
+    }
+  ],
+  "widgets": [
+    {
+      "name": "savings",
+      "title": "RTK Savings",
+      "description": "Estimated tokens saved and output reduction for your preferred period.",
+      "interval": "5m"
+    }
+  ],
+  "preferences": [
+    {
+      "name": "period",
+      "title": "Default Period",
+      "type": "dropdown",
+      "required": false,
+      "description": "Period for the savings widget and command. RTK groups days in UTC.",
+      "default": "7",
+      "data": [
+        {
+          "title": "Today",
+          "value": "1"
+        },
+        {
+          "title": "Last 7 Days",
+          "value": "7"
+        },
+        {
+          "title": "Last 30 Days",
+          "value": "30"
+        },
+        {
+          "title": "All Time",
+          "value": "all"
+        }
+      ]
+    },
+    {
+      "name": "executable",
+      "title": "RTK Executable",
+      "type": "file",
+      "required": false,
+      "description": "Select the RTK executable if automatic detection fails."
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.16.2",
+    "@raycast/utils": "^2.3.1"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "^22.13.10",
+    "@types/react": "^19.0.10",
+    "eslint": "^10.17.0",
+    "prettier": "^3.5.3",
+    "typescript": "^5.8.2"
+  },
+  "scripts": {
+    "build": "ray build -e dist",
+    "dev": "ray develop",
+    "lint": "ray lint",
+    "fix-lint": "ray lint --fix",
+    "check": "tsc --noEmit",
+    "publish": "npx @raycast/api@latest publish"
+  },
+  "allowScripts": {
+    "esbuild@0.28.2": true
+  }
+}

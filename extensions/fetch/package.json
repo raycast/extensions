@@ -130,5 +130,8 @@
     "sync-runner": "node scripts/sync-runner.mjs",
     "predev": "npm run sync-runner",
     "prebuild": "npm run sync-runner"
+  },
+  "overrides": {
+    "minimatch@>=9 <11": "^11.0.13"
   }
 }

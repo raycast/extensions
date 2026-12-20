@@ -1,0 +1,904 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "markdown-tasks",
+  "title": "Markdown Tasks",
+  "description": "Create, search, and complete tasks in Markdown files, manage them from Raycast AI chat, and track them in lists, widgets, and the macOS menu bar.",
+  "icon": "extension_icon.png",
+  "author": "bailey_jennings",
+  "categories": [
+    "Productivity"
+  ],
+  "license": "MIT",
+  "engines": {
+    "node": ">=22.22.2"
+  },
+  "platforms": [
+    "macOS",
+    "Windows"
+  ],
+  "preferences": [
+    {
+      "name": "tasksFolder",
+      "placeholder": "~/Documents/Tasks",
+      "type": "directory",
+      "title": "Tasks Folder",
+      "required": true,
+      "description": "Folder holding your Markdown notes. Any local folder works, including iCloud Drive and Dropbox. Subfolders are included."
+    },
+    {
+      "name": "inboxNotePath",
+      "placeholder": "Inbox.md",
+      "type": "textfield",
+      "required": false,
+      "default": "Inbox.md",
+      "description": "Note for tasks with no project, relative to the tasks folder. Created if it doesn't exist.",
+      "title": "Inbox Note"
+    },
+    {
+      "name": "taskHeading",
+      "placeholder": "Tasks",
+      "type": "textfield",
+      "required": false,
+      "default": "Tasks",
+      "description": "New tasks go under this heading. Created if missing.",
+      "title": "Heading"
+    },
+    {
+      "name": "taskPosition",
+      "type": "dropdown",
+      "required": false,
+      "default": "prepend",
+      "description": "Add new tasks to the top or bottom of the heading.",
+      "data": [
+        {
+          "title": "Top (newest first)",
+          "value": "prepend"
+        },
+        {
+          "title": "Bottom",
+          "value": "append"
+        }
+      ],
+      "title": "Insert Position"
+    },
+    {
+      "name": "projectProperty",
+      "placeholder": "type",
+      "type": "textfield",
+      "required": false,
+      "default": "type",
+      "description": "Frontmatter key that marks a note as a project.",
+      "title": "Project Property"
+    },
+    {
+      "name": "projectValue",
+      "placeholder": "project",
+      "type": "textfield",
+      "required": false,
+      "default": "project",
+      "description": "Value of the project property. Notes with status done/archived/cancelled are hidden.",
+      "title": "Project Value"
+    },
+    {
+      "name": "projectsFolder",
+      "type": "textfield",
+      "title": "Projects Folder",
+      "required": false,
+      "default": "Projects",
+      "placeholder": "Projects",
+      "description": "Where New Project creates notes, relative to the tasks folder. Leave empty for the top level."
+    },
+    {
+      "name": "taskTag",
+      "type": "textfield",
+      "title": "Task Tag",
+      "required": false,
+      "default": "",
+      "placeholder": "#task",
+      "description": "When set, only checkboxes with this tag count as tasks, and new tasks get it. Leave empty to treat every checkbox as a task. #waiting is reserved for Waiting For and is ignored here."
+    },
+    {
+      "name": "hideTaskTag",
+      "type": "checkbox",
+      "title": "Task Tag Display",
+      "label": "Hide the task tag in titles",
+      "required": false,
+      "default": false,
+      "description": "Shows titles without the task tag. It stays in your notes."
+    },
+    {
+      "name": "dateFormat",
+      "type": "dropdown",
+      "title": "Date Format",
+      "required": false,
+      "default": "emoji",
+      "description": "How dates are written on new and edited tasks. Both formats are always read, and a task keeps the format it already uses.",
+      "data": [
+        {
+          "title": "Emoji (📅 2026-12-15)",
+          "value": "emoji"
+        },
+        {
+          "title": "Inline Fields ([due:: 2026-12-15])",
+          "value": "dataview"
+        }
+      ]
+    },
+    {
+      "name": "taskCreationDate",
+      "type": "checkbox",
+      "label": "Append creation date to new tasks",
+      "required": false,
+      "default": false,
+      "description": "Adds the created date marker with today's date.",
+      "title": "Creation Date"
+    },
+    {
+      "name": "waitingFollowUp",
+      "type": "dropdown",
+      "required": false,
+      "default": "3",
+      "description": "Follow-up date for tasks marked #waiting when none is given. Weekend dates move to Monday.",
+      "data": [
+        {
+          "title": "In 2 days",
+          "value": "2"
+        },
+        {
+          "title": "In 3 days",
+          "value": "3"
+        },
+        {
+          "title": "In 1 week",
+          "value": "7"
+        },
+        {
+          "title": "None",
+          "value": "none"
+        }
+      ],
+      "title": "Default Follow-Up"
+    },
+    {
+      "name": "openWith",
+      "type": "dropdown",
+      "title": "Open Tasks In",
+      "required": false,
+      "default": "default",
+      "description": "App used by Show and Open actions. Obsidian needs the folder to be in a vault; Advanced URI (a community plugin) jumps to the task's line.",
+      "data": [
+        {
+          "title": "Default App",
+          "value": "default"
+        },
+        {
+          "title": "Obsidian",
+          "value": "obsidian"
+        },
+        {
+          "title": "Obsidian (Advanced URI, jump to line)",
+          "value": "obsidianAdvancedUri"
+        },
+        {
+          "title": "VS Code",
+          "value": "vscode"
+        },
+        {
+          "title": "Cursor",
+          "value": "cursor"
+        },
+        {
+          "title": "Zed",
+          "value": "zed"
+        }
+      ]
+    },
+    {
+      "name": "excludedFolders",
+      "type": "textfield",
+      "title": "Excluded Folders",
+      "placeholder": "Archive, Templates",
+      "required": false,
+      "description": "Folder names to skip, comma separated. Hidden folders like .git are always skipped."
+    }
+  ],
+  "commands": [
+    {
+      "name": "captureTaskCommand",
+      "title": "Capture Task",
+      "description": "Things-style quick entry: add a task with start and due dates to a project note.",
+      "mode": "view",
+      "arguments": [
+        {
+          "name": "text",
+          "placeholder": "Task",
+          "type": "text",
+          "required": false
+        }
+      ],
+      "preferences": [
+        {
+          "name": "rememberProject",
+          "type": "checkbox",
+          "title": "Remember Project",
+          "label": "Default to last used project",
+          "required": false,
+          "default": false,
+          "description": "Otherwise the project defaults to Inbox."
+        }
+      ]
+    },
+    {
+      "name": "viewTasksCommand",
+      "title": "View Tasks",
+      "description": "Browse tasks across your tasks folder: switch between Today, Upcoming, Anytime, Inbox or any project.",
+      "mode": "view",
+      "preferences": [
+        {
+          "name": "groupBy",
+          "type": "dropdown",
+          "title": "Group By",
+          "required": false,
+          "default": "project",
+          "description": "Group tasks by project/note (like Things) or by date bucket. Upcoming always groups by day.",
+          "data": [
+            {
+              "title": "Project",
+              "value": "project"
+            },
+            {
+              "title": "Date",
+              "value": "date"
+            }
+          ]
+        },
+        {
+          "name": "showCompletedToday",
+          "type": "checkbox",
+          "title": "Completed Today",
+          "label": "Show tasks completed today",
+          "default": true,
+          "required": false,
+          "description": "Shown in Today and when filtering by project."
+        }
+      ]
+    },
+    {
+      "name": "searchTasksCommand",
+      "title": "Search Tasks",
+      "description": "Search every task in your tasks folder by title, notes or project, like Things Quick Find.",
+      "mode": "view",
+      "arguments": [
+        {
+          "name": "query",
+          "placeholder": "Search",
+          "type": "text",
+          "required": false
+        }
+      ]
+    },
+    {
+      "name": "convertTaskDatesCommand",
+      "title": "Convert Task Dates",
+      "description": "Rewrite every task's dates as emoji or inline fields.",
+      "mode": "view"
+    },
+    {
+      "name": "showTodayTasksCommand",
+      "title": "Show Today",
+      "description": "Tasks starting or due today, plus overdue and completed today.",
+      "mode": "view",
+      "preferences": [
+        {
+          "name": "groupBy",
+          "type": "dropdown",
+          "title": "Group By",
+          "required": false,
+          "default": "project",
+          "description": "Group tasks by project/note (like Things) or by date bucket. Upcoming always groups by day.",
+          "data": [
+            {
+              "title": "Project",
+              "value": "project"
+            },
+            {
+              "title": "Date",
+              "value": "date"
+            }
+          ]
+        },
+        {
+          "name": "showCompletedToday",
+          "type": "checkbox",
+          "title": "Completed Today",
+          "label": "Show tasks completed today",
+          "default": true,
+          "required": false,
+          "description": "Shown in Today and when filtering by project."
+        }
+      ]
+    },
+    {
+      "name": "showUpcomingTasksCommand",
+      "title": "Show Upcoming",
+      "description": "Tasks with future start or due dates, by day.",
+      "mode": "view",
+      "preferences": [
+        {
+          "name": "groupBy",
+          "type": "dropdown",
+          "title": "Group By",
+          "required": false,
+          "default": "project",
+          "description": "Group tasks by project/note (like Things) or by date bucket. Upcoming always groups by day.",
+          "data": [
+            {
+              "title": "Project",
+              "value": "project"
+            },
+            {
+              "title": "Date",
+              "value": "date"
+            }
+          ]
+        },
+        {
+          "name": "showCompletedToday",
+          "type": "checkbox",
+          "title": "Completed Today",
+          "label": "Show tasks completed today",
+          "default": true,
+          "required": false,
+          "description": "Shown in Today and when filtering by project."
+        }
+      ]
+    },
+    {
+      "name": "showAnytimeTasksCommand",
+      "title": "Show Anytime",
+      "description": "Open tasks without a future date.",
+      "mode": "view",
+      "preferences": [
+        {
+          "name": "groupBy",
+          "type": "dropdown",
+          "title": "Group By",
+          "required": false,
+          "default": "project",
+          "description": "Group tasks by project/note (like Things) or by date bucket. Upcoming always groups by day.",
+          "data": [
+            {
+              "title": "Project",
+              "value": "project"
+            },
+            {
+              "title": "Date",
+              "value": "date"
+            }
+          ]
+        },
+        {
+          "name": "showCompletedToday",
+          "type": "checkbox",
+          "title": "Completed Today",
+          "label": "Show tasks completed today",
+          "default": true,
+          "required": false,
+          "description": "Shown in Today and when filtering by project."
+        }
+      ]
+    },
+    {
+      "name": "showWaitingTasksCommand",
+      "title": "Show Waiting for",
+      "description": "Open tasks tagged #waiting, by follow-up date.",
+      "mode": "view"
+    },
+    {
+      "name": "showInboxTasksCommand",
+      "title": "Show Inbox",
+      "description": "Undated tasks in the inbox note.",
+      "mode": "view",
+      "preferences": [
+        {
+          "name": "groupBy",
+          "type": "dropdown",
+          "title": "Group By",
+          "required": false,
+          "default": "project",
+          "description": "Group tasks by project/note (like Things) or by date bucket. Upcoming always groups by day.",
+          "data": [
+            {
+              "title": "Project",
+              "value": "project"
+            },
+            {
+              "title": "Date",
+              "value": "date"
+            }
+          ]
+        },
+        {
+          "name": "showCompletedToday",
+          "type": "checkbox",
+          "title": "Completed Today",
+          "label": "Show tasks completed today",
+          "default": true,
+          "required": false,
+          "description": "Shown in Today and when filtering by project."
+        }
+      ]
+    },
+    {
+      "name": "tasksMenuBar",
+      "title": "Tasks in Menu Bar",
+      "description": "Overdue and today's tasks from your tasks folder in the menu bar.",
+      "mode": "menu-bar",
+      "interval": "5m",
+      "preferences": [
+        {
+          "name": "titleMode",
+          "type": "dropdown",
+          "title": "Menu Bar Title",
+          "required": false,
+          "default": "counts",
+          "description": "What to show next to the icon.",
+          "data": [
+            {
+              "title": "Counts",
+              "value": "counts"
+            },
+            {
+              "title": "First Task",
+              "value": "firstTask"
+            },
+            {
+              "title": "None",
+              "value": "none"
+            }
+          ]
+        },
+        {
+          "name": "iconMode",
+          "type": "dropdown",
+          "title": "Menu Bar Icon",
+          "required": false,
+          "default": "always",
+          "description": "When to show an icon.",
+          "data": [
+            {
+              "title": "Always",
+              "value": "always"
+            },
+            {
+              "title": "Status Only",
+              "value": "status"
+            },
+            {
+              "title": "Never",
+              "value": "never"
+            }
+          ]
+        },
+        {
+          "name": "showCompletedToday",
+          "type": "checkbox",
+          "title": "Sections",
+          "label": "Show Completed Today",
+          "default": true,
+          "required": false,
+          "description": "List tasks completed today."
+        },
+        {
+          "name": "hideWhenEmpty",
+          "type": "checkbox",
+          "label": "Hide when empty",
+          "default": false,
+          "required": false,
+          "description": "Hide the menu bar item when nothing is overdue, due or completed today."
+        },
+        {
+          "name": "shouldShowShortcuts",
+          "type": "checkbox",
+          "label": "Show list and project shortcuts",
+          "default": true,
+          "required": false,
+          "description": "Links to Inbox, Today, Upcoming, Anytime and your projects."
+        }
+      ]
+    }
+  ],
+  "widgets": [
+    {
+      "name": "todayTasks",
+      "title": "Today Tasks",
+      "description": "Overdue and today's tasks from your tasks folder",
+      "interval": "15m"
+    },
+    {
+      "name": "inboxTasks",
+      "title": "Inbox Tasks",
+      "description": "Undated tasks waiting in your inbox note",
+      "interval": "15m"
+    },
+    {
+      "name": "waitingTasks",
+      "title": "Waiting for",
+      "description": "Tasks tagged #waiting, with their follow-up dates",
+      "interval": "15m"
+    },
+    {
+      "name": "taskSummary",
+      "title": "Task Summary",
+      "description": "Counts of overdue, today, inbox and waiting tasks",
+      "interval": "15m"
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.16.0",
+    "@raycast/utils": "^2.3.3",
+    "fast-glob": "^3.3.3",
+    "luxon": "^3.4.4",
+    "yaml": "^2.1.1"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/luxon": "^3.4.2",
+    "@types/node": "^22.14.1",
+    "@types/react": "19.3.0",
+    "eslint": "^9.22.0",
+    "prettier": "^2.8.8",
+    "typescript": "^5.9.3"
+  },
+  "scripts": {
+    "build": "ray build -e dist",
+    "dev": "ray develop",
+    "help": "ray --help",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "publish": "ray publish"
+  },
+  "tools": [
+    {
+      "name": "get-tasks",
+      "title": "Get Tasks",
+      "description": "Get tasks filtered by list (today, overdue, upcoming, anytime, inbox, waiting, completed), project, search words or date range."
+    },
+    {
+      "name": "get-projects",
+      "title": "Get Projects",
+      "description": "Get open projects with descriptions and recent tasks, for choosing where tasks go."
+    },
+    {
+      "name": "create-tasks",
+      "title": "Create Tasks",
+      "description": "Add one or more tasks with notes, project, When and due dates to your Markdown notes."
+    },
+    {
+      "name": "update-task",
+      "title": "Update Task",
+      "description": "Edit a task's title, notes or dates, complete, cancel or reopen it, mark it waiting, or move it to another project."
+    },
+    {
+      "name": "delete-task",
+      "title": "Delete Task",
+      "description": "Delete a task and its notes."
+    },
+    {
+      "name": "create-project",
+      "title": "Create Project",
+      "description": "Create a project note for tasks."
+    }
+  ],
+  "ai": {
+    "instructions": "Tasks are Markdown checkboxes in the user's notes. Each project is a note; tasks without a project go to the Inbox note.\n\nDates\n- Every date is yyyy-mm-dd. get-tasks and get-projects return `today`; resolve relative dates from it. Weekday names mean the next occurrence (today counts). \"next week\" means next Monday.\n- `when` is the day the user plans to do it (Things' When). `due` is a deadline: use it only for words like due, by, deadline. A bare date (\"call Dan friday\") is a When date.\n- Only set dates the user or the source asked for. Never invent one.\n\nReading\n- \"Today\" means list \"today\" (includes overdue). \"What's due this week\" means list \"open\" with from/to. \"What did I finish\" means list \"completed\" with from/to.\n- Show tasks as markdown links using `openUrl`, with project and dates. Say if `total` is larger than `returned`.\n\nCreating\n- Call get-projects first unless the user named the Inbox, then pick the project by title, aliases, description and recent tasks. When none clearly fits, omit project (Inbox). Never create a project unless asked.\n- Send all tasks from one request in a single create-tasks call.\n- Titles say what to do, clearly enough to act on without opening the notes. Lead with the action when there is one (Email, Fix, Review), but keep the user's own wording and the style of the project's recent tasks over any rule. Keep names, IDs and jargon. Aim for under 12 words; when there's more to say, move the detail (context, steps, who, why, links) into notes rather than lengthening the title.\n- Waiting on someone else: set waiting true and title it as what you're waiting for and from whom (\"Signed contract from Alex\"). A check-in day is the When date.\n\nFrom meeting notes, transcripts, emails or other sources\n- Only create action items the user owns or explicitly asked to track; things others committed to deliver become waiting tasks. Skip decisions, FYIs and other people's tasks.\n- Put the source in notes: meeting title and date, and its link when one is available.\n- Before creating, call get-tasks with search for each likely duplicate and skip tasks that already exist.\n\nEditing\n- Get ids from get-tasks; never invent them. Ids change when a task is edited, so use the id each tool returns.\n- If several tasks match what the user described, ask which one.\n- Completing is update-task with status \"completed\". Use delete-task only when the user says delete or remove.\n- After any change, confirm briefly with a markdown link to the task.",
+    "evals": [
+      {
+        "input": "@markdown-tasks what's on my plate today?",
+        "mocks": {
+          "get-tasks": {
+            "today": "2026-12-17",
+            "total": 2,
+            "returned": 2,
+            "tasks": [
+              {
+                "id": "SES.md::a1b2c3d4e5",
+                "title": "Finish NetSuite report",
+                "status": "open",
+                "project": "SES",
+                "path": "SES.md",
+                "due": "2026-12-16",
+                "waiting": false,
+                "overdue": true,
+                "openUrl": "file:///Tasks/SES.md"
+              },
+              {
+                "id": "Inbox.md::f6a7b8c9d0",
+                "title": "Call mom",
+                "status": "open",
+                "project": "Inbox",
+                "path": "Inbox.md",
+                "when": "2026-12-17",
+                "waiting": false,
+                "overdue": false,
+                "openUrl": "file:///Tasks/Inbox.md"
+              }
+            ]
+          }
+        },
+        "expected": [
+          {
+            "callsTool": {
+              "name": "get-tasks",
+              "arguments": {
+                "list": "today"
+              }
+            }
+          },
+          {
+            "meetsCriteria": "Lists both tasks and says the NetSuite report is overdue."
+          }
+        ]
+      },
+      {
+        "input": "@markdown-tasks fix the PDU template in configurator tomorrow and email Dan the netsuite report, due friday",
+        "mocks": {
+          "get-projects": {
+            "today": "2026-12-17",
+            "inbox": "Inbox.md",
+            "projects": [
+              {
+                "title": "Configurator",
+                "path": "Projects/Configurator.md",
+                "openTasks": 4,
+                "recentTasks": [
+                  "Fix PDU template",
+                  "Draft costing designs"
+                ]
+              },
+              {
+                "title": "SES",
+                "path": "Projects/SES.md",
+                "description": "NetSuite and reporting",
+                "openTasks": 2
+              }
+            ]
+          },
+          "create-tasks": {
+            "created": [
+              {
+                "id": "Projects/Configurator.md::1111111111",
+                "title": "Fix PDU template",
+                "project": "Configurator",
+                "when": "2026-12-18",
+                "openUrl": "file:///Tasks/Projects/Configurator.md"
+              },
+              {
+                "id": "Projects/SES.md::2222222222",
+                "title": "Email Dan the NetSuite report",
+                "project": "SES",
+                "due": "2026-12-18",
+                "openUrl": "file:///Tasks/Projects/SES.md"
+              }
+            ]
+          }
+        },
+        "expected": [
+          {
+            "callsTool": "get-projects"
+          },
+          {
+            "callsTool": "create-tasks"
+          },
+          {
+            "meetsCriteria": "Both tasks are created in one create-tasks call: the PDU task in Configurator with when 2026-12-18, the email task in SES with due 2026-12-18."
+          },
+          {
+            "not": {
+              "callsTool": "create-project"
+            }
+          }
+        ]
+      },
+      {
+        "input": "@markdown-tasks mark the netsuite report done",
+        "mocks": {
+          "get-tasks": {
+            "today": "2026-12-17",
+            "total": 1,
+            "returned": 1,
+            "tasks": [
+              {
+                "id": "SES.md::a1b2c3d4e5",
+                "title": "Finish NetSuite report",
+                "status": "open",
+                "project": "SES",
+                "path": "SES.md",
+                "waiting": false,
+                "overdue": false,
+                "openUrl": "file:///Tasks/SES.md"
+              }
+            ]
+          },
+          "update-task": {
+            "id": "SES.md::9999999999",
+            "title": "Finish NetSuite report",
+            "status": "completed",
+            "project": "SES",
+            "path": "SES.md",
+            "waiting": false,
+            "overdue": false,
+            "completedOn": "2026-12-17",
+            "openUrl": "file:///Tasks/SES.md"
+          }
+        },
+        "expected": [
+          {
+            "callsTool": "get-tasks"
+          },
+          {
+            "callsTool": {
+              "name": "update-task",
+              "arguments": {
+                "id": "SES.md::a1b2c3d4e5",
+                "status": "completed"
+              }
+            }
+          },
+          {
+            "not": {
+              "callsTool": "delete-task"
+            }
+          }
+        ]
+      },
+      {
+        "input": "@markdown-tasks waiting on Alex for the signed contract, check in monday",
+        "usedAsExample": false,
+        "mocks": {
+          "get-projects": {
+            "today": "2026-12-17",
+            "inbox": "Inbox.md",
+            "projects": []
+          },
+          "create-tasks": {
+            "created": [
+              {
+                "id": "Inbox.md::3333333333",
+                "title": "Signed contract from Alex",
+                "project": "Inbox",
+                "when": "2026-12-21",
+                "waiting": true,
+                "openUrl": "file:///Tasks/Inbox.md"
+              }
+            ]
+          }
+        },
+        "expected": [
+          {
+            "callsTool": "create-tasks"
+          },
+          {
+            "meetsCriteria": "Creates one task with waiting true, titled as the signed contract from Alex, with when 2026-12-21."
+          }
+        ]
+      },
+      {
+        "input": "@markdown-tasks delete the call mom task",
+        "mocks": {
+          "get-tasks": {
+            "today": "2026-12-17",
+            "total": 1,
+            "returned": 1,
+            "tasks": [
+              {
+                "id": "Inbox.md::f6a7b8c9d0",
+                "title": "Call mom",
+                "status": "open",
+                "project": "Inbox",
+                "path": "Inbox.md",
+                "waiting": false,
+                "overdue": false,
+                "openUrl": "file:///Tasks/Inbox.md"
+              }
+            ]
+          },
+          "delete-task": {
+            "deleted": "Call mom",
+            "project": "Inbox"
+          }
+        },
+        "expected": [
+          {
+            "callsTool": "get-tasks"
+          },
+          {
+            "callsTool": {
+              "name": "delete-task",
+              "arguments": {
+                "id": "Inbox.md::f6a7b8c9d0"
+              }
+            }
+          },
+          {
+            "not": {
+              "callsTool": "update-task"
+            }
+          }
+        ]
+      },
+      {
+        "input": "@markdown-tasks create a project called Kitchen Renovation for the remodel",
+        "mocks": {
+          "create-project": {
+            "title": "Kitchen Renovation",
+            "path": "Projects/Kitchen Renovation.md"
+          }
+        },
+        "expected": [
+          {
+            "callsTool": {
+              "name": "create-project",
+              "arguments": {
+                "name": {
+                  "includes": "Kitchen Renovation"
+                }
+              }
+            }
+          },
+          {
+            "not": {
+              "callsTool": "create-tasks"
+            }
+          }
+        ]
+      },
+      {
+        "input": "@markdown-tasks buy tiles for the bathroom remodel",
+        "usedAsExample": false,
+        "mocks": {
+          "get-projects": {
+            "today": "2026-12-17",
+            "inbox": "Inbox.md",
+            "projects": [
+              {
+                "title": "Configurator",
+                "path": "Projects/Configurator.md",
+                "openTasks": 4
+              },
+              {
+                "title": "SES",
+                "path": "Projects/SES.md",
+                "description": "NetSuite and reporting",
+                "openTasks": 2
+              }
+            ]
+          },
+          "create-tasks": {
+            "created": [
+              {
+                "id": "Inbox.md::4444444444",
+                "title": "Buy tiles for the bathroom remodel",
+                "project": "Inbox",
+                "openUrl": "file:///Tasks/Inbox.md"
+              }
+            ]
+          }
+        },
+        "expected": [
+          {
+            "callsTool": "create-tasks"
+          },
+          {
+            "not": {
+              "callsTool": "create-project"
+            }
+          },
+          {
+            "meetsCriteria": "The task goes to the Inbox, since no existing project covers the bathroom remodel, and no project is created."
+          }
+        ]
+      }
+    ]
+  }
+}

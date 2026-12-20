@@ -1,0 +1,102 @@
+{
+  "ok": true,
+  "result": {
+    "worktrees": [
+      {
+        "workspaceKind": "git",
+        "worktreeId": "repo-api::/Users/you/orca/workspaces/api/fix-vat",
+        "path": "/Users/you/orca/workspaces/api/fix-vat",
+        "branch": "refs/heads/you/fix-vat",
+        "unread": true,
+        "status": "inactive",
+        "agents": [
+          {
+            "paneKey": "structured-agent-session-c0ffee00-0001-4000-8000-000000000001:aaaa0001-0000-4000-8000-000000000001",
+            "address": "orca_session_id:c0ffee00-0001-4000-8000-000000000001",
+            "orcaSessionId": "c0ffee00-0001-4000-8000-000000000001",
+            "parentPaneKey": null,
+            "state": "waiting",
+            "agentType": "claude",
+            "prompt": "Fix the VAT rounding in checkout",
+            "taskTitle": null,
+            "displayName": null,
+            "conversationName": "VAT rounding",
+            "lastAssistantMessage": "Which rounding mode do you want?",
+            "toolName": "AskUserQuestion",
+            "toolInput": null,
+            "interrupted": false,
+            "stateStartedAt": 1700000100000,
+            "updatedAt": 1700000150000,
+            "children": [],
+            "activity": {
+              "listed": true,
+              "status": "waiting",
+              "unread": false,
+              "title": "VAT rounding"
+            }
+          },
+          {
+            "paneKey": "structured-agent-session-c0ffee00-0002-4000-8000-000000000002:aaaa0002-0000-4000-8000-000000000002",
+            "address": "orca_session_id:c0ffee00-0002-4000-8000-000000000002",
+            "orcaSessionId": "c0ffee00-0002-4000-8000-000000000002",
+            "parentPaneKey": null,
+            "state": "done",
+            "agentType": "claude",
+            "prompt": "Perform today's checks",
+            "taskTitle": null,
+            "displayName": null,
+            "conversationName": null,
+            "lastAssistantMessage": "All checks passed.",
+            "toolName": null,
+            "toolInput": null,
+            "interrupted": false,
+            "stateStartedAt": 1700000050000,
+            "updatedAt": 1700000060000,
+            "children": [],
+            "activity": {
+              "listed": true,
+              "status": "done",
+              "unread": true,
+              "title": "Daily checks"
+            }
+          }
+        ]
+      },
+      {
+        "workspaceKind": "git",
+        "worktreeId": "repo-web::/Users/you/orca/workspaces/web/landing",
+        "path": "/Users/you/orca/workspaces/web/landing",
+        "branch": "refs/heads/you/landing",
+        "unread": true,
+        "status": "inactive",
+        "agents": [
+          {
+            "paneKey": "structured-agent-session-c0ffee00-0003-4000-8000-000000000003:aaaa0003-0000-4000-8000-000000000003",
+            "address": "orca_session_id:c0ffee00-0003-4000-8000-000000000003",
+            "orcaSessionId": "c0ffee00-0003-4000-8000-000000000003",
+            "parentPaneKey": "structured-agent-session-c0ffee00-0001-4000-8000-000000000001:aaaa0001-0000-4000-8000-000000000001",
+            "state": "done",
+            "agentType": "codex",
+            "prompt": "Rework the landing copy",
+            "taskTitle": null,
+            "displayName": null,
+            "conversationName": null,
+            "lastAssistantMessage": "The copy is reworked.",
+            "toolName": null,
+            "toolInput": null,
+            "interrupted": false,
+            "stateStartedAt": 1700000020000,
+            "updatedAt": 1700000030000,
+            "children": [],
+            "activity": {
+              "listed": true,
+              "status": "done",
+              "unread": false,
+              "title": "Rework the landing copy"
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

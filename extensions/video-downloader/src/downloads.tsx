@@ -1,0 +1,289 @@
+import fs from "node:fs";
+import { Action, ActionPanel, Alert, Icon, Keyboard, List, confirmAlert, open, showHUD } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
+import { isTerminal } from "@chrismessina/raycast-downloader";
+import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  cancelBackgroundDownload,
+  clearFinishedBackgroundDownloads,
+  listBackgroundDownloads,
+  removeBackgroundDownload,
+} from "./lib/background-downloads.js";
+import {
+  downloadListSignature,
+  downloadMeta,
+  isInterrupted,
+  isUntracked,
+  listProgressText,
+  progressPercent,
+  type Download,
+} from "./lib/download-status.js";
+import { copyToClipboardAction, isMac, launchVideoDownloaderCommand } from "./utils.js";
+
+const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error));
+const copyErrorAction = (text: string) => copyToClipboardAction("Copy Error", text);
+
+function listIcon(status: Download, canceling: boolean): Icon {
+  if (!isTerminal(status.state) && canceling) return Icon.XMarkCircle;
+  switch (status.state) {
+    case "completed":
+      return Icon.CheckCircle;
+    case "failed":
+      return Icon.ExclamationMark;
+    case "cancelled":
+      return isUntracked(status) ? Icon.ExclamationMark : Icon.XMarkCircle;
+    case "finalizing":
+      return Icon.Hammer;
+    case "starting":
+      return Icon.Hourglass;
+    case "downloading": {
+      const pct = progressPercent(status);
+      if (pct === undefined) return Icon.Download;
+      if (pct >= 87.5) return Icon.CircleProgress100;
+      if (pct >= 62.5) return Icon.CircleProgress75;
+      if (pct >= 37.5) return Icon.CircleProgress50;
+      return Icon.CircleProgress25;
+    }
+    default:
+      return Icon.Download;
+  }
+}
+
+function stateLabel(status: Download, canceling: boolean): string {
+  if (!isTerminal(status.state) && canceling) return "Canceling";
+  switch (status.state) {
+    case "starting":
+      return "Starting";
+    case "downloading":
+      return "Downloading";
+    case "finalizing":
+      return "Finalizing";
+    case "completed":
+      return "Completed";
+    case "failed":
+      return isInterrupted(status) ? "Interrupted" : "Failed";
+    case "cancelled":
+      return isUntracked(status) ? "Not Tracked" : "Canceled";
+    default:
+      return status.state;
+  }
+}
+
+function accessoryText(status: Download): string | undefined {
+  if (!isTerminal(status.state)) return status.state === "starting" ? undefined : listProgressText(status);
+  return status.error?.message.slice(0, 80);
+}
+
+async function confirmRemoveFromList(): Promise<boolean> {
+  return confirmAlert({
+    title: "Remove from List?",
+    message: "This removes the download entry and log from Raycast. Files on disk are not deleted.",
+    primaryAction: { title: "Remove", style: Alert.ActionStyle.Destructive },
+  });
+}
+
+async function confirmClearFinished(): Promise<boolean> {
+  return confirmAlert({
+    title: "Clear Finished Downloads?",
+    message: "This removes all finished entries and their logs from Raycast. Files on disk are not deleted.",
+    primaryAction: { title: "Clear", style: Alert.ActionStyle.Destructive },
+  });
+}
+
+// Opened from Download Video's form, New Download goes back to that form
+// instead of opening a second one.
+export default function Downloads({ onNewDownload }: { onNewDownload?: () => void }) {
+  const newDownload = onNewDownload ?? (() => void launchVideoDownloaderCommand("index"));
+  const [items, setItems] = useState<Download[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [canceling, setCanceling] = useState<ReadonlySet<string>>(new Set());
+
+  // What the rows showed after the last poll, so a poll that changes nothing
+  // visible does not re-render. A finished file that was moved or deleted
+  // changes the row's actions, so whether each file exists is part of it.
+  const signatureRef = useRef<string | undefined>(undefined);
+
+  const refresh = useCallback(() => {
+    const next = listBackgroundDownloads();
+    const files = next.map((s) => (s.state === "completed" && s.outputPath && fs.existsSync(s.outputPath) ? 1 : 0));
+    const signature = `${downloadListSignature(next)}#${files.join("")}`;
+    if (signature !== signatureRef.current) {
+      signatureRef.current = signature;
+      setItems(next);
+    }
+    setIsLoading(false);
+  }, []);
+
+  useEffect(() => {
+    refresh();
+    const timer = setInterval(refresh, 1000);
+    return () => clearInterval(timer);
+  }, [refresh]);
+
+  const active = items.filter((i) => !isTerminal(i.state));
+  const finished = items.filter((i) => isTerminal(i.state));
+
+  const openLog = (status: Download) => {
+    if (fs.existsSync(status.stderrPath)) open(status.stderrPath);
+    else showHUD("Log file not found");
+  };
+
+  const cancel = async (status: Download) => {
+    if (canceling.has(status.id)) return;
+    setCanceling((ids) => new Set(ids).add(status.id));
+    const stopped = await cancelBackgroundDownload(status.id);
+    setCanceling((ids) => {
+      const next = new Set(ids);
+      next.delete(status.id);
+      return next;
+    });
+    refresh();
+    if (!stopped) {
+      const message = "The download could not be stopped and is still running.";
+      await showFailureToast(message, {
+        title: "Could Not Cancel Download",
+        primaryAction: copyErrorAction(message),
+      });
+    }
+  };
+
+  const actions = (status: Download, url: string) => {
+    const terminal = isTerminal(status.state);
+    const outputPath = status.outputPath;
+    const fileReady = status.state === "completed" && !!outputPath && fs.existsSync(outputPath);
+    return (
+      <ActionPanel>
+        <ActionPanel.Section>
+          {fileReady && outputPath ? (
+            <>
+              <Action.ShowInFinder title={isMac ? "Show in Finder" : "Show in Explorer"} path={outputPath} />
+              <Action.Open title="Open File" target={outputPath} />
+            </>
+          ) : (
+            <>
+              <Action title="Open Log File" icon={Icon.Text} onAction={() => openLog(status)} />
+              {url && (
+                <Action.CopyToClipboard title="Copy URL" content={url} shortcut={Keyboard.Shortcut.Common.Copy} />
+              )}
+            </>
+          )}
+        </ActionPanel.Section>
+        <ActionPanel.Section title="Download">
+          {!terminal && (
+            <Action
+              title="Cancel Download"
+              icon={Icon.XMarkCircle}
+              shortcut={Keyboard.Shortcut.Common.Remove}
+              onAction={() => cancel(status)}
+            />
+          )}
+          {terminal && (
+            <Action
+              title="Remove from List"
+              icon={Icon.Trash}
+              style={Action.Style.Destructive}
+              onAction={async () => {
+                if (!(await confirmRemoveFromList())) return;
+                try {
+                  removeBackgroundDownload(status.id);
+                } catch (error) {
+                  await showFailureToast(error, {
+                    title: "Could Not Remove Download",
+                    primaryAction: copyErrorAction(errorText(error)),
+                  });
+                }
+                refresh();
+              }}
+            />
+          )}
+        </ActionPanel.Section>
+        <ActionPanel.Section>
+          <Action
+            title="New Download"
+            icon={Icon.Plus}
+            shortcut={Keyboard.Shortcut.Common.New}
+            onAction={newDownload}
+          />
+          <Action
+            title="Refresh"
+            icon={Icon.ArrowClockwise}
+            shortcut={Keyboard.Shortcut.Common.Refresh}
+            onAction={refresh}
+          />
+          {status.outputPath && (
+            <Action.CopyToClipboard
+              title="Copy File Path"
+              content={status.outputPath}
+              shortcut={Keyboard.Shortcut.Common.CopyPath}
+            />
+          )}
+          {/* Rows without a file offer Copy URL, with its shortcut, in the first section. */}
+          {fileReady && url && <Action.CopyToClipboard title="Copy URL" content={url} />}
+          {url && <Action.OpenInBrowser title="Open URL" url={url} shortcut={Keyboard.Shortcut.Common.Open} />}
+          {status.error && <Action.CopyToClipboard title="Copy Error" content={status.error.message} />}
+          {finished.length > 0 && (
+            <Action
+              title="Clear Finished Downloads"
+              icon={Icon.Trash}
+              shortcut={Keyboard.Shortcut.Common.RemoveAll}
+              style={Action.Style.Destructive}
+              onAction={async () => {
+                if (!(await confirmClearFinished())) return;
+                try {
+                  clearFinishedBackgroundDownloads();
+                } catch (error) {
+                  await showFailureToast(error, {
+                    title: "Could Not Clear Downloads",
+                    primaryAction: copyErrorAction(errorText(error)),
+                  });
+                }
+                refresh();
+              }}
+            />
+          )}
+        </ActionPanel.Section>
+      </ActionPanel>
+    );
+  };
+
+  const row = (status: Download) => {
+    const { title, url } = downloadMeta(status);
+    const isCanceling = canceling.has(status.id);
+    return (
+      <List.Item
+        key={status.id}
+        icon={listIcon(status, isCanceling)}
+        title={title}
+        subtitle={url}
+        accessories={[{ text: stateLabel(status, isCanceling) }, { text: accessoryText(status) ?? "" }]}
+        actions={actions(status, url)}
+      />
+    );
+  };
+
+  return (
+    <List isLoading={isLoading} searchBarPlaceholder="Search by title or URL...">
+      {items.length === 0 && !isLoading ? (
+        <List.EmptyView
+          title="No Downloads"
+          description="Downloads you start in Download Video appear here."
+          actions={
+            <ActionPanel>
+              <Action
+                title="New Download"
+                icon={Icon.Download}
+                shortcut={Keyboard.Shortcut.Common.New}
+                onAction={newDownload}
+              />
+            </ActionPanel>
+          }
+        />
+      ) : (
+        <>
+          {active.length > 0 && <List.Section title="Active">{active.map(row)}</List.Section>}
+          {finished.length > 0 && <List.Section title="Finished">{finished.map(row)}</List.Section>}
+        </>
+      )}
+    </List>
+  );
+}
