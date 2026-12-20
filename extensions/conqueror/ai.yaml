@@ -10,10 +10,6 @@ evals:
     mocks:
       research-keywords:
         - seed: "project management software"
-          ok: true
-          rowCount: 3
-          source: "dataforseo_labs"
-          usedFallback: false
           rows:
             - keyword: "project management software"
               searchVolume: 49500
@@ -112,3 +108,99 @@ evals:
       - not:
           callsTool: "research-keywords"
       - includes: "keyword research tool"
+  - input: "@conqueror what's the search volume and difficulty of \"crm software\" and \"best crm\"?"
+    mocks:
+      get-keyword-metrics:
+        - keyword: "crm software"
+          searchVolume: 33100
+          keywordDifficulty: 81
+          cpc: 32.5
+          competition: 0.29
+          intent: "commercial"
+        - keyword: "best crm"
+          searchVolume: 14800
+          keywordDifficulty: 69
+          cpc: 28.1
+          competition: 0.33
+          intent: "commercial"
+    expected:
+      - callsTool:
+          name: "get-keyword-metrics"
+          arguments:
+            keywords:
+              includes: "crm software"
+      - includes: "33"
+  - input: "@conqueror who ranks on Google for \"trail running shoes\"?"
+    mocks:
+      get-serp-results:
+        - keyword: "trail running shoes"
+          ok: true
+          items:
+            - type: "organic"
+              rank: 1
+              title: "The Best Trail Running Shoes"
+              url: "https://www.runnersworld.com/gear/best-trail-running-shoes"
+              domain: "www.runnersworld.com"
+              description: "Tested picks for every terrain."
+    expected:
+      - callsTool: "get-serp-results"
+      - includes: "runnersworld"
+  - input: "@conqueror which keywords does ahrefs.com rank for?"
+    mocks:
+      get-ranked-keywords:
+        totalCount: 38632
+        keywords:
+          - keyword: "ai humanizer"
+            rank: 62
+            volume: 823000
+            cpc: 2.62
+            url: "https://ahrefs.com/writing-tools/ai-humanizer"
+    expected:
+      - callsTool:
+          name: "get-ranked-keywords"
+          arguments:
+            target:
+              includes: "ahrefs.com"
+      - includes: "ai humanizer"
+  - input: "@conqueror how many backlinks does ahrefs.com have?"
+    mocks:
+      get-backlinks-overview:
+        summary:
+          backlinks: 8262572
+          referringDomains: 112155
+          referringPages: 7299616
+          rank: 83
+        referringDomains:
+          - domain: "saashub.com"
+            backlinks: 64662
+            referringPages: 64661
+            rank: 10
+    expected:
+      - callsTool: "get-backlinks-overview"
+      - meetsCriteria: "Says ahrefs.com has about 8.3 million backlinks from about 112 thousand referring domains"
+  - input: "@conqueror save \"waterproof hiking boots\" to my Outdoor Gear project"
+    mocks:
+      list-projects:
+        - id: "proj-blog"
+          name: "Blog"
+          domain: "myblog.com"
+          locationCode: 2840
+          languageCode: "en"
+          url: "https://winwith.conquerorapp.com/p/proj-blog"
+        - id: "proj-outdoor"
+          name: "Outdoor Gear"
+          domain: "outdoorgear.com"
+          locationCode: 2840
+          languageCode: "en"
+          url: "https://winwith.conquerorapp.com/p/proj-outdoor"
+      save-keywords:
+        savedCount: 1
+        keywords: ["waterproof hiking boots"]
+    expected:
+      - callsTool: "list-projects"
+      - callsTool:
+          name: "save-keywords"
+          arguments:
+            projectId: "proj-outdoor"
+            keywords:
+              includes: "waterproof hiking boots"

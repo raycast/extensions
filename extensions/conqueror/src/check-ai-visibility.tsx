@@ -28,7 +28,6 @@ export default function Command(props: LaunchProps<{ arguments: Arguments.CheckA
   return (
     <Detail
       isLoading={projectsLoading || isLoading}
-      navigationTitle={`AI visibility for ${brand}`}
       markdown={markdown}
       metadata={
         data ? (

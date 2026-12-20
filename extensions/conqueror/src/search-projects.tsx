@@ -1,5 +1,5 @@
 import { Action, ActionPanel, Icon, List } from "@raycast/api";
-import { useCachedPromise } from "@raycast/utils";
+import { getFavicon, useCachedPromise } from "@raycast/utils";
 import { listProjects } from "./lib/api";
 import { ErrorEmptyView, NoProjectsEmptyView } from "./lib/views";
 
@@ -16,11 +16,7 @@ export default function Command() {
         projects.map((project) => (
           <List.Item
             key={project.id}
-            icon={
-              project.domain
-                ? { source: `https://www.google.com/s2/favicons?domain=${project.domain}&sz=64`, fallback: Icon.Folder }
-                : Icon.Folder
-            }
+            icon={project.domain ? getFavicon(`https://${project.domain}`, { fallback: Icon.Folder }) : Icon.Folder}
             title={project.name}
             subtitle={project.domain ?? undefined}
             keywords={project.domain ? [project.domain] : []}

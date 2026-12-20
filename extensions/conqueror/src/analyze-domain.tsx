@@ -14,7 +14,7 @@ export default function Command(props: LaunchProps<{ arguments: Arguments.Analyz
   const overview = useCachedPromise(getDomainOverview, [project?.id ?? "", domain], { execute: ready });
   const ranked = useCachedPromise(getRankedKeywords, [project?.id ?? "", domain, 50], { execute: ready });
 
-  const loadError = projectsError ?? overview.error;
+  const loadError = projectsError ?? overview.error ?? ranked.error;
   const keywords = ranked.data?.keywords ?? [];
   const metrics = [
     { title: "Organic Traffic", value: overview.data?.organicTraffic, icon: Icon.TwoPeople },
@@ -26,7 +26,6 @@ export default function Command(props: LaunchProps<{ arguments: Arguments.Analyz
   return (
     <List
       isLoading={projectsLoading || overview.isLoading || ranked.isLoading}
-      navigationTitle={domain}
       searchBarPlaceholder="Filter ranked keywords"
       searchBarAccessory={<ProjectDropdown projects={projects} project={project} onChange={setSelectedId} />}
     >

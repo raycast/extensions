@@ -1,5 +1,5 @@
 import { Action, ActionPanel, Icon, List, Keyboard } from "@raycast/api";
-import { useCachedPromise } from "@raycast/utils";
+import { getFavicon, useCachedPromise } from "@raycast/utils";
 import { getBacklinksOverview } from "../lib/api";
 import { formatNumber, toCsv } from "../lib/format";
 import { ErrorEmptyView } from "../lib/views";
@@ -38,7 +38,7 @@ export function BacklinksList(props: { projectId: string; target: string }) {
             {domains.map((domain) => (
               <List.Item
                 key={domain.domain}
-                icon={{ source: `https://www.google.com/s2/favicons?domain=${domain.domain}&sz=64` }}
+                icon={getFavicon(`https://${domain.domain}`, { fallback: Icon.Globe })}
                 title={domain.domain}
                 accessories={[
                   { text: `${formatNumber(domain.backlinks)} links`, tooltip: "Backlinks from this domain" },

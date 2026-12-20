@@ -1,5 +1,5 @@
-import { Action, ActionPanel, List } from "@raycast/api";
-import { useCachedPromise } from "@raycast/utils";
+import { Action, ActionPanel, Icon, List } from "@raycast/api";
+import { getFavicon, useCachedPromise } from "@raycast/utils";
 import { getSerp } from "../lib/api";
 import { ErrorEmptyView } from "../lib/views";
 
@@ -8,14 +8,18 @@ export function SerpList(props: { projectId: string; keyword: string }) {
   const results = items.filter((item) => item.url);
 
   return (
-    <List isLoading={isLoading} navigationTitle={`Google results for "${props.keyword}"`}>
+    <List
+      isLoading={isLoading}
+      searchBarPlaceholder="Filter Google results"
+      navigationTitle={`Google results for "${props.keyword}"`}
+    >
       {error ? (
         <ErrorEmptyView error={error} />
       ) : (
         results.map((item, index) => (
           <List.Item
             key={`${item.url}-${index}`}
-            icon={{ source: `https://www.google.com/s2/favicons?domain=${item.domain ?? ""}&sz=64` }}
+            icon={item.url ? getFavicon(item.url, { fallback: Icon.Globe }) : Icon.Globe}
             title={item.title ?? item.url ?? ""}
             subtitle={item.domain ?? undefined}
             accessories={[{ text: item.rank !== null ? `#${item.rank}` : undefined, tooltip: "Position" }]}

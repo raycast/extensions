@@ -20,7 +20,6 @@ export default function Command(props: LaunchProps<{ arguments: Arguments.Resear
   return (
     <List
       isLoading={projectsLoading || isLoading}
-      navigationTitle={`Keywords for "${seed}"`}
       searchBarPlaceholder="Filter keywords"
       searchBarAccessory={<ProjectDropdown projects={projects} project={project} onChange={setSelectedId} />}
     >
