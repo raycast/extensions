@@ -1,6 +1,6 @@
 # World Clock Changelog
 
-## [Instant Time and More Cities] - {PR_MERGE_DATE}
+## [Instant Time and More Cities] - 2026-12-20
 
 - Query World Time and the menu bar now compute times on your computer instead of calling TimeAPI, so selecting a timezone shows its time at once, also offline.
 - Every timezone in the list shows its current time.
