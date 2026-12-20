@@ -140,7 +140,7 @@ function ExploreVariant({ graphRef, variants }: VariantProps) {
       items: [
         {
           title: "Manage Variant Headers",
-          subtitle: "Default headers for requests",
+          subtitle: "Headers for the variant's endpoint",
           icon: Icon.Gear,
           target: <VariantHeaders graphRef={graphRef} />,
         },

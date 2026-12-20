@@ -89,6 +89,18 @@ export type OperationResponse = {
   body: string;
 };
 
+export function parseEndpoint(value: string): URL | undefined {
+  const url = URL.parse(value);
+  if (url && (url.protocol === "http:" || url.protocol === "https:") && !url.username && !url.password) {
+    return url;
+  }
+}
+
+export function overrideOrigin(endpoint: string, variantEndpoint: string): string | undefined {
+  const url = parseEndpoint(endpoint);
+  return url && url.origin !== parseEndpoint(variantEndpoint)?.origin ? url.origin : undefined;
+}
+
 export async function sendOperation(request: OperationRequest): Promise<OperationResponse> {
   const operations = parseOperations(request.query);
   const selected =
@@ -100,8 +112,8 @@ export async function sendOperation(request: OperationRequest): Promise<Operatio
     throw new UnsupportedOperationError();
   }
 
-  const endpoint = URL.parse(request.endpoint);
-  if (!endpoint || !["http:", "https:"].includes(endpoint.protocol) || endpoint.username || endpoint.password) {
+  const endpoint = parseEndpoint(request.endpoint);
+  if (!endpoint) {
     throw new Error("Enter an HTTP or HTTPS endpoint without embedded credentials.");
   }
 

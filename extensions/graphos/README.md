@@ -100,6 +100,6 @@ A placeholder such as `{{token}}` creates one field even if it appears several t
 
 To remove remembered values for this variant, choose Clear Placeholder Values in the run form. This keeps the variant headers.
 
-Before you run an operation, make sure that you trust the endpoint. If you change the URL, Raycast sends the variant headers and any placeholder values in the request to the new URL.
+Before you run an operation, make sure that you trust the endpoint. If you change its scheme, host, or port, Raycast shows the new destination and leaves out variant headers. You can choose to include them for that run only. Raycast still sends the operation, variables, and headers from the form, including their placeholder values.
 
 Raycast does not run Studio scripts or import default headers or environment variables from Studio. For operations that require scripts, subscriptions, or file uploads, choose Open in Explorer from Search Graphs.
