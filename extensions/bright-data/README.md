@@ -1,10 +1,12 @@
 # Bright Data
 
-Search the web, read any public page as Markdown, and get structured data from 1,300+ sites with [Bright Data](https://brightdata.com/?utm_source=alg&utm_medium=referral&utm_campaign=oss-repos&utm_content=raycast-extension). Bright Data handles proxies, CAPTCHAs and bot detection, so pages that block ordinary requests still load.
+Search the web, read any public page as Markdown, and get structured data from 1,200+ sites with [Bright Data](https://brightdata.com/?utm_source=alg&utm_medium=referral&utm_campaign=oss-repos&utm_content=raycast-extension). Bright Data handles proxies, CAPTCHAs and bot detection, so pages that block ordinary requests still load.
+
+> **Pricing:** Bright Data is a paid service with a monthly free tier. Every account gets 5,000 free credits a month, with no credit card required. One search, page read or scraper record uses one credit. Usage beyond the free tier is paid. See [Bright Data pricing](https://brightdata.com/pricing?utm_source=alg&utm_medium=referral&utm_campaign=oss-repos&utm_content=raycast-extension).
 
 ## Setup
 
-1. Create a free [Bright Data account](https://brightdata.com/?utm_source=alg&utm_medium=referral&utm_campaign=oss-repos&utm_content=raycast-extension). Its free tier renews every month and covers 5,000 searches, page reads or scraper records, with no credit card required.
+1. Create a free [Bright Data account](https://brightdata.com/?utm_source=alg&utm_medium=referral&utm_campaign=oss-repos&utm_content=raycast-extension).
 2. Create an API key in [Account settings](https://brightdata.com/cp/setting/users).
 3. Paste the key into the extension's **API Key** preference.
 

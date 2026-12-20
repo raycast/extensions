@@ -1,6 +1,7 @@
-import { Action, ActionPanel, Detail, Icon, Keyboard, openExtensionPreferences } from "@raycast/api";
+import { Action, ActionPanel, Detail, Keyboard } from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
-import { BrightDataError, readPage } from "../lib/brightdata";
+import { readPage } from "../lib/brightdata";
+import { ErrorActions } from "./error-actions";
 
 const MAX_DISPLAY_CHARS = 200000;
 
@@ -14,7 +15,7 @@ function hostOf(url: string): string {
 
 /** Shows a page as Markdown. Pass navigationTitle only when the view is pushed from another screen. */
 export function PageDetail({ url, navigationTitle }: { url: string; navigationTitle?: string }) {
-  const { data, isLoading, error } = useCachedPromise(readPage, [url], {
+  const { data, isLoading, error, revalidate } = useCachedPromise(readPage, [url], {
     failureToastOptions: { title: "Could not read the page" },
   });
 
@@ -36,13 +37,11 @@ export function PageDetail({ url, navigationTitle }: { url: string; navigationTi
       }
       actions={
         <ActionPanel>
+          {error ? <ErrorActions error={error} onRetry={revalidate} /> : null}
           {data ? <Action.CopyToClipboard title="Copy Markdown" content={data} /> : null}
           {data ? <Action.Paste title="Paste Markdown" content={data} /> : null}
           <Action.OpenInBrowser url={url} />
           <Action.CopyToClipboard title="Copy URL" content={url} shortcut={Keyboard.Shortcut.Common.Copy} />
-          {error instanceof BrightDataError && error.status === 401 ? (
-            <Action title="Open Extension Preferences" icon={Icon.Gear} onAction={openExtensionPreferences} />
-          ) : null}
         </ActionPanel>
       }
     />

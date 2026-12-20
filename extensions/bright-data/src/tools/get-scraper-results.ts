@@ -9,7 +9,7 @@ type Input = {
 
 /**
  * Check a scraper run started by run-scraper and return its records once they are ready.
- * If the status is still "running", wait about 30 seconds before checking again.
+ * If the status is still "running", tell the user and check again when they ask.
  */
 export default async function tool(input: Input) {
   return getScraperResults(input.snapshotId);

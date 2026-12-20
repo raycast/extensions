@@ -38,13 +38,6 @@ export type ScraperRun =
   | { status: "ready"; snapshotId?: string; records: unknown[]; truncated: boolean }
   | { status: "running"; snapshotId: string; message: string };
 
-type Preferences = {
-  apiKey: string;
-  searchEngine?: SearchEngine;
-  serpZone?: string;
-  unlockerZone?: string;
-};
-
 export class BrightDataError extends Error {
   constructor(
     message: string,
@@ -55,12 +48,15 @@ export class BrightDataError extends Error {
   }
 }
 
+/** The scraper run itself failed, so checking it again cannot help. */
+class ScraperRunFailedError extends BrightDataError {}
+
 function preferences(): Preferences {
   return getPreferenceValues<Preferences>();
 }
 
 export function defaultSearchEngine(): SearchEngine {
-  return preferences().searchEngine ?? "google";
+  return preferences().searchEngine;
 }
 
 function serpZone(): string {
@@ -426,7 +422,7 @@ function capRecords(records: unknown[]): { records: unknown[]; truncated: boolea
 }
 
 const RUNNING_MESSAGE =
-  "The scraper is still collecting data. Call get-scraper-results with this snapshotId in about 30 seconds.";
+  "The scraper run has started but its records are not ready yet. Call get-scraper-results with this snapshotId to collect them. Do not run the scraper again.";
 
 /** Checks a scraper run and returns its records once they are ready. */
 export async function getScraperResults(snapshotId: string): Promise<ScraperRun> {
@@ -435,7 +431,7 @@ export async function getScraperResults(snapshotId: string): Promise<ScraperRun>
   if (response.status === 202 || (!Array.isArray(data) && (data as { status?: string })?.status !== undefined)) {
     const status = (data as { status?: string })?.status;
     if (status === "failed") {
-      throw new BrightDataError("The scraper run failed. Check the URLs and try again.");
+      throw new ScraperRunFailedError("The scraper run failed. Check the URLs and try again.");
     }
     return { status: "running", snapshotId, message: RUNNING_MESSAGE };
   }
@@ -444,7 +440,8 @@ export async function getScraperResults(snapshotId: string): Promise<ScraperRun>
 
 /**
  * Runs a pre-built scraper on up to 5 URLs. Waits for the results for up to about
- * 2 minutes; if the run is still going, returns its snapshotId instead.
+ * 2 minutes; if the run is still going, or checking on it fails, returns its snapshotId
+ * so the records can be collected later without paying for another run.
  */
 export async function runScraper(datasetId: string, urls: string[]): Promise<ScraperRun> {
   const params = new URLSearchParams({ dataset_id: datasetId, format: "json", include_errors: "true" });
@@ -464,9 +461,16 @@ export async function runScraper(datasetId: string, urls: string[]): Promise<Scr
   const deadline = Date.now() + 45000;
   while (Date.now() < deadline) {
     await new Promise((resolve) => setTimeout(resolve, 10000));
-    const result = await getScraperResults(snapshotId);
-    if (result.status === "ready") {
-      return result;
+    try {
+      const result = await getScraperResults(snapshotId);
+      if (result.status === "ready") {
+        return result;
+      }
+    } catch (error) {
+      if (error instanceof ScraperRunFailedError) {
+        throw error;
+      }
+      break;
     }
   }
   return { status: "running", snapshotId, message: RUNNING_MESSAGE };

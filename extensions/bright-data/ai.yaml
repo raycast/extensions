@@ -4,7 +4,7 @@ instructions: |
   - For current information or to find pages, call `search-web`. Results include title, link and description only.
   - To read a page in full, call `read-page` with a URL from the user or from `search-web` results. Never guess URLs.
   - For structured data from a known site (for example Amazon products, YouTube videos, Zillow listings or Reddit posts), call `find-scrapers` with the site and data type, then `run-scraper` with the matching `datasetId` and the user's URLs. If no scraper matches, use `read-page` instead.
-  - If `run-scraper` returns status "running", tell the user it is still collecting data and call `get-scraper-results` with the `snapshotId` when they ask again or after about 30 seconds.
+  - If `run-scraper` returns status "running", call `get-scraper-results` once with its `snapshotId`. If that is still "running", tell the user the data is still being collected and check again when they ask. Never start a second run for the same URLs, because each run is billed.
   - When a page or record is marked `truncated`, say that the answer is based on the first part of it.
   - Cite the pages you used as Markdown links, for example ([example.com](https://example.com/page)).
 
@@ -82,3 +82,38 @@ evals:
     expected:
       - callsTool: search-web
       - callsTool: read-page
+  - input: "@bright-data use the Amazon products scraper to get the title and price of https://www.amazon.com/dp/B0DB69CZGL"
+    usedAsExample: false
+    mocks:
+      find-scrapers:
+        query: "amazon products"
+        scrapers:
+          - datasetId: "gd_l7q7dkf244hwjntr0"
+            name: "Amazon products"
+            domain: "amazon.com"
+        note: "Pick the scraper whose name matches the page type of the user's URLs."
+      run-scraper:
+        datasetId: "gd_l7q7dkf244hwjntr0"
+        urls:
+          - "https://www.amazon.com/dp/B0DB69CZGL"
+        status: "running"
+        snapshotId: "sd_example123"
+        message: "The scraper run has started but its records are not ready yet. Call get-scraper-results with this snapshotId to collect them. Do not run the scraper again."
+      get-scraper-results:
+        status: "ready"
+        snapshotId: "sd_example123"
+        records:
+          - title: "Amazon Kindle Paperwhite Bundle: Includes, Amazon Kindle Paperwhite 16GB | Plant-Based Leather Cover | Black, & Power Adapter"
+            final_price: 159.97
+            currency: "USD"
+        truncated: false
+    expected:
+      - callsTool:
+          name: run-scraper
+          arguments:
+            datasetId: "gd_l7q7dkf244hwjntr0"
+      - callsTool:
+          name: get-scraper-results
+          arguments:
+            snapshotId: "sd_example123"
+      - includes: "159.97"

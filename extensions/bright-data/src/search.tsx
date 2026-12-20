@@ -1,7 +1,8 @@
-import { Action, ActionPanel, Icon, Keyboard, LaunchProps, List, openExtensionPreferences } from "@raycast/api";
+import { Action, ActionPanel, Icon, Keyboard, LaunchProps, List } from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
+import { ErrorActions } from "./components/error-actions";
 import { PageDetail } from "./components/page-detail";
-import { BrightDataError, searchWeb } from "./lib/brightdata";
+import { searchWeb } from "./lib/brightdata";
 
 function hostOf(url: string): string {
   try {
@@ -13,7 +14,7 @@ function hostOf(url: string): string {
 
 export default function Command(props: LaunchProps<{ arguments: Arguments.Search }>) {
   const query = props.arguments.query.trim();
-  const { data, isLoading, error } = useCachedPromise((q: string) => searchWeb(q), [query], {
+  const { data, isLoading, error, revalidate } = useCachedPromise((q: string) => searchWeb(q), [query], {
     failureToastOptions: { title: "Search failed" },
   });
   const results = data?.results;
@@ -26,11 +27,9 @@ export default function Command(props: LaunchProps<{ arguments: Arguments.Search
           title="Search failed"
           description={error.message}
           actions={
-            error instanceof BrightDataError && error.status === 401 ? (
-              <ActionPanel>
-                <Action title="Open Extension Preferences" icon={Icon.Gear} onAction={openExtensionPreferences} />
-              </ActionPanel>
-            ) : undefined
+            <ActionPanel>
+              <ErrorActions error={error} onRetry={revalidate} />
+            </ActionPanel>
           }
         />
       ) : (

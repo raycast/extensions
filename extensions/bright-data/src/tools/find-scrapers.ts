@@ -8,7 +8,7 @@ type Input = {
 };
 
 /**
- * Find Bright Data pre-built scrapers (1,300+ sites) that return structured JSON for a site or data type.
+ * Find Bright Data pre-built scrapers (1,200+ sites) that return structured JSON for a site or data type.
  * Returns each scraper's datasetId, name and domain. Pass the datasetId to run-scraper.
  */
 export default async function tool(input: Input) {
