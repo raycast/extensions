@@ -59,10 +59,10 @@ export default function ActiveStreams() {
           ]}
           actions={
             <ActionPanel>
+              <Action.OpenInBrowser title="Open Tautulli" url={preferences.tautulliUrl} />
               {!!serverId && (
                 <Action.OpenInBrowser title="Open in Plex" url={getPlexUrlOfTitle(serverId, stream.rating_key)} />
               )}
-              <Action.OpenInBrowser title="Open Tautulli" url={preferences.tautulliUrl} />
               <Action.CopyToClipboard title="Copy Title" content={stream.full_title} />
             </ActionPanel>
           }
