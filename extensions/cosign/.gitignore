@@ -17,3 +17,7 @@ compiled_raycast_rust
 .claude/
 LICENSE
 AGENTS.md
+CONTRIBUTING.md
+
+# tests stay in the repo, out of the Store payload
+test/

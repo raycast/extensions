@@ -1,0 +1,510 @@
+import { environment, getPreferenceValues } from "@raycast/api";
+import { execFile, spawn } from "child_process";
+import {
+  agyCachePath,
+  detectSystemProxy,
+  ensureAgyAuthBinary,
+  findAgyBinary,
+  isWindows,
+} from "./platform";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "fs";
+import { homedir } from "os";
+import { join } from "path";
+
+/**
+ * Thin bridge to the agy-auth CLI (https://github.com/fikrilal/agy-auth).
+ * It owns account storage, switching and quota; this extension only renders
+ * the JSON it already produces.
+ */
+
+export class AgyError extends Error {
+  constructor(
+    message: string,
+    readonly detail = "",
+  ) {
+    super(message);
+    this.name = "AgyError";
+  }
+}
+
+/**
+ * Raycast launches agy-auth directly, without a shell. Windows can only run
+ * native executables that way; npm's agy-auth.cmd (and other batch shims)
+ * would fail with EINVAL, so only the downloaded native build is accepted.
+ */
+function isWindowsCommandScript(path: string): boolean {
+  return isWindows && /\.(cmd|bat)$/i.test(path);
+}
+
+export function resolveAgyAuth(): string {
+  const configured = getPreferenceValues<Preferences>().agyAuthPath?.trim();
+  if (configured) {
+    if (isWindowsCommandScript(configured)) {
+      throw new AgyError(
+        "The selected agy-auth is a Windows command script, which Raycast cannot launch directly.",
+        "Choose the native agy-auth.exe, or clear the agy-auth Binary preference to download the verified build.",
+      );
+    }
+    return configured;
+  }
+  const cached = agyCachePath();
+  if (cached && existsSync(cached)) return cached;
+  return "agy-auth";
+}
+
+/**
+ * Raycast's extension host starts with a stripped environment: APPDATA,
+ * LOCALAPPDATA and TEMP are missing, and agy-auth needs them to resolve its
+ * config directory ("%AppData% is not defined"). Rebuild a usable Windows
+ * environment before spawning it.
+ */
+function homeDirectory(): string {
+  const fromEnvironment = process.env.USERPROFILE?.trim();
+  if (fromEnvironment) return fromEnvironment;
+  try {
+    return homedir();
+  } catch {
+    const drive = process.env.HOMEDRIVE ?? "C:";
+    const path = process.env.HOMEPATH ?? "\\Users\\Public";
+    return drive + path;
+  }
+}
+
+function childEnvironment(proxy?: string): NodeJS.ProcessEnv {
+  const environment: NodeJS.ProcessEnv = { ...process.env };
+  if (!isWindows) {
+    const home = process.env.HOME?.trim() || homedir();
+    environment.HOME = home;
+    environment.TMPDIR = process.env.TMPDIR?.trim() || "/tmp";
+    const extraPaths = [
+      join(home, ".local", "bin"),
+      "/usr/local/bin",
+      "/opt/homebrew/bin",
+    ];
+    const currentPath = process.env.PATH ?? "";
+    environment.PATH = [...extraPaths, currentPath].filter(Boolean).join(":");
+    const agyBinary = resolveAgyBinary();
+    if (agyBinary) environment.AGY_AUTH_AGY_PATH = agyBinary;
+    if (proxy) {
+      const url = /^https?:\/\//i.test(proxy) ? proxy : "http://" + proxy;
+      environment.HTTPS_PROXY = url;
+      environment.HTTP_PROXY = url;
+      environment.ALL_PROXY = url;
+    }
+    return environment;
+  }
+  const home = homeDirectory();
+  environment.USERPROFILE = home;
+  environment.APPDATA =
+    process.env.APPDATA?.trim() || join(home, "AppData", "Roaming");
+  environment.LOCALAPPDATA =
+    process.env.LOCALAPPDATA?.trim() || join(home, "AppData", "Local");
+  environment.TEMP =
+    process.env.TEMP?.trim() || join(environment.LOCALAPPDATA, "Temp");
+  environment.TMP = process.env.TMP?.trim() || environment.TEMP;
+  const systemRoot = process.env.SystemRoot ?? "C:\\Windows";
+  const extraPaths = [
+    join(systemRoot, "System32"),
+    join(systemRoot, "System32", "WindowsPowerShell", "v1.0"),
+    join(home, "scoop", "shims"),
+    join(environment.LOCALAPPDATA, "Programs", "Antigravity"),
+    join(environment.LOCALAPPDATA, "Microsoft", "WindowsApps"),
+  ];
+  const currentPath = process.env.Path ?? process.env.PATH ?? "";
+  environment.Path = [...extraPaths, currentPath].filter(Boolean).join(";");
+  environment.PATH = environment.Path;
+  // Quota and token refresh need the OAuth client that lives inside the real
+  // antigravity-cli binary; without this the refresh fails and every account
+  // reports "refresh_failed" with no quota groups.
+  const agyBinary = resolveAgyBinary();
+  if (agyBinary) environment.AGY_AUTH_AGY_PATH = agyBinary;
+  if (proxy) {
+    const url = /^https?:\/\//i.test(proxy) ? proxy : "http://" + proxy;
+    environment.HTTPS_PROXY = url;
+    environment.HTTP_PROXY = url;
+    environment.ALL_PROXY = url;
+  }
+  return environment;
+}
+
+let proxyPromise: Promise<string | undefined> | undefined;
+
+function systemProxy(): Promise<string | undefined> {
+  proxyPromise ??= detectProxy();
+  return proxyPromise;
+}
+
+async function detectProxy(): Promise<string | undefined> {
+  const configured = getPreferenceValues<Preferences>().proxyUrl?.trim();
+  if (configured) return configured;
+  return detectSystemProxy();
+}
+
+function extractJson(text: string): string | undefined {
+  const start = text.indexOf("{");
+  if (start < 0) return undefined;
+  const end = text.lastIndexOf("}");
+  if (end <= start) return undefined;
+  return text.slice(start, end + 1);
+}
+
+async function runAgy<T>(args: string[], timeout: number): Promise<T> {
+  const proxy = await systemProxy();
+  await ensureAgyAuth(proxy);
+  const environment = childEnvironment(proxy);
+
+  // execFile spawns the binary directly: no cmd.exe round trip, so the common
+  // path stays under ~600 ms even on a cold extension host.
+  const payload = await new Promise<string>((resolve, reject) => {
+    execFile(
+      resolveAgyAuth(),
+      args,
+      {
+        windowsHide: true,
+        timeout,
+        env: environment,
+        maxBuffer: 16 * 1024 * 1024,
+        encoding: "utf8",
+      },
+      (error, stdout, stderr) => {
+        const text = String(stdout ?? "");
+        if (error && !extractJson(text)) {
+          reject(
+            new AgyError(
+              "agy-auth failed.",
+              (String(stderr ?? "") || error.message).slice(0, 300),
+            ),
+          );
+          return;
+        }
+        resolve(text);
+      },
+    );
+  });
+
+  const json = extractJson(payload);
+  if (!json)
+    throw new AgyError("agy-auth returned no JSON.", payload.slice(0, 300));
+  let parsed: { error?: { message?: string; hint?: string }; data?: T };
+  try {
+    parsed = JSON.parse(json);
+  } catch {
+    throw new AgyError("Could not parse agy-auth output.", json.slice(0, 300));
+  }
+  if (parsed.error)
+    throw new AgyError(
+      parsed.error.message ?? "agy-auth reported an error.",
+      parsed.error.hint ?? "",
+    );
+  if (!parsed.data) throw new AgyError("agy-auth returned no data.");
+  return parsed.data;
+}
+
+export interface AgyQuotaBucket {
+  id?: string;
+  name?: string;
+  window?: string;
+  remaining_percent?: number;
+  remaining_fraction?: number;
+  reset_time?: string;
+}
+
+export interface AgyQuotaGroup {
+  name?: string;
+  label?: string;
+  title?: string;
+  description?: string;
+  buckets?: AgyQuotaBucket[];
+}
+
+export interface AgyAccount {
+  number: number;
+  id: string;
+  email: string;
+  alias?: string;
+  active?: boolean;
+  stored?: boolean;
+  expired?: boolean;
+  expires_at?: string;
+  source?: string;
+  usage_error?: string;
+  groups?: AgyQuotaGroup[];
+}
+
+export interface AgyListData {
+  accounts: AgyAccount[];
+  current?: AgyAccount;
+}
+
+export interface AgyUsageData {
+  accounts: AgyAccount[];
+}
+
+/** Accounts only: skips the plan/quota network lookup so the list paints immediately. */
+/**
+ * Uses a configured or bundled binary when present; otherwise downloads the
+ * platform build once into supportPath (the Store forbids shipping all of them).
+ */
+async function ensureAgyAuth(proxy?: string): Promise<void> {
+  const current = resolveAgyAuth();
+  if (existsSync(current)) return;
+  try {
+    await ensureAgyAuthBinary(proxy);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    throw new AgyError("Could not prepare agy-auth.", message.slice(0, 220));
+  }
+}
+
+export function listAccounts(): Promise<AgyListData> {
+  return runAgy<AgyListData>(
+    ["list", "--json", "--no-usage", "--no-sync"],
+    15_000,
+  );
+}
+
+export function listUsage(): Promise<AgyUsageData> {
+  // A single account can take 10–15 s through a proxy, so the ceiling is
+  // generous; the UI never blocks on it because the cache paints first.
+  return runAgy<AgyUsageData>(["usage", "--all", "--json"], 30_000);
+}
+
+interface UsageCache {
+  at: number;
+  accounts: AgyAccount[];
+}
+
+function usageCachePath(): string {
+  return join(environment.supportPath, "usage-cache.json");
+}
+
+export function readUsageCache(): UsageCache | undefined {
+  try {
+    const parsed = JSON.parse(
+      readFileSync(usageCachePath(), "utf8"),
+    ) as UsageCache;
+    if (!Array.isArray(parsed.accounts)) return undefined;
+    return parsed;
+  } catch {
+    return undefined;
+  }
+}
+
+function writeUsageCache(accounts: AgyAccount[]): void {
+  try {
+    mkdirSync(environment.supportPath, { recursive: true });
+    writeFileSync(
+      usageCachePath(),
+      JSON.stringify({ at: Date.now(), accounts } satisfies UsageCache),
+      "utf8",
+    );
+  } catch {
+    // Cache is best effort.
+  }
+}
+
+/**
+ * Background quota refresh: never throws, persists the result so the next open
+ * shows numbers before the network answers.
+ */
+/** Diagnostic breadcrumb: proves what the extension host actually saw. */
+function recordUsageDebug(payload: Record<string, unknown>): void {
+  try {
+    writeFileSync(
+      join(environment.supportPath, "usage-debug.json"),
+      JSON.stringify(payload, null, 2),
+      "utf8",
+    );
+  } catch {
+    // best effort
+  }
+}
+
+export async function refreshUsage(): Promise<AgyAccount[]> {
+  // Quota lookups talk to Google twice per account and the proxy occasionally
+  // drops one; a single retry removes most of the "no quota" flashes.
+  const startedAt = Date.now();
+  let lastError: unknown;
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    try {
+      const data = await listUsage();
+      const accounts = data.accounts ?? [];
+      // A failed account keeps its error instead of silently reusing old numbers.
+      if (accounts.some((account) => (account.groups ?? []).length > 0))
+        writeUsageCache(accounts);
+      recordUsageDebug({
+        at: new Date().toISOString(),
+        attempt,
+        elapsedMs: Date.now() - startedAt,
+        accounts: accounts.length,
+        withGroups: accounts.filter(
+          (account) => (account.groups ?? []).length > 0,
+        ).length,
+        binary: resolveAgyAuth(),
+        agyPath: childEnvironment().AGY_AUTH_AGY_PATH ?? null,
+      });
+      return accounts;
+    } catch (error) {
+      lastError = error;
+      // Only retry fast failures: a timeout already burned the budget.
+      const elapsed = Date.now() - startedAt;
+      recordUsageDebug({
+        at: new Date().toISOString(),
+        attempt,
+        elapsedMs: elapsed,
+        error: String(error).slice(0, 400),
+      });
+      if (elapsed > 8_000) break;
+      await new Promise((resolve) => setTimeout(resolve, 400));
+    }
+  }
+  throw lastError instanceof Error
+    ? lastError
+    : new AgyError("Could not read quota.");
+}
+
+export function switchAccount(
+  query: string,
+  relaunch = true,
+): Promise<{ account?: AgyAccount }> {
+  const args = ["switch", query, "--target", "all", "--json"];
+  if (relaunch) args.push("--relaunch");
+  return runAgy<{ account?: AgyAccount }>(args, 90_000);
+}
+
+export function addCurrentAccount(
+  alias?: string,
+): Promise<{ account?: AgyAccount }> {
+  const args = ["add", "--json"];
+  if (alias?.trim()) args.push("--alias", alias.trim());
+  return runAgy<{ account?: AgyAccount }>(args, 30_000);
+}
+
+function resolveAgyBinary(): string | undefined {
+  const configured = getPreferenceValues<Preferences>().agyPath?.trim();
+  if (configured) return configured;
+  const fromEnvironment = process.env.AGY_AUTH_AGY_PATH?.trim();
+  if (fromEnvironment) return fromEnvironment;
+  return findAgyBinary();
+}
+
+export interface LoginSession {
+  submit(code: string): void;
+  cancel(): void;
+  done: Promise<{ ok: boolean; output: string }>;
+}
+
+/**
+ * Starts `agy-auth login --no-browser` in-process. The extension host owns the
+ * child for the lifetime of the sign-in view: it prints the Google URL, we
+ * open it with Raycast's open(), and write the pasted code back to stdin.
+ */
+export async function startLogin(
+  alias: string,
+  onUrl: (url: string) => void,
+): Promise<LoginSession> {
+  const proxy = await systemProxy();
+  await ensureAgyAuth(proxy);
+  const binary = resolveAgyAuth();
+  const args = ["login", "--alias", alias.trim() || "work", "--no-browser"];
+  const agy = resolveAgyBinary();
+  if (agy) args.push("--agy", agy);
+
+  const child = spawn(binary, args, {
+    windowsHide: true,
+    stdio: ["pipe", "pipe", "pipe"],
+    env: childEnvironment(proxy),
+  });
+
+  let output = "";
+  let urlSent = false;
+  let finished = false;
+  const onData = (chunk: Buffer) => {
+    if (finished) return;
+    output += chunk.toString("utf8");
+    if (urlSent) return;
+    // Require whitespace after the URL: a pipe read can split it mid-way.
+    const match = output.match(/https:\/\/accounts\.google\.com\/\S+(?=\s)/);
+    if (match) {
+      urlSent = true;
+      onUrl(match[0]);
+    }
+  };
+  child.stdout.on("data", onData);
+  child.stderr.on("data", onData);
+  // If agy-auth exits before a code is submitted, the failed stdin write can
+  // raise EPIPE. The exit/error handlers above report the failure via `done`.
+  child.stdin.on("error", () => {});
+
+  const timer = setTimeout(
+    () => {
+      try {
+        child.kill();
+      } catch {
+        // ignore
+      }
+    },
+    10 * 60 * 1000,
+  );
+
+  const done = new Promise<{ ok: boolean; output: string }>((resolve) => {
+    const finish = (result: { ok: boolean; output: string }) => {
+      if (finished) return;
+      finished = true;
+      clearTimeout(timer);
+      resolve(result);
+    };
+    child.on("error", (error) => {
+      finish({ ok: false, output: output + "\n" + error.message });
+    });
+    child.on("exit", (code) => {
+      finish({ ok: code === 0, output });
+    });
+  });
+
+  return {
+    submit(code: string) {
+      if (!finished && child.stdin.writable)
+        child.stdin.write(code.trim() + "\n");
+    },
+    cancel() {
+      if (finished) return;
+      try {
+        child.kill();
+      } catch {
+        // ignore
+      }
+    },
+    done,
+  };
+}
+
+export function quotaFor(account: AgyAccount, usage: AgyAccount[]): AgyAccount {
+  return usage.find((entry) => entry.id === account.id) ?? account;
+}
+
+export function describeQuota(account: AgyAccount): string {
+  if (account.usage_error)
+    return "quota unavailable (" + account.usage_error + ")";
+  const groups = account.groups ?? [];
+  if (groups.length === 0) return "quota not loaded";
+  return groups
+    .map((group) => {
+      const buckets = group.buckets ?? [];
+      const fiveHour = buckets.find(
+        (bucket) => bucket.window === "5h" || /5h/i.test(bucket.id ?? ""),
+      );
+      const weekly = buckets.find(
+        (bucket) =>
+          bucket.window === "weekly" || /weekly/i.test(bucket.id ?? ""),
+      );
+      const parts: string[] = [];
+      if (typeof fiveHour?.remaining_percent === "number")
+        parts.push("5h " + fiveHour.remaining_percent + "%");
+      if (typeof weekly?.remaining_percent === "number")
+        parts.push("wk " + weekly.remaining_percent + "%");
+      const name = group.name ?? group.label ?? group.title ?? "quota";
+      return name + (parts.length > 0 ? " " + parts.join(" / ") : "");
+    })
+    .join(" · ");
+}
