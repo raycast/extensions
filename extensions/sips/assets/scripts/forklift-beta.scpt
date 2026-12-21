@@ -349,6 +349,7 @@ var supportedTypes = {
 	svg: true,
 	pdf: true,
 	avif: true,
+	jxl: true,
 };
 
 function imagePathsForItemsInSelection(selection) {

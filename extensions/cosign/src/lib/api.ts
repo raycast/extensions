@@ -2,34 +2,33 @@ import { callTool } from "./cosign-mcp";
 import type {
   Conversation,
   FundingPage,
-  InvestmentsPage,
-  InvestmentsQuery,
   JobsPage,
-  NetworkRequest,
   NetworkRequestPage,
   OrganizationDetail,
   PersonDetail,
   ThreadPage,
 } from "./types";
 
-/** Takes one reference: a nomineeId, or an X handle. The tool wants every unused reference sent as null. */
-export const fetchPerson = (ref: { nomineeId?: string; handle?: string }) =>
-  callTool<PersonDetail>("read_person_profile", {
-    handle: null,
-    profileUrl: null,
-    nomineeId: null,
-    slug: null,
-    ...ref,
-  });
+/**
+ * Raycast shows what the last run cached before it refreshes, even across an extension update. Its cache key covers a
+ * loader's own source and arguments, not the functions it calls. Pass this to loaders that only wrap others, and change
+ * it when Cosign's ids or shapes change, so a new version never renders or acts on old data.
+ */
+export const DATA_VERSION = "2026-12";
+
+/** One reference: a personIdentityId, or a Cosign profile URL or path. Sending both, or a null, is an error. */
+export type PersonReference = { personIdentityId: string } | { profileUrl: string };
+
+export const fetchPerson = (ref: PersonReference) => callTool<PersonDetail>("read_person_profile", { ...ref });
 
 /** read_company answers an investment firm with `{ error }`; a firm's profile lives under research_investors. */
-export async function fetchOrganization(organizationId: string): Promise<OrganizationDetail> {
+export async function fetchOrganization(organizationIdentityId: string): Promise<OrganizationDetail> {
   const company = await callTool<OrganizationDetail | { error: string }>("read_company", {
-    request: { action: "profile", args: { organizationId } },
+    request: { action: "profile", args: { organizationIdentityId } },
   });
   if (!("error" in company)) return company;
   const firm = await callTool<OrganizationDetail | { error: string }>("research_investors", {
-    request: { action: "firm_profile", args: { organizationId } },
+    request: { action: "firm_profile", args: { organizationIdentityId } },
   });
   if ("error" in firm) throw new Error(firm.error || company.error);
   return firm;
@@ -39,14 +38,14 @@ export async function fetchOrganization(organizationId: string): Promise<Organiz
  * Follows the funding cursor until Cosign returns null, so older rounds aren't dropped. A non-null `nextCursor` on the
  * result means the history is incomplete: the page cap was hit, or the server repeated a cursor.
  */
-export async function fetchFunding(organizationId: string): Promise<FundingPage> {
+export async function fetchFunding(organizationIdentityId: string): Promise<FundingPage> {
   const rounds: FundingPage["rounds"] = [];
   const seen = new Set<string>();
   let coverage = "";
   let cursor: string | null = null;
   for (let i = 0; i < 50; i++) {
     const page: FundingPage = await callTool<FundingPage>("read_company", {
-      request: { action: "funding", args: { organizationId, cursor } },
+      request: { action: "funding", args: { organizationIdentityId, cursor } },
     });
     coverage = page.coverage;
     rounds.push(...page.rounds.filter((r) => !rounds.some((p) => p.roundId === r.roundId)));
@@ -86,35 +85,25 @@ export const fetchJobs = (employerName: string, cursor: string | null = null) =>
     limit: 10,
   });
 
-export const fetchInvestments = (query: InvestmentsQuery, cursor: string | null = null) =>
-  callTool<InvestmentsPage>("research_investors", {
-    request: {
-      action: "investments",
-      args: { companyOrganizationId: null, investorNomineeId: null, investorOrganizationId: null, ...query, cursor },
-    },
-  });
-
-export const fetchConversations = () =>
-  callTool<Conversation[]>("read_conversations", { request: { action: "inbox", args: {} } });
+/** The 100 most recent conversations; Cosign has no cursor for older ones. */
+export const fetchConversations = async () =>
+  (await callTool<{ items: Conversation[] }>("read_conversations", { request: { action: "inbox", args: {} } })).items;
 
 export const fetchThread = (threadId: string) =>
   callTool<ThreadPage>("read_conversations", { request: { action: "messages", args: { threadId } } });
 
-/**
- * Follows `continueCursor` up to a few pages. `isDone: false` on the result means the list is still partial.
- * A sender can recur across pages; Cosign asks for one row per reviewKey with the signal kinds combined.
- */
+/** Follows `continueCursor` up to a few pages (10 requests each). `isDone: false` means the list is still partial. */
 export async function fetchNetworkRequests(): Promise<NetworkRequestPage> {
   const page: NetworkRequestPage["page"] = [];
   const seen = new Set<string>();
   let cursor: string | null = null;
   for (let i = 0; i < 5; i++) {
-    const res: NetworkRequestPage = await callTool<NetworkRequestPage>("browse_network", cursor ? { cursor } : {});
-    for (const r of res.page) {
-      const prior = page.find((p) => p.reviewKey === r.reviewKey);
-      if (prior) prior.signalKinds = [...new Set([...prior.signalKinds, ...r.signalKinds])];
-      else page.push(r);
-    }
+    const res: NetworkRequestPage = await callTool<NetworkRequestPage>("browse_network", {
+      status: "pending",
+      limit: 10,
+      cursor,
+    });
+    page.push(...res.page.filter((r) => !page.some((p) => p.id === r.id)));
     cursor = res.continueCursor ?? null;
     if (res.isDone || !cursor || seen.has(cursor)) return { page, isDone: res.isDone, continueCursor: cursor };
     seen.add(cursor);
@@ -122,17 +111,15 @@ export async function fetchNetworkRequests(): Promise<NetworkRequestPage> {
   return { page, isDone: false, continueCursor: cursor };
 }
 
-/** Accepting takes the sender's nomineeId (a person) or organizationId (a company), exactly one. Returns the new chat. */
-export function acceptNetworkRequest(request: NetworkRequest) {
-  const { type, nomineeId, organizationId } = request.actorTarget;
-  const target = type === "person" ? { nomineeId } : { organizationId };
-  if (!Object.values(target)[0]) throw new Error("This request has no sender to accept.");
-  return callTool<{ threadId: string; url: string } | null>("accept_network_request", target);
-}
-
-export const archiveNetworkRequest = (request: NetworkRequest, archived: boolean) =>
-  callTool<null>("set_network_request_archived", {
-    senderUserId: request.actorUserId,
-    reviewKey: request.reviewKey,
-    archived,
+/**
+ * Returns the new chat. Accepting a private introduction reveals who you are, and Cosign refuses it without
+ * `confirmIdentityDisclosure`, so pass true only after the person agreed to exactly that.
+ */
+export const acceptNetworkRequest = (requestId: string, confirmIdentityDisclosure: boolean) =>
+  callTool<{ threadId: string; url: string }>("accept_network_request", {
+    requestId,
+    ...(confirmIdentityDisclosure ? { confirmIdentityDisclosure } : {}),
   });
+
+export const archiveNetworkRequest = (requestId: string) =>
+  callTool<null>("set_network_request_archived", { requestId, archived: true });

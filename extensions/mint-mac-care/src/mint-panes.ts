@@ -4,7 +4,16 @@
 
 import { homedir } from "node:os";
 import { formatCompact, plural } from "./mint-cli";
-import { PILE_COLORS, TIER_COLORS, attributed, displaySource, memoryScale, sourceOf, sourceOrder } from "./mint-model";
+import {
+  PILE_COLORS,
+  TIER_COLORS,
+  attributed,
+  displaySource,
+  memoryScale,
+  sourceOf,
+  sourceOrder,
+  sourceTitle,
+} from "./mint-model";
 import { PANE_WIDTH, accent, listSVG, markdownImage } from "./mint-visuals";
 import type { Appearance, ListRow } from "./mint-visuals";
 
@@ -104,7 +113,11 @@ export function expectedSources(seen: string[]): Source[] {
 export function sourcesWithBase(found: Source[]): Source[] {
   const keys = new Set(found.map((source) => source.key));
   const empty = ["files", "apps", "tmp"].filter((key) => !keys.has(key)).map((key) => ({ key, groups: [], bytes: 0 }));
-  return [...found, ...empty].sort((a, b) => sourceOrder(a.key) - sourceOrder(b.key) || b.bytes - a.bytes);
+  // A source with nothing to give back goes last (2026-11-20: Free Disk opened on "Files · None").
+  return [...found, ...empty].sort(
+    (a, b) =>
+      Number(a.bytes === 0) - Number(b.bytes === 0) || sourceOrder(a.key) - sourceOrder(b.key) || b.bytes - a.bytes,
+  );
 }
 
 /** How many files a run changes, in the app's words: copies that share, idle files compressed. */
@@ -170,7 +183,7 @@ export function sourcePicture(
     label,
     color: TIER_COLORS.optimizable,
     rows,
-    more: listed.length > shown.length ? `+${listed.length - shown.length} more · ⌘O` : undefined,
+    more: listed.length > shown.length ? `+${listed.length - shown.length} more · ⌘↵` : undefined,
     whole: all.length > 1 && remainingOf(source.groups) > 0 ? parts : undefined,
   });
   return markdownImage(picture.svg, PANE_WIDTH, picture.height);
@@ -190,11 +203,45 @@ export type DiskItem = {
   /** Mint 1.0.81: the Disk page's group and its chip there. */
   group?: string | null;
   chip?: string | null;
+  /** Why the Disk page would not let this row be ticked now (its `blockingReason`), or null. */
+  blockedReason?: string | null;
+  /** The agent whose data this is (`claude`, `codex`…), or null: Free Disk draws that app's icon on the row. */
+  agentSource?: string | null;
+  /** Mint 1.2.8, Free Disk only: a Keep row's verdict, as the Disk page's box asks it (`RaycastKeepRemoval`). */
+  keepRemoval?: KeepRemoval | null;
 };
+/**
+ * Whether the person may remove a Keep row (Mint 1.2.8, `RaycastKeepRemoval.listing`): the Disk page's verdict, the
+ * page's reason when it stays, and, when it can go, its whole size and what goes with it in the page's words.
+ */
+export type KeepRemoval = {
+  removable: boolean;
+  /** Held for now (something runs inside it): a dimmed box on the page, with `reason`. */
+  held: boolean;
+  reason?: string | null;
+  kind?: string | null;
+  /** What removing it takes: the folder's whole size (`KeepRemovalPolicy.wholeBytes`). */
+  bytes: number;
+  /** What goes with it (`KeepRemovalConfirmation.consequenceLine`), in the order the page's dialog states them. */
+  consequence?: string | null;
+  consequenceOrder?: number | null;
+};
+/** Mint 1.2.8: Keep as the Disk page lists it, for Free Disk's person request only; absent from an older Mint. */
+export type DiskKeep = { rows: DiskItem[]; omittedCount?: number; omittedBytes?: number };
 export type DiskSection = { id: string; title: string; items: DiskItem[] };
-export type DiskScan = { sessionID: string; notice?: string | null; sections: DiskSection[] };
+export type DiskScan = { sessionID: string; notice?: string | null; sections: DiskSection[]; keep?: DiskKeep | null };
 
-export type BucketKey = "optimizable" | "safeToClean" | "yours" | "look";
+/** Whether a Keep row may be ticked: only when Mint says the Disk page would tick it (feature detection, not a version). */
+export function keepRemovable(entry: Pick<Entry, "item">): boolean {
+  return entry.item?.keepRemoval?.removable === true;
+}
+
+/**
+ * The Disk page's groups. `keep` is its read-only fourth (DiskFlowDrawer.swift `DiskDrawerKeepScope`, Yukun 2026-09-26:
+ * "用户只能看，但是不能删"): listed by Free Disk so every row of Mint's last Scan is there, never ticked or acted on, and
+ * left out of `bucketKeys`, so no total counts it as something to free.
+ */
+export type BucketKey = "optimizable" | "safeToClean" | "yours" | "look" | "keep";
 /** One row of a group; `ids` are the request ids it stands for (a file and its copies are one row). */
 export type Entry = {
   id: string;
@@ -207,6 +254,18 @@ export type Entry = {
   /** Optimizable only: a file and its copies, or one idle file. */
   kind?: "copy" | "compression";
 };
+/**
+ * Whether a row starts ticked in Free Disk's review, as the Disk page's Safe to clean starts
+ * (`safeToCleanStartingTicks`, detectors.md 2026-10-28 "all of it starts ticked"): every row there but one the page
+ * blocks (`blockedReason`), a Git worktree git can rebuild included (Yukun, 2026-11-22: "和 App 一样勾上"). The
+ * surface's `defaultSelected` is the older recommendation, not the page's tick, so it is not read here. Optimizable
+ * starts ticked (nothing is deleted); Yours starts empty, the person's own.
+ */
+export function startsTicked(bucket: BucketKey, entry: Entry): boolean {
+  if (bucket === "yours" || bucket === "look" || bucket === "keep") return false;
+  return !entry.item?.blockedReason;
+}
+
 export type Bucket = {
   key: BucketKey;
   title: string;
@@ -222,6 +281,7 @@ const BUCKETS: Record<BucketKey, { title: string; color: string }> = {
   safeToClean: { title: "Safe to clean", color: TIER_COLORS.safeToClean },
   yours: { title: "Yours", color: TIER_COLORS.yours },
   look: { title: "Needs a look", color: TIER_COLORS.yours },
+  keep: { title: "Keep", color: TIER_COLORS.keep },
 };
 
 /**
@@ -229,6 +289,28 @@ const BUCKETS: Record<BucketKey, { title: string; color: string }> = {
  * what is in them changes. A Mint that states the Disk page's groups gets
  * Yours; an older one states only what is safe without a look.
  */
+/**
+ * A group's chips, as the Disk page's side pane has them over its rows (2026-11-20): Optimizable by where a file is
+ * (Codex, Claude Code, Cursor, your files, app data, temporary files), the other groups by Mint's own chip for the
+ * row ("Caches", "Developer junk", "Claude Code"…). Largest first.
+ */
+export type Chip = { title: string; bytes: number; count: number };
+export function chipOf(key: BucketKey, entry: Entry, home = homedir()): string {
+  if (key === "optimizable") return sourceTitle(sourceOf(entry.path, home));
+  return entry.detail?.trim() || "Other";
+}
+export function chipsOf(key: BucketKey, entries: Entry[], home = homedir()): Chip[] {
+  const byTitle = new Map<string, Chip>();
+  for (const entry of entries) {
+    const title = chipOf(key, entry, home);
+    const chip = byTitle.get(title) ?? { title, bytes: 0, count: 0 };
+    chip.bytes += entry.bytes;
+    chip.count += 1;
+    byTitle.set(title, chip);
+  }
+  return [...byTitle.values()].sort((a, b) => b.bytes - a.bytes || a.title.localeCompare(b.title));
+}
+
 export function bucketKeys(grouped: boolean): BucketKey[] {
   return ["optimizable", "safeToClean", grouped ? "yours" : "look"];
 }
@@ -260,11 +342,14 @@ export function bucketsOf(
   copies: OptimizeScan | undefined,
   grouped: boolean,
   present?: OptimizePresent,
+  /** Free Disk's list (2026-11-23): Keep too, the catch-all for every row of a Mint that states groups that no other
+   *  group takes, so the list holds every row Mint answered. */
+  withKeep = false,
 ): Bucket[] {
   const items = scan?.sections.flatMap((section) => section.items) ?? [];
   const stated = items.length ? items.some((item) => item.group !== undefined) : grouped;
   const superseded = new Set(present?.supersededDiskItemIDs ?? []);
-  const entries: Record<BucketKey, Entry[]> = { optimizable: [], safeToClean: [], yours: [], look: [] };
+  const entries: Record<BucketKey, Entry[]> = { optimizable: [], safeToClean: [], yours: [], look: [], keep: [] };
   for (const section of scan?.sections ?? []) {
     for (const item of section.items) {
       if (superseded.has(item.id)) continue;
@@ -276,7 +361,10 @@ export function bucketsOf(
           ? "safeToClean"
           : item.group === "clutter" || item.group === "compressible"
             ? "yours"
-            : undefined;
+            : // Optimizable is the copies look's; a Disk row there would be acted on with the wrong session.
+              withKeep && item.group !== "optimizable"
+              ? "keep"
+              : undefined;
       if (!key) continue;
       entries[key].push({
         id: item.id,
@@ -322,7 +410,23 @@ export function bucketsOf(
     byKeeper.set(keeper, entry);
   }
   entries.optimizable.push(...byKeeper.values());
-  return bucketKeys(stated).map((key) => {
+  // Mint 1.2.8: Keep as the Disk page lists it, each row once; a Scan row the page's list does not name stays the
+  // catch-all's. An older Mint sends no `keep`: the catch-all alone, read-only.
+  if (withKeep && stated && scan?.keep?.rows?.length) {
+    const listed = scan.keep.rows.map((item): Entry => ({
+      id: item.id,
+      ids: [item.id],
+      title: item.label,
+      detail: item.chip ?? "Keep",
+      path: item.path,
+      bytes: Math.max(0, item.sizeBytes),
+      item,
+    }));
+    const ids = new Set(listed.map((entry) => entry.id));
+    const paths = new Set(listed.map((entry) => entry.path));
+    entries.keep = [...listed, ...entries.keep.filter((entry) => !ids.has(entry.id) && !paths.has(entry.path))];
+  }
+  return [...bucketKeys(stated), ...(withKeep && stated ? (["keep"] as const) : [])].map((key) => {
     const rows = entries[key].sort((a, b) => b.bytes - a.bytes);
     return {
       ...emptyBucket(key),
@@ -349,6 +453,8 @@ export type RunState = {
   gone?: ReadonlySet<string>;
   /** The run's words while it goes on ("Cleaning · 12 of 70"). */
   running?: string;
+  /** The run's share done while it goes on (`runFraction`): its bar. */
+  progress?: number;
   /** After the run: what it gave back and how to say it ("freed", "back · nothing deleted"), and which rows it asked
    *  for when it was not all of them (Quit Chosen): only those can have "kept running". */
   receipt?: { bytes: number; text: string; asked?: readonly string[] };
@@ -359,15 +465,22 @@ const EMPTY_LABELS: Record<BucketKey, string> = {
   safeToClean: "Nothing your apps make again right now",
   yours: "Nothing of yours to choose right now",
   look: "Nothing that needs a look right now",
+  keep: "Nothing Mint leaves as it is",
 };
 
-export function bucketPicture(bucket: Bucket, all: Bucket[], appearance: Appearance, state: RunState = {}): string {
+export function bucketPicture(
+  bucket: Bucket,
+  all: Bucket[],
+  appearance: Appearance,
+  state: RunState = {},
+  limit = 10,
+): string {
   const struck = state.struck ?? new Set<string>();
   const gone = state.gone ?? new Set<string>();
   const listed = bucket.entries.filter((entry) => !isDone(entry.ids, gone));
   const left = listed.filter((entry) => !isDone(entry.ids, struck));
   const remaining = remainingBytes(bucket.entries, struck);
-  const shown = listed.slice(0, 10);
+  const shown = listed.slice(0, limit);
   const rows: ListRow[] = shown.map((entry) => ({
     title: entry.title,
     detail: state.receipt && !isDone(entry.ids, struck) ? "kept" : entry.detail,
@@ -409,12 +522,10 @@ export function bucketPicture(bucket: Bucket, all: Bucket[], appearance: Appeara
     label,
     color: bucket.color,
     rows,
-    more:
-      listed.length > shown.length
-        ? `+${listed.length - shown.length} more · ${bucket.key === "optimizable" || bucket.key === "safeToClean" ? "⌘O" : "↵"}`
-        : undefined,
+    more: listed.length > shown.length ? `+${listed.length - shown.length} more · ↵` : undefined,
     // An empty group has no part of the whole to light: no bar.
     whole: all.length > 1 && remaining > 0 ? parts : undefined,
+    progress: state.running ? state.progress : undefined,
   });
   return markdownImage(picture.svg, PANE_WIDTH, picture.height);
 }
@@ -557,7 +668,7 @@ export function pilePicture(
     rows,
     more:
       listed.length > shown.length
-        ? `+${listed.length - shown.length} more · ${pile.key === "idle" ? "⌘O" : "↵"}`
+        ? `+${listed.length - shown.length} more · ${pile.key === "idle" ? "⌘↵" : "↵"}`
         : undefined,
     whole:
       remaining > 0
@@ -647,7 +758,7 @@ export function destinationsPicture(
       `${template} · ${care === "Off" ? "organized when you ask" : care.toLowerCase()}`,
     color: accent(appearance),
     rows,
-    more: destinations.length > shown.length ? `+${destinations.length - shown.length} more · ⌘O` : undefined,
+    more: destinations.length > shown.length ? `+${destinations.length - shown.length} more · ⌘↵` : undefined,
     whole:
       result && (left ?? 0) > 0
         ? [
@@ -732,7 +843,7 @@ export function appPicture(scan: UninstallScan, appearance: Appearance, state: R
         : `${scan.appName} · to the Trash`),
     color: TIER_COLORS.yours,
     rows,
-    more: ordered.length > shown.length ? `+${ordered.length - shown.length} more · ⌘O` : undefined,
+    more: ordered.length > shown.length ? `+${ordered.length - shown.length} more · ⌘↵` : undefined,
   });
   return markdownImage(picture.svg, PANE_WIDTH, picture.height);
 }
@@ -830,4 +941,17 @@ export function finishedRows<T extends { id: string; path: string }>(
     return named.some((path) => path === row.path || path.startsWith(folder));
   };
   return rows.filter((row) => !inside(row)).map((row) => row.id);
+}
+
+/**
+ * Whether macOS refused part of a put-back to Raycast's process
+ * (`UndoFailureReason.macOSRefused`): Mint's Log can finish it, with Mint's
+ * own permissions, so the toast offers Open Mint. Read from `failures[].why`
+ * when Mint put some back, and from Mint's English sentence when it put none
+ * back and the answer is an error.
+ */
+export function refusedHere(answer: unknown): boolean {
+  if (answer instanceof Error) return /Mint's Log/.test(answer.message);
+  const failures = (answer as { failures?: Array<{ why?: string }> } | undefined)?.failures ?? [];
+  return failures.some((failure) => failure.why === "macos_refused");
 }
