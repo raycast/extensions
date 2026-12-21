@@ -1,3 +1,5 @@
+import { notifyWidgets } from "./composables/WidgetChanges";
+import { recordActivity } from "./composables/ActivityHistory";
 import {
   Action,
   ActionPanel,
@@ -77,6 +79,8 @@ export default function Command(props: LaunchProps) {
           return;
         }
 
+        await recordActivity({ kind: "task", id: result.task.id });
+        await notifyWidgets("tasks");
         const taskTitle = result.task.taskIdentifier ?? result.task.name;
         if (result.assigneeError) {
           await showFailureToast(result.assigneeError, {

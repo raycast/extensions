@@ -1,5 +1,5 @@
 import { withAccessToken } from "@raycast/utils";
-import { github, parseLogin, viewerLogin } from "../lib/github";
+import { github, loginOrViewer } from "../lib/github";
 import { freshCard, profileStats } from "../lib/stats";
 
 type Input = {
@@ -13,12 +13,7 @@ type Input = {
  * repositories, languages, and the star history (stars in the last 30 days and the last year).
  */
 async function tool(input: Input) {
-  const typed = String(input.login ?? "").trim();
-  const login = typed ? parseLogin(typed) : await viewerLogin();
-  if (!login)
-    throw new Error(
-      `"${typed}" is not a GitHub login: give a login such as "octocat", or nothing for your own profile`,
-    );
+  const login = await loginOrViewer(input.login, "own profile");
   return profileStats(await freshCard({ kind: "profile", login }));
 }
 

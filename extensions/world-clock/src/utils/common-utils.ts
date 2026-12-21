@@ -1,9 +1,8 @@
 import { Image, LocalStorage } from "@raycast/api";
 import { dateFormat, hour24 } from "../types/preferences";
-import { API_TIMEZONE_BY_ZONE, localStorageKey } from "./costants";
-import { Timezone, TimezoneInfo } from "../types/types";
+import { localStorageKey } from "./costants";
+import { CurrentTime, Timezone } from "../types/types";
 import { format } from "date-fns";
-import axios from "axios";
 import Mask = Image.Mask;
 
 export const isEmpty = (string: string | null | undefined) => {
@@ -82,14 +81,81 @@ export const buildFullDateTime = (dateTime: Date) => {
   );
 };
 
-export const calculateDateTimeByOffset = (offset: string) => {
-  const offsetFloat = parseFloat(offset);
-  const offsetMinutes = Math.round(offsetFloat * 60);
+const zoneFormatters = new Map<string, Intl.DateTimeFormat>();
 
+// Reads the wall-clock fields of `date` in an IANA time zone.
+const getZonedParts = (timezone: string, date: Date) => {
+  let formatter = zoneFormatters.get(timezone);
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat("en-US", {
+      timeZone: timezone,
+      hourCycle: "h23",
+      weekday: "long",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+    });
+    zoneFormatters.set(timezone, formatter);
+  }
+  return Object.fromEntries(formatter.formatToParts(date).map(({ type, value }) => [type, value])) as Record<
+    Intl.DateTimeFormatPartTypes,
+    string
+  >;
+};
+
+const getUtcOffsetMinutes = (timezone: string, date: Date) => {
+  const { year, month, day, hour, minute, second } = getZonedParts(timezone, date);
+  const wallClock = Date.UTC(
+    Number(year),
+    Number(month) - 1,
+    Number(day),
+    Number(hour),
+    Number(minute),
+    Number(second),
+  );
+  return Math.round((wallClock - date.getTime()) / 60_000);
+};
+
+// Has the fields timeapi.io used to return. `dateTime` is the wall-clock time without an offset,
+// so the local fields of `new Date(dateTime)` show the time in `timezone`.
+export const getCurrentTime = (timezone: string): CurrentTime => {
   const now = new Date();
-  const utcMillis = now.getTime() + now.getTimezoneOffset() * 60_000;
-  const targetMillis = utcMillis + offsetMinutes * 60_000;
-  const targetDate = new Date(targetMillis);
+  const { year, month, day, hour, minute, second, weekday } = getZonedParts(timezone, now);
+  const januaryOffset = getUtcOffsetMinutes(timezone, new Date(Date.UTC(Number(year), 0, 1)));
+  const julyOffset = getUtcOffsetMinutes(timezone, new Date(Date.UTC(Number(year), 6, 1)));
+  return {
+    year: Number(year),
+    month: Number(month),
+    day: Number(day),
+    hour: Number(hour),
+    minute: Number(minute),
+    seconds: Number(second),
+    milliSeconds: now.getMilliseconds(),
+    dateTime: `${year}-${month}-${day}T${hour}:${minute}:${second}`,
+    date: `${month}/${day}/${year}`,
+    time: `${hour}:${minute}`,
+    timeZone: timezone,
+    dayOfWeek: weekday,
+    dstActive: getUtcOffsetMinutes(timezone, now) > Math.min(januaryOffset, julyOffset),
+  };
+};
+
+const clockTimeFormatter = new Intl.DateTimeFormat("en-US", {
+  timeZone: "UTC",
+  hourCycle: hour24 ? "h23" : "h12",
+  hour: "2-digit",
+  minute: "2-digit",
+});
+
+export const formatClockTime = ({ hour, minute }: Pick<CurrentTime, "hour" | "minute">) =>
+  clockTimeFormatter.format(Date.UTC(2000, 0, 1, hour, minute));
+
+// `unixtime` is shifted so that its local fields show the time in `timezone`.
+export const calculateDateTimeByTimezone = (timezone: string) => {
+  const targetDate = new Date(getCurrentTime(timezone).dateTime);
 
   const date_time = targetDate.toLocaleTimeString("en-US", {
     hour12: !hour24,
@@ -98,6 +164,7 @@ export const calculateDateTimeByOffset = (offset: string) => {
   });
 
   return {
+    utc_offset: String(getUtcOffsetMinutes(timezone, new Date()) / 60),
     date_time: date_time,
     unixtime: targetDate.getTime(),
   };
@@ -126,8 +193,40 @@ export const calculateTimeInfoByOffset = (unixtime: number, offset: string) => {
     time: time,
     dateTime: buildFullDateTime(dateTime),
     utc_datetime: buildFullDateTime(utc),
-    dateRaw: dateTime,
   };
+};
+
+const AVATAR_COLORS = [
+  "#DC829A",
+  "#D64854",
+  "#D47600",
+  "#D36CDD",
+  "#52A9E4",
+  "#7871E8",
+  "#70920F",
+  "#43B93A",
+  "#EB6B3E",
+  "#26B795",
+  "#D85A9B",
+  "#A067DC",
+  "#BD9500",
+  "#5385D9",
+];
+
+// Initials of the first and last word on a colored circle, such as "SF" for San Francisco.
+// getAvatarIcon from @raycast/utils draws its initials below the middle of the circle, so this one replaces it.
+export const getInitialsIcon = (name: string) => {
+  const words = name.trim().split(/\s+/);
+  const initials = [words[0], words.length > 1 ? words[words.length - 1] : ""]
+    .map((word) => [...word][0] ?? "")
+    .join("")
+    .toUpperCase();
+  const color = AVATAR_COLORS[[...initials].reduce((sum, char) => sum + char.charCodeAt(0), 0) % AVATAR_COLORS.length];
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="0 0 100 100">
+  <circle cx="50" cy="50" r="50" fill="${color}" />
+  <text x="50" y="66" text-anchor="middle" fill="white" font-family="-apple-system, 'SF Pro Text', 'Segoe UI', sans-serif" font-size="44" font-weight="600">${initials}</text>
+</svg>`;
+  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
 };
 
 export const getGridAvatar = (timezone: Timezone) => {
@@ -154,22 +253,6 @@ export const getMenubarAvatar = (timezone: Timezone) => {
         dark: buildDayAndNightIcon(timezone.unixtime, false),
       },
     };
-  }
-};
-
-export const getTimeZoneInfo = async (timezone: string) => {
-  try {
-    const axiosResponse = await axios({
-      method: "GET",
-      url: API_TIMEZONE_BY_ZONE,
-      params: {
-        timeZone: timezone,
-      },
-    });
-    return axiosResponse.data as TimezoneInfo;
-  } catch (error) {
-    console.error("Error while fetching timezone info", error);
-    return undefined;
   }
 };
 
