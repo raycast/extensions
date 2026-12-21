@@ -1,5 +1,5 @@
 import { LaunchProps, LaunchType, LocalStorage, getPreferenceValues, showHUD } from "@raycast/api";
-import { AlertScope, AlertState, openingMessage, sessionOpenings } from "./lib/alerts";
+import { AlertState, openingMessage, sessionOpenings } from "./lib/alerts";
 import { loadSchedules, readFavorites } from "./lib/data";
 import { marketsById, toEntries } from "./lib/markets";
 
@@ -16,8 +16,17 @@ async function readState(): Promise<AlertState | undefined> {
 
 /** Runs every minute in the background and shows a HUD when a favorite market's session starts. */
 export default async function Command({ launchType }: LaunchProps) {
-  const { sessionAlerts, alertScope } = getPreferenceValues<{ sessionAlerts: boolean; alertScope: AlertScope }>();
   const userInitiated = launchType === LaunchType.UserInitiated;
+  try {
+    await checkSessions(userInitiated);
+  } catch (error) {
+    console.error("Session alerts check failed", error);
+    if (userInitiated) await showHUD("Could not check market sessions. Try again later.").catch(console.error);
+  }
+}
+
+async function checkSessions(userInitiated: boolean) {
+  const { sessionAlerts, alertScope } = getPreferenceValues<Preferences>();
 
   if (!sessionAlerts) {
     await LocalStorage.removeItem(STATE_KEY);
