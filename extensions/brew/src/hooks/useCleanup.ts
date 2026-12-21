@@ -127,11 +127,12 @@ export function useCleanup(pruneAll: boolean) {
       running.current = true;
       try {
         let items = data.items;
+        const exempt = [...data.skips, ...data.blocked.map((keg) => keg.name)];
         if (only) {
           setPreviewing(true);
           const checking = await showToast({ style: Toast.Style.Animated, title: `Checking ${only}…` });
           try {
-            items = await brewCleanupPreview(pruneAll, only, [...data.skips, ...data.blocked.map((keg) => keg.name)]);
+            items = await brewCleanupPreview(pruneAll, only, exempt);
           } catch (err) {
             await showBrewFailureToast(`Couldn't Check ${only}`, ensureError(err));
             return;
@@ -173,7 +174,7 @@ export function useCleanup(pruneAll: boolean) {
         try {
           const result = await brewCleanup({
             pruneAll,
-            exempt: [...data.skips, ...data.blocked.map((keg) => keg.name)],
+            exempt,
             only,
             expected: plan.items,
             onRemoving: (item) => started.push(item),

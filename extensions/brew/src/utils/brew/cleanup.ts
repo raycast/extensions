@@ -118,13 +118,6 @@ export function planCleanup(items: CleanupItem[], blocked: BlockedKeg[]): { item
 }
 
 /**
- * What `brew cleanup <name>` removes: old versions and cached downloads, but not
- * logs, and it never uninstalls a dependency.
- */
-export const itemsOfPackage = (items: CleanupItem[], name: string): CleanupItem[] =>
-  items.filter((item) => item.name === name && (item.kind === "keg" || item.kind === "download"));
-
-/**
  * Environment for a cleanup that leaves `exempt` formulae alone. Keeps whatever
  * the user already exempts. A value in a `brew.env` file still wins over this.
  */

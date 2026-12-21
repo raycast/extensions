@@ -8,7 +8,7 @@
 import { execSync } from "node:child_process";
 import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { basename, join } from "node:path";
+import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   cleanupEnv,
@@ -19,7 +19,6 @@ import {
   kegTap,
   singleCleanupProblem,
   isCellarKeg,
-  itemsOfPackage,
   planCleanup,
   settleCleanup,
   snapshotCleanup,
@@ -179,29 +178,6 @@ describe("isCellarKeg", () => {
     ).toEqual([
       "sudo chown -R 'o'\\''me' /opt/homebrew/Cellar/caddy/2.11.4 && chmod -R u+rwX /opt/homebrew/Cellar/caddy/2.11.4",
       "/opt/homebrew/bin/brew cleanup caddy",
-    ]);
-  });
-});
-
-describe("itemsOfPackage", () => {
-  it("includes the downloads, because naming a package cleans those up too", () => {
-    const { items } = parseCleanup(
-      [
-        "==> Would autoremove 1 unneeded formula:",
-        "zstd",
-        "Would remove: /opt/homebrew/Cellar/zstd/1.5.6 (31 files, 2.2MB)",
-        "Would remove: /Users/me/Library/Caches/Homebrew/zstd--1.5.6 (700KB)",
-        "Would remove: /Users/me/Library/Caches/Homebrew/zstd_bottle_manifest--1.5.6 (20KB)",
-        "Would remove: /Users/me/Library/Caches/Homebrew/zstd-tools--1.0 (20KB)",
-        "Would remove: /Users/me/Library/Logs/Homebrew/zstd (64B)",
-      ].join("\n"),
-      "",
-      roots,
-    );
-    expect(itemsOfPackage(items, "zstd").map((item) => basename(item.path ?? ""))).toEqual([
-      "1.5.6",
-      "zstd--1.5.6",
-      "zstd_bottle_manifest--1.5.6",
     ]);
   });
 });

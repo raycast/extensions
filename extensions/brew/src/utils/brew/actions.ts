@@ -250,24 +250,24 @@ const cleanupRoots = () => ({
 });
 const pruneArgs = (pruneAll: boolean) => (pruneAll ? ["--prune=all"] : []);
 
+/** What a cleanup of everything, or of `only`, would remove, in the environment the run gets. */
+async function cleanupDryRun(pruneAll: boolean, exempt: string[], cancel?: AbortSignal, only?: string) {
+  const args = ["cleanup", "--dry-run", ...pruneArgs(pruneAll), ...(only ? [shellQuote(only)] : [])];
+  const { stdout, stderr } = await execBrew(args.join(" "), { signal: cancel, env: cleanupEnv(exempt) });
+  return parseCleanup(stdout, stderr, cleanupRoots());
+}
+
 /**
  * Ask Homebrew what a cleanup would remove, and check each old version for
  * folders the user can't delete, which brew only discovers halfway through.
  */
 export async function brewCleanupScan(pruneAll: boolean, exempt: string[], cancel?: AbortSignal): Promise<CleanupScan> {
-  const dryRun = async (names: string[]) => {
-    const { stdout, stderr } = await execBrew(["cleanup", "--dry-run", ...pruneArgs(pruneAll)].join(" "), {
-      signal: cancel,
-      env: cleanupEnv(names),
-    });
-    return parseCleanup(stdout, stderr, cleanupRoots());
-  };
-  let { items, skipped } = await dryRun(exempt);
+  let { items, skipped } = await cleanupDryRun(pruneAll, exempt, cancel);
   const blocked = await findBlocked(items, cleanupRoots());
   // A blocked formula sits the run out, and brew then keeps what it depends on
   // too. Only brew knows what that is, so ask again the way the run will.
   if (blocked.length > 0 && items.some((item) => item.kind === "dependency")) {
-    ({ items, skipped } = await dryRun([...exempt, ...blocked.map((keg) => keg.name)]));
+    ({ items, skipped } = await cleanupDryRun(pruneAll, [...exempt, ...blocked.map((keg) => keg.name)], cancel));
   }
   actionsLogger.log("Cleanup scan finished", { pruneAll, exempt, items: items.length, blocked: blocked.length });
   return { items, skipped, blocked };
@@ -283,11 +283,7 @@ export async function brewCleanupPreview(
   exempt: string[],
   cancel?: AbortSignal,
 ): Promise<CleanupItem[]> {
-  const { stdout, stderr } = await execBrew(
-    ["cleanup", "--dry-run", ...pruneArgs(pruneAll), shellQuote(name)].join(" "),
-    { signal: cancel, env: cleanupEnv(exempt) }, // the same environment the run gets
-  );
-  return parseCleanup(stdout, stderr, cleanupRoots()).items;
+  return (await cleanupDryRun(pruneAll, exempt, cancel, name)).items;
 }
 
 export interface CleanupResult {
