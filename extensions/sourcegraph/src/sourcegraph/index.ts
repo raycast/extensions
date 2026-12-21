@@ -115,6 +115,16 @@ export async function sourcegraphInstance(): Promise<Sourcegraph | null> {
         bodyEncoding: "url-encoded",
       });
 
+      // The client stores one token set for every instance, so it must not be sent to another
+      // instance after the URL changes. Sessions from before the owner was recorded are kept.
+      const owner = await LocalStorage.getItem<string>("oauth-instance");
+      if (owner !== instance) {
+        if (owner !== undefined) {
+          await client.removeTokens();
+        }
+        await LocalStorage.setItem("oauth-instance", instance);
+      }
+
       // Determine if we can use our current token, or if we need to refresh our
       // token
       const storedTokenSet = await client.getTokens();

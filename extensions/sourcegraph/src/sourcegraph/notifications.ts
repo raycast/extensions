@@ -1,4 +1,4 @@
-import { getPreferenceValues, launchCommand, LaunchType } from "@raycast/api";
+import { getPreferenceValues, launchCommand, LaunchType, showHUD } from "@raycast/api";
 
 import { instanceName, newOAuthClient, Sourcegraph, sourcegraphInstance, usesOAuth } from ".";
 import {
@@ -166,6 +166,17 @@ export function withoutNotification(inbox: Inbox | undefined, id: string) {
         totalCount: Math.max(0, inbox.totalCount - 1),
       }
     : inbox;
+}
+
+/**
+ * openNotificationsCommand opens the Notifications command, which fails when it is disabled.
+ */
+export async function openNotificationsCommand() {
+  try {
+    await launchCommand({ name: "notificationsInstance", type: LaunchType.UserInitiated });
+  } catch {
+    await showHUD("Could Not Open Notifications");
+  }
 }
 
 /**

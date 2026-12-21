@@ -2,8 +2,6 @@ import {
   Color,
   getPreferenceValues,
   Icon,
-  launchCommand,
-  LaunchType,
   MenuBarExtra,
   open,
   openCommandPreferences,
@@ -12,7 +10,13 @@ import {
 import { useCachedPromise } from "@raycast/utils";
 import { DateTime } from "luxon";
 
-import { dismissFromInbox, loadInbox, signIn, withoutNotification } from "../sourcegraph/notifications";
+import {
+  dismissFromInbox,
+  loadInbox,
+  openNotificationsCommand,
+  signIn,
+  withoutNotification,
+} from "../sourcegraph/notifications";
 import { instanceURL, notificationURL, plainText, severityIcons, unsupportedMessage } from "./notifications";
 
 /**
@@ -105,11 +109,7 @@ export default function NotificationsMenuBarCommand() {
         </MenuBarExtra.Section>
       )}
       <MenuBarExtra.Section>
-        <MenuBarExtra.Item
-          title="Open All Notifications"
-          icon={Icon.List}
-          onAction={() => launchCommand({ name: "notificationsInstance", type: LaunchType.UserInitiated })}
-        />
+        <MenuBarExtra.Item title="Open All Notifications" icon={Icon.List} onAction={openNotificationsCommand} />
         {data && (
           <MenuBarExtra.Item
             title="Open Sourcegraph"

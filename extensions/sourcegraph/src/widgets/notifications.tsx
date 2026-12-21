@@ -1,17 +1,15 @@
-import {
-  Action,
-  ActionPanel,
-  getPreferenceValues,
-  Icon,
-  launchCommand,
-  LaunchType,
-  openExtensionPreferences,
-  Widget,
-} from "@raycast/api";
+import { Action, ActionPanel, getPreferenceValues, Icon, openExtensionPreferences, Widget } from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
 import { DateTime } from "luxon";
 
-import { dismissFromInbox, loadInbox, refreshMenuBar, signIn, withoutNotification } from "../sourcegraph/notifications";
+import {
+  dismissFromInbox,
+  loadInbox,
+  openNotificationsCommand,
+  refreshMenuBar,
+  signIn,
+  withoutNotification,
+} from "../sourcegraph/notifications";
 import {
   instanceURL,
   notificationURL,
@@ -59,11 +57,7 @@ export default function Notifications() {
   } else {
     actions = (
       <ActionPanel>
-        <Action
-          title="Open All Notifications"
-          icon={Icon.List}
-          onAction={() => launchCommand({ name: "notificationsInstance", type: LaunchType.UserInitiated })}
-        />
+        <Action title="Open All Notifications" icon={Icon.List} onAction={openNotificationsCommand} />
         {data && <Action.OpenInBrowser title="Open Sourcegraph" url={instanceURL(data.instance)} />}
         {refreshAction}
       </ActionPanel>

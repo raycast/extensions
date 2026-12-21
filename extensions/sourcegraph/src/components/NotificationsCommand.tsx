@@ -74,6 +74,15 @@ export default function NotificationsCommand({ src }: { src: Sourcegraph }) {
           icon={Icon.Warning}
           title="Couldn't load notifications"
           description={(error ?? support.error)?.message}
+          actions={
+            <ActionPanel>
+              <Action
+                title="Retry"
+                icon={Icon.ArrowClockwise}
+                onAction={() => (support.error ? support.revalidate() : revalidate())}
+              />
+            </ActionPanel>
+          }
         />
       ) : source === "site" && data && !data.siteAdmin ? (
         <List.EmptyView
