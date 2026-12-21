@@ -318,6 +318,11 @@ test("keywords: the searches people make, and none the listing already wins is l
   ])
     assert.ok(manifest.keywords.includes(wanted), wanted);
   assert.match(manifest.description, /\bagents\b/i);
+  // Raycast's review rules: a Store description is about 50 to 155 characters (Greptile on #35624: 164 was too long).
+  assert.ok(
+    manifest.description.length >= 50 && manifest.description.length <= 155,
+    `${manifest.description.length} characters`,
+  );
   for (const kept of [
     "mac cleaner",
     "disk cleanup",
