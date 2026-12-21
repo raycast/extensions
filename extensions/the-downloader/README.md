@@ -98,6 +98,18 @@ A link to a stream that is live right now (a YouTube live, say) is recorded rath
 
 Not supported: a stream that has just ended and isn't a video yet (try again later), a live stream's transcript, recording through Raycast AI (`download-video` says to use the Download command), and live videos inside a playlist, which are skipped. A recording has no clip, SponsorBlock, subtitles or cover art.
 
+## Transcripts without captions
+
+Download's **Transcript** reads a video's captions. A video that has no captions at all can be transcribed on your Mac from its audio instead, when you turn on **Transcript: Transcribe Locally Without Captions** (off by default). It only applies on a Mac with Apple Silicon; on an Intel Mac or on Windows the preference does nothing.
+
+- **How** — the form says the video will be transcribed on this Mac. The download asks the site for the video's smallest audio track in its original language (never a dubbed one), makes it into a small mono file with ffmpeg, and transcribes it with desertant, a third-party tool you install yourself: `brew install desert-ant-labs/tap/desertant` (The Downloader doesn't install it; Download offers **Copy Install Command** when it is missing). The text is saved like any transcript, one sentence per line, under a first line that says it was transcribed on this Mac from the audio, in the language spoken, and not from captions. Download History lists it as `Plain text · transcribed locally`. The audio is removed as soon as the text is saved, or when the download fails or is stopped.
+- **What it costs** — one audio download from the site, which counts as one download against the YouTube hourly limit and waits out a YouTube cooldown like any audio download (a video that turns out to have captions counts nothing). Its first use downloads desertant's speech model, about 700 MB, into `~/Library/Caches/desert-ant-models`.
+- **What the tool sends** — the audio and the text stay on your Mac. desertant asks its maker for a license on first use and about once a month after, sending a randomly generated install id. If its maker changes its terms or its server goes away, this stops working; caption transcripts don't depend on it.
+- **Length cap** — a video longer than 4 hours, or one whose length the site doesn't give, isn't transcribed and nothing is downloaded for it. Change it under **Transcript: Longest Video Transcribed Locally** (1, 2, 4 or 8 hours, or No Limit). Disable Download Limits doesn't lift it.
+- **Not for** — a video that has captions in another language (its message stays: the captions are there), a caption download the site refused, a live stream, Fast Download, Chat About Link or the AI tools. A video with no speech ends with "No speech was found in this video."
+
+**Check Tools** lists desertant as optional on Apple Silicon: whether it is installed, its version, and whether its speech model is downloaded. Nothing else needs it.
+
 ## AI
 
 Chat About Link works with the model you pick in its own preferences (**AI Engine**, under Chat About Link in Raycast Settings):

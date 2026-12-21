@@ -1,5 +1,13 @@
 # The Downloader Changelog
 
+## [Local Transcripts] - {PR_MERGE_DATE}
+
+- **Transcripts without captions** — with the new preference Transcript: Transcribe Locally Without Captions on, Download's Transcript transcribes a video that has no captions at all on your Mac, from its audio, with the third-party tool desertant (`brew install desert-ant-labs/tap/desertant`, which you install yourself; Download offers Copy Install Command when it is missing). Apple Silicon Macs only; elsewhere the preference does nothing.
+- **What it costs** — one download of the video's smallest audio track in its original language, counted against the YouTube hourly limit and held back by a YouTube cooldown like any audio download. The first use downloads a speech model of about 700 MB. The audio and the text stay on the Mac; the tool asks its maker for a license about once a month, sending a random install id.
+- **Length cap** — Transcript: Longest Video Transcribed Locally (4 hours by default; 1, 2, 8 hours or No Limit). A longer video, or one of unknown length, is not transcribed, and nothing is downloaded for it.
+- **What you get** — a text file like any transcript, one sentence per line, under a line that says it was transcribed on this Mac from the audio; Download History shows `Plain text · transcribed locally`. The audio is removed whatever happens. Chat About Link, the AI tools, Fast Download and videos with captions work as before.
+- **Check Tools** lists desertant as optional on Apple Silicon, with its version and whether its speech model is downloaded.
+
 ## [Direct Files] - {PR_MERGE_DATE}
 
 - **Direct files** — a link straight to a file (a PDF, an archive, a disk image or installer, a video or audio file, a picture, a font, a data file…) is now downloaded as that file by The Downloader itself, in the background and in the queue like any download, instead of being saved as a webpage. Download offers **File** for it (and Video and Audio for a video or audio file); a page link offers File last, for a page that turns out to be a file. Fast Download and Download Links take such links too, and save a link that turns out to be a page about the file (a repository's file view, a wiki's file page) as a webpage, as before; the form offers Website for it. No extra tool is needed.
