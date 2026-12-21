@@ -1,6 +1,6 @@
 # Cosign Changelog
 
-## [Works With Cosign Again] - {PR_MERGE_DATE}
+## [Works With Cosign Again] - 2026-12-21
 
 - Updated for Cosign's new tools and ids, so profiles, favorites, funding and the inbox work again
 - Investors moved from its own screen to a menu on each company
