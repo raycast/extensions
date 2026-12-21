@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add Toffu MCP Server] - {PR_MERGE_DATE}
+
+- Add Toffu to the official registry: the AI marketing platform for ad accounts on Google, Meta, LinkedIn, TikTok, Microsoft, Pinterest, Reddit and X Ads, with campaign changes staged as previews until you confirm. Hosted Streamable HTTP server at https://mcp.toffu.ai/mcp with OAuth sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
 ## [Add Mario Radar MCP Server] - 2026-12-21
 
 - Add Mario Radar to the official registry: breach and serious-flaw alerts on the services and packages a project depends on. Hosted Streamable HTTP server at https://marioradar.com/mcp with an API key as a Bearer header, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.

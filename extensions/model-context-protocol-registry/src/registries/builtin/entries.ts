@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "toffu",
+    title: "Toffu",
+    description:
+      "Toffu is an AI marketing platform your agent runs end to end. Read spend, conversions, ROAS and CPA by campaign, ad set or ad across Google Ads, Meta (Facebook and Instagram), LinkedIn, TikTok, Microsoft Advertising, Pinterest, Reddit and X Ads; check Meta account health and creative fatigue; and stage campaign, budget and ad changes as previews that reach the ad account only after you confirm, with undo. Official server run by Toffu. Hosted Streamable HTTP server at https://mcp.toffu.ai/mcp with OAuth sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. A Toffu account is required.",
+    icon: "https://toffu.ai/icons/icon-180x180.png",
+    homepage: "https://toffu.ai/agents",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.toffu.ai/mcp"],
+    },
+    remoteUrl: "https://mcp.toffu.ai/mcp",
+  },
+  {
     name: "mario-radar",
     title: "Mario Radar",
     description:
