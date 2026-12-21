@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "lodol",
+    title: "Lodol",
+    description:
+      "Build, run and fix workflows that keep running across 4,000+ apps, from any AI assistant. Describe an automation and Lodol saves it as a workflow in your workspace, checked against the apps, actions and fields that exist, then runs it on its trigger or schedule whether or not your AI is open. Find, explain, change and run workflows, read each run step by step and fix the ones that fail, and keep values between runs. It can't connect apps or see your secrets, and it can delete only if you allow that when you connect. Official server run by Lodol. Hosted Streamable HTTP server at https://mcp.lodol.com/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth sign-in with your Lodol account (PKCE and dynamic client registration), no API key to paste. A free Lodol account works.",
+    icon: "https://www.lodol.com/icon.png",
+    homepage: "https://docs.lodol.com/docs/build-with-ai",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.lodol.com/mcp"],
+    },
+    remoteUrl: "https://mcp.lodol.com/mcp",
+  },
+  {
     name: "american-spend",
     title: "American Spend",
     description:
