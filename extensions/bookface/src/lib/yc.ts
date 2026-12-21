@@ -4,7 +4,7 @@ import { readFile, unlink } from "node:fs/promises";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
-import { logger } from "@chrismessina/raycast-logger";
+import { logger, redactString } from "@chrismessina/raycast-logger";
 import { getPreferenceValues } from "@raycast/api";
 
 const execFileAsync = promisify(execFile);
@@ -350,15 +350,13 @@ function classifyStructuredError(e: StructuredError): YcResult<never> {
 }
 
 // Debug-log view of a parsed payload, as one string capped at
-// PAYLOAD_LOG_CHARS. With the Strict Redaction preference on, emails are
-// masked here too: the logger's own pass skips emails inside URLs (e.g. a
-// "/u/alice@example.com" path in a post body). Off by default, because
-// email-shaped text isn't always personal data (Mastodon handles).
+// PAYLOAD_LOG_CHARS. With the Strict Redaction preference on, the payload is
+// redacted before the cut, so an email or URL query split at the cut cannot
+// slip past the logger's own pass.
 const PAYLOAD_LOG_CHARS = 4000;
-const EMAIL = /([A-Za-z0-9._%+-])[A-Za-z0-9._%+-]*@([A-Za-z0-9.-]+\.[A-Za-z]{2,})/g;
 export function summarizePayload(data: unknown, strictRedaction: boolean): string {
   const raw = JSON.stringify(data) ?? "";
-  const json = strictRedaction ? raw.replace(EMAIL, "$1***@$2") : raw;
+  const json = strictRedaction ? redactString(raw, { level: "strict" }) : raw;
   return json.length <= PAYLOAD_LOG_CHARS
     ? json
     : `${json.slice(0, PAYLOAD_LOG_CHARS)}… (${json.length.toLocaleString()} chars)`;
