@@ -1,5 +1,16 @@
 # Model Context Protocol Registry Changelog
 
+## [Search Fragments master copy] - 2026-12-21
+
+- Search Fragments' entry now leads with the approved one-liner: "Cross-check answers, documents, and research all in one place — every AI and source, one verdict." It lists the tools with scan_document first: scan_document, verify_claim, resolve_fragment, gate_probe, submit_resolution_feedback.
+
+## [Add scan_document to Search Fragments Description] - 2026-12-19
+
+- Search Fragments' entry now names scan_document, which checks a whole document or reference list (Word, PDF or pasted text) one element at a time through the verdict engine, returning a verdict for each element with its sources.
+
+## [Update Search Fragments Description] - 2026-12-17
+
+- Search Fragments' entry now leads with the verdict engine: a sourced answer, leads to follow, or not reachable. It keeps "Built to decline rather than guess" and the note that it also checks specific factual claims.
 ## [Add Terno MCP Server] - 2026-12-21
 
 - Add Terno to the official registry to search and read email across connected accounts using the local MCP server bundled with Terno for macOS.
