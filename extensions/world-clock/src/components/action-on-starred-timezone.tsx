@@ -11,7 +11,7 @@ import { MutatePromise } from "@raycast/utils";
 
 export function ActionOnStarredTimezone(props: {
   index: number;
-  currentTime: CurrentTime | undefined;
+  currentTime: CurrentTime;
   starTimezones: Timezone[];
   timezone: Timezone;
   mutate: () => Promise<void>;
@@ -21,9 +21,7 @@ export function ActionOnStarredTimezone(props: {
   const { index, currentTime, starTimezones, timezone, mutate, showDetail, showDetailMutate } = props;
   return (
     <ActionPanel>
-      {currentTime && starTimezones[index].timezone === timezone.timezone && (
-        <ActionTimeInfo currentTime={currentTime} />
-      )}
+      <ActionTimeInfo currentTime={currentTime} />
       <ActionPanel.Section>
         <Action
           icon={Icon.StarDisabled}

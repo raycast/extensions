@@ -1,22 +1,16 @@
 import { Grid } from "@raycast/api";
 import { useMemo, useState } from "react";
-import { TimezoneId } from "../types/types";
 import { filterTag } from "../utils/costants";
-import { isEmpty } from "../utils/common-utils";
 import { cardStyle, columns, rememberTag } from "../types/preferences";
 import { StarredTimeZoneGridItem, TimeZoneGridItem } from "./time-zone-grid-item";
 import { GridEmptyView } from "./grid-empty-view";
-import { useAllTimezones } from "../hooks/useAllTimezones";
 import { useStarTimezones } from "../hooks/useStarTimezones";
-import { useCurrentTime } from "../hooks/useCurrentTime";
+import { allTimezones, searchCities } from "../utils/city-timezones";
 
 export function QueryWorldGridLayout() {
   const [tag, setTag] = useState<string>("");
-  const [region, setRegion] = useState<string>("");
-
-  const { data: allTimezonesData, isLoading: allTimezonesLoading } = useAllTimezones();
-
-  const timezones = Array.isArray(allTimezonesData) ? allTimezonesData : [];
+  const [searchText, setSearchText] = useState<string>("");
+  const cities = useMemo(() => searchCities(searchText), [searchText]);
 
   const { data: starTimezonesData, isLoading: starTimezonesLoading, mutate: starTimezonesMutate } = useStarTimezones();
 
@@ -26,22 +20,14 @@ export function QueryWorldGridLayout() {
 
   const starTimezones = Array.isArray(starTimezonesData) ? starTimezonesData : [];
 
-  const { data: currentTimeData } = useCurrentTime(region);
-  const currentTime = useMemo(() => {
-    return currentTimeData || undefined;
-  }, [currentTimeData]);
-
   return (
     <Grid
       inset={Grid.Inset.Small}
       columns={parseInt(columns)}
-      isLoading={starTimezonesLoading || allTimezonesLoading}
-      searchBarPlaceholder={"Search timezones"}
-      onSelectionChange={(id) => {
-        if (typeof id === "string" && !isEmpty(id)) {
-          setRegion((JSON.parse(id) as TimezoneId).region);
-        }
-      }}
+      isLoading={starTimezonesLoading}
+      searchBarPlaceholder={"Search timezones or cities"}
+      filtering={{ keepSectionOrder: true }}
+      onSearchTextChange={setSearchText}
       throttle={true}
       searchBarAccessory={
         starTimezones.length !== 0 ? (
@@ -66,7 +52,6 @@ export function QueryWorldGridLayout() {
                 key={index}
                 index={index}
                 timezone={value}
-                currentTime={currentTime}
                 starTimezones={starTimezones}
                 mutate={mutate}
               />
@@ -75,20 +60,35 @@ export function QueryWorldGridLayout() {
         </Grid.Section>
       )}
       {(tag === "All" || tag === "Other" || starTimezones.length === 0) && (
-        <Grid.Section title={starTimezones.length === 0 ? "All" : "Other"}>
-          {timezones.map((value, index) => {
-            return (
-              <TimeZoneGridItem
-                key={index}
-                index={index}
-                timezone={value}
-                currentTime={currentTime}
-                starTimezones={starTimezones}
-                mutate={mutate}
-              />
-            );
-          })}
-        </Grid.Section>
+        <>
+          <Grid.Section title={"Cities"}>
+            {cities.map((city, index) => {
+              return (
+                <TimeZoneGridItem
+                  key={index}
+                  index={index}
+                  timezone={city.timezone}
+                  city={city}
+                  starTimezones={starTimezones}
+                  mutate={mutate}
+                />
+              );
+            })}
+          </Grid.Section>
+          <Grid.Section title={starTimezones.length === 0 ? "All" : "Other"}>
+            {allTimezones.map((value, index) => {
+              return (
+                <TimeZoneGridItem
+                  key={index}
+                  index={index}
+                  timezone={value}
+                  starTimezones={starTimezones}
+                  mutate={mutate}
+                />
+              );
+            })}
+          </Grid.Section>
+        </>
       )}
     </Grid>
   );
