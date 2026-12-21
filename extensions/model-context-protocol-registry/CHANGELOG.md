@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Update Skillfiles MCP Server] - 2026-12-21
+
+- Update the Skillfiles server, homepage and icon to use skillfiles.io.
+
 ## [Add ChargebackDesk MCP Server] - 2026-12-21
 
 - Add ChargebackDesk to the official registry: Stripe disputes (chargebacks) with each deadline, the questions a response needs, and the response and evidence written from Stripe's records and the seller's. Hosted Streamable HTTP server at https://app.thechargebackdesk.com/mcp with OAuth sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
