@@ -130,5 +130,6 @@ export async function addTask(
   }
 
   await toast.hide();
-  await showHUD(`Added to ${where}: ${title}`, { popToRootType: PopToRootType.Immediate });
+  // Cleared only after a success: on a failure the typed task stays for another try.
+  await showHUD(`Added to ${where}: ${title}`, { clearRootSearch: true, popToRootType: PopToRootType.Immediate });
 }
