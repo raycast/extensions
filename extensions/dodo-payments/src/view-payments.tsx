@@ -131,7 +131,11 @@ function PaymentsList() {
             source: Icon.CreditCard,
             tintColor: getPaymentStatusBadgeColor(payment.status || "unknown"),
           }}
-          title={payment.metadata?.description || payment.customer.name || "Payment"}
+          title={
+            (payment.metadata?.description && String(payment.metadata.description)) ||
+            payment.customer.name ||
+            "Payment"
+          }
           accessories={[
             {
               text: formatCurrencyAndAmount(payment.total_amount, payment.currency),

@@ -28,7 +28,7 @@ function getBillingFrequency(subscription: SubscriptionListResponse): string {
   // Try to determine billing frequency from metadata or other fields
   const metadata = subscription.metadata;
   if (metadata?.billing_frequency) {
-    return metadata.billing_frequency;
+    return String(metadata.billing_frequency);
   }
 
   // Check if subscription has billing interval information
@@ -88,7 +88,7 @@ function getBillingFrequencyForBadge(subscription: SubscriptionListResponse): st
   // For badges, use a more compact and capitalized version
   const metadata = subscription.metadata;
   if (metadata?.billing_frequency) {
-    return metadata.billing_frequency;
+    return String(metadata.billing_frequency);
   }
 
   // Handle structured billing interval data
@@ -143,7 +143,7 @@ function getBillingFrequencyBadgeColor(subscription: SubscriptionListResponse): 
   // Check metadata first
   const metadata = subscription.metadata;
   if (metadata?.billing_frequency) {
-    const frequency = metadata.billing_frequency.toLowerCase();
+    const frequency = String(metadata.billing_frequency).toLowerCase();
     switch (frequency) {
       case "daily":
         return Color.Red;
@@ -253,7 +253,11 @@ function SubscriptionsList() {
             source: Icon.Repeat,
             tintColor: getStatusBadgeColor(subscription.status),
           }}
-          title={subscription.metadata?.description || subscription.customer.name || "Subscription"}
+          title={
+            (subscription.metadata?.description && String(subscription.metadata.description)) ||
+            subscription.customer.name ||
+            "Subscription"
+          }
           accessories={[
             {
               text: `${formatCurrencyAndAmount(

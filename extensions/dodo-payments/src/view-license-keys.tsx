@@ -129,7 +129,7 @@ function LicenseKeysList() {
 
                   <List.Item.Detail.Metadata.Label title="Customer ID" text={licenseKey.customer_id} />
 
-                  <List.Item.Detail.Metadata.Label title="Payment ID" text={licenseKey.payment_id} />
+                  <List.Item.Detail.Metadata.Label title="Payment ID" text={licenseKey.payment_id ?? undefined} />
 
                   {licenseKey.subscription_id && (
                     <List.Item.Detail.Metadata.Label title="Subscription ID" text={licenseKey.subscription_id} />
