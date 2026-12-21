@@ -1,13 +1,15 @@
-# Linking
+# Linking - Copy Markdown Links
 
 Linking copies a link to the current item on macOS. For example, select a passage in Safari and run **Copy Markdown Link** to paste the quote and a clickable source into your notes.
+
+[Create Link](https://www.raycast.com/sinsky/create-link) copies links from browser tabs. Choose Linking if you also want the same hotkey to capture files in Finder, messages in Mail or events in Calendar.
 
 | Command | What it does |
 | --- | --- |
 | Copy Link | It copies the address of the current selection or document. |
 | Copy Markdown Link | It copies a formatted link or a quotation with its source. |
 | Copy Link as… | It previews the [available formats](#copy-a-link) before you copy. |
-| Save a Copy… | It [saves a file](#save-a-copy) to a folder or copies it to the clipboard. |
+| Save Copy… | It [saves a file](#save-a-copy) to a folder or copies it to the clipboard. |
 
 Assign hotkeys to the first two commands in Raycast Settings. The first request for an app may prompt you to grant Raycast access in **System Settings > Privacy & Security > Automation** or **Accessibility**.
 
@@ -15,7 +17,7 @@ See [supported apps](#what-gets-linked), [Markdown templates](#customize-markdow
 
 ## Save a copy
 
-Run **Save a Copy…** with the source app in front. You can edit the proposed name and select a folder. Press Return to save. Linking appends the file extension and adds a number if the name is taken. It remembers up to eight recent folders, hides unavailable ones and selects the last available destination.
+Run **Save Copy…** with the source app in front. You can edit the proposed name and select a folder. Choose **Save Copy** to finish. Linking appends the file extension and adds a number if the name is taken. It remembers up to eight recent folders, hides unavailable ones and selects the last available destination.
 
 - Press **⌘⇧F** to use the front Finder window’s folder. Wait for the new destination to appear before pressing Return. If Finder cannot supply a folder, choose one manually.
 - Select **Choose Another Folder…** to browse. The folder picker appears directly on your first save. In the macOS picker, press **⌘⇧G** to paste a path.
@@ -40,7 +42,7 @@ Linking waits up to two minutes in Safari and one minute in other browsers for a
 
 ### Codex conversations
 
-Open a local conversation in Codex and run **Save a Copy…**. Check the proposed name. Linking checks the active document and selected chat, then tries Codex’s own deep link or conversation path. It can use the default ⌘⌥L shortcut targeted at Codex while Raycast has focus. These actions temporarily use the clipboard. If needed, Linking compares the complete window title with the local title index and requires a unique match. It checks the window again before accepting the result. If it cannot identify one local conversation, it opens the picker. You can also use **Choose a Codex Chat** from the action panel.
+Open a local conversation in Codex and run **Save Copy…**. Check the proposed name. Linking checks the active document and selected chat, then tries Codex’s own deep link or conversation path. It can use the default ⌘⌥L shortcut targeted at Codex while Raycast has focus. These actions temporarily use the clipboard. If needed, Linking compares the complete window title with the local title index and requires a unique match. It checks the window again before accepting the result. If it cannot identify one local conversation, it opens the picker. You can also use **Choose a Codex Chat** from the action panel.
 
 If the picker cannot read the local chat index, check file access and choose **Retry**. After you select a chat, press **Esc** in the save form to return to the picker.
 
@@ -80,7 +82,7 @@ Only `raycast://` links need Linking on the receiving Mac. Linking can use them 
 
 To open a `raycast://` link, keep **Copy Link** enabled on the receiving Mac. A link launches that command with the item's details and opens the item without replacing the clipboard. Running **Copy Link** yourself still copies the current selection.
 
-If an editor blocks a Linking URL, copy the URL alone, run **Copy Link as…**, press ⌘K and choose **Open Link from Clipboard**.
+If an editor blocks a Linking URL, copy the URL alone, run **Copy Link as…**, press ⌘K and choose **Open Link from Clipboard**. This action also opens links from the earlier development version named `linking`. Once the item opens, run **Copy Link** to replace the old URL with one you can click directly.
 
 ## What gets linked
 
@@ -210,7 +212,7 @@ For personal OneDrive for Business files, Linking matches the path under Documen
 
 Automatic matching cannot verify who owns a personal drive. If you work with files from several accounts in one organization, map your own Documents folder below. When another account appears in a URL on the same host, Linking skips automatic matching and keeps the web address unless Office provides a local path.
 
-If Finder uses a different organization or library name, or you use a folder shortcut, you can map one folder in **Raycast Settings > Extensions > Linking**. This mapping takes priority over automatic folder matching.
+If Finder uses a different organization or library name, or you use a folder shortcut, you can map one folder in **Raycast Settings > Extensions > Linking - Copy Markdown Links**. This mapping takes priority over automatic folder matching.
 
 1. Set **Office Web Folder** to the direct folder URL, such as `https://example.sharepoint.com/sites/Research/Shared%20Documents`. Omit query parameters and sharing links.
 2. Set **Office Local Folder** to the matching folder in Finder. Linking checks the same subpath beneath that folder the next time you copy a link.
@@ -231,7 +233,7 @@ Linking opens common documents in the default app and reveals folders and other 
 
 ## Customize Markdown
 
-Open **Raycast Settings > Extensions > Linking**. Each template has a working default. Type `\n` for a line break. Every template accepts `{title}`, `{url}`, and `{app}`.
+Open **Raycast Settings > Extensions > Linking - Copy Markdown Links**. Each template has a working default. Type `\n` for a line break. Every template accepts `{title}`, `{url}`, and `{app}`.
 
 | Template      | Default                                                   | Additional fields                                                                      |
 | ------------- | --------------------------------------------------------- | -------------------------------------------------------------------------------------- |

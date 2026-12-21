@@ -1,4 +1,4 @@
-# Linking Changelog
+# Linking - Copy Markdown Links Changelog
 
 ## [Initial Release] - {PR_MERGE_DATE}
 

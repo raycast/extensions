@@ -60,7 +60,7 @@ function MoreActions() {
         icon={Icon.Message}
         target={<ChooseChat navigationTitle="Choose a Codex Chat" />}
       />
-      <Action title="Configure Save a Copy" icon={Icon.Gear} onAction={openCommandPreferences} />
+      <Action title="Configure Save Copy" icon={Icon.Gear} onAction={openCommandPreferences} />
     </ActionPanel.Section>
   );
 }
@@ -146,7 +146,7 @@ function SaveForm({ source }: { source: CopySource }) {
       isLoading={!!busy}
       actions={
         <ActionPanel>
-          <Action.SubmitForm title="Save a Copy" icon={Icon.SaveDocument} onSubmit={() => submit(false)} />
+          <Action.SubmitForm title="Save Copy" icon={Icon.SaveDocument} onSubmit={() => submit(false)} />
           <Action.SubmitForm
             title="Copy to Clipboard"
             icon={Icon.Clipboard}

@@ -1,3 +1,4 @@
+import { environment } from "@raycast/api";
 import { createDeeplink } from "@raycast/utils";
 
 type LinkContext =
@@ -16,9 +17,14 @@ export function contextFromUrl(text: string): unknown {
   const command = target.slice(target.lastIndexOf("/") + 1);
   if (!["copy-link", "open-app-item", "open-photo"].includes(command)) return;
   try {
+    // The development version used the shorter extension name and the default Raycast scheme.
     const expected = createDeeplink({ command });
-    // Older links always used the default scheme, even in a different Raycast release channel.
-    if (target !== expected && target !== expected.replace(/^[^:]+:/, "raycast:")) return;
+    const legacy = createDeeplink({
+      command,
+      ownerOrAuthorName: environment.ownerOrAuthorName,
+      extensionName: "linking",
+    });
+    if (![expected, legacy].some((url) => target === url || target === url.replace(/^[^:]+:/, "raycast:"))) return;
     const contexts = new URL(text).searchParams.getAll("context");
     if (contexts.length !== 1) return;
     const context = JSON.parse(contexts[0]);
