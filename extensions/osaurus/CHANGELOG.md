@@ -7,6 +7,7 @@
 - **AI tools**: mention `@osaurus` in Raycast AI to list your models, check whether the server is running, search Hugging Face for MLX models, download one into Osaurus, and start, stop, or restart the server
 - **Search Models** shows a model's download size when Hugging Face reports one
 - **Ask Osaurus** can hide the answer sidebar with ⌘⇧D
+- New icon, matching the Osaurus app
 - Updated dependencies
 
 ## [Initial Version] - 2026-09-27
