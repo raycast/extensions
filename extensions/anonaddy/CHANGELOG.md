@@ -13,6 +13,35 @@
 - New alias descriptions default to the website hostname instead of the page title
 - Editing an alias returns to the alias list
 
+## [API error recovery] - 2026-12-21
+
+### Improved
+
+- Server error messages are now shown instead of generic ones
+- Failed requests offer "Open Extension Preferences" / "Create API Key" recovery actions
+- Create Alias shows an error state instead of loading forever
+
+### Fixed
+
+- Create Alias no longer gets stuck on "Loading your preferences…" when a request fails or the browser context is empty
+
+## [Edit alias from name] - 2026-12-21
+
+### Added
+- Edit an alias's From Name (shown when sending or replying from the alias)
+
+## [Pin and unpin aliases] - 2026-12-20
+
+### Added
+
+- Pin and unpin aliases from the list
+- Pinned aliases appear in their own section at the top
+
+## [Restore deleted aliases] - 2026-12-20
+
+### Added
+- Restore deleted aliases directly from the list
+
 ## [Deleted Aliases & Filter Sections] - 2026-12-16
 
 ### Added

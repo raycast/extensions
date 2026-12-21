@@ -8,6 +8,7 @@
  */
 
 import { execSync } from "child_process";
+import { randomUUID } from "crypto";
 import * as fs from "fs";
 import * as os from "os";
 import path from "path";
@@ -57,7 +58,7 @@ export const addItemToRemove = async (item: string) => {
  * @returns A promise resolving to the path of the temporary file.
  */
 export const getScopedTempFile = async (name: string, extension: string) => {
-  const tempPath = path.join(os.tmpdir(), `${name}.${extension}`);
+  const tempPath = path.join(os.tmpdir(), `${name}-${randomUUID()}.${extension}`);
   return {
     path: tempPath,
     [Symbol.asyncDispose]: async () => {
@@ -363,8 +364,10 @@ export const convertSVG = async (targetType: string, svgPath: string, newPath: s
  * @param pdfPath The path of the PDF document.
  * @param newPathBase The folder to place the resulting images in.
  */
-export const convertPDF = async (targetType: string, pdfPath: string, newPathBase: string) => {
+export const convertPDF = async (targetType: string, pdfPath: string, newPathBase: string, intermediate = false) => {
   const preferences = getPreferenceValues<Preferences>();
+  const shouldCopyToClipboard = !intermediate && preferences.imageResultHandling == ImageResultHandling.CopyToClipboard;
+  const shouldOpenInPreview = !intermediate && preferences.imageResultHandling == ImageResultHandling.OpenInPreview;
 
   let repType = "NSPNGFileType";
   if (targetType == "JPEG") {
@@ -384,8 +387,7 @@ export const convertPDF = async (targetType: string, pdfPath: string, newPathBas
   set pdfDoc to current application's PDFDocument's alloc()'s initWithData:pdfData
 
   ${
-    preferences.imageResultHandling == ImageResultHandling.CopyToClipboard ||
-    preferences.imageResultHandling == ImageResultHandling.OpenInPreview
+    shouldCopyToClipboard || shouldOpenInPreview
       ? `set pageImages to current application's NSMutableArray's alloc()'s init()`
       : ``
   }
@@ -401,7 +403,7 @@ export const convertPDF = async (targetType: string, pdfPath: string, newPathBas
     pdfImage's unlockFocus()
 
     ${
-      preferences.imageResultHandling == ImageResultHandling.CopyToClipboard
+      shouldCopyToClipboard
         ? `pageImages's addObject:pdfImage`
         : `
   
@@ -413,13 +415,13 @@ export const convertPDF = async (targetType: string, pdfPath: string, newPathBas
     -- Write the PNG data to a new file
     set filePath to "${newPathBase}/page-" & pageIndex + 1 & ".${targetType.toLowerCase()}"
     set fileURL to current application's NSURL's fileURLWithPath:filePath
-    ${preferences.imageResultHandling == ImageResultHandling.OpenInPreview ? `pageImages's addObject:fileURL` : ``}
+    ${shouldOpenInPreview ? `pageImages's addObject:fileURL` : ``}
     pngData's writeToURL:fileURL atomically:false`
     }
   end repeat
 
   ${
-    preferences.imageResultHandling == ImageResultHandling.OpenInPreview
+    shouldOpenInPreview
       ? `
     -- Open the images of each page in Preview, then delete their temporary files
     tell application "Finder"
@@ -441,7 +443,7 @@ export const convertPDF = async (targetType: string, pdfPath: string, newPathBas
   }
   
   ${
-    preferences.imageResultHandling == ImageResultHandling.CopyToClipboard
+    shouldCopyToClipboard
       ? `
     -- Copy the image of each page to the clipboard
     set thePasteboard to current application's NSPasteboard's generalPasteboard()

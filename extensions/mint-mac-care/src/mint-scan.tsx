@@ -5,528 +5,1363 @@ import {
   Color,
   Icon,
   Keyboard,
-  LaunchType,
+  LaunchProps,
   List,
   Toast,
   confirmAlert,
   environment,
-  launchCommand,
   showToast,
   useNavigation,
 } from "@raycast/api";
 import { getProgressIcon, usePromise } from "@raycast/utils";
-import { useMemo, useRef, useState } from "react";
-import { MintCLIVersion, formatCompact, openMint, plural, runMintSurface } from "./mint-cli";
-import {
-  Bucket,
-  BucketKey,
-  DiskScan,
-  Entry,
-  OptimizePresent,
-  OptimizeScan,
-  baseName,
-  bucketPicture,
-  bucketsOf,
-  finishedRows,
-  isDone,
-} from "./mint-panes";
+import { join } from "node:path";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { MintCLIVersion, formatCompact, openMint, plural, processRuns, runMintSurface, shortPath } from "./mint-cli";
+import { Bucket, BucketKey, DiskScan, Entry, OptimizePresent, OptimizeScan, bucketsOf, chipOf } from "./mint-panes";
+import { autoCareSupported, diskRows } from "./mint-care";
+import type { AutoCareJSON } from "./mint-model";
 import { AutoCareAction, ownKey } from "./mint-actions";
 import { MissingMint } from "./missing-mint";
-import { progressMarkdown } from "./progress-row";
+import { devHeap } from "./dev-heap";
 import { useMintCLI } from "./use-mint-cli";
 import { newProgressToken, useMintProgress } from "./use-progress";
+import type { Progress } from "./use-progress";
 import { useStrike } from "./use-strike";
-import { planHeld, usePlanWall } from "./plan-wall";
-import { rememberDuration } from "./use-wait";
-import { keptSizes } from "./mint-plan";
+import { usePlanWall } from "./plan-wall";
+import { expectedDuration } from "./use-wait";
+import {
+  CLEAN_PACE_KEY,
+  OPTIMIZE_KEY,
+  OPTIMIZE_RUN_KEY,
+  SCAN_KEY,
+  alreadyGoing,
+  liveLook,
+  lookRequest,
+  optimizeCopies,
+  sendClean,
+} from "./free-disk-steps";
+import {
+  answerToKeep,
+  canActOn,
+  copiesActionable,
+  copiesToKeep,
+  looksAgain,
+  pageOptimizable,
+  scanTimeOf,
+} from "./recent-answer";
+import {
+  FREE_DISK_ANSWER,
+  dropKeptCopies,
+  forgetLookRun,
+  forgetRecent,
+  keepDiskRun,
+  keepRecent,
+  keepSaved,
+  lastRunEnded,
+  lookAnswerFile,
+  raycastScanAt,
+  readDiskRun,
+  readKeptSaved,
+  readRecent,
+  readText,
+  runAnswerFile,
+  settleDiskRun,
+  writtenAt,
+} from "./recent-store";
+import { lastCopiesLook, lastMintScan, lastScanStamp, savedGroupsAt } from "./mint-saved";
+import { DiskRun, RunOutcome, RunPhase, cleanOutcome, expectedCleanSeconds, runLatch, runPhase } from "./disk-run";
+import { runFraction } from "./progress-estimate";
+import {
+  NO_SESSIONS,
+  allTickedOf,
+  canTick,
+  chooseSection,
+  cleanPlan,
+  copiesLookKey,
+  createFeed,
+  freeDiskStatus,
+  keptCopies,
+  keptGivesWay,
+  keptOnOpen,
+  keptUse,
+  listedSource,
+  nextSessions,
+  otherCommandsScan,
+  planQuestion,
+  freeDiskRequest,
+  sectionsOf,
+  sessionFor,
+  shownScanAt,
+  tickAll,
+  toggleTick,
+} from "./free-disk-list";
+import type {
+  CopiesLook,
+  DiskSessionEvent,
+  DiskSessions,
+  DiskSource,
+  Feed,
+  FreeDiskAnswer,
+  Part,
+  Section,
+  Ticks,
+} from "./free-disk-list";
+import {
+  SCAN_ROW,
+  bucketMessage,
+  chooseLine,
+  diskLine,
+  footerPicture,
+  freeDiskTotal,
+  leftRow,
+  marksOf,
+  messagePicture,
+  moreToGo,
+  paneActions,
+  paneBanner,
+  paneFacts,
+  paneHead,
+  picturesMarkdown,
+  rowsMarkdown,
+  scanPicture,
+  scanSummary,
+} from "./free-disk-panes";
+import type { Fact, PageFigure, PaneAction, PaneKey, RowIcons } from "./free-disk-panes";
+import { diskProbe, iconKeyOf, knownIcons, loadIcons } from "./free-disk-icons";
 
-type DiskClean = {
-  cleanedCount: number;
-  failedCount: number;
-  physicallyReclaimedBytes?: number;
-  movedToTrashBytes: number;
-  permanentlyDeletedBytes: number;
-  blockedCount: number;
-  failures?: Array<{ path: string; reason: string }>;
-  /** Mint 1.0.81: the scan's other rows, reviewable again without a second scan. */
-  nextSessionID?: string | null;
-};
-type OptimizeResult = {
-  reclaimedBytes: number;
-  compressedFiles?: number;
-  cancelled: boolean;
-  failures?: Array<{ name: string; reason: string }>;
-};
 type Receipt = { bytes: number; text: string };
-type Run = { key: BucketKey; verb: string; ids: string[] };
+/** One run on one group while it goes: what it is removing, when it started, and how long one like it takes. */
+type Run = { key: BucketKey; verb: string; ids: string[]; bytes: number; startedAt: number; expected: number };
+/**
+ * Mint's last Scan as rows Raycast can act on (Mint 1.2.4, `disk.saved`): the person's Scan or Mint's hourly look,
+ * with a session `disk.clean` takes. `available` is false when Mint has none from the last day. `stamp` is the
+ * `last-scan.json` it came from (`lastScanStamp`, read before asking).
+ */
+type DiskSaved = Partial<DiskScan> & { available: boolean; savedAt?: string; stamp?: string; askedAt?: number };
 
-const SCAN_KEY = "disk.scan";
-const OPTIMIZE_KEY = "optimize.scan";
+/** Which of Free Disk's two looks are running: the Disk Scan (Safe to clean, Yours) and the copies look (Optimizable). */
+type Look = { disk: boolean; copies: boolean };
+/** Choose Items… from a bucket; with ⇧, every item of it. */
+const TICK_KEY: Keyboard.Shortcut = { modifiers: ["cmd"], key: "t" };
+const TICK_ALL_KEY: Keyboard.Shortcut = { modifiers: ["cmd", "shift"], key: "t" };
 
-export default function Command() {
+/** What Mac Status asks for when it opens Free Disk at a group: that bucket selected. */
+type FreeDiskLaunch = { bucket?: BucketKey };
+
+export default function Command(props: LaunchProps<{ launchContext?: FreeDiskLaunch }>) {
   const { resolution, recheck } = useMintCLI();
   if (resolution.status !== "ready") return <MissingMint resolution={resolution} onRetry={recheck} />;
-  return <FreeDisk cli={resolution.path} version={resolution.version} />;
+  return <FreeDisk cli={resolution.path} version={resolution.version} launch={props.launchContext} />;
 }
 
 /**
- * The Disk page in Raycast: its groups on the left from the first second,
- * each filling as Mint answers; what is in the selected one on the right.
- * ↵ acts on the whole group, and its rows are struck and fold away one by
- * one as they go. Yours is the person's own, so it is chosen, never removed
- * all at once.
+ * Free Disk in two panes (Yukun approved the canvas on 2026-11-23: "Yes, build it"): on the left the Scan row and the
+ * buckets in the Disk page's order, each with its size and how many are chosen; on the right the selected bucket
+ * painted whole, every item with its tick, and its facts under it. ↵ cleans the bucket's chosen items; Choose Items…
+ * (⌘T) lists them to tick; ⌘R scans again. What Mint's last Scan found is listed at once, and nothing looks by itself.
  */
-function FreeDisk({ cli, version }: { cli: string; version: MintCLIVersion }) {
+function FreeDisk({ cli, version, launch }: { cli: string; version: MintCLIVersion; launch?: FreeDiskLaunch }) {
+  // The row whose pane is shown: the bucket Mac Status opened ("Open Safe to Clean"), else the Scan row.
+  const [selected, setSelected] = useState<string>(launch?.bucket ?? SCAN_ROW);
+  const { push } = useNavigation();
+  const appearance = environment.appearance;
   const grouped = version.capabilities?.includes("surface.groups.v1") ?? false;
   // Mint 1.1.3: Optimizable's two halves, as the app's Disk page lists them.
   const bothHalves = version.capabilities?.includes("surface.optimizable.v1") ?? false;
-  const tokens = useRef({ disk: newProgressToken(), copies: newProgressToken() });
-  const [diskSession, setDiskSession] = useState<string | undefined>();
+  // Mint 1.2.4: its last Scan comes with rows ↵ can clean at once; Mint asks each one again before it acts.
+  const savedRows = version.capabilities?.includes("surface.saved.v1") ?? false;
+  // A look an earlier opening started, followed here (2026-11-23 08:32: back from Mac Status, Safe to clean's Scan
+  // at 14% had ended with the view and ↵ started it again from 0%).
+  const [followed] = useState(() => ({ disk: liveLook("disk"), copies: liveLook("copies") }));
+  const tokens = useRef({
+    disk: followed.disk?.token ?? newProgressToken(),
+    copies: followed.copies?.token ?? newProgressToken(),
+  });
+  const lookStarts = useRef<{ disk?: number; copies?: number }>({
+    disk: followed.disk?.startedAt,
+    copies: followed.copies?.startedAt,
+  });
+  const pageOptions = bothHalves ? { includeExactDuplicates: true, includeSimilarPhotos: true } : {};
+  // Free Disk never scans on open (Yukun, 2026-11-13: "我一进来以后，它就从头开始扫？"): it lists Raycast's own last
+  // answer or Mint's last Scan, and looks at a group when the person asks (↵ on its row, ⌘R every group).
+  const keptKey = `${FREE_DISK_ANSWER}:${bothHalves ? 2 : 1}`;
+  // Optimizable's look kept alone, when its opening had no Scan of its own to keep it with (round 9, VM walk 4 F1).
+  const copiesKey = copiesLookKey(keptKey);
+  // A clean an earlier opening started (2026-11-23): followed here until Mint's answer is in, its rows never offered
+  // again meanwhile.
+  const [restored] = useState(() => readDiskRun());
+  const [restoredPhase] = useState(() =>
+    restored ? { run: restored, phase: runPhase(restored, Date.now(), readText, processRuns) } : undefined,
+  );
+  // Raycast's own last answer for its hour, less what a clean since took out of it (VM walk 3 12-03 W3-DA: a move
+  // forgot it, and with no Scan of Mint's own Free Disk had nothing to list). Never one from before a clean that did not
+  // take its rows out (review 12-03 C-F2), nor while a clean of an earlier opening still runs.
+  // Held back while that clean runs, it is read again when the clean ends (`follow`).
+  const [opened, setOpened] = useState(() =>
+    keptOnOpen(readRecent<FreeDiskAnswer>(keptKey), lastRunEnded(), restoredPhase, Date.now()),
+  );
+  // It is acted on while Mint holds its session: 14 minutes from its Scan, and only with a session left to send.
+  const [openedActs, setOpenedActs] = useState(() => Boolean(opened && canActOn(opened) && opened.data.disk.sessionID));
+  // Optimizable's look an earlier opening kept alone (`copiesToKeep`): listed for its hour as the kept answer's copies
+  // are, and let go by ⌘R as the kept answer is, and once this opening's own look at Optimizable answers (round 11, VM
+  // walk 5 F2: a state held it, beside the newer answer, until the view closed). Read once, held by this box only.
+  const [keptAlone] = useState(() => ({ current: readRecent<CopiesLook>(copiesKey) }));
+  // The menu bar's own figure from Mint's last Scan (hourly ones included): its age when nothing else is listed.
+  const [menuBar] = useState(() => lastMintScan());
+  const [page] = useState(() => savedGroupsAt());
+  const kept = useRef(opened);
+  // ↵ on one group asks only that group's look (2026-11-20): Optimizable never rescans the disk, and a Scan for Safe
+  // to clean or Yours never redoes the copies. ⌘R asks both.
+  const [look, setLook] = useState<Look>({ disk: Boolean(followed.disk), copies: Boolean(followed.copies) });
+  // When this opening's Scan answered: Mint holds its session 15 minutes from then, not from when it was kept.
+  const scanDoneAt = useRef(0);
+  // This opening's last Scan answer: still listed, with its session, when a later Scan stops (usePromise keeps no
+  // answer after an error).
+  const lastScan = useRef<DiskScan | undefined>(undefined);
+  // When this opening's copies look answered: with the Scan's, the first row's "Scan finished just now".
+  const copiesDoneAt = useRef(0);
+  // The session `disk.clean` takes for each answer here, as Mint left it (`nextSessions`); a ref too, so the second
+  // part of one ↵ takes the session the first left.
+  const sessionsRef = useRef<DiskSessions>(
+    opened && openedActs
+      ? nextSessions(NO_SESSIONS, { kind: "kept", sessionID: opened.data.disk.sessionID })
+      : NO_SESSIONS,
+  );
+  const [sessions, setSessions] = useState(sessionsRef.current);
+  const updateSessions = (event: DiskSessionEvent) => {
+    sessionsRef.current = nextSessions(sessionsRef.current, event);
+    setSessions(sessionsRef.current);
+  };
   const [run, setRun] = useState<Run | undefined>();
   const [receipts, setReceipts] = useState<Partial<Record<BucketKey, Receipt>>>({});
   // Mint's answers are single-use: the copies one is spent by an Optimize.
   const [copiesSpent, setCopiesSpent] = useState<string | undefined>();
+  // The person's ticks and unticks, by bucket and path, so a new Scan keeps them; every other row keeps the Disk
+  // page's tick (`isTicked`).
+  const [ticks, setTicks] = useState<Ticks>(new Map());
+  // What is listed now, for an open Choose Items… (`createFeed`): written after each render.
+  const chooseFeed = useRef(createFeed<Section[]>([]));
   const strike = useStrike();
+  // When Mint last looked at copies: the Disk page's Optimizable figure from before it is not shown as Mint's answer.
+  const [copiesAt] = useState(() => lastCopiesLook());
+  // The clean whose answer this view has shown, so it is shown once.
+  const shownRun = useRef<string | undefined>(undefined);
+  // One ↵ at a time (`free`).
+  const freeing = useRef(runLatch());
+  // Redraws a run's bar between Mint's reports.
+  const [, setBeat] = useState(0);
   // The plan wall (2026-11-10): where Mint holds a run back for the week's free allowance.
   const wall = usePlanWall(cli);
-
-  const scan = usePromise(
-    async (path: string, token: string) => {
-      const started = Date.now();
-      // The Disk page's own Scan (DiskTabView.mainWindowDiskScanOptions, `.deep`):
-      // similar photos join Yours, and an exact copy offered to share is left
-      // out of the rows by disk.optimize.present, so it is counted once.
-      const pageOptions = bothHalves ? { includeExactDuplicates: true, includeSimilarPhotos: true } : {};
-      const result = await runMintSurface<DiskScan>(
+  // Auto Care's state for each bucket's facts (`autocare.list`, read-only), on a Mint that has it.
+  const care = usePromise(
+    async (path: string) => runMintSurface<AutoCareJSON>(path, { action: "autocare.list" }, 30_000),
+    [cli],
+    { execute: autoCareSupported(version.appVersion) },
+  );
+  const careRows = useMemo(() => diskRows(care.data), [care.data]);
+  // The row pages drawn so far, by what each shows (`rowsMarkdown`).
+  const pageCache = useRef(new Map<string, string>());
+  // How long the selected bucket's pane was at the last render, for `devHeap` only (`ray develop`).
+  const paneBytes = useRef(0);
+  // What each row's path is, read once (`free-disk-icons.ts`).
+  const probe = useRef(diskProbe());
+  const ends = { present: useRef<AbortController>(undefined), saved: useRef<AbortController>(undefined) };
+  // Mint's last Scan, asked once on open when Raycast holds no answer Mint still keeps (no Scan runs for it), and
+  // again when a clean this view followed from an earlier opening ends: Mint has pruned it by then. Asked beside
+  // another command's kept answer too (Get Back Space's Scan, round 14): Mint listed its Keep for no person, and Mint's
+  // last Scan, asked by Free Disk, lists it as Free Disk's own Scan does (`keptGivesWay`).
+  const [askSaved] = useState(() => savedRows && (!openedActs || otherCommandsScan(opened)));
+  // What `disk.saved` listed last, when `last-scan.json` is still the file it came from: listed at once, since Mint
+  // takes 2 to 7 s to answer (2026-11-23: ↵ in that wait started a new Scan, and the 45 rows were never listed).
+  const [keptSaved] = useState(() => (askSaved ? readKeptSaved<DiskSaved>(lastScanStamp()) : undefined));
+  // A clean asked for before Mint's session is in waits for it.
+  const sessionWaiters = useRef<Array<(answer: string | undefined) => void>>([]);
+  const settleWaiters = (answer: string | undefined) => {
+    const waiting = sessionWaiters.current;
+    sessionWaiters.current = [];
+    for (const resolve of waiting) resolve(answer);
+  };
+  const saved = usePromise(
+    async (path: string) => {
+      const askedAt = Date.now();
+      const stamp = lastScanStamp();
+      const answer = await runMintSurface<DiskSaved>(
         path,
-        { action: "disk.scan", progressToken: token, ...pageOptions },
-        30 * 60_000,
+        freeDiskRequest({ action: "disk.saved" }),
+        60_000,
+        ends.saved.current?.signal,
       );
-      rememberDuration(SCAN_KEY, (Date.now() - started) / 1000);
-      return result;
+      return { ...answer, stamp, askedAt };
     },
+    [cli],
+    {
+      execute: askSaved,
+      abortable: ends.saved,
+      onData: (result) => {
+        const answer = result.available ? result.sessionID : undefined;
+        updateSessions({ kind: "saved", sessionID: answer, askedAt: result.askedAt });
+        keepSaved(result.stamp, result);
+        settleWaiters(answer);
+      },
+      onError: () => settleWaiters(undefined),
+    },
+  );
+  // Asks Mint's last Scan again (`revalidate` asks whatever `execute` says), for a clean an earlier opening started.
+  const askSavedAgain = useRef(saved.revalidate);
+  askSavedAgain.current = saved.revalidate;
+
+  // The Disk page's own Scan (DiskTabView.mainWindowDiskScanOptions, `.deep`): similar photos join Yours, and an exact
+  // copy offered to share is left out of the rows by disk.optimize.present, so it is counted once.
+  const scan = usePromise(
+    async (path: string, token: string) =>
+      lookRequest<DiskScan>(
+        "disk",
+        path,
+        token,
+        freeDiskRequest({ action: "disk.scan", progressToken: token, ...pageOptions }),
+        SCAN_KEY,
+      ),
     [cli, tokens.current.disk],
-    { onData: (result) => setDiskSession(result.sessionID) },
+    {
+      execute: look.disk,
+      onData: (result) => {
+        scanDoneAt.current = writtenAt(lookAnswerFile(tokens.current.disk)) ?? Date.now();
+        lastScan.current = result;
+        updateSessions({ kind: "scanAnswered", sessionID: result.sessionID, seenAt: Date.now() });
+      },
+    },
   );
   const copies = usePromise(
-    async (path: string, token: string) => {
-      const started = Date.now();
-      const result = await runMintSurface<OptimizeScan>(
+    async (path: string, token: string) =>
+      lookRequest<OptimizeScan>(
+        "copies",
         path,
+        token,
         { action: "disk.optimize.scan", progressToken: token, ...(bothHalves ? { includeCompressions: true } : {}) },
-        30 * 60_000,
-      );
-      rememberDuration(OPTIMIZE_KEY, (Date.now() - started) / 1000);
-      return result;
-    },
+        OPTIMIZE_KEY,
+      ),
     [cli, tokens.current.copies],
+    {
+      execute: look.copies,
+      onData: () => {
+        copiesDoneAt.current = writtenAt(lookAnswerFile(tokens.current.copies)) ?? Date.now();
+      },
+    },
   );
-  // Forecast each request from its own recent duration. Native activity stays
-  // visible, but an early 54% rule weight cannot jump the estimate forward.
-  const diskProgress = useMintProgress(tokens.current.disk, scan.isLoading, SCAN_KEY);
-  const copiesProgress = useMintProgress(tokens.current.copies, copies.isLoading, OPTIMIZE_KEY);
-  // Which Optimizable files the Disk page offers against this scan's rows, and
-  // which rows it leaves out for a file offered to share: asked once both
-  // answers are in, so no file is counted in two groups.
+  // A look's answer is shown here: the next opening no longer follows it.
+  useEffect(() => {
+    if (scan.data || scan.error) forgetLookRun("disk", tokens.current.disk);
+  }, [scan.data, scan.error]);
+  useEffect(() => {
+    if (copies.data || copies.error) forgetLookRun("copies", tokens.current.copies);
+    if (!copies.data) return;
+    // This opening's look at Optimizable is the newest: the copies kept from earlier openings are let go, so the view
+    // holds one of Mint's answers about copies, not two (round 11, VM walk 5 F2). The kept Disk rows stay.
+    keptAlone.current = undefined;
+    if (opened?.data.copies) {
+      const rows = { ...opened, data: { disk: opened.data.disk } };
+      if (kept.current === opened) kept.current = rows;
+      setOpened(rows);
+    }
+  }, [copies.data, copies.error]);
+  // Forecast each request from its own recent duration, from when it started (an earlier opening's too).
+  const diskProgress = useMintProgress(tokens.current.disk, scan.isLoading, SCAN_KEY, lookStarts.current.disk);
+  const copiesProgress = useMintProgress(
+    tokens.current.copies,
+    copies.isLoading,
+    OPTIMIZE_KEY,
+    lookStarts.current.copies,
+  );
+  // Mint's last Scan: its answer, else the one kept from the same `last-scan.json`. It stays listed while a Scan of
+  // Raycast's own runs, until that Scan's rows land.
+  const savedAnswer = saved.data ?? keptSaved;
+  const savedDisk: DiskScan | undefined = useMemo(
+    () =>
+      savedAnswer?.available && savedAnswer.sessionID && savedAnswer.sections
+        ? {
+            sessionID: savedAnswer.sessionID,
+            notice: savedAnswer.notice,
+            sections: savedAnswer.sections,
+            keep: savedAnswer.keep,
+          }
+        : undefined,
+    [savedAnswer],
+  );
+  // Mint's last Scan is on its way and nothing of it is kept: nothing is offered meanwhile. Not beside a kept answer
+  // Mint still holds (round 14): its rows are listed and acted on at once, as before.
+  const reading = askSaved && saved.isLoading && !savedAnswer && !openedActs;
+  const scanAnswer = scan.data ?? lastScan.current;
+  // Raycast's own answer, as this opening found it (`keptUse`): acted on while Mint holds its session (the one it was
+  // opened with, then the one a clean left); for the rest of its hour shown, unless Mint's last Scan is the same look or
+  // a newer one, and ↵ scans again. Mint's last Scan counts once it has answered, asked again after a clean too (Codex
+  // review 12-03 R4-3: an older one was listed over it).
+  // Another command's kept answer (Get Back Space's Scan) gives way to Mint's last Scan of the same look once it answers,
+  // so Keep lists what the person may remove without ⌘R (round 14, `keptGivesWay`).
+  const keptHow = keptUse({
+    now: Date.now(),
+    at: opened?.at,
+    session: openedActs ? sessions.kept || undefined : undefined,
+    saved: savedAnswer
+      ? savedDisk
+        ? { at: savedAnswer.savedAt ? scanTimeOf(Date.parse(savedAnswer.savedAt), menuBar?.at) : undefined }
+        : "none"
+      : !askSaved || saved.error
+        ? "none"
+        : "asking",
+    givesWay: keptGivesWay({
+      kept: opened,
+      session: sessions.kept,
+      savedAskedAt: savedAnswer?.askedAt,
+      runEnded: lastRunEnded(),
+    }),
+  });
+  const liveKept = kept.current && kept.current === opened && keptHow ? kept.current : undefined;
+  const keptActs = keptHow === "act";
+  // Which Disk answer is listed (`listedSource`): this opening's Scan, unless Mint's last Scan was asked after it
+  // answered (after a clean, it holds what is left); without one, Raycast's kept answer when `keptHow` lists it, else
+  // Mint's last Scan.
+  const source: DiskSource | undefined = listedSource({
+    scan: Boolean(scanAnswer),
+    saved: Boolean(savedDisk),
+    savedLive: Boolean(savedDisk && saved.data),
+    kept: Boolean(liveKept),
+    sessions,
+  });
+  const savedListed = source === "saved" && saved.data?.available ? saved.data.sessionID : undefined;
+  // Once Mint's last Scan is listed in place of another command's kept answer, that answer leaves this opening's list
+  // (its copies stay, `kept`): Mint's rows carry ids of their own, so after a clean here it would list a row that went
+  // (R4-1).
+  useEffect(() => {
+    if (source === "saved" && otherCommandsScan(opened)) setOpened(undefined);
+  });
+  // The rows the copies are presented against: the listed answer's, else none, and Mint reads its own last Scan
+  // (`last-scan.json`), as the Disk page does.
+  const presentDisk =
+    savedListed ?? scanAnswer?.sessionID ?? (saved.data?.available ? saved.data.sessionID : undefined);
   const present = usePromise(
     async (path: string, copiesSession: string, diskSession: string) =>
       runMintSurface<OptimizePresent>(
         path,
-        { action: "disk.optimize.present", sessionID: copiesSession, diskSessionID: diskSession },
+        {
+          action: "disk.optimize.present",
+          sessionID: copiesSession,
+          ...(diskSession ? { diskSessionID: diskSession } : {}),
+        },
         60_000,
+        ends.present.current?.signal,
       ),
-    [cli, copies.data?.sessionID ?? "", scan.data?.sessionID ?? ""],
-    { execute: bothHalves && Boolean(copies.data?.sessionID && scan.data?.sessionID) },
+    [cli, copies.data?.sessionID ?? "", presentDisk ?? ""],
+    { execute: bothHalves && Boolean(copies.data?.sessionID), abortable: ends.present },
   );
+  const partitioned = !bothHalves || Boolean(present.data || present.error);
+  // What the next opening lists at once (`answerToKeep`): never a Scan whose session a clean spent, nor one from
+  // before the last clean's end (review 12-03 C-F2: a change of the copies after a clean wrote the pre-clean Scan back).
+  useEffect(() => {
+    const spent = Boolean(copies.data) && copiesSpent === copies.data?.sessionID;
+    const next = answerToKeep({
+      at: scanDoneAt.current || Date.now(),
+      disk: scan.data,
+      copies: copies.data,
+      present: present.data,
+      partitioned,
+      diskSession: sessionsRef.current.scan,
+      copiesSpent: spent,
+      runEnded: lastRunEnded(),
+    });
+    if (next) {
+      kept.current = next;
+      keepRecent(keptKey, next);
+      // The Scan kept now is the newer answer: a look kept alone before it no longer stands (`keptCopies`). Forgotten
+      // without reading it back (round 11, F2: the read parsed the whole look again to see whether it held copies).
+      forgetRecent(copiesKey);
+      return;
+    }
+    // Optimizable looked at alone, with no Scan here to keep it with (round 9, VM walk 4 F1): kept in its own record,
+    // and the older copies of the kept answer go, so the copies are held once. No Disk row is written here.
+    const alone = copiesToKeep({
+      at: copiesDoneAt.current || Date.now(),
+      scanned: Boolean(scan.data),
+      copies: copies.data,
+      present: present.data,
+      partitioned,
+      copiesSpent: spent,
+    });
+    if (!alone) return;
+    dropKeptCopies();
+    const keptNow = keepRecent(copiesKey, alone);
+    devHeap("kept", { key: copiesKey, kept: keptNow });
+  }, [keptKey, copiesKey, scan.data, copies.data, present.data, partitioned, copiesSpent]);
+  // Its copies are listed for the hour (2026-11-23, "一个小时之内的扫描结果 … 直接显示"): Mint keeps no copies of
+  // its own a read can list, and after 15 minutes ↵ looks at them again before anything is optimized.
+  const hourKept = kept.current && !looksAgain(kept.current) ? kept.current : undefined;
+  const disk =
+    source === "scan"
+      ? scanAnswer
+      : source === "saved"
+        ? savedDisk
+        : source === "kept"
+          ? liveKept?.data.disk
+          : undefined;
+  // A Disk Scan alone leaves kept copies out: they were presented against rows this Scan replaces.
+  const diskOnly = look.disk && !look.copies;
+  // Optimizable's kept copies: the kept answer's or the look kept alone, the newer one for its hour (`keptCopies`,
+  // round 9). Mac Status counts the same.
+  const copiesKept = keptCopies({ kept: hourKept, alone: keptAlone.current, now: Date.now() });
+  const copiesAnswer = copies.data ?? (diskOnly ? undefined : copiesKept?.copies);
+  const partition = present.data ?? (diskOnly ? undefined : copiesKept?.present);
+  // Mint holds the copies session 15 minutes from its answer, in this opening too (review 12-03 C-F19); kept copies
+  // from when they were found.
+  const copiesLive = copiesActionable({
+    answeredAt: copies.data ? copiesDoneAt.current || Date.now() : undefined,
+    keptAt: copiesKept?.at,
+  });
+  // Every row Mint answered, Keep's read-only ones too (2026-11-23: 22 of 1,044 were missing).
   const buckets = useMemo(
-    () => bucketsOf(scan.data, copies.data, grouped, present.data),
-    [scan.data, copies.data, grouped, present.data],
+    () => bucketsOf(disk, copiesAnswer, grouped, partition, true),
+    [disk, copiesAnswer, grouped, partition],
   );
+  // Each row's icon as the Disk page wears it (its app, a folder, its file type): macOS draws each face once, kept
+  // under the extension's support folder; a row wears a glyph of the same kind until then.
+  const iconKeys = useMemo(() => {
+    const keys = new Map<string, string>();
+    for (const bucket of buckets)
+      for (const entry of bucket.entries) keys.set(entry.id, iconKeyOf(entry, probe.current));
+    return keys;
+  }, [buckets]);
+  const [iconImages, setIconImages] = useState<ReadonlyMap<string, string>>(() => knownIcons());
+  useEffect(() => {
+    let live = true;
+    loadIcons(iconKeys.values(), join(environment.supportPath, "row-icons"))
+      .then((images) => {
+        if (live) setIconImages((before) => (images.size === before.size ? before : images));
+      })
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [iconKeys]);
+  const rowIcons: RowIcons = useMemo(() => ({ keys: iconKeys, images: iconImages }), [iconKeys, iconImages]);
+  // When the rows listed were found: this opening's Scan, Mint's last Scan (its Scan's time, not the save a clean
+  // makes), or Raycast's kept one.
+  const listedAt =
+    disk === scanAnswer && scanAnswer
+      ? scanDoneAt.current || undefined
+      : disk === savedDisk && savedAnswer?.savedAt
+        ? scanTimeOf(Date.parse(savedAnswer.savedAt), menuBar?.at)
+        : disk && liveKept
+          ? liveKept.at
+          : !disk && copiesAnswer && (copiesKept ?? hourKept)
+            ? (copiesKept ?? hourKept)?.at
+            : undefined;
+  // Every place that says "Last Scan" says it of what is listed; with nothing listed, there is no Scan to show (W3-DA).
+  // It is the newest Scan, Mint's or one Raycast asked for (round 15), as Mac Status says it.
+  const listedTime = shownScanAt(Boolean(disk || copiesAnswer), listedAt, menuBar?.at, raycastScanAt());
 
-  const rescan = () => {
-    tokens.current = { disk: newProgressToken(), copies: newProgressToken() };
-    strike.reset();
+  /** ↵ on a group with nothing known, or after a run emptied it: that group's look only (2026-11-20). */
+  const scanGroup = (key: BucketKey) =>
+    lookAgain(key === "optimizable" ? { disk: false, copies: true } : { disk: true, copies: false });
+
+  /** ⌘R: both looks. */
+  const rescan = () => lookAgain({ disk: true, copies: true });
+
+  // A new look: the token's change starts it (no revalidate, which ran a second one on the old token).
+  const lookAgain = (parts: Look) => {
+    // Mint's last Scan and its session stay while the Scan runs: its rows stay listed, and they are what is listed
+    // again if the Scan stops (review 12-03 C-F10). A late answer of it never replaces the Scan's (`listedSource`).
+    if (parts.disk) updateSessions({ kind: "scanStarted" });
+    if (parts.copies) setCopiesSpent(undefined);
+    tokens.current = {
+      disk: parts.disk ? newProgressToken() : tokens.current.disk,
+      copies: parts.copies ? newProgressToken() : tokens.current.copies,
+    };
+    lookStarts.current = {
+      disk: parts.disk ? undefined : lookStarts.current.disk,
+      copies: parts.copies ? undefined : lookStarts.current.copies,
+    };
+    // Raycast's kept answer stays listed only for the half that is not looked at again; so does the look kept alone.
+    if (parts.disk && parts.copies) {
+      kept.current = undefined;
+      keptAlone.current = undefined;
+    }
+    // The strike marks stay: a row a run took stays gone for this opening, from the answer listed while the Scan runs
+    // and again if it stops (Codex review 12-03 R4-1: the marks were cleared here, and the moved row came back). Mint
+    // gives every row a new id at each look, so a newer answer never carries one of them. One id per row taken.
     setReceipts({});
-    setDiskSession(undefined);
-    setCopiesSpent(undefined);
-    scan.revalidate();
-    copies.revalidate();
+    setLook((current) => ({ disk: current.disk || parts.disk, copies: current.copies || parts.copies }));
   };
 
+  /** How long a clean of `rows` rows is expected to take, from recent cleans: its bar's forecast. */
+  const cleanExpected = (rows: number) => expectedCleanSeconds(rows, expectedDuration(CLEAN_PACE_KEY, 45));
+
+  // A clean an earlier opening started: its rows are struck as Mint names them, its bar moves, nothing is offered
+  // until it ends; then what came back, and Mint's last Scan as the clean left it.
+  useEffect(() => {
+    if (!restored) return;
+    const follow = (phase: RunPhase, seenRunning: boolean) => {
+      if (shownRun.current === restored.token) return;
+      shownRun.current = restored.token;
+      // The answer kept for the next opening loses what it removed (`keptAfterRun`), once: Get Back Space, which sent
+      // it, may have settled it first (`settleOnce`).
+      if (readDiskRun()?.token === restored.token) settleDiskRun(restored, phase);
+      const outcome =
+        phase.phase === "ended" ? cleanOutcome(restored.rows, phase.answer, restored.permanent) : undefined;
+      strike.end(outcome?.done ?? [], () => {
+        setRun(undefined);
+        if (outcome) setReceipts((current) => ({ ...current, [restored.key]: outcome.receipt }));
+      });
+      // The rows listed while it ran were Mint's Scan from before it: ask for what is left now.
+      if (seenRunning) {
+        updateSessions({ kind: "pruned" });
+        if (savedRows) void askSavedAgain.current().catch(() => undefined);
+        // Raycast's kept answer was held back while the clean ran: what the clean left of it is listed now, read as an
+        // opening reads it (Codex review 12-03 R4-2: it came only after a close and a reopen). Not over a Scan that
+        // answered here meanwhile.
+        if (!kept.current) {
+          const now = Date.now();
+          const left = keptOnOpen(readRecent<FreeDiskAnswer>(keptKey), lastRunEnded(), undefined, now);
+          const acts = Boolean(left && canActOn(left, now) && left.data.disk.sessionID);
+          kept.current = left;
+          setOpened(left);
+          setOpenedActs(acts);
+          if (left && acts) updateSessions({ kind: "kept", sessionID: left.data.disk.sessionID });
+        }
+      }
+      if (outcome?.problem) void showToast({ style: Toast.Style.Failure, title: outcome.problem });
+      if (phase.phase === "refused") {
+        void showToast({ style: Toast.Style.Failure, title: "Mint could not finish", message: phase.message });
+      }
+    };
+    const first = runPhase(restored, Date.now(), readText, processRuns);
+    if (first.phase !== "running") {
+      follow(first, false);
+      return;
+    }
+    setRun({
+      key: restored.key,
+      verb: restored.verb,
+      ids: restored.rows.map((row) => row.id),
+      bytes: restored.rows.reduce((sum, row) => sum + row.bytes, 0),
+      startedAt: restored.startedAt,
+      expected: cleanExpected(restored.rows.length),
+    });
+    strike.begin(restored.rows.length, restored.token);
+    const timer = setInterval(() => {
+      const now = runPhase(restored, Date.now(), readText, processRuns);
+      if (now.phase === "running") return;
+      clearInterval(timer);
+      follow(now, true);
+    }, 1_000);
+    return () => clearInterval(timer);
+  }, []);
+
+  // The bar moves between Mint's reports (a look's share redraws with its progress); otherwise the first row's age
+  // ("just now", "3 min ago") moves on every 15 seconds.
+  useEffect(() => {
+    const timer = setInterval(() => setBeat((beat) => beat + 1), run ? 500 : 15_000);
+    return () => clearInterval(timer);
+  }, [run]);
+
   /**
-   * One run on one group: its rows are struck as Mint finishes each (Mint
-   * 1.0.81 says which) or, on an older Mint, when it answers; the receipt
-   * takes the group's place once the last row has folded away.
+   * One run on one group: its rows are struck as Mint finishes each (Mint 1.0.81 says which) or, on an older Mint,
+   * when it answers. Settles once the last struck row has folded away, so the next part of the same ↵ starts then.
+   * True when the run went through.
    */
   async function act(
     bucket: Bucket,
     entries: Entry[],
     verb: string,
-    request: (token: string) => Promise<{ done: string[]; receipt: Receipt; problem?: string; held?: boolean }>,
-  ) {
-    if (run || strike.active) return;
+    request: (token: string) => Promise<RunOutcome>,
+    token = newProgressToken(),
+    expected = 60,
+  ): Promise<boolean> {
     const ids = entries.flatMap((entry) => entry.ids);
-    const token = newProgressToken();
-    setRun({ key: bucket.key, verb, ids });
+    const bytes = entries.reduce((sum, entry) => sum + entry.bytes, 0);
+    setRun({ key: bucket.key, verb, ids, bytes, startedAt: Date.now(), expected });
     strike.begin(ids.length, token);
     try {
-      const { done, receipt, problem, held } = await request(token);
-      strike.end(done, () => {
-        setRun(undefined);
-        setReceipts((current) => ({ ...current, [bucket.key]: receipt }));
-      });
+      const { done, receipt, problem, held, heldBytes } = await request(token);
+      await new Promise<void>((resolve) =>
+        strike.end(done, () => {
+          setRun(undefined);
+          setReceipts((current) => ({ ...current, [bucket.key]: receipt }));
+          resolve();
+        }),
+      );
       if (problem) await showToast({ style: Toast.Style.Failure, title: problem });
-      if (held) wall.held(entries.reduce((sum, entry) => sum + entry.bytes, 0));
+      // What Mint held back, not the whole selection (review 12-03 C-F9).
+      if (held) {
+        wall.held(heldBytes);
+        return false;
+      }
+      return true;
     } catch (error) {
-      strike.end([], () => setRun(undefined));
-      if (await wall.refused(entries.reduce((sum, entry) => sum + entry.bytes, 0))) return;
+      await new Promise<void>((resolve) =>
+        strike.end([], () => {
+          setRun(undefined);
+          resolve();
+        }),
+      );
+      if (await wall.refused(bytes)) return false;
       await showToast({
         style: Toast.Style.Failure,
         title: "Mint could not finish",
         message: error instanceof Error ? error.message : String(error),
       });
+      return false;
     }
   }
 
-  const optimizeAll = (bucket: Bucket) =>
-    act(bucket, bucket.entries, "Optimizing", async (progressToken) => {
-      setCopiesSpent(copies.data?.sessionID);
-      const result = await runMintSurface<OptimizeResult>(
-        cli,
-        {
-          action: "disk.optimize",
-          sessionID: copies.data!.sessionID,
-          itemIDs: bucket.entries.flatMap((entry) => entry.ids),
-          confirmed: true,
+  const optimizeEntries = (bucket: Bucket, chosenEntries: Entry[]) =>
+    act(
+      bucket,
+      chosenEntries,
+      "Optimizing",
+      async (progressToken) => {
+        // The copies kept for the next opening are spent, the look kept alone too (`optimizeCopies`); its Disk Scan
+        // stays, since an Optimize removes no file.
+        setCopiesSpent(copiesAnswer?.sessionID);
+        return optimizeCopies({
+          cli,
+          copies: copiesAnswer!,
+          itemIDs: chosenEntries.flatMap((entry) => entry.ids),
           progressToken,
-        },
-        30 * 60_000,
-      );
-      const failures = result.failures ?? [];
-      const refused = new Set(failures.map((failure) => failure.name));
-      const chosen = new Set(bucket.entries.flatMap((entry) => entry.ids));
-      const done = result.cancelled
-        ? []
-        : (copies.data?.items ?? [])
-            .filter((copy) => chosen.has(copy.id))
-            .filter((copy) => !refused.has(copy.path) && !refused.has(baseName(copy.path)))
-            .map((copy) => copy.id);
-      return {
-        done,
-        receipt: { bytes: result.reclaimedBytes, text: "back · nothing deleted" },
-        problem: failures.length
-          ? `${plural(failures.length, "file")} left as they were: ${failures[0].reason}`
-          : undefined,
-        // Files left as they were, one larger than what is left of the week: the week held it.
-        held:
-          failures.length > 0 &&
-          (await planHeld(
-            cli,
-            keptSizes(
-              failures,
-              (copies.data?.items ?? []).filter((copy) => chosen.has(copy.id)),
-              (copy) => [copy.path],
-              (copy) => copy.estimatedSavingBytes,
-            ),
-          )),
-      };
-    });
+          copiesKey,
+        });
+      },
+      undefined,
+      expectedDuration(OPTIMIZE_RUN_KEY, 30),
+    );
 
-  const clean = async (bucket: Bucket, entries: Entry[], permanent: boolean) => {
-    if (!diskSession) {
+  /**
+   * Mint's session for a clean of the listed rows: the one in hand, or, for Mint's last Scan listed from what was kept,
+   * the one `disk.saved` is about to answer with (the same `last-scan.json`). None when it was spent.
+   */
+  const sessionForClean = async (): Promise<{ source: DiskSource; sessionID: string } | undefined> => {
+    if (!source) return undefined;
+    const inHand = sessionFor(source, sessionsRef.current, keptActs);
+    if (inHand) return { source, sessionID: inHand };
+    if (source !== "saved" || inHand !== undefined || !saved.isLoading) return undefined;
+    // Draft words for Yukun.
+    const toast = await showToast({ style: Toast.Style.Animated, title: "Reading Mint's last Scan…" });
+    const answer = await Promise.race([
+      new Promise<string | undefined>((resolve) => sessionWaiters.current.push(resolve)),
+      new Promise<undefined>((resolve) => setTimeout(() => resolve(undefined), 60_000)),
+    ]);
+    await toast.hide();
+    return answer ? { source: "saved", sessionID: answer } : undefined;
+  };
+
+  const clean = async (bucket: Bucket, entries: Entry[], permanent: boolean): Promise<boolean> => {
+    const held = await sessionForClean();
+    if (!held) {
       await showToast({
         style: Toast.Style.Failure,
         title: "Scan again first",
         message: "Mint's last answer was used.",
       });
-      return;
+      return false;
     }
-    const bytes = entries.reduce((sum, entry) => sum + entry.bytes, 0);
-    if (permanent) {
-      const accepted = await confirmAlert({
-        icon: Icon.Trash,
-        title: `Delete ${formatCompact(bytes)} permanently?`,
-        message: `${plural(entries.length, "item")}, not moved to the Trash. Mint checks each one again before it acts.`,
-        primaryAction: { title: "Delete Permanently", style: Alert.ActionStyle.Destructive },
-      });
-      if (!accepted) return;
+    // Rows a clean is still removing are never sent again (2026-11-23: the same 104 rows, deleted twice).
+    if (alreadyGoing(entries)) {
+      // Draft words for Yukun.
+      await showToast({ style: Toast.Style.Success, title: "Already on its way back" });
+      return false;
     }
-    await act(bucket, entries, permanent ? "Deleting" : "Moving to the Trash", async (progressToken) => {
-      const result = await runMintSurface<DiskClean>(
-        cli,
-        {
-          action: "disk.clean",
-          sessionID: diskSession,
-          itemIDs: entries.map((entry) => entry.id),
-          confirmed: true,
-          permanent,
-          progressToken,
-        },
-        30 * 60_000,
-      );
-      setDiskSession(result.nextSessionID ?? undefined);
-      // Rows Mint held back for the free allowance are not named, so nothing
-      // is struck then.
-      const done = result.blockedCount ? [] : finishedRows(entries, result.failedCount ?? 0, result.failures);
-      const problems = [
-        result.blockedCount
-          ? `${plural(result.blockedCount, "item")} held back by Mint's available free allowance`
-          : undefined,
-        result.failedCount
-          ? `${result.failedCount} kept: ${result.failures?.[0]?.reason ?? "macOS refused"}`
-          : undefined,
-      ].filter(Boolean);
-      return {
-        done,
-        receipt: permanent
-          ? { bytes: result.physicallyReclaimedBytes ?? result.permanentlyDeletedBytes, text: "freed" }
-          : { bytes: result.movedToTrashBytes, text: "moved to the Trash" },
-        problem: problems.length ? problems.join(" · ") : undefined,
-        held: result.blockedCount > 0,
-      };
-    });
+    const verb = permanent ? "Deleting" : "Moving to the Trash";
+    const token = newProgressToken();
+    // Kept until its answer has been shown: an opening after this view has gone follows it (`restored`).
+    const record: DiskRun = {
+      token,
+      key: bucket.key,
+      verb,
+      rows: entries.map((entry) => ({ id: entry.id, path: entry.path, bytes: entry.bytes })),
+      permanent,
+      startedAt: Date.now(),
+      sessionID: held.sessionID,
+      answerFile: runAnswerFile(token),
+    };
+    keepDiskRun(record);
+    shownRun.current = undefined;
+    // Mint claims the session as the request lands: nothing else is sent with it.
+    updateSessions({ kind: "sent", source: held.source });
+    return act(
+      bucket,
+      entries,
+      verb,
+      async (progressToken) =>
+        sendClean(
+          cli,
+          record,
+          freeDiskRequest({
+            action: "disk.clean",
+            sessionID: held.sessionID,
+            itemIDs: entries.map((entry) => entry.id),
+            confirmed: true,
+            permanent,
+            progressToken,
+          }),
+          {
+            answered: (result, outcome) => {
+              updateSessions({
+                kind: "cleaned",
+                source: held.source,
+                next: result.nextSessionID,
+                fresh: outcome.fresh,
+              });
+              // A chosen row is still listed, and Mint's next session does not hold it (held back by the week,
+              // refused): Mint's last Scan, asked again, lists what is left with a session of its own (review 12-03
+              // C-F9).
+              if (outcome.fresh && savedRows) void askSavedAgain.current().catch(() => undefined);
+            },
+            settling: () => {
+              shownRun.current = record.token;
+            },
+          },
+        ),
+      token,
+      cleanExpected(record.rows.length),
+    );
   };
 
-  const appearance = environment.appearance === "light" ? "light" : "dark";
-  const total = buckets.reduce((sum, bucket) => sum + bucket.bytes, 0);
-  const anyLoading = scan.isLoading || copies.isLoading;
+  /**
+   * ↵: everything ticked in the groups shown, one part per group (Mint takes one way of removing per request): Safe to
+   * clean deleted, Yours and Keep to the Trash, Optimizable optimized. One question first when anything is deleted or
+   * a Keep row goes (`planQuestion`).
+   */
+  const free = async (parts: Part[], question = planQuestion(parts)) => {
+    // `run` and `strike.active` are this render's: a second ↵ before the next render passed them, and a double ↵ on
+    // Optimizable sent two requests (review 12-03 C-F19). The latch is taken before the first wait.
+    if (!parts.length || run || strike.active || !freeing.current.enter()) return;
+    try {
+      if (question) {
+        const accepted = await confirmAlert({
+          icon: Icon.Trash,
+          title: question.title,
+          message: question.message,
+          primaryAction: {
+            title: question.confirm,
+            style: question.destructive ? Alert.ActionStyle.Destructive : Alert.ActionStyle.Default,
+          },
+        });
+        if (!accepted) return;
+      }
+      for (const part of parts) {
+        const bucket = buckets.find((candidate) => candidate.key === part.key);
+        if (!bucket) continue;
+        const done =
+          part.how === "optimize"
+            ? await optimizeEntries(bucket, part.entries)
+            : await clean(bucket, part.entries, part.how === "clean");
+        if (!done) return;
+      }
+    } finally {
+      freeing.current.leave();
+    }
+  };
+
+  const percent = (progress?: Progress) => Math.floor((progress?.fraction ?? 0) * 100);
+  const looking = (key: BucketKey) => (key === "optimizable" ? copies.isLoading : scan.isLoading);
+  // The listed Disk rows can be cleaned: Mint holds their session, or `disk.saved` is about to answer for the rows kept
+  // from the same `last-scan.json`. Else ↵ scans again and nothing is offered to free that ↵ could not send: after a
+  // Scan that stopped with nothing of Mint's in hand, or a clean that left chosen rows Mint's next session does not
+  // hold (review 12-03 C-F9, C-F10).
+  const diskSession = sessionFor(source, sessions, keptActs);
+  const diskReady = Boolean(diskSession) || (source === "saved" && diskSession === undefined && saved.isLoading);
+  // Optimizable's rows need a look again once Mint no longer holds them, or an Optimize has used them.
+  const needsLook = (key: BucketKey) =>
+    key === "optimizable" ? !copiesLive || copiesSpent === copiesAnswer?.sessionID : !disk || !diskReady;
+  const groups = buckets.map((bucket) => ({
+    bucket,
+    gone: strike.gone,
+    reading: bucket.key !== "optimizable" && reading,
+    scanning: looking(bucket.key),
+    answered: bucket.key === "optimizable" ? Boolean(copiesAnswer) : Boolean(disk),
+    receipt: Boolean(receipts[bucket.key]),
+  }));
+  const sections = sectionsOf(groups, "all", ticks);
+  useEffect(() => chooseFeed.current.set(sections));
+  useEffect(() =>
+    devHeap(
+      "render",
+      { paneBytes: paneBytes.current, looking: scan.isLoading || copies.isLoading, running: Boolean(run) },
+      1_000,
+    ),
+  );
+  const busy = Boolean(run) || strike.active;
+  // A bucket's chosen items Mint can act on now: its look done, Optimizable's still held, none a run is removing.
+  const partOf = (section: Section): Part | undefined =>
+    cleanPlan(
+      [section],
+      (key) => looking(key) || needsLook(key),
+      (entry) => Boolean(run?.ids.includes(entry.id)),
+    )[0];
+  // The Disk total, Optimizable + Safe to clean, by the rule Mac Status shows (`diskTotal`; V-T1, 12-03): Yours and
+  // Keep keep their own figures. Optimizable from the Disk page's figure while no copies look of Free Disk's is listed.
+  const pageFigure: PageFigure = { bytes: page?.groups.optimizableBytes, at: page?.at, copiesAt };
+  // None when it cannot be said (a part not looked at, the rest 0): then no screen claims nothing is there.
+  const total = freeDiskTotal(sections, pageFigure);
+  const listedBytes = total.getBack;
+  // A run's place, wherever the selection is: its count and its share done.
+  const runDone = run ? run.ids.filter((id) => strike.struck.has(id)).length : 0;
+  const runShare = run
+    ? runFraction(runDone, run.ids.length, (Date.now() - run.startedAt) / 1000, run.expected)
+    : undefined;
+  const runBucket = run ? buckets.find((bucket) => bucket.key === run.key) : undefined;
+  const runLine =
+    run && runBucket
+      ? {
+          key: run.key,
+          title: runBucket.title,
+          color: runBucket.color,
+          verb: run.verb,
+          done: runDone,
+          total: run.ids.length,
+          bytes: run.bytes,
+          share: runShare ?? 0,
+        }
+      : undefined;
+  // Which look runs, in the search bar and the title (2026-11-23: an 80-second Optimizable scan said only "Scanning…").
+  const lookLine =
+    scan.isLoading && copies.isLoading
+      ? `Scanning · ${percent(diskProgress)}% · Optimizable ${percent(copiesProgress)}%`
+      : copies.isLoading
+        ? `Scanning Optimizable · ${percent(copiesProgress)}%`
+        : scan.isLoading
+          ? `Scanning · ${percent(diskProgress)}%`
+          : undefined;
+  // Each bucket's look while it runs: the Disk Scan fills every bucket but Optimizable.
+  const scanning: Partial<Record<BucketKey, number>> = {};
+  for (const section of sections) {
+    if (looking(section.key)) {
+      scanning[section.key] = (section.key === "optimizable" ? copiesProgress : diskProgress)?.fraction ?? 0;
+    }
+  }
+  const now = Date.now();
+  // The Scan row, the title and the search bar's line (2026-11-23): what is listed and what Mint is doing.
+  const status = freeDiskStatus({
+    now,
+    run: runLine,
+    scanning: lookLine
+      ? {
+          line: lookLine,
+          share: scan.isLoading ? (diskProgress?.fraction ?? 0) : (copiesProgress?.fraction ?? 0),
+        }
+      : undefined,
+    reading,
+    receipts: Object.values(receipts).filter((receipt): receipt is Receipt => Boolean(receipt)),
+    finishedAt: Math.max(scanDoneAt.current, copiesDoneAt.current) || undefined,
+    listedAt: listedTime,
+    listed: Boolean(disk || copiesAnswer),
+    freeable: listedBytes,
+  });
+  const lookOn = scan.isLoading || copies.isLoading || reading;
+  const itemsFound = sections.reduce((sum, section) => sum + section.rows.length, 0);
 
   return (
     <List
-      isLoading={anyLoading || Boolean(run)}
       isShowingDetail
-      navigationTitle="Free Disk"
-      searchBarPlaceholder={scan.data && copies.data ? `${formatCompact(total)} can be freed` : "Scanning your Mac…"}
+      isLoading={lookOn || Boolean(run)}
+      navigationTitle={status.navigationTitle}
+      searchBarPlaceholder={status.placeholder}
+      selectedItemId={launch?.bucket}
+      onSelectionChange={(id) => {
+        if (id) setSelected(id);
+      }}
     >
-      <List.Section title="What can go">
-        {buckets.map((bucket) => {
-          const optimizable = bucket.key === "optimizable";
-          const loading = optimizable ? copies.isLoading : scan.isLoading;
-          const error = optimizable ? copies.error : scan.error;
-          const progress = optimizable ? copiesProgress : diskProgress;
-          const receipt = receipts[bucket.key];
-          const left = bucket.entries.filter((entry) => !isDone(entry.ids, strike.struck));
-          const remaining = left.reduce((sum, entry) => sum + entry.bytes, 0);
-          const here = run?.key === bucket.key ? run : undefined;
-          const running = here
-            ? `${here.verb} · ${here.ids.filter((id) => strike.struck.has(id)).length} of ${here.ids.length}`
-            : undefined;
-          const accessories: List.Item.Accessory[] = loading
-            ? [{ text: "…", tooltip: "Estimated scan progress" }]
-            : error
-              ? [{ icon: { source: Icon.Warning, tintColor: Color.Orange }, tooltip: error.message }]
-              : receipt && left.length === 0
-                ? [
-                    { icon: { source: Icon.CheckCircle, tintColor: bucket.color } },
-                    { text: `−${formatCompact(receipt.bytes)}` },
-                  ]
-                : [{ text: bucket.entries.length ? formatCompact(remaining) : "None" }];
-          const markdown = loading
-            ? progressMarkdown(bucket.title, progress)
-            : error
-              ? `Mint could not look here.\n\n${error.message}`
-              : bucketPicture(bucket, buckets, appearance, {
-                  struck: strike.struck,
-                  gone: strike.gone,
-                  running,
-                  receipt,
-                });
-          const busy = Boolean(run) || strike.active;
-          // How many actions come before the Section below (`ownKey`).
-          const offered =
-            !loading && !busy && left.length
-              ? optimizable
-                ? copiesSpent === copies.data?.sessionID
-                  ? 1
-                  : 2
-                : diskSession && bucket.key === "safeToClean"
-                  ? 2
-                  : 1
-              : 0;
+      <List.Section title="Scan">{scanItem()}</List.Section>
+      <List.Section title="Disk" subtitle={diskLine(sections, pageFigure)}>
+        {sections.map((section) => bucketItem(section))}
+      </List.Section>
+    </List>
+  );
+
+  /** The facts a pane ends with, drawn under its rows (2026-11-23: Raycast's Metadata pushed the rows out of view). */
+  function facts(key: PaneKey, section?: Section): Fact[] {
+    const careRow = careRows.find(
+      (row) =>
+        row.bucket === (key === "safeToClean" ? "rebuildable" : key === "optimizable" ? "optimizable" : "clutter"),
+    );
+    return paneFacts(key, {
+      section,
+      now,
+      listedAt: listedTime,
+      scanning: key === SCAN_ROW ? scan.isLoading || copies.isLoading : looking(key),
+      itemsFound,
+      autoCare: !care.data ? undefined : care.data.automationAllowed === false ? "Locked" : careRow?.on ? "On" : "Off",
+      receipt: key === SCAN_ROW ? undefined : receipts[key],
+    });
+  }
+
+  /**
+   * The Scan row (2026-11-23): what is listed and what Mint is doing; ↵ scans every bucket again whenever nothing runs.
+   * Its pane: the Scan's figure and one bar per bucket.
+   */
+  function scanItem() {
+    const actions = paneActions(SCAN_ROW, {
+      busy,
+      lookOn,
+      ownLook: lookOn,
+      needsLook: false,
+      scanTitle: status.action,
+    });
+    const canScan = actions[0]?.kind === "rescan";
+    const summary = scanSummary({
+      status,
+      sections,
+      now,
+      listedAt: listedTime,
+      scanning,
+      receipts,
+      run: runLine,
+      page: pageFigure,
+    });
+    const banner = paneBanner(SCAN_ROW, { status, run: runLine, scanning });
+    return (
+      <List.Item
+        key={SCAN_ROW}
+        id={SCAN_ROW}
+        icon={
+          status.share !== undefined
+            ? getProgressIcon(status.share, runLine ? runLine.color : Color.Green)
+            : status.kind === "cleaned" || status.kind === "finished"
+              ? { source: Icon.CheckCircle, tintColor: Color.Green }
+              : status.kind === "older"
+                ? { source: Icon.Clock, tintColor: Color.Orange }
+                : status.kind === "fresh"
+                  ? { source: Icon.Clock, tintColor: Color.Green }
+                  : status.kind === "none"
+                    ? { source: Icon.MagnifyingGlass, tintColor: Color.SecondaryText }
+                    : { source: Icon.Clock, tintColor: Color.SecondaryText }
+        }
+        // Beside the tag, the row says when (`Status.when`); with no Scan yet its title is the call and it has no tag.
+        title={!runLine && canScan && status.action && status.when ? status.when : status.title}
+        accessories={
+          runLine
+            ? [{ text: `${Math.floor(runLine.share * 100)}%` }]
+            : canScan && status.action && status.kind !== "none"
+              ? [{ tag: { value: status.action, color: Color.SecondaryText } }]
+              : []
+        }
+        detail={
+          <List.Item.Detail
+            markdown={picturesMarkdown([scanPicture(summary, appearance, banner, facts(SCAN_ROW))], "Last Scan")}
+          />
+        }
+        actions={panel(SCAN_ROW, actions)}
+      />
+    );
+  }
+
+  /** A bucket on the left: its size and how many are chosen; its pane on the right, every row of it. */
+  function bucketItem(section: Section) {
+    const key = section.key;
+    const receipt = receipts[key];
+    const ownRun = runLine?.key === key ? runLine : undefined;
+    const left = leftRow(section, {
+      scanning: scanning[key],
+      running: ownRun,
+      receipt,
+      counted: key === "optimizable" ? total.optimizable : undefined,
+    });
+    const part = section.state === "rows" ? partOf(section) : undefined;
+    const actions = paneActions(key, {
+      section,
+      part,
+      busy,
+      lookOn,
+      ownLook: looking(key),
+      needsLook: needsLook(key),
+    });
+    const banner = paneBanner(key, {
+      status,
+      run: runLine,
+      scanning,
+      hasRows: section.state === "rows",
+      receipt,
+    });
+    let markdown: string;
+    if (section.state === "rows") {
+      // The pane opens on the items (2026-11-23): one line with the bucket's name, size and chosen count (and the
+      // banner while a look or a run is under way) over its first rows, in the same image. The selected bucket's rows
+      // up to `ROWS_DRAWN_MOST`, then a line for the rest; the others draw their first page, so switching shows rows at
+      // once. What the bucket is, its kinds and its facts come after the last row. A render that changes nothing the
+      // pane shows gets the same markdown back (round 15, VM walk 6 F1).
+      const selectedHere = selected === key;
+      markdown = rowsMarkdown(
+        section,
+        marksOf(section, strike.struck),
+        appearance,
+        pageCache.current,
+        {
+          icons: rowIcons,
+          head: paneHead(section, banner),
+          pages: selectedHere ? undefined : 1,
+          after: selectedHere
+            ? picturesMarkdown([footerPicture(section, facts(key, section), appearance)], section.title)
+            : undefined,
+        },
+        section.title,
+      );
+      if (selectedHere) paneBytes.current = markdown.length;
+    } else {
+      // Where more can go, after a run took every row of this one: a part of the Disk total, else Yours (F29, 12-03).
+      const more = moreToGo(sections, key);
+      const bucket = buckets.find((candidate) => candidate.key === key);
+      const message = bucketMessage(section, {
+        busy,
+        scanning: scanning[key],
+        receipt,
+        how: key === "optimizable" ? "optimize" : receipt?.text === "moved to the Trash" ? "trash" : "clean",
+        more,
+        gone: bucket?.entries.length,
+        // Optimizable's figure from the Disk page, while Mint has not looked at copies since (`pageOptimizable`).
+        pageBytes:
+          key === "optimizable" ? pageOptimizable(page?.groups.optimizableBytes, page?.at, copiesAt) : undefined,
+      });
+      markdown = picturesMarkdown(
+        [messagePicture(message, section.color, appearance, banner, facts(key, section))],
+        section.title,
+      );
+    }
+    return (
+      <List.Item
+        key={key}
+        id={key}
+        icon={
+          left.icon.kind === "ring"
+            ? getProgressIcon(left.icon.share, section.color)
+            : left.icon.kind === "check"
+              ? { source: Icon.CheckCircle, tintColor: Color.Green }
+              : left.icon.kind === "clock"
+                ? { source: Icon.Clock, tintColor: Color.SecondaryText }
+                : { source: Icon.CircleFilled, tintColor: section.color }
+        }
+        title={left.title}
+        accessories={[
+          { text: left.size },
+          ...(left.tag
+            ? [
+                {
+                  tag: {
+                    value: left.tag.text,
+                    color:
+                      left.tag.tone === "bucket"
+                        ? section.color
+                        : left.tag.tone === "done"
+                          ? Color.Green
+                          : Color.SecondaryText,
+                  },
+                },
+              ]
+            : []),
+        ]}
+        detail={<List.Item.Detail markdown={markdown} />}
+        actions={panel(key, actions, section, part)}
+      />
+    );
+  }
+
+  /**
+   * A row's panel, in `paneActions`' order. An action keeps its own key from the third place on (`ownKey`): Choose
+   * Items… ⌘T, Choose All ⌘⇧T, Scan Again ⌘R, Auto Care… ⌘⇧A.
+   */
+  function panel(key: PaneKey, actions: PaneAction[], section?: Section, part?: Part) {
+    const entries = section?.rows.map((row) => row.entry) ?? [];
+    const allTicked = Boolean(section) && allTickedOf(key === SCAN_ROW ? "keep" : key, section?.rows ?? []);
+    return (
+      <ActionPanel>
+        {actions.map((action, index) => {
+          switch (action.kind) {
+            case "free":
+              return part ? (
+                <Action
+                  key={action.kind}
+                  title={action.title}
+                  icon={part.how === "optimize" ? Icon.Stars : Icon.Trash}
+                  onAction={() => free([part])}
+                />
+              ) : null;
+            case "deletePermanently": {
+              if (!part) return null;
+              const deletes: Part = { ...part, how: "clean" };
+              return (
+                <Action
+                  key={action.kind}
+                  title={action.title}
+                  icon={Icon.Trash}
+                  style={Action.Style.Destructive}
+                  shortcut={ownKey(index, Keyboard.Shortcut.Common.RemoveAll)}
+                  onAction={() => free([deletes], planQuestion([deletes]))}
+                />
+              );
+            }
+            case "choose":
+            case "showItems":
+              return section ? (
+                <Action
+                  key={action.kind}
+                  title={action.title}
+                  icon={action.kind === "choose" ? Icon.CheckList : Icon.List}
+                  shortcut={ownKey(index, TICK_KEY)}
+                  onAction={() =>
+                    push(
+                      <ChooseItems
+                        section={section}
+                        feed={chooseFeed.current}
+                        onChange={setTicks}
+                        readOnly={action.kind === "showItems"}
+                      />,
+                    )
+                  }
+                />
+              ) : null;
+            case "tickAll":
+              return (
+                <Action
+                  key={action.kind}
+                  title={action.title}
+                  icon={allTicked ? Icon.Circle : Icon.CheckCircle}
+                  shortcut={ownKey(index, TICK_ALL_KEY)}
+                  onAction={() =>
+                    setTicks((current) => tickAll(key === SCAN_ROW ? "keep" : key, entries, !allTicked, current))
+                  }
+                />
+              );
+            case "scanGroup":
+              return key === SCAN_ROW ? null : (
+                <Action
+                  key={action.kind}
+                  title={action.title}
+                  icon={Icon.ArrowClockwise}
+                  onAction={() => scanGroup(key)}
+                />
+              );
+            case "rescan":
+              return (
+                <Action
+                  key={action.kind}
+                  title={action.title}
+                  icon={Icon.ArrowClockwise}
+                  shortcut={ownKey(index, Keyboard.Shortcut.Common.Refresh)}
+                  onAction={rescan}
+                />
+              );
+            case "autoCare":
+              return (
+                <AutoCareAction
+                  key={action.kind}
+                  before={index}
+                  context={{
+                    section: "disk",
+                    ...(key === SCAN_ROW || key === "keep"
+                      ? {}
+                      : {
+                          bucket:
+                            key === "safeToClean"
+                              ? "rebuildable"
+                              : key === "yours" || key === "look"
+                                ? "clutter"
+                                : "optimizable",
+                        }),
+                  }}
+                />
+              );
+            case "openMint":
+              return (
+                <Action key={action.kind} title={action.title} icon={Icon.AppWindow} onAction={() => openMint()} />
+              );
+          }
+        })}
+      </ActionPanel>
+    );
+  }
+}
+
+/**
+ * Choose Items… (⌘T): a bucket's every item, ↵ ticking or unticking one, ⌘⇧T all of them. It lists what Free Disk
+ * lists now (`feed`), not what it listed when pushed, so a Scan that lands meanwhile shows here at once; each tick is
+ * applied to Free Disk's current ticks (`onChange`), so Esc returns to Free Disk with the ticks kept and ↵ there cleans
+ * what is chosen. Keep's items are listed read-only ("Show Items…") from a Mint before 1.2.8; from Mint 1.2.8 a row
+ * Mint says can go is chosen here as in Yours, and every other row keeps its lock and says why, as the Disk page's.
+ */
+function ChooseItems({
+  section: pushed,
+  feed,
+  onChange,
+  readOnly = false,
+}: {
+  section: Section;
+  feed: Feed<Section[]>;
+  onChange: (update: (current: Ticks) => Ticks) => void;
+  readOnly?: boolean;
+}) {
+  const { pop } = useNavigation();
+  const section = chooseSection(useSyncExternalStore(feed.subscribe, feed.get), pushed);
+  const rows = section.rows;
+  const entries = rows.map((row) => row.entry);
+  const allTicked = allTickedOf(section.key, rows);
+  const allTitle = allTicked ? "Leave Out All" : "Choose All";
+  // A row that cannot be ticked: every row of a read-only list, and in Keep each row Mint says stays (its lock).
+  const locked = (entry: Entry) => readOnly || !canTick(section.key, entry);
+  const bytes = entries.reduce((sum, entry) => sum + entry.bytes, 0);
+  return (
+    <List navigationTitle={`Free Disk › ${section.title}`} searchBarPlaceholder={`Search ${section.title}…`}>
+      <List.Section
+        title={section.title}
+        subtitle={readOnly ? `${plural(rows.length, "item")} · ${formatCompact(bytes)}` : chooseLine({ rows })}
+      >
+        {rows.map(({ entry, ticked }) => {
+          const toggleTitle = ticked ? "Leave Out" : "Choose";
+          // A Keep row that stays says why, as the Disk page's row does (Mint 1.2.8).
+          const why = section.key === "keep" && locked(entry) ? entry.item?.blockedReason?.trim() : undefined;
           return (
             <List.Item
-              key={bucket.key}
-              id={bucket.key}
+              key={entry.id}
+              id={entry.id}
               icon={
-                loading
-                  ? getProgressIcon(progress?.fraction ?? 0, bucket.color)
-                  : { source: Icon.CircleFilled, tintColor: bucket.color }
+                locked(entry)
+                  ? { source: Icon.Lock, tintColor: section.color }
+                  : {
+                      source: ticked ? Icon.CheckCircle : Icon.Circle,
+                      tintColor: ticked ? section.color : Color.SecondaryText,
+                    }
               }
-              title={bucket.title}
-              accessories={accessories}
-              detail={<List.Item.Detail markdown={markdown} />}
+              title={entry.title}
+              subtitle={why ? `${why} · ${shortPath(entry.path)}` : shortPath(entry.path)}
+              keywords={[entry.path, chipOf(section.key, entry)]}
+              accessories={[
+                { tag: { value: chipOf(section.key, entry), color: section.color } },
+                { text: formatCompact(entry.bytes) },
+              ]}
               actions={
-                <ActionPanel>
-                  {!loading && !busy && left.length ? (
-                    optimizable ? (
-                      copiesSpent === copies.data?.sessionID ? (
-                        <Action title="Scan Again to Optimize" icon={Icon.ArrowClockwise} onAction={rescan} />
-                      ) : (
-                        <>
-                          <Action title="Optimize All" icon={Icon.Stars} onAction={() => optimizeAll(bucket)} />
-                          <Action
-                            title="See by Source"
-                            icon={Icon.List}
-                            onAction={() => launchCommand({ name: "mint-optimize", type: LaunchType.UserInitiated })}
-                          />
-                        </>
-                      )
-                    ) : diskSession ? (
-                      bucket.key === "safeToClean" ? (
-                        <>
-                          <Action title="Clean All" icon={Icon.Trash} onAction={() => clean(bucket, left, true)} />
-                          <Action.Push
-                            title="Choose Items"
-                            icon={Icon.List}
-                            target={
-                              <ChooseItems
-                                bucket={bucket}
-                                entries={left}
-                                preselected
-                                onClean={(entries, permanent) => clean(bucket, entries, permanent)}
-                              />
-                            }
-                          />
-                        </>
-                      ) : (
-                        <Action.Push
-                          title="Choose What to Remove"
-                          icon={Icon.List}
-                          target={
-                            <ChooseItems
-                              bucket={bucket}
-                              entries={left}
-                              preselected={false}
-                              onClean={(entries, permanent) => clean(bucket, entries, permanent)}
-                            />
-                          }
-                        />
-                      )
-                    ) : (
-                      <Action title="Scan Again to Clean" icon={Icon.ArrowClockwise} onAction={rescan} />
-                    )
-                  ) : null}
-                  <ActionPanel.Section>
-                    {!loading && !busy ? (
-                      <Action
-                        title="Scan Again"
-                        icon={Icon.ArrowClockwise}
-                        shortcut={ownKey(offered, Keyboard.Shortcut.Common.Refresh)}
-                        onAction={rescan}
-                      />
-                    ) : null}
-                    <AutoCareAction
-                      before={offered + (!loading && !busy ? 1 : 0)}
-                      context={{
-                        section: "disk",
-                        bucket:
-                          bucket.key === "safeToClean"
-                            ? "rebuildable"
-                            : bucket.key === "yours"
-                              ? "clutter"
-                              : "optimizable",
-                      }}
+                locked(entry) ? (
+                  <ActionPanel>
+                    <Action.ShowInFinder path={entry.path} />
+                    <Action.CopyToClipboard title="Copy Path" content={entry.path} />
+                    <Action title="Back to Free Disk" icon={Icon.ArrowLeft} onAction={pop} />
+                  </ActionPanel>
+                ) : (
+                  <ActionPanel>
+                    <Action
+                      title={toggleTitle}
+                      icon={ticked ? Icon.Circle : Icon.CheckCircle}
+                      onAction={() => onChange((current) => toggleTick(section.key, entry, current))}
                     />
-                    <Action title="Open Mint" icon={Icon.AppWindow} onAction={openMint} />
-                  </ActionPanel.Section>
-                </ActionPanel>
+                    <Action.ShowInFinder path={entry.path} />
+                    <Action
+                      title={allTitle}
+                      icon={allTicked ? Icon.Circle : Icon.CheckCircle}
+                      shortcut={TICK_ALL_KEY}
+                      onAction={() => onChange((current) => tickAll(section.key, entries, !allTicked, current))}
+                    />
+                    <Action title="Back to Free Disk" icon={Icon.ArrowLeft} onAction={pop} />
+                  </ActionPanel>
+                )
               }
             />
           );
         })}
       </List.Section>
-    </List>
-  );
-}
-
-function ChooseItems({
-  bucket,
-  entries,
-  preselected,
-  onClean,
-}: {
-  bucket: Bucket;
-  entries: Entry[];
-  preselected: boolean;
-  onClean: (entries: Entry[], permanent: boolean) => Promise<void>;
-}) {
-  const { pop } = useNavigation();
-  const [chosen, setChosen] = useState<Set<string>>(new Set(preselected ? entries.map((entry) => entry.id) : []));
-  const picked = entries.filter((entry) => chosen.has(entry.id));
-  const pickedBytes = picked.reduce((sum, entry) => sum + entry.bytes, 0);
-  const toggle = (id: string) =>
-    setChosen((current) => {
-      const next = new Set(current);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
-  // Back to the group first, so its rows are struck where the person is looking.
-  const go = (permanent: boolean) => async () => {
-    pop();
-    await onClean(picked, permanent);
-  };
-  return (
-    <List
-      navigationTitle={picked.length ? `${formatCompact(pickedBytes)} chosen` : bucket.title}
-      searchBarPlaceholder={`Search ${bucket.title}`}
-    >
-      {entries.map((entry) => {
-        const isChosen = chosen.has(entry.id);
-        return (
-          <List.Item
-            key={entry.id}
-            icon={{ fileIcon: entry.path }}
-            title={entry.title}
-            subtitle={entry.detail}
-            accessories={[
-              { text: formatCompact(entry.bytes) },
-              {
-                icon: {
-                  source: isChosen ? Icon.CheckCircle : Icon.Circle,
-                  tintColor: isChosen ? Color.PrimaryText : Color.SecondaryText,
-                },
-              },
-            ]}
-            actions={
-              <ActionPanel>
-                <Action
-                  title={isChosen ? "Unchoose" : "Choose"}
-                  icon={isChosen ? Icon.Circle : Icon.CheckCircle}
-                  onAction={() => toggle(entry.id)}
-                />
-                <Action.ShowInFinder path={entry.path} />
-                {picked.length ? (
-                  bucket.key === "safeToClean" ? (
-                    <Action
-                      title="Clean Chosen"
-                      icon={Icon.Trash}
-                      shortcut={Keyboard.Shortcut.Common.Remove}
-                      onAction={go(true)}
-                    />
-                  ) : (
-                    <>
-                      <Action
-                        title="Move Chosen to Trash"
-                        icon={Icon.Trash}
-                        shortcut={Keyboard.Shortcut.Common.Remove}
-                        onAction={go(false)}
-                      />
-                      <Action
-                        title="Delete Chosen Permanently"
-                        icon={Icon.Trash}
-                        style={Action.Style.Destructive}
-                        shortcut={{ modifiers: ["cmd", "shift"], key: "return" }}
-                        onAction={go(true)}
-                      />
-                    </>
-                  )
-                ) : null}
-              </ActionPanel>
-            }
-          />
-        );
-      })}
     </List>
   );
 }

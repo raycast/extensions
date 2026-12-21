@@ -21,7 +21,7 @@ const EditAlias = ({ id, onEdit }: Props) => {
             title="Edit Alias"
             onSubmit={async (values) => {
               try {
-                await api.alias.edit(alias?.id ?? "", { description: values.description });
+                await api.alias.edit(alias?.id ?? "", { description: values.description, from_name: values.from_name });
                 onEdit?.();
                 pop();
                 await showToast({ style: Toast.Style.Success, title: "Alias edited" });
@@ -38,6 +38,12 @@ const EditAlias = ({ id, onEdit }: Props) => {
     >
       <Form.Description text={alias?.email ?? ""} />
       <Form.TextField id="description" placeholder="Newsletter" title="Description" value={alias?.description ?? ""} />
+      <Form.TextField
+        id="from_name"
+        placeholder="Leave blank to use the alias as the From Name"
+        title="From Name"
+        value={alias?.from_name ?? ""}
+      />
     </Form>
   );
 };
