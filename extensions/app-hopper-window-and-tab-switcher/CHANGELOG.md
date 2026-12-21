@@ -1,6 +1,6 @@
 # App Hopper Changelog
 
-## [Faster list refresh] - {PR_MERGE_DATE}
+## [Faster list refresh] - 2026-12-21
 
 - The app and window list refreshes faster while App Hopper stays open.
 
