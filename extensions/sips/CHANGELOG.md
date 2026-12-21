@@ -1,5 +1,9 @@
 # Image Modification Changelog
 
+## [JXL Conversion Support] - 2026-12-20
+
+- Added JPEG XL (`JXL`) format support to the Convert Images command and AI tool using Homebrew's `jpeg-xl` (`cjxl`/`djxl`), including lossless conversion support ([#32913](https://github.com/raycast/extensions/issues/32913)).
+
 ## [Add Remove Alpha Channel Command] - 2026-12-17
 
 - Added the **Remove Alpha Channel** command and AI tool to flatten transparency against a configurable background color (white by default) and save images as RGB PNGs without an alpha channel ([#35310](https://github.com/raycast/extensions/issues/35310)).

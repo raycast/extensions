@@ -1,5 +1,22 @@
 # Rex Mission Control Changelog
 
+## [Custom Shortcuts for Rename and Close Session] - 2026-12-21
+
+- Replace the Keyboard Shortcuts preference with **Rename Session Shortcut** and **Close Session Shortcut**: type your own, such as `cmd+opt+r`, or leave them empty for the defaults (`⌘⇧E` and `⌃⇧X`).
+
+## [Session Folders, Command Presets, and Search Rex Session Output] - 2026-12-20
+
+- New Session takes the session name from root search.
+- New sessions on this Mac start in a folder you choose in the New Session form, or in a new folder named after the session. Add New Session Folder preferences for where that is and whether a new folder is the default.
+- New Tab Command is now New Tab Commands: several commands separated by `;;`. New tabs, the New Tab command and Rex Projects use the first; a single command works as before. The New Session form has a Command dropdown with them, the first selected, then Custom… and None, and the chosen command can be edited for that one session. Save Command in Preferences copies the list with a typed command added and opens the preferences to paste it.
+- Add a New Session Name preference that has the New Session form refuse a name another session on the same host already has.
+- Add a Keyboard Shortcuts preference with Tmux Sessioner's keys, for people coming from that extension: `⌘⌥R` renames a session and `⌘⌥X` closes it.
+- Add a Search Rex Session Output command that searches the screen and scrollback of every terminal on this Mac and goes to the pane of the chosen match.
+
+## [Change Theme Fix] - 2026-12-19
+
+- Change Theme shows only light themes or only dark themes, depending on the one you're choosing. Picking a theme of the other kind used to fail.
+
 ## [Rex Needs You Widget] - 2026-12-18
 
 - Add the Rex Needs You widget for Root Search: the tabs on every host that need you, failed or are done, with a click to go to each.

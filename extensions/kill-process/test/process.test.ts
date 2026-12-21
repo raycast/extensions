@@ -1,6 +1,12 @@
 import * as assert from "node:assert/strict";
 import { test } from "node:test";
-import { getKillTargets, toProcesses } from "../src/utils/process";
+import {
+  applyMacMetrics,
+  getEndedChildProcessIds,
+  getKillTargets,
+  getMacTargetProcessIds,
+  toProcesses,
+} from "../src/utils/process";
 import { Process } from "../src/types";
 import { WindowsSnapshot } from "../src/utils/windows-snapshot";
 
@@ -80,4 +86,69 @@ test("targets every process of a grouped app, each with its own creation time", 
       { id: 13, startedAt: "" },
     ],
   );
+});
+
+test("applies macOS physical footprint and responsiblePid, falling back to ps rss when footprint is unavailable", () => {
+  const input: Process[] = [
+    row({ id: 10, mem: 1000, processName: "QEMU" }),
+    row({ id: 11, mem: 2500, processName: "WindowServer" }),
+  ];
+
+  const enriched = applyMacMetrics(
+    input,
+    new Map([
+      [10, { pid: 10, memKiB: 7_769_948, responsiblePid: 10 }],
+      [11, { pid: 11 }],
+    ]),
+  );
+
+  assert.equal(enriched[0].mem, 7_769_948);
+  assert.equal(enriched[0].responsiblePid, 10);
+  assert.equal(enriched[1].mem, 2500);
+  assert.equal("responsiblePid" in enriched[1], false);
+});
+
+test("collects macOS target ids including external grouped helpers and deduplicates them", () => {
+  assert.deepEqual(
+    getMacTargetProcessIds(row({ id: 100, type: "aggregatedApp", childProcessIds: [101, 102, 101] }), [
+      { id: 100, startedAt: "" },
+      { id: 101, startedAt: "" },
+      { id: 103, startedAt: "" },
+    ]),
+    [100, 101, 102, 103],
+  );
+
+  assert.deepEqual(
+    getMacTargetProcessIds(row({ id: 200, type: "binary", childProcessIds: [201] }), [{ id: 200, startedAt: "" }]),
+    [200],
+  );
+});
+
+test("Kill and Restart end only the processes of a group that belong to the app", () => {
+  const row = (overrides: Partial<Process>): Process => ({
+    id: 1,
+    pid: 0,
+    cpu: 0,
+    mem: 0,
+    type: "binary",
+    path: "",
+    processName: "",
+    appName: undefined,
+    ...overrides,
+  });
+  const terminal = row({ id: 300, type: "aggregatedApp", childProcessIds: [301, 302], killChildProcessIds: [302] });
+
+  assert.deepEqual(getMacTargetProcessIds(terminal, []), [300, 302]);
+  assert.deepEqual(
+    getKillTargets(terminal, new Map()).map((target) => target.id),
+    [300, 302],
+  );
+});
+
+test("only an app group keeps descendants outside it running", () => {
+  const app = row({ id: 300, type: "aggregatedApp", childProcessIds: [301, 302], killChildProcessIds: [302] });
+  const standalone = row({ id: 200, type: "aggregatedApp", childProcessIds: [201] });
+
+  assert.deepEqual(getEndedChildProcessIds(app), [302]);
+  assert.deepEqual(getEndedChildProcessIds(standalone), [201]);
 });

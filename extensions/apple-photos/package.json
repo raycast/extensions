@@ -128,7 +128,7 @@
     {
       "name": "get-photo-details",
       "title": "Get Photo Details",
-      "description": "Get what Photos' Info shows of one item: date, kind, camera, lens and exposure, dimensions and size, place and coordinates, the people named in it, the albums holding it, its title and caption. It reads the metadata, not what the picture shows."
+      "description": "Get what Photos' Info shows of one item: date, kind, camera, lens and exposure, dimensions and size, place and coordinates, the people named in it, the albums holding it, its title and caption, and the text in a photo or screenshot, read on the Mac as Live Text reads it. Of what the picture shows, it reads only the text."
     },
     {
       "name": "copy-photo",
@@ -157,7 +157,7 @@
     }
   ],
   "ai": {
-    "instructions": "- Every item comes from search-photos: take ids only from its results in this chat, never make one up, and never state an item, a count, a date, a place or a name that no tool returned.\n- For \"how many\", answer with search-photos' `total`: `items` lists one page of the matches, newest first (`limit` items a page), and `moreExist` says more follow. With a `query`, say which words you searched for: the count is what Photos' search finds for them.\n- search-photos' `query` is the Search field of Photos: things and scenes (\"sea\", \"dog\", \"receipt\"), places, the names of people the user named, text in a picture (\"Wi-Fi\"). Put a kind of item in `mediaType` (a screenshot: `screenshots`), an album or a person by name in `album` or `person`, and dates in `from` and `to`, in the user's local time worked out from today's date (\"last night\": yesterday 18:00 to today 06:00), rather than in the query. `searched` shows how the search ran.\n- To act on an item the user describes (\"the screenshot with the Wi-Fi password\"), search first and use the best match's id: the newest when several fit equally, or ask the user when it matters which one. get-photo-details reads an item's metadata (camera, place, people, albums, title, caption), never what the picture shows.\n- \"Paste it here\" means paste-photo, into the app in front of Raycast; copy-photo only puts the item on the clipboard. When paste-photo answers `copied`, tell the user the item is on the clipboard, not pasted, and why.\n- set-favorite, add-to-album and create-album take up to 100 ids a call, separated by commas. To act on every match, list them all first: call search-photos again with the same search and `page` 2, 3… while `moreExist` is true, then pass every page's ids (create-album with the first 100, add-to-album with the rest, 100 a call). If you act on only some of the matches, tell the user how many of the `total`. create-album makes nothing when an album of that name exists: then, if the user wants the items in it, use add-to-album.\n- When a tool fails with something the user must do (Full Disk Access, Automation of Photos, the System Photo Library), tell the user that, in its words.",
+    "instructions": "- Every item comes from search-photos: take ids only from its results in this chat, never make one up, and never state an item, a count, a date, a place or a name that no tool returned.\n- For \"how many\", answer with search-photos' `total`: `items` lists one page of the matches, newest first (`limit` items a page), and `moreExist` says more follow. With a `query`, say which words you searched for: the count is what Photos' search finds for them.\n- search-photos' `query` is the Search field of Photos: things and scenes (\"sea\", \"dog\", \"receipt\"), places, the names of people the user named, text in a picture (\"Wi-Fi\"). Put a kind of item in `mediaType` (a screenshot: `screenshots`), an album or a person by name in `album` or `person`, and dates in `from` and `to`, in the user's local time worked out from today's date (\"last night\": yesterday 18:00 to today 06:00), rather than in the query. `searched` shows how the search ran.\n- To act on an item the user describes (\"the screenshot with the Wi-Fi password\"), search first and use the best match's id: the newest when several fit equally, or ask the user when it matters which one. get-photo-details reads an item's metadata (camera, place, people, albums, title, caption) and, in `text`, the text in a photo or screenshot, a long one as its first and last 300 characters with a line `…` between (a receipt's total is at its end); it never sees anything else the picture shows. When `text` is absent, the item has no text Live Text can read, unless `textError` says the text couldn't be read: then say so, never that it has none.\n- \"Paste it here\" means paste-photo, into the app in front of Raycast; copy-photo only puts the item on the clipboard. When paste-photo answers `copied`, tell the user the item is on the clipboard, not pasted, and why.\n- set-favorite, add-to-album and create-album take up to 100 ids a call, separated by commas. To act on every match, list them all first: call search-photos again with the same search and `page` 2, 3… while `moreExist` is true, then pass every page's ids (create-album with the first 100, add-to-album with the rest, 100 a call). If you act on only some of the matches, tell the user how many of the `total`. create-album makes nothing when an album of that name exists: then, if the user wants the items in it, use add-to-album.\n- When a tool fails with something the user must do (Full Disk Access, Automation of Photos, the System Photo Library), tell the user that, in its words.",
     "evals": [
       {
         "input": "@apple-photos find the screenshot with the Wi-Fi password and paste it here",
@@ -437,6 +437,64 @@
           },
           {
             "meetsCriteria": "Names the iPhone 17 Pro and Bologna"
+          }
+        ]
+      },
+      {
+        "input": "@apple-photos what was the total on the receipt I photographed yesterday?",
+        "mocks": {
+          "search-photos": {
+            "total": 1,
+            "listed": 1,
+            "limit": 20,
+            "page": 1,
+            "moreExist": false,
+            "searched": {
+              "query": "receipt",
+              "takenFrom": "2026-12-10T00:00:00+01:00",
+              "takenBefore": "2026-12-11T00:00:00+01:00"
+            },
+            "items": [
+              {
+                "id": "7E3C5A91-2B4D-4F6E-8A0C-1D3E5F7A9B2C",
+                "date": "2026-12-10T21:48:05+01:00",
+                "kind": "photo",
+                "filename": "IMG_5120.HEIC",
+                "favorite": false
+              }
+            ]
+          },
+          "get-photo-details": {
+            "id": "7E3C5A91-2B4D-4F6E-8A0C-1D3E5F7A9B2C",
+            "date": "2026-12-10T21:48:05+01:00",
+            "kind": "photo",
+            "filename": "IMG_5120.HEIC",
+            "favorite": false,
+            "edited": false,
+            "dimensions": "3024 × 4032 (12.2 MP)",
+            "fileSize": "1.9 MB",
+            "camera": "Apple iPhone 17 Pro",
+            "people": [],
+            "albums": [],
+            "text": "TRATTORIA DEL PORTO\nVia dei Gabbiani 7, Sestri\nScontrino n. 0427\nSpaghetti alle vongole 14,50\nFrittura mista 16,00\nAcqua naturale 2,50\nCaffè 1,50\nTOTALE EUR 34,50\nGrazie e arrivederci!"
+          }
+        },
+        "expected": [
+          {
+            "callsTool": "search-photos"
+          },
+          {
+            "callsTool": {
+              "name": "get-photo-details",
+              "arguments": {
+                "id": {
+                  "includes": "7E3C5A91-2B4D-4F6E-8A0C-1D3E5F7A9B2C"
+                }
+              }
+            }
+          },
+          {
+            "meetsCriteria": "Says the total was 34,50 euros (or €34.50)"
           }
         ]
       },

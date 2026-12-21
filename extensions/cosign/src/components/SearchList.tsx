@@ -18,6 +18,8 @@ export interface SearchItem {
   imageUrl?: string;
   verified?: boolean;
   url: string;
+  /** False when Cosign gave no reference to load a profile by; the row then only opens in the browser. */
+  hasProfile?: boolean;
   keywords?: string[];
 }
 
@@ -88,7 +90,7 @@ export default function SearchList<Result, Detail>(props: {
     error: detailError,
   } = useCachedPromise(fetchDetail, [debounced ?? ""], {
     onError: onErrorToast({ title: "Couldn't load profile" }),
-    execute: !!debounced && items.some((i) => i.id === debounced),
+    execute: !!debounced && items.some((i) => i.id === debounced && i.hasProfile !== false),
   });
 
   async function search(q: string, after: string | null = null) {
@@ -173,7 +175,14 @@ export default function SearchList<Result, Detail>(props: {
       >
         {items.map((item) => {
           const isSelected = item.id === debounced;
-          const body = isSelected && detail ? content(detail) : undefined;
+          const status = detailError ? "Couldn’t load this profile." : "Loading profile…";
+          const placeholder =
+            item.hasProfile === false
+              ? "Cosign has no profile to show for this result."
+              : isSelected
+                ? status
+                : undefined;
+          const body = isSelected && item.hasProfile !== false && detail ? content(detail) : undefined;
           return (
             <EntityRow
               key={item.id}
@@ -187,17 +196,14 @@ export default function SearchList<Result, Detail>(props: {
               keywords={item.keywords}
               detail={
                 <List.Item.Detail
-                  isLoading={isSelected && isLoadingDetail}
-                  markdown={
-                    body?.markdown ??
-                    (isSelected ? (detailError ? "Couldn’t load this profile." : "Loading profile…") : undefined)
-                  }
+                  isLoading={isSelected && item.hasProfile !== false && isLoadingDetail}
+                  markdown={body?.markdown ?? placeholder}
                   metadata={body ? metadata(body.meta) : undefined}
                 />
               }
               actions={
                 <ActionPanel>
-                  {isSelected && detail ? actions(detail) : <Action.OpenInBrowser url={item.url} />}
+                  {body && detail ? actions(detail) : <Action.OpenInBrowser url={item.url} />}
                   {browserSearch ? <ActionPanel.Section>{browserSearch}</ActionPanel.Section> : null}
                   {viewSection}
                 </ActionPanel>

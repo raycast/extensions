@@ -58,6 +58,8 @@ import { fetchRaycastUsage, normalizeRaycastCookieHeader } from "../raycast/fetc
 import type { RaycastError, RaycastUsage } from "../raycast/types.ts";
 import { fetchSyntheticUsage, SYNTHETIC_OPENCODE_KEY } from "../synthetic/fetcher.ts";
 import type { SyntheticError, SyntheticUsage } from "../synthetic/types.ts";
+import { fetchVercelTokenPassUsage } from "../vercel-token-pass/fetcher.ts";
+import type { VercelTokenPassError, VercelTokenPassUsage } from "../vercel-token-pass/types.ts";
 import { resolveZaiAuthTokens } from "../zai/auth.ts";
 import { fetchZaiUsage, ZAI_OPENCODE_KEY } from "../zai/fetcher.ts";
 import type { ZaiError, ZaiUsage } from "../zai/types.ts";
@@ -90,6 +92,7 @@ type SharedPrefs = {
   opencodegoApiKey?: string;
   openrouterApiKey?: string;
   raycastCookieHeader?: string;
+  vercelAiGatewayApiKey?: string;
 };
 
 function prefValue(key: keyof SharedPrefs): string {
@@ -359,6 +362,24 @@ export const useRaycastUsage = createUsageHook<RaycastUsage, RaycastError>({
       };
     }
     return fetchRaycastUsage(cookieHeader);
+  },
+});
+
+export const useVercelTokenPassUsage = createUsageHook<VercelTokenPassUsage, VercelTokenPassError>({
+  agentId: "vercel-token-pass",
+  resolveAuthKey: async () => prefValue("vercelAiGatewayApiKey"),
+  fetcher: async (apiKey) => {
+    if (!apiKey) {
+      return {
+        usage: null,
+        error: {
+          type: "not_configured",
+          message:
+            "Vercel AI Gateway API key not configured. Create a standard AI Gateway API key at vercel.com (AI Gateway → API Keys) and paste it in extension settings (Cmd+,). Only the Token Pass allowance is shown; AI Gateway credits are ignored.",
+        },
+      };
+    }
+    return fetchVercelTokenPassUsage(apiKey);
   },
 });
 
