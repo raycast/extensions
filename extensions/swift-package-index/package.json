@@ -23,7 +23,8 @@
   ],
   "dependencies": {
     "@raycast/api": "^1.38.0",
-    "node-fetch": "^3.2.9"
+    "node-fetch": "^3.2.9",
+    "node-html-parser": "^9.0.22"
   },
   "devDependencies": {
     "@typescript-eslint/eslint-plugin": "^5.0.0",
@@ -39,5 +40,8 @@
     "fix-lint": "ray lint --fix",
     "lint": "ray lint",
     "publish": "ray publish"
-  }
+  },
+  "platforms": [
+    "macOS"
+  ]
 }

@@ -42,7 +42,7 @@
   ],
   "dependencies": {
     "@raycast/api": "^2.3.0",
-    "extract-zip": "^2.0.1"
+    "fflate": "^0.8.3"
   },
   "devDependencies": {
     "@raycast/eslint-config": "^2.2.0",
@@ -63,6 +63,7 @@
   "overrides": {
     "brace-expansion@2": "2.1.7",
     "brace-expansion@5": "5.0.12",
-    "js-yaml@4": "4.3.1"
+    "js-yaml@4": "4.3.1",
+    "minimatch@>=9 <11": "^11.0.13"
   }
 }

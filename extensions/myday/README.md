@@ -1,6 +1,10 @@
 # MyDay
 
-It's like a step counter, but for your time. [MyDay](https://trymyday.com) tracks where each minute of your day went, without you tracking time by hand. It sorts your time into Work and Play, and your work into projects, with little setup. These widgets show it above Raycast's search.
+![A day in MyDay: the 24-hour timeline with Sleep, Work, Play, People and Move](media/myday-timeline.png)
+
+Where did your 24 hours go? [MyDay](https://trymyday.com) is a time log for your Mac. It logs your day without you tracking anything: no timers to start, nothing to fill in. It sorts your time into Work, Play, People, Move and Sleep, and your work into projects, with little setup. These widgets show it above Raycast's search.
+
+Your day stays 100% on your Mac. MyDay has no account, and these widgets make no network calls.
 
 **Pricing:** MyDay is free during the beta. After the beta, the signed app costs $12 a month. Building it from source stays free.
 

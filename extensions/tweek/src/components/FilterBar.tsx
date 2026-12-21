@@ -155,7 +155,7 @@ export function FilterBar({
             />
             <ActionPanel.Submenu title="Quick Date Filter" icon={Icon.Calendar}>
               <Action
-                title="All Dates (dashboard)"
+                title="All Dates (Dashboard)"
                 onAction={() => onUpdateFilter({ datePreset: "all" })}
               />
               <Action

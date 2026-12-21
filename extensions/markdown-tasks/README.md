@@ -21,6 +21,7 @@ Tasks are Markdown checkboxes with date markers, which are plain text and readab
 - **Deadline:** `📅`
 - **Inline fields:** set **Date Format** to Inline Fields to write `[scheduled:: 2026-12-12] [due:: 2026-12-15]` instead. Both formats are always read, and a task keeps the format it already uses. To rewrite existing tasks in either format, run **Convert Task Dates** (undoable).
 - **Waiting For:** a `#waiting` tag; the When date is the follow-up day
+- **Priority:** `🔺 ⏫ 🔼 🔽 ⏬` (highest to lowest, as in Obsidian Tasks), `[priority:: high]`, or todo.txt's `(A)` to `(E)` at the start of the task. All three are always read; **Priority Format** picks the one written for new priorities, and a task keeps the format it already uses. Set it from the Capture and Edit forms or with **Set Priority** (⌘⇧P). Tasks on the same day sort by priority.
 - **Task Tag (optional):** set one, like `#task`, and only checkboxes with it count as tasks. New tasks get it, and it can be hidden in titles.
 - **Projects:** notes whose frontmatter has `type: project` (both configurable). Create one from Capture Task's project menu with **New Project…** (saved in `Projects/` by default). Tasks with no project go to the inbox note (`Inbox.md` by default).
 
@@ -28,7 +29,17 @@ The folder can start empty: the inbox note and project notes are created as you 
 
 ## Commands
 
-Capture Task, Ramble Tasks (AI), View Tasks, Search Tasks, Convert Task Dates, Show Today, Show Upcoming, Show Anytime, Show Waiting For, Show Inbox, Tasks in Menu Bar.
+Capture Task, View Tasks, Search Tasks, Convert Task Dates, Show Today, Show Upcoming, Show Anytime, Show Waiting For, Show Inbox, Tasks in Menu Bar.
+
+## AI Chat
+
+Mention `@markdown-tasks` in Raycast AI Chat or Quick AI to read and change tasks in plain language:
+
+- "What's on my plate today?" / "What's due this week in SES?" / "What did I finish yesterday?"
+- "Fix the PDU template in configurator tomorrow, and email Dan the report by Friday"
+- "Mark the NetSuite report done" / "Move the Dan email to Inbox" / "Push the PDU task to Monday"
+
+Combine it with another extension to turn its content into tasks, e.g. `@granola @markdown-tasks create tasks from my last meeting`. Raycast asks you to confirm every add, edit and delete.
 
 ## Widgets
 

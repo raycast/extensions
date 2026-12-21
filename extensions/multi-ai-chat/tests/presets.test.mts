@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import test from "node:test";
 import {
+  BROWSERS,
   buildPresetDeeplink,
   canRunPresetImmediately,
   deletedPresetStorageKey,
@@ -17,7 +19,7 @@ const preset = {
   id: "550e8400-e29b-41d4-a716-446655440000",
   name: "Recent X Posts",
   template: "Topic: {topic}",
-  serviceCounts: { chatgpt: 0, claude: 1, grok: 2, perplexity: 5 },
+  serviceCounts: { chatgpt: 0, claude: 1, grok: 2, perplexity: 5, gemini: 0 },
 };
 
 test("extracts unique named arguments in first-seen order", () => {
@@ -170,7 +172,7 @@ test("disables malformed service counts instead of opening unexpected tabs", () 
         },
       ]),
     )[0]?.serviceCounts,
-    { chatgpt: 0, claude: 0, grok: 0, perplexity: 0 },
+    { chatgpt: 0, claude: 0, grok: 0, perplexity: 0, gemini: 0 },
   );
 });
 
@@ -196,4 +198,91 @@ test("builds a direct Raycast deeplink with encoded launch context", () => {
   assert.deepEqual(JSON.parse(url.searchParams.get("context") ?? ""), {
     presetId: preset.id,
   });
+});
+
+test("treats {browser-url} as filled automatically, not as a form argument", () => {
+  assert.deepEqual(
+    extractTemplateArguments("Market = {browser-url}, focus on {topic}"),
+    ["topic"],
+  );
+  assert.equal(
+    canRunPresetImmediately({ template: "Market = {browser-url}" }),
+    true,
+  );
+  assert.equal(
+    renderPromptTemplate("Market = {browser-url}", {
+      "browser-url": "https://x.test/a",
+    }),
+    "Market = https://x.test/a",
+  );
+});
+
+test("keeps only valid ChatGPT options when reading a stored preset", () => {
+  const stored = (chatgpt: unknown) =>
+    deserializePreset(JSON.stringify({ ...preset, chatgpt }));
+  assert.deepEqual(
+    stored({ model: "gpt-6-pro", temporaryChat: true })?.chatgpt,
+    { model: "gpt-6-pro", temporaryChat: true },
+  );
+  assert.deepEqual(stored({ reasoningEffort: "extra-high" })?.chatgpt, {
+    reasoningEffort: "extra-high",
+  });
+  assert.equal(
+    stored({
+      model: "bad model&x=1",
+      temporaryChat: "yes",
+      reasoningEffort: "max",
+    })?.chatgpt,
+    undefined,
+  );
+  assert.equal("chatgpt" in stored(undefined)!, false);
+});
+
+test("keeps Gemini Deep research only when it is explicitly on", () => {
+  const stored = (gemini: unknown) =>
+    deserializePreset(JSON.stringify({ ...preset, gemini }));
+  assert.deepEqual(stored({ deepResearch: true })?.gemini, {
+    deepResearch: true,
+  });
+  assert.equal("gemini" in stored({ deepResearch: "yes" })!, false);
+  assert.equal("gemini" in stored(undefined)!, false);
+});
+
+test("migrates legacy collections saved before Gemini existed", () => {
+  const { gemini: _, ...legacyCounts } = preset.serviceCounts;
+  assert.deepEqual(
+    deserializeLegacyPresets(
+      JSON.stringify([{ ...preset, serviceCounts: legacyCounts }]),
+    ),
+    [preset],
+  );
+});
+
+test("keeps a trimmed hotkey label and drops invalid ones", () => {
+  const stored = (hotkey: unknown) =>
+    deserializePreset(JSON.stringify({ ...preset, hotkey }));
+  assert.equal(stored(" ⌥X ")?.hotkey, "⌥X");
+  assert.equal("hotkey" in stored("  ")!, false);
+  assert.equal("hotkey" in stored(42)!, false);
+  assert.equal("hotkey" in stored("x".repeat(41))!, false);
+});
+
+test("keeps a supported browser and drops unknown ones", () => {
+  const stored = (browser: unknown) =>
+    deserializePreset(JSON.stringify({ ...preset, browser }));
+  assert.equal(stored("com.apple.Safari")?.browser, "com.apple.Safari");
+  assert.equal("browser" in stored("com.example.Unknown")!, false);
+});
+
+test("saved prompts offer the same browsers as the preference", async () => {
+  const manifest = JSON.parse(
+    await readFile(new URL("../package.json", import.meta.url), "utf8"),
+  );
+  const preference = manifest.preferences.find(
+    ({ name }: { name: string }) => name === "browser",
+  );
+  assert.deepEqual(
+    [...BROWSERS].map(({ title, value }) => ({ title, value })),
+    preference.data.filter(({ value }: { value: string }) => value),
+  );
 });

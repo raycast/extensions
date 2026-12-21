@@ -16,4 +16,5 @@ compiled_raycast_rust
 # Agent/planning docs (kept locally, not shipped to the Raycast Store)
 CLAUDE.md
 CONTEXT.md
+GLOSSARY.md
 /docs
