@@ -1,0 +1,282 @@
+{
+  "version": 3,
+  "markets": [
+    {
+      "id": "NSE",
+      "name": "National Stock Exchange of India",
+      "shortName": "NSE",
+      "city": "Mumbai",
+      "country": "India",
+      "flag": "🇮🇳",
+      "website": "https://www.nseindia.com",
+      "timeZone": "Asia/Kolkata",
+      "weekend": [0, 6],
+      "calendar": "INDIA",
+      "sessions": [
+        { "kind": "pre", "start": "09:00", "end": "09:15", "label": "Pre-open" },
+        { "kind": "regular", "start": "09:15", "end": "15:30" },
+        { "kind": "post", "start": "15:40", "end": "16:00", "label": "Post-close" }
+      ]
+    },
+    {
+      "id": "BSE",
+      "name": "BSE (Bombay Stock Exchange)",
+      "shortName": "BSE",
+      "city": "Mumbai",
+      "country": "India",
+      "flag": "🇮🇳",
+      "website": "https://www.bseindia.com",
+      "timeZone": "Asia/Kolkata",
+      "weekend": [0, 6],
+      "calendar": "INDIA",
+      "sessions": [
+        { "kind": "pre", "start": "09:00", "end": "09:15", "label": "Pre-open" },
+        { "kind": "regular", "start": "09:15", "end": "15:30" },
+        { "kind": "post", "start": "15:40", "end": "16:00", "label": "Post-close" }
+      ]
+    },
+    {
+      "id": "NYSE",
+      "name": "New York Stock Exchange",
+      "shortName": "NYSE",
+      "city": "New York",
+      "country": "United States",
+      "flag": "🇺🇸",
+      "website": "https://www.nyse.com",
+      "timeZone": "America/New_York",
+      "weekend": [0, 6],
+      "calendar": "US",
+      "sessions": [
+        { "kind": "overnight", "firstTradingDate": "2026-12-07", "start": "21:00", "end": "04:00", "startDayOffset": -1, "label": "Overnight" },
+        { "kind": "pre", "start": "04:00", "end": "09:30", "label": "Pre-market" },
+        { "kind": "regular", "start": "09:30", "end": "16:00" },
+        { "kind": "post", "start": "16:00", "end": "20:00", "label": "After-hours" }
+      ]
+    },
+    {
+      "id": "NASDAQ",
+      "name": "Nasdaq",
+      "shortName": "NASDAQ",
+      "city": "New York",
+      "country": "United States",
+      "flag": "🇺🇸",
+      "website": "https://www.nasdaq.com",
+      "timeZone": "America/New_York",
+      "weekend": [0, 6],
+      "calendar": "US",
+      "sessions": [
+        { "kind": "overnight", "firstTradingDate": "2026-12-07", "start": "21:00", "end": "04:00", "startDayOffset": -1, "label": "Overnight" },
+        { "kind": "pre", "start": "04:00", "end": "09:30", "label": "Pre-market" },
+        { "kind": "regular", "start": "09:30", "end": "16:00" },
+        { "kind": "post", "start": "16:00", "end": "20:00", "label": "After-hours" }
+      ]
+    },
+    {
+      "id": "TSX",
+      "name": "Toronto Stock Exchange",
+      "shortName": "TSX",
+      "city": "Toronto",
+      "country": "Canada",
+      "flag": "🇨🇦",
+      "website": "https://www.tsx.com",
+      "timeZone": "America/Toronto",
+      "weekend": [0, 6],
+      "calendar": "TSX",
+      "sessions": [
+        { "kind": "pre", "start": "07:00", "end": "09:30", "label": "Pre-open" },
+        { "kind": "regular", "start": "09:30", "end": "16:00" },
+        { "kind": "post", "start": "16:15", "end": "17:00", "label": "Extended" }
+      ]
+    },
+    {
+      "id": "LSE",
+      "name": "London Stock Exchange",
+      "shortName": "LSE",
+      "city": "London",
+      "country": "United Kingdom",
+      "flag": "🇬🇧",
+      "website": "https://www.londonstockexchange.com",
+      "timeZone": "Europe/London",
+      "weekend": [0, 6],
+      "calendar": "UK",
+      "sessions": [
+        { "kind": "pre", "start": "07:50", "end": "08:00", "label": "Opening auction" },
+        { "kind": "regular", "start": "08:00", "end": "16:30" },
+        { "kind": "post", "start": "16:30", "end": "16:35", "label": "Closing auction" }
+      ]
+    },
+    {
+      "id": "XETRA",
+      "name": "Deutsche Börse Xetra",
+      "shortName": "XETRA",
+      "city": "Frankfurt",
+      "country": "Germany",
+      "flag": "🇩🇪",
+      "website": "https://www.xetra.com",
+      "timeZone": "Europe/Berlin",
+      "weekend": [0, 6],
+      "calendar": "XETRA",
+      "sessions": [
+        { "kind": "pre", "start": "08:00", "end": "09:00", "label": "Pre-trading" },
+        { "kind": "regular", "start": "09:00", "end": "17:30" },
+        { "kind": "post", "start": "17:30", "end": "17:35", "label": "Closing auction" }
+      ]
+    },
+    {
+      "id": "EURONEXT",
+      "name": "Euronext Paris",
+      "shortName": "EPA",
+      "city": "Paris",
+      "country": "France",
+      "flag": "🇫🇷",
+      "website": "https://www.euronext.com",
+      "timeZone": "Europe/Paris",
+      "weekend": [0, 6],
+      "calendar": "EURONEXT",
+      "sessions": [
+        { "kind": "pre", "start": "07:15", "end": "09:00", "label": "Pre-open" },
+        { "kind": "regular", "start": "09:00", "end": "17:30" },
+        { "kind": "post", "start": "17:30", "end": "17:40", "label": "Trading at last" }
+      ]
+    },
+    {
+      "id": "SIX",
+      "name": "SIX Swiss Exchange",
+      "shortName": "SIX",
+      "city": "Zurich",
+      "country": "Switzerland",
+      "flag": "🇨🇭",
+      "website": "https://www.six-group.com",
+      "timeZone": "Europe/Zurich",
+      "weekend": [0, 6],
+      "calendar": "SIX",
+      "sessions": [
+        { "kind": "pre", "start": "06:00", "end": "09:00", "label": "Pre-opening" },
+        { "kind": "regular", "start": "09:00", "end": "17:20" },
+        { "kind": "post", "start": "17:20", "end": "17:30", "label": "Closing auction" }
+      ]
+    },
+    {
+      "id": "JSE",
+      "name": "Johannesburg Stock Exchange",
+      "shortName": "JSE",
+      "city": "Johannesburg",
+      "country": "South Africa",
+      "flag": "🇿🇦",
+      "website": "https://www.jse.co.za",
+      "timeZone": "Africa/Johannesburg",
+      "weekend": [0, 6],
+      "calendar": "JSE",
+      "sessions": [
+        { "kind": "pre", "start": "08:30", "end": "09:00", "label": "Opening auction" },
+        { "kind": "regular", "start": "09:00", "end": "16:50" },
+        { "kind": "post", "start": "16:50", "end": "17:00", "label": "Closing auction" }
+      ]
+    },
+    {
+      "id": "TSE",
+      "name": "Tokyo Stock Exchange",
+      "shortName": "TSE",
+      "city": "Tokyo",
+      "country": "Japan",
+      "flag": "🇯🇵",
+      "website": "https://www.jpx.co.jp/english/",
+      "timeZone": "Asia/Tokyo",
+      "weekend": [0, 6],
+      "calendar": "JAPAN",
+      "sessions": [
+        { "kind": "pre", "start": "08:00", "end": "09:00", "label": "Pre-open" },
+        { "kind": "regular", "start": "09:00", "end": "11:30", "label": "Morning session" },
+        { "kind": "regular", "start": "12:30", "end": "15:30", "label": "Afternoon session" }
+      ]
+    },
+    {
+      "id": "HKEX",
+      "name": "Hong Kong Exchanges",
+      "shortName": "HKEX",
+      "city": "Hong Kong",
+      "country": "Hong Kong",
+      "flag": "🇭🇰",
+      "website": "https://www.hkex.com.hk",
+      "timeZone": "Asia/Hong_Kong",
+      "weekend": [0, 6],
+      "calendar": "HONG_KONG",
+      "sessions": [
+        { "kind": "pre", "start": "09:00", "end": "09:30", "label": "Pre-opening" },
+        { "kind": "regular", "start": "09:30", "end": "12:00", "label": "Morning session" },
+        { "kind": "regular", "start": "13:00", "end": "16:00", "label": "Afternoon session" },
+        { "kind": "post", "start": "16:00", "end": "16:10", "label": "Closing auction" }
+      ]
+    },
+    {
+      "id": "SSE",
+      "name": "Shanghai Stock Exchange",
+      "shortName": "SSE",
+      "city": "Shanghai",
+      "country": "China",
+      "flag": "🇨🇳",
+      "website": "https://english.sse.com.cn",
+      "timeZone": "Asia/Shanghai",
+      "weekend": [0, 6],
+      "calendar": "CHINA",
+      "sessions": [
+        { "kind": "pre", "start": "09:15", "end": "09:30", "label": "Call auction" },
+        { "kind": "regular", "start": "09:30", "end": "11:30", "label": "Morning session" },
+        { "kind": "regular", "start": "13:00", "end": "14:57", "label": "Afternoon session" },
+        { "kind": "post", "start": "14:57", "end": "15:00", "label": "Closing auction" }
+      ]
+    },
+    {
+      "id": "KRX",
+      "name": "Korea Exchange",
+      "shortName": "KRX",
+      "city": "Seoul",
+      "country": "South Korea",
+      "flag": "🇰🇷",
+      "website": "https://global.krx.co.kr",
+      "timeZone": "Asia/Seoul",
+      "weekend": [0, 6],
+      "calendar": "KOREA",
+      "sessions": [
+        { "kind": "pre", "start": "08:30", "end": "09:00", "label": "Pre-market" },
+        { "kind": "regular", "start": "09:00", "end": "15:30" },
+        { "kind": "post", "start": "15:40", "end": "18:00", "label": "After-hours" }
+      ]
+    },
+    {
+      "id": "SGX",
+      "name": "Singapore Exchange",
+      "shortName": "SGX",
+      "city": "Singapore",
+      "country": "Singapore",
+      "flag": "🇸🇬",
+      "website": "https://www.sgx.com",
+      "timeZone": "Asia/Singapore",
+      "weekend": [0, 6],
+      "calendar": "SINGAPORE",
+      "sessions": [
+        { "kind": "pre", "start": "08:30", "end": "09:00", "label": "Pre-open" },
+        { "kind": "regular", "start": "09:00", "end": "12:00", "label": "Morning session" },
+        { "kind": "regular", "start": "13:00", "end": "17:00", "label": "Afternoon session" },
+        { "kind": "post", "start": "17:00", "end": "17:16", "label": "Closing auction" }
+      ]
+    },
+    {
+      "id": "ASX",
+      "name": "Australian Securities Exchange",
+      "shortName": "ASX",
+      "city": "Sydney",
+      "country": "Australia",
+      "flag": "🇦🇺",
+      "website": "https://www.asx.com.au",
+      "timeZone": "Australia/Sydney",
+      "weekend": [0, 6],
+      "calendar": "ASX",
+      "sessions": [
+        { "kind": "pre", "start": "07:00", "end": "10:00", "label": "Pre-open" },
+        { "kind": "regular", "start": "10:00", "end": "16:00" },
+        { "kind": "post", "start": "16:00", "end": "16:12", "label": "Closing auction" }
+      ]
+    }
+  ]
+}

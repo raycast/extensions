@@ -1,5 +1,9 @@
 # App Hopper Changelog
 
+## [Faster list refresh] - 2026-12-21
+
+- The app and window list refreshes faster while App Hopper stays open.
+
 ## [Faster and more reliable switching] - 2026-12-19
 
 - Switching to a window or tab on another macOS desktop no longer fails intermittently when a different app is in front on that desktop.
