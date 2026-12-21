@@ -85,7 +85,7 @@
       "type": "dropdown",
       "title": "Search Strictness",
       "name": "searchStrictness",
-      "description": "How closely a bookmark must match your search. A stricter search hides loose matches on short queries.",
+      "description": "How closely a bookmark must match your search. Literal matches text without typos, ignores case, and lists exact titles first.",
       "default": "0.4",
       "required": false,
       "data": [
@@ -100,6 +100,10 @@
         {
           "title": "Strict",
           "value": "0.2"
+        },
+        {
+          "title": "Literal",
+          "value": "literal"
         }
       ]
     }

@@ -20,7 +20,7 @@ import { useSelectionDetail } from "./hooks/use-selection-detail";
 import { SearchModels } from "./components/search-models";
 import { ServerDownEmptyView } from "./components/server-down";
 import { handleLoadError, openInOsaurus, OSAURUS_MODELS_URL, syncRaycastModels } from "./lib/server-toast";
-import { HttpError, listModels, quitApp, serverApp, ServerDownError, showModel } from "./lib/osaurus";
+import { errorView, HttpError, listModels, quitApp, serverApp, ServerDownError, showModel } from "./lib/osaurus";
 
 async function refreshRaycastModelsNow() {
   const toast = await showToast({ style: Toast.Style.Animated, title: "Refreshing Raycast AI models…" });
@@ -134,8 +134,7 @@ export default function Command() {
         <ServerDownEmptyView onReady={revalidate} actions={serverActions} />
       ) : error ? (
         <List.EmptyView
-          icon={Icon.Warning}
-          title="Couldn't load models"
+          {...errorView(error, "Couldn't load models")}
           description={error.message}
           actions={
             <ActionPanel>

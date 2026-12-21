@@ -22,7 +22,13 @@ export default function Command() {
           <Action.Push
             title="Show Full Profile"
             icon={f.kind === "people" ? Icon.Person : Icon.Building}
-            target={f.kind === "people" ? <PersonView nomineeId={f.id} /> : <OrganizationView organizationId={f.id} />}
+            target={
+              f.kind === "people" ? (
+                <PersonView personIdentityId={f.id} />
+              ) : (
+                <OrganizationView organizationIdentityId={f.id} />
+              )
+            }
           />
           <FavoriteAction kind={f.kind} id={f.id} name={f.name} shortcut={false} />
         </ActionPanel>
