@@ -61,7 +61,11 @@ export function LeagueDetail({ league: initial, onChange }: { league: FantasyLea
     : [];
 
   return (
-    <List isLoading={isLoading} navigationTitle={snap?.leagueName ?? league.name}>
+    <List
+      isLoading={isLoading}
+      navigationTitle={snap?.leagueName ?? league.name}
+      searchBarPlaceholder="Filter matchups and teams"
+    >
       {error && !snap && (
         <List.EmptyView
           icon={{ source: Icon.Warning, tintColor: Color.Orange }}

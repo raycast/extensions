@@ -43,7 +43,7 @@ export function TeamSchedule({ team }: { team: FollowedTeam }) {
   };
 
   return (
-    <List isLoading={isLoading} navigationTitle={`${team.name} Schedule`}>
+    <List isLoading={isLoading} navigationTitle={`${team.name} Schedule`} searchBarPlaceholder="Filter games">
       <List.Section title="Upcoming & Live">{upcoming.map(item)}</List.Section>
       <List.Section title="Results">{past.map(item)}</List.Section>
       {error && data.length === 0 ? (

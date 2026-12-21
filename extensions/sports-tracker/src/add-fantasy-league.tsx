@@ -274,7 +274,7 @@ function DiscoveredLeagues({
   };
 
   return (
-    <List navigationTitle={`${PROVIDERS[provider].title} Leagues`}>
+    <List navigationTitle={`${PROVIDERS[provider].title} Leagues`} searchBarPlaceholder="Filter leagues">
       {leagues.map((d) => {
         const isAdded = added.has(`${provider}:${d.leagueId}`);
         return (
