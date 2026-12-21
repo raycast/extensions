@@ -1,5 +1,5 @@
 import { logger } from "@chrismessina/raycast-logger";
-import { Cache, getApplications, getPreferenceValues } from "@raycast/api";
+import { Cache, getApplications, getPreferenceValues, Icon } from "@raycast/api";
 import { runAppleScript } from "@raycast/utils";
 import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
@@ -56,6 +56,12 @@ export class AccessKeyError extends HttpError {
 
 export const accessKeyTitle = (error: AccessKeyError) =>
   error.hadKey ? "Osaurus rejected the access key" : "Osaurus needs an access key";
+
+// Icon and title for the empty view of a failed load.
+export const errorView = (error: Error, fallbackTitle: string) =>
+  error instanceof AccessKeyError
+    ? { icon: Icon.Key, title: accessKeyTitle(error) }
+    : { icon: Icon.Warning, title: fallbackTitle };
 
 // fetch() rejects with a TypeError whose cause is ECONNREFUSED when nothing listens on the port.
 export async function request(path: string, init?: RequestInit): Promise<Response> {
@@ -164,7 +170,6 @@ export async function listChatModels(): Promise<(Model & ModelInfo)[]> {
   return chat;
 }
 
-// The subset of GET /health the AI tools report. The endpoint returns much more, most of it internal.
 export interface Health {
   status: string;
   current_model: string | null;
@@ -187,8 +192,7 @@ export type InstallResult = "started" | "installed";
 // Without `prune` nothing is removed. The endpoint only answers on loopback, so a remote Server
 // URL can't use it. There is no progress report; the model shows up in /api/tags once it lands.
 export async function installModel(repo: string): Promise<InstallResult> {
-  if (!isLocalServer())
-    throw new Error("Osaurus only accepts downloads from the Mac it runs on. Add the model in Osaurus on that Mac.");
+  assertLocalServer("download");
   const res = await request("/admin/config/apply", {
     method: "POST",
     headers: { "content-type": "application/json" },
@@ -289,6 +293,15 @@ export function isLocalServer(): boolean {
   return hostname === "localhost" || hostname === "[::1]" || /^127(?:\.\d{1,3}){3}$/.test(hostname);
 }
 
+export function assertLocalServer(action: "download" | "started" | "stopped" | "restarted"): void {
+  if (isLocalServer()) return;
+  throw new Error(
+    action === "download"
+      ? "Osaurus only accepts downloads from the Mac it runs on. Add the model in Osaurus on that Mac."
+      : `The server is on another Mac, so it can't be ${action} from here.`,
+  );
+}
+
 export async function serverApp(): Promise<string | undefined> {
   if (!isLocalServer()) return undefined;
   try {
@@ -329,8 +342,6 @@ export async function appToStart(): Promise<string | undefined> {
   return (installed.find((a) => a.bundleId === "com.dinoki.osaurus") ?? installed[0])?.path;
 }
 
-// Whether an installed Osaurus is at least this version. Betas ("1.0.0-internal.47") compare by their
-// numeric part. An unreadable version counts as older, so callers fall back to what every build has.
 export async function isAtLeast(app: string, version: string): Promise<boolean> {
   try {
     const { stdout } = await execFileAsync("/usr/bin/plutil", [

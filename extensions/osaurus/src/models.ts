@@ -43,7 +43,6 @@ export const streamCompletion: AI.StreamCompletion = async (model, request) => {
   turn.log("Request", {
     model: model.id,
     sessionId,
-    // Roles only: message text stays out of the log.
     roles: (request.messages ?? []).map((m) => m.role).join(","),
     system: !!request.system,
     tools: Object.keys(request.tools ?? {}).length,

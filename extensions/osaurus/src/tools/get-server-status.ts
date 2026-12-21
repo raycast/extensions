@@ -1,6 +1,9 @@
 import { baseUrl, getHealth, HttpError, isLocalServer, ServerDownError, serverApp } from "../lib/osaurus";
 import { formatBytes } from "../lib/huggingface";
 
+const isUnreachableRemote = (error: unknown) =>
+  !isLocalServer() && URL.canParse(baseUrl()) && !(error instanceof HttpError);
+
 // Whether the server answers, and what it's doing. A stopped server is an answer, not an error.
 export default async function tool() {
   try {
@@ -23,10 +26,7 @@ export default async function tool() {
       memory: health.hardware?.physical_memory_bytes ? formatBytes(health.hardware.physical_memory_bytes) : undefined,
     };
   } catch (error) {
-    // From here, a remote server that doesn't answer (refused or timed out) may still be running.
-    // A malformed Server URL also reads as not local; let its own message through.
-    if (!isLocalServer() && URL.canParse(baseUrl()) && !(error instanceof HttpError))
-      return { running: "unknown", message: "The server on the other Mac didn't answer" };
+    if (isUnreachableRemote(error)) return { running: "unknown", message: "The server on the other Mac didn't answer" };
     if (error instanceof ServerDownError) return { running: false };
     throw error;
   }

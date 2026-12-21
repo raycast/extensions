@@ -37,20 +37,25 @@ export function parseRepo(input: string): string | undefined {
 
 export const huggingFaceUrl = (repo: string) => `https://huggingface.co/${repo}`;
 
+// Throws on any error status except the ones the caller handles itself.
+async function hfFetch(url: string, handled: number[] = []): Promise<Response> {
+  const res = await fetch(url, { signal: AbortSignal.timeout(15_000) });
+  if (!res.ok && !handled.includes(res.status)) throw new Error(`Hugging Face returned HTTP ${res.status}`);
+  return res;
+}
+
 // MLX models only: those are the ones Osaurus runs. An empty query lists the most downloaded.
 export async function searchModels(query: string): Promise<HfModel[]> {
   const params = new URLSearchParams({ filter: "mlx", sort: "downloads", direction: "-1", limit: "50" });
   if (query.trim()) params.set("search", query.trim());
-  const res = await fetch(`https://huggingface.co/api/models?${params}`, { signal: AbortSignal.timeout(15_000) });
-  if (!res.ok) throw new Error(`Hugging Face returned HTTP ${res.status}`);
+  const res = await hfFetch(`https://huggingface.co/api/models?${params}`);
   return (await res.json()) as HfModel[];
 }
 
 // One repo by id. Hugging Face answers 401 rather than 404 for a repo that doesn't exist.
 export async function getModel(repo: string): Promise<HfModel | undefined> {
-  const res = await fetch(`https://huggingface.co/api/models/${repo}`, { signal: AbortSignal.timeout(15_000) });
-  if (res.status === 401 || res.status === 404) return undefined;
-  if (!res.ok) throw new Error(`Hugging Face returned HTTP ${res.status}`);
+  const res = await hfFetch(`https://huggingface.co/api/models/${repo}`, [401, 404]);
+  if (!res.ok) return undefined;
   return (await res.json()) as HfModel;
 }
 
@@ -62,8 +67,6 @@ export async function getModel(repo: string): Promise<HfModel | undefined> {
 // Parameter count × dtype is no substitute: Hugging Face counts quantized weights unpacked, so it
 // reads an 8-bit 27B model as ~100 GB.
 export function getDownloadSize(repo: string): Promise<number | undefined> {
-  // Memoized for the session, so a row that remounts or revalidates doesn't ask again. A failure
-  // is forgotten, so the next lookup retries it.
   let size = sizes.get(repo);
   if (!size) {
     size = limit(() => fetchDownloadSize(repo));
@@ -95,12 +98,10 @@ async function limit<T>(task: () => Promise<T>): Promise<T> {
 
 async function fetchDownloadSize(repo: string): Promise<number | undefined> {
   const resolve = (file: string) => `https://huggingface.co/${repo}/resolve/main/${file}`;
-  const index = await fetch(resolve("model.safetensors.index.json"), { signal: AbortSignal.timeout(15_000) });
+  const index = await hfFetch(resolve("model.safetensors.index.json"), [404]);
   if (index.ok) {
     const total = ((await index.json()) as { metadata?: { total_size?: number } }).metadata?.total_size;
     if (typeof total === "number" && total > 0) return total;
-  } else if (index.status !== 404) {
-    throw new Error(`Hugging Face returned HTTP ${index.status}`);
   }
   const single = await fetch(resolve("model.safetensors"), {
     method: "HEAD",
@@ -109,16 +110,12 @@ async function fetchDownloadSize(repo: string): Promise<number | undefined> {
   });
   const size = Number(single.headers.get("x-linked-size"));
   if (size > 0) return size;
-  const res = await fetch(`https://huggingface.co/api/models/${repo}?blobs=true`, {
-    signal: AbortSignal.timeout(15_000),
-  });
-  if (!res.ok) throw new Error(`Hugging Face returned HTTP ${res.status}`);
+  const res = await hfFetch(`https://huggingface.co/api/models/${repo}?blobs=true`);
   const files = ((await res.json()) as { siblings?: { rfilename: string; size?: number }[] }).siblings ?? [];
   const total = files.filter((f) => f.rfilename.endsWith(".safetensors")).reduce((sum, f) => sum + (f.size ?? 0), 0);
   return total > 0 ? total : undefined;
 }
 
-// Decimal units, as Hugging Face and Finder show sizes: 29,500,938,720 bytes is "29.5 GB".
 export function formatBytes(bytes: number): string {
   const units = ["B", "KB", "MB", "GB", "TB"];
   let i = Math.min(Math.floor(Math.log10(Math.max(bytes, 1)) / 3), units.length - 1);
@@ -136,11 +133,8 @@ export const huggingFaceSearchUrl = (query: string) =>
 // The repo's README (its model card), YAML front matter included, with repo-relative paths made
 // absolute so its images and links work wherever the Markdown ends up.
 export async function getModelCard(repo: string): Promise<string | undefined> {
-  const res = await fetch(`https://huggingface.co/${repo}/raw/main/README.md`, {
-    signal: AbortSignal.timeout(15_000),
-  });
-  if (res.status === 401 || res.status === 404) return undefined;
-  if (!res.ok) throw new Error(`Hugging Face returned HTTP ${res.status}`);
+  const res = await hfFetch(`https://huggingface.co/${repo}/raw/main/README.md`, [401, 404]);
+  if (!res.ok) return undefined;
   return absolutizeLinks(await res.text(), repo);
 }
 
@@ -149,7 +143,6 @@ export const withoutFrontMatter = (card: string) => card.replace(/^---\r?\n[\s\S
 
 // For display: Raycast draws images at full size, so a README banner overflows the pane. Raycast's
 // raycast-height sets a fixed height (width follows), so badges and SVGs, already small, are left alone.
-// A fixed height, not a true max: a small raster image gets scaled up to it.
 export function capImageHeights(card: string): string {
   const sized = (url: string) => {
     // The query goes before any #fragment; data: URIs and SVGs/badges (already small) are left alone.

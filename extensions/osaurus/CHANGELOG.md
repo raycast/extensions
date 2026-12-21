@@ -2,8 +2,8 @@
 
 ## [Osaurus 1.0, AI Tools and Download Sizes] - {PR_MERGE_DATE}
 
-- **Works with Osaurus 1.0**: a new **Access Key** preference fixes `Osaurus returned HTTP 401` when Osaurus requires a key, as it does with Expose to Network on, and the error now says how to fix it
-- **Search History** reads your chats from Osaurus itself, so it shows your current chats in Osaurus 1.0, which no longer keeps them where the extension used to look. **Open All Chats in Osaurus** replaces Open Osaurus and goes to the chat list (Osaurus 1.0.9 or later)
+- **Works with Osaurus 1.0**: a new **Access Key** preference fixes `Osaurus returned HTTP 401`, which appears when Osaurus requires a key, as it does with Expose to Network on. The error now says where to create and enter one
+- **Search History** shows your current chats again: it now reads them from Osaurus itself, because Osaurus 1.0 stopped saving them where the extension used to look. **Open All Chats in Osaurus** replaces Open Osaurus and goes to the chat list (Osaurus 1.0.9 or later)
 - **AI tools**: mention `@osaurus` in Raycast AI to list your models, check whether the server is running, search Hugging Face for MLX models, download one into Osaurus, and start, stop, or restart the server
 - **Search Models** shows a model's download size when Hugging Face reports one
 - **Ask Osaurus** can hide the answer sidebar with ⌘⇧D

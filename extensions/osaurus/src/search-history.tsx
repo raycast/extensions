@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useSelectionDetail } from "./hooks/use-selection-detail";
 import { exportMarkdown, exportName, getTurns, searchSessions, type Turn } from "./lib/history";
 import { escapeMarkdown, saveMarkdownToDownloads } from "./lib/markdown";
-import { AccessKeyError, accessKeyTitle, ServerDownError } from "./lib/osaurus";
+import { errorView, ServerDownError } from "./lib/osaurus";
 import { openInOsaurus, OSAURUS_CHATS_SINCE, OSAURUS_CHATS_URL } from "./lib/server-toast";
 import { ServerDownEmptyView } from "./components/server-down";
 
@@ -31,12 +31,10 @@ export default function Command() {
       searchBarPlaceholder="Search chats…"
     >
       {error instanceof ServerDownError ? (
-        // History comes from the Osaurus server, so it needs Osaurus running.
         <ServerDownEmptyView onReady={revalidate} />
       ) : error ? (
         <List.EmptyView
-          icon={error instanceof AccessKeyError ? Icon.Key : Icon.Warning}
-          title={error instanceof AccessKeyError ? accessKeyTitle(error) : "Couldn't read your Osaurus history"}
+          {...errorView(error, "Couldn't read your Osaurus history")}
           description={error.message}
           actions={
             <ActionPanel>
@@ -83,7 +81,6 @@ export default function Command() {
           actions={
             <ActionPanel>
               {selected === s.id && turnsError && (
-                // Osaurus may have restarted, or the chat was deleted there: reload both.
                 <Action
                   title="Try Again"
                   icon={Icon.ArrowClockwise}

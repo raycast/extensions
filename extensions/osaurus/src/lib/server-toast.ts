@@ -16,6 +16,8 @@ import {
   ServerDownError,
 } from "./osaurus";
 
+const isUp = (res: Response) => res.ok || res.status === 401;
+
 // Poll until the server answers (it took ~2 s locally). Raw fetch: refusals here are expected, not worth a warning.
 export async function waitForServer(timeoutMs = 20_000): Promise<boolean> {
   const deadline = performance.now() + timeoutMs;
@@ -23,8 +25,7 @@ export async function waitForServer(timeoutMs = 20_000): Promise<boolean> {
   for (;;) {
     try {
       const res = await fetch(`${baseUrl()}/api/tags`, { headers: authHeaders(), signal: AbortSignal.timeout(1000) });
-      // A 401 is a server that's up and wants an access key; the next request reports that.
-      if (res.ok || res.status === 401) return true;
+      if (isUp(res)) return true;
     } catch {
       // not up yet
     }
@@ -106,7 +107,6 @@ export async function showServerDownToast(onReady?: () => void) {
   });
 }
 
-// A missing or rejected access key is fixed in preferences, so that's where the toast leads.
 export async function showAccessKeyToast(error: AccessKeyError) {
   await showToast({
     style: Toast.Style.Failure,

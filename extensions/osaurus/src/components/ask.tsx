@@ -14,7 +14,7 @@ import {
 import { showFailureToast, useCachedState, usePromise } from "@raycast/utils";
 import { useEffect, useRef, useState } from "react";
 import { type Turn, useChat } from "../hooks/use-chat";
-import { AccessKeyError, accessKeyTitle, listChatModels, ServerDownError } from "../lib/osaurus";
+import { errorView, listChatModels, ServerDownError } from "../lib/osaurus";
 import { handleLoadError, syncRaycastModels } from "../lib/server-toast";
 import { ServerDownEmptyView } from "./server-down";
 import { escapeMarkdown } from "../lib/markdown";
@@ -128,8 +128,7 @@ export function Ask({ initialModel }: { initialModel?: string }) {
         <ServerDownEmptyView onReady={revalidate} />
       ) : error ? (
         <List.EmptyView
-          icon={error instanceof AccessKeyError ? Icon.Key : Icon.Warning}
-          title={error instanceof AccessKeyError ? accessKeyTitle(error) : "Couldn't load models"}
+          {...errorView(error, "Couldn't load models")}
           description={error.message}
           actions={
             <ActionPanel>

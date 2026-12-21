@@ -1,16 +1,14 @@
 import { Tool } from "@raycast/api";
 import { formatBytes, getDownloadSize, parseRepo } from "../lib/huggingface";
-import { installModel, isLocalServer } from "../lib/osaurus";
+import { assertLocalServer, installModel } from "../lib/osaurus";
 
 type Input = {
   /** The Hugging Face repo id, e.g. "mlx-community/Qwen3-8B-4bit". Use search-models to find it. */
   repoId: string;
 };
 
-// Confirmation and download both use the parsed id, so a pasted link shows the repo it installs.
 function repoOf(input: Input): string {
-  if (!isLocalServer())
-    throw new Error("Osaurus only accepts downloads from the Mac it runs on. Add the model in Osaurus on that Mac.");
+  assertLocalServer("download");
   const repo = parseRepo(input.repoId);
   if (!repo) throw new Error(`"${input.repoId}" isn't a Hugging Face repo id like owner/name`);
   return repo;

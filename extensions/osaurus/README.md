@@ -31,7 +31,7 @@
 ## Requirements
 
 - [Osaurus](https://osaurus.ai) on an Apple Silicon Mac, 1.0 or Classic (0.25). It runs the models and serves them at `http://localhost:1337`
-- If Osaurus asks for an access key (it does with **Expose to Network** on, and versions after 1.0.24 need one for Search History and AI downloads), create one in Osaurus's Server settings under **Access Keys** and paste it into the extension's **Access Key** preference
+- An access key, if Osaurus asks for one. It does with **Expose to Network** on, and versions after 1.0.24 need one for Search History and AI downloads. Create it in Osaurus's Server settings under **Access Keys**, then paste it into the extension's **Access Key** preference
 - Raycast 2.18 or later. For the Raycast AI provider, turn Osaurus on in Raycast's AI settings
 
 ---

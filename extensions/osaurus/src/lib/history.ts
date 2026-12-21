@@ -18,7 +18,6 @@ async function ownerRequest(path: string): Promise<Response> {
 export interface Session {
   id: string;
   title: string;
-  // ISO 8601
   created_at: string;
   updated_at: string;
   selected_model: string | null;

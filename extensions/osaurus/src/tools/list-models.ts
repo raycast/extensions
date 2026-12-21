@@ -1,7 +1,5 @@
 import { HttpError, listModels, showModel } from "../lib/osaurus";
 
-// Every installed model with what Osaurus reports about it. Models load on first use and Osaurus
-// unloads them itself, so there is no load or eject to offer.
 export default async function tool() {
   const models = await listModels();
   return Promise.all(

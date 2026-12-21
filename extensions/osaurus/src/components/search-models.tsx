@@ -192,8 +192,6 @@ function ModelItem({ model, query, onUse }: { model: HfModel; query: string; onU
   const url = huggingFaceUrl(model.id);
   // Search results are already MLX-filtered; a pasted link may point at something Osaurus can't run.
   const notMlx = model.tags !== undefined && !model.tags.includes("mlx");
-  // Keyed on the repo id, so each row caches its own size. A failed lookup shows the last cached
-  // size if there is one (a repo's weights rarely change), or none.
   const { data: size } = useCachedPromise(getDownloadSize, [model.id], { onError: () => {} });
   const accessories: List.Item.Accessory[] = [
     ...(notMlx ? [{ tag: "Not MLX", tooltip: "Osaurus runs MLX models; this one may not load" }] : []),
