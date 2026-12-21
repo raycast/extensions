@@ -1,4 +1,5 @@
 import {
+  Color,
   getPreferenceValues,
   Icon,
   launchCommand,
@@ -76,7 +77,7 @@ export default function NotificationsMenuBarCommand() {
 
   return (
     <MenuBarExtra
-      icon={Icon.Bell}
+      icon={{ source: "logo-bw.png", tintColor: Color.PrimaryText }}
       title={data?.status === "ok" && data.totalCount > 0 ? String(data.totalCount) : undefined}
       tooltip="Sourcegraph notifications"
       isLoading={isLoading}
