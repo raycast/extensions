@@ -24,7 +24,7 @@ import {
   groupOf,
   lineEdits,
   moveTask,
-  sortKey,
+  comparePriorityFirst,
   taskUrls,
   today,
   MarkdownTask,
@@ -107,9 +107,7 @@ export default function TasksMenuBar() {
   }
   const now = today();
   const matches = (t: MarkdownTask) => projectFilter === ALL || t.relativePath === projectFilter;
-  const openTasks = tasks
-    .filter((t) => t.status === "open" && matches(t))
-    .sort((a, b) => sortKey(a).localeCompare(sortKey(b)));
+  const openTasks = tasks.filter((t) => t.status === "open" && matches(t)).sort(comparePriorityFirst);
   const overdue = openTasks.filter((t) => groupOf(t, now) === "overdue");
   const dueTodayAll = openTasks.filter((t) => groupOf(t, now) === "today");
   // Waiting tasks whose follow-up has arrived get their own section, so they read as "chase this", not "do this".

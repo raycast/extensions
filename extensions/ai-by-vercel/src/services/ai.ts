@@ -1,6 +1,7 @@
 import { streamText, type LanguageModelUsage } from "ai";
 import { createGateway } from "@ai-sdk/gateway";
 import { getPreferenceValues } from "@raycast/api";
+import { commandModels, routingOptions } from "../token-pass";
 import type { Message, AIPreferences, ModelResponse } from "../types";
 
 export interface StreamResponse {
@@ -20,10 +21,11 @@ export async function streamAIResponse(
     apiKey: preferences.AI_GATEWAY_API_KEY,
   });
 
-  const modelToUse = selectedModel || preferences.AI_MODEL;
+  const modelToUse = selectedModel || commandModels(preferences)[0];
 
   const result = streamText({
     model: gateway(modelToUse),
+    providerOptions: routingOptions(modelToUse, preferences.tokenPassOnly),
     messages: messages.map((msg) => ({
       role: msg.role,
       content: msg.content,
@@ -79,6 +81,7 @@ export async function askMultipleModels(
       try {
         const result = streamText({
           model: gateway(model),
+          providerOptions: routingOptions(model, preferences.tokenPassOnly),
           messages: messagesFormatted,
         });
 

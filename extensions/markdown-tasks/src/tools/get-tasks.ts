@@ -22,6 +22,8 @@ type Input = {
   from?: string;
   /** Latest date, yyyy-mm-dd, inclusive. Matches the When or due date (completion date for list "completed"). */
   to?: string;
+  /** Only tasks at this priority or higher, e.g. "high" returns high and highest. */
+  priority?: "highest" | "high" | "medium" | "low" | "lowest";
   /** Maximum tasks to return. Defaults to 200. */
   limit?: number;
 };

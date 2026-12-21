@@ -1,5 +1,10 @@
 # Prune Changelog
 
+## [Store Listing Refresh] - 2026-12-20
+
+- Clarify what Prune can do in Raycast and how to set it up.
+- Update the extension icon and Store screenshots.
+
 ## [Initial Version] - 2026-12-18
 
 - Scan development dependencies, build output, Xcode files, local Docker storage, and package caches.

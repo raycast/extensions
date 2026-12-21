@@ -21,7 +21,8 @@ export type AgentId =
   | "mistral"
   | "opencode-go"
   | "openrouter"
-  | "raycast";
+  | "raycast"
+  | "vercel-token-pass";
 
 export interface AgentDefinition {
   id: AgentId;
@@ -68,6 +69,7 @@ export interface AgentVisibilityPreferences {
   showOpenRouter: boolean;
   showRaycast: boolean;
   showSynthetic: boolean;
+  showVercelTokenPass: boolean;
   showZai: boolean;
 }
 

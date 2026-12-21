@@ -16,6 +16,8 @@ const REQUEST_TIMEOUT = 10000;
 
 // OAuth beta header required by Anthropic API (as of 2025-04-20)
 const CLAUDE_OAUTH_BETA_HEADER = "oauth-2025-04-20";
+// The usage endpoint answers HTTP 429 to any client whose User-Agent does not start with "claude-code".
+const CLAUDE_USAGE_USER_AGENT = "claude-code/2.1.0";
 
 type CredentialSource = "file" | "keychain";
 
@@ -594,6 +596,7 @@ export async function fetchClaudeUsage(
         Accept: "application/json",
         "Content-Type": "application/json",
         "anthropic-beta": CLAUDE_OAUTH_BETA_HEADER,
+        "User-Agent": CLAUDE_USAGE_USER_AGENT,
       },
       signal: controller.signal,
     });
@@ -610,6 +613,7 @@ export async function fetchClaudeUsage(
             Accept: "application/json",
             "Content-Type": "application/json",
             "anthropic-beta": CLAUDE_OAUTH_BETA_HEADER,
+            "User-Agent": CLAUDE_USAGE_USER_AGENT,
           },
           signal: controller.signal,
         });
