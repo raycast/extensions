@@ -1,8 +1,27 @@
 # Model Context Protocol Registry Changelog
 
-## [Add AI SEO Lab Notes MCP Server] - 2026-12-16
+## [Add AI SEO Lab Notes MCP Server] - {PR_MERGE_DATE}
 
 - Add AI SEO Lab Notes to the official registry: check what AI crawlers and assistants (ChatGPT, Claude, Perplexity) meet on a website, from robots.txt, one page, llms.txt and the sitemap, and search the site's notes on AI search. 3 read-only tools. Hosted Streamable HTTP server at https://aiseolabnotes.com/mcp with no sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
+## [Add PDFops MCP Server] - 2026-12-21
+
+- Add PDFops to the official registry to inspect and fill PDF forms, merge PDFs, and extract text and tables. Connect directly over Streamable HTTP in Raycast with a limited keyless trial and an `mcp-remote` fallback for other clients.
+
+## [Add Health Vietnam MCP Server] - 2026-12-21
+
+- Add Health Vietnam to the official registry: 37 read-only evidence-based clinical and nutrition calculators (CKD-EPI 2021 eGFR, HbA1c, FIB-4, HOMA-IR/TyG, WHO Asia-Pacific anthropometrics) in 8 languages (informational, non-diagnostic). Hosted Streamable HTTP server at https://healthvietnam.com/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; no account or API key required.
+
+## [Add CyberStory AI, TuneSizzle, RPG AI Selfie, GridRocket, GridRocket Relay, ion7 and Pulado Arcade Studio MCP Servers] - 2026-12-21
+
+- Add seven official Peacekeeper Enterprises hosted Streamable HTTP MCP servers with direct HTTP connections in Raycast, `mcp-remote` fallbacks for other clients, and OAuth 2.1 sign-in (PKCE and dynamic client registration):
+  - **CyberStory AI** (`https://cyberstory.ai/mcp`): browse and author interactive fiction, create and revise story drafts, choose art styles, and submit stories for review.
+  - **TuneSizzle** (`https://tunesizzle.com/mcp`): turn text prompts into AI-produced songs and music videos, browse catalogs and libraries, and retrieve release packages.
+  - **RPG AI Selfie** (`https://rpgaiselfie.com/mcp`): create face-locked fantasy RPG portraits from selfies across 39+ character races, 30 classes and scenes, and 8 poses.
+  - **GridRocket** (`https://gridrocket.dev/mcp`): manage provisioned cloud AI agent servers across Hermes, Paperclip, PasClaw, OpenClaw, and OpenCode.
+  - **GridRocket Relay** (`https://gridrocket.dev/mcp/relay`): connect AI coding assistants to local Windows Delphi or Free Pascal compilers over a remote relay (supports OAuth 2.1 or Bearer token).
+  - **ion7** (`https://ion7.com/mcp`): build, preview, and deploy full-stack Object Pascal (Free Pascal + HTMX) and PHP web apps.
+  - **Pulado Arcade Studio** (`https://www.pulado.com/mcp`): design, customize, play-test, and publish HTML5 browser arcade games through 35 MCP tools.
 
 ## [Add Furnace MCP Server] - 2026-12-21
 
@@ -218,6 +237,10 @@
 ## [Add Lead Scorer MCP Server] - 2026-12-17
 
 - Add the hosted Lead Scorer MCP server for market monitoring, LinkedIn scheduling, prospect scoring and sales opportunities. Connect with OAuth over Streamable HTTP, with an `mcp-remote` fallback for other clients.
+
+## [Add OneFeedAPI MCP Server] - 2026-12-17
+
+- Add OneFeedAPI with a direct HTTP endpoint and an npm fallback for social data queries.
 
 ## [Add Sinapsi.wiki MCP Server] - 2026-12-17
 

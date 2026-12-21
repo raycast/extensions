@@ -21,6 +21,97 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     remoteUrl: "https://aiseolabnotes.com/mcp",
   },
   {
+    name: "cyberstory-ai",
+    title: "CyberStory AI",
+    description:
+      "Official remote MCP server for CyberStory AI. Browse and author interactive CyberStory fiction directly from your AI assistant. Search published stories and reading adventures, create new story drafts from an idea, inspect or revise existing drafts, choose cover and scene art styles, and submit stories for review. Hosted Streamable HTTP server at https://cyberstory.ai/mcp with a direct HTTP connection in Raycast and an mcp-remote fallback for other clients; OAuth 2.1 sign-in (PKCE and dynamic client registration), no API key to paste. A CyberStory AI account is required (free tier available).",
+    icon: "https://dbegwddniyr2b.cloudfront.net/peacekeeper/cyberstory-ai-logo.svg",
+    homepage: "https://cyberstory.ai/connect",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://cyberstory.ai/mcp"],
+    },
+    remoteUrl: "https://cyberstory.ai/mcp",
+  },
+  {
+    name: "tunesizzle",
+    title: "TuneSizzle",
+    description:
+      "Official remote MCP server for TuneSizzle. Turn text prompts into AI-produced songs and complete music videos with TuneSizzle. Search the public song catalog, read full lyrics and style tags, browse your library, toggle track visibility, check generation jobs, and retrieve release packages. Hosted Streamable HTTP server at https://tunesizzle.com/mcp with a direct HTTP connection in Raycast and an mcp-remote fallback for other clients; OAuth 2.1 sign-in (PKCE and dynamic client registration), no API key to paste. A TuneSizzle account is required (free to start).",
+    icon: "https://dbegwddniyr2b.cloudfront.net/peacekeeper/tunesizzle-logo.svg",
+    homepage: "https://tunesizzle.com/connect",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://tunesizzle.com/mcp"],
+    },
+    remoteUrl: "https://tunesizzle.com/mcp",
+  },
+  {
+    name: "rpg-ai-selfie",
+    title: "RPG AI Selfie",
+    description:
+      "Official remote MCP server for RPG AI Selfie. Create face-locked fantasy RPG portraits from selfies directly in chat. Browse 39+ character races, 30 classes and scenes, and 8 poses, manage selfie pools and uploaded photos, generate custom portrait orders, and check job statuses and signed output links. Hosted Streamable HTTP server at https://rpgaiselfie.com/mcp with a direct HTTP connection in Raycast and an mcp-remote fallback for other clients; OAuth 2.1 sign-in (PKCE and dynamic client registration), no API key to paste. An RPG AI Selfie account is required (free preview available; paid plans or gold packs for generation).",
+    icon: "https://rpgaiselfie.com/logo.png",
+    homepage: "https://rpgaiselfie.com/connect",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://rpgaiselfie.com/mcp"],
+    },
+    remoteUrl: "https://rpgaiselfie.com/mcp",
+  },
+  {
+    name: "gridrocket",
+    title: "GridRocket",
+    description:
+      "Official remote MCP server for GridRocket. Manage provisioned cloud AI agent servers across Hermes, Paperclip, PasClaw, OpenClaw, and OpenCode. Browse 45 server plans across regions, inspect server status and health checks, launch, reboot, or destroy machines, and send HTTP requests directly to your deployed agents with server-side token injection. Hosted Streamable HTTP server at https://gridrocket.dev/mcp with a direct HTTP connection in Raycast and an mcp-remote fallback for other clients; OAuth 2.1 sign-in (PKCE and dynamic client registration), no API key to paste. A GridRocket account is required (paid plans for provisioned servers).",
+    icon: "https://gridrocket.dev/assets/gridrocket-logo-BNoqimsq.png",
+    homepage: "https://gridrocket.dev/connect",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://gridrocket.dev/mcp"],
+    },
+    remoteUrl: "https://gridrocket.dev/mcp",
+  },
+  {
+    name: "gridrocket-relay",
+    title: "GridRocket Relay",
+    description:
+      "Official remote MCP server for GridRocket Relay. Connect AI coding assistants to local Windows Delphi or Free Pascal compilers over a remote relay. List paired relays, check online compiler versions and target platforms, upload project source zips, trigger builds, inspect compiler diagnostics, and retrieve compiled build artifacts. Hosted Streamable HTTP server at https://gridrocket.dev/mcp/relay with a direct HTTP connection in Raycast and an mcp-remote fallback for other clients; OAuth 2.1 sign-in (PKCE and dynamic client registration) or a Bearer tool token. Requires a paid GridRocket Relay subscription or GridRocket server and a paired local Windows connector.",
+    icon: "https://gridrocket.dev/assets/gridrocket-logo-BNoqimsq.png",
+    homepage: "https://gridrocket.dev/relay",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://gridrocket.dev/mcp/relay"],
+    },
+    remoteUrl: "https://gridrocket.dev/mcp/relay",
+  },
+  {
+    name: "ion7",
+    title: "ion7",
+    description:
+      "Official remote MCP server for ion7. Build, preview, and deploy full-stack Object Pascal (Free Pascal + HTMX) and PHP web apps through your AI assistant. Inspect available runtimes and projects, create or duplicate apps, steer builds, approve plans, ask read-only codebase questions, check live previews, and publish live URLs. Hosted Streamable HTTP server at https://ion7.com/mcp with a direct HTTP connection in Raycast and an mcp-remote fallback for other clients; OAuth 2.1 sign-in (PKCE and dynamic client registration), no API key to paste. An ion7 account is required (free tier available).",
+    icon: "https://ion7.com/ion7-star.svg",
+    homepage: "https://ion7.com/connect",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://ion7.com/mcp"],
+    },
+    remoteUrl: "https://ion7.com/mcp",
+  },
+  {
+    name: "pulado-arcade-studio",
+    title: "Pulado Arcade Studio",
+    description:
+      "Official remote MCP server for Pulado Arcade Studio. Design, customize, and publish HTML5 browser arcade games through 35 MCP tools. Browse your games, apply templates, edit player/enemy/level/power-up specs and gameplay mods, wire built-in or generated sprites and music, play-test drafts in a browser with sprite verification, and publish live pulado.app links. Hosted Streamable HTTP server at https://www.pulado.com/mcp with a direct HTTP connection in Raycast and an mcp-remote fallback for other clients; OAuth 2.1 sign-in (PKCE and dynamic client registration), no API key to paste. A Pulado account is required (free to start).",
+    icon: "https://dbegwddniyr2b.cloudfront.net/peacekeeper/pulado-logo.svg",
+    homepage: "https://www.pulado.com/connect",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://www.pulado.com/mcp"],
+    },
+    remoteUrl: "https://www.pulado.com/mcp",
+  },
+  {
     name: "furnace",
     title: "Furnace",
     description:
@@ -750,6 +841,22 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     remoteUrl: "https://mcp.lead-scorer.com/mcp",
   },
   {
+    name: "onefeedapi",
+    title: "OneFeedAPI",
+    description:
+      "Find public posts and comments on Xiaohongshu, Douyin and WeChat. Inspect parameters and pricing for free. Live queries need a OneFeedAPI key and an explicit USD cap.",
+    icon: "https://github.com/onefeedapi.png",
+    homepage: "https://onefeedapi.com/docs/mcp/",
+    apiKeyUrl: "https://onefeedapi.com/en/console/",
+    configuration: {
+      command: "npx",
+      args: ["-y", "@onefeedapi/mcp@0.1.2"],
+      env: { ONEFEED_API_KEY: "YOUR_ONEFEED_API_KEY" },
+    },
+    remoteUrl: "https://onefeedapi.com/mcp",
+    headers: { Authorization: "Bearer YOUR_ONEFEED_API_KEY" },
+  },
+  {
     name: "zebracat",
     title: "Zebracat",
     description:
@@ -806,6 +913,19 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
       args: ["-y", "mcp-remote", "https://agentvalley.dev/mcp"],
     },
     remoteUrl: "https://agentvalley.dev/mcp",
+  },
+  {
+    name: "pdfops",
+    title: "PDFops",
+    description:
+      "Inspect and fill PDF forms, merge PDFs, and extract text and tables. Hosted Streamable HTTP server at https://pdfops.dev/api/mcp. A limited keyless trial lets you fill a sample invoice without an account or API key. Raycast connects directly over HTTP; other clients use the local mcp-remote proxy, which requires Node.js.",
+    icon: "https://pdfops.dev/apple-touch-icon.png",
+    homepage: "https://pdfops.dev/mcp#sample-invoice",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://pdfops.dev/api/mcp"],
+    },
+    remoteUrl: "https://pdfops.dev/api/mcp",
   },
   {
     name: "revyl",
@@ -9398,6 +9518,19 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
       args: ["-y", "mcp-remote", "https://trust.ioconnex.dev/mcp"],
     },
     remoteUrl: "https://trust.ioconnex.dev/mcp",
+  },
+  {
+    name: "health-vietnam",
+    title: "Health Vietnam",
+    description:
+      "Evidence-based clinical and nutrition calculators for AI assistants: HbA1c, lipid panels, CKD-EPI 2021 eGFR, FIB-4 liver fibrosis, HOMA-IR/TyG insulin resistance, and WHO Asia-Pacific anthropometrics across 37 callable metrics in 8 languages. Informational and non-diagnostic. Official hosted Streamable HTTP server at https://healthvietnam.com/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. No account or API key is required.",
+    icon: "https://github.com/healthvietnam.png",
+    homepage: "https://github.com/healthvietnam/healthvietnam.com",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://healthvietnam.com/mcp"],
+    },
+    remoteUrl: "https://healthvietnam.com/mcp",
   },
 ];
 
