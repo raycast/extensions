@@ -1,7 +1,6 @@
 import { Toast, showToast } from "@raycast/api";
-import { useVaultItemSubscriber } from "~/components/searchVault/context/vaultListeners";
+import { useVaultContext } from "~/context/vault";
 import { SENSITIVE_VALUE_PLACEHOLDER } from "~/constants/general";
-import { useBitwarden } from "~/context/bitwarden";
 import { Item } from "~/types/vault";
 
 /**
@@ -10,43 +9,23 @@ import { Item } from "~/types/vault";
  * Otherwise, it will wait for the value to be retrieved from the vault.
  */
 function useGetUpdatedVaultItem() {
-  const bitwarden = useBitwarden();
-  const waitForItemLoaded = useVaultItemSubscriber();
+  const { itemLoader } = useVaultContext();
 
-  async function getItemFromVault(id: string): Promise<Item> {
-    const itemsResult = await bitwarden.getItem(id);
-    if (itemsResult.error) throw itemsResult.error;
-    return itemsResult.result;
-  }
-
-  async function getItem<TResult = Item>(
+  async function getItem<TResult extends string | null | undefined>(
     possiblyCachedItem: Item,
-    selector = ((item) => item) as (item: Item) => TResult,
+    selector: (item: Item) => TResult,
     loadingMessage?: string
   ): Promise<TResult> {
     const currentValue = selector(possiblyCachedItem);
-    if (!valueHasSensitiveValuePlaceholder(currentValue)) return currentValue;
-
+    if (!itemLoader.isCached(possiblyCachedItem) || currentValue !== SENSITIVE_VALUE_PLACEHOLDER) return currentValue;
     const toast = loadingMessage ? await showToast(Toast.Style.Animated, loadingMessage) : undefined;
-    const value = selector(
-      await Promise.race([waitForItemLoaded(possiblyCachedItem.id), getItemFromVault(possiblyCachedItem.id)])
-    );
-    await toast?.hide();
-
-    return value;
+    try {
+      return selector(await itemLoader.resolve(possiblyCachedItem));
+    } finally {
+      await toast?.hide();
+    }
   }
-
   return getItem;
-}
-
-function valueHasSensitiveValuePlaceholder(value: any) {
-  try {
-    if (typeof value === "object") return JSON.stringify(value).includes(SENSITIVE_VALUE_PLACEHOLDER);
-    if (typeof value === "string") return value === SENSITIVE_VALUE_PLACEHOLDER;
-    return false;
-  } catch (error) {
-    return false;
-  }
 }
 
 export default useGetUpdatedVaultItem;

@@ -1,0 +1,128 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "bike-sharing",
+  "title": "Bike Sharing",
+  "description": "See live bikes, e-bikes and free docks at bike-share stations in more than 700 cities, with favorite groups, a map, widgets and a menu bar item.",
+  "icon": "bike-sharing.png",
+  "author": "0xAdriaTorralba",
+  "categories": [
+    "Other"
+  ],
+  "keywords": [
+    "bicing",
+    "citybikes",
+    "bike share",
+    "bikeshare",
+    "bicycle",
+    "e-bike",
+    "dock",
+    "station",
+    "velib",
+    "bicimad"
+  ],
+  "license": "MIT",
+  "platforms": [
+    "macOS"
+  ],
+  "commands": [
+    {
+      "name": "check",
+      "title": "Search Stations",
+      "subtitle": "Bike Sharing",
+      "description": "Search the stations of a bike-share network and see their bikes, e-bikes and free docks.",
+      "mode": "view",
+      "preferences": [
+        {
+          "name": "distanceUnit",
+          "type": "dropdown",
+          "required": false,
+          "title": "Distance Units",
+          "description": "Units for the distance from your location to each station.",
+          "default": "metric",
+          "data": [
+            {
+              "title": "Kilometers",
+              "value": "metric"
+            },
+            {
+              "title": "Miles",
+              "value": "imperial"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "menu-bar",
+      "title": "Favorite Bikes in Menu Bar",
+      "subtitle": "Bike Sharing",
+      "description": "Show the bikes available in a favorite group in the menu bar.",
+      "mode": "menu-bar",
+      "interval": "5m",
+      "preferences": [
+        {
+          "name": "group",
+          "type": "textfield",
+          "required": false,
+          "title": "Favorite Group",
+          "description": "Name of the favorite group to show. Leave empty to show the first group that has stations.",
+          "placeholder": "Home"
+        }
+      ]
+    }
+  ],
+  "widgets": [
+    {
+      "name": "favorite-stations",
+      "title": "Favorite Stations",
+      "description": "Bikes, e-bikes and docks at the stations of a favorite group",
+      "interval": "5m",
+      "preferences": [
+        {
+          "name": "group",
+          "type": "textfield",
+          "required": false,
+          "title": "Favorite Group",
+          "description": "Name of the favorite group to show. Leave empty to show the first group that has stations.",
+          "placeholder": "Home"
+        }
+      ]
+    },
+    {
+      "name": "available-bikes",
+      "title": "Available Bikes",
+      "description": "A ring for each station of a favorite group, with its available bikes",
+      "interval": "5m",
+      "preferences": [
+        {
+          "name": "group",
+          "type": "textfield",
+          "required": false,
+          "title": "Favorite Group",
+          "description": "Name of the favorite group to show. Leave empty to show the first group that has stations.",
+          "placeholder": "Home"
+        }
+      ]
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.18.0",
+    "@raycast/utils": "^2.3.3"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "26.6.5",
+    "@types/react": "19.3.0",
+    "eslint": "^9.39.5",
+    "prettier": "^3.2.5",
+    "typescript": "^5.4.5"
+  },
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "prepublishOnly": "echo \"\\n\\nIt seems like you are trying to publish the Raycast extension to npm.\\n\\nIf you did intend to publish it to npm, remove the \\`prepublishOnly\\` script and rerun \\`npm publish\\` again.\\nIf you wanted to publish it to the Raycast Store instead, use \\`npm run publish\\` instead.\\n\\n\" && exit 1",
+    "publish": "npx @raycast/api@latest publish"
+  }
+}
