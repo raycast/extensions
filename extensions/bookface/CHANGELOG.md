@@ -1,5 +1,11 @@
 # Bookface Changelog
 
+## [Strict Redaction hides emails in logs] - 2026-12-21
+
+- Debug logs no longer hide email addresses unless **Strict Redaction** is on. With it on, they are hidden everywhere, including inside links, and the preference's label now says so.
+- Names and titles with brackets, parentheses, underscores, or asterisks now show as written instead of as math or emphasis.
+- **Copy as Markdown** is now **Copy Markdown Link**, which says what it copies.
+
 ## [Search by type and in-Raycast navigation] - 2026-12-14
 
 - **Search YC** takes two optional arguments: a query, and a type to search (for example, People or YC Companies).

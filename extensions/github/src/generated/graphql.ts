@@ -767,6 +767,31 @@ export type PullRequestFieldsFragment = {
     | { id: string; avatarUrl: any; name: string | null; login: string; isViewer: boolean }
     | null;
   comments: { totalCount: number };
+  reviewRequests: { totalCount: number } | null;
+  latestOpinionatedReviews: {
+    nodes: Array<{
+      state: Types.PullRequestReviewState;
+      author:
+        | { __typename: "Bot"; login: string }
+        | { __typename: "EnterpriseUserAccount"; login: string }
+        | { __typename: "Mannequin"; login: string }
+        | { __typename: "Organization"; login: string }
+        | { __typename: "User"; login: string }
+        | null;
+    } | null> | null;
+  } | null;
+  latestReviews: {
+    nodes: Array<{
+      state: Types.PullRequestReviewState;
+      author:
+        | { __typename: "Bot"; login: string }
+        | { __typename: "EnterpriseUserAccount"; login: string }
+        | { __typename: "Mannequin"; login: string }
+        | { __typename: "Organization"; login: string }
+        | { __typename: "User"; login: string }
+        | null;
+    } | null> | null;
+  } | null;
   reviewThreads: { totalCount: number; nodes: Array<{ comments: { totalCount: number } } | null> | null };
   reviews: { totalCount: number; nodes: Array<{ bodyText: string } | null> | null } | null;
   commits: { nodes: Array<{ commit: { statusCheckRollup: { state: Types.StatusState } | null } } | null> | null };
@@ -824,6 +849,31 @@ export type SearchPullRequestsQuery = {
               | { id: string; avatarUrl: any; name: string | null; login: string; isViewer: boolean }
               | null;
             comments: { totalCount: number };
+            reviewRequests: { totalCount: number } | null;
+            latestOpinionatedReviews: {
+              nodes: Array<{
+                state: Types.PullRequestReviewState;
+                author:
+                  | { __typename: "Bot"; login: string }
+                  | { __typename: "EnterpriseUserAccount"; login: string }
+                  | { __typename: "Mannequin"; login: string }
+                  | { __typename: "Organization"; login: string }
+                  | { __typename: "User"; login: string }
+                  | null;
+              } | null> | null;
+            } | null;
+            latestReviews: {
+              nodes: Array<{
+                state: Types.PullRequestReviewState;
+                author:
+                  | { __typename: "Bot"; login: string }
+                  | { __typename: "EnterpriseUserAccount"; login: string }
+                  | { __typename: "Mannequin"; login: string }
+                  | { __typename: "Organization"; login: string }
+                  | { __typename: "User"; login: string }
+                  | null;
+              } | null> | null;
+            } | null;
             reviewThreads: { totalCount: number; nodes: Array<{ comments: { totalCount: number } } | null> | null };
             reviews: { totalCount: number; nodes: Array<{ bodyText: string } | null> | null } | null;
             commits: {
@@ -865,6 +915,7 @@ export type PullRequestDetailsFieldsFragment = {
   isMergeQueueEnabled: boolean;
   isInMergeQueue: boolean;
   mergeStateStatus: Types.MergeStateStatus;
+  reviewDecision: Types.PullRequestReviewDecision | null;
   baseRefName: string;
   headRefName: string;
   autoMergeRequest: { enabledAt: any; mergeMethod: Types.PullRequestMergeMethod } | null;
@@ -903,16 +954,27 @@ export type PullRequestDetailsFieldsFragment = {
         | null;
     } | null> | null;
   } | null;
-  reviews: {
-    totalCount: number;
+  latestOpinionatedReviews: {
     nodes: Array<{
       state: Types.PullRequestReviewState;
       author:
-        | { id: string; login: string; avatarUrl: any }
-        | { id: string; login: string; name: string | null; avatarUrl: any }
-        | { id: string; login: string; avatarUrl: any }
-        | { id: string; login: string; name: string | null; avatarUrl: any }
-        | { id: string; avatarUrl: any; name: string | null; login: string; isViewer: boolean }
+        | { __typename: "Bot"; id: string; login: string; avatarUrl: any }
+        | { __typename: "EnterpriseUserAccount"; id: string; login: string; name: string | null; avatarUrl: any }
+        | { __typename: "Mannequin"; id: string; login: string; avatarUrl: any }
+        | { __typename: "Organization"; id: string; login: string; name: string | null; avatarUrl: any }
+        | { __typename: "User"; id: string; avatarUrl: any; name: string | null; login: string; isViewer: boolean }
+        | null;
+    } | null> | null;
+  } | null;
+  latestReviews: {
+    nodes: Array<{
+      state: Types.PullRequestReviewState;
+      author:
+        | { __typename: "Bot"; id: string; login: string; avatarUrl: any }
+        | { __typename: "EnterpriseUserAccount"; id: string; login: string; name: string | null; avatarUrl: any }
+        | { __typename: "Mannequin"; id: string; login: string; avatarUrl: any }
+        | { __typename: "Organization"; id: string; login: string; name: string | null; avatarUrl: any }
+        | { __typename: "User"; id: string; avatarUrl: any; name: string | null; login: string; isViewer: boolean }
         | null;
     } | null> | null;
   } | null;
@@ -947,6 +1009,7 @@ export type PullRequestDetailsQuery = {
         isMergeQueueEnabled: boolean;
         isInMergeQueue: boolean;
         mergeStateStatus: Types.MergeStateStatus;
+        reviewDecision: Types.PullRequestReviewDecision | null;
         baseRefName: string;
         headRefName: string;
         autoMergeRequest: { enabledAt: any; mergeMethod: Types.PullRequestMergeMethod } | null;
@@ -985,16 +1048,41 @@ export type PullRequestDetailsQuery = {
               | null;
           } | null> | null;
         } | null;
-        reviews: {
-          totalCount: number;
+        latestOpinionatedReviews: {
           nodes: Array<{
             state: Types.PullRequestReviewState;
             author:
-              | { id: string; login: string; avatarUrl: any }
-              | { id: string; login: string; name: string | null; avatarUrl: any }
-              | { id: string; login: string; avatarUrl: any }
-              | { id: string; login: string; name: string | null; avatarUrl: any }
-              | { id: string; avatarUrl: any; name: string | null; login: string; isViewer: boolean }
+              | { __typename: "Bot"; id: string; login: string; avatarUrl: any }
+              | { __typename: "EnterpriseUserAccount"; id: string; login: string; name: string | null; avatarUrl: any }
+              | { __typename: "Mannequin"; id: string; login: string; avatarUrl: any }
+              | { __typename: "Organization"; id: string; login: string; name: string | null; avatarUrl: any }
+              | {
+                  __typename: "User";
+                  id: string;
+                  avatarUrl: any;
+                  name: string | null;
+                  login: string;
+                  isViewer: boolean;
+                }
+              | null;
+          } | null> | null;
+        } | null;
+        latestReviews: {
+          nodes: Array<{
+            state: Types.PullRequestReviewState;
+            author:
+              | { __typename: "Bot"; id: string; login: string; avatarUrl: any }
+              | { __typename: "EnterpriseUserAccount"; id: string; login: string; name: string | null; avatarUrl: any }
+              | { __typename: "Mannequin"; id: string; login: string; avatarUrl: any }
+              | { __typename: "Organization"; id: string; login: string; name: string | null; avatarUrl: any }
+              | {
+                  __typename: "User";
+                  id: string;
+                  avatarUrl: any;
+                  name: string | null;
+                  login: string;
+                  isViewer: boolean;
+                }
               | null;
           } | null> | null;
         } | null;
@@ -1255,6 +1343,31 @@ export type InitPullRequestMutation = {
         | { id: string; avatarUrl: any; name: string | null; login: string; isViewer: boolean }
         | null;
       comments: { totalCount: number };
+      reviewRequests: { totalCount: number } | null;
+      latestOpinionatedReviews: {
+        nodes: Array<{
+          state: Types.PullRequestReviewState;
+          author:
+            | { __typename: "Bot"; login: string }
+            | { __typename: "EnterpriseUserAccount"; login: string }
+            | { __typename: "Mannequin"; login: string }
+            | { __typename: "Organization"; login: string }
+            | { __typename: "User"; login: string }
+            | null;
+        } | null> | null;
+      } | null;
+      latestReviews: {
+        nodes: Array<{
+          state: Types.PullRequestReviewState;
+          author:
+            | { __typename: "Bot"; login: string }
+            | { __typename: "EnterpriseUserAccount"; login: string }
+            | { __typename: "Mannequin"; login: string }
+            | { __typename: "Organization"; login: string }
+            | { __typename: "User"; login: string }
+            | null;
+        } | null> | null;
+      } | null;
       reviewThreads: { totalCount: number; nodes: Array<{ comments: { totalCount: number } } | null> | null };
       reviews: { totalCount: number; nodes: Array<{ bodyText: string } | null> | null } | null;
       commits: { nodes: Array<{ commit: { statusCheckRollup: { state: Types.StatusState } | null } } | null> | null };
@@ -2030,6 +2143,31 @@ export type WidgetItemQuery = {
           | { id: string; avatarUrl: any; name: string | null; login: string; isViewer: boolean }
           | null;
         comments: { totalCount: number };
+        reviewRequests: { totalCount: number } | null;
+        latestOpinionatedReviews: {
+          nodes: Array<{
+            state: Types.PullRequestReviewState;
+            author:
+              | { __typename: "Bot"; login: string }
+              | { __typename: "EnterpriseUserAccount"; login: string }
+              | { __typename: "Mannequin"; login: string }
+              | { __typename: "Organization"; login: string }
+              | { __typename: "User"; login: string }
+              | null;
+          } | null> | null;
+        } | null;
+        latestReviews: {
+          nodes: Array<{
+            state: Types.PullRequestReviewState;
+            author:
+              | { __typename: "Bot"; login: string }
+              | { __typename: "EnterpriseUserAccount"; login: string }
+              | { __typename: "Mannequin"; login: string }
+              | { __typename: "Organization"; login: string }
+              | { __typename: "User"; login: string }
+              | null;
+          } | null> | null;
+        } | null;
         reviewThreads: { totalCount: number; nodes: Array<{ comments: { totalCount: number } } | null> | null };
         reviews: { totalCount: number; nodes: Array<{ bodyText: string } | null> | null } | null;
         commits: { nodes: Array<{ commit: { statusCheckRollup: { state: Types.StatusState } | null } } | null> | null };
@@ -2447,6 +2585,27 @@ export const PullRequestFieldsFragmentDoc = gql`
     comments(first: 0) {
       totalCount
     }
+    reviewRequests(first: 0) {
+      totalCount
+    }
+    latestOpinionatedReviews(first: 20) {
+      nodes {
+        state
+        author {
+          __typename
+          login
+        }
+      }
+    }
+    latestReviews(first: 20) {
+      nodes {
+        state
+        author {
+          __typename
+          login
+        }
+      }
+    }
     reviewThreads(first: 100) {
       totalCount
       nodes {
@@ -2516,6 +2675,7 @@ export const PullRequestDetailsFieldsFragmentDoc = gql`
       id
       title
     }
+    reviewDecision
     repository {
       ...ShortRepositoryFields
     }
@@ -2564,11 +2724,20 @@ export const PullRequestDetailsFieldsFragmentDoc = gql`
         }
       }
     }
-    reviews(first: 10, states: [PENDING, APPROVED, CHANGES_REQUESTED]) {
-      totalCount
+    latestOpinionatedReviews(first: 50) {
       nodes {
         state
         author {
+          __typename
+          ...AuthorFields
+        }
+      }
+    }
+    latestReviews(first: 50) {
+      nodes {
+        state
+        author {
+          __typename
           ...AuthorFields
         }
       }

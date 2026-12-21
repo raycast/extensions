@@ -64,9 +64,17 @@ function plainText(text: string): string {
 
 const MARKUP = /<(br|p|div|h[1-6]|strong|table)\b[^>]*>/i;
 
-export function bodyMarkdown(body: MessageBody | undefined): string {
+function messageText(body: MessageBody | undefined, renderPlain: (text: string) => string): string {
   const plain = body?.text_plain?.trim();
-  if (plain && !(MARKUP.test(plain) && body?.text_html?.trim())) return plainText(plain);
+  if (plain && !(MARKUP.test(plain) && body?.text_html?.trim())) return renderPlain(plain);
   if (body?.text_html?.trim()) return splitBreaks(turndown.turndown(body.text_html)).trim();
-  return "*No text in this message.*";
+  return "";
+}
+
+export function bodyMarkdown(body: MessageBody | undefined): string {
+  return messageText(body, plainText) || "*No text in this message.*";
+}
+
+export function originalText(body: MessageBody | undefined): string {
+  return messageText(body, (text) => text);
 }

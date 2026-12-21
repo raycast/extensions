@@ -10,6 +10,7 @@ import {
   remainingBytes,
   groupCopies,
   pilePicture,
+  startsTicked,
   pilesOf,
   sourcesOf,
   uninstallPlan,
@@ -28,6 +29,34 @@ const item = (id: string, sizeBytes: number, extra: Record<string, unknown>) => 
   defaultSelected: false,
   tier: "needs-review" as const,
   ...extra,
+});
+
+test("Free Disk's review starts as the Disk page does: all of Safe to clean but a blocked row, none of Yours", () => {
+  // detectors.md 2026-10-28 "all of it starts ticked"; Yukun 2026-11-22 "和 App 一样勾上" for a Git worktree git can
+  // rebuild, which the surface marks defaultSelected false.
+  const scan: DiskScan = {
+    sessionID: "s",
+    sections: [
+      {
+        id: "a",
+        title: "Caches",
+        items: [
+          item("cache", 300, { group: "rebuildable", chip: "Caches", defaultSelected: true, tier: "recommended" }),
+          item("worktree", 500, { group: "rebuildable", chip: "Large files" }),
+          item("held", 200, { group: "rebuildable", chip: "Caches", blockedReason: "Held by Xcode" }),
+          item("photo", 400, { group: "clutter", chip: "Captures" }),
+        ],
+      },
+    ],
+  };
+  const buckets = bucketsOf(scan, undefined, true);
+  const entry = (key: string, id: string) => buckets.find((b) => b.key === key)!.entries.find((e) => e.id === id)!;
+  assert.equal(startsTicked("safeToClean", entry("safeToClean", "cache")), true);
+  assert.equal(startsTicked("safeToClean", entry("safeToClean", "worktree")), true);
+  assert.equal(startsTicked("safeToClean", entry("safeToClean", "held")), false);
+  assert.equal(startsTicked("yours", entry("yours", "photo")), false);
+  // Optimizable's rows have no Mint row and lose nothing.
+  assert.equal(startsTicked("optimizable", { id: "c", ids: ["c"], title: "c", path: "/c", bytes: 1, kind: "copy" }), true);
 });
 
 test("Free Disk uses the Disk page's groups, and never guesses Yours for an older Mint", () => {
@@ -507,4 +536,69 @@ test("Optimize Storage keeps only what the Disk page offers", () => {
     ["z1"],
   );
   assert.equal(presented(bothHalves, undefined).length, 4);
+});
+
+test("Optimizable's sources with nothing to give back are listed last", async () => {
+  const { sourcesWithBase } = await import("../src/mint-panes.ts");
+  const order = sourcesWithBase([{ key: "tmp", groups: [], bytes: 29_000_000 }]).map((source) => source.key);
+  assert.equal(order[0], "tmp");
+  assert.deepEqual(order.slice(1).sort(), ["apps", "files"]);
+});
+
+test("an app only an administrator can remove is uninstalled in Mint, from Mint 1.2.3", async () => {
+  const { adminCount, onlyMintCanUninstall, uninstallInMintLink } = await import("../src/uninstall-rules.ts");
+  const garageBand = [
+    { category: "app-bundle", requiresAdmin: true },
+    { category: "app-support", requiresAdmin: false },
+  ];
+  assert.equal(onlyMintCanUninstall(garageBand, "1.2.3"), true);
+  assert.equal(onlyMintCanUninstall(garageBand, "1.2.2"), false);
+  assert.equal(onlyMintCanUninstall(garageBand, undefined), false);
+  // Leftovers that need the password do not stop Raycast from removing the app itself.
+  assert.equal(
+    onlyMintCanUninstall(
+      [
+        { category: "app-bundle", requiresAdmin: false },
+        { category: "app-support", requiresAdmin: true },
+      ],
+      "1.2.4",
+    ),
+    false,
+  );
+  assert.equal(
+    uninstallInMintLink("/Applications/Pages & Numbers.app"),
+    "mint://uninstall?app=%2FApplications%2FPages%20%26%20Numbers.app",
+  );
+  assert.equal(adminCount([{ requiresAdmin: false }], "1.2.3"), undefined);
+  assert.equal(adminCount([{ requiresAdmin: true }], "1.2.2"), "macOS may ask for your Mac password.");
+});
+
+test("a group's chips: Optimizable by where a file is, the others by Mint's own chip, largest first", async () => {
+  const { chipsOf } = await import("../src/mint-panes.ts");
+  const home = "/Users/someone";
+  const optimizable = chipsOf(
+    "optimizable",
+    [
+      { id: "a", ids: ["a"], title: "a", path: `${home}/.codex/sessions/a.jsonl`, bytes: 300 },
+      { id: "b", ids: ["b"], title: "b", path: "/private/tmp/x", bytes: 100 },
+      { id: "c", ids: ["c"], title: "c", path: `${home}/.codex/sessions/c.jsonl`, bytes: 50 },
+    ],
+    home,
+  );
+  assert.deepEqual(
+    optimizable.map((chip) => [chip.title, chip.bytes, chip.count]),
+    [
+      ["Codex", 350, 2],
+      ["Temporary files", 100, 1],
+    ],
+  );
+  const safe = chipsOf("safeToClean", [
+    { id: "1", ids: ["1"], title: "npm", path: "/x", bytes: 10, detail: "Caches" },
+    { id: "2", ids: ["2"], title: "clang", path: "/y", bytes: 30, detail: "Developer junk" },
+    { id: "3", ids: ["3"], title: "z", path: "/z", bytes: 5 },
+  ]);
+  assert.deepEqual(
+    safe.map((chip) => chip.title),
+    ["Developer junk", "Caches", "Other"],
+  );
 });
