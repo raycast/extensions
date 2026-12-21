@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add Agent Native (anc.dev) MCP Server] - {PR_MERGE_DATE}
+## [Add Agent Native (anc.dev) MCP Server] - 2026-12-21
 
 - Add Agent Native (anc.dev) to the official registry. Scores websites and CLI tools against the agent-native standard and serves its principles, spec text and leaderboards over MCP. auth: none; no account or API key.
 
