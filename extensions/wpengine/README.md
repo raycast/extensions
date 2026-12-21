@@ -2,6 +2,8 @@
 
 Search the WP Engine installs you have access to and jump straight to the User Portal, the live site, wp-admin or SSH.
 
+> **Note:** WP Engine is a paid managed WordPress hosting service with no free tier. You need an active WP Engine plan to use this extension. See [WP Engine's pricing](https://wpengine.com/plans/).
+
 ## Preferences
 
 - **API Username** (required): the API User ID from WP Engine's [API Access](https://my.wpengine.com/api_access) page. Click **Generate Credentials** there; if API access is off, an account owner has to enable it first.

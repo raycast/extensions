@@ -169,7 +169,7 @@ export default function Command() {
 
   if (error && !installs) {
     return (
-      <List>
+      <List isLoading={isLoading}>
         <List.EmptyView
           icon={Icon.ExclamationMark}
           title="Couldn't Load WP Engine Sites"
