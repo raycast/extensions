@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "aiseolabnotes",
+    title: "AI SEO Lab Notes",
+    description:
+      "Check what AI crawlers and assistants meet on a website. One call reads robots.txt, one page, llms.txt and the sitemap once each and gives a one-line answer for ChatGPT, Claude and Perplexity, which AI crawlers and assistant fetchers the robots.txt allows or blocks, whether the text is there without JavaScript, and what to change. Two more tools search and read the site's own notes on AI search. 3 tools, all read-only. Hosted Streamable HTTP server, no sign-in and no API key. Raycast connects directly over HTTP; other clients use the local mcp-remote proxy, which requires Node.js.",
+    icon: "https://aiseolabnotes.com/favicon.png",
+    homepage: "https://aiseolabnotes.com/check/mcp/",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://aiseolabnotes.com/mcp"],
+    },
+    remoteUrl: "https://aiseolabnotes.com/mcp",
+  },
+  {
     name: "cyberstory-ai",
     title: "CyberStory AI",
     description:
@@ -913,6 +926,19 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
       args: ["-y", "mcp-remote", "https://agentvalley.dev/mcp"],
     },
     remoteUrl: "https://agentvalley.dev/mcp",
+  },
+  {
+    name: "pdfops",
+    title: "PDFops",
+    description:
+      "Inspect and fill PDF forms, merge PDFs, and extract text and tables. Hosted Streamable HTTP server at https://pdfops.dev/api/mcp. A limited keyless trial lets you fill a sample invoice without an account or API key. Raycast connects directly over HTTP; other clients use the local mcp-remote proxy, which requires Node.js.",
+    icon: "https://pdfops.dev/apple-touch-icon.png",
+    homepage: "https://pdfops.dev/mcp#sample-invoice",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://pdfops.dev/api/mcp"],
+    },
+    remoteUrl: "https://pdfops.dev/api/mcp",
   },
   {
     name: "revyl",
