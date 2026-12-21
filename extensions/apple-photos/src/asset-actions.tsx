@@ -2,10 +2,11 @@ import { Action, ActionPanel, Icon, Keyboard } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
 import { type ReactNode, useState } from "react";
 
-import { type Asset, mapsUrl } from "./api/model";
+import { type Asset, mapsUrl, readsText } from "./api/model";
 import { AlbumPicker } from "./add-to-album";
 import {
   copyItem,
+  copyText,
   exportItem,
   openInPhotos,
   openWithApps,
@@ -49,6 +50,14 @@ export function AssetActions({
           shortcut={{ modifiers: ["cmd"], key: "return" }}
           onAction={() => pasteItem(asset)}
         />
+        {readsText(asset) ? (
+          <Action
+            title="Copy Text"
+            icon={Icon.Text}
+            shortcut={{ modifiers: ["cmd", "shift"], key: "t" }}
+            onAction={() => copyText(asset)}
+          />
+        ) : null}
         {details ? (
           <Action.Push
             title="Show Details"

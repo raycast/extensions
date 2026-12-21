@@ -7,7 +7,9 @@ import { useListContext } from "@/context/ListContext";
 import { useCharacterFormatting } from "@/hooks/use-character-formatting";
 
 export const CharacterActionPanel = ({ item, section }: { item: Character; section?: string }) => {
-  const { data: frontmostApp } = usePromise(getFrontmostApplication, []);
+  // getFrontmostApplication can reject with "Cannot get bundle for application".
+  // The paste action already falls back to "Active App", so skip the error toast.
+  const { data: frontmostApp } = usePromise(getFrontmostApplication, [], { onError: () => {} });
   const { findHtmlEntity, setDatasetFilterAnd, filter } = useListContext();
   const html = findHtmlEntity(item.c);
   const formatting = useCharacterFormatting(item);

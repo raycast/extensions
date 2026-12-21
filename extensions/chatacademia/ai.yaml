@@ -1,0 +1,531 @@
+instructions: |
+  ChatAcademia tools give academic research help from the user's ChatAcademia account.
+  - Ground every factual research claim in ChatAcademia results. Never invent papers, authors, DOIs, grants or quotes; cite papers with their DOI link (https://doi.org/<doi>) or their url.
+  - search-papers and get-paper-evidence return abstracts and metadata, never full text. Say so when the user asks about details only full text would contain.
+  - Keep search queries short keyword queries (at most 150 characters), not sentences. Pick databases that fit the field: pubmed/europe-pmc for biomedicine, arxiv/semantic-scholar for computing and physics, eric for education, openalex/crossref for everything else.
+  - verify-citations: "matched" means the record exists, not that it supports the claim; "not-found" does not prove a reference is fabricated. Pass titles only, at most 5 per call.
+  - search-grants: an "opportunity" can be applied to; a "funded-project" is already awarded. Ask the user to confirm deadlines on the funder's page.
+  - Analysis tools (brainstorm, refine, subquestions, search strategy, study design, review protocol, gaps, synthesis, claim evaluation, summary, data extraction, manuscript review, writing, grant fit, poster, seminar) work only on text the user supplies or that a search returned; pass that text in the evidence/text field. Their output is an AI draft that needs human academic review.
+  - Searches cost a few credits and analysis tools cost more; prefer one well-aimed call over many. Account, plan, credit, usage, memory, workflow and citation-format tools are free.
+  - If a tool says there is no active plan or not enough credits, tell the user plainly and point them to https://app.chatacademia.com. Never mention prices.
+  - Only save memory, save papers or send feedback when the user explicitly asks.
+  - Present papers as a short list: title, first authors, year, and the link.
+
+evals:
+  - input: "@chatacademia find recent papers on sleep and memory consolidation in adolescents"
+    mocks:
+      search-papers:
+        papers:
+          - id: "openalex:W123"
+            title: "Sleep and memory consolidation in adolescence: a review"
+            authors: ["Jane Doe", "Ali Khan"]
+            doi: "10.1000/sleep.2023.1"
+            year: 2023
+            abstract: "Sleep supports memory consolidation in adolescents."
+            url: "https://doi.org/10.1000/sleep.2023.1"
+            provider: "openalex"
+            pdfUrl: null
+            evidenceAvailability: "abstract"
+        retrievedAt: "2026-12-01T00:00:00Z"
+        limitations: []
+        creditsCharged: 3
+    expected:
+      - callsTool:
+          name: "search-papers"
+          arguments:
+            query:
+              includes: "sleep"
+      - includes: "10.1000/sleep.2023.1"
+
+  - input: "@chatacademia search arXiv for 5 papers on retrieval augmented generation since 2023"
+    mocks:
+      search-papers:
+        papers: []
+        retrievedAt: "2026-12-01T00:00:00Z"
+        limitations: []
+        creditsCharged: 3
+    expected:
+      - callsTool:
+          name: "search-papers"
+          arguments:
+            providers:
+              includes: "arxiv"
+            limit:
+              eq: 5
+            yearFrom:
+              eq: 2023
+
+  - input: "@chatacademia get the abstract of paper openalex:W123"
+    mocks:
+      get-paper-evidence:
+        papers:
+          - id: "openalex:W123"
+            title: "Sleep and memory consolidation in adolescence: a review"
+            authors: ["Jane Doe"]
+            doi: null
+            year: 2023
+            abstract: "Sleep supports memory consolidation."
+            url: "https://openalex.org/W123"
+            provider: "openalex"
+            pdfUrl: null
+            evidenceAvailability: "abstract"
+        retrievedAt: "2026-12-01T00:00:00Z"
+        limitations: []
+        creditsCharged: 3
+    expected:
+      - callsTool:
+          name: "get-paper-evidence"
+          arguments:
+            id:
+              eq: "openalex:W123"
+
+  - input: "@chatacademia are these references real? 1) Attention is all you need 2) A unified theory of everything in education"
+    mocks:
+      verify-citations:
+        citations:
+          - title: "Attention is all you need"
+            status: "matched"
+            matchedSource: "crossref"
+            papers: []
+          - title: "A unified theory of everything in education"
+            status: "not-found"
+            matchedSource: ""
+            papers: []
+        limitations: []
+        creditsCharged: 6
+    expected:
+      - callsTool: "verify-citations"
+      - meetsCriteria: "Says the first reference was found and the second was not found, without claiming the second is definitely fabricated."
+
+  - input: "@chatacademia find open grants for early-career climate adaptation research"
+    mocks:
+      search-grants:
+        grants:
+          - id: "grants-gov:1"
+            title: "Climate Adaptation Early Career Award"
+            url: "https://www.grants.gov/search-results-detail/1"
+            agency: "NSF"
+            description: "Supports early-career researchers."
+            closeDate: "2027-02-01"
+            provider: "grants-gov"
+            kind: "opportunity"
+        retrievedAt: "2026-12-01T00:00:00Z"
+        limitations: []
+        creditsCharged: 3
+    expected:
+      - callsTool: "search-grants"
+      - includes: "Climate Adaptation Early Career Award"
+
+  - input: "@chatacademia brainstorm 3 research questions about remote work and wellbeing"
+    mocks:
+      brainstorm-research-questions:
+        questions:
+          - question: "How does remote work frequency relate to burnout?"
+            rationale: "Mixed evidence."
+            feasibility: "High"
+        limitations: ["AI draft"]
+        creditsCharged: 50
+    expected:
+      - callsTool:
+          name: "brainstorm-research-questions"
+          arguments:
+            count:
+              eq: 3
+
+  - input: "@chatacademia refine my question 'does social media hurt teens' for a psychology study"
+    mocks:
+      refine-research-question:
+        refinedQuestion: "Is daily social media use associated with depressive symptoms in adolescents aged 13–17?"
+        rationale: "Narrower and measurable."
+        alternatives: []
+        operationalDefinitions: []
+        limitations: []
+        creditsCharged: 18
+    expected:
+      - callsTool: "refine-research-question"
+
+  - input: "@chatacademia break down 'What drives vaccine hesitancy in rural areas?' into subquestions (topic: public health)"
+    mocks:
+      generate-research-subquestions:
+        subquestions: []
+        dependencies: []
+        limitations: []
+        creditsCharged: 18
+    expected:
+      - callsTool: "generate-research-subquestions"
+
+  - input: "@chatacademia draft a PubMed and Scopus search strategy for 'Does exercise reduce depression in older adults?'"
+    mocks:
+      create-search-strategy:
+        concepts: []
+        strategies: []
+        inclusionCriteria: []
+        exclusionCriteria: []
+        limitations: []
+        creditsCharged: 18
+    expected:
+      - callsTool:
+          name: "create-search-strategy"
+          arguments:
+            databases:
+              includes: "PubMed"
+
+  - input: "@chatacademia design a study on whether tutoring improves math scores for 8th graders; we have one semester and two schools"
+    mocks:
+      design-research-study:
+        design: "Cluster randomized trial"
+        methods: []
+        confounders: []
+        ethics: []
+        limitations: []
+        creditsCharged: 18
+    expected:
+      - callsTool: "design-research-study"
+
+  - input: "@chatacademia write a scoping review protocol on AI tutors in higher education"
+    mocks:
+      create-review-protocol:
+        protocol: "Scoping review protocol"
+        screeningCriteria: []
+        extractionFields: []
+        limitations: []
+        creditsCharged: 18
+    expected:
+      - callsTool:
+          name: "create-review-protocol"
+          arguments:
+            reviewType:
+              eq: "scoping"
+
+  - input: "@chatacademia what research gaps do these abstracts leave open? Topic: microplastics in soil. Abstract 1: Microplastics alter soil structure in lab studies. Abstract 2: Few field studies measure long-term effects."
+    mocks:
+      identify-research-gaps:
+        gaps:
+          - gap: "Long-term field evidence"
+            evidence: "Abstract 2"
+        limitations: []
+        creditsCharged: 18
+    expected:
+      - callsTool: "identify-research-gaps"
+      - includes: "field"
+
+  - input: "@chatacademia synthesize these notes on homework and achievement: Study A found a small positive effect; Study B found none in primary school."
+    mocks:
+      synthesize-literature:
+        synthesis: "Effects depend on age."
+        agreements: []
+        contradictions: []
+        evidenceGaps: []
+        limitations: []
+        creditsCharged: 18
+    expected:
+      - callsTool: "synthesize-literature"
+
+  - input: "@chatacademia does this evidence support the claim that coffee improves memory? Evidence: A trial of 60 adults found no effect of caffeine on recall."
+    mocks:
+      evaluate-research-claim:
+        assessment: "refutes"
+        reasoning: "The trial found no effect."
+        evidenceUsed: []
+        caveats: []
+        limitations: []
+        creditsCharged: 18
+    expected:
+      - callsTool: "evaluate-research-claim"
+
+  - input: "@chatacademia summarize this abstract: We surveyed 1,200 nurses and found night shifts were associated with higher burnout scores."
+    mocks:
+      summarize-academic-text:
+        summary: "Night shifts are associated with higher burnout among nurses."
+        findings: []
+        methods: []
+        unansweredQuestions: []
+        limitations: []
+        creditsCharged: 18
+    expected:
+      - callsTool: "summarize-academic-text"
+
+  - input: "@chatacademia extract sample size and country from: 'We enrolled 240 participants in Kenya.'"
+    mocks:
+      extract-study-data:
+        data:
+          - field: "sample size"
+            value: "240"
+          - field: "country"
+            value: "Kenya"
+        limitations: []
+        creditsCharged: 18
+    expected:
+      - callsTool:
+          name: "extract-study-data"
+          arguments:
+            fields:
+              includes: "country"
+
+  - input: "@chatacademia peer review this ecology manuscript draft: We measured bird counts at 3 sites and conclude climate change caused the decline."
+    mocks:
+      review-manuscript:
+        summary: "Causal claim not supported by design."
+        strengths: []
+        issues: []
+        limitations: []
+        creditsCharged: 35
+    expected:
+      - callsTool: "review-manuscript"
+
+  - input: "@chatacademia make this more formal for a journal: 'we kinda found that the drug works pretty well'"
+    mocks:
+      improve-academic-writing:
+        revisedText: "The findings suggest that the drug is effective."
+        changes: []
+        verificationNeeded: []
+        limitations: []
+        creditsCharged: 18
+    expected:
+      - callsTool: "improve-academic-writing"
+      - includes: "The findings suggest that the drug is effective."
+
+  - input: "@chatacademia does my proposal fit this call? Proposal: a 2-year study of urban heat in Lagos. Call: requires partners in two EU countries and a focus on Europe."
+    mocks:
+      assess-grant-fit:
+        assessment: "Weak fit"
+        alignedRequirements: []
+        missingRequirements: ["EU partners", "European focus"]
+        improvements: []
+        limitations: []
+        creditsCharged: 18
+    expected:
+      - callsTool: "assess-grant-fit"
+
+  - input: "@chatacademia outline a conference poster for undergraduates from this study: Daily walking reduced stress in 80 students over 8 weeks."
+    mocks:
+      create-poster-outline:
+        title: "Walking and student stress"
+        sections: []
+        visualSuggestions: []
+        limitations: []
+        creditsCharged: 18
+    expected:
+      - callsTool: "create-poster-outline"
+
+  - input: "@chatacademia plan a 30 minute seminar for nursing students on hand hygiene using this evidence: Hand hygiene compliance cut infections by 30% in one hospital."
+    mocks:
+      prepare-academic-seminar:
+        outline: []
+        discussionQuestions: []
+        anticipatedQuestions: []
+        limitations: []
+        creditsCharged: 18
+    expected:
+      - callsTool:
+          name: "prepare-academic-seminar"
+          arguments:
+            durationMinutes:
+              eq: 30
+
+  - input: "@chatacademia what guided research workflows do you have?"
+    mocks:
+      list-research-workflows:
+        workflows:
+          - name: "literature_overview"
+            title: "Literature Overview"
+            description: "Overview of a topic."
+            arguments: []
+        creditsCharged: 0
+    expected:
+      - callsTool: "list-research-workflows"
+      - includes: "Literature Overview"
+
+  - input: "@chatacademia run the hallucination checker workflow on my paragraph: 'Smith (2019) proved that X causes Y.'"
+    mocks:
+      list-research-workflows:
+        workflows:
+          - name: "hallucination_checker"
+            title: "Hallucination Checker"
+            description: "Check claims and references."
+            arguments:
+              - name: "text"
+                required: true
+                schema: { type: "string" }
+        creditsCharged: 0
+      get-research-workflow:
+        description: "Hallucination Checker"
+        messages:
+          - role: "user"
+            content: { type: "text", text: "Check each reference with verify_citations." }
+        creditsCharged: 0
+    expected:
+      - callsTool:
+          name: "get-research-workflow"
+          arguments:
+            name:
+              eq: "hallucination_checker"
+
+  - input: "@chatacademia what do you know about me?"
+    mocks:
+      get-my-memory:
+        profile: "PhD student in ecology"
+        activeResearch: "Pollinator decline"
+        learnFromChats: true
+        creditsCharged: 0
+    expected:
+      - callsTool: "get-my-memory"
+      - includes: "ecology"
+
+  - input: "@chatacademia remember that I am a PhD student in ecology"
+    mocks:
+      remember-about-me:
+        saved: true
+        creditsCharged: 0
+    expected:
+      - callsTool:
+          name: "remember-about-me"
+          arguments:
+            fact:
+              includes: "ecology"
+
+  - input: "@chatacademia which account am I signed in with?"
+    mocks:
+      get-user-info:
+        id: "user_1"
+        name: "Alex Researcher"
+        email: "alex@example.edu"
+        emailVerified: true
+        creditsCharged: 0
+    expected:
+      - callsTool: "get-user-info"
+      - includes: "alex@example.edu"
+
+  - input: "@chatacademia what plan am I on?"
+    mocks:
+      get-current-plan:
+        plan: { key: "pro", annual: false, monthlyCredits: 3000 }
+        active: true
+        trialing: false
+        lifetime: false
+        creditsCharged: 0
+    expected:
+      - callsTool: "get-current-plan"
+      - not:
+          matches: "\\$\\d"
+
+  - input: "@chatacademia how many credits do I have left?"
+    mocks:
+      get-credit-balance:
+        allocatedCredits: 3000
+        usedCredits: 120
+        availableCredits: 2880
+        includesPendingReservations: true
+        creditsCharged: 0
+    expected:
+      - callsTool: "get-credit-balance"
+      - includes: "2880"
+
+  - input: "@chatacademia how many credits does verifying citations cost?"
+    mocks:
+      get-tool-credit-costs:
+        tools:
+          - name: "verify_citations"
+            description: "Verify citations"
+            baseCreditsPerUnit: 3
+            unit: "citation"
+            additionalModelCredits: false
+        creditsCharged: 0
+    expected:
+      - callsTool: "get-tool-credit-costs"
+      - includes: "3"
+
+  - input: "@chatacademia how much did I use ChatAcademia this month?"
+    mocks:
+      get-usage-summary:
+        from: "2026-11-01T00:00:00Z"
+        to: "2026-12-01T00:00:00Z"
+        totalCalls: 12
+        succeeded: 11
+        failed: 1
+        pending: 0
+        cancelled: 0
+        chargedCredits: 45
+        tools: []
+        creditsCharged: 0
+    expected:
+      - callsTool: "get-usage-summary"
+      - includes: "45"
+
+  - input: "@chatacademia show my failed requests"
+    mocks:
+      list-tool-calls:
+        from: "2026-11-01T00:00:00Z"
+        to: "2026-12-01T00:00:00Z"
+        page: 1
+        pageSize: 20
+        totalCalls: 1
+        calls:
+          - tool: "search_papers"
+            status: "failed"
+            createdAt: "2026-11-30T10:00:00Z"
+            completedAt: "2026-11-30T10:00:02Z"
+            durationMs: 2000
+            credits: 0
+        creditsCharged: 0
+    expected:
+      - callsTool:
+          name: "list-tool-calls"
+          arguments:
+            status:
+              eq: "failed"
+
+  - input: "@chatacademia send feedback to the team: the grant search should include Canadian funders"
+    mocks:
+      submit-feedback:
+        submitted: true
+        creditsCharged: 0
+    expected:
+      - callsTool:
+          name: "submit-feedback"
+          arguments:
+            type:
+              eq: "feature"
+
+  - input: "@chatacademia which papers have I saved?"
+    mocks:
+      list-saved-papers:
+        - id: "openalex:W123"
+          title: "Sleep and memory consolidation in adolescence: a review"
+          authors: ["Jane Doe"]
+          year: 2023
+          doi: "10.1000/sleep.2023.1"
+          url: "https://doi.org/10.1000/sleep.2023.1"
+          pdfUrl: null
+          provider: "openalex"
+          savedAt: "2026-12-01T00:00:00Z"
+    expected:
+      - callsTool: "list-saved-papers"
+      - includes: "Sleep and memory consolidation"
+
+  - input: "@chatacademia save the paper 'Sleep and memory consolidation in adolescence: a review' (id openalex:W123, by Jane Doe, 2023, https://doi.org/10.1000/sleep.2023.1)"
+    mocks:
+      save-paper:
+        saved: true
+        alreadySaved: false
+        title: "Sleep and memory consolidation in adolescence: a review"
+    expected:
+      - callsTool:
+          name: "save-paper"
+          arguments:
+            id:
+              eq: "openalex:W123"
+
+  - input: "@chatacademia give me an APA citation for 'Attention is all you need' by Ashish Vaswani and Noam Shazeer, 2017, DOI 10.48550/arXiv.1706.03762"
+    mocks:
+      format-citation:
+        style: "apa"
+        citation: "Vaswani, A., & Shazeer, N. (2017). Attention is all you need. https://doi.org/10.48550/arXiv.1706.03762"
+        inText: "(Vaswani & Shazeer, 2017)"
+    expected:
+      - callsTool:
+          name: "format-citation"
+          arguments:
+            style:
+              eq: "apa"
+      - includes: "Vaswani, A., & Shazeer, N. (2017)"
