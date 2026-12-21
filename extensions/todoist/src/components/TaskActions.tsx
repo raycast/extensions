@@ -45,7 +45,8 @@ import {
   repeatDuePayload,
   rescheduleDuePayload,
 } from "../helpers/repeat";
-import { ViewMode, getTaskAppUrl, getTaskContentUrls, getTaskUrl } from "../helpers/tasks";
+import { getTaskContentUrls, getTaskLinkTitle } from "../helpers/task-content-urls";
+import { ViewMode, getTaskAppUrl, getTaskUrl } from "../helpers/tasks";
 import { QuickLinkView } from "../home";
 import { useFocusedTask } from "../hooks/useFocusedTask";
 import { ViewProps } from "../hooks/useViewTasks";
@@ -271,13 +272,8 @@ export default function TaskActions({
     <>
       <Action title="Complete Task" icon={Icon.Checkmark} onAction={() => completeTask(task)} />
       <OpenInTodoist appUrl={getTaskAppUrl(task.id)} webUrl={getTaskUrl(task.id)} />
-      {getTaskContentUrls(task.content).map((url, _index, urls) => (
-        <Action.OpenInBrowser
-          key={url}
-          title={urls.length === 1 ? "Open Link in Title" : `Open Link in Title: ${new URL(url).hostname}`}
-          url={url}
-          icon={Icon.Link}
-        />
+      {getTaskContentUrls(task.content).map((url, index, urls) => (
+        <Action.OpenInBrowser key={url} title={getTaskLinkTitle(url, index, urls.length)} url={url} icon={Icon.Link} />
       ))}
       <ActionPanel.Section>
         {focusedTask.id !== task.id ? (
