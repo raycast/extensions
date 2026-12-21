@@ -1,0 +1,63 @@
+// Round 15, VM walk 6 (12-04, `/Volumes/MintVMs/runs/raycast-store-1204f/notes.txt` A1, `evidence/walk/A1d`, `A1e`):
+// Organize a Folder › Desktop, "14 to sort", ↵ Organize Desktop at 12:34:10Z; Mint moved the 14 files at 12:34:15Z
+// (`evidence/final/activity.jsonl`). About 5 s later the row read "14 to sort" again and offered ↵ Organize Desktop;
+// Mac Status later read Desktop "Tidy". After the run the row cleared its plan and asked Mint again, and while Mint
+// looked, the preview from before the run stood in (`result = plan ?? preview.data?.result`).
+//
+// The test evaluates FolderRow's own `const`s (`free-disk-view.mts`) in each state of that sequence, with the preview
+// read as @raycast/utils holds it (its last data kept while it looks again).
+import assert from "node:assert/strict";
+import test from "node:test";
+import { js, render } from "./free-disk-view.mts";
+import { evaluate, viewSource } from "./source-expression.mts";
+import * as model from "../src/mint-model.ts";
+
+const view = viewSource("mint-organize.tsx");
+const ROW = view.indexOf("function FolderRow(");
+
+type Result = { filesMoved: number; categoryCounts: Record<string, number> };
+const before: Result = { filesMoved: 14, categoryCounts: { Other: 8, Screenshots: 6 } };
+const after: Result = { filesMoved: 0, categoryCounts: {} };
+
+/** FolderRow's count, and whether it offers ↵ Organize (its own condition), in one state. */
+function row(state: { plan?: Result; spent?: Result; preview: { data?: { result: Result }; isLoading: boolean } }) {
+  const values = render(view, ROW, ["counted", "result", "toSort", "busy"], {
+    ...model,
+    saved: 14,
+    plan: state.plan,
+    spent: state.spent,
+    preview: state.preview,
+    run: undefined,
+    strike: { active: false },
+  });
+  const offer = /\{(!busy && \(toSort \?\? 1\) > 0 && [^?]+) \? \(\s*<Action title=\{`Organize/.exec(view)?.[1];
+  assert.ok(offer, "the row's ↵ Organize condition");
+  return { toSort: values.toSort as number | undefined, offers: Boolean(evaluate(js(`(${offer})`), values)) };
+}
+
+test("walk 6 A1: after Organize, the row never shows the count from before the run, nor offers ↵ Organize on it", () => {
+  // Opened: the preview answers 14.
+  assert.deepEqual(row({ preview: { data: { result: before }, isLoading: false } }), { toSort: 14, offers: true });
+  // The run ended; Mint is looking again, the old preview still held by the read.
+  assert.deepEqual(row({ spent: before, preview: { data: { result: before }, isLoading: true } }), {
+    toSort: undefined,
+    offers: false,
+  });
+  // Mint's fresh answer: tidy.
+  assert.deepEqual(row({ spent: before, preview: { data: { result: after }, isLoading: false } }), {
+    toSort: 0,
+    offers: false,
+  });
+  // Files arrived since: a fresh count is offered again.
+  const more = { filesMoved: 3, categoryCounts: { Other: 3 } };
+  assert.deepEqual(row({ spent: before, preview: { data: { result: more }, isLoading: false } }), {
+    toSort: 3,
+    offers: true,
+  });
+});
+
+test("through the run, the plan on screen stays the count", () => {
+  assert.equal(model.organizeCount({ plan: before, preview: before, saved: 14 }).toSort, 14);
+  assert.equal(model.organizeCount({ saved: 9 }).toSort, 9);
+  assert.equal(model.organizeCount({ spent: before, saved: 14 }).toSort, undefined);
+});

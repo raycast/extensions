@@ -187,6 +187,24 @@ function headingLevel(line: string): number {
  * Creates the heading at the top of the note body when it doesn't exist.
  */
 export function insertTask(content: string, task: string, heading: string, position: TaskPosition = "prepend"): string {
+  return insertTaskAt(content, task, heading, position).content;
+}
+
+/** Where insertTask put the task: its line, and the range of lines added (start index, count). */
+export interface Insertion {
+  content: string;
+  line: number;
+  start: number;
+  added: number;
+}
+
+/** insertTask, also reporting the task's line so callers can find exactly what was written. */
+export function insertTaskAt(
+  content: string,
+  task: string,
+  heading: string,
+  position: TaskPosition = "prepend"
+): Insertion {
   const eol = content.includes("\r\n") ? "\r\n" : "\n";
   const lines = content.split(/\r?\n/);
   const bodyStart = frontmatterEnd(lines);
@@ -199,7 +217,7 @@ export function insertTask(content: string, task: string, heading: string, posit
     while (rest.length && rest[0].trim() === "") rest.shift();
     const block = [`## ${headingText}`, "", ...taskLines];
     const out = [...lines.slice(0, bodyStart), ...block, ...(rest.length ? ["", ...rest] : [""])];
-    return out.join(eol);
+    return { content: out.join(eol), line: bodyStart + 2, start: bodyStart, added: out.length - lines.length };
   }
 
   if (position === "append") {
@@ -219,8 +237,14 @@ export function insertTask(content: string, task: string, heading: string, posit
     while (last > headingIndex && lines[last].trim() === "") last--;
     if (last > headingIndex) {
       const isListContent = /^\s*([-*+]|\d+[.)])\s/.test(lines[last]) || /^\s+\S/.test(lines[last]);
-      lines.splice(last + 1, 0, ...(isListContent ? taskLines : ["", ...taskLines]));
-      return lines.join(eol);
+      const inserted = isListContent ? taskLines : ["", ...taskLines];
+      lines.splice(last + 1, 0, ...inserted);
+      return {
+        content: lines.join(eol),
+        line: last + 1 + inserted.length - taskLines.length,
+        start: last + 1,
+        added: inserted.length,
+      };
     }
     // Empty section: fall through to the prepend layout
   }
@@ -233,8 +257,9 @@ export function insertTask(content: string, task: string, heading: string, posit
   // Always: heading, one blank line, new task, then whatever followed.
   const insert = ["", ...taskLines];
   if (next < lines.length && !nextIsListItem) insert.push("");
+  const before = lines.length;
   lines.splice(headingIndex + 1, next - headingIndex - 1, ...insert);
-  return lines.join(eol);
+  return { content: lines.join(eol), line: headingIndex + 2, start: headingIndex + 1, added: lines.length - before };
 }
 
 /** Resolves a root-relative Markdown path, refusing anything outside the tasks folder. */
@@ -289,8 +314,14 @@ export async function captureTask(
   input: TaskInput,
   heading: string,
   position: TaskPosition = "prepend"
-): Promise<void> {
+): Promise<Omit<Insertion, "content">> {
   const task = formatTask(input);
   const note = await resolveNote(rootPath, relativeNotePath);
-  await updateNote(note, (content) => insertTask(content, task, heading || "Tasks", position));
+  let where: Omit<Insertion, "content"> = { line: -1, start: -1, added: 0 };
+  await updateNote(note, (content) => {
+    const { content: next, ...rest } = insertTaskAt(content, task, heading || "Tasks", position);
+    where = rest;
+    return next;
+  });
+  return where;
 }

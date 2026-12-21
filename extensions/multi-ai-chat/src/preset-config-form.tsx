@@ -8,11 +8,21 @@ import {
   useNavigation,
 } from "@raycast/api";
 import { randomUUID } from "node:crypto";
-import { useRef, useState } from "react";
-import { AI_SERVICES, type AIServiceId } from "./lib/prompt-urls.js";
+import { Fragment, useRef, useState } from "react";
+import {
+  AI_SERVICES,
+  type AIServiceId,
+  CHATGPT_MODELS,
+} from "./lib/prompt-urls.js";
 import { upsertPreset } from "./lib/preset-storage.js";
 import {
+  BROWSERS,
+  CHATGPT_REASONING_EFFORTS,
   DEFAULT_SERVICE_COUNTS,
+  parseBrowser,
+  parseChatGPTOptions,
+  parseGeminiOptions,
+  parseHotkeyLabel,
   type PromptPreset,
   type PresetServiceCounts,
 } from "./lib/presets.js";
@@ -20,21 +30,36 @@ import {
 type PresetFormValues = {
   name: string;
   template: string;
+  hotkey: string;
+  browser: string;
+  chatgptTemporaryChat: boolean;
+  chatgptModel: string;
+  chatgptReasoningEffort: string;
+  geminiDeepResearch: boolean;
 } & Record<AIServiceId, string>;
 
 const TAB_OPTIONS = [0, 1, 2, 3, 4, 5];
 
 interface PresetConfigFormProps {
   preset?: PromptPreset;
+  /** Prefill from `preset` but save as a new saved prompt. */
+  duplicate?: boolean;
   onSave: (preset: PromptPreset) => void;
 }
 
-export function PresetConfigForm({ preset, onSave }: PresetConfigFormProps) {
-  const [presetId] = useState(() => preset?.id ?? randomUUID());
+export function PresetConfigForm({
+  preset,
+  duplicate = false,
+  onSave,
+}: PresetConfigFormProps) {
+  const [presetId] = useState(() =>
+    preset && !duplicate ? preset.id : randomUUID(),
+  );
   const isSaving = useRef(false);
   const [isLoading, setIsLoading] = useState(false);
   const [nameError, setNameError] = useState<string>();
   const [templateError, setTemplateError] = useState<string>();
+  const [hotkeyError, setHotkeyError] = useState<string>();
   const { pop } = useNavigation();
 
   async function handleSubmit(values: PresetFormValues) {
@@ -61,11 +86,29 @@ export function PresetConfigForm({ preset, onSave }: PresetConfigFormProps) {
       return;
     }
 
+    const chatgpt = parseChatGPTOptions({
+      temporaryChat: values.chatgptTemporaryChat,
+      model: values.chatgptModel,
+      reasoningEffort: values.chatgptReasoningEffort,
+    });
+    const gemini = parseGeminiOptions({
+      deepResearch: values.geminiDeepResearch,
+    });
+    const browser = parseBrowser(values.browser);
+    const hotkey = parseHotkeyLabel(values.hotkey);
+    if (values.hotkey?.trim() && !hotkey) {
+      setHotkeyError("Use 40 characters or fewer");
+      return false;
+    }
     const nextPreset: PromptPreset = {
       id: presetId,
       name,
       template,
       serviceCounts,
+      ...(chatgpt ? { chatgpt } : {}),
+      ...(gemini ? { gemini } : {}),
+      ...(browser ? { browser } : {}),
+      ...(hotkey ? { hotkey } : {}),
     };
     isSaving.current = true;
     setIsLoading(true);
@@ -98,11 +141,22 @@ export function PresetConfigForm({ preset, onSave }: PresetConfigFormProps) {
   }
 
   const counts = preset?.serviceCounts ?? DEFAULT_SERVICE_COUNTS;
+  const savedModel = preset?.chatgpt?.model;
+  const modelOptions =
+    savedModel && !CHATGPT_MODELS.some(({ value }) => value === savedModel)
+      ? [...CHATGPT_MODELS, { value: savedModel, title: savedModel }]
+      : CHATGPT_MODELS;
 
   return (
     <Form
       isLoading={isLoading}
-      navigationTitle={preset ? "Edit Saved Prompt" : "Create Saved Prompt"}
+      navigationTitle={
+        !preset
+          ? "Create Saved Prompt"
+          : duplicate
+            ? "Duplicate Saved Prompt"
+            : "Edit Saved Prompt"
+      }
       actions={
         <ActionPanel>
           <Action.SubmitForm
@@ -117,7 +171,9 @@ export function PresetConfigForm({ preset, onSave }: PresetConfigFormProps) {
         id="name"
         title="Name"
         placeholder="e.g. Recent X Posts"
-        defaultValue={preset?.name}
+        defaultValue={
+          preset && duplicate ? `${preset.name} (Copy)` : preset?.name
+        }
         error={nameError}
         onBlur={(event) =>
           setNameError(event.target.value?.trim() ? undefined : "Enter a name")
@@ -138,28 +194,97 @@ export function PresetConfigForm({ preset, onSave }: PresetConfigFormProps) {
         }
         onChange={() => setTemplateError(undefined)}
       />
+      <Form.TextField
+        id="hotkey"
+        title="Hotkey"
+        placeholder="e.g. ⌥X"
+        info="Shown in the saved prompts list. Raycast doesn't let extensions read hotkeys, so assign the real one to this prompt's Quicklink in Raycast Settings and type the same keys here."
+        defaultValue={duplicate ? undefined : preset?.hotkey}
+        error={hotkeyError}
+        onChange={() => setHotkeyError(undefined)}
+      />
       <Form.Description
         title="Arguments"
-        text="Every named placeholder, such as {topic}, becomes a field when you run this saved prompt. Repeated placeholders reuse the same value."
+        text="Every named placeholder, such as {topic}, becomes a field when you run this saved prompt. Repeated placeholders reuse the same value. {browser-url} is filled with the focused browser tab's URL instead (requires the Raycast browser extension)."
       />
       <Form.Separator />
+      <Form.Dropdown
+        id="browser"
+        title="Browser"
+        info="Opens this saved prompt's tabs in a specific browser. You need to be signed in to the chats there. Automatic sending works only in Chrome, Vivaldi, Brave, or Edge."
+        defaultValue={preset?.browser ?? ""}
+      >
+        <Form.Dropdown.Item title="Extension Default" value="" />
+        {BROWSERS.map(({ value, title }) => (
+          <Form.Dropdown.Item key={value} title={title} value={value} />
+        ))}
+      </Form.Dropdown>
       {AI_SERVICES.map((service) => (
-        <Form.Dropdown
-          key={service.id}
-          id={service.id}
-          title={service.name}
-          defaultValue={String(counts[service.id])}
-        >
-          {TAB_OPTIONS.map((count) => (
-            <Form.Dropdown.Item
-              key={count}
-              title={
-                count === 0 ? "Off" : `${count} tab${count === 1 ? "" : "s"}`
-              }
-              value={String(count)}
+        <Fragment key={service.id}>
+          <Form.Dropdown
+            id={service.id}
+            title={service.name}
+            info={
+              service.id === "gemini"
+                ? "Gemini can't take a prompt from its URL, so the prompt is typed and sent after the tab opens. Requires Chrome, Vivaldi, Brave, or Edge with Allow JavaScript from Apple Events enabled."
+                : undefined
+            }
+            defaultValue={String(counts[service.id])}
+          >
+            {TAB_OPTIONS.map((count) => (
+              <Form.Dropdown.Item
+                key={count}
+                title={
+                  count === 0 ? "Off" : `${count} tab${count === 1 ? "" : "s"}`
+                }
+                value={String(count)}
+              />
+            ))}
+          </Form.Dropdown>
+          {service.id === "chatgpt" ? (
+            <>
+              <Form.Dropdown
+                id="chatgptModel"
+                title="ChatGPT Model"
+                info="Selects the model in ChatGPT. Default keeps the model you used last."
+                defaultValue={savedModel ?? ""}
+              >
+                <Form.Dropdown.Item title="Default" value="" />
+                {modelOptions.map(({ value, title }) => (
+                  <Form.Dropdown.Item key={value} title={title} value={value} />
+                ))}
+              </Form.Dropdown>
+              <Form.Dropdown
+                id="chatgptReasoningEffort"
+                title="ChatGPT Reasoning"
+                info="Sets ChatGPT's reasoning level after the tab opens, then sends the prompt. Requires Chrome, Vivaldi, Brave, or Edge with Allow JavaScript from Apple Events enabled. If the level can't be set, the prompt is sent with ChatGPT's current level. Default keeps the current level and sends only when Auto-send ChatGPT prompts is on in the extension preferences."
+                defaultValue={preset?.chatgpt?.reasoningEffort ?? ""}
+              >
+                <Form.Dropdown.Item
+                  title="Default (keep current level)"
+                  value=""
+                />
+                {CHATGPT_REASONING_EFFORTS.map(({ value, title }) => (
+                  <Form.Dropdown.Item key={value} title={title} value={value} />
+                ))}
+              </Form.Dropdown>
+              <Form.Checkbox
+                id="chatgptTemporaryChat"
+                label="Temporary chat"
+                info="Opens ChatGPT in a temporary chat that stays out of your history."
+                defaultValue={preset?.chatgpt?.temporaryChat ?? false}
+              />
+            </>
+          ) : null}
+          {service.id === "gemini" ? (
+            <Form.Checkbox
+              id="geminiDeepResearch"
+              label="Deep research"
+              info="Turns on Deep research before sending, so Gemini replies with a research plan for you to start. If it can't be turned on, the prompt is typed but not sent."
+              defaultValue={preset?.gemini?.deepResearch ?? false}
             />
-          ))}
-        </Form.Dropdown>
+          ) : null}
+        </Fragment>
       ))}
     </Form>
   );
