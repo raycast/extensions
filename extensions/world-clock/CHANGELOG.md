@@ -1,6 +1,6 @@
 # World Clock Changelog
 
-## [Cleaner City Search] - {PR_MERGE_DATE}
+## [Cleaner City Search] - 2026-12-21
 
 - Search results no longer repeat a city's timezone in an Other section. Raw timezones, such as UTC or Europe/Rome, show only when no city matches.
 - The top match is selected as you type, without the list jumping when cities load.
