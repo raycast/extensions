@@ -1,5 +1,29 @@
 # Model Context Protocol Registry Changelog
 
+## [Update BOIM description] - 2026-12-21
+
+- Update the BOIM (보임) registry entry: BOIM retired its public bids feature on 2026-12-16, so the description now covers all-industry Korean businesses (2.7M+), self-registered vendor cards and traditional markets.
+
+## [Add Ojo de Fuego Radar] - 2026-12-21
+
+- Add Ojo de Fuego Radar to the official registry: read-only data on Spanish firefighter (bombero) public job calls, with open deadlines, upcoming calls and links to the official documents. Hosted Streamable HTTP server at https://ojodefuego.com/mcp, no account or API key required, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
+## [Add MentionBird MCP Server] - 2026-12-21
+
+- Add MentionBird to the official registry: track how AI assistants mention your brand, which competitors are named instead and which pages AI answers cite. Hosted Streamable HTTP server at https://mcp.mentionbird.ai/mcp with OAuth 2.1 sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
+## [Add PostPen MCP Server] - 2026-12-21
+
+- Add PostPen to the official registry: schedule and publish posts to LinkedIn, X, Facebook, Instagram, Threads and YouTube from AI agents. Hosted Streamable HTTP server at https://mcp.postpen.ai with browser OAuth, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
+## [Add Mimon MCP Server] - 2026-12-21
+
+- Add Mimon to the official registry: Brands follow their Creator launches on X (Creators, posts, views, clicks, cost per 1,000 views) and draft a new launch; Creators see their offers and earnings. Hosted Streamable HTTP server at https://getmimon.com/api/mcp with OAuth 2.1 sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
+## [Add NodeWright Registry MCP Server] - 2026-12-21
+
+- Add NodeWright Registry to the official registry: search, browse, and inspect servers in the official MCP Registry, and live-check whether their remote endpoints are reachable and need a sign-in. 5 read-only tools. Hosted Streamable HTTP server at https://mcp.nodewright.com/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; no sign-in, no API key.
+
 ## [Add Embassys MCP Server] - 2026-12-21
 
 - Add Embassys to the official registry: use your email, calendar, documents and tasks (Gmail, Google Calendar, Google Docs, Outlook mail and calendar, Todoist) as you allow, and ask other people for theirs, with every use recorded. Hosted Streamable HTTP server at https://app.embassys.ai/mcp with OAuth 2.1 sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.

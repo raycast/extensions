@@ -5,6 +5,7 @@ import { pathToFileURL } from "url";
 import { DateTime } from "luxon";
 import { createProject, Project, resolveNote } from "./captureTask.service";
 import { openTarget } from "./opener";
+import { isPriority, Priority, PRIORITIES, priorityRank } from "./priority";
 import {
   applyWaitingDefault,
   buildProjectContext,
@@ -28,7 +29,7 @@ import {
   moveTask,
   notesToChildren,
   parseTasks,
-  sortKey,
+  compareTasks,
   TaskStatus,
   toISO,
   today,
@@ -134,6 +135,7 @@ export interface ToolTask {
   /** Things' When: the day the user plans to do it */
   when?: string;
   due?: string;
+  priority?: Priority;
   waiting: boolean;
   overdue: boolean;
   completedOn?: string;
@@ -156,6 +158,7 @@ export function toToolTask(task: MarkdownTask, id: string, ctx: ToolContext, now
     path: task.relativePath,
     when: whenOf(task),
     due: task.due,
+    priority: task.priority,
     waiting: task.waiting,
     overdue: task.status === "open" && groupOf(task, now) === "overdue",
     completedOn: task.done,
@@ -184,6 +187,8 @@ export interface TaskQuery {
   project?: string;
   from?: string;
   to?: string;
+  /** Only tasks at this priority or higher */
+  priority?: string;
   limit?: number;
 }
 
@@ -228,6 +233,7 @@ export function filterTasks(
       if ((q.from || q.to) && !inRange(whenOf(t), q.from, q.to) && !inRange(t.due, q.from, q.to)) return false;
     }
     if (q.project && !matchesProject(t, q.project, projects, inbox)) return false;
+    if (isPriority(q.priority) && (!t.priority || priorityRank(t.priority) > priorityRank(q.priority))) return false;
     if (terms.length) {
       const hay = [t.title, t.note, ...t.children].join(" ").toLowerCase();
       if (!terms.every((term) => hay.includes(term))) return false;
@@ -239,7 +245,7 @@ export function filterTasks(
   matched.sort((a, b) =>
     list === "completed"
       ? (closedDate(b) ?? "").localeCompare(closedDate(a) ?? "")
-      : overdueFirst(a) - overdueFirst(b) || sortKey(a).localeCompare(sortKey(b))
+      : overdueFirst(a) - overdueFirst(b) || compareTasks(a, b)
   );
   const limit = q.limit && q.limit > 0 ? Math.floor(q.limit) : DEFAULT_LIMIT;
   return { tasks: matched.slice(0, limit), total: matched.length };
@@ -295,12 +301,15 @@ export async function listProjects(ctx: ToolContext) {
 
 /* ---------- create ---------- */
 
+const CLEAR = new Set(["none", "clear", "null", "remove"]);
+
 export interface NewTaskInput {
   title: string;
   notes?: string;
   project?: string;
   when?: string;
   due?: string;
+  priority?: string;
   waiting?: boolean;
 }
 
@@ -341,6 +350,9 @@ export function toDrafts(inputs: NewTaskInput[], projects: Project[], inbox: str
         due: checkDate(i.due, "due", warnings),
         warnings,
       };
+      const priority = i.priority?.trim().toLowerCase();
+      if (isPriority(priority)) draft.priority = priority;
+      else if (priority && !CLEAR.has(priority)) warnings.push(`Ignored priority "${i.priority?.trim()}"`);
       if (i.project?.trim() && !isInboxName(i.project, inbox)) {
         const project = findProject(i.project, projects);
         if (project) {
@@ -369,6 +381,7 @@ export function describeDraft(d: DraftTask): string {
     d.projectTitle ?? "Inbox",
     d.when && `when ${d.when}`,
     d.due && `due ${d.due}`,
+    d.priority && `${d.priority} priority`,
     d.notes && "with notes",
     ...d.warnings,
   ]
@@ -436,9 +449,17 @@ export interface TaskUpdate {
   waiting?: boolean;
   status?: TaskStatus;
   project?: string;
+  priority?: string;
 }
 
-const CLEAR = new Set(["none", "clear", "null", "remove"]);
+/** undefined: leave as is; null: clear; otherwise the new priority. */
+export function priorityChange(value: string | undefined): Priority | null | undefined {
+  const v = value?.trim().toLowerCase();
+  if (!v) return undefined;
+  if (CLEAR.has(v)) return null;
+  if (!isPriority(v)) throw new Error(`priority must be one of ${PRIORITIES.join(", ")}, or "none" to clear it.`);
+  return v;
+}
 
 /** undefined: leave as is; null: clear; string: set. */
 export function dateChange(value: string | undefined, label: string): string | null | undefined {
@@ -458,6 +479,7 @@ export function editBlock(block: string[], u: TaskUpdate, followUp?: string, now
   const [current] = parseTasks(line, "x.md", false);
   const when = dateChange(u.when, "when");
   const due = dateChange(u.due, "due");
+  const priority = priorityChange(u.priority);
 
   const title = u.title?.trim();
   if (title) {
@@ -476,6 +498,7 @@ export function editBlock(block: string[], u: TaskUpdate, followUp?: string, now
   }
   if (when !== undefined) line = lineEdits.setWhen(line, toDate(when));
   if (due !== undefined) line = lineEdits.setDate(line, "due", toDate(due));
+  if (priority !== undefined) line = lineEdits.setPriority(line, priority);
   if (u.status && u.status !== current?.status) {
     line =
       u.status === "completed"

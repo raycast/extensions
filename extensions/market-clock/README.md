@@ -12,7 +12,7 @@ No account or API key is required. Market Clock uses scheduled trading hours. It
 
 ### Search Market Hours
 
-Search every exchange and filter by region or your pinned list. Markets are grouped into **Open Now**, **Extended Hours** and **Closed**, each row with a status tag, a countdown and the exchange's local time.
+Search every exchange and filter by region or your favorites. Markets are grouped into **Open Now**, **Extended Hours** and **Closed**, each row with a status tag, a countdown and the exchange's local time.
 
 ![Market Clock](media/market-clock.png)
 
@@ -24,25 +24,31 @@ Press `↵` for the detail pane: today's sessions in your time, upcoming closure
 | `⌘ ↵` | Open the exchange's website |
 | `⌘ D` | Exchange page with today's session bar |
 | `⌘ T` | Market Timeline |
-| `⌘ P` | Pin / unpin the exchange |
+| `⌘ P` | Add to / remove from favorites |
 
 ![Exchange page](media/exchange-detail.png)
 
 ### Market Timeline
 
-Your pinned markets on one 24-hour axis in your local time: overnight, pre-market, regular and after-hours sessions, a now-line, and the next close, next open and best overlap alongside. An exchange closed for a holiday shows a dashed row when no sessions overlap your day. Sessions from adjacent trading dates remain visible.
+Your favorite markets on one 24-hour axis in your local time: overnight, pre-market, regular and after-hours sessions, a now-line, and the next close, next open and best overlap alongside. An exchange closed for a holiday shows a dashed row when no sessions overlap your day. Sessions from adjacent trading dates remain visible.
 
 ### Market Holidays
 
-Closures and early closes for the next 90 days, for your pinned exchanges, all of them, or just one. Early-close dates and times use your timezone. Full holidays retain the exchange date. View the affected exchanges alongside your pins on the day's timeline or add it to Google Calendar.
+Closures and early closes for the next 90 days, for your favorite exchanges, all of them, or just one. Early-close dates and times use your timezone. Full holidays retain the exchange date. View the affected exchanges alongside your favorites on the day's timeline or add it to Google Calendar.
 
 ### Menu Bar (macOS)
 
-Your pinned markets in the menu bar, refreshed every minute: `Open · 2h 14m`, `Closed · 09:15`. The title can show the open count, the first market's countdown, or just the icon.
+Your favorite markets in the menu bar, refreshed every minute: `Open · 2h 14m`, `Closed · 09:15`. The title can show the open count, the first market's countdown, or just the icon.
+
+### Market Session Alerts
+
+Runs in the background every minute and shows a notification when one of your favorite markets opens, for example `NSE regular session opened`. Set **Alert On** to **All Sessions** to also hear about pre-market, after-hours and overnight sessions. Several openings in the same minute share one notification.
+
+Alerts are on by default. Run **Market Session Alerts** once to start it, then turn alerts off any time with **Session Alerts** in the extension's settings.
 
 ## Widgets
 
-Cards for Raycast's root search, all driven by your pinned markets. Counts and event rankings include every pin. Lists and gauges display up to 12 items.
+Cards for Raycast's root search, all driven by your favorite markets. Counts and event rankings include every favorite. Lists and gauges display up to 12 items.
 
 | Widget | Template | Shows |
 | --- | --- | --- |
@@ -60,7 +66,7 @@ Cards for Raycast's root search, all driven by your pinned markets. Counts and e
 - Midday breaks (Tokyo, Hong Kong, Shanghai, Singapore) and early closing days.
 - Weekends and exchange holidays: countdowns skip them and count to the next real open.
 - Your timezone is detected automatically, and daylight saving is handled for you and for every exchange.
-- Pin the markets you follow: the timeline, menu bar and widgets show only those.
+- Favorite the markets you follow: the timeline, menu bar and widgets show only those.
 
 Markets: NSE, BSE, NYSE, NASDAQ, TSX, LSE, Xetra, Euronext Paris, SIX, JSE, TSE, HKEX, SSE, KRX, SGX, ASX.
 

@@ -1,5 +1,9 @@
 # Agent Usage Changelog
 
+## [Fix Claude "HTTP 429"] - 2026-12-21
+
+- Identify the Claude usage request as Claude Code, which the Anthropic usage endpoint now requires, so Claude quotas load again instead of failing with "HTTP 429"
+
 ## [Add Vercel Token Pass usage] - 2026-12-21
 
 - Track the Vercel Token Pass monthly allowance and 5-hour window in the list, menu bar, widget, and background refresh
