@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Search Fragments Homepage Copy] - {PR_MERGE_DATE}
+
+- Search Fragments' entry now matches its homepage: "Cross-check answers and research all in one place. Ask a question or drop in a document: Search Fragments checks it against every AI and source, and tells you what's supported, what's worth chasing, and what can't be found." The tool list is unchanged.
+
 ## [Add Indian Opinion MCP Server] - 2026-12-21
 
 - Add Indian Opinion to the community registry so users can search briefs from 600+ Indian outlets, compare coverage and open the original reporting. Public search requires no sign-in.
