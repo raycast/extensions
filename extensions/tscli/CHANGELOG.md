@@ -1,6 +1,6 @@
 # Changelog
 
-## [1.2.0] - {PR_MERGE_DATE}
+## [1.2.0] - 2026-12-21
 
 - New "Copy SSH" and "Copy Mosh" actions on device rows — copies `ssh <host>` / `mosh <host>` for the device's Tailscale IPv4. The optional "SSH User" preference prepends a username (`ssh user@<ip>`).
 - The current host is now visually marked as "This machine" in the device lists, device detail and the devices widget, with an "Unbind This Machine" action to undo the binding.
