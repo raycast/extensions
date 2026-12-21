@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Update while.sh MCP Server] - {PR_MERGE_DATE}
+## [Update while.sh MCP Server] - 2026-12-21
 
 - Update while.sh in the official registry: the agent reads the company's software with each person's access, deploys apps and their databases on while's hosting, and works under your rules. Same hosted Streamable HTTP server at https://app.while.sh/mcp, with OAuth sign-in.
 
