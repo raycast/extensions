@@ -3,6 +3,36 @@ import fs from "node:fs";
 import path from "node:path";
 import { execa } from "execa";
 
+// yt-dlp's audio file extensions. An audio file has no frame to show, whatever
+// quality was picked.
+export const AUDIO_EXTENSIONS = new Set(
+  [
+    "mp3 m4a aac opus ogg oga wav flac weba mka aiff aif alac ape f4a f4b m4b m4r spx vorbis wma",
+    "3ga ac3 adts au dts isma mp1 mp2 mp4a mpa mpga ra",
+  ].flatMap((line) => line.split(" ")),
+);
+
+export function isAudioFile(filePath: string): boolean {
+  return AUDIO_EXTENSIONS.has(path.extname(filePath).slice(1).toLowerCase());
+}
+
+// A picture from the web: YouTube's own, else the artwork stored with the download.
+export function remoteThumbnail({ url, thumbnail }: { url: string; thumbnail?: string }): string | undefined {
+  return youtubeThumbnail(url) ?? (thumbnail ? markdownImageUrl(thumbnail) : undefined);
+}
+
+// The artwork comes from the site and goes into the sidebar's Markdown, so it
+// must be a web link with nothing in it that could end the image.
+function markdownImageUrl(link: string): string | undefined {
+  try {
+    const parsed = new URL(link);
+    if (parsed.protocol !== "https:" && parsed.protocol !== "http:") return undefined;
+    return parsed.href.replaceAll("(", "%28").replaceAll(")", "%29").replaceAll("\\", "%5C");
+  } catch {
+    return undefined;
+  }
+}
+
 // YouTube's own thumbnail, from the video ID in the URL.
 export function youtubeThumbnail(url: string): string | undefined {
   const id =

@@ -1,13 +1,14 @@
 import { Clipboard, LaunchType, getPreferenceValues, launchCommand, showHUD, Toast } from "@raycast/api";
 import { showFailureToast } from "@raycast/utils";
 import { formatDuration, intervalToDuration } from "date-fns";
-import validator from "validator";
 import { Format, Video } from "./types.js";
 import { existsSync } from "fs";
 import { execSync } from "child_process";
 import { homedir } from "os";
 import { delimiter, dirname } from "path";
 import { isOutdatedYtdlpError } from "./lib/doctor.js";
+import { isVideoLink } from "./lib/tool-url.js";
+import { AUDIO_EXTENSIONS } from "./lib/thumbnail-files.js";
 import { configArgs } from "./lib/ytdlp-config.js";
 import {
   fetchPageHtml,
@@ -21,9 +22,9 @@ import { execa } from "execa";
 export const isWindows = process.platform === "win32";
 export const isMac = process.platform === "darwin";
 
-export async function launchVideoDownloaderCommand(name: "index"): Promise<void> {
+export async function launchVideoDownloaderCommand(name: "index", context?: { url: string }): Promise<void> {
   try {
-    await launchCommand({ name, type: LaunchType.UserInitiated });
+    await launchCommand({ name, type: LaunchType.UserInitiated, context });
   } catch (error) {
     await showFailureToast(error, {
       title: "Could Not Open Command",
@@ -40,9 +41,8 @@ export function looksLikeFilePath(line: string): boolean {
 }
 
 // Whether a URL points at (or into) a playlist. YouTube and most sites carry a
-// `list=` query param on playlist/“watch in playlist” URLs. Used to offer an
-// opt-in "download entire playlist" choice; without it we pass --no-playlist so
-// a single shared link doesn't pull down the whole list.
+// `list=` query param on playlist/“watch in playlist” URLs. Download Video then
+// offers Choose Videos….
 export function hasPlaylist(url: string): boolean {
   try {
     return new URL(url).searchParams.has("list");
@@ -51,6 +51,18 @@ export function hasPlaylist(url: string): boolean {
     // back to a substring check on the query portion.
     return /[?&]list=/.test(url);
   }
+}
+
+// A playlist's own page, with no video picked in it, so Download Video has no
+// single video to look up. Only the singular /playlist: a channel's tabs, such as
+// /@name/playlists, list whole playlists. A link may be typed without its https://.
+export function isPlaylistPage(link: string): boolean {
+  if (!isValidUrl(link)) return false;
+  const text = URL.canParse(link) ? link : `https://${link}`;
+  if (!URL.canParse(text)) return false;
+  const url = new URL(text);
+  // v= is YouTube's: a video picked inside the playlist.
+  return /\/playlist(?:\/|$)/i.test(url.pathname) && !url.searchParams.has("v");
 }
 
 // Pull the raw yt-dlp output from an error. execa puts the command line in
@@ -128,6 +140,18 @@ export function describeYtdlpError(
     };
   }
 
+  // yt-dlp ends a failed connection (DNS, refused, timed out, certificate, cut
+  // off) with the error's type. An answer from the site, such as a 403, ends in
+  // "<HTTPError 403: …>".
+  // This comes before the word checks below, which a host name or a memory
+  // address in the message can match.
+  if (/\(caused by (?:(?:Transport|Proxy|SSL|CertificateVerify)Error\(|<IncompleteRead:)/.test(errorLine)) {
+    return {
+      title: "Couldn't Reach the Site",
+      message: "The connection failed. Check your network, or try again later.",
+      retryable: true,
+    };
+  }
   if (lower.includes("is not a valid url")) {
     return {
       title: "Not a Video Link",
@@ -198,6 +222,13 @@ export function copyToClipboardAction(title: string, text: string, hud = "Copied
       showHUD(hud);
     },
   };
+}
+
+// Ends a progress toast in place. A new toast can be covered by the old one's last
+// progress update, on Raycast versions that apply it late.
+export function failToast(toast: Toast, options: Omit<Toast.Options, "style">): void {
+  const { title, message, primaryAction, secondaryAction } = options;
+  Object.assign(toast, { style: Toast.Style.Failure, title, message, primaryAction, secondaryAction });
 }
 
 function sanitizeWindowsPath(path: string): string {
@@ -301,7 +332,6 @@ export type DownloadOptions = {
   copyToClipboard: boolean;
   startTime?: string;
   endTime?: string;
-  downloadPlaylist?: boolean;
 };
 
 // Shared yt-dlp arguments applied to every invocation (metadata, download,
@@ -398,7 +428,7 @@ export function isNoisyWarning(line: string): boolean {
 }
 
 export function isValidUrl(url: string) {
-  return validator.isURL(url, { require_protocol: false });
+  return isVideoLink(url);
 }
 
 export function formatTbr(tbr: number | null) {
@@ -435,8 +465,6 @@ const hasCodec = ({ vcodec, acodec }: Format) => {
 // when it can't name it, so unset means unknown, not absent.
 const codecState = (codec?: string | null) => (codec === "none" ? "none" : codec ? "named" : "unknown");
 
-const audioExtensions = new Set(["mp3", "m4a", "aac", "opus", "ogg", "oga", "wav", "flac", "weba", "mka"]);
-
 // Whether a format is video or audio, or undefined for one with neither
 // (storyboards). With both codecs unknown, yt-dlp's DASH parser still notes the
 // stream type; failing that, an audio file extension decides.
@@ -449,7 +477,7 @@ export const formatKind = (format: Format): "video" | "audio" | undefined => {
   if (audio === "none") return "video";
   const dashType = /\bDASH (audio|video)\b/.exec(format.format_note ?? "")?.[1];
   if (dashType === "audio" || dashType === "video") return dashType;
-  return audioExtensions.has(format.ext) ? "audio" : "video";
+  return AUDIO_EXTENSIONS.has(format.ext) ? "audio" : "video";
 };
 
 // Whether the source has audio of its own, apart from any video format.
@@ -738,22 +766,37 @@ export function sanitizeVideoTitle(name: string): string {
   return safe.trim() || "untitled";
 }
 
+// One video: the numbered one of a post with several, or the one a link names.
+// Never both flags: for an X link ending in /video/N, --no-playlist wins over the item number.
+export function singleVideoArgs(playlistItem?: number): string[] {
+  return playlistItem ? ["--playlist-items", String(playlistItem)] : ["--no-playlist"];
+}
+
+type YtdlpReadOptions = {
+  log?: (message: string, ...data: unknown[]) => void;
+  // Stops the yt-dlp run when the read is canceled.
+  signal?: AbortSignal;
+};
+
 // Runs yt-dlp --dump-json for loadVideoInfo, logging each run when given a log.
 export function ytdlpDumpJson(
   ytdlPath: string,
-  log?: (message: string, ...data: unknown[]) => void,
+  { log, signal, playlistItem }: YtdlpReadOptions & { playlistItem?: number } = {},
 ): VideoInfoSources["dumpJson"] {
   return async (target, referer) => {
     const args = [
       ...getCommonArgs({ throttle: true }),
-      "--no-playlist",
+      ...singleVideoArgs(playlistItem),
+      // Overrides a --no-simulate in the user's yt-dlp config.
+      "--simulate",
       "--dump-json",
       "--format-sort=res,ext,tbr",
       ...(referer ? ["--referer", referer] : []),
+      "--",
       target,
     ];
     log?.("Fetching video info", { ytdlPath, args });
-    const result = await execa(ytdlPath, args, { env: getYtdlpEnv(ytdlPath) });
+    const result = await execa(ytdlPath, args, { env: getYtdlpEnv(ytdlPath), cancelSignal: signal });
     if (result.stderr) log?.(result.stderr);
     return result.stdout;
   };
@@ -766,7 +809,7 @@ export function ytdlpDumpJson(
 // fetched directly, logged out.
 export function ytdlpFetchPage(
   ytdlPath: string,
-  log?: (message: string, ...data: unknown[]) => void,
+  { log, signal }: YtdlpReadOptions = {},
 ): VideoInfoSources["fetchHtml"] {
   return async (url) => {
     const args = [
@@ -778,6 +821,7 @@ export function ytdlpFetchPage(
       "--skip-download",
       "--no-playlist",
       "--no-warnings",
+      "--",
       url,
     ];
     log?.("No video found by yt-dlp; reading the page for an embedded one", { url });
@@ -788,7 +832,9 @@ export function ytdlpFetchPage(
       reject: false,
       timeout: 60_000,
       maxBuffer: 4 * MAX_PAGE_BYTES,
+      cancelSignal: signal,
     });
+    signal?.throwIfAborted();
     const page =
       result.isMaxBuffer || result.timedOut ? undefined : parseDumpedPage(`${result.stdout}\n${result.stderr}`);
     if (page) return page;
