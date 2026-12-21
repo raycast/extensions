@@ -54,7 +54,7 @@ function Updates() {
       refresh: revalidate,
     });
 
-  const item = (line: UpdateLine, attention: boolean) => (
+  const item = (line: UpdateLine, attention: boolean, inDigest = true) => (
     <List.Item
       key={line.id}
       id={line.id}
@@ -138,7 +138,7 @@ function Updates() {
                 }}
               />
             )}
-            {data && (
+            {data && inDigest && (
               <Action
                 title="Let Go of This Digest"
                 icon={Icon.Tray}
@@ -199,7 +199,7 @@ function Updates() {
       <List.Section title="Routine">{shown(data?.routine).map((line) => item(line, false))}</List.Section>
       {(data?.since?.lines?.length ?? 0) > 0 && (
         <List.Section title={data?.since?.label || "Arriving for Next Digest"}>
-          {shown(data?.since?.lines).map((line) => item(line, false))}
+          {shown(data?.since?.lines).map((line) => item(line, false, false))}
         </List.Section>
       )}
       <SearchSection search={search} badge={badge} pane={pane} preview={preview} sync={sync} onChange={revalidate} />

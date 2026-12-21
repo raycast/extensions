@@ -90,7 +90,7 @@ function Now({ launchContext }: LaunchProps<{ launchContext: { itemId: string } 
               return (
                 <List.Item
                   key={`breakthrough-${item.message_id}`}
-                  id={item.thread_id}
+                  id={`breakthrough-${item.message_id}`}
                   icon={senderFace(item.sender_name, item.sender_email)}
                   title={item.sender_name ?? item.sender_email}
                   subtitle={item.subject}
