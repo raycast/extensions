@@ -1,6 +1,6 @@
 import { Action, ActionPanel, Color, getPreferenceValues, Icon, Widget } from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
-import { openCommand } from "../lib/launch";
+import { openCommand, openGame } from "../lib/launch";
 import { fetchScoreboard, Game } from "../api/espn";
 import { LEAGUES, leagueByKey } from "../lib/leagues";
 import { getFollowedTeams } from "../lib/storage";
@@ -63,11 +63,14 @@ export default function LeagueScoresWidget() {
               followed ? [{ icon: { source: Icon.Star, tintColor: Color.Yellow }, tooltip: "Followed team" }] : []
             }
             actions={
-              g.url ? (
-                <ActionPanel>
-                  <Action.OpenInBrowser title="Open Game on ESPN" url={g.url} />
-                </ActionPanel>
-              ) : undefined
+              <ActionPanel>
+                <Action
+                  title="Show Box Score"
+                  icon={Icon.BarChart}
+                  onAction={openGame(data?.league.key ?? leagueKey, g.id)}
+                />
+                {g.url && <Action.OpenInBrowser title="Open Game on ESPN" url={g.url} />}
+              </ActionPanel>
             }
           />
         );

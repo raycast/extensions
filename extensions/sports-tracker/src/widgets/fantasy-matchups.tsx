@@ -1,6 +1,6 @@
 import { Action, ActionPanel, Color, Icon, Widget } from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
-import { openCommand, openMatchup } from "../lib/launch";
+import { openCommand, openFantasy } from "../lib/launch";
 import { formatPoints } from "../api/fantasy";
 import { LeagueRow, loadLeagueRows, shortName } from "../lib/summary";
 
@@ -74,14 +74,16 @@ export default function FantasyMatchupsWidget() {
             }
             actions={
               <ActionPanel>
-                {row.me && row.opp && (
-                  <Action title="Show Player Scores" icon={Icon.Person} onAction={openMatchup(row.league.key)} />
-                )}
-                {row.snap?.url ? (
-                  <Action.OpenInBrowser title="Open League" url={row.snap.url} />
+                {row.me && row.opp ? (
+                  <Action
+                    title="Show Player Scores"
+                    icon={Icon.Person}
+                    onAction={openFantasy(row.league.key, "matchup")}
+                  />
                 ) : (
-                  <Action title="Open Fantasy Leagues" icon={Icon.Trophy} onAction={launch("fantasy-leagues")} />
+                  <Action title="Show League" icon={Icon.List} onAction={openFantasy(row.league.key, "league")} />
                 )}
+                {row.snap?.url && <Action.OpenInBrowser title="Open League" url={row.snap.url} />}
               </ActionPanel>
             }
           />

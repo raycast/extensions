@@ -13,7 +13,7 @@ import {
 import { LeagueDetail } from "./components/LeagueDetail";
 import { MatchupDetail } from "./components/MatchupDetail";
 import { useFantasyLeagues } from "./lib/hooks";
-import { MatchupLaunchContext } from "./lib/launch";
+import { FantasyLaunchContext } from "./lib/launch";
 import { FantasyLeagueConfig, removeFantasyLeague } from "./lib/storage";
 
 async function loadSnapshots(leagues: FantasyLeagueConfig[]) {
@@ -29,15 +29,17 @@ async function loadSnapshots(leagues: FantasyLeagueConfig[]) {
   return Object.fromEntries(results) as Record<string, FantasySnapshot | { error: string }>;
 }
 
-/** Widgets and the menu bar launch this command with a league to show its player scores right away. */
-export default function Command({ launchContext }: LaunchProps<{ launchContext?: MatchupLaunchContext }>) {
-  return launchContext?.leagueKey ? <LaunchedMatchup leagueKey={launchContext.leagueKey} /> : <FantasyLeagues />;
+/** Widgets and the menu bar launch this command with a league to show right away. */
+export default function Command({ launchContext }: LaunchProps<{ launchContext?: FantasyLaunchContext }>) {
+  return launchContext?.leagueKey ? <LaunchedLeague {...launchContext} /> : <FantasyLeagues />;
 }
 
-function LaunchedMatchup({ leagueKey }: { leagueKey: string }) {
+function LaunchedLeague({ leagueKey, view }: FantasyLaunchContext) {
   const { data: leagues, isLoading } = useFantasyLeagues();
   const league = leagues?.find((l) => l.key === leagueKey);
-  if (league) return <MatchupDetail league={league} isRoot />;
+  if (league) {
+    return view === "league" ? <LeagueDetail league={league} isRoot /> : <MatchupDetail league={league} isRoot />;
+  }
   return isLoading ? <List isLoading /> : <FantasyLeagues />;
 }
 

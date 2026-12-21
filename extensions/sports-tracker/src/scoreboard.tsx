@@ -1,10 +1,12 @@
-import { Action, ActionPanel, Color, Icon, List, Keyboard } from "@raycast/api";
+import { Action, ActionPanel, Color, Icon, LaunchProps, List, Keyboard } from "@raycast/api";
 import { useCachedPromise, useCachedState } from "@raycast/utils";
 import { useState } from "react";
 import { fetchScoreboard, Game } from "./api/espn";
 import { ErrorView } from "./components/ErrorView";
+import { GameDetail } from "./components/GameDetail";
 import { gameMarkdown, matchupTitle, stateTag, teamIcon } from "./components/game";
 import { useFollowedTeams } from "./lib/hooks";
+import { GameLaunchContext } from "./lib/launch";
 import { LEAGUES, leagueByKey } from "./lib/leagues";
 
 function shiftDays(d: Date, n: number) {
@@ -13,7 +15,12 @@ function shiftDays(d: Date, n: number) {
   return copy;
 }
 
-export default function Scoreboard() {
+/** Widgets and the menu bar launch this command with a game to show its box score right away. */
+export default function Command({ launchContext }: LaunchProps<{ launchContext?: GameLaunchContext }>) {
+  return launchContext?.eventId ? <GameDetail {...launchContext} isRoot /> : <Scoreboard />;
+}
+
+function Scoreboard() {
   const [leagueKey, setLeagueKey] = useCachedState("scoreboard-league", LEAGUES[0].key);
   const [dayOffset, setDayOffset] = useState(0);
   const league = leagueByKey(leagueKey) ?? LEAGUES[0];
@@ -119,6 +126,11 @@ export default function Scoreboard() {
               detail={<List.Item.Detail markdown={gameMarkdown(g)} />}
               actions={
                 <ActionPanel>
+                  <Action.Push
+                    title="Show Box Score"
+                    icon={Icon.BarChart}
+                    target={<GameDetail leagueKey={league.key} eventId={g.id} />}
+                  />
                   {g.url && <Action.OpenInBrowser title="Open Game on ESPN" url={g.url} />}
                   <Action
                     title="Refresh"

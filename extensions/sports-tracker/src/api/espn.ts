@@ -1,7 +1,7 @@
 import { getJson } from "../lib/http";
 import { LeagueDef } from "../lib/leagues";
 
-const BASE = "https://site.api.espn.com/apis/site/v2/sports";
+export const BASE = "https://site.api.espn.com/apis/site/v2/sports";
 
 export interface Team {
   id: string;

@@ -21,7 +21,16 @@ function sideLabel(s: ResolvedSide) {
   return `${s.team?.name ?? s.teamId} ${formatPoints(s.score)}`;
 }
 
-export function LeagueDetail({ league: initial, onChange }: { league: FantasyLeagueConfig; onChange?: () => void }) {
+export function LeagueDetail({
+  league: initial,
+  onChange,
+  isRoot = false,
+}: {
+  league: FantasyLeagueConfig;
+  onChange?: () => void;
+  /** Shown as a command's first screen */
+  isRoot?: boolean;
+}) {
   const [league, setLeague] = useState(initial);
   const {
     data: snap,
@@ -64,7 +73,7 @@ export function LeagueDetail({ league: initial, onChange }: { league: FantasyLea
   return (
     <List
       isLoading={isLoading}
-      navigationTitle={snap?.leagueName ?? league.name}
+      navigationTitle={isRoot ? undefined : (snap?.leagueName ?? league.name)}
       searchBarPlaceholder="Filter matchups and teams"
     >
       {error && !snap && (

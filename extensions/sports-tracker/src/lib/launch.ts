@@ -3,9 +3,16 @@ import { showFailureToast } from "@raycast/utils";
 
 type LaunchContext = LaunchProps["launchContext"];
 
-/** Context for "fantasy-leagues" that opens the player scores of one saved league. */
-export interface MatchupLaunchContext {
+/** Context for "fantasy-leagues" that opens one saved league, at my matchup's player scores or at the league overview. */
+export interface FantasyLaunchContext {
   leagueKey: string;
+  view: "matchup" | "league";
+}
+
+/** Context for "scoreboard" that opens one game's box score. */
+export interface GameLaunchContext {
+  leagueKey: string;
+  eventId: string;
 }
 
 const TITLES: Record<string, string> = {
@@ -33,8 +40,14 @@ export function openCommand(name: string, feedback: "toast" | "hud" = "toast", c
   };
 }
 
-/** Opens the player-by-player scores of my matchup in a saved league. */
-export function openMatchup(leagueKey: string) {
-  const context: MatchupLaunchContext = { leagueKey };
+/** Opens a saved fantasy league from a widget or the menu bar. */
+export function openFantasy(leagueKey: string, view: FantasyLaunchContext["view"]) {
+  const context: FantasyLaunchContext = { leagueKey, view };
   return openCommand("fantasy-leagues", "hud", { ...context });
+}
+
+/** Opens a game's box score from a widget or the menu bar. */
+export function openGame(leagueKey: string, eventId: string) {
+  const context: GameLaunchContext = { leagueKey, eventId };
+  return openCommand("scoreboard", "hud", { ...context });
 }

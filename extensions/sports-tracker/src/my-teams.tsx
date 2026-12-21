@@ -1,6 +1,7 @@
 import { Action, ActionPanel, Color, Icon, List, Keyboard } from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
 import { TeamDetail } from "./api/espn";
+import { GameDetail } from "./components/GameDetail";
 import { matchupTitle, scorelineMarkdown, teamIcon } from "./components/game";
 import { TeamSchedule } from "./components/TeamSchedule";
 import { useFollowedTeams } from "./lib/hooks";
@@ -92,6 +93,13 @@ export default function MyTeams() {
             actions={
               <ActionPanel>
                 <Action.Push title="Show Schedule" icon={Icon.Calendar} target={<TeamSchedule team={t} />} />
+                {game && (
+                  <Action.Push
+                    title="Show Box Score"
+                    icon={Icon.BarChart}
+                    target={<GameDetail leagueKey={t.leagueKey} eventId={game.id} />}
+                  />
+                )}
                 {game?.url && <Action.OpenInBrowser title="Open Game on ESPN" url={game.url} />}
                 {detail?.team.url && <Action.OpenInBrowser title="Open Team on ESPN" url={detail.team.url} />}
                 <Action

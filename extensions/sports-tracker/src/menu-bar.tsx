@@ -1,16 +1,7 @@
-import {
-  Color,
-  getPreferenceValues,
-  Icon,
-  Image,
-  MenuBarExtra,
-  open,
-  openCommandPreferences,
-  Keyboard,
-} from "@raycast/api";
+import { Color, getPreferenceValues, Icon, Image, MenuBarExtra, openCommandPreferences, Keyboard } from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
-import { Game, gameLine } from "./api/espn";
-import { openCommand, openMatchup } from "./lib/launch";
+import { gameLine } from "./api/espn";
+import { openCommand, openFantasy, openGame } from "./lib/launch";
 import { LeagueRow, loadLeagueRows, loadTeamRows, TeamRow } from "./lib/summary";
 
 async function loadMenu(showFantasy: boolean): Promise<{ teams: TeamRow[]; leagues: LeagueRow[] }> {
@@ -50,10 +41,6 @@ export default function MenuBar() {
     title = firstFantasy?.line;
   }
 
-  const openGame = (g?: Game, fallback?: string) => {
-    const url = g?.url ?? fallback;
-    if (url) open(url);
-  };
   const launch = (name: string) => openCommand(name, "hud");
 
   const isEmpty = teams.length === 0 && leagues.length === 0;
@@ -74,7 +61,7 @@ export default function MenuBar() {
               key={t.team.key}
               icon={logo(t.team.logo)}
               title={teamTitle(t) ?? t.team.name}
-              onAction={() => openGame(t.detail?.nextGame)}
+              onAction={t.detail?.nextGame ? openGame(t.team.leagueKey, t.detail.nextGame.id) : launch("my-teams")}
             />
           ))}
         </MenuBarExtra.Section>
@@ -91,7 +78,7 @@ export default function MenuBar() {
                 title={teamTitle(t) ?? `${t.team.abbreviation} · No game scheduled`}
                 subtitle={t.detail?.record}
                 tooltip={t.detail?.standing}
-                onAction={() => openGame(t.detail?.nextGame, t.detail?.team.url)}
+                onAction={t.detail?.nextGame ? openGame(t.team.leagueKey, t.detail.nextGame.id) : launch("my-teams")}
               />
             ))}
         </MenuBarExtra.Section>
@@ -112,7 +99,7 @@ export default function MenuBar() {
               }
               title={l.line ?? l.snap?.leagueName ?? l.league.name}
               subtitle={l.line ? (l.snap?.leagueName ?? l.league.name) : l.snap ? "Set your team" : "Couldn't load"}
-              onAction={l.line ? openMatchup(l.league.key) : launch("fantasy-leagues")}
+              onAction={openFantasy(l.league.key, l.line ? "matchup" : "league")}
             />
           ))}
         </MenuBarExtra.Section>

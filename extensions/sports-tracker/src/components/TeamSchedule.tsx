@@ -3,6 +3,7 @@ import { useCachedPromise } from "@raycast/utils";
 import { fetchSchedule } from "../api/espn";
 import { leagueByKey } from "../lib/leagues";
 import { FollowedTeam } from "../lib/storage";
+import { GameDetail } from "./GameDetail";
 import { ErrorView } from "./ErrorView";
 import { matchupTitle, resultFor, stateTag, teamIcon } from "./game";
 
@@ -34,6 +35,11 @@ export function TeamSchedule({ team }: { team: FollowedTeam }) {
         accessories={[result ? { tag: { value: result.text, color: result.color } } : stateTag(g)]}
         actions={
           <ActionPanel>
+            <Action.Push
+              title="Show Box Score"
+              icon={Icon.BarChart}
+              target={<GameDetail leagueKey={team.leagueKey} eventId={g.id} />}
+            />
             {g.url && <Action.OpenInBrowser title="Open Game on ESPN" url={g.url} />}
             <Action title="Refresh" icon={Icon.ArrowClockwise} onAction={revalidate} />
           </ActionPanel>

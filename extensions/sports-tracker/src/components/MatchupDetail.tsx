@@ -9,6 +9,7 @@ import {
   PROVIDERS,
   resolveMatchup,
 } from "../api/fantasy";
+import { escapeMarkdown, markdownTable } from "../lib/markdown";
 import { FantasyLeagueConfig } from "../lib/storage";
 import { LeagueDetail } from "./LeagueDetail";
 
@@ -36,12 +37,10 @@ function zip(left: PlayerScore[], right: PlayerScore[]): Pair[] {
   return Array.from({ length: Math.max(left.length, right.length) }, (_, i) => [left[i], right[i]]);
 }
 
-const escape = (text: string) => text.replace(/[\\|*_`[\]<>~]/g, "\\$&");
-
 function playerCell(p?: PlayerScore) {
   if (!p) return "–";
   const info = [p.position === p.slot ? undefined : p.position, p.proTeam].filter(Boolean).join(" · ");
-  return info ? `${escape(p.name)} *${escape(info)}*` : escape(p.name);
+  return info ? `${escapeMarkdown(p.name)} *${escapeMarkdown(info)}*` : escapeMarkdown(p.name);
 }
 
 /** The higher score of a pair is bold. */
@@ -55,17 +54,17 @@ function table(header: string[], pairs: Pair[], slotOf: (pair: Pair) => string) 
   const rows = pairs.map(([l, r]) => [
     playerCell(l),
     pointsCell(l, r),
-    escape(slotOf([l, r])),
+    escapeMarkdown(slotOf([l, r])),
     pointsCell(r, l),
     playerCell(r),
   ]);
-  return [header, [":--", "--:", ":-:", ":--", "--:"], ...rows].map((cells) => `| ${cells.join(" | ")} |`).join("\n");
+  return markdownTable(header, [":--", "--:", ":-:", ":--", "--:"], rows);
 }
 
 function matchupMarkdown({ week, sides, players }: Awaited<ReturnType<typeof loadMatchup>>): string {
   const [me, opp] = sides;
   if (!me) return "# No matchup this week";
-  const name = (side?: typeof me) => (side ? escape(side.team?.name ?? side.teamId) : "Bye");
+  const name = (side?: typeof me) => (side ? escapeMarkdown(side.team?.name ?? side.teamId) : "Bye");
   const left = players[me.teamId] ?? [];
   const right = opp ? (players[opp.teamId] ?? []) : [];
   if (left.length + right.length === 0) return "# No lineups yet";
@@ -113,7 +112,7 @@ export function MatchupDetail({
   const markdown = data
     ? matchupMarkdown(data)
     : error
-      ? `# Couldn't load player scores\n\n${escape(error.message)}\n\nPress Enter to try again.`
+      ? `# Couldn't load player scores\n\n${escapeMarkdown(error.message)}\n\nPress Enter to try again.`
       : "";
 
   return (

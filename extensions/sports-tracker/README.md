@@ -4,14 +4,14 @@ Follow teams, check scores and track fantasy leagues in Raycast, with root-searc
 
 ## Commands
 
-| Command                | What it does                                                                                                                        |
-| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| **My Teams**           | Record, standing, and the live, just-finished or next game for each team you follow. Reorder with ⌘⌥↑/↓.                            |
-| **Find Teams**         | Search teams by league and follow them.                                                                                             |
-| **Scoreboard**         | Live, upcoming and final games for any league. Use ⌘[ / ⌘] to change the day. Followed teams are starred.                           |
-| **Fantasy Leagues**    | Your matchup score and record for each league; open one for all matchups and standings, or a matchup for player-by-player scores.   |
-| **Add Fantasy League** | Connect a Sleeper, ESPN, Yahoo or Fleaflicker league.                                                                               |
-| **Sports Menu Bar**    | Menu bar command that refreshes every 5 minutes. Its title shows a live game first, then your fantasy matchup, then your next game. |
+| Command                | What it does                                                                                                                             |
+| ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| **My Teams**           | Record, standing, and the live, just-finished or next game for each team you follow. Reorder with ⌘⌥↑/↓.                                 |
+| **Find Teams**         | Search teams by league and follow them.                                                                                                  |
+| **Scoreboard**         | Live, upcoming and final games for any league. Press Enter for the box score. Use ⌘[ / ⌘] to change the day. Followed teams are starred. |
+| **Fantasy Leagues**    | Your matchup score and record for each league; open one for all matchups and standings, or a matchup for player-by-player scores.        |
+| **Add Fantasy League** | Connect a Sleeper, ESPN, Yahoo or Fleaflicker league.                                                                                    |
+| **Sports Menu Bar**    | Menu bar command that refreshes every 5 minutes. Its title shows a live game first, then your fantasy matchup, then your next game.      |
 
 ## Widgets
 
@@ -21,7 +21,7 @@ Add these to the top of Raycast's root search from **Manage Widgets**. Each refr
 | ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **My Teams & Fantasy** | One tile per followed team (live score, recent final or next game, and record), plus a tile with your score in each fantasy league that's in season. Live games come first, and a final score stays up for about three hours. Select a fantasy tile to see each player's score. The fantasy tiles can be turned off in Widget Settings. |
 | **Fantasy Matchups**   | Your score against your opponent in each league that's in season, green when you're ahead and red when you're behind. Select one to see each player's score.                                                                                                                                                                            |
-| **League Scores**      | Today's games for one league, with teams you follow first. Pick the league in Widget Settings.                                                                                                                                                                                                                                          |
+| **League Scores**      | Today's games for one league, with teams you follow first. Select a game for its box score. Pick the league in Widget Settings.                                                                                                                                                                                                         |
 
 Leagues before their draft or after their season ends are hidden from the widgets and the menu bar. They still appear in **Fantasy Leagues**, tagged Offseason.
 
