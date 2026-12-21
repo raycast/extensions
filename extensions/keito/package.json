@@ -228,7 +228,7 @@
   ],
   "dependencies": {
     "@raycast/api": "1.103.3",
-    "@raycast/utils": "1.19.1",
+    "@raycast/utils": "^2.3.3",
     "dayjs": "^1.11.23"
   },
   "devDependencies": {
@@ -251,5 +251,8 @@
   "contributors": [
     "bchopson",
     "mrpunkin"
-  ]
+  ],
+  "overrides": {
+    "minimatch@>=9 <11": "^11.0.13"
+  }
 }

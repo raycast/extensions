@@ -328,6 +328,50 @@
       ]
     }
   ],
+  "widgets": [
+    {
+      "name": "agent-limits",
+      "title": "Agent Limits",
+      "description": "Each agent's most used limit as a ring",
+      "interval": "5m"
+    },
+    {
+      "name": "all-limits",
+      "title": "All Limits",
+      "description": "Every limit with its usage and reset time",
+      "interval": "5m"
+    },
+    {
+      "name": "limit-status",
+      "title": "Limit Status",
+      "description": "Whether any limit is running high",
+      "interval": "5m"
+    },
+    {
+      "name": "next-reset",
+      "title": "Next Reset",
+      "description": "A countdown to the next limit that resets",
+      "interval": "5m"
+    },
+    {
+      "name": "usage-totals",
+      "title": "Claude Code Cost",
+      "description": "Estimated cost today, this week and this month",
+      "interval": "15m"
+    },
+    {
+      "name": "usage-trend",
+      "title": "Claude Code Trend",
+      "description": "Daily cost and tokens over the last 30 days",
+      "interval": "15m"
+    },
+    {
+      "name": "current-session",
+      "title": "Claude Code Session",
+      "description": "The running five-hour session, with its cost and tokens",
+      "interval": "5m"
+    }
+  ],
   "preferences": [
     {
       "name": "defaultView",
@@ -620,12 +664,12 @@
     ]
   },
   "dependencies": {
-    "@raycast/api": "^2.11.1",
+    "@raycast/api": "^2.17.1",
     "@raycast/utils": "^2.3.3",
     "date-fns": "^4.1.0",
     "es-toolkit": "^1.39.3",
     "ts-pattern": "^5.7.1",
-    "zod": "^3.25.61"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@raycast/eslint-config": "^2.1.1",
@@ -648,5 +692,8 @@
   },
   "platforms": [
     "macOS"
-  ]
+  ],
+  "overrides": {
+    "minimatch@>=9 <11": "^11.0.13"
+  }
 }

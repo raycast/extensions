@@ -44,21 +44,16 @@ export function getIPV6Address() {
   return null;
 }
 
-export async function getIPGeolocation(ipv4: string) {
-  try {
-    const response = await axios({
-      method: "GET",
-      url: IP_GEOLOCATION_API + ipv4,
-      params: {
-        lang: language,
-        fields: "585727",
-      },
-    });
-    return response.data as IPGeolocation;
-  } catch (reason) {
-    console.error(`getIPGeolocation error: ${reason}`);
-    return { status: "fail" } as IPGeolocation;
-  }
+export async function getIPGeolocation(host: string) {
+  const response = await axios<IPGeolocation>({
+    method: "GET",
+    url: IP_GEOLOCATION_API + host,
+    params: {
+      lang: language,
+      fields: "585727",
+    },
+  });
+  return response.data;
 }
 
 export const getArgument = (arg: string, argKey: string) => {
