@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add MakersMCP MCP Server] - {PR_MERGE_DATE}
+## [Add MakersMCP MCP Server] - 2026-12-21
 
 - Add MakersMCP to the official registry: eight open source kits for makers (easybrandkit, easyfontkit, easyscreenshotkit, launch-film, reframekit, easycaptionkit, musicfit and voiceoverfit) in one local stdio server from npm, `npx -y makersmcp@0.2.8`, that runs on your own machine with no account or key.
 
