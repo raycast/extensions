@@ -8,6 +8,18 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "agentsplit",
+    title: "AgentSplit",
+    description: "Split expenses using your agent. Free, open-source group ledger with multi-currency balances.",
+    icon: "https://agentsplit.net/logo/512x512.png",
+    homepage: "https://agentsplit.net",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://agentsplit.net/mcp"],
+    },
+    remoteUrl: "https://agentsplit.net/mcp",
+  },
+  {
     name: "chargebackdesk",
     title: "ChargebackDesk",
     description:
@@ -7672,6 +7684,18 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
       env: {
         RINHELP_AUTH_HEADER: "Bearer YOUR_RINHELP_API_KEY",
       },
+    },
+  },
+  {
+    name: "roost",
+    title: "Roost",
+    description:
+      "Search and read the mail in Roost, the Mac mail app for many inboxes (Gmail, Outlook, iCloud, Yahoo, Zoho, any IMAP), from Raycast AI and your other AI apps, and save drafts you send yourself. Nothing sends, moves or deletes mail. Local stdio server inside the app at /Applications/Roost.app/Contents/MacOS/Roost --mcp, Mac only, no API key. Roost asks which inboxes an app may see. An AI app may send what it reads to its own cloud service. Paid app, free for 3 days.",
+    icon: "https://roostmail.app/assets/icon-256.png",
+    homepage: "https://roostmail.app/features/mcp?utm_source=raycast&utm_medium=directory&utm_campaign=raycast-mcp",
+    configuration: {
+      command: "/Applications/Roost.app/Contents/MacOS/Roost",
+      args: ["--mcp"],
     },
   },
   {
