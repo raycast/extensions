@@ -1,6 +1,6 @@
 # Bearing Changelog
 
-## [Initial Version] - {PR_MERGE_DATE}
+## [Initial Version] - 2026-12-21
 
 - Day Overview in the menu bar: now and next, focus timer, tasks due.
 - Today, Search Tasks, New Task, Quick Add Task, Complete Task, Start Focus and Stop Focus commands.
