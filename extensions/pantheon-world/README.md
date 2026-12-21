@@ -12,9 +12,9 @@ This is a **Raycast** extension for [Pantheon.World](https://pantheon.world/).
 
 The extension ships with 3 commands:
 
-1. **Search Occupations** - Discover the fields and professions that shaped history's most notable people
-2. **Search People** - Discover the most influential individuals in human history across every field, country, and era
-3. **Search Places** - Discover the cities and towns that shaped history's most notable people
+1. **Explore Occupations** - Discover the fields and professions that shaped history's most notable people
+2. **Explore People** - Discover the most influential individuals in human history across every field, country, and era
+3. **Explore Places** - Discover the cities and towns that shaped history's most notable people
 
 ---
 
