@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add ListMitten MCP Server] - {PR_MERGE_DATE}
+## [Add ListMitten MCP Server] - 2026-12-21
 
 - Add ListMitten to the official registry: the hosted MCP server at https://listmitten.com/mcp.
 
