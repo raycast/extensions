@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add Tanqory Store and Partners MCP servers] - 2026-12-21
+
+- Add Tanqory Store and Partners with native HTTP connections in Raycast and a pinned local OAuth proxy fallback for other clients. Both endpoints require Tanqory sign-in and account-specific access.
+
 ## [Add Pitstop] - 2026-12-21
 
 - Check the progress of a local Claude Code task queue with Pitstop. The read-only server reports counts and handoff status without task text.
