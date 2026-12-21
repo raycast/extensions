@@ -1,0 +1,535 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "init-tasks",
+  "title": "init.Tasks",
+  "description": "Add, find and finish your init.Tasks to-dos without leaving the keyboard.",
+  "icon": "icon.png",
+  "author": "init-made",
+  "categories": [
+    "Productivity"
+  ],
+  "keywords": [
+    "todo",
+    "tasks",
+    "to-do",
+    "gtd",
+    "inbox",
+    "planner"
+  ],
+  "license": "MIT",
+  "platforms": [
+    "macOS"
+  ],
+  "commands": [
+    {
+      "name": "add-task",
+      "title": "Add Task",
+      "description": "Add a task with a date, deadline, project and tags.",
+      "mode": "view",
+      "arguments": [
+        {
+          "name": "title",
+          "placeholder": "Title",
+          "type": "text",
+          "required": false
+        }
+      ],
+      "subtitle": "init.Tasks"
+    },
+    {
+      "name": "add-to-inbox",
+      "title": "Add to Inbox",
+      "description": "Capture text, a link, or the files selected in Finder.",
+      "mode": "no-view",
+      "arguments": [
+        {
+          "name": "text",
+          "placeholder": "Text or link",
+          "type": "text",
+          "required": false
+        }
+      ],
+      "subtitle": "init.Tasks"
+    },
+    {
+      "name": "save-browser-tab",
+      "title": "Save Browser Tab to Inbox",
+      "description": "Save the page open in your browser to the inbox.",
+      "mode": "no-view",
+      "subtitle": "init.Tasks"
+    },
+    {
+      "name": "add-note",
+      "title": "Add Note",
+      "description": "Write a note, with a project and tags.",
+      "mode": "view",
+      "arguments": [
+        {
+          "name": "text",
+          "placeholder": "Note",
+          "type": "text",
+          "required": false
+        }
+      ],
+      "subtitle": "init.Tasks"
+    },
+    {
+      "name": "today",
+      "title": "Today",
+      "description": "Your tasks for today, with anything overdue.",
+      "mode": "view",
+      "subtitle": "init.Tasks"
+    },
+    {
+      "name": "upcoming",
+      "title": "Upcoming",
+      "description": "Tasks with a date after today, by day.",
+      "mode": "view",
+      "subtitle": "init.Tasks"
+    },
+    {
+      "name": "inbox",
+      "title": "Inbox",
+      "description": "Sort what you captured into projects.",
+      "mode": "view",
+      "subtitle": "init.Tasks"
+    },
+    {
+      "name": "search-tasks",
+      "title": "Search Tasks",
+      "description": "Search your tasks, projects and notes.",
+      "mode": "view",
+      "subtitle": "init.Tasks"
+    },
+    {
+      "name": "search-notes",
+      "title": "Search Notes",
+      "description": "Find, read and edit your notes.",
+      "mode": "view",
+      "subtitle": "init.Tasks"
+    },
+    {
+      "name": "projects",
+      "title": "Projects",
+      "description": "Browse your areas and projects and their open tasks.",
+      "mode": "view",
+      "subtitle": "init.Tasks"
+    },
+    {
+      "name": "filters",
+      "title": "Filters",
+      "description": "Open one of your filters and act on its tasks.",
+      "mode": "view",
+      "subtitle": "init.Tasks"
+    },
+    {
+      "name": "menu-bar",
+      "title": "Today in Menu Bar",
+      "description": "How many tasks are left today, in the menu bar.",
+      "mode": "menu-bar",
+      "interval": "10m",
+      "subtitle": "init.Tasks"
+    }
+  ],
+  "widgets": [
+    {
+      "name": "today",
+      "title": "Today",
+      "description": "Today's tasks, with anything overdue first."
+    }
+  ],
+  "tools": [
+    {
+      "name": "get-tasks",
+      "title": "Get Tasks",
+      "description": "Read the user's Today, Upcoming or Inbox list in init.Tasks."
+    },
+    {
+      "name": "search-tasks",
+      "title": "Search Tasks",
+      "description": "Search the user's tasks, projects and notes in init.Tasks."
+    },
+    {
+      "name": "get-notes",
+      "title": "Get Notes",
+      "description": "Read or search the user's notes in init.Tasks, with their full text."
+    },
+    {
+      "name": "get-projects",
+      "title": "Get Projects",
+      "description": "List the user's areas and projects in init.Tasks, with their ids."
+    },
+    {
+      "name": "create-task",
+      "title": "Create Task",
+      "description": "Add a task to init.Tasks, with an optional date, deadline, project, tags and priority."
+    },
+    {
+      "name": "update-task",
+      "title": "Update Task",
+      "description": "Change a task's title, date, deadline, notes, tags or priority."
+    },
+    {
+      "name": "complete-task",
+      "title": "Complete Task",
+      "description": "Mark a task as done."
+    },
+    {
+      "name": "create-note",
+      "title": "Create Note",
+      "description": "Add a note to init.Tasks, with an optional title, project and tags."
+    }
+  ],
+  "ai": {
+    "instructions": "The product is spelled init.Tasks. Dates are yyyy-MM-dd in the user's own time zone. Find a task's id with get-tasks or search-tasks before changing it, and a project's id with get-projects before filing a task in it. Notes are separate from tasks: use get-notes to read them and create-note to write one. Never guess an id.",
+    "evals": [
+      {
+        "input": "@init-tasks what's on my plate today?",
+        "mocks": {
+          "get-tasks": [
+            {
+              "section": "Overdue",
+              "tasks": [
+                {
+                  "id": "T1",
+                  "title": "Return the library books",
+                  "date": null,
+                  "time": null,
+                  "deadline": "2026-12-17",
+                  "tags": [
+                    "errands"
+                  ],
+                  "priority": null,
+                  "repeats": false,
+                  "projectId": null,
+                  "notes": null
+                }
+              ]
+            },
+            {
+              "section": "Today",
+              "tasks": [
+                {
+                  "id": "T2",
+                  "title": "Pay the electricity bill",
+                  "date": "2026-12-18",
+                  "time": null,
+                  "deadline": null,
+                  "tags": [
+                    "bills"
+                  ],
+                  "priority": null,
+                  "repeats": false,
+                  "projectId": null,
+                  "notes": null
+                },
+                {
+                  "id": "T3",
+                  "title": "Review the homepage copy",
+                  "date": "2026-12-18",
+                  "time": "10:30",
+                  "deadline": null,
+                  "tags": [],
+                  "priority": null,
+                  "repeats": false,
+                  "projectId": null,
+                  "notes": null
+                }
+              ]
+            }
+          ]
+        },
+        "expected": [
+          {
+            "callsTool": {
+              "name": "get-tasks",
+              "arguments": {
+                "list": "today"
+              }
+            }
+          },
+          {
+            "includes": "library"
+          },
+          {
+            "includes": "electricity"
+          }
+        ]
+      },
+      {
+        "input": "@init-tasks add a task to renew my passport by the end of next month",
+        "mocks": {
+          "create-task": {
+            "id": "T9",
+            "title": "Renew my passport"
+          }
+        },
+        "expected": [
+          {
+            "callsTool": {
+              "name": "create-task",
+              "arguments": {
+                "title": {
+                  "includes": "passport"
+                },
+                "deadline": {
+                  "matches": "^\\d{4}-\\d{2}-\\d{2}$"
+                }
+              }
+            }
+          }
+        ]
+      },
+      {
+        "input": "@init-tasks move everything overdue to tomorrow",
+        "mocks": {
+          "get-tasks": [
+            {
+              "section": "Overdue",
+              "tasks": [
+                {
+                  "id": "T1",
+                  "title": "Return the library books",
+                  "date": null,
+                  "time": null,
+                  "deadline": "2026-12-17",
+                  "tags": [
+                    "errands"
+                  ],
+                  "priority": null,
+                  "repeats": false,
+                  "projectId": null,
+                  "notes": null
+                }
+              ]
+            },
+            {
+              "section": "Today",
+              "tasks": [
+                {
+                  "id": "T2",
+                  "title": "Pay the electricity bill",
+                  "date": "2026-12-18",
+                  "time": null,
+                  "deadline": null,
+                  "tags": [
+                    "bills"
+                  ],
+                  "priority": null,
+                  "repeats": false,
+                  "projectId": null,
+                  "notes": null
+                },
+                {
+                  "id": "T3",
+                  "title": "Review the homepage copy",
+                  "date": "2026-12-18",
+                  "time": "10:30",
+                  "deadline": null,
+                  "tags": [],
+                  "priority": null,
+                  "repeats": false,
+                  "projectId": null,
+                  "notes": null
+                }
+              ]
+            }
+          ],
+          "update-task": {
+            "id": "T1",
+            "title": "Return the library books"
+          }
+        },
+        "expected": [
+          {
+            "callsTool": {
+              "name": "get-tasks",
+              "arguments": {
+                "list": "today"
+              }
+            }
+          },
+          {
+            "callsTool": {
+              "name": "update-task",
+              "arguments": {
+                "id": "T1",
+                "date": {
+                  "matches": "^\\d{4}-\\d{2}-\\d{2}$"
+                }
+              }
+            }
+          },
+          {
+            "not": {
+              "callsTool": {
+                "name": "update-task",
+                "arguments": {
+                  "id": "T2"
+                }
+              }
+            }
+          }
+        ]
+      },
+      {
+        "input": "@init-tasks what did I plan for next week?",
+        "mocks": {
+          "get-tasks": [
+            {
+              "section": "Tomorrow",
+              "tasks": [
+                {
+                  "id": "T4",
+                  "title": "Pick up the dry cleaning",
+                  "date": "2026-12-19",
+                  "time": null,
+                  "deadline": null,
+                  "tags": [],
+                  "priority": null,
+                  "repeats": false,
+                  "projectId": null,
+                  "notes": null
+                }
+              ]
+            },
+            {
+              "section": "Monday",
+              "tasks": [
+                {
+                  "id": "T5",
+                  "title": "Dinner with Sam",
+                  "date": "2026-12-21",
+                  "time": "19:30",
+                  "deadline": null,
+                  "tags": [],
+                  "priority": null,
+                  "repeats": false,
+                  "projectId": null,
+                  "notes": null
+                },
+                {
+                  "id": "T6",
+                  "title": "Send the invoice to Studio Noord",
+                  "date": "2026-12-21",
+                  "time": null,
+                  "deadline": "2026-12-23",
+                  "tags": [],
+                  "priority": null,
+                  "repeats": false,
+                  "projectId": null,
+                  "notes": null
+                }
+              ]
+            }
+          ]
+        },
+        "expected": [
+          {
+            "callsTool": {
+              "name": "get-tasks",
+              "arguments": {
+                "list": "upcoming"
+              }
+            }
+          },
+          {
+            "includes": "Sam"
+          }
+        ]
+      },
+      {
+        "input": "@init-tasks what did we decide at the Studio Noord kickoff?",
+        "mocks": {
+          "get-notes": [
+            {
+              "id": "N1",
+              "title": "Studio Noord kickoff",
+              "text": "## Decisions\n- Launch the new homepage before 15 January\n- Keep the current blog",
+              "projectId": null,
+              "tags": [
+                "meetings"
+              ],
+              "pinned": false,
+              "edited": "2026-12-18T10:00:00Z"
+            }
+          ]
+        },
+        "expected": [
+          {
+            "callsTool": "get-notes"
+          },
+          {
+            "meetsCriteria": "Says the homepage launches before 15 January"
+          }
+        ]
+      },
+      {
+        "input": "@init-tasks save a note called Gift ideas with: a pottery class for Mum, a book for Sam",
+        "mocks": {
+          "create-note": {
+            "id": "N2",
+            "title": "Gift ideas"
+          }
+        },
+        "expected": [
+          {
+            "callsTool": {
+              "name": "create-note",
+              "arguments": {
+                "title": {
+                  "includes": "Gift"
+                },
+                "text": {
+                  "includes": "pottery"
+                }
+              }
+            }
+          },
+          {
+            "not": {
+              "callsTool": "create-task"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "preferences": [
+    {
+      "name": "apiKey",
+      "title": "API Key",
+      "description": "An init.Tasks API key. Make one in the init.Tasks app under settings › api keys, with read and write access to tasks.",
+      "type": "password",
+      "required": true,
+      "placeholder": "itk_…"
+    },
+    {
+      "name": "profile",
+      "title": "Profile",
+      "description": "Show and add tasks in one profile only, by its name. Leave empty for every profile.",
+      "type": "textfield",
+      "required": false,
+      "placeholder": "All profiles"
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.18.0",
+    "@raycast/utils": "^2.3.3"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "eslint": "^9.39.5",
+    "prettier": "^3.10.3",
+    "typescript": "^5.9.3"
+  },
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "publish": "npx @raycast/api@latest publish"
+  }
+}

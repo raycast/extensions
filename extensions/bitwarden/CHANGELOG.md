@@ -1,5 +1,11 @@
 # Bitwarden Changelog
 
+## [Faster Vault Search and Item Details] - 2026-12-20
+
+- **Vault search** – Search large vaults as you type and scroll through results in batches. The search covers all entries in the selected folder.
+- **Item details** – See available fields immediately while protected values load. Copying a password during loading waits for the current value.
+- **Bitwarden CLI** – The bundled CLI now finishes commands faster. You may need to sign in again after the update.
+
 ## [Edit Vault Items] - 2026-12-16
 
 - Add an `Edit Item` action (⌘ + E) to edit any item type: name, folder, notes, favorite, master password re-prompt and the values of existing custom fields, plus login (username, password, TOTP secret, URIs), card and identity fields

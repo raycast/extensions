@@ -25,13 +25,17 @@ export function Items() {
   return (
     <List isLoading={itemsIsLoading}>
       <List.EmptyView
-        description="Any vaults you have added in 1Password app will be listed here."
+        description={
+          itemsIsLoading
+            ? "Fetching your vaults from 1Password."
+            : "Any vaults you have added in 1Password app will be listed here."
+        }
         icon="1password-noview.png"
-        title="No items found"
+        title={itemsIsLoading ? "Loading vaults…" : "No items found"}
       />
-      <List.Section subtitle={`${vaults?.length}`} title="Vaults">
-        {vaults?.length &&
-          vaults.map((item) => (
+      {vaults?.length ? (
+        <List.Section subtitle={`${vaults.length}`} title="Vaults">
+          {vaults.map((item) => (
             <List.Item
               actions={<VaultActionPanel vault={item} />}
               icon={{
@@ -43,7 +47,8 @@ export function Items() {
               title={item.name}
             />
           ))}
-      </List.Section>
+        </List.Section>
+      ) : null}
     </List>
   );
 }

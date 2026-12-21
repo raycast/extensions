@@ -183,11 +183,15 @@ const restoreClipboard = async (content: Clipboard.ReadContent) => {
   }
 };
 
-export const scriptWindowTitle = (app: Application) => `
+export const scriptWindowTitle = (app: Application) => {
+  const processTarget = app.bundleId
+    ? `(1st process whose bundle identifier is ${JSON.stringify(app.bundleId)})`
+    : `process ${JSON.stringify(app.name)}`;
+  return `
 set windowTitle to ""
 try
     tell application "System Events"
-        tell process "${app.name}"
+        tell ${processTarget}
             tell (1st window whose value of attribute "AXMain" is true)
                 set windowTitle to value of attribute "AXTitle"
             end tell
@@ -199,6 +203,7 @@ end try
 
 return windowTitle
 `;
+};
 
 export const getFocusWindowTitle = async (app: Application) => {
   try {
@@ -388,14 +393,11 @@ export const copySafariWebAppPath = async (app: string) => {
   }
 };
 
-// Arc popup views: "Little Arc" windows and "Peek" previews.
-// Arc's scripting dictionary only knows about full tabs, so
-// "URL of active tab of front window" returns the underlying tab (or fails)
-// while a Little Arc window or a Peek preview is what the user is looking at.
-// Both are plain Chromium web areas in the accessibility tree, so read the
-// AXURL of the focused web area through the accessibility C API
-// (System Events cannot coerce Chromium's AXURL value).
-export const scriptArcFocusedPageUrl = `
+// Focused AXWebArea URL lookup through the macOS Accessibility C API.
+// Used for Arc popup views ("Little Arc" windows and "Peek" previews, which Arc's
+// scripting dictionary cannot reach) and Crest Browser (which exposes both its
+// Chromium and WebKit tabs as AXWebArea elements without an AppleScript dictionary).
+export const scriptFocusedWebAreaUrl = (bundleId: string) => `
 ObjC.import("Cocoa");
 ObjC.import("ApplicationServices");
 ObjC.bindFunction("AXUIElementCreateApplication", ["id", ["int"]]);
@@ -407,9 +409,10 @@ function attr(el, name) {
   return err === 0 ? ref[0] : null;
 }
 function str(v) {
-  if (!v) return null;
+  if (v === null || v === undefined) return null;
+  if (typeof v === "string" || typeof v === "number" || typeof v === "boolean") return v;
   try {
-    return ObjC.unwrap(v.isKindOfClass($.NSURL) ? v.absoluteString : v);
+    return ObjC.unwrap(typeof v.isKindOfClass === "function" && v.isKindOfClass($.NSURL) ? v.absoluteString : v);
   } catch (e) {
     return null;
   }
@@ -418,7 +421,7 @@ function isWebArea(el) {
   return str(attr(el, "AXRole")) === "AXWebArea";
 }
 function collectWebAreas(el, depth, acc) {
-  if (!el || depth > 10 || acc.visited > 4000) return;
+  if (!el || depth > 25 || acc.visited > 4000) return;
   acc.visited++;
   if (isWebArea(el)) {
     acc.areas.push(el);
@@ -431,38 +434,51 @@ function collectWebAreas(el, depth, acc) {
 }
 function urlOf(el) {
   const u = str(attr(el, "AXURL"));
-  return u && u.indexOf("http") === 0 ? u : "";
+  return typeof u === "string" && u.indexOf("http") === 0 ? u : "";
 }
+const bundleId = ${JSON.stringify(bundleId)};
 // The first lookup in a new process can come back empty while other scripts are
-// starting, although Arc is running, so ask again for a moment.
-let apps = $.NSRunningApplication.runningApplicationsWithBundleIdentifier("company.thebrowser.Browser");
+// starting, although the app is running, so ask again for a moment.
+let apps = $.NSRunningApplication.runningApplicationsWithBundleIdentifier(bundleId);
 for (let i = 0; i < 50 && Number(apps.count) === 0; i++) {
   $.NSThread.sleepForTimeInterval(0.002);
-  apps = $.NSRunningApplication.runningApplicationsWithBundleIdentifier("company.thebrowser.Browser");
+  apps = $.NSRunningApplication.runningApplicationsWithBundleIdentifier(bundleId);
 }
 let result = "";
 if (apps.count > 0) {
-  const app = $.AXUIElementCreateApplication(apps.objectAtIndex(0).processIdentifier);
-  // 1. the focused element, or its nearest enclosing web area
-  let el = attr(app, "AXFocusedUIElement");
-  for (let i = 0; el && i < 30 && !isWebArea(el); i++) el = attr(el, "AXParent");
-  if (el) result = urlOf(el);
-  // 2. otherwise the focused web area of the focused window; a lone web area also counts
-  if (!result) {
-    const win = attr(app, "AXFocusedWindow") || attr(app, "AXMainWindow");
+  const frontmost =
+    $.NSWorkspace && $.NSWorkspace.sharedWorkspace ? $.NSWorkspace.sharedWorkspace.frontmostApplication : null;
+  const frontmostId = frontmost && frontmost.bundleIdentifier ? str(frontmost.bundleIdentifier) : null;
+  const pid = frontmostId === bundleId ? frontmost.processIdentifier : apps.objectAtIndex(0).processIdentifier;
+  const app = $.AXUIElementCreateApplication(pid);
+  // Querying AXRole prepares Chromium accessibility in hosts such as Crest's.
+  attr(app, "AXRole");
+  for (let attempt = 0; attempt < 4 && !result; attempt++) {
+    // 1. the focused element, or its nearest enclosing web area
+    let el = attr(app, "AXFocusedUIElement");
+    for (let i = 0; el && i < 30 && !isWebArea(el); i++) el = attr(el, "AXParent");
+    if (el) result = urlOf(el);
+    // 2. otherwise the focused web area of the focused window; a lone web area also counts
     const acc = { visited: 0, areas: [] };
-    collectWebAreas(win, 0, acc);
-    const focused = acc.areas.filter(function (a) { return str(attr(a, "AXFocused")) === true || str(attr(a, "AXFocused")) === 1; });
-    if (focused.length === 1) result = urlOf(focused[0]);
-    else if (acc.areas.length === 1) result = urlOf(acc.areas[0]);
+    if (!result) {
+      const win = attr(app, "AXFocusedWindow") || attr(app, "AXMainWindow");
+      collectWebAreas(win, 0, acc);
+      const focused = acc.areas.filter(function (a) { return str(attr(a, "AXFocused")) === true || str(attr(a, "AXFocused")) === 1; });
+      if (focused.length === 1) result = urlOf(focused[0]);
+      else if (acc.areas.length === 1) result = urlOf(acc.areas[0]);
+    }
+    if (result || el || acc.areas.length > 0) break;
+    if (attempt < 3) $.NSThread.sleepForTimeInterval(0.025);
   }
 }
 result;
 `;
 
-export const getArcFocusedPageUrl = async () => {
+export const scriptArcFocusedPageUrl = scriptFocusedWebAreaUrl("company.thebrowser.Browser");
+
+export const getFocusedWebAreaUrl = async (bundleId: string) => {
   try {
-    const url = await runAppleScript(scriptArcFocusedPageUrl, {
+    const url = await runAppleScript(scriptFocusedWebAreaUrl(bundleId), {
       language: "JavaScript",
       timeout: APPLESCRIPT_TIMEOUT_MS,
     });
@@ -471,6 +487,10 @@ export const getArcFocusedPageUrl = async () => {
     return "";
   }
 };
+
+export const getArcFocusedPageUrl = async () => getFocusedWebAreaUrl("company.thebrowser.Browser");
+
+export const getCrestFocusedPageUrl = async () => getFocusedWebAreaUrl("com.pauldavis.crest");
 
 // Notion desktop app.
 // Notion is not scriptable and does not expose the page URL through the

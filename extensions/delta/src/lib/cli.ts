@@ -131,18 +131,52 @@ export function stemKeyword(word: string): string {
 
 const MAX_KEYWORDS = 12;
 
+/** The question's meaningful words as written, in lower case. */
+function extractWords(question: string): string[] {
+  return (question.toLowerCase().match(/[\p{L}\p{N}][\p{L}\p{N}._/-]*/gu) ?? [])
+    .map((word) => word.replace(/[._/-]+$/, ""))
+    .filter((word) => word.length >= 3 && !STOP_WORDS.has(word));
+}
+
 /** The question's meaningful words, stemmed, in order and without duplicates. Empty when it has none. */
 export function extractKeywords(question: string): string[] {
-  const words = (question.toLowerCase().match(/[\p{L}\p{N}][\p{L}\p{N}._/-]*/gu) ?? [])
-    .map((word) => word.replace(/[._/-]+$/, ""))
-    .filter((word) => word.length >= 3 && !STOP_WORDS.has(word))
-    .map(stemKeyword);
-  return [...new Set(words)].slice(0, MAX_KEYWORDS);
+  return [...new Set(extractWords(question).map(stemKeyword))].slice(0, MAX_KEYWORDS);
+}
+
+/** Longer words are more distinctive, and every extra one multiplies the combinations to search. */
+const MAX_MESSAGE_WORDS = 5;
+
+function combinations<T>(items: T[], size: number): T[][] {
+  if (size === 0) {
+    return [[]];
+  }
+  return items.flatMap((item, i) => combinations(items.slice(i + 1), size - 1).map((rest) => [item, ...rest]));
 }
 
 /**
- * Delta answers from the given threads (one ID or several). Since Delta 0.27 `thread query` has no
- * keyword filter, so the threads for a question across all of them are picked by
+ * A `thread search` query for threads whose messages contain more than half of the question's
+ * words. Matching any one word isn't enough: long conversations contain most common words, and a
+ * question sent to unrelated threads still costs a model call. Delta matches whole words here, so
+ * each word is searched as written and stemmed. Undefined when the question has no such words.
+ */
+export function buildMessageSearchQuery(question: string): string | undefined {
+  // One entry per stem, so "test" and "tests" don't count as two words.
+  const wordByStem = new Map(extractWords(question).map((word) => [stemKeyword(word), word]));
+  const words = [...wordByStem]
+    .sort(([, a], [, b]) => b.length - a.length)
+    .slice(0, MAX_MESSAGE_WORDS)
+    .map(([stem, word]) => (stem === word ? `body:"${word}"` : `(body:"${word}" OR body:"${stem}")`));
+  if (words.length === 0) {
+    return undefined;
+  }
+  return combinations(words, Math.floor(words.length / 2) + 1)
+    .map((group) => (group.length === 1 ? group[0] : `(${group.join(" AND ")})`))
+    .join(" OR ");
+}
+
+/**
+ * Delta answers from the given threads (one ID or several) with `thread ask`, which was called
+ * `thread query` in Delta 0.27. The threads for a question across all of them are picked by
  * `pickThreadsForQuestion`. Without `model`, Delta uses the account's default model.
  */
 export function buildQueryArgs(question: string, options: { threadId: string | string[]; model?: string }): string[] {
@@ -156,7 +190,7 @@ export function buildQueryArgs(question: string, options: { threadId: string | s
     scope.push("--model", model);
   }
   // `--` keeps questions that start with "-" from being parsed as flags.
-  return ["thread", "query", ...scope, "--", question];
+  return ["thread", "ask", ...scope, "--json", "--", question];
 }
 
 /** Delta prints diagnostics on stderr; the last non-empty line is the actual error. */
@@ -209,8 +243,8 @@ function isQuerySource(value: unknown): value is { id: string; name?: unknown } 
 }
 
 /**
- * `thread query` prints `{"answer": "...", "sources": [{"id", "name", "index"}]}` (Delta 0.25.0).
- * Falls back to treating the output as plain text if that ever changes.
+ * Delta prints `{"answer": "...", "sources": [{"id", "name", "index"}]}` (seen in Delta 0.25.0,
+ * where `thread ask` was `thread query`). Falls back to treating the output as plain text if that ever changes.
  */
 export function parseQueryResult(stdout: string): QueryResult {
   const text = stdout.trim();

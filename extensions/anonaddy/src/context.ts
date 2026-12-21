@@ -9,6 +9,20 @@ const KNOWN_BROWSERS = [
   "org.mozilla.firefox",
 ];
 
+function fromTab(tab?: { title?: string; url?: string }) {
+  if (tab?.url) {
+    try {
+      const hostname = new URL(tab.url).hostname.replace(/^www\./, "");
+
+      if (hostname) return hostname;
+    } catch {
+      // not a parseable URL (about:, chrome:, empty): fall back to the title
+    }
+  }
+
+  return tab?.title?.trim() ?? "";
+}
+
 async function get() {
   const [frontmostApp, defaultBrowser] = await Promise.all([
     getFrontmostApplication(),
@@ -22,10 +36,10 @@ async function get() {
   if (environment.canAccess(BrowserExtension) && isBrowser) {
     const [tab] = (await BrowserExtension.getTabs()).filter((tab) => tab.active);
 
-    context = tab?.title ?? tab?.url ?? context;
+    context = fromTab(tab) || context;
   }
 
-  return context;
+  return context || frontmostApp.name;
 }
 
 export { get };
