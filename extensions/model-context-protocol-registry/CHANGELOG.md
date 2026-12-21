@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add Alta MCP Server] - 2026-12-21
+
+- Add Alta to the official registry: the AI platform built for go-to-market teams. Hosted Streamable HTTP server at https://api.altahq.com/mcp with OAuth sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
 ## [Add zopdev MCP Server] - 2026-12-21
 
 - Add zopdev to the official registry: provision infrastructure, deploy services, cut cloud cost and control AI spend across AWS, GCP, Azure and Kubernetes. Hosted Streamable HTTP server at https://api.zop.dev/mcp-server with OAuth 2.1 sign-in (PKCE and dynamic client registration), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
