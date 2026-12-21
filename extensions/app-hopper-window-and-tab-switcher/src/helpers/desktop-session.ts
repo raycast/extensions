@@ -11,7 +11,8 @@ interface QueuedRequest {
   reject: (error: unknown) => void;
 }
 
-interface ActiveRequest extends QueuedRequest {
+interface ActiveRequest {
+  request: QueuedRequest;
   timer: NodeJS.Timeout;
 }
 
@@ -19,21 +20,14 @@ let session: DesktopSession | undefined;
 
 /** A new process pays for its WindowServer and Accessibility connections again; this one keeps them. */
 class DesktopSession {
-  private readonly child: ChildProcessWithoutNullStreams;
-  private readonly onHostExit = () => this.child.kill();
+  private readonly onHostExit = () => this.child?.kill();
   private readonly queue: QueuedRequest[] = [];
+  private child?: ChildProcessWithoutNullStreams;
   private buffer = "";
   private stopped = false;
   private active?: ActiveRequest;
 
-  constructor(binary: string) {
-    this.child = spawn(binary, nativeHelperArguments("macos-session", []), { stdio: "pipe" });
-    this.child.stdout.setEncoding("utf8");
-    this.child.stdout.on("data", (chunk: string) => this.receiveOutput(chunk));
-    this.child.stderr.on("data", () => {});
-    this.child.on("error", () => this.stop(new Error("Unable to start the desktop helper. Refresh the list.")));
-    this.child.on("exit", () => this.stop(new Error(SESSION_ENDED_MESSAGE)));
-    this.child.stdin.on("error", () => this.stop(new Error(SESSION_ENDED_MESSAGE)));
+  constructor(private readonly binary: string) {
     process.once("exit", this.onHostExit);
   }
 
@@ -55,8 +49,8 @@ class DesktopSession {
       const cancel = () => {
         const index = this.queue.indexOf(request);
         if (index >= 0) this.queue.splice(index, 1);
-        // The helper cannot abandon a scan it has started; its reply is still read and discarded.
         request.reject(signal!.reason);
+        if (this.active?.request === request) this.abandonActiveRequest();
       };
       const cleanup = () => signal?.removeEventListener("abort", cancel);
       signal?.addEventListener("abort", cancel, { once: true });
@@ -65,14 +59,61 @@ class DesktopSession {
     });
   }
 
+  /**
+   * The helper cannot abandon a scan it has started, and a slow one would hold up every request behind it.
+   * A cancelled scan therefore ends its process, as it did when each scan had its own.
+   */
+  private abandonActiveRequest(): void {
+    if (!this.active) return;
+    clearTimeout(this.active.timer);
+    this.active = undefined;
+    this.buffer = "";
+    const child = this.child;
+    this.child = undefined;
+    child?.kill();
+    // One signal can cancel the requests waiting behind this one too. Let them leave the queue first, so a
+    // new process starts only for a request that is still wanted.
+    queueMicrotask(() => this.sendNextRequest());
+  }
+
+  private start(): ChildProcessWithoutNullStreams {
+    const child = spawn(this.binary, nativeHelperArguments("macos-session", []), { stdio: "pipe" });
+    // A replaced process still reports its output and its exit. Only the current one speaks for the session.
+    const current =
+      <Args extends unknown[]>(handler: (...args: Args) => void) =>
+      (...args: Args) => {
+        if (this.child === child) handler(...args);
+      };
+    child.stdout.setEncoding("utf8");
+    child.stdout.on(
+      "data",
+      current((chunk: string) => this.receiveOutput(chunk)),
+    );
+    child.stderr.on("data", () => {});
+    child.on(
+      "error",
+      current(() => this.stop(new Error("Unable to start the desktop helper. Refresh the list."))),
+    );
+    child.on(
+      "exit",
+      current(() => this.stop(new Error(SESSION_ENDED_MESSAGE))),
+    );
+    child.stdin.on(
+      "error",
+      current(() => this.stop(new Error(SESSION_ENDED_MESSAGE))),
+    );
+    return child;
+  }
+
   private sendNextRequest(): void {
     if (this.active || this.stopped) return;
     const request = this.queue.shift();
     if (!request) return;
+    const child = (this.child ??= this.start());
     const timer = setTimeout(() => this.stop(new Error("Desktop helper timed out. Refresh the list.")), OSA_TIMEOUT_MS);
-    this.active = { ...request, timer };
+    this.active = { request, timer };
     try {
-      this.child.stdin.write(JSON.stringify(request.args) + "\n");
+      child.stdin.write(JSON.stringify(request.args) + "\n");
     } catch {
       this.stop(new Error(SESSION_ENDED_MESSAGE));
     }
@@ -99,10 +140,10 @@ class DesktopSession {
     clearTimeout(active.timer);
     try {
       const response = JSON.parse(line) as { error?: unknown } | null;
-      if (typeof response?.error === "string") active.reject(new Error(response.error));
-      else active.resolve(line);
+      if (typeof response?.error === "string") active.request.reject(new Error(response.error));
+      else active.request.resolve(line);
     } catch {
-      active.reject(new Error("Invalid desktop helper response"));
+      active.request.reject(new Error("Invalid desktop helper response"));
     }
     this.sendNextRequest();
   }
@@ -112,10 +153,10 @@ class DesktopSession {
     this.stopped = true;
     if (session === this) session = undefined;
     process.removeListener("exit", this.onHostExit);
-    this.child.kill();
+    this.child?.kill();
     if (this.active) {
       clearTimeout(this.active.timer);
-      this.active.reject(error);
+      this.active.request.reject(error);
       this.active = undefined;
     }
     for (const request of this.queue) request.reject(error);
