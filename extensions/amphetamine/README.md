@@ -14,6 +14,21 @@ Keep your Mac awake from the keyboard with [Amphetamine](https://apps.apple.com/
 
 Install Amphetamine from the Mac App Store first. This extension controls it.
 
+## Widget
+
+Run **Manage Widgets** in Raycast and add **Amphetamine Session**. Click the widget or press **Enter** to start a session. The default is 30 minutes. Click again to end it. The widget also tracks sessions started in Amphetamine.
+
+![Raycast Root Search with the Amphetamine countdown on the right](media/widget-root-search.jpg)
+
+| Custom default | Timed session | Indefinite session |
+| --- | --- | --- |
+| ![Start for 45 minutes](media/widget-idle.png) | ![Countdown and end time](media/widget-timed.png) | ![Keeping awake indefinitely](media/widget-indefinite.png) |
+
+- **Change the default** — Open **Configure Widget** and pick 15 minutes, 30 minutes, 1 hour, or indefinitely. For another duration, choose **Custom** and enter a whole number of minutes, such as `45`. This setting only affects the widget.
+- **Choose a duration once** — With the widget idle, right-click it or press **⌘K**. Pick a preset or choose **Custom Duration…** to enter minutes, hours, or an end time. The next click still uses your saved default.
+
+If macOS asks, allow Raycast to control Amphetamine in **System Settings → Privacy & Security → Automation**. Ending a trigger-based session leaves the trigger enabled, so Amphetamine may start it again.
+
 ## Preferences
 
 - **Allow the display to sleep during the session** (Quick Start Session): keeps your Mac awake but lets the screen turn off.

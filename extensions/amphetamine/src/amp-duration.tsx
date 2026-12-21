@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 import type { ComponentProps, ComponentType } from "react";
-import { Form, ActionPanel, Action, Toast, popToRoot, Icon, LocalStorage } from "@raycast/api";
+import { Form, ActionPanel, Action, Toast, popToRoot, Icon, LocalStorage, LaunchProps } from "@raycast/api";
 import ampStart from "./amp-start";
-import { formatDateTime, getSessionTime } from "./session-time";
+import { formatDateTime, getSessionTime, parseDuration } from "./session-time";
 
 /** Next whole minute; used as DatePicker `min` so only future times are valid (and built-in "Now" is typically omitted). */
 function getMinimumUntilDate(): Date {
@@ -33,7 +33,9 @@ enum SessionType {
 const DURATION_STORAGE_KEY = "configure-session-duration";
 const INTERVAL_STORAGE_KEY = "configure-session-interval";
 
-export default function SessionWithDuration() {
+export default function SessionWithDuration({
+  launchContext,
+}: LaunchProps<{ launchContext: { fromWidget: boolean } }>) {
   const [sessionType, setSessionType] = useState<SessionType>(SessionType.duration);
   const [interval, setDurationUnit] = useState<keyof typeof Intervals>(Intervals.minutes);
   const [duration, setDuration] = useState<string>(DefaultDuration.minutes);
@@ -116,20 +118,16 @@ export default function SessionWithDuration() {
       return;
     }
 
-    const convertedDuration = Number(duration);
-    if (Number.isNaN(convertedDuration)) {
+    const convertedDuration = launchContext?.fromWidget ? parseDuration(duration, interval) : Number(duration);
+    if (convertedDuration === undefined || Number.isNaN(convertedDuration)) {
       toast.title = "Failed to initialize a session.";
-      toast.message = "The duration is invalid";
+      toast.message = `Enter a positive whole number of ${interval}.`;
       toast.style = Toast.Style.Failure;
-    } else {
-      let started = false;
-      if (!duration) {
-        started = await ampStart();
-      } else {
-        started = await ampStart({ duration: convertedDuration, interval });
-      }
-      if (started) popToRoot();
+      return;
     }
+
+    const started = duration ? await ampStart({ duration: convertedDuration, interval }) : await ampStart();
+    if (started) popToRoot();
   }
 
   function handleChangeDuration(newInterval: keyof typeof Intervals) {
