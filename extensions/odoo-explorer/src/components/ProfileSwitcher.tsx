@@ -12,8 +12,7 @@ import {
   useNavigation,
   Keyboard,
 } from "@raycast/api";
-import { showFailureToast } from "@raycast/utils";
-import { useCallback, useEffect, useState } from "react";
+import { showFailureToast, usePromise } from "@raycast/utils";
 import { MemoryCache } from "../lib/cache";
 import { OdooClient } from "../lib/client";
 import { invalidateConnectionVerification } from "../lib/connection-cache";
@@ -33,28 +32,20 @@ interface Props {
 
 export default function ProfileSwitcher({ onChanged, isRoot = false }: Props) {
   const { pop } = useNavigation();
-  const [profiles, setProfiles] = useState<Profile[]>([]);
-  const [activeId, setActiveId] = useState<string | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
-
-  const load = useCallback(async () => {
-    setIsLoading(true);
-    try {
+  const { data, isLoading, error, revalidate } = usePromise(
+    async () => {
       const [all, active] = await Promise.all([listProfiles(raycastStore), getActiveProfile(raycastStore)]);
-      setProfiles(all);
-      setActiveId(active?.id ?? null);
-    } finally {
-      setIsLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    load();
-  }, [load]);
+      return { profiles: all, activeId: active?.id ?? null };
+    },
+    [],
+    { onError: () => undefined },
+  );
+  const profiles = data?.profiles ?? [];
+  const activeId = data?.activeId ?? null;
 
   const afterChange = async () => {
     onChanged?.();
-    await load();
+    await revalidate();
   };
 
   const handleActivate = async (profile: Profile) => {
@@ -119,6 +110,30 @@ export default function ProfileSwitcher({ onChanged, isRoot = false }: Props) {
     }
   };
 
+  if (error) {
+    const message = toUserMessage(error);
+    return (
+      <List navigationTitle="Odoo Profiles">
+        <List.EmptyView
+          icon={Icon.Warning}
+          title={message.title}
+          description={message.message}
+          actions={
+            <ActionPanel>
+              <Action
+                title="Retry"
+                icon={Icon.ArrowClockwise}
+                shortcut={Keyboard.Shortcut.Common.Refresh}
+                onAction={() => revalidate()}
+              />
+              <Action title="Open Extension Preferences" icon={Icon.Gear} onAction={openExtensionPreferences} />
+            </ActionPanel>
+          }
+        />
+      </List>
+    );
+  }
+
   return (
     <List isLoading={isLoading} navigationTitle="Odoo Profiles" searchBarPlaceholder="Filter profiles...">
       <List.Section title="Profiles" subtitle={`${profiles.length} saved`}>
@@ -168,7 +183,7 @@ export default function ProfileSwitcher({ onChanged, isRoot = false }: Props) {
                       shortcut={Keyboard.Shortcut.Common.New}
                       target={<ProfileForm onSaved={afterChange} navigationTitle="Add Odoo Profile" />}
                     />
-                    <Action title="Refresh" icon={Icon.ArrowClockwise} onAction={load} />
+                    <Action title="Refresh" icon={Icon.ArrowClockwise} onAction={() => revalidate()} />
                     <Action title="Open Extension Preferences" icon={Icon.Gear} onAction={openExtensionPreferences} />
                   </ActionPanel.Section>
                   <ActionPanel.Section>

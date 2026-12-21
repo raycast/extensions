@@ -9,8 +9,8 @@ import {
   openExtensionPreferences,
   showToast,
 } from "@raycast/api";
-import { showFailureToast } from "@raycast/utils";
-import { useCallback, useEffect, useState } from "react";
+import { showFailureToast, usePromise } from "@raycast/utils";
+import { toUserMessage } from "../lib/errors";
 import {
   ModelSettings,
   defaultModelSettings,
@@ -30,30 +30,20 @@ interface Props {
 }
 
 export default function ModelSettingsView({ onChanged, onProfilesChanged }: Props) {
-  const [enabled, setEnabled] = useState<string[]>([]);
-  const [lastUsedModel, setLastUsedModel] = useState<string | undefined>();
-  const [isLoading, setIsLoading] = useState(true);
+  const {
+    data: settings,
+    isLoading,
+    error,
+    revalidate,
+  } = usePromise(() => loadModelSettings(raycastStore), [], { onError: () => undefined });
 
-  const load = useCallback(async () => {
-    setIsLoading(true);
-    try {
-      const settings = await loadModelSettings(raycastStore);
-      setEnabled(settings.enabled);
-      setLastUsedModel(settings.lastUsedModel);
-    } finally {
-      setIsLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    load();
-  }, [load]);
+  const enabled = settings?.enabled ?? [];
+  const lastUsedModel = settings?.lastUsedModel;
 
   const persist = async (next: ModelSettings): Promise<boolean> => {
     try {
-      const saved = await saveModelSettings(raycastStore, next);
-      setEnabled(saved.enabled);
-      setLastUsedModel(saved.lastUsedModel);
+      await saveModelSettings(raycastStore, next);
+      await revalidate();
       onChanged?.();
       return true;
     } catch (error) {
@@ -104,6 +94,30 @@ export default function ModelSettingsView({ onChanged, onProfilesChanged }: Prop
     .map((model) => ALL_MODEL_CONFIGS.find((config) => config.model === model))
     .filter((config): config is ModelConfig => Boolean(config));
   const disabledConfigs = ALL_MODEL_CONFIGS.filter((config) => !enabled.includes(config.model));
+
+  if (error) {
+    const message = toUserMessage(error);
+    return (
+      <List navigationTitle="Model Settings">
+        <List.EmptyView
+          icon={Icon.Warning}
+          title={message.title}
+          description={message.message}
+          actions={
+            <ActionPanel>
+              <Action
+                title="Retry"
+                icon={Icon.ArrowClockwise}
+                shortcut={Keyboard.Shortcut.Common.Refresh}
+                onAction={() => revalidate()}
+              />
+              <Action title="Open Extension Preferences" icon={Icon.Gear} onAction={openExtensionPreferences} />
+            </ActionPanel>
+          }
+        />
+      </List>
+    );
+  }
 
   return (
     <List isLoading={isLoading} navigationTitle="Model Settings" searchBarPlaceholder="Filter models...">
