@@ -53,7 +53,18 @@ export default function Command() {
     } catch (e) {
       return { error: errorMessage(e) };
     }
-  }, [day, month, year, era, yearCounting, numerals, gregorianShift, defaults.macrons, defaults.grammar]);
+  }, [
+    day,
+    month,
+    year,
+    era,
+    yearCounting,
+    numerals,
+    gregorianShift,
+    defaults.macrons,
+    defaults.grammar,
+    defaults.translationLanguage,
+  ]);
 
   function setToday() {
     const t = today();

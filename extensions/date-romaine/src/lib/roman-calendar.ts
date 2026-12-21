@@ -20,6 +20,7 @@ export type NumeralStyle = "subtractive" | "additive";
 export type ReferenceDay = "kal" | "non" | "id";
 
 export interface RomanDateOptions {
+  translationLanguage?: "en" | "fr";
   macrons?: boolean;
   grammar?: boolean;
   /** Compter les années depuis la fondation de Rome (A.V.C.) ou depuis notre ère (A.D.). */
@@ -31,6 +32,7 @@ export interface RomanDateOptions {
 }
 
 export const DEFAULT_OPTIONS: RomanDateOptions = {
+  translationLanguage: "en",
   yearCounting: "auc",
   numerals: "subtractive",
   gregorianShift: false,
@@ -381,12 +383,57 @@ export interface RomanDateResult {
   capitals: [string, string, string];
   /** Trois lignes en forme complète. */
   full: [string, string, string];
-  /** English weekday, reference day, and year. */
+  /** Translated weekday, reference day, and year. */
   translation: [string, string, string];
   /** Remarques historiques (décalage, calendrier pré-julien, etc.). */
   notes: string[];
   /** Bloc copié par le bouton « Copier » du site : capitales, ligne vide, forme complète. */
   clipboardText: string;
+}
+
+const frenchWeekdays = ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"];
+const frenchMonthsOf = [
+  "de janvier",
+  "de février",
+  "de mars",
+  "d’avril",
+  "de mai",
+  "de juin",
+  "de juillet",
+  "d’août",
+  "de septembre",
+  "d’octobre",
+  "de novembre",
+  "de décembre",
+];
+
+function frenchTranslation(
+  rd: ReturnType<typeof romanDay>,
+  weekday: number,
+  counting: YearCounting,
+  auc: number,
+  year: number,
+): [string, string, string] {
+  const month =
+    rd.oldName === "quinct"
+      ? "de quintilis"
+      : rd.oldName === "sext"
+        ? "de sextilis"
+        : frenchMonthsOf[rd.referenceMonth - 1];
+  const reference = { kal: "calendes", non: "nones", id: "ides" }[rd.type] + " " + month;
+  const day =
+    rd.n === 1
+      ? reference
+      : rd.n === 2
+        ? "veille des " + reference
+        : (rd.bis ? "sixième jour bis" : rd.n + "ᵉ jour") + " avant les " + reference;
+  const translatedYear =
+    counting === "auc"
+      ? `an ${auc} depuis la fondation de Rome`
+      : year <= 0
+        ? `an ${1 - year} avant notre ère`
+        : `an ${year} de notre ère`;
+  return [frenchWeekdays[weekday], day, translatedYear];
 }
 
 function englishTranslation(
@@ -520,7 +567,10 @@ function buildResult(civil: CivilDate, jul: AstroDate, realJdn: number, options:
     weekdayLatinAbbreviated: LATIN_WEEKDAYS_ABBR[weekday],
     capitals,
     full,
-    translation: englishTranslation(rd, weekday, options.yearCounting, auc, jul.a),
+    translation:
+      options.translationLanguage === "fr"
+        ? frenchTranslation(rd, weekday, options.yearCounting, auc, jul.a)
+        : englishTranslation(rd, weekday, options.yearCounting, auc, jul.a),
     notes,
     clipboardText: `${capitals.join("\n")}\n\n${full.join("\n")}`,
   };
@@ -1008,6 +1058,7 @@ export function parseCivilDate(source: string, now: Date = new Date()): CivilDat
 
 /** Lit les préférences brutes de Raycast. */
 export function optionsFrom(prefs: {
+  translationLanguage?: string;
   macrons?: boolean;
   grammar?: boolean;
   yearCounting?: string;
@@ -1015,6 +1066,7 @@ export function optionsFrom(prefs: {
   gregorianShift?: boolean;
 }): RomanDateOptions {
   return {
+    translationLanguage: prefs.translationLanguage === "fr" ? "fr" : "en",
     yearCounting: prefs.yearCounting === "ad" ? "ad" : "auc",
     numerals: prefs.numerals === "additive" ? "additive" : "subtractive",
     gregorianShift: !!prefs.gregorianShift,

@@ -17,7 +17,15 @@ export default function Command(props: LaunchProps<{ arguments: Arguments.Conver
     } catch (error) {
       return { error: errorMessage(error) };
     }
-  }, [text, options.yearCounting, options.numerals, options.gregorianShift, options.macrons, options.grammar]);
+  }, [
+    text,
+    options.yearCounting,
+    options.numerals,
+    options.gregorianShift,
+    options.macrons,
+    options.grammar,
+    options.translationLanguage,
+  ]);
 
   return (
     <List

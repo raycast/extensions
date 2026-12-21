@@ -157,7 +157,7 @@
     }
   ],
   "ai": {
-    "instructions": "Always use the conversion tools for dates. Give the abbreviated and full Latin forms with the English translation. Use negative years for BCE. There is no year zero. Include relevant historical notes and respect the user’s preferences unless they request different options.",
+    "instructions": "Always use the conversion tools for dates. Give the abbreviated and full Latin forms with the translation returned by the tool in the user’s preferred language. Use negative years for BCE. There is no year zero. Include relevant historical notes and respect the user’s preferences unless they request different options.",
     "evals": [
       {
         "input": "@date-romaine What is the Roman date for March 15, 44 BCE?",
@@ -224,6 +224,24 @@
     ]
   },
   "preferences": [
+    {
+      "name": "translationLanguage",
+      "title": "Translation Language",
+      "description": "Choose the language of the translation shown alongside the Latin date.",
+      "type": "dropdown",
+      "required": false,
+      "default": "en",
+      "data": [
+        {
+          "title": "English",
+          "value": "en"
+        },
+        {
+          "title": "French",
+          "value": "fr"
+        }
+      ]
+    },
     {
       "name": "yearCounting",
       "title": "Year Reckoning",

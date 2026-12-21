@@ -10,7 +10,7 @@ For December 21, 2026, the default result is **a. d. XII Kal. Ian. MMDCCLXXIX A.
 
 Open **Convert from Roman Date** and enter `Id. Mart. 44 BCE` or `pridie Kalendas Ianuarias 2027`. The latter means the day before January 1, 2027. If you omit the year, the current year is used.
 
-Use **Roman Date Calculator** to choose a day, month, year, and era separately. Press **⌘D** in the results to toggle details. Copy the abbreviation, full Latin text, inscription capitals, or English translation.
+Use **Roman Date Calculator** to choose a day, month, year, and era separately. Press **⌘D** in the results to toggle details. Copy the abbreviation, full Latin text, inscription capitals, or translation.
 
 ## Explore the calendar
 
@@ -23,6 +23,8 @@ In **Monthly Roman Calendar**, enter `03/-44` for March 44 BCE. Use **⌘←** a
 Use **Copy Today’s Roman Date** for a quick copy. You can also enable the menu bar command or add **Today’s Roman Date** in Manage Widgets.
 
 ## Preferences and historical limits
+
+Set **Translation Language** to **French** to see and copy a French rendering of each Latin date. The default is **English**. This preference affects the translation in results, the calendar, the menu bar, the widget, and AI tools. The interface and grammar notes stay in English.
 
 Choose years from the founding of Rome (A.V.C.) or Anno Domini (A.D.), additive or subtractive numerals, macrons, and grammar notes.
 
