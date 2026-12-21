@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add Roost MCP Server] - 2026-12-21
+
+- Add Roost to the official registry: search and read the mail in Roost, the Mac mail app for many inboxes, and save drafts. Local stdio server inside the app at /Applications/Roost.app/Contents/MacOS/Roost with `--mcp`, Mac only, no API key.
+
 ## [Add AgentSplit MCP Server] - 2026-12-21
 
 - Add AgentSplit to the official registry: free, open-source group expense ledger with multi-currency balances. Hosted Streamable HTTP server at https://agentsplit.net/mcp with OAuth 2.1 sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
