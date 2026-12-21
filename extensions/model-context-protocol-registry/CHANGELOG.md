@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add Indian Opinion MCP Server] - {PR_MERGE_DATE}
+## [Add Indian Opinion MCP Server] - 2026-12-21
 
 - Add Indian Opinion to the community registry so users can search briefs from 600+ Indian outlets, compare coverage and open the original reporting. Public search requires no sign-in.
 
