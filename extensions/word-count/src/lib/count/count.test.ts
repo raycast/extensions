@@ -54,6 +54,38 @@ describe("count function", () => {
     expect(result.words).toBe(4); // Only counting the CJK characters
   });
 
+  test("counts supplementary Han characters separately from adjacent Latin words", () => {
+    expect(count("A𠀀𠀁B", true)).toMatchObject({ words: 4, characters: 4 });
+  });
+
+  test.each([
+    ["你好。今天好嗎？好！", 3],
+    ["「真的嗎？！」他說：「真的。」", 2],
+    ["（本当？）", 1],
+    ["【本当？】", 1],
+    ["《本当？》", 1],
+    ["〔本当？〕", 1],
+    ["〈本当？〉", 1],
+    ["［本当？］", 1],
+    ["[你好。]", 1],
+    ["{你好。}", 1],
+    ["First.\nSecond.", 2],
+    ["Done!!!", 1],
+    ["Version 3.14 is here. Next", 2],
+  ])("counts sentences in %s", (text, sentences) => {
+    expect(count(text, true).sentences).toBe(sentences);
+  });
+
+  test("counts paragraphs separated by blank lines with Windows line endings", () => {
+    expect(count("First\r\n \r\nSecond\r\n", true).paragraphs).toBe(2);
+  });
+
+  test("counts code points with and without whitespace", () => {
+    const text = " 𠀀\t🙂\nA　";
+    expect(count(text, true).characters).toBe(7);
+    expect(count(text, false).characters).toBe(3);
+  });
+
   // Mixed CJK and non-CJK
   test("should handle mixed English and CJK text", () => {
     const result = count("Hello 你好 world 世界", true);

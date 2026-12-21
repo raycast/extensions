@@ -85,6 +85,10 @@ export const WIDGET_METRICS: Record<AgentId, readonly WidgetMetricDefinition[]> 
     { key: "search", title: "Search (Hourly)", label: "Search" },
     { key: "tools", title: "Free Tool Calls", label: "Tools" },
   ],
+  "vercel-token-pass": [
+    { key: "5h", title: "5-Hour Window", label: "5h" },
+    { key: "month", title: "Monthly Allowance", label: "Month" },
+  ],
   zai: [
     { key: "short", title: "Short Window (5-Hour/Daily)", label: "Short" },
     { key: "week", title: "Weekly Window", label: "Week" },
@@ -116,6 +120,7 @@ export const WIDGET_AGENT_NAMES: Record<AgentId, string> = {
   openrouter: "OpenRouter",
   raycast: "Raycast",
   synthetic: "Synthetic",
+  "vercel-token-pass": "Vercel Token Pass",
   zai: "z.ai",
 };
 

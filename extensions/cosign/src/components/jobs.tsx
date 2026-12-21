@@ -4,15 +4,19 @@ import { Action, ActionPanel, Color, Icon, List, showToast, Toast } from "@rayca
 import { useCachedPromise } from "@raycast/utils";
 import { fetchJobs } from "../lib/api";
 import { day } from "../lib/format";
+import { escapeMd, withoutImages } from "../lib/inbox";
 import type { Content, MetaItem } from "../lib/meta";
 import type { Job } from "../lib/types";
 import { ErrorEmptyView } from "./error-view";
 import { useDetailPane } from "./view-actions";
 
 function jobContent(j: Job, teamColor?: Color): Content {
-  const md = [`# ${j.title}`];
+  const md = [`# ${escapeMd(j.title)}`];
   if (j.description)
-    md.push(j.description + (j.descriptionTruncated ? "\n\n*…truncated — open the job for the full text.*" : ""));
+    md.push(
+      withoutImages(j.description) +
+        (j.descriptionTruncated ? "\n\n*…truncated — open the job for the full text.*" : ""),
+    );
   const meta: MetaItem[] = [];
   if (j.team) meta.push({ kind: "tags", title: "Team", tags: [j.team], color: teamColor });
   if (j.location)
