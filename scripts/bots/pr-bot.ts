@@ -1,5 +1,5 @@
 import type { context as Context, getOctokit } from "@actions/github";
-import type { PullRequestEvent } from "@octokit/webhooks-types";
+import type * as Core from "@actions/core";
 
 type GitHub = ReturnType<typeof getOctokit>;
 type Repo = typeof Context.repo;
@@ -13,30 +13,36 @@ type API = {
     sender: string;
   };
 };
-type Files = { filename: string; status: string }[];
 
-export default async ({ github, context }: {
+export default async ({ github, context, core }: {
   github: GitHub;
-  context: typeof Context & { payload: PullRequestEvent };
+  context: typeof Context;
+  core: typeof Core;
 }) => {
-  if (context.eventName === "schedule") {
-    return recoverMissedReplies(github, context.repo);
+  const recovery = context.eventName === "schedule";
+  if (!recovery && context.payload.sender?.login === "raycastbot") return;
+  if (recovery && !process.env.PR_NUMBER) {
+    core.setOutput("numbers", JSON.stringify(await findMissedReplies(github, context.repo)));
+    return;
   }
-
-  await processPullRequest({
-    github,
-    context: {
-      repo: context.repo,
-      issue: context.issue,
-      head: context.payload.pull_request.head,
-      sender: context.payload.sender.login,
-    },
-  });
+  await runWorker(github, context.repo, Number(process.env.PR_NUMBER), recovery);
 };
 
-async function recoverMissedReplies(github: GitHub, repo: Repo) {
+export async function runWorker(github: GitHub, repo: Repo, number: number, recovery: boolean) {
+  // A queued event may refer to an older commit. Always reconcile the latest head.
+  const { data: pr } = await github.rest.pulls.get({ ...repo, pull_number: number });
+  if (pr.state !== "open" || !["main", "master"].includes(pr.base.ref) || !pr.user) return;
+  const api = {
+    github,
+    context: { repo, issue: { ...repo, number }, head: pr.head, sender: pr.user.login },
+  };
+  if (recovery && (await findBotComment(api))) return;
+  await processPullRequest(api, recovery);
+}
+
+export async function findMissedReplies(github: GitHub, repo: Repo) {
   const now = Date.now();
-  const failures: number[] = [];
+  const numbers: number[] = [];
   const cutoff = now - 2 * 60 * 60_000;
   // Overlap scans to tolerate delayed schedules. Give active event runs time to finish.
   pages: for await (const { data } of github.paginate.iterator(github.rest.pulls.list, {
@@ -60,16 +66,10 @@ async function recoverMissedReplies(github: GitHub, repo: Repo) {
           sender: pr.user.login,
         },
       };
-      try {
-        if (await findBotComment(api)) continue;
-        await processPullRequest(api, true);
-      } catch (error) {
-        console.error(`Failed to recover PR #${pr.number}`, error);
-        failures.push(pr.number);
-      }
+      if (!(await findBotComment(api))) numbers.push(pr.number);
     }
   }
-  if (failures.length) throw new Error(`Failed to recover PRs: ${failures.join(", ")}`);
+  return numbers;
 }
 
 async function processPullRequest({ github, context }: API, recovery = false) {
@@ -79,9 +79,11 @@ async function processPullRequest({ github, context }: API, recovery = false) {
     per_page: 100,
   });
   const touchedExtensions = new Set<string>();
-  for (const { filename } of files) {
-    const folder = /^extensions\/([^/]+)\//.exec(filename)?.[1];
-    if (folder) touchedExtensions.add(folder);
+  for (const { filename, previous_filename } of files) {
+    for (const path of [filename, previous_filename]) {
+      const folder = path && /^extensions\/([^/]+)\//.exec(path)?.[1];
+      if (folder) touchedExtensions.add(folder);
+    }
   }
   if (recovery && touchedExtensions.size !== 1) return;
 
@@ -116,9 +118,7 @@ async function processPullRequest({ github, context }: API, recovery = false) {
   for (const extensionFolder of touchedExtensions) {
     const owners = codeowners[`/extensions/${extensionFolder}`];
 
-    let aiFilesOrToolsExist = false;
-    let widgetsExist = false;
-    let platforms: string[] = ["macOS"]; // Default to macOS
+    await syncExtensionLabels(extensionFolder, { github, context });
 
     if (!owners) {
       // it's a new extension
@@ -131,41 +131,6 @@ async function processPullRequest({ github, context }: API, recovery = false) {
         labels: ["new extension"],
       });
 
-      // because it's a new extension, let's check for AI stuff in the PR diff
-      aiFilesOrToolsExist = await checkForAiInPullRequestDiff(extensionFolder, files, { github, context });
-
-      if (aiFilesOrToolsExist) {
-        console.log(`adding AI Extension label because ai files or tools exist for ${extensionFolder}`);
-
-        await github.rest.issues.addLabels({
-          issue_number: context.issue.number,
-          owner: context.repo.owner,
-          repo: context.repo.repo,
-          labels: ["AI Extension"],
-        });
-      }
-
-      // same for widgets
-      widgetsExist = await checkForWidgetsInPullRequestDiff(extensionFolder, files, { github, context });
-
-      if (widgetsExist) {
-        console.log(`adding Widget label because widgets exist for ${extensionFolder}`);
-
-        await github.rest.issues.addLabels({
-          issue_number: context.issue.number,
-          owner: context.repo.owner,
-          repo: context.repo.repo,
-          labels: ["Widget"],
-        });
-      }
-
-      // Check platforms for new extensions from PR diff
-      platforms = await getPlatformsFromPullRequestDiff(extensionFolder, files, { github, context });
-
-      // Add platform labels
-      await addPlatformLabels(platforms, { github, context });
-
-      // `Congratulations on your new Raycast extension! :rocket:\n\nWe will aim to make the initial review within five working days. Once the PR is approved and merged, the extension will be available on our Store.`
       await comment({
         github,
         context,
@@ -180,88 +145,6 @@ async function processPullRequest({ github, context }: API, recovery = false) {
       repo: context.repo.repo,
       labels: ["extension fix / improvement", await extensionLabel(extensionFolder, { github, context })],
     });
-
-    // Check package.json tools first
-    try {
-      const packageJson = await getGitHubFile(`extensions/${extensionFolder}/package.json`, { github, context });
-      const packageJsonObj = JSON.parse(packageJson);
-
-      aiFilesOrToolsExist = !!packageJsonObj.tools;
-      widgetsExist = hasWidgets(packageJsonObj);
-      
-      // Check platforms from existing package.json
-      if (packageJsonObj.platforms && Array.isArray(packageJsonObj.platforms)) {
-        platforms = packageJsonObj.platforms;
-      }
-    } catch {
-      console.log(`No package.json tools for ${extensionFolder}`);
-    }
-
-    // For existing extensions, also check if package.json was modified in PR
-    // This will override the existing platforms if they were changed
-    const platformsFromPR = await getPlatformsFromPullRequestDiff(extensionFolder, files, { github, context });
-    if (platformsFromPR.length > 0) {
-      platforms = platformsFromPR;
-      console.log(`Using platforms from PR diff: ${platforms.join(", ")}`);
-    }
-
-    // Only check AI files if no tools found in package.json
-    if (!aiFilesOrToolsExist) {
-      try {
-        await getGitHubFile(`extensions/${extensionFolder}/ai.json`, { github, context });
-
-        aiFilesOrToolsExist = true;
-      } catch {
-        console.log(`No ai.json for ${extensionFolder}`);
-      }
-
-      try {
-        await getGitHubFile(`extensions/${extensionFolder}/ai.yaml`, { github, context });
-
-        aiFilesOrToolsExist = true;
-      } catch {
-        console.log(`No ai.yaml for ${extensionFolder}`);
-      }
-
-      try {
-        await getGitHubFile(`extensions/${extensionFolder}/ai.json5`, { github, context });
-
-        aiFilesOrToolsExist = true;
-      } catch {
-        console.log(`No ai.json5 for ${extensionFolder}`);
-      }
-    }
-
-    if (!aiFilesOrToolsExist) {
-      // If we didn't find any AI files or tools in the package.json, let's check the PR diff
-      aiFilesOrToolsExist = await checkForAiInPullRequestDiff(extensionFolder, files, { github, context });
-    }
-
-    if (aiFilesOrToolsExist) {
-      await github.rest.issues.addLabels({
-        issue_number: context.issue.number,
-        owner: context.repo.owner,
-        repo: context.repo.repo,
-        labels: ["AI Extension"],
-      });
-    }
-
-    if (!widgetsExist) {
-      // If the published package.json has no widgets, let's check the PR diff
-      widgetsExist = await checkForWidgetsInPullRequestDiff(extensionFolder, files, { github, context });
-    }
-
-    if (widgetsExist) {
-      await github.rest.issues.addLabels({
-        issue_number: context.issue.number,
-        owner: context.repo.owner,
-        repo: context.repo.repo,
-        labels: ["Widget"],
-      });
-    }
-
-    // Add platform labels for existing extensions
-    await addPlatformLabels(platforms, { github, context });
 
     const issues = await github.paginate(github.rest.issues.listForRepo, {
       ...context.repo,
@@ -349,213 +232,57 @@ async function getExtensionName2Folder({ github, context }: API) {
   return JSON.parse(file) as { [key: string]: string };
 }
 
-async function getGitHubFile(path: string, { github, context }: API) {
+async function getGitHubFile(path: string, { github, context }: API, ref?: string): Promise<string> {
   const { data } = await github.rest.repos.getContent({
     mediaType: {
       format: "raw",
     },
     owner: context.repo.owner,
     repo: context.repo.repo,
+    ref,
     path,
   });
 
-  // @ts-ignore
-  return data as string;
+  if (typeof data !== "string") throw new Error(`Expected raw content for ${path}`);
+  return data;
 }
 
-async function checkForAiInPullRequestDiff(
-  extensionFolder: string,
-  files: Files,
-  { github, context }: API
-) {
-  let aiFilesOrToolsExist: boolean = false;
-
-  for (const file of files) {
-    const filePath = file.filename;
-
-    // we only care about files in the extension folder
-    if (!filePath.startsWith(`extensions/${extensionFolder}/`)) {
-      continue;
-    }
-
-    if (filePath === `extensions/${extensionFolder}/package.json`) {
-      try {
-        // because it's a new extension, we need to get the content from the PR itself
-        if (file.status === "added" || file.status === "modified") {
-          const { data: content } = await github.rest.repos.getContent({
-            mediaType: {
-              format: "raw",
-            },
-            owner: context.repo.owner,
-            repo: context.repo.repo,
-            path: filePath,
-            ref: context.head.sha,
-          });
-
-          const packageJsonObj = JSON.parse(content as unknown as string);
-
-          aiFilesOrToolsExist = !!packageJsonObj.tools;
-        }
-      } catch {
-        console.log(`Could not parse package.json for ${extensionFolder}`);
-      }
-    }
-
-    if (file.status === "added" || file.status === "modified") {
-      const aiFiles = ["ai.json", "ai.yaml", "ai.json5"];
-
-      if (aiFiles.some((filename) => filePath === `extensions/${extensionFolder}/${filename}`)) {
-        aiFilesOrToolsExist = true;
-      }
-    }
-  }
-
-  return aiFilesOrToolsExist;
-}
-
-function hasWidgets(packageJsonObj: { widgets?: unknown }) {
-  return Array.isArray(packageJsonObj.widgets) && packageJsonObj.widgets.length > 0;
-}
-
-// https://developers.raycast.com/widgets/getting-started
-async function checkForWidgetsInPullRequestDiff(
-  extensionFolder: string,
-  files: Files,
-  { github, context }: API
-) {
-  const packageJsonPath = `extensions/${extensionFolder}/package.json`;
-  const packageJsonFile = files.find(
-    (file) => file.filename === packageJsonPath && (file.status === "added" || file.status === "modified")
-  );
-
-  if (!packageJsonFile) {
-    return false;
-  }
-
+async function syncExtensionLabels(folder: string, { github, context }: API) {
+  const path = `extensions/${folder}`;
+  const ref = context.head.sha;
+  const desired = new Set<string>();
   try {
-    const { data: content } = await github.rest.repos.getContent({
-      mediaType: {
-        format: "raw",
-      },
-      owner: context.repo.owner,
-      repo: context.repo.repo,
-      path: packageJsonPath,
-      ref: context.head.sha,
-    });
+    const { data: entries } = await github.rest.repos.getContent({ ...context.repo, path, ref });
+    // GitHub caps directory listings at 1,000 entries. A partial listing cannot prove absence.
+    if (!Array.isArray(entries) || entries.length >= 1000) return;
 
-    return hasWidgets(JSON.parse(content as unknown as string));
-  } catch {
-    console.log(`Could not parse package.json for ${extensionFolder}`);
-    return false;
-  }
-}
-
-async function getPlatformsFromPullRequestDiff(
-  extensionFolder: string,
-  files: Files,
-  { github, context }: API
-): Promise<string[]> {
-  for (const file of files) {
-    const filePath = file.filename;
-
-    // we only care about files in the extension folder
-    if (!filePath.startsWith(`extensions/${extensionFolder}/`)) {
-      continue;
+    if (entries.some((entry) => ["ai.json", "ai.yaml", "ai.json5"].includes(entry.name))) {
+      desired.add("AI Extension");
     }
-
-    if (filePath === `extensions/${extensionFolder}/package.json`) {
-      try {
-        // Check if package.json is added or modified in the PR
-        if (file.status === "added" || file.status === "modified") {
-          const { data: content } = await github.rest.repos.getContent({
-            mediaType: {
-              format: "raw",
-            },
-            owner: context.repo.owner,
-            repo: context.repo.repo,
-            path: filePath,
-            ref: context.head.sha,
-          });
-
-          const packageJsonObj = JSON.parse(content as unknown as string);
-
-          if (packageJsonObj.platforms && Array.isArray(packageJsonObj.platforms)) {
-            return packageJsonObj.platforms;
-          }
-        }
-      } catch {
-        console.log(`Could not parse package.json for ${extensionFolder}`);
+    if (entries.some((entry) => entry.name === "package.json")) {
+      const manifest = JSON.parse(await getGitHubFile(`${path}/package.json`, { github, context }, ref));
+      if (Array.isArray(manifest.tools) && manifest.tools.length) desired.add("AI Extension");
+      if (Array.isArray(manifest.widgets) && manifest.widgets.length) desired.add("Widget");
+      const platforms = Array.isArray(manifest.platforms) ? manifest.platforms : ["macOS"];
+      for (const platform of platforms) {
+        if (platform === "macOS" || platform === "Windows") desired.add(`platform: ${platform}`);
       }
     }
+  } catch (error) {
+    // An unreadable head or malformed manifest is not evidence that a feature was removed.
+    console.warn(`Keeping existing labels for ${folder}`, error instanceof Error ? error.message : error);
+    return;
   }
 
-  // Return empty array if no platforms found in PR diff
-  return [];
-}
-
-async function addPlatformLabels(
-  platforms: string[],
-  { github, context }: API
-) {
-  // First, get all current labels on the PR
-  const { data: currentLabels } = await github.rest.issues.listLabelsOnIssue({
-    owner: context.repo.owner,
-    repo: context.repo.repo,
-    issue_number: context.issue.number,
-  });
-
-  // Find existing platform labels
-  const existingPlatformLabels = currentLabels
-    .filter(label => label.name.startsWith('platform: '))
-    .map(label => label.name);
-
-  // Create the new platform labels we want to add
-  const newPlatformLabels = platforms.map(platform => `platform: ${platform}`);
-
-  // Find labels to remove (existing ones not in new list)
-  const labelsToRemove = existingPlatformLabels.filter(
-    existingLabel => !newPlatformLabels.includes(existingLabel)
-  );
-
-  // Find labels to add (new ones not in existing list)
-  const labelsToAdd = newPlatformLabels.filter(
-    newLabel => !existingPlatformLabels.includes(newLabel)
-  );
-
-  // Remove labels that are no longer needed
-  for (const labelToRemove of labelsToRemove) {
-    try {
-      await github.rest.issues.removeLabel({
-        owner: context.repo.owner,
-        repo: context.repo.repo,
-        issue_number: context.issue.number,
-        name: labelToRemove,
-      });
-      console.log(`Removed platform label: ${labelToRemove}`);
-    } catch (error) {
-      console.error(`Failed to remove platform label ${labelToRemove}:`, error);
+  const issue = { ...context.repo, issue_number: context.issue.number };
+  const labels = await github.paginate(github.rest.issues.listLabelsOnIssue, { ...issue, per_page: 100 });
+  for (const { name } of labels) {
+    if (desired.delete(name)) continue;
+    if (name === "AI Extension" || name === "Widget" || name.startsWith("platform: ")) {
+      await github.rest.issues.removeLabel({ ...issue, name });
     }
   }
-
-  // Add only the new labels that don't already exist
-  if (labelsToAdd.length > 0) {
-    try {
-      await github.rest.issues.addLabels({
-        issue_number: context.issue.number,
-        owner: context.repo.owner,
-        repo: context.repo.repo,
-        labels: labelsToAdd,
-      });
-      console.log(`Added platform labels: ${labelsToAdd.join(", ")}`);
-    } catch (error) {
-      console.error(`Failed to add platform labels:`, error);
-    }
-  }
-
-  // Log summary of changes
-  if (labelsToRemove.length === 0 && labelsToAdd.length === 0) {
-    console.log(`No platform label changes needed. Current labels: ${existingPlatformLabels.join(", ")}`);
-  }
+  if (desired.size) await github.rest.issues.addLabels({ ...issue, labels: [...desired] });
 }
 
 async function findBotComment({ github, context }: API) {
