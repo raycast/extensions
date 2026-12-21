@@ -19,17 +19,14 @@ const SERVER = "http://127.0.0.1:7319";
 const CLOUD = "https://bearing-planner.vercel.app/api/mcp";
 const { remoteKey } = getPreferenceValues<Preferences>();
 
-/** True when Bearing answers on this Mac. Re-checked every 30 s, so starting or quitting Bearing is noticed. */
-let up: { at: number; ok: Promise<boolean> } | undefined;
-const local = () => {
-  if (!up || Date.now() - up.at > 30_000) up = { at: Date.now(), ok: probe() };
-  return up.ok;
-};
 const sh = promisify(execFile);
 const SIGNED_BY_BEARING =
   '=identifier "com.tapariapurv.bearing" and anchor apple generic and certificate leaf[subject.OU] = "7PM4P8RLL2"';
-// The token only goes to port 7319 if the process listening there carries Bearing's own code signature. Anything else counts as not running.
-const probe = async () => {
+/**
+ * True when the process listening on port 7319 carries Bearing's own code signature. The token goes nowhere else on this Mac.
+ * Never cached: another process could take the port once Bearing quits.
+ */
+const local = async () => {
   try {
     const { stdout } = await sh("/usr/sbin/lsof", ["-nP", "-iTCP:7319", "-sTCP:LISTEN", "-t"], { timeout: 2000 });
     const pids = stdout.trim().split("\n");
@@ -99,8 +96,8 @@ export type Today = { today: string; focus: Focus; schedule: Slot[]; due: Task[]
 /** Runs one Bearing tool and returns its text. Waits up to two minutes, because Bearing may ask you to allow a change. */
 // Views can call Bearing several times at once; they share one sign-in.
 let pending: Promise<string> | undefined;
-export const signIn = async () => {
-  const remote = await cloud();
+export const signIn = async (where?: { remote: boolean }) => {
+  const remote = where?.remote ?? (await cloud());
   if (remote && remoteKey?.trim()) return remoteKey.trim(); // for accounts without Google sign-in
   return (pending ??= (remote ? cloudAuth : auth).authorize().finally(() => (pending = undefined)));
 };
@@ -122,8 +119,10 @@ export async function call(name: string, args: Record<string, unknown> = {}, sil
   const remote = await cloud();
   if (remote && (name === "start_focus" || name === "stop_focus")) throw new Error(FOCUS);
   if (remote) args = { ...args, offset: new Date().getTimezoneOffset() }; // the cloud works in UTC; this keeps "today" yours
-  const token = silent ? await storedToken(remote) : await signIn();
+  const token = silent ? await storedToken(remote) : await signIn({ remote });
   const post = async (method: string, params: object) => {
+    // Checked again right before each send, because signing in can take minutes.
+    if (!remote && !(await local())) throw new Error("Couldn't reach Bearing on this Mac.");
     const res = await fetch(remote ? CLOUD : `${SERVER}/mcp`, {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
