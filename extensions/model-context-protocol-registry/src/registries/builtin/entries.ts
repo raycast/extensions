@@ -2783,6 +2783,19 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     remoteUrl: "https://api.copantry.com/mcp",
   },
   {
+    name: "au-compliance-mcp",
+    title: "AU Compliance MCP",
+    description:
+      "Validate Australian ABNs (ATO Mod-89) and 10% GST thresholds, check Privacy Act APP 1.7-1.9 ADM disclosure triggers, look up call-recording consent laws across 6 states and 2 territories, and query 14 Australian empirical AI studies. Free, read-only, with no sign-in.",
+    icon: "https://theaiconsultancy.com.au/apple-touch-icon.png",
+    homepage: "https://theaiconsultancy.com.au/mcp-server/",
+    remoteUrl: "https://theaiconsultancy.com.au/api/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "au-compliance-mcp"],
+    },
+  },
+  {
     name: "autotouch-ai",
     title: "Autotouch AI",
     description:
