@@ -84,7 +84,7 @@ export default function NotificationsCommand({ src }: { src: Sourcegraph }) {
             </ActionPanel>
           }
         />
-      ) : source === "site" && data && !data.siteAdmin ? (
+      ) : source === "site" && data && !data.canSeeSiteNotifications ? (
         <List.EmptyView
           icon={Icon.Lock}
           title="No administrator notifications"

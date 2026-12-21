@@ -18,20 +18,20 @@ import { checkHasNotifications } from "./version";
 export type Notification = NotificationFragment;
 
 /**
- * Which notifications to show: the viewer's own, the site's (for site admins), or both.
+ * Which notifications to show: the viewer's own, the site's (for administrators), or both.
  */
 export type NotificationSource = "all" | "personal" | "site";
 
 /**
  * fetchNotifications returns up to `first` undismissed notifications from the given source,
  * most recent first, with the total number of undismissed notifications, or null if the viewer
- * isn't signed in. Only site admins get site notifications.
+ * isn't signed in. Only viewers with the NOTIFICATIONS#READ permission get site notifications.
  */
 export async function fetchNotifications(
   src: Sourcegraph,
   source: NotificationSource,
   first: number,
-): Promise<{ siteAdmin: boolean; notifications: Notification[]; totalCount: number } | null> {
+): Promise<{ canSeeSiteNotifications: boolean; notifications: Notification[]; totalCount: number } | null> {
   const { data } = await src.client.query<GetNotificationsQuery, GetNotificationsQueryVariables>({
     query: GetNotificationsDocument,
     variables: { first, includePersonal: source !== "site" },
@@ -41,9 +41,11 @@ export async function fetchNotifications(
   if (!user) {
     return null;
   }
+  // Administrators can also get this permission from an RBAC role without being site admins.
+  const canSeeSiteNotifications = user.permissions.nodes.some((p) => p.displayName === "NOTIFICATIONS#READ");
   let notifications = user.notifications?.nodes ?? [];
   let totalCount = user.notifications?.totalCount ?? 0;
-  if (source !== "personal" && user.siteAdmin) {
+  if (source !== "personal" && canSeeSiteNotifications) {
     const site = await src.client.query<GetSiteNotificationsQuery, GetSiteNotificationsQueryVariables>({
       query: GetSiteNotificationsDocument,
       variables: { first },
@@ -54,7 +56,7 @@ export async function fetchNotifications(
       .slice(0, first);
     totalCount += site.data.site.notifications.totalCount;
   }
-  return { siteAdmin: user.siteAdmin, notifications, totalCount };
+  return { canSeeSiteNotifications, notifications, totalCount };
 }
 
 export async function dismissNotification(src: Sourcegraph, id: string) {
@@ -76,7 +78,7 @@ export type Inbox =
       status: "ok";
       instance: string;
       name: string;
-      siteAdmin: boolean;
+      canSeeSiteNotifications: boolean;
       notifications: Notification[];
       totalCount: number;
     };

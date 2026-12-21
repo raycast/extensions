@@ -11,7 +11,11 @@ fragment Notification on Notification {
 query GetNotifications($first: Int!, $includePersonal: Boolean!) {
   currentUser {
     id
-    siteAdmin
+    permissions {
+      nodes {
+        displayName
+      }
+    }
     notifications(includeDismissed: false, first: $first) @include(if: $includePersonal) {
       totalCount
       nodes {
@@ -21,7 +25,7 @@ query GetNotifications($first: Int!, $includePersonal: Boolean!) {
   }
 }
 
-# Only site admins can query site notifications.
+# Only users with the NOTIFICATIONS#READ permission can query site notifications.
 query GetSiteNotifications($first: Int!) {
   site {
     id

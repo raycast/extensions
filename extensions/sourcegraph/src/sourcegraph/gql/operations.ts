@@ -6219,7 +6219,10 @@ export type GetNotificationsQuery = {
   currentUser?: {
     __typename?: "User";
     id: string;
-    siteAdmin: boolean;
+    permissions: {
+      __typename?: "PermissionConnection";
+      nodes: Array<{ __typename?: "Permission"; displayName: string }>;
+    };
     notifications?: {
       __typename?: "NotificationConnection";
       totalCount: number;
@@ -6711,7 +6714,11 @@ export const GetNotificationsDocument = gql`
   query GetNotifications($first: Int!, $includePersonal: Boolean!) {
     currentUser {
       id
-      siteAdmin
+      permissions {
+        nodes {
+          displayName
+        }
+      }
       notifications(includeDismissed: false, first: $first) @include(if: $includePersonal) {
         totalCount
         nodes {

@@ -89,7 +89,7 @@ export default function Notifications() {
   } else if (data?.status === "unsupported") {
     const { title, description } = unsupportedMessage(data.name, data.version);
     emptyState = { title, subtitle: description };
-  } else if (notificationSource === "site" && data && !data.siteAdmin) {
+  } else if (notificationSource === "site" && data && !data.canSeeSiteNotifications) {
     emptyState = {
       title: "No administrator notifications",
       subtitle: "Only administrators see administrator notifications",

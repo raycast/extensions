@@ -75,7 +75,7 @@ export default function NotificationsMenuBarCommand() {
     status = (
       <MenuBarExtra.Item
         title={
-          notificationSource === "site" && !data.siteAdmin
+          notificationSource === "site" && !data.canSeeSiteNotifications
             ? "Only administrators see administrator notifications"
             : "All caught up"
         }
