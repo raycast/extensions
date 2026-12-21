@@ -10,14 +10,24 @@ import { isCask, thirdPartyTapOf } from "./helpers";
 import { brewPath } from "./paths";
 import { cloneUrl } from "./tapPreflight";
 
-/** A clone URL's web page, without credentials or `.git`. Undefined for a local path. */
+/**
+ * A clone URL's web page, without credentials or `.git`. Undefined for a local
+ * path. Parsed with `URL`, not a pattern: a username can be an email address, and
+ * splitting at the wrong `@` would leave its token in a link the user copies.
+ */
 export function webUrl(remote: string): string | undefined {
-  const http = /^(https?):\/\/(?:[^/@]*@)?([^/]+)\/(.+)$/i.exec(remote);
-  // An SSH port says nothing about the web server's, so it is dropped.
-  const ssh =
-    /^(?:ssh|git):\/\/(?:[^/@]*@)?([^/:]+)(?::\d+)?\/(.+)$/i.exec(remote) ?? /^[^/@]+@([^/:]+):(.+)$/.exec(remote);
-  const [origin, path] = http ? [`${http[1]}://${http[2]}`, http[3]] : ssh ? [`https://${ssh[1]}`, ssh[2]] : [];
-  return origin && path && `${origin}/${path.replace(/\/+$/, "").replace(/\.git$/i, "")}`;
+  // git's `user@host:path` shorthand is not a URL.
+  const scp = remote.includes("://") ? null : /^[^/]*@([^/:@]+):(.+)$/.exec(remote);
+  let url: URL;
+  try {
+    url = new URL(scp ? `ssh://${scp[1]}/${scp[2]}` : remote);
+  } catch {
+    return undefined;
+  }
+  if (!url.hostname) return undefined;
+  // An SSH port says nothing about the web server's, so only a web URL keeps its own.
+  const origin = /^https?:$/.test(url.protocol) ? `${url.protocol}//${url.host}` : `https://${url.hostname}`;
+  return `${origin}${url.pathname.replace(/\/+$/, "").replace(/\.git$/i, "")}`;
 }
 
 /** `origin`'s URL in a git config file. */

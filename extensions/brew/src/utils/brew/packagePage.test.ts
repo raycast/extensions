@@ -61,6 +61,16 @@ describe("webUrl", () => {
     );
     expect(webUrl("https://me@git.example.org:8443/acme/tap.git")).toBe("https://git.example.org:8443/acme/tap");
     expect(webUrl("ssh://git@git.example.org:2222/acme/tap.git")).toBe("https://git.example.org/acme/tap");
+    expect(webUrl("https://me@example.com:example-token@github.com/acme/homebrew-tap.git")).toBe(
+      "https://github.com/acme/homebrew-tap",
+    );
+    expect(webUrl("https://me:example@token@github.com/acme/homebrew-tap")).toBe(
+      "https://github.com/acme/homebrew-tap",
+    );
+    expect(webUrl("ssh://me@example.com:example-token@github.com/acme/homebrew-tap")).toBe(
+      "https://github.com/acme/homebrew-tap",
+    );
+    expect(webUrl("https://github.com:443/acme/homebrew-tap")).toBe("https://github.com/acme/homebrew-tap");
     expect(webUrl("/Users/example/homebrew-tap")).toBeUndefined();
   });
 });
