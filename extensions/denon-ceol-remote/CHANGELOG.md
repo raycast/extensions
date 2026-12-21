@@ -1,4 +1,4 @@
-## [Initial Store Release] - {PR_MERGE_DATE}
+## [Initial Store Release] - 2026-12-21
 
 - Discover Denon CEOL receivers and control the DRA-N5 and RCD-N8 over the local network.
 - Check status, adjust volume, mute and switch power from Remote or the menu bar.
