@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add Sendaro and Nordtally MCP Servers] - {PR_MERGE_DATE}
+## [Add Sendaro and Nordtally MCP Servers] - 2026-12-21
 
 - Add Sendaro to the official registry: send transactional email and read message status and delivery events. 3 tools; a person approves every send in the client first. Hosted Streamable HTTP server at https://sendaro.email/api/mcp with OAuth sign-in or a Sendaro API key as a Bearer header, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Pro plan required.
 - Add Nordtally to the official registry: read-only cookieless web analytics. 4 tools: list_sites, get_aggregate, get_timeseries and get_breakdown. Hosted Streamable HTTP server at https://app.nordtally.com/api/mcp with OAuth sign-in or a Nordtally API key as a Bearer header, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Available on all plans.
