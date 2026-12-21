@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "sourcegraph",
   "title": "Sourcegraph",
-  "description": "Search code on Sourcegraph instances and public repositories, and ask Deep Search in natural language.",
+  "description": "Search code on Sourcegraph and ask Deep Search in natural language.",
   "icon": "command-icon.png",
   "author": "bobheadxi",
   "keywords": [
