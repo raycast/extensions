@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add Rankglass MCP Server] - {PR_MERGE_DATE}
+## [Add Rankglass MCP Server] - 2026-12-21
 
 - Add Rankglass to the official registry: App Store and Google Play ASO data from your Rankglass workspace, including keyword ranks and rank changes, competitors, store page changes and your ASO score. 11 read-only tools. Hosted Streamable HTTP server at https://app.rankglass.com/api/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth sign-in.
 
