@@ -10,7 +10,7 @@ export function FanSpeedControlAction(props: { state: State }): React.ReactEleme
   const step = state.attributes.percentage_step;
 
   const handle = async (pvalue: number) => {
-    await ha.callService("fan", "turn_on", { entity_id: state.entity_id, percentage: `${pvalue}` });
+    await ha.callService("fan", "turn_on", { entity_id: state.entity_id, percentage: pvalue });
   };
 
   const speedValues = getFanSpeedValues(step);
@@ -31,7 +31,7 @@ function FanSpeedAddAction(props: {
   const state = props.state;
 
   const handle = async (pvalue: number) => {
-    await ha.callService("fan", "turn_on", { entity_id: state.entity_id, percentage: `${pvalue}` });
+    await ha.callService("fan", "turn_on", { entity_id: state.entity_id, percentage: pvalue });
   };
 
   const speed = state.attributes.percentage as number | undefined;

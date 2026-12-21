@@ -14,32 +14,16 @@ export interface ParsedUrl {
   path?: string;
 }
 
-export function parseGitHubUrl(urlStr: string): ParsedUrl {
-  const url = new URL(urlStr);
-  const parts = url.pathname.split("/").filter(Boolean);
+export function parseGitHubUrl(urlStr: string, branches: string[] = []): ParsedUrl {
+  const [owner, repo, type, first, ...rest] = new URL(urlStr).pathname.split("/").filter(Boolean);
+  if (type !== "tree" && type !== "blob") return { owner, repo, type: "root" };
+  if (!first) throw new Error("Missing branch or commit in GitHub URL");
 
-  const owner = parts[0];
-  const repo = parts[1];
-
-  // Default to root
-  let type: ParsedUrl["type"] = "root";
-  let ref: string | undefined;
-  let filePath: string | undefined;
-
-  if (parts.length > 2) {
-    const typePart = parts[2];
-    if (typePart === "tree") {
-      type = "tree";
-      ref = parts[3];
-      if (parts.length > 4) filePath = parts.slice(4).join("/");
-    } else if (typePart === "blob") {
-      type = "blob";
-      ref = parts[3];
-      if (parts.length > 4) filePath = parts.slice(4).join("/");
-    }
-  }
-
-  return { owner, repo, type, ref, path: filePath };
+  const tail = [first, ...rest].map(decodeURIComponent).join("/");
+  const ref = branches.find((branch) => tail === branch || tail.startsWith(`${branch}/`)) ?? decodeURIComponent(first);
+  const filePath = tail.slice(ref.length + 1);
+  if (type === "blob" && !filePath) throw new Error("Missing file path in GitHub URL");
+  return { owner, repo, type, ref, path: filePath || undefined };
 }
 
 async function writeResponseBodyToFile(
@@ -84,10 +68,8 @@ export async function downloadGitHubContent(
   token: string | null | undefined,
   onProgress: (message: string) => void,
 ): Promise<string> {
-  const parsed = parseGitHubUrl(url);
+  let parsed = parseGitHubUrl(url);
   const { owner, repo, type } = parsed;
-  let { ref } = parsed;
-  const { path: targetPath } = parsed;
 
   const headers: Record<string, string> = {
     Accept: "application/vnd.github.v3+json",
@@ -107,7 +89,21 @@ export async function downloadGitHubContent(
     throw new Error(`GitHub API Error: ${repoCheck.statusText}`);
   }
   const repoData = (await repoCheck.json()) as { default_branch: string };
-  if (!ref) ref = repoData.default_branch || "main";
+  // A GitHub URL has no delimiter between a branch such as feature/search and the directory path.
+  if (parsed.ref && parsed.path && parsed.ref !== repoData.default_branch && !/^[a-f\d]{40}$/i.test(parsed.ref)) {
+    const prefix = encodeURIComponent(parsed.ref);
+    const matches = await fetch(`https://api.github.com/repos/${owner}/${repo}/git/matching-refs/heads/${prefix}/`, {
+      headers,
+    });
+    if (!matches.ok) throw new Error(`Failed to resolve branch: ${matches.statusText}`);
+    const refs = (await matches.json()) as { ref: string }[];
+    parsed = parseGitHubUrl(
+      url,
+      refs.map(({ ref }) => ref.slice("refs/heads/".length)),
+    );
+  }
+  const ref = encodeURIComponent(parsed.ref ?? repoData.default_branch ?? "main");
+  const targetPath = parsed.path;
 
   // 2. Handle Single File Download (Blob)
   if (type === "blob" && targetPath) {
@@ -116,7 +112,8 @@ export async function downloadGitHubContent(
 
     onProgress(`Downloading file: ${fileName}...`);
 
-    const rawUrl = `https://api.github.com/repos/${owner}/${repo}/contents/${targetPath}?ref=${ref}`;
+    const encodedPath = targetPath.split("/").map(encodeURIComponent).join("/");
+    const rawUrl = `https://api.github.com/repos/${owner}/${repo}/contents/${encodedPath}?ref=${ref}`;
     const fileHeaders = { ...headers, Accept: "application/vnd.github.v3.raw" };
 
     const response = await fetch(rawUrl, { headers: fileHeaders });

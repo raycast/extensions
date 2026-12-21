@@ -5,7 +5,9 @@ import { MailPane, type Pane, PaneAction, type Preview, searchRowId } from "./pa
 import { SyncAction, type SyncNow } from "./SyncAction";
 import { useMailList } from "./useMailList";
 import { useState } from "react";
+import { BridgeError } from "../bridge/client";
 import { type MailRow, searchMail } from "../bridge/mail";
+import { useRestartCommandSession } from "./session";
 import { ReplyForm } from "./ReplyForm";
 import { ReadAction } from "./ThreadDetail";
 import { arrival } from "./time";
@@ -117,12 +119,21 @@ function RetryActions({ retry }: { retry: () => void }) {
 }
 
 export function MailLoadError({ error, retry }: { error: Error; retry: () => void }) {
+  const restartSession = useRestartCommandSession();
+  const selectionChanged = error instanceof BridgeError && error.code === "selection_changed";
+  const onRetry = () => {
+    if (selectionChanged && restartSession) {
+      restartSession();
+      return;
+    }
+    retry();
+  };
   return (
     <List.EmptyView
       title="Could not load mail"
       description={error.message}
       icon={Icon.ExclamationMark}
-      actions={<RetryActions retry={retry} />}
+      actions={<RetryActions retry={onRetry} />}
     />
   );
 }

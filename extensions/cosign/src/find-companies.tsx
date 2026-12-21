@@ -20,7 +20,7 @@ export default function Command(props: LaunchProps<{ arguments: Arguments.FindCo
       total={(raw: { rankedCount?: number }) => raw.rankedCount ?? null}
       results={(raw: { companies: TopicCompanyResult[] }) => raw.companies}
       toItem={(c) => ({
-        id: c.organizationId,
+        id: c.organizationIdentityId,
         title: c.name,
         subtitle: c.descriptionExcerpt?.split("\n").pop() || undefined,
         imageUrl: c.imageUrl ?? undefined,
