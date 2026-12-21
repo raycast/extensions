@@ -828,6 +828,22 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     remoteUrl: "https://mcp.lead-scorer.com/mcp",
   },
   {
+    name: "onefeedapi",
+    title: "OneFeedAPI",
+    description:
+      "Find public posts and comments on Xiaohongshu, Douyin and WeChat. Inspect parameters and pricing for free. Live queries need a OneFeedAPI key and an explicit USD cap.",
+    icon: "https://github.com/onefeedapi.png",
+    homepage: "https://onefeedapi.com/docs/mcp/",
+    apiKeyUrl: "https://onefeedapi.com/en/console/",
+    configuration: {
+      command: "npx",
+      args: ["-y", "@onefeedapi/mcp@0.1.2"],
+      env: { ONEFEED_API_KEY: "YOUR_ONEFEED_API_KEY" },
+    },
+    remoteUrl: "https://onefeedapi.com/mcp",
+    headers: { Authorization: "Bearer YOUR_ONEFEED_API_KEY" },
+  },
+  {
     name: "zebracat",
     title: "Zebracat",
     description:
@@ -9488,6 +9504,19 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
       args: ["-y", "mcp-remote", "https://trust.ioconnex.dev/mcp"],
     },
     remoteUrl: "https://trust.ioconnex.dev/mcp",
+  },
+  {
+    name: "health-vietnam",
+    title: "Health Vietnam",
+    description:
+      "Evidence-based clinical and nutrition calculators for AI assistants: HbA1c, lipid panels, CKD-EPI 2021 eGFR, FIB-4 liver fibrosis, HOMA-IR/TyG insulin resistance, and WHO Asia-Pacific anthropometrics across 37 callable metrics in 8 languages. Informational and non-diagnostic. Official hosted Streamable HTTP server at https://healthvietnam.com/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. No account or API key is required.",
+    icon: "https://github.com/healthvietnam.png",
+    homepage: "https://github.com/healthvietnam/healthvietnam.com",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://healthvietnam.com/mcp"],
+    },
+    remoteUrl: "https://healthvietnam.com/mcp",
   },
 ];
 
