@@ -1,6 +1,6 @@
 # Mole Changelog
 
-## [Add System Status Widget] - {PR_MERGE_DATE}
+## [Add System Status Widget] - 2026-12-21
 
 - Added a System Status widget that shows up to nine readings in Root Search, with CPU, memory, and disk usage together at every width.
 
