@@ -10571,6 +10571,18 @@ export const COMMUNITY_ENTRIES: RegistryEntry[] = [
     },
   },
   {
+    name: "indian-opinion",
+    title: "Indian Opinion",
+    description: "Indian news briefs synthesized from 600+ outlets, with corroboration counts and per-outlet framing.",
+    icon: "https://indianopinion.org/wp-content/uploads/2026/08/cropped-IO-Logo-v3.2.png",
+    homepage: "https://indianopinion.org/agents/",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://indianopinion.org/mcp"],
+    },
+    remoteUrl: "https://indianopinion.org/mcp",
+  },
+  {
     name: "hookcut-mcp",
     title: "Hookcut",
     description:
