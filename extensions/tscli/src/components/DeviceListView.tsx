@@ -23,6 +23,7 @@ import {
   getDnsConfiguration,
   prefs,
   resolveActiveTailnet,
+  resolveSelfDevice,
   setDeviceAuthorized,
   setDeviceKeyExpiryDisabled,
   setStoredSelfDevice,
@@ -70,6 +71,10 @@ export function DeviceListView(props: {
     [on],
   );
   const { data: wp } = usePromise(() => writeProtectionStatus(), []);
+  // Self-device marker (COMPARISON N21): the resolved "this machine" row is
+  // labeled in list, pushed detail and the row actions. Same source of truth as
+  // Status/Menu Bar (binding > preference > IP/name heuristics); unresolved → no marker.
+  const { data: self, revalidate: revalidateSelf } = usePromise(() => resolveSelfDevice(), []);
 
   return (
     <List isLoading={loading} searchBarPlaceholder="Filter devices…">
@@ -121,6 +126,9 @@ export function DeviceListView(props: {
             dp={dp ?? undefined}
             reload={reload}
             onWriteFailure={setWriteFailure}
+            selfId={self?.device?.id}
+            selfSource={self?.source}
+            revalidateSelf={revalidateSelf}
           />
         ))}
         {!loading && devices.length === 0 && (
@@ -219,21 +227,31 @@ function DeviceRow({
   dp,
   reload,
   onWriteFailure,
+  selfId,
+  selfSource,
+  revalidateSelf,
 }: {
   d: Device;
   showOwner?: boolean;
   dp?: SurgeDataplane;
   reload?: () => void;
   onWriteFailure?: (f: WriteFailure) => void;
+  selfId?: string;
+  selfSource?: string;
+  revalidateSelf?: () => void;
 }) {
   const peer = peerForDevice(dp ?? null, d.id, d.name, d.ips);
   const badge = dataplaneBadge(peer);
-  const subtitle = `${deviceSubtitle(d)}${showOwner && d.user ? ` · ${d.user}` : ""}`;
+  const isSelf = !!selfId && d.id === selfId;
+  const subtitle = `${isSelf ? "This machine · " : ""}${deviceSubtitle(d)}${showOwner && d.user ? ` · ${d.user}` : ""}`;
   const ip = primaryIp(d);
   const name = copyName(d);
+  const sshUser = prefs().sshUser?.trim();
+  const sshTarget = d.ipv4 ? (sshUser ? `${sshUser}@${d.ipv4}` : d.ipv4) : undefined;
 
   const markdown = () => {
     const rows = [
+      isSelf ? "- **This machine** (as resolved by this extension)" : "",
       `- Hostname: **${d.hostname}**`,
       `- Name: ${d.name}`,
       `- State: ${deviceStateLabel(d)} (API view)`,
@@ -261,7 +279,7 @@ function DeviceRow({
           ].join("\n")
         : undefined;
     return (
-      `# ${name}\n\n${rows.join("\n")}\n\n*Data via tscli / Tailscale API — online state has minute-level lag.*\n` +
+      `# ${name}${isSelf ? " · this machine" : ""}\n\n${rows.filter(Boolean).join("\n")}\n\n*Data via tscli / Tailscale API — online state has minute-level lag.*\n` +
       (local ? `\n${local}\n` : "")
     );
   };
@@ -289,14 +307,29 @@ function DeviceRow({
               await Clipboard.copy(magic);
             }}
           />
-          <Action
-            title="Set as This Machine"
-            icon={Icon.Person}
-            onAction={async () => {
-              await setStoredSelfDevice(d.id);
-              await showHUD(`${name} bound as this machine`);
-            }}
-          />
+          {sshTarget && <Action.CopyToClipboard title="Copy SSH" content={`ssh ${sshTarget}`} icon={Icon.Terminal} />}
+          {sshTarget && <Action.CopyToClipboard title="Copy Mosh" content={`mosh ${sshTarget}`} icon={Icon.Terminal} />}
+          {isSelf && selfSource === "binding" ? (
+            <Action
+              title="Unbind This Machine"
+              icon={Icon.Xmark}
+              onAction={async () => {
+                await setStoredSelfDevice(null);
+                revalidateSelf?.();
+                await showHUD("Unbound — falls back to name/IP auto-detection");
+              }}
+            />
+          ) : (
+            <Action
+              title="Set as This Machine"
+              icon={Icon.Person}
+              onAction={async () => {
+                await setStoredSelfDevice(d.id);
+                revalidateSelf?.();
+                await showHUD(`${name} bound as this machine`);
+              }}
+            />
+          )}
           <Action.OpenInBrowser url={adminURL()} title="Open in Admin Console" icon={Icon.Globe} />
           <ActionPanel.Section title="Manage (writes)">
             <Action.Push

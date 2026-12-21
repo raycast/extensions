@@ -154,7 +154,7 @@ export function TimelineView({ at: initialAt, marketIds }: Props) {
       ...marketOverview(entries),
       markdown: entries.length
         ? [`# ${title}`, lines.join(" "), svgToMarkdownImage(svg, "Market timeline")].join("\n\n")
-        : "# Markets today\n\nNo pinned exchanges yet. Use Pin Exchange in Search Market Hours to see them here.",
+        : "# Markets today\n\nNo favorite exchanges yet. Use Add to Favorites in Search Market Hours to see them here.",
     };
   }, [markets, calendars, marketIds, favorites.ids, at, isPreview, hourFormat, localTimeZone]);
 

@@ -9,8 +9,10 @@
 - **Download from anywhere yt-dlp supports** — paste a URL, pick a format, and download. Audio-only formats (MP3, M4A, and more) are included, and the download action and progress toasts say "audio" instead of "video" when you pick one.
 - **Auto-fill the URL** — optionally load the link from your clipboard, selected text, or the active browser tab (see preferences).
 - **Use your browser's cookies** — work around auth-protected media, age restrictions, and "Bad guest token" rate-limit errors on X/Twitter by passing your logged-in browser's cookies (see the _Use Cookies from Browser_ preference).
-- **Playlists, opt-in** — for a playlist URL, a _Download entire playlist_ checkbox appears; leave it unchecked to grab just the linked video.
+- **Download several videos** — the Download Batch command takes a list of links, or any text with links in it, and downloads them in the background, three at a time, up to 100 per batch.
+- **Pick from a playlist** — for a playlist link, _Choose Videos…_ lists its videos so you can tick the ones you want, and saves them in a folder named for the playlist.
 - **Background downloads** — after you start a download, close or quit Raycast and `yt-dlp` keeps running. Open the **Download History** command to see progress, cancel, open the file, or copy the path.
+- **Convert a download** — _Convert with Media Converter_ in Download History opens the file in the [Media Converter](https://www.raycast.com/leandro.maia/media-converter) extension.
 - **Recover from hiccups** — transient failures show a _Try Again_ action (⌘R) and a _Copy Logs_ action, plus a one-key jump to update yt-dlp and ffmpeg.
 - **Download subtitles** — save a video's subtitles as an `.srt` file beside the video, written or auto-generated, in any language the site offers. Use the Download Subtitles action in Download Video or Download History, or turn on Subtitles to save them with every download.
 - **Extract transcripts** — ask `@video-downloader` for a video's transcript as plain text, in any language it has.
@@ -99,7 +101,19 @@ X rate-limits anonymous access, which can intermittently fail. Set the _Use Cook
 
 ### **Can I download a whole playlist?**
 
-Yes. When you paste a playlist URL, a _Download entire playlist_ checkbox appears below the format. Leave it unchecked to download only the linked video; check it to download the full playlist.
+Yes. Paste a playlist link, or a link to a video inside a playlist, into Download Video and choose _Choose Videos…_. Or paste it into Download Batch, which opens the same list. You get the playlist's videos, up to the first 500, ticked and ready: search by title, untick what you don't want, pick a quality in the dropdown and press ⌘↵ to download, or choose **Download All** from the Actions panel. Videos already in the playlist's folder are tagged _Downloaded_ and start unticked. Videos that are private, deleted or live are listed but can't be ticked.
+
+A link to one video inside a playlist starts with only that video ticked. Download Video itself always downloads just the video shown.
+
+One batch downloads at most 100 videos. If you tick more, the first 100 download, and the rest stay ticked so you can press ⌘↵ again for the next ones. If you paste more than 100 single links into Download Batch, the links that didn't start stay in the form for the next batch.
+
+### **Where do a playlist's videos go?**
+
+Into a folder named for the playlist, inside your download folder, such as `~/Downloads/Road Trip Mix/`. A post with several videos gets a folder of its own too. A playlist with no name goes in `Playlist`, or `Playlist-1` and so on when that folder holds something else; downloading the same playlist again uses its folder. Videos from other links are saved in the download folder itself.
+
+### **How do I retry or cancel a batch?**
+
+After a batch starts, Download History opens on it. When every video has finished, _Retry Failed Downloads_ restarts the ones that failed. _Cancel All Downloads_ stops every running and waiting download after you confirm; finished files stay. _Show All Downloads_ brings back the rest of the list.
 
 ### **Does the extension use my yt-dlp config file?**
 

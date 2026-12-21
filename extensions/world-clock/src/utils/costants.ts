@@ -12,7 +12,7 @@ export enum localStorageKey {
 export const filterTag = [
   { title: "All", value: "All", icon: Icon.Globe },
   { title: "Starred", value: "Starred", icon: Icon.Stars },
-  { title: "Other", value: "Other", icon: Icon.Ellipsis },
+  { title: "Search Results", value: "Other", icon: Icon.MagnifyingGlass },
 ];
 
 export const icons = Object.values(Icon);

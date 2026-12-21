@@ -16,7 +16,7 @@ import { dataplaneEnabled } from "../api/surge";
 import { TscliError, getStoredActiveTailnet, prefs, tscliVersion, writeProtectionStatus } from "../api/tscli";
 
 /** Keep in sync with CHANGELOG.md (the Raycast schema has no package.json version field). */
-export const EXTENSION_VERSION = "1.0.2";
+export const EXTENSION_VERSION = "1.2.0";
 export const REPO_URL = "https://github.com/skyjia/tscli-raycast";
 export const ISSUES_URL = `${REPO_URL}/issues`;
 export const NEW_ISSUE_URL = `${REPO_URL}/issues/new/choose`;

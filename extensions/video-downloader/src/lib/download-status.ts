@@ -1,12 +1,31 @@
 import { createHash } from "node:crypto";
+import path from "node:path";
 import { formatProgressLine, ytdlpProgressArgs, type CommandStatus } from "@chrismessina/raycast-downloader";
+import { QUALITIES, type Quality } from "./batch-quality.js";
 
 // Pure helpers over the status the downloader package writes for a background
 // yt-dlp run. Nothing here touches Raycast or the disk.
 
 export type Download = CommandStatus;
 
-export type DownloadMeta = { url: string; title: string; medium: string };
+export type DownloadMeta = {
+  url: string;
+  title: string;
+  medium: string;
+  thumbnail?: string; // the site's artwork, for a download with no frame to show
+  playlist?: { title: string; url: string }; // url is empty when none was stored
+  batch?: {
+    id: string;
+    quality: Quality;
+    index?: number; // 0-based position in the batch, which is the order videos start in
+    playlistItem?: number; // 1-based, for one video of a post with several
+    untitled?: true; // yt-dlp names the file, and `title` is the video's name, or its id
+    embedded?: true; // `url` is the page, as the stream's own address expires
+    videoId?: string; // with playlistItem, as the post can come to hold other videos; with untitled, for the file name
+    folder?: string; // inside the download folder, "" for the folder itself: where a retry goes back to
+    root?: string; // the download folder it was saved under, as Download Path can change
+  };
+};
 
 // One id per output file. The package refuses to start a second live run
 // under an id, which is what keeps two downloads from writing the same file.
@@ -24,13 +43,64 @@ export function buildDownloadArgv(ytdlPath: string, options: string[], target: s
   return [ytdlPath, ...options, ...target.slice(0, -1), ...ytdlpProgressArgs(), url];
 }
 
+const text = (value: unknown) => (typeof value === "string" && value ? value : undefined);
+
+function storedPlaylist(value: unknown): DownloadMeta["playlist"] {
+  const stored = (value ?? {}) as Record<string, unknown>;
+  const title = text(stored.title);
+  return title ? { title, url: text(stored.url) ?? "" } : undefined;
+}
+
+// All or nothing, except the index: a retry that lost another detail would
+// download something else.
+function storedBatch(value: unknown): DownloadMeta["batch"] {
+  const { id, quality, index, playlistItem, untitled, embedded, videoId, folder, root } = (value ?? {}) as Record<
+    string,
+    unknown
+  >;
+  const isFlag = (flag: unknown) => flag === undefined || flag === true;
+  const isItem = playlistItem === undefined || (Number.isInteger(playlistItem) && (playlistItem as number) > 0);
+  if (!text(id) || !QUALITIES.includes(quality as Quality) || !isItem || !isFlag(untitled) || !isFlag(embedded)) {
+    return undefined;
+  }
+  const position = Number.isInteger(index) && (index as number) >= 0 ? index : undefined;
+  return {
+    id,
+    quality,
+    index: position,
+    playlistItem,
+    untitled,
+    embedded,
+    videoId: text(videoId),
+    folder: storedFolder(folder),
+    root: typeof root === "string" && path.isAbsolute(root) ? root : undefined,
+  } as DownloadMeta["batch"];
+}
+
+// One folder directly inside the download folder, or the download folder itself.
+function storedFolder(value: unknown): string | undefined {
+  if (typeof value !== "string") return undefined;
+  return value === "" || (!/[/\\]/.test(value) && value !== "." && value !== "..") ? value : undefined;
+}
+
 export function downloadMeta(status: Download): DownloadMeta {
-  const text = (value: unknown) => (typeof value === "string" && value ? value : undefined);
   return {
     url: text(status.meta?.url) ?? "",
     title: text(status.meta?.title) ?? status.filename,
     medium: text(status.meta?.medium) ?? "Video",
+    thumbnail: text(status.meta?.thumbnail),
+    playlist: storedPlaylist(status.meta?.playlist),
+    batch: storedBatch(status.meta?.batch),
   };
+}
+
+// Why a download failed. Exit code 101 is usually queueItem's --break-match-filters
+// refusing an album, but a limit in the user's own yt-dlp config ends in it too.
+export function failureText(status: Download): string | undefined {
+  if (status.state === "failed" && status.exitCode === 101 && downloadMeta(status).batch) {
+    return "yt-dlp stopped early. If this is an album, use Download Batch.";
+  }
+  return status.error?.message;
 }
 
 // The site a URL is from, short enough for a list row. The form accepts a URL

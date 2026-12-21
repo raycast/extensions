@@ -1,5 +1,9 @@
 # Mint Changelog
 
+## [Easier to find] - 2026-12-21
+
+- Mint comes up when you search for AI agents and Codex.
+
 ## [Nine commands, and Mac Status as a list] - 2026-12-20
 
 - **Nine commands instead of 14**, so each one is a thing you came to do. Your hotkeys for the ones that stay keep working.

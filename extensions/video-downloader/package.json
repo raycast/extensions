@@ -13,12 +13,15 @@
     "xmorse",
     "litomore",
     "anwarulislam",
-    "yusifaliyevpro",
     "xilopaint",
     "chrismessina",
     "showbiz0",
     "RUSRUSHB",
-    "volkmar_eich"
+    "volkmar_eich",
+    "victorhugoguimaraes"
+  ],
+  "pastContributors": [
+    "yusifaliyevpro"
   ],
   "categories": [
     "Applications",
@@ -39,6 +42,13 @@
       "title": "Download Video",
       "subtitle": "Video Downloader",
       "description": "Download video with parameters",
+      "mode": "view"
+    },
+    {
+      "name": "download-batch",
+      "title": "Download Batch",
+      "subtitle": "Video Downloader",
+      "description": "Download a batch of links, or videos from a playlist, in the background",
       "mode": "view"
     },
     {
@@ -276,6 +286,9 @@
       }
     ]
   },
+  "crossExtensions": [
+    "leandro.maia/media-converter"
+  ],
   "dependencies": {
     "@chrismessina/raycast-downloader": "^0.5.0",
     "@chrismessina/raycast-logger": "^2.0.0",
@@ -284,7 +297,9 @@
     "@types/validator": "^13.15.11",
     "date-fns": "^4.4.0",
     "execa": "^10.2.1",
+    "linkify-it": "^6.1.2",
     "parse5": "^8.1.1",
+    "raycast-cross-extension": "^0.3.1",
     "srt-parser-2": "^1.2.3",
     "validator": "^13.15.35"
   },

@@ -7,7 +7,9 @@ import {
   List,
   PopToRootType,
   Toast,
+  closeMainWindow,
   confirmAlert,
+  getPreferenceValues,
   showHUD,
   showToast,
   useNavigation,
@@ -103,7 +105,21 @@ const MyAliases = () => {
                       onAction={async () => {
                         await Clipboard.copy(alias.email);
 
-                        await showHUD("Alias copied", { popToRootType: PopToRootType.Immediate });
+                        if (getPreferenceValues<ExtensionPreferences>().closeAfterCopy) {
+                          await closeMainWindow({ clearRootSearch: true });
+                          await showHUD(alias.email, { popToRootType: PopToRootType.Immediate });
+                        } else {
+                          await showToast({ style: Toast.Style.Success, title: "Alias copied", message: alias.email });
+                        }
+                      }}
+                    />
+                    <Action
+                      icon={Icon.Clipboard}
+                      title="Paste to Active App"
+                      onAction={async () => {
+                        await Clipboard.paste(alias.email);
+                        await closeMainWindow({ clearRootSearch: true });
+                        await showHUD(alias.email, { popToRootType: PopToRootType.Immediate });
                       }}
                     />
                     {!isDeleted && (
@@ -193,7 +209,7 @@ const MyAliases = () => {
                       shortcut={{ key: "enter", modifiers: ["cmd", "shift"] }}
                       title="Edit"
                       onAction={() => {
-                        navigation.push(<EditAlias id={alias.id} />);
+                        navigation.push(<EditAlias id={alias.id} onEdit={revalidate} />);
                       }}
                     />
                     {!isDeleted && (
