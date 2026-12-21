@@ -31,7 +31,15 @@ export default async function extractTranscript(url: string, language: string = 
   // First get video info to get the title
   const videoInfo = await execa(
     ytdlPath,
-    [...getCommonArgs({ throttle: true }), "--no-playlist", "--dump-json", "--", normalizeVideoUrl(url)],
+    [
+      ...getCommonArgs({ throttle: true }),
+      "--no-playlist",
+      // Overrides a --no-simulate in the user's yt-dlp config.
+      "--simulate",
+      "--dump-json",
+      "--",
+      normalizeVideoUrl(url),
+    ],
     { env: getYtdlpEnv(ytdlPath) },
   );
 

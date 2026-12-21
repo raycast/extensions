@@ -34,6 +34,7 @@ import {
   type Download,
 } from "./lib/download-status.js";
 import { retryDownloads } from "./lib/batch-start.js";
+import { convertWithMediaConverter } from "./lib/media-converter.js";
 import {
   activeOrder,
   batchProgress,
@@ -308,8 +309,7 @@ export default function Downloads({ onNewDownload, batchId }: { onNewDownload?: 
     const fileMissing = status.state === "completed" && !fileReady;
     // Whether Remove or Cancel sits in the destructive section at the end.
     const removesLast = !terminal || fileMissing;
-    // A converted file was never downloaded.
-    const canDownloadAgain = fileMissing && !!url && !status.meta?.convertedFrom;
+    const canDownloadAgain = fileMissing && !!url;
     // A download that is no longer tracked may still be writing the file.
     const canRetry = batch && terminal && status.state !== "completed" && !isUntracked(status);
     const subtitles = rowSubtitles(status);
@@ -381,6 +381,11 @@ export default function Downloads({ onNewDownload, batchId }: { onNewDownload?: 
                   }
                 />
               )}
+              <Action
+                title="Convert with Media Converter"
+                icon={Icon.Switch}
+                onAction={() => convertWithMediaConverter(outputPath)}
+              />
             </>
           ) : (
             <>
