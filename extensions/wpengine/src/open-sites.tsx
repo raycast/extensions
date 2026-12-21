@@ -1,14 +1,19 @@
 import {
   Action,
   ActionPanel,
+  Alert,
   Color,
+  confirmAlert,
   getPreferenceValues,
   Icon,
   Keyboard,
   List,
   openExtensionPreferences,
+  showToast,
+  Toast,
 } from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
+import { useRef } from "react";
 
 const API_BASE_URL = "https://api.wpengineapi.com/v1";
 const PAGE_SIZE = 100;
@@ -107,6 +112,34 @@ async function fetchSites(preferences: Preferences): Promise<SitesData> {
   return { installs, accountNames };
 }
 
+async function requestCachePurge(installId: string, preferences: Preferences) {
+  const response = await fetch(`${API_BASE_URL}/installs/${encodeURIComponent(installId)}/purge_cache`, {
+    method: "POST",
+    headers: {
+      Accept: "application/json",
+      Authorization: getAuthorizationHeader(preferences),
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ type: "all" }),
+  });
+
+  if (response.status === 202) return;
+  if (response.status === 401) {
+    throw new Error("WP Engine rejected the API credentials. Check the username and password in the preferences.");
+  }
+  if (response.status === 403) {
+    throw new Error("Your WP Engine credentials don't have permission to purge the cache for this installation.");
+  }
+
+  const reason = (await getErrorMessage(response)).trim().slice(0, 300);
+  if (response.status === 429) {
+    throw new Error(reason || "WP Engine limited cache purge requests for this installation. Try again later.");
+  }
+  throw new Error(
+    `WP Engine couldn't accept the cache purge request (${response.status}).${reason ? ` ${reason}` : ""}`,
+  );
+}
+
 function groupByAccount(installs: WpEngineInstall[], accountNames: Record<string, string>) {
   const sections = new Map<string, WpEngineInstall[]>();
 
@@ -164,8 +197,44 @@ export default function Command() {
   const { data, isLoading, error, revalidate } = useCachedPromise(fetchSites, [preferences], {
     keepPreviousData: true,
   });
+  const pendingPurges = useRef(new Set<string>());
   const installs = data?.installs;
   const sections = groupByAccount(installs ?? [], data?.accountNames ?? {});
+
+  async function handleCachePurge(install: WpEngineInstall) {
+    const pending = pendingPurges.current;
+    if (pending.has(install.id)) return;
+    pending.add(install.id);
+
+    let toast: Toast | undefined;
+    try {
+      const confirmed = await confirmAlert({
+        icon: Icon.Eraser,
+        title: "Purge Cache?",
+        message: `This will purge all caches for ${install.name}${install.environment ? ` (${install.environment})` : ""}.`,
+        primaryAction: { title: "Purge Cache", style: Alert.ActionStyle.Destructive },
+      });
+      if (!confirmed) return;
+
+      toast = await showToast({ style: Toast.Style.Animated, title: `Requesting Cache Purge for ${install.name}` });
+      await requestCachePurge(install.id, preferences);
+      toast.title = "Cache Purge Request Accepted";
+      toast.message = `WP Engine will process the request for ${install.name} in the background.`;
+      toast.style = Toast.Style.Success;
+    } catch (error) {
+      const title = `Couldn't Request Cache Purge for ${install.name}`;
+      const message = error instanceof Error ? error.message : "An unexpected error occurred.";
+      if (toast) {
+        toast.title = title;
+        toast.message = message;
+        toast.style = Toast.Style.Failure;
+      } else {
+        await showToast({ style: Toast.Style.Failure, title, message });
+      }
+    } finally {
+      pending.delete(install.id);
+    }
+  }
 
   if (error && !installs) {
     return (
@@ -229,6 +298,7 @@ export default function Command() {
                         {siteUrl ? (
                           <Action.OpenInBrowser title="Open WP Admin" icon={Icon.Gear} url={`${siteUrl}/wp-admin/`} />
                         ) : null}
+                        <Action title="Purge Cache" icon={Icon.Eraser} onAction={() => handleCachePurge(install)} />
                       </ActionPanel.Section>
                       <ActionPanel.Section>
                         <Action.CopyToClipboard
