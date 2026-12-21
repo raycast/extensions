@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add zopdev MCP Server] - 2026-12-21
+
+- Add zopdev to the official registry: provision infrastructure, deploy services, cut cloud cost and control AI spend across AWS, GCP, Azure and Kubernetes. Hosted Streamable HTTP server at https://api.zop.dev/mcp-server with OAuth 2.1 sign-in (PKCE and dynamic client registration), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
 ## [Add Maestro B2B Ad Library] - {PR_MERGE_DATE}
 
 - Added Maestro B2B Ad Library for searching LinkedIn and Meta ads over HTTP, with an `mcp-remote` fallback for other clients.
