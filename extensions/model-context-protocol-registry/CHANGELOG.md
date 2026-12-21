@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add Terno MCP Server] - 2026-12-21
+
+- Add Terno to the official registry to search and read email across connected accounts using the local MCP server bundled with Terno for macOS.
+
 ## [Add Agent Native (anc.dev) MCP Server] - 2026-12-21
 
 - Add Agent Native (anc.dev) to the official registry. Scores websites and CLI tools against the agent-native standard and serves its principles, spec text and leaderboards over MCP. auth: none; no account or API key.
