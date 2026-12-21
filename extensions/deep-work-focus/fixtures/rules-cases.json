@@ -1,0 +1,38 @@
+{
+  "validPatterns": [
+    { "input": "https://bücher.de/B%C3%BCcher/", "expected": "xn--bcher-kva.de/B%C3%BCcher" },
+    { "input": "x.com", "expected": "x.com" },
+    { "input": "HTTPS://WWW.X.COM./", "expected": "www.x.com" },
+    { "input": "https://youtube.com:443/shorts/?v=1#top", "expected": "youtube.com/shorts" },
+    { "input": "docs.swift.org/SwiftBook/Guide/", "expected": "docs.swift.org/SwiftBook/Guide" },
+    { "input": "mail.google.com", "expected": "mail.google.com" }
+  ],
+  "invalidPatterns": [
+    "",
+    "*.x.com",
+    "x.*",
+    "user:pass@x.com",
+    "javascript:alert(1)",
+    "file:///etc/passwd",
+    "ftp://example.com",
+    "not a host",
+    "bad..host.com",
+    "-bad.com",
+    "https://example.com:99999",
+    "singlelabel"
+  ],
+  "siteMatches": [
+    { "url": "https://example.com/a%2Fb", "mode": "block", "patterns": ["example.com/a"], "expected": "allowed" },
+    { "url": "https://x.com/home", "mode": "block", "patterns": ["x.com"], "expected": "blocked" },
+    { "url": "https://api.x.com/v2", "mode": "block", "patterns": ["x.com"], "expected": "blocked" },
+    { "url": "https://notx.com/", "mode": "block", "patterns": ["x.com"], "expected": "allowed" },
+    { "url": "https://youtube.com/shorts", "mode": "block", "patterns": ["youtube.com/shorts"], "expected": "blocked" },
+    { "url": "https://www.youtube.com/shorts/123", "mode": "block", "patterns": ["youtube.com/shorts"], "expected": "blocked" },
+    { "url": "https://youtube.com/shortstory", "mode": "block", "patterns": ["youtube.com/shorts"], "expected": "allowed" },
+    { "url": "https://youtube.com/Shorts/123", "mode": "block", "patterns": ["youtube.com/shorts"], "expected": "allowed" },
+    { "url": "chrome://extensions", "mode": "allow", "patterns": ["docs.swift.org"], "expected": "allowed" },
+    { "url": "about:blank", "mode": "allow", "patterns": [], "expected": "allowed" },
+    { "url": "https://example.com/", "mode": "allow", "patterns": [], "expected": "blocked" },
+    { "url": "https://example.com/", "mode": "block", "patterns": [], "expected": "allowed" }
+  ]
+}

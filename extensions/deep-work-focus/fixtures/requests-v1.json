@@ -1,0 +1,86 @@
+[
+  {
+    "expiresAt": 1766322305000,
+    "op": "start",
+    "plan": {
+      "art": { "folder": null, "intervalSec": 300, "museum": true },
+      "config": {
+        "apps": [],
+        "categoryIds": [],
+        "curtain": true,
+        "durationMin": 20,
+        "goal": "Morning Journal",
+        "mode": "block",
+        "sites": []
+      },
+      "effective": { "apps": [], "sites": [] }
+    },
+    "requestId": "22222222-2222-4222-8222-222222222221",
+    "sessionId": "11111111-1111-4111-8111-111111111111",
+    "v": 1
+  },
+  {
+    "expectedRev": 1,
+    "expiresAt": 1766322310000,
+    "op": "edit",
+    "plan": {
+      "art": { "folder": "/Users/test/Art", "intervalSec": 60, "museum": false },
+      "config": {
+        "apps": ["com.apple.Safari"],
+        "categoryIds": [],
+        "curtain": false,
+        "durationMin": null,
+        "goal": "Unlimited Writing",
+        "mode": "allow",
+        "sites": ["docs.swift.org/swift-book"]
+      },
+      "effective": { "apps": ["com.apple.Safari"], "sites": ["docs.swift.org/swift-book"] }
+    },
+    "requestId": "22222222-2222-4222-8222-222222222222",
+    "sessionId": "11111111-1111-4111-8111-111111111111",
+    "v": 1
+  },
+  {
+    "expiresAt": 1766322315000,
+    "op": "pause",
+    "requestId": "22222222-2222-4222-8222-222222222223",
+    "sessionId": "11111111-1111-4111-8111-111111111111",
+    "v": 1
+  },
+  {
+    "expiresAt": 1766322320000,
+    "op": "resume",
+    "requestId": "22222222-2222-4222-8222-222222222224",
+    "sessionId": "11111111-1111-4111-8111-111111111111",
+    "v": 1
+  },
+  {
+    "expiresAt": 1766322325000,
+    "op": "snooze",
+    "requestId": "22222222-2222-4222-8222-222222222225",
+    "sessionId": "11111111-1111-4111-8111-111111111111",
+    "v": 1
+  },
+  {
+    "enabled": true,
+    "expiresAt": 1766322330000,
+    "op": "curtain",
+    "requestId": "22222222-2222-4222-8222-222222222226",
+    "sessionId": "11111111-1111-4111-8111-111111111111",
+    "v": 1
+  },
+  {
+    "expiresAt": 1766322335000,
+    "op": "complete",
+    "requestId": "22222222-2222-4222-8222-222222222227",
+    "sessionId": "11111111-1111-4111-8111-111111111111",
+    "v": 1
+  },
+  {
+    "expiresAt": 1766322340000,
+    "op": "cancel",
+    "requestId": "22222222-2222-4222-8222-222222222228",
+    "sessionId": "11111111-1111-4111-8111-111111111111",
+    "v": 1
+  }
+]
