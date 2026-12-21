@@ -36171,7 +36171,7 @@ async function runThumbnail(spec, ctx) {
   return { filePath };
 }
 async function runTranscript(spec, ctx, deps) {
-  ctx.session.working();
+  ctx.session.working(spec.local ? "Reading the captions" : void 0);
   try {
     const { transcript, title } = await extractTranscriptWith(
       { ...spec.tools, scratchRoot: ctx.dir },

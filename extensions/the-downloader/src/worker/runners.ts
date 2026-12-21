@@ -528,7 +528,8 @@ async function runThumbnail(spec: ThumbnailJobSpec, ctx: RunnerContext): Promise
 }
 
 async function runTranscript(spec: TranscriptJobSpec, ctx: RunnerContext, deps?: RunnerDeps): Promise<TranscriptValue> {
-  ctx.session.working();
+  // A job that may go on to the audio says each step; a caption transcript shows as it always did.
+  ctx.session.working(spec.local ? "Reading the captions" : undefined);
   // The captions are fetched into the job folder, so nothing is left in a shared folder if the worker dies.
   try {
     const { transcript, title } = await extractTranscriptWith(

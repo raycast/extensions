@@ -141,6 +141,7 @@ describe("a transcript job that may transcribe on this Mac", () => {
     expect(audioRuns(log)).toEqual([]);
     expect(toolRuns(log, "desertant")).toEqual([]);
     expect(result.snapshot.format).toBe("Plain text");
+    expect(result.snapshot.detail).toBe("Reading the captions");
     expect(downloadsCounted(spec, result)).toBe(0);
   });
 
@@ -172,6 +173,8 @@ describe("a transcript job that may transcribe on this Mac", () => {
       const { dir, log } = local === null ? job(null) : job();
       await run(dir, deps);
       expect(resultOf(dir).outcome).toMatchObject({ ok: false, error: { name: "NoTranscriptError", reason: "none" } });
+      // A caption transcript's view is as it always was.
+      if (local === null) expect(resultOf(dir).snapshot.detail).toBeUndefined();
       expect(audioRuns(log)).toEqual([]);
       expect(toolRuns(log, "desertant")).toEqual([]);
     }
