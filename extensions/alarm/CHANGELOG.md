@@ -1,6 +1,6 @@
 # Alarm Changelog
 
-## [Initial Version] - {PR_MERGE_DATE}
+## [Initial Version] - 2026-12-21
 
 - Create and edit one-time and recurring alarms in English or Chinese with Quick Alarm and Manage Alarms.
 - Enable Alarm Menu Bar for automatic ringing through Raycast’s 10-second background refresh, countdown presets, and a live ringing indicator.
