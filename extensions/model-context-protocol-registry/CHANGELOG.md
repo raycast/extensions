@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add AgentSplit MCP Server] - {PR_MERGE_DATE}
+## [Add AgentSplit MCP Server] - 2026-12-21
 
 - Add AgentSplit to the official registry: free, open-source group expense ledger with multi-currency balances. Hosted Streamable HTTP server at https://agentsplit.net/mcp with OAuth 2.1 sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
 
