@@ -4,6 +4,7 @@ import { promisify } from "node:util";
 import { getPreferenceValues } from "@raycast/api";
 import { describeFailure, VmtError } from "./errors";
 import type { Recording } from "./types";
+import { checkVmt, probeBinary } from "./version";
 
 const run = promisify(execFile);
 
@@ -45,8 +46,23 @@ export function resolveVmt(): string {
   return found;
 }
 
+/** Binaries that passed checkVmt in this session; a refused one is checked again next time. */
+const supported = new Set<string>();
+
+async function requireSupported(bin: string): Promise<void> {
+  if (supported.has(bin)) {
+    return;
+  }
+  const refusal = await checkVmt(probeBinary(bin));
+  if (refusal) {
+    throw refusal;
+  }
+  supported.add(bin);
+}
+
 async function vmt(args: string[], timeoutMs: number): Promise<string> {
   const bin = resolveVmt();
+  await requireSupported(bin);
   try {
     const { stdout } = await run(bin, args, { timeout: timeoutMs, maxBuffer: 32 * 1024 * 1024 });
     return stdout;

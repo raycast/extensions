@@ -39,6 +39,7 @@ refreshes itself when it finishes.
 
 1. **`vmt` 0.6.0 or later installed** — `brew install matsubo/tap/vmt`, with an
    ElevenLabs API key set (`vmt config set engines.elevenlabs.api_key sk-...`).
+   An older `vmt` is refused with *"vmt is too old"*; run `brew upgrade vmt`.
 2. **Raycast has Full Disk Access.** The Voice Memos database is in a
    TCC-protected container, and the permission is granted per calling app, so
    Raycast needs its own grant:
