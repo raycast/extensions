@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Fix DARWIN Income MCP endpoint] - 2026-12-21
+
+- Update DARWIN Income to the live endpoint at https://darwin-omega-wealth-swarm-jfzg.onrender.com/income/mcp and fix its icon and homepage links; the previously listed host is suspended. All 17 tools are paid per call in USDC on Base ($0.05-$5.00); initialize and tools/list are free, tool execution is paid.
+
 ## [Add Roost MCP Server] - 2026-12-21
 
 - Add Roost to the official registry: search and read the mail in Roost, the Mac mail app for many inboxes, and save drafts. Local stdio server inside the app at /Applications/Roost.app/Contents/MacOS/Roost with `--mcp`, Mac only, no API key.
