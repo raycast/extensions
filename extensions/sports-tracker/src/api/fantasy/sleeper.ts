@@ -1,6 +1,7 @@
+import { Cache } from "@raycast/api";
 import { getJson } from "../../lib/http";
 import { FantasyLeagueConfig } from "../../lib/storage";
-import { DiscoveredLeague, FantasyMatchup, FantasySnapshot, FantasyTeam } from "./types";
+import { DiscoveredLeague, FantasyMatchup, FantasySnapshot, FantasyTeam, MatchupPlayers } from "./types";
 
 const API = "https://api.sleeper.app/v1";
 const avatarUrl = (id?: string | null) => (id ? `https://sleepercdn.com/avatars/thumbs/${id}` : undefined);
@@ -23,6 +24,7 @@ interface SleeperLeague {
   sport: string;
   avatar?: string | null;
   status: string;
+  roster_positions?: string[];
   settings?: { playoff_week_start?: number; leg?: number; last_scored_leg?: number };
 }
 interface SleeperRoster {
@@ -43,6 +45,9 @@ interface SleeperMatchup {
   matchup_id: number | null;
   points?: number;
   custom_points?: number | null;
+  starters?: string[] | null;
+  players?: string[] | null;
+  players_points?: Record<string, number> | null;
 }
 interface SleeperState {
   week: number;
@@ -136,4 +141,73 @@ export async function fetchSleeperSnapshot(cfg: FantasyLeagueConfig): Promise<Fa
     matchups,
     url: `https://sleeper.com/leagues/${cfg.leagueId}`,
   };
+}
+
+/* ---------- player scores ---------- */
+
+type PlayerInfo = [name: string, position: string, team: string];
+type PlayerIndex = Record<string, PlayerInfo>;
+
+const playerCache = new Cache({ namespace: "sleeper-players" });
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** Sleeper only returns its whole player list (about 15 MB) and asks for at most one download a day, so keep the few fields we show. */
+async function getPlayerIndex(sport: string): Promise<PlayerIndex> {
+  const raw = playerCache.get(sport);
+  const cached = raw ? (JSON.parse(raw) as { at: number; players: PlayerIndex }) : undefined;
+  if (cached && Date.now() - cached.at < DAY_MS) return cached.players;
+  try {
+    const all = await getJson<
+      Record<
+        string,
+        { full_name?: string; first_name?: string; last_name?: string; position?: string | null; team?: string | null }
+      >
+    >(`${API}/players/${sport}`);
+    const players: PlayerIndex = {};
+    for (const [id, p] of Object.entries(all)) {
+      const name = p.full_name || [p.first_name, p.last_name].filter(Boolean).join(" ");
+      if (name) players[id] = [name, p.position ?? "", p.team ?? ""];
+    }
+    playerCache.set(sport, JSON.stringify({ at: Date.now(), players }));
+    return players;
+  } catch (e) {
+    if (cached) return cached.players;
+    throw e;
+  }
+}
+
+const NON_STARTING_SLOTS = new Set(["BN", "IR", "TAXI"]);
+const slotLabel = (slot?: string) => slot?.replace("SUPER_FLEX", "SFLEX").replace("_", " ");
+
+export async function fetchSleeperPlayers(
+  cfg: FantasyLeagueConfig,
+  snap: FantasySnapshot,
+  matchup: FantasyMatchup,
+): Promise<MatchupPlayers> {
+  const [league, raw, index] = await Promise.all([
+    getJson<SleeperLeague>(`${API}/league/${cfg.leagueId}`),
+    getJson<SleeperMatchup[] | null>(`${API}/league/${cfg.leagueId}/matchups/${snap.week ?? 1}`),
+    getPlayerIndex(cfg.sport),
+  ]);
+  const slots = (league.roster_positions ?? []).filter((p) => !NON_STARTING_SLOTS.has(p));
+
+  const result: MatchupPlayers = {};
+  for (const { teamId } of matchup.sides) {
+    const side = raw?.find((m) => String(m.roster_id) === teamId);
+    const starters = side?.starters ?? [];
+    const player = (id: string, starter: boolean, slot?: string) => {
+      const [name, position, proTeam] = index[id] ?? [`Player ${id}`, "", ""];
+      return { id, name, position, proTeam, slot: slotLabel(slot), points: side?.players_points?.[id], starter };
+    };
+    result[teamId] = [
+      // Sleeper marks an unfilled lineup slot with "0".
+      ...starters.map((id, i) =>
+        id === "0"
+          ? { id: `empty-${i}`, name: "Empty slot", slot: slotLabel(slots[i]), starter: true }
+          : player(id, true, slots[i]),
+      ),
+      ...(side?.players ?? []).filter((id) => !starters.includes(id)).map((id) => player(id, false)),
+    ];
+  }
+  return result;
 }

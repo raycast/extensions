@@ -11,6 +11,7 @@ import {
   sortStandings,
 } from "../api/fantasy";
 import { FantasyLeagueConfig, saveFantasyLeague } from "../lib/storage";
+import { MatchupDetail } from "./MatchupDetail";
 
 export function avatar(url?: string): Image.ImageLike {
   return url ? { source: url, mask: Image.Mask.Circle, fallback: Icon.Person } : Icon.Person;
@@ -92,7 +93,18 @@ export function LeagueDetail({ league: initial, onChange }: { league: FantasyLea
                   : []),
                 ...(leading ? [{ icon: Icon.ArrowUp, text: leading.team?.name ?? "", tooltip: "Leading" }] : []),
               ]}
-              actions={<ActionPanel>{common}</ActionPanel>}
+              actions={
+                <ActionPanel>
+                  {a && (
+                    <Action.Push
+                      title="Show Player Scores"
+                      icon={Icon.Person}
+                      target={<MatchupDetail league={league} teamId={a.teamId} />}
+                    />
+                  )}
+                  {common}
+                </ActionPanel>
+              }
             />
           );
         })}

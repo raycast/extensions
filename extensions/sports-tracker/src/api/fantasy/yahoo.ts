@@ -1,7 +1,7 @@
 import { getPreferenceValues, OAuth } from "@raycast/api";
 import { getJson } from "../../lib/http";
 import { FantasyLeagueConfig } from "../../lib/storage";
-import { DiscoveredLeague, FantasyMatchup, FantasySnapshot, FantasyTeam } from "./types";
+import { DiscoveredLeague, FantasyMatchup, FantasySnapshot, FantasyTeam, MatchupPlayers } from "./types";
 
 const AUTH_URL = "https://api.login.yahoo.com/oauth2/request_auth";
 const TOKEN_URL = "https://api.login.yahoo.com/oauth2/get_token";
@@ -181,4 +181,32 @@ export async function fetchYahooSnapshot(cfg: FantasyLeagueConfig): Promise<Fant
     matchups,
     url: typeof standingsLeague.url === "string" ? standingsLeague.url : undefined,
   };
+}
+
+const YAHOO_RESERVE_SLOTS = new Set(["BN", "IR", "IR+", "IL", "IL+", "NA", "DL"]);
+
+export async function fetchYahooPlayers(snap: FantasySnapshot, matchup: FantasyMatchup): Promise<MatchupPlayers> {
+  const week = snap.week ? `;week=${snap.week}` : "";
+  const stats = snap.week ? `;type=week;week=${snap.week}` : "";
+  const sides = await Promise.all(
+    matchup.sides.map(async ({ teamId }) => {
+      const team = merge(merge(await yahoo(`team/${teamId}/roster${week}/players/stats${stats}`)).team);
+      const roster = merge(team.roster);
+      const players = collection(merge(roster["0"]).players, "player").map((p) => {
+        const slot = merge(p.selected_position).position;
+        const total = merge(p.player_points).total;
+        return {
+          id: String(p.player_key),
+          name: String(merge(p.name).full ?? p.player_key),
+          slot: typeof slot === "string" ? slot : undefined,
+          position: typeof p.display_position === "string" ? p.display_position : undefined,
+          proTeam: typeof p.editorial_team_abbr === "string" ? p.editorial_team_abbr.toUpperCase() : undefined,
+          points: total === undefined ? undefined : num(total),
+          starter: !YAHOO_RESERVE_SLOTS.has(String(slot)),
+        };
+      });
+      return [teamId, players] as const;
+    }),
+  );
+  return Object.fromEntries(sides);
 }

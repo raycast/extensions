@@ -23,6 +23,22 @@ export interface FantasyMatchup {
   sides: MatchupSide[];
 }
 
+/** One rostered player's score for the current matchup. */
+export interface PlayerScore {
+  id: string;
+  name: string;
+  /** Lineup slot, e.g. "FLEX" */
+  slot?: string;
+  position?: string;
+  /** Real-life team abbreviation */
+  proTeam?: string;
+  points?: number;
+  starter: boolean;
+}
+
+/** Players for each side of a matchup, keyed by fantasy team id. */
+export type MatchupPlayers = Record<string, PlayerScore[]>;
+
 export interface FantasySnapshot {
   leagueName: string;
   /** False before the draft and after the season (or playoffs) end. */

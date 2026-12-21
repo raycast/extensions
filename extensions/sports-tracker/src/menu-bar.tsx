@@ -10,7 +10,7 @@ import {
 } from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
 import { Game, gameLine } from "./api/espn";
-import { openCommand } from "./lib/launch";
+import { openCommand, openMatchup } from "./lib/launch";
 import { LeagueRow, loadLeagueRows, loadTeamRows, TeamRow } from "./lib/summary";
 
 async function loadMenu(showFantasy: boolean): Promise<{ teams: TeamRow[]; leagues: LeagueRow[] }> {
@@ -112,7 +112,7 @@ export default function MenuBar() {
               }
               title={l.line ?? l.snap?.leagueName ?? l.league.name}
               subtitle={l.line ? (l.snap?.leagueName ?? l.league.name) : l.snap ? "Set your team" : "Couldn't load"}
-              onAction={() => (l.snap?.url ? open(l.snap.url) : launch("fantasy-leagues")())}
+              onAction={l.line ? openMatchup(l.league.key) : launch("fantasy-leagues")}
             />
           ))}
         </MenuBarExtra.Section>

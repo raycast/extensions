@@ -1,4 +1,4 @@
-import { Action, ActionPanel, Alert, Color, confirmAlert, Icon, List, Keyboard } from "@raycast/api";
+import { Action, ActionPanel, Alert, Color, confirmAlert, Icon, LaunchProps, List, Keyboard } from "@raycast/api";
 import { getFavicon, useCachedPromise } from "@raycast/utils";
 import AddFantasyLeague from "./add-fantasy-league";
 import {
@@ -11,7 +11,9 @@ import {
   resolveMatchup,
 } from "./api/fantasy";
 import { LeagueDetail } from "./components/LeagueDetail";
+import { MatchupDetail } from "./components/MatchupDetail";
 import { useFantasyLeagues } from "./lib/hooks";
+import { MatchupLaunchContext } from "./lib/launch";
 import { FantasyLeagueConfig, removeFantasyLeague } from "./lib/storage";
 
 async function loadSnapshots(leagues: FantasyLeagueConfig[]) {
@@ -27,7 +29,19 @@ async function loadSnapshots(leagues: FantasyLeagueConfig[]) {
   return Object.fromEntries(results) as Record<string, FantasySnapshot | { error: string }>;
 }
 
-export default function FantasyLeagues() {
+/** Widgets and the menu bar launch this command with a league to show its player scores right away. */
+export default function Command({ launchContext }: LaunchProps<{ launchContext?: MatchupLaunchContext }>) {
+  return launchContext?.leagueKey ? <LaunchedMatchup leagueKey={launchContext.leagueKey} /> : <FantasyLeagues />;
+}
+
+function LaunchedMatchup({ leagueKey }: { leagueKey: string }) {
+  const { data: leagues, isLoading } = useFantasyLeagues();
+  const league = leagues?.find((l) => l.key === leagueKey);
+  if (league) return <MatchupDetail league={league} isRoot />;
+  return isLoading ? <List isLoading /> : <FantasyLeagues />;
+}
+
+function FantasyLeagues() {
   const { data: leagues = [], isLoading, revalidate: reloadLeagues } = useFantasyLeagues();
   const {
     data: snaps = {},
@@ -97,6 +111,13 @@ export default function FantasyLeagues() {
                       icon={Icon.List}
                       target={<LeagueDetail league={l} onChange={reloadLeagues} />}
                     />
+                    {opp && (
+                      <Action.Push
+                        title="Show Player Scores"
+                        icon={Icon.Person}
+                        target={<MatchupDetail league={l} />}
+                      />
+                    )}
                     {snap?.url && <Action.OpenInBrowser title="Open League" url={snap.url} />}
                     <Action
                       title="Refresh"

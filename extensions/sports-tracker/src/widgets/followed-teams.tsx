@@ -2,7 +2,7 @@ import { Action, ActionPanel, Color, getPreferenceValues, Icon, Widget } from "@
 import { useCachedPromise } from "@raycast/utils";
 import { Game } from "../api/espn";
 import { formatPoints } from "../api/fantasy";
-import { openCommand } from "../lib/launch";
+import { openCommand, openMatchup } from "../lib/launch";
 import { LeagueRow, loadLeagueRows, loadTeamRows, shortName, TeamRow } from "../lib/summary";
 
 const MAX_ITEMS = 12;
@@ -98,11 +98,8 @@ function FantasyTile({ row }: { row: LeagueRow }) {
       accessories={[{ text: `vs ${shortName(row.opp?.team?.name, 16)}`, tooltip: row.opp?.team?.name }]}
       actions={
         <ActionPanel>
-          {row.snap?.url ? (
-            <Action.OpenInBrowser title="Open League" url={row.snap.url} />
-          ) : (
-            <Action title="Open Fantasy Leagues" icon={Icon.Trophy} onAction={launch("fantasy-leagues")} />
-          )}
+          <Action title="Show Player Scores" icon={Icon.Person} onAction={openMatchup(row.league.key)} />
+          {row.snap?.url && <Action.OpenInBrowser title="Open League" url={row.snap.url} />}
         </ActionPanel>
       }
     />

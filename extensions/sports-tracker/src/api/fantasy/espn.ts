@@ -1,7 +1,7 @@
 import { getPreferenceValues } from "@raycast/api";
 import { getJson, HttpError } from "../../lib/http";
 import { FantasyLeagueConfig } from "../../lib/storage";
-import { FantasyMatchup, FantasySnapshot, FantasyTeam } from "./types";
+import { FantasyMatchup, FantasySnapshot, FantasyTeam, MatchupPlayers } from "./types";
 
 export const ESPN_GAMES = [
   { value: "ffl", title: "Football", site: "football" },
@@ -27,6 +27,19 @@ interface RawSide {
   totalPoints?: number;
   totalPointsLive?: number;
   totalProjectedPointsLive?: number;
+  rosterForCurrentScoringPeriod?: { entries?: RawEntry[] };
+  rosterForMatchupPeriod?: { entries?: RawEntry[] };
+}
+interface RawEntry {
+  playerId: number;
+  lineupSlotId: number;
+  playerPoolEntry?: {
+    appliedStatTotal?: number;
+    player?: {
+      fullName?: string;
+      defaultPositionId?: number;
+    };
+  };
 }
 interface RawLeague {
   id: number;
@@ -50,11 +63,21 @@ function cookieHeader(): Record<string, string> {
   return { Cookie: `espn_s2=${espnS2}; SWID=${espnSwid}` };
 }
 
-export async function fetchEspnLeague(game: string, leagueId: string, season: string): Promise<RawLeague> {
-  const views = ["mTeam", "mSettings", "mStatus", "mMatchupScore", "mLiveScoring"].map((v) => `view=${v}`).join("&");
+const LEAGUE_VIEWS = ["mTeam", "mSettings", "mStatus", "mMatchupScore", "mLiveScoring"];
+
+export async function fetchEspnLeague(
+  game: string,
+  leagueId: string,
+  season: string,
+  viewNames = LEAGUE_VIEWS,
+  extraHeaders: Record<string, string> = {},
+): Promise<RawLeague> {
+  const views = viewNames.map((v) => `view=${v}`).join("&");
   const url = `https://lm-api-reads.fantasy.espn.com/apis/v3/games/${game}/seasons/${season}/segments/0/leagues/${leagueId}?${views}`;
   try {
-    return await getJson<RawLeague>(url, { headers: { ...cookieHeader(), Accept: "application/json" } });
+    return await getJson<RawLeague>(url, {
+      headers: { ...cookieHeader(), ...extraHeaders, Accept: "application/json" },
+    });
   } catch (e) {
     if (e instanceof HttpError && (e.status === 401 || e.status === 403)) {
       throw new Error(
@@ -130,3 +153,78 @@ export async function fetchEspnSnapshot(cfg: FantasyLeagueConfig): Promise<Fanta
     url: `https://fantasy.espn.com/${site}/league?leagueId=${cfg.leagueId}&seasonId=${cfg.season}`,
   };
 }
+
+/* ---------- player scores ---------- */
+
+/** Lineup slots that don't count towards the score, by game. */
+const RESERVE_SLOTS: Record<string, number[]> = { ffl: [20, 21], fba: [12, 13], flb: [16, 17], fhl: [7, 8] };
+
+const FOOTBALL_SLOTS: Record<number, string> = {
+  0: "QB",
+  1: "TQB",
+  2: "RB",
+  3: "RB/WR",
+  4: "WR",
+  5: "WR/TE",
+  6: "TE",
+  7: "OP",
+  16: "D/ST",
+  17: "K",
+  18: "P",
+  19: "HC",
+  20: "Bench",
+  21: "IR",
+  23: "FLEX",
+};
+const FOOTBALL_POSITIONS: Record<number, string> = {
+  1: "QB",
+  2: "RB",
+  3: "WR",
+  4: "TE",
+  5: "K",
+  7: "P",
+  14: "HC",
+  15: "TQB",
+  16: "D/ST",
+};
+
+export async function fetchEspnPlayers(
+  cfg: FantasyLeagueConfig,
+  snap: FantasySnapshot,
+  matchup: FantasyMatchup,
+): Promise<MatchupPlayers> {
+  // mBoxscore includes points per player. mMatchup does too, but is over ten times larger.
+  const filter = { schedule: { filterMatchupPeriodIds: { value: [snap.week ?? 1] } } };
+  const league = await fetchEspnLeague(cfg.sport, cfg.leagueId, cfg.season, ["mBoxscore"], {
+    "X-Fantasy-Filter": JSON.stringify(filter),
+  });
+  const raw = league.schedule?.find((m) => String(m.id) === matchup.id);
+  const reserve = RESERVE_SLOTS[cfg.sport] ?? [];
+  const football = cfg.sport === "ffl";
+
+  const result: MatchupPlayers = {};
+  for (const side of [raw?.away, raw?.home]) {
+    if (!side) continue;
+    // A scoring period is a week in football but a single day in other sports, whose matchups need the running total.
+    const roster = football
+      ? side.rosterForCurrentScoringPeriod
+      : (side.rosterForMatchupPeriod ?? side.rosterForCurrentScoringPeriod);
+    result[String(side.teamId)] = [...(roster?.entries ?? [])]
+      .sort((a, b) => slotOrder(a.lineupSlotId) - slotOrder(b.lineupSlotId))
+      .map((e) => {
+        const player = e.playerPoolEntry?.player;
+        return {
+          id: String(e.playerId),
+          name: player?.fullName ?? `Player ${e.playerId}`,
+          slot: football ? FOOTBALL_SLOTS[e.lineupSlotId] : undefined,
+          position: football ? FOOTBALL_POSITIONS[player?.defaultPositionId ?? -1] : undefined,
+          points: e.playerPoolEntry?.appliedStatTotal,
+          starter: !reserve.includes(e.lineupSlotId),
+        };
+      });
+  }
+  return result;
+}
+
+/** ESPN numbers FLEX (23) after defense and kicker; show it before them. */
+const slotOrder = (slot: number) => (slot === 23 ? 15 : slot);

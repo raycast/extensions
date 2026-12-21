@@ -1,9 +1,9 @@
 import { FantasyLeagueConfig, FantasyProvider } from "../../lib/storage";
-import { fetchEspnSnapshot } from "./espn";
-import { fetchFleaflickerSnapshot } from "./fleaflicker";
-import { fetchSleeperSnapshot } from "./sleeper";
-import { FantasyMatchup, FantasySnapshot, FantasyTeam } from "./types";
-import { fetchYahooSnapshot } from "./yahoo";
+import { fetchEspnPlayers, fetchEspnSnapshot } from "./espn";
+import { fetchFleaflickerPlayers, fetchFleaflickerSnapshot } from "./fleaflicker";
+import { fetchSleeperPlayers, fetchSleeperSnapshot } from "./sleeper";
+import { FantasyMatchup, FantasySnapshot, FantasyTeam, MatchupPlayers } from "./types";
+import { fetchYahooPlayers, fetchYahooSnapshot } from "./yahoo";
 
 export * from "./types";
 
@@ -24,6 +24,23 @@ export function fetchSnapshot(cfg: FantasyLeagueConfig): Promise<FantasySnapshot
       return fetchYahooSnapshot(cfg);
     case "fleaflicker":
       return fetchFleaflickerSnapshot(cfg);
+  }
+}
+
+export function fetchMatchupPlayers(
+  cfg: FantasyLeagueConfig,
+  snap: FantasySnapshot,
+  matchup: FantasyMatchup,
+): Promise<MatchupPlayers> {
+  switch (cfg.provider) {
+    case "sleeper":
+      return fetchSleeperPlayers(cfg, snap, matchup);
+    case "espn":
+      return fetchEspnPlayers(cfg, snap, matchup);
+    case "yahoo":
+      return fetchYahooPlayers(snap, matchup);
+    case "fleaflicker":
+      return fetchFleaflickerPlayers(cfg, matchup);
   }
 }
 
