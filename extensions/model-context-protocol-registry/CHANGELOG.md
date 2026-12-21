@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add Indian Opinion MCP Server] - 2026-12-21
+
+- Add Indian Opinion to the community registry so users can search briefs from 600+ Indian outlets, compare coverage and open the original reporting. Public search requires no sign-in.
+
 ## [Search Fragments master copy] - 2026-12-21
 
 - Search Fragments' entry now leads with the approved one-liner: "Cross-check answers, documents, and research all in one place — every AI and source, one verdict." It lists the tools with scan_document first: scan_document, verify_claim, resolve_fragment, gate_probe, submit_resolution_feedback.
