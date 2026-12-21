@@ -1,6 +1,6 @@
 import type { CivilDate } from "./roman-calendar";
 
-// Statuts attestés, par numéro de jour usuel. Un tiret indique une donnée non reprise.
+// Attested day statuses, by usual day number. A dash marks a day with no recorded status.
 const statusRows = [
   "F F C - F F C C NP EN NP - NP EN NP C C C C C C C C C C C C C C - -",
   "N N N N N N N N N N N N - N - EN - C C C - C NP N C EN NP C - - -",

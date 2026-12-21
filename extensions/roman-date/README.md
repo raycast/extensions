@@ -8,11 +8,9 @@ Open **Convert to Roman Date** and enter `21 December 2026`, `2026-12-21`, `21/1
 
 For December 21, 2026, the default result is **a. d. XII Kal. Ian. MMDCCLXXIX A.V.C.** The Romans counted both the starting day and the next reference day, so December 21 and January 1 span twelve days in this count. The year belongs to the starting date.
 
-Open **Convert from Roman Date** and enter `Id. Mart. 44 BCE` or `pridie Kalendas Ianuarias 2027`. The latter returns December 31, 2027, the day before the Kalends of January 2028. The year in the input belongs to December 31. If you omit the year, the current year is used.
+Open **Convert from Roman Date** and enter `Id. Mart. 44 BCE` or `pridie Kalendas Ianuarias 2027`. The latter means December 31, 2027, because the year belongs to the day itself, not to the Kalends it counts toward. If you omit the year, the current year is used.
 
-Use **Roman Date Calculator** to choose a day, month, year, and era separately. Press **⌘D** in the results to toggle details. Copy the abbreviation, full Latin text, inscription capitals, or English translation.
-
-The weekday row shows English and Latin together, for example **Sunday / dies Solis**. Select the row to copy both names. Enable **Show macrons** to display *diēs Sōlis*.
+Use **Roman Date Calculator** to choose a day, month, year, and era separately. Press **⌘D** in the results to toggle details. Copy the abbreviation, full Latin text, inscription capitals, or translation.
 
 ## Explore the calendar
 

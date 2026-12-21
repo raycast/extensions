@@ -82,7 +82,7 @@ export default function Command() {
         </ActionPanel>
       }
     >
-      <Form.Description title="Date" text={preview.result ? preview.result.weekdayNames : "—"} />
+      <Form.Description title="Date" text={preview.result ? preview.result.translation[0] : "—"} />
       <Form.TextField id="day" placeholder="21" title="Day" value={day} onChange={setDay} />
       <Form.Dropdown id="month" title="Month" value={month} onChange={setMonth}>
         {ENGLISH_MONTHS.map((name, i) => (

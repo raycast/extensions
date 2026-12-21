@@ -5,12 +5,11 @@ import { getRomanDateOptions, formatCivilDate, errorMessage } from "./lib/prefer
 import { isoDate, fromRomanDate } from "./lib/roman-calendar";
 
 export default function Command(props: LaunchProps<{ arguments: Arguments.ConvertFromRoman }>) {
+  const options = getRomanDateOptions();
   const HINT =
     "Examples: a. d. XII Kal. Ian. MMDCCLXXIX A.V.C. · ante diem tertium Nonas Maias · pridie Idus Martias 44 BCE · Kalendis Ianuariis 2027 · a. d. bis VI Kal. Mart. MMXXVIII A.D.";
   const [text, setText] = useState(props.arguments.romanDate ?? props.fallbackText ?? "");
   const [showingDetail, setShowingDetail] = useState(false);
-  const options = getRomanDateOptions();
-
   const state = useMemo(() => {
     if (!text.trim()) return {};
     try {

@@ -1,6 +1,6 @@
 import type { RomanDateResult } from "./roman-calendar";
 
-// Raycast présente les tuiles dans cet ordre, de une à quatre par page.
+// Raycast shows the tiles in this order, one to four per page.
 export function calendarTiles(r: RomanDateResult, civil: string) {
   const abbreviated = r.abbreviated + " " + r.yearAbbreviated;
   const marker = { kal: "Kalends", non: "Nones", id: "Ides" }[r.type];

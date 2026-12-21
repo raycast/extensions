@@ -17,13 +17,11 @@ export function resultMarkdown(result: RomanDateResult): string {
     "",
     `*${result.full.join("<br>")}*`,
     "",
-    result.weekdayNames,
-    "",
     result.translation.join("<br>"),
     "",
-    `**Civil date** : ${formatCivilDate(result.civil, true)}  `,
-    `**Julian date used** : ${formatCivilDate(result.julian)}  `,
-    `**Options** : ${optionsSummary(result)}`,
+    `**Civil date:** ${formatCivilDate(result.civil, true)}  `,
+    `**Julian date used:** ${formatCivilDate(result.julian)}  `,
+    `**Options:** ${optionsSummary(result)}`,
   ];
   if (result.notes.length) lines.push("", "---", "", ...result.notes.map((n) => `- ${n}`));
   return lines.join("\n");
@@ -77,7 +75,7 @@ function CopyActions({
   );
 }
 
-/** Sections communes à toutes les vues qui affichent une date romaine. */
+/** Sections shared by every view that shows a Roman date. */
 export function RomanResultSections({
   result,
   title,
@@ -118,12 +116,6 @@ export function RomanResultSections({
           actions={<CopyActions text={result.translation.join(", ")} result={result} {...toggle} />}
           detail={detail}
         />
-        <List.Item
-          icon={{ source: Icon.Calendar, tintColor: Color.Green }}
-          title={result.weekdayNames}
-          actions={<CopyActions text={result.weekdayNames} result={result} {...toggle} />}
-          detail={detail}
-        />
       </List.Section>
       {result.notes.length > 0 && (
         <List.Section title="Notes">
@@ -136,12 +128,6 @@ export function RomanResultSections({
               detail={detail}
             />
           ))}
-          <List.Item
-            icon={{ source: Icon.Calendar, tintColor: Color.Green }}
-            title={result.weekdayNames}
-            actions={<CopyActions text={result.weekdayNames} result={result} {...toggle} />}
-            detail={detail}
-          />
         </List.Section>
       )}
     </>

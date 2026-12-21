@@ -1,4 +1,4 @@
-// Comput grégorien de Meeus, Jones et Butcher.
+// Gregorian Easter computus by Meeus, Jones, and Butcher.
 export function easter(year: number) {
   const a = year % 19,
     b = Math.floor(year / 100),

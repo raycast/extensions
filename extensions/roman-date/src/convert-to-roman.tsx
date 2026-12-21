@@ -5,12 +5,11 @@ import { getRomanDateOptions, errorMessage } from "./lib/preferences";
 import { parseCivilDate, toRomanDate } from "./lib/roman-calendar";
 
 export default function Command(props: LaunchProps<{ arguments: Arguments.ConvertToRoman }>) {
+  const options = getRomanDateOptions();
   const HINT =
     "Examples: today, tomorrow, 21/12/2026, 2026-12-21, 21 December 2026, 1 April, 21 April 753 BCE, 21 April -753, 21 April 1 A.V.C.";
   const [text, setText] = useState(props.arguments.date ?? props.fallbackText ?? "");
   const [showingDetail, setShowingDetail] = useState(false);
-  const options = getRomanDateOptions();
-
   const state = useMemo(() => {
     try {
       return { result: toRomanDate(parseCivilDate(text), options) };

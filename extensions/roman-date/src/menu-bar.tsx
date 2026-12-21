@@ -43,7 +43,6 @@ export default function Command() {
           title={result.translation.join(", ")}
           onAction={() => Clipboard.copy(result.translation.join(", "))}
         />
-        <MenuBarExtra.Item title={result.weekdayNames} onAction={() => Clipboard.copy(result.weekdayNames)} />
       </MenuBarExtra.Section>
       <MenuBarExtra.Section>
         <MenuBarExtra.Item
@@ -65,7 +64,6 @@ export default function Command() {
           }
         />
         <MenuBarExtra.Item title="Preferences…" icon={Icon.Gear} onAction={openExtensionPreferences} />
-        <MenuBarExtra.Item title={result.weekdayNames} onAction={() => Clipboard.copy(result.weekdayNames)} />
       </MenuBarExtra.Section>
     </MenuBarExtra>
   );
