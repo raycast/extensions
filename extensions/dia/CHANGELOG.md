@@ -1,5 +1,9 @@
 # Dia Changelog
 
+## [Switch Space Command] - {PR_MERGE_DATE}
+
+- Added a **Switch Space** command that lists Dia's spaces with their colors, marks the active one, and switches the front window to the selected space. When Dia has no window open, it lists the spaces it last saw and opens a window in the selected space.
+
 ## [Fix New Tab on macOS] - 2026-12-20
 
 - Fixed **New Tab** on macOS opening an invalid `chrome://new-tab-page/` URL by creating tabs through Dia's AppleScript API instead (#35216).

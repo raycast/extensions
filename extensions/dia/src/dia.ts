@@ -654,6 +654,14 @@ export async function focusSpace(spaceName: string, windowId: string) {
       set _spaceName to item 1 of argv
       set _windowId to item 2 of argv
       tell application "Dia"
+        -- With no window open, reopen gives Dia a window to switch, like clicking its Dock icon
+        if (count of windows) is 0 then
+          reopen
+          repeat 50 times
+            if (count of windows) > 0 then exit repeat
+            delay 0.1
+          end repeat
+        end if
         set _window to window 1
         repeat with w in every window
           if id of w is _windowId then
