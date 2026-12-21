@@ -4,7 +4,7 @@
 
 - Add LinkBunny Placement Checker to the official registry: check whether a published page links to the URL you expect, with the anchor text, rel values, nofollow, status and redirects, and the page's declared canonical. One read-only tool. Hosted Streamable HTTP server at https://mcp.getlinkbunny.com/mcp without credentials, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
 
-## [Add Shuffle MCP Server] - {PR_MERGE_DATE}
+## [Add Shuffle MCP Server] - 2026-12-21
 
 - Add Shuffle for video creation and social publishing, with direct HTTP and OAuth in Raycast and an `mcp-remote` fallback for other clients.
 
