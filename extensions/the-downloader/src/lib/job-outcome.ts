@@ -11,6 +11,7 @@ import {
   type WebsiteValue,
   isLiveSpec,
 } from "./jobs/files.js";
+import { localFailureTitle } from "./local-transcript.js";
 import { archiveNote, imagesNote, linkedFilesNote } from "./save-notes.js";
 import { errorSummary } from "./run.js";
 import type { VideoDownloadResult } from "./ytdlp.js";
@@ -55,6 +56,7 @@ export function downloadsCounted(
   spec: JobSpec,
   result: Pick<JobResult, "outcome" | "savedCount" | "snapshot">,
 ): number {
+  if (spec.kind === "transcript") return transcriptDownloads(spec, result);
   if (!isLiveSpec(spec)) return result.savedCount;
   if (result.savedCount > 0) return 1;
   const { outcome, snapshot } = result;
@@ -64,6 +66,21 @@ export function downloadsCounted(
   // saved. A wait stays at `wait` (or `prepare`, stopped before yt-dlp said it waits) until the stream starts.
   if (snapshot.stage === "record" || snapshot.stage === "process") return 1;
   return (snapshot.live?.seconds ?? 0) > 0 || (snapshot.downloadedBytes ?? 0) > 0 ? 1 : 0;
+}
+
+/**
+ * A transcript job counts against the hour only for the audio download of a transcript made on this Mac: one when it
+ * was made, or when it failed or was stopped after the audio had begun to arrive (the site sent it all the same).
+ * Captions count nothing, as they never did.
+ */
+export function transcriptDownloads(
+  spec: JobSpec & { kind: "transcript" },
+  result: Pick<JobResult, "outcome" | "snapshot">,
+): number {
+  if (!spec.local) return 0;
+  const { outcome, snapshot } = result;
+  if (outcome.ok) return (outcome.value as TranscriptValue).local ? 1 : 0;
+  return (snapshot?.downloadedBytes ?? 0) > 0 ? 1 : 0;
 }
 
 /** What a finished job says in the history, in a notification and in a view that did not start it. */
@@ -131,6 +148,12 @@ export function describeJobOutcome(
       // No captions is an answer, not a failure of the download; captions that could not be fetched are.
       if (error.name === "NoTranscriptError" && error.reason !== "failed") {
         return { status: "failed", title: "Transcript Unavailable", message: error.message };
+      }
+      // A transcript made on this Mac: its message is whole already (the audio download's is summarized).
+      if (error.name === "LocalTranscriptError") {
+        // The site refused the audio: the cooldown that started says when to try again.
+        if (notice && error.step === "audio") return { status: "failed", title: notice.title, message: notice.message };
+        return { status: "failed", title: localFailureTitle(error.step), message: error.message };
       }
       return { status: "failed", title: "Download Failed", message: errorSummary(error.message) };
     }

@@ -35,13 +35,23 @@ import { attachLinkedFiles } from "../lib/linked-files.js";
 import type { SafeFetchOptions } from "../lib/safe-fetch.js";
 import { reserveWebpagePath, runMonolithSave } from "../lib/monolith.js";
 import { MarkdownSaveResult, savePageAsMarkdown } from "../lib/page-markdown.js";
-import { extractTranscriptWith } from "../lib/transcript-core.js";
+import { NoTranscriptError, extractTranscriptWith } from "../lib/transcript-core.js";
 import { saveTranscript } from "../lib/transcript-save.js";
+import {
+  LOCAL_TRANSCRIPT_FORMAT,
+  localStageText,
+  localTranscriptPlatform,
+  transcribeLocally,
+} from "../lib/local-transcript.js";
+import { runtimeFor } from "../lib/js-runtime.js";
+import { sanitizeVideoTitle } from "../lib/video-title.js";
+import type { Video } from "../types.js";
 import {
   CleanupState,
   VideoDownloadResult,
   downloadCap,
   emptyCleanup,
+  isLiveStream,
   runThumbnailDownload,
   runVideoDownload,
 } from "../lib/ytdlp.js";
@@ -96,6 +106,10 @@ export type RunnerDeps = {
   fileFetch?: Pick<SafeFetchOptions, "resolve" | "allowAddress">;
   /** A direct file's waits between tries and its idle time, short in tests. */
   fileTiming?: { waitsMs?: number[]; idleMs?: number };
+  /** Whether this is a Mac that can transcribe locally (`localTranscriptPlatform`), for tests of other platforms. */
+  localPlatform?: boolean;
+  /** desertant's wall-clock limit, short in tests. */
+  transcribeLimitMs?: number;
 };
 
 /** How often a recording checks the free space where it writes. */
@@ -513,16 +527,74 @@ async function runThumbnail(spec: ThumbnailJobSpec, ctx: RunnerContext): Promise
   return { filePath };
 }
 
-async function runTranscript(spec: TranscriptJobSpec, ctx: RunnerContext): Promise<TranscriptValue> {
+async function runTranscript(spec: TranscriptJobSpec, ctx: RunnerContext, deps?: RunnerDeps): Promise<TranscriptValue> {
   ctx.session.working();
   // The captions are fetched into the job folder, so nothing is left in a shared folder if the worker dies.
-  const { transcript, title } = await extractTranscriptWith(
-    { ...spec.tools, scratchRoot: ctx.dir },
-    spec.url,
-    spec.language,
-    { signal: ctx.signal, cookiesFromBrowser: spec.cookiesFromBrowser, onSpawn: ctx.onSpawn },
+  try {
+    const { transcript, title } = await extractTranscriptWith(
+      { ...spec.tools, scratchRoot: ctx.dir },
+      spec.url,
+      spec.language,
+      { signal: ctx.signal, cookiesFromBrowser: spec.cookiesFromBrowser, onSpawn: ctx.onSpawn },
+    );
+    return { filePath: saveTranscript(spec.folder, title, transcript), title };
+  } catch (error) {
+    // Only a video with no captions at all, and only for an order that asked for it on a Mac that can: captions in
+    // another language keep their message, and a caption download that failed (often the site refusing) is never
+    // answered with another download from the same site.
+    if (
+      !spec.local ||
+      !(deps?.localPlatform ?? localTranscriptPlatform()) ||
+      ctx.signal.aborted ||
+      !(error instanceof NoTranscriptError) ||
+      error.reason !== "none" ||
+      isLiveStream(error.video)
+    ) {
+      throw error;
+    }
+    return runLocalTranscript(spec, spec.local, error.video, ctx, deps);
+  }
+}
+
+/** A video without captions, transcribed on this Mac from its audio (see `transcribeLocally`). */
+async function runLocalTranscript(
+  spec: TranscriptJobSpec,
+  local: NonNullable<TranscriptJobSpec["local"]>,
+  video: Video,
+  ctx: RunnerContext,
+  deps?: RunnerDeps,
+): Promise<TranscriptValue> {
+  const { session } = ctx;
+  const text = await transcribeLocally(
+    {
+      ytdlPath: spec.tools.ytdlPath,
+      ffmpegPath: spec.tools.ffmpegPath,
+      // As the caption path resolved it: there for YouTube, which has refused already without it.
+      denoPath: runtimeFor(spec.url, spec.tools.denoPath),
+      forceIpv4: spec.tools.forceIpv4,
+      idleMs: spec.tools.idleMs,
+      useConfig: spec.tools.useConfig,
+      desertantPath: local.desertantPath,
+    },
+    {
+      url: spec.url,
+      video,
+      workDir: path.join(ctx.dir, "local-transcript"),
+      maxSeconds: local.maxSeconds,
+      cookiesFromBrowser: spec.cookiesFromBrowser,
+      signal: ctx.signal,
+      onSpawn: ctx.onSpawn,
+      onStage: (stage, modelReady) => session.working(localStageText(stage, modelReady)),
+      onAudioEvent: (event) => session.ytdlp(event),
+      // A worker that dies leaves these for the settle step to remove (`cleanUpRun`).
+      onFiles: (destinations, extras) => ctx.onCleanupState({ ...emptyCleanup(), destinations, extras }),
+      transcribeLimitMs: deps?.transcribeLimitMs,
+    },
   );
-  return { filePath: saveTranscript(spec.folder, title, transcript), title };
+  const title = sanitizeVideoTitle(video.title);
+  // The history row says how it was made.
+  session.become("transcript", { format: LOCAL_TRANSCRIPT_FORMAT });
+  return { filePath: saveTranscript(spec.folder, title, text), title, local: true };
 }
 
 /** How often a direct file's speed is measured, from the bytes that arrived since. */
@@ -626,7 +698,7 @@ export function runSpec(spec: JobSpec, ctx: RunnerContext, deps?: RunnerDeps): P
     case "thumbnail":
       return runThumbnail(spec, ctx);
     case "transcript":
-      return runTranscript(spec, ctx);
+      return runTranscript(spec, ctx, deps);
     case "file":
       return runFile(spec, ctx, deps);
   }

@@ -1496,6 +1496,8 @@ function rebuildError(error: JobError): Error {
     case "NoTranscriptError":
       // Not the class itself: it carries the video's metadata, which a job's result does not.
       return Object.assign(new Error(error.message), { name: "NoTranscriptError", reason: error.reason });
+    case "LocalTranscriptError":
+      return Object.assign(new Error(error.message), { name: "LocalTranscriptError", step: error.step });
     default:
       return new Error(error.message);
   }
@@ -1503,7 +1505,8 @@ function rebuildError(error: JobError): Error {
 
 /**
  * Start, watch as owner, claim. Resolves with what the job's runner returned; rejects with AbortError, LiveStreamError,
- * GalleryDownloadError (with `files`), an Error named "NoTranscriptError" (with `reason`) or "InterruptedError", or Error.
+ * GalleryDownloadError (with `files`), an Error named "NoTranscriptError" (with `reason`), "LocalTranscriptError" (with
+ * `step`) or "InterruptedError", or Error.
  * Every rejection after the start carries `runId`, `dir` and `savedCount`. With `whenPaused: "reject"` a pause of the
  * job rejects with PausedJobError (its `savedCount` is what the paused runs saved), and nothing is claimed: the job
  * ends after a resume, and is settled then like any job that finished without its command. `stopSignal` stops the job (a cancel:

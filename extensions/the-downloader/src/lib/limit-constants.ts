@@ -95,6 +95,12 @@ export const LIVE_MIN_FREE_BYTES = 1_000_000_000;
 export const LIVE_MAX_HOURS = 4;
 
 /**
+ * Default for the longest video transcribed on this Mac from its audio, in hours (the `Transcript: Longest Video
+ * Transcribed Locally` preference): a longer one is a long audio download from the site.
+ */
+export const LOCAL_TRANSCRIPT_MAX_HOURS = 4;
+
+/**
  * Default for the most downloads that run at once (`Limits: Downloads at Once`); the rest wait in the queue. Live
  * recordings are not counted: they have their own limit.
  */

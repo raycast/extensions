@@ -17,6 +17,7 @@ import {
   JobResult,
   RESULT_FILE,
   SETTLED_FILE,
+  TranscriptJobSpec,
   VideoJobSpec,
   WATCH_FILE,
   WATCH_FRESH_MS,
@@ -59,16 +60,25 @@ export function finishSession(session: DownloadSession, outcome: JobOutcome, fin
   }
 }
 
-/** The cooldown a video job's YouTube block starts, and the words for it; undefined when it was not blocked. */
+/**
+ * The cooldown a video job's YouTube block starts, and the words for it; undefined when it was not blocked. A
+ * transcript job starts one only when the audio download of a transcript made on this Mac was refused, as an audio
+ * download's would: a caption failure stays as it always was.
+ */
 async function youtubeNotice(
-  spec: VideoJobSpec,
+  spec: VideoJobSpec | TranscriptJobSpec,
   result: JobResult,
 ): Promise<{ title: string; message: string } | undefined> {
   if (!spec.youtube) return undefined;
-  // A video job's runner wrote a video download's result.
-  const failure = result.outcome.ok
-    ? (result.outcome.value as VideoDownloadResult).failure
-    : result.outcome.error.message;
+  let failure: string | undefined;
+  if (spec.kind === "transcript") {
+    const { outcome } = result;
+    if (outcome.ok || outcome.error.name !== "LocalTranscriptError" || outcome.error.step !== "audio") return undefined;
+    failure = outcome.error.message;
+  } else {
+    // A video job's runner wrote a video download's result.
+    failure = result.outcome.ok ? (result.outcome.value as VideoDownloadResult).failure : result.outcome.error.message;
+  }
   if (failure === undefined || !isYouTubeRateLimitError(failure)) return undefined;
   return recordYouTubeRateLimitHit({
     url: spec.init.url,
@@ -88,8 +98,9 @@ export async function settleClaimed(job: Job, result: JobResult): Promise<Settle
   // Every step below can run twice (a claim that went stale is settled again) and must leave things as one run would:
   // the cooldown takes the later end of what is stored and the same time, the reservation id is counted once, and the
   // history entry replaces its own id. The settled mark comes last, so a crash before it is repaired by running again.
-  // Only a video job counts against YouTube's limits, so only one can start the cooldown.
-  const notice = spec.kind === "video" ? await youtubeNotice(spec, result) : undefined;
+  // Only a video job and the audio download of a transcript made on this Mac count against YouTube's limits, so only
+  // they can start the cooldown.
+  const notice = spec.kind === "video" || spec.kind === "transcript" ? await youtubeNotice(spec, result) : undefined;
 
   const outcome = describeJobOutcome(spec, result, notice);
 
@@ -111,7 +122,7 @@ export async function settleClaimed(job: Job, result: JobResult): Promise<Settle
 
   // The count before the history entry, which takes about half a second: a command unloaded during that write leaves
   // the claim fresh for a minute, in which every other command skips the job, and its downloads must count meanwhile.
-  if (spec.kind === "video" && spec.reservation)
+  if ((spec.kind === "video" || spec.kind === "transcript") && spec.reservation)
     await settleReservation(spec.reservation, downloadsCounted(spec, result), result.finishedAt);
   // A list that found everything saved already is not a download to list.
   if (outcome.list?.items !== 0) await recordDownload(entryFromSnapshot(snapshot, spec.runId));
@@ -203,7 +214,7 @@ async function settleJob(job: Job, now: number): Promise<SettledJob | undefined>
   // was counted when it was queued. A paused one is not renewed; it is counted at its real end all the same.
   if (
     (liveness === "running" || liveness === "queued") &&
-    job.spec.kind === "video" &&
+    (job.spec.kind === "video" || job.spec.kind === "transcript") &&
     job.spec.reservation &&
     now - job.spec.createdAt <= RESERVATION_MAX_HOLD_MS
   ) {

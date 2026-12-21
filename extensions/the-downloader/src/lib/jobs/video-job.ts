@@ -4,7 +4,7 @@ import type { DownloadInit } from "../download-session.js";
 import type { RateLimitCheck } from "../rate-limit.js";
 import type { VideoDownloadArgs } from "../ytdlp.js";
 import { NewJobOf, markSettled } from "./client.js";
-import type { VideoJobSpec } from "./files.js";
+import type { JobReservation, VideoJobSpec } from "./files.js";
 
 // What a command hands the background worker: the same arguments it gave runVideoDownload, written to job.json. Only
 // plain data survives that file, so everything that lives in the command (the abort signal, the callbacks) stays here;
@@ -37,6 +37,15 @@ export function initOf(init: DownloadInit): DownloadInit {
   return { kind, url, folder, title, format, meta, ...(live ? { live: { phase: live.phase } } : {}) };
 }
 
+/** The reservation a job's order carries for `rateCheck`, in the bucket reserveYouTubeDownload counted it in. */
+export function reservationOf(rateCheck: RateLimitCheck, count: number): JobReservation | undefined {
+  const reservationId = rateCheck.allowed ? rateCheck.reservationId : undefined;
+  const granted = rateCheck.allowed ? rateCheck.granted : undefined;
+  return reservationId
+    ? { id: reservationId, bucket: rateCheck.session === "guest" ? "guest" : "account", count: granted ?? count }
+    : undefined;
+}
+
 /** The job a call site's runVideoDownload arguments describe. */
 export function videoJob(o: {
   init: DownloadInit;
@@ -52,8 +61,6 @@ export function videoJob(o: {
   live?: VideoJobSpec["live"];
 }): NewJobOf<"video"> {
   const { rateCheck } = o;
-  const reservationId = rateCheck.allowed ? rateCheck.reservationId : undefined;
-  const granted = rateCheck.allowed ? rateCheck.granted : undefined;
   const { notifyWhenFinished } = getPreferenceValues<ExtensionPreferences>();
   return {
     kind: "video",
@@ -64,9 +71,7 @@ export function videoJob(o: {
     noun: o.noun,
     verb: o.verb,
     // The same bucket reserveYouTubeDownload counted it in, so the settle step releases what was held.
-    reservation: reservationId
-      ? { id: reservationId, bucket: rateCheck.session === "guest" ? "guest" : "account", count: granted ?? o.count }
-      : undefined,
+    reservation: reservationOf(rateCheck, o.count),
     youtube: isYouTube(o.init.url)
       ? { cookiesFromBrowser: o.cookiesFromBrowser, session: rateCheck.session }
       : undefined,

@@ -2,6 +2,7 @@ import { SourceType, Video } from "../types.js";
 import { ToolId } from "./tools.js";
 import { galleryMayHaveVideo, needsJsRuntime } from "./detect.js";
 import { isMediaFileUrl } from "./direct-file.js";
+import { localCapReason } from "./local-transcript.js";
 
 /** What the user wants out of a URL — the Download form's second field. `file`: the link's file as it is. */
 export type Filetype = "image" | "video" | "audio" | "transcript" | "website" | "file";
@@ -85,6 +86,12 @@ export type LinkProbe = { kind: "media"; video: Video } | { kind: "no-media" };
 export type UnavailableFiletype = { filetype: Filetype; reason: string };
 
 /**
+ * Transcript: Transcribe Locally Without Captions is on, on a Mac that can (see `localTranscriptOn`): a video without
+ * captions still offers Transcript, unless it is longer than `maxSeconds` (undefined: No Limit) or of unknown length.
+ */
+export type LocalTranscriptOption = { maxSeconds?: number };
+
+/**
  * True when probing the link with yt-dlp tells what's possible: some of the
  * source's filetypes run yt-dlp, or it's a gallery link on a site where
  * yt-dlp can find a video (`url` is needed for that one).
@@ -110,6 +117,15 @@ export function isSingleVideo(video: Video): boolean {
   );
 }
 
+/** True when the metadata lists a caption track of any kind (a live chat is none). */
+export function hasCaptions(video: Pick<Video, "subtitles" | "automatic_captions">): boolean {
+  return (
+    Object.keys(video.subtitles ?? {}).filter((lang) => lang !== "live_chat").length +
+      Object.keys(video.automatic_captions ?? {}).length >
+    0
+  );
+}
+
 /**
  * What the probed media can't give, by filetype. Only explicit evidence
  * counts: a format list where every format lacks video (or sound), no caption
@@ -117,16 +133,17 @@ export function isSingleVideo(video: Video): boolean {
  * and a result without formats (an extractor that lists none) says nothing:
  * neither rules anything out.
  */
-function mediaGaps(video: Video): Partial<Record<Filetype, string>> {
+function mediaGaps(video: Video, local?: LocalTranscriptOption): Partial<Record<Filetype, string>> {
   const formats = video.formats ?? [];
   if (formats.length === 0 || video.playlist_index != null) return {};
   const gaps: Partial<Record<Filetype, string>> = {};
   if (formats.every((f) => f.vcodec === "none")) gaps.video = "the link has audio only";
   if (formats.every((f) => f.acodec === "none")) gaps.audio = "the video has no sound";
-  const captions =
-    Object.keys(video.subtitles ?? {}).filter((lang) => lang !== "live_chat").length +
-    Object.keys(video.automatic_captions ?? {}).length;
-  if (captions === 0) gaps.transcript = "the video has no captions";
+  if (!hasCaptions(video)) {
+    // Transcribed on this Mac from the audio instead, within the cap: the reason names its preference.
+    const cap = local ? localCapReason(video.duration, local.maxSeconds) : undefined;
+    if (!local || cap) gaps.transcript = cap ? `the video has no captions, and ${cap}` : "the video has no captions";
+  }
   if (!video.thumbnail && !video.thumbnails?.length) gaps.image = "the video has no thumbnail";
   return gaps;
 }
@@ -136,7 +153,8 @@ function mediaGaps(video: Video): Partial<Record<Filetype, string>> {
  * filetypes minus what the link can't give, plus what the probe proved it can
  * (a webpage with a video with captions also offers Image and Transcript). A
  * page with no media can still be saved as a webpage, whatever the site.
- * Without a probe, or if nothing would be left, the source's own list stands.
+ * Without a probe, or if nothing would be left, the source's own list stands. `local`: a video without captions may
+ * still be transcribed on this Mac (see `LocalTranscriptOption`).
  * A gallery link gains Video and Audio (yt-dlp) next to Image (gallery-dl)
  * only when the probe found one video; otherwise it stays Image only.
  */
@@ -144,6 +162,7 @@ export function probedFiletypes(
   source: SourceType,
   probe: LinkProbe | undefined,
   url = "",
+  local?: LocalTranscriptOption,
 ): { options: Filetype[]; unavailable: UnavailableFiletype[] } {
   const base = supportedFiletypes(source, url);
   const keep = { options: base, unavailable: [] };
@@ -151,7 +170,7 @@ export function probedFiletypes(
   if (source === "file") {
     // A media file stays the file it is: only Video and Audio depend on what yt-dlp found.
     if (!probesWithYtdlp(source, url)) return keep;
-    const gaps = probe.kind === "media" ? mediaGaps(probe.video) : {};
+    const gaps = probe.kind === "media" ? mediaGaps(probe.video, local) : {};
     const unavailable: UnavailableFiletype[] = [];
     const options = base.filter((ft) => {
       if (resolveTool(source, ft) !== "yt-dlp") return true;
@@ -176,7 +195,7 @@ export function probedFiletypes(
     }
     candidates = [...base.filter((ft) => !usesYtdlp(ft)), "website"];
   } else {
-    const gaps = mediaGaps(probe.video);
+    const gaps = mediaGaps(probe.video, local);
     candidates = FILETYPES.filter((ft) => base.includes(ft) || usesYtdlp(ft)).filter((ft) => {
       // Only yt-dlp's filetypes depend on what it found: a gallery's Image is gallery-dl's.
       const reason = usesYtdlp(ft) ? gaps[ft] : undefined;

@@ -50,6 +50,7 @@ import {
 import { siteOf } from "../lib/site.js";
 import { isSiteBlock } from "../lib/site-block.js";
 import { NoTranscriptError } from "../lib/transcript-core.js";
+import { LocalTranscriptError } from "../lib/local-transcript.js";
 import {
   CleanupState,
   LiveStreamError,
@@ -96,6 +97,8 @@ function jobError(error: unknown): JobError {
   if (error instanceof GalleryDownloadError) return { name: "GalleryDownloadError", message, files: error.files };
   // No captions is worded apart from a failed download, by why there are none.
   if (error instanceof NoTranscriptError) return { name: "NoTranscriptError", message, reason: error.reason };
+  // A transcript made on this Mac that could not be: the step says how it is worded.
+  if (error instanceof LocalTranscriptError) return { name: "LocalTranscriptError", message, step: error.step };
   return { name: "Error", message };
 }
 

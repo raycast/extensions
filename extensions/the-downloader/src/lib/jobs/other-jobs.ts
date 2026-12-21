@@ -9,7 +9,9 @@ import type {
   TranscriptJobSpec,
   WebsiteJobSpec,
 } from "./files.js";
-import { initOf } from "./video-job.js";
+import { initOf, reservationOf } from "./video-job.js";
+import { isYouTube } from "../detect.js";
+import type { RateLimitCheck } from "../rate-limit.js";
 
 // The orders for the kinds that are not videos, built from what each command already has. Like videoJob, only plain
 // data goes into them: the worker sets up its own abort signal and callbacks.
@@ -77,13 +79,20 @@ export function thumbnailJob(o: {
   };
 }
 
-/** The video's link and the folder the transcript goes to are the download's own. */
+/**
+ * The video's link and the folder the transcript goes to are the download's own. `local`: a video without captions
+ * is transcribed on this Mac (the Download form only), with the YouTube hour's slot `rateCheck` reserved for its
+ * audio download.
+ */
 export function transcriptJob(o: {
   init: DownloadInit;
   language: string;
   tools: TranscriptJobSpec["tools"];
   cookiesFromBrowser?: string;
+  local?: TranscriptJobSpec["local"];
+  rateCheck?: RateLimitCheck;
 }): NewJobOf<"transcript"> {
+  const reservation = o.local && o.rateCheck ? reservationOf(o.rateCheck, 1) : undefined;
   return {
     kind: "transcript",
     init: initOf(o.init),
@@ -92,6 +101,12 @@ export function transcriptJob(o: {
     language: o.language,
     tools: o.tools,
     cookiesFromBrowser: o.cookiesFromBrowser,
+    ...(o.local ? { local: o.local } : {}),
+    ...(reservation ? { reservation } : {}),
+    // The session the audio download counts in, for the cooldown a refusal of it starts.
+    ...(o.local && o.rateCheck && isYouTube(o.init.url)
+      ? { youtube: { cookiesFromBrowser: o.cookiesFromBrowser, session: o.rateCheck.session } }
+      : {}),
     notify: notifyWhenFinished(),
   };
 }

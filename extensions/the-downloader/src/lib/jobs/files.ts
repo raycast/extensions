@@ -7,6 +7,7 @@ import type { YouTubeSessionKind } from "../limit-constants.js";
 import type { LinkedFile, LinkedFilesResult } from "../linked-files.js";
 import type { FinishTarget } from "../live-finish.js";
 import type { MarkdownSaveResult, PageMarkdown } from "../page-markdown.js";
+import type { LocalStep } from "../local-transcript.js";
 import type { NoTranscriptReason, TranscriptTools } from "../transcript-core.js";
 import type { CleanupState, ThumbnailDownloadArgs, VideoDownloadArgs, VideoDownloadResult } from "../ytdlp.js";
 
@@ -221,6 +222,16 @@ export type TranscriptJobSpec = JobSpecBase & {
   language: string;
   tools: Omit<TranscriptTools, "scratchRoot">;
   cookiesFromBrowser?: string;
+  /**
+   * Only the Download form's Transcript, with Transcript: Transcribe Locally Without Captions on, on a Mac with Apple
+   * Silicon: a video without any captions (`NoTranscriptError` with reason `none`) is transcribed on this Mac from its
+   * audio with desertant (see `local-transcript.ts`). `maxSeconds`: the cap (undefined: No Limit). Without it the job
+   * gives captions only, as it always did.
+   */
+  local?: { desertantPath: string; maxSeconds?: number };
+  /** The YouTube hour's slot the form held for the audio download that may come (see `local`). */
+  reservation?: JobReservation;
+  youtube?: { cookiesFromBrowser?: string; session: YouTubeSessionKind };
 };
 /** A link straight to a file, downloaded by the worker's own HTTP code (see `direct-download.ts`). */
 export type FileJobSpec = JobSpecBase & {
@@ -265,7 +276,8 @@ export type WebsiteValue = {
   linked?: LinkedFilesResult;
 };
 export type ThumbnailValue = { filePath: string };
-export type TranscriptValue = { filePath: string; title: string };
+/** `local`: transcribed on this Mac from the audio (one audio download from the site), not from captions. */
+export type TranscriptValue = { filePath: string; title: string; local?: true };
 /** `page`: the link answered with a web page and was saved as one (`filePath` is the page's). */
 export type FileValue = { filePath: string; bytes: number; page?: WebsiteValue };
 export type JobValues = {
@@ -308,6 +320,7 @@ export type JobError = {
     | "InterruptedError"
     | "GalleryDownloadError"
     | "NoTranscriptError"
+    | "LocalTranscriptError"
     | "FinishError"
     | "StreamNotStartedError"
     | "Error";
@@ -316,6 +329,8 @@ export type JobError = {
   files?: number;
   /** NoTranscriptError: why there is none. */
   reason?: NoTranscriptReason;
+  /** LocalTranscriptError: the step a transcript made on this Mac ended at. */
+  step?: LocalStep;
   /**
    * FinishError, and an InterruptedError of a recording that could not be finished after its worker died: the files
    * that hold the recording, left where they are.
