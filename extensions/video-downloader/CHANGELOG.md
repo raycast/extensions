@@ -1,6 +1,6 @@
 # Video Downloader Changelog
 
-## [Convert Downloads] - {PR_MERGE_DATE}
+## [Convert Downloads] - 2026-12-21
 
 - A new **Convert with Media Converter** action on a finished download in Download History opens the Media Converter extension with the file filled in, or its Store page if you don't have it
 - Extracting a transcript no longer downloads the whole video first when your yt-dlp config file contains `--no-simulate`
