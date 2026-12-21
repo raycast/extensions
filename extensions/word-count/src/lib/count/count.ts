@@ -6,37 +6,6 @@
 
 import { ICountResult } from "./types";
 
-const decode = (string: string) => {
-  const output = [];
-  let counter = 0;
-  const length = string.length;
-
-  while (counter < length) {
-    const value = string.charCodeAt(counter++);
-
-    if (value >= 0xd800 && value <= 0xdbff && counter < length) {
-      // It's a high surrogate, and there is a next character.
-
-      const extra = string.charCodeAt(counter++);
-
-      if ((extra & 0xfc00) == 0xdc00) {
-        // Low surrogate.
-        output.push(((value & 0x3ff) << 10) + (extra & 0x3ff) + 0x10000);
-      } else {
-        // It's an unmatched surrogate; only append this code unit, in case the
-        // next code unit is the high surrogate of a surrogate pair.
-
-        output.push(value);
-        counter--;
-      }
-    } else {
-      output.push(value);
-    }
-  }
-
-  return output;
-};
-
 /**
  * Check if a character code is a CJK character
  */
@@ -82,59 +51,60 @@ const isCJKPunctuation = (code: number): boolean => {
  * @source <http://goo.gl/SWOLB>
  */
 export const count = (text: string, includeWhitespace: boolean): ICountResult => {
-  const trimmed = text.trim();
-
+  let characters = 0;
   let words = 0;
+  let sentences = 0;
+  let paragraphs = 0;
+  let inWord = false;
+  let inSentence = false;
+  let inParagraph = false;
 
-  if (trimmed) {
-    const withoutWesternPunctuation = trimmed.replace(/['";:,.?¿\-!¡]+/g, "");
-    const wordSegments = withoutWesternPunctuation.split(/\s+/);
+  for (let i = 0; i < text.length; i++) {
+    const code = text.codePointAt(i)!;
+    if (code > 0xffff) i++;
 
-    for (const segment of wordSegments) {
-      if (!segment) continue;
+    const asciiSpace = code === 32 || (code >= 9 && code <= 13);
+    const unicodeSpace = ((code >= 0xa0 && code <= 0x3000) || code === 0xfeff) && /\s/.test(text[i]);
+    if (asciiSpace || unicodeSpace) {
+      if (includeWhitespace) characters++;
+      if (code === 10 || code === 13) inParagraph = false;
+      inWord = false;
+      continue;
+    }
+    characters++;
+    if (!inParagraph) {
+      paragraphs++;
+      inParagraph = true;
+    }
 
-      let nonCJKStart = 0;
-      let j = 0;
+    // Count the next sentence at its first character, not at each mark in a run like 「真的嗎？！」.
+    const period = code === 46 && !/\d/.test(text[i + 1]);
+    const westernEnding = period || code === 33 || code === 63 || code === 0x2026;
+    const cjkEnding = code === 0x3002 || code === 0xff01 || code === 0xff1f;
+    if (westernEnding || cjkEnding) {
+      inSentence = false;
+    } else if (!inSentence && !`"'”’」』)]}）】》〕〉］`.includes(text[i])) {
+      sentences++;
+      inSentence = true;
+    }
 
-      while (j < segment.length) {
-        const charCode = segment.charCodeAt(j);
-
-        if (isCJKPunctuation(charCode)) {
-          // If there are non-CJK characters before this punctuation, count them as one word
-          if (j > nonCJKStart) {
-            words++;
-          }
-          nonCJKStart = j + 1;
-          j++;
-          continue;
-        }
-
-        if (isCJKCharCode(charCode)) {
-          // If there are non-CJK characters before this CJK character, count them as one word
-          if (j > nonCJKStart) {
-            words++;
-          }
-
-          words++; // Count this CJK character as one word
-          nonCJKStart = j + 1;
-        }
-
-        j++;
-      }
-
-      // Count any trailing non-CJK characters as one word
-      if (nonCJKStart < segment.length) {
-        words++;
-      }
+    if (code >= 0x3000 && isCJKCharCode(code)) {
+      words++;
+      inWord = false;
+    } else if (code >= 0x3000 && isCJKPunctuation(code)) {
+      inWord = false;
+    } else if (!inWord && !/['";:,.?¿\-!¡]/.test(text[i])) {
+      words++;
+      inWord = true;
     }
   }
 
   return {
-    paragraphs: trimmed ? (trimmed.match(/\n+/g) || []).length + 1 : 0,
-    sentences: trimmed ? (trimmed.match(/[.?!…]+./g) || []).length + 1 : 0,
-    words: words,
+    paragraphs,
+    sentences,
+    words,
     reading_time: Math.ceil(words / 275),
     speaking_time: Math.ceil(words / 180),
-    characters: includeWhitespace ? decode(text).length : trimmed ? decode(trimmed.replace(/\s/g, "")).length : 0,
+    characters,
   };
 };

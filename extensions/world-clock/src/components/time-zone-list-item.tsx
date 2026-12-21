@@ -1,50 +1,52 @@
 import { Image, List } from "@raycast/api";
-import { CurrentTime, Timezone } from "../types/types";
+import { Timezone } from "../types/types";
 import { TimeInfoDetail } from "./time-info-detail";
 import {
   buildDayAndNightIcon,
   buildFullDateTime,
-  buildIntervalTime,
+  formatClockTime,
   formatMenubarDate,
+  getCurrentTime,
+  getInitialsIcon,
   isEmpty,
 } from "../utils/common-utils";
 import { ActionOnTimezone } from "./action-on-timezone";
-import { getAvatarIcon, MutatePromise } from "@raycast/utils";
+import { MutatePromise } from "@raycast/utils";
 import { ActionOnStarredTimezone } from "./action-on-starred-timezone";
-import { getTimezoneKeywords } from "../utils/city-timezones";
+import { City, timezoneCityName } from "../utils/city-timezones";
+import { describeShortDifference } from "../utils/clock-card";
 import Mask = Image.Mask;
 
 export function TimeZoneListItem(props: {
   index: number;
   timezone: string;
-  currentTime: CurrentTime;
-  detailLoading: boolean;
+  city?: City;
   starTimezones: Timezone[];
   mutate: () => Promise<void>;
   showDetailMutate: MutatePromise<boolean | undefined, boolean | undefined>;
   showDetail: boolean;
 }) {
-  const { index, timezone, currentTime, detailLoading, starTimezones, mutate, showDetailMutate, showDetail } = props;
+  const { index, timezone, city, starTimezones, mutate, showDetailMutate, showDetail } = props;
+  const currentTime = getCurrentTime(timezone);
   return (
     <List.Item
-      id={JSON.stringify({ type: "all", index: index, region: timezone })}
-      icon={getAvatarIcon(timezone.replace("/", " "))}
-      title={timezone}
-      keywords={getTimezoneKeywords(timezone)}
+      id={JSON.stringify({ type: city ? "city" : "all", index: index, region: timezone })}
+      icon={getInitialsIcon(city ? city.name : timezone.replace("/", " "))}
+      title={city ? city.name : timezone}
+      subtitle={city?.country}
       accessories={[
-        timezone === currentTime.timeZone
-          ? {
-              text: currentTime.time,
-              tooltip: formatMenubarDate(new Date(currentTime.dateTime)) + buildIntervalTime(currentTime.dateTime),
-            }
-          : {},
+        {
+          text: formatClockTime(currentTime),
+          tooltip: `${formatMenubarDate(new Date(currentTime.dateTime))} · ${describeShortDifference(currentTime.dateTime)}`,
+        },
       ]}
-      detail={<TimeInfoDetail currentTime={currentTime} detailLoading={detailLoading} />}
+      detail={<TimeInfoDetail currentTime={currentTime} city={city} />}
       actions={
         <ActionOnTimezone
           currentTime={currentTime}
           starTimezones={starTimezones}
           timezone={timezone}
+          alias={city?.name}
           mutate={mutate}
           showDetail={showDetail}
           showDetailMutate={showDetailMutate}
@@ -56,17 +58,16 @@ export function TimeZoneListItem(props: {
 
 export function StarredTimeZoneListItem(props: {
   index: number;
-  currentTime: CurrentTime;
   timezone: Timezone;
-  detailLoading: boolean;
   starTimezones: Timezone[];
   mutate: () => Promise<void>;
   showDetailMutate: MutatePromise<boolean | undefined, boolean | undefined>;
   showDetail: boolean;
 }) {
-  const { index, currentTime, timezone, detailLoading, starTimezones, mutate, showDetailMutate, showDetail } = props;
-  const keywords = getTimezoneKeywords(timezone.timezone);
+  const { index, timezone, starTimezones, mutate, showDetailMutate, showDetail } = props;
   const starTimezone = starTimezones[index];
+  const currentTime = getCurrentTime(timezone.timezone);
+  const difference = describeShortDifference(currentTime.dateTime);
 
   return (
     <List.Item
@@ -77,15 +78,10 @@ export function StarredTimeZoneListItem(props: {
           dark: buildDayAndNightIcon(starTimezone.unixtime, false),
         },
       }}
-      keywords={keywords}
-      title={
-        isEmpty(starTimezone.alias)
-          ? timezone.timezone
-          : {
-              value: String(starTimezone.alias),
-              tooltip: String(timezone.timezone),
-            }
-      }
+      title={{
+        value: isEmpty(starTimezone.alias) ? timezoneCityName(timezone.timezone) : String(starTimezone.alias),
+        tooltip: timezone.timezone,
+      }}
       accessories={(starTimezone.avatar
         ? (starTimezone.avatar.map((value) => {
             return { icon: { source: value, mask: Mask.RoundedRectangle } };
@@ -98,15 +94,10 @@ export function StarredTimeZoneListItem(props: {
               tooltip: starTimezone.memo,
             }
           : {},
-        showDetail
-          ? {
-              text: starTimezone.date_time,
-              tooltip: buildFullDateTime(new Date(starTimezone.unixtime)) + buildIntervalTime(starTimezone.unixtime),
-            }
-          : {
-              text: starTimezone.date_time + buildIntervalTime(starTimezone.unixtime),
-              tooltip: buildFullDateTime(new Date(starTimezone.unixtime)) + buildIntervalTime(starTimezone.unixtime),
-            },
+        {
+          text: showDetail ? starTimezone.date_time : `${starTimezone.date_time}  ·  ${difference}`,
+          tooltip: `${buildFullDateTime(new Date(starTimezone.unixtime))} · ${difference}`,
+        },
       ])}
       subtitle={
         !isEmpty(starTimezone.memo) && !showDetail
@@ -116,9 +107,7 @@ export function StarredTimeZoneListItem(props: {
             }
           : undefined
       }
-      detail={
-        <TimeInfoDetail timezone={starTimezones[index]} currentTime={currentTime} detailLoading={detailLoading} />
-      }
+      detail={<TimeInfoDetail timezone={starTimezones[index]} currentTime={currentTime} />}
       actions={
         <ActionOnStarredTimezone
           index={index}

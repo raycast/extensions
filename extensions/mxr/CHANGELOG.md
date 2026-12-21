@@ -1,5 +1,10 @@
 # mxr changelog
 
+## [Side-by-side replies] - 2026-12-21
+
+- Write replies in a resizable window with the original message, subject and addresses alongside your draft.
+- Press Esc to keep editing in Raycast or ⌘⇧E to reopen the window. Set Reply Editor to Raycast Form if you prefer to start there.
+
 ## [Remote daemon support] - 2026-12-17
 
 - Read the remote daemon selected by `mxr connect` from `client-connection.json` without running a local mxr daemon on your Mac.

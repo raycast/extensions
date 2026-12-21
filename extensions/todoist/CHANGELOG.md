@@ -1,5 +1,8 @@
 # Todoist Changelog
 
+## [Open Links in Task Titles] - 2026-12-21
+
+- Added an **Open Link in Title** action to tasks whose title contains a web link, either a Markdown link or a plain URL ([#35367](https://github.com/raycast/extensions/issues/35367))
 ## [Today for Todoist Improvements] - 2026-12-16
 
 - Filter tasks by schedule, priority, or project. Show project names and choose a primary action for the card.
