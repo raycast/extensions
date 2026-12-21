@@ -9493,6 +9493,19 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     },
     remoteUrl: "https://trust.ioconnex.dev/mcp",
   },
+  {
+    name: "health-vietnam",
+    title: "Health Vietnam",
+    description:
+      "Evidence-based clinical and nutrition calculators for AI assistants: HbA1c, lipid panels, CKD-EPI 2021 eGFR, FIB-4 liver fibrosis, HOMA-IR/TyG insulin resistance, and WHO Asia-Pacific anthropometrics across 37 callable metrics in 8 languages. Informational and non-diagnostic. Official hosted Streamable HTTP server at https://healthvietnam.com/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. No account or API key is required.",
+    icon: "https://github.com/healthvietnam.png",
+    homepage: "https://github.com/healthvietnam/healthvietnam.com",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://healthvietnam.com/mcp"],
+    },
+    remoteUrl: "https://healthvietnam.com/mcp",
+  },
 ];
 
 export const COMMUNITY_ENTRIES: RegistryEntry[] = [
