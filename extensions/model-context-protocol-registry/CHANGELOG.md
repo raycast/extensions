@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add Tickwire for MetaTrader MCP Server] - 2026-12-21
+
+- Add Tickwire for MetaTrader to the official registry: connect AI assistants to hosted MetaTrader 4 and 5 accounts with scoped access, idempotent order controls, audit logs, kill switches and pre-trade hooks. Hosted Streamable HTTP server at https://api.tickwire.io/mcp with OAuth 2.1 sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
 ## [Add Sphere Vault MCP Server] - 2026-12-21
 
 - Add Sphere Vault to the official registry: one secure vault for connectors and credentials shared across AI assistants, 411 tools, connect once and control read/write access, AI never sees raw credentials. Hosted Streamable HTTP server at https://mcp.getsphere.xyz/mcp with OAuth sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
