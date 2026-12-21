@@ -828,6 +828,22 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     remoteUrl: "https://mcp.lead-scorer.com/mcp",
   },
   {
+    name: "onefeedapi",
+    title: "OneFeedAPI",
+    description:
+      "Find public posts and comments on Xiaohongshu, Douyin and WeChat. Inspect parameters and pricing for free. Live queries need a OneFeedAPI key and an explicit USD cap.",
+    icon: "https://github.com/onefeedapi.png",
+    homepage: "https://onefeedapi.com/docs/mcp/",
+    apiKeyUrl: "https://onefeedapi.com/en/console/",
+    configuration: {
+      command: "npx",
+      args: ["-y", "@onefeedapi/mcp@0.1.2"],
+      env: { ONEFEED_API_KEY: "YOUR_ONEFEED_API_KEY" },
+    },
+    remoteUrl: "https://onefeedapi.com/mcp",
+    headers: { Authorization: "Bearer YOUR_ONEFEED_API_KEY" },
+  },
+  {
     name: "zebracat",
     title: "Zebracat",
     description:
