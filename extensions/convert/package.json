@@ -6,9 +6,11 @@
   "icon": "icon.png",
   "author": "nielsvanrijn",
   "contributors": [
-    "yusifaliyevpro",
     "ridemountainpig",
     "cedric25"
+  ],
+  "pastContributors": [
+    "yusifaliyevpro"
   ],
   "categories": [
     "Developer Tools",

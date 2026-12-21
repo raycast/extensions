@@ -59,20 +59,28 @@ function failure(host: string, code: unknown, stderr: string, fallback: string) 
   return message.replace(/^stream response "[^"]*" failed: /, "").replace(/ \(status=\d+ code=\w+\)$/, "");
 }
 
-/** Runs rex against this Mac's server, or the host's when one is given */
-export async function rex(host: string, args: string[]) {
+/**
+ * Runs rex against this Mac's server, or the host's when one is given, and stops it after the timeout.
+ * maxBuffer is for output larger than Node's 1 MiB default.
+ */
+export async function rex(host: string, args: string[], timeout = 20000, maxBuffer?: number) {
   try {
-    const { stdout } = await promisify(execFile)(rexPath(), [...flags(host), ...args], { timeout: 20000 });
+    const { stdout } = await promisify(execFile)(rexPath(), [...flags(host), ...args], { timeout, maxBuffer });
     return stdout;
   } catch (error) {
-    const { code, stderr, message } = error as { code?: unknown; stderr?: string; message: string };
-    throw new Error(failure(host, code, stderr ?? "", message));
+    const { code, killed, stderr, message } = error as {
+      code?: unknown;
+      killed?: boolean;
+      stderr?: string;
+      message: string;
+    };
+    throw new Error(killed ? `${host || "Rex"} didn't answer.` : failure(host, code, stderr ?? "", message));
   }
 }
 
-export async function script<T>(host: string, name: string, args: object) {
+export async function script<T>(host: string, name: string, args: object, maxBuffer?: number) {
   const path = join(environment.assetsPath, name);
-  return JSON.parse(await rex(host, ["do", path, "--json", "--args", JSON.stringify(args)])) as T;
+  return JSON.parse(await rex(host, ["do", path, "--json", "--args", JSON.stringify(args)], undefined, maxBuffer)) as T;
 }
 
 /** Calls a method of the server API on a session */

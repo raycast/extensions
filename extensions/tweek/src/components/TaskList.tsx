@@ -497,19 +497,19 @@ export function TaskList({
                           shortcut={Keyboard.Shortcut.Common.Remove}
                         >
                           <Action
-                            title="Delete Only This Occurrence (only_this)"
+                            title="Delete Only This Occurrence"
                             style={Action.Style.Destructive}
                             onAction={() => onDeleteTask(task, "only_this")}
                           />
                           <Action
-                            title="Delete This & Future Occurrences (this_and_future)"
+                            title="Delete This and Future Occurrences"
                             style={Action.Style.Destructive}
                             onAction={() =>
                               onDeleteTask(task, "this_and_future")
                             }
                           />
                           <Action
-                            title="Delete All Linked Occurrences (all_linked)"
+                            title="Delete Entire Recurring Series"
                             style={Action.Style.Destructive}
                             onAction={() => onDeleteTask(task, "all_linked")}
                           />
@@ -565,7 +565,7 @@ export function TaskList({
                       <Action.Push
                         title="Open Full Markdown View"
                         icon={Icon.Document}
-                        shortcut={{ modifiers: ["cmd"], key: "p" }}
+                        shortcut={{ modifiers: ["cmd", "shift"], key: "p" }}
                         target={
                           <TaskDetail
                             task={task}
@@ -580,7 +580,7 @@ export function TaskList({
                       <Action.CopyToClipboard
                         title="Copy Task Description"
                         content={formatTaskCopyText(task, dateFormat)}
-                        shortcut={{ modifiers: ["cmd", "shift"], key: "c" }}
+                        shortcut={Keyboard.Shortcut.Common.Copy}
                       />
                       <Action.CopyToClipboard
                         title="Copy Task Markdown"
@@ -594,7 +594,7 @@ export function TaskList({
                       <Action.OpenInBrowser
                         title="Open Calendar in Tweek"
                         url="https://tweek.so"
-                        shortcut={{ modifiers: ["cmd"], key: "o" }}
+                        shortcut={Keyboard.Shortcut.Common.Open}
                       />
                     </ActionPanel.Section>
 
