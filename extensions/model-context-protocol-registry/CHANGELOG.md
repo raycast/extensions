@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add NodeWright Registry MCP Server] - {PR_MERGE_DATE}
+## [Add NodeWright Registry MCP Server] - 2026-12-21
 
 - Add NodeWright Registry to the official registry: search, browse, and inspect servers in the official MCP Registry, and live-check whether their remote endpoints are reachable and need a sign-in. 5 read-only tools. Hosted Streamable HTTP server at https://mcp.nodewright.com/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; no sign-in, no API key.
 
