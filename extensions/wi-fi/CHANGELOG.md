@@ -1,5 +1,10 @@
 # Wi-Fi Changelog
 
+## [Add Wi-Fi Widget] - 2026-12-18
+
+- New Wi-Fi widget for Root Search: network name, signal strength, IP address, or that Wi-Fi is off
+- Widget actions: open Wi-Fi settings, copy the IP address, and turn Wi-Fi on or off
+
 ## [Removed Exception Capture] - 2024-08-05
 
 ## [Bug Fix] - 2024-07-29

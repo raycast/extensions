@@ -2,35 +2,107 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "yield-calculator",
   "title": "Yield Calculator",
-  "description": "Calculate interest and yield with APY or APR over different time periods.",
+  "description": "Calculate the interest and final balance of your savings from an APY or APR, with compounding and monthly contributions.",
   "icon": "extension-icon.png",
   "author": "Decrypt",
+  "platforms": [
+    "macOS",
+    "Windows"
+  ],
   "categories": [
     "Finance"
+  ],
+  "keywords": [
+    "apy",
+    "apr",
+    "compound interest",
+    "interest",
+    "savings",
+    "investment",
+    "yield"
   ],
   "license": "MIT",
   "commands": [
     {
       "name": "yield-calculator",
-      "title": "Calculate Interests",
-      "description": "This command helps you calculate your interests. APY or APR, on multiple time frames.",
-      "mode": "view"
+      "title": "Calculate Yield",
+      "description": "Calculate the interest earned on a deposit from its APR or APY, with optional monthly contributions.",
+      "mode": "view",
+      "keywords": [
+        "apy",
+        "apr",
+        "interest",
+        "compound",
+        "savings"
+      ]
+    }
+  ],
+  "preferences": [
+    {
+      "name": "currency",
+      "type": "dropdown",
+      "title": "Currency",
+      "description": "The currency used to display amounts.",
+      "required": false,
+      "default": "USD",
+      "data": [
+        {
+          "title": "US Dollar (USD)",
+          "value": "USD"
+        },
+        {
+          "title": "Euro (EUR)",
+          "value": "EUR"
+        },
+        {
+          "title": "British Pound (GBP)",
+          "value": "GBP"
+        },
+        {
+          "title": "Swiss Franc (CHF)",
+          "value": "CHF"
+        },
+        {
+          "title": "Canadian Dollar (CAD)",
+          "value": "CAD"
+        },
+        {
+          "title": "Australian Dollar (AUD)",
+          "value": "AUD"
+        },
+        {
+          "title": "Japanese Yen (JPY)",
+          "value": "JPY"
+        },
+        {
+          "title": "Indian Rupee (INR)",
+          "value": "INR"
+        },
+        {
+          "title": "Brazilian Real (BRL)",
+          "value": "BRL"
+        },
+        {
+          "title": "Singapore Dollar (SGD)",
+          "value": "SGD"
+        }
+      ]
     }
   ],
   "dependencies": {
-    "@raycast/api": "^1.83.1",
-    "@raycast/utils": "^1.17.0"
+    "@raycast/api": "^2.18.1",
+    "@raycast/utils": "^2.3.3"
   },
   "devDependencies": {
-    "@raycast/eslint-config": "^1.0.11",
-    "@types/node": "20.8.10",
-    "@types/react": "18.3.3",
-    "eslint": "^8.57.0",
-    "prettier": "^3.3.3",
-    "typescript": "^5.4.5"
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "26.6.5",
+    "@types/react": "19.3.0",
+    "eslint": "^9.39.5",
+    "prettier": "^3.6.0",
+    "typescript": "^5.9.3"
   },
   "scripts": {
-    "build": "ray build -e dist -o dist",
+    "build": "ray build",
     "dev": "ray develop",
     "fix-lint": "ray lint --fix",
     "lint": "ray lint",

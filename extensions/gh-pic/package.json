@@ -65,10 +65,11 @@
     }
   ],
   "dependencies": {
-    "@octokit/core": "^4.0.5",
+    "@octokit/core": "^7.0.8",
     "@raycast/api": "^1.69.0",
     "dayjs": "^1.11.5",
-    "file-type": "^19.0.0"
+    "file-type": "^21.3.4",
+    "@octokit/request-error": "^7.1.2"
   },
   "devDependencies": {
     "@typescript-eslint/eslint-plugin": "^5.0.0",
@@ -86,8 +87,9 @@
     "publish": "ray publish"
   },
   "overrides": {
-    "brace-expansion": "5.0.9",
+    "brace-expansion": "5.0.13",
     "js-yaml@3": "3.15.2",
-    "fast-uri": "3.1.8"
+    "fast-uri": "3.1.9",
+    "flat-cache@3": "4.0.1"
   }
 }

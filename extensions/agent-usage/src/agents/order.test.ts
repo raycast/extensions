@@ -17,6 +17,7 @@ test("sortByDefaultAgentOrder uses the canonical provider order and keeps provid
   const agents: Array<{ id: AgentId; rowId: string }> = [
     { id: "zai", rowId: "zai-1" },
     { id: "synthetic", rowId: "synthetic-1" },
+    { id: "vercel-token-pass", rowId: "vercel-token-pass" },
     { id: "raycast", rowId: "raycast" },
     { id: "openrouter", rowId: "openrouter" },
     { id: "opencode-go", rowId: "opencode-go" },
@@ -59,6 +60,7 @@ test("sortByDefaultAgentOrder uses the canonical provider order and keeps provid
       "openrouter",
       "raycast",
       "synthetic-1",
+      "vercel-token-pass",
       "zai-1",
     ],
   );

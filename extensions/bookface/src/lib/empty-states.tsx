@@ -1,6 +1,6 @@
+import { codeBlock } from "@chrismessina/raycast-markdown-kit";
 import { Action, ActionPanel, Detail, Icon, Keyboard, List } from "@raycast/api";
 import { UpdateYcCli } from "../views/updater";
-import { codeBlock } from "./format";
 import { INSTALL_COMMAND, LOGIN_COMMAND, stripAnsi, UPDATE_COMMAND, type VersionGate, type YcFailure } from "./yc";
 
 // Shared title + lead so the List (EmptyView) and Detail variants of the

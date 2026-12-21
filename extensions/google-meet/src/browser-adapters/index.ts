@@ -5,12 +5,16 @@ import { createArcFamilyAdapter } from "./arc";
 import { createChromiumAdapter } from "./chromium";
 import { createFirefoxFamilyAdapter } from "./firefox";
 import { createSafariAdapter } from "./safari";
+import { createStandardTabsAdapter } from "./standard-tabs";
+import { SEARCH_BUNDLE_ID } from "../utils/scripts";
 import type { MeetingUrlSource } from "./types";
 
 export function getAdapterForBrowser(browserName: SupportedBrowsers, application: Application): MeetingUrlSource {
   switch (browserName) {
     case "Safari":
       return createSafariAdapter();
+    case "Search":
+      return createStandardTabsAdapter("Search", SEARCH_BUNDLE_ID);
     case "Arc":
     case "Dia":
     case "Ardia":

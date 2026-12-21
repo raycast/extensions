@@ -160,7 +160,7 @@ export function RequestForm({ collectionId, request: initialRequest }: RequestFo
             onAction={handleSave}
             shortcut={{
               macOS: { modifiers: ["cmd"], key: "s" },
-              windows: { modifiers: ["ctrl"], key: "s" },
+              Windows: { modifiers: ["ctrl"], key: "s" },
             }}
           />
 
@@ -171,7 +171,7 @@ export function RequestForm({ collectionId, request: initialRequest }: RequestFo
               title="Add Header"
               icon={Icon.Plus}
               onAction={() => dispatch({ type: "ADD_HEADER" })}
-              shortcut={{ macOS: { modifiers: ["cmd"], key: "h" }, windows: { modifiers: ["ctrl"], key: "h" } }}
+              shortcut={{ macOS: { modifiers: ["cmd"], key: "h" }, Windows: { modifiers: ["ctrl"], key: "h" } }}
             />
             {activeHeaderIndex !== null ? (
               <Action
@@ -184,14 +184,14 @@ export function RequestForm({ collectionId, request: initialRequest }: RequestFo
                   setActiveHeaderIndex(null);
                   void showToast({ style: Toast.Style.Success, title: "Header Removed" });
                 }}
-                shortcut={{ macOS: { modifiers: ["ctrl"], key: "h" }, windows: { modifiers: ["alt"], key: "h" } }}
+                shortcut={{ macOS: { modifiers: ["ctrl"], key: "h" }, Windows: { modifiers: ["alt"], key: "h" } }}
               />
             ) : (
               dirtyRequest.headers.length > 0 && (
                 <ActionPanel.Submenu
                   title="Remove Header"
                   icon={Icon.Trash}
-                  shortcut={{ macOS: { modifiers: ["ctrl"], key: "h" }, windows: { modifiers: ["alt"], key: "h" } }}
+                  shortcut={{ macOS: { modifiers: ["ctrl"], key: "h" }, Windows: { modifiers: ["alt"], key: "h" } }}
                 >
                   {dirtyRequest.headers.map((header, index) => (
                     <Action
@@ -211,7 +211,7 @@ export function RequestForm({ collectionId, request: initialRequest }: RequestFo
               title="Add Response Action"
               icon={Icon.Plus}
               onAction={() => dispatch({ type: "ADD_RESPONSE_ACTION" })}
-              shortcut={{ macOS: { modifiers: ["opt"], key: "r" }, windows: { modifiers: ["alt"], key: "r" } }}
+              shortcut={{ macOS: { modifiers: ["opt"], key: "r" }, Windows: { modifiers: ["alt"], key: "r" } }}
             />
             {activeActionIndex !== null && (
               <Action
@@ -222,14 +222,14 @@ export function RequestForm({ collectionId, request: initialRequest }: RequestFo
                   dispatch({ type: "REMOVE_RESPONSE_ACTION", payload: { index: activeActionIndex } });
                   void showToast({ style: Toast.Style.Success, title: "Action Removed" });
                 }}
-                shortcut={{ macOS: { modifiers: ["ctrl"], key: "r" }, windows: { modifiers: ["ctrl"], key: "r" } }}
+                shortcut={{ macOS: { modifiers: ["ctrl"], key: "r" }, Windows: { modifiers: ["ctrl"], key: "r" } }}
               />
             )}
             <Action
               title="Add Pre-Request Action"
               icon={Icon.Plus}
               onAction={() => dispatch({ type: "ADD_PRE_REQUEST_ACTION" })}
-              shortcut={{ macOS: { modifiers: ["opt"], key: "p" }, windows: { modifiers: ["alt"], key: "p" } }}
+              shortcut={{ macOS: { modifiers: ["opt"], key: "p" }, Windows: { modifiers: ["alt"], key: "p" } }}
             />
             {activePreRequestIndex !== null && (
               <Action
@@ -241,7 +241,7 @@ export function RequestForm({ collectionId, request: initialRequest }: RequestFo
                   setActivePreRequestIndex(null);
                   void showToast({ style: Toast.Style.Success, title: "Pre-Request Action Removed" });
                 }}
-                shortcut={{ macOS: { modifiers: ["ctrl"], key: "p" }, windows: { modifiers: ["ctrl"], key: "p" } }}
+                shortcut={{ macOS: { modifiers: ["ctrl"], key: "p" }, Windows: { modifiers: ["ctrl"], key: "p" } }}
               />
             )}
           </ActionPanel.Section>
