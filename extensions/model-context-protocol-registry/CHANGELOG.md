@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add 20 Mamba Labs servers] - {PR_MERGE_DATE}
+
+- Add 20 Mamba Labs MCP servers to the community registry: AI List Extractor Any Website MCP, Apify Run Health Monitor MCP, Brand Sponsor Finder MCP, Company Social Presence Mapper MCP, Dailymotion Video Search MCP, Discord Server Directory MCP, Domain to LinkedIn URL Resolver MCP, Influencer Profile Scraper MCP, Integration Marketplace Presence Mapper MCP, Kleinanzeigen Listings MCP, LinkedIn Company Page Details MCP, Linkedin Jobs Feed MCP, LinkedIn Post Tracker and Comment Capture MCP, Page Finder and Extractor MCP, Perplexity Answer Reader MCP, Person Linkedin URL Resolver MCP, Shopify App Store Chrome Web Store Listings MCP, Site Crawler Links Tables MCP, Threads Keyword Search MCP, Wayback Machine Snapshots MCP. Each is a local stdio server via `npx` with your own Apify API token.
+
 ## [Add MakersMCP MCP Server] - 2026-12-21
 
 - Add MakersMCP to the official registry: eight open source kits for makers (easybrandkit, easyfontkit, easyscreenshotkit, launch-film, reframekit, easycaptionkit, musicfit and voiceoverfit) in one local stdio server from npm, `npx -y makersmcp@0.2.8`, that runs on your own machine with no account or key.
