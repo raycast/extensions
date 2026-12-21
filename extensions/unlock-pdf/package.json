@@ -6,7 +6,8 @@
   "icon": "extension-icon.png",
   "author": "dxksh",
   "platforms": [
-    "macOS"
+    "macOS",
+    "Windows"
   ],
   "categories": [
     "Productivity"
@@ -32,8 +33,8 @@
       "type": "textfield",
       "required": false,
       "title": "QPDF Path",
-      "description": "Optional full path to the qpdf executable. Leave blank to detect common installation locations automatically.",
-      "placeholder": "Full path to qpdf"
+      "description": "Optional full path to the qpdf executable (qpdf.exe on Windows). Leave blank to detect common installation locations automatically.",
+      "placeholder": "Full path to qpdf or qpdf.exe"
     },
     {
       "name": "outputSuffix",
