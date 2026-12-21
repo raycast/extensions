@@ -1,6 +1,7 @@
 import { DateTime } from "luxon";
 import { captureTask, ensureNote, Project, TaskPosition } from "./captureTask.service";
 import { hasWaitingTag, MarkdownTask } from "./tasks.service";
+import type { Priority } from "./priority";
 
 /** A validated task waiting to be written. Dates are yyyy-mm-dd. */
 export interface DraftTask {
@@ -12,6 +13,7 @@ export interface DraftTask {
   projectTitle?: string;
   when?: string;
   due?: string;
+  priority?: Priority;
   /** What was adjusted from the AI's input, e.g. an unknown project sent to Inbox */
   warnings: string[];
 }
@@ -138,6 +140,7 @@ export async function saveDrafts(drafts: DraftTask[], target: SaveTarget): Promi
           when: isoToDate(draft.when),
           due: isoToDate(draft.due),
           created: target.creationDate ? new Date() : null,
+          priority: draft.priority,
         },
         target.heading,
         target.position
