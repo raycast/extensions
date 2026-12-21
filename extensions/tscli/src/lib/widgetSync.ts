@@ -27,6 +27,18 @@ export interface DevicesSnapshot {
 export const DEVICES_SNAPSHOT_KEY = "widget-devices-snapshot";
 export const DEVICE_ROWS_CAP = 12;
 
+/**
+ * Widgets wake on a 1m platform tick for RENDER freshness (command-driven
+ * snapshot syncs appear within a minute), but their own background PULL is
+ * floored at 2m — `max(refreshInterval, 2m)` — so the 1m tick never silently
+ * multiplies API load (review #35673 P1: 5m→1m ticks would otherwise pull
+ * every wake at the default 1m cadence).
+ */
+export const WIDGET_PULL_FLOOR_MS = 2 * 60_000;
+export function widgetPullTtlMs(): number {
+  return Math.max(backgroundTtlMs(), WIDGET_PULL_FLOOR_MS);
+}
+
 export function buildDeviceRows(devices: Device[], dp: SurgeDataplane | null, selfId?: string): WidgetDeviceRow[] {
   return sortDevices(devices)
     .slice(0, DEVICE_ROWS_CAP)

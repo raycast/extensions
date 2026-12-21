@@ -2,21 +2,22 @@ import { Action, ActionPanel, Clipboard, Icon, LocalStorage, Widget, showHUD } f
 import { useCachedPromise } from "@raycast/utils";
 import { launchRecoveryCommand } from "../components/ErrorList";
 import { dataplaneEnabled, getDataplane } from "../api/surge";
-import { backgroundTtlMs, listDevices, resolveSelfDevice, widgetContextKey } from "../api/tscli";
+import { listDevices, resolveSelfDevice, widgetContextKey } from "../api/tscli";
 import { selfStatusIcon, statusIcon } from "../lib/format";
 import {
   buildDeviceRows,
   DEVICES_SNAPSHOT_KEY as SNAPSHOT_KEY,
   DevicesSnapshot,
   WidgetDeviceRow as Row,
+  widgetPullTtlMs,
 } from "../lib/widgetSync";
 
 async function fetchRows(): Promise<{ errored: boolean; items: Row[] }> {
   try {
     const [devices, dp, self] = await Promise.all([
-      listDevices({ ttlMs: backgroundTtlMs() }),
+      listDevices({ ttlMs: widgetPullTtlMs() }),
       dataplaneEnabled() ? getDataplane() : Promise.resolve(null),
-      resolveSelfDevice({ ttlMs: backgroundTtlMs() }),
+      resolveSelfDevice({ ttlMs: widgetPullTtlMs() }),
     ]);
     return { errored: false, items: buildDeviceRows(devices, dp, self.device?.id) };
   } catch {
@@ -48,7 +49,7 @@ function parseSnapshot(raw?: string): DevicesSnapshot | undefined {
 async function load(): Promise<DevicesSnapshot> {
   const ctx = await widgetContextKey();
   const cached = parseSnapshot(await LocalStorage.getItem<string>(SNAPSHOT_KEY));
-  if (cached && cached.ctx === ctx && Date.now() - cached.at < backgroundTtlMs()) return cached;
+  if (cached && cached.ctx === ctx && Date.now() - cached.at < widgetPullTtlMs()) return cached;
   const fresh: DevicesSnapshot = { at: Date.now(), ctx, ...(await fetchRows()) };
   if (!fresh.errored) await LocalStorage.setItem(SNAPSHOT_KEY, JSON.stringify(fresh));
   return fresh;
@@ -67,7 +68,7 @@ async function load(): Promise<DevicesSnapshot> {
  * persists the last snapshot across runs.
  */
 export default function DevicesWidget() {
-  const { data, isLoading, revalidate } = useCachedPromise(load, []);
+  const { data, isLoading, revalidate } = useCachedPromise(load, []); // gate: widgetPullTtlMs (render tick 1m, pull floored at 2m)
   const { errored, items } = data ?? { errored: false, items: [] as Row[] };
 
   const emptyState = errored

@@ -1,9 +1,15 @@
 import { Action, ActionPanel, Icon, LocalStorage, Widget } from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
 import { launchRecoveryCommand } from "../components/ErrorList";
-import { backgroundTtlMs, widgetContextKey } from "../api/tscli";
+import { widgetContextKey } from "../api/tscli";
 import { statusIcon } from "../lib/format";
-import { buildStatusData, STATUS_SNAPSHOT_KEY as SNAPSHOT_KEY, StatusData, StatusSnapshot } from "../lib/widgetSync";
+import {
+  buildStatusData,
+  STATUS_SNAPSHOT_KEY as SNAPSHOT_KEY,
+  StatusData,
+  StatusSnapshot,
+  widgetPullTtlMs,
+} from "../lib/widgetSync";
 
 function parseSnapshot(raw?: string): StatusSnapshot | undefined {
   if (!raw) return undefined;
@@ -34,7 +40,7 @@ function parseSnapshot(raw?: string): StatusSnapshot | undefined {
 async function load(): Promise<StatusSnapshot> {
   const ctx = await widgetContextKey();
   const cached = parseSnapshot(await LocalStorage.getItem<string>(SNAPSHOT_KEY));
-  if (cached && cached.ctx === ctx && Date.now() - cached.at < backgroundTtlMs()) return cached;
+  if (cached && cached.ctx === ctx && Date.now() - cached.at < widgetPullTtlMs()) return cached;
   const fresh: StatusSnapshot = { ctx, ...(await buildStatusData()) };
   if (!fresh.errored) await LocalStorage.setItem(SNAPSHOT_KEY, JSON.stringify(fresh));
   return fresh;
