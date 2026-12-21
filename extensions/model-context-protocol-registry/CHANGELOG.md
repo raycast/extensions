@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add CyberStory AI, TuneSizzle, RPG AI Selfie, GridRocket, GridRocket Relay, ion7 and Pulado Arcade Studio MCP Servers] - {PR_MERGE_DATE}
+## [Add CyberStory AI, TuneSizzle, RPG AI Selfie, GridRocket, GridRocket Relay, ion7 and Pulado Arcade Studio MCP Servers] - 2026-12-21
 
 - Add seven official Peacekeeper Enterprises hosted Streamable HTTP MCP servers with direct HTTP connections in Raycast, `mcp-remote` fallbacks for other clients, and OAuth 2.1 sign-in (PKCE and dynamic client registration):
   - **CyberStory AI** (`https://cyberstory.ai/mcp`): browse and author interactive fiction, create and revise story drafts, choose art styles, and submit stories for review.
