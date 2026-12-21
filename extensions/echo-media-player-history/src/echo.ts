@@ -53,14 +53,20 @@ export interface NowPlaying {
   playing: boolean;
   position?: number;
   duration?: number;
+  /** The cover, once Echo has recorded the song (sent from Echo 1.0.38 on). */
+  artworkPath?: string;
+  artworkURL?: string;
 }
 
 /// An error we can show the user as a sentence they can act on, rather than a stack trace.
 export class EchoError extends Error {
   readonly hint: string;
-  constructor(message: string, hint: string) {
+  /// The hint in a few words, for the widget card, which cuts off anything longer.
+  readonly brief: string;
+  constructor(message: string, hint: string, brief = hint) {
     super(message);
     this.hint = hint;
+    this.brief = brief;
   }
 }
 
@@ -68,7 +74,8 @@ export class EchoError extends Error {
 /// a retry instead of a spinner that never ends.
 const TIMEOUT_MS = 10_000;
 
-const notResponding = () => new EchoError("Echo is not responding", "Quit and reopen Echo, then try again.");
+const notResponding = () =>
+  new EchoError("Echo is not responding", "Quit and reopen Echo, then try again.", "Quit and reopen Echo");
 const isTimeout = (e: unknown) => e instanceof Error && (e.name === "TimeoutError" || e.name === "AbortError");
 
 async function call<T>(path: string, init?: RequestInit): Promise<T> {
@@ -85,16 +92,21 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
     });
   } catch (e) {
     if (isTimeout(e)) throw notResponding();
-    throw new EchoError("Echo is not running", "Open Echo and try again.");
+    throw new EchoError("Echo is not running", "Open Echo and try again.", "Open Echo and try again");
   }
 
   if (res.status === 401) {
-    throw new EchoError("That token was not accepted", "Copy it again from Echo, under Settings > Raycast.");
+    throw new EchoError(
+      "That token was not accepted",
+      "Copy it again from Echo, under Settings > Raycast.",
+      "Copy it again from Echo",
+    );
   }
   if (res.status === 403) {
     throw new EchoError(
       "Raycast access is switched off",
       "Turn on Allow Raycast Access in Echo, under Settings > Raycast.",
+      "Turn it on in Echo",
     );
   }
   if (!res.ok) {
@@ -104,7 +116,11 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
     return (await res.json()) as T;
   } catch (e) {
     if (isTimeout(e)) throw notResponding();
-    throw new EchoError("Echo could not do that", "The app sent a reply this extension could not read.");
+    throw new EchoError(
+      "Echo could not do that",
+      "The app sent a reply this extension could not read.",
+      "Try again in a moment",
+    );
   }
 }
 
