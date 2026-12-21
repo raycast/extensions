@@ -1,4 +1,4 @@
 import { quick } from "./quick";
 export default async function command() {
-  await quick("MUTE", "mute");
+  await quick("MUTE", "Mute");
 }

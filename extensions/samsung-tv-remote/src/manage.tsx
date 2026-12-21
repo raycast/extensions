@@ -17,9 +17,11 @@ import { pair, close } from "./tv";
 import { discover, local, tvName } from "./discovery";
 function Add({
   ip = "",
+  nickname = "",
   refresh,
 }: {
   ip?: string;
+  nickname?: string;
   refresh: () => Promise<void>;
 }) {
   const { pop } = useNavigation();
@@ -45,7 +47,7 @@ function Add({
       await refresh();
       toast.style = Toast.Style.Success;
       toast.title = "Paired with " + tv.name;
-      toast.message = "Open Samsung TV Remote";
+      toast.message = "Open Control Samsung TV";
       pop();
     } catch (e) {
       await toast.hide();
@@ -69,7 +71,12 @@ function Add({
         placeholder="192.168.1.100"
         defaultValue={ip}
       />
-      <Form.TextField id="name" title="Nickname" placeholder="Living Room" />
+      <Form.TextField
+        id="name"
+        title="Nickname"
+        defaultValue={nickname}
+        placeholder="Living Room"
+      />
       <Form.Description text="Verify the address on your TV before pairing. Select Allow for Raycast TV Remote on the TV. Only pair on a trusted network." />
     </Form>
   );
@@ -161,7 +168,9 @@ export default function Manage({ onChange }: { onChange?: () => void } = {}) {
                 />
                 <Action.Push
                   title="Pair Again"
-                  target={<Add ip={tv.ip} refresh={refresh} />}
+                  target={
+                    <Add nickname={tv.name} ip={tv.ip} refresh={refresh} />
+                  }
                 />
                 <Action
                   title="Forget TV"

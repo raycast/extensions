@@ -44,6 +44,7 @@ export default function Remote() {
     };
   }, [revision]);
   async function press(key: string) {
+    if (status !== "Connected") setStatus("Connecting…");
     try {
       await send(key);
       setStatus("Connected");
@@ -54,6 +55,7 @@ export default function Remote() {
   }
   return (
     <Grid
+      isLoading={status === "Connecting…"}
       columns={5}
       aspectRatio="16/9"
       inset={Grid.Inset.Zero}

@@ -41,7 +41,7 @@
   "commands": [
     {
       "name": "remote",
-      "title": "Samsung TV Remote",
+      "title": "Control Samsung TV",
       "description": "Navigate and control your TV",
       "mode": "view",
       "subtitle": "Samsung TV"
