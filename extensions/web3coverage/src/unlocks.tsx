@@ -1,6 +1,7 @@
 import { Action, ActionPanel, List } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
 import { callTool, usd } from "./api";
+import { ErrorEmpty } from "./error-view";
 
 type Unlocks = {
   unlocks: {
@@ -14,9 +15,12 @@ type Unlocks = {
 };
 
 export default function Command() {
-  const { data, isLoading } = usePromise(() => callTool<Unlocks>("get_token_unlocks", { days: 30, limit: 50 }));
+  const { data, isLoading, error, revalidate } = usePromise(() =>
+    callTool<Unlocks>("get_token_unlocks", { days: 30, limit: 50 }),
+  );
   return (
     <List isLoading={isLoading} searchBarPlaceholder="Filter unlocks">
+      {error && !data ? <ErrorEmpty error={error} retry={revalidate} /> : null}
       {(data?.unlocks || []).map((u) => (
         <List.Item
           key={u.symbol + u.date_utc}

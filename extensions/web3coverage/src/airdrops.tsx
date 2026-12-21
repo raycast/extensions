@@ -1,6 +1,7 @@
 import { Action, ActionPanel, Color, List } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
 import { callTool, tag } from "./api";
+import { ErrorEmpty } from "./error-view";
 
 type Airdrops = {
   airdrops: {
@@ -15,9 +16,10 @@ type Airdrops = {
 };
 
 export default function Command() {
-  const { data, isLoading } = usePromise(() => callTool<Airdrops>("get_airdrops"));
+  const { data, isLoading, error, revalidate } = usePromise(() => callTool<Airdrops>("get_airdrops"));
   return (
     <List isLoading={isLoading} isShowingDetail searchBarPlaceholder="Filter airdrops">
+      {error && !data ? <ErrorEmpty error={error} retry={revalidate} /> : null}
       {(data?.airdrops || []).map((a) => (
         <List.Item
           key={a.project + a.status}

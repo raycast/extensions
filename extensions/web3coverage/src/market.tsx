@@ -1,4 +1,4 @@
-import { Action, ActionPanel, Detail } from "@raycast/api";
+import { Action, ActionPanel, Detail, Icon } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
 import { callTool, Coin, pct, usd } from "./api";
 
@@ -21,7 +21,7 @@ function zone(v: number): string {
 }
 
 export default function Command() {
-  const { data, isLoading } = usePromise(() => callTool<Overview>("get_market_overview"));
+  const { data, isLoading, error, revalidate } = usePromise(() => callTool<Overview>("get_market_overview"));
   const row = (c: Coin) => `| ${c.symbol} | ${usd(c.price_usd)} | ${pct(c.change_24h_pct)} |`;
   const md = data
     ? [
@@ -37,7 +37,9 @@ export default function Command() {
         "|:--|--:|--:|",
         ...(data.top_losers_24h || []).map(row),
       ].join("\n")
-    : "";
+    : error
+      ? `# Could not load data\n\n${error.message}\n\nUse the Retry action (Enter) to try again.`
+      : "";
   return (
     <Detail
       isLoading={isLoading}
@@ -58,6 +60,7 @@ export default function Command() {
       }
       actions={
         <ActionPanel>
+          {error && !data ? <Action title="Retry" icon={Icon.ArrowClockwise} onAction={revalidate} /> : null}
           <Action.OpenInBrowser
             title="Open Markets"
             url="https://web3coverage.com/en/charts?utm_source=raycast&utm_medium=addon&utm_campaign=market"
