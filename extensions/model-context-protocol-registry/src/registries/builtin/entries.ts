@@ -698,6 +698,19 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     remoteUrl: "https://mcp.atlassian.com/v2/mcp",
   },
   {
+    name: "maestro-ad-library",
+    title: "Maestro B2B Ad Library",
+    description:
+      "Search LinkedIn and Meta ads by advertiser or keyword and compare offers and landing pages. Public searches need no key.",
+    icon: "https://maestrogtm.com/assets/maestro-icon-256.png",
+    homepage: "https://maestrogtm.com/b2b-ad-library/connect/",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://library.maestrogtm.com/mcp"],
+    },
+    remoteUrl: "https://library.maestrogtm.com/mcp",
+  },
+  {
     name: "sprites",
     title: "Sprites",
     description:

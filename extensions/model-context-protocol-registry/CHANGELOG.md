@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add Maestro B2B Ad Library] - {PR_MERGE_DATE}
+
+- Added Maestro B2B Ad Library for searching LinkedIn and Meta ads over HTTP, with an `mcp-remote` fallback for other clients.
+
 ## [Add CyberStory AI, TuneSizzle, RPG AI Selfie, GridRocket, GridRocket Relay, ion7 and Pulado Arcade Studio MCP Servers] - 2026-12-21
 
 - Add seven official Peacekeeper Enterprises hosted Streamable HTTP MCP servers with direct HTTP connections in Raycast, `mcp-remote` fallbacks for other clients, and OAuth 2.1 sign-in (PKCE and dynamic client registration):
