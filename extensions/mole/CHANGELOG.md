@@ -1,8 +1,8 @@
 # Mole Changelog
 
-## [Add System Health Widget] - {PR_MERGE_DATE}
+## [Add System Status Widget] - {PR_MERGE_DATE}
 
-- Added a System Health widget that shows up to nine readings in Root Search, with CPU, memory, and disk usage together at every width.
+- Added a System Status widget that shows up to nine readings in Root Search, with CPU, memory, and disk usage together at every width.
 
 ## [Add Ask AI Raycast Command] - 2026-09-27
 
