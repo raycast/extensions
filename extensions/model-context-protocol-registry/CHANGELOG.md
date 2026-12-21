@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add Rankglass MCP Server] - 2026-12-21
+
+- Add Rankglass to the official registry: App Store and Google Play ASO data from your Rankglass workspace, including keyword ranks and rank changes, competitors, store page changes and your ASO score. 11 read-only tools. Hosted Streamable HTTP server at https://app.rankglass.com/api/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth sign-in.
+
 ## [Add Sendaro and Nordtally MCP Servers] - 2026-12-21
 
 - Add Sendaro to the official registry: send transactional email and read message status and delivery events. 3 tools; a person approves every send in the client first. Hosted Streamable HTTP server at https://sendaro.email/api/mcp with OAuth sign-in or a Sendaro API key as a Bearer header, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Pro plan required.

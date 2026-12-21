@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "rankglass",
+    title: "Rankglass",
+    description:
+      "Ask your AI assistant about your App Store and Google Play ASO data with your Rankglass workspace: tracked keyword ranks and rank changes per store and country, followed competitors and the keywords they rank for, competitors' store page changes, estimated downloads and revenue ranges, your ASO score with what to fix first, the weekly brief and keyword game plans. 11 tools, all read-only. Official server run by Rankglass. Hosted Streamable HTTP server at https://app.rankglass.com/api/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth sign-in with your Rankglass account, no API key. Needs a Rankglass plan with API access.",
+    icon: "https://rankglass.com/images/brand/rankglass-logo-512.png",
+    homepage: "https://rankglass.com/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://app.rankglass.com/api/mcp"],
+    },
+    remoteUrl: "https://app.rankglass.com/api/mcp",
+  },
+  {
     name: "sendaro",
     title: "Sendaro",
     description:
