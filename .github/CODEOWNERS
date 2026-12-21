@@ -77,7 +77,7 @@
 /extensions/akkoma                                                  @sevi418 @LitoMore
 /extensions/aktar                                                   @merttopuz
 /extensions/alacritty                                               @jose-elias-alvarez
-/extensions/alarm                                                   
+/extensions/alarm                                                   @YiwenZhu77
 /extensions/aleph                                                   @d7mtg
 /extensions/algolia                                                 @valentindotxyz
 /extensions/algorand                                                @raihankhan-rk
@@ -3815,6 +3815,7 @@
 /extensions/worth-your-time                                         @bhekanik
 /extensions/wp-bones                                                @gfazioli
 /extensions/wp-cli-command-explorer                                 @aslamdoctor
+/extensions/wpengine                                                @DahirWarsame
 /extensions/wppb                                                    @pernielsentikaer
 /extensions/wrap-text                                               @candemet
 /extensions/wrap-unwrap                                             @chrismessina
