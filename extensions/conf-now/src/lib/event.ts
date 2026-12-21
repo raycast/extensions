@@ -47,17 +47,31 @@ export function doesDomainMatchPattern(domain: string, pattern: string): boolean
   return new RegExp(`^${domainPatt}$`).test(domain.toLowerCase());
 }
 
-// Clean up the conference URL by removing extraneous trailing characters
+const CLOSING_TO_OPENING: Record<string, string> = { ")": "(", "]": "[", "}": "{" };
+
+function countChar(value: string, char: string): number {
+  return value.split(char).length - 1;
+}
+
+// Clean up the conference URL by removing extraneous trailing characters:
+// sentence punctuation and closing brackets that have no opening match in the
+// URL, e.g. "(https://zoom.us/j/123)" or "[link](https://zoom.us/j/123)."
 export function normalizeUrl(url: string): string {
-  return url.replace(/[.;]$/, "");
+  let result = url;
+  for (;;) {
+    const last = result.slice(-1);
+    const opening = CLOSING_TO_OPENING[last];
+    const isUnmatchedClosing = !!opening && countChar(result, last) > countChar(result, opening);
+    if (!".,;:!?".includes(last) && !isUnmatchedClosing) {
+      return result;
+    }
+    result = result.slice(0, -1);
+  }
 }
 
 // Compute a numeric score representing the likelihood that this is the
 // conference URL we want; earlier domains in the preference list score higher
 export function getUrlScore(url: string, conferenceDomains: string[]): number {
-  if (/\.[a-z]{3}$/.test(url)) {
-    return -1;
-  }
   let hostname: string;
   try {
     hostname = new URL(url).hostname;

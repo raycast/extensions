@@ -27,13 +27,22 @@ function isInProgress(event: CalendarEvent, now: Date): boolean {
   return event.start.getTime() <= now.getTime() && event.end.getTime() > now.getTime();
 }
 
+// True if the event has not ended and starts within the threshold or is in
+// progress; a meeting that ended moments ago counts as past, not upcoming
+function isUpcomingOrInProgress(event: CalendarEvent, thresholdMins: number, now: Date): boolean {
+  if (isTimeInPast(event.end, now)) {
+    return false;
+  }
+  return isTimeUpcoming(event.start, thresholdMins, now) || isInProgress(event, now);
+}
+
 // Upcoming and in-progress events are listed chronologically (by start), then
 // past events reverse-chronologically, and all-day events last
 export function getEventSortKey(event: CalendarEvent, thresholdMins: number, now: Date): number {
   if (event.isAllDay) {
     return Number.MAX_SAFE_INTEGER;
   }
-  if (isTimeUpcoming(event.start, thresholdMins, now) || isInProgress(event, now)) {
+  if (isUpcomingOrInProgress(event, thresholdMins, now)) {
     return event.start.getTime();
   }
   if (isTimeInPast(event.start, now)) {
@@ -52,7 +61,7 @@ export function selectEvents(allEvents: CalendarEvent[], thresholdMins: number, 
   }
 
   const sortKey = (event: CalendarEvent) => getEventSortKey(event, thresholdMins, now);
-  const upcoming = timed.filter((event) => isTimeUpcoming(event.start, thresholdMins, now) || isInProgress(event, now));
+  const upcoming = timed.filter((event) => isUpcomingOrInProgress(event, thresholdMins, now));
   let past = timed.filter((event) => isTimeInPast(event.end, now));
 
   // If both upcoming and past events exist, only keep the most recent past one
