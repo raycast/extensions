@@ -4697,6 +4697,18 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     remoteUrl: "https://mcp.runningcompass.com/mcp",
   },
   {
+    name: "b2b-influencers",
+    title: "B2B Influencers",
+    description: "Find B2B creators, newsletters and podcasts by topic and compare published sponsorship prices.",
+    icon: "https://b2binfluencer.marketing/assets/icon-512.png",
+    homepage: "https://b2binfluencer.marketing/for-agents/",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://b2binfluencer.marketing/mcp"],
+    },
+    remoteUrl: "https://b2binfluencer.marketing/mcp",
+  },
+  {
     name: "paper-plane-post",
     title: "Paper Plane Post",
     description: "Create and send an AI-illustrated postcard anywhere in the world",
