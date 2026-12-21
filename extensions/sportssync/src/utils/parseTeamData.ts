@@ -21,8 +21,8 @@ const sport = "";
 const league = "";
 
 fetch(`https://site.api.espn.com/apis/site/v2/sports/${sport}/${league}/teams`)
-  .then((response) => response.json())
-  .then((data: ResponseData) => {
+  .then((response) => response.json() as Promise<ResponseData>)
+  .then((data) => {
     const teams = data.sports?.[0]?.leagues[0].teams;
     const teamInfo = teams?.map((team) => {
       return {

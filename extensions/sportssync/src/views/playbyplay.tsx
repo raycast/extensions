@@ -1,5 +1,5 @@
 import { Detail, List, Color, Icon, Action, ActionPanel, LocalStorage } from "@raycast/api";
-import { useState, useEffect } from "react";
+import { JSX, useState, useEffect } from "react";
 import getPlayByPlayEvents from "../utils/getPlaybyPlay";
 import sportInfo from "../utils/getSportInfo";
 import TeamDetail from "../views/teamDetail";
