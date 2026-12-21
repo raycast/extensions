@@ -696,6 +696,7 @@
 /extensions/css-gg                                                  @astrit
 /extensions/css-tricks                                              @j3lte @xmok
 /extensions/csv-to-excel                                            @VictoRD11
+/extensions/csx-tabs                                                @mysqto
 /extensions/cta                                                     @itsjonlebron
 /extensions/cuelore                                                 @Nowela-AB
 /extensions/cuenow                                                  @sworup-kumar
@@ -3189,6 +3190,7 @@
 /extensions/sql-format                                              @tonngw @jfkisafk @htyoung
 /extensions/sql-reference-search                                    @Faria22
 /extensions/squeeze                                                 @DanielAmCa
+/extensions/squelch                                                 @BTForIT
 /extensions/ssh-image-drop                                          @free4416
 /extensions/ssh-manager                                             @scopsy @LenoxFro @RtiM0 @shelken @emiara @ViGeng @alshchetinin @xmok @benhepburnn @olafvanmidden @dofy
 /extensions/ssh-tunnel-manager                                      @MinatoHikari
@@ -3638,7 +3640,7 @@
 /extensions/vibelet-search                                          @quanru
 /extensions/video-call-reactions                                    @yazanzaid00
 /extensions/video-converter                                         @GR0SST
-/extensions/video-downloader                                        @vimtor @pernielsentikaer @darmiel @ridemountainpig @remorses @LitoMore @anwarulislam @yusifaliyevpro @xilopaint @chrismessina @showbiz0 @chrismessina @LagaV
+/extensions/video-downloader                                        @vimtor @pernielsentikaer @darmiel @ridemountainpig @remorses @LitoMore @anwarulislam @yusifaliyevpro @xilopaint @chrismessina @showbiz0 @chrismessina @LagaV @chrismessina
 /extensions/video-notes                                             @mikeozornin
 /extensions/vietnamese-calendar                                     @hoandesign @dangkhoipro
 /extensions/vietqr-transfer                                         @phucannguyen-dev

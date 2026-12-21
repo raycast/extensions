@@ -4,6 +4,21 @@
 
 - Add ListMitten to the official registry: the hosted MCP server at https://listmitten.com/mcp.
 
+## [Add HeyAlgo MCP Server] - 2026-12-21
+
+- Add HeyAlgo to the official registry: B2B buyer research, lead enrichment, multichannel outreach (Email, LinkedIn, SMS, AI Voice), and Master Inbox triage with approval before any live send. 130+ tools. Hosted Streamable HTTP server at https://app.heyalgo.ai/api/mcp with OAuth 2.1 sign-in (PKCE and dynamic client registration), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. A HeyAlgo account is required; free to start with 15,000 research credits.
+
+## [Add DARWIN Income MCP] - 2026-12-21
+
+- Add DARWIN Income MCP to the official registry: pay-per-call x402 server (17 tools) with scam and drainer fingerprint scans, EVM risk digests and bug-bounty scope intel; hosted Streamable HTTP at https://darwin-omega-wealth-swarm-grj8.onrender.com/income/mcp, billed per call in USDC on Base, no API key required. Official registry io.github.ryder777777/darwin-income-mcp.
+
+## [Add Sears William U.S. Healthcare Costs MCP Server] - 2026-12-21
+
+- Add Sears William U.S. Healthcare Costs to the official registry: look up published U.S. drug prices, Medicare procedure costs, hospital profiles, HealthCare.gov hospital networks and Medicare Advantage denial rates from your AI assistant. 13 read-only tools. Hosted Streamable HTTP server at https://searswilliam.com/mcp with no account or API key, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
+## [Add Grades.com Reviews MCP] - 2026-12-21
+
+- Add Grades.com Reviews MCP to the official registry: review management from your AI assistant (read and search reviews, draft replies you confirm, send review requests, check AI Reputation). Hosted Streamable HTTP server at https://mcp.grades.com/mcp with OAuth 2.1 sign-in (PKCE and dynamic client registration), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. A Grades.com account is required.
 ## [Add AdBanana MCP Server] - 2026-12-21
 
 - Add AdBanana to the official registry: AI fashion photoshoots, virtual try-on, AI product photos, AI ad creatives, product videos and marketplace-ready sizes from your product photos. Hosted Streamable HTTP server at https://api.adbanana.co/v1/mcp with OAuth 2.1 sign-in (PKCE and dynamic client registration), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. An AdBanana account is required.

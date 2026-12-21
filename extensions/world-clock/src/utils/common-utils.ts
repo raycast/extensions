@@ -50,25 +50,6 @@ export const buildDayAndNightIcon = (dateTime: string | number, light: boolean) 
   }
 };
 
-export const buildIntervalTime = (dateTime: string | number) => {
-  const date = new Date(dateTime);
-  const nowDate = new Date();
-  if (date > nowDate) {
-    const intervalTime = date.getTime() - nowDate.getTime();
-    const hour = Math.floor(intervalTime / 1000 / 60 / 60);
-    if (hour + 1 !== 0) {
-      return `, ${hour + 1} hour later`;
-    }
-  } else if (date < nowDate) {
-    const intervalTime = nowDate.getTime() - date.getTime();
-    const hour = Math.floor(intervalTime / 1000 / 60 / 60);
-    if (hour !== 0) {
-      return `, ${hour} hour ago`;
-    }
-  }
-  return ``;
-};
-
 export const buildFullDateTime = (dateTime: Date) => {
   return (
     dateTime.toLocaleDateString(dateFormat) +

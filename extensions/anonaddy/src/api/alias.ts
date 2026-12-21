@@ -24,8 +24,13 @@ async function create(options?: CreateOptions): Promise<Alias> {
   return response.data;
 }
 
+type EditOptions = {
+  description?: string;
+  from_name?: string;
+};
+
 // @see https://app.addy.io/docs/#aliases-PATCHapi-v1-aliases--id-
-async function edit(id: string, value: Pick<Alias, "description">): Promise<Alias> {
+async function edit(id: string, value: EditOptions): Promise<Alias> {
   const response = await fetch<Resource<Alias>>(`aliases/${id}`, { body: value, method: "PATCH" });
 
   return response.data;
@@ -94,5 +99,5 @@ async function toggle(id: string, force?: boolean): Promise<void> {
     : fetch(`active-aliases/${id}`, { method: "DELETE" });
 }
 
-export type { CreateOptions };
+export type { CreateOptions, EditOptions };
 export { create, edit, get, forget, pin, remove, restore, toggle, unpin };

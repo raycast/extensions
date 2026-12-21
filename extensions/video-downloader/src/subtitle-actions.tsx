@@ -1,5 +1,6 @@
 import { Action, ActionPanel, Color, Icon, showToast, Toast } from "@raycast/api";
 import { useState } from "react";
+import type { DownloadMeta } from "./lib/download-status.js";
 import type { LoadedVideo } from "./lib/embedded-video.js";
 import {
   languageColorIndex,
@@ -94,10 +95,12 @@ export function OpenSubtitlesSubmenu({ base, codes }: { base: string; codes: str
 // when the submenu opens.
 export function LazySubtitleSubmenu({
   url,
+  batch,
   saved,
   onPick,
 }: {
   url: string;
+  batch?: DownloadMeta["batch"];
   saved: string[];
   onPick: (video: LoadedVideo, choice: SubtitleChoice) => void;
 }) {
@@ -108,7 +111,7 @@ export function LazySubtitleSubmenu({
   const load = () => {
     if (state.status === "loading" || state.status === "loaded") return;
     setState({ status: "loading" });
-    fetchVideoInfo(url).then(
+    fetchVideoInfo(url, batch).then(
       (video) => setState({ status: "loaded", video }),
       (error) => {
         const friendly = describeYtdlpError(error);

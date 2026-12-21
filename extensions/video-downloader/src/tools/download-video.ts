@@ -21,7 +21,7 @@ import {
 } from "../utils.js";
 import fs from "node:fs";
 import path from "node:path";
-import { downloadTarget, loadVideoInfo } from "../lib/embedded-video.js";
+import { downloadTargetArgs, loadVideoInfo } from "../lib/embedded-video.js";
 import { PATHS_HERE, toOutputTemplateText } from "../lib/output-name.js";
 
 type Input = {
@@ -82,7 +82,7 @@ export default async function tool(input: Input) {
   options.push("--print", "after_move:filepath");
 
   // Execute download
-  const target = downloadTarget(video, pageUrl);
+  const target = downloadTargetArgs(video, pageUrl);
   // yt-dlp expands variables in -P, so the folder is the working directory.
   fs.mkdirSync(downloadPath, { recursive: true });
   const result = await execa(ytdlPath, [...options, ...target], { env: getYtdlpEnv(ytdlPath), cwd: downloadPath });

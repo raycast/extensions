@@ -1,5 +1,35 @@
 # Addy Changelog
 
+## [Copy and paste flow] - 2026-12-21
+
+### Added
+
+- "Paste to Active App" action to type an alias straight into the app you were using
+- "Close Window After Copying" preference to keep the window open after copying
+
+### Changed
+
+- Copying an alias closes the Raycast window and shows the address in the confirmation
+- New alias descriptions default to the website hostname instead of the page title
+- Editing an alias returns to the alias list
+
+## [API error recovery] - 2026-12-21
+
+### Improved
+
+- Server error messages are now shown instead of generic ones
+- Failed requests offer "Open Extension Preferences" / "Create API Key" recovery actions
+- Create Alias shows an error state instead of loading forever
+
+### Fixed
+
+- Create Alias no longer gets stuck on "Loading your preferences…" when a request fails or the browser context is empty
+
+## [Edit alias from name] - 2026-12-21
+
+### Added
+- Edit an alias's From Name (shown when sending or replying from the alias)
+
 ## [Pin and unpin aliases] - 2026-12-20
 
 ### Added
