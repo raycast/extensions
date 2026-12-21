@@ -1,5 +1,45 @@
 # Video Downloader Changelog
 
+## [Convert Downloads] - 2026-12-21
+
+- A new **Convert with Media Converter** action on a finished download in Download History opens the Media Converter extension with the file filled in, or its Store page if you don't have it
+- Extracting a transcript no longer downloads the whole video first when your yt-dlp config file contains `--no-simulate`
+
+## [Batch Downloads] - 2026-12-21
+
+- A new **Download Batch** command downloads several links at once. Paste links, or any text with links in it, pick a quality and press Download Batch. **Import URLs from Browser Tabs** (⌘⇧B) adds your open tabs
+- A batch downloads up to 100 videos, three at a time, and keeps going after you close Raycast. Links that can't be read are skipped: the toast counts them, and **Copy Error** lists each one with its reason
+- A playlist link opens a chooser: tick the videos you want, search by title and press ⌘↵ to download. A playlist is read up to 500 videos. Videos already in the playlist's folder are tagged "Downloaded" and start unticked
+- Sites that list a playlist without its tracks' names, such as SoundCloud, show each track's name from its link at once, then fill in the real title, artist and length as they load
+- Audio tracks are called audio files throughout, from Select Audio File to Download History, and Download History shows each track's artwork. **Download All** in the Actions panel downloads every track, ticked or not
+- In Download Video, **Choose Videos…** replaces the "Download entire playlist" checkbox for a link to a playlist or to a video inside one. Download Video now always downloads only the video shown
+- Videos from a playlist, or from a post with several videos, are saved in a folder named for it, inside your download folder
+- A playlist with no name goes in Playlist, or Playlist-1 and so on, and returns to its own folder when downloaded again. Other links are saved in the download folder itself
+- After a batch starts, Download History shows just that batch, with waiting videos listed in the order they start. **Retry Failed Downloads** restarts what failed, and the red **Cancel All Downloads** asks before it stops everything
+- **Download Again** appears when a finished download's file has been moved or deleted. A video from a batch restarts right away; any other opens Download Video with its link filled in
+- Download History tags each video with its file format, such as MP4 or MP3, and shows a playlist's name beside it when the sidebar is hidden
+- A failed connection now says "Couldn't Reach the Site" and offers Try Again, instead of showing yt-dlp's own output
+- Text that starts with a dash, such as `--exec=x`, is no longer accepted as a link by Download Video or the AI tools
+- A link you type in Download Video is no longer replaced when autofill finishes reading your browser tab
+- Thanks to @victorhugoguimaraes for the original batch download pull request (raycast/extensions#33001)
+
+## [Subtitles] - 2026-12-20
+
+- A new **Download Subtitles** action saves a video's subtitles as an `.srt` file, in any written or auto-generated language the site offers. It's in Download Video once the formats load, and on a finished download in Download History, where the file goes beside the video
+- A **Subtitles** checkbox in Download Video saves the chosen language's `.srt` beside every download, and stays on until you turn it off
+- Download History tags each video with the subtitle languages saved beside it, with a color per language, and a new **Open Subtitles** action opens them. Languages you already have are marked "Downloaded" when you pick one
+- Download History has a sidebar with the video's thumbnail, details and saved subtitles; click a language to open its file. **Hide Sidebar** (⌘⇧D) turns it off
+- Download History shows each video's site instead of its full URL, and a checkmark instead of "Completed", leaving more room for the title
+- **Remove from List** in Download History is now **Remove from History**, with the shortcut ⌃X and a toast once the entry is gone
+- Video Downloader now ignores your yt-dlp config file, which could change where files are saved. To apply it, for a proxy or a rate limit, turn on the new **Use yt-dlp Config File** preference
+- A download folder with a `$` in its name, such as `$Videos`, now gets the file. yt-dlp used to read the `$` as a variable and save somewhere else
+- The Download Video and transcript AI tools now refuse text that isn't a video link instead of passing it to yt-dlp
+- **Strict Redaction** now hides email addresses in debug logs too. With it off, the logs show them
+
+## [Optional Local Transcription] - 2026-12-19
+
+- Extract Video Transcript can now use Desert Ant Voz on Apple Silicon when the requested subtitles are missing or empty. Enable it in preferences after installing the CLI.
+
 ## [Background Downloads] - 2026-12-17
 
 - Downloads now keep going after you close Raycast. A new **Download History** command lists active and finished downloads, with actions to cancel one, open the file or its folder, copy its path, and clear finished downloads

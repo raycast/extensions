@@ -1,0 +1,94 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "receiptedit",
+  "title": "ReceiptEdit",
+  "description": "Look up US sales tax, check EU e-invoices, and make PDFs with ReceiptEdit. A free account and API key are needed only to make PDFs.",
+  "icon": "extension-icon.png",
+  "author": "receiptedit",
+  "categories": [
+    "Finance",
+    "Productivity"
+  ],
+  "keywords": [
+    "sales tax",
+    "invoice",
+    "quote",
+    "pdf",
+    "e-invoice",
+    "xrechnung",
+    "zugferd",
+    "peppol"
+  ],
+  "platforms": [
+    "macOS",
+    "Windows"
+  ],
+  "license": "MIT",
+  "commands": [
+    {
+      "name": "sales-tax-by-zip",
+      "title": "Look up Sales Tax by ZIP",
+      "subtitle": "ReceiptEdit",
+      "description": "Show the combined US sales tax rate for a ZIP code, with its state, county, city and district parts.",
+      "mode": "view",
+      "arguments": [
+        {
+          "name": "zip",
+          "placeholder": "98101",
+          "type": "text",
+          "required": true
+        }
+      ]
+    },
+    {
+      "name": "state-sales-tax",
+      "title": "Search State Sales Tax",
+      "subtitle": "ReceiptEdit",
+      "description": "Browse 2026 sales tax rates for all 50 US states, with the average combined rate, grocery and lodging notes.",
+      "mode": "view"
+    },
+    {
+      "name": "create-invoice",
+      "title": "Create Invoice",
+      "subtitle": "ReceiptEdit",
+      "description": "Fill in a form and save an invoice, quote, estimate, credit note or purchase order PDF to your Downloads folder.",
+      "mode": "view",
+      "preferences": [
+        {
+          "name": "apiKey",
+          "title": "API Key",
+          "description": "Free key from receiptedit.com/account/developer. Needed to make documents (300 a month, free).",
+          "type": "password",
+          "placeholder": "re_live_...",
+          "required": true
+        }
+      ]
+    },
+    {
+      "name": "validate-einvoice",
+      "title": "Validate E-Invoice",
+      "subtitle": "ReceiptEdit",
+      "description": "Check an XRechnung, Peppol, UBL or CII XML file, or a Factur-X or ZUGFeRD PDF, against the official EN 16931 rules.",
+      "mode": "view"
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.18.1",
+    "@raycast/utils": "^2.3.3"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "^22.20.7",
+    "@types/react": "^19.3.3",
+    "eslint": "^9.39.5",
+    "prettier": "^3.10.2",
+    "typescript": "^5.9.3"
+  },
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "publish": "npx @raycast/api@latest publish"
+  }
+}

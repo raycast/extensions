@@ -1,8 +1,8 @@
+import { codeBlock } from "@chrismessina/raycast-markdown-kit";
 import { useCallback, useMemo, useRef, useState } from "react";
 import { Action, ActionPanel, Clipboard, Detail, Icon, Keyboard, showToast, Toast } from "@raycast/api";
 import { useExec } from "@raycast/utils";
 import { MissingCliDetail } from "../lib/empty-states";
-import { codeBlock } from "../lib/format";
 import { resolveYcPath, stripAnsi, truncate, type VersionGate } from "../lib/yc";
 
 // `yc -v` prints just the bare version, e.g. "0.0.8".

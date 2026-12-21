@@ -2,7 +2,7 @@ import type { LaunchProps } from "@raycast/api";
 import { PersonActions, personContent } from "./components/entities";
 import SearchList from "./components/SearchList";
 import { fetchPerson } from "./lib/api";
-import { nomineeUrl, xProfile } from "./lib/inbox";
+import { absolute } from "./lib/inbox";
 import type { PersonDetail, PersonResult } from "./lib/types";
 
 export default function Command(props: LaunchProps<{ arguments: Arguments.SearchPeople }>) {
@@ -17,16 +17,17 @@ export default function Command(props: LaunchProps<{ arguments: Arguments.Search
       emptyDescription="Type a name or handle, then press Enter."
       results={(raw: { items: PersonResult[] }) => raw.items}
       toItem={(p) => ({
-        // Someone who isn't on Cosign has no nomineeId; their X handle ("@…") identifies them instead.
-        id: p.nomineeId ?? p.handle,
+        // A result without an id is identified by its profile URL instead, which read_person_profile also accepts.
+        id: p.personIdentityId ?? p.profileUrl ?? p.name,
+        hasProfile: Boolean(p.personIdentityId ?? p.profileUrl),
         title: p.name,
-        subtitle: p.handle,
+        subtitle: p.handle ?? undefined,
         imageUrl: p.imageUrl ?? undefined,
         verified: p.onCosign,
-        keywords: [p.handle],
-        url: p.nomineeId ? nomineeUrl(p.nomineeId) : xProfile(p.handle).url,
+        keywords: p.handle ? [p.handle] : undefined,
+        url: absolute(p.profileUrl ?? ""),
       })}
-      fetchDetail={(id) => fetchPerson(id.startsWith("@") ? { handle: id } : { nomineeId: id })}
+      fetchDetail={(id) => fetchPerson(id.includes("/") ? { profileUrl: id } : { personIdentityId: id })}
       content={personContent}
       actions={(person) => <PersonActions person={person} />}
     />

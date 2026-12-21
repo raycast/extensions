@@ -1,0 +1,4 @@
+node_modules/
+.raycast-swift-build/
+.raycast-build/
+raycast-env.d.ts

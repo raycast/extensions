@@ -17,7 +17,8 @@ export default function Command(props: LaunchProps<{ arguments: Arguments.Search
       args={(query) => ({ request: { action: "name", args: { query } } })}
       results={(raw: { items: OrganizationResult[] }) => raw.items}
       toItem={(o) => ({
-        id: o.organizationId,
+        id: o.organizationIdentityId ?? o.url,
+        hasProfile: o.organizationIdentityId !== null,
         title: o.name,
         imageUrl: o.imageUrl ?? undefined,
         verified: o.verified,
