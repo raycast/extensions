@@ -1,0 +1,250 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "53-degrees",
+  "title": "53°",
+  "description": "Your tasks, deals, meetings, Missions and notifications from 53°, across every organization you belong to.",
+  "icon": "icon.png",
+  "author": "izakjackson",
+  "license": "MIT",
+  "categories": [
+    "Productivity",
+    "Communication"
+  ],
+  "keywords": [
+    "53",
+    "crm",
+    "tasks",
+    "deals",
+    "meetings",
+    "missions"
+  ],
+  "platforms": [
+    "macOS",
+    "Windows"
+  ],
+  "commands": [
+    {
+      "name": "my-day",
+      "title": "My Day",
+      "description": "Today's planned tasks, your next meeting and what's unread, across your organizations.",
+      "mode": "view"
+    },
+    {
+      "name": "search",
+      "title": "Search 53°",
+      "description": "Search tasks, projects, contacts, deals, proposals and docs across your organizations.",
+      "mode": "view",
+      "arguments": [
+        {
+          "name": "query",
+          "placeholder": "Search",
+          "type": "text",
+          "required": false
+        }
+      ]
+    },
+    {
+      "name": "create-task",
+      "title": "Create Task",
+      "description": "Create a task in one of your organizations.",
+      "mode": "view",
+      "arguments": [
+        {
+          "name": "title",
+          "placeholder": "Title",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "due",
+          "placeholder": "Due",
+          "type": "dropdown",
+          "required": false,
+          "data": [
+            {
+              "title": "Today",
+              "value": "today"
+            },
+            {
+              "title": "Tomorrow",
+              "value": "tomorrow"
+            },
+            {
+              "title": "Next week",
+              "value": "next-week"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "brain-dump",
+      "title": "Brain Dump",
+      "description": "Save an idea, with a description if you like, to Brain Space in the organization you pick.",
+      "mode": "view",
+      "arguments": [
+        {
+          "name": "idea",
+          "placeholder": "Idea",
+          "type": "text",
+          "required": false
+        }
+      ]
+    },
+    {
+      "name": "save-contact",
+      "title": "Save Contact",
+      "description": "Save a person as a contact, filled in from the current browser tab or the selected text.",
+      "mode": "view"
+    },
+    {
+      "name": "deals",
+      "title": "Deals",
+      "description": "Your open deals across your organizations, with stage, value and close date.",
+      "mode": "view"
+    },
+    {
+      "name": "mission-control",
+      "title": "Mission Control",
+      "description": "The Moonshot and its live Missions in each of your organizations.",
+      "mode": "view"
+    },
+    {
+      "name": "next-meeting",
+      "title": "Join Next Meeting",
+      "description": "Open the link to your next meeting.",
+      "mode": "no-view"
+    },
+    {
+      "name": "meetings",
+      "title": "Upcoming Meetings",
+      "description": "Your upcoming meetings across your organizations.",
+      "mode": "view"
+    },
+    {
+      "name": "notifications",
+      "title": "Notifications",
+      "description": "Your unread notifications and chats, with mark as read.",
+      "mode": "view"
+    },
+    {
+      "name": "unread-menu-bar",
+      "title": "Unread",
+      "description": "Your unread notifications and chats in the menu bar.",
+      "mode": "menu-bar",
+      "interval": "5m"
+    }
+  ],
+  "widgets": [
+    {
+      "name": "my-day",
+      "title": "My Day",
+      "description": "Today's planned tasks, your next meeting and what's unread.",
+      "interval": "5m"
+    },
+    {
+      "name": "deals",
+      "title": "Deals",
+      "description": "Your open pipeline by stage, or the deals closing this week.",
+      "interval": "15m",
+      "preferences": [
+        {
+          "name": "dealsView",
+          "title": "Show",
+          "description": "What the card shows.",
+          "type": "dropdown",
+          "required": false,
+          "default": "stages",
+          "data": [
+            {
+              "title": "Pipeline value by stage",
+              "value": "stages"
+            },
+            {
+              "title": "Closing this week",
+              "value": "closing"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "mission-control",
+      "title": "Mission Control",
+      "description": "The Moonshot and live Missions in each of your organizations, as gauges.",
+      "interval": "15m"
+    }
+  ],
+  "tools": [
+    {
+      "name": "search-records",
+      "title": "Search Records",
+      "description": "Search 53° records by name: tasks, projects, people, companies, deals, proposals and docs."
+    },
+    {
+      "name": "list-my-tasks",
+      "title": "List My Tasks",
+      "description": "List the open tasks assigned to me, and the tasks on my planner today."
+    },
+    {
+      "name": "create-task",
+      "title": "Create Task",
+      "description": "Create a task in one of my 53° organizations."
+    },
+    {
+      "name": "list-deals",
+      "title": "List Deals",
+      "description": "List open deals, mine by default, with stage, value and close date."
+    },
+    {
+      "name": "get-deal",
+      "title": "Get Deal",
+      "description": "Get one deal by its id, with its stage, value and close date."
+    },
+    {
+      "name": "mission-control-summary",
+      "title": "Mission Control Summary",
+      "description": "Summarize the Moonshot and its live Missions: progress, captain and state."
+    },
+    {
+      "name": "upcoming-meetings",
+      "title": "Upcoming Meetings",
+      "description": "List my upcoming meetings, soonest first, with their join links."
+    },
+    {
+      "name": "brain-dump",
+      "title": "Brain Dump",
+      "description": "Save an idea, with an optional description, to my Brain Space in 53°."
+    },
+    {
+      "name": "mention-search",
+      "title": "Mention Search",
+      "description": "Find contacts, deals and tasks in 53° to mention in Raycast AI.",
+      "functionalities": [
+        "AI mention search"
+      ]
+    }
+  ],
+  "resourceProvider": "read-item",
+  "dependencies": {
+    "@raycast/api": "^2.18.1",
+    "@raycast/utils": "^2.3.3"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "^22.15.0",
+    "@types/react": "^19.2.16",
+    "eslint": "^9.39.0",
+    "prettier": "^3.10.3",
+    "typescript": "^5.9.3"
+  },
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "prepublishOnly": "echo \"\\n\\nIt seems like you are trying to publish the Raycast extension to npm.\\n\\nIf you did intend to publish it to npm, remove the \\`prepublishOnly\\` script and rerun \\`npm publish\\` again.\\nIf you wanted to publish it to the Raycast Store instead, use \\`npm run publish\\` instead.\\n\\n\" && exit 1",
+    "publish": "npx @raycast/api@latest publish",
+    "typecheck": "tsc --noEmit -p tsconfig.test.json"
+  }
+}
