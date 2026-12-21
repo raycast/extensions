@@ -52,10 +52,13 @@ export function tickedPicks(sections: Section[], ticked: ReadonlySet<string>): B
   );
 }
 
-// What stays ticked once a batch takes the first videos picked.
+// What stays ticked once a batch takes the first videos picked: everything
+// picked that it left (Download All picks unticked videos too), and every
+// other tick.
 export function withoutSubmitted(ticked: ReadonlySet<string>, picks: BatchPick[]): Set<string> {
   const submitted = new Set(picks.slice(0, BATCH_LIMIT).map(({ entry }) => entry.key));
-  return new Set([...ticked].filter((key) => !submitted.has(key)));
+  const left = picks.slice(BATCH_LIMIT).map(({ entry }) => entry.key);
+  return new Set([...ticked, ...left].filter((key) => !submitted.has(key)));
 }
 
 export function chooserTitle(selected: number, selectable: number, keys: string, noun = "videos"): string {

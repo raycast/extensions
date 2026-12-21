@@ -1,6 +1,6 @@
 import { Action, ActionPanel, Color, Icon, Keyboard, List, showToast, Toast, useNavigation } from "@raycast/api";
-import { showFailureToast } from "@raycast/utils";
-import { useEffect, useRef, useState } from "react";
+import { showFailureToast, usePromise } from "@raycast/utils";
+import { useRef, useState } from "react";
 import { dedupeEntries, readLink, type Entry, type ReadResult } from "../lib/batch-entries.js";
 import { QUALITIES, QUALITY_TITLES, type Quality } from "../lib/batch-quality.js";
 import { BATCH_LIMIT, startBatch, type BatchPick } from "../lib/batch-start.js";
@@ -63,10 +63,7 @@ export function ChooseVideos(props: {
   const [chooser, setChooser] = useState(() => openChooser(props.results ?? []));
   // What was read, before any track's details arrive.
   const [opened, setOpened] = useState(props.results ?? []);
-  const [isLoading, setIsLoading] = useState(links.length > 0);
-  const [isFilling, setIsFilling] = useState(false);
   const [failure, setFailure] = useState<{ title: string; message: string; problems: string; needsUpdate: boolean }>();
-  const [attempt, setAttempt] = useState(0);
   const [quality, setQuality] = useState<Quality>(props.quality ?? "best");
   const [query, setQuery] = useState("");
   const isStartingRef = useRef(false);
@@ -86,12 +83,11 @@ export function ChooseVideos(props: {
       return { ...current, ticked };
     });
 
-  useEffect(() => {
-    if (links.length === 0) return;
-    const controller = new AbortController();
-    const { signal } = controller;
-
-    const read = async () => {
+  // usePromise aborts a read when it starts another (Try Again) and when the chooser closes.
+  const readAbort = useRef<AbortController>(null);
+  const reading = usePromise(
+    async (links: string[]) => {
+      const signal = readAbort.current?.signal ?? new AbortController().signal;
       // Development mode mounts twice, and aborts the first read before this continues.
       await Promise.resolve();
       if (signal.aborted) return;
@@ -112,7 +108,6 @@ export function ChooseVideos(props: {
         toast.title = readingTitle(index + 1, links.length);
       }
 
-      setIsLoading(false);
       if (loaded.length > 0) {
         const deduped = dedupeEntries(loaded);
         setChooser(openChooser(deduped));
@@ -133,34 +128,40 @@ export function ChooseVideos(props: {
       readFailedRef.current = true;
       setFailure({ ...reason, problems });
       failToast(toast, { title: toastTitle, message: reason.message, primaryAction: copyErrorAction(problems) });
-    };
+    },
+    [links],
+    // Every failure is shown above, so the hook shows none of its own.
+    { execute: links.length > 0, abortable: readAbort, onError: () => undefined },
+  );
+  const isLoading = reading.isLoading;
 
-    void read();
-    return () => controller.abort();
-  }, [links, attempt]);
-
-  useEffect(() => {
-    const untitled = opened.flatMap(({ entries }) => entries).filter(needsDetails);
-    if (untitled.length === 0) return;
-    const controller = new AbortController();
-    const { signal } = controller;
-    setIsFilling(true);
-    void fillEntryDetails(
-      untitled,
-      (entry) => readEntryDetails(entry.url, getytdlPath(), signal),
-      (key, details) => setChooser((current) => ({ ...current, results: withDetails(current.results, key, details) })),
-      signal,
-    ).finally(() => {
-      if (!signal.aborted) setIsFilling(false);
-    });
-    return () => controller.abort();
-  }, [opened]);
+  // Fills in untitled tracks once a playlist is read; aborted when the chooser closes.
+  const detailsAbort = useRef<AbortController>(null);
+  const filling = usePromise(
+    async (opened: ReadResult[]) => {
+      const signal = detailsAbort.current?.signal ?? new AbortController().signal;
+      await fillEntryDetails(
+        opened.flatMap(({ entries }) => entries).filter(needsDetails),
+        (entry) => readEntryDetails(entry.url, getytdlPath(), signal),
+        (key, details) =>
+          setChooser((current) => ({ ...current, results: withDetails(current.results, key, details) })),
+        signal,
+      );
+    },
+    [opened],
+    {
+      execute: opened.some(({ entries }) => entries.some(needsDetails)),
+      abortable: detailsAbort,
+      // A track whose details can't be read keeps the name from its link.
+      onError: () => undefined,
+    },
+  );
+  const isFilling = filling.isLoading;
 
   const tryAgain = () => {
     readFailedRef.current = false;
     setFailure(undefined);
-    setIsLoading(true);
-    setAttempt((current) => current + 1);
+    void reading.revalidate();
   };
 
   // The updater can finish more than once, and a second read would reset the ticks.
