@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "lazyedge",
+    title: "LazyEdge",
+    description:
+      "NBA and NFL prediction data for your AI assistant: model win probabilities, projected margins and totals, and player prop projections beside Kalshi and Polymarket prices, before and live through every game, with every prediction graded in public. Official server run by LazyEdge. Hosted Streamable HTTP server at https://api.lazyedge.net/v1/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; all tools are read-only. With no account or API key it covers one NBA game a day and one NFL game on NFL days in full, plus the graded record and player hit rates; an API key covers every game.",
+    icon: "https://lazyedge.net/apple-touch-icon.png",
+    homepage: "https://lazyedge.net/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://api.lazyedge.net/v1/mcp"],
+    },
+    remoteUrl: "https://api.lazyedge.net/v1/mcp",
+  },
+  {
     name: "anc",
     title: "Agent Native (anc.dev)",
     description:

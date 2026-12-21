@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add LazyEdge MCP Server] - 2026-12-21
+
+- Add LazyEdge to the official registry: NBA and NFL prediction data with model win probabilities, projected margins and totals, and player prop projections beside Kalshi and Polymarket prices, before and live through every game. Hosted Streamable HTTP server at https://api.lazyedge.net/v1/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; read-only, and free with no account or API key for one NBA game a day and one NFL game on NFL days.
+
 ## [Add Indian Opinion MCP Server] - 2026-12-21
 
 - Add Indian Opinion to the community registry so users can search briefs from 600+ Indian outlets, compare coverage and open the original reporting. Public search requires no sign-in.
