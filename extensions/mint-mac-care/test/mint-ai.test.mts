@@ -295,6 +295,9 @@ test("keywords fit the Store's limits: at most 12 a list, 25 characters each, no
 // "cache", 7th for "uninstall", 9th for "xcode" and "claude code", and not at all for "docker", so those words are
 // keywords of the extension itself. Every word the listing in raycast/extensions #35571 had stays in some list, so
 // no search it already wins ("disk cleanup", "system data", "junk": 1st) is lost.
+// 2026-12-20, after #35571 went live (`2026-12-20-store-search-after-update.md`): the extension's own 12 weigh most.
+// "ai agents" fell 3rd → 10th and "codex" 9th → 17th once they left the 12, so they are back in it. "system data"
+// and "node_modules" make room: Free Disk keeps both, and "system data" was 1st from command keywords alone.
 test("keywords: the searches people make, and none the listing already wins is lost", () => {
   const all = [
     manifest.keywords,
@@ -307,12 +310,19 @@ test("keywords: the searches people make, and none the listing already wins is l
     "cleaner",
     "cache",
     "uninstall",
-    "system data",
     "xcode",
     "docker",
     "claude code",
+    "ai agents",
+    "codex",
   ])
     assert.ok(manifest.keywords.includes(wanted), wanted);
+  assert.match(manifest.description, /\bagents\b/i);
+  // Raycast's review rules: a Store description is about 50 to 155 characters (Greptile on #35624: 164 was too long).
+  assert.ok(
+    manifest.description.length >= 50 && manifest.description.length <= 155,
+    `${manifest.description.length} characters`,
+  );
   for (const kept of [
     "mac cleaner",
     "disk cleanup",
