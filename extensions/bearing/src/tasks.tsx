@@ -95,7 +95,7 @@ export default function Tasks() {
                       title="Start Focus"
                       icon={Icon.Play}
                       shortcut={{ modifiers: ["cmd"], key: "f" }}
-                      onAction={() => run("Couldn't start focus", () => call("start_focus", { id: t.id }))}
+                      onAction={() => run("Couldn't start focus", () => call("start_focus", { id: t.id }), true)}
                     />
                     <Action
                       title="Block Time in Next Free Slot"

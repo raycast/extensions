@@ -78,7 +78,7 @@ export default function Today() {
         }}
         accessories={[
           ...(current ? [{ tag: { value: `${until(b - now)} left`, color: Color.Green } }] : []),
-          ...(!past && !current && a - now < 3 * 3_600_000
+          ...(!past && !current && !allDay(s) && a - now < 3 * 3_600_000
             ? [{ text: { value: `in ${until(a - now)}`, color: Color.Orange } }]
             : []),
           { text: allDay(s) ? "All day" : `${clock(s.start)} – ${clock(s.end)}` },
@@ -88,7 +88,7 @@ export default function Today() {
             <Action
               title="Start Focus on This"
               icon={Icon.Play}
-              onAction={() => run("Couldn't start focus", () => call("start_focus", { title: s.title }))}
+              onAction={() => run("Couldn't start focus", () => call("start_focus", { title: s.title }), true)}
             />
             {s.kind === "block" && s.id && (
               <Action
@@ -151,7 +151,7 @@ export default function Today() {
             title="Start Focus"
             icon={Icon.Play}
             shortcut={{ modifiers: ["cmd"], key: "f" }}
-            onAction={() => run("Couldn't start focus", () => call("start_focus", { id: t.id }))}
+            onAction={() => run("Couldn't start focus", () => call("start_focus", { id: t.id }), true)}
           />
           <Action
             title="Block Time in Next Free Slot"

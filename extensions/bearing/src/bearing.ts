@@ -11,6 +11,7 @@ import {
 } from "@raycast/api";
 import { OAuthService, showFailureToast } from "@raycast/utils";
 import { execFile } from "node:child_process";
+import { promisify } from "node:util";
 
 // Bearing's local server (Sources/Agents.swift). It answers on this Mac only.
 const SERVER = "http://127.0.0.1:7319";
@@ -24,14 +25,21 @@ const local = () => {
   if (!up || Date.now() - up.at > 30_000) up = { at: Date.now(), ok: probe() };
   return up.ok;
 };
-// The port counts as Bearing only if the OS says your own Bearing process listens on it, so another user's listener never gets the token.
-const probe = () =>
-  new Promise<boolean>((resolve) =>
-    execFile("/usr/sbin/lsof", ["-nP", "-iTCP:7319", "-sTCP:LISTEN", "-Fcu"], { timeout: 2000 }, (_e, out) => {
-      const f = String(out ?? "").split("\n");
-      resolve(f.includes("cBearing") && f.includes(`u${process.getuid?.()}`));
-    }),
-  );
+const sh = promisify(execFile);
+const SIGNED_BY_BEARING =
+  '=identifier "com.tapariapurv.bearing" and anchor apple generic and certificate leaf[subject.OU] = "7PM4P8RLL2"';
+// The token only goes to port 7319 if the process listening there carries Bearing's own code signature. Anything else counts as not running.
+const probe = async () => {
+  try {
+    const { stdout } = await sh("/usr/sbin/lsof", ["-nP", "-iTCP:7319", "-sTCP:LISTEN", "-t"], { timeout: 2000 });
+    const pids = stdout.trim().split("\n");
+    if (pids.length !== 1 || !/^\d+$/.test(pids[0])) return false;
+    await sh("/usr/bin/codesign", ["-v", "-R", SIGNED_BY_BEARING, pids[0]], { timeout: 5000 });
+    return true;
+  } catch {
+    return false; // nothing listening, or the signature didn't match
+  }
+};
 /** Uses the cloud when Bearing isn't running here. */
 const cloud = async () => !(await local());
 
@@ -149,6 +157,9 @@ export async function read<T>(name: string, args?: Record<string, unknown>, sile
   return JSON.parse(await call(name, args, silent)) as T;
 }
 
+/** The title Bearing has for this id, so an AI confirmation names the task that will really change. */
+export const titleOf = async (id: string) => (await read<Task>("get_task", { id })).title;
+
 /** Today for widgets and the menu bar: `null` when signed out, and never a sign-in prompt. */
 export const quietToday = () =>
   read<Today>("get_today", undefined, true).catch((e) => {
@@ -200,7 +211,7 @@ export const key = (d: Date) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 /** "in 25 min", "in 2 h 5 min". */
 export const until = (ms: number) => {
-  const m = Math.max(1, Math.round(ms / 60_000));
+  const m = ms <= 0 ? 0 : Math.max(1, Math.round(ms / 60_000));
   return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ""}`;
 };
 
