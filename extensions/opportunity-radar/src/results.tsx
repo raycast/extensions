@@ -341,7 +341,16 @@ export function Results({
             icon={Icon.ArrowClockwise}
             title="Run Again"
             accessories={[{ text: "Uses AgentRouter credits" }]}
-            actions={<ActionPanel>{management}</ActionPanel>}
+            actions={
+              <ActionPanel>
+                <TrackActions
+                  track={scheduled}
+                  owner={owner}
+                  canManage={canManage}
+                  runFirst
+                />
+              </ActionPanel>
+            }
           />
           <List.Item
             id="edit-track"
@@ -362,7 +371,7 @@ export function Results({
                   track={scheduled}
                   owner={owner}
                   canManage={canManage}
-                  editFirst
+                  refresh={refresh}
                 />
               </ActionPanel>
             }
@@ -432,7 +441,7 @@ export function Results({
                       track={scheduled}
                       owner={owner}
                       canManage={canManage}
-                      editFirst
+                      refresh={refresh}
                     />
                   )}
                 </ActionPanel>

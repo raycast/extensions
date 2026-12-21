@@ -51,12 +51,16 @@ export function fixedPages(columns: Story[][], compact: boolean) {
       })
       .map((x) => x.story),
   );
-  return Array.from({ length: pages * perPage }, (_, idx) => {
-    const column = Math.floor(idx / perColumn) % columns.length;
-    const items = lists[column];
-    while (items.length && seen.has(items[0].url)) items.shift();
-    const story = items.shift();
-    if (story) seen.add(story.url);
-    return { column, story };
-  });
+  const cells = [];
+  for (let page = 0; page < pages; page++) {
+    for (const [column, items] of lists.entries()) {
+      for (let row = 0; row < perColumn; row++) {
+        while (items.length && seen.has(items[0].url)) items.shift();
+        const story = items.shift();
+        if (story) seen.add(story.url);
+        cells.push({ column, page, row, story });
+      }
+    }
+  }
+  return cells;
 }

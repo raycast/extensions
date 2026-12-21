@@ -77,7 +77,9 @@ export default function Customize() {
         <Form.Dropdown
           key={index}
           id={"slot" + index}
-          title={"Position " + (index + 1)}
+          title={
+            index === 3 ? "Position 4 (Cards only)" : "Position " + (index + 1)
+          }
           value={value}
           onChange={(id) => {
             const copy = [...slots];

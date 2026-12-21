@@ -152,10 +152,12 @@ export default function Radar() {
         !allUnavailable &&
         !syncing &&
         (!loading || stories.length > 0 || checks.length > 0) &&
-        items.map(({ column, story: s }, index) => {
+        items.map(({ column, page, row, story: s }) => {
           const { id, check, title, publicChannel, rows } = slots[column];
           const syncWarning =
-            syncError && (!publicChannel || (publicOnly && index === 0));
+            syncError &&
+            (!publicChannel ||
+              (publicOnly && page === 0 && column === 0 && row === 0));
           const problem = syncWarning
             ? syncTitle
             : publicChannel && unavailable
@@ -173,7 +175,7 @@ export default function Radar() {
                         : check?.warning === "low"
                           ? "Low balance"
                           : undefined;
-          const onFirst = index < width * (compact ? 3 : 1);
+          const onFirst = page === 0;
           const note =
             (onFirst &&
               (problem ?? (s && searching(check) ? "Updating…" : undefined))) ||
@@ -191,10 +193,11 @@ export default function Radar() {
             : searching(check)
               ? "Searching…"
               : "No matches yet";
+          const cellId = s ? id + "-" + s.id : `empty:${id}:${page}:${row}`;
           return (
             <Widget.List.Item
-              key={id + "-" + index}
-              id={id + "-" + (s?.id ?? "empty-" + index)}
+              key={cellId}
+              id={cellId}
               title={
                 s ? (compact ? s.title : s.headline) : (problem ?? emptyTitle)
               }

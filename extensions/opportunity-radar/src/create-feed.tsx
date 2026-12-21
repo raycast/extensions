@@ -14,7 +14,9 @@ import {
   Toast,
 } from "@raycast/api";
 import { randomUUID } from "node:crypto";
-import { useEffect, useState } from "react";
+import { setTimeout as delay } from "node:timers/promises";
+import { showFailureToast, usePromise } from "@raycast/utils";
+import { useEffect, useRef, useState } from "react";
 import { Results } from "./results";
 import {
   accountErrorMessage,
@@ -24,7 +26,6 @@ import {
   saveTrack,
   disableTrack,
   type TrackSettings,
-  type Estimate,
   type SignInPurpose,
 } from "./account";
 
@@ -115,35 +116,27 @@ type EditorProps = {
 // Only mount this inside a command the user opened to create or manage feeds.
 // Public browsing and widget refreshes never initiate OAuth.
 export function FeedSignIn({ purpose }: { purpose: SignInPurpose }) {
-  const [error, setError] = useState<string>();
-  const [attempt, setAttempt] = useState(0);
-  useEffect(() => {
-    let active = true;
-    void reconnect(purpose)
-      .then(() => tracksChanged())
-      .catch((e) => {
-        if (active) setError(accountErrorMessage(e));
-      });
-    return () => {
-      active = false;
-    };
-  }, [purpose, attempt]);
+  const { error, isLoading, revalidate } = usePromise(
+    async (intent: SignInPurpose) => {
+      await reconnect(intent);
+      await tracksChanged();
+    },
+    [purpose],
+    { onError: () => undefined },
+  );
   return (
-    <List isLoading={!error}>
-      {error && (
+    <List isLoading={isLoading || !error}>
+      {!isLoading && error && (
         <List.EmptyView
           icon={Icon.Person}
           title="Sign in to continue"
-          description={error}
+          description={accountErrorMessage(error)}
           actions={
             <ActionPanel>
               <Action
                 title="Sign in"
                 icon={Icon.Person}
-                onAction={() => {
-                  setError(undefined);
-                  setAttempt((n) => n + 1);
-                }}
+                onAction={revalidate}
               />
             </ActionPanel>
           }
@@ -163,10 +156,8 @@ export function ConnectAction() {
           await reconnect();
           tracksChanged();
         } catch (error) {
-          await showToast({
-            style: Toast.Style.Failure,
+          await showFailureToast(new Error(accountErrorMessage(error)), {
             title: "Couldn’t connect to AgentRouter",
-            message: accountErrorMessage(error),
           });
         }
       }}
@@ -195,11 +186,10 @@ function RunAgain({ track, owner }: { track: Check; owner: string }) {
         AbortSignal.timeout(12000),
       );
       if (overLimit) {
-        await showToast({
-          style: Toast.Style.Failure,
-          title: "Search exceeds your limit",
-          message: "Edit this track to cover $" + estimate + " per search.",
-        });
+        await showFailureToast(
+          new Error("Edit this track to cover $" + estimate + " per search."),
+          { title: "Search exceeds your limit" },
+        );
         return;
       }
       const confirmed = await confirmAlert({
@@ -216,10 +206,8 @@ function RunAgain({ track, owner }: { track: Check; owner: string }) {
       await showToast({ style: Toast.Style.Success, title: "Search queued" });
     } catch (error) {
       void tracksChanged();
-      await showToast({
-        style: Toast.Style.Failure,
+      await showFailureToast(new Error(accountErrorMessage(error)), {
         title: "Couldn’t confirm the search",
-        message: accountErrorMessage(error),
       });
     } finally {
       setBusy(false);
@@ -232,12 +220,14 @@ export function TrackActions({
   track,
   owner,
   canManage,
-  editFirst = false,
+  runFirst = false,
+  refresh,
 }: {
   track: Check;
   owner: string;
   canManage: boolean;
-  editFirst?: boolean;
+  runFirst?: boolean;
+  refresh?: () => Promise<void>;
 }) {
   if (!canManage) return <ConnectAction />;
   async function disable(action: "stop" | "delete") {
@@ -267,10 +257,8 @@ export function TrackActions({
         title: remove ? "Track deleted" : "Updates stopped",
       });
     } catch (error) {
-      await showToast({
-        style: Toast.Style.Failure,
+      await showFailureToast(new Error(accountErrorMessage(error)), {
         title: remove ? "Couldn’t delete track" : "Couldn’t stop updates",
-        message: accountErrorMessage(error),
       });
     } finally {
       tracksChanged();
@@ -286,11 +274,14 @@ export function TrackActions({
   );
   return (
     <>
-      {editFirst && edit}
+      {!runFirst && edit}
+      {refresh && (
+        <Action title="Refresh" icon={Icon.ArrowClockwise} onAction={refresh} />
+      )}
       {track.status !== "stopped" && !searching(track) && (
         <RunAgain track={track} owner={owner} />
       )}
-      {!editFirst && edit}
+      {runFirst && edit}
       {track.status === "stopped" ? (
         <Action.Push
           title="Resume Updates"
@@ -327,7 +318,8 @@ export function FeedForm(props: EditorProps) {
     refresh,
   } = useRadar();
   const { library } = useLibrary();
-  const [created, setCreated] = useState<Feed>();
+  const { push } = useNavigation();
+  const [createdId, setCreatedId] = useState<string>();
   // Keep an open editor mounted through a failed poll. Never carry a draft into another account.
   const [editingAs, setEditingAs] = useState<string>();
   const reconnecting = syncError && !needsSignIn;
@@ -337,7 +329,6 @@ export function FeedForm(props: EditorProps) {
       ? owner
       : undefined;
   useEffect(() => setEditingAs(account), [account]);
-  if (created) return <Results feed={created} root={props.root} />;
   if (!account) {
     if (syncing) return <List isLoading />;
     if (!reconnecting && !canManage)
@@ -365,18 +356,20 @@ export function FeedForm(props: EditorProps) {
       </List>
     );
   }
-  const { track, seed, mode, resume } = props;
+  const { seed, mode, resume } = props;
+  // Back from the results edits the saved track instead of submitting another paid search.
+  const track = props.track ?? checks.find((c) => c.id === createdId);
   const slots = positions(library, trackIds).slice(0, library?.width ?? 4);
   return (
     <TrackEditor
-      key={account}
+      key={JSON.stringify([account, createdId, track?.id])}
       root={props.root}
       owner={account}
       reconnecting={reconnecting}
       track={track}
       resume={resume}
       current={track ? checks.find((c) => c.id === track.id) : undefined}
-      initial={defaults(seed, mode)}
+      initial={defaults(createdId ? undefined : seed, mode)}
       slots={slots.map(
         (slot) =>
           channels[slot as Channel]?.title ??
@@ -384,15 +377,15 @@ export function FeedForm(props: EditorProps) {
           "My Track",
       )}
       saved={async (feed, position) => {
-        setCreated(feed);
+        push(<Results feed={feed} />, () => setCreatedId(feed.id));
         if (position !== undefined) {
           try {
             await placeTrack(feed.id, position, trackIds ?? []);
           } catch {
-            await showToast({
-              style: Toast.Style.Failure,
-              title: "Track created. Choose a position in Customize Widget.",
-            });
+            await showFailureToast(
+              new Error("Choose a position in Customize Widget."),
+              { title: "Track created, but widget placement failed" },
+            );
           }
         }
       }}
@@ -493,10 +486,10 @@ function TrackEditor({
   const legacy = unchanged && !original.description;
   const daily = !!legacy && !original.intent;
   const [hour, setHour] = useState(base?.hour ?? 1);
-  const [cron, setCron] = useState(
-    base?.cron ?? (base ? "0 " + base.hour + " * * *" : "0 9 * * *"),
-  );
-  const [custom, setCustom] = useState(!presets.some(([v]) => v === cron));
+  const [schedule, setSchedule] = useState(base?.cron);
+  const cron = schedule ?? (base ? "0 " + hour + " * * *" : "0 9 * * *");
+  const [custom, setCustom] = useState<boolean>();
+  const customSchedule = custom ?? !presets.some(([v]) => v === cron);
   const [timezone, setTimezone] = useState(
     base?.timezone ??
       (base ? "UTC" : Intl.DateTimeFormat().resolvedOptions().timeZone),
@@ -536,7 +529,7 @@ function TrackEditor({
       ? "This track changed elsewhere. Reopen it before saving."
       : !draft.name || draft.name.length > 80
         ? "Give this track a name of up to 80 characters."
-        : !description.trim() || (!legacy && description.trim().length > 1200)
+        : !legacy && (!description.trim() || description.trim().length > 1200)
           ? "Describe what to find in up to 1,200 characters."
           : !selection.length
             ? "Select a source."
@@ -545,39 +538,39 @@ function TrackEditor({
               : !daily && (!draft.cron || !draft.timezone)
                 ? "Enter a schedule and time zone."
                 : undefined;
-  const payload = invalid ? undefined : JSON.stringify(draft);
-  const [quote, setQuote] = useState<{
-    payload: string;
-    estimate?: Estimate;
-    error?: string;
-  }>();
-  const [retry, setRetry] = useState(0);
-  useEffect(() => {
-    if (!payload) return;
-    const controller = new AbortController();
-    const timer = setTimeout(async () => {
-      try {
-        const estimate = await estimateTrack(
-          JSON.parse(payload),
-          AbortSignal.any([controller.signal, AbortSignal.timeout(12000)]),
-        );
-        if (!controller.signal.aborted) setQuote({ payload, estimate });
-      } catch (error) {
-        if (!controller.signal.aborted)
-          setQuote({ payload, error: accountErrorMessage(error) });
-      }
-    }, 300);
-    return () => {
-      clearTimeout(timer);
-      controller.abort();
-    };
-  }, [payload, retry]);
-  const result = payload && quote?.payload === payload ? quote : undefined;
-  const price = result?.estimate;
+  const abortable = useRef<AbortController | null>(null);
+  const {
+    data: quote,
+    isLoading,
+    error,
+    revalidate,
+  } = usePromise(
+    async (settings: TrackSettings) => {
+      const signal = abortable.current?.signal;
+      await delay(300, undefined, { signal });
+      const timeout = AbortSignal.timeout(12000);
+      const estimate = await estimateTrack(
+        settings,
+        signal ? AbortSignal.any([signal, timeout]) : timeout,
+      );
+      return { settings, estimate };
+    },
+    [draft],
+    { execute: !invalid, abortable, onError: () => undefined },
+  );
+  // The hook retains the previous result while a new request starts.
+  const price =
+    !invalid &&
+    !isLoading &&
+    JSON.stringify(quote?.settings) === JSON.stringify(draft)
+      ? quote?.estimate
+      : undefined;
+  const estimateError =
+    !invalid && !isLoading && error ? accountErrorMessage(error) : undefined;
   const over = price?.overLimit;
   const issue =
     invalid ??
-    result?.error ??
+    estimateError ??
     (over
       ? "Raise the " +
         (over === "day" || daily ? "daily limit" : "limit per search") +
@@ -587,15 +580,13 @@ function TrackEditor({
       : undefined);
   const submit = async () => {
     if (busy) return;
-    if (result?.error) {
-      setQuote(undefined);
-      setRetry((i) => i + 1);
+    if (estimateError) {
+      await revalidate();
       return;
     }
     if (issue) {
-      await showToast({
-        style: Toast.Style.Failure,
-        title: issue,
+      await showFailureToast(new Error(issue), {
+        title: "Check your track settings",
       });
       return;
     }
@@ -613,10 +604,8 @@ function TrackEditor({
       } else await saved(draft, showInWidget ? Number(position) : undefined);
     } catch (error) {
       tracksChanged();
-      await showToast({
-        style: Toast.Style.Failure,
+      await showFailureToast(new Error(accountErrorMessage(error)), {
         title: "Couldn’t save track",
-        message: accountErrorMessage(error),
       });
     } finally {
       setBusy(false);
@@ -641,13 +630,13 @@ function TrackEditor({
   return (
     <Form
       navigationTitle={root ? undefined : action}
-      isLoading={busy || (!!payload && !result)}
+      isLoading={busy || (!invalid && !price && !estimateError)}
       actions={
         <ActionPanel>
-          {!busy && (!payload || result) && (
+          {!busy && (issue || price) && (
             <Action.SubmitForm
-              title={result?.error ? "Retry Estimate" : action}
-              icon={result?.error ? Icon.ArrowClockwise : Icon.Check}
+              title={estimateError ? "Retry Estimate" : action}
+              icon={estimateError ? Icon.ArrowClockwise : Icon.Check}
               onSubmit={submit}
             />
           )}
@@ -707,7 +696,12 @@ function TrackEditor({
           id="hour"
           title="Daily at"
           value={String(hour)}
-          onChange={(v) => setHour(Number(v))}
+          onChange={(v) => {
+            setHour(Number(v));
+            setSchedule(undefined);
+            setCustom(undefined);
+            setTimezone("UTC");
+          }}
         >
           {Array.from({ length: 24 }, (_, h) => (
             <Form.Dropdown.Item
@@ -722,28 +716,30 @@ function TrackEditor({
           <Form.Dropdown
             id="cron"
             title="Frequency"
-            value={custom ? "custom" : cron}
+            value={customSchedule ? "custom" : cron}
             onChange={(v) => {
               setCustom(v === "custom");
-              if (v !== "custom") setCron(v);
+              if (v !== "custom") setSchedule(v);
             }}
           >
             {presets.map(([value, title]) => (
               <Form.Dropdown.Item key={value} title={title} value={value} />
             ))}
           </Form.Dropdown>
-          {custom && (
+          {customSchedule && (
             <Form.TextField
               id="custom"
               title="Cron"
               value={cron}
-              onChange={setCron}
+              placeholder="0 9 * * *"
+              onChange={setSchedule}
             />
           )}
           <Form.TextField
             id="zone"
             title="Time zone"
             value={timezone}
+            placeholder="America/Los_Angeles"
             onChange={setTimezone}
           />
         </>
@@ -776,7 +772,13 @@ function TrackEditor({
             <Form.Dropdown.Item
               key={i}
               value={String(i)}
-              title={i + 1 + " · Replaces " + title}
+              title={
+                i +
+                1 +
+                (i === 3 ? " (Cards only)" : "") +
+                " · Replaces " +
+                title
+              }
             />
           ))}
         </Form.Dropdown>

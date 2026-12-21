@@ -12,9 +12,8 @@ import {
   Keyboard,
   LaunchProps,
   List,
-  showToast,
-  Toast,
 } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { useState } from "react";
 import { accountErrorMessage, signIn } from "./account";
 import { FeedForm, TrackActions } from "./create-feed";
@@ -67,10 +66,8 @@ export default function Browse({
       setSearchText("");
       await tracksChanged();
     } catch (error) {
-      await showToast({
-        style: Toast.Style.Failure,
+      await showFailureToast(new Error(accountErrorMessage(error)), {
         title: "Couldn’t sign in to AgentRouter",
-        message: accountErrorMessage(error),
       });
     } finally {
       setSigningIn(false);
