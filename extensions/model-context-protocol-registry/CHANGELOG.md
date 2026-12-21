@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Update BOIM description] - {PR_MERGE_DATE}
+## [Update BOIM description] - 2026-12-21
 
 - Update the BOIM (보임) registry entry: BOIM retired its public bids feature on 2026-12-16, so the description now covers all-industry Korean businesses (2.7M+), self-registered vendor cards and traditional markets.
 
