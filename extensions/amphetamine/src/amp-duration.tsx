@@ -36,15 +36,18 @@ const INTERVAL_STORAGE_KEY = "configure-session-interval";
 export default function SessionWithDuration({
   launchContext,
 }: LaunchProps<{ launchContext: { fromWidget: boolean } }>) {
+  // One-off widget edits must not change the standalone command's saved form.
+  const fromWidget = launchContext?.fromWidget === true;
   const [sessionType, setSessionType] = useState<SessionType>(SessionType.duration);
   const [interval, setDurationUnit] = useState<keyof typeof Intervals>(Intervals.minutes);
   const [duration, setDuration] = useState<string>(DefaultDuration.minutes);
   const [target, setTarget] = useState<Date | null>(null);
   const [targetError, setTargetError] = useState<string | undefined>();
   const [earliestTarget, setEarliestTarget] = useState(getMinimumUntilDate);
-  const [isLoadingDefaults, setIsLoadingDefaults] = useState(true);
+  const [isLoadingDefaults, setIsLoadingDefaults] = useState(!fromWidget);
 
   useEffect(() => {
+    if (fromWidget) return;
     let isMounted = true;
 
     async function loadStoredDuration() {
@@ -73,7 +76,7 @@ export default function SessionWithDuration({
     return () => {
       isMounted = false;
     };
-  }, []);
+  }, [fromWidget]);
 
   useEffect(() => {
     if (sessionType !== SessionType.time) return;
@@ -118,7 +121,7 @@ export default function SessionWithDuration({
       return;
     }
 
-    const convertedDuration = launchContext?.fromWidget ? parseDuration(duration, interval) : Number(duration);
+    const convertedDuration = fromWidget ? parseDuration(duration, interval) : Number(duration);
     if (convertedDuration === undefined || Number.isNaN(convertedDuration)) {
       toast.title = "Failed to initialize a session.";
       toast.message = `Enter a positive whole number of ${interval}.`;
@@ -133,7 +136,7 @@ export default function SessionWithDuration({
   function handleChangeDuration(newInterval: keyof typeof Intervals) {
     if (interval !== newInterval) {
       setDurationUnit(newInterval);
-      void LocalStorage.setItem(INTERVAL_STORAGE_KEY, newInterval);
+      if (!fromWidget) void LocalStorage.setItem(INTERVAL_STORAGE_KEY, newInterval);
     }
   }
 
@@ -167,7 +170,7 @@ export default function SessionWithDuration({
         id="sessionType"
         title="Session Type"
         value={sessionType}
-        storeValue
+        storeValue={!fromWidget}
         onChange={(value) => setSessionType(value as SessionType)}
       >
         <Form.Dropdown.Item value={SessionType.duration} title="For Duration" />
@@ -184,7 +187,7 @@ export default function SessionWithDuration({
             value={duration}
             onChange={(value) => {
               setDuration(value);
-              void LocalStorage.setItem(DURATION_STORAGE_KEY, value);
+              if (!fromWidget) void LocalStorage.setItem(DURATION_STORAGE_KEY, value);
             }}
           />
           <Form.Dropdown

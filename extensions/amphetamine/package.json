@@ -158,6 +158,7 @@
   ],
   "dependencies": {
     "@raycast/api": "^2.18.1",
+    "@raycast/utils": "^2.3.3",
     "run-applescript": "^7.1.0"
   },
   "devDependencies": {

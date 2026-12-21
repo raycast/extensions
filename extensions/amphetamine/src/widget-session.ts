@@ -1,4 +1,4 @@
-import { runAppleScript } from "run-applescript";
+import { runAppleScript } from "@raycast/utils";
 import { parseDuration } from "./session-time";
 
 export function defaultMinutes(duration: string, customMinutes?: string) {
@@ -67,7 +67,7 @@ export async function readSession(change?: Change): Promise<Session> {
       return session time remaining
     end tell
   `,
-    { signal: AbortSignal.timeout(8000) },
+    { timeout: 8000 },
   );
   return sessionFromResult(result);
 }
