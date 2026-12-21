@@ -1,6 +1,6 @@
 # Mint Changelog
 
-## [Easier to find] - {PR_MERGE_DATE}
+## [Easier to find] - 2026-12-21
 
 - Mint comes up when you search for AI agents and Codex.
 
