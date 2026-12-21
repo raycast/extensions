@@ -169,6 +169,11 @@ function cliPaths(): Record<string, string> {
     };
   }
 
+  if (!isWin && !isMac) {
+    // Linux (e.g. when run through a Raycast-compatible launcher): rely on the `code` binary in PATH.
+    cliPaths = { Code: "code" };
+  }
+
   return cliPaths;
 }
 
@@ -224,6 +229,11 @@ function programPaths(): Record<string, string> {
       Windsurf: macApplicationPath("Windsurf.app", "Contents", "Resources", "app"),
       Lingma: macApplicationPath("Lingma.app", "Contents", "Resources", "app"),
     };
+  }
+
+  if (!isWin && !isMac) {
+    // Linux: default install location of the official VS Code packages.
+    programPaths = { Code: path.join("/usr", "share", "code", "resources", "app") };
   }
 
   return programPaths;
