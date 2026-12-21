@@ -1,6 +1,6 @@
 # Osaurus Changelog
 
-## [Osaurus 1.0, AI Tools and Download Sizes] - {PR_MERGE_DATE}
+## [Osaurus 1.0, AI Tools and Download Sizes] - 2026-12-21
 
 - **Works with Osaurus 1.0**: a new **Access Key** preference fixes `Osaurus returned HTTP 401`, which appears when Osaurus requires a key, as it does with Expose to Network on. The error now says where to create and enter one
 - **Search History** shows your current chats again: it now reads them from Osaurus itself, because Osaurus 1.0 stopped saving them where the extension used to look. **Open All Chats in Osaurus** replaces Open Osaurus and goes to the chat list (Osaurus 1.0.9 or later)
