@@ -89,7 +89,7 @@ function run(argv) {
 }`;
 
 export async function openPhoto(photo: unknown) {
-  if (!isPhoto(photo)) throw new LinkingError("Copy a Mac photo link from Linking first.");
+  if (!isPhoto(photo)) throw new LinkingError("Copy a Mac photo link from Clipmark first.");
   const { id, filename, taken } = photo;
   const status = await runOSA(
     "JavaScript",

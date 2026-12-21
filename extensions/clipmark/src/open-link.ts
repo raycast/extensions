@@ -13,7 +13,7 @@ export async function openLink(context: unknown) {
     else if (kind === "onedrive") await openOneDriveItem(context);
     else if (kind === "track") await openTrack(id, playlistId);
     else if (kind === "note" || kind === "event") await openOrganizerItem(context);
-    else throw new LinkingError("This Linking URL is invalid.");
+    else throw new LinkingError("This Clipmark URL is invalid.");
   } catch (error) {
     await showHUD(errorMessage(error));
   }
@@ -22,7 +22,7 @@ export async function openLink(context: unknown) {
 export async function openCopiedLink() {
   const text = await Clipboard.readText().catch(() => undefined);
   const context = contextFromUrl(text?.trim() || "");
-  if (!context) return showHUD("Copy one URL created by Linking first.");
+  if (!context) return showHUD("Copy one URL created by Clipmark first.");
   await closeMainWindow();
   await openLink(context);
 }

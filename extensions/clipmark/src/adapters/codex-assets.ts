@@ -31,7 +31,7 @@ async function scopeReferences(text: string, used: Set<string>) {
   for (const node of nodes) {
     if (node.type !== "definition" || names.has(node.identifier)) continue;
     let name = node.identifier;
-    while (used.has(name)) name = `linking-${++serial}`;
+    while (used.has(name)) name = `clipmark-${++serial}`;
     used.add(name);
     names.set(node.identifier, name);
   }

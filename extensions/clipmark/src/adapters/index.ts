@@ -35,5 +35,5 @@ export async function capture(base?: string, format?: Format): Promise<Link[]> {
   if (bundleId && documentApps.has(bundleId)) return documentLinks(bundleId, name, base);
   const browser = bundleId && browsers.get(bundleId);
   if (browser) return browserLinks(bundleId, browser);
-  throw new LinkingError(`Linking does not support ${name} yet.`);
+  throw new LinkingError(`Clipmark does not support ${name} yet.`);
 }

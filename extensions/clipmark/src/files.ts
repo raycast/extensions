@@ -196,7 +196,7 @@ export async function exportCopy(
       try {
         const link = fileLink(
           format === "mdAssets" ? join(path, conversationFile) : path,
-          "Linking",
+          "Clipmark",
           settings.relativeBase,
         );
         await Clipboard.copy(formatLinks([link], "markdown", settings));

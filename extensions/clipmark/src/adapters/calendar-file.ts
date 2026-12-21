@@ -70,7 +70,7 @@ export const snapshotScript = String.raw`
   }`;
 
 function wrapCalendar(event: string) {
-  return ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Linking//EN", event, "END:VCALENDAR", ""].join("\r\n");
+  return ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Clipmark//EN", event, "END:VCALENDAR", ""].join("\r\n");
 }
 
 function timestamp(date: Date) {

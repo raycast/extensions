@@ -207,7 +207,7 @@ function SaveForm({ source }: { source: CopySource }) {
         />
       )}
       <Form.Separator />
-      {busy === "finder" && <Form.Description text="Linking is checking the front Finder folder…" />}
+      {busy === "finder" && <Form.Description text="Clipmark is checking the front Finder folder…" />}
       {busy !== "finder" && recent.length > 0 && (
         <Form.Dropdown
           id="recent"

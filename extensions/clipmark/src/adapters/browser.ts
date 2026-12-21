@@ -98,7 +98,7 @@ export async function browserTab(bundleId: string) {
   }
   const parsed = new URL(tab.url);
   if (parsed.username || parsed.password)
-    throw new LinkingError("Linking cannot copy a URL with embedded login details.");
+    throw new LinkingError("Clipmark cannot copy a URL with embedded login details.");
   return { url: tab.url, title: tab.title?.trim() || parsed.hostname, domain: parsed.hostname };
 }
 

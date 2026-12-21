@@ -37,7 +37,7 @@ export async function notesLinks(includeTitle = true): Promise<Link[]> {
 
 // The AppleScript ID is local to this Mac. Native cross-device note links use a different UUID.
 export async function openNote(id: unknown): Promise<void> {
-  if (typeof id !== "string" || !notesId.test(id)) throw new LinkingError("Copy a note link from Linking first.");
+  if (typeof id !== "string" || !notesId.test(id)) throw new LinkingError("Copy a note link from Clipmark first.");
   const result = await runOSA(
     "JavaScript",
     `function run(argv) {
@@ -365,7 +365,7 @@ async function calendarSelection(includeTitle: boolean, exportFile = false): Pro
     throw new LinkingError("Calendar did not finish copying. Check for a confirmation dialog.");
   if (copied === "interrupted") throw new LinkingError("Clipboard changed while waiting for Calendar. Try again.");
   if (copied === "clipboard")
-    throw new LinkingError("Linking could not save the clipboard. Copy plain text and retry.");
+    throw new LinkingError("Clipmark could not save the clipboard. Copy plain text and retry.");
   if (copied === "silent") throw new LinkingError("Calendar did not copy the event. Check Edit > Copy and retry.");
   if (!copied?.length) throw new LinkingError("Select an event in Calendar and check that Edit > Copy is enabled.");
   return copied;
@@ -484,11 +484,11 @@ function validEventId(id: unknown): id is string {
 }
 
 export async function openOrganizerItem(context: unknown): Promise<void> {
-  if (!context || typeof context !== "object") throw new LinkingError("Open a note or event link created by Linking.");
+  if (!context || typeof context !== "object") throw new LinkingError("Open a note or event link created by Clipmark.");
   const { kind, id } = context as { kind?: unknown; id?: unknown };
   if (kind === "note") return openNote(id);
   if (kind === "event" && validEventId(id)) {
     return openCalendarEvent(id);
   }
-  throw new LinkingError("Open a note or event link created by Linking.");
+  throw new LinkingError("Open a note or event link created by Clipmark.");
 }

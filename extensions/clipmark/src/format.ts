@@ -33,7 +33,7 @@ function markdown(link: Link, settings: Preferences): string {
   return template.replaceAll("\\n", "\n").replace(/\{(\w+)\}/g, (_, field: string, offset: number, source: string) => {
     const value = fields[field];
     if (!Object.hasOwn(fields, field) || typeof value !== "string" || field === "kind") {
-      throw new LinkingError(`Unknown ${link.kind} placeholder {${field}}. Check Linking preferences.`);
+      throw new LinkingError(`Unknown ${link.kind} placeholder {${field}}. Check Clipmark preferences.`);
     }
     if (["url", "highlightUrl", "relativeUrl", "searchUrl", "webUrl", "raycastUrl"].includes(field))
       return destination(value);
@@ -57,7 +57,7 @@ export function formatLinks(links: Link[], format: Format, settings: Preferences
   return links
     .map((link) => {
       const text = markdown(link, settings);
-      if (!text.trim()) throw new LinkingError("The template produced no text. Check Linking preferences.");
+      if (!text.trim()) throw new LinkingError("The template produced no text. Check Clipmark preferences.");
       return links.length === 1 ? text : "- " + text.replaceAll("\n", "\n  ");
     })
     .join("\n");

@@ -14,17 +14,16 @@ export function linkingUrl(context: LinkContext) {
 export function contextFromUrl(text: string): unknown {
   if (/[\r\n]/.test(text)) return;
   const target = text.split("?", 1)[0];
-  const command = target.slice(target.lastIndexOf("/") + 1);
-  if (!["copy-link", "open-app-item", "open-photo"].includes(command)) return;
+  const parts = target.split("/");
+  const command = parts.at(-1);
+  const extensionName = parts.at(-2);
+  if (!command || !["copy-link", "open-app-item", "open-photo"].includes(command)) return;
+  if (!extensionName || ![environment.extensionName, "linking", "linking-copy-markdown-links"].includes(extensionName))
+    return;
   try {
-    // The development version used the shorter extension name and the default Raycast scheme.
-    const expected = createDeeplink({ command });
-    const legacy = createDeeplink({
-      command,
-      ownerOrAuthorName: environment.ownerOrAuthorName,
-      extensionName: "linking",
-    });
-    if (![expected, legacy].some((url) => target === url || target === url.replace(/^[^:]+:/, "raycast:"))) return;
+    // Older links used the default Raycast scheme even on other release channels.
+    const expected = createDeeplink({ command, ownerOrAuthorName: environment.ownerOrAuthorName, extensionName });
+    if (target !== expected && target !== expected.replace(/^[^:]+:/, "raycast:")) return;
     const contexts = new URL(text).searchParams.getAll("context");
     if (contexts.length !== 1) return;
     const context = JSON.parse(contexts[0]);

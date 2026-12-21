@@ -63,6 +63,6 @@ export async function openOneDriveItem(context: unknown) {
     if (info.isFile() && document.test(target)) await open(target);
     else await showInFinder(target);
   } catch {
-    throw new LinkingError("Linking could not open this OneDrive item. Check that it is available on this Mac.");
+    throw new LinkingError("Clipmark could not open this OneDrive item. Check that it is available on this Mac.");
   }
 }

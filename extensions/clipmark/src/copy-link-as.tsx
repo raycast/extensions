@@ -76,7 +76,7 @@ function LinkActions({ title, text }: { title?: string; text?: string }) {
   return (
     <ActionPanel>
       {text && <Action.CopyToClipboard title={`Copy ${title}`} content={text} />}
-      <Action title="Configure Linking" icon={Icon.Gear} onAction={openExtensionPreferences} />
+      <Action title="Configure Clipmark" icon={Icon.Gear} onAction={openExtensionPreferences} />
       <Action.Push
         title="Choose a Codex Chat"
         icon={Icon.Message}
