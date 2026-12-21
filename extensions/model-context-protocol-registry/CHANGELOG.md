@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Update Skillfiles MCP Server] - {PR_MERGE_DATE}
+## [Update Skillfiles MCP Server] - 2026-12-21
 
 - Update the Skillfiles server, homepage and icon to use skillfiles.io.
 
