@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add Alta MCP Server] - {PR_MERGE_DATE}
+## [Add Alta MCP Server] - 2026-12-21
 
 - Add Alta to the official registry: the AI platform built for go-to-market teams. Hosted Streamable HTTP server at https://api.altahq.com/mcp with OAuth sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
 
