@@ -10,9 +10,21 @@
     "anirudh_gupta",
     "xmok",
     "vatsalsanjay",
-    "Hadi04"
+    "Hadi04",
+    "radouane-tamouss"
   ],
   "license": "MIT",
+  "preferences": [
+    {
+      "name": "openInNewWindow",
+      "title": "Open in New Window",
+      "label": "Open directories in a new terminal window",
+      "description": "When enabled, opens directories in a new window instead of a tab in an existing window (supported for Terminal, iTerm, Warp, Ghostty, kitty, and WezTerm).",
+      "type": "checkbox",
+      "default": false,
+      "required": false
+    }
+  ],
   "commands": [
     {
       "name": "clipboardToITerm",

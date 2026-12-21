@@ -1,0 +1,51 @@
+import { showFailureToast } from "@raycast/utils";
+import { hasHost } from "./setup";
+import { refreshMenu } from "./menu-refresh";
+import {
+  openExtensionPreferences,
+  environment,
+  showToast,
+  Toast,
+} from "@raycast/api";
+import { batchGlobalVolume } from "./global-volume";
+import { sendVolumeSteps, sendControl } from "./control";
+import { DenonCommand } from "./format";
+import { getControlPreferences } from "./preferences";
+
+export async function runNoViewCommand(
+  command: DenonCommand,
+  successTitle: string,
+): Promise<void> {
+  if (!hasHost()) return openExtensionPreferences();
+  try {
+    const preferences = await getControlPreferences();
+    await sendControl(preferences, command);
+    await refreshMenu();
+    await showToast({ style: Toast.Style.Success, title: successTitle });
+  } catch (error) {
+    await showFailureToast(error, { title: "Denon command failed" });
+  }
+}
+
+export async function runVolumeShortcut(step: 1 | -1) {
+  if (!hasHost()) return openExtensionPreferences();
+  try {
+    const prefs = await getControlPreferences();
+    const receiver = encodeURIComponent(prefs.host) + "-" + prefs.port;
+    await batchGlobalVolume(
+      environment.supportPath,
+      receiver,
+      step,
+      async (steps) => {
+        await sendVolumeSteps(prefs, steps);
+        await refreshMenu();
+        await showToast(
+          Toast.Style.Success,
+          `Volume ${steps > 0 ? "+" : ""}${steps} requested`,
+        );
+      },
+    );
+  } catch (error) {
+    await showFailureToast(error, { title: "Could not adjust volume" });
+  }
+}

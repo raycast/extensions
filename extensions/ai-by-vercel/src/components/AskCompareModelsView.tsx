@@ -1,6 +1,7 @@
 import { List, showToast, Toast, Action, ActionPanel, Form, Icon, getPreferenceValues } from "@raycast/api";
 import { showFailureToast } from "@raycast/utils";
-import { useState, useMemo, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback } from "react";
+import { commandModels } from "../token-pass";
 import type { CompareFormValues, Message, AIPreferences, ModelStatus } from "../types";
 import { askMultipleModels } from "../services/ai";
 import { STREAMING_CURSOR } from "../constants";
@@ -29,14 +30,7 @@ export function AskCompareModelsView() {
   const [progressIconIndex, setProgressIconIndex] = useState(0);
 
   const preferences = getPreferenceValues<AIPreferences>();
-  const availableModels = useMemo(() => {
-    if (!preferences.AI_MODEL) {
-      return ["openai/gpt-oss-120b"];
-    }
-    return preferences.AI_MODEL.split(",")
-      .map((model) => model.trim())
-      .filter(Boolean);
-  }, [preferences.AI_MODEL]);
+  const availableModels = commandModels(preferences);
 
   useEffect(() => {
     if (!isGenerating) return;
@@ -171,13 +165,20 @@ export function AskCompareModelsView() {
         }
       >
         <Form.TextArea id="question" title="Question" placeholder="Enter your question here..." autoFocus />
-        <Form.TagPicker id="models" title="Select Models" placeholder="Select models to compare" storeValue>
+        <Form.TagPicker
+          id="models"
+          title="Select Models"
+          placeholder="Select models to compare"
+          storeValue={!preferences.tokenPassOnly}
+        >
           {availableModels.map((model) => (
             <Form.TagPicker.Item key={model} value={model} title={model} />
           ))}
         </Form.TagPicker>
         <Form.Description text="Select one or more models to compare their responses" />
-        <Form.Description text="Get the available models at: https://vercel.com/ai-gateway/models and add them to your preferences." />
+        {!preferences.tokenPassOnly && (
+          <Form.Description text="Get the available models at: https://vercel.com/ai-gateway/models and add them to your preferences." />
+        )}
       </Form>
     );
   }

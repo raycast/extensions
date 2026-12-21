@@ -1,5 +1,6 @@
+import { cashFlowTransactions, periodStart } from "../cash-flow";
 import { loadEachLogin } from "../logins";
-import { Account, getAccounts, getAllPages, log, Transaction } from "../mercury";
+import { Account, getAccounts, getAllPages, log, toError, Transaction } from "../mercury";
 
 type Input = {
   /**
@@ -11,41 +12,29 @@ type Input = {
 /**
  * Analyzes financial data from Mercury accounts and provides insights.
  * Calculates metrics like cash flow, top expenses, and income sources for the specified period.
+ * Payments that failed and transfers between the user's own accounts are left out and counted in `excluded`.
  */
 export default async function (input: Input = {}) {
   const { period = "month" } = input;
 
   try {
-    // Calculate date range based on period
-    const startDate = new Date();
-
-    switch (period) {
-      case "month":
-        startDate.setMonth(startDate.getMonth() - 1);
-        break;
-      case "quarter":
-        startDate.setMonth(startDate.getMonth() - 3);
-        break;
-      case "year":
-        startDate.setFullYear(startDate.getFullYear() - 1);
-        break;
-    }
+    const start = periodStart(period);
 
     // Fetch accounts and every transaction in the period, for each connected Mercury account.
     // An organization that can't be reached is reported in `unavailable` rather than failing the rest.
     const { results, unavailable } = await loadEachLogin(async (login) => {
       const [accounts, transactions] = await Promise.all([
         getAccounts(login.token),
-        getAllPages<Transaction>(
-          login.token,
-          `/transactions?limit=1000&start=${startDate.toISOString().split("T")[0]}`,
-          "transactions",
-        ),
+        getAllPages<Transaction>(login.token, `/transactions?limit=1000&start=${start}`, "transactions"),
       ]);
       return { accounts, transactions };
     });
     const accounts: Account[] = results.flatMap(({ value }) => value.accounts);
-    const allTransactions: Transaction[] = results.flatMap(({ value }) => value.transactions);
+    const {
+      counted: allTransactions,
+      excluded,
+      pendingCount,
+    } = cashFlowTransactions(results.flatMap(({ value }) => value.transactions));
 
     // Calculate financial metrics
     const totalBalance = accounts.reduce((sum, account) => sum + account.currentBalance, 0);
@@ -120,6 +109,8 @@ export default async function (input: Input = {}) {
         inflows,
         outflows,
         netCashFlow,
+        pendingCount,
+        excluded,
       },
       transactionsByType,
       topExpenses,
@@ -128,7 +119,8 @@ export default async function (input: Input = {}) {
       unavailable,
     };
   } catch (error) {
-    log.error("Error analyzing finances:", error);
-    throw new Error(`Error analyzing finances: ${error instanceof Error ? error.message : String(error)}`);
+    const reason = toError(error).message;
+    log.error("Couldn't analyze finances", { reason });
+    throw new Error(`Error analyzing finances: ${reason}`);
   }
 }

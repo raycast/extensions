@@ -1,0 +1,361 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "tscli",
+  "title": "Tailscale (tscli)",
+  "description": "Manage Tailscale devices, DNS, access keys and policies with the tscli CLI, with optional local connection status from Surge.",
+  "icon": "command-icon.png",
+  "author": "skyjia",
+  "access": "public",
+  "categories": ["Developer Tools", "System"],
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/skyjia/tscli-raycast.git"
+  },
+  "platforms": ["macOS"],
+  "preferences": [
+    {
+      "name": "tscliPath",
+      "type": "textfield",
+      "required": false,
+      "title": "tscli Path",
+      "description": "Path to the tscli binary. A leading ~ is expanded to your home dir. Leave empty to find it automatically.",
+      "placeholder": "~/.local/bin/tscli"
+    },
+    {
+      "name": "tailnetOverride",
+      "type": "textfield",
+      "required": false,
+      "title": "Tailnet Override",
+      "description": "Always scope API calls to this tailnet (maps to tscli -n). Leave empty to use the tailnet selected in 'Switch Tailnet', falling back to your tscli config.",
+      "placeholder": "example.ts.net"
+    },
+    {
+      "name": "selfDeviceName",
+      "type": "textfield",
+      "required": false,
+      "title": "Self Device Name",
+      "description": "This machine's Tailscale device name (label or FQDN) for Status/Menu Bar. Auto-detected via tailnet IP or name match if empty; set this explicitly when auto-detection is ambiguous (e.g. Surge-managed tunnels hide local IPs).",
+      "placeholder": "my-laptop"
+    },
+    {
+      "name": "refreshInterval",
+      "type": "dropdown",
+      "required": false,
+      "title": "Background Refresh Interval",
+      "description": "Target API refresh cadence for Status, Menu Bar and Widgets (drives the adapter cache TTL). Platform floors: Status/Menu Bar re-run every 1m, Widgets every 5m — longer values reduce API calls; shorter values only speed up the Menu Bar (its process stays alive).",
+      "default": "1m",
+      "data": [
+        { "title": "10 seconds", "value": "10s" },
+        { "title": "30 seconds", "value": "30s" },
+        { "title": "1 minute (default)", "value": "1m" },
+        { "title": "5 minutes", "value": "5m" },
+        { "title": "10 minutes", "value": "10m" },
+        { "title": "30 minutes", "value": "30m" },
+        { "title": "1 hour", "value": "1h" }
+      ]
+    },
+    {
+      "name": "writeProtection",
+      "type": "checkbox",
+      "required": false,
+      "title": "Write Protection",
+      "label": "Block write operations by default (read-only mode)",
+      "description": "When on, all write-type Tailscale API calls (create/revoke keys, DNS edits, future device & policy writes) are blocked in the adapter. Use the Toggle Write Protection command to override at runtime; the override persists until reset.",
+      "default": true
+    },
+    {
+      "name": "debugLogging",
+      "type": "checkbox",
+      "required": false,
+      "title": "Debug Logging",
+      "label": "Enable adapter debug logging",
+      "description": "Log tscli command arguments and adapter cache/diagnostic events to the extension console. Never logs credentials or HTTP bodies.",
+      "default": false
+    },
+    {
+      "name": "adminConsoleURL",
+      "type": "textfield",
+      "required": false,
+      "title": "Admin Console URL",
+      "description": "URL to the Tailscale Admin Console.",
+      "default": "https://login.tailscale.com/admin/machines",
+      "placeholder": "https://login.tailscale.com/admin/machines"
+    },
+    {
+      "name": "surgeDataplaneEnabled",
+      "type": "checkbox",
+      "required": false,
+      "title": "Surge Data-Plane (Optional)",
+      "label": "Enable Surge local data-plane status (P2P/relay visibility)",
+      "description": "Read-only enhancement: shows whether each peer connects point-to-point or via DERP relay from THIS machine's perspective, via Surge's embedded Tailscale runtime. Requires Surge for macOS with CLI/external control enabled. When unchecked, nothing is probed and no data-plane UI appears.",
+      "default": false
+    },
+    {
+      "name": "surgeCliPath",
+      "type": "textfield",
+      "required": false,
+      "title": "surge-cli Path",
+      "description": "Path to the surge-cli binary. A leading ~ is expanded to your home dir. Leave empty to find it automatically (app-bundled path first).",
+      "placeholder": "/Applications/Surge.app/Contents/Applications/surge-cli"
+    }
+  ],
+  "commands": [
+    {
+      "name": "devices",
+      "title": "All Devices",
+      "subtitle": "Tailscale (tscli)",
+      "description": "View every device in your tailnet (via tscli / Tailscale API)",
+      "mode": "view"
+    },
+    {
+      "name": "my-devices",
+      "title": "My Devices",
+      "subtitle": "Tailscale (tscli)",
+      "description": "View devices owned by the same tailnet user as this machine",
+      "mode": "view"
+    },
+    {
+      "name": "services",
+      "title": "Services",
+      "subtitle": "Tailscale (tscli)",
+      "description": "View the services available in your tailnet",
+      "mode": "view"
+    },
+    {
+      "name": "switch-tailnet",
+      "title": "Switch Tailnet",
+      "subtitle": "Tailscale (tscli)",
+      "description": "Switch the tailnet this extension operates on (tscli profiles)",
+      "mode": "view"
+    },
+    {
+      "name": "exit-nodes",
+      "title": "Exit Nodes",
+      "subtitle": "Tailscale (tscli)",
+      "description": "View exit nodes (read-only). tscli currently omits the exit-node flag so the list may be empty; enabling happens in your client/Surge",
+      "mode": "view"
+    },
+    {
+      "name": "admin-console",
+      "title": "Admin Console",
+      "subtitle": "Tailscale (tscli)",
+      "description": "Open the Tailscale Admin Console",
+      "mode": "no-view",
+      "preferences": []
+    },
+    {
+      "name": "status",
+      "title": "Status",
+      "subtitle": "Tailscale (tscli)",
+      "description": "Show this device's API-side status as the command's subtitle (LastSeen-based, not local daemon state)",
+      "mode": "no-view",
+      "interval": "1m",
+      "preferences": [
+        {
+          "name": "statusShowHostname",
+          "type": "checkbox",
+          "required": false,
+          "title": "Status Display",
+          "label": "Show Hostname",
+          "description": "Show the device hostname in the menu bar subtitle",
+          "default": true
+        },
+        {
+          "name": "statusShowIP",
+          "type": "checkbox",
+          "required": false,
+          "label": "Show IP Address",
+          "description": "Show the Tailscale IP address in the menu bar subtitle",
+          "default": true
+        },
+        {
+          "name": "statusShowTailnetName",
+          "type": "checkbox",
+          "required": false,
+          "label": "Show Tailnet Name",
+          "description": "Show your tailnet name in the menu bar subtitle",
+          "default": true
+        }
+      ]
+    },
+    {
+      "name": "doctor",
+      "title": "Run Doctor",
+      "subtitle": "Tailscale (tscli)",
+      "description": "Check tscli installation, credentials, tailnet reachability and self-device resolution",
+      "mode": "view"
+    },
+    {
+      "name": "device-detail",
+      "title": "Device Detail",
+      "subtitle": "Tailscale (tscli)",
+      "description": "Rich per-device view: full record, subnet routes, posture attributes",
+      "mode": "view"
+    },
+    {
+      "name": "subnet-routes",
+      "title": "Subnet Routes",
+      "subtitle": "Tailscale (tscli)",
+      "description": "View advertised and enabled subnet routes across devices",
+      "mode": "view"
+    },
+    {
+      "name": "dns",
+      "title": "DNS Settings",
+      "subtitle": "Tailscale (tscli)",
+      "description": "View and edit tailnet DNS: MagicDNS, nameservers, search paths, split DNS",
+      "mode": "view"
+    },
+    {
+      "name": "keys",
+      "title": "Access Keys",
+      "subtitle": "Tailscale (tscli)",
+      "description": "List, create, and revoke tailnet auth keys (ephemeral by default)",
+      "mode": "view"
+    },
+    {
+      "name": "policy-view",
+      "title": "Policy / ACL",
+      "subtitle": "Tailscale (tscli)",
+      "description": "View and edit the tailnet policy (ACL) HuJSON file, with pre-edit archival and rollback",
+      "mode": "view"
+    },
+    {
+      "name": "tailnet-info",
+      "title": "Tailnet Info",
+      "subtitle": "Tailscale (tscli)",
+      "description": "Show org tailnets and current tailnet settings, and edit tailnet settings",
+      "mode": "view"
+    },
+    {
+      "name": "contacts-view",
+      "title": "Tailnet Contacts",
+      "subtitle": "Tailscale (tscli)",
+      "description": "Show and edit account/security/support contacts of the active tailnet",
+      "mode": "view"
+    },
+    {
+      "name": "users",
+      "title": "Tailnet Users",
+      "subtitle": "Tailscale (tscli)",
+      "description": "List tailnet users, view user detail and remove users",
+      "mode": "view"
+    },
+    {
+      "name": "webhooks",
+      "title": "Webhooks",
+      "subtitle": "Tailscale (tscli)",
+      "description": "List, create, edit and delete tailnet webhooks",
+      "mode": "view"
+    },
+    {
+      "name": "oauth-apps",
+      "title": "OAuth Apps",
+      "subtitle": "Tailscale (tscli)",
+      "description": "List, create, edit and delete tailnet OAuth apps",
+      "mode": "view"
+    },
+    {
+      "name": "write-protection",
+      "title": "Toggle Write Protection",
+      "subtitle": "Tailscale (tscli)",
+      "description": "View and flip the extension-wide read-only guard for write-type API calls (default: protected)",
+      "mode": "view"
+    },
+    {
+      "name": "device-cleanup",
+      "title": "Cleanup Disconnected Devices",
+      "subtitle": "Tailscale (tscli)",
+      "description": "Bulk-remove stale devices via tscli dry-run preview, typed DELETE confirmation and --confirm (write-protected)",
+      "mode": "view"
+    },
+    {
+      "name": "report-issue",
+      "title": "Report Issue / Feedback",
+      "subtitle": "Tailscale (tscli)",
+      "description": "Collect a privacy-safe diagnostic context to copy into a GitHub issue or PR, and open the bug/feature templates (nothing is sent automatically)",
+      "mode": "view"
+    },
+    {
+      "name": "menubar",
+      "title": "Menu Bar Tailscale (tscli)",
+      "subtitle": "Tailscale (tscli)",
+      "description": "Show tailnet status in the menu bar with your devices, exit nodes and tailnet switcher",
+      "mode": "menu-bar",
+      "interval": "1m",
+      "preferences": [
+        {
+          "name": "menubarShowHostname",
+          "type": "checkbox",
+          "required": false,
+          "title": "Menu Bar Display",
+          "label": "Show Hostname",
+          "description": "Show your device hostname next to the menu bar icon",
+          "default": false
+        },
+        {
+          "name": "menubarShowIP",
+          "type": "checkbox",
+          "required": false,
+          "label": "Show IP Address",
+          "description": "Show your Tailscale IP next to the menu bar icon",
+          "default": false
+        },
+        {
+          "name": "menubarShowTailnetName",
+          "type": "checkbox",
+          "required": false,
+          "label": "Show Tailnet Name",
+          "description": "Show your tailnet name next to the menu bar icon",
+          "default": true
+        },
+        {
+          "name": "menubarIconStyle",
+          "type": "dropdown",
+          "required": false,
+          "title": "Menu Bar Icon",
+          "description": "Choose the icon to show in the menu bar",
+          "default": "tscli_logo",
+          "data": [
+            { "title": "tscli Logo (template)", "value": "tscli_logo" },
+            { "title": "Status Dot", "value": "status_dot" }
+          ]
+        }
+      ]
+    }
+  ],
+  "widgets": [
+    {
+      "name": "widget-status",
+      "title": "Tailscale Status",
+      "description": "This device's API-side Tailscale status: online flag, IP, tailnet, LastSeen freshness.",
+      "interval": "5m"
+    },
+    {
+      "name": "widget-devices",
+      "title": "Tailnet Devices",
+      "description": "Your tailnet devices, online first, with their Tailscale IPs and copy actions.",
+      "interval": "5m"
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.18.0",
+    "@raycast/utils": "^2.3.3"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "22.10.0",
+    "@types/react": "19.3.0",
+    "eslint": "^9.39.5",
+    "prettier": "^3.10.2",
+    "typescript": "^5.9.3"
+  },
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "publish": "npx @raycast/api@latest publish"
+  }
+}

@@ -1,97 +1,85 @@
 import { Action, ActionPanel, Icon, List } from "@raycast/api";
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import ItemFieldList from "~/components/searchVault/ItemFieldList";
 import { useVaultContext } from "~/context/vault";
 import { Item } from "~/types/vault";
 import { captureException } from "~/utils/development";
-import { ListLoadingView } from "../ListLoadingView";
+import { FailedToLoadVaultItemsError, getDisplayableErrorMessage } from "~/utils/errors";
 import VaultItemContext from "./context/vaultItem";
-import useGetUpdatedVaultItem from "./utils/useGetUpdatedVaultItem";
+import { resolvePendingField } from "./utils/buildFieldSections";
+import type { ItemField } from "./types/item-field";
 
-enum Status {
-  LOADING,
-  ERROR,
-  COMPLETE,
-}
-
-type ItemDetails = {
-  selectedItem: Item;
-};
-
-/**
- * Detail screen for a single vault item.
- */
-function ItemDetails({ selectedItem }: ItemDetails) {
-  const { folders } = useVaultContext();
-  const getUpdatedVaultItem = useGetUpdatedVaultItem();
-
-  const [status, setStatus] = useState<Status>(Status.LOADING);
-  const [item, setItem] = useState<Item | null>(selectedItem);
-  const [error, setError] = useState<Error | null>(null);
-
-  const fetchItem = useCallback(async () => {
-    setStatus(Status.LOADING);
-    setError(null);
-    setItem(null);
-    try {
-      const fullItem = await getUpdatedVaultItem(selectedItem, (i) => i);
-      setItem(fullItem);
-      setStatus(Status.COMPLETE);
-    } catch (err) {
-      setError(err instanceof Error ? err : new Error(String(err)));
-      setStatus(Status.ERROR);
-      captureException("Failed to load item details", err);
-    }
-  }, [selectedItem]);
+function ItemDetails({ selectedItem }: { selectedItem: Item }) {
+  const { folders, itemLoader } = useVaultContext();
+  const [item, setItem] = useState(selectedItem);
+  const [error, setError] = useState<string>();
+  const [attempt, retry] = useState(0);
+  const active = useRef(false);
+  const pending = itemLoader.isCached(item);
 
   useEffect(() => {
-    void fetchItem();
-  }, [fetchItem]);
+    active.current = true;
+    return () => {
+      active.current = false;
+    };
+  }, []);
 
-  const tryAgainActionPanel = (
-    <ActionPanel>
-      <Action title="Try Again" icon={Icon.ArrowClockwise} onAction={() => void fetchItem()} />
-    </ActionPanel>
-  );
-
-  if (status === Status.LOADING) {
-    return (
-      <List navigationTitle={`Getting '${selectedItem.name}' details...`} searchBarPlaceholder="Filter fields">
-        <ListLoadingView title="Loading..." description="Getting item details." />
-      </List>
+  useEffect(() => {
+    if (!pending) return;
+    let cancelled = false;
+    void itemLoader.resolve(item).then(
+      (live) => {
+        if (!cancelled) setItem(live);
+      },
+      (err) => {
+        if (cancelled) return;
+        captureException("Failed to load item details", err);
+        setError(
+          err instanceof FailedToLoadVaultItemsError
+            ? err.message
+            : getDisplayableErrorMessage(err) || "Please try again."
+        );
+      }
     );
-  }
+    return () => {
+      cancelled = true;
+    };
+  }, [itemLoader, item, pending, attempt]);
 
-  if (status === Status.ERROR) {
+  if (error) {
     return (
-      <List navigationTitle={`Failed getting '${selectedItem.name}' details`} searchBarPlaceholder="">
+      <List navigationTitle={selectedItem.name}>
         <List.EmptyView
           icon={Icon.ExclamationMark}
           title="Failed to load item"
-          description={error?.message}
-          actions={tryAgainActionPanel}
+          description={error}
+          actions={
+            <ActionPanel>
+              <Action
+                title="Try Again"
+                icon={Icon.ArrowClockwise}
+                onAction={() => {
+                  setError(undefined);
+                  retry((n) => n + 1);
+                }}
+              />
+            </ActionPanel>
+          }
         />
       </List>
     );
   }
 
-  if (!item) {
-    return (
-      <List navigationTitle={`No '${selectedItem.name}' details`} searchBarPlaceholder="">
-        <List.EmptyView
-          icon={Icon.QuestionMark}
-          title="No information found"
-          description="The Bitwarden CLI responded successfully, but no information was given."
-          actions={tryAgainActionPanel}
-        />
-      </List>
-    );
+  async function getField(field: ItemField) {
+    const live = await itemLoader.resolve(item);
+    if (!active.current) return;
+    return resolvePendingField(item, live, field);
   }
 
-  const folderName = folders.find((f) => f.id === selectedItem.folderId)?.name;
+  const folderName = folders.find((f) => f.id === item.folderId)?.name;
   return (
     <VaultItemContext.Provider value={item}>
-      <ItemFieldList item={item} folderName={folderName} />
+      <ItemFieldList item={item} folderName={folderName} pendingField={pending ? getField : undefined} />
     </VaultItemContext.Provider>
   );
 }

@@ -39,6 +39,17 @@ test("WA Smart Sender keeps its favicon and direct HTTP registry configuration",
   assert.equal(server.url, entry.remoteUrl);
 });
 
+test("Terno uses the local bridge bundled with the Mac app", () => {
+  const entry = OFFICIAL_ENTRIES.find((item) => item.name === "terno");
+  assert.ok(entry);
+  assert.ok(matchesRegistrySearch(entry, "email"));
+  const server = getRaycastServer(entry);
+  assert.equal(server.transport, "stdio");
+  assert.equal(server.command, "/Applications/Terno.app/Contents/Resources/bin/terno-mcp");
+  assert.deepEqual(server.args, []);
+  assert.equal(server.env, undefined);
+});
+
 test("Kilobat uses the installed local executable and explains its prerequisites", () => {
   const server = getRaycastServer(kilobat);
   assert.equal(server.transport, "stdio");
