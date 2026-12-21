@@ -1,6 +1,6 @@
 # Agent Usage Changelog
 
-## [Add Vercel Token Pass usage] - {PR_MERGE_DATE}
+## [Add Vercel Token Pass usage] - 2026-12-21
 
 - Track the Vercel Token Pass monthly allowance and 5-hour window in the list, menu bar, widget, and background refresh
 - Add a **Vercel AI Gateway API Key** preference for a standard AI Gateway API key; only the Token Pass allowance is read and AI Gateway credits are ignored
