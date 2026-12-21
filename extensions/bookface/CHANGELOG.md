@@ -1,6 +1,6 @@
 # Bookface Changelog
 
-## [Strict Redaction hides emails in logs] - {PR_MERGE_DATE}
+## [Strict Redaction hides emails in logs] - 2026-12-21
 
 - Debug logs no longer hide email addresses unless **Strict Redaction** is on. With it on, they are hidden everywhere, including inside links, and the preference's label now says so.
 - Names and titles with brackets, parentheses, underscores, or asterisks now show as written instead of as math or emphasis.
