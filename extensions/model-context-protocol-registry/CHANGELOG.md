@@ -4,6 +4,10 @@
 
 - Search for B2B creators, newsletters and podcasts over Streamable HTTP. The server is read-only and requires no API key. Other clients can use the `mcp-remote` fallback.
 
+## [Add Card Weather MCP Server] - 2026-12-21
+
+- Add Card Weather to the official registry: dated, sourced rules for 17 crypto debit and credit cards (fees, FX, cashback, limits, countries and recent changes), each with a truth label, source URL and check date. Hosted Streamable HTTP server at https://mcp.cardweather.com with no sign-in or API key; connects directly in Raycast, with an `mcp-remote` fallback for other clients.
+
 ## [Add MakersMCP MCP Server] - 2026-12-21
 
 - Add MakersMCP to the official registry: eight open source kits for makers (easybrandkit, easyfontkit, easyscreenshotkit, launch-film, reframekit, easycaptionkit, musicfit and voiceoverfit) in one local stdio server from npm, `npx -y makersmcp@0.2.8`, that runs on your own machine with no account or key.
