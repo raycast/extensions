@@ -1,6 +1,6 @@
 # Echo Changelog
 
-## [Now Playing Widget] - {PR_MERGE_DATE}
+## [Now Playing Widget] - 2026-12-21
 
 - Now Playing widget: see what's playing in Raycast's widget row, with the album cover or video thumbnail where there is one, and play or pause it from the widget. Covers need Echo 1.0.38 or later.
 
