@@ -4,6 +4,22 @@
 
 - Search for B2B creators, newsletters and podcasts over Streamable HTTP. The server is read-only and requires no API key. Other clients can use the `mcp-remote` fallback.
 
+## [Update Skillfiles MCP Server] - 2026-12-21
+
+- Update the Skillfiles server, homepage and icon to use skillfiles.io.
+
+## [Add ChargebackDesk MCP Server] - 2026-12-21
+
+- Add ChargebackDesk to the official registry: Stripe disputes (chargebacks) with each deadline, the questions a response needs, and the response and evidence written from Stripe's records and the seller's. Hosted Streamable HTTP server at https://app.thechargebackdesk.com/mcp with OAuth sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
+## [Add Tanqory Store and Partners MCP servers] - 2026-12-21
+
+- Add Tanqory Store and Partners with native HTTP connections in Raycast and a pinned local OAuth proxy fallback for other clients. Both endpoints require Tanqory sign-in and account-specific access.
+
+## [Add Pitstop] - 2026-12-21
+
+- Check the progress of a local Claude Code task queue with Pitstop. The read-only server reports counts and handoff status without task text.
+
 ## [Add Corveil MCP Server] - 2026-12-21
 
 - Add Corveil to the official registry: your organization's shared memory for people and agents. Hosted Streamable HTTP server at https://corveil.io/mcp with OAuth 2.1 sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.

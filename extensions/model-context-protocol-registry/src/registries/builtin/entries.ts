@@ -8,6 +8,40 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "chargebackdesk",
+    title: "ChargebackDesk",
+    description:
+      "Work on the disputes (chargebacks) on your Stripe account from your AI assistant: list each dispute with its deadline, see what a response needs, save your answers to its questions, and read the response and evidence written from Stripe's records and yours. Responses are sent on the ChargebackDesk website, never from the chat; three tools change ChargebackDesk's own records only. Official server run by ChargebackDesk. Hosted Streamable HTTP server at https://app.thechargebackdesk.com/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth sign-in, no API key in the configuration. A ChargebackDesk account with your Stripe account connected is required; connecting costs nothing.",
+    icon: "https://thechargebackdesk.com/assets/apple-touch-icon.png",
+    homepage: "https://thechargebackdesk.com/assistants/mcp?ref=raycast",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://app.thechargebackdesk.com/mcp"],
+    },
+    remoteUrl: "https://app.thechargebackdesk.com/mcp",
+  },
+  {
+    name: "pitstop",
+    title: "Pitstop",
+    description:
+      "Check a local Claude Code task queue. See counts, phase and handoff status without sharing prompts or transcripts. Read-only. Replace /absolute/path/to/project with a Pitstop project folder on macOS or Linux.",
+    icon: Icon.Terminal,
+    homepage: "https://github.com/jackpas23/pitstop/blob/main/docs/mcp.md",
+    configuration: {
+      command: "uvx",
+      args: [
+        "--python",
+        "3.13",
+        "--with",
+        "mcp==2.4.0",
+        "pitstop-queue@0.4.0",
+        "--root",
+        "/absolute/path/to/project",
+        "mcp",
+      ],
+    },
+  },
+  {
     name: "corveil",
     title: "Corveil",
     description:
@@ -1669,6 +1703,32 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     remoteUrl: "https://itsha.com/mcp",
   },
   {
+    name: "tanqory-store",
+    title: "Tanqory Store",
+    description:
+      "Work with one Tanqory store's products, collections, inventory, content and themes within the scopes the merchant approves. Official hosted Streamable HTTP server with OAuth 2.1 sign-in, dynamic client registration and PKCE. A Tanqory account with access to a store is required. Raycast connects directly over HTTP; other clients use the local mcp-remote proxy and require Node.js. Some model-backed Tanqory tools may incur charges under the merchant's plan.",
+    icon: "https://raw.githubusercontent.com/tanqory/mcp-connectors/cdfb5494a4c673d6215d4054a69f328d622307e0/plugins/tanqory-store/assets/composer-icon.png",
+    homepage: "https://docs.tanqory.com/connectors/",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote@0.18.3", "https://mcp.tanqory.com"],
+    },
+    remoteUrl: "https://mcp.tanqory.com",
+  },
+  {
+    name: "tanqory-partners",
+    title: "Tanqory Partners",
+    description:
+      "For Tanqory partners: work with development stores, theme versions, checks and theme submissions within the authorized partner account. Official hosted Streamable HTTP server with OAuth 2.1 sign-in, dynamic client registration and PKCE. A Tanqory partner account is required. Raycast connects directly over HTTP; other clients use the local mcp-remote proxy and require Node.js. Review the actual requested action before approving changes.",
+    icon: "https://raw.githubusercontent.com/tanqory/mcp-connectors/cdfb5494a4c673d6215d4054a69f328d622307e0/plugins/tanqory-partners/assets/composer-icon.png",
+    homepage: "https://docs.tanqory.com/connectors/tools/",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote@0.18.3", "https://mcp.tanqory.com/partners"],
+    },
+    remoteUrl: "https://mcp.tanqory.com/partners",
+  },
+  {
     name: "homelo",
     title: "Homelo",
     description:
@@ -2147,13 +2207,13 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     title: "Skillfiles",
     description:
       "A private library of reusable skills for coding agents, served over MCP with OAuth. Official server run by Skillfiles. Hosted Streamable HTTP server with OAuth 2.1 sign-in (dynamic client registration); a Skillfiles account is required. Raycast connects directly over HTTP; other clients use the local mcp-remote proxy, which requires Node.js.",
-    icon: "https://skillfiles.dev/icon-512.png",
-    homepage: "https://skillfiles.dev",
+    icon: "https://skillfiles.io/icon-512.png",
+    homepage: "https://skillfiles.io",
     configuration: {
       command: "npx",
-      args: ["-y", "mcp-remote", "https://app.skillfiles.dev/mcp"],
+      args: ["-y", "mcp-remote", "https://skillfiles.io/mcp"],
     },
-    remoteUrl: "https://app.skillfiles.dev/mcp",
+    remoteUrl: "https://skillfiles.io/mcp",
   },
   {
     name: "firmkit",
