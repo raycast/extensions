@@ -1,5 +1,9 @@
 # Is Agentic Changelog
 
+## [Improve Widget] - {PR_MERGE_DATE}
+
+- Show each website in the Readiness Scores widget as a dial colored by its score.
+
 ## [Add Widget] - {PR_MERGE_DATE}
 
 - Add a **Readiness Scores** widget that lists the scores of recently checked websites above Raycast's root search.
