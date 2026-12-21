@@ -231,6 +231,8 @@ function DeviceRow({
   const subtitle = `${deviceSubtitle(d)}${showOwner && d.user ? ` · ${d.user}` : ""}`;
   const ip = primaryIp(d);
   const name = copyName(d);
+  const sshUser = prefs().sshUser?.trim();
+  const sshTarget = d.ipv4 ? (sshUser ? `${sshUser}@${d.ipv4}` : d.ipv4) : undefined;
 
   const markdown = () => {
     const rows = [
@@ -289,6 +291,8 @@ function DeviceRow({
               await Clipboard.copy(magic);
             }}
           />
+          {sshTarget && <Action.CopyToClipboard title="Copy SSH" content={`ssh ${sshTarget}`} icon={Icon.Terminal} />}
+          {sshTarget && <Action.CopyToClipboard title="Copy Mosh" content={`mosh ${sshTarget}`} icon={Icon.Terminal} />}
           <Action
             title="Set as This Machine"
             icon={Icon.Person}

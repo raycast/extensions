@@ -1,5 +1,9 @@
 # Changelog
 
+## [1.1.0] - 2026-12-22
+
+- New "Copy SSH" and "Copy Mosh" actions on device rows — copies `ssh <host>` / `mosh <host>` for the device's Tailscale IPv4. The optional "SSH User" preference prepends a username (`ssh user@<ip>`).
+
 ## [1.0.3] - 2026-12-22
 
 - Search placeholders added to every list and form field for clearer filtering and input hints.
