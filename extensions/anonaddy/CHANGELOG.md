@@ -1,5 +1,10 @@
 # Addy Changelog
 
+## [Edit alias from name] - 2026-12-21
+
+### Added
+- Edit an alias's From Name (shown when sending or replying from the alias)
+
 ## [Pin and unpin aliases] - 2026-12-20
 
 ### Added
