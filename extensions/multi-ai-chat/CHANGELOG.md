@@ -1,5 +1,17 @@
 # Multi AI Chat Changelog
 
+## [Add Gemini, Agent Bridge, and Prompt Options] - 2026-12-18
+
+- Add Gemini, which types and sends the prompt after its tab opens, with an optional Deep research mode for saved prompts.
+- Add an Agent Bridge command that lets local AI agents manage and run saved prompts in the background.
+- Add an optional browser per saved prompt, and ego lite to the supported browsers.
+- Add a `{browser-url}` placeholder to saved prompts that inserts the focused browser tab's URL through the Raycast browser extension.
+- Add per-prompt ChatGPT options to choose the model and open a temporary chat.
+- Add a per-prompt ChatGPT reasoning level that is set on chatgpt.com before the prompt is sent automatically.
+- Add optional preferences that send ChatGPT prompts and confirm Grok's "Send this message?" dialog automatically in Chrome, Vivaldi, Brave, or Edge.
+- Add Duplicate Saved Prompt and an optional hotkey label shown in the saved prompts list.
+- Show a preview pane in Saved Prompts with the prompt text, destinations, input, browser, and per-service options, and search saved prompts by provider name.
+
 ## [Improve Saved Prompt Reliability] - 2026-11-10
 
 - Prevent concurrent operations on the same Mac from reverting saved prompt edits.

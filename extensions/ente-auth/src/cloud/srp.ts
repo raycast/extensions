@@ -1,3 +1,4 @@
+import "./webcrypto";
 import { SRP, SrpClient } from "fast-srp-hap";
 import sodium from "libsodium-wrappers-sumo";
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";

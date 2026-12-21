@@ -1,3 +1,4 @@
+import { memo } from "react";
 import { List } from "@raycast/api";
 import VaultItemActionPanel from "~/components/searchVault/ItemActionPanel";
 import VaultItemContext from "~/components/searchVault/context/vaultItem";
@@ -28,4 +29,4 @@ const VaultItem = ({ item, folder }: VaultItemProps) => {
   );
 };
 
-export default VaultItem;
+export default memo(VaultItem);

@@ -1,118 +1,87 @@
-import { Action, ActionPanel, Color, getPreferenceValues, Icon, List, showToast, Toast } from "@raycast/api";
-import { useFetch } from "@raycast/utils";
-import { Incident, incidentSchema, WhoamiSchema } from "./api/schema";
+import { Action, ActionPanel, Color, Icon, List, showToast, Toast } from "@raycast/api";
+import { useCachedPromise } from "@raycast/utils";
+import { incidentUrl, listIncidents, setIncidentStatus } from "./api/client";
+import { Incident } from "./api/schema";
 
 export default function ShowIncidents() {
-  const preferences = getPreferenceValues<Preferences>();
-
   const {
     isLoading,
     data: incidents,
     mutate,
-  } = useFetch("https://api.openstatus.dev/v1/incident", {
-    headers: {
-      "x-openstatus-key": `${preferences.access_token}`,
-    },
-    mapResult(result) {
-      return { data: incidentSchema.array().parse(result) };
-    },
+  } = useCachedPromise(listIncidents, [], {
     keepPreviousData: true,
     initialData: [],
   });
 
-  const { isLoading: isWhoamiLoading, data: whoamiData } = useFetch("https://api.openstatus.dev/v1/whoami", {
-    headers: {
-      "x-openstatus-key": `${preferences.access_token}`,
-    },
-    mapResult(result) {
-      return { data: WhoamiSchema.parse(result) };
-    },
-  });
-
-  async function updateIncident(incident: Incident, { action }: { action: "acknowledge" | "resolve" }) {
+  async function updateIncident(incident: Incident, { status }: { status: "mitigated" | "resolved" }) {
     const toast = await showToast(
       Toast.Style.Animated,
-      action === "acknowledge" ? "Acknowledging" : "Resolving",
-      incident.id.toString(),
+      status === "mitigated" ? "Mitigating" : "Resolving",
+      incident.title,
     );
     try {
-      const at = new Date().toISOString();
-      const body = action === "acknowledge" ? { acknowledgedAt: at } : { resolvedAt: at };
-      await mutate(
-        fetch(`https://api.openstatus.dev/v1/incident/${incident.id}`, {
-          method: "PUT",
-          headers: {
-            "x-openstatus-key": `${preferences.access_token}`,
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify(body),
-        }),
-        {
-          optimisticUpdate(data) {
-            const index = data.findIndex((i) => i.id === incident.id);
-            data[index] = { ...incident, ...body };
-            return data;
-          },
+      await mutate(setIncidentStatus(incident.id, status), {
+        optimisticUpdate(data) {
+          return data.map((i) =>
+            i.id === incident.id
+              ? { ...i, status, ...(status === "resolved" && { resolvedAt: new Date().toISOString() }) }
+              : i,
+          );
         },
-      );
+      });
       toast.style = Toast.Style.Success;
-      toast.title = action === "acknowledge" ? "Acknowledged" : "Resolved";
-    } catch {
+      toast.title = status === "mitigated" ? "Mitigated" : "Resolved";
+    } catch (error) {
       toast.style = Toast.Style.Failure;
-      toast.title = action === "acknowledge" ? "Could not acknowledge" : "Could not resolve";
+      toast.title = status === "mitigated" ? "Could not mitigate" : "Could not resolve";
+      toast.message = error instanceof Error ? error.message : undefined;
     }
   }
 
-  const acknowledgeIcon = { source: Icon.Warning, tintColor: Color.Yellow };
+  const mitigateIcon = { source: Icon.Warning, tintColor: Color.Yellow };
   const resolveIcon = { source: Icon.Check, tintColor: Color.Green };
 
   return (
-    <List isLoading={isLoading || isWhoamiLoading}>
+    <List isLoading={isLoading}>
       {incidents.map((incident) => {
-        const accessories: List.Item.Accessory[] = [];
-        if (incident.acknowledgedAt)
-          accessories.push({
-            icon: acknowledgeIcon,
-            date: new Date(incident.acknowledgedAt),
-            tooltip: `Acknowledged At: ${incident.acknowledgedAt}`,
-          });
-        if (incident.resolvedAt)
+        const accessories: List.Item.Accessory[] = [{ tag: incident.severity }];
+        if (incident.status === "resolved" && incident.resolvedAt)
           accessories.push({
             icon: resolveIcon,
             date: new Date(incident.resolvedAt),
             tooltip: `Resolved At: ${incident.resolvedAt}`,
           });
+        const canChange = !incident.closedAt;
         return (
           <List.Item
             key={incident.id}
             icon={
-              incident.resolvedAt
+              incident.status === "resolved"
                 ? resolveIcon
-                : incident.acknowledgedAt
-                  ? acknowledgeIcon
-                  : { source: Icon.Warning, tintColor: Color.Red }
+                : incident.status === "mitigated"
+                  ? mitigateIcon
+                  : incident.status === "open"
+                    ? { source: Icon.Warning, tintColor: Color.Red }
+                    : { source: Icon.Circle, tintColor: Color.SecondaryText }
             }
-            title={`Monitor: ${incident.monitorId}`}
+            title={incident.title}
             subtitle={`started: ${incident.startedAt}`}
             accessories={accessories}
             actions={
               <ActionPanel>
-                <Action.OpenInBrowser
-                  title="View Incident"
-                  url={`https://www.openstatus.dev/app/${whoamiData?.slug}/incidents/${incident.id}/overview`}
-                />
-                {!incident.acknowledgedAt && (
+                <Action.OpenInBrowser title="View Incident" url={incidentUrl(incident.id)} />
+                {canChange && incident.status === "open" && (
                   <Action
-                    icon={acknowledgeIcon}
-                    title="Acknowledge Incident"
-                    onAction={() => updateIncident(incident, { action: "acknowledge" })}
+                    icon={mitigateIcon}
+                    title="Mitigate Incident"
+                    onAction={() => updateIncident(incident, { status: "mitigated" })}
                   />
                 )}
-                {incident.acknowledgedAt && !incident.resolvedAt && (
+                {canChange && (incident.status === "open" || incident.status === "mitigated") && (
                   <Action
                     icon={resolveIcon}
                     title="Resolve Incident"
-                    onAction={() => updateIncident(incident, { action: "resolve" })}
+                    onAction={() => updateIncident(incident, { status: "resolved" })}
                   />
                 )}
               </ActionPanel>

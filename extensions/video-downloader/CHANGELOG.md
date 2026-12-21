@@ -1,5 +1,46 @@
 # Video Downloader Changelog
 
+## [Subtitles] - 2026-12-20
+
+- A new **Download Subtitles** action saves a video's subtitles as an `.srt` file, in any written or auto-generated language the site offers. It's in Download Video once the formats load, and on a finished download in Download History, where the file goes beside the video
+- A **Subtitles** checkbox in Download Video saves the chosen language's `.srt` beside every download, and stays on until you turn it off
+- Download History tags each video with the subtitle languages saved beside it, with a color per language, and a new **Open Subtitles** action opens them. Languages you already have are marked "Downloaded" when you pick one
+- Download History has a sidebar with the video's thumbnail, details and saved subtitles; click a language to open its file. **Hide Sidebar** (⌘⇧D) turns it off
+- Download History shows each video's site instead of its full URL, and a checkmark instead of "Completed", leaving more room for the title
+- **Remove from List** in Download History is now **Remove from History**, with the shortcut ⌃X and a toast once the entry is gone
+- Video Downloader now ignores your yt-dlp config file, which could change where files are saved. To apply it, for a proxy or a rate limit, turn on the new **Use yt-dlp Config File** preference
+- A download folder with a `$` in its name, such as `$Videos`, now gets the file. yt-dlp used to read the `$` as a variable and save somewhere else
+- The Download Video and transcript AI tools now refuse text that isn't a video link instead of passing it to yt-dlp
+- **Strict Redaction** now hides email addresses in debug logs too. With it off, the logs show them
+
+## [Optional Local Transcription] - 2026-12-19
+
+- Extract Video Transcript can now use Desert Ant Voz on Apple Silicon when the requested subtitles are missing or empty. Enable it in preferences after installing the CLI.
+
+## [Background Downloads] - 2026-12-17
+
+- Downloads now keep going after you close Raycast. A new **Download History** command lists active and finished downloads, with actions to cancel one, open the file or its folder, copy its path, and clear finished downloads
+- On macOS, a notification says when a download finishes or fails. Canceling a download sends none
+- Progress now shows the item number in a playlist, the speed and the time left, and a Packaging step while yt-dlp merges the file
+- When a playlist finishes, the toast says how many items were downloaded and how many were already in your download folder
+- Pressing Download again for a download that's still running says "Download Already Running" instead of starting a second copy
+- Links to an M4A or MP4 file, and sites such as Newgrounds, now list their formats in the Format dropdown
+- A video with no sound downloads as is, and Vimeo's audio streams now appear under Audio Only
+- A video that needs you signed in, such as on Vimeo, now says "Video Requires Sign-In" and names the browser to sign in with
+- When a link has no video yt-dlp can find, the extension reads at most 5 MB of the page to look for an embedded player, and now gives up early if the link is a media file or a large download
+
+## [Setup Checks] - 2026-12-16
+
+- When an outdated yt-dlp can't read a YouTube video, the error now says "yt-dlp Needs an Update" and leads with Update Libraries (⌘⇧U on macOS, Ctrl+Shift+U on Windows), instead of the misleading "Requested format is not available"
+- A yt-dlp more than 30 days old now shows a note under the URL field, before it fails
+- Update Libraries now also checks your setup: yt-dlp's age, the JavaScript runtime (Deno) and challenge solver YouTube needs, ffmpeg and ffprobe, and whether your browser's cookies can be read
+- After an upgrade, a video that failed to load is loaded again automatically
+- Pages that yt-dlp reads as a single file, such as a podcast episode, now load and offer that file, instead of failing with "Cannot read properties of undefined"
+- A video embedded in a page that yt-dlp can't read on its own, such as a Mux player or a video file linked in the page, is now found and offered under the page's title. A page with no video says "No Video Found" instead of "No video formats found!; please report this issue"
+- "Open in Finder" is now "Show in Finder" ("Show in Explorer" on Windows)
+- The debug log's list of formats is now an aligned table with rounded numbers
+- Updated dependencies, including execa 10, ESLint 10 and TypeScript 6
+
 ## [Fix] - 2026-10-31
 
 - Auto-dubbed YouTube videos no longer fill the Format dropdown with identical-looking copies of each format, one per dubbed language. Each format is listed once, and a new Audio Language dropdown (shown only for dubbed videos) picks the soundtrack, defaulting to the original.
