@@ -320,16 +320,25 @@ export function FeedForm(props: EditorProps) {
   const { library } = useLibrary();
   const { push } = useNavigation();
   const [createdId, setCreatedId] = useState<string>();
-  // Keep an open editor mounted through a failed poll. Never carry a draft into another account.
-  const [editingAs, setEditingAs] = useState<string>();
+  // A failed poll clears checks. Keep the editor mounted, but never use
+  // this snapshot to authorize saving or carry it across a session change.
+  const [lastEditor, setLastEditor] = useState<{
+    account: string;
+    created?: Check;
+  }>();
   const reconnecting = syncError && !needsSignIn;
   const account = reconnecting
-    ? editingAs
+    ? lastEditor?.account
     : canManage && enabled
       ? owner
       : undefined;
-  useEffect(() => setEditingAs(account), [account]);
-  if (!account) {
+  const created = checks.find((c) => c.id === createdId);
+  useEffect(() => {
+    if (!reconnecting)
+      setLastEditor(account ? { account, created } : undefined);
+  }, [account, created, reconnecting]);
+  const track = props.track ?? (reconnecting ? lastEditor?.created : created);
+  if (!account || (reconnecting && createdId && !track)) {
     if (syncing) return <List isLoading />;
     if (!reconnecting && !canManage)
       return (
@@ -357,8 +366,6 @@ export function FeedForm(props: EditorProps) {
     );
   }
   const { seed, mode, resume } = props;
-  // Back from the results edits the saved track instead of submitting another paid search.
-  const track = props.track ?? checks.find((c) => c.id === createdId);
   const slots = positions(library, trackIds).slice(0, library?.width ?? 4);
   return (
     <TrackEditor
