@@ -1,6 +1,6 @@
 # mxr changelog
 
-## [Side-by-side replies] - {PR_MERGE_DATE}
+## [Side-by-side replies] - 2026-12-21
 
 - Write replies in a resizable window with the original message, subject and addresses alongside your draft.
 - Press Esc to keep editing in Raycast or ⌘⇧E to reopen the window. Set Reply Editor to Raycast Form if you prefer to start there.
