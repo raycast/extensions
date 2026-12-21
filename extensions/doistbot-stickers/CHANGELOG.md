@@ -1,6 +1,6 @@
 # Doistbot Stickers Changelog
 
-## [Initial Release] - {PR_MERGE_DATE}
+## [Initial Release] - 2026-12-21
 
 - Search for stickers by expression, team, name, or category.
 - Paste a sticker into the active app or copy it to the clipboard.
