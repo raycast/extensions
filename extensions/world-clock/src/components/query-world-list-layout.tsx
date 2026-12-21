@@ -1,23 +1,23 @@
 import { List } from "@raycast/api";
-import { useMemo, useState } from "react";
-import { CurrentTime, TimezoneId } from "../types/types";
+import { useMemo } from "react";
 import { filterTag } from "../utils/costants";
-import { isEmpty } from "../utils/common-utils";
 import { ListEmptyView } from "./list-empty-view";
 import { StarredTimeZoneListItem, TimeZoneListItem } from "./time-zone-list-item";
 import { useShowDetail } from "../hooks/useShowDetail";
 import { rememberTag } from "../types/preferences";
 import { useStarTimezones } from "../hooks/useStarTimezones";
-import { useAllTimezones } from "../hooks/useAllTimezones";
-import { useCurrentTime } from "../hooks/useCurrentTime";
+import { matchesStarred, searchCities, searchTimezones } from "../utils/city-timezones";
 
-export function QueryWorldListLayout() {
-  const [tag, setTag] = useState<string>("");
-  const [region, setRegion] = useState<string>("");
-
-  const { data: allTimezonesData, isLoading: allTimezonesLoading } = useAllTimezones();
-
-  const timezones = Array.isArray(allTimezonesData) ? allTimezonesData : [];
+export function QueryWorldListLayout(props: {
+  tag: string;
+  setTag: (tag: string) => void;
+  searchText: string;
+  setSearchText: (searchText: string) => void;
+}) {
+  const { tag, setTag, searchText, setSearchText } = props;
+  const cities = useMemo(() => searchCities(searchText), [searchText]);
+  // Raw timezones only show when no city matches, such as for "UTC" or "Europe/Rome".
+  const timezones = useMemo(() => (cities.length === 0 ? searchTimezones(searchText) : []), [cities, searchText]);
 
   const { data: starTimezonesData, isLoading: starTimezonesLoading, mutate: starTimezonesMutate } = useStarTimezones();
 
@@ -26,28 +26,22 @@ export function QueryWorldListLayout() {
   };
 
   const starTimezones = Array.isArray(starTimezonesData) ? starTimezonesData : [];
+  // Keep each starred timezone's index, because its actions edit starTimezones by index.
+  const starredIndexes = starTimezones.flatMap((value, index) => (matchesStarred(value, searchText) ? [index] : []));
 
   const { data: showDetailData, mutate: showDetailMutate } = useShowDetail();
   const showDetail = useMemo(() => {
     return showDetailData || false;
   }, [showDetailData]);
 
-  const { data: currentTimeData, isLoading: detailLoading } = useCurrentTime(region);
-  const currentTime = useMemo(() => {
-    return currentTimeData || ({} as CurrentTime);
-  }, [currentTimeData]);
-
   return (
     <List
-      isShowingDetail={showDetail && timezones.length !== 0}
-      isLoading={starTimezonesLoading || allTimezonesLoading}
-      searchBarPlaceholder={"Search timezones"}
-      onSelectionChange={(id) => {
-        if (typeof id === "string" && !isEmpty(id)) {
-          setRegion((JSON.parse(id) as TimezoneId).region);
-        }
-      }}
-      throttle={true}
+      isShowingDetail={showDetail}
+      isLoading={starTimezonesLoading}
+      searchBarPlaceholder={"Search timezones or cities"}
+      filtering={false}
+      searchText={searchText}
+      onSearchTextChange={setSearchText}
       searchBarAccessory={
         starTimezones.length !== 0 ? (
           <List.Dropdown onChange={setTag} tooltip={"Filter tags"} storeValue={rememberTag}>
@@ -58,17 +52,20 @@ export function QueryWorldListLayout() {
         ) : undefined
       }
     >
-      <ListEmptyView title={"No timezones"} command={true} extension={true} />
+      <ListEmptyView
+        title={searchText ? "No cities or timezones" : "Search for a city or timezone"}
+        command={true}
+        extension={true}
+        switchView={true}
+      />
       {(tag === "All" || tag === "Starred") && (
         <List.Section title={"Starred"}>
-          {starTimezones.map((value, index) => {
+          {starredIndexes.map((index) => {
             return (
               <StarredTimeZoneListItem
                 key={index}
                 index={index}
-                currentTime={currentTime}
-                timezone={value}
-                detailLoading={false}
+                timezone={starTimezones[index]}
                 starTimezones={starTimezones}
                 mutate={mutate}
                 showDetailMutate={showDetailMutate}
@@ -79,23 +76,39 @@ export function QueryWorldListLayout() {
         </List.Section>
       )}
       {(tag === "All" || tag === "Other" || starTimezones.length === 0) && (
-        <List.Section title={starTimezones.length === 0 ? "All" : "Other"}>
-          {timezones.map((value, index) => {
-            return (
-              <TimeZoneListItem
-                key={index}
-                index={index}
-                timezone={value}
-                currentTime={currentTime}
-                detailLoading={detailLoading}
-                starTimezones={starTimezones}
-                mutate={mutate}
-                showDetailMutate={showDetailMutate}
-                showDetail={showDetail}
-              />
-            );
-          })}
-        </List.Section>
+        <>
+          <List.Section title={"Cities"}>
+            {cities.map((city, index) => {
+              return (
+                <TimeZoneListItem
+                  key={index}
+                  index={index}
+                  timezone={city.timezone}
+                  city={city}
+                  starTimezones={starTimezones}
+                  mutate={mutate}
+                  showDetailMutate={showDetailMutate}
+                  showDetail={showDetail}
+                />
+              );
+            })}
+          </List.Section>
+          <List.Section title={"Timezones"}>
+            {timezones.map((value, index) => {
+              return (
+                <TimeZoneListItem
+                  key={index}
+                  index={index}
+                  timezone={value}
+                  starTimezones={starTimezones}
+                  mutate={mutate}
+                  showDetailMutate={showDetailMutate}
+                  showDetail={showDetail}
+                />
+              );
+            })}
+          </List.Section>
+        </>
       )}
     </List>
   );

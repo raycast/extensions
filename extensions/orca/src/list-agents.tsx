@@ -132,11 +132,12 @@ function detailMarkdown(row: AgentRow): string {
   if (row.lastAssistantMessage?.trim()) {
     sections.push(`**Last reply**\n\n${row.lastAssistantMessage.trim()}`);
   }
-  sections.push(
-    row.preview?.trim()
-      ? `**Terminal**\n\n\`\`\`\n${row.preview.trim()}\n\`\`\``
-      : "_No recent output captured._",
-  );
+  if (row.preview?.trim()) {
+    sections.push(`**Terminal**\n\n\`\`\`\n${row.preview.trim()}\n\`\`\``);
+  } else if (!row.chat || sections.length === 0) {
+    // A chat has no screen; what it said is already above.
+    sections.push("_No recent output captured._");
+  }
 
   return sections.join("\n\n---\n\n");
 }
@@ -220,6 +221,25 @@ export default function Command(
     } catch (error) {
       await showFailureToast(error, {
         title: "Could not switch to that terminal",
+      });
+    }
+  }
+
+  // Orca has no command to focus a chat, so this opens the worktree it is in.
+  async function openWorktree(row: AgentRow) {
+    try {
+      await execOrca(orcaPath, [
+        "worktree",
+        "activate",
+        "--worktree",
+        `id:${row.worktreeId}`,
+        "--json",
+      ]);
+      await execFileAsync("/usr/bin/open", ["-b", "com.stablyai.orca"]);
+      await closeMainWindow();
+    } catch (error) {
+      await showFailureToast(error, {
+        title: "Could not open that worktree",
       });
     }
   }
@@ -439,11 +459,19 @@ export default function Command(
                 actions={
                   <ActionPanel>
                     <ActionPanel.Section>
-                      <Action
-                        title="Switch to Terminal in Orca"
-                        icon={Icon.ArrowRight}
-                        onAction={() => switchToTerminal(row)}
-                      />
+                      {row.chat ? (
+                        <Action
+                          title="Open Worktree in Orca"
+                          icon={Icon.ArrowRight}
+                          onAction={() => openWorktree(row)}
+                        />
+                      ) : (
+                        <Action
+                          title="Switch to Terminal in Orca"
+                          icon={Icon.ArrowRight}
+                          onAction={() => switchToTerminal(row)}
+                        />
+                      )}
                       <Action
                         title={showDetail ? "Hide Details" : "Show Details"}
                         icon={Icon.Sidebar}
@@ -476,7 +504,11 @@ export default function Command(
 
                     <ActionPanel.Section>
                       <Action.CopyToClipboard
-                        title="Copy Terminal Handle"
+                        title={
+                          row.chat
+                            ? "Copy Agent Address"
+                            : "Copy Terminal Handle"
+                        }
                         content={row.handle}
                         shortcut={{ modifiers: ["cmd"], key: "c" }}
                       />

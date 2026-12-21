@@ -1,5 +1,11 @@
 # Word Count Changelog
 
+## [Faster multilingual counts] - 2026-12-20
+
+- Count words and characters together without building a list of every character.
+- Recognize Chinese and Japanese sentence endings and count supplementary Han characters individually.
+- Separate counts and time estimates into rows and use singular labels for a count of one.
+
 ## [New Feature] - 2026-01-28
 
 - Create new command to show overlay rather than open raycast window
