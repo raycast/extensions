@@ -2,9 +2,12 @@ import { ActionPanel, Icon, List } from "@raycast/api";
 import { useFetch } from "@raycast/utils";
 import { Place } from "./lib/types";
 import OpenInPantheon from "./lib/open-in-pantheon";
-import { LIMIT } from "./lib/config";
+import { buildFtsQuery, LIMIT } from "./lib/config";
+import { useState } from "react";
 
-export default function SearchPlaces() {
+export default function ExplorePlaces() {
+  const [searchText, setSearchText] = useState("");
+  const ftsQuery = buildFtsQuery(searchText);
   const {
     isLoading,
     data: places,
@@ -12,7 +15,8 @@ export default function SearchPlaces() {
   } = useFetch(
     (options) =>
       `https://api.pantheon.world/place?` +
-      new URLSearchParams({ offset: String(options.page * LIMIT), limit: LIMIT.toString() }).toString(),
+      new URLSearchParams({ offset: String(options.page * LIMIT), limit: LIMIT.toString() }).toString() +
+      (ftsQuery ? `&place=fts.${ftsQuery}` : ""),
     {
       mapResult(result: Place[]) {
         return {
@@ -26,7 +30,13 @@ export default function SearchPlaces() {
   );
 
   return (
-    <List isLoading={isLoading} pagination={pagination} searchBarPlaceholder={`Search places`}>
+    <List
+      isLoading={isLoading}
+      pagination={pagination}
+      searchBarPlaceholder={`Search places`}
+      throttle
+      onSearchTextChange={setSearchText}
+    >
       {places.map((place, placeIndex) => (
         <List.Item
           key={placeIndex + "_" + place.id}

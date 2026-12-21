@@ -2,9 +2,12 @@ import { ActionPanel, Grid } from "@raycast/api";
 import { useFetch } from "@raycast/utils";
 import { Occupation } from "./lib/types";
 import OpenInPantheon from "./lib/open-in-pantheon";
-import { LIMIT } from "./lib/config";
+import { buildFtsQuery, LIMIT } from "./lib/config";
+import { useState } from "react";
 
-export default function SearchPlaces() {
+export default function ExploreOccupations() {
+  const [searchText, setSearchText] = useState("");
+  const ftsQuery = buildFtsQuery(searchText);
   const {
     isLoading,
     data: occupations,
@@ -12,7 +15,8 @@ export default function SearchPlaces() {
   } = useFetch(
     (options) =>
       `https://api.pantheon.world/occupation?` +
-      new URLSearchParams({ offset: String(options.page * LIMIT), limit: LIMIT.toString() }).toString(),
+      new URLSearchParams({ offset: String(options.page * LIMIT), limit: LIMIT.toString() }).toString() +
+      (ftsQuery ? `&occupation=${encodeURIComponent(`fts.${ftsQuery}`)}` : ""),
     {
       mapResult(result: Occupation[]) {
         return {
@@ -26,7 +30,14 @@ export default function SearchPlaces() {
   );
 
   return (
-    <Grid isLoading={isLoading} pagination={pagination} searchBarPlaceholder={`Search occupations`} columns={4}>
+    <Grid
+      isLoading={isLoading}
+      pagination={pagination}
+      searchBarPlaceholder={`Search occupations`}
+      columns={4}
+      throttle
+      onSearchTextChange={setSearchText}
+    >
       {occupations.map((occupation, occupationIndex) => (
         <Grid.Item
           key={occupationIndex + "_" + occupation.id}

@@ -2,15 +2,16 @@ import { useState } from "react";
 import { Action, ActionPanel, Color, Icon, List } from "@raycast/api";
 import { useCachedState, useFetch } from "@raycast/utils";
 import { type Person } from "./lib/types";
-import { LIMIT } from "./lib/config";
+import { buildFtsQuery, LIMIT } from "./lib/config";
 
-export default function SearchPeople() {
+export default function ExplorePeople() {
   const [isShowingDetail, setIsShowingDetail] = useCachedState("details-person", false);
   const [query, setQuery] = useState({
     key: "name",
     val: "",
   });
 
+  const ftsQuery = buildFtsQuery(query.val);
   const {
     isLoading,
     data: persons,
@@ -19,9 +20,7 @@ export default function SearchPeople() {
     (options) =>
       `https://api.pantheon.world/person?` +
       new URLSearchParams({ offset: String(options.page * LIMIT), limit: LIMIT.toString() }).toString() +
-      (query.val
-        ? `&${encodeURIComponent(query.key)}=${encodeURIComponent(`fts.${query.val.trim().split(/\s+/).join(" & ")}:*`)}`
-        : ""),
+      (ftsQuery ? `&${encodeURIComponent(query.key)}=${encodeURIComponent(`fts.${ftsQuery}`)}` : ""),
     {
       mapResult(result: Person[]) {
         return {
@@ -53,7 +52,7 @@ export default function SearchPeople() {
         <List.Item
           key={personIndex + "_" + person.id}
           icon={{
-            source: person.gender === "M" ? Icon.Male : Icon.Female,
+            source: person.gender === "M" ? Icon.Male : person.gender === "F" ? Icon.Female : Icon.QuestionMark,
             tintColor: person.alive ? Color.Green : Color.Red,
           }}
           title={person.name}
@@ -82,7 +81,7 @@ export default function SearchPeople() {
                   />
                   <List.Item.Detail.Metadata.TagList title="Occupation">
                     <List.Item.Detail.Metadata.TagList.Item text={person.occupation} />
-                    <List.Item.Detail.Metadata.TagList.Item text={`Probability: ${person.prob_ratio}`} />
+                    <List.Item.Detail.Metadata.TagList.Item text={`Score: ${person.prob_ratio}`} />
                   </List.Item.Detail.Metadata.TagList>
                   <List.Item.Detail.Metadata.Label title="Gender" text={person.gender || "N/A"} />
                   <List.Item.Detail.Metadata.Label title="Alive" icon={person.alive ? Icon.Check : Icon.Minus} />

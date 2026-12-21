@@ -4,7 +4,17 @@
 
 # Pantheon
 
-This is a **Raycast** extension for [Pantheon](https://pantheon.world/).
+This is a **Raycast** extension for [Pantheon.World](https://pantheon.world/).
+
+> Pantheon is project that uses biographical data to expose patterns of human collective memory. Pantheon contains data on more than 70k biographies, which Pantheon distributes through a powerful data visualization engine centered on locations, occupations, and biographies. Pantheon’s biographical data contains information on the age, occupation, place of birth, and place of death, of historical characters with a presence in more than 15 language editions of Wikipedia. Pantheon also uses real-time data from the Wikipedia API to show the dynamics of attention received by historical characters in different Wikipedia language editions.
+
+>- [FAQ](https://pantheon.world/data/faq)
+
+The extension ships with 3 commands:
+
+1. **Search Occupations** - Discover the fields and professions that shaped history's most notable people
+2. **Search People** - Discover the most influential individuals in human history across every field, country, and era
+3. **Search Places** - Discover the cities and towns that shaped history's most notable people
 
 ---
 
