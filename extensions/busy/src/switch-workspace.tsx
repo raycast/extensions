@@ -32,11 +32,11 @@ export default function SwitchWorkspace() {
     (a, b) => Number(b.id === active?.id) - Number(a.id === active?.id) || a.name.localeCompare(b.name, "nb"),
   );
 
-  async function switchTo(office: Office, openAfter: boolean) {
+  async function switchTo(office: Office, openUrl?: string) {
     const toast = await showToast({ style: Toast.Style.Animated, title: `Switching to ${office.name}…` });
     try {
       await switchOffice(office);
-      if (openAfter) await open(BUSY_APP_URL);
+      if (openUrl) await open(openUrl);
       toast.hide();
       await showHUD(`Busy workspace: ${office.name}`);
       await popToRoot();
@@ -73,18 +73,16 @@ export default function SwitchWorkspace() {
             accessories={accessories}
             actions={
               <ActionPanel>
-                {!isActive && (
-                  <Action title="Switch Workspace" icon={Icon.Switch} onAction={() => switchTo(office, false)} />
-                )}
-                <Action title="Switch and Open Busy" icon={Icon.Globe} onAction={() => switchTo(office, true)} />
+                {!isActive && <Action title="Switch Workspace" icon={Icon.Switch} onAction={() => switchTo(office)} />}
+                <Action
+                  title="Switch and Open Busy"
+                  icon={Icon.Globe}
+                  onAction={() => switchTo(office, BUSY_APP_URL)}
+                />
                 <Action
                   title="Switch and Open My Profile"
                   icon={Icon.PersonCircle}
-                  onAction={async () => {
-                    await switchOffice(office);
-                    await open(timelineUrl(office.id, office.myUserId));
-                    await popToRoot();
-                  }}
+                  onAction={() => switchTo(office, timelineUrl(office.id, office.myUserId))}
                 />
                 {!isDefault && (
                   <Action

@@ -4,6 +4,8 @@ Find colleagues in [Busy](https://app.busy.no), see what they are booked on toda
 
 > **Unofficial.** This extension is not affiliated with or endorsed by Busy. It uses the same API as the Busy web app, with your own login, and shows only what your Busy account is allowed to see.
 
+> **Requires a paid Busy subscription.** Busy is a paid service from Finago, priced per user per month. See [Busy pricing](https://finago.no/priser).
+
 ## What it does
 
 - **Search Busy Users**: search people across all your offices, also by former name or user ID. Each person shows what they are booked on right now ("Project X until 15:30"), "Not booked" or "On leave". Press `⌘D` for details, including a timeline of their day. Use the dropdown filter "Not Booked Now" to see who has nothing booked at the moment. `↵` opens the person's timeline and switches Busy workspace first when needed.
