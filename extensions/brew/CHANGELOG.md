@@ -10,6 +10,7 @@
 - Fixed: the password dialog now accepts passwords that contain colons, backslashes or repeated spaces
 - Fixed: an error that lists paths on the lines below it now shows the first path instead of ending at a colon
 - Fixed: install, upgrade and uninstall progress no longer skips or garbles a step when Homebrew's output arrives in pieces
+- Fixed: Open Formula, Open Cask and their Copy URL actions now link a third-party tap's package to its file in the tap's repository. They used to open a missing page on formulae.brew.sh
 - Fixed: the Run … in Terminal actions now send the full command to Ghostty. Ghostty used to receive it without its spaces
 
 ## [Run Upgrades in Terminal from Show Upgrades] - 2026-12-18

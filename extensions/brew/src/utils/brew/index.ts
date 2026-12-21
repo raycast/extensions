@@ -197,6 +197,7 @@ export {
   shortUrl,
 } from "./tapPreflight";
 export { addTap } from "./addTap";
+export { packagePageUrl } from "./packagePage";
 export type { Preflight, TapContents, TapLead } from "./tapPreflight";
 
 // Installability (Homebrew 7's ⊘ marker, derived from the API JSON)
