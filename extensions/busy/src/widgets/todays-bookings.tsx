@@ -1,4 +1,13 @@
-import { Action, ActionPanel, LaunchType, Widget, launchCommand, openExtensionPreferences } from "@raycast/api";
+import {
+  Action,
+  ActionPanel,
+  LaunchType,
+  Toast,
+  Widget,
+  launchCommand,
+  openExtensionPreferences,
+  showToast,
+} from "@raycast/api";
 import { usePromise } from "@raycast/utils";
 import { useEffect } from "react";
 import { authErrorMessage } from "../lib/api";
@@ -64,7 +73,18 @@ export default function TodaysBookings() {
       title="Refresh Busy Data"
       onAction={async () => {
         markUsed();
-        await launchCommand({ name: "refresh-busy-data", type: LaunchType.UserInitiated });
+        // A widget runs as a background worker and cannot open a command in the main window,
+        // so the refresh runs as a background launch that is marked as started by you.
+        try {
+          await launchCommand({ name: "refresh-busy-data", type: LaunchType.Background, context: { manual: true } });
+          await showToast({ style: Toast.Style.Success, title: "Refreshing Busy data…" });
+        } catch (e) {
+          await showToast({
+            style: Toast.Style.Failure,
+            title: "Could not start refresh",
+            message: e instanceof Error ? e.message : String(e),
+          });
+        }
       }}
     />
   );
