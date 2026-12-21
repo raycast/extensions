@@ -12,7 +12,7 @@ export default function UpcomingEvents() {
 
   return (
     <Widget.List layout="rows" isLoading={isLoading} actions={<WidgetActions />}>
-      <Widget.EmptyState title="No upcoming sessions" subtitle="Pin exchanges in Search Market Hours" />
+      <Widget.EmptyState title="No upcoming sessions" subtitle="Add favorites in Search Market Hours" />
       {upcomingEvents(entries)
         .slice(0, WIDGET_LIMIT)
         .map((event) => {
