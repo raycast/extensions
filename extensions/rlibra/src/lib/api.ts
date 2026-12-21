@@ -428,6 +428,13 @@ export interface ReplyReactionPayload {
   nodeId: string;
 }
 
+export interface CreateCommentPayload {
+  content: string;
+  parentId?: string;
+  replyCommentId?: string;
+  level?: number;
+}
+
 export type RewardPayload =
   | {
       type: "post";
@@ -468,6 +475,22 @@ export async function reactToReply(
     auth: "required",
     body: payload,
   });
+}
+
+export async function createComment(
+  shortId: string,
+  payload: CreateCommentPayload,
+  idempotencyKey: string,
+): Promise<CommentItem | null> {
+  return request<CommentItem | null>(
+    `/topics/${encodeURIComponent(shortId)}/replies`,
+    {
+      method: "POST",
+      auth: "required",
+      headers: { "Idempotency-Key": idempotencyKey },
+      body: payload,
+    },
+  );
 }
 
 export async function sendReward(

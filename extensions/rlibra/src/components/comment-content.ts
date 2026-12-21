@@ -26,6 +26,7 @@ export interface FlattenedComment {
   depth: number;
   floorPath: string;
   isPinned: boolean;
+  replyParentId?: string;
 }
 
 export interface CommentDisplayNode extends FlattenedComment {
@@ -152,15 +153,19 @@ export function buildCommentDisplayTree(
     depth: number,
     floorPath: string,
     isPinned: boolean,
+    parentReplyId?: string,
   ): CommentDisplayNode | undefined => {
     if (!comment?.id || seen.has(comment.id)) return undefined;
     seen.add(comment.id);
 
+    const replyParentId =
+      depth >= 2 ? (parentReplyId ?? comment.id) : comment.id;
     const node: CommentDisplayNode = {
       comment,
       depth,
       floorPath,
       isPinned,
+      replyParentId,
       children: [],
     };
 
@@ -171,7 +176,13 @@ export function buildCommentDisplayTree(
 
     for (const { comment: child } of children) {
       const childPath = `${floorPath}.${node.children.length + 1}`;
-      const childNode = buildNode(child, depth + 1, childPath, false);
+      const childNode = buildNode(
+        child,
+        depth + 1,
+        childPath,
+        false,
+        depth === 1 ? comment.id : node.replyParentId,
+      );
       if (childNode) node.children.push(childNode);
     }
 
@@ -205,6 +216,7 @@ export function flattenDisplayTree(
       depth: node.depth,
       floorPath: node.floorPath,
       isPinned: node.isPinned,
+      replyParentId: node.replyParentId,
     });
     for (const child of node.children) walk(child);
   };

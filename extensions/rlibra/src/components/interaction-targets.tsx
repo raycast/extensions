@@ -44,6 +44,7 @@ import { findRewardByUser } from "../lib/rewards";
 import { UI } from "../lib/strings";
 import type { AuthState } from "../lib/use-auth";
 import type { FlattenedComment } from "./comment-content";
+import { CommentForm } from "./comment-form";
 import { confirmReactionAction, ReactionActions } from "./reaction-actions";
 import { RewardForm } from "./reward-form";
 
@@ -168,11 +169,11 @@ export function InteractionTargetsView({
   }, [commentsLoading, items.length, waitForComments]);
 
   useEffect(() => {
-    if (items.length === 0 && comments.length > 0) {
-      setItems(comments);
+    setItems(comments);
+    if (comments.length > 0) {
       setLoadCommentsError(undefined);
     }
-  }, [comments, items.length]);
+  }, [comments]);
 
   const postAuthorIdForPost = postState.author?.id;
   const postNodeId = postState.node?.id;
@@ -205,6 +206,9 @@ export function InteractionTargetsView({
     !isPostSelf &&
     postState.access_guard?.passed !== false &&
     !existingPostReward,
+  );
+  const canWriteComment = Boolean(
+    !postState.comments_closed && postState.access_guard?.passed !== false,
   );
 
   const canReactComment = (comment: FlattenedComment["comment"]): boolean =>
@@ -549,6 +553,28 @@ export function InteractionTargetsView({
                 }
               />
             ) : null}
+            {canWriteComment ? (
+              auth.user ? (
+                <Action.Push
+                  title={UI.comments.write}
+                  icon={Icon.Pencil}
+                  target={
+                    <CommentForm
+                      shortId={postState.short_id}
+                      postTitle={postTitle}
+                      popCount={2}
+                      onCreated={onChanged}
+                    />
+                  }
+                />
+              ) : (
+                <Action
+                  title={UI.comments.signInToComment}
+                  icon={Icon.Pencil}
+                  onAction={auth.login}
+                />
+              )
+            ) : null}
             {postState.content?.trim() ? (
               <Action.CopyToClipboard
                 title={UI.interactions.copyContent}
@@ -690,6 +716,42 @@ export function InteractionTargetsView({
                       />
                     }
                   />
+                ) : null}
+                {!comment.is_deleted &&
+                !postState.comments_closed &&
+                postState.access_guard?.passed !== false ? (
+                  auth.user ? (
+                    <Action.Push
+                      title={UI.comments.reply}
+                      icon={Icon.Reply}
+                      target={
+                        <CommentForm
+                          shortId={postState.short_id}
+                          postTitle={postTitle}
+                          replyTarget={{
+                            id: comment.id,
+                            depth: item.depth,
+                            floorLabel: floorPath,
+                            authorName: comment.author?.username,
+                            preview: commentPreview(comment),
+                            parentId:
+                              item.replyParentId ??
+                              comment.parent?.id ??
+                              comment.parent_id ??
+                              undefined,
+                          }}
+                          popCount={2}
+                          onCreated={onChanged}
+                        />
+                      }
+                    />
+                  ) : (
+                    <Action
+                      title={UI.comments.signInToReply}
+                      icon={Icon.Reply}
+                      onAction={auth.login}
+                    />
+                  )
                 ) : null}
                 {!comment.is_deleted && comment.content ? (
                   <Action.CopyToClipboard

@@ -15,6 +15,7 @@ export const OAUTH_CALLBACK_PATH = "/oauth/callback";
 export const OAUTH_SCOPES = [
   "profile",
   "read",
+  "write:comment",
   "interact",
   "read:economy",
   "write:economy",

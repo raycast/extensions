@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "rlibra",
   "title": "Rlibra",
-  "description": "Browse 2Libra posts and comments, search posts across 2Libra, and react or reward content after signing in.",
+  "description": "Browse 2Libra posts and comments, search posts, and write comments or react and reward after signing in.",
   "icon": "icon.png",
   "author": "Aboceder",
   "platforms": ["macOS", "Windows"],
@@ -19,7 +19,7 @@
     {
       "name": "browse-posts",
       "title": "Browse Posts",
-      "description": "Browse popular 2Libra posts, search posts across 2Libra, and view post and comment details.",
+      "description": "Browse and search 2Libra posts, read comments, and write comments or interact after signing in.",
       "mode": "view"
     }
   ],

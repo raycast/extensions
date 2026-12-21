@@ -40,6 +40,7 @@ import { findRewardByUser } from "../lib/rewards";
 import { UI } from "../lib/strings";
 import type { AuthState } from "../lib/use-auth";
 import { AboutView } from "./about";
+import { CommentForm } from "./comment-form";
 import {
   type CommentsState,
   buildCommentDisplayTree,
@@ -537,11 +538,18 @@ export function PostDetailView({
     path,
     post,
   ]);
+  const hasReplyableComments = useMemo(
+    () => flattened.some(({ comment }) => !comment.is_deleted),
+    [flattened],
+  );
   const showInteractionAction = Boolean(
     auth.user &&
     post &&
     !commentsBlocked &&
-    (canReactPost || canRewardPost || hasCommentTargets),
+    (canReactPost ||
+      canRewardPost ||
+      hasCommentTargets ||
+      (!post.comments_closed && hasReplyableComments)),
   );
   const showRewardStatus = Boolean(
     post &&
@@ -634,6 +642,39 @@ export function PostDetailView({
                   onRetryComments={refresh}
                   onChanged={refresh}
                 />
+              }
+            />
+          ) : null}
+          {post && !commentsBlocked && !post.comments_closed ? (
+            auth.user ? (
+              <Action.Push
+                title={UI.comments.write}
+                icon={Icon.Pencil}
+                target={
+                  <CommentForm
+                    shortId={post.short_id}
+                    postTitle={post.title}
+                    onCreated={refresh}
+                  />
+                }
+              />
+            ) : (
+              <Action
+                title={UI.comments.signInToComment}
+                icon={Icon.Pencil}
+                onAction={auth.login}
+              />
+            )
+          ) : null}
+          {post && !commentsBlocked && post.comments_closed ? (
+            <Action
+              title={UI.comments.closed}
+              icon={Icon.Lock}
+              onAction={() =>
+                void showToast({
+                  style: Toast.Style.Failure,
+                  title: UI.comments.closed,
+                })
               }
             />
           ) : null}

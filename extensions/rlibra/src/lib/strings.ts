@@ -121,10 +121,45 @@ export const UI = {
     refreshFailed: "Failed to Refresh Comments",
     loading: "Loading comments...",
     copyAll: "Copy All Comments",
+    write: "Write Comment",
+    writeTitle: "Write Comment",
+    reply: "Reply",
+    replyTitle: "Reply to Comment",
+    signInToComment: "Sign In to Comment",
+    signInToReply: "Sign In to Reply",
+    closed: "Comments Are Closed",
+    targetLabel: "Target",
+    postTargetLabel: (title: string) => `Post "${title}"`,
+    replyTargetLabel: (floor: string, author?: string) =>
+      author ? `Comment ${floor} · @${author}` : `Comment ${floor}`,
+    replyContextLabel: "Replying To",
+    contentLabel: "Comment",
+    contentPlaceholder: "Write a comment in Markdown...",
+    markdownHint:
+      "Markdown shortcuts are enabled. Use the emoji dropdown to insert an emoji, or open the Action Panel to preview.",
+    contentRequired: "Enter a comment.",
+    contentTooLong: (max: number) =>
+      `Comment must be ${max} characters or fewer.`,
+    submitComment: "Post Comment",
+    submitReply: "Post Reply",
+    preview: "Preview Markdown",
+    previewTitle: "Comment Preview",
+    previewEmpty: "_Nothing to preview._",
+    backToEdit: "Back to Edit",
+    insertEmoji: "Insert Emoji",
+    chooseEmoji: "Choose an emoji...",
+    searchEmojiPlaceholder: "Search emojis...",
+    emojiLoadFailedTitle: "Failed to Load Emojis",
+    emojiLoadFailedMessage:
+      "Emoji selection is unavailable. You can still type emoji shortcodes manually.",
+    submitting: "Posting Comment",
+    commentSuccess: "Comment Posted",
+    replySuccess: "Reply Posted",
+    submitFailedTitle: "Failed to Post Comment",
   },
   interactions: {
-    open: "React / Reward...",
-    navigationTitle: "React / Reward",
+    open: "Interact...",
+    navigationTitle: "Interact",
     searchPlaceholder: "Search posts or comments...",
     postKind: "Post",
     targetLabel: (label: string) => `Comment (${label})`,
@@ -244,7 +279,7 @@ export const UI = {
     markdown: (extensionTitle: string, developerName: string) =>
       `# ${extensionTitle}
 
-Browse public 2Libra posts and comments anonymously, or sign in for account identity, personalized fields, and higher read quotas.
+Browse public 2Libra posts and comments anonymously, or sign in for account identity, personalized fields, higher read quotas, and user-initiated comments, reactions, and rewards.
 
 ${extensionTitle} is independently developed and operated by ${developerName}. It is not affiliated with or endorsed by 2Libra.
 
@@ -256,6 +291,7 @@ Sign-in uses the serverless public-client PKCE flow without \`client_secret\`. T
 
 - \`profile\`: Read the signed-in user's public profile for account identity.
 - \`read\`: Read public posts, comments, and user content with a token for higher quotas and personalized fields.
+- \`write:comment\`: Publish comments and replies when you submit them.
 - \`interact\`: React to posts and comments.
 - \`read:economy\`: Read your coin balance.
 - \`write:economy\`: Submit rewards and other interactions that may change coin balance.
@@ -264,7 +300,7 @@ Reactions follow 2Libra's site rules: standard reactions cost 20 coins; thumbs-u
 
 Rewards range from 100 to 500 coins, with daily limits of 3,000 coins per user and 20,000 coins per app. You cannot reward your own content or reward the same post or comment more than once.
 
-Users with an existing sign-in token must sign out and sign in again to receive newly added scopes; the application also needs \`interact\`, \`read:economy\`, and \`write:economy\` permissions on 2Libra. You can revoke access at any time from 2Libra's authorized applications page. This version does not create posts or comments, or perform any automatic coin operations.`,
+Users with an existing sign-in token must sign out and sign in again to receive newly added scopes; the application also needs \`write:comment\`, \`interact\`, \`read:economy\`, and \`write:economy\` permissions on 2Libra. You can revoke access at any time from 2Libra's authorized applications page. This version does not create posts or perform any automatic coin operations. Comments and replies are published only when you submit them.`,
   },
   auth: {
     expiredMessage: "Your sign-in has expired. Sign in to 2Libra again.",
