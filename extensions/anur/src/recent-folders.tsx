@@ -8,14 +8,25 @@ import { findAnur, openInAnur, readRecentFolders } from "./anur";
 const tilde = (p: string) => (p.startsWith(homedir()) ? "~" + p.slice(homedir().length) : p);
 
 export default function Command() {
-  const { data, isLoading } = usePromise(async () => {
+  const { data, isLoading, error, revalidate } = usePromise(async () => {
     const [folders, anur] = await Promise.all([readRecentFolders(), findAnur()]);
     return { folders: folders.filter((f) => existsSync(f)), installed: Boolean(anur) };
   });
 
   return (
     <List isLoading={isLoading} searchBarPlaceholder="Search recent folders">
-      {data && !data.installed ? (
+      {error ? (
+        <List.EmptyView
+          icon={Icon.ExclamationMark}
+          title="Couldn't load recent folders"
+          description={error.message}
+          actions={
+            <ActionPanel>
+              <Action title="Retry" icon={Icon.ArrowClockwise} onAction={revalidate} />
+            </ActionPanel>
+          }
+        />
+      ) : data && !data.installed ? (
         <List.EmptyView
           icon={Icon.Download}
           title="Anur isn't installed"
@@ -40,6 +51,7 @@ export default function Command() {
             key={folder}
             title={basename(folder)}
             subtitle={tilde(folder)}
+            keywords={[folder]}
             icon={{ fileIcon: folder }}
             actions={
               <ActionPanel>

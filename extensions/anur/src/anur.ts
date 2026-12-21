@@ -33,13 +33,16 @@ export async function openInAnur(path: string): Promise<boolean> {
   return true;
 }
 
-/** The folders opened lately in Anur; none when it has no list yet. */
+/** The folders opened lately in Anur; none when it has no list yet. Any other failure is thrown. */
 export async function readRecentFolders(): Promise<string[]> {
+  let text: string;
   try {
-    const parsed: unknown = JSON.parse(await readFile(RECENT_FILE, "utf8"));
-    const folders = (parsed as { folders?: unknown }).folders;
-    return Array.isArray(folders) ? folders.filter((f): f is string => typeof f === "string") : [];
-  } catch {
-    return [];
+    text = await readFile(RECENT_FILE, "utf8");
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return [];
+    throw new Error("Couldn't read Anur's list of recent folders", { cause: error });
   }
+  const folders = (JSON.parse(text) as { folders?: unknown }).folders;
+  if (!Array.isArray(folders)) throw new Error("Anur's list of recent folders isn't in the expected form");
+  return folders.filter((f): f is string => typeof f === "string");
 }

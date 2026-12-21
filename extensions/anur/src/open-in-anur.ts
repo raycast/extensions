@@ -1,4 +1,5 @@
 import { getSelectedFinderItems, showHUD, showToast, Toast } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { basename } from "path";
 import { openInAnur } from "./anur";
 
@@ -18,5 +19,9 @@ export default async function Command() {
     });
     return;
   }
-  if (await openInAnur(item.path)) await showHUD(`Opening ${basename(item.path)} in Anur`);
+  try {
+    if (await openInAnur(item.path)) await showHUD(`Opening ${basename(item.path)} in Anur`);
+  } catch (error) {
+    await showFailureToast(error, { title: `Couldn't open ${basename(item.path)} in Anur` });
+  }
 }
