@@ -1,6 +1,5 @@
 name: PR Bot
 on:
-  # Recover missed opening events without waiting for another push.
   schedule:
     - cron: "7,22,37,52 * * * *"
   pull_request_target:
@@ -65,7 +64,6 @@ jobs:
       fail-fast: false
       matrix:
         number: ${{ fromJSON(needs.discover.outputs.numbers || format('[{0}]', github.event.number)) }}
-    # Both event and recovery workers take the same lock before checking comments.
     concurrency:
       group: pr-bot-${{ matrix.number }}
     steps:

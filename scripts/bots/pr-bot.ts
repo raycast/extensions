@@ -29,7 +29,6 @@ export default async ({ github, context, core }: {
 };
 
 export async function runWorker(github: GitHub, repo: Repo, number: number, recovery: boolean) {
-  // A queued event may refer to an older commit. Always reconcile the latest head.
   const { data: pr } = await github.rest.pulls.get({ ...repo, pull_number: number });
   if (pr.state !== "open" || !["main", "master"].includes(pr.base.ref) || !pr.user) return;
   const api = {
@@ -44,7 +43,6 @@ export async function findMissedReplies(github: GitHub, repo: Repo) {
   const now = Date.now();
   const numbers: number[] = [];
   const cutoff = now - 2 * 60 * 60_000;
-  // Overlap scans to tolerate delayed schedules. Give active event runs time to finish.
   pages: for await (const { data } of github.paginate.iterator(github.rest.pulls.list, {
     ...repo,
     state: "open",
@@ -253,7 +251,6 @@ async function syncExtensionLabels(folder: string, { github, context }: API) {
   const desired = new Set<string>();
   try {
     const { data: entries } = await github.rest.repos.getContent({ ...context.repo, path, ref });
-    // GitHub caps directory listings at 1,000 entries. A partial listing cannot prove absence.
     if (!Array.isArray(entries) || entries.length >= 1000) return;
 
     if (entries.some((entry) => ["ai.json", "ai.yaml", "ai.json5"].includes(entry.name))) {
@@ -269,7 +266,6 @@ async function syncExtensionLabels(folder: string, { github, context }: API) {
       }
     }
   } catch (error) {
-    // An unreadable head or malformed manifest is not evidence that a feature was removed.
     console.warn(`Keeping existing labels for ${folder}`, error instanceof Error ? error.message : error);
     return;
   }
@@ -294,7 +290,6 @@ async function findBotComment({ github, context }: API) {
   return comments.find((comment) => comment.user?.login === "raycastbot");
 }
 
-// Recheck immediately before writing in case another run replied during processing.
 async function comment({ github, context, comment: commentText }: API & { comment: string }) {
   const botComment = await findBotComment({ github, context });
   if (botComment) {
