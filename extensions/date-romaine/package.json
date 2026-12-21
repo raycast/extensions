@@ -1,0 +1,332 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "date-romaine",
+  "title": "Roman Date / Date Romaine",
+  "description": "Convert Roman dates, explore the calendar and copy Latin dates in English or French.",
+  "icon": "roman-date.png",
+  "author": "davidyannick",
+  "categories": [
+    "Productivity",
+    "Other"
+  ],
+  "license": "MIT",
+  "platforms": [
+    "macOS"
+  ],
+  "commands": [
+    {
+      "name": "convert-to-roman",
+      "title": "Convert to Roman Date / Convertir En Date Romaine",
+      "subtitle": "Roman Date / Date Romaine",
+      "description": "Enter a civil date (DD/MM/YYYY, 21 April 753 BCE, tomorrow…). Tape une date (21/12/2026, 21 avril 753 av. J.-C., demain…) et obtiens sa forme romaine.",
+      "mode": "view",
+      "keywords": [
+        "roman",
+        "latin",
+        "kalendes",
+        "ides",
+        "nones",
+        "auc"
+      ],
+      "arguments": [
+        {
+          "name": "date",
+          "placeholder": "Date (optional / facultatif)",
+          "type": "text",
+          "required": false
+        }
+      ],
+      "icon": "roman-date.png"
+    },
+    {
+      "name": "convert-from-roman",
+      "title": "Convert from Roman Date / Convertir Une Date Romaine",
+      "subtitle": "Roman Date / Date Romaine",
+      "description": "Enter a Latin date to find the civil date. Tape une date romaine (a. d. XII Kal. Ian. MMDCCLXXIX A.V.C., pridie Idus Martias…) et obtiens la date moderne.",
+      "mode": "view",
+      "keywords": [
+        "roman",
+        "latin",
+        "kalendes",
+        "ides",
+        "nones",
+        "inverse"
+      ],
+      "arguments": [
+        {
+          "name": "romanDate",
+          "placeholder": "a. d. XII Kal. Ian.",
+          "type": "text",
+          "required": false
+        }
+      ],
+      "icon": "roman-date.png"
+    },
+    {
+      "name": "roman-date-calculator",
+      "title": "Roman Date Calculator / Calculateur De Date Romaine",
+      "subtitle": "Roman Date / Date Romaine",
+      "description": "Select the day, month, year, era and options. Le formulaire du calculateur de nunc.ch : jour, mois, année, ère et options.",
+      "mode": "view",
+      "icon": "roman-date.png"
+    },
+    {
+      "name": "copy-today",
+      "title": "Copy Today’s Roman Date / Copier La Date Romaine Du Jour",
+      "subtitle": "Roman Date / Date Romaine",
+      "description": "Copy today’s Roman date. Copie la date romaine d'aujourd'hui dans le presse-papiers.",
+      "mode": "no-view",
+      "icon": "roman-date.png"
+    },
+    {
+      "name": "menu-bar",
+      "title": "Roman Date in Menu Bar / Date Romaine Dans La Barre Des Menus",
+      "subtitle": "Roman Date / Date Romaine",
+      "description": "Show today’s Roman date in the menu bar. Affiche la date romaine du jour dans la barre des menus.",
+      "mode": "menu-bar",
+      "interval": "10m",
+      "preferences": [
+        {
+          "name": "menuBarFormat",
+          "title": "Display / Affichage",
+          "description": "Choose what appears in the menu bar. Ce que la barre des menus affiche.",
+          "type": "dropdown",
+          "required": false,
+          "default": "abbreviated",
+          "data": [
+            {
+              "title": "Short / Abrégé (a. d. XII Kal. Ian.)",
+              "value": "abbreviated"
+            },
+            {
+              "title": "Capitals / Capitales (A. D. XII KAL. IAN.)",
+              "value": "capitals"
+            },
+            {
+              "title": "Short with year / Abrégé avec l'année",
+              "value": "abbreviatedYear"
+            },
+            {
+              "title": "Icon only / Icône seule",
+              "value": "icon"
+            }
+          ]
+        }
+      ],
+      "icon": "roman-date.png"
+    },
+    {
+      "name": "calendar",
+      "title": "Monthly Roman Calendar / Calendrier Romain Mensuel",
+      "description": "Explore ancient Rome and the 1962 or current liturgy. Rome antique, fêtes et liturgie de 1962 ou actuelle.",
+      "mode": "view",
+      "keywords": [
+        "liturgie",
+        "saints",
+        "fastes",
+        "mois"
+      ],
+      "icon": "roman-date.png"
+    }
+  ],
+  "widgets": [
+    {
+      "name": "today",
+      "title": "Today’s Roman Date / Date Romaine Du Jour",
+      "description": "Today’s Roman date, weekday and year. La date romaine d'aujourd'hui, avec le jour de la semaine et l'année.",
+      "interval": "10m",
+      "icon": "roman-date.png"
+    }
+  ],
+  "tools": [
+    {
+      "name": "convert-date-to-roman",
+      "title": "Convert to Roman Date / Convertir En Date Romaine",
+      "description": "Convert a civil date to Latin. Convertit une date moderne (calendrier civil : grégorien depuis le 15 octobre 1582, julien avant) en date romaine latine : forme abrégée, forme complète, jour de la semaine latin, année A.V.C. ou A.D., traduction française et remarques historiques.",
+      "icon": "roman-date.png"
+    },
+    {
+      "name": "convert-roman-to-date",
+      "title": "Convert from Roman Date / Convertir Une Date Romaine",
+      "description": "Convert a Latin date to a civil date. Convertit une date romaine écrite en latin (Kalendes, Nones, Ides, ante diem, pridie, a. d., A.V.C., A.D.) en date moderne avec le jour de la semaine.",
+      "icon": "roman-date.png"
+    },
+    {
+      "name": "get-today-roman-date",
+      "title": "Get Today’s Roman Date / Date Romaine Du Jour",
+      "description": "Get today’s Roman date or a nearby date. Donne la date romaine d'aujourd'hui (ou d'un jour proche, relativement à aujourd'hui).",
+      "icon": "roman-date.png"
+    }
+  ],
+  "ai": {
+    "instructions": "Tu es un spécialiste du calendrier romain. Utilise toujours les outils pour convertir les dates : ne calcule jamais une date romaine de tête. Réponds dans la langue de la demande. À défaut, suis options.language (en par défaut). Donne la forme abrégée (ex. « a. d. XII Kal. Ian. MMDCCLXXIX A.V.C. »), la forme complète en latin et la traduction. Les années négatives ou suivies de « av. J.-C. » sont avant notre ère et il n'y a pas d'an zéro. Mentionne les remarques historiques renvoyées par l'outil quand elles sont pertinentes (calendrier pré-julien, décalage grégorien, jour bissextil). Les options (comput A.V.C. ou A.D., chiffres soustractifs ou additifs, décalage grégorien) suivent les préférences de l'utilisateur, sauf s'il en demande d'autres.",
+    "evals": [
+      {
+        "input": "@date-romaine Quelle est la date romaine du 15 mars 44 av. J.-C. ?",
+        "mocks": {
+          "convert-date-to-roman": {
+            "date": "15 mars 44 avant notre ère",
+            "abbreviated": "Id. Mart. DCCX A.V.C.",
+            "latin": "Idibus Martiis anno DCCX ab Urbe condita",
+            "weekday": "dies Mercurii",
+            "french": "mercredi, ides de mars, an 710 depuis la fondation de Rome"
+          }
+        },
+        "expected": [
+          {
+            "callsTool": {
+              "name": "convert-date-to-roman",
+              "arguments": {
+                "year": -44,
+                "month": 3,
+                "day": 15
+              }
+            }
+          },
+          {
+            "includes": "Idibus Martiis"
+          }
+        ]
+      },
+      {
+        "input": "@date-romaine À quelle date correspond pridie Kalendas Ianuarias MMDCCLXXIX A.V.C. ?",
+        "mocks": {
+          "convert-roman-to-date": {
+            "date": "jeudi 31 décembre 2026",
+            "iso": "2026-12-31"
+          }
+        },
+        "expected": [
+          {
+            "callsTool": "convert-roman-to-date"
+          },
+          {
+            "includes": "31 décembre 2026"
+          }
+        ]
+      },
+      {
+        "input": "@date-romaine On est quel jour aujourd'hui en latin ?",
+        "mocks": {
+          "get-today-roman-date": {
+            "date": "lundi 21 décembre 2026",
+            "abbreviated": "a. d. XII Kal. Ian. MMDCCLXXIX A.V.C.",
+            "latin": "dies Lunae ante diem duodecimum Kalendas Ianuarias anno MMDCCLXXIX ab Urbe condita"
+          }
+        },
+        "expected": [
+          {
+            "callsTool": "get-today-roman-date"
+          },
+          {
+            "includes": "Kal. Ian."
+          }
+        ]
+      }
+    ]
+  },
+  "preferences": [
+    {
+      "name": "language",
+      "title": "Language / Langue",
+      "description": "Interface language / Langue de l’interface",
+      "type": "dropdown",
+      "required": false,
+      "default": "en",
+      "data": [
+        {
+          "title": "English",
+          "value": "en"
+        },
+        {
+          "title": "Français",
+          "value": "fr"
+        }
+      ]
+    },
+    {
+      "name": "yearCounting",
+      "title": "Year Reckoning / Compter les années",
+      "description": "Count from the founding of Rome or use A.D. Depuis la fondation de Rome (A.V.C.) ou depuis notre ère (A.D.).",
+      "type": "dropdown",
+      "required": false,
+      "default": "auc",
+      "data": [
+        {
+          "title": "Founding of Rome / Fondation de Rome (A.V.C.)",
+          "value": "auc"
+        },
+        {
+          "title": "Common Era / Notre ère (A.D.)",
+          "value": "ad"
+        }
+      ]
+    },
+    {
+      "name": "numerals",
+      "title": "Roman Numerals / Chiffres romains",
+      "description": "Use subtractive or additive notation. Notation soustractive (IV, IX) ou additive (IIII, VIIII), fréquente dans les inscriptions.",
+      "type": "dropdown",
+      "required": false,
+      "default": "subtractive",
+      "data": [
+        {
+          "title": "Subtractive / Soustractifs (IV, IX)",
+          "value": "subtractive"
+        },
+        {
+          "title": "Additive / Additifs (IIII, VIIII)",
+          "value": "additive"
+        }
+      ]
+    },
+    {
+      "name": "gregorianShift",
+      "title": "Gregorian Adjustment / Décalage grégorien",
+      "label": "Convert to Julian / Convertir les dates grégoriennes en julien",
+      "description": "Convert Gregorian dates to Julian before calculation. Off by default. Oui : une date postérieure au 15 octobre 1582 est d'abord convertie dans le calendrier julien (13 jours d'écart aujourd'hui). Non (par défaut, comme sur nunc.ch) : elle est lue telle quelle.",
+      "type": "checkbox",
+      "required": false,
+      "default": false
+    },
+    {
+      "name": "macrons",
+      "title": "Latin",
+      "label": "Show macrons / Afficher les macrons",
+      "description": "Show macrons Afficher les macrons.",
+      "type": "checkbox",
+      "required": false,
+      "default": false
+    },
+    {
+      "name": "grammar",
+      "title": "Grammar / Grammaire",
+      "label": "Explain case and inclusive counting / Expliquer le cas et le décompte inclusif",
+      "description": "Explain case and inclusive counting Expliquer le cas et le décompte inclusif.",
+      "type": "checkbox",
+      "required": false,
+      "default": false
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.18.1",
+    "@raycast/utils": "^2.3.3"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "26.6.5",
+    "@types/react": "19.3.0",
+    "eslint": "^9.39.0",
+    "prettier": "^3.10.3",
+    "typescript": "~6.0.3"
+  },
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "prepublishOnly": "echo \"\\n\\nIt seems like you are trying to publish the Raycast extension to npm.\\n\\nIf you did intend to publish it to the Store, run `npm run publish` instead.\\n\\n\" && exit 1",
+    "publish": "npx @raycast/api@latest publish",
+    "test": "node --experimental-strip-types --test tests/*.mjs"
+  }
+}
