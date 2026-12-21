@@ -43,6 +43,16 @@ jobs:
         env:
           GITHUB_ACCESS_TOKEN: ${{ secrets.RAYCAST_BOT_API_ACCESS_TOKEN }}
 
+      - name: Notify Slack of discovery failure
+        if: failure()
+        uses: raycast/github-actions/slack-send@v1.18.0
+        with:
+          webhook: ${{ secrets.SLACK_STREAM_ERRORS_STORE_PUBLIC }}
+          color: "danger"
+          text: |
+            :no_entry_sign: PR Bot discovery failed
+            <${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}|Action logs>
+
   pr-bot:
     needs: discover
     if: >-
