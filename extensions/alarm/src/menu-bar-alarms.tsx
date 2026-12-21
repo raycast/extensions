@@ -28,7 +28,6 @@ import {
   openManage,
   preferences,
   quickAdd,
-  report,
 } from "./lib/preferences";
 export default function Command() {
   const { rows, refresh, isLoading, error } = useAlarms(showAlarmHUD);
@@ -51,7 +50,7 @@ export default function Command() {
       refresh();
       await fn();
     } catch (e) {
-      await report(e);
+      await showHUD(e instanceof Error ? e.message : String(e));
     } finally {
       refresh();
     }
@@ -78,30 +77,66 @@ export default function Command() {
           onAction={refresh}
         />
       )}
-      {ringing.map((a, i) => (
+      {ringing.length === 1 && (
         <Menu.Section
-          key={a.id}
-          title={"Ringing — " + (a.title || alarmTime(a))}
+          key={ringing[0].id}
+          title={"Ringing — " + (ringing[0].title || alarmTime(ringing[0]))}
         >
           <Menu.Item
             icon={Icon.BellDisabled}
             title="Dismiss"
-            shortcut={i ? undefined : { modifiers: ["cmd"], key: "d" }}
-            onAction={click(() => changeAlarm(a, dismissAlarm))}
+            shortcut={{ modifiers: ["cmd"], key: "d" }}
+            onAction={click(() => changeAlarm(ringing[0], dismissAlarm))}
           />
           {[n, 2 * n].map((m) => (
             <Menu.Item
               key={m}
               icon={Icon.Clock}
               title={"Snooze " + m + " min"}
-              shortcut={
-                !i && m === n ? { modifiers: ["cmd"], key: "s" } : undefined
-              }
-              onAction={click(() => changeAlarm(a, (x) => snoozeAlarm(x, m)))}
+              shortcut={m === n ? { modifiers: ["cmd"], key: "s" } : undefined}
+              onAction={click(() =>
+                changeAlarm(ringing[0], (x) => snoozeAlarm(x, m)),
+              )}
             />
           ))}
         </Menu.Section>
-      ))}
+      )}
+      {ringing.length > 1 && (
+        <Menu.Section title={`Ringing (${ringing.length})`}>
+          {ringing.map((a, i) => {
+            const label = alarmTime(a) + (a.title ? "  " + a.title : "");
+            const duplicate = ringing.some(
+              (other, j) =>
+                j !== i &&
+                alarmTime(other) + (other.title ? "  " + other.title : "") ===
+                  label,
+            );
+            return (
+              <Menu.Submenu
+                key={a.id}
+                icon={{ source: Icon.Bell, tintColor: Color.Red }}
+                title={duplicate ? `${label} (${i + 1})` : label}
+              >
+                <Menu.Item
+                  icon={Icon.BellDisabled}
+                  title="Dismiss"
+                  onAction={click(() => changeAlarm(a, dismissAlarm))}
+                />
+                {[n, 2 * n].map((m) => (
+                  <Menu.Item
+                    key={m}
+                    icon={Icon.Clock}
+                    title={"Snooze " + m + " min"}
+                    onAction={click(() =>
+                      changeAlarm(a, (x) => snoozeAlarm(x, m)),
+                    )}
+                  />
+                ))}
+              </Menu.Submenu>
+            );
+          })}
+        </Menu.Section>
+      )}
       {!!missed.length && (
         <Menu.Section title="Missed">
           {missed.map((a) => (

@@ -17,7 +17,13 @@ export default async function Command({
             : parsed.message,
         primaryAction: {
           title: "Open in Alarm Form",
-          onAction: () => openManage({ newAlarm: true, query }),
+          onAction: async () => {
+            try {
+              await openManage({ newAlarm: true, query });
+            } catch (error) {
+              await report(error, "Could Not Open Alarm Form");
+            }
+          },
         },
       });
       return;

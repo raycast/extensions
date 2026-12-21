@@ -47,7 +47,8 @@ export function useAlarms(showHud?: ShowHUD) {
   }, [showHud]);
   useEffect(refresh, [refresh]);
   useEffect(() => {
-    if (error) void report(error, "Could Not Load Alarms");
+    if (error && environment.entryPointName !== "menu-bar-alarms")
+      void report(error, "Could Not Load Alarms");
   }, [error]);
   return { rows, error, isLoading, refresh };
 }

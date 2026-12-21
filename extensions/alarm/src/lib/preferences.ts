@@ -52,7 +52,7 @@ export async function mutate(change: (rows: Alarm[]) => Alarm[]) {
     return change(rows);
   });
   // A running HUD observes the store directly. Relaunching its command could interrupt it.
-  if (environment.commandName !== "menu-bar-alarms" && !ringing) {
+  if (environment.entryPointName !== "menu-bar-alarms" && !ringing) {
     // The menu bar may be disabled. The alarm is already safely stored.
     await launchCommand({
       name: "menu-bar-alarms",

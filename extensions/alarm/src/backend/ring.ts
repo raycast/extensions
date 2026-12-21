@@ -1,6 +1,7 @@
 import { spawn, type ChildProcess } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { join } from "node:path";
+import { runAppleScript } from "@raycast/utils";
 import {
   alarmTime,
   formatAlertPayload,
@@ -25,20 +26,10 @@ import {
 } from "../core/store";
 import type { Alarm, AlarmSettings, RunnerLock } from "../core/types";
 
-export function scriptArgs(script: string, ...args: string[]) {
-  return ["-e", script, "--", ...args];
-}
+const NOTIFY_SCRIPT =
+  "on run argv\ndisplay notification (item 1 of argv) with title (item 2 of argv)\nend run";
 export function notify(text: string, title = "Alarm") {
-  const child = spawn(
-    "/usr/bin/osascript",
-    scriptArgs(
-      "on run argv\ndisplay notification (item 1 of argv) with title (item 2 of argv)\nend run",
-      text,
-      title,
-    ),
-    { stdio: "ignore" },
-  );
-  child.on("error", () => undefined);
+  void runAppleScript(NOTIFY_SCRIPT, [text, title]).catch(() => undefined);
 }
 export function notifyChanges(
   before: Alarm[],
