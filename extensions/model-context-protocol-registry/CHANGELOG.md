@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add PDFops MCP Server] - {PR_MERGE_DATE}
+## [Add PDFops MCP Server] - 2026-12-21
 
 - Add PDFops to the official registry to inspect and fill PDF forms, merge PDFs, and extract text and tables. Connect directly over Streamable HTTP in Raycast with a limited keyless trial and an `mcp-remote` fallback for other clients.
 
