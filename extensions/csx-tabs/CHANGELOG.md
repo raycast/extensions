@@ -1,6 +1,6 @@
 # CSX Tabs Changelog
 
-## [Initial Version] - {PR_MERGE_DATE}
+## [Initial Version] - 2026-12-21
 
 - Search AI Sessions: list the terminal tabs that run Claude Code, Codex, Gemini CLI or another AI coding agent, and focus one.
 - Search Terminal Tabs: list every terminal tab and focus one.
