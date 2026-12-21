@@ -49,6 +49,15 @@ Unlock the true potential of your internet connection with Raycast's Speedtest e
 * Live speed meter: a speedometer that follows the running phase (ping → download → upload), a bandwidth-over-time chart, and both meters side by side when the test finishes
 * Everything else (ISP, server, latency details, call/stream quality, result link) stays visible in the side panel, and the classic detailed list is one shortcut away (`⌘ L`)
 
+## **Widgets**
+
+**Last Speed Test** shows the download, upload and ping of the newest test in **Speed Test History**. Hover a value to see when the test ran, the server and the ISP. After 24 hours the values are marked as out of date. The widget never starts a test on its own. It follows the history preferences: tests outside the limits do not show, and with **History Size** set to **Off**, new tests do not show. The widget itself never removes a test. A test you remove from the history also leaves the card.
+
+* **Open Results in Browser** (the main action when the result has a link) opens the result on speedtest.net.
+* **Run Speedtest** opens the Test Internet Speed command, which starts a new test. With no saved test yet, this is the main action.
+* **Copy Results** copies the last result as text.
+* **Open Speed Test History** opens the saved tests.
+
 ## **Why Raycast Speedtest?**
 
 Your internet speed can make or break your productivity. Whether it’s video calls, streaming 4K content, or online gaming, knowing your network performance is crucial.

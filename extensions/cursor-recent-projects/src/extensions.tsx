@@ -26,7 +26,7 @@ function ExtensionListItem(props: { extension: Extension; reloadExtension: () =>
     <List.Item
       title={e.name}
       subtitle={e.publisherDisplayName}
-      icon={{ source: e.icon || "icon.png", fallback: "icon.png" }}
+      icon={{ source: e.icon || "icon.svg", fallback: "icon.svg" }}
       accessories={[
         {
           tag: e.preview === true ? { color: Color.Red, value: "Preview" } : "",
