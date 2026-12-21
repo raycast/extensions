@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "postpen",
+    title: "PostPen",
+    description:
+      "Schedule and publish posts to LinkedIn, X, Facebook, Instagram, Threads and YouTube from AI agents. Hosted Streamable HTTP server with browser OAuth; free plan covers 10 posts a month on one network, paid plans apply.",
+    icon: "https://app.postpen.ai/icons/App-Icon.png",
+    homepage: "https://postpen.ai",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.postpen.ai"],
+    },
+    remoteUrl: "https://mcp.postpen.ai",
+  },
+  {
     name: "mimon",
     title: "Mimon",
     description:
