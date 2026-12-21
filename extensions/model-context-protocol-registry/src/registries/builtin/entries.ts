@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "sphere-vault",
+    title: "Sphere Vault",
+    description:
+      "One secure vault for your connectors and credentials, shared across AI assistants. Connect your accounts once, control read and write access, and let your AI act through 411 tools without ever seeing your raw credentials. Official server run by Sphere. Hosted Streamable HTTP server at https://mcp.getsphere.xyz/mcp with OAuth sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. A Sphere account is required.",
+    icon: "https://getsphere.xyz/icon.svg",
+    homepage: "https://getsphere.xyz",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.getsphere.xyz/mcp"],
+    },
+    remoteUrl: "https://mcp.getsphere.xyz/mcp",
+  },
+  {
     name: "agentsplit",
     title: "AgentSplit",
     description: "Split expenses using your agent. Free, open-source group ledger with multi-currency balances.",
