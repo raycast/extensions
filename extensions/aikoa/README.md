@@ -1,5 +1,7 @@
 # Aikoa for Raycast
 
+**Needs Aikoa Pro.** The extension adds tasks through Aikoa's API, which is part of the Pro license: a single payment, not a subscription. Every new Aikoa account gets all of Pro free for 14 days, so you can try the extension first. After the trial, the planner's basics stay free, but adding tasks from Raycast needs Pro. See [pricing](https://aikoa.app/#features-and-pricing).
+
 Two commands, wherever you are on your Mac: **Add Task** puts a task in Anytime, and **Add Task to Today** puts it on today in your Aikoa planner. Type a title, and an optional note, and press Return.
 
 ## Setup

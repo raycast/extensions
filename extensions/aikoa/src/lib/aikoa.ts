@@ -1,14 +1,7 @@
 import { getPreferenceValues, openExtensionPreferences, PopToRootType, showHUD, showToast, Toast } from "@raycast/api";
 
-type Preferences = {
-  apiToken: string;
-  baseUrl?: string;
-};
-
-export type TaskArguments = {
-  title: string;
-  note?: string;
-};
+// Both commands take the same title and note, so one generated type serves them.
+export type TaskArguments = Arguments.AddTask;
 
 type ErrorBody = {
   error?: string;
@@ -111,19 +104,29 @@ export async function addTask(
     return;
   }
 
+  // Aikoa's API always answers in JSON. Anything else (a login page or proxy at a custom URL) did not reach it.
+  // A JSON answer may already have saved the task, so it is never reported as a failure: a retry would add it twice.
+  const created = (await response.json().catch(() => null)) as {
+    data?: { week_number?: number | null; date?: string | null };
+  } | null;
+  if (created === null) {
+    toast.style = Toast.Style.Failure;
+    toast.title = "Unexpected answer from Aikoa";
+    toast.message = "Check the Aikoa URL in the extension preferences";
+    toast.primaryAction = { title: "Open Preferences", onAction: () => openExtensionPreferences() };
+    return;
+  }
+
   // A server older than the `date` field ignores it and files the task in Anytime; say so rather than claim today.
-  if (request.expectDay) {
-    const created = (await response.json().catch(() => ({}))) as {
-      data?: { week_number?: number | null; date?: string | null };
-    };
-    if (created.data?.week_number == null) {
+  if (request.expectDay && created.data) {
+    if (created.data.week_number === null) {
       toast.style = Toast.Style.Failure;
       toast.title = "Added to Anytime, not today";
       toast.message = "This Aikoa server can't put a task on a day yet. Move it in the planner.";
       return;
     }
     // Aikoa may pick another day (a hidden weekend goes to Monday): name the day it chose.
-    where = dayName(created.data?.date) ?? where;
+    where = dayName(created.data.date) ?? where;
   }
 
   await toast.hide();
