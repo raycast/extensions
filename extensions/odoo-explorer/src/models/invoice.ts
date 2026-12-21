@@ -11,7 +11,11 @@ export const INVOICE_CONFIG: ModelConfig = {
   listFields: ["name", "partner_id", "state", "display_name"],
   orderBy: "date desc, id desc",
   filters: [
-    { key: "all", title: "All", domain: [] },
+    {
+      key: "all",
+      title: "All",
+      domain: [["move_type", "in", ["out_invoice", "out_refund", "in_invoice", "in_refund"]]],
+    },
     { key: "customer-invoices", title: "Customer Invoices", domain: [["move_type", "=", "out_invoice"]] },
     { key: "customer-credit-notes", title: "Customer Credit Notes", domain: [["move_type", "=", "out_refund"]] },
     { key: "vendor-bills", title: "Vendor Bills", domain: [["move_type", "=", "in_invoice"]] },

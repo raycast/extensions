@@ -8,6 +8,8 @@ Designed for Odoo users, developers, consultants, and administrators who want qu
 
 Read-only: the extension never creates, modifies or deletes Odoo data.
 
+**Odoo licensing:** self-hosted Odoo Community is free. [Odoo Online](https://www.odoo.com/pricing) is a paid subscription after the trial, and external API access requires a Custom plan or higher — see [Odoo pricing](https://www.odoo.com/pricing).
+
 ![Search Odoo](media/Search%20Odoo.png)
 
 ## Features

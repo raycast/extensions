@@ -26,9 +26,10 @@ import ProfileSwitcher from "./ProfileSwitcher";
 
 interface Props {
   onChanged?: () => void;
+  onProfilesChanged?: () => void;
 }
 
-export default function ModelSettingsView({ onChanged }: Props) {
+export default function ModelSettingsView({ onChanged, onProfilesChanged }: Props) {
   const [enabled, setEnabled] = useState<string[]>([]);
   const [lastUsedModel, setLastUsedModel] = useState<string | undefined>();
   const [isLoading, setIsLoading] = useState(true);
@@ -141,7 +142,7 @@ export default function ModelSettingsView({ onChanged }: Props) {
                   <Action.Push
                     title="Manage Profiles"
                     icon={Icon.Person}
-                    target={<ProfileSwitcher onChanged={onChanged} />}
+                    target={<ProfileSwitcher onChanged={onProfilesChanged ?? onChanged} />}
                   />
                   <Action title="Open Extension Preferences" icon={Icon.Gear} onAction={openExtensionPreferences} />
                 </ActionPanel.Section>
@@ -168,7 +169,7 @@ export default function ModelSettingsView({ onChanged }: Props) {
                   <Action.Push
                     title="Manage Profiles"
                     icon={Icon.Person}
-                    target={<ProfileSwitcher onChanged={onChanged} />}
+                    target={<ProfileSwitcher onChanged={onProfilesChanged ?? onChanged} />}
                   />
                   <Action title="Open Extension Preferences" icon={Icon.Gear} onAction={openExtensionPreferences} />
                 </ActionPanel.Section>

@@ -21,6 +21,7 @@
     {
       "name": "search-odoo",
       "title": "Search Odoo",
+      "subtitle": "Odoo Explorer",
       "description": "Search records and menus across your Odoo instance and open them.",
       "mode": "view",
       "keywords": [
@@ -32,36 +33,42 @@
     {
       "name": "search-contacts",
       "title": "Search Contacts",
+      "subtitle": "Odoo Explorer",
       "description": "Search and open contacts, companies and customers in Odoo.",
       "mode": "view"
     },
     {
       "name": "search-products",
       "title": "Search Products",
+      "subtitle": "Odoo Explorer",
       "description": "Search and open products and services in Odoo.",
       "mode": "view"
     },
     {
       "name": "search-sale-orders",
       "title": "Search Sale Orders",
+      "subtitle": "Odoo Explorer",
       "description": "Search and open sale orders and quotations in Odoo.",
       "mode": "view"
     },
     {
       "name": "search-invoices",
       "title": "Search Invoices",
+      "subtitle": "Odoo Explorer",
       "description": "Search and open customer invoices, credit notes and vendor bills in Odoo.",
       "mode": "view"
     },
     {
       "name": "search-purchase-orders",
       "title": "Search Purchase Orders",
+      "subtitle": "Odoo Explorer",
       "description": "Search and open purchase orders and RFQs in Odoo.",
       "mode": "view"
     },
     {
       "name": "configuration",
       "title": "Odoo Explorer Configuration",
+      "subtitle": "Odoo Explorer",
       "description": "Configure Odoo connections, models and extension preferences.",
       "mode": "view",
       "keywords": [

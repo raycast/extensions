@@ -23,3 +23,4 @@
 - **Search performance (Phase 4):** cross-model results stream per model instead of waiting for the slowest; menu loading is decoupled from record results; concurrent JSON-RPC authentication requests are deduplicated.
 - **Read-only**: no write operations are performed against Odoo.
 - **UI hardening**: markdown is escaped in the detail view; profile form warns to use HTTPS.
+- **Store review fixes**: legacy JSON-RPC authentication and menu loading now match the Odoo API signatures for Odoo 14–19; the Invoices "All" filter only returns invoice/refund move types (no journal entries); switching or editing profiles from Model Settings reloads the connection; every command shows "Odoo Explorer" as its subtitle.

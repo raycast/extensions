@@ -183,7 +183,11 @@ function SearchOdooContent({ profile, client, reload }: ConnectionContext) {
         </ActionPanel.Section>
       ) : null}
       <ActionPanel.Section>
-        <Action.Push title="Model Settings" icon={Icon.Gear} target={<ModelSettingsView onChanged={loadSettings} />} />
+        <Action.Push
+          title="Model Settings"
+          icon={Icon.Gear}
+          target={<ModelSettingsView onChanged={loadSettings} onProfilesChanged={reload} />}
+        />
         <Action.Push title="Switch Profile" icon={Icon.Switch} target={<ProfileSwitcher onChanged={reload} />} />
         <Action title="Open Extension Preferences" icon={Icon.Gear} onAction={openExtensionPreferences} />
       </ActionPanel.Section>
@@ -310,7 +314,7 @@ function SearchOdooContent({ profile, client, reload }: ConnectionContext) {
                       <Action.Push
                         title="Model Settings"
                         icon={Icon.Gear}
-                        target={<ModelSettingsView onChanged={loadSettings} />}
+                        target={<ModelSettingsView onChanged={loadSettings} onProfilesChanged={reload} />}
                       />
                       <Action.Push
                         title="Switch Profile"

@@ -97,7 +97,7 @@ export class JsonRpcTransport implements OdooTransport {
     const promise = this.rpc<number | false>(
       "common",
       "authenticate",
-      [profile.database, profile.login, profile.apiKey],
+      [profile.database, profile.login, profile.apiKey, {}],
       signal,
     )
       .then((uid) => {
@@ -192,7 +192,7 @@ export class JsonRpcTransport implements OdooTransport {
   }
 
   async loadMenus(signal?: AbortSignal): Promise<unknown> {
-    return this.executeKw<unknown>("ir.ui.menu", "load_web_menus", [false], {}, signal);
+    return this.executeKw<unknown>("ir.ui.menu", "load_web_menus", [[], false], {}, signal);
   }
 
   async testConnection(signal?: AbortSignal): Promise<void> {
