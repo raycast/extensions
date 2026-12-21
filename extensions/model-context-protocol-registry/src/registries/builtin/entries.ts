@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "adbanana",
+    title: "AdBanana",
+    description:
+      "Make AI fashion photoshoots and virtual try-on pictures from your product photos: AI model photos in a pose kit of catalog shots, AI product photos, AI ad creatives and banners, product videos, model and background changes, and marketplace-ready sizes for Amazon, Flipkart, Myntra and Ajio. Paid steps spend credits from your AdBanana workspace and report the cost first. Official server run by AdBanana. Hosted Streamable HTTP server at https://api.adbanana.co/v1/mcp with OAuth 2.1 sign-in (PKCE and dynamic client registration), no API key to paste; a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. An AdBanana account is required; free to sign up.",
+    icon: "https://adbanana.co/adbanana-logo-512.png",
+    homepage: "https://adbanana.co/developers",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://api.adbanana.co/v1/mcp"],
+    },
+    remoteUrl: "https://api.adbanana.co/v1/mcp",
+  },
+  {
     name: "storemundi",
     title: "StoreMundi",
     description:

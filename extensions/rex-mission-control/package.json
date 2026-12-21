@@ -63,22 +63,20 @@
       "default": false
     },
     {
-      "name": "shortcuts",
-      "title": "Keyboard Shortcuts",
-      "description": "Tmux Sessioner is for people coming from that extension: ⌘⌥R renames a session and ⌘⌥X closes it.",
-      "type": "dropdown",
+      "name": "renameShortcut",
+      "title": "Rename Session Shortcut",
+      "description": "Your own shortcut for Rename Session in Rex Sessions, typed as modifiers and a key, such as cmd+opt+r. Leave empty for ⌘⇧E.",
+      "type": "textfield",
       "required": false,
-      "default": "rex",
-      "data": [
-        {
-          "title": "Rex Mission Control",
-          "value": "rex"
-        },
-        {
-          "title": "Tmux Sessioner",
-          "value": "tmux-sessioner"
-        }
-      ]
+      "placeholder": "cmd+shift+e"
+    },
+    {
+      "name": "closeSessionShortcut",
+      "title": "Close Session Shortcut",
+      "description": "Your own shortcut for Close Session in Rex Sessions, typed as modifiers and a key, such as cmd+opt+x. Leave empty for ⌃⇧X.",
+      "type": "textfield",
+      "required": false,
+      "placeholder": "ctrl+shift+x"
     }
   ],
   "license": "MIT",
