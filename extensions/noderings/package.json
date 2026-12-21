@@ -18,6 +18,7 @@
     {
       "name": "search-domains",
       "title": "Search Domains & TLD Pricing",
+      "subtitle": "NodeRings",
       "description": "Browse public TLD pricing and check live domain availability on NodeRings.",
       "mode": "view",
       "keywords": [
@@ -31,6 +32,7 @@
     {
       "name": "manage-dns",
       "title": "Manage Free GeoDNS",
+      "subtitle": "NodeRings",
       "description": "List, create, and delete Free GeoDNS zones and DNS records on NodeRings.",
       "mode": "view",
       "keywords": [
@@ -44,6 +46,7 @@
     {
       "name": "manage-instances",
       "title": "Manage VPS Instances",
+      "subtitle": "NodeRings",
       "description": "Inspect IP addresses and specs, and start, stop, or reboot VPS instances on NodeRings.",
       "mode": "view",
       "keywords": [
@@ -69,14 +72,6 @@
       "title": "Organization ID",
       "description": "Optional organization ID (sent as X-Organization-ID) if your token spans multiple organizations.",
       "type": "textfield",
-      "required": false
-    },
-    {
-      "name": "apiBaseUrl",
-      "title": "API Base URL",
-      "description": "NodeRings API base URL.",
-      "type": "textfield",
-      "default": "https://api.noderings.com",
       "required": false
     }
   ],

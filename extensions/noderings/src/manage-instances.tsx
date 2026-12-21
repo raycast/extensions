@@ -52,7 +52,7 @@ export default function ManageInstancesCommand() {
   const [statusFilter, setStatusFilter] = useState("ALL");
   const [isShowingDetail, setIsShowingDetail] = useState(true);
 
-  const { data, isLoading, revalidate } = useCachedPromise(async () => listVirtualMachines(1, 100), [], {
+  const { data, isLoading, revalidate } = useCachedPromise(async () => listVirtualMachines(), [], {
     execute: tokenConfigured,
   });
 

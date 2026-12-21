@@ -34,6 +34,11 @@ import { MissingTokenView } from "./components/MissingTokenView";
 
 const SUPPORTED_RECORD_TYPES = ["A", "AAAA", "CNAME", "ALIAS", "MX", "TXT", "SRV", "CAA", "NS"] as const;
 
+function normalizeRecordName(name: string): string {
+  const trimmed = name.trim().toLowerCase();
+  return trimmed === "" ? "@" : trimmed;
+}
+
 function zoneStateTag(state?: DnsZoneState): { value: string; color: Color } {
   switch (state) {
     case "DNS_ZONE_STATE_ACTIVE":
@@ -47,6 +52,16 @@ function zoneStateTag(state?: DnsZoneState): { value: string; color: Color } {
     default:
       return { value: "Unknown", color: Color.SecondaryText };
   }
+}
+
+function delegationTag(delegationOk?: boolean): { value: string; color: Color } {
+  if (delegationOk === true) {
+    return { value: "Delegated", color: Color.Green };
+  }
+  if (delegationOk === false) {
+    return { value: "Not Delegated", color: Color.Orange };
+  }
+  return { value: "Delegation Unknown", color: Color.SecondaryText };
 }
 
 function CreateZoneForm({ onCreated }: { onCreated: () => void }) {
@@ -98,25 +113,29 @@ function CreateZoneForm({ onCreated }: { onCreated: () => void }) {
 function UpsertRecordForm({
   zone,
   initialRecord,
+  existingRecords = [],
   onSaved,
 }: {
   zone: DnsZone;
   initialRecord?: DnsRecord;
+  existingRecords?: DnsRecord[];
   onSaved: () => void;
 }) {
   const { pop } = useNavigation();
   const [nameError, setNameError] = useState<string | undefined>();
   const [rdataError, setRdataError] = useState<string | undefined>();
+  const isEditing = Boolean(initialRecord);
 
-  async function handleSubmit(values: { name: string; type: string; ttl: string; rdata: string }) {
-    const name = values.name.trim() || "@";
+  async function handleSubmit(values: { name?: string; type?: string; ttl: string; rdata: string }) {
+    const name = isEditing ? initialRecord!.name : normalizeRecordName(values.name ?? "");
+    const type = isEditing ? initialRecord!.type : (values.type ?? "A");
     const ttl = Number.parseInt(values.ttl.trim(), 10);
     const lines = values.rdata
       .split(/\r?\n/)
       .map((line) => line.trim())
       .filter(Boolean);
 
-    if (!name) {
+    if (!isEditing && !name) {
       setNameError("Record name is required");
       return;
     }
@@ -125,16 +144,34 @@ function UpsertRecordForm({
       return;
     }
 
-    const toast = await showToast({ style: Toast.Style.Animated, title: `Saving ${values.type} record...` });
+    if (!isEditing) {
+      const normalizedName = normalizeRecordName(name);
+      const normalizedType = type.toUpperCase();
+      const conflict = existingRecords.find(
+        (record) => normalizeRecordName(record.name) === normalizedName && record.type.toUpperCase() === normalizedType,
+      );
+      if (conflict) {
+        const confirmed = await confirmAlert({
+          title: "Overwrite existing DNS record?",
+          message: `A ${normalizedType} record for "${normalizedName}" already exists in ${zone.name}. Saving will replace its values.`,
+          primaryAction: { title: "Overwrite", style: Alert.ActionStyle.Destructive },
+        });
+        if (!confirmed) {
+          return;
+        }
+      }
+    }
+
+    const toast = await showToast({ style: Toast.Style.Animated, title: `Saving ${type} record...` });
     try {
       await upsertDnsRecord(zone.id, {
         name,
-        type: values.type,
+        type,
         ttl: Number.isFinite(ttl) && ttl > 0 ? ttl : 300,
         rdata: lines,
       });
       toast.style = Toast.Style.Success;
-      toast.title = `Saved ${values.type} record for ${name}`;
+      toast.title = `Saved ${type} record for ${name}`;
       onSaved();
       pop();
     } catch (error) {
@@ -153,19 +190,28 @@ function UpsertRecordForm({
         </ActionPanel>
       }
     >
-      <Form.TextField
-        id="name"
-        title="Name"
-        placeholder="@ or www"
-        defaultValue={initialRecord?.name ?? "@"}
-        error={nameError}
-        onChange={() => setNameError(undefined)}
-      />
-      <Form.Dropdown id="type" title="Type" defaultValue={initialRecord?.type ?? "A"}>
-        {SUPPORTED_RECORD_TYPES.map((recordType) => (
-          <Form.Dropdown.Item key={recordType} value={recordType} title={recordType} />
-        ))}
-      </Form.Dropdown>
+      {isEditing ? (
+        <>
+          <Form.Description title="Name" text={initialRecord!.name} />
+          <Form.Description title="Type" text={initialRecord!.type} />
+        </>
+      ) : (
+        <>
+          <Form.TextField
+            id="name"
+            title="Name"
+            placeholder="@ or www"
+            defaultValue="@"
+            error={nameError}
+            onChange={() => setNameError(undefined)}
+          />
+          <Form.Dropdown id="type" title="Type" defaultValue="A">
+            {SUPPORTED_RECORD_TYPES.map((recordType) => (
+              <Form.Dropdown.Item key={recordType} value={recordType} title={recordType} />
+            ))}
+          </Form.Dropdown>
+        </>
+      )}
       <Form.TextField id="ttl" title="TTL (seconds)" defaultValue={String(initialRecord?.ttl ?? 300)} />
       <Form.TextArea
         id="rdata"
@@ -186,7 +232,7 @@ function ZoneRecordsView({ zone }: { zone: DnsZone }) {
     data: recordsData,
     isLoading: isLoadingRecords,
     revalidate: revalidateRecords,
-  } = useCachedPromise(async (zoneId: string) => listDnsRecords(zoneId, 1, 100), [zone.id]);
+  } = useCachedPromise(async (zoneId: string) => listDnsRecords(zoneId), [zone.id]);
 
   const {
     data: geoData,
@@ -273,7 +319,9 @@ function ZoneRecordsView({ zone }: { zone: DnsZone }) {
             title="Add DNS Record"
             icon={Icon.Plus}
             shortcut={Keyboard.Shortcut.Common.New}
-            target={<UpsertRecordForm zone={zone} onSaved={revalidateRecords} />}
+            target={
+              <UpsertRecordForm zone={zone} existingRecords={recordsData?.records ?? []} onSaved={revalidateRecords} />
+            }
           />
           <Action title="Refresh" icon={Icon.ArrowClockwise} onAction={refreshAll} />
         </ActionPanel>
@@ -306,7 +354,13 @@ function ZoneRecordsView({ zone }: { zone: DnsZone }) {
                     title="Add DNS Record"
                     icon={Icon.Plus}
                     shortcut={Keyboard.Shortcut.Common.New}
-                    target={<UpsertRecordForm zone={zone} onSaved={revalidateRecords} />}
+                    target={
+                      <UpsertRecordForm
+                        zone={zone}
+                        existingRecords={recordsData?.records ?? []}
+                        onSaved={revalidateRecords}
+                      />
+                    }
                   />
                   <Action.CopyToClipboard title="Copy Record Value" content={joinedValues} />
                   {!record.system && (
@@ -381,7 +435,7 @@ function ZoneRecordsView({ zone }: { zone: DnsZone }) {
 export default function ManageDnsCommand() {
   const tokenConfigured = hasApiToken();
 
-  const { data, isLoading, revalidate } = useCachedPromise(async () => listDnsZones(1, 100), [], {
+  const { data, isLoading, revalidate } = useCachedPromise(async () => listDnsZones(), [], {
     execute: tokenConfigured,
   });
 
@@ -452,6 +506,7 @@ export default function ManageDnsCommand() {
       ) : (
         zones.map((zone) => {
           const stateBadge = zoneStateTag(zone.state);
+          const delegationBadge = delegationTag(zone.delegationOk);
           const nameservers = zone.assignedNameservers ?? [];
           return (
             <List.Item
@@ -460,6 +515,7 @@ export default function ManageDnsCommand() {
               title={zone.name}
               subtitle={nameservers.length > 0 ? nameservers.join(", ") : undefined}
               accessories={[
+                { tag: delegationBadge },
                 ...(zone.geoEnabled ? [{ tag: { value: "GeoDNS", color: Color.Purple } }] : []),
                 ...(zone.dnssecMode === "DNSSEC_MODE_SIGNED_ACTIVE"
                   ? [{ tag: { value: "DNSSEC", color: Color.Blue } }]

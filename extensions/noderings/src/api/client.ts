@@ -1,12 +1,11 @@
 import { getPreferenceValues } from "@raycast/api";
 
-export const DEFAULT_API_BASE_URL = "https://api.noderings.com";
+export const API_BASE_URL = "https://api.noderings.com";
 export const CONSOLE_BASE_URL = "https://noderings.com";
 
 export interface NodeRingsPreferences {
   apiToken?: string;
   organizationId?: string;
-  apiBaseUrl?: string;
 }
 
 export class NodeRingsApiError extends Error {
@@ -201,19 +200,8 @@ export interface ListVirtualMachinesResponse {
 
 export function getApiConfig(): { baseUrl: string; token: string; organizationId: string } {
   const prefs = getPreferenceValues<NodeRingsPreferences>();
-  const rawBase = (prefs.apiBaseUrl ?? "").trim() || DEFAULT_API_BASE_URL;
-  let parsed: URL;
-  try {
-    parsed = new URL(rawBase);
-  } catch {
-    throw new NodeRingsApiError("Invalid API Base URL in extension preferences.", 0);
-  }
-  const isLoopback = parsed.hostname === "localhost" || parsed.hostname === "127.0.0.1";
-  if (parsed.protocol !== "https:" && !(parsed.protocol === "http:" && isLoopback)) {
-    throw new NodeRingsApiError("API Base URL must use HTTPS (except localhost for development).", 0);
-  }
   return {
-    baseUrl: parsed.origin + parsed.pathname.replace(/\/+$/, ""),
+    baseUrl: API_BASE_URL,
     token: (prefs.apiToken ?? "").trim(),
     organizationId: (prefs.organizationId ?? "").trim(),
   };
@@ -330,11 +318,31 @@ export async function checkDomains(names: string[]): Promise<CheckDomainsRespons
   });
 }
 
-export async function listDnsZones(page = 1, pageSize = 100): Promise<ListDnsZonesResponse> {
+async function listDnsZonesPage(page = 1, pageSize = 100): Promise<ListDnsZonesResponse> {
   return apiRequest<ListDnsZonesResponse>("GET", "/v1/dns/zones", {
     query: { page, pageSize },
     requireAuth: true,
   });
+}
+
+/** Fetches all DNS zones, following page/pageSize/totalCount until exhausted. */
+export async function listDnsZones(pageSize = 100): Promise<ListDnsZonesResponse> {
+  const zones: DnsZone[] = [];
+  let page = 1;
+  let totalCount: number | undefined;
+
+  while (true) {
+    const response = await listDnsZonesPage(page, pageSize);
+    const batch = response.zones ?? [];
+    zones.push(...batch);
+    totalCount = response.totalCount ?? totalCount;
+    if (batch.length === 0 || batch.length < pageSize || (totalCount !== undefined && zones.length >= totalCount)) {
+      break;
+    }
+    page += 1;
+  }
+
+  return { zones, totalCount: totalCount ?? zones.length, page: 1, pageSize: zones.length };
 }
 
 export async function createDnsZone(name: string): Promise<{ zone?: DnsZone }> {
@@ -350,11 +358,33 @@ export async function deleteDnsZone(id: string): Promise<void> {
   });
 }
 
-export async function listDnsRecords(zoneId: string, page = 1, pageSize = 100): Promise<ListDnsRecordsResponse> {
+async function listDnsRecordsPage(zoneId: string, page = 1, pageSize = 100): Promise<ListDnsRecordsResponse> {
   return apiRequest<ListDnsRecordsResponse>("GET", `/v1/dns/zones/${encodeURIComponent(zoneId)}/records`, {
     query: { page, pageSize },
     requireAuth: true,
   });
+}
+
+/** Fetches all DNS records for a zone, following page/pageSize/totalCount until exhausted. */
+export async function listDnsRecords(zoneId: string, pageSize = 100): Promise<ListDnsRecordsResponse> {
+  const records: DnsRecord[] = [];
+  let page = 1;
+  let totalCount: number | undefined;
+  let types: string[] | undefined;
+
+  while (true) {
+    const response = await listDnsRecordsPage(zoneId, page, pageSize);
+    const batch = response.records ?? [];
+    records.push(...batch);
+    totalCount = response.totalCount ?? totalCount;
+    types = response.types ?? types;
+    if (batch.length === 0 || batch.length < pageSize || (totalCount !== undefined && records.length >= totalCount)) {
+      break;
+    }
+    page += 1;
+  }
+
+  return { records, totalCount: totalCount ?? records.length, page: 1, pageSize: records.length, types };
 }
 
 export async function upsertDnsRecord(zoneId: string, record: Omit<DnsRecord, "system">): Promise<DnsRecord> {
@@ -384,11 +414,38 @@ export async function deleteDnsGeoRecord(zoneId: string, name: string, type: str
   });
 }
 
-export async function listVirtualMachines(page = 1, pageSize = 100): Promise<ListVirtualMachinesResponse> {
+async function listVirtualMachinesPage(page = 1, pageSize = 100): Promise<ListVirtualMachinesResponse> {
   return apiRequest<ListVirtualMachinesResponse>("GET", "/v1/virtual-machines", {
     query: { page, pageSize },
     requireAuth: true,
   });
+}
+
+/**
+ * Fetches all VPS instances. The request accepts page/pageSize and the response
+ * includes totalCount, so we page until we have everything.
+ */
+export async function listVirtualMachines(pageSize = 100): Promise<ListVirtualMachinesResponse> {
+  const virtualMachines: VirtualMachine[] = [];
+  let page = 1;
+  let totalCount: number | undefined;
+
+  while (true) {
+    const response = await listVirtualMachinesPage(page, pageSize);
+    const batch = response.virtualMachines ?? [];
+    virtualMachines.push(...batch);
+    totalCount = response.totalCount ?? totalCount;
+    if (
+      batch.length === 0 ||
+      batch.length < pageSize ||
+      (totalCount !== undefined && virtualMachines.length >= totalCount)
+    ) {
+      break;
+    }
+    page += 1;
+  }
+
+  return { virtualMachines, totalCount: totalCount ?? virtualMachines.length };
 }
 
 export async function startVirtualMachine(id: string): Promise<VirtualMachine> {

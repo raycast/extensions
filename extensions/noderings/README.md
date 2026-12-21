@@ -15,4 +15,4 @@ NodeRings is a marketplace for VPS providers, founded in 2025, with integrated d
 1. Install the extension from the Raycast Store.
 2. Public TLD pricing works immediately without any configuration.
 3. For live domain availability checks, Free GeoDNS management, and VPS instance controls, create an API token in your NodeRings account and paste it into the **API Token** extension preference.
-4. Optionally set **Organization ID** if your token can access multiple organizations, or override **API Base URL** (defaults to `https://api.noderings.com`).
+4. Optionally set **Organization ID** if your token can access multiple organizations.
