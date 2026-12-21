@@ -6,6 +6,7 @@ import {
   open,
   openCommandPreferences,
   openExtensionPreferences,
+  showHUD,
 } from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
 import { DateTime } from "luxon";
@@ -29,8 +30,11 @@ export default function NotificationsMenuBarCommand() {
   const notifications = data?.status === "ok" ? data.notifications : [];
 
   async function dismiss(id: string) {
-    // A failed dismissal restores the item, which is enough feedback here.
-    await mutate(dismissFromInbox(id), { optimisticUpdate: (inbox) => withoutNotification(inbox, id) }).catch(() => {});
+    try {
+      await mutate(dismissFromInbox(id), { optimisticUpdate: (inbox) => withoutNotification(inbox, id) });
+    } catch {
+      await showHUD("Could Not Dismiss Notification");
+    }
   }
 
   const signInItem = (name: string) => (

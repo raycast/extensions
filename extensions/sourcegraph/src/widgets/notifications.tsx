@@ -1,4 +1,12 @@
-import { Action, ActionPanel, getPreferenceValues, Icon, openExtensionPreferences, Widget } from "@raycast/api";
+import {
+  Action,
+  ActionPanel,
+  getPreferenceValues,
+  Icon,
+  openExtensionPreferences,
+  showHUD,
+  Widget,
+} from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
 import { DateTime } from "luxon";
 
@@ -25,7 +33,12 @@ export default function Notifications() {
   const { data, isLoading, revalidate, mutate } = useCachedPromise(loadInbox, [notificationSource]);
 
   async function dismiss(id: string) {
-    await mutate(dismissFromInbox(id), { optimisticUpdate: (inbox) => withoutNotification(inbox, id) });
+    try {
+      await mutate(dismissFromInbox(id), { optimisticUpdate: (inbox) => withoutNotification(inbox, id) });
+    } catch {
+      await showHUD("Could Not Dismiss Notification");
+      return;
+    }
     await refreshMenuBar();
   }
 
