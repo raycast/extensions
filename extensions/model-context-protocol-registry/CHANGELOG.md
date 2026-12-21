@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add Mesh MCP Server] - {PR_MERGE_DATE}
+## [Add Mesh MCP Server] - 2026-12-21
 
 - Add Mesh to the official registry: search the people in your personal CRM, read their notes, interactions and reminders, and create or update contacts, notes and groups. Hosted Streamable HTTP server at https://mcp.me.sh/mcp with OAuth 2.1 sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
 
