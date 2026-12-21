@@ -1,12 +1,16 @@
 # Model Context Protocol Registry Changelog
 
+## [Add B2B Influencers] - {PR_MERGE_DATE}
+
+- Search for B2B creators, newsletters and podcasts over Streamable HTTP. The server is read-only and requires no API key. Other clients can use the `mcp-remote` fallback.
+
+## [Add Furnace MCP Server] - 2026-12-21
+
+- Add Furnace to the official registry: manage outbound email campaigns, leads, replies and mailboxes in Furnace from your AI assistant. Hosted Streamable HTTP server at https://mcp.getfurnace.io/mcp with OAuth 2.1 sign-in (PKCE and dynamic client registration), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
 ## [Add ListMitten MCP Server] - 2026-12-21
 
 - Add ListMitten to the official registry: the hosted MCP server at https://listmitten.com/mcp.
-
-## [Add B2B Influencers] - 2026-12-21
-
-- Search for B2B creators, newsletters and podcasts over Streamable HTTP. The server is read-only and requires no API key. Other clients can use the `mcp-remote` fallback.
 
 ## [Add HeyAlgo MCP Server] - 2026-12-21
 

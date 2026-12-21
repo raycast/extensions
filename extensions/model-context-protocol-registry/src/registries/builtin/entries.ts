@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "furnace",
+    title: "Furnace",
+    description:
+      "Manage outbound email in Furnace from your AI assistant: build and launch campaigns, add leads and lead lists, read and answer replies across your mailboxes, and check results. Official server run by Furnace. Hosted Streamable HTTP server at https://mcp.getfurnace.io/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. OAuth 2.1 sign-in (PKCE, dynamic client registration), no API key to paste. Anything that sends email or launches a campaign is marked for confirmation first. A Furnace account is required.",
+    icon: "https://raw.githubusercontent.com/FurnaceLLC/furnace-mcp/main/assets/logo-400.png",
+    homepage: "https://github.com/FurnaceLLC/furnace-mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.getfurnace.io/mcp"],
+    },
+    remoteUrl: "https://mcp.getfurnace.io/mcp",
+  },
+  {
     name: "listmitten",
     title: "ListMitten",
     description:
