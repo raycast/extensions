@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "multi-ai-chat",
   "title": "Multi AI Chat",
-  "description": "Open or prefill one prompt in ChatGPT, Claude, Grok and Perplexity in your browser, and save reusable prompts.",
+  "description": "Open or prefill one prompt in ChatGPT, Claude, Grok, Perplexity and Gemini in your browser, and save reusable prompts.",
   "icon": "icon.png",
   "author": "matheuscoelho3006",
   "categories": [
@@ -16,6 +16,7 @@
     "claude",
     "grok",
     "perplexity",
+    "gemini",
     "prompt"
   ],
   "platforms": [
@@ -35,6 +36,13 @@
       "subtitle": "Multi AI Chat",
       "description": "Create, manage, and run reusable prompts in configured AI chats",
       "mode": "view"
+    },
+    {
+      "name": "agent-bridge",
+      "title": "Agent Bridge",
+      "subtitle": "Multi AI Chat",
+      "description": "Runs saved prompt requests from local AI agents in the background",
+      "mode": "no-view"
     }
   ],
   "preferences": [
@@ -77,12 +85,35 @@
         {
           "title": "Firefox",
           "value": "org.mozilla.firefox"
+        },
+        {
+          "title": "ego lite",
+          "value": "com.citrolabs.ego.lite"
         }
       ]
+    },
+    {
+      "name": "autoSendChatGPT",
+      "title": "ChatGPT",
+      "label": "Auto-send ChatGPT prompts",
+      "description": "Clicks Send in ChatGPT after the tab opens with your prompt, keeping ChatGPT's current reasoning level. Saved prompts with a reasoning level are always sent. Requires Chrome, Vivaldi, Brave, or Edge with \"Allow JavaScript from Apple Events\" enabled.",
+      "type": "checkbox",
+      "required": false,
+      "default": false
+    },
+    {
+      "name": "autoSendGrok",
+      "title": "Grok",
+      "label": "Auto-send Grok prompts",
+      "description": "Clicks Send in Grok's \"Send this message?\" dialog when it shows the prompt you opened. Requires Chrome, Vivaldi, Brave, or Edge with \"Allow JavaScript from Apple Events\" enabled.",
+      "type": "checkbox",
+      "required": false,
+      "default": false
     }
   ],
   "dependencies": {
-    "@raycast/api": "^2.0.5"
+    "@raycast/api": "^2.0.5",
+    "@raycast/utils": "^2.3.3"
   },
   "devDependencies": {
     "@raycast/eslint-config": "^2.2.0",

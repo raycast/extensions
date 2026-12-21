@@ -1,0 +1,8 @@
+# Pyth Prices Changelog
+
+## [Initial release] - 2026-12-20
+
+- Follow live prices in a widget with 1m, 5m, 1h and 24h charts.
+- Search available feeds and inspect daily, weekly and monthly highs and lows.
+- Create watchlists with up to 12 feeds and choose which one appears in the widget.
+- Stream live prices on Elite, Starter and Pro plans, or refresh them every three seconds on Premium.

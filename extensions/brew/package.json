@@ -25,7 +25,8 @@
     "alexi.build",
     "beru",
     "raulg",
-    "0xAdriaTorralba"
+    "0xAdriaTorralba",
+    "radouane-tamouss"
   ],
   "pastContributors": [
     "j3lte"
@@ -339,6 +340,7 @@
     "macOS"
   ],
   "overrides": {
-    "brace-expansion": "5.0.12"
+    "brace-expansion": "5.0.12",
+    "minimatch@>=9 <11": "^11.0.13"
   }
 }

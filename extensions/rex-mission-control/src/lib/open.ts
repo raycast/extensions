@@ -1,9 +1,6 @@
 import { closeMainWindow, open, showToast, Toast } from "@raycast/api";
 import { setTimeout as sleep } from "node:timers/promises";
-import { openRexApp, script, thisMacsApp } from "./rex";
-
-const REMOTE_CONTROL =
-  "https://www.superlogical.com/rex/docs/reference/mac-settings#setting-client-info-remote-control";
+import { openRexApp, REX_BUNDLE_ID, script, thisMacsApp } from "./rex";
 
 // How long an app that was just launched gets to connect
 const LAUNCH_MS = 10000;
@@ -57,10 +54,10 @@ export async function reveal(name: string, host: string, target: Target, done?: 
       await toast.hide();
       await closeMainWindow({ clearRootSearch: true });
     } else if (opened.remote_control_off) {
-      toast.style = Toast.Style.Success;
-      toast.title = `Opened ${name}`;
-      toast.message = "Turn on Remote Control in Rex › Settings › General to switch to it automatically.";
-      toast.primaryAction = { title: "How to Turn On", onAction: () => open(REMOTE_CONTROL) };
+      // Without Remote Control, a session link still switches the app; the tab was focused above
+      await open(`rex://session/${opened.session_id}`, REX_BUNDLE_ID);
+      await toast.hide();
+      await closeMainWindow({ clearRootSearch: true });
     } else {
       toast.style = Toast.Style.Failure;
       toast.title = `Opened ${name}, but Couldn't Switch to It`;

@@ -26,7 +26,7 @@ export function useAccessDenied(key: string) {
 
 type Failure = "auth" | "network" | "invalid" | "rate" | "quota" | "input" | "missing" | "server";
 const messages: Record<Failure, string> = {
-  auth: "Enter a valid LinkShelf token in Extension Preferences.",
+  auth: "Check LinkShelf API Token in Raycast preferences. To get a new token, click your name in the LinkShelf dashboard → Integrations → Raycast → Generate.",
   network: "Could not reach LinkShelf. Check your connection and try again.",
   invalid: "LinkShelf returned an unreadable response. Try refreshing.",
   rate: "Too many requests. Wait a minute before trying again.",
