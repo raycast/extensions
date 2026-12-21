@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add Lodol MCP Server] - {PR_MERGE_DATE}
+## [Add Lodol MCP Server] - 2026-12-21
 
 - Add Lodol to the official registry: build, run and fix workflows that keep running across 4,000+ apps, from any AI assistant. Hosted Streamable HTTP server at https://mcp.lodol.com/mcp with OAuth sign-in (dynamic client registration), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
 
