@@ -2,6 +2,7 @@ import { getPreferenceValues, updateCommandMetadata } from "@raycast/api";
 import { getDataplane, dataplaneSummary } from "./api/surge";
 import { backgroundTtlMs, getStoredActiveTailnet, resolveSelfDevice } from "./api/tscli";
 import { deviceLabel, deviceStateLabel, primaryIp, relTime } from "./lib/format";
+import { syncStatusWidgetSnapshot } from "./lib/widgetSync";
 
 /**
  * COMPARISON #7 — Status (🟡 API-side online state with LastSeen honesty, no
@@ -34,6 +35,9 @@ export default async function StatusCommand() {
     }
     if (p.statusShowTailnetName !== false && tailnet) parts.push(tailnet);
     const stale = device?.online ? "" : device?.lastSeen ? ` · seen ${relTime(device.lastSeen)}` : "";
+    // command run = status-widget freshness signal; reuses this tick's already-fetched
+    // data, never a second probe round (see lib/widgetSync)
+    void syncStatusWidgetSnapshot(device, p.tailnetOverride?.trim() || tailnet || undefined, dp);
     await updateCommandMetadata({ subtitle: `${parts.join(" · ")}${stale}`.slice(0, 90) });
   } catch (e) {
     const msg = e instanceof Error ? e.message.split("\n")[0] : String(e);

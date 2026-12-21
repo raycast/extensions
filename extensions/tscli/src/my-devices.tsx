@@ -4,6 +4,7 @@ import { listDevices, resolveSelfDevice, setStoredSelfDevice } from "./api/tscli
 import { DeviceListView } from "./components/DeviceListView";
 import { ErrorList } from "./components/ErrorList";
 import { deviceLabel, sortDevices } from "./lib/format";
+import { syncDevicesWidgetSnapshot } from "./lib/widgetSync";
 import { Device } from "./types";
 
 /**
@@ -15,6 +16,7 @@ import { Device } from "./types";
 export default function MyDevices() {
   const { data, isLoading, error, revalidate } = usePromise(async () => {
     const [self, devices] = await Promise.all([resolveSelfDevice(), listDevices()]);
+    void syncDevicesWidgetSnapshot(); // foreground fetch = widget freshness signal (see lib/widgetSync)
     return { self, devices };
   }, []);
 

@@ -51,7 +51,7 @@
       "type": "dropdown",
       "required": false,
       "title": "Background Refresh Interval",
-      "description": "Target API refresh cadence for Status, Menu Bar and Widgets (drives the adapter cache TTL). Platform floors: Status/Menu Bar re-run every 1m, Widgets every 5m — longer values reduce API calls; shorter values only speed up the Menu Bar (its process stays alive).",
+      "description": "Target API refresh cadence for Status, Menu Bar and Widgets (drives the adapter cache TTL). Platform floors: Status/Menu Bar/Widgets re-wake every 1m (wake-ups inside the cadence render the cached snapshot; no extra API calls) — longer values reduce API calls; shorter values only speed up the Menu Bar (its process stays alive).",
       "default": "1m",
       "data": [
         { "title": "10 seconds", "value": "10s" },
@@ -338,13 +338,13 @@
       "name": "widget-status",
       "title": "Tailscale Status",
       "description": "This device's API-side Tailscale status: online flag, IP, tailnet, LastSeen freshness.",
-      "interval": "5m"
+      "interval": "1m"
     },
     {
       "name": "widget-devices",
       "title": "Tailnet Devices",
       "description": "Your tailnet devices, online first, with their Tailscale IPs and copy actions.",
-      "interval": "5m"
+      "interval": "1m"
     }
   ],
   "dependencies": {

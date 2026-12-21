@@ -16,7 +16,15 @@ import { usePromise } from "@raycast/utils";
 import { useState } from "react";
 import { dataplaneEnabled, loadDataplane, peerForDevice } from "../api/surge";
 import { dataplaneBadge, Device, SurgeDataplane } from "../types";
-import { deviceLabel, deviceStateLabel, deviceSubtitle, magicDnsName, primaryIp, statusIcon } from "../lib/format";
+import {
+  deviceLabel,
+  deviceStateLabel,
+  deviceSubtitle,
+  magicDnsName,
+  primaryIp,
+  selfStatusIcon,
+  statusIcon,
+} from "../lib/format";
 import {
   disableAllDeviceRoutes,
   expireDeviceKeyNow,
@@ -289,7 +297,7 @@ function DeviceRow({
       title={name}
       subtitle={subtitle}
       accessories={badge ? [{ text: badge }, ...(ip ? [{ text: ip }] : [])] : ip ? [{ text: ip }] : undefined}
-      icon={statusIcon(d.online)}
+      icon={isSelf ? selfStatusIcon(d.online) : statusIcon(d.online)}
       keywords={[d.os ?? "", d.user ?? "", d.name, ...d.tags, ...d.ips].filter(Boolean)}
       actions={
         <ActionPanel>
