@@ -4,6 +4,14 @@
 
 - Search for B2B creators, newsletters and podcasts over Streamable HTTP. The server is read-only and requires no API key. Other clients can use the `mcp-remote` fallback.
 
+## [Add Embassys MCP Server] - 2026-12-21
+
+- Add Embassys to the official registry: use your email, calendar, documents and tasks (Gmail, Google Calendar, Google Docs, Outlook mail and calendar, Todoist) as you allow, and ask other people for theirs, with every use recorded. Hosted Streamable HTTP server at https://app.embassys.ai/mcp with OAuth 2.1 sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
+## [Add LazyEdge MCP Server] - 2026-12-21
+
+- Add LazyEdge to the official registry: NBA and NFL prediction data with model win probabilities, projected margins and totals, and player prop projections beside Kalshi and Polymarket prices, before and live through every game. Hosted Streamable HTTP server at https://api.lazyedge.net/v1/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; read-only, and free with no account or API key for one NBA game a day and one NFL game on NFL days.
+
 ## [Add Indian Opinion MCP Server] - 2026-12-21
 
 - Add Indian Opinion to the community registry so users can search briefs from 600+ Indian outlets, compare coverage and open the original reporting. Public search requires no sign-in.
@@ -229,6 +237,10 @@
 ## [Add LinkBunny Placement Checker MCP Server] - 2026-12-19
 
 - Add LinkBunny Placement Checker to the official registry: check whether a published page links to the URL you expect, with the anchor text, rel values, nofollow, status and redirects, and the page's declared canonical. One read-only tool. Hosted Streamable HTTP server at https://mcp.getlinkbunny.com/mcp without credentials, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
+## [Add Shuffle MCP Server] - 2026-12-21
+
+- Add Shuffle for video creation and social publishing, with direct HTTP and OAuth in Raycast and an `mcp-remote` fallback for other clients.
 
 ## [Add Nulio MCP Server] - 2026-12-19
 
