@@ -21,13 +21,19 @@ export interface LeagueRow {
   error?: string;
 }
 
+/** Measured from the start time, since ESPN doesn't report when a game ended. Leaves a final up for roughly three hours. */
+const SHOW_FINAL_UNTIL_MS = 6 * 60 * 60 * 1000;
+
 /**
- * ESPN's team endpoint moves on to the following game once one tips off, so live games come from the scoreboard.
- * If the scoreboard fails, teams still show their next game.
+ * ESPN's team endpoint moves on to the following game once one starts, so live games and recent finals come from the
+ * scoreboard, live first and then newest first. If the scoreboard fails, teams still show their next game.
  */
-async function fetchLiveGames(league: LeagueDef): Promise<Game[]> {
+async function fetchCurrentGames(league: LeagueDef): Promise<Game[]> {
   try {
-    return (await fetchScoreboard(league)).filter((g) => g.state === "in");
+    const isRecentFinal = (g: Game) => g.completed && Date.now() - g.date.getTime() < SHOW_FINAL_UNTIL_MS;
+    return (await fetchScoreboard(league))
+      .filter((g) => g.state === "in" || isRecentFinal(g))
+      .sort((a, b) => Number(b.state === "in") - Number(a.state === "in") || b.date.getTime() - a.date.getTime());
   } catch {
     return [];
   }
@@ -35,21 +41,21 @@ async function fetchLiveGames(league: LeagueDef): Promise<Game[]> {
 
 export async function loadTeamRows(teams?: FollowedTeam[]): Promise<TeamRow[]> {
   const followed = teams ?? (await getFollowedTeams());
-  const liveByLeague = new Map<string, Promise<Game[]>>();
+  const currentByLeague = new Map<string, Promise<Game[]>>();
   for (const key of new Set(followed.map((t) => t.leagueKey))) {
     const league = leagueByKey(key);
-    if (league) liveByLeague.set(key, fetchLiveGames(league));
+    if (league) currentByLeague.set(key, fetchCurrentGames(league));
   }
   return Promise.all(
     followed.map(async (team): Promise<TeamRow> => {
       const league = leagueByKey(team.leagueKey);
       if (!league) return { team, error: "Unknown league" };
       try {
-        const [detail, live] = await Promise.all([
+        const [detail, games] = await Promise.all([
           fetchTeamDetail(league, team.teamId),
-          liveByLeague.get(team.leagueKey) ?? [],
+          currentByLeague.get(team.leagueKey) ?? [],
         ]);
-        const current = live.find((g) => g.home.team.id === team.teamId || g.away.team.id === team.teamId);
+        const current = games.find((g) => g.home.team.id === team.teamId || g.away.team.id === team.teamId);
         return { team, detail: current ? { ...detail, nextGame: current } : detail };
       } catch (e) {
         return { team, error: e instanceof Error ? e.message : String(e) };

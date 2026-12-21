@@ -73,7 +73,9 @@ export default function MyTeams() {
                     <List.Item.Detail.Metadata.Label title="League" text={league?.name ?? t.leagueKey} />
                     {detail?.standing && <List.Item.Detail.Metadata.Label title="Standing" text={detail.standing} />}
                     {game && (
-                      <List.Item.Detail.Metadata.TagList title={game.state === "pre" ? "Next Game" : "Current Game"}>
+                      <List.Item.Detail.Metadata.TagList
+                        title={{ pre: "Next Game", in: "Current Game", post: "Latest Game" }[game.state]}
+                      >
                         <List.Item.Detail.Metadata.TagList.Item
                           text={matchupTitle(game)}
                           color={game.state === "in" ? Color.Red : undefined}

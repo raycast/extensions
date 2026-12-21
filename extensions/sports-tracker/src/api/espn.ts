@@ -30,6 +30,8 @@ export interface Game {
   shortName: string;
   date: Date;
   state: GameState;
+  /** False for games that ended without a result, such as postponements. */
+  completed: boolean;
   /** e.g. "Final", "Q3 4:12", "Sun, Dec 20 at 1:00 PM EST" */
   detail: string;
   home: GameSide;
@@ -143,6 +145,7 @@ function mapEvent(e: RawEvent): Game | undefined {
     shortName: e.shortName,
     date,
     state,
+    completed: status?.type.completed ?? false,
     detail,
     home: mapSide(home),
     away: mapSide(away),

@@ -6,7 +6,7 @@ Follow teams, check scores and track fantasy leagues in Raycast, with root-searc
 
 | Command | What it does |
 | --- | --- |
-| **My Teams** | Record, standing, and the live or next game for each team you follow. Reorder with ⌘⌥↑/↓. |
+| **My Teams** | Record, standing, and the live, just-finished or next game for each team you follow. Reorder with ⌘⌥↑/↓. |
 | **Find Teams** | Search teams by league and follow them. |
 | **Scoreboard** | Live, upcoming and final games for any league. Use ⌘[ / ⌘] to change the day. Followed teams are starred. |
 | **Fantasy Leagues** | Your matchup score and record for each league; open one for all matchups and standings. |
@@ -19,7 +19,7 @@ Add these to the top of Raycast's root search from **Manage Widgets**. Each refr
 
 | Widget | What it shows |
 | --- | --- |
-| **My Teams & Fantasy** | One tile per followed team (live score or next game, and record), plus a tile with your score in each fantasy league that's in season. Live games come first. The fantasy tiles can be turned off in Widget Settings. |
+| **My Teams & Fantasy** | One tile per followed team (live score, recent final or next game, and record), plus a tile with your score in each fantasy league that's in season. Live games come first, and a final score stays up for about three hours. The fantasy tiles can be turned off in Widget Settings. |
 | **Fantasy Matchups** | Your score against your opponent in each league that's in season, green when you're ahead and red when you're behind. |
 | **League Scores** | Today's games for one league, with teams you follow first. Pick the league in Widget Settings. |
 
