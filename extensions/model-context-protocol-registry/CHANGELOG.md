@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add Embassys MCP Server] - {PR_MERGE_DATE}
+## [Add Embassys MCP Server] - 2026-12-21
 
 - Add Embassys to the official registry: use your email, calendar, documents and tasks (Gmail, Google Calendar, Google Docs, Outlook mail and calendar, Todoist) as you allow, and ask other people for theirs, with every use recorded. Hosted Streamable HTTP server at https://app.embassys.ai/mcp with OAuth 2.1 sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
 
