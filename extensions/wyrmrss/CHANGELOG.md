@@ -1,6 +1,6 @@
 # WyrmRSS Changelog
 
-## [Initial Release] - {PR_MERGE_DATE}
+## [Initial Release] - 2026-12-21
 
 - Browse unread articles and your Read Later list.
 - Browse subscriptions and view articles from a specific feed.
