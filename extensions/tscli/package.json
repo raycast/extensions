@@ -39,6 +39,14 @@
       "placeholder": "my-laptop"
     },
     {
+      "name": "sshUser",
+      "type": "textfield",
+      "required": false,
+      "title": "SSH User",
+      "description": "Username prepended to Copy SSH / Copy Mosh commands (ssh <user>@<ip>). Leave empty to copy bare ssh <ip> / mosh <ip>.",
+      "placeholder": "john"
+    },
+    {
       "name": "refreshInterval",
       "type": "dropdown",
       "required": false,
