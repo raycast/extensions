@@ -58,9 +58,11 @@ export function notifyChanges(
 
 function isLive(lock: RunnerLock, rows: Alarm[], now: Date) {
   // A reused Raycast host PID is not proof that the old command is still running.
-  const age = +now - Date.parse(lock.startedAt);
+  const startedAt = Date.parse(lock.startedAt);
+  const maxAge = (lock.timeoutSeconds ?? 90) * 1000 + 15000;
   if (
-    !(age >= 0 && age < (lock.timeoutSeconds ?? 90) * 1000 + 15000) ||
+    !Number.isFinite(startedAt) ||
+    +now - startedAt >= maxAge ||
     !Number.isSafeInteger(lock.pid) ||
     lock.pid <= 1 ||
     !rows.some(
@@ -78,7 +80,7 @@ function isLive(lock: RunnerLock, rows: Alarm[], now: Date) {
 
 function check(
   settings: AlarmSettings,
-  now: Date,
+  now: Date | undefined,
   send: typeof notify,
   sessionId?: string,
 ) {
@@ -86,19 +88,20 @@ function check(
     due: Alarm[] = [];
   // updateStore holds the cross-command store lock throughout reconciliation and claim.
   const { alarms: rows } = updateStore((current) => {
+    const at = now ?? new Date();
     before = current;
     const lock = readRunnerLock();
-    const live = lock && isLive(lock, current, now) ? lock.sessionId : null;
+    const live = lock && isLive(lock, current, at) ? lock.sessionId : null;
     if (lock && !live) clearRunnerLock();
-    const reconciled = reconcileAlarms(current, settings, now, live);
+    const reconciled = reconcileAlarms(current, settings, at, live);
     if (live) return reconciled;
-    due = findDueAlarms(reconciled, now);
+    due = findDueAlarms(reconciled, at);
     if (!sessionId || !due.length) return reconciled;
-    due = due.map((a) => startRinging(a, sessionId, now));
+    due = due.map((a) => startRinging(a, sessionId, at));
     writeRunnerLock({
       sessionId,
       pid: process.pid,
-      startedAt: now.toISOString(),
+      startedAt: at.toISOString(),
       timeoutSeconds: settings.ringDurationSeconds,
       alarmIds: due.map((a) => a.id),
     });
@@ -111,7 +114,7 @@ function check(
 
 export function reconcileAndCheckDue(
   settings: AlarmSettings,
-  now = new Date(),
+  now?: Date,
   send = notify,
 ) {
   return check(settings, now, send);
@@ -144,7 +147,7 @@ export async function triggerDueAlarms(
 ) {
   for (;;) {
     const sessionId = randomUUID();
-    const { rows, due } = check(settings, new Date(), send, sessionId);
+    const { rows, due } = check(settings, undefined, send, sessionId);
     if (!due.length) return;
     let result: Result = { action: "timeout" };
     try {
@@ -166,9 +169,9 @@ export async function triggerDueAlarms(
       result = parseResponse(await showHud(JSON.stringify(payload)), snooze);
     } finally {
       // A failed HUD follows the timeout policy. Only the still-owned occurrences can change.
-      const now = new Date();
       let before: Alarm[] = [];
       const data = updateStore((current) => {
+        const now = new Date();
         if (readRunnerLock()?.sessionId !== sessionId) return current;
         clearRunnerLock();
         if (result.action === "external") return current;

@@ -17,6 +17,8 @@ export function createAlarmFromFields(
     enabled: true,
     status: "scheduled",
     nextTriggerAt: triggerAt.toISOString(),
+    scheduledFor:
+      fields.recurrence.kind === "none" ? triggerAt.toISOString() : null,
     triggerToken: makeTriggerToken(),
     autoSnoozeCount: 0,
     createdAt: now.toISOString(),
@@ -33,17 +35,34 @@ export function createAlarmFromParsed(p: ParsedAlarm, now = new Date()) {
 function next(a: Alarm, now: Date) {
   return computeNextOccurrence(a.hour, a.minute, a.second, a.recurrence, now);
 }
+function preservedDate(a: Alarm, now: Date) {
+  if (a.recurrence.kind !== "none" || !a.scheduledFor) return null;
+  const saved = new Date(a.scheduledFor);
+  return !Number.isNaN(+saved) && +saved > +now ? saved : null;
+}
 function transition(
   a: Alarm,
   status: AlarmStatus,
   date: Date | null,
   now: Date,
 ): Alarm {
+  const scheduledFor =
+    a.recurrence.kind !== "none"
+      ? null
+      : status === "scheduled"
+        ? (date?.toISOString() ?? null)
+        : status === "disabled"
+          ? (a.scheduledFor ??
+            (a.status === "scheduled" ? a.nextTriggerAt : null))
+          : status === "completed" || status === "missed"
+            ? null
+            : (a.scheduledFor ?? null);
   return {
     ...a,
     status,
     enabled: !!date,
     nextTriggerAt: date?.toISOString() ?? null,
+    scheduledFor,
     triggerToken: date ? makeTriggerToken() : null,
     updatedAt: now.toISOString(),
     autoSnoozeCount: 0,
@@ -110,7 +129,7 @@ export function autoSnoozeOrMissAlarm(
 export function toggleAlarm(a: Alarm, now = new Date()) {
   return a.enabled
     ? transition(a, "disabled", null, now)
-    : transition(a, "scheduled", next(a, now), now);
+    : transition(a, "scheduled", preservedDate(a, now) ?? next(a, now), now);
 }
 export function skipNextOccurrence(a: Alarm, now = new Date()) {
   if (!a.enabled || !a.nextTriggerAt || a.recurrence.kind === "none") return a;
@@ -190,10 +209,18 @@ export function updateAlarmFromForm(
     edited.recurrence.kind === existing.recurrence.kind &&
     days(edited) === days(existing) &&
     !isRelative &&
-    (!hasExplicitDate || triggerAt?.toISOString() === existing.nextTriggerAt)
+    (!hasExplicitDate ||
+      triggerAt?.toISOString() ===
+        (existing.nextTriggerAt ?? existing.scheduledFor))
   )
     return edited;
-  return existing.enabled
-    ? transition(edited, "scheduled", triggerAt ?? next(edited, now), now)
-    : transition(edited, "disabled", null, now);
+  if (existing.enabled)
+    return transition(edited, "scheduled", triggerAt ?? next(edited, now), now);
+  return {
+    ...transition(edited, "disabled", null, now),
+    scheduledFor:
+      edited.recurrence.kind === "none"
+        ? (triggerAt?.toISOString() ?? null)
+        : null,
+  };
 }

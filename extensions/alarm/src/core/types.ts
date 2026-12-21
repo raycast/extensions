@@ -26,6 +26,8 @@ export interface Alarm {
   second: number;
   recurrence: RecurrenceRule;
   nextTriggerAt: string | null;
+  /** Preserved target timestamp for one-time alarms across disable/re-enable. */
+  scheduledFor?: string | null;
   /** Identifies one occurrence across UI and ringing transactions. */
   triggerToken: string | null;
   /** Original occurrence skipped by the user. */

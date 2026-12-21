@@ -164,7 +164,9 @@ export default function Command({
           )}
         </ActionPanel.Section>
         <ActionPanel.Section title="Alarm">
-          {a.enabled && (
+          {(a.status === "ringing" ||
+            a.status === "snoozed" ||
+            a.status === "auto_snoozing") && (
             <ActionPanel.Submenu
               title="Snooze"
               icon={Icon.Clock}
