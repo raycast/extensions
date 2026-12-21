@@ -72,6 +72,8 @@ export function useCleanup(pruneAll: boolean) {
   const [generation, setGeneration] = useState(0);
   const [run, setRun] = useState<CleanupRun>();
   const [upgrading, setUpgrading] = useState(false);
+  // From a single-package check to its answer, so a skip saved meanwhile cannot miss the plan.
+  const [previewing, setPreviewing] = useState(false);
   const [outcome, setOutcome] = useState<CleanupOutcome>();
   const runAbort = useRef<AbortController | undefined>(undefined);
 
@@ -111,7 +113,7 @@ export function useCleanup(pruneAll: boolean) {
 
   const { mutate } = scan;
   const data = scan.data?.pruneAll === pruneAll && scan.data.generation === generation ? scan.data : undefined;
-  const ready = data !== undefined && !scan.isLoading && !scan.error && !run && !upgrading;
+  const ready = data !== undefined && !scan.isLoading && !scan.error && !run && !upgrading && !previewing;
 
   const rescan = useCallback((quiet = false) => {
     quietScan.current = quiet;
@@ -126,6 +128,7 @@ export function useCleanup(pruneAll: boolean) {
       try {
         let items = data.items;
         if (only) {
+          setPreviewing(true);
           const checking = await showToast({ style: Toast.Style.Animated, title: `Checking ${only}…` });
           try {
             items = await brewCleanupPreview(pruneAll, only, [...data.skips, ...data.blocked.map((keg) => keg.name)]);
@@ -217,6 +220,7 @@ export function useCleanup(pruneAll: boolean) {
         }
       } finally {
         running.current = false;
+        setPreviewing(false);
       }
     },
     [data, ready, pruneAll, rescan],
@@ -307,7 +311,7 @@ export function useCleanup(pruneAll: boolean) {
   return {
     data,
     error: scan.error,
-    isLoading: scan.isLoading || run !== undefined || upgrading,
+    isLoading: scan.isLoading || run !== undefined || upgrading || previewing,
     ready,
     upgrading,
     run,
