@@ -1,7 +1,7 @@
 import { Action, ActionPanel, Color, Icon, Widget } from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
 import { openCommand } from "../lib/launch";
-import { formatPoints, PROVIDERS } from "../api/fantasy";
+import { formatPoints } from "../api/fantasy";
 import { LeagueRow, loadLeagueRows, shortName } from "../lib/summary";
 
 const launch = (name: string) => openCommand(name, "hud");
@@ -15,9 +15,10 @@ function itemProps(row: LeagueRow) {
   const leagueName = row.snap?.leagueName ?? row.league.name;
   if (row.me && row.opp) {
     return {
-      title: `${formatPoints(row.me.score)}–${formatPoints(row.opp.score)} vs ${shortName(row.opp.team?.name, 18)}`,
-      subtitle: leagueName,
-      icon: { source: Icon.CircleFilled, tintColor: scoreColor(row.diff) },
+      // Raycast shrinks the title along with a long subtitle, so the league name goes in the icon tooltip to keep the score readable.
+      title: `${formatPoints(row.me.score)}–${formatPoints(row.opp.score)}`,
+      subtitle: `vs ${shortName(row.opp.team?.name, 16)}`,
+      icon: { value: { source: Icon.CircleFilled, tintColor: scoreColor(row.diff) }, tooltip: leagueName },
     };
   }
   return {
@@ -63,16 +64,14 @@ export default function FantasyMatchupsWidget() {
       )}
       {rows.map((row) => {
         const props = itemProps(row);
-        const week = row.snap?.week;
         return (
           <Widget.List.Item
             key={row.league.key}
             id={row.league.key}
             {...props}
-            accessories={[
-              ...(week ? [{ text: `Wk ${week}` }] : []),
-              { text: PROVIDERS[row.league.provider].title, tooltip: row.error },
-            ]}
+            accessories={
+              row.error ? [{ icon: { source: Icon.Warning, tintColor: Color.Orange }, tooltip: row.error }] : []
+            }
             actions={
               <ActionPanel>
                 {row.snap?.url ? (

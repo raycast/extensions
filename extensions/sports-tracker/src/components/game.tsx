@@ -36,7 +36,7 @@ export function resultFor(game: Game, teamId: string): { text: string; color: Co
 
 export function gameMarkdown(game: Game): string {
   const row = (s: GameSide) =>
-    `| ${s.team.logo ? `<img src="${s.team.logo}" width="28" height="28">` : ""} | **${s.team.name}** | ${s.record ?? ""} | ${s.score ?? ""} |`;
+    `| ${s.team.logo ? `<img src="${s.team.logo}" width="28" height="28">` : ""} | **${s.team.name}** | ${s.record ?? ""} | ${game.state === "pre" ? "" : (s.score ?? "")} |`;
   return [
     `### ${game.name}`,
     "",
