@@ -1,6 +1,6 @@
 # Confluence Changelog
 
-## [Recover from authorization errors] - {PR_MERGE_DATE}
+## [Recover from authorization errors] - 2026-12-21
 
 - Retry unauthorized requests once and explain how to sign in again if needed.
 
