@@ -15,6 +15,7 @@ import api from './utils/api';
 import { handleNetworkError, humanRole, isValidEmail } from './utils/helpers';
 import { useTeams } from './utils/hooks';
 import { Role, Team } from './utils/interfaces';
+import { OpenOnNetlify } from './components/actions';
 
 interface FormValues {
   email: string;
@@ -23,92 +24,113 @@ interface FormValues {
   site_ids: string[];
 }
 
+const LEAST_PRIVILEGED_FIRST: Role[] = [
+  'Reviewer',
+  'Developer',
+  'Collaborator',
+  'Owner',
+];
+
 const initialValues: FormValues = {
   email: '',
   role: 'Owner',
   site_access: true,
   site_ids: [],
 };
-const DELIMETER = /[,\n]/;
+const DELIMITER = /[,\n]/;
+const parseEmails = (text?: string) =>
+  (text || '')
+    .split(DELIMITER)
+    .map((email) => email.trim())
+    .filter(Boolean);
 const SAML_ENFORCED = ['enforced_strict', 'enforced_with_fallback'];
 
 export default function Command() {
   const [isLoading, setLoading] = useState<boolean>(false);
 
-  const { isLoadingTeams, teams, teamSlug, setTeamSlug } = useTeams({
-    scoped: false,
-  });
+  const { isLoadingTeams, teamsError, teams, teamSlug, setTeamSlug } = useTeams(
+    { scoped: false },
+  );
+  useEffect(() => {
+    if (teamsError) handleNetworkError(teamsError);
+  }, [teamsError]);
+
+  const invitableTeams = teams.filter(canInvite);
+  const team =
+    invitableTeams.find((t) => t.slug === teamSlug)?.slug ??
+    invitableTeams[0]?.slug;
 
   const { data: sites = [], isLoading: isLoadingSites } = usePromise(
     async (team: string) => (await api.getSites('', team)).data,
-    [teamSlug],
+    [team ?? ''],
+    { execute: !!team },
   );
 
   function canInvite(team: Team) {
     return (
-      team.user_capabilities?.members?.c &&
+      // Only Owners can invite; the API no longer returns user_capabilities.
+      team.role === 'Owner' &&
       (!SAML_ENFORCED.includes(team.enforce_saml) || team.org_saml_enabled)
     );
   }
 
   async function onSubmit(form: FormValues) {
+    if (!team) return;
     setLoading(true);
-    try {
-      const role = form.role as Role;
-      const site_access = form.site_access ? 'all' : 'selected';
-      const promises = form.email
-        .split(DELIMETER)
-        .map((email) =>
-          api.addMember({ ...form, email, role, site_access, team: teamSlug }),
-        );
-      await Promise.all(promises);
-      setLoading(false);
-      const s = promises.length === 1 ? '' : 's';
-      showHUD(`✉️ Invitation${s} sent`);
+    const role = form.role as Role;
+    const site_access = form.site_access ? 'all' : 'selected';
+    const emails = parseEmails(form.email);
+    const results = await Promise.allSettled(
+      emails.map((email) =>
+        api.addMember({ ...form, email, role, site_access, team }),
+      ),
+    );
+    setLoading(false);
+    const failed = results.flatMap((r, i) =>
+      r.status === 'rejected' ? [emails[i]] : [],
+    );
+    if (failed.length === 0) {
+      showHUD(`✉️ Invitation${emails.length === 1 ? '' : 's'} sent`);
       popToRoot();
-    } catch (e) {
-      setLoading(false);
-      handleNetworkError(e);
+      return;
+    }
+    handleNetworkError(
+      results.find((r): r is PromiseRejectedResult => r.status === 'rejected')
+        ?.reason,
+    );
+    if (failed.length < emails.length) {
+      setValue('email', failed.join('\n'));
     }
   }
 
-  function validateEmail(val?: string): string {
-    const value = (val || '').trim();
-    if (!value?.length) {
-      return 'This field is required.';
+  function validateEmail(value?: string): string | undefined {
+    const emails = parseEmails(value);
+    if (emails.length === 0) return 'This field is required.';
+    if (!emails.every(isValidEmail)) {
+      return emails.length === 1
+        ? 'Not a valid email.'
+        : 'Some of these are invalid.';
     }
-    if (value.split(DELIMETER).length === 1) {
-      if (!isValidEmail(value)) {
-        return 'Not a valid email.';
-      }
-    } else {
-      const hasAllValidEmails = value
-        .split(DELIMETER)
-        .every((v) => isValidEmail(v.trim()));
-      if (!hasAllValidEmails) {
-        return 'Some of these are invalid.';
-      }
-    }
-    return '';
   }
 
-  const { handleSubmit, itemProps, values, reset } = useForm<FormValues>({
-    onSubmit,
-    initialValues,
-    validation: {
-      email: validateEmail,
-    },
-  });
+  const { handleSubmit, itemProps, values, reset, setValue } =
+    useForm<FormValues>({
+      onSubmit,
+      initialValues,
+      validation: {
+        email: validateEmail,
+      },
+    });
 
   useEffect(() => {
-    reset(initialValues);
-  }, [teamSlug]);
+    const allowed = teams.find((t) => t.slug === team)?.roles_allowed ?? [];
+    const role =
+      LEAST_PRIVILEGED_FIRST.find((r) => allowed.includes(r)) ??
+      initialValues.role;
+    reset({ ...initialValues, role });
+  }, [team]);
 
-  const invitableTeams = teams.filter(canInvite);
-  const numInvites = (values.email || '')
-    .trim()
-    .split(DELIMETER)
-    .filter(Boolean).length;
+  const numInvites = parseEmails(values.email).length;
   const s = numInvites === 1 ? '' : 's';
   const submitButtonLabel =
     numInvites > 0 ? `Invite ${numInvites} ${values.role}${s}` : 'Send Invites';
@@ -122,9 +144,9 @@ export default function Command() {
           description="Sorry, you don't have sufficient permissions on your existing teams."
           actions={
             <ActionPanel>
-              <Action.OpenInBrowser
+              <OpenOnNetlify
                 title="Create a New Team"
-                url="https://app.netlify.com/teams/new"
+                url={'https://app.netlify.com/teams/new'}
               />
             </ActionPanel>
           }
@@ -143,25 +165,27 @@ export default function Command() {
             title={submitButtonLabel}
             onSubmit={handleSubmit}
           />
-          <Action.OpenInBrowser
+          <OpenOnNetlify
             icon={Icon.TwoPeople}
             shortcut={{ key: 'd', modifiers: ['cmd'] }}
             title="Learn About Roles"
-            url="https://docs.netlify.com/accounts-and-billing/team-management/manage-team-members/#team-member-roles"
+            url={
+              'https://docs.netlify.com/manage/workspaces-and-account/members/roles-and-permissions/'
+            }
           />
         </ActionPanel>
       }
     >
-      <Form.Description text="Netlify automatically updates your billing as you add and remove team members." />
+      <Form.Description text="On legacy plans, Netlify updates your billing as you add and remove team members." />
       <Form.Dropdown
         id="team"
-        info="Only team owners can invite new members. Teams with strict SAML enabled are filtered out."
+        info="Only team owners can invite new members. Teams that enforce SAML single sign-on are left out."
         title="Add to team"
-        value={teamSlug}
+        value={team}
         onChange={setTeamSlug}
       >
-        {invitableTeams
-          .sort((a, b) => (a.name > b.name ? 1 : -1))
+        {[...invitableTeams]
+          .sort((a, b) => a.name.localeCompare(b.name))
           .map((team) => (
             <Form.Dropdown.Item
               key={team.slug}
@@ -188,7 +212,7 @@ export default function Command() {
         {...itemProps.role}
       >
         {(teams || [])
-          .find(({ slug }) => slug === teamSlug)
+          .find(({ slug }) => slug === team)
           ?.roles_allowed.map((role) => (
             <Form.Dropdown.Item
               key={role}

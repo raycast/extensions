@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/icon.png" width="128" height="128" alt="Ableton Project Manager 图标" />
+  <img src="media/icon.png" width="128" height="128" alt="Ableton Project Manager 图标" />
 </p>
 
 <h1 align="center">Ableton Project Manager</h1>
@@ -14,15 +14,15 @@
 
 ## ✨ 功能一览
 
-- **[浏览和打开项目](#-项目)**，并按阶段和风格 **[打标签](#-标签)**。
-- **[查找项目](#-搜索)**：按名称、标签、创建日期、调性、BPM 等条件。
-- **[汇集 bounce](#-bounce)**：来自项目文件夹、统一的导出文件夹或其他任何位置。
-- **[试听 bounce](#播放)**，不用再去 Finder 里翻找。
-- **[规划曲目顺序](#-合集)**：为 EP 或专辑排 Tracklist、给曲目分配角色，并比较每首曲目的能量。
-- **[记笔记和歌词](#-笔记与歌词)**：存成 Markdown 文件，放在各个项目里，或放在 Obsidian 仓库这类文件夹中。
-- **[新建 Live Set](#-新建-live-set)**，可以从你的模板开始。
+- **[浏览和打开项目](https://github.com/iyekChen/ableton-project-manager/blob/main/README.zh-CN.md#-项目)**，并按阶段和风格 **[打标签](https://github.com/iyekChen/ableton-project-manager/blob/main/README.zh-CN.md#-标签)**。
+- **[查找项目](https://github.com/iyekChen/ableton-project-manager/blob/main/README.zh-CN.md#-搜索)**：按名称、标签、创建日期、调性、BPM 等条件。
+- **[汇集 bounce](https://github.com/iyekChen/ableton-project-manager/blob/main/README.zh-CN.md#-bounce)**：来自项目文件夹、统一的导出文件夹或其他任何位置。
+- **[试听 bounce](https://github.com/iyekChen/ableton-project-manager/blob/main/README.zh-CN.md#播放)**，不用再去 Finder 里翻找。
+- **[规划曲目顺序](https://github.com/iyekChen/ableton-project-manager/blob/main/README.zh-CN.md#-合集)**：为 EP 或专辑排 Tracklist、给曲目分配角色，并比较每首曲目的能量。
+- **[记笔记和歌词](https://github.com/iyekChen/ableton-project-manager/blob/main/README.zh-CN.md#-笔记与歌词)**：存成 Markdown 文件，放在各个项目里，或放在 Obsidian 仓库这类文件夹中。
+- **[新建 Live Set](https://github.com/iyekChen/ableton-project-manager/blob/main/README.zh-CN.md#-新建-live-set)**，可以从你的模板开始。
 
-另见：[设置](#-设置) · [已知限制](#-已知限制) · [数据与文件](#-数据与文件)
+另见：[设置](https://github.com/iyekChen/ableton-project-manager/blob/main/README.zh-CN.md#-设置) · [已知限制](https://github.com/iyekChen/ableton-project-manager/blob/main/README.zh-CN.md#-已知限制) · [数据与文件](https://github.com/iyekChen/ableton-project-manager/blob/main/README.zh-CN.md#-数据与文件)
 
 ## 🚀 快速上手
 
@@ -44,12 +44,12 @@
 ### ② 告诉它 bounce 在哪里
 
 - 在 Extension Preferences 中，把 Bounces Subfolder 设为每个项目里存放 bounce 的子文件夹（例如 `Bounces`）；如果 bounce 直接存在项目文件夹里，就留空。
-- 可选：如果你还会把所有项目的 bounce 导出到同一个文件夹，把它设为 Shared Bounces Folder。其中的文件按名称匹配到项目，下次打开 Search Projects 时，扩展会提示你检查没有匹配上的文件；见 [Shared Bounces Folder](#shared-bounces-folder)。
+- 可选：如果你还会把所有项目的 bounce 导出到同一个文件夹，把它设为 Shared Bounces Folder。其中的文件按名称匹配到项目，下次打开 Search Projects 时，扩展会提示你检查没有匹配上的文件；见 [Shared Bounces Folder](https://github.com/iyekChen/ableton-project-manager/blob/main/README.zh-CN.md#shared-bounces-folder)。
 - 可选：要加入存放在其他位置的 bounce，在 Search Projects 中选中项目，使用 Manage External Bounce（⌘B）。
 
 ### ③ 给项目打标签
 
-- 在 Manage Tags 中选择一个阶段（Demo、Mix、Released……）或风格，用 Assign to Projects 一次给多个项目打标签；见[标签](#-标签)。
+- 在 Manage Tags 中选择一个阶段（Demo、Mix、Released……）或风格，用 Assign to Projects 一次给多个项目打标签；见[标签](https://github.com/iyekChen/ableton-project-manager/blob/main/README.zh-CN.md#-标签)。
 - 要给单个项目打标签，在 Search Projects 中使用 Edit Info。
 
 ### ④ 试一试
@@ -62,7 +62,7 @@
 
 Search Projects 列出 Projects Folder 中的所有项目。置顶的项目始终排在最上面，其余项目可以按创建或修改日期分组，按日期或名称排序。
 
-### 打开 Set
+### View Sets
 
 - **View Sets**（Enter）列出项目的所有 Set。可以在 Ableton Live 中打开，也可以重命名、复制或移到废纸篓。重命名前需要先在 Live 中关闭这个 Set。
 - **Open Latest Set**（⌘O）打开项目中最近修改的 Set。
@@ -72,7 +72,7 @@ Search Projects 列出 Projects Folder 中的所有项目。置顶的项目始�
 Search Projects 有两种视图。Overview 显示每个项目的阶段，以及它有多少个 Set 和 bounce。Detail 多一个侧边栏，显示项目的笔记、标签和合集、最新 Set 的调性和 BPM，以及创建和修改日期。
 
 - ⌘⇧T 在 Overview 和 Detail 之间切换。
-- 在 Detail 中，⌘⌥⇧T 在笔记和歌词之间切换侧边栏；见[笔记与歌词](#-笔记与歌词)。
+- 在 Detail 中，⌘⌃⇧T 在笔记和歌词之间切换侧边栏；见[笔记与歌词](https://github.com/iyekChen/ableton-project-manager/blob/main/README.zh-CN.md#-笔记与歌词)。
 
 ### 播放
 
@@ -81,17 +81,17 @@ Search Projects 有两种视图。Overview 显示每个项目的阶段，以及�
 - **Play Latest Bounce**（⌘↵）播放项目的最新 bounce，再按一次暂停或继续。
 - 播放时还可以使用 Stop Playback（⌘-）、Backward 和 Forward（⌥← 和 ⌥→，5 秒），以及 Restart Track（⌘←）。
 - 关闭 Raycast 窗口后播放会继续，退出 Raycast 时停止。
-- **Browse Bounces**（⌥↵）列出项目的所有 bounce，按 Enter 用 Quick Look 预览任意一个；见 [Browse Bounces](#browse-bounces)。
+- **Browse Bounces**（⌥↵）列出项目的所有 bounce，按 Enter 用 Quick Look 预览任意一个；见 [Browse Bounces](https://github.com/iyekChen/ableton-project-manager/blob/main/README.zh-CN.md#browse-bounces)。
 
 ### 管理项目
 
-- **Edit Info** 修改项目的名称、阶段、风格和所属合集。要一次给多个项目打标签，使用 Manage Tags 中的 Assign to Projects；见[标签](#-标签)。重命名前需要先在 Live 中关闭项目，之后会重命名它的文件夹，标签、曲目编号、角色、笔记和歌词都会跟着走。
+- **Edit Info** 修改项目的名称、阶段、风格和所属合集。要一次给多个项目打标签，使用 Manage Tags 中的 Assign to Projects；见[标签](https://github.com/iyekChen/ableton-project-manager/blob/main/README.zh-CN.md#-标签)。重命名前需要先在 Live 中关闭项目，之后会重命名它的文件夹，标签、曲目编号、角色、笔记和歌词都会跟着走。
 - **Duplicate Project** 以新名称（默认为 `Song copy`）复制整个项目文件夹，包括其中保存的 bounce、笔记和歌词。标签、合集和置顶状态不会复制。
 - **Pin** 把项目固定在列表顶部。置顶的项目可以用 Move Up 和 Move Down 调整顺序。
-- **Move to Trash** 把整个项目文件夹移到废纸篓。它的数据会保留 30 天，以便你放回；见[项目追踪](#项目追踪)。
+- **Move to Trash** 把整个项目文件夹移到废纸篓。它的数据会保留 30 天，以便你放回；见[项目追踪](https://github.com/iyekChen/ableton-project-manager/blob/main/README.zh-CN.md#项目追踪)。
 - **Copy Latest Bounce** 复制音频文件本身，可以直接粘贴到消息或其他 App 中。也可以复制项目名称或路径，或在 Finder 中打开。
 
-Search Projects 中的其他操作在各自的章节介绍：[合集](#-合集)（⌃↵）、[笔记与歌词](#-笔记与歌词)、[Bounce](#-bounce) 中的 bounce 来源（⌘B），以及[新建 Live Set](#-新建-live-set)。
+Search Projects 中的其他操作在各自的章节介绍：[合集](https://github.com/iyekChen/ableton-project-manager/blob/main/README.zh-CN.md#-合集)（⌃↵）、[笔记与歌词](https://github.com/iyekChen/ableton-project-manager/blob/main/README.zh-CN.md#-笔记与歌词)、[Bounce](https://github.com/iyekChen/ableton-project-manager/blob/main/README.zh-CN.md#-bounce) 中的 bounce 来源（⌘B），以及[新建 Live Set](https://github.com/iyekChen/ableton-project-manager/blob/main/README.zh-CN.md#-新建-live-set)。
 
 ## 🔖 标签
 
@@ -105,16 +105,17 @@ Manage Tags 用来编辑三份标签列表，用搜索栏旁的下拉框在它�
 
 ### 编辑列表
 
-- **Create**（⌘N）新增选项。**Edit**（⌘E）修改名称和别名，阶段还可以修改颜色。重命名后，所有用到这个选项的项目和曲目都会保留它。同一份列表中的两个选项不能重名。
-- **别名**是用来搜索的其他名称，用逗号分隔（例如 Drum & Bass 用 `dnb`）。见[组合搜索](#组合搜索)。
+- **New Stage**、**New Genre** 或 **New Role**（⌘N）新增标签。**Edit Stage**、**Edit Genre** 或 **Edit Role**（⌘E）修改名称和别名，阶段还可以修改颜色。重命名后，所有用到这个标签的项目和曲目都会保留它。同一份列表中的两个标签不能重名。
+- **别名**是用来搜索的其他名称，用逗号分隔（例如 Drum & Bass 用 `dnb`）。见[组合搜索](https://github.com/iyekChen/ableton-project-manager/blob/main/README.zh-CN.md#组合搜索)。
 - 用 Move Up（⌘⌥↑）和 Move Down（⌘⌥↓），或 Move to Top（⌘⇧↑）和 Move to Bottom（⌘⇧↓）调整顺序。所有选择标签的地方都按这个顺序显示。
-- **Delete**（⌃X）会先告诉你有多少项目或曲目在用这个选项，确认后从它们身上全部移除。
-- **Reset to Defaults** 把当前查看的列表恢复为默认值。自定义的名称、颜色、别名和顺序都会丢失，用到已不在列表中的选项的项目或曲目会失去这个标签。
+- **Delete**（⌃X）会先告诉你有多少项目或曲目在用这个标签，确认后从它们身上全部移除。
+- **Delete All**（⌃⇧X）会先告诉你删掉几个标签、有多少项目或曲目在用它们，确认后清空当前查看的列表，并从这些项目或曲目上全部移除。列表里至少有一个标签时才出现。
+- **Reset to Defaults** 把当前查看的列表恢复为默认值。自定义的名称、颜色、别名和顺序都会丢失，用到已不在列表中的标签的项目或曲目会失去它。
 
 ### 为项目打标签
 
 - **Assign to Projects**（仅限阶段和风格）列出所有项目，已有这个标签的项目会预先勾选。勾选即添加标签，取消勾选即移除。因为一个项目只有一个阶段，勾选一个处在其他阶段的项目会把它移过来，表单会提示有多少个项目会被移动。
-- 要给单个项目打标签，在 Search Projects 中使用 Edit Info。要给曲目分配角色，在合集里打开 Edit Info；见[合集](#-合集)。
+- 要给单个项目打标签，在 Search Projects 中使用 Edit Info。要给曲目分配角色，在合集里打开 Edit Info；见[合集](https://github.com/iyekChen/ableton-project-manager/blob/main/README.zh-CN.md#-合集)。
 
 ## 🔍 搜索
 
@@ -152,7 +153,7 @@ Search Projects 会把你输入的内容与每个项目的名称、阶段、风�
 项目的 bounce 来自：
 
 - 它的 Bounces Subfolder；如果没有设置 Bounces Subfolder，则是项目文件夹本身；
-- [Shared Bounces Folder](#shared-bounces-folder) 中名称与项目匹配的文件；
+- [Shared Bounces Folder](https://github.com/iyekChen/ableton-project-manager/blob/main/README.zh-CN.md#shared-bounces-folder) 中名称与项目匹配的文件；
 - 用 Manage External Bounce（在 Search Projects 中按 ⌘B）添加的外部文件夹和文件。暂时无法访问的来源（例如未连接的硬盘）会保留，并显示为不可用，直到你移除它们。如果链接的文件在原位置改了名，或者被移进了 Shared Bounces Folder，只要能唯一匹配，就会自动重新关联。
 
 每个文件夹只读取第一层的音频文件，不读取子文件夹。通过多个来源找到的同一个文件只算一次。最近修改的音频文件（WAV、AIFF、MP3、M4A 或 FLAC）就是最新 bounce：播放、复制、排队和能量分析用的都是它。
@@ -163,7 +164,8 @@ Browse Bounces（在 Search Projects 中按 ⌥↵）列出项目的所有 bounc
 
 - 按 Enter 用 Quick Look 预览，按 ⌘O 用默认 App 打开。
 - 可以重命名 bounce（扩展名保持不变）、复制文件本身、在 Finder 中显示，或移到废纸篓。
-- **Not This Project**：Shared Bounces Folder 中的文件被匹配到了错误的项目时，用它把文件退回 [Unmatched Bounces](#unmatched-bounces)。
+- **Not This Project**：Shared Bounces Folder 中的文件被匹配到了错误的项目时，用它把文件退回 [Unmatched Bounces](https://github.com/iyekChen/ableton-project-manager/blob/main/README.zh-CN.md#unmatched-bounces)。
+- **Manage External Bounce**（⌘B）在这里也能用，不用回到 Search Projects 就能添加或移除外部来源。
 - 对于不可用的外部来源，**Remove External Source** 会把它从项目中移除，文件本身不会被删除。
 
 ### Search Bounces
@@ -186,7 +188,7 @@ Search Bounces 命令在一个地方列出所有项目的 bounce。属于多个�
 
 ### Unmatched Bounces
 
-设置了 Shared Bounces Folder 后，其中不属于任何项目的文件会列在 Unmatched Bounces（在 Search Projects 中按 ⌘⇧B）中，并在 [Search Bounces](#search-bounces) 中带有标记。设置或更改这个文件夹后，第一次打开 Search Projects 时，扩展会提示你检查找到的未匹配文件。
+设置了 Shared Bounces Folder 后，其中不属于任何项目的文件会列在 Unmatched Bounces（在 Search Projects 中按 ⌘⇧B）中，并在 [Search Bounces](https://github.com/iyekChen/ableton-project-manager/blob/main/README.zh-CN.md#search-bounces) 中带有标记。设置或更改这个文件夹后，第一次打开 Search Projects 时，扩展会提示你检查找到的未匹配文件。
 
 用 Assign to Project 把文件分配给项目：
 
@@ -199,7 +201,7 @@ Search Bounces 命令在一个地方列出所有项目的 bounce。属于多个�
 
 ### 建立合集
 
-1. 在 Search Projects 中使用 Browse Collections（⌃↵），然后选择 Create。
+1. 在 Search Projects 中使用 Browse Collections（⌃↵），然后选择 New Collection。
 2. 打开合集，用 Add Projects… 选择曲目。也可以在项目的 Edit Info 中把它加入合集。
 3. 新曲目先放在 Unsorted 中。按 Enter 选择 Set Track Number…，或用 Add to Tracklist 给曲目分配下一个空闲编号。
 
@@ -209,15 +211,15 @@ Search Bounces 命令在一个地方列出所有项目的 bounce。属于多个�
 
 - **Tracklist** 按顺序列出已编号的曲目，显示每首曲目的角色、编号、时长和能量，顶部显示总时长。**Unsorted** 按字母顺序列出其余曲目。
 - 用 Swap Up 和 Swap Down，或 Move to Top 和 Move to Bottom 调整顺序。Remove from Tracklist 把曲目退回 Unsorted，并清除它的角色。如果两首曲目编号相同，两者都会带上警告图标。
-- **角色：** 在合集里打开 Edit Info 给曲目分配角色，例如 Intro 或 Interlude。角色列表在 [Manage Tags](#-标签) 中编辑。
-- 用下拉框可以只显示某个阶段或风格。Detail 视图显示每首曲目的笔记、阶段、时长、角色、BPM、调性、拍号和能量。
+- **角色：** 在合集里打开 Edit Info 给曲目分配角色，例如 Intro 或 Interlude。角色列表在 [Manage Tags](https://github.com/iyekChen/ableton-project-manager/blob/main/README.zh-CN.md#-标签) 中编辑。
+- 用下拉框可以只显示某个阶段或风格。⌘⇧T 切换到 Detail 视图，显示每首曲目的笔记、阶段、时长、角色、BPM、调性、拍号和能量；在 Detail 中，⌘⌃⇧T 在笔记和歌词之间切换。
 - **Remove from Collection** 把曲目移出合集，同时清除它在这个合集中的编号和角色。项目本身不受影响。
 - 在 Browse Collections 的任何位置，Back to Search Projects（⌃↵）都能回到项目列表。
 
 ### 试听合集
 
-- 用 ⌘↵ 播放任意曲目的最新 bounce，和[播放](#播放)中一样。
-- **Queue Collection in Player**（⌘⇧↵）把 Tracklist 中每首曲目的最新 bounce 按顺序生成 `.m3u` 播放列表，在默认播放器中打开。Unsorted 中的曲目和没有 bounce 的曲目会被跳过，Tracklist 为空时这个操作不会显示。播放器支持情况见[已知限制](#-已知限制)。
+- 用 ⌘↵ 播放任意曲目的最新 bounce，和[播放](https://github.com/iyekChen/ableton-project-manager/blob/main/README.zh-CN.md#播放)中一样。
+- **Queue Collection in Player**（⌘⇧↵）把 Tracklist 中每首曲目的最新 bounce 按顺序生成 `.m3u` 播放列表，在默认播放器中打开。Unsorted 中的曲目和没有 bounce 的曲目会被跳过，Tracklist 为空时这个操作不会显示。播放器支持情况见[已知限制](https://github.com/iyekChen/ableton-project-manager/blob/main/README.zh-CN.md#-已知限制)。
 
 ### Energy 怎么算
 
@@ -243,14 +245,14 @@ Energy（能量）通过比较每首曲目和合集中其他曲目在密度、�
 
 每个项目可以有一份笔记和一份歌词，都存成普通的 Markdown 文件。
 
-- **保存位置：** 默认是项目文件夹中的 `Notes.md` 和 `Lyrics.md`。设置 Notes Folder 或 Lyrics Folder 可以存到别处，比如 Obsidian 仓库；见[文件名](#文件名)。
-- **查看：** 在 Search Projects 的 [Detail 视图](#overview-与-detail)（⌘⇧T）中，侧边栏显示笔记，⌘⌥⇧T 切换到歌词。
-- **编辑：** 用 Edit Note（⌘⌥N）和 Edit Lyrics（⌘⌥L）在 Raycast 中编辑，或用 Open Note（⌘⇧N）和 Open Lyrics（⌘⇧L）在你的 Markdown App 中打开文件。这些操作在合集里的曲目上同样可用。
+- **保存位置：** 默认是项目文件夹中的 `Notes.md` 和 `Lyrics.md`。设置 Notes Folder 或 Lyrics Folder 可以存到别处，比如 Obsidian 仓库；见[文件名](https://github.com/iyekChen/ableton-project-manager/blob/main/README.zh-CN.md#文件名)。
+- **查看：** 在 Search Projects 的 [Detail 视图](https://github.com/iyekChen/ableton-project-manager/blob/main/README.zh-CN.md#overview-与-detail)（⌘⇧T）中，侧边栏显示笔记，⌘⌃⇧T 切换到歌词。
+- **编辑：** 用 Edit Notes（⌘⌥N）和 Edit Lyrics（⌘⌥L）在 Raycast 中编辑，或用 Open Notes（⌘⇧N）和 Open Lyrics（⌘⇧L）在你的 Markdown App 中打开文件。这些操作在合集里的曲目上同样可用。
 - **在别处编辑：** 在其他 App 中的修改会立即显示。如果你在 Raycast 中编辑时，文件在别的 App 里被改了，保存前会先询问你，再覆盖那些修改。
 
 ### 笔记模板
 
-要使用模板，在 Extension Preferences 中把 Notes Template 或 Lyrics Template 设为一个 `.md` 文件。新建笔记或歌词文件时，或者现有文件为空时，会套用模板。包括 Open Note、Open Lyrics，以及 Edit Note 或 Edit Lyrics 的第一次保存。
+要使用模板，在 Extension Preferences 中把 Notes Template 或 Lyrics Template 设为一个 `.md` 文件。新建笔记或歌词文件时，或者现有文件为空时，会套用模板。包括 Open Notes、Open Lyrics，以及 Edit Notes 或 Edit Lyrics 的第一次保存。
 
 | 占位符      | 替换为         | 默认格式     |
 | ----------- | -------------- | ------------ |
@@ -297,15 +299,15 @@ tags:
 | 设置项                    | 说明                                                                                                         |
 | ------------------------- | ------------------------------------------------------------------------------------------------------------ |
 | **Projects Folder**       | 存放 Ableton Live 项目的文件夹。                                                                             |
-| **Shared Bounces Folder** | 存放所有项目 bounce 的统一文件夹。文件按名称匹配到项目；见 [Shared Bounces Folder](#shared-bounces-folder)。 |
+| **Shared Bounces Folder** | 存放所有项目 bounce 的统一文件夹。文件按名称匹配到项目；见 [Shared Bounces Folder](https://github.com/iyekChen/ableton-project-manager/blob/main/README.zh-CN.md#shared-bounces-folder)。 |
 | **Bounces Subfolder**     | 每个项目中存放 bounce 的子文件夹（例如 `Bounces`）。留空则直接在项目文件夹中查找。                           |
-| **Templates Folder**      | 存放 Live 模板的文件夹。留空则使用 `~/Music/Ableton/User Library/Templates`；见[模板](#模板)。               |
+| **Templates Folder**      | 存放 Live 模板的文件夹。留空则使用 `~/Music/Ableton/User Library/Templates`；见[模板](https://github.com/iyekChen/ableton-project-manager/blob/main/README.zh-CN.md#模板)。               |
 | **Notes Folder**          | 以 `.md` 文件保存笔记的文件夹（例如 Obsidian 仓库）。留空则在每个项目文件夹中保存 `Notes.md`。               |
 | **Lyrics Folder**         | 以 `.md` 文件保存歌词的文件夹。留空则在每个项目文件夹中保存 `Lyrics.md`。                                    |
-| **Notes Template**        | 可选，作为新笔记初始内容的 `.md` 文件；见[笔记模板](#笔记模板)。                                             |
-| **Lyrics Template**       | 可选，作为新歌词初始内容的 `.md` 文件；见[笔记模板](#笔记模板)。                                             |
+| **Notes Template**        | 可选，作为新笔记初始内容的 `.md` 文件；见[笔记模板](https://github.com/iyekChen/ableton-project-manager/blob/main/README.zh-CN.md#笔记模板)。                                             |
+| **Lyrics Template**       | 可选，作为新歌词初始内容的 `.md` 文件；见[笔记模板](https://github.com/iyekChen/ableton-project-manager/blob/main/README.zh-CN.md#笔记模板)。                                             |
 | **Strict Line Breaks**    | 关闭：保留单个换行。开启：遵循标准 Markdown 换行规则（行尾两个空格或空一行）。只影响预览，不会改动你的文件。 |
-| **Energy: Density**       | 密度（波峰因数）对能量分数的影响程度；见 [Energy 怎么算](#energy-怎么算)。只有三个权重之间的比例有意义。     |
+| **Energy: Density**       | 密度（波峰因数）对能量分数的影响程度；见 [Energy 怎么算](https://github.com/iyekChen/ableton-project-manager/blob/main/README.zh-CN.md#energy-怎么算)。只有三个权重之间的比例有意义。     |
 | **Energy: Brightness**    | 明亮度（频谱质心）对能量分数的影响程度。                                                                     |
 | **Energy: Movement**      | 活跃度（频谱通量）对能量分数的影响程度。                                                                     |
 
@@ -327,7 +329,7 @@ tags:
 - 复制项目或 Set；
 - 把东西移到废纸篓。
 
-重命名项目或 Set 前，需要先在 Ableton Live 中关闭它。笔记和歌词只在你编辑它们时写入，或者在文件还不存在时使用 Open Note 或 Open Lyrics 创建。它们会随项目一起重命名或归档，详见[项目追踪](#项目追踪)。
+重命名项目或 Set 前，需要先在 Ableton Live 中关闭它。笔记和歌词只在你编辑它们时写入，或者在文件还不存在时使用 Open Notes 或 Open Lyrics 创建。它们会随项目一起重命名或归档，详见[项目追踪](https://github.com/iyekChen/ableton-project-manager/blob/main/README.zh-CN.md#项目追踪)。
 
 ### 存储
 
@@ -335,9 +337,9 @@ tags:
 
 - **LocalStorage：**
   - 你的数据：阶段、风格、角色和合集；每个项目的标签、所属合集、置顶状态、外部 bounce 来源和 Shared Bounces Folder 匹配设置（bounce 别名、旧名称和标记为 Not This Project 的文件）；曲目编号和角色；置顶的合集。
-  - 记录：Browse Bounces 和 Search Bounces 中的分组选择；用于检测 Finder 改动的项目列表；已删除项目的记录。
+  - 记录：用于检测 Finder 改动的项目列表；已删除项目的记录。
   - 缓存：Set 元数据和 bounce 分析结果。
-- **Cache：** Search Projects 中的视图模式、排序和分组选择；bounce 数量；以及上一次的项目和 bounce 列表，这样 Search Projects 和 Search Bounces 能先立即显示列表，再检查变化。
+- **Cache：** Search Projects 中的视图模式、排序和分组选择；Browse Bounces 和 Search Bounces 中的分组选择；bounce 数量；以及上一次的项目和 bounce 列表，这样 Search Projects 和 Search Bounces 能先立即显示列表，再检查变化。
 
 Raycast 按扩展分别保存这些数据。卸载扩展会删除它们，所以如果你可能重新安装，请先运行 Export Data。你的项目、笔记和歌词都是普通文件，不受影响。
 
@@ -357,4 +359,4 @@ Search Projects 打开时，会监视你的 Projects Folder，在项目被添加
 - **硬盘断开：** 如果所有项目都消失，或者一次消失超过一半（且多于三个），不会做任何改动。会弹出提示，建议你检查硬盘或 Projects Folder 设置。
 - **独立的文件夹：** 每个 Projects Folder 各自保存项目列表，所以切换文件夹不会被当成大量删除。
 - **从废纸篓恢复：** 项目移到废纸篓后，它的标签、合集、曲目编号和角色会保留 30 天。存放在自定义文件夹中的笔记和歌词会移到 `Deleted Projects/` 子文件夹。在此期间把文件夹从废纸篓放回，一切都会恢复。期间被删除的合集会跳过，也不会覆盖你之后新增的数据。
-- **新项目：** 恰好和已删除项目同名的新文件夹，不会继承它的数据。
+- **新项目：** 文件夹的创建时间和上次看到的不一样时，即使名字相同也算新项目。旧项目的设置会保留 30 天，并弹出提示。在项目的操作里用 Restore Previous Settings 可以找回它的标签、合集、曲目编号和角色，以及存放在自定义文件夹中的笔记和歌词。新项目上已有的设置保留，其余的补回来。

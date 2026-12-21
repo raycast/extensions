@@ -1,10 +1,21 @@
-import { Action, ActionPanel, Color, Icon, List, Toast, openCommandPreferences, showToast } from "@raycast/api";
-import { useCachedPromise } from "@raycast/utils";
+import {
+  Action,
+  ActionPanel,
+  Color,
+  Icon,
+  List,
+  Toast,
+  openCommandPreferences,
+  showToast,
+  Keyboard,
+} from "@raycast/api";
+import { usePromise } from "@raycast/utils";
 import {
   DEFAULT_MODEL_ID,
   checkPetalInstallation,
   getModelsDirectoryPath,
   includingSelectedModel,
+  isUnavailableModel,
   loadPetalModels,
   openPetalDeepLink,
   readDefaultString,
@@ -14,7 +25,7 @@ import {
 export default function Command() {
   const modelsDirectory = getModelsDirectoryPath();
 
-  const { data, isLoading, revalidate } = useCachedPromise(async () => {
+  const { data, isLoading, revalidate } = usePromise(async () => {
     const selectedModelID = (await readDefaultString("selected_model_id")) || DEFAULT_MODEL_ID;
     return { selectedModelID, models: includingSelectedModel(loadPetalModels(), selectedModelID) };
   }, []);
@@ -25,13 +36,21 @@ export default function Command() {
     <List isLoading={isLoading} searchBarPlaceholder="Switch model">
       {models.map((model) => {
         const isSelected = model.id === selectedModelID;
+        const unavailable = isUnavailableModel(model);
+        const icon = unavailable
+          ? { source: Icon.ExclamationMark, tintColor: Color.Orange }
+          : isSelected
+            ? { source: Icon.CheckCircle, tintColor: Color.Green }
+            : model.icon;
+
         return (
           <List.Item
             key={model.id}
-            icon={isSelected ? { source: Icon.CheckCircle, tintColor: Color.Green } : model.icon}
+            icon={icon}
             title={model.name}
             subtitle={model.provider}
             accessories={[
+              ...(unavailable ? [{ tag: { value: "Unavailable", color: Color.Orange } }] : []),
               ...(model.recommended
                 ? [{ icon: { source: Icon.Star, tintColor: Color.Yellow }, tooltip: "Recommended" }]
                 : []),
@@ -68,39 +87,52 @@ export default function Command() {
             actions={
               <ActionPanel>
                 <ActionPanel.Section>
-                  <Action
-                    title="Switch Model"
-                    icon={Icon.Check}
-                    onAction={async () => {
-                      const installed = await checkPetalInstallation();
-                      if (!installed) return;
+                  {!unavailable && (
+                    <>
+                      <Action
+                        title="Switch Model"
+                        icon={Icon.Check}
+                        onAction={async () => {
+                          const installed = await checkPetalInstallation();
+                          if (!installed) return;
 
-                      await writeDefaultString("selected_model_id", model.id);
-                      await showToast({ style: Toast.Style.Success, title: `Switched to ${model.name}` });
-                      await revalidate();
-                    }}
-                  />
-                  <Action
-                    title="Switch Model and Run Setup"
-                    icon={Icon.Hammer}
-                    shortcut={{ modifiers: ["cmd", "shift"], key: "enter" }}
-                    onAction={async () => {
-                      const installed = await checkPetalInstallation();
-                      if (!installed) return;
+                          await writeDefaultString("selected_model_id", model.id);
+                          await showToast({ style: Toast.Style.Success, title: `Switched to ${model.name}` });
+                          await revalidate();
+                        }}
+                      />
+                      <Action
+                        title="Switch Model and Run Setup"
+                        icon={Icon.Hammer}
+                        shortcut={{ modifiers: ["cmd", "shift"], key: "enter" }}
+                        onAction={async () => {
+                          const installed = await checkPetalInstallation();
+                          if (!installed) return;
 
-                      await writeDefaultString("selected_model_id", model.id);
-                      await openPetalDeepLink("setup");
-                      await showToast({
-                        style: Toast.Style.Success,
-                        title: `Switched to ${model.name}`,
-                        message: "Triggered petal://setup",
-                      });
-                      await revalidate();
-                    }}
-                  />
+                          await writeDefaultString("selected_model_id", model.id);
+                          await openPetalDeepLink("setup");
+                          await showToast({
+                            style: Toast.Style.Success,
+                            title: `Switched to ${model.name}`,
+                            message: "Triggered petal://setup",
+                          });
+                          await revalidate();
+                        }}
+                      />
+                    </>
+                  )}
                   <Action.CopyToClipboard title="Copy Model ID" content={model.id} />
                 </ActionPanel.Section>
                 <ActionPanel.Section>
+                  <Action
+                    title="Refresh Models"
+                    icon={Icon.ArrowClockwise}
+                    shortcut={Keyboard.Shortcut.Common.Refresh}
+                    onAction={async () => {
+                      await revalidate();
+                      await showToast({ style: Toast.Style.Success, title: "Models refreshed" });
+                    }}
+                  />
                   <Action.ShowInFinder title="Show Models Folder" path={modelsDirectory} />
                   <Action title="Open Command Preferences" icon={Icon.Gear} onAction={openCommandPreferences} />
                 </ActionPanel.Section>

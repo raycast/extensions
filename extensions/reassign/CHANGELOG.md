@@ -1,5 +1,48 @@
 # Reassign Changelog
 
+## [Groups, Ask Reassign, New API and Windows] - 2026-12-07
+
+- The extension needs the new Reassign API. An older extension cannot read
+  the Inbox, book a picked slot or send feedback after the API change.
+- Inbox reads the ideas from the new Inbox route. "Remove Idea" sends the
+  new delete operation.
+- Agenda and Now read the Inbox count from the Inbox. When the Inbox has more
+  than 100 ideas, the count shows "100+".
+- Find a Time books the picked slot as a new block with a retry key. A retry
+  after a lost reply does not add the block two times.
+- New command "Ask Reassign": ask Reassign AI to change your plan on any
+  day, for example "move gym to Friday". It shows each change first. Leave
+  out the changes that you do not want, answer its questions, and then apply
+  the rest in one step with Undo.
+- Agenda has "Break Down with AI…" on a block. It suggests checklist steps
+  for that block, and you add the steps that you keep to its checklist.
+- Add Block can add a group: a block that holds the blocks inside its time.
+  A group takes no time itself, and it has no calendar of its own. Its shield
+  names the areas and activities that belong in it. "Block Time On" sends a
+  busy copy of the group to other calendars.
+- Agenda shows a group as "Group · N tasks", with its shield, and warns when
+  its blocks overfill it. A block inside a group names its group. Search
+  Blocks marks a group.
+- Add Block and Edit Details have a "Time Shield" checkbox for a group, as the
+  web app has. On with no areas and no activities accepts any block. Off
+  removes the shield. The detail pane shows "Off" for a group with no shield.
+- On a group, Edit Details changes the name, the end, the notes and the shield.
+  "Ungroup" turns the group off. Delete Group keeps the blocks inside it. A
+  group has no Check off, Move or Shift.
+- Now shows the block inside a group as the current block, not the group.
+- The toast gives the note from Reassign when a block joins a group, or when
+  the shield of the group does not accept it.
+- "Edit Copies…" on a group changes its copies. The copies of a repeating
+  group cover every day.
+- A repeating block that stays in Reassign only can now have mirror copies.
+  "This and all later blocks" keeps them when the block leaves its calendar.
+- "Copies show" says that Private and Busy hide the title and the notes.
+- A block that you ticked done in Reassign shows the status "Done".
+- The extension is available on Windows. Now stays macOS only, because
+  Raycast has no menu bar commands on Windows.
+- The block start notifications and their "Notifications" preference are
+  removed. They needed AppleScript.
+
 ## [Calendar Copies and Task Delete] - 2026-11-18
 
 - Edit Details changes the calendar or the mirror copies of one block of a

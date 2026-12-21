@@ -1,5 +1,66 @@
 # Addy Changelog
 
+## [Copy and paste flow] - 2026-12-21
+
+### Added
+
+- "Paste to Active App" action to type an alias straight into the app you were using
+- "Close Window After Copying" preference to keep the window open after copying
+
+### Changed
+
+- Copying an alias closes the Raycast window and shows the address in the confirmation
+- New alias descriptions default to the website hostname instead of the page title
+- Editing an alias returns to the alias list
+
+## [API error recovery] - 2026-12-21
+
+### Improved
+
+- Server error messages are now shown instead of generic ones
+- Failed requests offer "Open Extension Preferences" / "Create API Key" recovery actions
+- Create Alias shows an error state instead of loading forever
+
+### Fixed
+
+- Create Alias no longer gets stuck on "Loading your preferences…" when a request fails or the browser context is empty
+
+## [Edit alias from name] - 2026-12-21
+
+### Added
+- Edit an alias's From Name (shown when sending or replying from the alias)
+
+## [Pin and unpin aliases] - 2026-12-20
+
+### Added
+
+- Pin and unpin aliases from the list
+- Pinned aliases appear in their own section at the top
+
+## [Restore deleted aliases] - 2026-12-20
+
+### Added
+- Restore deleted aliases directly from the list
+
+## [Deleted Aliases & Filter Sections] - 2026-12-16
+
+### Added
+- deleted aliases are now visible under a Deleted filter and can be copied/edited
+
+## [Fix recipients on create] - 2026-12-16
+
+### Fixed
+
+- Recipients selected in Create Alias are now saved with the alias.
+
+## [Search Sender by Description] - 2026-12-16
+
+### Improved
+- "Send an Email from an Alias" now lets you search the sender alias dropdown by the alias description
+
+### Fixed
+- "Send an Email from an Alias" no longer shows a "Failed to fetch latest data" error when no text is selected
+
 ## [AI Alias Creation] - 2026-05-07
 
 ### Added

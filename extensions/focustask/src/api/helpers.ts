@@ -22,12 +22,20 @@ export const createTask = (data: {
   title: string
   note: string
   status: TaskStatus
-  checklistId: string | undefined
+  listId: string | undefined
 }) => {
+  // FocusTask's task model uses listId; older clients may have sent checklistId.
+  // Send both so the selected list is honored whichever key the API reads.
   return fetchJson<CreateTaskResponse>({
     path: "tasks/create",
     method: "post",
-    data,
+    data: {
+      title: data.title,
+      note: data.note,
+      status: data.status,
+      listId: data.listId,
+      checklistId: data.listId,
+    },
   })
 }
 

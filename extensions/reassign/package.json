@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "reassign",
   "title": "Reassign",
-  "description": "View your Reassign day planner agenda, add time blocks in plain words, check off your plan, and see the current block in the menu bar.",
+  "description": "View your Reassign day planner agenda, add time blocks in plain words, check off your plan, and on macOS see the current block in the menu bar.",
   "icon": "icon.png",
   "author": "smuk3c",
   "categories": [
@@ -10,7 +10,8 @@
   ],
   "license": "MIT",
   "platforms": [
-    "macOS"
+    "macOS",
+    "Windows"
   ],
   "commands": [
     {
@@ -29,6 +30,20 @@
           "name": "text",
           "type": "text",
           "placeholder": "deep work tomorrow 9-11",
+          "required": false
+        }
+      ]
+    },
+    {
+      "name": "ask",
+      "title": "Ask Reassign",
+      "description": "Ask Reassign AI to change your plan on any day, preview the changes, and apply the ones you keep.",
+      "mode": "view",
+      "arguments": [
+        {
+          "name": "text",
+          "type": "text",
+          "placeholder": "move gym to Friday",
           "required": false
         }
       ]
@@ -56,7 +71,7 @@
     {
       "name": "now",
       "title": "Now",
-      "description": "Show the current block in the menu bar, and remind you when the next one starts.",
+      "description": "Show the current block and the next blocks in the menu bar. macOS only.",
       "mode": "menu-bar",
       "interval": "10m"
     }
@@ -66,34 +81,25 @@
       "name": "showBlockName",
       "title": "Menu Bar",
       "label": "Show the block name in the menu bar",
-      "description": "Turn this off to show only the end time. Your block names stay hidden when you share your screen.",
-      "type": "checkbox",
-      "default": false,
-      "required": false
-    },
-    {
-      "name": "notifyTransitions",
-      "title": "Notifications",
-      "label": "Notify me when a block starts",
-      "description": "Send a notification when each block starts, and a short warning before it.",
+      "description": "Turn this off to show only the end time. Your block names stay hidden when you share your screen. macOS only.",
       "type": "checkbox",
       "default": false,
       "required": false
     }
   ],
   "dependencies": {
-    "@raycast/api": "^2.4.1",
-    "@raycast/utils": "^2.3.1",
-    "chrono-node": "^2.10.1"
+    "@raycast/api": "^2.15.0",
+    "@raycast/utils": "^2.3.3",
+    "chrono-node": "^2.10.3"
   },
   "devDependencies": {
     "@raycast/eslint-config": "^2.2.0",
-    "@types/node": "^22.19.17",
-    "@types/react": "^19.0.10",
-    "eslint": "^10.8.1",
-    "prettier": "^3.9.6",
-    "react": "^19.0.0",
-    "typescript": "^5.9.3"
+    "@types/node": "^26.6.5",
+    "@types/react": "^19.3.0",
+    "eslint": "^10.16.0",
+    "prettier": "^3.10.1",
+    "react": "^19.3.1",
+    "typescript": "^6.0.3"
   },
   "scripts": {
     "build": "ray build",

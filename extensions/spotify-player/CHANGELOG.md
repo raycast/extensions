@@ -1,5 +1,41 @@
 # Spotify Player Changelog
 
+## [Fix Widget Flicker] - 2026-12-16
+
+- Keep “Nothing playing” visible during quick playback checks when Spotify is closed (#35062).
+
+## [Now Playing Playlist Status & Cache] - 2026-12-13
+
+- Cache track-in-playlist membership in memory by playlist `snapshot_id` so revisiting Now Playing avoids re-scanning unchanged playlists
+- Show `Loading…` while checking playlist membership and `None` when the current track is not in any owned playlist in Now Playing
+- Refresh Now Playing playlist membership automatically after adding or removing the track in `Add to Playlist` (#34634)
+
+## [Play From the Queue Without Losing It] - 2026-12-11
+
+- Playing a song from **Queue** skips forward to it, as the Spotify app does, instead of replacing the queue with that one song. The songs after it and the playlist or album you were in keep playing. Spotify's API has no way to jump to a queue position, so the skips are sent together, and a jump that stops before or goes past the song says so.
+- Pressing Play on another song while a jump is still running shows "Still skipping ahead..." and doesn't skip, so two jumps can't add up and go too far.
+- **Queue** shows what's playing in a **Now Playing** section above **Next Up**, with animated bars while it plays and still bars while it's paused. Its main action is Pause, or Play when paused, which resumes the same song and keeps the queue.
+- The Now Playing row stays in sync when you pause, resume or change songs in another app or device. Pausing or resuming when Spotify is already in that state no longer fails with "Restriction violated".
+- After a jump or a reload, the selection stays on the song it was on and scrolls to it as the queue moves up.
+
+## [Spotify Player Widget] - 2026-12-11
+
+- Add a **Spotify Player** widget that shows the current track with its artwork, and lets you play, pause and change tracks without leaving Raycast. It reads playback from the Spotify app, so it works on macOS only.
+
+## [Fix Sign-Outs, Menu Bar and Windows Playback] - 2026-12-08
+
+- Stay signed in when two commands refresh the Spotify session at the same time, for example the menu bar in the background and the command you opened, or when Spotify is briefly unavailable or rate limits the refresh. A session Spotify revoked still asks you to sign in again (#9988, #23517, #23731, #24265).
+- The menu bar shows what's playing from Spotify's API when Raycast can't find the Spotify app, for example when it's installed on an external drive, instead of always showing "Nothing is playing right now" (#16493, #7688).
+- On Windows, playing a playlist, album or other item when Spotify is closed or hasn't played anything yet starts playback instead of only opening it in Spotify (#23339).
+- Failing to play shows the actual error instead of "missing expected parameter key: modifiers" (#22907, #23523, #24062, #24165, #24332).
+- Generate Playlist falls back to your default AI model when Raycast doesn't support the playlist model on your platform (#23022, #23714, #24646).
+
+## [Synced Lyrics in Find Lyrics] - 2026-12-01
+
+- Added real-time synced lyrics support to **Find Lyrics** using LRCLIB timestamps with local playback progress extrapolation and automatic track-change updates.
+- Selecting a lyric line and pressing Return (**Seek to …**) seeks Spotify playback to that timestamp (moving selection pauses auto-follow until you seek or resume), with play/pause, next/previous, auto-follow toggle, and plain-lyrics view switching actions.
+- Added uncached playback lookup for accurate progress sync and rounded seek timestamps to integer milliseconds.
+
 ## [Show the Active Device Reliably] - 2026-11-20
 
 - The device list is no longer cached for 30 seconds. Select Device, and Connect Device in Now Playing and the menu bar, ask Spotify which device is active each time they load, and show the last list until it answers. The menu bar keeps loading until the answer arrives, so it shows it.

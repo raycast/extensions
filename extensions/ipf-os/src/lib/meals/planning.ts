@@ -60,14 +60,35 @@ export function eatTime(instant: string): string {
   );
 }
 
-export function windowLabel(window: SelectionWindow): string {
+export function eatClock(instant: string): string {
+  return new Intl.DateTimeFormat("en-GB", {
+    timeZone: MEALS_TIME_ZONE,
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  }).format(new Date(instant));
+}
+
+export function submissionDeadline(window: SelectionWindow): string {
+  if (window.overrideActive && window.override) return window.override.closes_at;
+  return window.closesAt;
+}
+
+export function nextOpeningForWeek(window: SelectionWindow, weekStart?: string): Date | undefined {
+  const opening = new Date(window.nextWindowOpen);
+  if (!Number.isFinite(opening.getTime())) return;
+  if (!weekStart || eatToday(opening) < weekStart.slice(0, 10)) return opening;
+}
+
+export function windowLabel(window: SelectionWindow, weekStart?: string): string {
   if (window.overrideActive && window.override)
     return `Special window until ${eatTime(window.override.closes_at)} · ${window.override.reason}`;
   if (!window.userAvailable) return "You are not available next week";
   if (window.phase === "GRACE") return `Grace period · closes ${eatTime(window.graceClosesAt)}`;
   if (window.phase === "OPEN")
     return `Submit by ${eatTime(window.closesAt)} · grace until ${eatTime(window.graceClosesAt)}`;
-  return `Selection opens ${eatTime(window.nextWindowOpen)}`;
+  const opening = nextOpeningForWeek(window, weekStart);
+  return opening ? `Selection opens ${eatTime(window.nextWindowOpen)}` : "Selection window closed";
 }
 
 export function fingerprint(selection: MealSelection | null): string {

@@ -1,0 +1,14 @@
+# Dependencies
+node_modules
+
+# Raycast
+raycast-env.d.ts
+.raycast-swift-build
+.swiftpm
+compiled_raycast_swift
+
+# Build output
+dist
+
+# macOS
+.DS_Store

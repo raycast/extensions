@@ -2,6 +2,7 @@ import { spawn, ChildProcessWithoutNullStreams } from "node:child_process";
 import { OSA_TIMEOUT_MS } from "./applescript";
 import { getNativeExecutable, nativeHelperArguments } from "./swift-package";
 import { isRetainedTabId } from "./browser-tab-id";
+import { endSearchSession, isLiveSearchTab } from "../browsers/search-session";
 
 const MAX_RESPONSE_LENGTH = 10 * 1024 * 1024;
 const SESSION_ENDED_MESSAGE = "Browser session ended. Refresh the list.";
@@ -30,7 +31,7 @@ class BrowserHelperSession {
   constructor(
     binary: string,
     private readonly key: string,
-    name: string,
+    private readonly name: string,
   ) {
     this.child = spawn(binary, nativeHelperArguments(name, ["serve"]), { stdio: "pipe" });
     this.child.stdout.setEncoding("utf8");
@@ -77,7 +78,9 @@ class BrowserHelperSession {
     if (this.pending || this.stopped) return;
     const request = this.focusRequests.shift() ?? this.otherRequests.shift();
     if (!request) return;
-    const timer = setTimeout(() => this.stop(new Error("Browser helper timed out. Refresh the list.")), OSA_TIMEOUT_MS);
+    // Search can switch Spaces and wake a tab in one focus request.
+    const timeout = this.name === "search-browser" && request.args[0] === "focus" ? 2 * OSA_TIMEOUT_MS : OSA_TIMEOUT_MS;
+    const timer = setTimeout(() => this.stop(new Error("Browser helper timed out. Refresh the list.")), timeout);
     this.pending = { ...request, timer };
     try {
       this.child.stdin.write(JSON.stringify(request.args) + "\n");
@@ -106,9 +109,12 @@ class BrowserHelperSession {
     this.pending = undefined;
     clearTimeout(pending.timer);
     try {
-      const error = line.startsWith("{") ? (JSON.parse(line) as { error?: unknown }).error : undefined;
-      if (typeof error === "string") pending.reject(new Error(error));
-      else pending.resolve(line);
+      const response = line.startsWith("{") ? (JSON.parse(line) as { error?: unknown; code?: unknown }) : undefined;
+      if (typeof response?.error === "string") {
+        const error = new Error(response.error);
+        if (typeof response.code === "number") Object.assign(error, { code: response.code });
+        pending.reject(error);
+      } else pending.resolve(line);
     } catch {
       pending.reject(new Error("Invalid browser helper response"));
     }
@@ -129,6 +135,7 @@ class BrowserHelperSession {
     for (const request of [...this.focusRequests, ...this.otherRequests]) request.reject(error);
     this.focusRequests.length = 0;
     this.otherRequests.length = 0;
+    if (this.name === "search-browser") endSearchSession();
   }
 }
 
@@ -138,6 +145,9 @@ export async function runBrowserHelper(name: string, args: string[], signal?: Ab
   signal?.throwIfAborted();
   const key = JSON.stringify([binary, name, args[1] ?? ""]);
   let session = sessions.get(key);
+  if (name === "search-browser" && args[0] === "focus" && (!session || !isLiveSearchTab(args[3]))) {
+    throw new Error("Search tab list expired. Refresh the list.");
+  }
   if (!session) {
     if (args[0] === "focus" && isRetainedTabId(args[3] ?? "")) {
       throw new Error("Tab list expired. Refresh the list.");

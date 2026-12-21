@@ -1,5 +1,13 @@
 # Screen Casting Changelog
 
+## [Native Capture and Audio] - 2026-12-02
+
+- Native screen capture for Google Cast mirroring (ScreenCaptureKit + VideoToolbox): 60 fps, GPU scaling, key frames on request, adaptive bitrate, and a still screen sends almost nothing; no download needed
+- Your Mac's audio is cast along with the screen (Opus), with an Audio preference to turn it off; the sound plays on the device instead of the Mac, and the Mac's volume and mute control the device's volume
+- Frame Rate preference (60 / 30 fps); the device's own limits on size, frame rate and bitrate are respected
+- Auto latency and bitrate no longer back off for lost packets that are re-sent in time
+- Google Cast devices asleep on Wi-Fi power save get up to 20 s to wake before casting gives up
+
 ## [Initial Version] - 2026-11-17
 
 - Cast Screen: low-latency screen mirroring to Google Cast devices (Cast Streaming, like Chrome), with a video-stream fallback

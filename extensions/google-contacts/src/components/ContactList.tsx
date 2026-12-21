@@ -6,18 +6,19 @@ import {
   getPhotoUrl,
   getPrimaryEmail,
   getPrimaryPhone,
-  groupByLetter,
   isStarred,
   SortField,
 } from "../helpers";
-import { ContactGroup, Person, ViewMode, VIEW_MODE_OPTIONS } from "../types";
+import { ContactGroup, ContactSection, ViewMode, VIEW_MODE_OPTIONS } from "../types";
 import ContactActions from "./ContactActions";
 import ContactForm from "./ContactForm";
 
 interface ContactListProps {
-  contacts: Person[];
+  sections: ContactSection[];
   groups: ContactGroup[];
   isLoading: boolean;
+  searchText: string;
+  onSearchTextChange: (text: string) => void;
   viewMode: ViewMode;
   sortField: SortField;
   selectedGroup: string;
@@ -40,9 +41,11 @@ function ViewModeDropdown({ value, onChange }: { value: ViewMode; onChange: (val
 }
 
 export default function ContactList({
-  contacts,
+  sections,
   groups,
   isLoading,
+  searchText,
+  onSearchTextChange,
   viewMode,
   sortField,
   selectedGroup,
@@ -54,14 +57,16 @@ export default function ContactList({
   onFilterByGroup,
 }: ContactListProps) {
   const isDetail = viewMode === "detail";
-  const sections = groupByLetter(contacts, sortField);
 
   return (
     <List
       isLoading={isLoading}
       isShowingDetail={isDetail}
       navigationTitle="Search Contacts"
-      searchBarPlaceholder="Filter contacts..."
+      filtering={false}
+      searchText={searchText}
+      onSearchTextChange={onSearchTextChange}
+      searchBarPlaceholder="Search contacts"
       searchBarAccessory={<ViewModeDropdown value={viewMode} onChange={onViewModeChange} />}
     >
       <List.EmptyView
@@ -74,8 +79,8 @@ export default function ContactList({
           </ActionPanel>
         }
       />
-      {sections.map(([letter, sectionContacts]) => (
-        <List.Section key={letter} title={letter}>
+      {sections.map(({ title, contacts: sectionContacts }) => (
+        <List.Section key={title ?? "results"} title={title}>
           {sectionContacts.map((contact) => {
             const displayName = getDisplayName(contact);
             const email = getPrimaryEmail(contact);
@@ -115,23 +120,17 @@ export default function ContactList({
                         ...(phone ? [{ text: phone, icon: Icon.Phone }] : []),
                       ]
                 }
-                keywords={[
-                  contact.names?.[0]?.givenName ?? "",
-                  contact.names?.[0]?.familyName ?? "",
-                  email ?? "",
-                  phone ?? "",
-                  company ?? "",
-                ]}
                 detail={
                   isDetail ? (
                     <List.Item.Detail
                       markdown={[
-                        `## ${starred ? "⭐ " : ""}${displayName}`,
+                        `## ${displayName}`,
                         ...(company ? [`**${company}**`] : []),
                         ...(jobTitle ? [`*${jobTitle}*`] : []),
                       ].join("\n\n")}
                       metadata={
                         <List.Item.Detail.Metadata>
+                          {starred && <List.Item.Detail.Metadata.Label title="Starred" icon={Icon.Star} />}
                           {phones.map((p) => (
                             <List.Item.Detail.Metadata.Link
                               key={p.value}

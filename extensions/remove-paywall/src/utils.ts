@@ -5,7 +5,7 @@ import { RemovePaywallService } from "./constants";
 const urlRegex = /(https?:\/\/)?(www\.)?[-a-zA-Z0-9@:%._+~#=]{2,256}\.[a-z]{2,6}\b([-a-zA-Z0-9@:%_+.~#?&//=]*)/;
 
 interface BrowserInfo {
-  engine: "webkit" | "chromium" | "gecko";
+  engine: "webkit" | "chromium" | "gecko" | "search";
 }
 
 const SUPPORTED_BROWSERS: Record<string, BrowserInfo> = {
@@ -25,6 +25,10 @@ const SUPPORTED_BROWSERS: Record<string, BrowserInfo> = {
   // Gecko
   firefox: { engine: "gecko" },
   zen: { engine: "gecko" },
+
+  // Search Browser (https://searchbrowser.app) — process name is "Search"
+  Search: { engine: "search" },
+  "Search Browser": { engine: "search" },
 };
 
 function isUrl(text: string): boolean {
@@ -90,6 +94,18 @@ export async function getCurrentTabURL(): Promise<string> {
   } else if (browserInfo.name === "Dia") {
     // Dia has a different AppleScript dictionary
     script = `tell application "${escapedBrowserName}" to return URL of first tab of front window where isFocused is true`;
+  } else if (browserInfo.engine === "search") {
+    // Search Browser exposes tabs via its sdef; use bundle id so the dictionary loads.
+    script = `
+      tell application id "com.officecommun.search"
+        if (count of windows) is 0 then error "no window"
+        set ct to current tab of window 1
+        if ct is missing value then error "no tab"
+        set rawUrl to URL of ct
+        if rawUrl is missing value then error "no url"
+        return rawUrl as text
+      end tell
+    `;
   } else if (browserInfo.engine === "chromium") {
     script = `tell application "${escapedBrowserName}" to return URL of active tab of front window`;
   } else if (browserInfo.engine === "gecko") {
@@ -121,7 +137,14 @@ export async function openURL(url: string): Promise<void> {
   const browserInfo = await getActiveBrowserInfo();
   const escapedUrl = url.replace(/"/g, '""');
   const escapedBrowserName = browserInfo.name.replace(/"/g, '""');
-  const script = `tell application "${escapedBrowserName}" to open location "${escapedUrl}"`;
+  const script =
+    browserInfo.engine === "search"
+      ? `
+      tell application id "com.officecommun.search"
+        open location "${escapedUrl}"
+      end tell
+    `
+      : `tell application "${escapedBrowserName}" to open location "${escapedUrl}"`;
 
   try {
     await runAppleScript(script);

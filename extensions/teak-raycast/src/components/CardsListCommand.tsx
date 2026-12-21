@@ -43,7 +43,7 @@ import { AccountActions } from "./AccountActions";
 import { CardListActions } from "./CardListActions";
 import { CardTypeDropdown } from "./CardTypeDropdown";
 import { getCardAccessories, getCardSubtitle } from "./cardListItem";
-import { MissingApiKeyDetail } from "./MissingApiKeyDetail";
+import { SignInDetail } from "./SignInDetail";
 
 const PAGE_SIZE = 50;
 
@@ -321,7 +321,7 @@ export function CardsListCommand({
   }
 
   if (!isAuthenticated) {
-    return <MissingApiKeyDetail error={authError} onSignedIn={refreshAuth} />;
+    return <SignInDetail error={authError} onSignedIn={refreshAuth} />;
   }
 
   const isFiltered = Boolean(parsedFilters.rawQuery.trim());

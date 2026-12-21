@@ -7,11 +7,12 @@ Track usage across your AI coding agents in one place.
 
 ## Features
 
-- **Multi-Agent Support** - View usage for AIHubMix, Amp, Antigravity, Claude, ClinePass, Codex, Copilot, Cursor, DeepSeek, Droid, Gemini, Grok, Kimi, MiniMax, MinimaxCN, OpenCode Go, OpenRouter, Raycast, Synthetic, and z.ai (GLM)
+- **Multi-Agent Support** - View usage for AIHubMix, Amp, Antigravity, Claude, ClinePass, Codex, Copilot, Cursor, DeepSeek, Droid, Gemini, Grok, Kimi, MiniMax, MinimaxCN, Mistral, OpenCode Go, OpenRouter, Raycast, Synthetic, Vercel Token Pass, and z.ai (GLM)
 - **Multi-Account Support** - Manage multiple API keys per provider with named accounts ("Work", "Personal", etc.)
 - **Quick Overview** - See remaining quotas and usage at a glance with ASCII progress bars
 - **Detailed Breakdown** - Expand each agent for full usage details
 - **Menu Bar** - Quick overview with Claude and Codex rate-limit submenus; other agents support click-to-navigate
+- **Root Search Widget** - Up to three agents in Root Search, each as its tinted logo inside a progress ring that fills with quota
 - **Zero Config** - Most agents are auto-detected from local credentials
 - **OpenCode Integration** - Auto-detect credentials from OpenCode for supported providers, with visual indicator showing which account is currently active in OpenCode
 - **Refresh & Copy** - Quickly refresh data or copy usage details to clipboard
@@ -30,30 +31,53 @@ provider; **↻** precedes the time until the quota resets, not a separate butto
 error or empty states offer **Refresh Usage** to retry. **Open Details** remains a separate action. Use **Refresh All**
 to update every visible provider.
 
+### Agent Usage Widget
+
+Add **Agent Usage** from **Manage Widgets** to see up to three agents in Root Search. Each agent's logo is drawn in
+its progress ring's color, and the ring, logo and percentage turn yellow past 50% used and red past 80% used, with the
+agent name beside it. The percentage says what it measures, such as **57% left** or **43% used**.
+
+Configure it from the widget's own settings (**Configure Widget** in the card's actions):
+
+- **Agent 1–3** - Pick an agent and the quota to track: its tightest limit, a 5-hour, weekly or monthly window, or a
+  provider-specific quota such as Mistral API vs Vibe & Studio, Gemini Pro vs Flash, or Cursor Auto vs API. The same
+  agent can fill several slots. **Auto** picks the next visible agent; **None** hides the slot.
+- **Fill By** - Fill the rings up with usage or drain them with remaining quota, or follow **Percentage Display**.
+- **Show account or agent name** / **Show reset time** - The account label replaces the agent name when available. Hover over the gauge for the full name and usage details.
+
+Pick the same provider and quota in multiple slots to show its accounts in order. To pick specific accounts, use
+**Choose Widget Accounts** in the widget's **⌘K** menu. **Auto** agent slots use the first available account.
+If a selected account is unavailable, the widget uses the next available account until the selected one returns.
+
+Click an agent to open its details. The widget refreshes every 5 minutes in the background and every minute while
+visible.
+
 ## Supported Agents
 
-| Agent           | Data Source                 | Manual Key | OpenCode | Env Var | Multi-Account | Setup                                                                                                                                                                            |
-| --------------- | --------------------------- | :--------: | :------: | :-----: | :-----------: | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **AIHubMix**    | AIHubMix user self API      |     ✓      |    —     |    ✓    |       —       | Paste the Access Key from https://console.aihubmix.com/setting, or set `AIHUBMIX_ACCESS_KEY`                                                                                     |
-| **Amp**         | Local SQLite database       |     —      |    —     |    —    |       —       | Auto-detected from local database                                                                                                                                                |
-| **Claude**      | Anthropic OAuth Usage API   |     —      |    ✓     |    —    |       ✓       | Run `claude` to log in, and add extra `CLAUDE_CONFIG_DIR` paths under **Additional Claude Homes** for more accounts                                                              |
-| **ClinePass**   | Cline API                   |     ✓      |    —     |    —    |       ✓       | Auto-detected from the local Cline login, or add a user ID and API key via Manage Accounts                                                                                       |
-| **Codex**       | OpenAI API                  |     ✓      |    —     |    —    |       ✓       | Run `codex login`, add additional `CODEX_HOME` paths in preferences, or paste a token manually                                                                                   |
-| **Copilot**     | GitHub Copilot internal API |     ✓      |    —     |    ✓    |       ✓       | Add named accounts, sign in with GitHub CLI, or use `GH_TOKEN`/`GITHUB_TOKEN`                                                                                                    |
-| **Cursor**      | Cursor API                  |     ✓      |    —     |    —    |       —       | Auto-detected from Cursor app login, or paste cookie header in preferences                                                                                                       |
-| **DeepSeek**    | DeepSeek balance API        |     ✓      |    ✓     |    ✓    |       —       | Use OpenCode `deepseek`, set `DEEPSEEK_API_KEY`/`DEEPSEEK_KEY`, or paste an API key                                                                                              |
-| **Droid**       | Factory AI API              |     —      |    —     |    —    |       —       | Run `droid` command to login                                                                                                                                                     |
-| **Gemini**      | Local state file            |     —      |    —     |    —    |       —       | Auto-detected from local state                                                                                                                                                   |
-| **Grok**        | grok.com billing API        |     —      |    —     |    —    |       —       | Auto-detected from `~/.grok/auth.json` after `grok login`                                                                                                                        |
-| **Kimi**        | Moonshot API                |     ✓      |    ✓     |    —    |       ✓       | Use OpenCode `kimi-for-coding`, or paste token from https://www.kimi.com/code/console                                                                                            |
-| **Antigravity** | Google API                  |     —      |    —     |    —    |       —       | Auto-detected from local API                                                                                                                                                     |
-| **Synthetic**   | Synthetic API               |     ✓      |    ✓     |    —    |       ✓       | Use OpenCode `synthetic`, or paste API key from https://synthetic.new/billing                                                                                                    |
-| **MiniMax**     | MiniMax API                 |     ✓      |    ✓     |    ✓    |       —       | Use OpenCode `minimax-coding-plan`, set `MINIMAX_API_KEY` env var, or paste token in preferences                                                                                 |
-| **MinimaxCN**   | MinimaxCN API (国内版)      |     ✓      |    —     |    ✓    |       —       | Set `MINIMAX_CN_API_KEY` env var, or paste token in preferences                                                                                                                  |
-| **OpenCode Go** | OpenCode API                |     ✓      |    ✓     |    —    |       —       | Select OpenCode Go when running `opencode auth login`, or paste your subscribed account's API key into the OpenCode Go API Key preference. The manual preference takes priority. |
-| **OpenRouter**  | OpenRouter credits API      |     ✓      |    ✓     |    ✓    |       —       | Use OpenCode `openrouter`, set `OPENROUTER_API_KEY`/`OPENROUTER_KEY`, or paste an API key                                                                                        |
-| **Raycast**     | Raycast website credits API |     ✓      |    —     |    —    |       —       | Paste the `__raycast_session` cookie from https://www.raycast.com/settings in preferences                                                                                        |
-| **z.ai (GLM)**  | Zhipu API                   |     ✓      |    ✓     |    ✓    |       ✓       | Paste token, use OpenCode `zai-coding-plan`, or set `ZAI_API_KEY`/`GLM_API_KEY` env var                                                                                          |
+| Agent                 | Data Source                                  | Manual Key | OpenCode | Env Var | Multi-Account | Setup                                                                                                                                                                            |
+| --------------------- | -------------------------------------------- | :--------: | :------: | :-----: | :-----------: | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **AIHubMix**          | AIHubMix user self API                       |     ✓      |    —     |    ✓    |       —       | Paste the Access Key from https://console.aihubmix.com/setting, or set `AIHUBMIX_ACCESS_KEY`                                                                                     |
+| **Amp**               | Local SQLite database                        |     —      |    —     |    —    |       —       | Auto-detected from local database                                                                                                                                                |
+| **Claude**            | Anthropic OAuth Usage API                    |     —      |    ✓     |    —    |       ✓       | Run `claude` to log in, and add extra `CLAUDE_CONFIG_DIR` paths under **Additional Claude Homes** for more accounts                                                              |
+| **ClinePass**         | Cline API                                    |     ✓      |    —     |    —    |       ✓       | Auto-detected from the local Cline login, or add a user ID and API key via Manage Accounts                                                                                       |
+| **Codex**             | OpenAI API                                   |     ✓      |    —     |    —    |       ✓       | Run `codex login`, add additional `CODEX_HOME` paths in preferences, or paste a token manually                                                                                   |
+| **Copilot**           | GitHub Copilot internal API                  |     ✓      |    —     |    ✓    |       ✓       | Add named accounts, sign in with GitHub CLI, or use `GH_TOKEN`/`GITHUB_TOKEN`                                                                                                    |
+| **Cursor**            | Cursor API                                   |     ✓      |    —     |    —    |       —       | Auto-detected from Cursor app login, or paste cookie header in preferences                                                                                                       |
+| **DeepSeek**          | DeepSeek balance API                         |     ✓      |    ✓     |    ✓    |       —       | Use OpenCode `deepseek`, set `DEEPSEEK_API_KEY`/`DEEPSEEK_KEY`, or paste an API key                                                                                              |
+| **Droid**             | Factory AI API                               |     —      |    —     |    —    |       —       | Run `droid` command to login                                                                                                                                                     |
+| **Gemini**            | Local state file                             |     —      |    —     |    —    |       —       | Auto-detected from local state                                                                                                                                                   |
+| **Grok**              | grok.com billing API                         |     —      |    —     |    —    |       —       | Auto-detected from `~/.grok/auth.json` after `grok login`                                                                                                                        |
+| **Kimi**              | Moonshot API                                 |     ✓      |    ✓     |    —    |       ✓       | Use OpenCode `kimi-for-coding`, or paste token from https://www.kimi.com/code/console                                                                                            |
+| **Antigravity**       | Google API                                   |     —      |    —     |    —    |       —       | Auto-detected from local API                                                                                                                                                     |
+| **Synthetic**         | Synthetic API                                |     ✓      |    ✓     |    —    |       ✓       | Use OpenCode `synthetic`, or paste API key from https://synthetic.new/billing                                                                                                    |
+| **MiniMax**           | MiniMax API                                  |     ✓      |    ✓     |    ✓    |       —       | Use OpenCode `minimax-coding-plan`, set `MINIMAX_API_KEY` env var, or paste token in preferences                                                                                 |
+| **MinimaxCN**         | MinimaxCN API (国内版)                       |     ✓      |    —     |    ✓    |       —       | Set `MINIMAX_CN_API_KEY` env var, or paste token in preferences                                                                                                                  |
+| **Mistral**           | Mistral billing API                          |     ✓      |    —     |    —    |       —       | Create a Vibe CLI key and paste it into the **Mistral Vibe API Key** preference. [Mistral setup guide](https://docs.mistral.ai/vibe/code/cli/api-keys-profiles)                  |
+| **OpenCode Go**       | OpenCode API                                 |     ✓      |    ✓     |    —    |       —       | Select OpenCode Go when running `opencode auth login`, or paste your subscribed account's API key into the OpenCode Go API Key preference. The manual preference takes priority. |
+| **OpenRouter**        | OpenRouter credits API                       |     ✓      |    ✓     |    ✓    |       —       | Use OpenCode `openrouter`, set `OPENROUTER_API_KEY`/`OPENROUTER_KEY`, or paste an API key                                                                                        |
+| **Raycast**           | Raycast website credits API                  |     ✓      |    —     |    —    |       —       | Paste the `__raycast_session` cookie from https://www.raycast.com/settings in preferences                                                                                        |
+| **Vercel Token Pass** | Vercel AI Gateway credits API (`token_pass`) |     ✓      |    —     |    —    |       —       | Paste a standard AI Gateway API key from a team with Token Pass. Only the Token Pass allowance is shown; AI Gateway credits are ignored                                          |
+| **z.ai (GLM)**        | Zhipu API                                    |     ✓      |    ✓     |    ✓    |       ✓       | Paste token, use OpenCode `zai-coding-plan`, or set `ZAI_API_KEY`/`GLM_API_KEY` env var                                                                                          |
 
 **Legend:**
 
@@ -93,6 +117,12 @@ Agent Usage shows the credits you have left on OpenRouter. Create a key from [Op
 Manual preferences take priority, followed by OpenCode and environment variables.
 
 Which balance is shown depends on the key type. A **provisioning key** can read the account ledger (`/api/v1/credits`), so the row shows account-wide credits purchased minus credits used. A regular **inference key** cannot read that ledger, so Agent Usage falls back to the key endpoint (`/api/v1/key`) and shows that key's own spending cap instead — or `$X.XX used` when the key has no cap.
+
+### Vercel AI Gateway Credentials (Token Pass)
+
+Agent Usage shows the team's [Vercel Token Pass](https://vercel.com/docs/ai-gateway/token-pass) monthly allowance and, on the $5 tier, its 5-hour window. Create a **standard** AI Gateway API key in Vercel at `vercel.com` (**AI Gateway → API Keys**), then paste it into the **Vercel AI Gateway API Key** extension preference.
+
+Only `token_pass` from `GET https://ai-gateway.vercel.sh/v1/credits` is used; AI Gateway credits (`balance` and `total_used`) are ignored. Token Pass-scoped API keys cannot read that endpoint (HTTP 403), so use a standard key from the same team. If the team has no active Token Pass, the row shows **No Token Pass**.
 
 ### Cursor Credentials
 

@@ -1,19 +1,17 @@
 import { Icon, LaunchType, MenuBarExtra, getPreferenceValues, launchCommand } from "@raycast/api";
-import { useFetch } from "@raycast/utils";
+import { useRates } from "./rates";
 import { useSubscriptions } from "./storage";
 import { Subscription } from "./types";
 import {
   formatCurrency,
   formatCycle,
+  getBillingDayForMonth,
+  getMissingRateCurrencies,
   getMonthSubscriptions,
   getMonthlyTotal,
   getSubscriptionsForDay,
   getSubscriptionIcon,
 } from "./utils";
-
-interface RatesResponse {
-  rates: Record<string, number>;
-}
 
 export default function MenubarCommand() {
   const { subscriptions, isLoading } = useSubscriptions();
@@ -23,13 +21,13 @@ export default function MenubarCommand() {
   const year = today.getFullYear();
   const monthName = today.toLocaleString("default", { month: "long" });
 
-  const { data: ratesData } = useFetch<RatesResponse>(
-    `https://api.frankfurter.app/latest?from=${prefs.primaryCurrency}`,
-    { keepPreviousData: true },
-  );
+  const { data: ratesData } = useRates(prefs.primaryCurrency);
 
-  const monthlyTotal = getMonthlyTotal(subscriptions, month, year, prefs.primaryCurrency, ratesData?.rates);
-  const totalStr = isLoading ? "" : formatCurrency(monthlyTotal, prefs.primaryCurrency);
+  const monthlyTotal = getMonthlyTotal(subscriptions, month, year, prefs.primaryCurrency, ratesData);
+  const missingRateCurrencies = getMissingRateCurrencies(subscriptions, month, year, prefs.primaryCurrency, ratesData);
+  const totalStr = isLoading
+    ? ""
+    : `${formatCurrency(monthlyTotal, prefs.primaryCurrency)}${missingRateCurrencies.length > 0 ? "*" : ""}`;
   const showInTitle = (prefs.showTotalIn ?? "dropdown") !== "dropdown";
 
   const todaySubs = getSubscriptionsForDay(today.getDate(), month, year, subscriptions);
@@ -55,6 +53,16 @@ export default function MenubarCommand() {
       {!showInTitle && (
         <MenuBarExtra.Section>
           <MenuBarExtra.Item title={`Monthly Total: ${totalStr}`} icon={Icon.BankNote} onAction={openCalendar} />
+        </MenuBarExtra.Section>
+      )}
+
+      {missingRateCurrencies.length > 0 && (
+        <MenuBarExtra.Section>
+          <MenuBarExtra.Item
+            title={`Partial total: missing ${missingRateCurrencies.join(", ")}`}
+            icon={Icon.ExclamationMark}
+            onAction={openCalendar}
+          />
         </MenuBarExtra.Section>
       )}
 
@@ -111,7 +119,7 @@ export default function MenubarCommand() {
             <MenuBarExtra.Item
               key={sub.id}
               title={sub.name}
-              subtitle={`${sub.billingDay} · ${formatCurrency(sub.amount, sub.currency)} ${formatCycle(sub.billingCycle)}`}
+              subtitle={`${getBillingDayForMonth(sub, month, year)} · ${formatCurrency(sub.amount, sub.currency)} ${formatCycle(sub.billingCycle)}`}
               icon={getSubscriptionIcon(sub)}
               onAction={openCalendar}
             />

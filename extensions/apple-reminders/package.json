@@ -85,6 +85,24 @@
           "label": "Display Exact Due Time",
           "description": "When enabled, list items show the exact time (e.g. 10:00 AM) instead of relative time (e.g. 'in 2 hours').",
           "default": false
+        },
+        {
+          "name": "searchScope",
+          "type": "dropdown",
+          "required": false,
+          "title": "Search Scope",
+          "description": "Choose whether searching filters only the selected view or all reminders across every list.",
+          "default": "current",
+          "data": [
+            {
+              "title": "Current View",
+              "value": "current"
+            },
+            {
+              "title": "Always Search All Reminders",
+              "value": "all"
+            }
+          ]
         }
       ]
     },
@@ -246,7 +264,7 @@
         {
           "name": "nextReminderShowBefore",
           "title": "Upcoming Reminder",
-          "description": "Show the next reminder that has a time, with a countdown such as \"Call mom · in 8m\", the way Raycast shows calendar events.",
+          "description": "Show the next reminder that has a time, with a countdown such as \"Call mom \u00b7 in 8m\", the way Raycast shows calendar events.",
           "type": "dropdown",
           "required": false,
           "default": "never",
@@ -497,6 +515,81 @@
       "subtitle": "Apple Reminders",
       "description": "Choose which Shortcuts run after reminders are created.",
       "mode": "view"
+    }
+  ],
+  "widgets": [
+    {
+      "name": "reminders",
+      "title": "Reminders",
+      "description": "View and complete your Apple Reminders right from Root Search.",
+      "interval": "5m",
+      "preferences": [
+        {
+          "name": "filter",
+          "type": "dropdown",
+          "title": "Reminders to Show",
+          "description": "Which incomplete reminders to display in the widget.",
+          "required": false,
+          "default": "today",
+          "data": [
+            {
+              "title": "Today & Overdue",
+              "value": "today"
+            },
+            {
+              "title": "Scheduled (With Due Date)",
+              "value": "scheduled"
+            },
+            {
+              "title": "High Priority",
+              "value": "high-priority"
+            },
+            {
+              "title": "All Incomplete",
+              "value": "all"
+            }
+          ]
+        },
+        {
+          "name": "listName",
+          "type": "textfield",
+          "title": "Filter by List",
+          "description": "Optional list name to filter reminders (leave empty for all lists).",
+          "placeholder": "e.g. Work, Groceries",
+          "required": false
+        },
+        {
+          "name": "showListTitle",
+          "type": "checkbox",
+          "title": "Display Options",
+          "label": "Show list name",
+          "description": "Show the reminder's list name alongside its due date.",
+          "default": false,
+          "required": false
+        },
+        {
+          "name": "primaryAction",
+          "type": "dropdown",
+          "title": "Primary Action (Enter)",
+          "description": "Action to run when pressing Enter on the widget (applies when 0, 1, or multiple reminders are shown on the page; an overflow page with one leftover item still completes that item).",
+          "required": false,
+          "default": "create-reminder",
+          "data": [
+            {
+              "title": "Create Reminder",
+              "value": "create-reminder"
+            },
+            {
+              "title": "Quick Add Reminder",
+              "value": "quick-add-reminder"
+            },
+            {
+              "title": "Open Today's View",
+              "value": "my-reminders"
+            }
+          ]
+        }
+      ]
     }
   ],
   "resourceProvider": "read-resource",
@@ -1062,7 +1155,7 @@
   },
   "dependencies": {
     "@date-fns/utc": "^2.1.1",
-    "@raycast/api": "^2.12.1",
+    "@raycast/api": "^2.16.0",
     "@raycast/utils": "^2.3.0",
     "chrono-node": "^2.10.1",
     "date-fns": "^4.4.0",

@@ -1,0 +1,20 @@
+# Dependencies
+node_modules/
+
+# Raycast build output
+dist/
+
+# Local env (use Raycast extension preferences for API keys in normal use)
+.env
+.env.*
+
+# OS / editor
+.DS_Store
+*.log
+.idea/
+.vscode/
+.agents/
+.cursor/
+
+# TypeScript build info
+*.tsbuildinfo

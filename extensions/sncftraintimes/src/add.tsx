@@ -3,15 +3,18 @@ import {
   ActionPanel,
   Form,
   Icon,
+  LaunchType,
   Toast,
+  getPreferenceValues,
+  launchCommand,
   openExtensionPreferences,
   showToast,
   useNavigation,
 } from "@raycast/api";
-import { getPreferenceValues, LocalStorage } from "@raycast/api";
 import { useEffect, useState } from "react";
 import { places } from "sncf-api-wrapper";
-import { Preferences, STORAGE_JOURNEYS_KEY, StopPoint, Storage, DefaultSNCFApiResponse } from "./types";
+import { Preferences, StopPoint, DefaultSNCFApiResponse } from "./types";
+import { addJourney } from "./lib/storage";
 import useDebounce from "./hooks/useDebounce";
 import PreferencesView from "./preferences";
 import { useFetch } from "@raycast/utils";
@@ -59,14 +62,14 @@ export default function Add() {
             response.map((place) => ({
               name: place.name,
               code: place.stop_area?.id || "",
-            }))
+            })),
           );
         } else {
           setArrivals(
             response.map((place) => ({
               name: place.name,
               code: place.stop_area?.id || "",
-            }))
+            })),
           );
         }
       })
@@ -109,12 +112,8 @@ export default function Add() {
       return;
     }
 
-    const storedJourneys = (await LocalStorage.getItem<string>(STORAGE_JOURNEYS_KEY)) || "[]";
-
     try {
-      const journeys = JSON.parse(storedJourneys) as Storage["journeys"];
-
-      const newJourneys = journeys.concat({
+      await addJourney({
         departure: {
           name: departure.split(" & ")[0],
           code: departure.split(" & ")[1],
@@ -124,13 +123,13 @@ export default function Add() {
           code: arrival.split(" & ")[1],
         },
       });
-      await LocalStorage.setItem(STORAGE_JOURNEYS_KEY, JSON.stringify(newJourneys));
 
-      showToast({
+      await showToast({
         title: "Added to journeys",
         style: Toast.Style.Success,
       });
-    } catch (e) {
+      await launchCommand({ name: "list", type: LaunchType.UserInitiated });
+    } catch {
       showToast({
         title: "Error while adding the journey",
         style: Toast.Style.Failure,

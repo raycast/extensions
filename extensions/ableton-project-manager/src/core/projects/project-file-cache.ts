@@ -16,7 +16,7 @@ export const EMPTY_METADATA: ProjectFileMetadata = {
   key: null,
 };
 
-// Search Projects 要给每个项目的最新 Set 留缓存，View Sets 也会用。每条约 150 字节，2000 条约 300 KB。
+// Search Projects 要给每个项目的 current Set 留缓存，View Sets 也会用。每条约 150 字节，2000 条约 300 KB。
 const CACHE_LIMIT = 2000;
 // 沿用旧键名：改了只会让已有缓存全部作废、重新解析。
 const STORAGE_KEY = "als-metadata-cache-v2";
@@ -37,6 +37,18 @@ function evictOldest() {
     if (oldestPath === undefined) break;
     cache.delete(oldestPath);
   }
+}
+
+/** 清掉 Set 元数据缓存（开发用）：内存、待写入的持久化、LocalStorage 里的都清掉。 */
+export async function clearPersistentProjectFileCache(): Promise<void> {
+  cache.clear();
+  if (persistTimer) {
+    clearTimeout(persistTimer);
+    persistTimer = undefined;
+  }
+  // 复位后下次读到的就是空缓存，不会把刚删掉的那份又读回来。
+  persistentCacheLoaded = null;
+  await LocalStorage.removeItem(STORAGE_KEY);
 }
 
 export async function loadPersistentProjectFileCache() {

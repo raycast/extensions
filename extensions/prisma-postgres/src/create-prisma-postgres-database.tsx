@@ -51,6 +51,9 @@ type DatabaseInfo = {
 };
 
 const CREATE_DB_WORKER_URL = "https://create-db-temp.prisma.io";
+// Unclaimed databases are deleted after this long. Sent with the request so the
+// countdown shown here matches the lifetime the service applies.
+const DATABASE_TTL_MS = 72 * 60 * 60 * 1000;
 const UTM = "utm_source=raycast&utm_medium=prisma-postgres";
 
 function getConnectionString(database: NonNullable<PrismaApiResponse["data"]>["database"]): string | null {
@@ -97,6 +100,7 @@ export default function Command() {
       region: preferences.defaultRegion,
       name: timestamp,
       utm_source: "raycast-extension",
+      ttlMs: DATABASE_TTL_MS,
     }),
     execute: !hasExecuted && !databaseInfo,
     parseResponse: async (response) => {
@@ -129,7 +133,7 @@ export default function Command() {
         }
 
         const claimUrl = `https://create-db.prisma.io/claim?projectID=${projectId}&utm_source=raycast-extension&utm_medium=cli`;
-        const expiryDate = new Date(Date.now() + 24 * 60 * 60 * 1000);
+        const expiryDate = new Date(Date.now() + DATABASE_TTL_MS);
 
         const dbInfo: DatabaseInfo = {
           connectionString,
@@ -167,7 +171,7 @@ ${databaseInfo.connectionString}
 
 ## 🎁 Claim URL
 
-⚠️ Your database will be automatically deleted in 24 hours.
+⚠️ Your database will be automatically deleted in 72 hours.
 
 Want to keep it? Claim it with a free Prisma account. The Free plan includes 200,000 operations a month and 2 GB of storage, no credit card needed:
 

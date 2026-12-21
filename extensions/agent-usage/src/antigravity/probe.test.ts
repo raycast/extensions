@@ -327,3 +327,201 @@ test("parseProcessInfoFromPsOutput ignores helpers with antigravity-cli only in 
   assert.equal(parsed.processInfo?.pid, 14229);
   assert.equal(parsed.processInfo?.csrfToken, "cli-dummy-token");
 });
+
+const USER_STATUS_RESPONSE = {
+  userStatus: {
+    email: "user@example.com",
+    planStatus: { planInfo: { planName: "Pro" } },
+    cascadeModelConfigData: { clientModelConfigs: [] },
+  },
+};
+
+const QUOTA_SUMMARY_RESPONSE = {
+  response: {
+    groups: [
+      {
+        displayName: "Gemini Models",
+        buckets: [
+          {
+            bucketId: "gemini-5h",
+            displayName: "5-Hour Limit",
+            window: "5h",
+            remainingFraction: 0.4,
+            resetTime: "2099-12-24T12:00:00Z",
+          },
+          {
+            bucketId: "gemini-weekly",
+            displayName: "Weekly Limit",
+            window: "weekly",
+            remainingFraction: 0.74,
+            resetTime: "2099-12-28T12:00:00Z",
+          },
+        ],
+      },
+    ],
+  },
+};
+
+// A plain HTTP server that answers like the language server's Connect API: 200 with the given JSON for the
+// methods it serves, 404 for the rest.
+async function startLanguageServerStub(
+  responses: Record<string, unknown>,
+): Promise<{ port: number; close: () => Promise<void> }> {
+  const http = await import("node:http");
+
+  const server = http.createServer((req, res) => {
+    req.resume();
+    req.on("end", () => {
+      const method = req.url?.split("/").pop() ?? "";
+      if (req.headers["x-codeium-csrf-token"] === "test-csrf" && method in responses) {
+        res.writeHead(200, { "Content-Type": "application/json" });
+        res.end(JSON.stringify(responses[method]));
+        return;
+      }
+      res.writeHead(404, { "Content-Type": "application/json" });
+      res.end('{"code":"unimplemented"}');
+    });
+  });
+
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const address = server.address();
+  assert.ok(address && typeof address === "object");
+
+  return {
+    port: address.port,
+    close: () =>
+      new Promise<void>((resolve) => {
+        server.closeAllConnections();
+        server.close(() => resolve());
+      }),
+  };
+}
+
+// A listener that accepts connections and never answers, counting each connection attempt.
+async function startSilentListener(): Promise<{ port: number; connections: () => number; close: () => Promise<void> }> {
+  const net = await import("node:net");
+  const sockets = new Set<import("node:net").Socket>();
+  let connections = 0;
+
+  const server = net.createServer((socket) => {
+    connections += 1;
+    sockets.add(socket);
+    socket.on("close", () => sockets.delete(socket));
+  });
+
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const address = server.address();
+  assert.ok(address && typeof address === "object");
+
+  return {
+    port: address.port,
+    connections: () => connections,
+    close: () =>
+      new Promise<void>((resolve) => {
+        for (const socket of sockets) socket.destroy();
+        server.close(() => resolve());
+      }),
+  };
+}
+
+test("findWorkingPort finds the Antigravity 2.37 port, which serves GetUserStatus but not GetUnleashData, and its quotas", async () => {
+  const { findWorkingPort, requestWithFallback } = await import("./probe.ts");
+  const { parseAntigravityUserStatusResponse } = await import("./parser.ts");
+  const otherPort = await startLanguageServerStub({});
+  const apiPort = await startLanguageServerStub({
+    GetUserStatus: USER_STATUS_RESPONSE,
+    RetrieveUserQuotaSummary: QUOTA_SUMMARY_RESPONSE,
+  });
+
+  try {
+    const port = await findWorkingPort([otherPort.port, apiPort.port], "test-csrf", 2000);
+    assert.equal(port, apiPort.port);
+
+    // The selected port supplies what the quota fetch reads next.
+    const context = { httpsPort: port, httpPort: port, csrfToken: "test-csrf", timeoutMs: 2000 };
+    const body = { metadata: {} };
+    const status = await requestWithFallback(
+      { path: "/exa.language_server_pb.LanguageServerService/GetUserStatus", body },
+      context,
+    );
+    const summary = await requestWithFallback(
+      { path: "/exa.language_server_pb.LanguageServerService/RetrieveUserQuotaSummary", body },
+      context,
+    );
+    const parsed = parseAntigravityUserStatusResponse(status, summary);
+
+    assert.equal(parsed.error, null);
+    const buckets = parsed.usage?.quotaGroups?.[0].buckets ?? [];
+    assert.deepEqual(
+      buckets.map((bucket) => [bucket.window, bucket.percentLeft]),
+      [
+        ["5h", 40],
+        ["weekly", 74],
+      ],
+    );
+  } finally {
+    await otherPort.close();
+    await apiPort.close();
+  }
+});
+
+test("findWorkingPort prefers a later GetUnleashData port over an earlier port that answers GetUserStatus", async () => {
+  const { findWorkingPort } = await import("./probe.ts");
+  const statusPort = await startLanguageServerStub({ GetUserStatus: USER_STATUS_RESPONSE });
+  const legacyPort = await startLanguageServerStub({ GetUnleashData: {} });
+
+  try {
+    assert.equal(await findWorkingPort([statusPort.port, legacyPort.port], "test-csrf", 2000), legacyPort.port);
+  } finally {
+    await statusPort.close();
+    await legacyPort.close();
+  }
+});
+
+for (const [name, reply] of [
+  ["no userStatus", {}],
+  ["an array userStatus", { userStatus: [] }],
+  ["an API error code", { code: 7, userStatus: USER_STATUS_RESPONSE.userStatus }],
+] as const) {
+  test(`findWorkingPort skips a port whose GetUserStatus reply has ${name}`, async () => {
+    const { findWorkingPort } = await import("./probe.ts");
+    const unusablePort = await startLanguageServerStub({ GetUserStatus: reply });
+    const apiPort = await startLanguageServerStub({ GetUserStatus: USER_STATUS_RESPONSE });
+
+    try {
+      assert.equal(await findWorkingPort([unusablePort.port, apiPort.port], "test-csrf", 2000), apiPort.port);
+    } finally {
+      await unusablePort.close();
+      await apiPort.close();
+    }
+  });
+}
+
+test("findWorkingPort tries a silent port only twice before a later GetUnleashData port", async () => {
+  const { findWorkingPort } = await import("./probe.ts");
+  const silentPort = await startSilentListener();
+  const legacyPort = await startLanguageServerStub({ GetUnleashData: {} });
+
+  try {
+    assert.equal(await findWorkingPort([silentPort.port, legacyPort.port], "test-csrf", 200), legacyPort.port);
+    // One https and one http attempt, as before GetUserStatus was added.
+    assert.equal(silentPort.connections(), 2);
+  } finally {
+    await silentPort.close();
+    await legacyPort.close();
+  }
+});
+
+test("findWorkingPort reports port_detection_failed when no port answers the API", async () => {
+  const { findWorkingPort, AntigravityProbeError } = await import("./probe.ts");
+  const otherPort = await startLanguageServerStub({});
+
+  try {
+    await assert.rejects(
+      findWorkingPort([otherPort.port], "test-csrf", 2000),
+      (error) => error instanceof AntigravityProbeError && error.code === "port_detection_failed",
+    );
+  } finally {
+    await otherPort.close();
+  }
+});

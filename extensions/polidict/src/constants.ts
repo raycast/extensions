@@ -1,6 +1,6 @@
 /**
  * Backend validation limits for learning items and groups.
- * Must match FIELD_LIMITS in @polidict/shared (apps/shared/src/client/learning-items/model/form-schemas.ts).
+ * Must match FIELD_LIMITS in @polidict/shared (apps/shared/src/client/learning-items/model/limits.ts).
  * Duplicated here because Raycast's build system doesn't support pnpm workspace dependencies.
  */
 export const FIELD_LIMITS = {
@@ -8,7 +8,7 @@ export const FIELD_LIMITS = {
   COMMENT_MAX: 300,
   IMAGE_URL_MAX: 300,
   DEFINITION_MAX: 300,
-  TRANSLATION_MAX: 50,
+  TRANSLATION_MAX: 100,
   DEFINITION_COMMENT_MAX: 200,
   EXAMPLE_MAX: 200,
   GROUP_NAME_MAX: 50,

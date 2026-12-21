@@ -39,7 +39,6 @@ import {
   reauthorizeTeak,
   TeakDiscoveryError,
 } from "./oauth";
-import { grandfatheredApiKey } from "./preferences";
 import type { RaycastCardType, RaycastSort } from "./searchFilters";
 
 export {
@@ -153,26 +152,14 @@ const fetchWithLoopbackFallback = (async (
   }
 }) as typeof fetch;
 
-type CredentialSource = "apiKey" | "oauth";
-
-const tokenProviderFor = (
-  auth: AuthMode,
-): TokenProvider & { source: () => CredentialSource | undefined } => {
-  let source: CredentialSource | undefined;
+const tokenProviderFor = (auth: AuthMode): TokenProvider => {
   const throwDiscoveryAsNetwork = (error: unknown): never => {
     throw error instanceof TeakDiscoveryError
       ? new RaycastApiError("NETWORK_ERROR")
       : error;
   };
   return {
-    source: () => source,
     getAccessToken: async () => {
-      const apiKey = grandfatheredApiKey();
-      if (apiKey) {
-        source = "apiKey";
-        return apiKey;
-      }
-      source = "oauth";
       const accessToken = await (
         auth === "silent" ? getStoredTeakAccessToken() : authorizeTeak()
       ).catch(throwDiscoveryAsNetwork);
@@ -182,21 +169,17 @@ const tokenProviderFor = (
       return accessToken;
     },
     onUnauthorized: (): Promise<string | null> | null =>
-      source === "oauth" && auth === "interactive"
+      auth === "interactive"
         ? reauthorizeTeak().catch(throwDiscoveryAsNetwork)
         : null,
   };
 };
 
-const raycastCodeFor = (
-  error: TeakApiError,
-  source: CredentialSource | undefined,
-): RaycastApiErrorCode => {
+const raycastCodeFor = (error: TeakApiError): RaycastApiErrorCode => {
   switch (error.status) {
     case 401:
-      // A missing, expired or revoked credential: an API key is replaced in
-      // preferences, a browser sign-in is done again.
-      return source === "oauth" ? "SIGN_IN_REQUIRED" : "INVALID_API_KEY";
+      // A missing, expired or revoked sign-in: the browser sign-in is done again.
+      return "SIGN_IN_REQUIRED";
     case 404:
       return toErrorCode(error.code, "NOT_FOUND");
     case 429:
@@ -206,10 +189,7 @@ const raycastCodeFor = (
   }
 };
 
-const toRaycastError = (
-  error: unknown,
-  source: CredentialSource | undefined,
-): unknown => {
+const toRaycastError = (error: unknown): unknown => {
   if (!(error instanceof TeakApiError)) {
     return error;
   }
@@ -219,7 +199,7 @@ const toRaycastError = (
   if (error.code === "PARSE_ERROR" && (error.status ?? 0) < 400) {
     return new RaycastApiError("REQUEST_FAILED", error.status);
   }
-  const code = raycastCodeFor(error, source);
+  const code = raycastCodeFor(error);
   logApiRequestFailure({
     code,
     message: error.message,
@@ -244,7 +224,7 @@ const withClient = async <T>(
   try {
     return await call(client);
   } catch (error) {
-    throw toRaycastError(error, tokenProvider.source());
+    throw toRaycastError(error);
   }
 };
 

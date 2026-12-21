@@ -4,6 +4,7 @@
 // account timezone. The end is after the start. Durations are computed here.
 
 import { clockPart, datePart, localMinutesBetween } from "./format";
+import type { GroupAccepts } from "./api";
 import {
   isPriority,
   type Priority,
@@ -70,6 +71,16 @@ export interface ScheduleEvent {
   allDaySpan?: AllDaySpan;
   // The linked task is done in its task app.
   taskDone?: true;
+  // When the user ticked this day done; null is not done. A linked task uses `taskDone`.
+  completedAt?: string | null;
+  // A group is only a layer: its span takes no time, and its tasks (the events
+  // fully inside it) keep their kind and take the time. An older read omits these keys.
+  isGroup?: boolean;
+  // The time shield of a group: the ids that its tasks may have. Null is no shield; empty lists accept any.
+  accepts?: { areaIds?: string[] | null; activityTypeIds?: string[] | null } | null;
+  taskIds?: string[]; // a group: its tasks on this day
+  overMinutes?: number; // a group: the minutes by which its tasks overfill it
+  groupId?: string | null; // a task: the group that holds it on this day
   reflect?: ReflectState;
   [key: string]: unknown;
 }
@@ -108,7 +119,7 @@ export interface ScheduleDay {
   freeSlots?: FreeSlot[];
 }
 
-/** A parked item from the paginated /schedule Inbox response. */
+/** A parked item from a GET /inbox page. */
 export interface BacklogItem {
   id: string;
   name: string;
@@ -153,12 +164,11 @@ export interface ScheduleResponse {
     id: string;
     start: string;
     end: string;
+    // null: Reassign only. Absent: the default calendar.
+    calendarId?: string | null;
     mirrorCalendarIds?: string[];
     mirrorStyles?: Record<string, MirrorStyle>;
   }[];
-  backlogCount?: number;
-  nextBacklogOffset?: number | null;
-  backlog?: BacklogItem[];
 }
 
 /** Convert "HH:MM" to minutes since midnight. Returns null on a bad value. */
@@ -213,6 +223,105 @@ export function reflectState(event: ScheduleEvent): ReflectStatus | null {
 /** True when the block carries a terminal reflect state. */
 export function isReflected(event: ScheduleEvent): boolean {
   return reflectState(event) !== null;
+}
+
+/** True for a group row. */
+export function isGroupEvent(event: { isGroup?: unknown }): boolean {
+  return event.isGroup === true;
+}
+
+/** "Group · 2 tasks": the tag of a group row, as the web app and the browser extension show it. */
+export function groupTag(event: ScheduleEvent): string {
+  const n = Array.isArray(event.taskIds) ? event.taskIds.length : 0;
+  if (n === 0) return "Group";
+  return `Group · ${n} ${n === 1 ? "task" : "tasks"}`;
+}
+
+/** The minutes by which the tasks of a group overfill it, or 0. */
+export function groupOverMinutes(event: ScheduleEvent): number {
+  const over = event.overMinutes;
+  return isGroupEvent(event) && typeof over === "number" && Number.isInteger(over) && over > 0 ? over : 0;
+}
+
+/** The id of the group that holds a task on its day, or null. */
+export function taskGroupId(event: ScheduleEvent): string | null {
+  return typeof event.groupId === "string" && event.groupId ? event.groupId : null;
+}
+
+/** The names of the groups in `events`, by id, so a task row can name its group. */
+export function groupNames(events: readonly ScheduleEvent[]): Map<string, string> {
+  const names = new Map<string, string>();
+  for (const event of events) if (isGroupEvent(event)) names.set(event.id, event.name || "(untitled)");
+  return names;
+}
+
+/**
+ * The area and activity names of a group shield, or "" when it accepts any task.
+ * An id that the read does not name is left out.
+ */
+export function shieldText(event: ScheduleEvent, areas: Area[], activityTypes: ActivityType[]): string {
+  if (!isGroupEvent(event)) return "";
+  const { areaIds, activityTypeIds } = shieldIds(event);
+  const names = [
+    ...areaIds.map((id) => areas.find((a) => a.id === id)?.name),
+    ...activityTypeIds.map((id) => activityTypes.find((t) => t.id === id)?.name),
+  ].filter((name): name is string => Boolean(name));
+  return names.join(", ");
+}
+
+/** True when a group has a time shield. A read gives null for no shield (reassign#2112). */
+export function hasShield(event: ScheduleEvent): boolean {
+  return isGroupEvent(event) && event.accepts != null;
+}
+
+/** The Shield line of a group: "Off", the names, or "Accepts any block" for a shield with no lists. */
+export function shieldLabel(event: ScheduleEvent, areas: Area[], activityTypes: ActivityType[]): string {
+  if (!hasShield(event)) return "Off";
+  const names = shieldText(event, areas, activityTypes);
+  if (names) return names;
+  return hasShieldIds(event) ? "Areas or activities not in the list" : "Accepts any block";
+}
+
+/** The shield of a new or edited group from two id lists. Two empty lists give {}: a shield that accepts any block. */
+export function groupAcceptsOf(areaIds: string[], activityTypeIds: string[]): GroupAccepts {
+  return {
+    ...(areaIds.length ? { areaIds } : {}),
+    ...(activityTypeIds.length ? { activityTypeIds } : {}),
+  };
+}
+
+/** The shield ids of a group read, as two lists. Empty lists accept any; `hasShield` tells if the shield is on. */
+export function shieldIds(event: ScheduleEvent): { areaIds: string[]; activityTypeIds: string[] } {
+  return shieldIdsOf(event.accepts);
+}
+
+/** The two id lists of an `accepts` value from a read or an AI intent; a bad shape gives empty lists. */
+export function shieldIdsOf(accepts: unknown): { areaIds: string[]; activityTypeIds: string[] } {
+  const field = (key: string): unknown =>
+    accepts && typeof accepts === "object" ? (accepts as Record<string, unknown>)[key] : undefined;
+  const ids = (list: unknown): string[] =>
+    Array.isArray(list) ? list.filter((id): id is string => typeof id === "string") : [];
+  return { areaIds: ids(field("areaIds")), activityTypeIds: ids(field("activityTypeIds")) };
+}
+
+/** True when the shield of the group names an id, also an id that the read cannot name. */
+export function hasShieldIds(event: ScheduleEvent): boolean {
+  const ids = shieldIds(event);
+  return ids.areaIds.length > 0 || ids.activityTypeIds.length > 0;
+}
+
+/** True when the user ticked this day of the event done (`completedAt`). */
+export function isTickedDone(event: ScheduleEvent): boolean {
+  return event.taskDone === true || (typeof event.completedAt === "string" && event.completedAt.length > 0);
+}
+
+/**
+ * True when the event takes planned time: a blocking event that is not a group,
+ * or a task of a group of any kind (reassign#2046). A group span takes none.
+ */
+export function takesTime(event: ScheduleEvent): boolean {
+  if (taskGroupId(event)) return true;
+  return isBlockingKind(event) && !isGroupEvent(event);
 }
 
 /** True unless the block is explicitly non-blocking or a reference point. */
@@ -389,7 +498,7 @@ export function buildTodayModel(schedule: ScheduleResponse, dateISO: string): To
   // Done. Decorate each future event with its start once, then sort on that.
   const future: { event: ScheduleEvent; start: number }[] = [];
   for (const event of events) {
-    if (isReflected(event)) {
+    if (isReflected(event) || isTickedDone(event)) {
       sections.done.push(event);
       continue;
     }
@@ -416,10 +525,10 @@ export function buildTodayModel(schedule: ScheduleResponse, dateISO: string): To
   }
 
   future.sort((a, b) => a.start - b.start);
-  if (future.length > 0) {
-    sections.upNext.push(future[0].event);
-    sections.later.push(...future.slice(1).map((f) => f.event));
-  }
+  // A group is only a time placeholder; the real next block is an event, maybe one inside it.
+  const next = future.findIndex((f) => !isGroupEvent(f.event));
+  if (next >= 0) sections.upNext.push(future[next].event);
+  sections.later.push(...future.filter((_, i) => i !== next).map((f) => f.event));
 
   return {
     now: schedule.now,
@@ -544,14 +653,15 @@ export function buildMenuBarModel(schedule: ScheduleResponse): MenuBarModel {
   const today = schedule.days.find((d) => d.date === clock.date);
   const nowMinutes = clock.minutes;
   const dayDate = today?.date ?? clock.date;
-  const live = (today?.events ?? []).filter((e) => !isReflected(e));
-  // Only real (blocking) blocks drive the bar title, current, and up-next.
-  const events = live.filter(isBlockingKind);
+  const live = (today?.events ?? []).filter((e) => !isReflected(e) && !isTickedDone(e));
+  // Only blocks that take time drive the bar title, current, and up-next. A group
+  // takes no time, but a task inside it does, also a non-blocking one.
+  const events = live.filter(takesTime);
 
-  // Non-blocking / reference blocks stay out of "current" but show as their own
-  // group in the popover. Keep the ones that have not ended, earliest first.
+  // Non-blocking / reference blocks and groups stay out of "current" but show in
+  // the popover. Keep the ones that have not ended, earliest first.
   const other = live
-    .filter((e) => !isBlockingKind(e))
+    .filter((e) => !takesTime(e))
     .map((e) => ({ event: e, range: eventRange(e, dayDate) }))
     .filter((x) => x.range !== null && x.range.end > nowMinutes)
     .sort((a, b) => (a.range?.start ?? 0) - (b.range?.start ?? 0))
@@ -589,5 +699,6 @@ export function buildMenuBarModel(schedule: ScheduleResponse): MenuBarModel {
 
 /** A human label for a block's kind, for the menu-bar "Also today" group. */
 export function kindLabel(event: ScheduleEvent): string {
+  if (isGroupEvent(event)) return groupTag(event);
   return event.kind === "reference" ? "Reference" : "Non-blocking";
 }

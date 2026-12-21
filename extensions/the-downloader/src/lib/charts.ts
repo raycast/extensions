@@ -1,6 +1,7 @@
 import path from "node:path";
 import { DownloadKind, DownloadSnapshot, Stage, knownTotalBytes, stagesFor } from "./download-session.js";
 import { formatBytes, formatClock, formatSpeed, plural, wrapText } from "./format.js";
+import { saveModeLabel } from "./filetype.js";
 import { kindTitle } from "./kinds.js";
 import { FONT, svg, theme, xml } from "./svg.js";
 
@@ -22,14 +23,13 @@ const ACCENT: Record<DownloadKind, string> = {
   video: theme.blue,
   audio: theme.purple,
   gallery: theme.yellow,
-  spotify: theme.green,
   website: theme.blue,
   transcript: theme.yellow,
   thumbnail: theme.yellow,
 };
 
 /** Kinds that report a running count instead of a percentage, and what they count. */
-const COUNTED: Partial<Record<DownloadKind, string>> = { gallery: "file", spotify: "track" };
+const COUNTED: Partial<Record<DownloadKind, string>> = { gallery: "file" };
 
 const WORKING_LABEL: Partial<Record<DownloadKind, string>> = {
   website: "saving page…",
@@ -42,6 +42,23 @@ const DETAILS: Partial<Record<DownloadKind, string>> = {
   transcript: "yt-dlp is fetching the subtitles; they are cleaned up into plain text before saving.",
   thumbnail: "yt-dlp is fetching the thumbnail at the best resolution the site offers.",
 };
+
+/** What the card says while a runner without progress output works. */
+function workingDetail(s: DownloadSnapshot): string {
+  if (s.detail) return s.detail;
+  // A page saved as Markdown is read by the extension itself: monolith has no part in it.
+  if (s.kind === "website" && s.format === saveModeLabel("markdown")) {
+    return "Reading the page and writing its article as Markdown: text, links, lists, code and tables.";
+  }
+  return DETAILS[s.kind] ?? "Working…";
+}
+
+/** What the card says under "Saved": the file's name, or for a webpage all that was saved with it. */
+function savedDetail(s: DownloadSnapshot): string {
+  // A page's result names its images and linked files too, and which of them weren't saved.
+  if (s.kind === "website" && s.resultMessage) return s.resultMessage;
+  return s.filePath ? path.basename(s.filePath) : (s.resultMessage ?? "Done.");
+}
 
 export function accentFor(kind: DownloadKind): string {
   return ACCENT[kind];
@@ -57,7 +74,7 @@ export { kindTitle, knownTotalBytes };
 export function downloadedBytes(s: DownloadSnapshot): number | undefined {
   if (s.status === "done") return knownTotalBytes(s);
   const current = s.streamIndex > 0 ? s.streamIndex - 1 : 0;
-  const finished = s.streamBytes.slice(0, current).reduce((a, b) => a + (b ?? 0), 0);
+  const finished = s.streamBytes.slice(0, current).reduce((a, b) => a + (b ?? 0), s.finishedBytes ?? 0);
   if (s.downloadedBytes === undefined) return finished > 0 ? finished : undefined;
   return finished + s.downloadedBytes;
 }
@@ -150,13 +167,26 @@ function ring(s: DownloadSnapshot, now: number, accent: string): string {
     // Kept short: the label has to fit inside the ring.
     const stream = s.streams > 1 ? (s.stage === "audio" ? "audio" : "video") : "";
     const size = s.totalBytes ? formatBytes(s.totalBytes) : "";
-    small = stream && size ? `${stream} · ${size}` : stream ? `${stream} stream` : size ? `of ${size}` : "downloading";
+    // A playlist says which of its videos this is; the tiles carry the sizes.
+    const place = s.listIndex && s.listTotal && s.listTotal > 1 ? `${s.listIndex} of ${s.listTotal}` : "";
+    small = place
+      ? stream
+        ? `${place} · ${stream}`
+        : place
+      : stream && size
+        ? `${stream} · ${size}`
+        : stream
+          ? `${stream} stream`
+          : size
+            ? `of ${size}`
+            : "downloading";
   } else {
     // No percentage to show (still preparing, or a tool without progress output):
     // a short static arc plus the elapsed clock, which the view ticks every second.
     arcs = arc(0.2, accent, 0.9);
     big = formatClock(elapsedSeconds(s, now));
-    small = s.stage === "prepare" ? "preparing…" : (WORKING_LABEL[s.kind] ?? "working…");
+    small =
+      s.stage === "prepare" ? "preparing…" : s.cutting ? "cutting the clip…" : (WORKING_LABEL[s.kind] ?? "working…");
   }
 
   const bigY = icon ? cy + 12 : cy + 8;
@@ -194,7 +224,12 @@ function tiles(s: DownloadSnapshot, now: number): Tile[] {
       return [
         { label: "Average", value: formatSpeed(averageSpeed(s)) },
         { label: "Took", value: formatClock(elapsed) },
-        { label: "Size", value: formatBytes(total), sub: s.streams > 1 ? `${s.streams} streams merged` : undefined },
+        {
+          label: "Size",
+          value: formatBytes(total),
+          // A playlist's videos, or one video's streams.
+          sub: s.items > 1 ? plural(s.items, "file") : s.streams > 1 ? `${s.streams} streams merged` : undefined,
+        },
         { label: "Peak", value: formatSpeed(top) },
       ];
     }
@@ -291,10 +326,10 @@ function sparkline(samples: number[], color: string, title: string, format: (v: 
     ${text(lastX + 12, labelY, format(samples[samples.length - 1]), { size: 14, weight: 600 })}`;
 }
 
-function messageCard(title: string, message: string, color: string): string {
+function messageCard(title: string, message: string, color: string, messageColor = theme.muted): string {
   const lines = wrapText(message, 78, 3);
   return `${text(14, 28, title, { size: 14, weight: 700, color })}
-    ${lines.map((l, i) => text(14, 52 + i * 18, l, { size: 12, color: theme.muted })).join("")}`;
+    ${lines.map((l, i) => text(14, 52 + i * 18, l, { size: 12, color: messageColor })).join("")}`;
 }
 
 function chartCard(s: DownloadSnapshot, accent: string): string {
@@ -306,12 +341,18 @@ function chartCard(s: DownloadSnapshot, accent: string): string {
   if (s.status === "failed") {
     fill = theme.red;
     fillOpacity = 0.14;
-    body = messageCard(s.resultTitle ?? "Download failed", s.resultMessage ?? "Something went wrong.", theme.red);
+    // The reason in the text color: grey on the red tint is hard to read, in dark mode most of all.
+    body = messageCard(
+      s.resultTitle ?? "Download failed",
+      s.resultMessage ?? "Something went wrong.",
+      theme.red,
+      theme.text,
+    );
   } else if (s.status === "cancelled") {
     body = messageCard("Stopped", "The download was stopped before it finished.", theme.muted);
   } else if (s.status === "done" && (noun ? s.itemSamples : s.speedSamples).length < 2) {
     // Finished before there was enough to chart.
-    body = messageCard("Saved", s.filePath ? path.basename(s.filePath) : (s.resultMessage ?? "Done."), theme.green);
+    body = messageCard("Saved", savedDetail(s), theme.green);
   } else if (noun) {
     body = sparkline(s.itemSamples, accent, `${noun[0].toUpperCase()}${noun.slice(1)}s over time`, (v) =>
       plural(Math.round(v), noun),
@@ -319,9 +360,9 @@ function chartCard(s: DownloadSnapshot, accent: string): string {
   } else if (s.kind === "video" || s.kind === "audio") {
     body = sparkline(s.speedSamples, accent, "Download speed", formatSpeed);
   } else if (s.status === "done") {
-    body = messageCard("Saved", s.filePath ? path.basename(s.filePath) : (s.resultMessage ?? "Done."), theme.green);
+    body = messageCard("Saved", savedDetail(s), theme.green);
   } else {
-    body = messageCard("Working", DETAILS[s.kind] ?? "Working…", theme.muted);
+    body = messageCard("Working", workingDetail(s), theme.muted);
   }
 
   return `<g transform="translate(0,${CHART_Y})">
@@ -393,6 +434,7 @@ export function heroFrameKey(s: DownloadSnapshot, now: number): string {
     s.status,
     s.stage,
     s.streamIndex,
+    s.listIndex ?? 0,
     s.percent === undefined ? "-" : s.percent.toFixed(1),
     s.speedSamples.length,
     s.items,
@@ -402,7 +444,7 @@ export function heroFrameKey(s: DownloadSnapshot, now: number): string {
 
 // ---------------------------------------------------------------------------
 // History card: stands in for a thumbnail on entries that don't have one
-// (galleries, Spotify, webpages, transcripts).
+// (galleries, webpages, transcripts).
 // ---------------------------------------------------------------------------
 
 export const CARD_W = 520;

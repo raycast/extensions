@@ -1,11 +1,13 @@
 import { Cache, getPreferenceValues } from "@raycast/api";
+import { createHash } from "node:crypto";
 import { resolveBrowser } from "./browsers.js";
-import { detectSource } from "./detect.js";
+import { detectSource, isInstagram, isSpotify, SPOTIFY_UNSUPPORTED } from "./detect.js";
 import { LinkContext, LinkKind, LinkLoadError, hasBody } from "./link-context.js";
 import { loadArchivedPage } from "./sources/archive.js";
 import { loadPageLink } from "./sources/page.js";
 import { loadPostLink } from "./sources/post.js";
 import { loadVideoLink } from "./sources/video.js";
+import { CHAT_LOGIN_HINT, errorSummary, needsLogin } from "./run.js";
 import { isValidUrl, normalizeUrl } from "./url.js";
 
 // The one way into a link for the chat and the AI tools: validate the URL,
@@ -15,23 +17,41 @@ import { isValidUrl, normalizeUrl } from "./url.js";
 const cache = new Cache({ namespace: "link-context" });
 const TTL_MS = 6 * 60 * 60 * 1000;
 
-/** Which reader a link goes to: the Download command's routing, with galleries read as posts. */
-export function linkKindOf(url: string): LinkKind | "spotify" {
+/**
+ * Which reader a link goes to: the Download command's routing, with galleries
+ * read as posts. An Instagram reel is a video to download, and a post to
+ * read: its caption, with the login Cookies from Browser gives (a video is
+ * read without one, and Instagram shows little to a guest).
+ */
+export function linkKindOf(url: string): LinkKind {
+  if (isInstagram(url)) return "post";
   switch (detectSource(url)) {
     case "video":
       return "video";
     case "gallery":
       return "post";
-    case "spotify":
-      return "spotify";
     default:
       return "page";
   }
 }
 
-function cookiesFromBrowser(): string | undefined {
+function postLogin() {
   const prefs = getPreferenceValues<ExtensionPreferences>();
-  return resolveBrowser(prefs.cookiesFromBrowser ?? "", prefs.cookiesFromBrowserCustom).spec || undefined;
+  return resolveBrowser(prefs.cookiesFromBrowser ?? "", prefs.cookiesFromBrowserCustom);
+}
+
+function postScope(spec: string): string {
+  return `post-v2:${spec ? createHash("sha256").update(spec).digest("hex") : "guest"}:`;
+}
+
+export function isEarlierPostChat(chat: { key: string; kind?: LinkKind }): boolean {
+  return chat.kind === "post" && !chat.key.startsWith("post-v2:");
+}
+
+export function visibleChats<Chat extends { key: string; kind?: LinkKind }>(chats: Chat[]): Chat[] {
+  const login = postLogin();
+  const scope = postScope(login.spec);
+  return chats.filter((chat) => chat.kind !== "post" || (!login.warning && chat.key.startsWith(scope)));
 }
 
 /**
@@ -55,6 +75,47 @@ async function readPage(url: string, signal: AbortSignal | undefined, fallback: 
   return loadArchivedPage(url, { signal }).catch(() => live);
 }
 
+/** Hosts whose links are often a text or image post rather than a video. */
+const POST_OR_VIDEO = ["x.com", "twitter.com"];
+
+/**
+ * A video link's context. On X, a post without a video isn't one yt-dlp can
+ * read: gallery-dl reads it as a post instead. Any other failure is cut down
+ * to the tool's own error line, without the command line around it.
+ */
+async function readVideo(
+  url: string,
+  options: { signal?: AbortSignal; language: string; login?: ReturnType<typeof postLogin> },
+): Promise<LinkContext> {
+  try {
+    return await loadVideoLink(url, options);
+  } catch (error) {
+    if (options.signal?.aborted || error instanceof LinkLoadError || !(error instanceof Error)) throw error;
+    const host = new URL(url).hostname.replace(/^www\./, "");
+    if (POST_OR_VIDEO.some((d) => host === d || host.endsWith(`.${d}`)) && /no video/i.test(error.message)) {
+      if (options.login?.warning) throw new LinkLoadError(`Cookies from Browser: ${options.login.warning}`, "login");
+      try {
+        return await loadPostLink(url, {
+          signal: options.signal,
+          cookiesFromBrowser: options.login?.spec || undefined,
+        });
+      } catch {
+        /* not readable as a post either — report the video error below */
+      }
+    }
+    // The video is read without the browser's cookies here, so a site that wants a login
+    // isn't answered with the preference (it changes nothing for the chat) but with Download, which uses it.
+    if (needsLogin(error.message)) {
+      throw new LinkLoadError(errorSummary(error.message, 500, { loginHint: CHAT_LOGIN_HINT }), "login", {
+        cause: error,
+      });
+    }
+    const summary = errorSummary(error.message);
+    if (summary === error.message) throw error;
+    throw Object.assign(new Error(summary), { name: error.name, cause: error });
+  }
+}
+
 /**
  * Everything the chat can know about `url`. Rejects anything that isn't an
  * http(s) link before a tool or a request sees it, so a value such as
@@ -72,19 +133,26 @@ export async function loadLinkContext(
     archiveFallback?: boolean;
   } = {},
 ): Promise<LinkContext> {
-  const trimmed = raw.trim();
+  // The AI tools pass whatever the model sent: anything but text is refused the same way.
+  const trimmed = typeof raw === "string" ? raw.trim() : "";
   if (!trimmed || !isValidUrl(trimmed)) throw new Error("Invalid URL — provide an http(s) link.");
   // The standard parsed form: what every reader gets, so no tool parses the raw text its own way.
-  const url = new URL(normalizeUrl(trimmed)).href;
-  const kind = linkKindOf(url);
-  if (kind === "spotify") {
-    throw new LinkLoadError("Spotify links aren't supported in chat yet. You can still download them.", "download");
-  }
+  const parsed = new URL(normalizeUrl(trimmed));
+  const kind = linkKindOf(parsed.href);
+  // A page's `#fragment` never reaches the server: with it, the Internet
+  // Archive is asked about an address it doesn't know, and every fragment
+  // of one page gets its own cache entry.
+  if (kind === "page") parsed.hash = "";
+  const url = parsed.href;
+  if (isSpotify(url)) throw new LinkLoadError(SPOTIFY_UNSUPPORTED);
 
   const archived = kind === "page" && !!options.archived;
   const language = kind === "video" ? options.language?.trim() || "auto" : archived ? "archive" : "-";
-  const key = `${kind}|${language}|${url}`;
-  if (!options.force) {
+  const login = kind === "page" ? undefined : postLogin();
+  if (kind === "post" && login?.warning) throw new LinkLoadError(`Cookies from Browser: ${login.warning}`, "login");
+  const key = `v2|${kind}|${language}|${url}`;
+  const cacheable = !login?.spec && !login?.warning;
+  if (cacheable && !options.force) {
     const raw = cache.get(key);
     if (raw) {
       try {
@@ -98,21 +166,22 @@ export async function loadLinkContext(
 
   const ctx =
     kind === "video"
-      ? await loadVideoLink(url, { signal: options.signal, language })
+      ? await readVideo(url, { signal: options.signal, language, login })
       : kind === "post"
-        ? await loadPostLink(url, { signal: options.signal, cookiesFromBrowser: cookiesFromBrowser() })
+        ? await loadPostLink(url, { signal: options.signal, cookiesFromBrowser: login?.spec || undefined })
         : archived
           ? await loadArchivedPage(url, { signal: options.signal })
           : await readPage(url, options.signal, !!options.archiveFallback);
 
   // Without a body, read again next time: captions may have been rate-limited, or a login added since.
-  if (hasBody(ctx)) {
+  const result = ctx.kind === "post" ? { ...ctx, key: postScope(login?.spec ?? "") + ctx.key } : ctx;
+  if (cacheable && hasBody(result)) {
     try {
       // An archived copy the tools fell back to is kept apart from the live page.
-      cache.set(ctx.archive ? `${kind}|archive|${url}` : key, JSON.stringify(ctx));
+      cache.set(ctx.archive ? `v2|${kind}|archive|${url}` : key, JSON.stringify(result));
     } catch {
       /* cache full or unavailable — not worth failing over */
     }
   }
-  return ctx;
+  return result;
 }

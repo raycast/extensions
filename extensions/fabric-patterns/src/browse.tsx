@@ -12,7 +12,7 @@ import {
   Toast,
   useNavigation,
 } from "@raycast/api";
-import { usePromise } from "@raycast/utils";
+import { usePromise, showFailureToast } from "@raycast/utils";
 import { existsSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
@@ -31,7 +31,6 @@ import { resolveInput, shared } from "../lib/input";
 import {
   CONTEXTS_DIR,
   loadContexts,
-  loadModelRows,
   loadPatterns,
   loadProfiles,
   loadSessions,
@@ -45,7 +44,6 @@ import {
   STRATEGIES_DIR,
 } from "../lib/loaders";
 import { classifyFailure, stateFor } from "../lib/states";
-import type { ModelRow } from "../lib/models";
 import { orderItems, type Usage } from "../lib/store";
 import { deleteOwnFile, deletePattern, duplicatePattern, listMyPatterns } from "../lib/writers";
 import { listWorkflows, stepsLabel } from "../lib/workflow";
@@ -58,6 +56,9 @@ import { countRun, forgetItem, modelPinFor, prefs, usageStore } from "./storage"
 import { OpenInEditor } from "./open-in-editor";
 import { modelSections, PinModel } from "./pin-model";
 import { downloadPatterns, StateList } from "./states";
+import { useModelRows } from "./use-model-rows";
+import { canReadTabs } from "./input-source";
+import { runOnTabAction } from "./tab-run";
 
 /** Models are not a fabric object the user edits, so they are a Browse view only (lib/actions.ts never sees one). */
 type View = BrowseView | "model";
@@ -103,6 +104,7 @@ export const patternRows = (patterns: PatternItem[]): Item[] =>
 export default function Command() {
   const p = prefs();
   const { push } = useNavigation();
+  const tabsReadable = useMemo(canReadTabs, []);
   const store = useMemo(usageStore, []);
   // Read on each action, never cached: a reopened command keeps its first render.
   const readInput = useMemo(() => shared(() => resolveInput(raycastReaders)), []);
@@ -222,12 +224,9 @@ export default function Command() {
     setToSelect(undefined);
   }, [data, toSelect, view]);
 
-  // `fabric -L` takes 0.3–1 s (it asks each vendor), so models load the first time Models is shown,
-  // never on open. Pin Model… reuses them once loaded.
-  const [models, setModels] = useState<ModelRow[]>();
-  useEffect(() => {
-    if (view === "model" && !models) orEmpty(loadModelRows(p.fabricPath)).then(setModels);
-  }, [view]);
+  // `fabric -L` takes about a second (it asks each vendor), so fabric is asked only once Models is
+  // shown, never on open; the list cached from last time shows at once. Pin Model… reuses it.
+  const { rows: models } = useModelRows(p.fabricPath, view === "model");
 
   const items = (view !== "model" && data?.[view]) || [];
   const patternDir = (it: Item) => (it.own ? join(p.myPatternsFolder, it.name) : join(PATTERNS_ROOT, it.name));
@@ -250,7 +249,7 @@ export default function Command() {
     }
   };
 
-  const fail = (title: string, e: unknown) => showToast({ style: Toast.Style.Failure, title, message: errorText(e) });
+  const fail = (title: string, e: unknown) => showFailureToast(e, { title, message: errorText(e) });
 
   async function continueSession(it: Item) {
     const got = await readInput();
@@ -372,6 +371,7 @@ export default function Command() {
         onAction={() => run(it)}
       />
     ),
+    tab: (it) => runOnTabAction(it.name, push, () => countRun(store, it.id, setUsage)),
     duplicate: (it) => (
       <Action
         key="duplicate"
@@ -446,6 +446,7 @@ export default function Command() {
     const editable = it.type !== "workflow" || fileOf(it) === join(WORKFLOWS_DIR, `${it.name}.json`);
     return actionsFor(it.type, it.own, !!it.refused)
       .filter((a) => a.id !== "edit" || editable)
+      .filter((a) => a.id !== "tab" || tabsReadable)
       .map((a) => ACTION[a.id](it));
   }
 

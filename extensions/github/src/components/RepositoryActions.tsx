@@ -132,7 +132,10 @@ export default function RepositoryActions<T = ExtendedRepositoryFieldsFragment[]
               onVisit(repository);
               cloneAndOpen(repository);
             }}
-            shortcut={Keyboard.Shortcut.Common.CopyName}
+            shortcut={{
+              macOS: { modifiers: ["cmd", "opt"], key: "o" },
+              Windows: { modifiers: ["ctrl", "alt"], key: "o" },
+            }}
           />
         )}
         <Action.Push

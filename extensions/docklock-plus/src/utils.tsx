@@ -1,6 +1,6 @@
 import { getApplications, showHUD } from "@raycast/api";
 import { showFailureToast } from "@raycast/utils";
-import { execFile } from "node:child_process";
+import { execFile, type ExecFileException } from "node:child_process";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { promisify } from "node:util";
@@ -25,27 +25,42 @@ export const movementModes = {
   off: "Turn Off Dock Movement",
 } as const;
 
-function cliFailure(detail: string): Error {
+class DockBusyError extends Error {}
+
+function commandError(message: string, code?: unknown): Error {
+  // Older versions may provide only the English message.
+  if (code === 5 || message === "A Dock settings operation is in progress. Retry after it finishes.") {
+    return new DockBusyError(message);
+  }
+  return new Error(message);
+}
+
+function cliFailure(detail: string, exitCode?: ExecFileException["code"]): Error {
   // macOS diagnostics can share stderr with the CLI's single-line JSON reply.
   for (const line of detail.trim().split("\n").reverse()) {
     try {
       const reply = JSON.parse(line);
-      if (typeof reply?.error === "string") return new Error(reply.error);
+      if (typeof reply?.error === "string") return commandError(reply.error, reply.code ?? exitCode);
     } catch {
       continue;
     }
   }
-  return new Error(detail.trim());
+  return commandError(detail.trim(), exitCode);
 }
 
 async function output(executable: string, args: string[]): Promise<string> {
   let result;
   try {
-    result = await execute(executable, args, { encoding: "utf8" });
+    result = await execute(executable, args, { encoding: "utf8", timeout: 30000, killSignal: "SIGKILL" });
   } catch (error) {
-    const failure = error as Error & { stderr?: string; stdout?: string };
-    const detail = failure.stderr?.trim() || failure.stdout?.trim();
-    throw detail ? cliFailure(detail) : error;
+    const failure = error as ExecFileException & { stderr?: string; stdout?: string };
+    if (failure.code === "ENOENT") {
+      if (verifiedExecutable === executable) verifiedExecutable = undefined;
+      throw new Error("DockLock Plus moved or was removed. Check its installation and run the command again.");
+    }
+    if (failure.killed) throw new Error("DockLock Plus timed out. Check the app before trying again.");
+    const detail = [failure.stdout?.trim(), failure.stderr?.trim()].filter(Boolean).join("\n");
+    throw detail ? cliFailure(detail, failure.code) : error;
   }
   // Plus 2.2.0 can return exit code zero after printing a rejected request on stderr.
   if (!result.stdout.trim() && result.stderr.trim()) throw cliFailure(result.stderr);
@@ -75,7 +90,7 @@ async function dockLock(args: string[]): Promise<unknown> {
   } catch {
     throw new Error("DockLock Plus returned an unreadable response.");
   }
-  if (typeof reply?.error === "string") throw new Error(reply.error);
+  if (typeof reply?.error === "string") throw commandError(reply.error, reply.code);
   return reply;
 }
 
@@ -96,21 +111,18 @@ function isDisplay(value: unknown): value is DockLockDisplay {
   );
 }
 
-async function readDockValue(group: "dock" | "display", name: string): Promise<unknown> {
+async function readDockValue(group: "dock" | "display", name: string, retryDelays = [400]): Promise<unknown> {
   const args = [group, name];
-  try {
-    return await dockLock(args);
-  } catch (error) {
-    if (
-      !(error instanceof Error) ||
-      (error.message !== "CLI connection error" &&
-        error.message !== "A Dock settings operation is in progress. Retry after it finishes.")
-    ) {
-      throw error;
+  for (const [attempt, wait] of retryDelays.entries()) {
+    try {
+      return await dockLock(args);
+    } catch (error) {
+      const starting = attempt === 0 && error instanceof Error && error.message === "CLI connection error";
+      if (!(error instanceof DockBusyError) && !starting) throw error;
     }
-    await delay(400);
-    return dockLock(args);
+    await delay(wait);
   }
+  return dockLock(args);
 }
 
 export async function getDisplays(): Promise<DockLockDisplay[]> {
@@ -127,12 +139,36 @@ export async function getMovement(): Promise<string> {
   return mode;
 }
 
-export async function getDockSize(): Promise<number> {
-  const size = await readDockValue("dock", "size");
-  if (typeof size !== "number" || !Number.isInteger(size) || size < 0 || size > 100) {
-    throw new Error("DockLock Plus returned an invalid Dock size.");
-  }
+function isDockSize(size: unknown): size is number {
+  return typeof size === "number" && Number.isInteger(size) && size >= 0 && size <= 100;
+}
+
+async function readDockSize(): Promise<number> {
+  const size = await readDockValue("dock", "size", [400, 800, 1600]);
+  if (!isDockSize(size)) throw new Error("DockLock Plus returned an invalid Dock size.");
   return size;
+}
+
+let pendingDockSize: Promise<number> | undefined;
+
+export function getDockSize(): Promise<number> {
+  // Share only an in-flight read. A subsequent size change needs a fresh value.
+  return (pendingDockSize ??= readDockSize().finally(() => {
+    pendingDockSize = undefined;
+  }));
+}
+
+export async function getPickerDockSize() {
+  try {
+    return { percent: await getDockSize(), current: true };
+  } catch (error) {
+    if (!(error instanceof DockBusyError)) throw error;
+    // Status can report the last known percentage while the settings script is busy.
+    const status = await dockLock(["dock", "status"]).catch(() => null);
+    const cached =
+      status && typeof status === "object" && "cachedSizePercent" in status ? status.cachedSizePercent : null;
+    return { percent: isDockSize(cached) ? cached : null, current: false };
+  }
 }
 
 async function applyDockAction(args: string[]): Promise<void> {

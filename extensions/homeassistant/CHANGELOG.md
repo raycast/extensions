@@ -1,5 +1,24 @@
 # Home Assistant Changelog
 
+## [Root Search Widgets] - 2026-12-20
+
+- Add Root Search widgets for climate devices, to-do lists, chosen entities, the media player, batteries, lights and covers, weather and calendar
+- Set the target temperature, operation, preset, fan and swing mode of climate devices, complete to-do items, control playback and toggle lights and covers from the widgets. Door, garage and gate covers ask for confirmation first
+- Choose the entities of a widget from its actions, or with the Choose Widget Entities command for the Entities widget
+- Add the Control Climate Device command, which the climate widget opens for a device
+- Add the Add To-Do Item command, also available as an action of the to-do widget
+- Widgets require Raycast 2.16 or newer
+
+## [Fix fan speed control with fractional speed steps] - 2026-12-17
+
+- Fix Speed, Speed Up and Speed Down failing for fans whose `percentage_step` is not a whole number (e.g. fans with 3, 6 or 7 speeds), by sending the percentage as a number instead of a string
+
+## [Fix camera grid freeze and refresh] - 2026-12-07
+
+- Fix Raycast freezing when opening the Cameras command by passing snapshot file paths instead of base64 data URIs to the grid
+- Fix camera snapshots not refreshing by writing each snapshot to a new file and cleaning up old ones
+- Show the live camera stream on the camera detail page, falling back to the latest snapshot
+
 ## [Fix Assist pipeline selection, errors and conversation memory] - 2026-11-30
 
 - Assist now opens on Home Assistant's preferred pipeline instead of the first one in the list, and remembers the pipeline you pick
@@ -53,7 +72,7 @@
 ## [Update] - 2026-03-24
 
 - Show entity area/room names as subtitles in entity lists
- 
+
 ## [Fix] - 2026-03-24
 
 - Fix "Show Entity IDs" preference

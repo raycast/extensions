@@ -1,7 +1,7 @@
 {
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "teak-raycast",
-  "version": "1.0.95",
+  "version": "1.1.0",
   "private": true,
   "description": "Save notes, links, files, clipboard and browser tabs to Teak, search cards by content or tags, browse favorites, folders and tags, with AI tools.",
   "categories": [
@@ -15,12 +15,13 @@
     "lint": "ray lint",
     "lint:fix": "ray lint --fix",
     "publish": "ray publish",
-    "test": "bun test src/__tests__ --isolate --coverage --dots",
+    "test": "bun test src/__tests__ --isolate --dots",
     "typecheck": "tsc --noEmit"
   },
   "overrides": {
+    "cross-spawn": "~7.1.2",
     "esbuild": "0.28.2",
-    "minimatch": "^11.0.1"
+    "minimatch": "~11.0.8"
   },
   "dependencies": {
     "@raycast/api": "^1.104.24",
@@ -290,15 +291,6 @@
   ],
   "platforms": [
     "macOS"
-  ],
-  "preferences": [
-    {
-      "name": "apiKey",
-      "title": "API Key",
-      "type": "password",
-      "required": false,
-      "description": "Optional. Only if you prefer an API key to browser sign-in. Make one in Teak Settings > Integrations > API keys."
-    }
   ],
   "title": "Teak",
   "tools": [

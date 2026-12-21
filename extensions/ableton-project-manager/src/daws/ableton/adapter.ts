@@ -1,12 +1,9 @@
 import fs from "node:fs";
 import path from "node:path";
-import { getSettings } from "@/settings";
-import { getTemplateLabels } from "../labels";
+import { templateLabels } from "@/daws/labels";
 import { getAlsMetadata } from "./als-metadata";
 import { TemplatesView } from "./templates-view";
-import type { DawAdapter, DawSet } from "../types";
-
-const templateLabels = getTemplateLabels(getSettings().language);
+import type { DawAdapter, DawSet } from "@/daws/types";
 
 /** Ableton 的 Set 文件后缀。 */
 export const SET_EXTENSION = ".als";
@@ -30,13 +27,15 @@ export const abletonAdapter: DawAdapter = {
     return { id: entryName, folderPath: entryPath, kind: "folder" };
   },
 
+  // Live 的项目里没有「工程文件」这一层：Search Projects 按 Set 显示。
+  countProjectFiles() {
+    return null;
+  },
+
+  // 项目文件夹读不到时抛出：Sets 视图据此显示出错页，而不是看起来像没有 Set。
+  // 单个 .als 读不到（如刚被删）照旧跳过。
   listSets({ folderPath }) {
-    let entries: string[];
-    try {
-      entries = fs.readdirSync(folderPath);
-    } catch {
-      return [];
-    }
+    const entries = fs.readdirSync(folderPath);
 
     const sets: DawSet[] = [];
     for (const entry of entries) {

@@ -42,10 +42,12 @@ import {
   useKimiAccounts,
   useMiniMaxUsage,
   useMinimaxCNUsage,
+  useMistralUsage,
   useOpencodegoUsage,
   useOpenRouterUsage,
   useRaycastUsage,
   useSyntheticAccounts,
+  useVercelTokenPassUsage,
   useZaiAccounts,
 } from "./agents/provider-hooks.ts";
 import type { AgentId, Accessory, AgentVisibilityPreferences } from "./agents/types.ts";
@@ -65,10 +67,12 @@ import { getGrokAccessory } from "./grok/renderer.tsx";
 import { getKimiAccessory } from "./kimi/renderer.tsx";
 import { getMiniMaxAccessory } from "./minimax/renderer.tsx";
 import { getMinimaxCNAccessory } from "./minimaxcn/renderer.tsx";
+import { getMistralAccessory } from "./mistral/renderer.tsx";
 import { getOpencodegoAccessory } from "./opencode-go/renderer.tsx";
 import { getOpenRouterAccessory } from "./openrouter/renderer.tsx";
 import { getRaycastAccessory } from "./raycast/renderer.tsx";
 import { getSyntheticAccessory } from "./synthetic/renderer.tsx";
+import { getVercelTokenPassAccessory } from "./vercel-token-pass/renderer.tsx";
 import { getZaiAccessory } from "./zai/renderer.tsx";
 
 interface MenuBarAgent {
@@ -134,9 +138,11 @@ export default function MenuBarCommand() {
   const isZaiVisible = Boolean(prefs.showZai);
   const isMinimaxVisible = Boolean(prefs.showMinimax);
   const isMinimaxCNVisible = Boolean(prefs.showMinimaxCN);
+  const isMistralVisible = Boolean(prefs.showMistral);
   const isOpencodeGoVisible = Boolean(prefs.showOpencodeGo);
   const isOpenRouterVisible = Boolean(prefs.showOpenRouter);
   const isRaycastVisible = Boolean(prefs.showRaycast);
+  const isVercelTokenPassVisible = Boolean(prefs.showVercelTokenPass);
 
   const aihubmixState = useAihubmixUsage(isAihubmixVisible);
   const ampState = useAmpUsage(isAmpVisible);
@@ -155,9 +161,11 @@ export default function MenuBarCommand() {
   const zaiState = useZaiAccounts(isZaiVisible);
   const minimaxState = useMiniMaxUsage(isMinimaxVisible);
   const minimaxcnState = useMinimaxCNUsage(isMinimaxCNVisible);
+  const mistralState = useMistralUsage(isMistralVisible);
   const opencodegoState = useOpencodegoUsage(isOpencodeGoVisible);
   const openrouterState = useOpenRouterUsage(isOpenRouterVisible);
   const raycastState = useRaycastUsage(isRaycastVisible);
+  const vercelTokenPassState = useVercelTokenPassUsage(isVercelTokenPassVisible);
 
   // Single-account agents - memoized to prevent unnecessary re-renders
   const singleAgents = useMemo<MenuBarAgent[]>(
@@ -272,6 +280,16 @@ export default function MenuBarCommand() {
         lastFetchedAt: minimaxcnState.lastFetchedAt,
       },
       {
+        id: "mistral",
+        name: "Mistral",
+        icon: getThemeIcon("mistral-icon.png"),
+        visible: isMistralVisible,
+        isLoading: mistralState.isLoading,
+        accessory: getMistralAccessory(mistralState.usage, mistralState.error, mistralState.isLoading),
+        revalidate: mistralState.revalidate,
+        lastFetchedAt: mistralState.lastFetchedAt,
+      },
+      {
         id: "opencode-go",
         name: "OpenCode Go",
         icon: getThemeIcon("opencode-go-icon.svg"),
@@ -300,6 +318,20 @@ export default function MenuBarCommand() {
         accessory: getRaycastAccessory(raycastState.usage, raycastState.error, raycastState.isLoading),
         revalidate: raycastState.revalidate,
         lastFetchedAt: raycastState.lastFetchedAt,
+      },
+      {
+        id: "vercel-token-pass",
+        name: "Vercel Token Pass",
+        icon: getThemeIcon("vercel-token-pass-icon.svg"),
+        visible: isVercelTokenPassVisible,
+        isLoading: vercelTokenPassState.isLoading,
+        accessory: getVercelTokenPassAccessory(
+          vercelTokenPassState.usage,
+          vercelTokenPassState.error,
+          vercelTokenPassState.isLoading,
+        ),
+        revalidate: vercelTokenPassState.revalidate,
+        lastFetchedAt: vercelTokenPassState.lastFetchedAt,
       },
     ],
     [
@@ -359,6 +391,12 @@ export default function MenuBarCommand() {
       minimaxState.error,
       minimaxState.revalidate,
       minimaxState.lastFetchedAt,
+      isMistralVisible,
+      mistralState.isLoading,
+      mistralState.usage,
+      mistralState.error,
+      mistralState.revalidate,
+      mistralState.lastFetchedAt,
       isOpencodeGoVisible,
       opencodegoState.isLoading,
       opencodegoState.usage,
@@ -377,6 +415,12 @@ export default function MenuBarCommand() {
       raycastState.error,
       raycastState.revalidate,
       raycastState.lastFetchedAt,
+      isVercelTokenPassVisible,
+      vercelTokenPassState.isLoading,
+      vercelTokenPassState.usage,
+      vercelTokenPassState.error,
+      vercelTokenPassState.revalidate,
+      vercelTokenPassState.lastFetchedAt,
     ],
   );
 

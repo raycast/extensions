@@ -1,4 +1,6 @@
-import type { BrowserConfig, BrowserWindow, BrowserSummary } from "./types";
+import type { BrowserConfig, BrowserWindow } from "./types";
+import { focusSearchTab, isSearchBridgeTab } from "./search-bridge";
+import { readSearchSnapshot } from "./search-snapshot";
 import { runBrowserHelper } from "../helpers/browser-helper";
 import { assertNativeTabTarget } from "../helpers/browser-tab-id";
 import { sortWindows } from "../helpers/window-utils";
@@ -6,6 +8,7 @@ import { queryWindows, Window } from "../windows";
 
 const engines = {
   chromium: { helper: "chromium-ax", label: "Chromium", subroles: ["AXStandardWindow"] },
+  search: { helper: "search-browser", label: "Search", subroles: ["AXStandardWindow"] },
   webkit: { helper: "webkit-ax", label: "WebKit", subroles: ["AXStandardWindow", "AXDialog", "AXSystemDialog"] },
 };
 
@@ -14,13 +17,14 @@ function nativeEngine(browser: BrowserConfig) {
   return engines[browser.engine];
 }
 
-function parseAXWindows(raw: string, label: string): BrowserWindow[] {
+function parseAXWindows(raw: string, label: string, counts?: Map<string, number>): BrowserWindow[] {
   const value: unknown = JSON.parse(raw);
   if (!Array.isArray(value)) throw new Error(`Invalid ${label} window list`);
   return value.map((window) => {
     if (!window || typeof window !== "object" || typeof window.id !== "string" || !Array.isArray(window.tabs)) {
       throw new Error(`Invalid ${label} window`);
     }
+    if (Number.isSafeInteger(window.currentTabCount)) counts?.set(window.id, window.currentTabCount);
     const space =
       typeof window.space === "number" && Number.isSafeInteger(window.space) && window.space > 0
         ? window.space
@@ -29,12 +33,23 @@ function parseAXWindows(raw: string, label: string): BrowserWindow[] {
       id: window.id,
       title: typeof window.title === "string" ? window.title : "",
       space,
-      tabs: window.tabs.map((tab: { id: string; title: string; url: string }) => {
-        if (!tab || typeof tab.id !== "string" || typeof tab.title !== "string" || typeof tab.url !== "string") {
-          throw new Error(`Invalid ${label} tab`);
-        }
-        return { id: tab.id, title: tab.title, url: tab.url };
-      }),
+      ...(label === "Search" && Number.isSafeInteger(window.windowOnlyPID) && window.windowOnlyPID > 0
+        ? { windowOnlyPID: window.windowOnlyPID, tabListUnavailable: true, noPublicTabs: window.noPublicTabs === true }
+        : {}),
+      tabs: window.tabs.map(
+        (tab: { id: string; title: string; url: string; workspace?: string; workspaceId?: string }) => {
+          if (!tab || typeof tab.id !== "string" || typeof tab.title !== "string" || typeof tab.url !== "string") {
+            throw new Error(`Invalid ${label} tab`);
+          }
+          return {
+            id: tab.id,
+            title: tab.title,
+            url: tab.url,
+            ...(typeof tab.workspace === "string" && tab.workspace ? { workspace: tab.workspace } : {}),
+            ...(typeof tab.workspaceId === "string" && tab.workspaceId ? { workspaceId: tab.workspaceId } : {}),
+          };
+        },
+      ),
     };
   });
 }
@@ -85,9 +100,18 @@ export async function getNativeBrowserWindows(
       documentUrl: win.documentUrl,
     })),
   );
-  const stdout = await runBrowserHelper(engine.helper, ["list", appName, payload], signal);
-  signal?.throwIfAborted();
-  return parseAXWindows(stdout, engine.label);
+  const list = () => runBrowserHelper(engine.helper, ["list", appName, payload], signal);
+  if (browser.engine !== "search") {
+    const stdout = await list();
+    signal?.throwIfAborted();
+    return parseAXWindows(stdout, engine.label);
+  }
+  return readSearchSnapshot(
+    browser,
+    nativeWindows,
+    async (counts) => parseAXWindows(await list(), engine.label, counts),
+    signal,
+  );
 }
 
 /**
@@ -98,36 +122,21 @@ export async function focusNativeBrowserTab(
   windowId: string,
   tabId: string,
   expectedTitle = "",
+  expectedUrl?: string,
 ): Promise<void> {
-  assertNativeTabTarget(windowId, tabId, nativeEngine(browser).label);
+  if (browser.engine === "search") {
+    if (/^[a-f0-9]{64}$/.test(tabId)) throw new Error("Search tab list expired. Refresh the list.");
+    const retained = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(tabId);
+    if (!/^\d+$/.test(windowId) || (!retained && !isSearchBridgeTab(tabId))) {
+      throw new Error("Invalid Search tab or window ID");
+    }
+    return focusSearchTab(browser, windowId, tabId, expectedTitle, expectedUrl);
+  }
 
+  assertNativeTabTarget(windowId, tabId, nativeEngine(browser).label);
   const appName = browser.appName;
   const engine = nativeEngine(browser);
   // The helper resolves this browser's live window and retained tab reference.
   // Scanning every application's windows first makes focus wait on unrelated apps.
   await runBrowserHelper(engine.helper, ["focus", appName, windowId, tabId, expectedTitle]);
-}
-
-/** Count windows and (for a single window) tabs via the native Swift helper. */
-export async function getNativeBrowserSummary(
-  browser: BrowserConfig,
-  preloadedNativeWindows?: Window[],
-  signal?: AbortSignal,
-): Promise<BrowserSummary> {
-  signal?.throwIfAborted();
-  // When multiple accessible windows are already known from the native snapshot,
-  // the root view only displays the window count and does not need an extra helper call.
-  if (
-    preloadedNativeWindows &&
-    preloadedNativeWindows.length > 1 &&
-    preloadedNativeWindows.every((win) => win["has-ax-reference"] !== false)
-  ) {
-    return { windows: preloadedNativeWindows.length };
-  }
-
-  const windows = await getNativeBrowserWindows(browser, preloadedNativeWindows, signal);
-  return {
-    windows: windows.length,
-    tabs: windows.length === 1 ? windows[0].tabs.length : undefined,
-  };
 }

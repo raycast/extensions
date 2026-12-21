@@ -1,24 +1,19 @@
-import {
-  Action,
-  ActionPanel,
-  Alert,
-  confirmAlert,
-  Icon,
-  Keyboard,
-  launchCommand,
-  LaunchType,
-  showToast,
-  Toast,
-} from "@raycast/api";
+import { Action, ActionPanel, Alert, confirmAlert, Icon, Keyboard, showToast, Toast } from "@raycast/api";
 import { signOut } from "../lib/oauth";
+import { crossShortcut } from "../lib/shortcuts";
 import type { MutatePromise } from "@raycast/utils";
 import type { ReactNode } from "react";
 import { useRef, useState } from "react";
 import { ApiError, ApiResult, writeEvents, WriteOp } from "../lib/api";
-import { batchFailure, BatchReceipt, receiptNotice, rowError } from "../lib/envelope";
+import { batchFailure, BatchReceipt, receiptGroupNote, receiptNotice, rowError } from "../lib/envelope";
 import { applyUndoToast, failToast } from "../lib/feedback";
 import { datePart } from "../lib/format";
+import { openCommand } from "../lib/launch";
 import {
+  isGroupEvent,
+  isRecurring,
+  isReflected,
+  splitOccurrenceId,
   ActivityType,
   allDaySpanOf,
   Area,
@@ -26,10 +21,10 @@ import {
   eventMeeting,
   ScheduleEvent,
   ScheduleResponse,
-  splitOccurrenceId,
 } from "../lib/schedule-model";
 import { WEB_BASE, webDayUrl } from "../lib/wire";
 import { sourceLabel } from "./agenda-item";
+import { AskPreview } from "./ask-preview";
 import { CopiesForm } from "./copies-form";
 import { EditForm } from "./edit-form";
 import { FeedbackForm } from "./feedback-form";
@@ -87,7 +82,7 @@ export function useAgendaMutations<T = ScheduleData>(options: AgendaMutationOpti
       }
       toast.style = Toast.Style.Success;
       toast.title = success;
-      const notice = receiptNotice(receipt);
+      const notice = receiptNotice(receipt) ?? receiptGroupNote(receipt);
       if (notice) toast.message = notice;
       const token = receipt.undoToken ?? null;
       if (token) {
@@ -140,7 +135,7 @@ export function AgendaNavActions(props: { showingDetail: boolean; onToggleDetail
       <Action
         title={props.showingDetail ? "Hide Details" : "Show Details"}
         icon={props.showingDetail ? Icon.EyeDisabled : Icon.Eye}
-        shortcut={{ modifiers: ["cmd"], key: "i" }}
+        shortcut={crossShortcut({ modifiers: ["cmd"], key: "i" })}
         onAction={props.onToggleDetail}
       />
       <Action
@@ -192,15 +187,35 @@ export function AgendaActions(props: {
   lastUndoToken: string | null;
   runUndo: () => Promise<void>;
   nav: ReactNode;
+  /** Runs after a Break Down preview writes or undoes, so the Agenda list reads the day again. */
+  onChanged?: () => void;
 }) {
   const { event, date, todayIso, areas, activityTypes, mutate, lastUndoToken, runUndo, nav } = props;
   const editable = !event.readOnly;
-  const reflectable = editable && reflectDay(event) < todayIso;
+  // A group takes no review mark: the server refuses a reflect on it (reassign#1969).
+  const group = isGroupEvent(event);
+  const reflectable = editable && !group && reflectDay(event) < todayIso;
   const meeting = eventMeeting(event);
   // The server locks the hours of a linked all-day event (422), and turns an
   // unlinked one into a timed block. So an all-day row has no Move and no Shift.
   const allDay = allDaySpanOf(event);
   const days = allDay?.days ?? 1;
+  // A breakdown is about one timed block that the user can still change.
+  // The server finds the block by its bare series id on the day of the block, so an
+  // overnight block uses its start day. A series day gets the steps on that day only.
+  const breakdownOccurrence = splitOccurrenceId(event.id);
+  // A moved occurrence is not on its original day, so the server cannot find it there.
+  const moved = breakdownOccurrence !== null && breakdownOccurrence.date !== datePart(event.start);
+  const breakable = editable && !group && !allDay && !isReflected(event) && !moved;
+  const breakdownRequest = {
+    input: "",
+    mode: "breakdown" as const,
+    breakdown: {
+      eventId: breakdownOccurrence?.seriesId ?? event.id,
+      ...(breakdownOccurrence || isRecurring(event) ? { scope: "occurrence" as const } : {}),
+    },
+    date: reflectDay(event),
+  };
   async function deleteBlock(): Promise<void> {
     // A delete removes every day of the event, not only the viewed day.
     if (days > 1) {
@@ -211,8 +226,27 @@ export function AgendaActions(props: {
       });
       if (!ok) return;
     }
-    await mutate("Deleting…", days > 1 ? `Deleted all ${days} days` : "Deleted the block", [
-      { op: "delete", id: event.id },
+    // A group is only a layer, so its delete keeps the blocks inside it.
+    const done = group
+      ? "Deleted the group. Its blocks stay."
+      : days > 1
+        ? `Deleted all ${days} days`
+        : "Deleted the block";
+    await mutate("Deleting…", done, [{ op: "delete", id: event.id }]);
+  }
+  async function ungroup(): Promise<void> {
+    // The group flag belongs to the whole series, so Ungroup on a group that repeats changes every day.
+    const occurrence = splitOccurrenceId(event.id);
+    if (isRecurring(event)) {
+      const ok = await confirmAlert({
+        title: "Ungroup every block of the series?",
+        message: `“${event.name || "(untitled)"}” repeats. Ungroup turns off the group on every day.`,
+        primaryAction: { title: "Ungroup All" },
+      });
+      if (!ok) return;
+    }
+    await mutate("Ungrouping…", "Ungrouped the block", [
+      { op: "update", id: occurrence?.seriesId ?? event.id, isGroup: false },
     ]);
   }
   const taskApp = canDeleteTask(event) ? sourceLabel(event.source!) : null;
@@ -235,7 +269,7 @@ export function AgendaActions(props: {
           <Action.OpenInBrowser
             title={meeting.label ? `Join ${meeting.label}` : "Join Meeting"}
             icon={Icon.Video}
-            shortcut={{ modifiers: ["cmd"], key: "j" }}
+            shortcut={crossShortcut({ modifiers: ["cmd"], key: "j" })}
             url={meeting.url}
           />
         )}
@@ -245,7 +279,8 @@ export function AgendaActions(props: {
             <Action
               title="Check off Kept"
               icon={Icon.CheckCircle}
-              shortcut={{ modifiers: ["cmd"], key: "d" }}
+              // On Windows, ctrl+d is Common.Remove (Delete Block), so the pair uses alt.
+              shortcut={crossShortcut({ modifiers: ["cmd"], key: "d" }, { modifiers: ["alt"], key: "d" })}
               onAction={() =>
                 mutate("Marking as kept…", "Marked as kept", [{ op: "reflect", id: event.id, status: "kept" }])
               }
@@ -253,7 +288,10 @@ export function AgendaActions(props: {
             <Action
               title="Check off Skipped"
               icon={Icon.XMarkCircle}
-              shortcut={{ modifiers: ["cmd", "shift"], key: "d" }}
+              shortcut={crossShortcut(
+                { modifiers: ["cmd", "shift"], key: "d" },
+                { modifiers: ["alt", "shift"], key: "d" },
+              )}
               onAction={() =>
                 mutate("Marking as skipped…", "Marked as skipped", [{ op: "reflect", id: event.id, status: "skipped" }])
               }
@@ -287,12 +325,22 @@ export function AgendaActions(props: {
               />
             }
           />
-          {!allDay && (
+          {group && <Action title="Ungroup" icon={Icon.Layers} onAction={ungroup} />}
+          {/* A group has no home calendar, but it can block time on other calendars (reassign#2056). */}
+          {group && (
+            <Action.Push
+              title="Edit Copies…"
+              icon={Icon.Calendar}
+              target={<CopiesForm event={event} onSubmit={(op) => mutate("Saving…", "Saved the copies", [op])} />}
+            />
+          )}
+          {/* A move of a group span does not move its tasks, so a group row has no Move and no Shift. */}
+          {!allDay && !group && (
             <>
               <Action.Push
                 title="Move to Another Time…"
                 icon={Icon.Clock}
-                shortcut={{ modifiers: ["cmd"], key: "m" }}
+                shortcut={crossShortcut({ modifiers: ["cmd"], key: "m" })}
                 target={<MoveForm event={event} onMove={(op) => mutate("Moving…", "Moved the block", [op])} />}
               />
               <Action
@@ -313,11 +361,25 @@ export function AgendaActions(props: {
               />
             </>
           )}
+          {breakable && (
+            <Action.Push
+              title="Break Down with AI…"
+              icon={Icon.Stars}
+              target={
+                <AskPreview
+                  request={breakdownRequest}
+                  onChanged={props.onChanged}
+                  backSteps={1}
+                  navigationTitle="Break Down with AI"
+                />
+              }
+            />
+          )}
           <Action
-            title={days > 1 ? `Delete All ${days} Days` : "Delete Block"}
+            title={group ? "Delete Group" : days > 1 ? `Delete All ${days} Days` : "Delete Block"}
             icon={Icon.Trash}
             style={Action.Style.Destructive}
-            shortcut={{ modifiers: ["ctrl"], key: "x" }}
+            shortcut={Keyboard.Shortcut.Common.Remove}
             onAction={deleteBlock}
           />
           {taskApp && (
@@ -325,7 +387,7 @@ export function AgendaActions(props: {
               title={`Delete Task in ${taskApp}`}
               icon={Icon.Trash}
               style={Action.Style.Destructive}
-              shortcut={{ modifiers: ["ctrl", "shift"], key: "x" }}
+              shortcut={Keyboard.Shortcut.Common.RemoveAll}
               onAction={() => deleteTask(taskApp)}
             />
           )}
@@ -336,13 +398,13 @@ export function AgendaActions(props: {
           title="Add Block…"
           icon={Icon.Plus}
           shortcut={Keyboard.Shortcut.Common.New}
-          onAction={() => launchCommand({ name: "add", type: LaunchType.UserInitiated, context: { date } })}
+          onAction={() => openCommand("add", "Add Block", { date })}
         />
         {lastUndoToken && (
           <Action
             title="Undo Last Change"
             icon={Icon.ArrowCounterClockwise}
-            shortcut={{ modifiers: ["cmd"], key: "z" }}
+            shortcut={crossShortcut({ modifiers: ["cmd"], key: "z" })}
             onAction={runUndo}
           />
         )}

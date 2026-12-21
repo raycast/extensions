@@ -8,6 +8,8 @@ import type { PomodoroSession } from "./pomodoro-machine";
 
 const AUDIO_STATE_KEY = "audio-process-state";
 const LAST_ALARM_SESSION_KEY = "last-alarm-session-id";
+const LAST_ALARM_AT_KEY = "last-alarm-at-ms";
+const ALARM_DEBOUNCE_MS = 2500;
 const DEFAULT_ALARM_SOUND = "/System/Library/Sounds/Glass.aiff";
 
 /** WorkLogForm（Notion 保存画面）表示中はループ音を鳴らさない */
@@ -414,6 +416,16 @@ export async function playAlarm(config: PomodoroConfig): Promise<boolean> {
     return false;
   }
 
+  // Status ポーリングと timer-elapsed が同時に来ても鐘を重ねない
+  const lastAlarmAtRaw = await LocalStorage.getItem<string>(LAST_ALARM_AT_KEY);
+  const lastAlarmAt = lastAlarmAtRaw ? Number.parseInt(lastAlarmAtRaw, 10) : NaN;
+  const now = Date.now();
+  if (Number.isFinite(lastAlarmAt) && now - lastAlarmAt < ALARM_DEBOUNCE_MS) {
+    return false;
+  }
+
+  await LocalStorage.setItem(LAST_ALARM_AT_KEY, String(now));
+
   const afplayVolume = volumePercentToAfplayArgument(config.alarmVolume);
   const child = spawn("afplay", ["-v", afplayVolume, selection.filePath], {
     detached: true,
@@ -423,14 +435,21 @@ export async function playAlarm(config: PomodoroConfig): Promise<boolean> {
   return true;
 }
 
-export async function playAlarmForSession(sessionId: string, config: PomodoroConfig): Promise<boolean> {
-  const lastSessionId = await getLastAlarmSessionId();
-  if (lastSessionId === sessionId) {
-    return false;
+export async function playAlarmForSession(
+  sessionId: string,
+  config: PomodoroConfig,
+  options?: { force?: boolean },
+): Promise<boolean> {
+  // 初回満了の二重発火（timer-elapsed と Status）だけ抑止する。スヌーズ／強制終了は force で鳴らす。
+  if (!options?.force) {
+    const lastSessionId = await getLastAlarmSessionId();
+    if (lastSessionId === sessionId) {
+      return false;
+    }
   }
 
   const played = await playAlarm(config);
-  if (played) {
+  if (played && !options?.force) {
     await setLastAlarmSessionId(sessionId);
   }
 

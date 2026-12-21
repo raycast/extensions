@@ -6,13 +6,13 @@ It combines work/break BGM, alarms, work notes, focus levels, early finish, paus
 > **macOS only**  
 > Raycast also has a Windows app, but this extension targets **Raycast on macOS**. Audio playback and other OS-specific features are not available on Windows.
 
-**Author:** [Kohinada Makoto](https://x.com/pgp_workstyle)
+**Author:** khndmkt
 
 ## Features
 
 - Work, short break, and long break Pomodoro cycles
 - Looping BGM during work and breaks (replaceable in preferences)
-- Alarm when a session ends
+- Alarm when a session ends, with repeating **snooze** reminders (default every 15 minutes) until you finish; hard stop opens the finish UI after 60 minutes of overtime
 - Work notes and focus level (`High` / `Medium` / `Low`)
 - Work log storage in a Notion database
 - **Active work minutes** recorded (excluding paused time)
@@ -47,9 +47,10 @@ When using the template, follow the duplicated **Getting Started** page for Conn
 - Short break: 5 minutes
 - Long break: 15 minutes
 - Long break every: 4 completed work sessions
+- Snooze interval: 15 minutes (hard stop at 60 minutes of overtime)
 - Session types (`Session Type`): `Main Work` / `Writing` / `Reading` / `Admin`
 
-Timer lengths, volume, and BGM can be changed in Raycast → Extension **Preferences**.
+Timer lengths, snooze interval, volume, and BGM can be changed in Raycast → Extension **Preferences**, or from **Pomodoro Status** → timer settings.
 
 ## Daily workflow
 
@@ -235,7 +236,7 @@ No data is sent to the extension author’s servers.
 
 ## Author and license
 
-- **Kohinada Makoto** — [X (@pgp_workstyle)](https://x.com/pgp_workstyle)
+- **khndmkt**
 - Raycast Store author ID: `hk_raycast`
-- Extension source code: MIT License (Copyright (c) 2026 Kohinada Makoto)
+- Extension source code: MIT License (Copyright (c) 2026 khndmkt)
 - Bundled BGM: [Pixabay Content License](https://pixabay.com/service/license-summary/) (see **Bundled audio**)

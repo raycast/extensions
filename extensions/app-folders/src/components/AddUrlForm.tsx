@@ -10,6 +10,7 @@ import {
 } from "@raycast/api";
 import { showFailureToast, useForm } from "@raycast/utils";
 import fsSync from "fs";
+import path from "path";
 import { AppItem, Folder } from "../types";
 import { t } from "../utils/i18n";
 import {
@@ -18,6 +19,7 @@ import {
   prepareCustomFolderIcon,
 } from "../utils/iconExtractor";
 import { deriveUrlDisplayName, normalizeUrlInput } from "../utils/itemHelpers";
+import { decodeClipboardFilePath } from "../utils/platform";
 import { addAppToFolder } from "../utils/storage";
 
 interface AddUrlFormProps {
@@ -105,9 +107,7 @@ export function AddUrlForm({ folder, onItemAdded }: AddUrlFormProps) {
     try {
       const clip = await Clipboard.read();
       const rawCandidate = clip.file || clip.text?.trim() || "";
-      const decodedPath = rawCandidate.startsWith("file://")
-        ? decodeURIComponent(rawCandidate.replace(/^file:\/\//, ""))
-        : rawCandidate;
+      const decodedPath = decodeClipboardFilePath(rawCandidate);
 
       if (
         decodedPath &&
@@ -118,13 +118,13 @@ export function AddUrlForm({ folder, onItemAdded }: AddUrlFormProps) {
         await showToast({
           style: Toast.Style.Success,
           title: "Icon Loaded from Clipboard",
-          message: decodedPath.split("/").pop(),
+          message: path.basename(decodedPath),
         });
       } else {
         await showToast({
           style: Toast.Style.Failure,
           title: "No Valid Image Found in Clipboard",
-          message: "Copy an image file in Finder (⌘C) and try again.",
+          message: t.noValidClipboardImageMessage,
         });
       }
     } catch (err) {
@@ -169,13 +169,19 @@ export function AddUrlForm({ folder, onItemAdded }: AddUrlFormProps) {
           <Action
             title={t.pasteUrlAction}
             icon={Icon.Clipboard}
-            shortcut={{ modifiers: ["cmd", "shift"], key: "v" }}
+            shortcut={{
+              macOS: { modifiers: ["cmd", "shift"], key: "v" },
+              Windows: { modifiers: ["ctrl", "shift"], key: "v" },
+            }}
             onAction={handlePasteUrlFromClipboard}
           />
           <Action
             title={t.pasteIconAction}
             icon={Icon.Image}
-            shortcut={{ modifiers: ["opt", "cmd"], key: "v" }}
+            shortcut={{
+              macOS: { modifiers: ["opt", "cmd"], key: "v" },
+              Windows: { modifiers: ["ctrl", "alt"], key: "v" },
+            }}
             onAction={handlePasteIconFromClipboard}
           />
         </ActionPanel>

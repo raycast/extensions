@@ -1,4 +1,4 @@
-import { exec, execFile } from "child_process";
+import { execFile } from "child_process";
 import path from "path";
 import { promisify } from "util";
 
@@ -62,7 +62,6 @@ export default function CloneRepositoryForm({ repository }: CloneRepositoryFormP
       });
 
       const branchOption = values.branch ? ["-b", values.branch] : [];
-      const execAsync = promisify(exec);
       const execFileAsync = promisify(execFile);
 
       let ghExecutable = "gh";
@@ -113,9 +112,7 @@ export default function CloneRepositoryForm({ repository }: CloneRepositoryFormP
           primaryAction: {
             title: "Open Repository",
             async onAction() {
-              const applicationPath = application?.path.replaceAll(" ", "\\ ");
-              const openCommand = `open -a ${applicationPath} ${targetDir}`;
-              await execAsync(openCommand);
+              await execFileAsync("open", application ? ["-a", application.path, targetDir] : [targetDir]);
               await closeMainWindow();
             },
           },

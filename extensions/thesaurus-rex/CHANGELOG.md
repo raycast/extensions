@@ -1,5 +1,10 @@
 # Thesaurus Rex Changelog
 
+## [Fix Dictionary Download] - 2026-12-06
+
+- Download Open English WordNet from its GitHub release, since en-word.net stopped responding and the download hung at 0 MB.
+- Pressing Download again while a download runs joins it instead of failing.
+
 ## [Initial Version] - 2026-08-23
 
 - Look up definitions, synonyms, antonyms, examples and pronunciation for any word, and copy or paste a result.

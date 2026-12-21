@@ -5,6 +5,7 @@ import { readSeries, type UpdateOp } from "../lib/api";
 import { describeError } from "../lib/feedback";
 import {
   homeCalendarId,
+  isGroupEvent,
   MIRROR_STYLE_LABELS,
   occurrenceTarget,
   sameIdSet,
@@ -17,7 +18,9 @@ import {
   calendarEditFields,
   calendarTitle,
   calendarIcon,
+  copyTargets,
   MIRROR_STYLE_DEFAULT,
+  MIRROR_STYLE_INFO,
   MIRROR_STYLE_MIXED,
   mirrorStyleChoice,
   readCopySeries,
@@ -29,7 +32,7 @@ interface CopiesFormValues extends Omit<CalendarFormValues, "calendarId"> {
 }
 
 /**
- * Edit only the copies and the copy style of a read-only event (reassign#1843).
+ * Edit only the copies and the copy style of a read-only event (reassign#1843) or a group (#2056).
  * The op carries `mirrorCalendarIds` and `mirrorStyles` only: the server refuses
  * a new home and `scope: "future"` on a read-only event. It sends only what changed.
  */
@@ -46,16 +49,33 @@ export function CopiesForm(props: { event: ScheduleEvent; onSubmit: (op: UpdateO
   const series = seriesRead.data?.ok ? seriesRead.data.data : undefined;
   const isLoading = calendarRead.isLoading || seriesRead.isLoading;
   const failure = failed ? describeError(failed) : undefined;
-  const home = homeCalendarId(event, defaultId);
-  const choices = writable.filter((c) => c.id !== home);
+  // A group has no home: an omitted `calendarId` is not the default calendar. An old
+  // linked group can still name its home, and a copy cannot go there.
+  const group = isGroupEvent(event);
+  // The copies of a group that repeats belong to the series, and a changed day can show none.
+  const seriesCopies = group && occurrence !== null;
+  const groupHome = seriesCopies ? series?.calendarId : event.calendarId;
+  const home = group ? (typeof groupHome === "string" ? groupHome : null) : homeCalendarId(event, defaultId);
+  const choices = copyTargets(writable).filter((c) => c.id !== home);
   const choiceIds = new Set(choices.map((c) => c.id));
-  const mirrorIds = Array.isArray(event.mirrorCalendarIds) ? event.mirrorCalendarIds : [];
+  const shownIds = seriesCopies ? series?.mirrorCalendarIds : event.mirrorCalendarIds;
+  const mirrorIds = Array.isArray(shownIds) ? shownIds : [];
   const knownMirrors = mirrorIds.filter((id) => choiceIds.has(id));
   // The picker cannot show these copies, so the op sends them back as they are.
   const hiddenMirrors = mirrorIds.filter((id) => !choiceIds.has(id));
   // The server pushes the copies of a day with the series map, so prefer it once it loads.
-  const mirrorStyles = (series ? series.mirrorStyles : event.mirrorStyles) ?? {};
-  const currentStyle = mirrorStyleChoice(knownMirrors, mirrorStyles);
+  const storedStyles = (series ? series.mirrorStyles : event.mirrorStyles) ?? {};
+  // The server makes a group copy with no style "busy", so a group has no calendar default.
+  const mirrorStyles = group
+    ? { ...Object.fromEntries(mirrorIds.map((id) => [id, "busy" as const])), ...storedStyles }
+    : storedStyles;
+  const storedStyle = mirrorStyleChoice(knownMirrors, mirrorStyles);
+  // A first group copy is busy too, and a group has no "Calendar default" item.
+  const currentStyle = group && storedStyle === MIRROR_STYLE_DEFAULT ? "busy" : storedStyle;
+  // A group that repeats shows the series copies, so it waits for the series row.
+  const waitsForSeries = seriesCopies && !series;
+  const seriesFailure = seriesRead.data && !seriesRead.data.ok ? describeError(seriesRead.data) : undefined;
+  const showPicker = choices.length > 0 && !waitsForSeries;
   // Undefined until the user picks: the calendars load after the first render.
   const [picked, setPicked] = useState<string[] | undefined>(undefined);
   const [pickedStyle, setPickedStyle] = useState<string | undefined>(undefined);
@@ -64,7 +84,7 @@ export function CopiesForm(props: { event: ScheduleEvent; onSubmit: (op: UpdateO
 
   async function submit(submitted: CopiesFormValues) {
     // No picker: nothing to change.
-    if (choices.length === 0) {
+    if (choices.length === 0 || waitsForSeries) {
       pop();
       return;
     }
@@ -75,7 +95,8 @@ export function CopiesForm(props: { event: ScheduleEvent; onSubmit: (op: UpdateO
       return;
     }
     // Only "all" leaves the occurrence; the server refuses `scope: "future"` here.
-    const reach = occurrence && values.scope === "all" ? "all" : "this";
+    // The copies of a group that repeats belong to the whole series (reassign#2079).
+    const reach = occurrence && (group || values.scope === "all") ? "all" : "this";
     // A series-wide edit compares with the series as it is now: the first read is
     // for the display only, and the series can change while the form is open.
     let styles = mirrorStyles;
@@ -84,9 +105,12 @@ export function CopiesForm(props: { event: ScheduleEvent; onSubmit: (op: UpdateO
       if (!row) return;
       styles = row.mirrorStyles ?? {};
     }
-    // An untouched dropdown keeps the style that the copies have now.
+    // An untouched dropdown keeps the style that the copies have now. A picked style
+    // wins, also when the series changed its style after the form opened.
     const styleChoice =
-      values.mirrorStyle === currentStyle ? mirrorStyleChoice(knownMirrors, styles) : values.mirrorStyle;
+      pickedStyle === undefined && values.mirrorStyle === currentStyle
+        ? mirrorStyleChoice(knownMirrors, styles)
+        : values.mirrorStyle;
     // The same home on both sides, so the result never carries a `calendarId`.
     const cal = calendarEditFields(
       { mirrorIds: values.mirrorIds, mirrorStyle: styleChoice, calendarId: home ?? CALENDAR_NONE },
@@ -96,6 +120,9 @@ export function CopiesForm(props: { event: ScheduleEvent; onSubmit: (op: UpdateO
     // The server accepts an id that is already on the event and checks only the added ones.
     if (cal.mirrorCalendarIds) patch.mirrorCalendarIds = [...cal.mirrorCalendarIds, ...hiddenMirrors];
     if (cal.mirrorStyles) patch.mirrorStyles = cal.mirrorStyles;
+    // An omitted map keeps the stored group styles and makes a new copy "busy" on
+    // the server, so a style that the user did not pick sends no map for a group.
+    if (group && pickedStyle === undefined) delete patch.mirrorStyles;
 
     // The copy style belongs to the series: the server refuses `mirrorStyles` on an occurrence id.
     if (occurrence && reach === "this" && patch.mirrorStyles) {
@@ -126,6 +153,7 @@ export function CopiesForm(props: { event: ScheduleEvent; onSubmit: (op: UpdateO
       actions={
         <ActionPanel>
           {failed && <Action title="Try Again" icon={Icon.ArrowClockwise} onAction={calendarRead.revalidate} />}
+          {seriesFailure && <Action title="Try Again" icon={Icon.ArrowClockwise} onAction={seriesRead.revalidate} />}
           <Action.SubmitForm title="Save Copies" icon={Icon.Check} onSubmit={submit} />
         </ActionPanel>
       }
@@ -136,10 +164,13 @@ export function CopiesForm(props: { event: ScheduleEvent; onSubmit: (op: UpdateO
       {!isLoading && choices.length === 0 && !failure && (
         <Form.Description text="Connect a calendar in Reassign. Then you can send a copy of this event to it." />
       )}
-      {choices.length > 0 && (
+      {waitsForSeries && seriesFailure && (
+        <Form.Description title={seriesFailure.title} text={seriesFailure.message ?? ""} />
+      )}
+      {showPicker && (
         <Form.TagPicker
           id="mirrorIds"
-          title="Mirror to"
+          title={group ? "Block Time On" : "Mirror to"}
           value={shownMirrors}
           onChange={setPicked}
           info="Also send a one-way copy to these calendars."
@@ -154,23 +185,26 @@ export function CopiesForm(props: { event: ScheduleEvent; onSubmit: (op: UpdateO
           ))}
         </Form.TagPicker>
       )}
-      {choices.length > 0 && shownMirrors.length > 0 && (
+      {showPicker && shownMirrors.length > 0 && (
         <Form.Dropdown
           id="mirrorStyle"
           title="Copies show"
           value={style}
           onChange={setPickedStyle}
-          info="Choose how much each copy shows. Busy hides the title and the notes."
+          info={MIRROR_STYLE_INFO}
         >
           {currentStyle === MIRROR_STYLE_MIXED && <Form.Dropdown.Item value={MIRROR_STYLE_MIXED} title="Mixed" />}
-          <Form.Dropdown.Item value={MIRROR_STYLE_DEFAULT} title="Calendar default" />
+          {!group && <Form.Dropdown.Item value={MIRROR_STYLE_DEFAULT} title="Calendar default" />}
           {Object.entries(MIRROR_STYLE_LABELS).map(([value, title]) => (
             <Form.Dropdown.Item key={value} value={value} title={title} />
           ))}
         </Form.Dropdown>
       )}
       {/* "This and all later blocks" is absent: the server refuses a split of a read-only event. */}
-      {occurrence && choices.length > 0 && (
+      {occurrence && group && showPicker && (
+        <Form.Description title="Applies to" text="The copies of a repeating group cover every day." />
+      )}
+      {occurrence && !group && choices.length > 0 && (
         <Form.Dropdown id="scope" title="Applies to" defaultValue="this">
           <Form.Dropdown.Item value="this" title="This block only" />
           <Form.Dropdown.Item value="all" title="Every block in the series" />

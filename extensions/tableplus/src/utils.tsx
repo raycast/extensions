@@ -18,7 +18,10 @@ export async function fetchDatabases() {
     return { isLoading: false };
   } else {
     const connectionsList = plist.parse(fs.readFileSync(tablePlusLocation, "utf8")) as ReadonlyArray<plist.PlistObject>;
-    const groupList = plist.parse(fs.readFileSync(groupLocations, "utf8")) as ReadonlyArray<plist.PlistObject>;
+    // TablePlus only creates ConnectionGroups.plist once the first group is added.
+    const groupList = fs.existsSync(groupLocations)
+      ? (plist.parse(fs.readFileSync(groupLocations, "utf8")) as ReadonlyArray<plist.PlistObject>)
+      : [];
     const plistInformation = plist.parse(fs.readFileSync(plistVersionPath, "utf8")) as Readonly<plist.PlistObject>;
 
     const groups = new Map<string, Group>();

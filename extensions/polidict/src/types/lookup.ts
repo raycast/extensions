@@ -29,4 +29,5 @@ export interface LookupResponse {
   item?: LookupItem | null;
   suggestedDefinitions?: SuggestedDefinitions | null;
   aiPrompt?: AiPrompt | null;
+  ai?: { status: string; resetAt?: string } | null;
 }

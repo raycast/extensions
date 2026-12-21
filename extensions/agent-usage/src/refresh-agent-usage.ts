@@ -13,6 +13,7 @@ import {
   useGrokUsage,
   useMiniMaxUsage,
   useMinimaxCNUsage,
+  useMistralUsage,
   useOpencodegoUsage,
   useOpenRouterUsage,
   useRaycastUsage,
@@ -20,6 +21,7 @@ import {
   useClinePassAccounts,
   useKimiAccounts,
   useSyntheticAccounts,
+  useVercelTokenPassUsage,
   useZaiAccounts,
 } from "./agents/provider-hooks.ts";
 
@@ -36,6 +38,7 @@ const providers = {
   showGrok: useGrokUsage,
   showMinimax: useMiniMaxUsage,
   showMinimaxCN: useMinimaxCNUsage,
+  showMistral: useMistralUsage,
   showOpencodeGo: useOpencodegoUsage,
   showOpenRouter: useOpenRouterUsage,
   showRaycast: useRaycastUsage,
@@ -43,6 +46,7 @@ const providers = {
   showClinePass: useClinePassAccounts,
   showKimi: useKimiAccounts,
   showSynthetic: useSyntheticAccounts,
+  showVercelTokenPass: useVercelTokenPassUsage,
   showZai: useZaiAccounts,
 };
 

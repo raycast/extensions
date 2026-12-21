@@ -15,7 +15,7 @@ export function initialDiscovered(): Discovered {
   return { devices: [], system: systemTargets(), errors: [] };
 }
 
-const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
+export const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 /**
  * Scan every protocol at once, reporting progress through `onUpdate` (including an initial snapshot).

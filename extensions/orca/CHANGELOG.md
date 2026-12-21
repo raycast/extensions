@@ -1,5 +1,24 @@
 # Orca Changelog
 
+## [List Chat Agents] - 2026-12-19
+
+- List All Agents and Show Waiting Agents now include agents that run as Orca chats. Before, only agents in a terminal pane were listed, so with only chats the list was empty.
+- A chat agent has Open Worktree in Orca in place of Switch to Terminal, which works only for terminal panes.
+
+## [Wait for Agent Queries] - 2026-12-16
+
+- Show Waiting Agents waits for both Orca CLI commands to finish when one fails.
+
+## [Ask Orca Bots, Automations, Projects and Session Search] - 2026-12-03
+
+- Ask Bot: pick one of your Orca bots, send it a prompt and read its reply, without Orca coming to the front
+- Ask Default Bot: the same in one step, with the bot set in the new Default Bot preference
+- List Automations: browse your scheduled automations with their schedule and last run, inspect one and run it now
+- List Projects: browse Orca projects and their worktrees, and focus one in Orca
+- Search Sessions: full-text search over the conversations of every agent Orca has indexed
+- Show Conversation: read what an agent said, right from List All Agents
+- Orca 1.4.265 or later is now required, for the bot commands and Show Conversation
+
 ## [Reliable Prompt Delivery] - 2026-10-28
 
 - A saved prompt that starts a new agent is now submitted by Orca once the agent is up, instead of being typed in while it starts — it no longer sits in the input without Enter, or lands in the shell

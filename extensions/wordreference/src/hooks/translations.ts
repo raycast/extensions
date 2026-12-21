@@ -3,6 +3,7 @@ import { useCachedPromise } from "@raycast/utils";
 import { useMigratedCachedState } from "./migrateCachedState";
 import { Alert, Color, Icon, Toast, confirmAlert, showToast } from "@raycast/api";
 import { WordReferenceErrorResponse, fetchWordReferenceText, getWordReferenceAutocompleteUrl } from "../wordreference";
+import { SearchTranslation, parseSearchTranslations } from "../search";
 
 export function useSearchTranslations({
   initialSearch = "",
@@ -15,98 +16,57 @@ export function useSearchTranslations({
 
   const query = searchText.trim();
   const abortable = useRef<AbortController>(null);
-  const { data: response, isLoading } = useCachedPromise(
-    async (dictionary: string, text: string): Promise<SearchTranslationsResponse> => {
+  const {
+    data: search,
+    isLoading,
+    error,
+  } = useCachedPromise(
+    async (dictionary: string, text: string): Promise<SearchTranslationsResult> => {
       const result = await fetchWordReferenceText(
         getWordReferenceAutocompleteUrl(dictionary, text),
         abortable.current?.signal,
       );
+      const response: SearchTranslationsResponse =
+        result.type === "success" ? { type: "success", data: parseSearchTranslations(result.body, text) } : result;
 
-      return result.type === "success" ? { type: "success", data: parseSearchTranslations(result.body, text) } : result;
+      return { dictionary, query: text, response };
     },
     [translationKey, query],
     { keepPreviousData: true, execute: !!query, abortable },
   );
 
+  const [clearedQuery, setClearedQuery] = useState<string>();
+  const updateSearchText = (text: string) => {
+    if (!text.trim()) {
+      setClearedQuery(search?.query);
+    }
+    setSearchText(text);
+  };
+
+  const isCurrentSearch =
+    !!search &&
+    search.dictionary === translationKey &&
+    (search.query === query || (search.query !== clearedQuery && isSameWordBeingTyped(search.query, query)));
+  const response = isCurrentSearch ? search.response : undefined;
   const data = response?.type === "success" ? response.data : [];
   const errorResponse = response?.type === "error" ? response : undefined;
 
-  return { searchText, setSearchText, data, isLoading, errorResponse };
+  const isWaitingForResults = !!query && !response && !error;
+
+  return {
+    searchText,
+    setSearchText: updateSearchText,
+    data,
+    isLoading: isLoading || isWaitingForResults,
+    errorResponse,
+  };
 }
 
-function getMatchRank(word: string, query: string): number {
-  const wordLower = word.toLowerCase();
-  const queryLower = query.toLowerCase();
+function isSameWordBeingTyped(previousQuery: string, query: string): boolean {
+  const previous = previousQuery.toLowerCase();
+  const current = query.toLowerCase();
 
-  if (!queryLower) {
-    return 0;
-  }
-
-  if (wordLower === queryLower) {
-    return 0;
-  }
-
-  if (wordLower.startsWith(queryLower)) {
-    return 1;
-  }
-
-  if (wordLower.includes(queryLower)) {
-    return 2;
-  }
-
-  return 3;
-}
-
-function compareSearchResults(a: ParsedSearchResult, b: ParsedSearchResult, query: string): number {
-  const queryLower = query.toLowerCase();
-  const rankA = getMatchRank(a.word, queryLower);
-  const rankB = getMatchRank(b.word, queryLower);
-
-  if (rankA !== rankB) {
-    return rankA - rankB;
-  }
-
-  const extraLengthA = a.word.length - queryLower.length;
-  const extraLengthB = b.word.length - queryLower.length;
-
-  if (extraLengthA !== extraLengthB) {
-    return extraLengthA - extraLengthB;
-  }
-
-  if (a.popularity !== b.popularity) {
-    return b.popularity - a.popularity;
-  }
-
-  return a.word.localeCompare(b.word);
-}
-
-function parseSearchTranslations(rawData: string, query: string): SearchTranslation[] {
-  if (!rawData) {
-    return [];
-  }
-
-  const results = rawData.split("\n").flatMap((line) => {
-    const [word, lang, popularityValue] = line.split("\t").map((s) => s.trim());
-
-    if (!word || !lang) {
-      return [];
-    }
-
-    return [{ word, lang, popularity: Number(popularityValue) || 0 }];
-  });
-
-  return results.sort((a, b) => compareSearchResults(a, b, query)).map(({ word, lang }) => ({ word, lang }));
-}
-
-interface ParsedSearchResult {
-  word: string;
-  lang: string;
-  popularity: number;
-}
-
-interface SearchTranslation {
-  word: string;
-  lang: string;
+  return current.startsWith(previous) || previous.startsWith(current);
 }
 
 type SearchTranslationsResponse =
@@ -115,6 +75,12 @@ type SearchTranslationsResponse =
       data: SearchTranslation[];
     }
   | WordReferenceErrorResponse;
+
+interface SearchTranslationsResult {
+  dictionary: string;
+  query: string;
+  response: SearchTranslationsResponse;
+}
 
 export interface RecentSearch {
   word: string;

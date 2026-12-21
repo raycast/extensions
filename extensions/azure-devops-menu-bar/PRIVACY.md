@@ -1,0 +1,9 @@
+# Privacy
+
+The extension contacts only the configured Azure DevOps installation, or the official Azure DevOps Services Core, Identity/Graph and Release hosts for your organization. It sends your Raycast password preference as HTTP Basic authorization over HTTPS. It does not send telemetry, call a separate service, or use `captureException`.
+
+The local Raycast extension support directory contains the last complete response-derived view per observed account and project, membership IDs and names, a salted keyed one-way credential discriminator for cache isolation, and event fingerprints. It does not store the PAT, raw response payloads, logs, or request headers. The snapshot contains work metadata such as titles, names, branches, review status and links, and is not separately encrypted. It is protected by your macOS account and filesystem permissions. Event fingerprints and old snapshots persist until local data is removed.
+
+Favorite repository IDs are stored in Raycast LocalStorage, scoped to your organization or collection. Display-filter choices are stored in Raycast's local cache. These choices are not sent to Azure DevOps or another service. The favorites manager reads repository names and project information directly from your configured Azure DevOps projects; it does not persist that inventory. Clearing this extension's Raycast LocalStorage and cache removes these choices.
+
+HUDs and event toasts contain event categories and counts; pipeline alerts also include pipeline/run names and status, but not links. A browser link opens Azure DevOps directly; browser session, network and Azure policies then apply. To erase local extension data, quit Raycast before removing this extension's `monitor-v1.sqlite` and any associated SQLite sidecar from its extension support directory, and separately clear the Raycast password preference. The next sync creates a quiet baseline. Revoke tokens in Azure DevOps when no longer needed.

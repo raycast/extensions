@@ -1,6 +1,7 @@
 import { mock } from "bun:test";
 import { createElement, type ReactNode } from "react";
 import { createRaycastApiMock } from "./raycastApiMock";
+import { mockSignedInTeak } from "./signedInMock";
 
 const component = (name: string): unknown =>
   new Proxy(
@@ -73,11 +74,10 @@ export const shownToasts: Record<string, unknown>[] = [];
 const constants = (): unknown =>
   new Proxy({}, { get: (_target, key) => String(key) });
 
-export const mockRaycastUi = () =>
+export const mockRaycastUi = () => {
+  mockSignedInTeak();
   mock.module("@raycast/api", () => ({
-    ...createRaycastApiMock(false, {
-      getPreferenceValues: () => ({ apiKey: "test-key" }),
-    }),
+    ...createRaycastApiMock(false),
     Action: component("Action"),
     ActionPanel: component("ActionPanel"),
     Alert: { ActionStyle: { Destructive: "destructive" } },
@@ -110,3 +110,4 @@ export const mockRaycastUi = () =>
       push: () => undefined,
     }),
   }));
+};

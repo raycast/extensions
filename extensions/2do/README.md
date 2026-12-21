@@ -39,9 +39,9 @@ Either way, the task form opens with the address as the task's Link action, so 2
 
 ### View Tasks
 
-Jump straight to the work that matters: **Now**, **Later Today**, **Today**, **Tomorrow**, **Starred**, **Scheduled**, **Deadlines**, **Done**, any list, or any smart list. Each scope shows how many tasks it has, like **Today (2)**. Paused tags (Someday, Blocked, and the rest) appear as **Paused: {tag}**, so deferred work stays one pick away. Start and due dates show on each row; overdue dues are red. Type to filter by title, notes, tag, or link. **Refresh** (⌘R) reloads tasks, lists, and smart lists from 2Do.
+Jump straight to the work that matters: **Later Today**, **Today (Now)** (today’s tasks that have started or have no start time), **Tomorrow**, **Starred**, **Scheduled**, **Deadlines**, **Deadlines (Not Later)** (deadlines whose start has arrived or that have none), **Done**, any list, or any smart list. Each scope shows how many tasks it has, like **Later Today (2)**. Paused tags (Someday, Blocked, and the rest) appear as **Paused: {tag}**, so deferred work stays one pick away. Start and due dates show on each row; overdue dues are red. Type to filter by title, notes, tag, or link. **Refresh** (⌘R) reloads tasks, lists, and smart lists from 2Do.
 
-Projects and checklists show progress at a glance. **Show Items** (⌘I) opens what's inside; **Add Item** (⌘N) adds another. Completing a project or checklist with open items (⌘D) asks whether to complete them too or cancel them, using your Cancel Task settings. Repeating tasks show their rule on hover.
+Projects and checklists show progress at a glance. With a due date, the progress ring turns orange when your average pace (items done per day) would miss it, and an **N today** tag says how many to check off today to catch up; hover the ring, or open **Show Items**, for the rate and projected finish date. **Show Items** (⌘I) opens what's inside; **Add Item** (⌘N) adds another. Completing a project or checklist with open items (⌘D) asks whether to complete them too or cancel them, using your Cancel Task settings. Repeating tasks show their rule on hover.
 
 ⌘L runs the task's 2Do action—open a link, call or message, email, Maps, or Google—or the first link in the notes when there is no action. Choose Link lists every link on the task.
 

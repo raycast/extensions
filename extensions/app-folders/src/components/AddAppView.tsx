@@ -15,16 +15,26 @@ import { showFailureToast, useCachedPromise, useForm } from "@raycast/utils";
 import fsSync from "fs";
 import path from "path";
 import { useMemo, useState } from "react";
-import { AppItem, Folder } from "../types";
+import { AppItem, Folder, FolderItemType } from "../types";
 import { getCachedInstalledAppsSync, scanInstalledApps } from "../utils/apps";
 import { t } from "../utils/i18n";
 import {
   getHighResAppIcon,
+  getHighResAppIconSync,
   isCustomIconFile,
   prepareCustomFolderIcon,
   resolveItemCustomIconSource,
 } from "../utils/iconExtractor";
 import { getItemType, isItemMissing } from "../utils/itemHelpers";
+import {
+  decodeClipboardFilePath,
+  IS_WINDOWS,
+  isAppFilePath,
+  isBlockedScriptPath,
+  isLocalAbsolutePath,
+  normalizePathKey,
+  stripAppExtension,
+} from "../utils/platform";
 import { addAppToFolder, removeAppFromFolder } from "../utils/storage";
 import { AddUrlForm } from "./AddUrlForm";
 
@@ -56,29 +66,42 @@ export function AddCustomAppForm({
 
         for (const rawPath of selectedPaths) {
           const trimmed = rawPath.trim();
-          if (!trimmed || !fsSync.existsSync(trimmed)) {
+          if (
+            !trimmed ||
+            !fsSync.existsSync(trimmed) ||
+            isBlockedScriptPath(trimmed)
+          ) {
             continue;
           }
-          const isApp = trimmed.toLowerCase().endsWith(".app");
+          const isApp = isAppFilePath(trimmed);
           let isDir = false;
+          let isFile = false;
           if (!isApp) {
             try {
-              isDir = fsSync.statSync(trimmed).isDirectory();
+              const stat = fsSync.statSync(trimmed);
+              isDir = stat.isDirectory();
+              isFile = stat.isFile();
             } catch {
               isDir = false;
+              isFile = false;
             }
           }
-          if (!isApp && !isDir) {
+          if (!isApp && !isDir && !isFile) {
             continue;
           }
           const defaultName = isApp
-            ? path.basename(trimmed).replace(/\.app$/i, "")
+            ? stripAppExtension(path.basename(trimmed))
             : path.basename(trimmed) || trimmed;
+          const itemType: FolderItemType = isApp
+            ? "app"
+            : isDir
+              ? "folder"
+              : "file";
           validApps.push({
             id: trimmed,
             name: defaultName,
             path: trimmed,
-            type: isApp ? "app" : "folder",
+            type: itemType,
             customIcon: preparedCustomIcon,
             keywords: [defaultName],
           });
@@ -108,7 +131,11 @@ export function AddCustomAppForm({
         for (const app of validApps) {
           const added = await addAppToFolder(folder.id, app);
           if (added) {
-            if (app.type === "app" || app.type === "folder") {
+            if (
+              app.type === "app" ||
+              app.type === "folder" ||
+              app.type === "file"
+            ) {
               void getHighResAppIcon(app.path);
             }
             actuallyAdded.push(app);
@@ -149,9 +176,7 @@ export function AddCustomAppForm({
     try {
       const clip = await Clipboard.read();
       const rawCandidate = clip.file || clip.text?.trim() || "";
-      const decodedPath = rawCandidate.startsWith("file://")
-        ? decodeURIComponent(rawCandidate.replace(/^file:\/\//, ""))
-        : rawCandidate;
+      const decodedPath = decodeClipboardFilePath(rawCandidate);
 
       if (
         decodedPath &&
@@ -168,7 +193,7 @@ export function AddCustomAppForm({
         await showToast({
           style: Toast.Style.Failure,
           title: "No Valid Image Found in Clipboard",
-          message: "Copy an image file in Finder (⌘C) and try again.",
+          message: t.noValidClipboardImageMessage,
         });
       }
     } catch (err) {
@@ -180,21 +205,32 @@ export function AddCustomAppForm({
     try {
       const clip = await Clipboard.read();
       const rawCandidate = clip.file || clip.text?.trim() || "";
-      const decodedPath = rawCandidate.startsWith("file://")
-        ? decodeURIComponent(rawCandidate.replace(/^file:\/\//, ""))
-        : rawCandidate;
+      const decodedPath = decodeClipboardFilePath(rawCandidate);
 
-      const isApp = decodedPath.toLowerCase().endsWith(".app");
-      let isDir = false;
-      if (decodedPath && fsSync.existsSync(decodedPath) && !isApp) {
+      const isApp =
+        Boolean(decodedPath) &&
+        isAppFilePath(decodedPath) &&
+        !isBlockedScriptPath(decodedPath);
+      let isDirOrFile = false;
+      if (
+        decodedPath &&
+        fsSync.existsSync(decodedPath) &&
+        !isApp &&
+        !isBlockedScriptPath(decodedPath)
+      ) {
         try {
-          isDir = fsSync.statSync(decodedPath).isDirectory();
+          const stat = fsSync.statSync(decodedPath);
+          isDirOrFile = stat.isDirectory() || stat.isFile();
         } catch {
-          isDir = false;
+          isDirOrFile = false;
         }
       }
 
-      if (decodedPath && fsSync.existsSync(decodedPath) && (isApp || isDir)) {
+      if (
+        decodedPath &&
+        fsSync.existsSync(decodedPath) &&
+        (isApp || isDirOrFile)
+      ) {
         const nextFiles = Array.from(
           new Set([...(itemProps.appFiles.value || []), decodedPath]),
         );
@@ -228,13 +264,19 @@ export function AddCustomAppForm({
           <Action
             title={t.pasteAppAction}
             icon={Icon.Clipboard}
-            shortcut={{ modifiers: ["cmd", "shift"], key: "v" }}
+            shortcut={{
+              macOS: { modifiers: ["cmd", "shift"], key: "v" },
+              Windows: { modifiers: ["ctrl", "shift"], key: "v" },
+            }}
             onAction={handlePasteAppFromClipboard}
           />
           <Action
             title={t.pasteIconAction}
             icon={Icon.Image}
-            shortcut={{ modifiers: ["opt", "cmd"], key: "v" }}
+            shortcut={{
+              macOS: { modifiers: ["opt", "cmd"], key: "v" },
+              Windows: { modifiers: ["ctrl", "alt"], key: "v" },
+            }}
             onAction={handlePasteIconFromClipboard}
           />
         </ActionPanel>
@@ -306,7 +348,7 @@ export function AddAppView({ folder, onAppAdded }: AddAppViewProps) {
     }
   }
   const [addedPaths, setAddedPaths] = useState<Set<string>>(
-    () => new Set(folder.apps.map((a) => a.path)),
+    () => new Set(folder.apps.map((a) => normalizePathKey(a.path))),
   );
   const [customAddedApps, setCustomAddedApps] = useState<AppItem[]>(
     () => folder.apps,
@@ -315,8 +357,10 @@ export function AddAppView({ folder, onAppAdded }: AddAppViewProps) {
   // Merge scanned apps with any custom-located apps already in the folder
   const mergedApps = useMemo(() => {
     const scanned = allAppsData ?? [];
-    const seenPaths = new Set(scanned.map((a) => a.path));
-    const extras = customAddedApps.filter((a) => !seenPaths.has(a.path));
+    const seenPaths = new Set(scanned.map((a) => normalizePathKey(a.path)));
+    const extras = customAddedApps.filter(
+      (a) => !seenPaths.has(normalizePathKey(a.path)),
+    );
     return [...scanned, ...extras].sort(
       (a, b) => a.name.localeCompare(b.name) || a.path.localeCompare(b.path),
     );
@@ -324,13 +368,14 @@ export function AddAppView({ folder, onAppAdded }: AddAppViewProps) {
 
   async function handleToggleApp(app: AppItem, closeAfter = false) {
     try {
-      const isAlreadyInFolder = addedPaths.has(app.path);
+      const pathKey = normalizePathKey(app.path);
+      const isAlreadyInFolder = addedPaths.has(pathKey);
 
       if (isAlreadyInFolder && !closeAfter) {
         await removeAppFromFolder(folder.id, app.path);
         setAddedPaths((prev) => {
           const next = new Set(prev);
-          next.delete(app.path);
+          next.delete(pathKey);
           return next;
         });
         await onAppAdded();
@@ -349,7 +394,7 @@ export function AddAppView({ folder, onAppAdded }: AddAppViewProps) {
         await addAppToFolder(folder.id, app);
         setAddedPaths((prev) => {
           const next = new Set(prev);
-          next.add(app.path);
+          next.add(pathKey);
           return next;
         });
         await onAppAdded();
@@ -371,12 +416,15 @@ export function AddAppView({ folder, onAppAdded }: AddAppViewProps) {
   async function handleCustomAppsAdded(apps: AppItem[]) {
     setAddedPaths((prev) => {
       const next = new Set(prev);
-      for (const app of apps) next.add(app.path);
+      for (const app of apps) next.add(normalizePathKey(app.path));
       return next;
     });
     setCustomAddedApps((prev) => {
-      const existing = new Set(prev.map((a) => a.path));
-      return [...prev, ...apps.filter((a) => !existing.has(a.path))];
+      const existing = new Set(prev.map((a) => normalizePathKey(a.path)));
+      return [
+        ...prev,
+        ...apps.filter((a) => !existing.has(normalizePathKey(a.path))),
+      ];
     });
     await onAppAdded();
   }
@@ -397,7 +445,7 @@ export function AddAppView({ folder, onAppAdded }: AddAppViewProps) {
               />
               <Action.Push
                 title={t.addCustomAppAction}
-                icon={Icon.Finder}
+                icon={IS_WINDOWS ? Icon.Folder : Icon.Finder}
                 shortcut={Keyboard.Shortcut.Common.Open}
                 target={
                   <AddCustomAppForm
@@ -409,7 +457,10 @@ export function AddAppView({ folder, onAppAdded }: AddAppViewProps) {
               <Action.Push
                 title={t.addUrlAction}
                 icon={Icon.Globe}
-                shortcut={{ modifiers: ["cmd"], key: "u" }}
+                shortcut={{
+                  macOS: { modifiers: ["cmd"], key: "u" },
+                  Windows: { modifiers: ["ctrl"], key: "u" },
+                }}
                 target={
                   <AddUrlForm
                     folder={folder}
@@ -431,14 +482,14 @@ export function AddAppView({ folder, onAppAdded }: AddAppViewProps) {
     >
       {mergedApps.length === 0 ? (
         <List.EmptyView
-          icon={Icon.Finder}
+          icon={IS_WINDOWS ? Icon.Folder : Icon.Finder}
           title={t.addAppSectionTitle(folder.name)}
           description={t.addCustomAppPickerDesc}
           actions={
             <ActionPanel>
               <Action.Push
                 title={t.addCustomAppAction}
-                icon={Icon.Finder}
+                icon={IS_WINDOWS ? Icon.Folder : Icon.Finder}
                 shortcut={Keyboard.Shortcut.Common.Open}
                 target={
                   <AddCustomAppForm
@@ -450,7 +501,10 @@ export function AddAppView({ folder, onAppAdded }: AddAppViewProps) {
               <Action.Push
                 title={t.addUrlAction}
                 icon={Icon.Globe}
-                shortcut={{ modifiers: ["cmd"], key: "u" }}
+                shortcut={{
+                  macOS: { modifiers: ["cmd"], key: "u" },
+                  Windows: { modifiers: ["ctrl"], key: "u" },
+                }}
                 target={
                   <AddUrlForm
                     folder={folder}
@@ -467,17 +521,25 @@ export function AddAppView({ folder, onAppAdded }: AddAppViewProps) {
           subtitle={t.appsCount(addedPaths.size)}
         >
           {mergedApps.map((app) => {
-            const isAlreadyInFolder = addedPaths.has(app.path);
+            const isAlreadyInFolder = addedPaths.has(
+              normalizePathKey(app.path),
+            );
             const itemType = getItemType(app);
             const missing = isAlreadyInFolder ? isItemMissing(app) : false;
             const customIconSrc = resolveItemCustomIconSource(app.customIcon);
+            const highResIcon =
+              itemType !== "url" ? getHighResAppIconSync(app.path) : null;
             const listIcon = missing
               ? { source: Icon.Warning, tintColor: Color.Orange }
               : customIconSrc
                 ? { source: customIconSrc }
                 : itemType === "url"
                   ? { source: Icon.Globe, tintColor: Color.Blue }
-                  : { fileIcon: app.path };
+                  : highResIcon
+                    ? { source: highResIcon }
+                    : isLocalAbsolutePath(app.path)
+                      ? { fileIcon: app.path }
+                      : { source: Icon.AppWindow };
 
             return (
               <List.Item
@@ -524,12 +586,15 @@ export function AddAppView({ folder, onAppAdded }: AddAppViewProps) {
                     <Action
                       title={t.doneReturnToFolder}
                       icon={Icon.ArrowLeft}
-                      shortcut={{ modifiers: ["cmd"], key: "d" }}
+                      shortcut={{
+                        macOS: { modifiers: ["cmd"], key: "d" },
+                        Windows: { modifiers: ["ctrl"], key: "d" },
+                      }}
                       onAction={pop}
                     />
                     <Action.Push
                       title={t.addCustomAppAction}
-                      icon={Icon.Finder}
+                      icon={IS_WINDOWS ? Icon.Folder : Icon.Finder}
                       shortcut={Keyboard.Shortcut.Common.Open}
                       target={
                         <AddCustomAppForm
@@ -541,7 +606,10 @@ export function AddAppView({ folder, onAppAdded }: AddAppViewProps) {
                     <Action.Push
                       title={t.addUrlAction}
                       icon={Icon.Globe}
-                      shortcut={{ modifiers: ["cmd"], key: "u" }}
+                      shortcut={{
+                        macOS: { modifiers: ["cmd"], key: "u" },
+                        Windows: { modifiers: ["ctrl"], key: "u" },
+                      }}
                       target={
                         <AddUrlForm
                           folder={folder}
@@ -549,9 +617,11 @@ export function AddAppView({ folder, onAppAdded }: AddAppViewProps) {
                         />
                       }
                     />
-                    {itemType !== "url" && !missing && (
-                      <Action.ShowInFinder path={app.path} />
-                    )}
+                    {itemType !== "url" &&
+                      !missing &&
+                      isLocalAbsolutePath(app.path) && (
+                        <Action.ShowInFinder path={app.path} />
+                      )}
                     <Action
                       title={t.refreshAppsAction}
                       icon={Icon.ArrowClockwise}

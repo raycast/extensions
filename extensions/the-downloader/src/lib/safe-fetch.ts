@@ -1,4 +1,5 @@
 import dns from "node:dns";
+import fs from "node:fs";
 import http from "node:http";
 import https from "node:https";
 import net from "node:net";
@@ -127,6 +128,12 @@ export type SafeFetchOptions = {
   maxRedirects?: number;
   /** Content types to accept, e.g. `text/html` or `image/` (a prefix). Anything when omitted. */
   accept?: string[];
+  /**
+   * Content types taken when the server sends them, without being asked for:
+   * the Accept header names only `accept`, so a site that can answer in
+   * several forms still sends the one in `accept`.
+   */
+  acceptAlso?: string[];
   /** Send this User-Agent instead of a browser's (some sites throttle a browser name over HTTP/1.1). */
   userAgent?: string;
   /** For tests: how names resolve. Defaults to the system resolver. */
@@ -236,7 +243,12 @@ function decoder(encoding: string | undefined): Transform | undefined {
 
 type Hop = { status: number; location?: string; contentType: string; response: http.IncomingMessage };
 
-function request(url: URL, targets: Target[], headers: { accept: string; userAgent: string }, signal: AbortSignal) {
+function request(
+  url: URL,
+  targets: Target[],
+  headers: { accept: string; userAgent: string; acceptEncoding: string },
+  signal: AbortSignal,
+) {
   const client = url.protocol === "https:" ? https : http;
   return new Promise<Hop>((resolve, reject) => {
     const req = client.request(
@@ -249,7 +261,7 @@ function request(url: URL, targets: Target[], headers: { accept: string; userAge
         headers: {
           "user-agent": headers.userAgent,
           accept: headers.accept,
-          "accept-encoding": "gzip, deflate, br",
+          "accept-encoding": headers.acceptEncoding,
           "accept-language": "en;q=0.9, *;q=0.5",
         },
         // Connect only to addresses that were checked — never a fresh lookup. All of
@@ -294,17 +306,68 @@ async function readBody(hop: Hop, maxBytes: number, signal: AbortSignal): Promis
 }
 
 /**
- * GET `url` without reaching the local network: http(s) only, every hop
- * checked, redirects followed by hand, the body decompressed and capped.
+ * Follow `url` to the response that answers it: http(s) only, every hop
+ * checked before connecting, redirects followed by hand. The response comes
+ * back with its body unread; the caller reads or destroys it. `signal` ends
+ * the wait at any point.
  */
-export async function safeFetch(url: string, options: SafeFetchOptions = {}): Promise<SafeResponse> {
+async function reach(
+  url: string,
+  options: SafeFetchOptions,
+  signal: AbortSignal,
+  /** What the server may compress the answer with; `identity` asks for the bytes as they are. */
+  acceptEncoding = "gzip, deflate, br",
+): Promise<{ hop: Hop; url: URL }> {
   const resolve = options.resolve ?? systemResolve;
   const allow = options.allowAddress ?? ((ip: string) => !isBlockedAddress(ip));
   const maxRedirects = options.maxRedirects ?? DEFAULT_MAX_REDIRECTS;
   const acceptHeader = options.accept?.length
     ? `${options.accept.map((a) => (a.endsWith("/") ? `${a}*` : a)).join(", ")}, */*;q=0.1`
     : "*/*";
+  let current = new URL(url);
+  for (let redirects = 0; ; redirects++) {
+    if (current.protocol !== "http:" && current.protocol !== "https:") {
+      throw new Error("Only http and https links can be read.");
+    }
+    const host = current.hostname.replace(/^\[|\]$/g, "");
+    // The deadline and a stop end the wait too: `signal` stops for both.
+    const targets = await untilStopped(checkedAddresses(host, resolve, allow), signal);
+    if (signal.aborted) throw abortError();
+    const hop = await request(
+      current,
+      targets,
+      { accept: acceptHeader, userAgent: options.userAgent ?? USER_AGENT, acceptEncoding },
+      signal,
+    );
 
+    if (hop.status >= 300 && hop.status < 400 && hop.location) {
+      // Close it: draining would read an endless or huge body with no cap or deadline.
+      hop.response.destroy();
+      if (redirects >= maxRedirects) throw new Error("The link redirects too many times.");
+      current = new URL(hop.location, current);
+      continue;
+    }
+    if (hop.status >= 400 || hop.status < 200) {
+      // Close it: draining would read an endless or huge body with no cap or deadline.
+      hop.response.destroy();
+      throw new HttpError(hop.status, host);
+    }
+    const type = hop.contentType.split(";")[0].trim().toLowerCase();
+    const accepted = [...(options.accept ?? []), ...(options.acceptAlso ?? [])];
+    if (options.accept?.length && !accepted.some((a) => (a.endsWith("/") ? type.startsWith(a) : type === a))) {
+      // Close it: draining would read an endless or huge body with no cap or deadline.
+      hop.response.destroy();
+      throw new Error(`This link isn't a web page (${type || "unknown type"}).`);
+    }
+    return { hop, url: current };
+  }
+}
+
+/**
+ * GET `url` without reaching the local network: http(s) only, every hop
+ * checked, redirects followed by hand, the body decompressed and capped.
+ */
+export async function safeFetch(url: string, options: SafeFetchOptions = {}): Promise<SafeResponse> {
   const controller = new AbortController();
   let timedOut = false;
   const timer = setTimeout(() => {
@@ -316,49 +379,124 @@ export async function safeFetch(url: string, options: SafeFetchOptions = {}): Pr
   options.signal?.addEventListener("abort", stop);
 
   try {
-    let current = new URL(url);
-    for (let redirects = 0; ; redirects++) {
-      if (current.protocol !== "http:" && current.protocol !== "https:") {
-        throw new Error("Only http and https links can be read.");
-      }
-      const host = current.hostname.replace(/^\[|\]$/g, "");
-      // The deadline and a stop end the wait too: `controller` stops for both.
-      const targets = await untilStopped(checkedAddresses(host, resolve, allow), controller.signal);
-      if (controller.signal.aborted) throw abortError();
-      const hop = await request(
-        current,
-        targets,
-        { accept: acceptHeader, userAgent: options.userAgent ?? USER_AGENT },
-        controller.signal,
-      );
-
-      if (hop.status >= 300 && hop.status < 400 && hop.location) {
-        // Close it: draining would read an endless or huge body with no cap or deadline.
-        hop.response.destroy();
-        if (redirects >= maxRedirects) throw new Error("The link redirects too many times.");
-        current = new URL(hop.location, current);
-        continue;
-      }
-      if (hop.status >= 400 || hop.status < 200) {
-        // Close it: draining would read an endless or huge body with no cap or deadline.
-        hop.response.destroy();
-        throw new HttpError(hop.status, host);
-      }
-      const type = hop.contentType.split(";")[0].trim().toLowerCase();
-      if (options.accept?.length && !options.accept.some((a) => (a.endsWith("/") ? type.startsWith(a) : type === a))) {
-        // Close it: draining would read an endless or huge body with no cap or deadline.
-        hop.response.destroy();
-        throw new Error(`This link isn't a web page (${type || "unknown type"}).`);
-      }
-      const body = await readBody(hop, options.maxBytes ?? DEFAULT_MAX_BYTES, controller.signal);
-      return { url: current.toString(), status: hop.status, contentType: hop.contentType, body };
-    }
+    const { hop, url: reached } = await reach(url, options, controller.signal);
+    const body = await readBody(hop, options.maxBytes ?? DEFAULT_MAX_BYTES, controller.signal);
+    return { url: reached.toString(), status: hop.status, contentType: hop.contentType, body };
   } catch (error) {
     if (timedOut) throw new Error("The page took too long to load.");
     if (options.signal?.aborted) throw abortError();
     throw error;
   } finally {
     clearTimeout(timer);
+    options.signal?.removeEventListener("abort", stop);
+  }
+}
+
+export type SafeDownloadOptions = Pick<
+  SafeFetchOptions,
+  "signal" | "maxRedirects" | "userAgent" | "resolve" | "allowAddress"
+> & {
+  /** Largest file to write, after decompression. */
+  maxBytes: number;
+  /** How long the server may take to start answering, redirects included. Default 15 s. */
+  timeoutMs?: number;
+  /** How long the transfer may stand still before it is given up. Default 30 s. */
+  idleMs?: number;
+  /**
+   * Content types that mean the link isn't the file its name says: a `.pdf`
+   * answered with `text/html` is a login or an error page.
+   */
+  refuse?: string[];
+  /** Called with the bytes written so far. */
+  onBytes?: (bytes: number) => void;
+};
+
+const DEFAULT_IDLE_MS = 30_000;
+
+/**
+ * GET `url` into a new file at `filePath`, with `safeFetch`'s guard on every
+ * hop. The file is created exclusively (never over one that is there) and
+ * written as the bytes arrive, so its size is bounded by `maxBytes`, not by
+ * memory. Anything that ends the download early (a stop, a stall, a file that
+ * is too large) removes what was written.
+ */
+export async function safeDownload(
+  url: string,
+  filePath: string,
+  options: SafeDownloadOptions,
+): Promise<{ url: string; contentType: string; bytes: number }> {
+  const controller = new AbortController();
+  let timedOut = false;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const arm = (ms: number) => {
+    if (timer) clearTimeout(timer);
+    timer = setTimeout(() => {
+      timedOut = true;
+      controller.abort();
+    }, ms);
+  };
+  arm(options.timeoutMs ?? DEFAULT_TIMEOUT_MS);
+  const stop = () => controller.abort();
+  if (options.signal?.aborted) controller.abort();
+  options.signal?.addEventListener("abort", stop);
+
+  let handle: fs.promises.FileHandle | undefined;
+  let created = false;
+  try {
+    // The file's own bytes are asked for: a page is worth compressing on the way, a PDF or an archive isn't.
+    const { hop, url: reached } = await reach(url, options, controller.signal, "identity");
+    const type = hop.contentType.split(";")[0].trim().toLowerCase();
+    if (options.refuse?.includes(type)) {
+      // Close it: draining would read an endless or huge body with no cap or deadline.
+      hop.response.destroy();
+      throw new Error(`This link isn't a file (${type}).`);
+    }
+    const tooLarge = () => new Error(`The file is larger than ${formatSize(options.maxBytes)}.`);
+    // A server that compressed the transfer anyway is unpacked. But `data.tar.gz` sent as
+    // "gzip-encoded" (Apache's AddEncoding does that to .gz files) is the file itself: unpacking
+    // it would save a tar under a .gz name.
+    const encoding = String(hop.response.headers["content-encoding"] ?? "")
+      .trim()
+      .toLowerCase();
+    const gzipFile = /\.(gz|tgz)$/i.test(filePath) && (encoding === "gzip" || encoding === "x-gzip");
+    const unzip = gzipFile ? undefined : decoder(encoding);
+    // The size the server announces, when it is the file's own (not a compressed transfer's).
+    const announced = Number(hop.response.headers["content-length"]);
+    if (!unzip && Number.isFinite(announced) && announced > options.maxBytes) {
+      hop.response.destroy();
+      throw tooLarge();
+    }
+    const stream: Readable = unzip ? hop.response.pipe(unzip) : hop.response;
+    if (unzip) hop.response.on("error", (error) => unzip.destroy(error));
+    const idleMs = options.idleMs ?? DEFAULT_IDLE_MS;
+    let bytes = 0;
+    try {
+      arm(idleMs);
+      handle = await fs.promises.open(filePath, "wx");
+      created = true;
+      for await (const chunk of stream) {
+        if (controller.signal.aborted) throw abortError();
+        bytes += (chunk as Buffer).length;
+        if (bytes > options.maxBytes) throw tooLarge();
+        await handle.write(chunk as Buffer);
+        options.onBytes?.(bytes);
+        arm(idleMs);
+      }
+    } finally {
+      hop.response.destroy();
+      unzip?.destroy();
+    }
+    await handle.close();
+    handle = undefined;
+    return { url: reached.toString(), contentType: hop.contentType, bytes };
+  } catch (error) {
+    await handle?.close().catch(() => undefined);
+    if (created) fs.rmSync(filePath, { force: true });
+    if (options.signal?.aborted) throw abortError();
+    if (timedOut) throw new Error("The download stalled.");
+    throw error;
+  } finally {
+    if (timer) clearTimeout(timer);
     options.signal?.removeEventListener("abort", stop);
   }
 }

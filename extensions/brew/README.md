@@ -6,7 +6,7 @@ Search and manage your brew casks and formulae from [Raycast](https://raycast.co
 
 - **Search** — search brew formulae & casks and install them
 - **Show Installed** — list installed formulae & casks, with pinned formulae and pinned casks each in their own section
-- **Show Upgrades** (previously Show Outdated) — review outdated packages, choose which upgrade, and run it. The review opens with everything not pinned selected (exactly what a plain `brew upgrade` would do), so running immediately upgrades everything. A pin is a lock, matching brew's own behavior: a pinned package cannot be selected, and including one means unpinning it first — the primary action on a pinned row does both in one step. Formulae and casks behave identically. **Preview Upgrades** (⌘⇧I) runs `brew upgrade --dry-run` on demand and lists every package with its version transition, download size, running total, and brew's warnings; **Preview Upgrade** (⌘⌥I) does the same for the one package on the row, and is offered on outdated packages in Show Installed and Search too.
+- **Show Upgrades** (previously Show Outdated) — review outdated packages, choose which upgrade, and run it. The review opens with everything not pinned selected (exactly what a plain `brew upgrade` would do), so running immediately upgrades everything. The run upgrades only the selected packages the list shows: filter by kind or search by name to upgrade just those. A pin is a lock, matching brew's own behavior: a pinned package cannot be selected, and including one means unpinning it first — the primary action on a pinned row does both in one step. Formulae and casks behave identically. **Preview Upgrades** (⌘⇧I) runs `brew upgrade --dry-run` on demand and lists every package with its version transition, download size, running total, and brew's warnings; **Preview Upgrade** (⌘⌥I) does the same for the one package on the row, and is offered on outdated packages in Show Installed and Search too.
 - **Upgrade All** — upgrade everything outdated in one shot, no review step, with progress reported per package via the toast
 - **Show Vulnerabilities** — list installed formulae with known OSV advisories from `brew vulns`, with per-advisory detail and an Upgrade action where the formula is also outdated (needs Homebrew 7)
 - **Run Doctor** — show the `brew doctor` report with every recommended fix, and run them all with one confirmation (Fix All) (needs Homebrew 7)
@@ -16,6 +16,24 @@ Search and manage your brew casks and formulae from [Raycast](https://raycast.co
 - **Services Menu Bar** — control Homebrew services from the menu bar
 - **Clean up** — clean files and packages from the cache that are older than 120 days
 - **Clear Cache** — clear the cached formulae, casks, and installed packages files
+
+## Widgets
+
+- **Homebrew** — shows how many packages are outdated, then the outdated formulae and casks on their own, and
+  how many Homebrew services are running. Hover the total to see the split by kind; when one or more
+  outdated packages are pinned, the hover text also says how many. The services count is left out when no
+  service is installed. When the services list can't be read, the last known count stays, marked as out of
+  date. The card reads what Homebrew already knows. It
+  never runs `brew update` and sends no Homebrew analytics, so a newer release shows after something updates
+  Homebrew, such as Show Upgrades. When Raycast opens again within five minutes of the last read, the card
+  shows that read and does not run brew again, unless this extension changed something since then, such as an
+  install, upgrade, pin, update, removed tap, Doctor fix, or a service started or stopped. A command you run in
+  a terminal, also from this extension's Run in Terminal actions, shows on the next read or after Refresh. The
+  card refreshes about once an hour while Raycast is hidden, and follows the Upgrades preference for
+  auto-updating casks.
+  - **Show Upgrades** opens the Show Upgrades command.
+  - **Manage Services** opens the Manage Services command.
+  - **Refresh** reads the counts from Homebrew again.
 
 ## Third-Party Taps
 

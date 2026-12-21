@@ -11,6 +11,7 @@ import {
   PropertyConfig,
   ReadablePropertyType,
   FormValueForDatabaseProperty,
+  RELATION_PAGE_LIMIT,
 } from "../../utils/notion";
 
 // @ts-expect-error - Overload doesn't match, but is the function signature we want to be visible.
@@ -18,7 +19,7 @@ export function PagePropertyField(props: {
   type: ReadablePropertyType;
   databaseProperty: DatabaseProperty;
   itemProps: ReturnType<typeof useForm>["itemProps"][string];
-  relationPages: Record<string, Page[]> | undefined;
+  relationPages: Record<string, { pages: Page[]; hasMore: boolean }> | undefined;
   users: User[];
 }): JSX.Element;
 export function PagePropertyField({
@@ -32,7 +33,7 @@ export function PagePropertyField({
     type: DP["type"];
     databaseProperty: DP;
     itemProps: Form.ItemProps<FormValueForDatabaseProperty<DP["type"]>>;
-    relationPages: Record<string, Page[]> | undefined;
+    relationPages: Record<string, { pages: Page[]; hasMore: boolean }> | undefined;
     users: User[];
   };
 }[ReadablePropertyType]) {
@@ -54,14 +55,17 @@ export function PagePropertyField({
     case "relation":
     case "people": {
       let options: ItemOption[] | Page[] | User[] | undefined;
+      let info: string | undefined;
       if (databaseProperty.type == "multi_select") options = databaseProperty.config.options;
       else if (databaseProperty.type == "people") options = users;
       else if (relationPages && databaseProperty.type == "relation") {
         const relationId = databaseProperty.config.data_source_id || databaseProperty.config.database_id;
-        if (relationId) options = relationPages[relationId];
+        const relation = relationId ? relationPages[relationId] : undefined;
+        options = relation?.pages;
+        if (relation?.hasMore) info = `Showing the ${RELATION_PAGE_LIMIT} most recently edited pages`;
       }
       return (
-        <Form.TagPicker {...itemProps} {...sharedProps} key={itemProps.id}>
+        <Form.TagPicker {...itemProps} {...sharedProps} key={itemProps.id} info={info}>
           {options?.map(createMapOptionsFunc(Form.TagPicker.Item))}
         </Form.TagPicker>
       );

@@ -205,7 +205,7 @@ Clicking it will reveal a list of your vaults. You can view your bookmarked note
 
 ### General settings
 
-- set path/paths to your preferred vault/vaults (comma separated).
+- set path/paths to your preferred vault/vaults (comma separated). A path may start with `~` for your home folder, e.g. `~/obsidian/Personal`.
   By default, vaults will be detected from `~/Library/Application Support/obsidian/obsidian.json`, which contains all vaults that have been opened with Obsidian before.
 - exclude folders, files and paths so they dont show up in the search (comma separated). Files and Folders that were excluded in Obsidian itself will also be excluded here.
 - hide YAML frontmatter in "Quick Look" and copy/paste
