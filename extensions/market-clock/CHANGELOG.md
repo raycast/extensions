@@ -1,6 +1,6 @@
 # Market Clock Changelog
 
-## [Session Alerts and Favorites] - {PR_MERGE_DATE}
+## [Session Alerts and Favorites] - 2026-12-21
 
 - Add Market Session Alerts: a notification when a favorite market opens, on by default.
 - Add Alert On setting to include pre-market, after-hours and overnight sessions.
