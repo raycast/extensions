@@ -28,10 +28,10 @@ A new account may receive a trial with Pro features. Check your account’s curr
 | Reply to Selection             | Draft an editable reply to a selected message using your persona, instructions, and Knowledge Cards.             |
 | Humanize Selection             | Remove common AI tells and your own writing pet peeves with StyleGuard, without rewriting the rest of your text. |
 | Write with ToneClone           | Draft with a persona, Knowledge Cards, and reusable prompts; review and edit before copying.                     |
-| Write with Browser Tab Context | Use the active browser page as context for a draft.                                                              |
+| Write with Browser Tab Context | Use the active browser page as context for a draft on macOS.                                                     |
 | Train ToneClone                | Add writing samples by pasting text or uploading a supported file, including PDF and DOCX.                       |
 | Train from Selection           | Review selected writing and upload it as a sample for a persona.                                                 |
-| Train from Browser Tab         | Add a browser page as a writing sample.                                                                          |
+| Train from Browser Tab         | Add a browser page as a writing sample on macOS.                                                                 |
 | Manage Presets                 | Create, edit, reorder, and delete reusable prompts.                                                              |
 | Manage Personas                | Open persona management in the ToneClone web app.                                                                |
 | Manage Knowledge               | Create, edit, and delete Knowledge Cards.                                                                        |
@@ -52,7 +52,7 @@ Humanize Selection uses Default Persona’s StyleGuard rules when configured, ot
 
 ### Write with Browser Tab Context
 
-Open your latest blog post in your browser and ask ToneClone to turn it into a LinkedIn update, a tweet, or a newsletter intro. No copying and pasting required.
+On macOS, open your latest blog post in your browser and ask ToneClone to turn it into a LinkedIn update, a tweet, or a newsletter intro. No copying and pasting required.
 
 ### Browser and selection privacy
 
@@ -79,12 +79,12 @@ MCP has a separate browser connection from commands and the four extension tools
 
 ## Requirements
 
-Account plan and usage limits apply. API keys remain an optional fallback for accounts with API access. Raycast AI access is required for AI tools, skills, and MCP. Browser commands require the Raycast Browser Extension. This extension supports macOS and Windows.
+Account plan and usage limits apply. API keys remain an optional fallback for accounts with API access. Raycast AI access is required for AI tools, skills, and MCP. The two browser tab commands require macOS and the Raycast Browser Extension. This extension supports macOS and Windows.
 
 ## Troubleshooting
 
 - **Sign-in:** Retry browser sign-in after cancellation or an expired authorization. Sign out to switch accounts; remove an entered API key in extension preferences to disconnect it. Never paste OAuth tokens into preferences.
 - **API access:** For API-key fallback, check the key, account plan, and usage limits at [ToneClone](https://app.toneclone.ai).
-- **Browser context:** Install the Raycast Browser Extension, grant access, and keep a browser tab open.
+- **Browser context:** On Windows, paste the article into **Write with ToneClone** or select your own writing and run **Train from Selection**. On macOS, install the Raycast Browser Extension, grant access, and keep a browser tab open.
 - **Personas:** Use **Train ToneClone** in Raycast to customize your existing persona, or choose an available built-in voice.
 - **Help:** Visit the [ToneClone Help Center](https://app.toneclone.ai/help).

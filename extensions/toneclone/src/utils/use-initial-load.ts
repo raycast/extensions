@@ -1,12 +1,11 @@
-import { useEffect, useRef } from "react";
+import { usePromise } from "@raycast/utils";
+import { useMemo } from "react";
 
-// Raycast can replay mount effects. Start each stable loader once per form
-// instance so an older response can't overwrite a selection or edited preview.
-export function useInitialLoad(load: () => Promise<void>) {
-  const started = useRef<typeof load | undefined>(undefined);
-  useEffect(() => {
-    if (started.current === load) return;
-    started.current = load;
-    void load();
+// A mount replay must share the first request, especially for selected text read before OAuth.
+export function useInitialLoad<T>(load: () => Promise<T>) {
+  const once = useMemo(() => {
+    let request: Promise<T> | undefined;
+    return () => (request ??= load());
   }, [load]);
+  return usePromise(once, [], { failureToastOptions: { title: "Could not load ToneClone" } });
 }

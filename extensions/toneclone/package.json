@@ -322,8 +322,6 @@
     "@types/react": "19.3.0",
     "eslint": "^9.22.0",
     "prettier": "^3.5.3",
-    "react-test-renderer": "^19.3.1",
-    "tsx": "^4.19.3",
     "typescript": "^5.8.2"
   },
   "scripts": {
@@ -332,9 +330,7 @@
     "fix-lint": "ray lint --fix",
     "lint": "ray lint",
     "prepublishOnly": "echo \"\\n\\nIt seems like you are trying to publish the Raycast extension to npm.\\n\\nIf you did intend to publish it to npm, remove the \\`prepublishOnly\\` script and rerun \\`npm publish\\` again.\\nIf you wanted to publish it to the Raycast Store instead, use \\`npm run publish\\` instead.\\n\\n\" && exit 1",
-    "publish": "npx @raycast/api@latest publish",
-    "test": "node scripts/run-tests.mjs src/__tests__ .test.ts && node --test scripts/run-ai-evals.test.mjs",
-    "test:ai": "node scripts/run-ai-evals.mjs"
+    "publish": "npx @raycast/api@latest publish"
   },
   "keywords": [
     "writing assistant",

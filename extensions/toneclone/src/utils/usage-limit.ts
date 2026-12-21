@@ -1,4 +1,4 @@
-import { open, Toast } from "@raycast/api";
+import { open } from "@raycast/api";
 
 // Fixed, never taken from a response: the API URL preference can point anywhere.
 const BILLING_URL = "https://app.toneclone.ai/billing";
@@ -83,7 +83,7 @@ export function usageLimitToast(error: UsageLimitError) {
 }
 
 /** Failure toast for a request. A spent allowance gets its own title and an action. */
-export function failureToast(error: unknown, title: string, fallback = "Unknown error"): Toast.Options {
-  if (error instanceof UsageLimitError) return { style: Toast.Style.Failure, ...usageLimitToast(error) };
-  return { style: Toast.Style.Failure, title, message: error instanceof Error ? error.message : fallback };
+export function failureOptions(error: unknown, title: string, fallback = "Unknown error") {
+  if (error instanceof UsageLimitError) return usageLimitToast(error);
+  return { title, message: error instanceof Error ? error.message : fallback };
 }

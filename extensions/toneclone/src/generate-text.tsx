@@ -27,7 +27,8 @@ import { usePersonaCards } from "./utils/use-persona-cards";
 import { loadInitialData } from "./utils/data-loader";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { extensionDeeplink } from "./utils/deeplink";
-import { failureToast } from "./utils/usage-limit";
+import { showFailureToast } from "@raycast/utils";
+import { failureOptions } from "./utils/usage-limit";
 
 interface GenerateFormValues {
   personaId: string;
@@ -40,7 +41,7 @@ export function GenerateForm({ reply, instructions = "" }: { reply?: string; ins
   const [message, setMessage] = useState(reply ?? "");
   const { push } = useNavigation();
   const [personas, setPersonas] = useState<Persona[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
+
   const [isSubmitting, setIsSubmitting] = useState(false);
   const {
     personaId: currentPersona,
@@ -91,33 +92,21 @@ export function GenerateForm({ reply, instructions = "" }: { reply?: string; ins
   const isBuiltInPersona = selectedPersona?.isBuiltIn || false;
 
   const loadData = useCallback(async () => {
-    try {
-      setIsLoading(true);
+    const data = await loadInitialData({
+      command: "generate",
+      loadKnowledgeCards: true,
+    });
 
-      const data = await loadInitialData({
-        command: "generate",
-        loadKnowledgeCards: true,
-      });
+    setPersonas(data.personas);
+    setPresets(data.presets);
+    setActiveApp(data.frontmostApp?.name || "Unknown");
 
-      setPersonas(data.personas);
-      setPresets(data.presets);
-      setActiveApp(data.frontmostApp?.name || "Unknown");
-
-      if (data.selectedPersonaId) {
-        initialize(data.selectedPersonaId, data.knowledgeCards, data.defaultKnowledgeCards, data.cardsFailed);
-      }
-    } catch (error) {
-      await showToast({
-        style: Toast.Style.Failure,
-        title: "Failed to load data",
-        message: error instanceof Error ? error.message : "Please check your sign-in and internet connection",
-      });
-    } finally {
-      setIsLoading(false);
+    if (data.selectedPersonaId) {
+      initialize(data.selectedPersonaId, data.knowledgeCards, data.defaultKnowledgeCards, data.cardsFailed);
     }
   }, [initialize]);
 
-  useInitialLoad(loadData);
+  const { isLoading } = useInitialLoad(loadData);
 
   const handleSubmit = useCallback(
     async (values: GenerateFormValues) => {
@@ -194,6 +183,7 @@ export function GenerateForm({ reply, instructions = "" }: { reply?: string; ins
         push(
           <GeneratedTextDetail
             content={response.content}
+            replyContext={replying ? message : undefined}
             prompt={promptValue || "Reply to selection"}
             personaName={personas.find((p) => p.personaId === values.personaId)?.name || "Unknown"}
             personaId={values.personaId}
@@ -203,7 +193,10 @@ export function GenerateForm({ reply, instructions = "" }: { reply?: string; ins
           />,
         );
       } catch (error) {
-        await showToast(failureToast(error, "Generation Failed", "Please check your sign-in and try again"));
+        await showFailureToast(
+          error,
+          failureOptions(error, "Generation Failed", "Please check your sign-in and try again"),
+        );
       } finally {
         setIsSubmitting(false);
       }
@@ -350,6 +343,7 @@ export function GenerateForm({ reply, instructions = "" }: { reply?: string; ins
 }
 
 function GeneratedTextDetail({
+  replyContext,
   content,
   prompt,
   personaName: initialName,
@@ -358,6 +352,7 @@ function GeneratedTextDetail({
   personas,
   knowledgeCards: initialCards,
 }: {
+  replyContext?: string;
   content: string;
   prompt: string;
   personaName: string;
@@ -388,7 +383,7 @@ function GeneratedTextDetail({
       regeneratePrompt: string,
       selectedPersonaId?: string,
       selectedKnowledgeCardIds?: string[],
-    ): Promise<string> => {
+    ): Promise<string | undefined> => {
       try {
         setIsRegenerating(true);
 
@@ -411,6 +406,7 @@ function GeneratedTextDetail({
         const request: QueryRequest = {
           personaId: personaToUse,
           prompt: regeneratePrompt,
+          context: replyContext,
           // Don't include knowledge cards for built-in personas
           knowledgeCardIds:
             !isBuiltInForRegeneration && knowledgeCardsToUse.length > 0 ? knowledgeCardsToUse : undefined,
@@ -430,13 +426,13 @@ function GeneratedTextDetail({
         setEditableContent(response.content);
         return response.content;
       } catch (error) {
-        await showToast(failureToast(error, "Regeneration Failed"));
-        throw error; // Re-throw so the calling function can handle it
+        await showFailureToast(error, failureOptions(error, "Regeneration Failed"));
+        return undefined;
       } finally {
         setIsRegenerating(false);
       }
     },
-    [personaId, knowledgeCardIds, editableContent],
+    [personaId, knowledgeCardIds, editableContent, replyContext],
   );
 
   const handleMakeShorter = useCallback(async () => {
@@ -548,7 +544,11 @@ function CustomPromptForm({
   knowledgeCards,
   onSuccess,
 }: {
-  onPromptSubmit: (prompt: string, selectedPersonaId: string, selectedKnowledgeCardIds: string[]) => Promise<string>;
+  onPromptSubmit: (
+    prompt: string,
+    selectedPersonaId: string,
+    selectedKnowledgeCardIds: string[],
+  ) => Promise<string | undefined>;
   currentContent: string;
   personaId: string;
   knowledgeCardIds: string[];
@@ -595,6 +595,7 @@ function CustomPromptForm({
     try {
       setIsSubmitting(true);
       const newContent = await onPromptSubmit(customPrompt.trim(), selectedPersonaId, active.ids);
+      if (newContent === undefined) return;
       onSuccess(newContent, {
         personaId: selectedPersonaId,
         knowledgeCards: cards,
@@ -602,7 +603,7 @@ function CustomPromptForm({
       });
       pop(); // Go back to the GeneratedTextDetail view
     } catch (error) {
-      await showToast(failureToast(error, "Custom Prompt Failed"));
+      await showFailureToast(error, failureOptions(error, "Custom Prompt Failed"));
     } finally {
       setIsSubmitting(false);
     }

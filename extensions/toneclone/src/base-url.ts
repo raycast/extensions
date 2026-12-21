@@ -1,3 +1,4 @@
+import { SignInError } from "./sign-in-error";
 const DEFAULT_API_URL = "https://api.toneclone.ai";
 
 // Validate the user-supplied API URL preference and return it as a base URL.
@@ -13,12 +14,12 @@ export function normalizeBaseUrl(rawPreference: string | undefined): string {
       url.hash ||
       (url.protocol !== "https:" && !(loopback && url.protocol === "http:"))
     ) {
-      throw new Error("API URL must use HTTP or HTTPS protocol");
+      throw new SignInError("API URL must use HTTP or HTTPS protocol");
     }
     // Endpoints are appended as "/path"; a trailing slash would produce "//path".
     return (url.origin + url.pathname).replace(/\/+$/, "");
   } catch {
-    throw new Error(
+    throw new SignInError(
       "Invalid API URL format. Use HTTPS, or HTTP on localhost, without credentials, query parameters or fragments.",
     );
   }

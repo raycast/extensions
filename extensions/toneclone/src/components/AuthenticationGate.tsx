@@ -1,27 +1,26 @@
-import { Action, ActionPanel, List, openExtensionPreferences, Icon } from "@raycast/api";
-import { ComponentType, ReactNode, useEffect, useState } from "react";
+import { Action, ActionPanel, Detail, List, openExtensionPreferences, Icon } from "@raycast/api";
+import { ComponentType, ReactNode } from "react";
+import { SignInError } from "../sign-in-error";
+import { usePromise } from "@raycast/utils";
 import { authorize } from "../auth";
 
 export default function AuthenticationGate({ children }: { children: ReactNode }) {
-  const [ready, setReady] = useState(false);
-  const [error, setError] = useState<string>();
-  const [attempt, setAttempt] = useState(0);
-  useEffect(() => {
-    let active = true;
-    setError(undefined);
-    authorize().then(
-      () => {
-        if (active) setReady(true);
-      },
-      () => {
-        if (active) setError("Sign in to ToneClone, or enter an API key in extension preferences.");
-      },
-    );
-    return () => {
-      active = false;
-    };
-  }, [attempt]);
-  if (ready) return <>{children}</>;
+  const { data, isLoading, revalidate } = usePromise(async () => {
+    try {
+      await authorize();
+      return { ready: true };
+    } catch (reason) {
+      return {
+        ready: false,
+        error:
+          reason instanceof SignInError
+            ? reason.message
+            : "Sign in to ToneClone, or enter an API key in extension preferences.",
+      };
+    }
+  });
+  if (data?.ready) return <>{children}</>;
+  const error = isLoading ? undefined : data?.error;
   return (
     <List isLoading={!error} searchBarPlaceholder="Connect to ToneClone...">
       <List.EmptyView
@@ -30,7 +29,7 @@ export default function AuthenticationGate({ children }: { children: ReactNode }
         icon="toneclone-icon.png"
         actions={
           <ActionPanel>
-            <Action title="Sign in with ToneClone" icon={Icon.Person} onAction={() => setAttempt(attempt + 1)} />
+            <Action title="Sign in with ToneClone" icon={Icon.Person} onAction={() => void revalidate()} />
             <Action title="Use an API Key Instead" icon={Icon.Key} onAction={openExtensionPreferences} />
           </ActionPanel>
         }
@@ -46,5 +45,17 @@ export function withAuthentication(Command: ComponentType) {
         <Command />
       </AuthenticationGate>
     );
+  };
+}
+
+export function withBrowserAuthentication(Command: ComponentType) {
+  const Connected = withAuthentication(Command);
+  return function BrowserCommand() {
+    if (process.platform === "win32") {
+      return (
+        <Detail markdown="Browser tab access is available only on macOS. On Windows, copy the text into Write with ToneClone or select your own writing and run Train from Selection." />
+      );
+    }
+    return <Connected />;
   };
 }

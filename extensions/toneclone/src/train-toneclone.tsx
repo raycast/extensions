@@ -30,7 +30,7 @@ interface TrainingFormValues {
 
 export function TrainingForm({ sample }: { sample?: string }) {
   const [personas, setPersonas] = useState<Persona[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
+
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [defaultPersona, setDefaultPersona] = useState<string>("");
   const [inputType, setInputType] = useState<"text" | "file">("text");
@@ -58,39 +58,28 @@ export function TrainingForm({ sample }: { sample?: string }) {
   }, []);
 
   const loadData = useCallback(async () => {
-    try {
-      setIsLoading(true);
-      const [personasData, lastPersona, lastInputType] = await Promise.all([
-        api.getPersonas(),
-        getLastPersona("train"),
-        getLastInputType(),
-      ]);
+    const [personasData, lastPersona, lastInputType] = await Promise.all([
+      api.getPersonas(),
+      getLastPersona("train"),
+      getLastInputType(),
+    ]);
 
-      setPersonas(personasData);
+    setPersonas(personasData);
 
-      // Set default persona
-      if (lastPersona && personasData.some((p) => p.personaId === lastPersona)) {
-        setDefaultPersona(lastPersona);
-      } else if (personasData.length > 0) {
-        setDefaultPersona(personasData[0].personaId);
-      }
+    // Set default persona
+    if (lastPersona && personasData.some((p) => p.personaId === lastPersona)) {
+      setDefaultPersona(lastPersona);
+    } else if (personasData.length > 0) {
+      setDefaultPersona(personasData[0].personaId);
+    }
 
-      // Set default input type
-      if (sample === undefined && lastInputType) {
-        setInputType(lastInputType);
-      }
-    } catch (error) {
-      await showToast({
-        style: Toast.Style.Failure,
-        title: "Failed to load personas",
-        message: error instanceof Error ? error.message : "Unknown error",
-      });
-    } finally {
-      setIsLoading(false);
+    // Set default input type
+    if (sample === undefined && lastInputType) {
+      setInputType(lastInputType);
     }
   }, [sample]);
 
-  useInitialLoad(loadData);
+  const { isLoading } = useInitialLoad(loadData);
 
   const handleSubmit = useCallback(
     async (values: TrainingFormValues) => {

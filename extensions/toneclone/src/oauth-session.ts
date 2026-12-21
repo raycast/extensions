@@ -1,3 +1,4 @@
+import { SignInError } from "./sign-in-error";
 import { setTimeout as delay } from "node:timers/promises";
 // OAuth transport/state machine kept independent of Raycast for regression tests.
 export interface StoredTokens {
@@ -83,7 +84,7 @@ export class OAuthSession {
         const latest = await this.store.getTokens();
         if (latest?.refreshToken !== current.refreshToken) {
           if (latest?.accessToken && !latest.isExpired()) return latest.accessToken;
-          throw new Error("Session changed. Please retry.");
+          throw new SignInError("Session changed. Please retry.");
         }
       }
       if (!consumed) await this.store.removeTokens();
@@ -110,9 +111,9 @@ export class OAuthSession {
       redirect_uri: authRequest.redirectURI,
     });
     if (!result || result === "consumed")
-      throw new Error("Sign-in expired or was rejected. Please sign in to ToneClone again.");
+      throw new SignInError("Sign-in expired or was rejected. Please sign in to ToneClone again.");
     if (consumed && (await this.store.getTokens())?.refreshToken !== current?.refreshToken) {
-      throw new Error("Session changed during sign-in. Please retry.");
+      throw new SignInError("Session changed during sign-in. Please retry.");
     }
     await this.store.setTokens(result);
     return result.access_token;
@@ -128,7 +129,7 @@ export class OAuthSession {
         signal: AbortSignal.timeout(30_000),
       });
     } catch {
-      throw new Error("Unable to reach ToneClone sign-in. Please try again.");
+      throw new SignInError("Unable to reach ToneClone sign-in. Please try again.");
     }
     // Never put authorization codes, tokens, or provider response bodies in errors/logs.
     if (!response.ok) {
@@ -148,7 +149,7 @@ export class OAuthSession {
         (error?.error === "invalid_grant" || (params.grant_type === "refresh_token" && expiredSession))
       )
         return undefined;
-      throw new Error("ToneClone sign-in is temporarily unavailable. Please try again.");
+      throw new SignInError("ToneClone sign-in is temporarily unavailable. Please try again.");
     }
     const body = (await response.json().catch(() => ({}))) as Partial<TokenResponse>;
     if (
@@ -162,7 +163,7 @@ export class OAuthSession {
       body.token_type.toLowerCase() !== "bearer" ||
       (body.refresh_token !== undefined && typeof body.refresh_token !== "string")
     ) {
-      throw new Error("ToneClone returned an invalid sign-in response. Please try again.");
+      throw new SignInError("ToneClone returned an invalid sign-in response. Please try again.");
     }
     return body as TokenResponse;
   }

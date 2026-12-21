@@ -4,7 +4,7 @@ import { useRef, useState } from "react";
 import { SelectionForm, useSelection } from "./components/SelectionForm";
 import { Preview, replaceSelection, transformSelection } from "./utils/selection-action";
 
-function PreviewForm({ result }: { result: Preview }) {
+function PreviewForm({ result, title }: { result: Preview; title?: string }) {
   const [output, setOutput] = useState(result.output);
   const pending = useRef(false);
   async function finish(copy: boolean) {
@@ -27,7 +27,7 @@ function PreviewForm({ result }: { result: Preview }) {
   }
   return (
     <Form
-      navigationTitle={result.mode === "rewrite" ? "Preview Rewrite" : "Preview Humanize"}
+      {...(title ? { navigationTitle: title } : {})}
       actions={
         <ActionPanel>
           <Action title="Replace Selection" icon={Icon.Pencil} onAction={() => finish(false)} />
@@ -35,8 +35,20 @@ function PreviewForm({ result }: { result: Preview }) {
         </ActionPanel>
       }
     >
-      <Form.TextArea id="output" title="Result" value={output} onChange={setOutput} />
-      <Form.TextArea id="original" title="Original" value={result.selected} onChange={() => {}} />
+      <Form.TextArea
+        id="output"
+        title="Result"
+        placeholder="Edit the result before replacing or copying"
+        value={output}
+        onChange={setOutput}
+      />
+      <Form.TextArea
+        id="original"
+        title="Original"
+        placeholder="Original selected text"
+        value={result.selected}
+        onChange={() => {}}
+      />
       <Form.Description text="If the app or selection changes, ToneClone copies the result instead." />
     </Form>
   );
@@ -61,7 +73,9 @@ function Menu() {
     setBusy(true);
     try {
       await transformSelection(selection, action, undefined, process.platform, (result) =>
-        push(<PreviewForm result={result} />),
+        push(
+          <PreviewForm result={result} title={result.mode === "rewrite" ? "Preview Rewrite" : "Preview Humanize"} />,
+        ),
       );
     } finally {
       pending.current = false;

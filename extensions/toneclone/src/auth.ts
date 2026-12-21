@@ -1,3 +1,4 @@
+import { SignInError } from "./sign-in-error";
 import { getPreferenceValues, LocalStorage, OAuth } from "@raycast/api";
 import { createHash } from "node:crypto";
 import { normalizeBaseUrl } from "./base-url";
@@ -45,7 +46,7 @@ async function resolveCredential(): Promise<string> {
   const preferences = getPreferenceValues<Preferences>();
   const key = preferences.apiKey?.trim();
   if (!key && normalizeBaseUrl(preferences.apiUrl) !== "https://api.toneclone.ai") {
-    throw new Error("Browser sign-in is available for api.toneclone.ai. Use an API key for a custom API URL.");
+    throw new SignInError("Browser sign-in is available for api.toneclone.ai. Use an API key for a custom API URL.");
   }
   const token = key || (await oauthSession().authorize());
   // Account identity is used only to discard local selections, never as authorization.
@@ -73,14 +74,14 @@ async function resolveCredential(): Promise<string> {
           redirect: "error",
         });
       } catch {
-        throw new Error("Unable to finish ToneClone account setup. Please try again.");
+        throw new SignInError("Unable to finish ToneClone account setup. Please try again.");
       }
       if (response.status === 401) {
         // signOut() waits on this bootstrap. Don't wait on ourselves or discard a newer session.
         await oauthSession().discardRejected(token);
-        throw new Error("Sign-in expired or was rejected. Sign in to ToneClone again.");
+        throw new SignInError("Sign-in expired or was rejected. Sign in to ToneClone again.");
       }
-      if (!response.ok) throw new Error("Unable to finish ToneClone account setup. Please try again.");
+      if (!response.ok) throw new SignInError("Unable to finish ToneClone account setup. Please try again.");
     }
     await clearPreferences();
     await LocalStorage.setItem("toneclone-auth-identity", identity);
@@ -100,7 +101,7 @@ export async function signOut(): Promise<void> {
   await LocalStorage.removeItem("toneclone-auth-identity");
   await clearPreferences();
   if (getPreferenceValues<Preferences>().apiKey?.trim()) {
-    throw new Error("To disconnect an API key, remove it in ToneClone extension preferences.");
+    throw new SignInError("To disconnect an API key, remove it in ToneClone extension preferences.");
   }
 }
 

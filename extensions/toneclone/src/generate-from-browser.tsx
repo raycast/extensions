@@ -1,7 +1,7 @@
 import { useInitialLoad } from "./utils/use-initial-load";
 import { browserSource, pagePreview } from "./utils/browser-source";
 import { signOut } from "./auth";
-import { withAuthentication } from "./components/AuthenticationGate";
+import { withBrowserAuthentication } from "./components/AuthenticationGate";
 import {
   Action,
   ActionPanel,
@@ -28,7 +28,8 @@ import { getPersonaIcon } from "./utils/persona";
 import { usePersonaCards } from "./utils/use-persona-cards";
 import { loadInitialData } from "./utils/data-loader";
 import { ErrorBoundary } from "./components/ErrorBoundary";
-import { failureToast } from "./utils/usage-limit";
+import { showFailureToast } from "@raycast/utils";
+import { failureOptions } from "./utils/usage-limit";
 import { extensionDeeplink } from "./utils/deeplink";
 
 interface GenerateFromBrowserFormValues {
@@ -41,7 +42,7 @@ interface GenerateFromBrowserFormValues {
 function GenerateFromBrowserForm() {
   const { push } = useNavigation();
   const [personas, setPersonas] = useState<Persona[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
+
   const [isSubmitting, setIsSubmitting] = useState(false);
   const {
     personaId: currentPersona,
@@ -134,37 +135,25 @@ function GenerateFromBrowserForm() {
   const isBuiltInPersona = selectedPersona?.isBuiltIn || false;
 
   const loadData = useCallback(async () => {
-    try {
-      setIsLoading(true);
+    // Load browser extension data for context
+    const url = await loadBrowserData();
 
-      // Load browser extension data for context
-      const url = await loadBrowserData();
+    const data = await loadInitialData({
+      command: "generate-browser",
+      url,
+      loadKnowledgeCards: true,
+    });
 
-      const data = await loadInitialData({
-        command: "generate-browser",
-        url,
-        loadKnowledgeCards: true,
-      });
+    setPersonas(data.personas);
+    setPresets(data.presets);
+    setActiveApp(data.frontmostApp?.name || "Unknown");
 
-      setPersonas(data.personas);
-      setPresets(data.presets);
-      setActiveApp(data.frontmostApp?.name || "Unknown");
-
-      if (data.selectedPersonaId) {
-        initialize(data.selectedPersonaId, data.knowledgeCards, data.defaultKnowledgeCards, data.cardsFailed);
-      }
-    } catch (error) {
-      await showToast({
-        style: Toast.Style.Failure,
-        title: "Failed to load data",
-        message: error instanceof Error ? error.message : "Unknown error",
-      });
-    } finally {
-      setIsLoading(false);
+    if (data.selectedPersonaId) {
+      initialize(data.selectedPersonaId, data.knowledgeCards, data.defaultKnowledgeCards, data.cardsFailed);
     }
   }, [loadBrowserData, initialize]);
 
-  useInitialLoad(loadData);
+  const { isLoading } = useInitialLoad(loadData);
 
   const handleSubmit = useCallback(
     async (values: GenerateFromBrowserFormValues) => {
@@ -259,7 +248,7 @@ function GenerateFromBrowserForm() {
           />,
         );
       } catch (error) {
-        await showToast(failureToast(error, "Generation Failed"));
+        await showFailureToast(error, failureOptions(error, "Generation Failed"));
       } finally {
         setIsSubmitting(false);
       }
@@ -451,7 +440,7 @@ function GeneratedTextDetail({
       regeneratePrompt: string,
       selectedPersonaId?: string,
       selectedKnowledgeCardIds?: string[],
-    ): Promise<string> => {
+    ): Promise<string | undefined> => {
       try {
         setIsRegenerating(true);
 
@@ -494,8 +483,8 @@ function GeneratedTextDetail({
         setEditableContent(response.content);
         return response.content;
       } catch (error) {
-        await showToast(failureToast(error, "Regeneration Failed"));
-        throw error; // Re-throw so the calling function can handle it
+        await showFailureToast(error, failureOptions(error, "Regeneration Failed"));
+        return undefined;
       } finally {
         setIsRegenerating(false);
       }
@@ -612,7 +601,11 @@ function CustomPromptForm({
   knowledgeCards,
   onSuccess,
 }: {
-  onPromptSubmit: (prompt: string, selectedPersonaId: string, selectedKnowledgeCardIds: string[]) => Promise<string>;
+  onPromptSubmit: (
+    prompt: string,
+    selectedPersonaId: string,
+    selectedKnowledgeCardIds: string[],
+  ) => Promise<string | undefined>;
   currentContent: string;
   personaId: string;
   knowledgeCardIds: string[];
@@ -659,6 +652,7 @@ function CustomPromptForm({
     try {
       setIsSubmitting(true);
       const newContent = await onPromptSubmit(customPrompt.trim(), selectedPersonaId, active.ids);
+      if (newContent === undefined) return;
       onSuccess(newContent, {
         personaId: selectedPersonaId,
         knowledgeCards: cards,
@@ -666,7 +660,7 @@ function CustomPromptForm({
       });
       pop(); // Go back to the GeneratedTextDetail view
     } catch (error) {
-      await showToast(failureToast(error, "Custom Prompt Failed"));
+      await showFailureToast(error, failureOptions(error, "Custom Prompt Failed"));
     } finally {
       setIsSubmitting(false);
     }
@@ -748,4 +742,4 @@ function Command() {
   );
 }
 
-export default withAuthentication(Command);
+export default withBrowserAuthentication(Command);

@@ -1,7 +1,7 @@
 import { useInitialLoad } from "./utils/use-initial-load";
 import { browserSource, pagePreview } from "./utils/browser-source";
 import { signOut } from "./auth";
-import { withAuthentication } from "./components/AuthenticationGate";
+import { withBrowserAuthentication } from "./components/AuthenticationGate";
 import {
   Action,
   ActionPanel,
@@ -31,7 +31,7 @@ interface TrainingFromBrowserFormValues {
 
 function TrainingFromBrowserForm() {
   const [personas, setPersonas] = useState<Persona[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
+
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [defaultPersona, setDefaultPersona] = useState<string>("");
   const [activeTab, setActiveTab] = useState<string>("No tab info");
@@ -113,34 +113,22 @@ function TrainingFromBrowserForm() {
   }, []);
 
   const loadData = useCallback(async () => {
-    try {
-      setIsLoading(true);
+    // Load browser extension data for context
+    await loadBrowserData();
 
-      // Load browser extension data for context
-      await loadBrowserData();
+    const [personasData, lastPersona] = await Promise.all([api.getPersonas(), getLastPersona("train-browser")]);
 
-      const [personasData, lastPersona] = await Promise.all([api.getPersonas(), getLastPersona("train-browser")]);
+    setPersonas(personasData);
 
-      setPersonas(personasData);
-
-      // Set default persona
-      if (lastPersona && personasData.some((p) => p.personaId === lastPersona)) {
-        setDefaultPersona(lastPersona);
-      } else if (personasData.length > 0) {
-        setDefaultPersona(personasData[0].personaId);
-      }
-    } catch (error) {
-      await showToast({
-        style: Toast.Style.Failure,
-        title: "Failed to load data",
-        message: error instanceof Error ? error.message : "Unknown error",
-      });
-    } finally {
-      setIsLoading(false);
+    // Set default persona
+    if (lastPersona && personasData.some((p) => p.personaId === lastPersona)) {
+      setDefaultPersona(lastPersona);
+    } else if (personasData.length > 0) {
+      setDefaultPersona(personasData[0].personaId);
     }
   }, [loadBrowserData]);
 
-  useInitialLoad(loadData);
+  const { isLoading } = useInitialLoad(loadData);
 
   // Update editable content when content type changes
   useEffect(() => {
@@ -326,4 +314,4 @@ function Command() {
   return <TrainingFromBrowserForm />;
 }
 
-export default withAuthentication(Command);
+export default withBrowserAuthentication(Command);
