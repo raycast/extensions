@@ -12,6 +12,7 @@ import {
   buildDesertantArgs,
   buildLocalAudioArgs,
   desertantFailure,
+  infoJsonOf,
   localAudioFormat,
   localCapReason,
   localFailureTitle,
@@ -123,9 +124,38 @@ describe("the audio format", () => {
     const plain = buildLocalAudioArgs({ url: "https://x.test/v", format: "f", outputTemplate: "/o", ffmpegPath: "f" });
     expect(plain).not.toContain("--cookies-from-browser");
     expect(plain[plain.indexOf("--playlist-items") + 1]).toBe("1");
-    expect(
-      buildLocalAudioArgs({ url: "u", format: "f", outputTemplate: "/o", ffmpegPath: "f", useConfig: true }),
-    ).not.toContain("--ignore-config");
+    // yt-dlp's configuration file is never read here: no argument can turn it on.
+    expect(plain[0]).toBe("--ignore-config");
+  });
+
+  it("hands yt-dlp the details read already instead of the link, with the same format, sort and refusals", () => {
+    const args = buildLocalAudioArgs({
+      url: "https://www.youtube.com/watch?v=abc",
+      infoFile: "/jobs/run/local-transcript/info.json",
+      format: "bestaudio/best",
+      outputTemplate: "/jobs/run/local-transcript/audio.%(ext)s",
+      ffmpegPath: "/bin/ffmpeg",
+    });
+    expect(args.slice(-2)).toEqual(["--load-info-json", "/jobs/run/local-transcript/info.json"]);
+    expect(args).not.toContain("https://www.youtube.com/watch?v=abc");
+    expect(args[0]).toBe("--ignore-config");
+    expect(args[args.indexOf("--max-downloads") + 1]).toBe("1");
+    expect(args[args.indexOf("--match-filter") + 1]).toBe("!is_live");
+    expect(args[args.indexOf("--format-sort") + 1]).toBe("lang,+abr,+size,+res");
+  });
+
+  it("writes an info file only for a whole dump of one video", () => {
+    expect(infoJsonOf(video({ extractor: "generic" } as Partial<Video>))).toContain('"extractor":"generic"');
+    expect(infoJsonOf(video())).toBeUndefined();
+    expect(infoJsonOf(video({ extractor: "youtube", formats: [] } as Partial<Video>))).toBeUndefined();
+    expect(infoJsonOf(video({ extractor: "youtube", _type: "playlist" } as Partial<Video>))).toBeUndefined();
+  });
+
+  it("counts no live-chat replay as captions", () => {
+    expect(hasCaptions({ subtitles: { live_chat: [{}] } })).toBe(false);
+    expect(hasCaptions({ automatic_captions: { live_chat: [{}] } })).toBe(false);
+    expect(hasCaptions({ subtitles: { live_chat: [{}], de: [{}] } })).toBe(true);
+    expect(hasCaptions({ automatic_captions: { "en-orig": [{}] } })).toBe(true);
   });
 });
 
@@ -219,6 +249,7 @@ describe("the form's choice", () => {
     });
 
   it("is today's caption transcript with the option off, without details, with captions or for a stream", () => {
+    expect(plan({ video: video({ subtitles: { live_chat: [{}] } }) })).toMatchObject({ kind: "local" });
     expect(plan({ on: false })).toEqual({ kind: "captions" });
     expect(plan({ video: undefined })).toEqual({ kind: "captions" });
     expect(plan({ video: video({ subtitles: { en: [{}] } }) })).toEqual({ kind: "captions" });

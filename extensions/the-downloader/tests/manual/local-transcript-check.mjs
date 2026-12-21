@@ -11,7 +11,8 @@
 // worker it starts runs under `sandbox-exec` with every network connection denied except to localhost, and with it the
 // tools the worker starts: nothing (desertant's license check included) can reach anything but this server.
 //
-//   1  a spoken recording: the saved file has the note line and the spoken words; nothing is left in the job folder
+//   1  a spoken recording: the saved file has the note line and the spoken words; nothing is left in the job folder;
+//      the page is read twice (details, captions) and the audio run, handed those details, reads it no more
 //   2  a silent recording: the job ends with "No speech was found in this video."
 //   3  a stop during the audio download (the server sends it slowly): no audio, part or transcript is left anywhere,
 //      and yt-dlp is ended
@@ -273,6 +274,9 @@ const checks = {
         [words.length === 3, `spoken words found: ${words.join(", ") || "none"}`],
         [result.snapshot.format === "Plain text · transcribed locally", `history format: ${result.snapshot.format}`],
         [audioLeft(dir).length === 0, `audio left in the job folder: ${audioLeft(dir).join(", ") || "none"}`],
+        // The details read and the caption run read the page; the audio run is handed those details
+        // (--load-info-json) and asks only for the file.
+        [mediaRequests(from, "/talk") === 2, `${mediaRequests(from, "/talk")} request(s) for the page`],
         [
           fs.readdirSync(c.out).length === 1,
           `download folder holds: ${fs.readdirSync(c.out).join(", ")}; ${mediaRequests(from, "/talk.mp4")} request(s) for the video file`,

@@ -65,8 +65,18 @@ export function localCapReason(
   return `at ${formatClock(duration)} it is longer than ${lengthText(maxSeconds)}, the most set under ${LONGEST_PREFERENCE}`;
 }
 
+/**
+ * True when the metadata lists a caption track of any kind. A live chat's replay (`live_chat`, which a past stream
+ * lists among its subtitles) is no caption track. The form and the worker judge "no captions" by this one test.
+ */
+export function hasCaptions(video: Pick<Video, "subtitles" | "automatic_captions">): boolean {
+  const tracks = (list: Record<string, unknown> | null | undefined) =>
+    Object.keys(list ?? {}).filter((lang) => lang !== "live_chat").length;
+  return tracks(video.subtitles) + tracks(video.automatic_captions) > 0;
+}
+
 /** Which step a local transcript failed at: words and the outcome's title follow from it. */
-export type LocalStep = "cap" | "tool" | "audio" | "convert" | "transcribe" | "speech";
+export type LocalStep = "cap" | "tool" | "model" | "audio" | "convert" | "transcribe" | "speech";
 
 /** A local transcript that could not be made, with the step it ended at (see `JobError.step`). */
 export class LocalTranscriptError extends Error {
@@ -82,7 +92,7 @@ export class LocalTranscriptError extends Error {
 /** The title of a local transcript's failure: an answer about the video, a failed download, or the tool failing. */
 export function localFailureTitle(step: LocalStep | undefined): string {
   if (step === "audio") return "Download Failed";
-  if (step === "convert" || step === "transcribe") return "Transcription Failed";
+  if (step === "model" || step === "convert" || step === "transcribe") return "Transcription Failed";
   return "Transcript Unavailable";
 }
 
@@ -97,9 +107,10 @@ export function capMessage(reason: string): string {
 
 /**
  * The format to ask for: the best audio-only stream as `LOCAL_AUDIO_SORT` ranks them (its language first, then the
- * smallest), limited to the original soundtrack by name where the video has several (never a dub; nothing that
- * could be in another language behind it). A video with one soundtrack takes its smallest audio-only stream, or the
- * smallest file with sound where the site has no audio-only one.
+ * smallest), limited to the original soundtrack by name where the video has several and the site says which one is
+ * the original (nothing that could be in another language behind it). Several soundtracks, none ranked as the original
+ * and none in the video's language: the sort's ranking decides, which may be a dub. A video with one soundtrack takes
+ * its smallest audio-only stream, or the smallest file with sound where the site has no audio-only one.
  */
 export function localAudioFormat(video: Pick<Video, "formats" | "language">): string {
   const original = audioLanguages(video as Video).find((track) => track.original);
@@ -115,9 +126,16 @@ export const LOCAL_AUDIO_SORT = "lang,+abr,+size,+res";
 /** yt-dlp's exit when `--max-downloads` ended the run: it saved the one file asked for. */
 const MAX_DOWNLOADS_EXIT = 101;
 
-/** yt-dlp arguments for the audio: one file of one video, into `outputTemplate`, with the caption path's settings. */
+/**
+ * yt-dlp arguments for the audio: one file of one video, into `outputTemplate`, with the caption path's settings.
+ * `infoFile`: the details the caption path just read, saved as yt-dlp's info JSON, so the audio run asks the site for
+ * the audio only (`--load-info-json`) instead of reading the page again; without it, the link. yt-dlp's configuration
+ * file is always ignored here, whatever Advanced: Use yt-dlp Config File says: a `--download-archive` in it would
+ * record the video (and a later real download would skip it), and a temporary path would put parts outside the job.
+ */
 export function buildLocalAudioArgs(o: {
   url: string;
+  infoFile?: string;
   playlistIndex?: number | null;
   format: string;
   outputTemplate: string;
@@ -125,10 +143,9 @@ export function buildLocalAudioArgs(o: {
   denoPath?: string;
   forceIpv4?: boolean;
   cookiesFromBrowser?: string;
-  useConfig?: boolean;
 }): string[] {
   return [
-    ...ytDlpLead(o.useConfig),
+    ...ytDlpLead(false),
     "--no-playlist",
     "--playlist-items",
     String(o.playlistIndex && Number.isSafeInteger(o.playlistIndex) && o.playlistIndex > 0 ? o.playlistIndex : 1),
@@ -153,8 +170,20 @@ export function buildLocalAudioArgs(o: {
     PROGRESS_TEMPLATE,
     "-o",
     o.outputTemplate,
-    ytdlpTarget(o.url, o.cookiesFromBrowser),
+    ...(o.infoFile ? ["--load-info-json", o.infoFile] : [ytdlpTarget(o.url, o.cookiesFromBrowser)]),
   ];
+}
+
+/**
+ * The caption path's details as an info JSON for `--load-info-json`, or undefined when they are not a whole yt-dlp
+ * dump of one video (no extractor, no formats): then the link is read again.
+ */
+export function infoJsonOf(video: Video): string | undefined {
+  const info = video as Video & { extractor?: unknown; _type?: unknown };
+  if (typeof info.extractor !== "string" || !Array.isArray(video.formats) || video.formats.length === 0)
+    return undefined;
+  if (info._type !== undefined && info._type !== "video") return undefined;
+  return JSON.stringify(video);
 }
 
 /**
@@ -209,6 +238,14 @@ export function parseModelInfo(stdout: string): boolean | undefined {
   }
 }
 
+/** How long the speech model's download (`desertant pull voz`) may take: about 700 MB, over a slow connection too. */
+export const MODEL_PULL_MS = 90 * 60_000;
+
+/** The tool's own command that downloads its speech model to its cache (nothing when it is there). */
+export function buildPullArgs(): string[] {
+  return ["pull", "voz", "--no-color"];
+}
+
 /** The least time desertant is given, the model loaded. */
 export const TRANSCRIBE_BASE_MS = 10 * 60_000;
 /** What a first run adds: the model is about 700 MB, downloaded once. */
@@ -238,9 +275,10 @@ export function localTranscriptText(stdout: string): string | undefined {
 export function withoutPaths(text: string, known: string[] = []): string {
   let out = text;
   for (const file of [...known].sort((a, b) => b.length - a.length)) if (file) out = out.split(file).join("the audio");
-  // Any other path: a token that starts with `/`, `~/` or `./` (not the slash inside a word such as and/or).
+  // Any other path: a token that starts with `/`, `~/` or `./` (not the slash inside a word such as and/or, nor a
+  // web address's).
   return out
-    .replace(/(?<![\w/])(?:~|\.{1,2})?\/[^\s'"`]+/g, "the audio")
+    .replace(/(?<![\w/:])(?:~|\.{1,2})?\/[^\s'"`]+/g, "the audio")
     .replace(/\s+/g, " ")
     .trim();
 }
@@ -277,8 +315,12 @@ export function audioFailureMessage(stderr: string): string {
   return `Couldn't download the audio to transcribe${said ? `: ${said}` : "."}`;
 }
 
+/** The steps a local transcript goes through, in order (`model` only when the speech model is not there). */
+export type LocalStage = "model" | "audio" | "convert" | "transcribe";
+
 /** What the job says it is doing, step by step (`DownloadSession.working`). */
-export function localStageText(stage: "audio" | "convert" | "transcribe", modelReady?: boolean): string {
+export function localStageText(stage: LocalStage, modelReady?: boolean): string {
+  if (stage === "model") return "No captions: downloading desertant's speech model first (about 700 MB, once)";
   if (stage === "audio") return "No captions: downloading the audio to transcribe it on this Mac";
   if (stage === "convert") return "Preparing the audio for transcription";
   if (modelReady === false) return "Downloading desertant's speech model (about 700 MB, once), then transcribing";
@@ -294,7 +336,6 @@ export type LocalTools = {
   denoPath?: string;
   forceIpv4: boolean;
   idleMs: number;
-  useConfig?: boolean;
   desertantPath: string;
 };
 
@@ -310,7 +351,7 @@ export type LocalRun = {
   signal: AbortSignal;
   onSpawn: OnSpawn;
   /** A step began (`localStageText`); `modelReady` with `transcribe`. */
-  onStage?: (stage: "audio" | "convert" | "transcribe", modelReady?: boolean) => void;
+  onStage?: (stage: LocalStage, modelReady?: boolean) => void;
   /** yt-dlp's progress while the audio downloads. */
   onAudioEvent?: (event: YtdlpEvent) => void;
   /**
@@ -320,6 +361,8 @@ export type LocalRun = {
   onFiles?: (destinations: string[], extras: string[]) => void;
   /** desertant's wall-clock limit, for tests; `transcribeLimitMs` otherwise. */
   transcribeLimitMs?: number;
+  /** The speech model download's wall-clock limit, for tests; `MODEL_PULL_MS` otherwise. */
+  pullLimitMs?: number;
 };
 
 const DESTINATION_RE = /^\[download\] Destination:\s*(.+)$/;
@@ -369,9 +412,45 @@ export async function desertantVersion(desertantPath: string, timeoutMs = 10_000
 }
 
 /**
- * Make the transcript: the cap and the tool are checked before anything is asked of the site, then the audio is
- * downloaded, converted and transcribed in `workDir`, which is removed afterwards whatever happened. Resolves with the
- * file's text (`localTranscriptText`); rejects with `LocalTranscriptError`, `AbortError` on a stop, or a tool's error.
+ * Run desertant under a wall-clock limit (it prints little or nothing while it works): a run past `limitMs` is ended
+ * and rejects with a `LocalTranscriptError` of `step`; a stop rejects with `AbortError`.
+ */
+async function runTimed(
+  binary: string,
+  args: string[],
+  o: { limitMs: number; signal: AbortSignal; onSpawn: OnSpawn; cwd?: string; step: LocalStep; tooLong: string },
+) {
+  const clock = new AbortController();
+  const timer = setTimeout(() => clock.abort(), o.limitMs);
+  try {
+    return await runWithWatchdog(binary, args, {
+      // The clock above is the limit; the idle watchdog only a backstop.
+      idleMs: o.limitMs,
+      idleKillMessage: o.tooLong,
+      abortSignal: AbortSignal.any([o.signal, clock.signal]),
+      onSpawn: o.onSpawn,
+      cwd: o.cwd,
+    });
+  } catch (error) {
+    if (error instanceof AbortError && !o.signal.aborted && clock.signal.aborted) {
+      throw new LocalTranscriptError(o.tooLong, o.step);
+    }
+    if (!(error instanceof AbortError) && error instanceof Error && error.message === o.tooLong) {
+      throw new LocalTranscriptError(o.tooLong, o.step);
+    }
+    throw error;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+const minutes = (ms: number) => Math.max(1, Math.round(ms / 60_000));
+
+/**
+ * Make the transcript: the cap and the tool are checked, and the speech model downloaded when it is not there yet,
+ * before anything is asked of the site; then the audio is downloaded, converted and transcribed in `workDir`, which is
+ * removed afterwards whatever happened. Resolves with the file's text (`localTranscriptText`); rejects with
+ * `LocalTranscriptError`, `AbortError` on a stop, or a tool's error.
  */
 export async function transcribeLocally(tools: LocalTools, o: LocalRun): Promise<string> {
   const cap = localCapReason(o.video.duration, o.maxSeconds);
@@ -379,19 +458,46 @@ export async function transcribeLocally(tools: LocalTools, o: LocalRun): Promise
   if (!fs.existsSync(tools.desertantPath)) throw new LocalTranscriptError(toolMissingMessage(), "tool");
   if (o.signal.aborted) throw new AbortError();
 
+  // 0. The speech model, before the site is asked for anything: a first run's 700 MB must not run the audio download
+  // into the transcription's time limit. Its state unknown, the run goes on, with time for the model as before.
+  let modelReady = await desertantModelReady(tools.desertantPath, { signal: o.signal, onSpawn: o.onSpawn });
+  if (modelReady === false) {
+    o.onStage?.("model");
+    const limitMs = o.pullLimitMs ?? MODEL_PULL_MS;
+    const pull = await runTimed(tools.desertantPath, buildPullArgs(), {
+      limitMs,
+      signal: o.signal,
+      onSpawn: o.onSpawn,
+      step: "model",
+      tooLong: `desertant's speech model didn't download within ${minutes(limitMs)} minutes, so it was stopped. Nothing was downloaded from the site.`,
+    });
+    if (pull.code !== 0) {
+      const said = withoutPaths(lastLine(pull.stderr || pull.stdout).replace(/^error:\s*/i, ""));
+      throw new LocalTranscriptError(
+        `desertant couldn't download its speech model${said ? `: ${said.replace(/\.$/, "")}.` : "."} Nothing was downloaded from the site.`,
+        "model",
+      );
+    }
+    modelReady = true;
+  }
+
   const { workDir } = o;
   fs.mkdirSync(workDir, { recursive: true, mode: 0o700 });
   const destinations: string[] = [];
   const speech = path.join(workDir, "speech.m4a");
-  const extras = () => [...destinations, speech];
+  const infoFile = path.join(workDir, "info.json");
+  const extras = () => [...destinations, speech, infoFile];
   try {
-    o.onFiles?.([], [speech]);
-    // 1. The audio: one download from the site.
+    o.onFiles?.([], extras());
+    // 1. The audio: one download from the site, of the details the caption path just read when they are whole.
+    const info = infoJsonOf(o.video);
+    if (info) fs.writeFileSync(infoFile, info, { mode: 0o600 });
     o.onStage?.("audio");
     const download = await runWithWatchdog(
       tools.ytdlPath,
       buildLocalAudioArgs({
         url: o.url,
+        infoFile: info ? infoFile : undefined,
         playlistIndex: o.video.playlist_index,
         format: localAudioFormat(o.video),
         outputTemplate: path.join(workDir, "audio.%(ext)s"),
@@ -399,7 +505,6 @@ export async function transcribeLocally(tools: LocalTools, o: LocalRun): Promise
         denoPath: tools.denoPath,
         forceIpv4: tools.forceIpv4,
         cookiesFromBrowser: o.cookiesFromBrowser,
-        useConfig: tools.useConfig,
       }),
       {
         idleMs: tools.idleMs,
@@ -445,36 +550,20 @@ export async function transcribeLocally(tools: LocalTools, o: LocalRun): Promise
     }
     // Only the converted file is needed from here on.
     fs.rmSync(audio, { force: true });
+    fs.rmSync(infoFile, { force: true });
 
     // 3. The transcript, on this Mac.
-    const modelReady = await desertantModelReady(tools.desertantPath, { signal: o.signal, onSpawn: o.onSpawn });
     o.onStage?.("transcribe", modelReady);
     const seconds = o.video.duration > 0 ? o.video.duration : converted;
     const limitMs = o.transcribeLimitMs ?? transcribeLimitMs(seconds, modelReady);
-    const tooLong = `desertant didn't finish within ${Math.max(1, Math.round(limitMs / 60_000))} minutes, so it was ended.`;
-    const clock = new AbortController();
-    const timer = setTimeout(() => clock.abort(), limitMs);
-    let result;
-    try {
-      result = await runWithWatchdog(tools.desertantPath, buildDesertantArgs(speech), {
-        // It prints nothing while it works: the clock above is its limit, this only a backstop.
-        idleMs: limitMs,
-        idleKillMessage: tooLong,
-        abortSignal: AbortSignal.any([o.signal, clock.signal]),
-        onSpawn: o.onSpawn,
-        cwd: workDir,
-      });
-    } catch (error) {
-      if (error instanceof AbortError && !o.signal.aborted && clock.signal.aborted) {
-        throw new LocalTranscriptError(tooLong, "transcribe");
-      }
-      if (!(error instanceof AbortError) && error instanceof Error && error.message === tooLong) {
-        throw new LocalTranscriptError(tooLong, "transcribe");
-      }
-      throw error;
-    } finally {
-      clearTimeout(timer);
-    }
+    const result = await runTimed(tools.desertantPath, buildDesertantArgs(speech), {
+      limitMs,
+      signal: o.signal,
+      onSpawn: o.onSpawn,
+      cwd: workDir,
+      step: "transcribe",
+      tooLong: `desertant didn't finish within ${minutes(limitMs)} minutes, so it was ended.`,
+    });
     if (result.code !== 0) {
       if (isNoSpeech(result.stderr)) throw new LocalTranscriptError(NO_SPEECH_MESSAGE, "speech");
       throw new LocalTranscriptError(desertantFailure(result.stderr, [speech, workDir]), "transcribe");
@@ -509,12 +598,9 @@ export function localTranscriptPlan(o: {
 }): LocalPlan {
   const { video } = o;
   if (!o.on || !video) return { kind: "captions" };
-  const captions =
-    Object.keys(video.subtitles ?? {}).filter((lang) => lang !== "live_chat").length +
-    Object.keys(video.automatic_captions ?? {}).length;
   // A stream has no transcript yet (the caption path refuses it).
   const live = ["is_live", "is_upcoming", "post_live"].includes(video.live_status ?? "");
-  if (captions > 0 || live) return { kind: "captions" };
+  if (hasCaptions(video) || live) return { kind: "captions" };
   const cap = localCapReason(video.duration, o.maxSeconds);
   if (cap) return { kind: "refuse", title: "Transcript Unavailable", message: capMessage(cap) };
   if (!o.desertantFound) {

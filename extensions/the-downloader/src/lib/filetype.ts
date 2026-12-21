@@ -2,7 +2,7 @@ import { SourceType, Video } from "../types.js";
 import { ToolId } from "./tools.js";
 import { galleryMayHaveVideo, needsJsRuntime } from "./detect.js";
 import { isMediaFileUrl } from "./direct-file.js";
-import { localCapReason } from "./local-transcript.js";
+import { hasCaptions, localCapReason } from "./local-transcript.js";
 
 /** What the user wants out of a URL — the Download form's second field. `file`: the link's file as it is. */
 export type Filetype = "image" | "video" | "audio" | "transcript" | "website" | "file";
@@ -117,14 +117,8 @@ export function isSingleVideo(video: Video): boolean {
   );
 }
 
-/** True when the metadata lists a caption track of any kind (a live chat is none). */
-export function hasCaptions(video: Pick<Video, "subtitles" | "automatic_captions">): boolean {
-  return (
-    Object.keys(video.subtitles ?? {}).filter((lang) => lang !== "live_chat").length +
-      Object.keys(video.automatic_captions ?? {}).length >
-    0
-  );
-}
+/** True when the metadata lists a caption track of any kind (a live chat's replay is none): see `hasCaptions`. */
+export { hasCaptions };
 
 /**
  * What the probed media can't give, by filetype. Only explicit evidence

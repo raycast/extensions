@@ -13,7 +13,17 @@ import {
   listJobs,
   queueOverlay,
 } from "./client.js";
-import { JobSpec, MarkerFile, PausedMarker, QUEUED_FILE, VideoJobSpec, isLiveSpec, readJson } from "./files.js";
+import {
+  JobReservation,
+  JobSpec,
+  MarkerFile,
+  PausedMarker,
+  QUEUED_FILE,
+  TranscriptJobSpec,
+  VideoJobSpec,
+  isLiveSpec,
+  readJson,
+} from "./files.js";
 
 // How the views show the queue: the words for a waiting or paused job, the lists Download History groups them in,
 // and the decisions its actions make. No Raycast here, so all of it is tested; the views only paint it.
@@ -293,10 +303,26 @@ export async function resumeVerdict(
   return check.blocked ? { ok: false, title: check.title, message: check.message } : { ok: true };
 }
 
-/** Whether the YouTube cooldown judges this job's resume (see `resumeVerdict`): a YouTube video that is no recording. */
-export function resumeGated(spec: JobSpec): spec is VideoJobSpec & { youtube: NonNullable<VideoJobSpec["youtube"]> } {
+/**
+ * Whether the YouTube cooldown judges this job's resume (see `resumeVerdict`): a YouTube video that is no recording,
+ * or a YouTube transcript that may be made on this Mac (its audio is a download from the site, as a video's is).
+ */
+export function resumeGated(
+  spec: JobSpec,
+): spec is (VideoJobSpec | TranscriptJobSpec) & { youtube: NonNullable<VideoJobSpec["youtube"]> } {
+  if (spec.kind === "transcript") return Boolean(spec.local && spec.youtube);
   if (spec.kind !== "video" || !spec.youtube) return false;
   return !isLiveSpec(spec);
+}
+
+/**
+ * The reservation a resume holds again (it was counted when the job was queued, and lapsed while it was paused): a
+ * video's, or a transcript's that may be made on this Mac. Undefined for every other job.
+ */
+export function resumeReservation(spec: JobSpec): JobReservation | undefined {
+  if (spec.kind === "video") return spec.reservation;
+  if (spec.kind === "transcript" && spec.local) return spec.reservation;
+  return undefined;
 }
 
 /** What Resume All Downloads says: how many were resumed, how many were not and why (the first reason). */

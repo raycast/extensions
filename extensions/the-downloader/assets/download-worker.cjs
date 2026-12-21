@@ -12647,6 +12647,10 @@ function localCapReason(duration2, maxSeconds) {
   if (duration2 <= maxSeconds) return void 0;
   return `at ${formatClock(duration2)} it is longer than ${lengthText(maxSeconds)}, the most set under ${LONGEST_PREFERENCE}`;
 }
+function hasCaptions(video) {
+  const tracks = (list2) => Object.keys(list2 ?? {}).filter((lang) => lang !== "live_chat").length;
+  return tracks(video.subtitles) + tracks(video.automatic_captions) > 0;
+}
 var LocalTranscriptError = class extends Error {
   constructor(message, step) {
     super(message);
@@ -12657,7 +12661,7 @@ var LocalTranscriptError = class extends Error {
 };
 function localFailureTitle(step) {
   if (step === "audio") return "Download Failed";
-  if (step === "convert" || step === "transcribe") return "Transcription Failed";
+  if (step === "model" || step === "convert" || step === "transcribe") return "Transcription Failed";
   return "Transcript Unavailable";
 }
 function toolMissingMessage() {
@@ -12674,7 +12678,7 @@ var LOCAL_AUDIO_SORT = "lang,+abr,+size,+res";
 var MAX_DOWNLOADS_EXIT2 = 101;
 function buildLocalAudioArgs(o2) {
   return [
-    ...ytDlpLead(o2.useConfig),
+    ...ytDlpLead(false),
     "--no-playlist",
     "--playlist-items",
     String(o2.playlistIndex && Number.isSafeInteger(o2.playlistIndex) && o2.playlistIndex > 0 ? o2.playlistIndex : 1),
@@ -12699,8 +12703,15 @@ function buildLocalAudioArgs(o2) {
     PROGRESS_TEMPLATE,
     "-o",
     o2.outputTemplate,
-    ytdlpTarget(o2.url, o2.cookiesFromBrowser)
+    ...o2.infoFile ? ["--load-info-json", o2.infoFile] : [ytdlpTarget(o2.url, o2.cookiesFromBrowser)]
   ];
+}
+function infoJsonOf(video) {
+  const info = video;
+  if (typeof info.extractor !== "string" || !Array.isArray(video.formats) || video.formats.length === 0)
+    return void 0;
+  if (info._type !== void 0 && info._type !== "video") return void 0;
+  return JSON.stringify(video);
 }
 function buildConvertArgs(input, output) {
   return [
@@ -12744,6 +12755,10 @@ function parseModelInfo(stdout) {
     return void 0;
   }
 }
+var MODEL_PULL_MS = 90 * 6e4;
+function buildPullArgs() {
+  return ["pull", "voz", "--no-color"];
+}
 var TRANSCRIBE_BASE_MS = 10 * 6e4;
 var MODEL_DOWNLOAD_MS = 60 * 6e4;
 function transcribeLimitMs(seconds, modelReady) {
@@ -12761,7 +12776,7 @@ ${lines.join("\n")}
 function withoutPaths(text, known = []) {
   let out = text;
   for (const file of [...known].sort((a2, b) => b.length - a2.length)) if (file) out = out.split(file).join("the audio");
-  return out.replace(/(?<![\w/])(?:~|\.{1,2})?\/[^\s'"`]+/g, "the audio").replace(/\s+/g, " ").trim();
+  return out.replace(/(?<![\w/:])(?:~|\.{1,2})?\/[^\s'"`]+/g, "the audio").replace(/\s+/g, " ").trim();
 }
 function lastLine(text) {
   return text.split(/\r?\n/).map((line) => line.trim()).filter(Boolean).at(-1) ?? "";
@@ -12780,6 +12795,7 @@ function audioFailureMessage(stderr) {
   return `Couldn't download the audio to transcribe${said ? `: ${said}` : "."}`;
 }
 function localStageText(stage, modelReady) {
+  if (stage === "model") return "No captions: downloading desertant's speech model first (about 700 MB, once)";
   if (stage === "audio") return "No captions: downloading the audio to transcribe it on this Mac";
   if (stage === "convert") return "Preparing the audio for transcription";
   if (modelReady === false) return "Downloading desertant's speech model (about 700 MB, once), then transcribing";
@@ -12812,31 +12828,79 @@ async function desertantModelReady(desertantPath, o2 = {}) {
     return void 0;
   }
 }
+async function runTimed(binary, args, o2) {
+  const clock = new AbortController();
+  const timer = setTimeout(() => clock.abort(), o2.limitMs);
+  try {
+    return await runWithWatchdog(binary, args, {
+      // The clock above is the limit; the idle watchdog only a backstop.
+      idleMs: o2.limitMs,
+      idleKillMessage: o2.tooLong,
+      abortSignal: AbortSignal.any([o2.signal, clock.signal]),
+      onSpawn: o2.onSpawn,
+      cwd: o2.cwd
+    });
+  } catch (error) {
+    if (error instanceof AbortError && !o2.signal.aborted && clock.signal.aborted) {
+      throw new LocalTranscriptError(o2.tooLong, o2.step);
+    }
+    if (!(error instanceof AbortError) && error instanceof Error && error.message === o2.tooLong) {
+      throw new LocalTranscriptError(o2.tooLong, o2.step);
+    }
+    throw error;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+var minutes = (ms) => Math.max(1, Math.round(ms / 6e4));
 async function transcribeLocally(tools, o2) {
   const cap = localCapReason(o2.video.duration, o2.maxSeconds);
   if (cap) throw new LocalTranscriptError(capMessage(cap), "cap");
   if (!import_node_fs13.default.existsSync(tools.desertantPath)) throw new LocalTranscriptError(toolMissingMessage(), "tool");
   if (o2.signal.aborted) throw new AbortError();
+  let modelReady = await desertantModelReady(tools.desertantPath, { signal: o2.signal, onSpawn: o2.onSpawn });
+  if (modelReady === false) {
+    o2.onStage?.("model");
+    const limitMs = o2.pullLimitMs ?? MODEL_PULL_MS;
+    const pull = await runTimed(tools.desertantPath, buildPullArgs(), {
+      limitMs,
+      signal: o2.signal,
+      onSpawn: o2.onSpawn,
+      step: "model",
+      tooLong: `desertant's speech model didn't download within ${minutes(limitMs)} minutes, so it was stopped. Nothing was downloaded from the site.`
+    });
+    if (pull.code !== 0) {
+      const said = withoutPaths(lastLine(pull.stderr || pull.stdout).replace(/^error:\s*/i, ""));
+      throw new LocalTranscriptError(
+        `desertant couldn't download its speech model${said ? `: ${said.replace(/\.$/, "")}.` : "."} Nothing was downloaded from the site.`,
+        "model"
+      );
+    }
+    modelReady = true;
+  }
   const { workDir } = o2;
   import_node_fs13.default.mkdirSync(workDir, { recursive: true, mode: 448 });
   const destinations = [];
   const speech = import_node_path13.default.join(workDir, "speech.m4a");
-  const extras = () => [...destinations, speech];
+  const infoFile = import_node_path13.default.join(workDir, "info.json");
+  const extras = () => [...destinations, speech, infoFile];
   try {
-    o2.onFiles?.([], [speech]);
+    o2.onFiles?.([], extras());
+    const info = infoJsonOf(o2.video);
+    if (info) import_node_fs13.default.writeFileSync(infoFile, info, { mode: 384 });
     o2.onStage?.("audio");
     const download = await runWithWatchdog(
       tools.ytdlPath,
       buildLocalAudioArgs({
         url: o2.url,
+        infoFile: info ? infoFile : void 0,
         playlistIndex: o2.video.playlist_index,
         format: localAudioFormat(o2.video),
         outputTemplate: import_node_path13.default.join(workDir, "audio.%(ext)s"),
         ffmpegPath: tools.ffmpegPath,
         denoPath: tools.denoPath,
         forceIpv4: tools.forceIpv4,
-        cookiesFromBrowser: o2.cookiesFromBrowser,
-        useConfig: tools.useConfig
+        cookiesFromBrowser: o2.cookiesFromBrowser
       }),
       {
         idleMs: tools.idleMs,
@@ -12879,34 +12943,18 @@ async function transcribeLocally(tools, o2) {
       throw new LocalTranscriptError(`ffmpeg couldn't prepare the audio${said ? `: ${said}` : "."}`, "convert");
     }
     import_node_fs13.default.rmSync(audio, { force: true });
-    const modelReady = await desertantModelReady(tools.desertantPath, { signal: o2.signal, onSpawn: o2.onSpawn });
+    import_node_fs13.default.rmSync(infoFile, { force: true });
     o2.onStage?.("transcribe", modelReady);
     const seconds = o2.video.duration > 0 ? o2.video.duration : converted;
     const limitMs = o2.transcribeLimitMs ?? transcribeLimitMs(seconds, modelReady);
-    const tooLong = `desertant didn't finish within ${Math.max(1, Math.round(limitMs / 6e4))} minutes, so it was ended.`;
-    const clock = new AbortController();
-    const timer = setTimeout(() => clock.abort(), limitMs);
-    let result;
-    try {
-      result = await runWithWatchdog(tools.desertantPath, buildDesertantArgs(speech), {
-        // It prints nothing while it works: the clock above is its limit, this only a backstop.
-        idleMs: limitMs,
-        idleKillMessage: tooLong,
-        abortSignal: AbortSignal.any([o2.signal, clock.signal]),
-        onSpawn: o2.onSpawn,
-        cwd: workDir
-      });
-    } catch (error) {
-      if (error instanceof AbortError && !o2.signal.aborted && clock.signal.aborted) {
-        throw new LocalTranscriptError(tooLong, "transcribe");
-      }
-      if (!(error instanceof AbortError) && error instanceof Error && error.message === tooLong) {
-        throw new LocalTranscriptError(tooLong, "transcribe");
-      }
-      throw error;
-    } finally {
-      clearTimeout(timer);
-    }
+    const result = await runTimed(tools.desertantPath, buildDesertantArgs(speech), {
+      limitMs,
+      signal: o2.signal,
+      onSpawn: o2.onSpawn,
+      cwd: workDir,
+      step: "transcribe",
+      tooLong: `desertant didn't finish within ${minutes(limitMs)} minutes, so it was ended.`
+    });
     if (result.code !== 0) {
       if (isNoSpeech(result.stderr)) throw new LocalTranscriptError(NO_SPEECH_MESSAGE, "speech");
       throw new LocalTranscriptError(desertantFailure(result.stderr, [speech, workDir]), "transcribe");
@@ -13034,8 +13082,8 @@ function capText(maxSeconds) {
   if (!maxSeconds) return "Stopped at the length limit.";
   const hours = maxSeconds / 3600;
   if (Number.isInteger(hours)) return `Stopped at the ${hours}-hour limit.`;
-  const minutes = Math.round(maxSeconds / 60);
-  return `Stopped at the ${minutes}-minute limit.`;
+  const minutes2 = Math.round(maxSeconds / 60);
+  return `Stopped at the ${minutes2}-minute limit.`;
 }
 function endText(endedBy, failure, maxSeconds, notice) {
   switch (endedBy) {
@@ -13263,8 +13311,8 @@ var Parser = class {
   timestampToSeconds(srtTimestamp) {
     const [rest, millisecondsString] = srtTimestamp.split(",");
     const milliseconds = parseInt(millisecondsString);
-    const [hours, minutes, seconds] = rest.split(":").map((x) => parseInt(x));
-    const result = milliseconds * 1e-3 + seconds + 60 * minutes + 3600 * hours;
+    const [hours, minutes2, seconds] = rest.split(":").map((x) => parseInt(x));
+    const result = milliseconds * 1e-3 + seconds + 60 * minutes2 + 3600 * hours;
     return Math.round(result * 1e3) / 1e3;
   }
   correctFormat(time) {
@@ -36181,7 +36229,7 @@ async function runTranscript(spec, ctx, deps) {
     );
     return { filePath: saveTranscript(spec.folder, title, transcript), title };
   } catch (error) {
-    if (!spec.local || !(deps?.localPlatform ?? localTranscriptPlatform()) || ctx.signal.aborted || !(error instanceof NoTranscriptError) || error.reason !== "none" || isLiveStream(error.video)) {
+    if (!spec.local || !(deps?.localPlatform ?? localTranscriptPlatform()) || ctx.signal.aborted || !(error instanceof NoTranscriptError) || error.reason === "failed" || hasCaptions(error.video) || isLiveStream(error.video)) {
       throw error;
     }
     return runLocalTranscript(spec, spec.local, error.video, ctx, deps);
@@ -36197,7 +36245,7 @@ async function runLocalTranscript(spec, local, video, ctx, deps) {
       denoPath: runtimeFor(spec.url, spec.tools.denoPath),
       forceIpv4: spec.tools.forceIpv4,
       idleMs: spec.tools.idleMs,
-      useConfig: spec.tools.useConfig,
+      // No useConfig: the audio run always ignores yt-dlp's configuration file (see `buildLocalAudioArgs`).
       desertantPath: local.desertantPath
     },
     {
@@ -36212,7 +36260,8 @@ async function runLocalTranscript(spec, local, video, ctx, deps) {
       onAudioEvent: (event) => session.ytdlp(event),
       // A worker that dies leaves these for the settle step to remove (`cleanUpRun`).
       onFiles: (destinations, extras) => ctx.onCleanupState({ ...emptyCleanup(), destinations, extras }),
-      transcribeLimitMs: deps?.transcribeLimitMs
+      transcribeLimitMs: deps?.transcribeLimitMs,
+      pullLimitMs: deps?.pullLimitMs
     }
   );
   const title = sanitizeVideoTitle(video.title);

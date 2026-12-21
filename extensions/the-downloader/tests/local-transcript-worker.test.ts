@@ -81,7 +81,7 @@ const leftovers = (dir: string): string[] =>
   fs
     .readdirSync(dir, { recursive: true })
     .map(String)
-    .filter((name) => /audio\.|speech\.m4a|local-transcript/.test(name));
+    .filter((name) => /audio\.|speech\.m4a|info\.json|local-transcript/.test(name));
 
 async function until(test: () => boolean, ms = 10_000): Promise<void> {
   const deadline = Date.now() + ms;
@@ -119,13 +119,21 @@ describe("a transcript job that may transcribe on this Mac", () => {
     expect(audioRuns(log)).toHaveLength(1);
     const audio = audioRuns(log)[0];
     expect(audio[audio.indexOf("-o") + 1]).toBe(path.join(dir, "local-transcript", "audio.%(ext)s"));
-    expect(audio.at(-1)).toBe(URL);
+    // The details the caption path read, handed over: the audio run reads no page, and never the config file.
+    expect(audio.slice(-2)).toEqual(["--load-info-json", path.join(dir, "local-transcript", "info.json")]);
+    expect(audio).not.toContain(URL);
+    expect(audio[0]).toBe("--ignore-config");
     const [ffmpeg] = toolRuns(log, "ffmpeg");
     expect(ffmpeg.at(-1)).toBe(path.join(dir, "local-transcript", "speech.m4a"));
+    // The model's state is asked before anything is asked of the site.
     expect(toolRuns(log, "desertant").map((args) => args.slice(1))).toEqual([
       ["info", "voz", "--json"],
       ["voz", "--quiet", "--format", "txt", path.join(dir, "local-transcript", "speech.m4a")],
     ]);
+    const order = runs(log).map((args) =>
+      args[0] === "desertant" ? args[1] : args.includes("--format-sort") ? "audio" : "-",
+    );
+    expect(order.indexOf("info")).toBeLessThan(order.indexOf("audio"));
     expect(leftovers(dir)).toEqual([]);
     expect(stateOf(dir)!.cleanup.extras).toEqual([]);
     expect(stateOf(dir)!.children).toEqual([]);
@@ -291,6 +299,125 @@ describe("a transcript job that may transcribe on this Mac", () => {
     }, 20_000);
   }
 
+  it("hands the audio run the caption path's details as an info file, and reads the link when they are not whole", async () => {
+    const { dir, log } = job();
+    const seen = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "local-info-")), "info.json");
+    process.env.FAKE_INFO_SEEN = seen;
+    await run(dir);
+    expect(JSON.parse(fs.readFileSync(seen, "utf8"))).toMatchObject({ id: "abc", extractor: "generic", duration: 60 });
+    expect(leftovers(dir)).toEqual([]);
+
+    const partial = job();
+    process.env.FAKE_INFO = JSON.stringify({ id: "abc", title: "Talk", duration: 60 });
+    await run(partial.dir);
+    const [audio] = audioRuns(partial.log);
+    expect(audio).not.toContain("--load-info-json");
+    expect(audio.at(-1)).toBe(URL);
+    expect(runs(log).length).toBeGreaterThan(0);
+  });
+
+  it("ignores yt-dlp's configuration file in the audio run whatever the preference says", async () => {
+    const { dir, log, spec } = job();
+    writeJsonAtomic(path.join(dir, "job.json"), { ...spec, tools: { ...spec.tools, useConfig: true } });
+    await run(dir);
+    // The caption path reads the details as the preference says; the audio run never takes the file.
+    const [details] = runs(log);
+    expect(details).not.toContain("--ignore-config");
+    expect(audioRuns(log)[0][0]).toBe("--ignore-config");
+  });
+
+  it("falls back for a past stream whose only subtitle track is its live-chat replay", async () => {
+    const { dir, log } = job();
+    process.env.FAKE_INFO = JSON.stringify({
+      id: "abc",
+      title: "Stream",
+      extractor: "generic",
+      duration: 60,
+      live_status: "was_live",
+      subtitles: { live_chat: [{}] },
+      formats: [{ format_id: "251", vcodec: "none", acodec: "opus", ext: "webm" }],
+    });
+    await run(dir);
+    expect(resultOf(dir).outcome).toMatchObject({ ok: true, value: { local: true } });
+    expect(audioRuns(log)).toHaveLength(1);
+  });
+
+  it("still keeps real captions in another language, a live chat beside them or not", async () => {
+    const { dir, log } = job();
+    process.env.FAKE_INFO = JSON.stringify({
+      id: "abc",
+      title: "Stream",
+      duration: 60,
+      subtitles: { live_chat: [{}], de: [{}] },
+    });
+    await run(dir);
+    expect(resultOf(dir).outcome).toMatchObject({
+      ok: false,
+      error: { name: "NoTranscriptError", reason: "language" },
+    });
+    expect(audioRuns(log)).toEqual([]);
+  });
+
+  it("downloads a missing speech model before anything is asked of the site", async () => {
+    const { dir, log, spec } = job();
+    process.env.FAKE_DA_MODEL = "missing";
+    await run(dir);
+    const result = resultOf(dir);
+    expect(result.outcome).toMatchObject({ ok: true, value: { local: true } });
+    const order = runs(log).map((args) =>
+      args[0] === "desertant"
+        ? args[1]
+        : args[0] === "ffmpeg"
+          ? "ffmpeg"
+          : args.includes("--format-sort")
+            ? "audio"
+            : "details",
+    );
+    expect(order).toEqual(["details", "details", "info", "pull", "audio", "ffmpeg", "voz"]);
+    expect(toolRuns(log, "desertant").find((args) => args[1] === "pull")).toEqual([
+      "desertant",
+      "pull",
+      "voz",
+      "--no-color",
+    ]);
+    expect(downloadsCounted(spec, result)).toBe(1);
+  });
+
+  it("ends before any audio request when the model's download fails or is stopped, counting nothing", async () => {
+    const failed = job();
+    process.env.FAKE_DA_MODEL = "missing";
+    process.env.FAKE_DA_PULL = "fail";
+    await run(failed.dir);
+    const result = resultOf(failed.dir);
+    expect(result.outcome).toMatchObject({ ok: false, error: { name: "LocalTranscriptError", step: "model" } });
+    const { message } = (result.outcome as { error: { message: string } }).error;
+    expect(message).toBe(
+      "desertant couldn't download its speech model: couldn't reach the model server at https://example.invalid/voz. Nothing was downloaded from the site.",
+    );
+    expect(audioRuns(failed.log)).toEqual([]);
+    expect(downloadsCounted(failed.spec, result)).toBe(0);
+
+    const stopped = job();
+    process.env.FAKE_DA_PULL = "hang";
+    const running = run(stopped.dir);
+    await until(() => /speech model first/.test(stateOf(stopped.dir)?.snapshot.detail ?? ""));
+    await until(() => (stateOf(stopped.dir)?.children.length ?? 0) >= 2);
+    fs.writeFileSync(path.join(stopped.dir, STOP_FILE), "cancel");
+    await running;
+    expect(resultOf(stopped.dir).outcome).toMatchObject({ ok: false, error: { name: "AbortError" } });
+    expect(audioRuns(stopped.log)).toEqual([]);
+    expect(downloadsCounted(stopped.spec, resultOf(stopped.dir))).toBe(0);
+  }, 20_000);
+
+  it("ends a model download that runs past its time limit, before the audio", async () => {
+    const { dir, log } = job();
+    process.env.FAKE_DA_MODEL = "missing";
+    process.env.FAKE_DA_PULL = "hang";
+    await run(dir, { localPlatform: true, pullLimitMs: 300 });
+    expect(resultOf(dir).outcome).toMatchObject({ ok: false, error: { name: "LocalTranscriptError", step: "model" } });
+    expect(audioRuns(log)).toEqual([]);
+  }, 20_000);
+
   it("names the audio's files for a settle to remove should the worker die", async () => {
     const { dir } = job();
     process.env.FAKE_AUDIO_HANG_MS = "20000";
@@ -299,7 +426,11 @@ describe("a transcript job that may transcribe on this Mac", () => {
     const { cleanup } = stateOf(dir)!;
     const audio = path.join(dir, "local-transcript", "audio.webm");
     expect(cleanup.destinations).toEqual([audio]);
-    expect(cleanup.extras).toEqual([audio, path.join(dir, "local-transcript", "speech.m4a")]);
+    expect(cleanup.extras).toEqual([
+      audio,
+      path.join(dir, "local-transcript", "speech.m4a"),
+      path.join(dir, "local-transcript", "info.json"),
+    ]);
     fs.writeFileSync(path.join(dir, STOP_FILE), "cancel");
     await running;
   }, 20_000);

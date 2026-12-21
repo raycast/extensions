@@ -19,6 +19,16 @@ if (args[0] === "info") {
   else process.stdout.write(`${JSON.stringify({ id: "voz", downloaded: process.env.FAKE_DA_MODEL !== "missing" })}\n`);
   process.exit(0);
 }
+if (args[0] === "pull") {
+  // FAKE_DA_PULL: fail (exit 1 with an error), hang (until stopped); otherwise the model is there after it.
+  if (process.env.FAKE_DA_PULL === "hang") await sleep(60_000);
+  if (process.env.FAKE_DA_PULL === "fail") {
+    process.stderr.write("Error: couldn't reach the model server at https://example.invalid/voz\n");
+    process.exit(1);
+  }
+  process.stdout.write("ready  voz was downloaded.\n");
+  process.exit(0);
+}
 if (args[0] === "voz") {
   const file = args.at(-1);
   if (!fs.existsSync(file)) {

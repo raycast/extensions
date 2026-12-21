@@ -39,6 +39,7 @@ import { NoTranscriptError, extractTranscriptWith } from "../lib/transcript-core
 import { saveTranscript } from "../lib/transcript-save.js";
 import {
   LOCAL_TRANSCRIPT_FORMAT,
+  hasCaptions,
   localStageText,
   localTranscriptPlatform,
   transcribeLocally,
@@ -110,6 +111,8 @@ export type RunnerDeps = {
   localPlatform?: boolean;
   /** desertant's wall-clock limit, short in tests. */
   transcribeLimitMs?: number;
+  /** The speech model download's wall-clock limit, short in tests. */
+  pullLimitMs?: number;
 };
 
 /** How often a recording checks the free space where it writes. */
@@ -540,15 +543,17 @@ async function runTranscript(spec: TranscriptJobSpec, ctx: RunnerContext, deps?:
     );
     return { filePath: saveTranscript(spec.folder, title, transcript), title };
   } catch (error) {
-    // Only a video with no captions at all, and only for an order that asked for it on a Mac that can: captions in
-    // another language keep their message, and a caption download that failed (often the site refusing) is never
-    // answered with another download from the same site.
+    // Only a video with no captions at all (judged as the form judges it: a past stream's live-chat replay, which
+    // the caption path counts as a listed track and answers with reason `language`, is none), and only for an order
+    // that asked for it on a Mac that can: real captions in another language keep their message, and a caption
+    // download that failed (often the site refusing) is never answered with another download from the same site.
     if (
       !spec.local ||
       !(deps?.localPlatform ?? localTranscriptPlatform()) ||
       ctx.signal.aborted ||
       !(error instanceof NoTranscriptError) ||
-      error.reason !== "none" ||
+      error.reason === "failed" ||
+      hasCaptions(error.video) ||
       isLiveStream(error.video)
     ) {
       throw error;
@@ -574,7 +579,7 @@ async function runLocalTranscript(
       denoPath: runtimeFor(spec.url, spec.tools.denoPath),
       forceIpv4: spec.tools.forceIpv4,
       idleMs: spec.tools.idleMs,
-      useConfig: spec.tools.useConfig,
+      // No useConfig: the audio run always ignores yt-dlp's configuration file (see `buildLocalAudioArgs`).
       desertantPath: local.desertantPath,
     },
     {
@@ -590,6 +595,7 @@ async function runLocalTranscript(
       // A worker that dies leaves these for the settle step to remove (`cleanUpRun`).
       onFiles: (destinations, extras) => ctx.onCleanupState({ ...emptyCleanup(), destinations, extras }),
       transcribeLimitMs: deps?.transcribeLimitMs,
+      pullLimitMs: deps?.pullLimitMs,
     },
   );
   const title = sanitizeVideoTitle(video.title);

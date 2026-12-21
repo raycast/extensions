@@ -2,7 +2,7 @@ import { errorText } from "../format.js";
 import { checkYouTubeCooldown, renewReservation } from "../rate-limit.js";
 import { Job, jobLiveness, listJobs, pauseJob, queueOverlay, readJob, resumeJob, startQueuedNow } from "./client.js";
 import { jobEnv, settleOnStart } from "./env.js";
-import { queueText, resumeGated, resumeInTurn, resumeOrRaced, resumeVerdict } from "./queue-view.js";
+import { queueText, resumeGated, resumeInTurn, resumeOrRaced, resumeReservation, resumeVerdict } from "./queue-view.js";
 
 // Pause Download, Resume Download and Start Now as operations that end in words: Download History and a download's
 // view say them in a toast, the menu bar in a HUD. The words are the same everywhere.
@@ -28,14 +28,21 @@ export async function pauseOutcome(dir: string): Promise<Said> {
  * when it was queued, and is counted once, at its real end), then the job resumed. A resume that another command won
  * is taken as done, one that finds the job still held is not (see `resumeOrRaced`). Undefined when resumed, or why not.
  */
-export async function resumeOne(job: Job): Promise<{ title: string; message: string } | undefined> {
-  const verdict = await resumeVerdict(job.spec, checkYouTubeCooldown);
+export async function resumeOne(
+  job: Job,
+  // The cooldown, the renewal and the resume itself, replaceable in tests.
+  deps: {
+    checkCooldown?: typeof checkYouTubeCooldown;
+    renew?: typeof renewReservation;
+    resume?: (dir: string) => Promise<void>;
+  } = {},
+): Promise<{ title: string; message: string } | undefined> {
+  const verdict = await resumeVerdict(job.spec, deps.checkCooldown ?? checkYouTubeCooldown);
   if (!verdict.ok) return { title: verdict.title, message: verdict.message };
-  if (job.spec.kind === "video" && job.spec.reservation) {
-    await renewReservation(job.spec.reservation).catch(() => undefined);
-  }
+  const reservation = resumeReservation(job.spec);
+  if (reservation) await (deps.renew ?? renewReservation)(reservation).catch(() => undefined);
   return resumeOrRaced(
-    () => resumeJob(jobEnv(), job.dir),
+    () => (deps.resume ?? ((dir: string) => resumeJob(jobEnv(), dir)))(job.dir),
     async () => {
       const now = readJob(job.dir);
       return now ? jobLiveness(now) : "finished";

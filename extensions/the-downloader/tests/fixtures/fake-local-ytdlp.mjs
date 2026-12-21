@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // A stand-in for yt-dlp for transcripts made on this Mac. Driven by the environment:
-// FAKE_INFO: the metadata --dump-json prints (default: a video spoken in English, one minute long, no captions).
+// FAKE_INFO: the metadata --dump-json prints (default: a whole dump of a video spoken in English, one minute long, no
+// captions).
 // FAKE_CAPTIONS=1: --write-sub writes abc.en.srt (captions found after all). FAKE_SUB_STDERR: --write-sub's stderr.
 // An audio download (--format) prints its Destination and progress, writes <dir>/audio.webm (a .part first), then
 // waits FAKE_AUDIO_HANG_MS, and exits FAKE_AUDIO_EXIT (default 0) with FAKE_AUDIO_STDERR. FAKE_AUDIO_COPY: a real
@@ -19,6 +20,7 @@ const info =
   JSON.stringify({
     id: "abc",
     title: "A/B: Talk",
+    extractor: "generic",
     language: "en",
     duration: 60,
     formats: [{ format_id: "251", vcodec: "none", acodec: "opus", ext: "webm" }],
@@ -40,6 +42,9 @@ if (args.includes("--write-sub")) {
   process.exit(0);
 }
 if (args.includes("--format")) {
+  // FAKE_INFO_SEEN: a file that gets a copy of the info JSON the run was handed (--load-info-json).
+  const infoAt = args.indexOf("--load-info-json");
+  if (infoAt >= 0 && process.env.FAKE_INFO_SEEN) fs.copyFileSync(args[infoAt + 1], process.env.FAKE_INFO_SEEN);
   const file = template.replace("%(ext)s", "webm");
   await write(process.stdout, `[download] Destination: ${file}\n`);
   fs.writeFileSync(`${file}.part`, "partial");
