@@ -36,23 +36,29 @@ export default function AppSyncApiDetail({ apiId }: { apiId: string }) {
 
 ## Overview
 **API ID:** ${api.apiId}
+
 **ARN:** ${api.arn}
+
 **Authentication:** ${authenticationType.text}
+
 **Owner:** ${api.ownerContact || "Not specified"}
 
 ## Endpoints
 **GraphQL Endpoint:**
+
 \`${apiEndpoint}\`
 
 ${
   realtimeEndpoint
     ? `**Realtime Endpoint:**
+
 \`${realtimeEndpoint}\``
     : ""
 }
 
 ## Configuration
 **Logging:** ${api.logConfig?.cloudWatchLogsRoleArn ? "✅ Enabled" : "❌ Disabled"}
+
 ${api.logConfig?.fieldLogLevel ? `**Log Level:** ${api.logConfig.fieldLogLevel}` : ""}
 ${api.logConfig?.excludeVerboseContent ? "**Exclude Verbose Content:** Yes" : ""}
 

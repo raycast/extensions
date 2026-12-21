@@ -1,4 +1,4 @@
-import { Icon, List, environment, getPreferenceValues } from "@raycast/api";
+import { Icon, List, getPreferenceValues } from "@raycast/api";
 import { useEffect } from "react";
 import { loadSharedConfigFiles, loadSsoSessionData } from "@aws-sdk/shared-ini-file-loader";
 import { useCachedPromise, useCachedState, useExec } from "@raycast/utils";
@@ -18,8 +18,7 @@ interface Props {
   onProfileSelected?: () => void;
 }
 
-// `environment.platform` isn't present on the declared `Environment` type
-const isMacOS = (environment as unknown as { platform?: string }).platform === "macOS";
+const isMacOS = process.platform === "darwin";
 
 export default function AWSProfileDropdown({ onProfileSelected }: Props) {
   const preferences = getPreferenceValues<Preferences>();

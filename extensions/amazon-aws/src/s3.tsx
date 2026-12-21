@@ -128,7 +128,7 @@ function S3BucketObjects({ bucket, prefix = "" }: { bucket: Bucket; prefix?: str
                           new GetObjectCommand({ Bucket: bucket.Name, Key: object.Key || "" }),
                         );
                         if (data.Body instanceof Readable) {
-                          const fileName = basename(object.Key || "");
+                          const fileName = basename(object.Key || "").replace(/[<>:"/\\|?*]/g, "_");
                           const downloadPath = join(homedir(), "Downloads", fileName);
                           data.Body.pipe(fs.createWriteStream(downloadPath));
                         } else {
