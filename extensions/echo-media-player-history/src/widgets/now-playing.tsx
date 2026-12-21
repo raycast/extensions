@@ -1,5 +1,5 @@
 import { Action, ActionPanel, Icon, Image, openExtensionPreferences, showToast, Toast, Widget } from "@raycast/api";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { EchoError, fetchLastPlayed, fetchStatus, NowPlaying, playPause, resumeItem } from "../echo";
 
 /// How often the card asks Echo what is playing while the card is on screen. Raycast stops the
@@ -27,10 +27,14 @@ export default function NowPlayingWidget() {
   const [state, setState] = useState<State>({ kind: "loading" });
   const [artwork, setArtwork] = useState<{ id: string; image?: Image.ImageLike }>();
 
+  const refreshId = useRef(0);
+
   /// Asks Echo again and updates the card. Returns the error when there was one.
   const refresh = useCallback(async (): Promise<{ title: string; hint: string } | undefined> => {
+    const id = ++refreshId.current;
     try {
       const { nowPlaying } = await fetchStatus();
+      if (id !== refreshId.current) return undefined;
       const observedAt = Date.now();
       setState(nowPlaying ? { kind: "playing", now: nowPlaying, observedAt } : { kind: "idle" });
 
@@ -45,6 +49,7 @@ export default function NowPlayingWidget() {
       }
       return undefined;
     } catch (e) {
+      if (id !== refreshId.current) return undefined;
       const error =
         e instanceof EchoError
           ? { title: e.message, hint: e.hint, brief: e.brief }
