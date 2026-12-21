@@ -4,6 +4,10 @@
 
 - Search for B2B creators, newsletters and podcasts over Streamable HTTP. The server is read-only and requires no API key. Other clients can use the `mcp-remote` fallback.
 
+## [Add MakersMCP MCP Server] - 2026-12-21
+
+- Add MakersMCP to the official registry: eight open source kits for makers (easybrandkit, easyfontkit, easyscreenshotkit, launch-film, reframekit, easycaptionkit, musicfit and voiceoverfit) in one local stdio server from npm, `npx -y makersmcp@0.2.8`, that runs on your own machine with no account or key.
+
 ## [Add Lodol MCP Server] - 2026-12-21
 
 - Add Lodol to the official registry: build, run and fix workflows that keep running across 4,000+ apps, from any AI assistant. Hosted Streamable HTTP server at https://mcp.lodol.com/mcp with OAuth sign-in (dynamic client registration), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
