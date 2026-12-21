@@ -1,6 +1,6 @@
 # Grades.com Changelog
 
-## [Initial Version] - {PR_MERGE_DATE}
+## [Initial Version] - 2026-12-21
 
 - Search Reviews: search the reviews of your business by words, rating or reply status, with the full text in a detail view.
 - Reviews Needing Reply: the reviews that have no reply yet.
