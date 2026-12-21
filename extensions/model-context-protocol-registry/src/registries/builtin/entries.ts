@@ -8,6 +8,32 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "ojo-de-fuego-radar",
+    title: "Ojo de Fuego Radar",
+    description:
+      "Spanish firefighter (bombero) public job calls: search open calls, read one call with its official documents, list open application deadlines and upcoming calls. Every call links to its official source (BOE, regional and provincial gazettes, local government sites). Read-only. Official server run by Ojo de Fuego. Hosted Streamable HTTP server at https://ojodefuego.com/mcp; no account or API key required.",
+    icon: "https://ojodefuego.com/apple-touch-icon.png",
+    homepage: "https://ojodefuego.com/ia",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://ojodefuego.com/mcp"],
+    },
+    remoteUrl: "https://ojodefuego.com/mcp",
+  },
+  {
+    name: "mentionbird",
+    title: "MentionBird",
+    description:
+      "Track how AI assistants mention your brand: visibility, share of voice, sentiment and rank across ChatGPT, Claude, Gemini, Perplexity and Grok, the competitors named instead, the domains and URLs AI answers cite, and the web searches the models ran. With write access it can also add brands, prompts, competitors and tags. Official server run by MentionBird. Hosted Streamable HTTP server at https://mcp.mentionbird.ai/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in with your MentionBird login (dynamic client registration and PKCE), no API key in the configuration. A paid MentionBird plan is required.",
+    icon: "https://raw.githubusercontent.com/AdNabu-Team/mentionbird-mcp/main/assets/logo.png",
+    homepage: "https://www.mentionbird.ai/help/en/articles/16161838-connecting-claude-codex-and-other-mcp-clients",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.mentionbird.ai/mcp"],
+    },
+    remoteUrl: "https://mcp.mentionbird.ai/mcp",
+  },
+  {
     name: "postpen",
     title: "PostPen",
     description:
