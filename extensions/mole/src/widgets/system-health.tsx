@@ -11,6 +11,7 @@ import {
 import { usePromise } from "@raycast/utils";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
+import { useEffect } from "react";
 import { getBatteryIcon, getHealthIcon, getUsageColor } from "../utils/icons";
 import { getMolePathSafe } from "../utils/mole";
 import { formatBytes, formatPercent, type MoleStatus } from "../utils/parsers";
@@ -118,13 +119,20 @@ function UsageList({ molePath }: { molePath: string }) {
     },
   });
 
+  // Raycast runs the manifest interval only while the widget is hidden.
+  useEffect(() => {
+    if (isLoading) return;
+    const timer = setInterval(revalidate, 60_000);
+    return () => clearInterval(timer);
+  }, [isLoading, revalidate]);
+
   const actions = (
     <ActionPanel>
       <Action
         title="Open System Status"
         onAction={() => launchCommand({ name: "system-status", type: LaunchType.UserInitiated })}
       />
-      <Action title="Refresh" onAction={revalidate} />
+      {!isLoading && <Action title="Refresh" onAction={revalidate} />}
     </ActionPanel>
   );
 
