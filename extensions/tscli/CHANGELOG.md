@@ -1,14 +1,8 @@
 # Changelog
 
-## [1.1.0] - 2026-12-22
+## [1.1.0] - {PR_MERGE_DATE}
 
 - New "Copy SSH" and "Copy Mosh" actions on device rows — copies `ssh <host>` / `mosh <host>` for the device's Tailscale IPv4. The optional "SSH User" preference prepends a username (`ssh user@<ip>`).
-
-## [1.0.3] - 2026-12-22
-
-- Search placeholders added to every list and form field for clearer filtering and input hints.
-- Action titles standardized to Title Case; user-facing copy simplified (internal reference IDs removed from messages).
-- Updated to the latest Raycast API; minor stability and wording fixes.
 
 ## [Initial Version] - 2026-12-20
 
