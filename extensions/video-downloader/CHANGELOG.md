@@ -1,6 +1,11 @@
 # Video Downloader Changelog
 
-## [Batch Downloads] - {PR_MERGE_DATE}
+## [Convert Downloads] - {PR_MERGE_DATE}
+
+- A new **Convert with Media Converter** action on a finished download in Download History opens the Media Converter extension with the file filled in, or its Store page if you don't have it
+- Extracting a transcript no longer downloads the whole video first when your yt-dlp config file contains `--no-simulate`
+
+## [Batch Downloads] - 2026-12-21
 
 - A new **Download Batch** command downloads several links at once. Paste links, or any text with links in it, pick a quality and press Download Batch. **Import URLs from Browser Tabs** (⌘⇧B) adds your open tabs
 - A batch downloads up to 100 videos, three at a time, and keeps going after you close Raycast. Links that can't be read are skipped: the toast counts them, and **Copy Error** lists each one with its reason
