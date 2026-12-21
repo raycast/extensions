@@ -55,7 +55,8 @@ export const replicateFetch = async <T>(path: string, init: RequestInit = {}): P
 };
 
 export const downloadFile = async (url: string, destination: string) => {
-  const response = await fetchPublic(url);
+  // A data: output holds the file itself, so reading it makes no network request.
+  const response = new URL(url).protocol === "data:" ? await fetch(url) : await fetchPublic(url);
   if (!response?.ok) {
     const status = response?.status ?? 0;
     throw new ReplicateError(
