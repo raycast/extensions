@@ -1,4 +1,4 @@
-import { Action, ActionPanel, Icon, Image, Widget } from "@raycast/api";
+import { Action, ActionPanel, Icon, Image, openExtensionPreferences, showToast, Toast, Widget } from "@raycast/api";
 import { useCallback, useEffect, useState } from "react";
 import { EchoError, fetchLastPlayed, fetchStatus, NowPlaying, playPause, resumeItem } from "../echo";
 
@@ -6,12 +6,14 @@ import { EchoError, fetchLastPlayed, fetchStatus, NowPlaying, playPause, resumeI
 /// widget a few seconds after the card is hidden, so this only runs while someone can see it.
 /// One second keeps the play/pause button in step with the player.
 const POLL_MS = 1_000;
+/// Slower while Echo is closed or refusing the token, since nothing changes from one second to the next.
+const ERROR_POLL_MS = 10_000;
 
 type State =
   | { kind: "loading" }
   | { kind: "playing"; now: NowPlaying; observedAt: number }
   | { kind: "idle" }
-  | { kind: "error"; title: string; hint: string };
+  | { kind: "error"; title: string; brief: string };
 
 /// The cover for what is playing, as Echo sends it with the song.
 function artworkFor(item: { artworkPath?: string; artworkURL?: string } | undefined): Image.ImageLike | undefined {
@@ -25,7 +27,8 @@ export default function NowPlayingWidget() {
   const [state, setState] = useState<State>({ kind: "loading" });
   const [artwork, setArtwork] = useState<{ id: string; image?: Image.ImageLike }>();
 
-  const refresh = useCallback(async () => {
+  /// Asks Echo again and updates the card. Returns the error when there was one.
+  const refresh = useCallback(async (): Promise<{ title: string; hint: string } | undefined> => {
     try {
       const { nowPlaying } = await fetchStatus();
       const observedAt = Date.now();
@@ -40,34 +43,53 @@ export default function NowPlayingWidget() {
           prev?.id === nowPlaying.id && (prev.image ? true : !image) ? prev : { id: nowPlaying.id, image },
         );
       }
+      return undefined;
     } catch (e) {
-      setState(
+      const error =
         e instanceof EchoError
-          ? { kind: "error", title: e.message, hint: e.hint }
-          : { kind: "error", title: "Could not reach Echo", hint: "Open Echo and try again." },
-      );
+          ? { title: e.message, hint: e.hint, brief: e.brief }
+          : { title: "Could not reach Echo", hint: "Open Echo and try again.", brief: "Open Echo and try again" };
+      setState({ kind: "error", title: error.title, brief: error.brief });
+      return error;
     }
   }, []);
 
+  // Restarts whenever the card moves into or out of an error, so it is back to every second as soon
+  // as Echo answers, whether a check or Retry found it.
+  const pollMs = state.kind === "error" ? ERROR_POLL_MS : POLL_MS;
   useEffect(() => {
     let stopped = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
     // Wait for each reply before asking again, so a slow Echo never piles requests up.
     const tick = async () => {
       await refresh();
-      if (!stopped) timer = setTimeout(tick, POLL_MS);
+      if (!stopped) timer = setTimeout(tick, pollMs);
     };
-    tick();
+    if (pollMs === ERROR_POLL_MS) timer = setTimeout(tick, pollMs);
+    else tick();
     return () => {
       stopped = true;
       if (timer) clearTimeout(timer);
     };
-  }, [refresh]);
+  }, [refresh, pollMs]);
 
   const togglePlayback = useCallback(async () => {
     await playPause();
     // Show the new state straight away instead of waiting for the next check.
     await refresh();
+  }, [refresh]);
+
+  const resumeLast = useCallback(async () => {
+    const latest = await fetchLastPlayed();
+    if (latest) await resumeItem(latest.id, "auto");
+    else await showToast({ style: Toast.Style.Failure, title: "Echo has nothing to resume yet" });
+    await refresh();
+  }, [refresh]);
+
+  const retry = useCallback(async () => {
+    const error = await refresh();
+    // The card looks the same when Echo still cannot be reached, so say that it was tried.
+    if (error) await showToast({ style: Toast.Style.Failure, title: error.title, message: error.hint });
   }, [refresh]);
 
   if (state.kind === "playing") {
@@ -95,23 +117,20 @@ export default function NowPlayingWidget() {
       actions={
         state.kind === "idle" ? (
           <ActionPanel>
-            <Action
-              title="Resume Last Played"
-              icon={Icon.Play}
-              onAction={async () => {
-                const latest = await fetchLastPlayed();
-                if (latest) await resumeItem(latest.id, "auto");
-                await refresh();
-              }}
-            />
+            <Action title="Resume Last Played" icon={Icon.Play} onAction={resumeLast} />
+          </ActionPanel>
+        ) : state.kind === "error" ? (
+          <ActionPanel>
+            <Action title="Retry" icon={Icon.ArrowClockwise} onAction={retry} />
+            <Action title="Open Extension Preferences" icon={Icon.Gear} onAction={openExtensionPreferences} />
           </ActionPanel>
         ) : undefined
       }
     >
       {state.kind === "error" ? (
-        <Widget.EmptyState title={state.title} subtitle={state.hint} />
+        <Widget.EmptyState title={state.title} subtitle={state.brief} />
       ) : (
-        <Widget.EmptyState title="Nothing Playing" subtitle="Press Return to resume the last thing you played" />
+        <Widget.EmptyState title="Nothing Playing" subtitle="Press Return to resume" />
       )}
     </Widget.Media>
   );
