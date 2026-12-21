@@ -5,8 +5,12 @@ import { useEffect, useState } from "react";
 import { open, showToast, Toast } from "@raycast/api";
 import { execa } from "execa";
 import { logger } from "@chrismessina/raycast-logger";
-import { downloadTarget, type LoadedVideo, loadVideoInfo } from "./lib/embedded-video.js";
+import { POST_CHANGED } from "./lib/batch-entries.js";
+import type { DownloadMeta } from "./lib/download-status.js";
+import { downloadTargetArgs, type LoadedVideo, loadVideoInfo } from "./lib/embedded-video.js";
+import { errorForLog, redactUrlSecrets } from "./lib/log-text.js";
 import { PATHS_HERE } from "./lib/output-name.js";
+import { parseVideoInfo } from "./lib/video-info.js";
 import {
   moveSubtitles,
   type SubtitleChoice,
@@ -23,43 +27,68 @@ import {
   getYtdlpEnv,
   isMac,
   normalizeVideoUrl,
+  singleVideoArgs,
   ytdlpDumpJson,
   ytdlpFetchPage,
 } from "./utils.js";
 
 const log = logger.child("[subtitles]");
 
-// The video's info, for a Download History row that only kept its URL.
-export function fetchVideoInfo(url: string): Promise<LoadedVideo> {
+// The video's info, for a Download History row that only kept its URL, and for
+// one video of a post with several, its number and id.
+export async function fetchVideoInfo(url: string, batch?: DownloadMeta["batch"]): Promise<LoadedVideo> {
   const ytdlPath = getytdlPath();
-  return loadVideoInfo(normalizeVideoUrl(url), {
-    dumpJson: ytdlpDumpJson(ytdlPath),
+  const dumpJson = ytdlpDumpJson(ytdlPath, { playlistItem: batch?.playlistItem });
+  const videoUrl = normalizeVideoUrl(url);
+  if (batch?.playlistItem) {
+    // Not loadVideoInfo, which could answer with another video from the page.
+    const stdout = await dumpJson(videoUrl);
+    // yt-dlp prints nothing for a number past the last video.
+    const video = stdout.trim() ? parseVideoInfo(stdout) : undefined;
+    if (!video || video.id !== batch.videoId) throw new Error(POST_CHANGED);
+    return video;
+  }
+  return loadVideoInfo(videoUrl, {
+    dumpJson,
     fetchHtml: ytdlpFetchPage(ytdlPath),
   });
 }
+
+type SubtitleDownload = {
+  video?: LoadedVideo;
+  url: string;
+  batch?: DownloadMeta["batch"];
+  choice: SubtitleChoice;
+  base: string;
+};
 
 // Writes `<base>.<code>.srt` and returns its path. `base` is the media file's
 // path without its extension, so the subtitles sit beside the video. yt-dlp
 // deletes an existing subtitle file before it downloads the new one, so it
 // works in a temporary folder and a failed download leaves the old file alone.
-async function writeSubtitles(video: LoadedVideo | undefined, url: string, choice: SubtitleChoice, base: string) {
+async function writeSubtitles({ video, url, batch, choice, base }: SubtitleDownload) {
   const ytdlPath = getytdlPath();
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "video-downloader-subtitles-"));
   try {
     const args = [
       ...getCommonArgs({ throttle: true }),
       "--skip-download",
-      "--no-playlist",
+      ...singleVideoArgs(batch?.playlistItem),
+      // Prints which video the number picked. --print alone would save nothing.
+      ...(batch?.playlistItem ? ["--no-simulate", "--print", "video:%(id)s"] : []),
       ...subtitleArgs(choice),
       "--ffmpeg-location",
       getffmpegPath(),
       ...PATHS_HERE,
       "-o",
       "subtitles.%(ext)s",
-      ...downloadTarget(video, normalizeVideoUrl(url)),
+      ...downloadTargetArgs(video, normalizeVideoUrl(url)),
     ];
-    log.log("Downloading subtitles", { args });
-    await execa(ytdlPath, args, { env: getYtdlpEnv(ytdlPath), cwd: tmpDir });
+    log.log("Downloading subtitles", { args: args.map(redactUrlSecrets) });
+    const { stdout } = await execa(ytdlPath, args, { env: getYtdlpEnv(ytdlPath), cwd: tmpDir });
+    if (batch?.playlistItem && !(batch.videoId && stdout.split(/\r?\n/).includes(batch.videoId))) {
+      throw new Error(POST_CHANGED);
+    }
     const downloaded = subtitlePath(path.join(tmpDir, "subtitles"), choice.code);
     // yt-dlp skips a language it can't find with only a warning, and exits 0.
     if (!fs.existsSync(downloaded)) throw new Error(`yt-dlp saved no ${choice.code} subtitles for this video.`);
@@ -106,22 +135,10 @@ export function useSavedSubtitleCodes(base: string | undefined): string[] {
   return codes ? codes.split(",") : [];
 }
 
-export async function downloadSubtitles({
-  video,
-  url,
-  choice,
-  name,
-  base,
-}: {
-  video?: LoadedVideo;
-  url: string;
-  choice: SubtitleChoice;
-  name: string;
-  base: string;
-}) {
+export async function downloadSubtitles({ name, ...subtitles }: SubtitleDownload & { name: string }) {
   const toast = await showToast({ style: Toast.Style.Animated, title: "Downloading Subtitles", message: name });
   try {
-    const file = await writeSubtitles(video, url, choice, base);
+    const file = await writeSubtitles(subtitles);
     toast.style = Toast.Style.Success;
     toast.title = "Subtitles Downloaded";
     toast.message = path.basename(file);
@@ -143,7 +160,7 @@ export async function downloadSubtitles({
       onAction: () => open(file),
     };
   } catch (error) {
-    log.error("Subtitle download failed", error);
+    log.error("Subtitle download failed", errorForLog(error));
     const friendly = describeYtdlpError(error);
     const raw = error instanceof Error ? error.message : String(error);
     toast.style = Toast.Style.Failure;

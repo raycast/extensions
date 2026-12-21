@@ -176,6 +176,19 @@ interface JsonRpcResponse<T> {
   error?: { code: number; message: string };
 }
 
+/**
+ * Arguments as `path=value`, not JSON: the logger masks `...Id` keys in JSON, which hides exactly what a trace needs.
+ * Long values (page cursors run to many kilobytes) are cut.
+ */
+function traceFields(value: unknown, path = ""): string[] {
+  if (value === undefined) return [];
+  if (value !== null && typeof value === "object" && !Array.isArray(value)) {
+    return Object.entries(value).flatMap(([key, child]) => traceFields(child, path ? `${path}.${key}` : key));
+  }
+  const text = typeof value === "string" && /^\S+$/.test(value) ? value : JSON.stringify(value);
+  return [`${path}=${text.length > 80 ? `${text.slice(0, 80)}…` : text}`];
+}
+
 async function rpc<T>(
   token: string,
   body: object,
@@ -186,11 +199,7 @@ async function rpc<T>(
     method: string;
     params?: { name?: string; arguments?: Record<string, unknown> };
   };
-  // key=value, not JSON: the logger masks the values of `...Id` keys in JSON, which hides exactly what a trace needs.
-  const traceArgs = Object.entries(params?.arguments ?? {})
-    .filter(([k]) => k !== "client_type")
-    .map(([k, v]) => `${k}=${typeof v === "string" && /^\S+$/.test(v) ? v : JSON.stringify(v)}`)
-    .join(" ");
+  const traceArgs = traceFields({ ...params?.arguments, client_type: undefined }).join(" ");
   const res = await tracedFetch(
     MCP_URL,
     {
@@ -287,14 +296,17 @@ const toolError = (error: ToolError | undefined, text: string): Error => {
 };
 
 /**
- * "MCP error -32602: Output validation error…" means Cosign rejected its own answer before sending it. Nothing the
- * person can act on, so the toast says so in one line; the raw text rides along as `cause`, which the kit's Copy
- * Error puts on the clipboard for a bug report.
+ * "MCP error -32602: Output validation error…" means Cosign rejected its own answer; "Input validation error…" means it
+ * rejected our arguments, which happens when Cosign changes a tool. Neither is anything the person can act on beyond
+ * the one line in the toast; the raw text rides along as `cause`, which the kit's Copy Error puts on the clipboard.
  */
-const serverFault = (message: string): Error =>
-  /output validation error/i.test(message)
-    ? new Error("Cosign didn't provide a valid response.", { cause: message })
-    : new Error(message);
+const serverFault = (message: string): Error => {
+  if (/output validation error/i.test(message))
+    return new Error("Cosign didn't provide a valid response.", { cause: message });
+  if (/input validation error/i.test(message))
+    return new Error("Cosign has changed. Update this extension to keep using it.", { cause: message });
+  return new Error(message);
+};
 
 export async function callTool<T>(name: string, args: Record<string, unknown>, retried = false): Promise<T> {
   const used = getSession();

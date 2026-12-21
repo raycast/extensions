@@ -8,6 +8,7 @@ import {
   Form,
   Icon,
   Keyboard,
+  type LaunchProps,
   getPreferenceValues,
   getSelectedText,
   open,
@@ -40,6 +41,7 @@ import {
   describeYtdlpError,
   hasPlaylist,
   isLiveStream,
+  isPlaylistPage,
   isMac,
   isValidHHMM,
   isValidUrl,
@@ -71,8 +73,10 @@ import {
   toastProgressText,
   type Download,
 } from "./lib/download-status.js";
+import { ChooseVideos } from "./views/choose-videos.js";
 import Installer from "./views/installer.js";
 import Updater from "./views/updater.js";
+import { batchHistory } from "./views/with-toast.js";
 import { getYtdlpAgeDays, isYtdlpStale } from "./lib/doctor.js";
 import { formatFormatsTable } from "./lib/format-table.js";
 import { downloadTarget, loadVideoInfo } from "./lib/embedded-video.js";
@@ -85,14 +89,12 @@ import {
   subtitleChoiceValue,
   type SubtitleChoice,
 } from "./lib/subtitles.js";
+import { UPDATE_LIBRARIES_SHORTCUT } from "./lib/shortcuts.js";
+import { givenLink } from "./lib/tool-url.js";
 import { downloadSubtitles, useSavedSubtitleCodes } from "./subtitles.js";
 import { DOWNLOAD_SUBTITLES_TITLE, SubtitleTrackItems, trackItemProps } from "./subtitle-actions.js";
 import { downloadPath as downloadFolder } from "./utils.js";
 
-const UPDATE_LIBRARIES_SHORTCUT: Keyboard.Shortcut = {
-  macOS: { modifiers: ["cmd", "shift"], key: "u" },
-  Windows: { modifiers: ["ctrl", "shift"], key: "u" },
-};
 const UPDATE_LIBRARIES_KEYS = isMac ? "⌘⇧U" : "Ctrl+Shift+U";
 
 const {
@@ -134,7 +136,9 @@ function logFormats(video: Video) {
   log.debug(`${video.formats.length} formats\n${formatFormatsTable(video.formats)}`);
 }
 
-export default function DownloadVideo() {
+export default function DownloadVideo({ launchContext }: LaunchProps<{ launchContext: { url?: unknown } }>) {
+  // Download Again in Download History opens this form with its URL.
+  const givenUrl = givenLink(launchContext?.url);
   const { push, pop } = useNavigation();
   // Raycast hides the current toast when a view is pushed or popped, and later
   // changes to that toast don't bring it back. Each navigation bumps this count,
@@ -160,7 +164,7 @@ export default function DownloadVideo() {
 
   const { handleSubmit, values, itemProps, setValue, setValidationError } = useForm<DownloadOptions>({
     initialValues: {
-      url: "",
+      url: givenUrl ?? "",
     },
     onSubmit: async (values) => {
       if (!values.format) return;
@@ -178,10 +182,9 @@ export default function DownloadVideo() {
       // `medium` ("Audio"/"Video") is derived at component scope from the selected
       // format and reused here for the progress toasts below.
 
-      // The metadata preview is always for the single video, so default to
-      // --no-playlist; only pull the whole list when the user opted in via the
-      // "Download entire playlist" checkbox (shown only for playlist URLs).
-      options.push(values.downloadPlaylist ? "--yes-playlist" : "--no-playlist");
+      // Only the video whose formats are shown, even from a link into a
+      // playlist. Choose Videos… is how a playlist downloads.
+      options.push("--no-playlist");
 
       options.push("--ffmpeg-location", ffmpegPath);
 
@@ -198,9 +201,8 @@ export default function DownloadVideo() {
       }
 
       // A saved language is kept; Download Subtitles is how it is replaced.
-      // --no-overwrites alone isn't enough, since converting to .srt ignores
-      // it, but it covers a playlist's other videos.
-      const alreadySaved = !values.downloadPlaylist && subtitleChoice && savedSubtitles.includes(subtitleChoice.code);
+      // --no-overwrites alone isn't enough, since converting to .srt ignores it.
+      const alreadySaved = subtitleChoice && savedSubtitles.includes(subtitleChoice.code);
       if (saveSubtitles && subtitleChoice && !alreadySaved) {
         options.push(...subtitleArgs(subtitleChoice), "--no-overwrites");
       }
@@ -441,19 +443,24 @@ export default function DownloadVideo() {
     },
   });
 
+  // A playlist's own page has no single video to look up, so it isn't loaded,
+  // and what an earlier URL loaded doesn't count.
+  const playlistPage = isPlaylistPage(values.url);
   const {
-    data: video,
+    data: loadedVideo,
     isLoading,
-    error: videoError,
+    error: loadError,
     revalidate,
   } = usePromise(
     async (url: string) => {
       if (!url) return;
       if (!isValidUrl(url)) return;
+      // Try Again and Update Libraries call this directly.
+      if (isPlaylistPage(url)) return;
 
       const data = await loadVideoInfo(normalizeVideoUrl(url), {
-        dumpJson: ytdlpDumpJson(ytdlPath, (message, ...data) => log.log(message, ...data)),
-        fetchHtml: ytdlpFetchPage(ytdlPath, (message, ...data) => log.log(message, ...data)),
+        dumpJson: ytdlpDumpJson(ytdlPath, { log: (message, ...data) => log.log(message, ...data) }),
+        fetchHtml: ytdlpFetchPage(ytdlPath, { log: (message, ...data) => log.log(message, ...data) }),
       });
       if (data.mediaUrl) log.log("Using the stream embedded in the page", { mediaUrl: data.mediaUrl });
       logFormats(data);
@@ -462,6 +469,7 @@ export default function DownloadVideo() {
     },
     [values.url],
     {
+      execute: !playlistPage,
       onData() {
         loadFailedRef.current = false;
       },
@@ -502,6 +510,9 @@ export default function DownloadVideo() {
     },
   );
 
+  const video = playlistPage ? undefined : loadedVideo;
+  const videoError = playlistPage ? undefined : loadError;
+
   useEffect(() => {
     if (video) {
       if (isLiveStream(video)) {
@@ -510,12 +521,20 @@ export default function DownloadVideo() {
     }
   }, [video]);
 
+  const urlRef = useRef(values.url);
+  urlRef.current = values.url;
+
   useEffect(() => {
+    if (givenUrl) return;
+    // Reading the browser tabs can be slow, so a link typed meanwhile is kept.
+    const fillUrl = (url: string) => {
+      if (!urlRef.current) setValue("url", url);
+    };
     (async () => {
       if (autoLoadUrlFromClipboard) {
         const clipboardText = (await Clipboard.readText())?.trim();
         if (clipboardText && isValidUrl(clipboardText)) {
-          setValue("url", clipboardText);
+          fillUrl(clipboardText);
           return;
         }
       }
@@ -524,7 +543,7 @@ export default function DownloadVideo() {
         try {
           const selectedText = (await getSelectedText()).trim();
           if (selectedText && isValidUrl(selectedText)) {
-            setValue("url", selectedText);
+            fillUrl(selectedText);
             return;
           }
         } catch {
@@ -535,7 +554,7 @@ export default function DownloadVideo() {
       if (enableBrowserExtensionSupport) {
         try {
           const tabUrl = (await BrowserExtension.getTabs()).find((tab) => tab.active)?.url;
-          if (tabUrl && isValidUrl(tabUrl)) setValue("url", tabUrl);
+          if (tabUrl && isValidUrl(tabUrl)) fillUrl(tabUrl);
         } catch {
           // Suppress the error if Raycast didn't find browser extension
         }
@@ -573,10 +592,9 @@ export default function DownloadVideo() {
   const audioLanguages = useMemo(() => getAudioLanguages(video), [video]);
   // Only the languages the selected format can be downloaded in. A format with
   // its own fixed soundtrack offers none, so the dropdown hides rather than
-  // naming a language the download would ignore. Track IDs are specific to one
-  // video, so a playlist download keeps each video's default soundtrack.
+  // naming a language the download would ignore.
   const languageOptions =
-    audioLanguages && selectedFormat && video && !values.downloadPlaylist
+    audioLanguages && selectedFormat && video
       ? audioLanguages.options.filter(
           (option) =>
             option.code === audioLanguages.original || getLanguageFormatSelector(selectedFormat, video, option.code),
@@ -592,7 +610,7 @@ export default function DownloadVideo() {
   // Applied for the original too, so the download never rests on yt-dlp's own
   // track ranking; only a dub changes the file name.
   const languageSelector =
-    audioLanguages && audioLanguage && selectedFormat && video && !values.downloadPlaylist
+    audioLanguages && audioLanguage && selectedFormat && video
       ? getLanguageFormatSelector(selectedFormat, video, audioLanguage)
       : undefined;
   const dubLanguage = languageSelector && audioLanguage !== audioLanguages?.original ? audioLanguage : undefined;
@@ -667,13 +685,15 @@ export default function DownloadVideo() {
   // the reason (e.g. "Unsupported Site") since retrying won't help.
   const titlePlaceholder =
     video?.title ??
-    (friendlyError
-      ? friendlyError.needsUpdate
-        ? `yt-dlp needs an update — press ${UPDATE_LIBRARIES_KEYS}`
-        : friendlyError.retryable
-          ? "Couldn't load — press ⌘R to try again"
-          : friendlyError.title
-      : "—");
+    (playlistPage
+      ? "This link is a playlist"
+      : friendlyError
+        ? friendlyError.needsUpdate
+          ? `yt-dlp needs an update — press ${UPDATE_LIBRARIES_KEYS}`
+          : friendlyError.retryable
+            ? "Couldn't load — press ⌘R to try again"
+            : friendlyError.title
+        : "—");
   // When updating is the fix, Update Libraries takes Enter. A merely old yt-dlp
   // may still work, so it only moves up beside Download.
   const updateLeads = Boolean(friendlyError?.needsUpdate);
@@ -681,6 +701,19 @@ export default function DownloadVideo() {
   const updateLibrariesAction = (
     <Action icon={Icon.Hammer} title="Update Libraries" shortcut={UPDATE_LIBRARIES_SHORTCUT} onAction={showUpdater} />
   );
+
+  const offerChooser = isValidUrl(values.url) && (playlistPage || hasPlaylist(values.url));
+  // After a lookup that failed but may work again, Try Again keeps Return.
+  const chooserAfterRetry = Boolean(friendlyError?.retryable) && !(video && video.sourceUrl === values.url);
+  const chooseVideos = () =>
+    pushView(
+      <ChooseVideos
+        loading={{ links: [values.url] }}
+        onStarted={(batchId, toast) => pushView(batchHistory(batchId, toast, pop))}
+      />,
+    );
+
+  const chooseVideosAction = <Action icon={Icon.CheckList} title="Choose Videos…" onAction={chooseVideos} />;
 
   if (missingExecutable) {
     return <Installer executable={missingExecutable} onRefresh={() => setError(error + 1)} />;
@@ -707,6 +740,8 @@ export default function DownloadVideo() {
                 }}
               />
             )}
+            {/* Right after Download Video; on a playlist's own page, nothing comes before it. */}
+            {offerChooser && !chooserAfterRetry && chooseVideosAction}
             {promoteUpdate && !updateLeads && updateLibrariesAction}
             {video && !isLoading && video.sourceUrl === values.url && hasSubtitles && subtitleTracks && (
               <ActionPanel.Submenu title={DOWNLOAD_SUBTITLES_TITLE} icon={Icon.Text}>
@@ -718,7 +753,7 @@ export default function DownloadVideo() {
                 Invalid URLs (no-op re-query) and non-retryable errors like
                 "Unsupported Site" are excluded. */}
             {((friendlyError?.retryable ?? false) ||
-              (!video && !isLoading && !videoError && isValidUrl(values.url))) && (
+              (!video && !isLoading && !videoError && !playlistPage && isValidUrl(values.url))) && (
               <Action
                 icon={Icon.ArrowClockwise}
                 title="Try Again"
@@ -726,6 +761,7 @@ export default function DownloadVideo() {
                 onAction={() => revalidate()}
               />
             )}
+            {offerChooser && chooserAfterRetry && chooseVideosAction}
           </ActionPanel.Section>
           <ActionPanel.Section>
             <Action
@@ -830,14 +866,6 @@ export default function DownloadVideo() {
             </Form.Dropdown.Section>
           )}
         </Form.Dropdown>
-      )}
-      {hasPlaylist(values.url) && (
-        <Form.Checkbox
-          {...itemProps.downloadPlaylist}
-          title="Playlist"
-          label="Download entire playlist"
-          info="This URL is part of a playlist. Leave unchecked to download only the video shown above."
-        />
       )}
     </Form>
   );

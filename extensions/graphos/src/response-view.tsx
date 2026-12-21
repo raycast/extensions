@@ -14,9 +14,10 @@ function formatBody(body: string) {
   try {
     const json = JSON.parse(body);
     const errors: unknown[] = Array.isArray(json?.errors) ? json.errors : [];
-    return { text: JSON.stringify(json, null, 2), errors, extension: "json" };
+    const hasData = json?.data != null && typeof json.data === "object" && !Array.isArray(json.data);
+    return { text: JSON.stringify(json, null, 2), errors, hasData, extension: "json" };
   } catch {
-    return { text: body, errors: [], extension: "txt" };
+    return { text: body, errors: [], hasData: false, extension: "txt" };
   }
 }
 
@@ -28,10 +29,14 @@ function errorMessage(error: unknown): string {
 }
 
 function responsePreview({ status, elapsedMs, body }: OperationResponse) {
-  const { text, errors, extension } = formatBody(body);
-  const statusText = STATUS_CODES[status] ?? "";
-  const sections = [`**HTTP ${status} ${statusText}** · ${elapsedMs} ms`];
+  const { text, errors, hasData, extension } = formatBody(body);
+  const statusText = STATUS_CODES[status];
+  const httpStatus = `HTTP ${status}${statusText ? ` ${statusText}` : ""}`;
+  const heading =
+    status >= 400 ? "HTTP Error" : errors.length ? (hasData ? "Partial Data" : "GraphQL Errors") : "Response";
+  const sections = [`## ${heading}`, `**${httpStatus}** · ${elapsedMs} ms`];
   if (errors.length) {
+    if (status >= 400 && hasData) sections.push("The response also contains partial data.");
     sections.push(`### ${errors.length} GraphQL ${errors.length === 1 ? "error" : "errors"}`);
     const messages = errors.slice(0, 3).map((error) => {
       const message = errorMessage(error);
