@@ -1,5 +1,6 @@
 import { logger } from "@chrismessina/raycast-logger";
-import { Cache, getApplications, getPreferenceValues } from "@raycast/api";
+import { Cache, getApplications, getPreferenceValues, Icon } from "@raycast/api";
+import { runAppleScript } from "@raycast/utils";
 import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
 import { promisify } from "node:util";
@@ -20,19 +21,58 @@ export class ServerDownError extends Error {
 }
 
 export class HttpError extends Error {
-  constructor(readonly status: number) {
-    // Status only: the body can echo request details we don't want in a toast.
-    super(`Osaurus returned HTTP ${status}`);
+  constructor(
+    readonly status: number,
+    // Status only by default: the body can echo request details we don't want in a toast.
+    message = `Osaurus returned HTTP ${status}`,
+  ) {
+    super(message);
   }
 }
 
+export function accessKey(): string | undefined {
+  return getPreferenceValues<Preferences>().accessKey?.trim() || undefined;
+}
+
+// Osaurus trusts callers on this Mac without a key, until Expose to Network is on (or "Require
+// Access Key for Local Admin Routes", for /sessions and /admin/config). Then every request needs
+// one, even from localhost. On loopback without that requirement, a key is ignored, so it is safe
+// to always send.
+export function authHeaders(): Record<string, string> {
+  const key = accessKey();
+  return key ? { Authorization: `Bearer ${key}` } : {};
+}
+
+export class AccessKeyError extends HttpError {
+  constructor(readonly hadKey: boolean) {
+    super(
+      401,
+      hadKey
+        ? "Osaurus rejected the access key, so check it in the extension's preferences."
+        : "Osaurus needs an access key, so create one under Access Keys in its Server settings and add it in the extension's preferences.",
+    );
+  }
+}
+
+export const accessKeyTitle = (error: AccessKeyError) =>
+  error.hadKey ? "Osaurus rejected the access key" : "Osaurus needs an access key";
+
+// Icon and title for the empty view of a failed load.
+export const errorView = (error: Error, fallbackTitle: string) =>
+  error instanceof AccessKeyError
+    ? { icon: Icon.Key, title: accessKeyTitle(error) }
+    : { icon: Icon.Warning, title: fallbackTitle };
+
 // fetch() rejects with a TypeError whose cause is ECONNREFUSED when nothing listens on the port.
-async function request(path: string, init?: RequestInit): Promise<Response> {
+export async function request(path: string, init?: RequestInit): Promise<Response> {
   let res: Response;
   const method = init?.method ?? "GET";
   const done = logger.time(`${method} ${path}`);
   try {
-    res = await fetch(`${baseUrl()}${path}`, init);
+    res = await fetch(`${baseUrl()}${path}`, {
+      ...init,
+      headers: { ...authHeaders(), ...(init?.headers as Record<string, string> | undefined) },
+    });
   } catch (error) {
     // An abort is deliberate (Stop, or dev mode's double-mounted effect), not a failure.
     if (error instanceof Error && error.name === "AbortError") {
@@ -41,12 +81,13 @@ async function request(path: string, init?: RequestInit): Promise<Response> {
     }
     // A mistyped Server URL isn't a stopped server; say which preference to fix.
     if (!URL.canParse(baseUrl()))
-      throw new Error(`Server URL "${baseUrl()}" isn't a valid URL. Fix it in preferences.`);
+      throw new Error(`Server URL "${baseUrl()}" isn't a valid URL, so fix it in the extension's preferences.`);
     logger.warn(`${method} ${path} failed`, error);
     if (error instanceof Error && error.name === "TimeoutError") throw new Error("Osaurus didn't respond in time");
     throw new ServerDownError();
   }
   done({ status: res.status });
+  if (res.status === 401) throw new AccessKeyError(!!accessKey());
   if (!res.ok) throw new HttpError(res.status);
   return res;
 }
@@ -129,6 +170,45 @@ export async function listChatModels(): Promise<(Model & ModelInfo)[]> {
   return chat;
 }
 
+export interface Health {
+  status: string;
+  current_model: string | null;
+  loaded: unknown[];
+  resident_models: unknown[];
+  chat_active: number;
+  http_inflight: number;
+  hardware?: { chip?: string; physical_memory_bytes?: number };
+}
+
+export async function getHealth(): Promise<Health> {
+  const res = await request("/health", { signal: AbortSignal.timeout(10_000) });
+  return (await res.json()) as Health;
+}
+
+export type InstallResult = "started" | "installed";
+
+// Osaurus has no download endpoint, but its declarative config does: a `models:` list is desired
+// state, and applying one with an id that isn't installed starts its download in the background.
+// Without `prune` nothing is removed. The endpoint only answers on loopback, so a remote Server
+// URL can't use it. There is no progress report; the model shows up in /api/tags once it lands.
+export async function installModel(repo: string): Promise<InstallResult> {
+  assertLocalServer("download");
+  const res = await request("/admin/config/apply", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ yaml: `version: 1\nmodels:\n  - ${JSON.stringify(repo)}\n` }),
+    signal: AbortSignal.timeout(60_000),
+  });
+  type Apply = { status: string; results?: { status: string; message?: string }[] };
+  const body = (await res.json()) as Apply;
+  logger.log("Config apply", { repo, status: body.status, results: body.results });
+  if (body.status === "no_changes") return "installed";
+  const result = body.results?.[0];
+  if (result?.status === "started") return "started";
+  // Osaurus answers "not MLX-compatible" for a repo that doesn't exist, too.
+  throw new Error(result?.message ?? `Osaurus couldn't download ${repo} (${body.status})`);
+}
+
 export interface ChatMessage {
   role: "system" | "user" | "assistant";
   content: string;
@@ -140,7 +220,8 @@ export async function streamChat(
   messages: ChatMessage[],
   onDelta: (text: string, kind: "content" | "reasoning") => void,
   signal: AbortSignal,
-  // Osaurus groups requests with the same session_id into one chat in its history.
+  // Osaurus Classic groups requests with the same session_id into one chat in its history; 1.0
+  // keeps API chats out of history.
   sessionId?: string,
 ): Promise<void> {
   const log = logger.child("[stream]");
@@ -212,6 +293,15 @@ export function isLocalServer(): boolean {
   return hostname === "localhost" || hostname === "[::1]" || /^127(?:\.\d{1,3}){3}$/.test(hostname);
 }
 
+export function assertLocalServer(action: "download" | "started" | "stopped" | "restarted"): void {
+  if (isLocalServer()) return;
+  throw new Error(
+    action === "download"
+      ? "Osaurus only accepts downloads from the Mac it runs on. Add the model in Osaurus on that Mac."
+      : `The server is on another Mac, so it can't be ${action} from here.`,
+  );
+}
+
 export async function serverApp(): Promise<string | undefined> {
   if (!isLocalServer()) return undefined;
   try {
@@ -252,6 +342,22 @@ export async function appToStart(): Promise<string | undefined> {
   return (installed.find((a) => a.bundleId === "com.dinoki.osaurus") ?? installed[0])?.path;
 }
 
+export async function isAtLeast(app: string, version: string): Promise<boolean> {
+  try {
+    const { stdout } = await execFileAsync("/usr/bin/plutil", [
+      "-extract",
+      "CFBundleShortVersionString",
+      "raw",
+      `${app}/Contents/Info.plist`,
+    ]);
+    const installed = stdout.trim().split("-")[0];
+    return /^\d/.test(installed) && installed.localeCompare(version, "en", { numeric: true }) >= 0;
+  } catch (error) {
+    logger.warn("Couldn't read the Osaurus version", error);
+    return false;
+  }
+}
+
 export class OsaurusNotFoundError extends Error {
   constructor() {
     super("Install Osaurus from osaurus.ai, or choose it in the extension's preferences.");
@@ -262,8 +368,7 @@ export class OsaurusNotFoundError extends Error {
 // `osaurus serve` spawns a second app instance, and `osaurus stop` leaves the app open with no server.
 // So stopping means quitting the app, and starting means launching it.
 export async function quitApp(app: string): Promise<void> {
-  const name = app.replace(/[\\"]/g, "\\$&");
-  await execFileAsync("/usr/bin/osascript", ["-e", `tell application "${name}" to quit`], { timeout: 15_000 });
+  await runAppleScript("on run argv\n  tell application (item 1 of argv) to quit\nend run", [app], { timeout: 15_000 });
   for (let i = 0; i < 20; i++) {
     if (!(await runningApps()).includes(app)) return;
     await new Promise((resolve) => setTimeout(resolve, 500));

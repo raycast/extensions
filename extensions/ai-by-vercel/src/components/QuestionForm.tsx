@@ -1,6 +1,6 @@
 import { Action, ActionPanel, Form, Icon } from "@raycast/api";
 import { getPreferenceValues } from "@raycast/api";
-import { useMemo } from "react";
+import { commandModels } from "../token-pass";
 import type { FormValues, AIPreferences } from "../types";
 
 interface QuestionFormProps {
@@ -28,17 +28,13 @@ export function QuestionForm({
   additionalDescription,
 }: QuestionFormProps) {
   const preferences = getPreferenceValues<AIPreferences>();
-  const availableModels = useMemo(() => {
-    if (!preferences.AI_MODEL) {
-      return ["openai/gpt-oss-120b"];
-    }
-    return preferences.AI_MODEL.split(",")
-      .map((model) => model.trim())
-      .filter(Boolean);
-  }, [preferences.AI_MODEL]);
+  const availableModels = commandModels(preferences);
 
   const isSingleModel = availableModels.length === 1;
-  const modelToDisplay = defaultModel || availableModels[0];
+  const modelToDisplay =
+    defaultModel && (!preferences.tokenPassOnly || availableModels.includes(defaultModel))
+      ? defaultModel
+      : availableModels[0];
 
   return (
     <Form
@@ -60,13 +56,15 @@ export function QuestionForm({
       {isSingleModel ? (
         <Form.Description title="Model" text={modelToDisplay} />
       ) : (
-        <Form.Dropdown id="model" title="Model" defaultValue={modelToDisplay} storeValue={true}>
+        <Form.Dropdown id="model" title="Model" defaultValue={modelToDisplay} storeValue={!preferences.tokenPassOnly}>
           {availableModels.map((model) => (
             <Form.Dropdown.Item key={model} value={model} title={model} />
           ))}
         </Form.Dropdown>
       )}
-      <Form.Description text="Get the available models at: https://vercel.com/ai-gateway/models and add them to your preferences." />
+      {!preferences.tokenPassOnly && (
+        <Form.Description text="Get the available models at: https://vercel.com/ai-gateway/models and add them to your preferences." />
+      )}
       {additionalDescription && (
         <Form.Description title={additionalDescription.title} text={additionalDescription.text} />
       )}

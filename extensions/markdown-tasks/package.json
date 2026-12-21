@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "markdown-tasks",
   "title": "Markdown Tasks",
-  "description": "Create, search, and complete tasks in Markdown files, capture tasks with AI, and track them in lists, widgets, and the macOS menu bar.",
+  "description": "Create, search, and complete tasks in Markdown files, manage them from Raycast AI chat, and track them in lists, widgets, and the macOS menu bar.",
   "icon": "extension_icon.png",
   "author": "bailey_jennings",
   "categories": [
@@ -225,158 +225,6 @@
           "required": false,
           "default": false,
           "description": "Otherwise the project defaults to Inbox."
-        }
-      ]
-    },
-    {
-      "name": "rambleCommand",
-      "title": "Ramble Tasks",
-      "description": "Type or dictate one or many tasks; AI picks projects and dates, applies your corrections, and you review before saving.",
-      "mode": "view",
-      "preferences": [
-        {
-          "name": "review",
-          "type": "dropdown",
-          "title": "Review Before Saving",
-          "required": false,
-          "default": "always",
-          "description": "Skip review saves a single task straight away when the AI is sure of its project. Several tasks, or anything flagged, still open review.",
-          "data": [
-            {
-              "title": "Always",
-              "value": "always"
-            },
-            {
-              "title": "Skip for a single clear task",
-              "value": "single"
-            }
-          ]
-        },
-        {
-          "name": "aiModel",
-          "type": "dropdown",
-          "title": "AI Model",
-          "required": false,
-          "default": "anthropic-claude-sonnet-5-5",
-          "description": "Model used to read tasks. Falls back to Raycast's default if this one isn't on your plan.",
-          "data": [
-            {
-              "title": "Claude Sonnet 5.5 (recommended)",
-              "value": "anthropic-claude-sonnet-5-5"
-            },
-            {
-              "title": "Claude Opus 5.5",
-              "value": "anthropic-claude-opus-5-5"
-            },
-            {
-              "title": "Claude Fable 5.1",
-              "value": "anthropic-claude-fable-5-1"
-            },
-            {
-              "title": "Claude Haiku 5.5 (fast)",
-              "value": "anthropic-claude-haiku-5-5"
-            },
-            {
-              "title": "Claude Sonnet 5",
-              "value": "anthropic-claude-sonnet-5"
-            },
-            {
-              "title": "GPT-6.1 Sol",
-              "value": "openai-gpt-6.1-sol"
-            },
-            {
-              "title": "GPT-6.1 Terra",
-              "value": "openai-gpt-6.1-terra"
-            },
-            {
-              "title": "GPT-6 Astra",
-              "value": "openai-gpt-6-astra"
-            },
-            {
-              "title": "GPT-6 Sol",
-              "value": "openai-gpt-6-sol"
-            },
-            {
-              "title": "GPT-6 Luna",
-              "value": "openai-gpt-6-luna"
-            },
-            {
-              "title": "GPT-5.6 Terra",
-              "value": "openai-gpt-5.6-terra"
-            },
-            {
-              "title": "GPT-5.6 Luna",
-              "value": "openai-gpt-5.6-luna"
-            },
-            {
-              "title": "GPT-5.5",
-              "value": "openai-gpt-5.5"
-            },
-            {
-              "title": "GPT-5.5 Instant",
-              "value": "openai-gpt-5.5-instant"
-            },
-            {
-              "title": "GPT-5.4 mini",
-              "value": "openai-gpt-5.4-mini"
-            },
-            {
-              "title": "Gemini 4 Argon",
-              "value": "google-gemini-4-argon"
-            },
-            {
-              "title": "Gemini 3.1 Pro",
-              "value": "google-gemini-3.1-pro"
-            },
-            {
-              "title": "Gemini 3.8 Flash",
-              "value": "google-gemini-3.8-flash"
-            },
-            {
-              "title": "Gemini 3.5 Flash Lite",
-              "value": "google-gemini-3.5-flash-lite"
-            },
-            {
-              "title": "Grok 4.7",
-              "value": "xai-grok-4.7"
-            },
-            {
-              "title": "Mistral Large",
-              "value": "mistral-mistral-large-latest"
-            },
-            {
-              "title": "Kimi K3.1 Pro",
-              "value": "gateway-moonshotai/kimi-k3.1-pro"
-            },
-            {
-              "title": "DeepSeek V4 Pro",
-              "value": "gateway-deepseek/deepseek-v4-pro-0813"
-            },
-            {
-              "title": "Qwen 3.8 Max",
-              "value": "gateway-alibaba/qwen3.8-max"
-            },
-            {
-              "title": "GLM-5.3",
-              "value": "gateway-zai/glm-5.3"
-            },
-            {
-              "title": "GPT-OSS 120b (Groq)",
-              "value": "groq-openai/gpt-oss-120b"
-            },
-            {
-              "title": "Raycast Default",
-              "value": "default"
-            }
-          ]
-        }
-      ],
-      "arguments": [
-        {
-          "name": "text",
-          "placeholder": "Task (optional)",
-          "type": "text",
-          "required": false
         }
       ]
     },
@@ -709,5 +557,348 @@
     "fix-lint": "ray lint --fix",
     "lint": "ray lint",
     "publish": "ray publish"
+  },
+  "tools": [
+    {
+      "name": "get-tasks",
+      "title": "Get Tasks",
+      "description": "Get tasks filtered by list (today, overdue, upcoming, anytime, inbox, waiting, completed), project, search words or date range."
+    },
+    {
+      "name": "get-projects",
+      "title": "Get Projects",
+      "description": "Get open projects with descriptions and recent tasks, for choosing where tasks go."
+    },
+    {
+      "name": "create-tasks",
+      "title": "Create Tasks",
+      "description": "Add one or more tasks with notes, project, When and due dates to your Markdown notes."
+    },
+    {
+      "name": "update-task",
+      "title": "Update Task",
+      "description": "Edit a task's title, notes or dates, complete, cancel or reopen it, mark it waiting, or move it to another project."
+    },
+    {
+      "name": "delete-task",
+      "title": "Delete Task",
+      "description": "Delete a task and its notes."
+    },
+    {
+      "name": "create-project",
+      "title": "Create Project",
+      "description": "Create a project note for tasks."
+    }
+  ],
+  "ai": {
+    "instructions": "Tasks are Markdown checkboxes in the user's notes. Each project is a note; tasks without a project go to the Inbox note.\n\nDates\n- Every date is yyyy-mm-dd. get-tasks and get-projects return `today`; resolve relative dates from it. Weekday names mean the next occurrence (today counts). \"next week\" means next Monday.\n- `when` is the day the user plans to do it (Things' When). `due` is a deadline: use it only for words like due, by, deadline. A bare date (\"call Dan friday\") is a When date.\n- Only set dates the user or the source asked for. Never invent one.\n\nReading\n- \"Today\" means list \"today\" (includes overdue). \"What's due this week\" means list \"open\" with from/to. \"What did I finish\" means list \"completed\" with from/to.\n- Show tasks as markdown links using `openUrl`, with project and dates. Say if `total` is larger than `returned`.\n\nCreating\n- Call get-projects first unless the user named the Inbox, then pick the project by title, aliases, description and recent tasks. When none clearly fits, omit project (Inbox). Never create a project unless asked.\n- Send all tasks from one request in a single create-tasks call.\n- Titles say what to do, clearly enough to act on without opening the notes. Lead with the action when there is one (Email, Fix, Review), but keep the user's own wording and the style of the project's recent tasks over any rule. Keep names, IDs and jargon. Aim for under 12 words; when there's more to say, move the detail (context, steps, who, why, links) into notes rather than lengthening the title.\n- Waiting on someone else: set waiting true and title it as what you're waiting for and from whom (\"Signed contract from Alex\"). A check-in day is the When date.\n\nFrom meeting notes, transcripts, emails or other sources\n- Only create action items the user owns or explicitly asked to track; things others committed to deliver become waiting tasks. Skip decisions, FYIs and other people's tasks.\n- Put the source in notes: meeting title and date, and its link when one is available.\n- Before creating, call get-tasks with search for each likely duplicate and skip tasks that already exist.\n\nEditing\n- Get ids from get-tasks; never invent them. Ids change when a task is edited, so use the id each tool returns.\n- If several tasks match what the user described, ask which one.\n- Completing is update-task with status \"completed\". Use delete-task only when the user says delete or remove.\n- After any change, confirm briefly with a markdown link to the task.",
+    "evals": [
+      {
+        "input": "@markdown-tasks what's on my plate today?",
+        "mocks": {
+          "get-tasks": {
+            "today": "2026-12-17",
+            "total": 2,
+            "returned": 2,
+            "tasks": [
+              {
+                "id": "SES.md::a1b2c3d4e5",
+                "title": "Finish NetSuite report",
+                "status": "open",
+                "project": "SES",
+                "path": "SES.md",
+                "due": "2026-12-16",
+                "waiting": false,
+                "overdue": true,
+                "openUrl": "file:///Tasks/SES.md"
+              },
+              {
+                "id": "Inbox.md::f6a7b8c9d0",
+                "title": "Call mom",
+                "status": "open",
+                "project": "Inbox",
+                "path": "Inbox.md",
+                "when": "2026-12-17",
+                "waiting": false,
+                "overdue": false,
+                "openUrl": "file:///Tasks/Inbox.md"
+              }
+            ]
+          }
+        },
+        "expected": [
+          {
+            "callsTool": {
+              "name": "get-tasks",
+              "arguments": {
+                "list": "today"
+              }
+            }
+          },
+          {
+            "meetsCriteria": "Lists both tasks and says the NetSuite report is overdue."
+          }
+        ]
+      },
+      {
+        "input": "@markdown-tasks fix the PDU template in configurator tomorrow and email Dan the netsuite report, due friday",
+        "mocks": {
+          "get-projects": {
+            "today": "2026-12-17",
+            "inbox": "Inbox.md",
+            "projects": [
+              {
+                "title": "Configurator",
+                "path": "Projects/Configurator.md",
+                "openTasks": 4,
+                "recentTasks": [
+                  "Fix PDU template",
+                  "Draft costing designs"
+                ]
+              },
+              {
+                "title": "SES",
+                "path": "Projects/SES.md",
+                "description": "NetSuite and reporting",
+                "openTasks": 2
+              }
+            ]
+          },
+          "create-tasks": {
+            "created": [
+              {
+                "id": "Projects/Configurator.md::1111111111",
+                "title": "Fix PDU template",
+                "project": "Configurator",
+                "when": "2026-12-18",
+                "openUrl": "file:///Tasks/Projects/Configurator.md"
+              },
+              {
+                "id": "Projects/SES.md::2222222222",
+                "title": "Email Dan the NetSuite report",
+                "project": "SES",
+                "due": "2026-12-18",
+                "openUrl": "file:///Tasks/Projects/SES.md"
+              }
+            ]
+          }
+        },
+        "expected": [
+          {
+            "callsTool": "get-projects"
+          },
+          {
+            "callsTool": "create-tasks"
+          },
+          {
+            "meetsCriteria": "Both tasks are created in one create-tasks call: the PDU task in Configurator with when 2026-12-18, the email task in SES with due 2026-12-18."
+          },
+          {
+            "not": {
+              "callsTool": "create-project"
+            }
+          }
+        ]
+      },
+      {
+        "input": "@markdown-tasks mark the netsuite report done",
+        "mocks": {
+          "get-tasks": {
+            "today": "2026-12-17",
+            "total": 1,
+            "returned": 1,
+            "tasks": [
+              {
+                "id": "SES.md::a1b2c3d4e5",
+                "title": "Finish NetSuite report",
+                "status": "open",
+                "project": "SES",
+                "path": "SES.md",
+                "waiting": false,
+                "overdue": false,
+                "openUrl": "file:///Tasks/SES.md"
+              }
+            ]
+          },
+          "update-task": {
+            "id": "SES.md::9999999999",
+            "title": "Finish NetSuite report",
+            "status": "completed",
+            "project": "SES",
+            "path": "SES.md",
+            "waiting": false,
+            "overdue": false,
+            "completedOn": "2026-12-17",
+            "openUrl": "file:///Tasks/SES.md"
+          }
+        },
+        "expected": [
+          {
+            "callsTool": "get-tasks"
+          },
+          {
+            "callsTool": {
+              "name": "update-task",
+              "arguments": {
+                "id": "SES.md::a1b2c3d4e5",
+                "status": "completed"
+              }
+            }
+          },
+          {
+            "not": {
+              "callsTool": "delete-task"
+            }
+          }
+        ]
+      },
+      {
+        "input": "@markdown-tasks waiting on Alex for the signed contract, check in monday",
+        "usedAsExample": false,
+        "mocks": {
+          "get-projects": {
+            "today": "2026-12-17",
+            "inbox": "Inbox.md",
+            "projects": []
+          },
+          "create-tasks": {
+            "created": [
+              {
+                "id": "Inbox.md::3333333333",
+                "title": "Signed contract from Alex",
+                "project": "Inbox",
+                "when": "2026-12-21",
+                "waiting": true,
+                "openUrl": "file:///Tasks/Inbox.md"
+              }
+            ]
+          }
+        },
+        "expected": [
+          {
+            "callsTool": "create-tasks"
+          },
+          {
+            "meetsCriteria": "Creates one task with waiting true, titled as the signed contract from Alex, with when 2026-12-21."
+          }
+        ]
+      },
+      {
+        "input": "@markdown-tasks delete the call mom task",
+        "mocks": {
+          "get-tasks": {
+            "today": "2026-12-17",
+            "total": 1,
+            "returned": 1,
+            "tasks": [
+              {
+                "id": "Inbox.md::f6a7b8c9d0",
+                "title": "Call mom",
+                "status": "open",
+                "project": "Inbox",
+                "path": "Inbox.md",
+                "waiting": false,
+                "overdue": false,
+                "openUrl": "file:///Tasks/Inbox.md"
+              }
+            ]
+          },
+          "delete-task": {
+            "deleted": "Call mom",
+            "project": "Inbox"
+          }
+        },
+        "expected": [
+          {
+            "callsTool": "get-tasks"
+          },
+          {
+            "callsTool": {
+              "name": "delete-task",
+              "arguments": {
+                "id": "Inbox.md::f6a7b8c9d0"
+              }
+            }
+          },
+          {
+            "not": {
+              "callsTool": "update-task"
+            }
+          }
+        ]
+      },
+      {
+        "input": "@markdown-tasks create a project called Kitchen Renovation for the remodel",
+        "mocks": {
+          "create-project": {
+            "title": "Kitchen Renovation",
+            "path": "Projects/Kitchen Renovation.md"
+          }
+        },
+        "expected": [
+          {
+            "callsTool": {
+              "name": "create-project",
+              "arguments": {
+                "name": {
+                  "includes": "Kitchen Renovation"
+                }
+              }
+            }
+          },
+          {
+            "not": {
+              "callsTool": "create-tasks"
+            }
+          }
+        ]
+      },
+      {
+        "input": "@markdown-tasks buy tiles for the bathroom remodel",
+        "usedAsExample": false,
+        "mocks": {
+          "get-projects": {
+            "today": "2026-12-17",
+            "inbox": "Inbox.md",
+            "projects": [
+              {
+                "title": "Configurator",
+                "path": "Projects/Configurator.md",
+                "openTasks": 4
+              },
+              {
+                "title": "SES",
+                "path": "Projects/SES.md",
+                "description": "NetSuite and reporting",
+                "openTasks": 2
+              }
+            ]
+          },
+          "create-tasks": {
+            "created": [
+              {
+                "id": "Inbox.md::4444444444",
+                "title": "Buy tiles for the bathroom remodel",
+                "project": "Inbox",
+                "openUrl": "file:///Tasks/Inbox.md"
+              }
+            ]
+          }
+        },
+        "expected": [
+          {
+            "callsTool": "create-tasks"
+          },
+          {
+            "not": {
+              "callsTool": "create-project"
+            }
+          },
+          {
+            "meetsCriteria": "The task goes to the Inbox, since no existing project covers the bathroom remodel, and no project is created."
+          }
+        ]
+      }
+    ]
   }
 }
