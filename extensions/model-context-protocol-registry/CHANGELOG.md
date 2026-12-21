@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add Health Vietnam MCP Server] - {PR_MERGE_DATE}
+## [Add Health Vietnam MCP Server] - 2026-12-21
 
 - Add Health Vietnam to the official registry: 37 read-only evidence-based clinical and nutrition calculators (CKD-EPI 2021 eGFR, HbA1c, FIB-4, HOMA-IR/TyG, WHO Asia-Pacific anthropometrics) in 8 languages (informational, non-diagnostic). Hosted Streamable HTTP server at https://healthvietnam.com/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; no account or API key required.
 
