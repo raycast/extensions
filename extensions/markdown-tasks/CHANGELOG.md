@@ -1,6 +1,6 @@
 # Markdown Tasks Changelog
 
-## [Priority] - {PR_MERGE_DATE}
+## [Priority] - 2026-12-21
 
 - Set a priority on any task (highest, high, medium, low, lowest) from Capture Task, Edit Task, or the new Set Priority action (⌘⇧P). Rows show it as an icon, and the detail panel lists it
 - Reads Obsidian Tasks emoji (`🔺 ⏫ 🔼 🔽 ⏬`), inline fields (`[priority:: high]`) and todo.txt (`(A)` to `(E)`). The new Priority Format preference picks the one written; a task keeps the format it already uses
