@@ -27,6 +27,7 @@
       "title": "Access Key",
       "description": "Only if Osaurus requires one, as it does with Expose to Network on",
       "type": "password",
+      "placeholder": "Paste an Osaurus access key",
       "required": false
     },
     {

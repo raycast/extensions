@@ -104,6 +104,26 @@ evals:
     expected:
       - callsTool: "restart-server"
 
+  - input: "@osaurus start the server"
+    mocks:
+      get-server-status:
+        running: false
+      start-server:
+        running: true
+    expected:
+      - callsTool: "start-server"
+
+  - input: "@osaurus stop the server"
+    mocks:
+      get-server-status:
+        running: true
+        status: "healthy"
+      stop-server:
+        running: false
+    expected:
+      - callsTool: "stop-server"
+      - matches: "[Qq]uit"
+
   - input: "@osaurus unload the 8B model to free memory"
     mocks:
       list-models:
