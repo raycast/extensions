@@ -1,5 +1,9 @@
 # Highseat Changelog
 
+## [New API Routes] - {PR_MERGE_DATE}
+
+- Reads the Highseat API's renamed routes. Earlier versions stop loading stats once the API renames them
+
 ## [All Sites and Menu Bar] - 2026-12-11
 
 - Live Visitors and Traffic widgets start with All Sites, every site added up
