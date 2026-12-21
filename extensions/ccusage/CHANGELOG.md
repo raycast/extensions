@@ -1,6 +1,6 @@
 # Claude Usage (ccusage) Changelog
 
-## [Add Usage Limits (Compact) widget] - {PR_MERGE_DATE}
+## [Add Usage Limits (Compact) widget] - 2026-12-21
 
 ### Added
 
