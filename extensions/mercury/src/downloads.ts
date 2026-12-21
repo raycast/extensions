@@ -1,12 +1,12 @@
 import { existsSync, mkdirSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { open, showInFinder, showToast, Toast } from "@raycast/api";
+import { showToast, Toast } from "@raycast/api";
 import { fakerKey, isReplaying } from "@chrismessina/raycast-faker";
 import {
   createDownloadHistory,
   formatProgressLine,
-  isDownloadError,
+  isCommandStatus,
   reconcileHistory,
   releaseReservation,
   sanitizeFilename,
@@ -14,8 +14,9 @@ import {
   uniquePath,
   watchStatus,
 } from "@chrismessina/raycast-downloader";
+import { savedPathActions } from "./export";
 import { MercuryLogin } from "./logins";
-import { API_HOST, copyErrorAction, log, Statement } from "./mercury";
+import { API_HOST, copyErrorAction, log, Statement, toError } from "./mercury";
 
 type Target = "downloads";
 
@@ -50,7 +51,7 @@ function statementMonth(statement: Statement) {
 function statementFilename(label: string, statement: Statement) {
   const type =
     statement.documentType && statement.documentType !== "MonthlyStatement" ? ` ${statement.documentType}` : "";
-  // "Mercury Checking 7791" already names Mercury; "Treasury" doesn't.
+  // "Mercury Checking 1234" already names Mercury; "Treasury" doesn't.
   const name = label.replace(/•/g, "");
   const prefixed = name.startsWith("Mercury") ? name : `Mercury ${name}`;
   return sanitizeFilename(`${prefixed} ${statement.startDate.slice(0, 7)}${type}.pdf`);
@@ -93,7 +94,7 @@ async function resolveSource(
  */
 export async function downloadStatement(
   login: MercuryLogin,
-  /** The account's name, for the filename: "Mercury Checking 7791" or "Treasury". */
+  /** The account's name, for the filename: "Mercury Checking 1234" or "Treasury". */
   label: string,
   statement: Statement,
   options: { quiet?: boolean } = {},
@@ -130,7 +131,7 @@ export async function downloadStatement(
     if (toast) {
       toast.style = Toast.Style.Failure;
       toast.title = "Couldn't start the download";
-      toast.message = isDownloadError(error) ? error.message : String(error);
+      toast.message = toError(error).message;
       toast.primaryAction = copyErrorAction(toast.message);
     }
     throw error;
@@ -142,7 +143,8 @@ export async function downloadStatement(
         if (toast) toast.message = formatProgressLine(status);
       },
       onSettled: async (status) => {
-        if (status.state === "completed") {
+        // startDownload always reports a curl status; the check narrows the type so outputPath is set.
+        if (status.state === "completed" && !isCommandStatus(status)) {
           await statementHistory().add({
             id: status.id,
             filename: status.filename,
@@ -155,8 +157,7 @@ export async function downloadStatement(
             toast.style = Toast.Style.Success;
             toast.title = `Downloaded ${name}`;
             toast.message = status.filename;
-            toast.primaryAction = { title: "Show in Finder", onAction: () => showInFinder(status.outputPath) };
-            toast.secondaryAction = { title: "Open", onAction: () => open(status.outputPath) };
+            Object.assign(toast, savedPathActions(status.outputPath));
           }
           resolve(status.outputPath);
           return;
@@ -165,7 +166,7 @@ export async function downloadStatement(
         log.error("Statement download failed", { code: status.error?.code, httpStatus: status.error?.httpStatus });
         if (toast) {
           toast.style = Toast.Style.Failure;
-          toast.title = status.state === "cancelled" ? "Download cancelled" : "Download failed";
+          toast.title = status.state === "cancelled" ? "Download canceled" : "Download failed";
           toast.message = status.error?.message;
           toast.primaryAction = copyErrorAction(status.error?.message ?? toast.title);
         }
@@ -202,12 +203,12 @@ export async function localStatementCopies(): Promise<Map<string, LocalCopies>> 
   // downloader's status files still have it, so fold those in first.
   await reconcileHistory(statementHistory(), {
     toMeta: (status) => status.meta as { statementId: string; target: Target } | undefined,
-  }).catch((error) => log.log("Couldn't reconcile downloads:", String(error)));
+  }).catch((error) => log.log("Couldn't reconcile downloads", { reason: toError(error).message }));
   const copies = new Map<string, LocalCopies>();
   const records = (await statementHistory().list()).sort((a, b) => b.timestamp - a.timestamp);
   for (const record of records) {
     const id = record.meta?.statementId;
-    if (record.status !== "completed" || !id || !existsSync(record.outputPath)) continue;
+    if (record.status !== "completed" || !id || !record.outputPath || !existsSync(record.outputPath)) continue;
     const entry = copies.get(id) ?? {};
     if (record.meta?.target === "downloads") entry.downloads ??= record.outputPath;
     copies.set(id, entry);

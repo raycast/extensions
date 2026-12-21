@@ -1,5 +1,6 @@
 import { Icon, List, open } from "@raycast/api";
-import { downloadMeta, listProgressText, siteName, type Download } from "./lib/download-status.js";
+import { downloadMeta, failureText, listProgressText, siteName, type Download } from "./lib/download-status.js";
+import { formatTag, isWebUrl } from "./lib/history-labels.js";
 import { subtitleLanguageName, subtitlePath } from "./lib/subtitles.js";
 import { languageColor } from "./subtitle-actions.js";
 import { thumbnailImage } from "./thumbnails.js";
@@ -16,7 +17,9 @@ export function DownloadDetail({
   progress: boolean;
   subtitles?: { base: string; codes: string[] };
 }) {
-  const { title, url } = downloadMeta(status);
+  const { title, url, playlist } = downloadMeta(status);
+  const format = formatTag(status);
+  const error = failureText(status);
   const image = thumbnailImage(status);
   return (
     <List.Item.Detail
@@ -25,9 +28,16 @@ export function DownloadDetail({
         <List.Item.Detail.Metadata>
           <List.Item.Detail.Metadata.Label title="Title" text={title} />
           {url && <List.Item.Detail.Metadata.Link title="Site" text={siteName(url)} target={url} />}
+          {playlist &&
+            (isWebUrl(playlist.url) ? (
+              <List.Item.Detail.Metadata.Link title="Playlist" text={playlist.title} target={playlist.url} />
+            ) : (
+              <List.Item.Detail.Metadata.Label title="Playlist" text={playlist.title} />
+            ))}
+          {format && <List.Item.Detail.Metadata.Label title="Format" text={format} />}
           <List.Item.Detail.Metadata.Label title="Status" text={stateLabel} />
           {progress && <List.Item.Detail.Metadata.Label title="Progress" text={listProgressText(status)} />}
-          {status.error && <List.Item.Detail.Metadata.Label title="Error" text={status.error.message} />}
+          {error && <List.Item.Detail.Metadata.Label title="Error" text={error} />}
           {status.finishedAt && (
             <List.Item.Detail.Metadata.Label
               title="Finished"

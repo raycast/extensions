@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { environment } from "@raycast/api";
 import { logger } from "@chrismessina/raycast-logger";
 import { downloadMeta, type Download } from "./lib/download-status.js";
-import { pruneThumbnails, saveVideoFrame, thumbnailFile, youtubeThumbnail } from "./lib/thumbnail-files.js";
+import { isAudioFile, pruneThumbnails, remoteThumbnail, saveVideoFrame, thumbnailFile } from "./lib/thumbnail-files.js";
 import { getffmpegPath, getffprobePath } from "./utils.js";
 
 const log = logger.child("[thumbnails]");
@@ -15,7 +15,7 @@ const THUMBNAILS_DIR = path.join(environment.supportPath, "thumbnails");
 
 // The image for a download, as a URL for Markdown.
 export function thumbnailImage(status: Download): string | undefined {
-  const remote = youtubeThumbnail(downloadMeta(status).url);
+  const remote = remoteThumbnail(downloadMeta(status));
   if (remote) return remote;
   const file = thumbnailFile(THUMBNAILS_DIR, status.id);
   return fs.existsSync(file) ? `${pathToFileURL(file).href}?raycast-height=180` : undefined;
@@ -29,6 +29,7 @@ function needsThumbnail(status: Download): boolean {
     !!status.outputPath &&
     (status.itemCount ?? 1) <= 1 &&
     downloadMeta(status).medium !== "Audio" &&
+    !isAudioFile(status.outputPath ?? "") &&
     !thumbnailImage(status) &&
     fs.existsSync(status.outputPath)
   );
