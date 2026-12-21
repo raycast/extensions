@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add MentionBird MCP Server] - {PR_MERGE_DATE}
+## [Add MentionBird MCP Server] - 2026-12-21
 
 - Add MentionBird to the official registry: track how AI assistants mention your brand, which competitors are named instead and which pages AI answers cite. Hosted Streamable HTTP server at https://mcp.mentionbird.ai/mcp with OAuth 2.1 sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
 
