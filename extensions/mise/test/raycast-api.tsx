@@ -47,6 +47,7 @@ export const Icon = new Proxy({} as Record<string, string>, { get: (_, key) => S
 export const Color = new Proxy({} as Record<string, string>, { get: (_, key) => String(key) });
 export const Toast = { Style: { Animated: "animated", Success: "success", Failure: "failure" } };
 export const Alert = { ActionStyle: { Default: "default", Cancel: "cancel", Destructive: "destructive" } };
+export const environment = { entryPointMode: "view" };
 export const LaunchType = { UserInitiated: "userInitiated", Background: "background" };
 export const Keyboard = {
   Shortcut: {

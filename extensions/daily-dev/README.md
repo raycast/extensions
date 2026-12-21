@@ -14,11 +14,13 @@ Every post can be opened, opened on daily.dev to read the discussion, bookmarked
 
 ## Setup
 
-The extension needs a free daily.dev account and a Personal Access Token.
+The extension needs a free daily.dev account.
 
-1. Sign in at [daily.dev](https://app.daily.dev).
-2. Open [daily.dev/settings/api](https://daily.dev/settings/api) and create a Personal Access Token.
-3. Paste the token when Raycast asks for it the first time you run a command. You can change it later in the extension's preferences.
+1. Run any daily.dev command, such as **For You Feed**.
+2. Raycast opens daily.dev in your browser. Sign in if needed and allow access.
+3. You're back in Raycast with your feed. You stay signed in, and you can log out in the extension's settings.
+
+Prefer a token? Create a Personal Access Token at [daily.dev/settings/api](https://daily.dev/settings/api) and paste it in the extension's settings. The extension then uses the token instead of signing in.
 
 ## API limits
 

@@ -66,7 +66,7 @@
     "@raycast/api": "^1.65.1",
     "@raycast/utils": "^1.10.1",
     "cross-fetch": "^4.0.0",
-    "valibot": "^0.26.0"
+    "valibot": "^1.6.0"
   },
   "devDependencies": {
     "@raycast/eslint-config": "^1.0.6",
@@ -85,6 +85,7 @@
   },
   "overrides": {
     "brace-expansion": "5.0.13",
-    "js-yaml@4": "4.3.2"
+    "js-yaml@4": "4.3.2",
+    "flat-cache@3": "4.0.1"
   }
 }

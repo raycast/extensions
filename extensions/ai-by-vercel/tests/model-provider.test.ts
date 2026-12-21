@@ -2,6 +2,7 @@ import { ReadableStream } from "node:stream/web";
 import type { AI } from "@raycast/api";
 import { describe, expect, it, vi } from "vitest";
 import { createModelProvider } from "../src/model-provider";
+import { commandModels } from "../src/token-pass";
 
 const gateway = true;
 const baseUrl = "https://ai-gateway.vercel.sh/v4/ai";
@@ -93,6 +94,54 @@ async function collect(stream: AI.ModelStream) {
 }
 
 describe("ai-by-vercel model provider", () => {
+  it("limits discovery and command choices to featured models, excluding fast variants", async () => {
+    const featured = { id: "zai/glm-5.3", name: "GLM 5.3", type: "language", tags: ["open-weights", "tool-use"] };
+    const fetcher = vi.fn<typeof fetch>().mockResolvedValue(
+      Response.json({ data: [featured, { ...featured, id: "zai/glm-5.3-fast" }, { ...featured, id: model.id }] }),
+    );
+    const provider = createModelProvider({ apiKey: "test-key", tokenPassOnly: true, fetch: fetcher });
+    expect(await provider.getModels()).toMatchObject([
+      { id: featured.id, title: "GLM 5.3 (Vercel · Token Pass)", capabilities: { tools: { supported: true } } },
+    ]);
+    const choices = commandModels({ tokenPassOnly: true, AI_MODEL: model.id });
+    expect(choices).toContain(featured.id);
+    expect(choices).not.toContain(model.id);
+    expect(commandModels({ tokenPassOnly: false, AI_MODEL: "a, b" })).toEqual(["a", "b"]);
+  });
+
+  it("distinguishes eligible DeepSeek models from paid variants in the full catalog", async () => {
+    const id = "deepseek/deepseek-v4.1-flash";
+    const fetcher = vi.fn<typeof fetch>().mockResolvedValue(
+      Response.json({
+        data: [
+          { id, name: "DeepSeek V4.1 Flash", type: "language" },
+          { id: `${id}-fast`, name: "DeepSeek V4.1 Flash Fast", type: "language" },
+        ],
+      }),
+    );
+    expect(await createModelProvider({ apiKey: "test-key", fetch: fetcher }).getModels()).toMatchObject([
+      { id, title: "DeepSeek V4.1 Flash (Vercel · Token Pass)" },
+      { id: `${id}-fast`, title: "DeepSeek V4.1 Flash Fast (Vercel)" },
+    ]);
+  });
+
+  it("restricts SDK routing to Token Pass and blocks stale selections before sending", async () => {
+    const fetcher = vi.fn<typeof fetch>().mockResolvedValue(completion());
+    const provider = createModelProvider({ apiKey: "test-key", tokenPassOnly: true, fetch: fetcher });
+    const request = { messages: [{ role: "user" as const, content: [{ type: "text" as const, text: "Hi" }] }] };
+    expect(() => provider.streamCompletion(model, request)).toThrow("Select a Token Pass model");
+    await collect(await provider.streamCompletion({ ...model, id: "moonshotai/kimi-k3" }, request));
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(String(fetcher.mock.calls[0][1]?.body)).providerOptions.gateway.only).toEqual(["token-pass"]);
+  });
+
+  it("fails refresh on a missing key or empty selection", async () => {
+    expect(() => createModelProvider({ apiKey: " " })).toThrow("API key");
+    const fetcher = vi.fn<typeof fetch>().mockResolvedValue(Response.json({ data: [] }));
+    const provider = createModelProvider({ apiKey: "test-key", tokenPassOnly: true, fetch: fetcher });
+    await expect(provider.getModels()).rejects.toThrow("No matching");
+  });
+
   it("streams text, reasoning and usage through the real SDK and forwards history", async () => {
     const fetcher = vi.fn<typeof fetch>().mockResolvedValue(completion());
     const provider = createModelProvider({ apiKey: "test-key", fetch: fetcher });
@@ -267,7 +316,7 @@ it("discovers chat models with catalog capabilities and excludes other output ty
   expect(await createModelProvider({ apiKey: "test-key", fetch: fetcher }).getModels()).toMatchObject([
     {
       id: "vendor/chat",
-      title: "Chat",
+      title: "Chat (Vercel)",
       contextWindow: 32000,
       capabilities: {
         tools: { supported: true },

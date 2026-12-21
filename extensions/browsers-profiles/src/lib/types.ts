@@ -6,6 +6,7 @@ export type BrowserProfile = {
   name: string;
   label: string;
   icon: string;
+  iconPath?: string;
   uid: string;
 };
 

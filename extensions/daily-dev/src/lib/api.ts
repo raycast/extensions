@@ -1,4 +1,6 @@
-import { getPreferenceValues } from "@raycast/api";
+import { authHeaders, handleRejectedToken } from "./auth";
+
+export { authHeaders };
 
 export const API_BASE = "https://api.daily.dev/public/v1";
 export const TOKEN_SETTINGS_URL = "https://daily.dev/settings/api";
@@ -57,11 +59,6 @@ export interface Trends {
   updatedAt?: string;
 }
 
-export function authHeaders(): Record<string, string> {
-  const { apiToken } = getPreferenceValues<Preferences>();
-  return { Authorization: `Bearer ${apiToken.trim()}`, Accept: "application/json" };
-}
-
 export class DailyDevError extends Error {
   constructor(
     message: string,
@@ -83,9 +80,18 @@ export async function parseResponse<T>(response: Response): Promise<T> {
   } catch {
     // The body was not JSON; fall back to the status text.
   }
-  if (response.status === 401 || response.status === 403) {
+  if (response.status === 401) {
+    const type = await handleRejectedToken();
     throw new DailyDevError(
-      "Your daily.dev token is missing or invalid. Create a new one at daily.dev/settings/api.",
+      type === "oauth"
+        ? "Your daily.dev sign-in has expired. Open the command again to sign in."
+        : "daily.dev did not accept your personal access token. Check it in the extension settings, or remove it to sign in instead.",
+      response.status,
+    );
+  }
+  if (response.status === 403) {
+    throw new DailyDevError(
+      detail || "daily.dev refused this request. Check that your account has API access at daily.dev/settings/api.",
       response.status,
     );
   }

@@ -1,7 +1,8 @@
 import { PostList } from "./components/PostList";
 import { usePosts } from "./lib/usePosts";
+import { withDailyDevAuth } from "./lib/auth";
 
-export default function Command() {
+function Command() {
   const { data, isLoading, pagination, error, revalidate } = usePosts("/bookmarks/", {}, true, true);
   return (
     <PostList
@@ -18,3 +19,5 @@ export default function Command() {
     />
   );
 }
+
+export default withDailyDevAuth(Command);

@@ -10,6 +10,7 @@ import editingFixture from "./mise/fixtures/tasks-ls-2026.11.0.json";
 import tasksFixture from "./mise/fixtures/tasks-ls.json";
 import taggedFixture from "./mise/fixtures/tasks-ls-2026.11.5.json";
 import historyFixture from "./mise/fixtures/tasks-history-summary.json";
+import tasks2026125Fixture from "./mise/fixtures/tasks-ls-2026.12.5.json";
 import { listTaskHistory, listTasks, parseTaskHistory, parseTasks } from "./mise/tasks";
 import * as version from "./mise/version";
 import Command from "./tasks";
@@ -74,7 +75,7 @@ describe("Manage Tasks", () => {
     const panel = await actions(root, "nvim:check");
 
     expect(panel.findAllByType(Action).map((n) => n.props.title)).toEqual(["Run in Terminal", "Run and Show Output"]);
-    expect(panel.findByType(Action.Open).props.target).toBe("/Users/lachlan/.config/mise/conf.d/tasks.toml");
+    expect(panel.findByType(Action.Open).props.target).toBe("/Users/me/.config/mise/conf.d/tasks.toml");
     expect(panel.findByType(Action.CopyToClipboard).props.content).toBe("mise run nvim:check");
 
     await flush(() => panel.findAllByType(Action)[0].props.onAction());
@@ -265,6 +266,15 @@ describe("Manage Tasks editing", () => {
     ]);
   });
 
+  it("keeps a parallel run step out of the one-line field, so an edit can't flatten it", async () => {
+    const root = await withMise("2026.12.5", parseTasks(tasks2026125Fixture));
+    const form = await pushed(await actions(root, "par"), "Edit Task");
+    expect(field(form, "run")).toBeUndefined();
+    expect(form.findAllByType(Form.Description).map((n) => n.props.text)).toContain(
+      "Runs other tasks or parallel steps; edit them in config.toml",
+    );
+  });
+
   it("keeps a task's several run commands, which the one-line field cannot hold", async () => {
     const runMise = vi.spyOn(exec, "runMise").mockResolvedValue({ code: 0, stdout: "", stderr: "" });
     const form = await pushed(await actions(await withMise("2026.11.0"), "dotfiles:apply"), "Edit Task");
@@ -343,6 +353,24 @@ describe("Manage Tasks tags and history", () => {
       icon: { source: "CheckCircle", tintColor: "Green" },
       text: "6 ms",
     });
+  });
+
+  it("reads history from the task list from mise 2026.11.7, without tasks history, and refreshes the list after a run", async () => {
+    useCachedPromiseFixtures.set(listTaskHistory, parseTaskHistory(historyFixture));
+    const root = await withMise("2026.12.5", parseTasks(tasks2026125Fixture));
+    const hi = root.findAllByType(List.Item).find((n) => n.props.title === "hi");
+    expect(hi?.props.accessories[0]).toMatchObject({ icon: { source: "CheckCircle" }, text: "17 ms" });
+
+    vi.spyOn(exec, "runMise").mockResolvedValue({ code: 0, stdout: "hi\n", stderr: "" });
+    const panel = await actions(root, "hi");
+    await flush(() =>
+      panel
+        .findAllByType(Action)
+        .find((n) => n.props.title === "Run and Show Output")
+        ?.props.onAction(),
+    );
+    expect(useCachedPromiseFixtures.revalidateOf(listTaskHistory)).not.toHaveBeenCalled();
+    expect(useCachedPromiseFixtures.revalidateOf(listTasks)).toHaveBeenCalled();
   });
 
   it("leaves history off before mise 2026.11.3, which can't report it", async () => {
