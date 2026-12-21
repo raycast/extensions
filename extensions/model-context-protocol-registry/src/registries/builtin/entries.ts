@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "card-weather",
+    title: "Card Weather",
+    description:
+      "Dated, sourced rules for 17 crypto debit and credit cards: fees, FX markups, cashback, spending limits, supported countries, exclusions, promotions and recent changes. Every value carries a truth label (VERIFIED from the issuer, REPORTED from a secondary source, or UNKNOWN), its source URL and the date it was checked. 22 read-only tools, including find_cards, get_card_rules, check_claim, estimate_cost and get_recent_changes. Official server run by Zveno (cardweather.com). Hosted Streamable HTTP server at https://mcp.cardweather.com with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; no sign-in, no API key, free. Facts only, not financial advice.",
+    icon: "https://cardweather.com/icon-512.png",
+    homepage: "https://cardweather.com/developers.html",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.cardweather.com"],
+    },
+    remoteUrl: "https://mcp.cardweather.com",
+  },
+  {
     name: "makersmcp",
     title: "MakersMCP",
     description:
