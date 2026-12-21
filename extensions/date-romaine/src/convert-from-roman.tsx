@@ -5,12 +5,13 @@ import { getRomanDateOptions, formatCivilDate, errorMessage } from "./lib/prefer
 import { isoDate, fromRomanDate } from "./lib/roman-calendar";
 
 export default function Command(props: LaunchProps<{ arguments: Arguments.ConvertFromRoman }>) {
-  const HINT =
-    "Examples: a. d. XII Kal. Ian. MMDCCLXXIX A.V.C. · ante diem tertium Nonas Maias · pridie Idus Martias 44 BCE · Kalendis Ianuariis 2027 · a. d. bis VI Kal. Mart. MMXXVIII A.D.";
+  const options = getRomanDateOptions();
+  const french = options.translationLanguage === "fr";
+  const HINT = french
+    ? "Exemples : a. d. XII Kal. Ian. MMDCCLXXIX A.V.C. · pridie Idus Martias 44 av. J.-C."
+    : "Examples: a. d. XII Kal. Ian. MMDCCLXXIX A.V.C. · ante diem tertium Nonas Maias · pridie Idus Martias 44 BCE · Kalendis Ianuariis 2027 · a. d. bis VI Kal. Mart. MMXXVIII A.D.";
   const [text, setText] = useState(props.arguments.romanDate ?? props.fallbackText ?? "");
   const [showingDetail, setShowingDetail] = useState(false);
-  const options = getRomanDateOptions();
-
   const state = useMemo(() => {
     if (!text.trim()) return {};
     try {
@@ -29,34 +30,65 @@ export default function Command(props: LaunchProps<{ arguments: Arguments.Conver
   ]);
 
   const r = state.result;
-  const modern = r ? formatCivilDate(r.civil, true) : "";
+  const modern = r ? formatCivilDate(r.civil, true, options.translationLanguage) : "";
 
   return (
     <List
       searchText={text}
       onSearchTextChange={setText}
-      searchBarPlaceholder="Roman date, e.g. a. d. XII Kal. Ian. MMDCCLXXIX A.V.C."
+      searchBarPlaceholder={
+        french
+          ? "Date romaine, par exemple a. d. XII Kal. Ian. MMDCCLXXIX A.V.C."
+          : "Roman date, e.g. a. d. XII Kal. Ian. MMDCCLXXIX A.V.C."
+      }
       isShowingDetail={showingDetail && !!r}
       filtering={false}
     >
-      {!r && !state.error && <List.EmptyView icon={Icon.Calendar} title="Enter a Roman date" description={HINT} />}
+      {!r && !state.error && (
+        <List.EmptyView
+          icon={Icon.Calendar}
+          title={french ? "Saisis une date romaine" : "Enter a Roman date"}
+          description={HINT}
+        />
+      )}
       {state.error && <ErrorItem message={state.error} hint={HINT} />}
       {r && (
         <>
-          <List.Section title="Civil Date">
+          <List.Section title={french ? "Date civile" : "Civil Date"}>
             <List.Item
               icon={{ source: Icon.Calendar, tintColor: Color.Green }}
               title={modern}
-              subtitle={r.yearAssumed ? "year omitted, using current year" : undefined}
+              subtitle={
+                r.yearAssumed
+                  ? french
+                    ? "année omise, année en cours utilisée"
+                    : "year omitted, using current year"
+                  : undefined
+              }
               accessories={[
-                ...(r.weekdayMismatch ? [{ tag: { value: "weekday mismatch", color: Color.Orange } }] : []),
+                ...(r.weekdayMismatch
+                  ? [
+                      {
+                        tag: {
+                          value: french ? "jour de la semaine différent" : "weekday mismatch",
+                          color: Color.Orange,
+                        },
+                      },
+                    ]
+                  : []),
                 { text: isoDate(r.civil) },
               ]}
               actions={
                 <ActionPanel>
-                  <Action.CopyToClipboard title="Copy Date" content={formatCivilDate(r.civil)} />
+                  <Action.CopyToClipboard
+                    title="Copy Date"
+                    content={formatCivilDate(r.civil, false, options.translationLanguage)}
+                  />
                   <Action.CopyToClipboard title="Copy ISO Date (Proleptic Gregorian)" content={isoDate(r.civil)} />
-                  <Action.Paste title="Paste Date" content={formatCivilDate(r.civil)} />
+                  <Action.Paste
+                    title="Paste Date"
+                    content={formatCivilDate(r.civil, false, options.translationLanguage)}
+                  />
                   <Action
                     title={showingDetail ? "Hide Details" : "Show Details"}
                     icon={Icon.Sidebar}
@@ -67,14 +99,14 @@ export default function Command(props: LaunchProps<{ arguments: Arguments.Conver
               }
               detail={
                 <List.Item.Detail
-                  markdown={`## ${modern}\n\nJulian date · ${formatCivilDate(r.julian)}\n\n*${r.roman.full.join("<br>")}*`}
+                  markdown={`## ${modern}\n\n${french ? "Date julienne" : "Julian date"} · ${formatCivilDate(r.julian, false, options.translationLanguage)}\n\n*${r.roman.full.join("<br>")}*`}
                 />
               }
             />
           </List.Section>
           <RomanResultSections
             result={r.roman}
-            title="Canonical Form"
+            title={french ? "Forme canonique" : "Canonical Form"}
             showingDetail={showingDetail}
             onToggleDetail={() => setShowingDetail((v) => !v)}
           />

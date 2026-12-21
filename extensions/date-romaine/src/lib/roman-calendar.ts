@@ -251,7 +251,12 @@ export const ENGLISH_MONTHS =
 export const epigraphicCapitals = (t: string) => t.toUpperCase().replace(/U/g, "V");
 
 /** Civil day, month, and year, optionally prefixed by the weekday. */
-export function formatCivilDate(date: CivilDate, withWeekday = false): string {
+export function formatCivilDate(date: CivilDate, withWeekday = false, language: "en" | "fr" = "en"): string {
+  if (language === "fr") {
+    const weekday = withWeekday ? frenchWeekdays[weekdayOf(date)] + " " : "";
+    const year = date.year < 0 ? -date.year + " av. J.-C." : date.year;
+    return weekday + (date.day === 1 ? "1er" : date.day) + " " + FRENCH_MONTHS[date.month - 1] + " " + year;
+  }
   return (
     (withWeekday ? ENGLISH_WEEKDAYS[weekdayOf(date)] + ", " : "") +
     date.day +
@@ -378,6 +383,7 @@ export interface RomanDateResult {
   /** Année en toutes lettres : « anno MMDCCLXXIX ab Urbe condita ». */
   yearLatin: string;
   weekdayLatin: string;
+  weekdayNames: string;
   weekdayLatinAbbreviated: string;
   /** Trois lignes en capitales épigraphiques (jour de la semaine, jour, année). */
   capitals: [string, string, string];
@@ -392,20 +398,9 @@ export interface RomanDateResult {
 }
 
 const frenchWeekdays = ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"];
-const frenchMonthsOf = [
-  "de janvier",
-  "de février",
-  "de mars",
-  "d’avril",
-  "de mai",
-  "de juin",
-  "de juillet",
-  "d’août",
-  "de septembre",
-  "d’octobre",
-  "de novembre",
-  "de décembre",
-];
+export const FRENCH_MONTHS =
+  "janvier février mars avril mai juin juillet août septembre octobre novembre décembre".split(" ");
+const frenchMonthsOf = FRENCH_MONTHS.map((month) => (/^[ao]/.test(month) ? "d’" : "de ") + month);
 
 function frenchTranslation(
   rd: ReturnType<typeof romanDay>,
@@ -497,38 +492,63 @@ function buildResult(civil: CivilDate, jul: AstroDate, realJdn: number, options:
   const gregorianInput = isGregorianPeriod(civilAstro, civil.month, civil.day);
   const gap = gregorianInput ? jdn(civilAstro, civil.month, civil.day, true) - realJdn : 0;
 
+  const french = options.translationLanguage === "fr";
   const notes: string[] = [];
   if (gregorianInput && gap && !options.gregorianShift) {
-    notes.push(`Date read as Julian without applying the ${gap}-day Gregorian adjustment.`);
+    notes.push(
+      french
+        ? `Date lue dans le calendrier julien sans appliquer le décalage grégorien de ${gap} jours.`
+        : `Date read as Julian without applying the ${gap}-day Gregorian adjustment.`,
+    );
   }
   if (gregorianInput && gap && options.gregorianShift) {
     notes.push(
-      `Gregorian ${formatCivilDate(civil)} corresponds to Julian ${formatCivilDate(julianCivil)} (a difference of ${gap} days).`,
+      french
+        ? `Le ${formatCivilDate(civil, false, "fr")} du calendrier grégorien correspond au ${formatCivilDate(julianCivil, false, "fr")} du calendrier julien (écart de ${gap} jours).`
+        : `Gregorian ${formatCivilDate(civil)} corresponds to Julian ${formatCivilDate(julianCivil)} (a difference of ${gap} days).`,
     );
   }
   if (!gregorianInput) {
-    notes.push(`Dates before 15 October 1582 are read in the Julian calendar.`);
+    notes.push(
+      french
+        ? `Les dates antérieures au 15 octobre 1582 sont lues dans le calendrier julien.`
+        : `Dates before 15 October 1582 are read in the Julian calendar.`,
+    );
   }
   if (rd.double) {
     notes.push(
-      `In leap years the sixth day before the Kalends of March occurs twice (bis sextum). Legally the two days count as one. The second, 25 February, is the extra day (Celsus, Digest 50, 16, 98).`,
+      french
+        ? `Les années bissextiles, le sixième jour avant les calendes de mars est compté deux fois (bis sextum). En droit, ces deux jours ne comptent que pour un. Le second, le 25 février, est le jour intercalaire (Celse, Digeste, 50, 16, 98).`
+        : `In leap years the sixth day before the Kalends of March occurs twice (bis sextum). Legally the two days count as one. The second, 25 February, is the extra day (Celsus, Digest 50, 16, 98).`,
     );
   }
   if (jul.a < -44) {
     notes.push(
-      `The Julian calendar took effect in 45 BCE. Earlier dates are extrapolated and differ from the Republican calendar.`,
+      french
+        ? `Le calendrier julien est entré en vigueur en 45 av. J.-C. Pour les dates antérieures, le calcul prolonge ce calendrier et peut différer du calendrier républicain.`
+        : `The Julian calendar took effect in 45 BCE. Earlier dates are extrapolated and differ from the Republican calendar.`,
     );
   }
   if (jul.a >= -44 && jul.a < 8) {
     notes.push(
-      `From 45 BCE until the early Common Era, the pontiffs initially added a day every three years instead of four. Actual dates may differ by one to three days.`,
+      french
+        ? `À partir de 45 av. J.-C., les pontifes ont d’abord ajouté un jour tous les trois ans au lieu de quatre. La date réelle peut différer d’un à trois jours.`
+        : `From 45 BCE until the early Common Era, the pontiffs initially added a day every three years instead of four. Actual dates may differ by one to three days.`,
     );
   }
   if (jul.a < 1) {
-    notes.push(`The planetary week spread in Rome only in the first century CE.`);
+    notes.push(
+      french
+        ? `La semaine planétaire ne se répand à Rome qu’au Ier siècle de notre ère.`
+        : `The planetary week spread in Rome only in the first century CE.`,
+    );
   }
   if (options.yearCounting === "ad") {
-    notes.push(`Dionysius Exiguus introduced Anno Domini dating in the sixth century, long after ancient Rome.`);
+    notes.push(
+      french
+        ? `Denys le Petit a introduit au VIᵉ siècle le décompte des années à partir de la naissance du Christ (Anno Domini). Les Romains de l’Antiquité ne l’utilisaient pas.`
+        : `Dionysius Exiguus introduced Anno Domini dating in the sixth century, long after ancient Rome.`,
+    );
   }
 
   const capitals: [string, string, string] = [
@@ -543,10 +563,16 @@ function buildResult(civil: CivilDate, jul: AstroDate, realJdn: number, options:
   if (options.grammar) {
     notes.unshift(
       rd.n === 1
-        ? "Ablative plural of time. The date falls on the reference day itself."
+        ? french
+          ? "Ablatif pluriel de temps. La date tombe le jour même des calendes, des nones ou des ides."
+          : "Ablative plural of time. The date falls on the reference day itself."
         : rd.n === 2
-          ? "Prīdiē takes the accusative plural and indicates the preceding day."
-          : `Ante diem takes the accusative, as does the reference day. The ordinal agrees with diem. The count includes both dates (${rd.n} days), counting a repeated sixth day only once.`,
+          ? french
+            ? "Prīdiē suivi de l’accusatif pluriel indique la veille du jour de référence."
+            : "Prīdiē takes the accusative plural and indicates the preceding day."
+          : french
+            ? `Après ante diem, le nom du jour de référence est à l’accusatif. L’adjectif ordinal s’accorde avec diem. Le décompte inclut les deux dates (${rd.n} jours). Le sixième jour, s’il est doublé, ne compte qu’une fois.`
+            : `Ante diem takes the accusative, as does the reference day. The ordinal agrees with diem. The count includes both dates (${rd.n} days), counting a repeated sixth day only once.`,
     );
   }
 
@@ -564,6 +590,7 @@ function buildResult(civil: CivilDate, jul: AstroDate, realJdn: number, options:
     yearAbbreviated,
     yearLatin: full[2],
     weekdayLatin: full[0],
+    weekdayNames: [frenchWeekdays[weekday], ENGLISH_WEEKDAYS[weekday], full[0]].join(" / "),
     weekdayLatinAbbreviated: LATIN_WEEKDAYS_ABBR[weekday],
     capitals,
     full,

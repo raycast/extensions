@@ -6,7 +6,7 @@ import { toRomanDate, today } from "../lib/roman-calendar";
 export default function TodayWidget() {
   const r = toRomanDate(today(), getRomanDateOptions());
   const abbreviated = r.abbreviated + " " + r.yearAbbreviated;
-  const tiles = calendarTiles(r, formatCivilDate(r.civil));
+  const tiles = calendarTiles(r, formatCivilDate(r.civil, false, r.options.translationLanguage));
   return (
     <Widget.List
       isLoading={false}

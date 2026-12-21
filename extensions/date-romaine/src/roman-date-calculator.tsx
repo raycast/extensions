@@ -4,7 +4,7 @@ import { RomanResultSections } from "./components/RomanResultList";
 import { getRomanDateOptions, errorMessage } from "./lib/preferences";
 import {
   ENGLISH_MONTHS,
-  ENGLISH_WEEKDAYS,
+  FRENCH_MONTHS,
   NumeralStyle,
   RomanDateResult,
   toRomanDate,
@@ -101,10 +101,10 @@ export default function Command() {
         </ActionPanel>
       }
     >
-      <Form.Description title="Date" text={preview.result ? ENGLISH_WEEKDAYS[preview.result.weekday] : "—"} />
+      <Form.Description title="Date" text={preview.result ? preview.result.weekdayNames : "—"} />
       <Form.TextField id="day" placeholder="21" title="Day" value={day} onChange={setDay} />
       <Form.Dropdown id="month" title="Month" value={month} onChange={setMonth}>
-        {ENGLISH_MONTHS.map((name, i) => (
+        {(defaults.translationLanguage === "fr" ? FRENCH_MONTHS : ENGLISH_MONTHS).map((name, i) => (
           <Form.Dropdown.Item key={name} value={String(i + 1)} title={name} />
         ))}
       </Form.Dropdown>
@@ -145,9 +145,15 @@ export default function Command() {
         <>
           <Form.Description title="Capitals" text={preview.result.capitals.join("\n")} />
           <Form.Description title="Latin" text={preview.result.full.join("\n")} />
-          <Form.Description title="Translation" text={preview.result.translation.join("\n")} />
+          <Form.Description
+            title={defaults.translationLanguage === "fr" ? "Traduction" : "Translation"}
+            text={preview.result.translation.join("\n")}
+          />
           {preview.result.notes.length > 0 && (
-            <Form.Description title="Notes" text={preview.result.notes.join("\n\n")} />
+            <Form.Description
+              title={defaults.translationLanguage === "fr" ? "Remarques" : "Notes"}
+              text={preview.result.notes.join("\n\n")}
+            />
           )}
         </>
       ) : (

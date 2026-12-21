@@ -12,6 +12,8 @@ Open **Convert from Roman Date** and enter `Id. Mart. 44 BCE` or `pridie Kalenda
 
 Use **Roman Date Calculator** to choose a day, month, year, and era separately. Press **⌘D** in the results to toggle details. Copy the abbreviation, full Latin text, inscription capitals, or translation.
 
+The weekday row shows French, English, and Latin together, for example **dimanche / Sunday / dies Solis**. Select the row to copy all three names. **Show macrons** changes the Latin form to *diēs Sōlis*.
+
 ## Explore the calendar
 
 In **Monthly Roman Calendar**, enter `03/-44` for March 44 BCE. Use **⌘←** and **⌘→** to change months or **⌘T** to return to today. Search for a festival such as Saturnalia or a reference day such as the Ides.
@@ -24,7 +26,7 @@ Use **Copy Today’s Roman Date** for a quick copy. You can also enable the menu
 
 ## Preferences and historical limits
 
-Set **Translation Language** to **French** to see and copy a French rendering of each Latin date. The default is **English**. This preference affects the translation in results, the calendar, the menu bar, the widget, and AI tools. The interface and grammar notes stay in English.
+Set **Translation Language** to **French** to see and copy a French rendering of each Latin date. The default is **English**. This preference affects the translation in results, the calendar, the menu bar, the widget, and AI tools. Civil dates, grammar explanations, and historical notes follow the translation preference. Extension settings remain in English.
 
 Choose years from the founding of Rome (A.V.C.) or Anno Domini (A.D.), additive or subtractive numerals, macrons, and grammar notes.
 
