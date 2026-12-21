@@ -1,6 +1,6 @@
 # Rex Mission Control Changelog
 
-## [Custom Shortcuts for Rename and Close Session] - {PR_MERGE_DATE}
+## [Custom Shortcuts for Rename and Close Session] - 2026-12-21
 
 - Replace the Keyboard Shortcuts preference with **Rename Session Shortcut** and **Close Session Shortcut**: type your own, such as `cmd+opt+r`, or leave them empty for the defaults (`⌘⇧E` and `⌃⇧X`).
 
