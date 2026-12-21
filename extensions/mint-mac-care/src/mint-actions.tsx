@@ -16,15 +16,15 @@ export function MintActions({ output, onRefresh }: { output?: string; onRefresh:
   return (
     <ActionPanel>
       <Action title="Refresh" icon={Icon.ArrowClockwise} onAction={onRefresh} />
-      <Action title="Open Mint" icon={Icon.AppWindow} onAction={openMint} />
+      <Action title="Open Mint" icon={Icon.AppWindow} onAction={() => openMint()} />
       {output ? <Action.CopyToClipboard title="Copy JSON" content={output} /> : null}
     </ActionPanel>
   );
 }
 
 /**
- * ⌘K → Auto Care, opened at the row this command is about (Mint 1.1.2's settings, set in Raycast). `before`: the
- * actions shown before it (`ownKey`).
+ * ⌘K → Auto Care: Mac Status, opened at the row this command is about, where ⌘⇧A turns it on or off (the Auto Care
+ * command merged into Mac Status, 2026-11-12). `before`: the actions shown before it (`ownKey`).
  */
 export function AutoCareAction({ context, before = 2 }: { context: AutoCareLaunch; before?: number }) {
   return (
@@ -34,10 +34,10 @@ export function AutoCareAction({ context, before = 2 }: { context: AutoCareLaunc
       shortcut={ownKey(before, { modifiers: ["cmd", "shift"], key: "a" })}
       onAction={async () => {
         try {
-          await launchCommand({ name: "mint-autocare", type: LaunchType.UserInitiated, context });
+          await launchCommand({ name: "mint-status", type: LaunchType.UserInitiated, context });
         } catch (error) {
-          // Raycast refuses when the Auto Care command is turned off in its settings.
-          await showFailureToast(error, { title: "Could not open Auto Care" });
+          // Raycast refuses when Mac Status is turned off in its settings.
+          await showFailureToast(error, { title: "Could not open Mac Status" });
         }
       }}
     />

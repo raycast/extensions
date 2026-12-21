@@ -1,5 +1,10 @@
 # Resilience Club Changelog
 
+## [Last List Kept and Uppercase Names] - 2026-12-17
+
+- Create Task opens on the list used last, instead of the first one.
+- Habit and task names are shown in uppercase in Today and the menu bar, as in the app.
+
 ## [Task Lists by Name] - 2026-12-16
 
 - Task lists are shown by name only, without an emoji.

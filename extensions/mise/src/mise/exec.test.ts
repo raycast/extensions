@@ -60,8 +60,8 @@ describe("observeCommands", () => {
 
     expect(events).toEqual([
       { args: ["-c", "exit 3"], code: 3, ms: expect.any(Number) },
-      { args: ["-c", "echo 1", "--", "--json"], code: 0, ms: expect.any(Number) },
-      { args: ["-c", "exit 2", "--", "--json"], code: 2, ms: expect.any(Number) },
+      { args: ["-c", "echo 1", "--json", "--"], code: 0, ms: expect.any(Number) },
+      { args: ["-c", "exit 2", "--json", "--"], code: 2, ms: expect.any(Number) },
     ]);
   });
 

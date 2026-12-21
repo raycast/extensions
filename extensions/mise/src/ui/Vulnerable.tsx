@@ -19,8 +19,15 @@ export function vulnerableIcon(severity: Severity | undefined): Image.ImageLike 
   return { source: Icon.Warning, tintColor: severity ? SEVERITY_COLORS[severity] : Color.Yellow };
 }
 
-function severityTag(severity: Severity | undefined): List.Item.Accessory {
-  return { tag: { value: severityName(severity), color: severity ? SEVERITY_COLORS[severity] : Color.SecondaryText } };
+function severityTag(severity: Severity | undefined, score?: number, vector?: string): List.Item.Accessory {
+  const name = severityName(severity);
+  return {
+    tag: {
+      value: score === undefined ? name : `${name} ${score.toFixed(1)}`,
+      color: severity ? SEVERITY_COLORS[severity] : Color.SecondaryText,
+    },
+    tooltip: score === undefined ? undefined : `CVSS ${score.toFixed(1)}${vector ? ` (${vector})` : ""}`,
+  };
 }
 
 export function VulnerableItem({
@@ -41,7 +48,7 @@ export function VulnerableItem({
   const fixedIn = fixedVersion(vulnerable);
   const accessories: List.Item.Accessory[] = [
     { icon: Icon.Bug, text: String(count), tooltip: count === 1 ? "1 advisory" : `${count} advisories` },
-    severityTag(vulnerable.severity),
+    severityTag(vulnerable.severity, vulnerable.score),
     ...(fixedIn ? [{ text: `fixed in ${fixedIn}` }] : []),
   ];
 
@@ -69,6 +76,14 @@ export function VulnerableItem({
               command={miseCommandLine(location, upgradeAll)}
             />
           </ActionPanel.Section>
+          {vulnerable.sourcePath && (
+            <Action.Open
+              title="Open Config File"
+              icon={Icon.Document}
+              target={vulnerable.sourcePath}
+              shortcut={Keyboard.Shortcut.Common.Open}
+            />
+          )}
           <Action
             title="Refresh"
             icon={Icon.ArrowClockwise}
@@ -99,7 +114,7 @@ function AdvisoryItem({ advisory }: { advisory: Advisory }) {
       keywords={[advisory.summary, advisory.id, ...advisory.aliases, severityName(advisory.severity)]}
       accessories={[
         ...(advisory.aliases.length > 0 ? [{ text: advisory.aliases.join(", ") }] : []),
-        severityTag(advisory.severity),
+        severityTag(advisory.severity, advisory.cvss?.score, advisory.cvss?.vector),
       ]}
       actions={
         <ActionPanel>

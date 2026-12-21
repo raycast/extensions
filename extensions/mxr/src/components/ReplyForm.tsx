@@ -7,11 +7,12 @@ import {
   Icon,
   Toast,
   confirmAlert,
+  getPreferenceValues,
   showToast,
   useNavigation,
 } from "@raycast/api";
 import { showFailureToast, usePromise } from "@raycast/utils";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import {
   type ReplyDraft,
   type ReplyKind,
@@ -30,6 +31,7 @@ import type { ComposeAssistProposal, SafetyReport } from "../bridge/types";
 import { getReplySource } from "../bridge/mail";
 import { joinTextRegion, splitTextRegion } from "../shared/features/compose/assist/textRegion";
 import { ComposeProof } from "./ComposeProof";
+import { writeSideBySide } from "./sideBySide";
 import { ReplyDetails, ReplyPreview } from "./ReplyPreview";
 import { changeReplyText, openReplyText, type ReplyText } from "./replyText";
 import { OwnedRequestGate, hasUnfilledGap, proposalStillOwnsReply, shouldDiscardReply } from "./proposalLifecycle";
@@ -63,6 +65,9 @@ function ReplyEditor({ threadId, messageId, kind = "reply", to, onSent, retry }:
   const { pop, push } = useNavigation();
   const webBase = useWebBase();
   const [draft, setDraft] = useState<ReplyDraft>();
+  const [writing, setWriting] = useState(false);
+  const panelOpen = useRef(false);
+  const choseEditor = useRef(false);
   const [reply, setReply] = useState(() => openReplyText(""));
   const [error, setError] = useState<string>();
   const editor = useRef<Form.TextArea>(null);
@@ -121,11 +126,69 @@ function ReplyEditor({ threadId, messageId, kind = "reply", to, onSent, retry }:
       submissions.current.cancel();
       assistRequests.current.cancel();
       if (submissionInFlight) keepDraft.current = true;
-      if (!submissionInFlight) discardIfAbandoned();
+      if (!submissionInFlight && !panelOpen.current) discardIfAbandoned();
       proposalOpen.current = false;
       current.current = undefined;
     };
   }, [messageId, kind]);
+
+  const source = draft && original.data?.row.account_id === draft.session.accountId ? original.data : undefined;
+
+  async function openPanel() {
+    const owner = current.current;
+    if (
+      !owner ||
+      closed.current ||
+      panelOpen.current ||
+      submissions.current.isRunning ||
+      assistRequests.current.isRunning ||
+      proposalOpen.current
+    )
+      return;
+    choseEditor.current = true;
+    panelOpen.current = true;
+    setWriting(true);
+    const before = latestBody.current;
+    const stillOpen = () => !closed.current && current.current === owner;
+    try {
+      const result = await writeSideBySide(owner.session.frontmatter, kind, before, source);
+      if (!stillOpen()) {
+        if (result.body.trim()) {
+          await saveForWeb(await writeBody(owner, result.body));
+          await showToast({ style: Toast.Style.Success, title: "Saved reply to Drafts" });
+        } else {
+          await discardReply(owner);
+        }
+        return;
+      }
+      editBody(openReplyText(result.body));
+      panelOpen.current = false;
+      setWriting(false);
+      if (result.send) await submit();
+    } catch (failure) {
+      if (!stillOpen()) {
+        await showFailureToast(failure, { title: "Could not keep the reply in Drafts" });
+        return;
+      }
+      await showFailureToast(failure, { title: "Editor unavailable. Keep writing in Raycast" });
+    } finally {
+      panelOpen.current = false;
+      if (stillOpen()) {
+        setWriting(false);
+        restoreFocus();
+      }
+    }
+  }
+
+  const openPreferredEditor = useEffectEvent(() => {
+    if (choseEditor.current || !draft || latestBody.current !== draft.session.bodyMarkdown) return;
+    choseEditor.current = true;
+    if (getPreferenceValues<Preferences>().replyEditor !== "form") void openPanel();
+  });
+
+  useEffect(() => {
+    if (draft && !original.isLoading) openPreferredEditor();
+  }, [draft, original.isLoading]);
 
   async function saveShownBody(
     expectedOwner?: ReplyDraft,
@@ -155,7 +218,13 @@ function ReplyEditor({ threadId, messageId, kind = "reply", to, onSent, retry }:
   }
 
   async function submit() {
-    if (!current.current || submissions.current.isRunning || assistRequests.current.isRunning || proposalOpen.current)
+    if (
+      !current.current ||
+      panelOpen.current ||
+      submissions.current.isRunning ||
+      assistRequests.current.isRunning ||
+      proposalOpen.current
+    )
       return;
     const submittedText = latestBody.current;
     if (!validateReply(submittedText)) return;
@@ -245,6 +314,7 @@ function ReplyEditor({ threadId, messageId, kind = "reply", to, onSent, retry }:
     const owner = current.current;
     if (
       !owner ||
+      panelOpen.current ||
       submissions.current.isRunning ||
       assistRequests.current.isRunning ||
       proposalOpen.current ||
@@ -418,6 +488,7 @@ function ReplyEditor({ threadId, messageId, kind = "reply", to, onSent, retry }:
   async function openInMxr() {
     if (
       !webBase ||
+      panelOpen.current ||
       submissions.current.isRunning ||
       assistRequests.current.isRunning ||
       proposalOpen.current ||
@@ -476,7 +547,13 @@ function ReplyEditor({ threadId, messageId, kind = "reply", to, onSent, retry }:
     );
   }
   const { frontmatter } = draft.session;
-  const source = original.data?.row.account_id === draft.session.accountId ? original.data : undefined;
+  if (writing) {
+    return (
+      <Form navigationTitle={title}>
+        <Form.Description title="Reply" text="Writing side by side. Press Esc in the editor to return here." />
+      </Form>
+    );
+  }
   return (
     <Form
       navigationTitle={title}
@@ -487,6 +564,12 @@ function ReplyEditor({ threadId, messageId, kind = "reply", to, onSent, retry }:
             title={kind === "reply_all" ? "Send Reply to All" : "Send Reply"}
             icon={Icon.Envelope}
             onSubmit={submit}
+          />
+          <Action
+            title="Write Side by Side"
+            icon={Icon.AppWindowSidebarLeft}
+            shortcut={{ modifiers: ["cmd", "shift"], key: "e" }}
+            onAction={openPanel}
           />
           <Action.Push
             title="Preview Reply"

@@ -1,0 +1,375 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "birdcom",
+  "title": "Bird",
+  "description": "Send email, SMS, WhatsApp, and Apple Messages with a Bird account, search messages and templates, manage domains, and track channel metrics.",
+  "icon": "bird-rounded.png",
+  "author": "birddev",
+  "owner": "bird",
+  "access": "public",
+  "license": "MIT",
+  "categories": [
+    "Communication",
+    "Developer Tools"
+  ],
+  "keywords": [
+    "messagebird",
+    "messaging",
+    "email",
+    "sms",
+    "whatsapp",
+    "apple messages",
+    "domains",
+    "templates",
+    "metrics"
+  ],
+  "platforms": [
+    "macOS"
+  ],
+  "commands": [
+    {
+      "name": "connection",
+      "title": "Connect Workspace",
+      "subtitle": "Bird",
+      "description": "Sign in, configure an access key, or check your workspace connection.",
+      "keywords": [
+        "login",
+        "oauth",
+        "api key",
+        "auth",
+        "status",
+        "account",
+        "connect bird"
+      ],
+      "mode": "view"
+    },
+    {
+      "name": "messages",
+      "title": "Search Messages",
+      "subtitle": "Bird",
+      "description": "Search messages and inspect delivery status.",
+      "keywords": [
+        "browse",
+        "email",
+        "sms",
+        "whatsapp",
+        "delivery",
+        "status",
+        "logs"
+      ],
+      "mode": "view"
+    },
+    {
+      "name": "send-message",
+      "title": "Send Message",
+      "subtitle": "Bird",
+      "description": "Send an email, SMS, WhatsApp, or Apple message.",
+      "keywords": [
+        "email",
+        "sms",
+        "whatsapp",
+        "apple",
+        "text",
+        "compose"
+      ],
+      "mode": "view"
+    },
+    {
+      "name": "templates",
+      "title": "Search Templates",
+      "subtitle": "Bird",
+      "description": "Search templates and use them in a message.",
+      "keywords": [
+        "browse",
+        "email",
+        "sms",
+        "whatsapp",
+        "approved"
+      ],
+      "mode": "view"
+    },
+    {
+      "name": "apple-conversations",
+      "title": "Search Apple Conversations",
+      "subtitle": "Bird",
+      "description": "Search existing Apple Messages conversations and reply.",
+      "keywords": [
+        "browse",
+        "amb",
+        "reply",
+        "business chat",
+        "imessage"
+      ],
+      "mode": "view"
+    },
+    {
+      "name": "domains",
+      "title": "Search Domains",
+      "subtitle": "Bird",
+      "description": "Search sending domains, add domains, inspect DNS records, and check verification.",
+      "keywords": [
+        "manage",
+        "browse",
+        "dns",
+        "sender",
+        "verification",
+        "dkim",
+        "spf",
+        "dmarc"
+      ],
+      "mode": "view"
+    },
+    {
+      "name": "open-bird",
+      "title": "Open Dashboard",
+      "subtitle": "Bird",
+      "description": "Open the Bird dashboard.",
+      "keywords": [
+        "open bird",
+        "messagebird",
+        "workspace",
+        "web"
+      ],
+      "mode": "no-view"
+    }
+  ],
+  "preferences": [
+    {
+      "name": "api_key",
+      "title": "Access Key",
+      "description": "Optional. Leave blank to sign in with Connect Workspace. A saved key takes precedence over OAuth. The region is detected automatically.",
+      "type": "password",
+      "placeholder": "bk_eu1_…",
+      "required": false
+    },
+    {
+      "name": "default_email_from",
+      "title": "Default Email Sender",
+      "description": "Optional. Pre-fills From when composing an email, such as Ava <ava@mail.example.com>.",
+      "type": "textfield",
+      "placeholder": "Ava <ava@mail.example.com>",
+      "required": false
+    }
+  ],
+  "scripts": {
+    "dev": "ray develop",
+    "build": "ray build -e dist",
+    "lint": "ray lint",
+    "fix-lint": "ray lint --fix",
+    "typecheck": "ray build -e dist && tsc --noEmit",
+    "prepublishOnly": "node -e \"console.error('Publishing to npm is disabled. Use npm run publish from the standalone Raycast submission checkout.'); process.exit(1)\"",
+    "publish": "npx @raycast/api@2.17.1 publish"
+  },
+  "dependencies": {
+    "@raycast/api": "2.17.1",
+    "@raycast/utils": "2.3.3",
+    "proper-lockfile": "4.1.2",
+    "react": "19.3.1"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "2.2.0",
+    "@types/node": "22.20.7",
+    "@types/proper-lockfile": "4.1.4",
+    "@types/react": "19.3.3",
+    "eslint": "10.15.0",
+    "prettier": "3.10.2",
+    "typescript": "6.0.3"
+  },
+  "overrides": {
+    "minimatch@>=7 <11.0.12": "11.0.12"
+  },
+  "widgets": [
+    {
+      "name": "email-metrics",
+      "title": "Email Metrics",
+      "description": "Check outbound Email volume and delivery performance.",
+      "interval": "5m",
+      "preferences": [
+        {
+          "name": "display",
+          "title": "Display",
+          "description": "Show activity over time or period totals.",
+          "type": "dropdown",
+          "required": false,
+          "default": "trends",
+          "data": [
+            {
+              "title": "Trends",
+              "value": "trends"
+            },
+            {
+              "title": "Totals",
+              "value": "totals"
+            }
+          ]
+        },
+        {
+          "name": "period",
+          "title": "Reporting Period",
+          "description": "Calendar days in your local timezone, including today.",
+          "type": "dropdown",
+          "required": false,
+          "default": "7",
+          "data": [
+            {
+              "title": "Today",
+              "value": "1"
+            },
+            {
+              "title": "Last 7 Days",
+              "value": "7"
+            },
+            {
+              "title": "Last 30 Days",
+              "value": "30"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "sms-metrics",
+      "title": "SMS Metrics",
+      "description": "Check outbound SMS volume and delivery performance.",
+      "interval": "5m",
+      "preferences": [
+        {
+          "name": "display",
+          "title": "Display",
+          "description": "Show activity over time or period totals.",
+          "type": "dropdown",
+          "required": false,
+          "default": "trends",
+          "data": [
+            {
+              "title": "Trends",
+              "value": "trends"
+            },
+            {
+              "title": "Totals",
+              "value": "totals"
+            }
+          ]
+        },
+        {
+          "name": "period",
+          "title": "Reporting Period",
+          "description": "Calendar days in your local timezone, including today.",
+          "type": "dropdown",
+          "required": false,
+          "default": "7",
+          "data": [
+            {
+              "title": "Today",
+              "value": "1"
+            },
+            {
+              "title": "Last 7 Days",
+              "value": "7"
+            },
+            {
+              "title": "Last 30 Days",
+              "value": "30"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "whatsapp-metrics",
+      "title": "WhatsApp Metrics",
+      "description": "Check outbound WhatsApp volume and delivery performance.",
+      "interval": "5m",
+      "preferences": [
+        {
+          "name": "display",
+          "title": "Display",
+          "description": "Show activity over time or period totals.",
+          "type": "dropdown",
+          "required": false,
+          "default": "trends",
+          "data": [
+            {
+              "title": "Trends",
+              "value": "trends"
+            },
+            {
+              "title": "Totals",
+              "value": "totals"
+            }
+          ]
+        },
+        {
+          "name": "period",
+          "title": "Reporting Period",
+          "description": "Calendar days in your local timezone, including today.",
+          "type": "dropdown",
+          "required": false,
+          "default": "7",
+          "data": [
+            {
+              "title": "Today",
+              "value": "1"
+            },
+            {
+              "title": "Last 7 Days",
+              "value": "7"
+            },
+            {
+              "title": "Last 30 Days",
+              "value": "30"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "amb-metrics",
+      "title": "Apple Messages Metrics",
+      "description": "Check outbound Apple Messages volume and handoff to Apple.",
+      "interval": "5m",
+      "preferences": [
+        {
+          "name": "display",
+          "title": "Display",
+          "description": "Show activity over time or period totals.",
+          "type": "dropdown",
+          "required": false,
+          "default": "trends",
+          "data": [
+            {
+              "title": "Trends",
+              "value": "trends"
+            },
+            {
+              "title": "Totals",
+              "value": "totals"
+            }
+          ]
+        },
+        {
+          "name": "period",
+          "title": "Reporting Period",
+          "description": "Calendar days in your local timezone, including today.",
+          "type": "dropdown",
+          "required": false,
+          "default": "7",
+          "data": [
+            {
+              "title": "Today",
+              "value": "1"
+            },
+            {
+              "title": "Last 7 Days",
+              "value": "7"
+            },
+            {
+              "title": "Last 30 Days",
+              "value": "30"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,18 +1,25 @@
-import { Alert, Form, Icon, Toast, confirmAlert, showToast, useNavigation } from "@raycast/api";
+import { Alert, Form, Toast, confirmAlert, getPreferenceValues, showToast } from "@raycast/api";
 import { showFailureToast, useLocalStorage, usePromise } from "@raycast/utils";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { loadModelCatalog, loadModelCatalogSync } from "../config/providers";
-import { deleteModelFromProvidersYaml, resetProvidersConfig } from "../config/providers-writer";
 import { createConversation } from "../lib/conversation";
-import type { CatalogResult } from "../types";
+import { resetProvidersConfig } from "../config/providers-writer";
+import type { CatalogResult, Conversation } from "../types";
 import { useChatStream } from "../hooks/useChatStream";
+import { useConnectionTests } from "../hooks/useConnectionTests";
 import { useConversationStore } from "../hooks/useConversationStore";
 import { AddModelForm } from "./AddModelForm";
+import { ConversationDetail } from "./ConversationDetail";
 import { ConversationList } from "./ConversationList";
-import { EditModelForm, type ModelLocator } from "./EditModelForm";
 import { SetupView } from "./SetupView";
 
 export function MainView({ prompt, draftValues }: { prompt: string; draftValues?: Form.Values }) {
+  const { defaultView, normalLaunchMode, promptLaunchMode } = getPreferenceValues<Preferences>();
+  const defaultViewMode = defaultView ?? "list";
+  const launchMode = normalLaunchMode ?? "last";
+  const promptMode = promptLaunchMode ?? "new";
+  const isPromptLaunch = Boolean(prompt?.trim());
+
   // Synchronous snapshot for the first paint; usePromise revalidates in the background.
   const [syncCatalog] = useState(() => loadModelCatalogSync());
   const { data: asyncCatalog, isLoading: isLoadingCatalog, revalidate } = usePromise(loadModelCatalog, []);
@@ -35,18 +42,45 @@ export function MainView({ prompt, draftValues }: { prompt: string; draftValues?
   const modelKey =
     savedModelKey && models.some((model) => model.key === savedModelKey) ? savedModelKey : (models[0]?.key ?? null);
 
+  // Auto-test only the last-used model when its cached result is stale.
+  const { results: connectionResults, retest: retestConnections, testOne } = useConnectionTests(models, modelKey);
+  const testCurrentModel = useCallback(async () => {
+    if (modelKey) {
+      await testOne(modelKey);
+    }
+  }, [modelKey, testOne]);
+
+  const {
+    value: savedView,
+    setValue: setSavedView,
+    isLoading: isLoadingView,
+  } = useLocalStorage<"list" | "detail">("byoai.viewMode", "list");
+
   const [searchText, setSearchText] = useState("");
+  const [view, setView] = useState<"list" | "detail">(defaultViewMode === "detail" ? "detail" : "list");
+  const viewInitializedRef = useRef(defaultViewMode !== "last");
+
+  // "Last used" mode: adopt the stored view once its async load completes.
+  useEffect(() => {
+    if (defaultViewMode === "last" && !isLoadingView && !viewInitializedRef.current) {
+      setView(savedView ?? "list");
+      viewInitializedRef.current = true;
+    }
+  }, [defaultViewMode, savedView, isLoadingView]);
   const [isSending, setIsSending] = useState(false);
   const [draftDismissed, setDraftDismissed] = useState(false);
   const autoSentRef = useRef(false);
-  const navigation = useNavigation();
+  const cancelRef = useRef<() => void>(() => undefined);
 
   const clearSearchText = useCallback(() => setSearchText(""), []);
   const store = useConversationStore({
     savedConversationId,
     isLoadingSavedConversationId,
     setSavedConversationId,
+    launchMode,
+    isPromptLaunch,
     isSending,
+    cancelRef,
     onSearchTextClear: clearSearchText,
   });
   const {
@@ -59,11 +93,26 @@ export function MainView({ prompt, draftValues }: { prompt: string; draftValues?
     promoteConversation,
     appendToMessage,
     setMessageResult,
-    selectConversation,
+    selectFromList,
     prependConversation,
     newConversation,
     deleteConversation,
   } = store;
+
+  // Snapshots for the launch effect: avoids re-running it on every streaming update.
+  const conversationsSnapshotRef = useRef(conversations);
+  conversationsSnapshotRef.current = conversations;
+  const selectedIdSnapshotRef = useRef(selectedId);
+  selectedIdSnapshotRef.current = selectedId;
+
+  const selectedConversation = conversations.find((conversation) => conversation.id === selectedId);
+  const toggleView = useCallback(() => {
+    setView((current) => {
+      const next = current === "list" ? "detail" : "list";
+      void setSavedView(next);
+      return next;
+    });
+  }, [setSavedView]);
 
   const isModelReady =
     !isLoadingCatalog && !isLoadingSavedModelKey && !isLoadingConversations && models.length > 0 && modelKey !== null;
@@ -82,11 +131,13 @@ export function MainView({ prompt, draftValues }: { prompt: string; draftValues?
     isModelReady,
     onSearchTextClear: clearSearchText,
   });
+  cancelRef.current = cancel;
 
   const startOver = useCallback(async () => {
     const confirmed = await confirmAlert({
       title: "Reset Configuration?",
-      message: "This replaces your providers.yaml with an empty config. Existing models and API keys will be removed.",
+      message:
+        "Your providers.yaml has an invalid structure. Reset restores the default empty config; existing models and API keys will be removed.",
       primaryAction: { title: "Reset", style: Alert.ActionStyle.Destructive },
     });
     if (!confirmed) {
@@ -98,7 +149,7 @@ export function MainView({ prompt, draftValues }: { prompt: string; draftValues?
       await showToast({ style: Toast.Style.Success, title: "Configuration reset" });
       revalidate();
     } catch (error) {
-      await showFailureToast(error, { title: "Failed to reset configuration" });
+      await showFailureToast(error, { title: "Failed to reset config" });
     }
   }, [revalidate]);
 
@@ -111,101 +162,10 @@ export function MainView({ prompt, draftValues }: { prompt: string; draftValues?
 
   const handleSelectionChange = useCallback(
     (id: string) => {
-      selectConversation(id);
+      selectFromList(id);
     },
-    [selectConversation],
+    [selectFromList],
   );
-
-  const openAddModel = useCallback(() => {
-    navigation.push(<AddModelForm onSaved={() => void revalidate()} navigationTitle="Add Model" />);
-  }, [revalidate, navigation]);
-
-  const handleModelUpdated = useCallback(
-    async (locator: ModelLocator) => {
-      const refreshed = await loadModelCatalog();
-      if (refreshed.status !== "ready") {
-        return;
-      }
-
-      const newKey =
-        refreshed.models.find((model) => model.providerId === locator.providerId && model.modelId === locator.modelId)
-          ?.key ?? null;
-      if (newKey) {
-        await setSavedModelKey(newKey);
-      }
-      revalidate();
-    },
-    [revalidate, setSavedModelKey],
-  );
-
-  const deleteModel = useCallback(async (): Promise<boolean> => {
-    if (isSending) {
-      void showToast({ style: Toast.Style.Animated, title: "Please wait for the current generation to finish" });
-      return false;
-    }
-
-    const current = models.find((model) => model.key === modelKey);
-    if (!current) {
-      void showToast({ style: Toast.Style.Failure, title: "No model selected" });
-      return false;
-    }
-
-    const confirmed = await confirmAlert({
-      title: "Delete this model?",
-      message: `"${current.providerName} · ${current.modelName}" will be removed from providers.yaml. This cannot be undone.`,
-      icon: Icon.Trash,
-      primaryAction: {
-        title: "Delete",
-        style: Alert.ActionStyle.Destructive,
-      },
-      dismissAction: {
-        title: "Cancel",
-        style: Alert.ActionStyle.Cancel,
-      },
-    });
-    if (!confirmed) {
-      return false;
-    }
-
-    try {
-      await deleteModelFromProvidersYaml({
-        providerId: current.providerId,
-        modelId: current.modelId,
-      });
-
-      const refreshed = await loadModelCatalog();
-      const nextModels = refreshed.status === "ready" ? refreshed.models : [];
-
-      const stillExists = modelKey && nextModels.some((model) => model.key === modelKey);
-      if (!stillExists) {
-        const removedIndex = models.findIndex((model) => model.key === modelKey);
-        const nextKey = nextModels[Math.min(removedIndex, nextModels.length - 1)]?.key ?? null;
-        await setSavedModelKey(nextKey);
-      }
-      revalidate();
-
-      await showToast({ style: Toast.Style.Success, title: "Model deleted" });
-      return true;
-    } catch (error) {
-      await showFailureToast(error, { title: "Failed to delete model" });
-      return false;
-    }
-  }, [isSending, modelKey, models, revalidate, setSavedModelKey]);
-
-  const openEditModel = useCallback(() => {
-    if (isSending) {
-      void showToast({ style: Toast.Style.Animated, title: "Please wait for the current generation to finish" });
-      return;
-    }
-
-    const current = models.find((model) => model.key === modelKey);
-    if (!current) {
-      void showToast({ style: Toast.Style.Failure, title: "No model selected" });
-      return;
-    }
-
-    navigation.push(<EditModelForm model={current} onSaved={handleModelUpdated} onDelete={deleteModel} />);
-  }, [deleteModel, handleModelUpdated, isSending, modelKey, models, navigation]);
 
   useEffect(() => {
     if (autoSentRef.current || draftValues) {
@@ -215,12 +175,27 @@ export function MainView({ prompt, draftValues }: { prompt: string; draftValues?
       return;
     }
 
-    const freshConversation = createConversation();
-    prependConversation(freshConversation);
-
+    // Reuse the load-time placeholder empty conversation when present, so a
+    // prompt launch doesn't leave a stray "New Conversation" row behind.
+    // prependConversation moves it to the top and selects it in one update.
+    let target: Conversation;
+    if (promptMode === "new") {
+      target =
+        conversationsSnapshotRef.current.find((conversation) => conversation.messages.length === 0) ??
+        createConversation();
+      prependConversation(target);
+    } else {
+      const selected = conversationsSnapshotRef.current.find(
+        (conversation) => conversation.id === selectedIdSnapshotRef.current,
+      );
+      if (!selected) {
+        return;
+      }
+      target = selected;
+    }
     autoSentRef.current = true;
-    void send(freshConversation, prompt);
-  }, [draftValues, isModelReady, prependConversation, prompt, send]);
+    void send(target, prompt);
+  }, [draftValues, isModelReady, prompt, promptMode, send, prependConversation]);
 
   if (draftValues && !draftDismissed) {
     return (
@@ -241,11 +216,35 @@ export function MainView({ prompt, draftValues }: { prompt: string; draftValues?
     return <SetupView catalog={catalog} onRetry={() => void revalidate()} onStartOver={() => void startOver()} />;
   }
 
+  // "Last used" mode: wait until the stored view is applied before choosing which view to render.
+  if (defaultViewMode === "last" && !viewInitializedRef.current) {
+    return null;
+  }
+
+  if (view === "detail" && selectedConversation) {
+    return (
+      <ConversationDetail
+        conversation={selectedConversation}
+        isSending={isSending}
+        onSend={send}
+        onCancel={cancel}
+        onRegenerate={regenerate}
+        onNewConversation={() => void newConversation()}
+        onDeleteConversation={(conversation) => void deleteConversation(conversation)}
+        onToggleView={toggleView}
+        onRetestConnections={retestConnections}
+        onTestCurrentModel={testCurrentModel}
+        onModelsChanged={() => void revalidate()}
+      />
+    );
+  }
+
   return (
     <ConversationList
       conversations={conversations}
       models={models}
       modelKey={modelKey}
+      connectionResults={connectionResults}
       selectedId={selectedId}
       searchText={searchText}
       isSending={isSending}
@@ -258,8 +257,10 @@ export function MainView({ prompt, draftValues }: { prompt: string; draftValues?
       onRegenerate={regenerate}
       onNewConversation={newConversation}
       onDeleteConversation={deleteConversation}
-      onAddModel={openAddModel}
-      onEditModel={openEditModel}
+      onToggleView={toggleView}
+      onRetestConnections={retestConnections}
+      onTestCurrentModel={testCurrentModel}
+      onModelsChanged={() => void revalidate()}
     />
   );
 }

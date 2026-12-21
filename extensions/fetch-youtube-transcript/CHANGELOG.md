@@ -1,5 +1,16 @@
 # Fetch Youtube Transcript Changelog
 
+## [Faster transcript retrieval] - 2026-12-20
+
+- Fetch the title and captions in one yt-dlp run. Report when the requested language has no captions.
+- Keep spoken numbers and omit subtitle headers, including regional language codes.
+
+## [Set the yt-dlp path] - 2026-12-17
+
+### Added
+
+- Added a **yt-dlp Path** preference for installs that are not found automatically. Also look in the MacPorts and `~/.local/bin` locations.
+
 ## [2.1.0] - 2026-08-16
 
 ### Added
