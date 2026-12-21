@@ -17,6 +17,8 @@ type Input = {
   due?: string;
   /** True to mark as waiting on someone (#waiting), false to make it a normal task again. */
   waiting?: boolean;
+  /** New priority, or "none" to clear it. Omit to keep it. */
+  priority?: "highest" | "high" | "medium" | "low" | "lowest" | "none";
   /** "completed" to check it off, "cancelled" to cancel it, "open" to reopen it. */
   status?: "open" | "completed" | "cancelled";
   /** Move to this project (title, alias or path from get-projects), or "Inbox". */
@@ -30,6 +32,7 @@ function changes(input: Input, currentNotes: string) {
   if (input.status) rows.push({ name: "Status", value: input.status });
   if (set(input.when)) rows.push({ name: "When", value: set(input.when) });
   if (set(input.due)) rows.push({ name: "Due", value: set(input.due) });
+  if (input.priority) rows.push({ name: "Priority", value: input.priority });
   if (input.waiting !== undefined) rows.push({ name: "Waiting", value: input.waiting ? "yes" : "no" });
   if (set(input.project)) rows.push({ name: "Move to", value: set(input.project) });
   if (set(input.notes)) {
@@ -49,7 +52,7 @@ export const confirmation: Tool.Confirmation<Input> = async (input) => {
   };
 };
 
-/** Edit a task: title, notes (add or replace), When and due dates, waiting, status (complete, cancel, reopen), or move it to another project. Returns the task with its new id. */
+/** Edit a task: title, notes (add or replace), When and due dates, priority, waiting, status (complete, cancel, reopen), or move it to another project. Returns the task with its new id. */
 export default async function tool(input: Input) {
   return updateTask(await toolContext(), input);
 }

@@ -1,5 +1,9 @@
 # Grok Build Changelog
 
+## [Update logo] - 2026-12-20
+
+- Update Grok Build logo
+
 ## [Fix Opening Folders on Windows] - 2026-12-15
 
 - Fix `Open in Grok Build` opening a project folder in File Explorer instead of the editor on Windows

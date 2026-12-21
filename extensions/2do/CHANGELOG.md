@@ -1,5 +1,13 @@
 # 2Do Changelog
 
+## [Menu Bar] - 2026-12-19
+
+- New Show Today in Menu Bar command: your Today (Now) task count, or the next task's title, in the menu bar
+- Complete a task or open it in 2Do from the menu
+- Open 2Do at Inbox, All, Starred, Today, Scheduled, Done, or any list or smart list, grouped as in 2Do's sidebar
+- Add Task and Configure Command at the bottom of the menu
+- Refreshes every 10 minutes and doesn't reopen 2Do while it is closed
+
 ## [Project and Checklist Pace] - 2026-12-02
 
 - With a due date, a project or checklist's progress ring is colored by pace and shows how many items to check off today when behind
