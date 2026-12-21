@@ -11,6 +11,7 @@ import { buildFullDateTime, formatMenubarDate, getCurrentTime, getMenubarAvatar,
 import { useMemo } from "react";
 import { showFirstTimezone } from "./types/preferences";
 import { useStarTimezones } from "./hooks/useStarTimezones";
+import { timezoneCityName } from "./utils/city-timezones";
 
 export default function QueryWorldTime() {
   const { data: starTimezonesData, isLoading } = useStarTimezones();
@@ -19,7 +20,9 @@ export default function QueryWorldTime() {
 
   const menubarTitle = useMemo(() => {
     if (showFirstTimezone && starTimezones.length > 0) {
-      const title = isEmpty(starTimezones[0].alias) ? starTimezones[0].timezone : starTimezones[0].alias + "";
+      const title = isEmpty(starTimezones[0].alias)
+        ? timezoneCityName(starTimezones[0].timezone)
+        : starTimezones[0].alias + "";
       return title + " " + formatMenubarDate(new Date(starTimezones[0].unixtime));
     } else {
       return "";
@@ -45,7 +48,9 @@ export default function QueryWorldTime() {
           <MenuBarExtra.Submenu
             key={value.timezone + index}
             icon={getMenubarAvatar(value)}
-            title={(isEmpty(value.alias) ? value.timezone : value.alias + "") + "   " + value.date_time}
+            title={
+              (isEmpty(value.alias) ? timezoneCityName(value.timezone) : value.alias + "") + "   " + value.date_time
+            }
           >
             <MenuBarExtra.Item
               icon={Icon.Geopin}
