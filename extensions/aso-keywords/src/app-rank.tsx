@@ -38,7 +38,9 @@ function AppItem({ app, rank, mine }: { app: App; rank: number; mine?: boolean }
   );
 }
 
-export function Ranking({ term, app, country: fixed }: { term: string; app?: string; country?: string }) {
+type RankingProps = { term: string; app?: string; country?: string; navigationTitle?: string };
+
+export function Ranking({ term, app, country: fixed, navigationTitle }: RankingProps) {
   const [picked, setPicked] = useState<string>();
   const country = fixed ?? picked;
   const { data, error, isLoading, revalidate } = usePromise(
@@ -51,7 +53,7 @@ export function Ranking({ term, app, country: fixed }: { term: string; app?: str
   return (
     <List
       isLoading={isLoading || !country}
-      navigationTitle={`Rankings for “${term}”`}
+      navigationTitle={navigationTitle}
       searchBarPlaceholder="Filter apps"
       searchBarAccessory={fixed ? undefined : <CountryDropdown onChange={setPicked} />}
     >

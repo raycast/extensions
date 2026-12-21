@@ -1,24 +1,6 @@
-import { createHash } from "node:crypto";
-import { Cache } from "@raycast/api";
+import { withCache } from "@raycast/utils";
 
-const cache = new Cache();
 const HOUR = 3_600_000;
-
-async function cached<T>(key: string, ttl: number, load: () => Promise<T>): Promise<T> {
-  const id = createHash("sha256").update(key).digest("hex");
-  const hit = cache.get(id);
-  if (hit) {
-    try {
-      const { at, value } = JSON.parse(hit) as { at: number; value: T };
-      if (Date.now() - at < ttl) return value;
-    } catch {
-      cache.remove(id);
-    }
-  }
-  const value = await load();
-  cache.set(id, JSON.stringify({ at: Date.now(), value }));
-  return value;
-}
 
 type ToolReply = {
   result?: { isError?: boolean; content?: { text?: string }[]; structuredContent?: unknown };
@@ -47,26 +29,16 @@ export function parseKeywords(text: string): string[] {
   return [...new Set(terms.filter((t) => t && t.length <= 100))];
 }
 
-export async function keywordPopularity(terms: string[], country: string): Promise<Popularity[]> {
-  const key = `pop:${country}:${[...terms].sort().join(",")}`;
-  const load = async () =>
-    (await callTool<{ results: Popularity[] }>("keyword_popularity", { keywords: terms, storefront: country })).results;
-  const rows = await cached(key, 12 * HOUR, async () => {
-    const fresh = await load();
-    // A null means "no estimate right now", so it must not stay in the cache for hours.
-    if (fresh.some((r) => r.estimate === null)) throw new Incomplete(fresh);
-    return fresh;
-  }).catch((e) => {
-    if (e instanceof Incomplete) return e.rows;
-    throw e;
-  });
-  return [...rows].sort((a, b) => (b.estimate ?? -1) - (a.estimate ?? -1));
-}
+const loadPopularity = withCache(
+  async (terms: string[], country: string) =>
+    (await callTool<{ results: Popularity[] }>("keyword_popularity", { keywords: terms, storefront: country })).results,
+  // A null means "no estimate right now", so a list that contains one is requested again instead of read from the cache.
+  { maxAge: 12 * HOUR, validate: (rows) => rows.every((r) => r.estimate !== null) },
+);
 
-class Incomplete extends Error {
-  constructor(readonly rows: Popularity[]) {
-    super("incomplete");
-  }
+export async function keywordPopularity(terms: string[], country: string): Promise<Popularity[]> {
+  const rows = await loadPopularity([...terms].sort(), country);
+  return [...rows].sort((a, b) => (b.estimate ?? -1) - (a.estimate ?? -1));
 }
 
 export type App = {
@@ -79,9 +51,8 @@ export type App = {
   userRatingCount?: number;
 };
 
-/** App Store search through Apple's public iTunes Search API, straight from this computer. */
-export function searchApps(term: string, country: string): Promise<App[]> {
-  return cached(`search:${country}:${term.toLowerCase()}`, HOUR, async () => {
+const loadApps = withCache(
+  async (term: string, country: string): Promise<App[]> => {
     const query = new URLSearchParams({ term, country, entity: "software", limit: "200" });
     const response = await fetch(`https://itunes.apple.com/search?${query}`, { signal: AbortSignal.timeout(20_000) });
     if (response.status === 403 || response.status === 429)
@@ -97,8 +68,12 @@ export function searchApps(term: string, country: string): Promise<App[]> {
       averageUserRating: a.averageUserRating,
       userRatingCount: a.userRatingCount,
     }));
-  });
-}
+  },
+  { maxAge: HOUR },
+);
+
+/** App Store search through Apple's public iTunes Search API, straight from this computer. */
+export const searchApps = (term: string, country: string) => loadApps(term.toLowerCase(), country);
 
 /** Position (from 0) of an app given by ID, App Store link, or name; -1 if it is not in the list. */
 export function findApp(apps: App[], wanted: string): number {

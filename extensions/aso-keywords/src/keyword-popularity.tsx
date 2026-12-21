@@ -64,7 +64,9 @@ export default function Command(props: LaunchProps<{ arguments: Arguments.Keywor
                   <Action.Push
                     title="Show Ranking Apps"
                     icon={Icon.List}
-                    target={<Ranking term={row.keyword} country={country} />}
+                    target={
+                      <Ranking term={row.keyword} country={country} navigationTitle={`Rankings for “${row.keyword}”`} />
+                    }
                   />
                   <Action.CopyToClipboard title="Copy Keyword" content={row.keyword} />
                   <Action.CopyToClipboard
