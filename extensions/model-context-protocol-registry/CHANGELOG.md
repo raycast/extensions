@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Update RZLT MCP Server] - {PR_MERGE_DATE}
+## [Update RZLT MCP Server] - 2026-12-21
 
 - Update RZLT to 1.5.0: free GEO & AEO checks of any website, the fix list by email, 9 tools. Hosted Streamable HTTP server, no sign-in.
 
