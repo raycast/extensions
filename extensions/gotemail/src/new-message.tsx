@@ -1,26 +1,45 @@
 import { Action, ActionPanel, Form, Icon, popToRoot, showToast, Toast } from "@raycast/api";
 import { showFailureToast, usePromise } from "@raycast/utils";
+import { useRef } from "react";
 import { accounts, addresses, send } from "./gotemail";
 import { say } from "./reply-form";
 
 /// A new message, from the account chosen; GotEmail shows it before it goes.
 export default function Command() {
   const { data, isLoading } = usePromise(accounts);
+  // GotEmail waits for the user up to two minutes: Send pressed again meanwhile asks nothing new.
+  const sending = useRef(false);
   async function submit(values: { account: string; to: string; cc: string; subject: string; body: string }) {
+    if (sending.current) return;
+    if (isLoading) {
+      await showToast({
+        style: Toast.Style.Failure,
+        title: "Still reading your accounts",
+        message: "Try again in a moment",
+      });
+      return;
+    }
     const to = addresses(values.to);
+    const cc = addresses(values.cc);
     if (to.length === 0) {
       await showToast({ style: Toast.Style.Failure, title: "Say who it goes to" });
+      return;
+    }
+    const wrong = [...to, ...cc].filter((address) => !address.includes("@"));
+    if (wrong.length > 0) {
+      await showToast({ style: Toast.Style.Failure, title: "Not an address", message: wrong.join(", ") });
       return;
     }
     if (!values.body.trim()) {
       await showToast({ style: Toast.Style.Failure, title: "Write the message first" });
       return;
     }
+    sending.current = true;
     const toast = await showToast({ style: Toast.Style.Animated, title: "Waiting for you in GotEmail…" });
     try {
       const outcome = await send({
         to,
-        cc: addresses(values.cc),
+        cc,
         subject: values.subject,
         body: values.body,
         account: values.account || undefined,
@@ -30,6 +49,8 @@ export default function Command() {
     } catch (error) {
       await toast.hide();
       await showFailureToast(error, { title: "GotEmail didn't take the message" });
+    } finally {
+      sending.current = false;
     }
   }
   return (

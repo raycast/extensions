@@ -93,8 +93,16 @@ export async function application(): Promise<string | null> {
 export const notFound = "GotEmail isn't installed. Get it at gotemail.net.";
 export const tooOld = "Update GotEmail to 1.7.0 or later: GotEmail → Check for Updates.";
 
-/// Runs `gotemail <words> --json` and reads its answer.
-export function run<T>(words: string[], input?: string): Promise<T> {
+/// What a command that gave no answer of its own says. Never the error Node made: its message is
+/// the whole command line, with the recipients, the subject and the words searched for, and
+/// Raycast's "Report Error" would send it along.
+const noAnswer = "GotEmail gave no answer. Open GotEmail and try again.";
+const noAnswerInTime = "GotEmail took too long to answer. Open GotEmail and try again.";
+const unreadable = "GotEmail's answer couldn't be read. Update GotEmail: GotEmail → Check for Updates.";
+
+/// Runs `gotemail <words> --json` and reads its answer, which has to be what the command gives:
+/// anything else is an error, never an empty list. No answer comes as undefined.
+function run<T>(words: string[], expected: (answer: unknown) => answer is T, input?: string): Promise<T> {
   const found = command();
   if (!found) return Promise.reject(new GotEmailError(notFound, 1));
   if ("tooOld" in found) return Promise.reject(new GotEmailError(tooOld, 1));
@@ -104,39 +112,74 @@ export function run<T>(words: string[], input?: string): Promise<T> {
       [...found.prefix, ...words, "--json"],
       { maxBuffer: 32 * 1024 * 1024, timeout: 150_000 },
       (error, stdout, stderr) => {
-        const status = error && typeof error.code === "number" ? error.code : 0;
+        const status = error ? (typeof error.code === "number" ? error.code : 1) : 0;
+        const printed = stdout.trim();
         let answer: unknown;
         try {
-          answer = stdout.trim() ? JSON.parse(stdout) : undefined;
+          answer = printed ? JSON.parse(printed) : undefined;
         } catch {
-          answer = undefined;
+          return reject(new GotEmailError(unreadable, status || 1));
         }
-        if (answer && typeof answer === "object" && "error" in answer) {
-          reject(new GotEmailError(String((answer as { error: string }).error), status || 1));
-        } else if (error && status !== 75 && answer === undefined) {
-          reject(new GotEmailError(stderr.trim() || error.message, status || 1));
+        if (isObject(answer) && typeof answer.error === "string") {
+          reject(new GotEmailError(answer.error, status || 1));
+        } else if (answer === undefined && error) {
+          // gotemail's own sentence, when it says one: "gotemail: No command …".
+          const said = /^gotemail: (.+)$/m.exec(stderr)?.[1];
+          reject(new GotEmailError(said ?? (error.killed ? noAnswerInTime : noAnswer), status));
+        } else if (expected(answer)) {
+          // A request turned down (1) or still waiting (75) has an answer, and is one.
+          resolve(answer);
         } else {
-          resolve(answer as T);
+          reject(new GotEmailError(answer === undefined ? noAnswer : unreadable, status || 1));
         }
       },
     );
-    if (input !== undefined) {
-      child.stdin?.write(input);
-    }
-    child.stdin?.end();
+    // A command that ends before it has read its input (one turned off says so and stops) breaks
+    // the pipe. What it said comes to the callback above, which always runs and says what is wrong;
+    // unheard, the broken pipe would end the extension instead.
+    child.stdin?.on("error", () => undefined);
+    child.stdin?.end(input);
   });
 }
 
-export const search = (query: string, limit = 50) => run<Message[]>(["search", query, "--limit", String(limit)]);
+const isObject = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+const isList = (value: unknown, item: (value: unknown) => boolean) => Array.isArray(value) && value.every(item);
+const isAddress = (value: unknown) =>
+  isObject(value) && typeof value.name === "string" && typeof value.email === "string";
+const isMessage = (value: unknown): value is Message =>
+  isObject(value) &&
+  typeof value.id === "string" &&
+  typeof value.subject === "string" &&
+  typeof value.date === "string" &&
+  isAddress(value.from) &&
+  Array.isArray(value.labels);
+const isMessages = (value: unknown): value is Message[] => isList(value, isMessage);
+const isFullMessage = (value: unknown): value is FullMessage =>
+  isMessage(value) &&
+  "text" in value &&
+  isList((value as FullMessage).to, isAddress) &&
+  isList((value as FullMessage).cc, isAddress) &&
+  isList((value as FullMessage).attachments, isObject);
+const isAccounts = (value: unknown): value is Account[] =>
+  isList(
+    value,
+    (account) => isObject(account) && typeof account.id === "string" && typeof account.address === "string",
+  );
+const isOutcome = (value: unknown): value is Outcome => isObject(value) && typeof value.outcome === "string";
+/// `gotemail open` prints nothing when it opened the message.
+const isNothing = (value: unknown): value is undefined => value === undefined;
+
+export const search = (query: string, limit = 50) => run(["search", query, "--limit", String(limit)], isMessages);
 export const inbox = (unread: boolean, limit = 50) =>
-  run<Message[]>(["list", "--limit", String(limit), ...(unread ? ["--unread"] : [])]);
-export const read = (id: string) => run<FullMessage>(["read", id]);
-export const accounts = () => run<Account[]>(["accounts"]);
-export const open = (id: string) => run<unknown>(["open", id]);
+  run(["list", "--limit", String(limit), ...(unread ? ["--unread"] : [])], isMessages);
+export const read = (id: string) => run(["read", id], isFullMessage);
+export const accounts = () => run(["accounts"], isAccounts);
+export const open = (id: string) => run(["open", id], isNothing);
 
 /// Filing and marking: done at once by GotEmail. Spam and deleting wait for the user there.
 export type Change = "archive" | "mark-read" | "mark-unread" | "star" | "unstar" | "pin" | "unpin" | "spam" | "delete";
-export const change = (verb: Change, ids: string[]) => run<Outcome>([verb, ...ids]);
+export const change = (verb: Change, ids: string[]) => run([verb, ...ids], isOutcome);
 
 /// A message or a reply: GotEmail shows it to the user, and nothing goes until they approve.
 export function send(fields: {
@@ -154,7 +197,7 @@ export function send(fields: {
   if (fields.subject) words.push("--subject", fields.subject);
   if (fields.account) words.push("--account", fields.account);
   words.push("--reason", "Written in Raycast");
-  return run<Outcome>(words, fields.body);
+  return run(words, isOutcome, fields.body);
 }
 
 /// Whether GotEmail took the request: done, opened for the user to finish, or waiting for them there.

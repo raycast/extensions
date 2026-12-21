@@ -1,15 +1,20 @@
 import { Action, ActionPanel, Form, Icon, showToast, Toast, useNavigation } from "@raycast/api";
 import { showFailureToast } from "@raycast/utils";
+import { useRef } from "react";
 import { Message, Outcome, send, sender, taken } from "./gotemail";
 
 /// A reply in the message's thread; GotEmail shows it before it goes.
 export function ReplyForm({ message }: { message: Message }) {
   const { pop } = useNavigation();
+  // As in New Message: one request at a time.
+  const sending = useRef(false);
   async function submit(values: { body: string; all: boolean }) {
+    if (sending.current) return;
     if (!values.body.trim()) {
       await showToast({ style: Toast.Style.Failure, title: "Write the reply first" });
       return;
     }
+    sending.current = true;
     const toast = await showToast({ style: Toast.Style.Animated, title: "Waiting for you in GotEmail…" });
     try {
       // The form stays, with what was written, unless GotEmail took the reply.
@@ -17,6 +22,8 @@ export function ReplyForm({ message }: { message: Message }) {
     } catch (error) {
       await toast.hide();
       await showFailureToast(error, { title: "GotEmail didn't take the reply" });
+    } finally {
+      sending.current = false;
     }
   }
   return (
