@@ -813,6 +813,19 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     remoteUrl: "https://mcp.getlinkbunny.com/mcp",
   },
   {
+    name: "shuffle",
+    title: "Shuffle",
+    description:
+      "Turn photos into a video, review the caption, then publish across connected Instagram, TikTok, YouTube and other social accounts now or on a schedule. Shuffle uses OAuth sign-in. Publishing your own media is free. AI generation uses Shuffle credits.",
+    icon: "https://www.textshuffle.com/shuffle-brand/2026/cards/icon-512.png",
+    homepage: "https://www.textshuffle.com/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://app.addshuffle.com/api/v1/mcp"],
+    },
+    remoteUrl: "https://app.addshuffle.com/api/v1/mcp",
+  },
+  {
     name: "nulio",
     title: "Nulio",
     description:
