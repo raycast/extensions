@@ -31,7 +31,12 @@ function Updates() {
     (lines ?? []).filter((line) => search.keep(line.source_name, line.fact));
 
   const pane = usePane("updates");
-  const lines = [...(data?.needs_a_look ?? []), ...(data?.changed ?? []), ...(data?.routine ?? [])];
+  const lines = [
+    ...(data?.needs_a_look ?? []),
+    ...(data?.changed ?? []),
+    ...(data?.routine ?? []),
+    ...(data?.since?.lines ?? []),
+  ];
   const selectedThread =
     searchRowThread(pane.selected) ?? lines.find((line) => line.id === pane.selected)?.latest_thread_id ?? undefined;
   const preview = usePreview(pane.showing ? selectedThread : undefined);
@@ -176,7 +181,7 @@ function Updates() {
       {...search.listProps}
     >
       {error && !data && <MailLoadError error={error} retry={revalidate} />}
-      {data?.empty_state && !search.searching && (
+      {data?.empty_state && (data?.since?.lines?.length ?? 0) === 0 && !search.searching && (
         <List.EmptyView
           icon={Icon.Bell}
           title={data.empty_state}
@@ -192,6 +197,11 @@ function Updates() {
       </List.Section>
       <List.Section title="Changed">{shown(data?.changed).map((line) => item(line, false))}</List.Section>
       <List.Section title="Routine">{shown(data?.routine).map((line) => item(line, false))}</List.Section>
+      {(data?.since?.lines?.length ?? 0) > 0 && (
+        <List.Section title={data?.since?.label || "Arriving for Next Digest"}>
+          {shown(data?.since?.lines).map((line) => item(line, false))}
+        </List.Section>
+      )}
       <SearchSection search={search} badge={badge} pane={pane} preview={preview} sync={sync} onChange={revalidate} />
     </List>
   );
