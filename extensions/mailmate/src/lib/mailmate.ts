@@ -23,9 +23,14 @@ const EMAIL = /^[^\s@<>]+@[^\s@<>]+$/;
  */
 export const splitAddresses = (text = "") =>
   addresses(text).map(({ name, address }) => (name ? `"${name.replace(/["\\]/g, "\\$&")}" <${address}>` : address));
-/** The first part of `text` that is not an email address, or `undefined`. */
+/**
+ * The first part of `text` that is not an email address, or `undefined`. A name with "@" must be in quotes: in
+ * "a@x b@y" the second address would otherwise become the name of the first.
+ */
 export const badAddress = (text = "") =>
-  addresses(text).find(({ name, address }) => !EMAIL.test(address) || name.includes("@"));
+  addresses(text).find(
+    ({ name, address }) => !EMAIL.test(address) || (name.includes("@") && !text.includes(`"${name}"`)),
+  );
 
 export type Draft = {
   to?: string[];
