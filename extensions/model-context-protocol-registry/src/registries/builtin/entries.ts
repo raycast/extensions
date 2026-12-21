@@ -9302,7 +9302,7 @@ export const COMMUNITY_ENTRIES: RegistryEntry[] = [
     name: "crawler",
     title: "Crawler",
     description:
-      "Code recon for AI agents: one call answers what usually takes a grep plus opening every matching file. Get a folder map of classes and functions with line numbers, one method with every place it is called, or an exact line range. Same answers with 9-14x less to read and 7x fewer calls ($12.51 to $1.60 per 100 lookups on Claude Opus 5.5). One read-only tool, crawl(path, queries); it refuses secret paths (.ssh, .env, keychains, private keys) and does not reach the network. Local stdio server, a native macOS binary for Apple Silicon (macOS 11+) installed with Homebrew: `brew tap YKupriyanov/tap https://gitlab.com/YKupriyanov/homebrew-tap.git`, `brew trust YKupriyanov/tap`, `brew install --cask crawler`. GPLv3.",
+      "Code recon for AI agents: one call answers what usually takes a grep plus opening every matching file. Get a folder map of classes and functions with line numbers, one method with every place it is called, or an exact line range. Same answers with 9-14x less to read and 7x fewer calls ($12.51 to $1.60 per 100 lookups on Claude Opus 5.5). One read-only tool, crawl(path, queries); it refuses secret paths (.ssh, .env, keychains, private keys) and does not reach the network. Local stdio server, a native macOS binary for Apple Silicon (macOS 11+) installed with Homebrew; the install steps are in the homepage README. GPLv3.",
     icon: "https://gitlab.com/YKupriyanov/Crawler/-/raw/main/assets/icon_crawler.png",
     homepage: "https://gitlab.com/YKupriyanov/Crawler",
     configuration: {
