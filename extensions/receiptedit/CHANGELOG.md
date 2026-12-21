@@ -1,6 +1,6 @@
 # ReceiptEdit Changelog
 
-## [Initial Version] - {PR_MERGE_DATE}
+## [Initial Version] - 2026-12-21
 
 - Look up US sales tax by ZIP code, with state, county, city and district parts.
 - Browse 2026 sales tax rates for all 50 states.
