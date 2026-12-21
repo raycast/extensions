@@ -11,11 +11,17 @@ import {
   showToast,
   useNavigation,
 } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import React, { createContext, useContext, useSyncExternalStore } from "react";
 import { AccountError, GmailAccount } from "../gmail-auth";
 import { GmailSession } from "../gmail-session";
 
 export const GmailContext = createContext<GmailSession | null>(null);
+
+const accountListProps = {
+  navigationTitle: "Manage Gmail Accounts",
+  searchBarPlaceholder: "Search Gmail accounts…",
+};
 
 export function ManageGmailAction() {
   const session = useContext(GmailContext);
@@ -35,10 +41,9 @@ function ConnectAction({ session, account }: { session: GmailSession; account?: 
       const email = await session.connect(account);
       if (email) await showToast({ style: Toast.Style.Success, title: "Gmail Connected", message: email });
     } catch (error) {
-      // OAuth cancellations leave all existing accounts untouched. Never log provider responses.
       if (error instanceof Error && /cancel/i.test(error.message)) return;
-      await showToast({
-        style: Toast.Style.Failure,
+      // The toast can name an inbox, but its error report must omit addresses and provider responses.
+      await showFailureToast(new Error("Could not connect to Gmail."), {
         title: "Could Not Connect Gmail",
         message:
           error instanceof AccountError
@@ -89,15 +94,17 @@ function GmailAccounts({ session }: { session: GmailSession }) {
     try {
       await session.remove(account.id);
     } catch {
-      await showToast({ style: Toast.Style.Failure, title: "Could Not Remove Gmail Account" });
+      await showFailureToast(new Error("Reopen Manage Gmail Accounts and try again."), {
+        title: "Could Not Remove Gmail Account",
+      });
     }
   }
 
-  if (loading) return <List navigationTitle="Manage Gmail Accounts" isLoading />;
+  if (loading) return <List {...accountListProps} isLoading />;
 
   if (!hasClientId || failed) {
     return (
-      <List navigationTitle="Manage Gmail Accounts">
+      <List {...accountListProps}>
         <List.EmptyView
           icon={Icon.Gear}
           title={failed ? "Could Not Load Accounts" : "Set Up Gmail"}
@@ -108,7 +115,7 @@ function GmailAccounts({ session }: { session: GmailSession }) {
           }
           actions={
             <ActionPanel>
-              {failed && <Action title="Retry" onAction={() => session.start()} />}
+              {failed && <Action title="Retry" icon={Icon.RotateClockwise} onAction={() => session.start()} />}
               <SettingsAction />
             </ActionPanel>
           }
@@ -118,7 +125,7 @@ function GmailAccounts({ session }: { session: GmailSession }) {
   }
 
   return (
-    <List navigationTitle="Manage Gmail Accounts" isLoading={busy}>
+    <List {...accountListProps} isLoading={busy}>
       {accounts.length > 0 && (
         <List.Section title="Gmail Accounts" subtitle={String(accounts.length)}>
           {accounts.map((account) => {
