@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add PostPen MCP Server] - {PR_MERGE_DATE}
+## [Add PostPen MCP Server] - 2026-12-21
 
 - Add PostPen to the official registry: schedule and publish posts to LinkedIn, X, Facebook, Instagram, Threads and YouTube from AI agents. Hosted Streamable HTTP server at https://mcp.postpen.ai with browser OAuth, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
 
