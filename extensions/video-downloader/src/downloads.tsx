@@ -38,7 +38,10 @@ import { convertWithMediaConverter } from "./lib/media-converter.js";
 import {
   activeOrder,
   batchProgress,
+  batchName,
   batchTitle,
+  launchedBatch,
+  openTitle,
   byBatchIndex,
   cancelAllQuestion,
   cancelOutcome,
@@ -139,13 +142,25 @@ async function confirmCancelAll(active: Download[]): Promise<boolean> {
 // Opened from Download Video's form, New Download goes back to that form
 // instead of opening a second one. With a batchId, only that batch's rows show
 // until Show All Downloads.
-export default function Downloads({ onNewDownload, batchId }: { onNewDownload?: () => void; batchId?: string }) {
+// The dropdown value for every download. Batch ids are UUIDs, which never start with "-".
+const ALL_DOWNLOADS = "-all";
+
+export default function Downloads({
+  onNewDownload,
+  batchId,
+  launchContext,
+}: {
+  onNewDownload?: () => void;
+  batchId?: string;
+  launchContext?: { batchId?: unknown };
+}) {
   const newDownload = onNewDownload ?? (() => void launchVideoDownloaderCommand("index"));
   const [items, setItems] = useState<Download[]>([]);
   const [showDetail, setShowDetail] = useCachedState("show-detail-downloads", true);
   const [isLoading, setIsLoading] = useState(true);
   const [canceling, setCanceling] = useState<ReadonlySet<string>>(new Set());
-  const [batchFilter, setBatchFilter] = useState(batchId);
+  const openedBatch = batchId ?? launchedBatch(launchContext);
+  const [batchFilter, setBatchFilter] = useState(openedBatch);
   const retryingRef = useRef(new Set<string>());
   const isCancelingAllRef = useRef(false);
 
@@ -176,6 +191,8 @@ export default function Downloads({ onNewDownload, batchId }: { onNewDownload?: 
   useThumbnails(items, isLoading);
 
   const rows = batchFilter ? items.filter((i) => downloadMeta(i).batch?.id === batchFilter) : items;
+  const openedRows = openedBatch ? items.filter((i) => downloadMeta(i).batch?.id === openedBatch) : [];
+  const openedBatchName = openedRows.length > 0 ? batchName(openedRows) : "This Batch";
   const active = activeOrder(rows.filter((i) => !isTerminal(i.state)));
   const finished = rows.filter((i) => isTerminal(i.state));
   // Cancel All covers downloads outside the batch on screen too.
@@ -362,7 +379,7 @@ export default function Downloads({ onNewDownload, batchId }: { onNewDownload?: 
           {fileReady && outputPath ? (
             <>
               <Action.ShowInFinder title={isMac ? "Show in Finder" : "Show in Explorer"} path={outputPath} />
-              <Action.Open title="Open File" target={outputPath} />
+              <Action.Open title={openTitle(status)} target={outputPath} />
               {subtitles && subtitles.codes.length > 0 && <OpenSubtitlesSubmenu {...subtitles} />}
               {url && subtitles && (
                 <LazySubtitleSubmenu
@@ -521,6 +538,19 @@ export default function Downloads({ onNewDownload, batchId }: { onNewDownload?: 
       navigationTitle={batchFilter && rows.length > 0 ? batchTitle(rows) : undefined}
       isShowingDetail={rows.length > 0 && showDetail}
       searchBarPlaceholder="Search by title or URL..."
+      searchBarAccessory={
+        openedBatch ? (
+          // The batch is listed first: Raycast selects the first item on mount.
+          <List.Dropdown
+            tooltip="Show"
+            value={batchFilter ?? ALL_DOWNLOADS}
+            onChange={(value) => setBatchFilter(value === ALL_DOWNLOADS ? undefined : value)}
+          >
+            <List.Dropdown.Item title={openedBatchName} value={openedBatch} />
+            <List.Dropdown.Item title="All Downloads" value={ALL_DOWNLOADS} />
+          </List.Dropdown>
+        ) : undefined
+      }
     >
       {rows.length === 0 && !isLoading ? (
         <List.EmptyView
