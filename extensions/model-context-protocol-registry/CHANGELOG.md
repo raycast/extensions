@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add American Spend MCP Server] - 2026-12-21
+
+- Add American Spend to the official registry: daily US consumer card spending by merchant, brand, category and place, plus CPI benchmarks. Hosted Streamable HTTP server at https://platform.americanspend.com/mcp with OAuth sign-in or a Bearer API key, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
 ## [Add Rankglass MCP Server] - 2026-12-21
 
 - Add Rankglass to the official registry: App Store and Google Play ASO data from your Rankglass workspace, including keyword ranks and rank changes, competitors, store page changes and your ASO score. 11 read-only tools. Hosted Streamable HTTP server at https://app.rankglass.com/api/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth sign-in.
