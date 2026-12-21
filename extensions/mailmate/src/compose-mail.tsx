@@ -1,6 +1,6 @@
 import { Action, ActionPanel, Form, Icon, popToRoot, showHUD, showToast, Toast } from "@raycast/api";
 import { showFailureToast, useForm } from "@raycast/utils";
-import { composeInMailMate, splitAddresses } from "./lib/mailmate";
+import { badAddress, composeInMailMate, splitAddresses } from "./lib/mailmate";
 
 type Values = {
   to: string;
@@ -11,11 +11,9 @@ type Values = {
   attachments: string[];
 };
 
-const ADDRESS = /^[^\s@<>]+@[^\s@<>]+$|<[^\s@<>]+@[^\s@<>]+>$/;
-
 function checkAddresses(text: string | undefined): string | undefined {
-  const bad = splitAddresses(text).find((part) => !ADDRESS.test(part));
-  return bad ? `"${bad}" is not an email address` : undefined;
+  const bad = badAddress(text);
+  return bad ? `"${[bad.name, bad.address].filter(Boolean).join(" ")}" is not an email address` : undefined;
 }
 
 export default function ComposeMail() {
@@ -59,7 +57,7 @@ export default function ComposeMail() {
       <Form.TextField title="To" placeholder="name@example.com, other@example.com" {...itemProps.to} />
       <Form.TextField title="Cc" placeholder="Optional" {...itemProps.cc} />
       <Form.TextField title="Bcc" placeholder="Optional" {...itemProps.bcc} />
-      <Form.TextField title="Subject" {...itemProps.subject} />
+      <Form.TextField title="Subject" placeholder="Optional" {...itemProps.subject} />
       <Form.TextArea title="Message" placeholder="Markdown is supported" enableMarkdown {...itemProps.body} />
       <Form.FilePicker
         title="Attachments"

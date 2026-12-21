@@ -10,7 +10,7 @@ Search, read and write mail with [MailMate](https://freron.com) from Raycast.
 - **Search in MailMate**: show MailMate's main window searching for your text.
 - **Recent Mail in Menu Bar**: the newest messages of your inboxes in the menu bar.
 
-In Search Mail and Show Inbox, use **Sort By** (⌘⇧S) to sort newest first, oldest first, by sender or by subject. Each command keeps its order for the next time.
+In Search Mail and Show Inbox, use **Sort By** (⌥⌘S) to sort newest first, oldest first, by sender or by subject. Each command keeps its order for the next time.
 
 ## Search keywords
 

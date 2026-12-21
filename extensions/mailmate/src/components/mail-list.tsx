@@ -110,7 +110,7 @@ function MessageActions({ message }: { message: Message }) {
   });
   const copies: [string, string | undefined, Keyboard.Shortcut?][] = [
     ["Copy Message Link", id && messageUrl(id), Keyboard.Shortcut.Common.CopyDeeplink],
-    ["Copy Message-ID", id && bareMessageId(id), Keyboard.Shortcut.Common.Copy],
+    ["Copy Message-ID", id && bareMessageId(id)],
     ["Copy Sender Address", from],
   ];
   return (
@@ -285,7 +285,6 @@ export function MailList({ mode }: { mode: "search" | "inbox" }) {
       isLoading={status.kind === "loading" || isUpdating}
       filtering={false}
       onSearchTextChange={setText}
-      navigationTitle={inbox ? "Inbox" : undefined}
       searchBarPlaceholder={
         inbox
           ? `Filter ${scope.account ? `the inbox of ${scope.account}` : "all inboxes"}, or use from: has:attachment…`
@@ -352,7 +351,7 @@ export function MailList({ mode }: { mode: "search" | "inbox" }) {
                   <ActionPanel.Submenu
                     title="Sort by"
                     icon={Icon.ArrowUp}
-                    shortcut={Keyboard.Shortcut.Common.Duplicate}
+                    shortcut={{ modifiers: ["cmd", "opt"], key: "s" }}
                   >
                     {SORT_ORDERS.map((order) => (
                       <Action

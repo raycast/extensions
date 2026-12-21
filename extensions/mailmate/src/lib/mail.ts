@@ -54,6 +54,16 @@ export const dateOf = (m: Message, now?: Date) => shortDate(sortTime(m), now);
 export const subjectOf = (m: Pick<Message, "subject">) => m.subject || "(No Subject)";
 export const senderOf = (m: Pick<Message, "fromName" | "fromAddress">) =>
   m.fromName || m.fromAddress || "Unknown Sender";
+/** The titles with a number after each repeat: "Hi", "Hi", "Hi" become "Hi", "Hi (2)", "Hi (3)". */
+export function uniqueTitles(titles: string[]): string[] {
+  const used = new Set<string>();
+  return titles.map((title) => {
+    let unique = title;
+    for (let n = 2; used.has(unique); n++) unique = `${title} (${n})`;
+    used.add(unique);
+    return unique;
+  });
+}
 
 /** A scope as the value of a dropdown item, and back. Values saved by older versions still decode. */
 export const scopeToValue = (s: Scope) => JSON.stringify([s.account ?? null, s.mailbox ?? null, s.inboxes ? 1 : 0]);

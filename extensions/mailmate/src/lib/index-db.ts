@@ -98,23 +98,32 @@ export function openIndex(file: string, root: string): DatabaseSync {
   return db;
 }
 
-const readDir = (dir: string) => fs.readdir(dir, { withFileTypes: true }).catch(() => []);
+/** The entries of `dir`, or `undefined` when it cannot be read: a folder that cannot be read is not an empty folder. */
+const readDir = (dir: string) => fs.readdir(dir, { withFileTypes: true }).catch(() => undefined);
 const statOf = (p: string) => fs.stat(p).catch(() => undefined);
 type Folder = { path: string; account: string; mailbox: string; mtime: number };
 
-/** Every `<account>/<Mailbox>.mailbox[/<Sub>.mailbox…]/Messages` folder under `root`, with its time. */
-async function listFolders(root: string): Promise<Folder[]> {
+/**
+ * Every `<account>/<Mailbox>.mailbox[/<Sub>.mailbox…]/Messages` folder under `root`, with its time, and the folders
+ * that could not be read.
+ */
+async function listFolders(root: string): Promise<{ folders: Folder[]; unread: string[] }> {
   const folders: Folder[] = [];
+  const unread: string[] = [];
   const walk = async (dir: string, account: string, chain: string[]): Promise<void> => {
-    for (const entry of await readDir(dir)) {
+    const entries = await readDir(dir);
+    if (!entries) unread.push(dir);
+    for (const entry of entries ?? []) {
       const child = path.join(dir, entry.name);
       const stat = entry.name === "Messages" && (await statOf(child));
       if (stat) folders.push({ path: child, account, mailbox: chain.join("/"), mtime: stat.mtimeMs });
       else if (entry.name.endsWith(".mailbox")) await walk(child, account, [...chain, entry.name.slice(0, -8)]);
     }
   };
-  for (const e of await readDir(root)) await walk(path.join(root, e.name), accountFromFolderName(e.name), []);
-  return folders;
+  const accounts = await readDir(root);
+  if (!accounts) unread.push(root);
+  for (const e of accounts ?? []) await walk(path.join(root, e.name), accountFromFolderName(e.name), []);
+  return { folders, unread };
 }
 
 /**
@@ -133,65 +142,88 @@ export async function updateIndex(
       .all()
       .map((f) => [f.path, f.mtime]),
   );
-  const folders = await listFolders(root);
+  const { folders, unread } = await listFolders(root);
   const present = new Set(folders.map((f) => f.path));
+  // Rows of a folder under a folder that could not be read stay, until a later update can read it.
+  const kept = (p: string) => unread.some((dir) => p.startsWith(dir + path.sep));
   let [done, added, removed, reported] = [0, 0, 0, 0];
   const remove = (sql: string, value: string) => (removed += Number(db.prepare(sql).run(value).changes));
   for (const p of known.keys()) {
-    if (present.has(p as string)) continue;
+    if (present.has(p as string) || kept(p as string)) continue;
     remove("DELETE FROM messages WHERE folder = ?", p as string);
     db.prepare("DELETE FROM folders WHERE path = ?").run(p);
   }
-  const changed = folders
-    .filter((f) => full || known.get(f.path) !== f.mtime)
-    .sort((a, b) => Number(isInbox(b.mailbox)) - Number(isInbox(a.mailbox)) || b.mtime - a.mtime);
-  const names = await Promise.all(
-    changed.map(async (f) => (await readDir(f.path)).map((e) => e.name).filter((n) => n.endsWith(".eml"))),
+  const listed = await Promise.all(
+    folders
+      .filter((f) => full || known.get(f.path) !== f.mtime)
+      .map(async (f) => ({ ...f, entries: await readDir(f.path) })),
   );
-  const total = names.reduce((n, list) => n + list.length, 0);
+  // A Messages folder that cannot be read is left as it is, and read again by the next update.
+  const changed = listed
+    .flatMap(({ entries, ...f }) =>
+      entries ? [{ ...f, names: entries.map((e) => e.name).filter((n) => n.endsWith(".eml")) }] : [],
+    )
+    .sort((a, b) => Number(isInbox(b.mailbox)) - Number(isInbox(a.mailbox)) || b.mtime - a.mtime);
+  const total = changed.reduce((n, f) => n + f.names.length, 0);
   const bulk = total > bulkAbove || isBulk(db);
+  // `IF EXISTS`: an update that stopped during a bulk update left the indexes dropped and `bulk` set.
   if (bulk)
-    db.exec("DROP INDEX messages_sender; DROP INDEX messages_subject; INSERT OR REPLACE INTO meta VALUES ('bulk', 1)");
-  const insert = db.prepare(`INSERT OR REPLACE INTO messages VALUES (NULL${", ?".repeat(17)})`);
-  for (const [i, folder] of changed.entries()) {
-    db.prepare("INSERT OR REPLACE INTO folders VALUES (?, ?, ?, -1)").run(folder.path, folder.account, folder.mailbox);
-    const old = new Map(
-      db
-        .prepare("SELECT path, mtime, size FROM messages WHERE folder = ?")
-        .all(folder.path)
-        .map((r) => [r.path, r]),
+    db.exec(
+      "DROP INDEX IF EXISTS messages_sender; DROP INDEX IF EXISTS messages_subject; INSERT OR REPLACE INTO meta VALUES ('bulk', 1)",
     );
-    const files = names[i].sort((a, b) => parseInt(b) - parseInt(a)).map((name) => path.join(folder.path, name));
-    const current = new Set(files);
-    for (const p of old.keys())
-      if (!current.has(p as string)) remove("DELETE FROM messages WHERE path = ?", p as string);
-    for (let start = 0; start < files.length; start += 200) {
-      const batch = await Promise.all(
-        files.slice(start, start + 200).map(async (file) => {
-          const stat = await statOf(file);
-          const row = old.get(file);
-          if (!stat || (row?.mtime === stat.mtimeMs && row?.size === stat.size)) return undefined;
-          // A file that cannot be read gets a row without headers; a rewrite changes its time and it is read again.
-          return { file, stat, h: await readHeaders(file).catch(() => parseHeaders(Buffer.alloc(0))) };
-        }),
-      );
-      db.exec("BEGIN");
-      for (const { file, stat, h } of batch.filter((b) => b !== undefined)) {
-        const [to, cc] = [h.to, h.cc].map((t) => (t.length > 1000 ? `${t.slice(0, 1000)}…` : t));
-        const row = [file, folder.path, stat.mtimeMs, stat.size, h.date ?? null, h.messageId ?? null, h.fromName];
-        const searched = [h.subject, `${h.fromName} ${h.fromAddress}`, to, cc, folder.mailbox].map(normalize);
-        insert.run(...row, h.fromAddress, to, cc, h.subject, Number(h.attachment), ...searched);
-        added++;
-      }
-      db.exec("COMMIT");
-      done += batch.length;
-      if (done - reported >= 500 || done === total) onProgress?.((reported = done), total);
-      await new Promise((resolve) => setImmediate(resolve));
-    }
-    db.prepare("UPDATE folders SET mtime = ? WHERE path = ?").run(folder.mtime, folder.path);
+  try {
+    await readFolders();
+  } finally {
+    if (db.isTransaction) db.exec("ROLLBACK");
+    // Also after an error, so that the sort indexes and the text index are complete again.
+    if (bulk) db.exec(`${SORT_INDEXES} INSERT INTO fts(fts) VALUES ('rebuild'); DELETE FROM meta WHERE key = 'bulk';`);
   }
-  if (bulk) db.exec(`${SORT_INDEXES} INSERT INTO fts(fts) VALUES ('rebuild'); DELETE FROM meta WHERE key = 'bulk';`);
   return { total: Number(db.prepare("SELECT count(*) AS n FROM messages").get()?.n), added, removed };
+
+  async function readFolders() {
+    const insert = db.prepare(`INSERT OR REPLACE INTO messages VALUES (NULL${", ?".repeat(17)})`);
+    for (const folder of changed) {
+      db.prepare("INSERT OR REPLACE INTO folders VALUES (?, ?, ?, -1)").run(
+        folder.path,
+        folder.account,
+        folder.mailbox,
+      );
+      const old = new Map(
+        db
+          .prepare("SELECT path, mtime, size FROM messages WHERE folder = ?")
+          .all(folder.path)
+          .map((r) => [r.path, r]),
+      );
+      const files = folder.names.sort((a, b) => parseInt(b) - parseInt(a)).map((name) => path.join(folder.path, name));
+      const current = new Set(files);
+      for (const p of old.keys())
+        if (!current.has(p as string)) remove("DELETE FROM messages WHERE path = ?", p as string);
+      for (let start = 0; start < files.length; start += 200) {
+        const batch = await Promise.all(
+          files.slice(start, start + 200).map(async (file) => {
+            const stat = await statOf(file);
+            const row = old.get(file);
+            if (!stat || (row?.mtime === stat.mtimeMs && row?.size === stat.size)) return undefined;
+            // A file that cannot be read gets a row without headers; a rewrite changes its time and it is read again.
+            return { file, stat, h: await readHeaders(file).catch(() => parseHeaders(Buffer.alloc(0))) };
+          }),
+        );
+        db.exec("BEGIN");
+        for (const { file, stat, h } of batch.filter((b) => b !== undefined)) {
+          const [to, cc] = [h.to, h.cc].map((t) => (t.length > 1000 ? `${t.slice(0, 1000)}…` : t));
+          const row = [file, folder.path, stat.mtimeMs, stat.size, h.date ?? null, h.messageId ?? null, h.fromName];
+          const searched = [h.subject, `${h.fromName} ${h.fromAddress}`, to, cc, folder.mailbox].map(normalize);
+          insert.run(...row, h.fromAddress, to, cc, h.subject, Number(h.attachment), ...searched);
+          added++;
+        }
+        db.exec("COMMIT");
+        done += batch.length;
+        if (done - reported >= 500 || done === total) onProgress?.((reported = done), total);
+        await new Promise((resolve) => setImmediate(resolve));
+      }
+      db.prepare("UPDATE folders SET mtime = ? WHERE path = ?").run(folder.mtime, folder.path);
+    }
+  }
 }
 
 const FROM = "FROM messages m JOIN folders f ON f.path = m.folder";

@@ -1,6 +1,7 @@
 import { getApplications, open } from "@raycast/api";
 import { execFile } from "node:child_process";
 import path from "node:path";
+import { addressParser } from "postal-mime";
 
 const BUNDLE_ID = "com.freron.MailMate";
 
@@ -13,12 +14,18 @@ export const quickSearchUrl = (text: string) => `mlmt:quicksearch?string=${encod
 /** The subject of an answer: "Re: " in front, unless it is there already. */
 export const replySubject = (subject: string) =>
   /^re:/i.test(subject.trim()) ? subject.trim() : `Re: ${subject.trim()}`;
-/** Splits "a@example.com, b@example.com; c@example.com" into addresses. */
+const addresses = (text: string) =>
+  addressParser(text, { flatten: true }).map(({ name = "", address = "" }) => ({ name, address }));
+const EMAIL = /^[^\s@<>]+@[^\s@<>]+$/;
+/**
+ * Splits "a@example.com, b@example.com; c@example.com" into addresses. A name in quotes can hold a comma:
+ * `"Doe, Jane" <jane@example.com>` stays one address.
+ */
 export const splitAddresses = (text = "") =>
-  text
-    .split(/[,;\n]/)
-    .map((part) => part.trim())
-    .filter(Boolean);
+  addresses(text).map(({ name, address }) => (name ? `"${name.replace(/["\\]/g, "\\$&")}" <${address}>` : address));
+/** The first part of `text` that is not an email address, or `undefined`. */
+export const badAddress = (text = "") =>
+  addresses(text).find(({ name, address }) => !EMAIL.test(address) || name.includes("@"));
 
 export type Draft = {
   to?: string[];
