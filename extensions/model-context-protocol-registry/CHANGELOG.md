@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add Pitstop] - {PR_MERGE_DATE}
+## [Add Pitstop] - 2026-12-21
 
 - Check the progress of a local Claude Code task queue with Pitstop. The read-only server reports counts and handoff status without task text.
 
