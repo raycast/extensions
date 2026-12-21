@@ -1,6 +1,6 @@
 # Addy Changelog
 
-## [Copy and paste flow] - {PR_MERGE_DATE}
+## [Copy and paste flow] - 2026-12-21
 
 ### Added
 
