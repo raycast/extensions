@@ -46,7 +46,9 @@ export default function Command() {
     initialData: [] as Service[],
   });
 
-  const { handleSubmit, itemProps, setValue, values } = useForm<Values>({
+  // The title last filled in from a service, so a new service replaces it but a typed title is kept.
+  const [autoTitle, setAutoTitle] = useState("");
+  const { handleSubmit, itemProps, setValue, setValidationError, values } = useForm<Values>({
     async onSubmit(v) {
       const toast = await showToast({ style: Toast.Style.Animated, title: "Sending the job request" });
       try {
@@ -75,8 +77,11 @@ export default function Command() {
     validation: {
       customerId: (value) => (value ? undefined : "Choose a customer"),
       title: FormValidation.Required,
+      // Smarfle keeps a preferred time only with a preferred date, so a time on its own is refused here.
+      time: (value?: string): string | undefined =>
+        value && !values.date ? "Choose a preferred date first" : undefined,
     },
-    initialValues: { customerId: "", serviceId: "", time: "" },
+    initialValues: { customerId: "", serviceId: "", title: "", time: "", notes: "" },
   });
 
   return (
@@ -113,8 +118,12 @@ export default function Command() {
         title="Service"
         onChange={(id) => {
           setValue("serviceId", id);
-          const s = services.data.find((x) => x.id === id);
-          if (s?.name && !values.title) setValue("title", s.name);
+          const name = services.data.find((x) => x.id === id)?.name ?? "";
+          const title = values.title ?? "";
+          if (!title.trim() || title === autoTitle) {
+            setValue("title", name);
+            setAutoTitle(name);
+          }
         }}
       >
         <Form.Dropdown.Item value="" title="No specific service" />
@@ -127,7 +136,15 @@ export default function Command() {
         ))}
       </Form.Dropdown>
       <Form.TextField {...itemProps.title} title="Title" placeholder="What needs doing, like Termite inspection" />
-      <Form.DatePicker {...itemProps.date} title="Preferred Date" type={Form.DatePicker.Type.Date} />
+      <Form.DatePicker
+        {...itemProps.date}
+        title="Preferred Date"
+        type={Form.DatePicker.Type.Date}
+        onChange={(date) => {
+          setValue("date", date);
+          if (date) setValidationError("time", undefined);
+        }}
+      />
       <Form.Dropdown {...itemProps.time} title="Preferred Time">
         <Form.Dropdown.Item value="" title="Any time" />
         {TIMES.map((t) => (

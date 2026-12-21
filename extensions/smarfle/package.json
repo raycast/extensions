@@ -2,10 +2,16 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "smarfle",
   "title": "Smarfle",
-  "description": "Look up customers, upcoming jobs and unpaid invoices in Smarfle, the field service software for home service businesses, and add customers or job requests from Raycast.",
+  "description": "Look up customers, upcoming jobs and unpaid invoices in Smarfle, and add customers or job requests for your home service business.",
   "icon": "extension-icon.png",
   "author": "harrylaurel",
-  "categories": ["Productivity"],
+  "categories": [
+    "Productivity"
+  ],
+  "platforms": [
+    "macOS",
+    "Windows"
+  ],
   "license": "MIT",
   "commands": [
     {

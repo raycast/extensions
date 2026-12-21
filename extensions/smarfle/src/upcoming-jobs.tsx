@@ -13,7 +13,7 @@ import {
   parseResponse,
   useCustomerNames,
 } from "./lib/smarfle";
-import { JobItem } from "./lib/views";
+import { ErrorView, JobItem } from "./lib/views";
 
 export default function Command() {
   const account = useFetch<Account>(`${API}/me`, { headers: authHeaders(), parseResponse });
@@ -31,6 +31,13 @@ export default function Command() {
   const live = jobs.data.filter((j) => j.status !== "canceled");
   const names = useCustomerNames(live.map((j) => j.customer_id));
 
+  const error = account.error ?? jobs.error;
+  const isLoading = account.isLoading || jobs.isLoading;
+  const retry = () => {
+    account.revalidate();
+    jobs.revalidate();
+  };
+
   const byDay = new Map<string, Job[]>();
   for (const job of [...live].sort((a, b) =>
     `${a.scheduled_date ?? ""} ${a.scheduled_time ?? "99"}`.localeCompare(
@@ -43,13 +50,16 @@ export default function Command() {
 
   return (
     <List
-      isLoading={account.isLoading || jobs.isLoading}
-      pagination={jobs.pagination}
+      isLoading={isLoading}
+      pagination={error ? undefined : jobs.pagination}
       searchBarPlaceholder="Filter jobs by title, customer or address"
-      navigationTitle={account.data?.business.name ? `Upcoming Jobs: ${account.data.business.name}` : "Upcoming Jobs"}
     >
-      <List.EmptyView icon={Icon.Calendar} title="No jobs in the next 14 days" />
-      {[...byDay.entries()].map(([day, list]) => (
+      {error ? (
+        <ErrorView error={error} onRetry={retry} />
+      ) : (
+        !isLoading && <List.EmptyView icon={Icon.Calendar} title="No jobs in the next 14 days" />
+      )}
+      {(error ? [] : [...byDay.entries()]).map(([day, list]) => (
         <List.Section
           key={day}
           title={day === from ? `Today, ${formatDay(day)}` : formatDay(day)}

@@ -1,4 +1,4 @@
-import { Action, ActionPanel, Color, Icon, List } from "@raycast/api";
+import { Action, ActionPanel, Color, Icon, Keyboard, List, openExtensionPreferences } from "@raycast/api";
 import { useFetch } from "@raycast/utils";
 import {
   APP,
@@ -34,6 +34,31 @@ export const INVOICE_COLORS: Record<string, Color> = {
   paid: Color.Green,
 };
 
+/** Cmd on macOS, Ctrl on Windows. */
+export function shortcut(key: Keyboard.KeyEquivalent, shift = false): Keyboard.Shortcut {
+  return {
+    macOS: { modifiers: shift ? ["cmd", "shift"] : ["cmd"], key },
+    Windows: { modifiers: shift ? ["ctrl", "shift"] : ["ctrl"], key },
+  };
+}
+
+/** Shown in place of a list when Smarfle can't be reached, so a failure never looks like an empty result. */
+export function ErrorView({ error, onRetry }: { error: Error; onRetry: () => void }) {
+  return (
+    <List.EmptyView
+      icon={{ source: Icon.Warning, tintColor: Color.Red }}
+      title="Could not load from Smarfle"
+      description={error.message}
+      actions={
+        <ActionPanel>
+          <Action title="Try Again" icon={Icon.ArrowClockwise} onAction={onRetry} />
+          <Action title="Open Extension Preferences" icon={Icon.Gear} onAction={openExtensionPreferences} />
+        </ActionPanel>
+      }
+    />
+  );
+}
+
 export function CustomerActions({ customer }: { customer: Customer }) {
   const address = formatAddress(customer.address);
   return (
@@ -43,13 +68,13 @@ export function CustomerActions({ customer }: { customer: Customer }) {
         <Action.Push
           title="Show Jobs"
           icon={Icon.Hammer}
-          shortcut={{ modifiers: ["cmd"], key: "j" }}
+          shortcut={shortcut("j")}
           target={<CustomerJobs customer={customer} />}
         />
         <Action.Push
           title="Show Invoices"
           icon={Icon.Receipt}
-          shortcut={{ modifiers: ["cmd"], key: "i" }}
+          shortcut={shortcut("i")}
           target={<CustomerInvoices customer={customer} />}
         />
       </ActionPanel.Section>
@@ -59,26 +84,12 @@ export function CustomerActions({ customer }: { customer: Customer }) {
           <Action.OpenInBrowser title="Send Email" icon={Icon.Envelope} url={`mailto:${customer.email}`} />
         )}
         {customer.phone && (
-          <Action.CopyToClipboard
-            title="Copy Phone"
-            content={customer.phone}
-            shortcut={{ modifiers: ["cmd", "shift"], key: "p" }}
-          />
+          <Action.CopyToClipboard title="Copy Phone" content={customer.phone} shortcut={shortcut("p", true)} />
         )}
         {customer.email && (
-          <Action.CopyToClipboard
-            title="Copy Email"
-            content={customer.email}
-            shortcut={{ modifiers: ["cmd", "shift"], key: "e" }}
-          />
+          <Action.CopyToClipboard title="Copy Email" content={customer.email} shortcut={shortcut("e", true)} />
         )}
-        {address && (
-          <Action.CopyToClipboard
-            title="Copy Address"
-            content={address}
-            shortcut={{ modifiers: ["cmd", "shift"], key: "a" }}
-          />
-        )}
+        {address && <Action.CopyToClipboard title="Copy Address" content={address} shortcut={shortcut("a", true)} />}
         {address && (
           <Action.OpenInBrowser
             title="Open Address in Maps"
@@ -169,7 +180,7 @@ export function InvoiceItem({ invoice, customer }: { invoice: Invoice; customer?
 }
 
 function CustomerJobs({ customer }: { customer: Customer }) {
-  const { isLoading, data, pagination } = useFetch(listUrl("/jobs", { customer_id: customer.id }), {
+  const { isLoading, data, pagination, error, revalidate } = useFetch(listUrl("/jobs", { customer_id: customer.id }), {
     headers: authHeaders(),
     parseResponse,
     mapResult: (r: ListResponse<Job>) => mapList(r),
@@ -178,28 +189,35 @@ function CustomerJobs({ customer }: { customer: Customer }) {
   });
   return (
     <List isLoading={isLoading} pagination={pagination} navigationTitle={`Jobs for ${customerName(customer)}`}>
-      <List.EmptyView icon={Icon.Hammer} title="No jobs yet" />
-      {data.map((job) => (
-        <JobItem key={job.id} job={job} customer={customer} showDate />
-      ))}
+      {error ? (
+        <ErrorView error={error} onRetry={revalidate} />
+      ) : (
+        !isLoading && <List.EmptyView icon={Icon.Hammer} title="No jobs yet" />
+      )}
+      {!error && data.map((job) => <JobItem key={job.id} job={job} customer={customer} showDate />)}
     </List>
   );
 }
 
 function CustomerInvoices({ customer }: { customer: Customer }) {
-  const { isLoading, data, pagination } = useFetch(listUrl("/invoices", { customer_id: customer.id }), {
-    headers: authHeaders(),
-    parseResponse,
-    mapResult: (r: ListResponse<Invoice>) => mapList(r),
-    keepPreviousData: true,
-    initialData: [] as Invoice[],
-  });
+  const { isLoading, data, pagination, error, revalidate } = useFetch(
+    listUrl("/invoices", { customer_id: customer.id }),
+    {
+      headers: authHeaders(),
+      parseResponse,
+      mapResult: (r: ListResponse<Invoice>) => mapList(r),
+      keepPreviousData: true,
+      initialData: [] as Invoice[],
+    },
+  );
   return (
     <List isLoading={isLoading} pagination={pagination} navigationTitle={`Invoices for ${customerName(customer)}`}>
-      <List.EmptyView icon={Icon.Receipt} title="No invoices yet" />
-      {data.map((invoice) => (
-        <InvoiceItem key={invoice.id} invoice={invoice} customer={customer} />
-      ))}
+      {error ? (
+        <ErrorView error={error} onRetry={revalidate} />
+      ) : (
+        !isLoading && <List.EmptyView icon={Icon.Receipt} title="No invoices yet" />
+      )}
+      {!error && data.map((invoice) => <InvoiceItem key={invoice.id} invoice={invoice} customer={customer} />)}
     </List>
   );
 }

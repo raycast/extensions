@@ -48,6 +48,18 @@ export default function Command() {
       firstName: FormValidation.Required,
       email: (value) => (value && !/^\S+@\S+\.\S+$/.test(value) ? "Enter a valid email" : undefined),
     },
+    initialValues: {
+      firstName: "",
+      lastName: "",
+      company: "",
+      phone: "",
+      email: "",
+      street: "",
+      city: "",
+      state: "",
+      zip: "",
+      notes: "",
+    },
   });
 
   return (
@@ -58,17 +70,17 @@ export default function Command() {
         </ActionPanel>
       }
     >
-      <Form.TextField {...itemProps.firstName} title="First Name" />
-      <Form.TextField {...itemProps.lastName} title="Last Name" />
+      <Form.TextField {...itemProps.firstName} title="First Name" placeholder="Jane" />
+      <Form.TextField {...itemProps.lastName} title="Last Name" placeholder="Miller" />
       <Form.TextField {...itemProps.company} title="Company" placeholder="Optional" />
-      <Form.TextField {...itemProps.phone} title="Phone" />
-      <Form.TextField {...itemProps.email} title="Email" />
+      <Form.TextField {...itemProps.phone} title="Phone" placeholder="(407) 555-0142" />
+      <Form.TextField {...itemProps.email} title="Email" placeholder="name@example.com" />
       <Form.Separator />
-      <Form.TextField {...itemProps.street} title="Street" />
-      <Form.TextField {...itemProps.city} title="City" />
-      <Form.TextField {...itemProps.state} title="State" />
-      <Form.TextField {...itemProps.zip} title="ZIP" />
-      <Form.TextArea {...itemProps.notes} title="Notes" />
+      <Form.TextField {...itemProps.street} title="Street" placeholder="88 Lake Shore Dr" />
+      <Form.TextField {...itemProps.city} title="City" placeholder="Orlando" />
+      <Form.TextField {...itemProps.state} title="State" placeholder="FL" />
+      <Form.TextField {...itemProps.zip} title="ZIP" placeholder="32801" />
+      <Form.TextArea {...itemProps.notes} title="Notes" placeholder="Gate code, pets, best time to call" />
       <Form.Description text="If a customer with this email already exists, Smarfle keeps the existing one and tells you. Each new customer costs $0.003 from your usage balance and needs a Read and write API key." />
     </Form>
   );

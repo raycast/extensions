@@ -12,7 +12,7 @@ import {
   parseResponse,
   statusLabel,
 } from "./lib/smarfle";
-import { CustomerActions } from "./lib/views";
+import { CustomerActions, ErrorView, shortcut } from "./lib/views";
 
 const STATUS_COLORS: Record<string, Color> = {
   lead: Color.Purple,
@@ -25,13 +25,16 @@ const STATUS_COLORS: Record<string, Color> = {
 export default function Command() {
   const [query, setQuery] = useState("");
   const [showingDetail, setShowingDetail] = useState(true);
-  const { isLoading, data, pagination } = useFetch(listUrl("/customers", { q: query.trim() || undefined }), {
-    headers: authHeaders(),
-    parseResponse,
-    mapResult: (r: ListResponse<Customer>) => mapList(r),
-    keepPreviousData: true,
-    initialData: [] as Customer[],
-  });
+  const { isLoading, data, pagination, error, revalidate } = useFetch(
+    listUrl("/customers", { q: query.trim() || undefined }),
+    {
+      headers: authHeaders(),
+      parseResponse,
+      mapResult: (r: ListResponse<Customer>) => mapList(r),
+      keepPreviousData: true,
+      initialData: [] as Customer[],
+    },
+  );
 
   return (
     <List
@@ -39,11 +42,15 @@ export default function Command() {
       pagination={pagination}
       onSearchTextChange={setQuery}
       throttle
-      isShowingDetail={showingDetail && data.length > 0}
+      isShowingDetail={showingDetail && !error && data.length > 0}
       searchBarPlaceholder="Search customers by name, phone or email"
     >
-      <List.EmptyView icon={Icon.Person} title={query ? "No customers match" : "No customers yet"} />
-      {data.map((c) => {
+      {error ? (
+        <ErrorView error={error} onRetry={revalidate} />
+      ) : (
+        !isLoading && <List.EmptyView icon={Icon.Person} title={query ? "No customers match" : "No customers yet"} />
+      )}
+      {(error ? [] : data).map((c) => {
         const address = formatAddress(c.address);
         return (
           <List.Item
@@ -98,7 +105,7 @@ export default function Command() {
                   <Action
                     title={showingDetail ? "Hide Details" : "Show Details"}
                     icon={Icon.Sidebar}
-                    shortcut={{ modifiers: ["cmd"], key: "d" }}
+                    shortcut={shortcut("d")}
                     onAction={() => setShowingDetail((v) => !v)}
                   />
                 </ActionPanel.Section>
