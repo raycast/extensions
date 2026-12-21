@@ -57,7 +57,7 @@ Glanceable, interactive widgets pinned directly to the top of Raycast Root Searc
 | Open Monthly Calendar (Dashboard) | `⌘ + ⌥ + M` |
 | Previous / Next Month (Calendar) | `⌘ + [` / `⌘ + ]` |
 | Go to Today (Calendar) | `⌘ + T` |
-| Open Full Markdown View | `⌘ + P` |
+| Open Full Markdown View | `⌘ + Shift + P` |
 | Copy Task Description | `⌘ + Shift + C` |
 | Open Calendar in Tweek | `⌘ + O` |
 | Toggle Task for Bulk Operation | `⌘ + B` |

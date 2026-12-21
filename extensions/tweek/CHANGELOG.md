@@ -1,5 +1,10 @@
 # Tweek Task Manager Changelog
 
+## [Task Actions] - {PR_MERGE_DATE}
+
+- Open the full Markdown view with `⌘ + Shift + P` to avoid a conflict with Raycast’s search bar dropdown.
+- Clarified which occurrences are deleted when removing a recurring task.
+
 ## [Root Search Widgets] - 2026-12-16
 
 - **Root Search Widgets**: Added 4 interactive Raycast widgets (`Today & Upcoming Tasks`, `Task Progress & Stats`, `Someday Tasks`, and `Activity Trend`) with background refresh intervals, per-widget calendar overrides, and direct task completion/scheduling actions.

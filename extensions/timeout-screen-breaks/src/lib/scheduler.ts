@@ -4,15 +4,13 @@ import path from "node:path";
 import { formatDuration, formatRemaining } from "./duration";
 import { launchOverlay } from "./overlay";
 import { loadState, loadTimeouts, resultsDir, saveState, saveTimeouts, takeBreakResults, withLock } from "./storage";
-import { getSystemIdleSeconds, isProcessAlive, killProcessGroup, showNotification } from "./system";
+import { getLastSleep, getSystemIdleSeconds, isProcessAlive, killProcessGroup, showNotification } from "./system";
 import { BreakResult, RuntimeState, Timeout, TimeoutRuntime } from "./types";
 
 /** The background scheduler runs once a minute; breaks due within this window are started with a delay. */
 const LOOKAHEAD_MS = 75_000;
 /** "Break is coming" notifications are sent roughly this long before a break. */
 const NOTIFY_AHEAD_MS = 60_000;
-/** A gap between two scheduler runs longer than this means the Mac was asleep. */
-const SLEEP_GAP_MS = 3 * 60_000;
 
 export const PAUSED_INDEFINITELY = -1;
 
@@ -114,6 +112,10 @@ function reconcile(timeouts: Timeout[], state: RuntimeState, now: number) {
   for (const timeout of timeouts) {
     if (!state.timeouts[timeout.id]) state.timeouts[timeout.id] = freshRuntime(timeout, now);
   }
+
+  // Sleep counts as a break. Handled here rather than only in the scheduler: macOS often runs Raycast's background
+  // commands late after waking, and the menu bar and widgets should not show an expired countdown until then.
+  handleSleep(timeouts, state, now);
   for (const id of Object.keys(state.timeouts)) {
     if (!timeouts.some((t) => t.id === id)) delete state.timeouts[id];
   }
@@ -162,20 +164,49 @@ function reconcile(timeouts: Timeout[], state: RuntimeState, now: number) {
   }
 }
 
-/** Treats long idle times and sleep as a natural break. */
-function handleAwayTime(timeouts: Timeout[], state: RuntimeState, now: number, prefs: Preferences) {
-  if (!prefs.resetWhenIdle) return;
-  const thresholdSeconds = (Number(prefs.idleResetMinutes) || 5) * 60;
+function awayThresholdSeconds(prefs: Preferences): number | undefined {
+  if (!prefs.resetWhenIdle) return undefined;
+  return (Number(prefs.idleResetMinutes) || 5) * 60;
+}
 
-  let awaySeconds = getSystemIdleSeconds();
-  if (state.lastTickAt !== undefined && now - state.lastTickAt > SLEEP_GAP_MS) {
-    awaySeconds = Math.max(awaySeconds, (now - state.lastTickAt) / 1000);
+/**
+ * Counts the Mac's last sleep as a natural break, once per wake. Uses the kernel's sleep and wake times, so a
+ * scheduler run that is merely late is never mistaken for sleep.
+ */
+function handleSleep(timeouts: Timeout[], state: RuntimeState, now: number) {
+  const sleep = getLastSleep();
+  if (!sleep || sleep.wokeAt > now) return;
+  if (state.lastWakeHandledAt !== undefined && sleep.wokeAt <= state.lastWakeHandledAt) return;
+
+  // The first time, only remember the current wake: it may be from long before the extension was running.
+  const firstSeen = state.lastWakeHandledAt === undefined;
+  state.lastWakeHandledAt = sleep.wokeAt;
+  if (firstSeen) return;
+
+  const threshold = awayThresholdSeconds(getPreferenceValues<Preferences>());
+  const sleptSeconds = (sleep.wokeAt - sleep.sleptAt) / 1000;
+  if (threshold === undefined || sleptSeconds < threshold) return;
+
+  // A break screen that was queued or showing when the Mac went to sleep is replaced by the sleep itself;
+  // otherwise it would pop up right after waking.
+  if (state.activeBreak && state.activeBreak.startsAt < sleep.wokeAt) cancelBreak(state);
+
+  for (const timeout of timeouts) {
+    if (sleptSeconds >= timeout.breakSeconds) resetRuntime(state, timeout, sleep.wokeAt);
   }
-  if (awaySeconds < thresholdSeconds) return;
+}
+
+/** Treats a long time without keyboard or mouse input as a natural break. */
+function handleIdleTime(timeouts: Timeout[], state: RuntimeState, now: number, prefs: Preferences) {
+  const threshold = awayThresholdSeconds(prefs);
+  if (threshold === undefined) return;
+
+  const idleSeconds = getSystemIdleSeconds();
+  if (idleSeconds < threshold) return;
 
   for (const timeout of timeouts) {
     if (state.activeBreak?.timeoutId === timeout.id) continue;
-    if (awaySeconds >= timeout.breakSeconds) resetRuntime(state, timeout, now);
+    if (idleSeconds >= timeout.breakSeconds) resetRuntime(state, timeout, now);
   }
 }
 
@@ -245,7 +276,7 @@ export async function runSchedulerTick() {
     const state = loadState();
 
     reconcile(timeouts, state, now);
-    if (!isPaused(state, now)) handleAwayTime(timeouts, state, now, prefs);
+    if (!isPaused(state, now)) handleIdleTime(timeouts, state, now, prefs);
     state.lastTickAt = now;
 
     if (!isPaused(state, now)) {

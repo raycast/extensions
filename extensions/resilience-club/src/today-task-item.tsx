@@ -29,7 +29,7 @@ export default function TodayTaskItem(props: {
     <List.Item
       accessories={[
         ...(isShared && !props.isShowingDetail ? [{ icon: Icon.TwoPeople, tag: "Shared" }] : []),
-        ...(taskList && !props.isShowingDetail ? [{ tag: taskList.name }] : []),
+        ...(taskList && !props.isShowingDetail ? [{ tag: taskList.name.toLocaleUpperCase() }] : []),
         ...(deadlineText
           ? [{ icon: Icon.Calendar, text: { color: overdue ? Color.Red : undefined, value: deadlineText } }]
           : []),
@@ -61,7 +61,7 @@ export default function TodayTaskItem(props: {
                   <Action
                     key={otherTaskList.id}
                     onAction={() => props.onMove(otherTaskList)}
-                    title={otherTaskList.name}
+                    title={otherTaskList.name.toLocaleUpperCase()}
                   />
                 ))}
               </ActionPanel.Submenu>
@@ -93,7 +93,7 @@ export default function TodayTaskItem(props: {
           markdown={getDetailMarkdown(task)}
           metadata={
             <List.Item.Detail.Metadata>
-              {taskList && <List.Item.Detail.Metadata.Label text={taskList.name} title="List" />}
+              {taskList && <List.Item.Detail.Metadata.Label text={taskList.name.toLocaleUpperCase()} title="List" />}
               {isShared && (
                 <List.Item.Detail.Metadata.Label icon={Icon.TwoPeople} text="Shared with you" title="Owner" />
               )}

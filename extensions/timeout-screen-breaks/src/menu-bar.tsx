@@ -1,7 +1,8 @@
 import { Color, Icon, MenuBarExtra, openExtensionPreferences, showHUD } from "@raycast/api";
 import { showFailureToast, usePromise } from "@raycast/utils";
+import { useEffect } from "react";
 import { formatRemaining } from "./lib/duration";
-import { openCommand, refreshInBackground } from "./lib/refresh";
+import { nudgeSchedulerIfOverdue, openCommand, refreshInBackground } from "./lib/refresh";
 import {
   getSnapshot,
   isPaused,
@@ -25,6 +26,7 @@ async function act(hud: string, action: () => Promise<unknown>) {
 
 export default function MenuBar() {
   const { data, error, isLoading } = usePromise(getSnapshot);
+  useEffect(() => nudgeSchedulerIfOverdue(data), [data]);
   const now = Date.now();
   const timeouts = data?.timeouts ?? [];
   const state = data?.state ?? { timeouts: {} };

@@ -10,7 +10,8 @@
   ],
   "author": "koinzhang",
   "contributors": [
-    "louishuyng"
+    "louishuyng",
+    "0xAdriaTorralba"
   ],
   "categories": [
     "System"
@@ -51,15 +52,42 @@
       ]
     }
   ],
+  "widgets": [
+    {
+      "name": "wi-fi",
+      "title": "Wi-Fi",
+      "description": "Shows whether Wi-Fi is connected and its IP address, with signal strength and network name when available, or that Wi-Fi is off.",
+      "interval": "5m",
+      "preferences": [
+        {
+          "name": "showWifiName",
+          "type": "checkbox",
+          "label": "Show Wi-Fi Name",
+          "required": false,
+          "title": "Display",
+          "default": true,
+          "description": "Show the Wi-Fi network name in the widget"
+        },
+        {
+          "name": "showIpAddress",
+          "type": "checkbox",
+          "label": "Show IP Address",
+          "required": false,
+          "default": true,
+          "description": "Show the IP address in the widget"
+        }
+      ]
+    }
+  ],
   "dependencies": {
-    "@raycast/api": "^1.104.25",
-    "shell-env": "^4.0.1",
-    "@raycast/utils": "^2.3.3"
+    "@raycast/api": "^2.16.2",
+    "@raycast/utils": "^2.3.3",
+    "shell-env": "^4.0.1"
   },
   "devDependencies": {
     "@raycast/eslint-config": "^1.0.8",
-    "@types/node": "22.19.17",
-    "@types/react": "19.0.10",
+    "@types/node": "26.6.5",
+    "@types/react": "19.3.0",
     "eslint": "^8.57.0",
     "prettier": "^3.3.3",
     "typescript": "^5.5.4"
@@ -75,5 +103,8 @@
     "js-yaml@4": "4.3.2",
     "minimatch@>=9 <11": "^11.0.13",
     "flat-cache@3": "4.0.1"
-  }
+  },
+  "platforms": [
+    "macOS"
+  ]
 }

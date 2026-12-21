@@ -1,10 +1,14 @@
 import { logger } from "@chrismessina/raycast-logger";
-import { AI, Cache, open, showToast, Toast } from "@raycast/api";
+import { AI, Cache, open, openExtensionPreferences, showToast, Toast } from "@raycast/api";
 import { showFailureToast } from "@raycast/utils";
 import { copyError } from "./copy-error";
 import {
+  AccessKeyError,
+  accessKeyTitle,
   appToStart,
+  authHeaders,
   baseUrl,
+  isAtLeast,
   isLocalServer,
   OsaurusNotFoundError,
   quitApp,
@@ -12,13 +16,16 @@ import {
   ServerDownError,
 } from "./osaurus";
 
+const isUp = (res: Response) => res.ok || res.status === 401;
+
 // Poll until the server answers (it took ~2 s locally). Raw fetch: refusals here are expected, not worth a warning.
-async function waitForServer(timeoutMs = 20_000): Promise<boolean> {
+export async function waitForServer(timeoutMs = 20_000): Promise<boolean> {
   const deadline = performance.now() + timeoutMs;
   // Probes at least once, so a zero timeout is a plain health check.
   for (;;) {
     try {
-      if ((await fetch(`${baseUrl()}/api/tags`, { signal: AbortSignal.timeout(1000) })).ok) return true;
+      const res = await fetch(`${baseUrl()}/api/tags`, { headers: authHeaders(), signal: AbortSignal.timeout(1000) });
+      if (isUp(res)) return true;
     } catch {
       // not up yet
     }
@@ -100,18 +107,30 @@ export async function showServerDownToast(onReady?: () => void) {
   });
 }
 
+export async function showAccessKeyToast(error: AccessKeyError) {
+  await showToast({
+    style: Toast.Style.Failure,
+    title: accessKeyTitle(error),
+    message: error.message,
+    primaryAction: { title: "Open Extension Preferences", onAction: () => openExtensionPreferences() },
+    secondaryAction: copyError(error),
+  });
+}
+
 // usePromise onError handler: the Open Osaurus toast for a stopped server, the default toast otherwise.
 // Takes a ref because the hook's own revalidate doesn't exist yet when its options are built.
 export function handleLoadError(reload: { current?: () => void }) {
   return (error: Error) => {
     if (error instanceof ServerDownError) return void showServerDownToast(() => reload.current?.());
+    if (error instanceof AccessKeyError) return void showAccessKeyToast(error);
     void showFailureToast(error, { title: "Couldn't reach Osaurus", primaryAction: copyError(error) });
   };
 }
 
 // Opens an osaurus:// or huggingface:// link in the Osaurus build the user runs, not whichever build
-// macOS registered for the scheme. Launching it this way also starts its server.
-export async function openInOsaurus(url: string): Promise<boolean> {
+// macOS registered for the scheme. Launching it this way also starts its server. A build older than
+// `since` would misread the link (an unknown osaurus:// link opens agent pairing), so it just opens.
+export async function openInOsaurus(url: string, since?: string): Promise<boolean> {
   const app = await appToStart();
   if (!app) {
     await showToast({
@@ -122,12 +141,20 @@ export async function openInOsaurus(url: string): Promise<boolean> {
     });
     return false;
   }
+  if (since && !(await isAtLeast(app, since))) {
+    logger.log("Osaurus is too old for this link; opening the app", { url, app, since });
+    await open(app);
+    return true;
+  }
   logger.log("Opening link in Osaurus", { url, app });
   await open(url, app);
   return true;
 }
 
 export const OSAURUS_MODELS_URL = "osaurus://settings?tab=models";
+// Osaurus has no link to one chat. This page, new in 1.0.9, lists them all.
+export const OSAURUS_CHATS_URL = "osaurus://chats/all";
+export const OSAURUS_CHATS_SINCE = "1.0.9";
 // The older huggingface:// link works in every Osaurus build; osaurus://open_from_hf does not.
 export const huggingFaceModelUrl = (repo: string) => `huggingface://?model=${encodeURIComponent(repo)}`;
 

@@ -2,10 +2,12 @@ import { Action, ActionPanel, Detail, Icon, open, openExtensionPreferences } fro
 import { usePromise } from "@raycast/utils";
 import { useEffect, useRef, useState } from "react";
 import {
+  CHECK_EXPORT_PAGE,
   checkPairing,
   clearPendingPairing,
   loadPendingPairing,
   MAC_DOWNLOAD,
+  MERGE_EXPORTS_PAGE,
   saveKey,
   savePendingPairing,
   startPairing,
@@ -55,8 +57,17 @@ function markdown(step: Step): string {
   }
 }
 
+export function ExportActions() {
+  return (
+    <>
+      <Action.OpenInBrowser title="Check Export in Browser" icon={Icon.Globe} url={CHECK_EXPORT_PAGE} />
+      <Action.OpenInBrowser title="Merge Two Exports in Browser" icon={Icon.Globe} url={MERGE_EXPORTS_PAGE} />
+    </>
+  );
+}
+
 /** Shown by every command while this Raycast has no key: connects it in the browser, then hands back to the command. */
-export function Connect(props: { onConnected: () => void }) {
+export function Connect(props: { onConnected: () => void; importing?: boolean }) {
   const [step, setStep] = useState<Step>({ name: "start" });
   const activeSecretRef = useRef<string | null>(null);
   const timerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -147,7 +158,12 @@ export function Connect(props: { onConnected: () => void }) {
   return (
     <Detail
       isLoading={isRestoring || step.name === "starting"}
-      markdown={markdown(step)}
+      markdown={
+        props.importing && step.name === "start"
+          ? markdown(step) +
+            "\n\nRun **Export Snippets** in Raycast. In Actions, choose **Check Export in Browser** to preview one file or **Merge Two Exports in Browser** to compare shortcuts from two Macs. Both work locally before you connect."
+          : markdown(step)
+      }
       actions={
         <ActionPanel>
           {waiting ? (
@@ -156,6 +172,7 @@ export function Connect(props: { onConnected: () => void }) {
             <Action title="Connect in Browser" icon={Icon.Link} onAction={begin} />
           )}
           {waiting && <Action title="Get a Fresh Code" icon={Icon.ArrowClockwise} onAction={begin} />}
+          {props.importing && <ExportActions />}
           <Action.OpenInBrowser title="Download Slashtype for Mac" icon={Icon.Download} url={MAC_DOWNLOAD} />
           <Action title="Open Extension Preferences" icon={Icon.Gear} onAction={openExtensionPreferences} />
         </ActionPanel>
