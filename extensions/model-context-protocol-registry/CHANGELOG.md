@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add Tanqory Store and Partners MCP servers] - {PR_MERGE_DATE}
+## [Add Tanqory Store and Partners MCP servers] - 2026-12-21
 
 - Add Tanqory Store and Partners with native HTTP connections in Raycast and a pinned local OAuth proxy fallback for other clients. Both endpoints require Tanqory sign-in and account-specific access.
 
