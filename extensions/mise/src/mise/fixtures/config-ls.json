@@ -1,6 +1,6 @@
 [
   {
-    "path": "/Users/lachlan/.config/mise/config.local.toml",
+    "path": "/Users/me/.config/mise/config.local.toml",
     "tools": [
       "aube",
       "bun",
@@ -21,7 +21,7 @@
     ]
   },
   {
-    "path": "/Users/lachlan/.config/mise/conf.d/tools.toml",
+    "path": "/Users/me/.config/mise/conf.d/tools.toml",
     "tools": [
       "node",
       "go",
@@ -37,15 +37,15 @@
     ]
   },
   {
-    "path": "/Users/lachlan/.config/mise/conf.d/tasks.toml",
+    "path": "/Users/me/.config/mise/conf.d/tasks.toml",
     "tools": []
   },
   {
-    "path": "/Users/lachlan/.config/mise/conf.d/settings.toml",
+    "path": "/Users/me/.config/mise/conf.d/settings.toml",
     "tools": []
   },
   {
-    "path": "/Users/lachlan/.config/mise/conf.d/dotfiles.toml",
+    "path": "/Users/me/.config/mise/conf.d/dotfiles.toml",
     "tools": []
   }
 ]

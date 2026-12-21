@@ -159,5 +159,8 @@
       "title": "Create Deck",
       "description": "Create an Anki deck or return an existing deck with the same name."
     }
-  ]
+  ],
+  "overrides": {
+    "minimatch@>=9 <11": "^11.0.13"
+  }
 }

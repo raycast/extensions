@@ -2,7 +2,7 @@ import { Fragment } from "react";
 import { Action, ActionPanel, Detail, Icon } from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
 import { YcFailureDetail } from "./lib/empty-states";
-import { companyUrl, fullName as joinName, statusTag, userUrl } from "./lib/format";
+import { companyUrl, fullName as joinName, plain, statusTag, userUrl } from "./lib/format";
 import { logOutOfYc } from "./lib/logout";
 import type { Me } from "./lib/types";
 import { runYc } from "./lib/yc";
@@ -22,7 +22,7 @@ export default function Command() {
   const fullName = joinName(me.first_name, me.last_name);
   const companies = me.yc_companies ?? [];
 
-  const markdown = `# ${fullName}\n\nLogged in to Bookface as **@${me.hnid}**.`;
+  const markdown = `# ${plain(fullName)}\n\nLogged in to Bookface as **${plain(`@${me.hnid}`)}**.`;
 
   return (
     <Detail

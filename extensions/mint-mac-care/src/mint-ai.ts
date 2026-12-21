@@ -7,12 +7,16 @@ import { execFile } from "node:child_process";
 import { readFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { formatBytes, MINIMUM_APP_VERSION, parseMintCommandJSON, resolveMintCLI } from "./mint-cli";
+import { formatBytes, parseMintCommandJSON, resolveMintCLI, runMintSurface, verifyBeforeRequest } from "./mint-cli";
 import type { MintCLIResolution, MintCommandEnvelope } from "./mint-cli";
-import { growers, parseAtlasHistory, windowStartIndex } from "./mint-model";
+import { STATUS_WORDS, growers, parseAtlasHistory, windowStartIndex } from "./mint-model";
 import type { AtlasHistoryLine, StatusJSON } from "./mint-model";
 import { pilesOf } from "./mint-panes";
-import type { MemoryScan } from "./mint-panes";
+import type { DiskScan, MemoryScan } from "./mint-panes";
+import { readFolderHistory } from "./growth-history";
+import { STEADY_BYTES, atlasEntries, rowsFromLastScan, rowsFromSaved } from "./growth-parts";
+import type { GrowthModel, ScanRow } from "./growth-parts";
+import { loadGrowth } from "./growth-load";
 
 /** Where a Raycast AI answer sends someone who does not have Mint yet. */
 export const MINT_AI_DOWNLOAD_URL = "https://mintstorage.app/r/raycast-ai";
@@ -31,7 +35,7 @@ const GROUPS: Array<{ key: keyof NonNullable<StatusJSON["groups"]>; name: string
   {
     key: "optimizableBytes",
     name: "Optimizable",
-    what: "Identical copies Mint can make share their storage, and idle files it can store compressed in place. Nothing is deleted. Run Optimize Storage.",
+    what: "Identical copies Mint can make share their storage, and idle files it can store compressed in place. Nothing is deleted. Optimize them in Free Disk.",
   },
   {
     key: "safeToCleanBytes",
@@ -99,8 +103,23 @@ export function memoryOverview(scan: MemoryScan | undefined, appsPerPile = 5) {
   };
 }
 
+/** A reading older than this is said with its date: Raycast AI tells the person how old the answer is. */
+export const STALE_AFTER_MS = 2 * 86_400_000;
+
+/** `stale` and the newest reading's date when Mint's newest record is more than two days old (review 12-03 C-F8). */
+function staleness(newest: number, now: number): { stale?: true; newestReading?: string; staleNote?: string } {
+  if (!Number.isFinite(newest) || now - newest <= STALE_AFTER_MS) return {};
+  const days = Math.floor((now - newest) / 86_400_000);
+  const date = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric" }).format(new Date(newest));
+  return {
+    stale: true,
+    newestReading: new Date(newest).toISOString(),
+    staleNote: `Mint's newest record is from ${date}, ${days} days ago: say how old it is. A Scan in Free Disk brings it up to date.`,
+  };
+}
+
 /** What grew over the last `days`, from the history Mint keeps of its whole-disk map. */
-export function growthOverview(lines: AtlasHistoryLine[], days = 7, limit = 8) {
+export function growthOverview(lines: AtlasHistoryLine[], days = 7, limit = 8, now = Date.now()) {
   if (lines.length < 2) {
     return {
       grew: [],
@@ -123,14 +142,52 @@ export function growthOverview(lines: AtlasHistoryLine[], days = 7, limit = 8) {
     typeof last.usedBytes === "number" && typeof start.usedBytes === "number"
       ? last.usedBytes - start.usedBytes
       : undefined;
+  const { staleNote, ...stale } = staleness(Date.parse(last.date), now);
+  const note =
+    "Mint records only the largest apps and folders on each map, so something new among them has no growth to state.";
   return {
     from: start.date,
     to: last.date,
+    ...stale,
     usedChange:
       usedChange === undefined ? undefined : `${usedChange >= 0 ? "+" : "−"}${formatBytes(Math.abs(usedChange))}`,
     grewByAppOrFolder: describe("sources"),
     grewByCategory: describe("categories"),
-    note: "Mint records only the largest apps and folders on each map, so something new among them has no growth to state.",
+    note: staleNote ? `${staleNote} ${note}` : note,
+  };
+}
+
+/**
+ * What grew, as Show Disk Growth shows it: Mint's folder history in the groups of its last Scan (growth-load.ts), so
+ * Raycast AI and the command answer the same (review 12-03 C-F8). The fields keep the names the tool has always
+ * answered with: the groups are its categories, the parts its apps and folders.
+ */
+export function bucketGrowthOverview(model: GrowthModel, limit = 8, now = Date.now()) {
+  const grew = (bytes: number) => ({ grewBy: formatBytes(Math.abs(bytes)), grewByBytes: bytes });
+  const parts = model.buckets
+    .flatMap((bucket) => bucket.parts.map((part) => ({ part, group: bucket.title })))
+    .filter(({ part }) => (part.change ?? 0) >= STEADY_BYTES)
+    .sort((a, b) => (b.part.change ?? 0) - (a.part.change ?? 0))
+    .slice(0, limit);
+  const { staleNote, ...stale } = staleness(model.newestAt, now);
+  const note =
+    "What grew in your home folder, from Mint's records at each Scan, each part in the group of Mint's last Scan. Keep is what Mint leaves alone.";
+  return {
+    from: new Date(model.windowStart).toISOString(),
+    to: new Date(model.newestAt).toISOString(),
+    ...stale,
+    grewByAppOrFolder: parts.map(({ part, group }) => ({
+      name: part.title,
+      group,
+      ...(part.owner && part.owner !== part.title ? { app: part.owner } : {}),
+      path: part.path,
+      now: formatBytes(part.now),
+      ...grew(part.change ?? 0),
+    })),
+    grewByCategory: model.buckets
+      .filter((bucket) => bucket.grew > 0)
+      .map((bucket) => ({ name: bucket.title, parts: bucket.grew, ...grew(bucket.change) })),
+    note: staleNote ? `${staleNote} ${note}` : note,
   };
 }
 
@@ -141,8 +198,11 @@ export function readyMintCLI(resolution: MintCLIResolution = resolveMintCLI()): 
   if (resolution.status === "ready") return resolution.path;
   if (resolution.status === "incompatible") {
     throw new Error(
-      `These commands need Mint Direct ${MINIMUM_APP_VERSION} or later with the supported command-line tool. Open Mint and choose Check for Updates, then ask again.`,
+      "Mint needs an update for this. Open Mac Status in Raycast and press ↵: Raycast updates Mint, then ask again.",
     );
+  }
+  if (resolution.status === "slow") {
+    throw new Error("Your Mac is busy right now. Try again in a moment.");
   }
   if (resolution.status === "untrusted") {
     throw new Error(
@@ -155,7 +215,14 @@ export function readyMintCLI(resolution: MintCLIResolution = resolveMintCLI()): 
 }
 
 /** Mint's status, or an error that says Mint did not answer: never "not scanned yet" for a failed read. */
-export function readStatus(cli: string): Promise<StatusAnswer> {
+export async function readStatus(
+  cli: string,
+  verify: (cli: string, action: string) => Promise<boolean> = verifyBeforeRequest,
+): Promise<StatusAnswer> {
+  // The same check every surface request makes first: a command may draw from a kept answer without one.
+  if (!(await verify(cli, "status"))) {
+    throw new Error("Mint CLI signature could not be verified before this action.");
+  }
   return new Promise((resolve, reject) => {
     execFile(
       cli,
@@ -166,7 +233,10 @@ export function readStatus(cli: string): Promise<StatusAnswer> {
         if (answer && !answer.error && !error) {
           resolve(answer);
         } else {
-          const detail = answer?.error || stderr?.trim() || error?.message || "no valid answer";
+          // Out of its 30 s (mint-cli still checking Mint.app on a cold Mac, VM walk 6 W6): the approved busy line, not
+          // Node's "Command failed" with the command line.
+          const ranOut = error?.killed ? STATUS_WORDS.busy : undefined;
+          const detail = answer?.error || stderr?.trim() || ranOut || error?.message || "no valid answer";
           reject(new Error(`Mint did not report the disk (${detail}). Try again in a moment.`));
         }
       },
@@ -174,10 +244,44 @@ export function readStatus(cli: string): Promise<StatusAnswer> {
   });
 }
 
-export async function readAtlasHistory(): Promise<AtlasHistoryLine[]> {
-  const text = await readFile(join(SUPPORT, "volume-atlas-history.jsonl"), "utf8").catch((error: unknown) => {
+export async function readAtlasHistory(support = SUPPORT): Promise<AtlasHistoryLine[]> {
+  const text = await readFile(join(support, "volume-atlas-history.jsonl"), "utf8").catch((error: unknown) => {
     if ((error as NodeJS.ErrnoException)?.code === "ENOENT") return "";
     throw error;
   });
   return parseAtlasHistory(text);
+}
+
+type SavedRows = { available: boolean; sections?: DiskScan["sections"] };
+
+/**
+ * What grew over the last `days` (1 to 30), read as Show Disk Growth reads it (mint-why.tsx): Mint's folder history,
+ * its last Scan as `disk.saved` answers it (30 s, as the command waits) or else `last-scan.json`, its disk map for
+ * owners. When the buckets cannot be drawn (no folder history yet, no Scan, one that cannot be read), it answers from
+ * Mint's disk-map history as the command's view by app does. Read-only.
+ */
+export async function readDiskGrowth(
+  cli: string,
+  days = 7,
+  options: { support?: string; home?: string; now?: number; savedRows?: () => Promise<ScanRow[] | undefined> } = {},
+) {
+  const support = options.support ?? SUPPORT;
+  const now = options.now ?? Date.now();
+  const load = await loadGrowth(
+    {
+      history: () => readFolderHistory(join(support, "folder-shape-history.jsonl")),
+      savedRows:
+        options.savedRows ??
+        (async () => {
+          const answer = await runMintSurface<SavedRows>(cli, { action: "disk.saved" }, 30_000);
+          return answer.available && answer.sections ? rowsFromSaved(answer) : undefined;
+        }),
+      fileRows: async () => rowsFromLastScan(JSON.parse(await readFile(join(support, "last-scan.json"), "utf8")))?.rows,
+      atlas: async () => atlasEntries(JSON.parse(await readFile(join(support, "volume-atlas-v2.json"), "utf8"))),
+      home: options.home ?? homedir(),
+    },
+    { windowDays: days },
+  );
+  if (load.status === "ok") return bucketGrowthOverview(load.model, 8, now);
+  return growthOverview(await readAtlasHistory(support), days, 8, now);
 }
