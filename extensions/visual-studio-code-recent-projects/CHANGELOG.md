@@ -1,6 +1,6 @@
 # Visual Studio Code Changelog
 
-## [Show cached Git branches immediately] - {PR_MERGE_DATE}
+## [Show cached Git branches immediately] - 2026-12-21
 
 - Skip the startup delay for recent projects with a cached branch. Keep new Git lookups staggered.
 
