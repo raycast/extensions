@@ -2,7 +2,7 @@ import { Action, ActionPanel, Clipboard, Icon, LocalStorage, Widget, showHUD } f
 import { useCachedPromise } from "@raycast/utils";
 import { launchRecoveryCommand } from "../components/ErrorList";
 import { dataplaneEnabled, getDataplane, peerForDevice } from "../api/surge";
-import { backgroundTtlMs, listDevices, widgetContextKey } from "../api/tscli";
+import { backgroundTtlMs, listDevices, resolveSelfDevice, widgetContextKey } from "../api/tscli";
 import { deviceLabel, primaryIp, sortDevices, statusIcon } from "../lib/format";
 import { dataplaneBadge } from "../types";
 
@@ -13,6 +13,8 @@ interface Row {
   full: string;
   /** FR-B9: local (Surge) path badge, only when opt-in is on and peer is live */
   badge?: string;
+  /** N21: row is the resolved "this machine" device */
+  self?: boolean;
 }
 interface DevicesSnapshot {
   /** epoch ms of the underlying fetch — cadence gate across widget runs (see `load`) */
@@ -27,10 +29,12 @@ const SNAPSHOT_KEY = "widget-devices-snapshot";
 
 async function fetchRows(): Promise<{ errored: boolean; items: Row[] }> {
   try {
-    const [devices, dp] = await Promise.all([
+    const [devices, dp, self] = await Promise.all([
       listDevices({ ttlMs: backgroundTtlMs() }),
       dataplaneEnabled() ? getDataplane() : Promise.resolve(null),
+      resolveSelfDevice({ ttlMs: backgroundTtlMs() }),
     ]);
+    const selfId = self.device?.id;
     const sorted = sortDevices(devices);
     return {
       errored: false,
@@ -40,6 +44,7 @@ async function fetchRows(): Promise<{ errored: boolean; items: Row[] }> {
         online: d.online,
         full: d.ips.join(", "),
         badge: dp ? dataplaneBadge(peerForDevice(dp, d.id, d.name, d.ips)) : undefined,
+        self: !!selfId && d.id === selfId,
       })),
     };
   } catch {
@@ -129,9 +134,9 @@ export default function DevicesWidget() {
           key={it.label}
           id={it.label}
           title={it.label}
-          subtitle={it.online ? (it.badge ? `online · ${it.badge}` : "online") : "offline"}
+          subtitle={`${it.self ? "this machine · " : ""}${it.online ? (it.badge ? `online · ${it.badge}` : "online") : "offline"}`}
           accessories={it.ip ? [{ text: it.ip }] : []}
-          icon={statusIcon(it.online)}
+          icon={it.self ? Icon.Monitor : statusIcon(it.online)}
           actions={
             <ActionPanel>
               {it.full && (

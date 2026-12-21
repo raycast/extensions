@@ -1,5 +1,9 @@
 # Visual Studio Code Changelog
 
+## [Show cached Git branches immediately] - 2026-12-21
+
+- Skip the startup delay for recent projects with a cached branch. Keep new Git lookups staggered.
+
 ## [Add Ask AI Support] - 2026-12-08
 
 - Find recent and pinned projects, open recent projects, and check Git branches for local projects.

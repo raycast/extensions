@@ -4,6 +4,74 @@
 
 - Add Pochi to the official registry: schedule and publish social posts to Instagram, Threads, Facebook, YouTube and TikTok (TikTok as drafts), write captions and read post insights. Hosted Streamable HTTP server at https://pochi.icery.tw/mcp with OAuth 2.1 sign-in (PKCE and dynamic client registration), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
 
+## [Add Roost MCP Server] - 2026-12-21
+
+- Add Roost to the official registry: search and read the mail in Roost, the Mac mail app for many inboxes, and save drafts. Local stdio server inside the app at /Applications/Roost.app/Contents/MacOS/Roost with `--mcp`, Mac only, no API key.
+
+## [Add AgentSplit MCP Server] - 2026-12-21
+
+- Add AgentSplit to the official registry: free, open-source group expense ledger with multi-currency balances. Hosted Streamable HTTP server at https://agentsplit.net/mcp with OAuth 2.1 sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
+## [Update Skillfiles MCP Server] - 2026-12-21
+
+- Update the Skillfiles server, homepage and icon to use skillfiles.io.
+
+## [Add ChargebackDesk MCP Server] - 2026-12-21
+
+- Add ChargebackDesk to the official registry: Stripe disputes (chargebacks) with each deadline, the questions a response needs, and the response and evidence written from Stripe's records and the seller's. Hosted Streamable HTTP server at https://app.thechargebackdesk.com/mcp with OAuth sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
+## [Add Tanqory Store and Partners MCP servers] - 2026-12-21
+
+- Add Tanqory Store and Partners with native HTTP connections in Raycast and a pinned local OAuth proxy fallback for other clients. Both endpoints require Tanqory sign-in and account-specific access.
+
+## [Add Pitstop] - 2026-12-21
+
+- Check the progress of a local Claude Code task queue with Pitstop. The read-only server reports counts and handoff status without task text.
+
+## [Add Corveil MCP Server] - 2026-12-21
+
+- Add Corveil to the official registry: your organization's shared memory for people and agents. Hosted Streamable HTTP server at https://corveil.io/mcp with OAuth 2.1 sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
+## [Update RZLT MCP Server] - 2026-12-21
+
+- Update RZLT to 1.5.0: free GEO & AEO checks of any website, the fix list by email, 9 tools. Hosted Streamable HTTP server, no sign-in.
+
+## [Add Mesh MCP Server] - 2026-12-21
+
+- Add Mesh to the official registry: search the people in your personal CRM, read their notes, interactions and reminders, and create or update contacts, notes and groups. Hosted Streamable HTTP server at https://mcp.me.sh/mcp with OAuth 2.1 sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
+## [Update BOIM description] - 2026-12-21
+
+- Update the BOIM (보임) registry entry: BOIM retired its public bids feature on 2026-12-16, so the description now covers all-industry Korean businesses (2.7M+), self-registered vendor cards and traditional markets.
+
+## [Add Ojo de Fuego Radar] - 2026-12-21
+
+- Add Ojo de Fuego Radar to the official registry: read-only data on Spanish firefighter (bombero) public job calls, with open deadlines, upcoming calls and links to the official documents. Hosted Streamable HTTP server at https://ojodefuego.com/mcp, no account or API key required, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
+## [Add MentionBird MCP Server] - 2026-12-21
+
+- Add MentionBird to the official registry: track how AI assistants mention your brand, which competitors are named instead and which pages AI answers cite. Hosted Streamable HTTP server at https://mcp.mentionbird.ai/mcp with OAuth 2.1 sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
+## [Add PostPen MCP Server] - 2026-12-21
+
+- Add PostPen to the official registry: schedule and publish posts to LinkedIn, X, Facebook, Instagram, Threads and YouTube from AI agents. Hosted Streamable HTTP server at https://mcp.postpen.ai with browser OAuth, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
+## [Add Mimon MCP Server] - 2026-12-21
+
+- Add Mimon to the official registry: Brands follow their Creator launches on X (Creators, posts, views, clicks, cost per 1,000 views) and draft a new launch; Creators see their offers and earnings. Hosted Streamable HTTP server at https://getmimon.com/api/mcp with OAuth 2.1 sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
+## [Add NodeWright Registry MCP Server] - 2026-12-21
+
+- Add NodeWright Registry to the official registry: search, browse, and inspect servers in the official MCP Registry, and live-check whether their remote endpoints are reachable and need a sign-in. 5 read-only tools. Hosted Streamable HTTP server at https://mcp.nodewright.com/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; no sign-in, no API key.
+
+## [Add Embassys MCP Server] - 2026-12-21
+
+- Add Embassys to the official registry: use your email, calendar, documents and tasks (Gmail, Google Calendar, Google Docs, Outlook mail and calendar, Todoist) as you allow, and ask other people for theirs, with every use recorded. Hosted Streamable HTTP server at https://app.embassys.ai/mcp with OAuth 2.1 sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
+## [Add LazyEdge MCP Server] - 2026-12-21
+
+- Add LazyEdge to the official registry: NBA and NFL prediction data with model win probabilities, projected margins and totals, and player prop projections beside Kalshi and Polymarket prices, before and live through every game. Hosted Streamable HTTP server at https://api.lazyedge.net/v1/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; read-only, and free with no account or API key for one NBA game a day and one NFL game on NFL days.
+
 ## [Add Indian Opinion MCP Server] - 2026-12-21
 
 - Add Indian Opinion to the community registry so users can search briefs from 600+ Indian outlets, compare coverage and open the original reporting. Public search requires no sign-in.
@@ -229,6 +297,10 @@
 ## [Add LinkBunny Placement Checker MCP Server] - 2026-12-19
 
 - Add LinkBunny Placement Checker to the official registry: check whether a published page links to the URL you expect, with the anchor text, rel values, nofollow, status and redirects, and the page's declared canonical. One read-only tool. Hosted Streamable HTTP server at https://mcp.getlinkbunny.com/mcp without credentials, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
+## [Add Shuffle MCP Server] - 2026-12-21
+
+- Add Shuffle for video creation and social publishing, with direct HTTP and OAuth in Raycast and an `mcp-remote` fallback for other clients.
 
 ## [Add Nulio MCP Server] - 2026-12-19
 

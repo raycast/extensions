@@ -4,7 +4,7 @@ Manage your Tailscale tailnet from Raycast through the **Tailscale API**, via th
 
 ## Features
 
-- **Devices** — list/search all devices or just yours; rich detail (subnet routes, posture attributes); copy Tailscale IP / MagicDNS name; enable advertised routes; expire device keys; bulk-remove disconnected devices.
+- **Devices** — list/search all devices or just yours; rich detail (subnet routes, posture attributes); copy Tailscale IP / MagicDNS name / SSH & Mosh commands; clear "This machine" marker on your own device; enable advertised routes; expire device keys; bulk-remove disconnected devices.
 - **Tailnet management** — DNS (MagicDNS, nameservers, search paths, split DNS), access keys, policy/ACL file (edit with a pre-edit archive and one-action rollback), tailnet settings, contacts, users, webhooks, OAuth apps.
 - **Multi-tailnet** — switch the tailnet every command operates on.
 - **Menu bar + widgets** — live status and device widgets with an adjustable background refresh cadence.
@@ -26,6 +26,7 @@ Manage your Tailscale tailnet from Raycast through the **Tailscale API**, via th
 | tscli Path | Override binary discovery (a leading `~` is expanded). |
 | Tailnet Override | Pin every API call to one tailnet (`tscli -n`). |
 | Self Device Name | Explicitly bind "this machine" when auto-detection is ambiguous. |
+| SSH User | Username for the Copy SSH / Copy Mosh commands (`ssh user@<ip>`). |
 | Background Refresh Interval | Target API cadence for Status / Menu Bar / Widgets. |
 | Write Protection | Block write-type API calls by default (recommended ON). |
 | Debug Logging | Log tscli arguments + adapter diagnostics to the console (never credentials). |

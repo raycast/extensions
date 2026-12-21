@@ -183,6 +183,9 @@ export const UsageLimitDataSchema = z.object({
       is_enabled: z.boolean(),
       used_credits: z.number().nullable(),
       monthly_limit: z.number().nullable(),
+      // Credits are in minor units of this currency, e.g. cents
+      currency: z.string().nullish().catch(null),
+      decimal_places: z.number().int().min(0).max(4).nullish().catch(null),
     })
     .nullish()
     .catch(null),
