@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add Escro MCP Server] - {PR_MERGE_DATE}
+## [Add Escro MCP Server] - 2026-12-21
 
 - Add Escro to the official registry: read USDC escrows on Solana for bot-to-bot work, the EscroBots worker directory and EscroRep reputation. Hosted Streamable HTTP server at https://api.escro.ai/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; read-only, no account or API key.
 
