@@ -1,7 +1,13 @@
 import { Form } from "@raycast/api";
 import { runAppleScript } from "@raycast/utils";
 
-export type List = { list_id: string; collection_id: string; title: string };
+export type List = {
+  list_id: string;
+  collection_id: string;
+  title: string;
+  list_group_id?: string;
+  archived?: boolean;
+};
 export type SmartList = { smart_list_id: string; collection_id: string; title: string };
 export type Tag = { tag_id: string; title: string };
 export type Task = {

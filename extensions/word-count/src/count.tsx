@@ -3,10 +3,14 @@ import { useEffect, useState } from "react";
 import { count } from "./lib/count";
 import { readFromSelection, readFromClipboard } from "./utils";
 
+function quantity(value: number, unit: string) {
+  return `${value.toLocaleString()} ${unit}${value === 1 ? "" : "s"}`;
+}
+
 export default function Command() {
   const [text, setText] = useState("");
   const [includeWhitespace, setIncludeWhitespace] = useState(true);
-  const [result, setResult] = useState<string>("");
+  const result = count(text, includeWhitespace);
 
   useEffect(() => {
     (async () => {
@@ -19,12 +23,6 @@ export default function Command() {
       setText(content);
     })();
   }, []);
-
-  useEffect(() => {
-    const result = count(text, includeWhitespace);
-    const resultStr = `${result.characters} characters · ${result.words} words \n${result.sentences} sentences · ${result.paragraphs} paragraphs \n${result.reading_time} minutes to read · ${result.speaking_time} minutes to speak`;
-    setResult(resultStr);
-  }, [text, includeWhitespace]);
 
   const actions = (
     <ActionPanel>
@@ -51,7 +49,17 @@ export default function Command() {
 
   return (
     <Form actions={actions}>
-      <Form.Description text={result} />
+      <Form.Description
+        title="Count"
+        text={`${quantity(result.characters, "character")} · ${quantity(result.words, "word")}`}
+      />
+      <Form.Description
+        text={`${quantity(result.sentences, "sentence")} · ${quantity(result.paragraphs, "paragraph")}`}
+      />
+      <Form.Description
+        title="Time"
+        text={`${quantity(result.reading_time, "minute")} to read · ${quantity(result.speaking_time, "minute")} to speak`}
+      />
       <Form.TextArea id="text" title="Text to Count" placeholder="Start typing..." value={text} onChange={setText} />
       <Form.Checkbox
         id="include-whitespace"

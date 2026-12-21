@@ -6,6 +6,10 @@ import { environment } from "@raycast/api";
 // Ported from the Context7 extension's `src/lib/atomic-file.ts`, where each guard below was added
 // for a review finding. Don't simplify one away without reading why it's there.
 
+/** LocalStorage keys for one login's saved balances and daily balances, guarded by `balancesLock`. */
+export const snapshotKey = (loginId: string) => `balances:${loginId}`;
+export const historyKey = (loginId: string) => `balance-history:${loginId}`;
+
 /** The lock resource for one login's saved balances. */
 export const balancesLock = (loginId: string) => join(environment.supportPath, "locks", `balances-${loginId}`);
 
@@ -88,7 +92,7 @@ export async function withFileLock<T>(resource: string, operation: () => Promise
     await new Promise((resolve) => setTimeout(resolve, LOCK_RETRY_MS));
   }
 
-  throw new Error("Couldn't save balances: another Mercury command is still writing. Try again.");
+  throw new Error("Couldn't save: another Mercury command is still writing. Try again.");
 }
 
 /** Keeps an active lease fresh and waits for any in-flight refresh before releasing it. */

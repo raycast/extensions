@@ -52,7 +52,7 @@ export default function TodayHabitItem(props: {
         />
       }
       icon={completed ? { source: Icon.CheckCircle, tintColor: Color.Green } : Icon.Circle}
-      title={withEmoji(habit)}
+      title={withEmoji(habit).toLocaleUpperCase()}
     />
   );
 }

@@ -1,8 +1,9 @@
 import { Action, ActionPanel, Detail, Icon, Keyboard, openExtensionPreferences } from "@raycast/api";
 import { useFetch } from "@raycast/utils";
 import { API_BASE, authHeaders, errorMessage, parseResponse, Trends } from "./lib/api";
+import { withDailyDevAuth } from "./lib/auth";
 
-export default function Command() {
+function Command() {
   const { data, isLoading, error, revalidate } = useFetch(`${API_BASE}/trends/`, {
     headers: authHeaders(),
     parseResponse: parseResponse<{ data: Trends }>,
@@ -38,3 +39,5 @@ export default function Command() {
     />
   );
 }
+
+export default withDailyDevAuth(Command);

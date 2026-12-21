@@ -10,7 +10,8 @@
     "erics118",
     "mlnchk",
     "pernielsentikaer",
-    "0xdhrv"
+    "0xdhrv",
+    "mattiacolombomc"
   ],
   "pastContributors": [
     "thomaslombart"
@@ -23,6 +24,58 @@
       "subtitle": "CleanShot X",
       "description": "Show Screenshots History",
       "icon": "open-history.png",
+      "mode": "no-view"
+    },
+    {
+      "name": "browse-captures",
+      "title": "Browse Captures",
+      "subtitle": "CleanShot X",
+      "description": "Browse recent captures in a grid and copy, paste, annotate, or save them",
+      "icon": "open-history.png",
+      "mode": "view",
+      "preferences": [
+        {
+          "name": "pasteShortcut",
+          "title": "Paste Shortcut",
+          "description": "Keyboard shortcut for \"Paste to Frontmost App\" in the grid",
+          "type": "dropdown",
+          "required": false,
+          "default": "cmd+shift+enter",
+          "data": [
+            {
+              "title": "⌘ ⇧ ↵",
+              "value": "cmd+shift+enter"
+            },
+            {
+              "title": "⌘ ⇧ V",
+              "value": "cmd+shift+v"
+            },
+            {
+              "title": "⌥ ↵",
+              "value": "opt+enter"
+            },
+            {
+              "title": "No Shortcut",
+              "value": "none"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "copy-last-capture",
+      "title": "Copy Last Capture",
+      "subtitle": "CleanShot X",
+      "description": "Copy the most recent capture to the clipboard",
+      "icon": "clipboard.png",
+      "mode": "no-view"
+    },
+    {
+      "name": "open-captures-folder",
+      "title": "Open Captures Folder",
+      "subtitle": "CleanShot X",
+      "description": "Open the folder where CleanShot X saves captures",
+      "icon": "view-uploads.png",
       "mode": "no-view"
     },
     {
@@ -435,7 +488,7 @@
     "Applications"
   ],
   "dependencies": {
-    "@raycast/api": "^1.73.3",
+    "@raycast/api": "^2.16.2",
     "@raycast/utils": "^2.2.2"
   },
   "devDependencies": {

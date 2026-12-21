@@ -7,7 +7,7 @@ import { getExternalLink } from "../lib/external-link";
 import { formatPrice } from "../lib/format";
 import { imageMarkdown, itemImageUrl } from "../lib/image";
 import { COPY_LINK, REFRESH, TOGGLE_PREVIEW } from "../lib/shortcuts";
-import type { WishlistDetailResponse, WishlistItem } from "../lib/types";
+import type { WishlistCategory, WishlistDetailResponse, WishlistItem } from "../lib/types";
 
 type Props = {
   wishlistId: string;
@@ -17,6 +17,7 @@ type Props = {
 
 export function WishlistDetail({ wishlistId, title, onUnauthorized }: Props) {
   const [showDetail, setShowDetail] = useState(true);
+  const [categoryId, setCategoryId] = useState("");
   const { pop } = useNavigation();
 
   // This view is pushed onto the nav stack, so swapping the root for the
@@ -37,6 +38,14 @@ export function WishlistDetail({ wishlistId, title, onUnauthorized }: Props) {
   );
 
   const items = data?.wishlist.items ?? [];
+  // Like the website's filter: only the categories that have an item, in the
+  // wishlist's own order.
+  const categories = (data?.wishlist.categories ?? []).filter((category) =>
+    items.some((item) => item.categoryId === category.id),
+  );
+  // A category that is gone since it was picked falls back to every item.
+  const selectedCategory = categories.find((category) => category.id === categoryId);
+  const visibleItems = selectedCategory ? items.filter((item) => item.categoryId === selectedCategory.id) : items;
   const wishlistUrl = data ? `${API_BASE}/w/${data.wishlist.shareUrl}` : API_BASE;
   const hasItems = items.length > 0;
 
@@ -46,6 +55,23 @@ export function WishlistDetail({ wishlistId, title, onUnauthorized }: Props) {
       navigationTitle={title}
       searchBarPlaceholder="Search items"
       isShowingDetail={showDetail && hasItems}
+      searchBarAccessory={
+        categories.length > 0 ? (
+          <List.Dropdown tooltip="Filter by Category" value={selectedCategory?.id ?? ""} onChange={setCategoryId}>
+            <List.Dropdown.Item value="" title="All Categories" />
+            <List.Dropdown.Section>
+              {categories.map((category) => (
+                <List.Dropdown.Item
+                  key={category.id}
+                  value={category.id}
+                  title={category.name}
+                  icon={category.icon ?? undefined}
+                />
+              ))}
+            </List.Dropdown.Section>
+          </List.Dropdown>
+        ) : undefined
+      }
     >
       {!isLoading && !hasItems ? (
         <List.EmptyView
@@ -60,10 +86,11 @@ export function WishlistDetail({ wishlistId, title, onUnauthorized }: Props) {
           }
         />
       ) : (
-        items.map((item) => (
+        visibleItems.map((item) => (
           <ItemRow
             key={item.id}
             item={item}
+            category={categories.find((category) => category.id === item.categoryId)}
             wishlistUrl={wishlistUrl}
             // hideReservations is the wishlist owner's privacy flag (default
             // true). When set, mirror the web app: owners never see reservation
@@ -81,6 +108,7 @@ export function WishlistDetail({ wishlistId, title, onUnauthorized }: Props) {
 
 function ItemRow({
   item,
+  category,
   wishlistUrl,
   showReservations,
   showDetail,
@@ -88,6 +116,7 @@ function ItemRow({
   onRefresh,
 }: {
   item: WishlistItem;
+  category: WishlistCategory | undefined;
   wishlistUrl: string;
   showReservations: boolean;
   showDetail: boolean;
@@ -105,12 +134,19 @@ function ItemRow({
       icon={image}
       title={item.title}
       subtitle={showDetail ? undefined : (item.description ?? undefined)}
-      accessories={showDetail ? undefined : buildAccessories(item, { price, reserved, showReservations })}
+      accessories={showDetail ? undefined : buildAccessories(item, { category, price, reserved, showReservations })}
       // `keywords` are indexed by the search bar, so a "reserved" keyword would
       // let an owner filter down to exactly the reserved items even when the
       // reservation UI is hidden from them. Gate it on the same flag.
-      keywords={[item.currency, item.priorityWish ? "priority" : "", someReserved ? "reserved" : ""].filter(Boolean)}
-      detail={<List.Item.Detail markdown={buildItemMarkdown(item, image, { price, reserved, showReservations })} />}
+      keywords={[
+        item.currency,
+        item.priorityWish ? "priority" : "",
+        someReserved ? "reserved" : "",
+        category?.name ?? "",
+      ].filter(Boolean)}
+      detail={
+        <List.Item.Detail markdown={buildItemMarkdown(item, image, { category, price, reserved, showReservations })} />
+      }
       actions={
         <ActionPanel>
           {productLink && <Action.OpenInBrowser title="Open Product Link" url={productLink} />}
@@ -133,14 +169,23 @@ function ItemRow({
 }
 
 type ItemMeta = {
+  category: WishlistCategory | undefined;
   price: string | undefined;
   reserved: number;
   showReservations: boolean;
 };
 
-function buildAccessories(item: WishlistItem, { price, reserved, showReservations }: ItemMeta): List.Item.Accessory[] {
+const categoryLabel = (category: WishlistCategory): string =>
+  category.icon ? `${category.icon} ${category.name}` : category.name;
+
+function buildAccessories(
+  item: WishlistItem,
+  { category, price, reserved, showReservations }: ItemMeta,
+): List.Item.Accessory[] {
   const accessories: List.Item.Accessory[] = [];
   const someReserved = showReservations && reserved > 0;
+
+  if (category) accessories.push({ tag: categoryLabel(category), tooltip: "Category" });
 
   if (item.priorityWish) {
     accessories.push({ icon: { source: Icon.Star, tintColor: Color.Yellow }, tooltip: "Priority" });
@@ -158,7 +203,11 @@ function buildAccessories(item: WishlistItem, { price, reserved, showReservation
   return accessories;
 }
 
-function buildItemMarkdown(item: WishlistItem, image: string, { price, reserved, showReservations }: ItemMeta): string {
+function buildItemMarkdown(
+  item: WishlistItem,
+  image: string,
+  { category, price, reserved, showReservations }: ItemMeta,
+): string {
   const parts = [`# ${item.title}`];
   if (item.description) parts.push("", item.description);
 
@@ -171,6 +220,7 @@ function buildItemMarkdown(item: WishlistItem, image: string, { price, reserved,
   else if (item.quantity > 1) chips.push(`Qty ${item.quantity}`);
   if (item.priorityWish) chips.push("★ Priority");
   if (chips.length > 0) parts.push("", chips.join(" · "));
+  if (category) parts.push("", categoryLabel(category));
 
   parts.push("", imageMarkdown(item.title, image));
   return parts.join("\n");

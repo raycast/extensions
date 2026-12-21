@@ -1,10 +1,22 @@
-import { Action, ActionPanel, Icon, Image, LaunchType, List, environment, launchCommand } from "@raycast/api";
-import { usePromise } from "@raycast/utils";
+import {
+  Action,
+  ActionPanel,
+  Color,
+  Icon,
+  Image,
+  Keyboard,
+  LaunchType,
+  List,
+  environment,
+  launchCommand,
+  useNavigation,
+} from "@raycast/api";
+import { showFailureToast, usePromise } from "@raycast/utils";
 import { readFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { useState } from "react";
-import { formatCompact, formatSignedCompact, openMint } from "./mint-cli";
+import { useRef, useState } from "react";
+import { formatCompact, formatSignedCompact, openMint, runMintSurface, shortPath } from "./mint-cli";
 import {
   AtlasHistoryLine,
   Grower,
@@ -16,27 +28,411 @@ import {
 } from "./mint-model";
 import { PANE_WIDTH, accent, markdownImage, trendSVG } from "./mint-visuals";
 import { MissingMint } from "./missing-mint";
+import { AskingMintRow } from "./asking-mint";
 import { useMintCLI } from "./use-mint-cli";
+import { BLURBS } from "./free-disk-panes";
+import { emptyBucket } from "./mint-panes";
+import type { DiskScan } from "./mint-panes";
+import { lastScanStamp } from "./mint-saved";
+import { keepSaved, readKeptSaved } from "./recent-store";
+import { readFolderHistory } from "./growth-history";
+import {
+  GROWTH_ORDER,
+  STEADY_BYTES,
+  atlasEntries,
+  bucketSubtitle,
+  changeWords,
+  growthMenu,
+  moreOf,
+  rowsFromLastScan,
+  rowsFromSaved,
+  windowWords,
+} from "./growth-parts";
+import type { GrowthBucket, GrowthIndex, GrowthKey, GrowthModel, GrowthPart } from "./growth-parts";
+import { growthNotice, loadGrowth } from "./growth-load";
+import type { GrowthLoad } from "./growth-load";
+import { keepGrowth, readKeptGrowth } from "./growth-store";
 
 const WINDOW_DAYS = 7;
-/** Smaller moves than this read as noise between two maps. */
-const STEADY_BYTES = 50_000_000;
 const SUPPORT = join(homedir(), "Library", "Application Support", "Mint");
 
 type Growth = { lines: AtlasHistoryLine[]; paths: Record<string, string[]> };
+/** Mint's last Scan as `disk.saved` answers it, as Free Disk and Mac Status keep it. */
+type SavedRows = { available: boolean; sections?: DiskScan["sections"]; stamp?: string };
+type Filter = "all" | GrowthKey;
+type Loaded = Exclude<GrowthLoad, { status: "ok" }> | { status: "ok"; model: GrowthModel; index: GrowthIndex };
+
+/** Free Disk, at a group when asked; Raycast refuses when that command is turned off in its settings. */
+async function openFreeDisk(context?: { bucket: string }): Promise<void> {
+  try {
+    await launchCommand({ name: "mint-scan", type: LaunchType.UserInitiated, context });
+  } catch (error) {
+    await showFailureToast(error, { title: "Could not open Free Disk" });
+  }
+}
 
 export default function Command() {
   const { resolution, recheck } = useMintCLI();
   if (resolution.status !== "ready") return <MissingMint resolution={resolution} onRetry={recheck} />;
-  return <DiskGrowth />;
+  return <DiskGrowth cli={resolution.path} />;
 }
 
 /**
- * What is growing, from the history Mint keeps of its whole-disk map: the
- * largest growth this week first, each with its size over every map Mint has
- * drawn. Apps and folders, categories, or AI tools.
+ * Mint's records, read for this view (DZG-965): its folder history; its last Scan as `disk.saved` answers it (the
+ * copy Free Disk keeps for the same `last-scan.json`, else asked once and kept the same way), else `last-scan.json`
+ * read by its kinds; its disk map for owners. Nothing here changes anything in Mint.
  */
-function DiskGrowth() {
+function growthSources(cli: string, signal?: AbortSignal) {
+  return {
+    history: () => readFolderHistory(join(SUPPORT, "folder-shape-history.jsonl"), { signal }),
+    savedRows: async () => {
+      const stamp = lastScanStamp();
+      const kept = readKeptSaved<SavedRows>(stamp);
+      if (kept?.available && kept.sections) return rowsFromSaved(kept);
+      const answer = await runMintSurface<SavedRows>(cli, { action: "disk.saved" }, 30_000, signal);
+      if (!answer.available || !answer.sections) return undefined;
+      keepSaved(stamp, { ...answer, stamp });
+      return rowsFromSaved(answer);
+    },
+    fileRows: async () => rowsFromLastScan(JSON.parse(await readFile(join(SUPPORT, "last-scan.json"), "utf8")))?.rows,
+    atlas: async () => atlasEntries(JSON.parse(await readFile(join(SUPPORT, "volume-atlas-v2.json"), "utf8"))),
+    home: homedir(),
+  };
+}
+
+/**
+ * What grew this week, in the bucket Mint's last Scan puts it in (Yukun, 2026-11-23: "左边你列成 optimizable、safe to
+ * clean、yours，或者是说系统 … 然后右面再列出它的增长形状"). Left: a section per bucket in Free Disk's order with the parts
+ * that grew; right: the selected part's line. The last answer is drawn at once, then Mint's records are read again.
+ */
+function DiskGrowth({ cli }: { cli: string }) {
+  const [kept] = useState(() => readKeptGrowth());
+  const [filter, setFilter] = useState<Filter>("all");
+  const ended = useRef<AbortController | undefined>(undefined);
+  const loading = useRef<Promise<Loaded> | undefined>(undefined);
+  const growth = usePromise(
+    async (path: string) => {
+      const run = loadGrowth(growthSources(path, ended.current?.signal)) as Promise<Loaded>;
+      loading.current = run;
+      return run;
+    },
+    [cli],
+    { abortable: ended, onData: (loaded) => (loaded.status === "ok" ? keepGrowth(loaded.model) : undefined) },
+  );
+  const loaded = growth.data;
+  if (loaded && loaded.status !== "ok") return <ByApp notice={growthNotice(loaded)} />;
+  const model = loaded?.status === "ok" ? loaded.model : kept;
+  const index = loaded?.status === "ok" ? loaded.index : undefined;
+  const indexed = () =>
+    (loading.current ?? Promise.resolve(undefined)).then((value) => (value?.status === "ok" ? value.index : undefined));
+
+  if (!model && growth.error) {
+    return <ByApp notice={growthNotice({ status: "historyUnreadable", message: growth.error.message })} />;
+  }
+  const appearance = environment.appearance === "light" ? "light" : "dark";
+  const shown = (model?.buckets ?? []).filter((bucket) => filter === "all" || bucket.key === filter);
+  return (
+    <List
+      isLoading={growth.isLoading}
+      isShowingDetail
+      navigationTitle="Disk Growth"
+      searchBarPlaceholder="Search what grew"
+      searchBarAccessory={
+        <List.Dropdown tooltip="Bucket" value={filter} onChange={(value) => setFilter(value as Filter)}>
+          <List.Dropdown.Item title="All buckets" value="all" />
+          {growthMenu(model).map((bucket) => (
+            <List.Dropdown.Item key={bucket.key} title={bucket.title} value={bucket.key} />
+          ))}
+        </List.Dropdown>
+      }
+    >
+      {model ? (
+        shown.map((bucket) => {
+          // Every part that grew, largest first (Yukun, 2026-11-23: "list out 不同的文件，右边再显示趋势").
+          const parts = bucket.parts;
+          const more = moreOf(bucket);
+          return (
+            <List.Section key={bucket.key} title={bucket.title} subtitle={bucketSubtitle(bucket)}>
+              {parts.length ? (
+                parts.map((part) => (
+                  <PartRow
+                    key={`${bucket.key}:${part.path}`}
+                    part={part}
+                    bucket={bucket}
+                    model={model}
+                    appearance={appearance}
+                    app={index?.appOf(part.path) ?? undefined}
+                    indexed={indexed}
+                  />
+                ))
+              ) : (
+                <NothingGrew bucket={bucket} model={model} />
+              )}
+              {more ? (
+                <List.Item
+                  icon={{ source: Icon.Ellipsis, tintColor: bucket.color }}
+                  title={`${more.count} more`}
+                  accessories={[{ tag: { value: formatSignedCompact(more.change), color: bucket.color } }]}
+                  detail={
+                    <List.Item.Detail
+                      markdown={`**${more.count} more** grew in ${bucket.title}, ${formatSignedCompact(more.change)} in all ${windowWords(model.windowStart, model.newestAt)}, each less than the ones above.`}
+                    />
+                  }
+                  actions={
+                    <ActionPanel>
+                      {bucket.key === "keep" ? null : (
+                        <Action
+                          title="Clean in Free Disk"
+                          icon={Icon.HardDrive}
+                          onAction={() => openFreeDisk({ bucket: bucket.key })}
+                        />
+                      )}
+                      <Action title="Open Mint" icon={Icon.AppWindow} onAction={() => openMint()} />
+                    </ActionPanel>
+                  }
+                />
+              ) : null}
+            </List.Section>
+          );
+        })
+      ) : growth.isLoading ? (
+        // The first opening waits for Mint's last Scan (up to 30 s): it says so (the 11-12 rule, review 12-03 C-F15).
+        <AskingMintRow
+          title="Finding what grew…"
+          detail="Sorting what grew into Optimizable, Safe to clean, Yours and Keep…"
+        />
+      ) : null}
+    </List>
+  );
+}
+
+function PartRow({
+  part,
+  bucket,
+  model,
+  appearance,
+  app,
+  indexed,
+  inApp,
+}: {
+  part: GrowthPart;
+  bucket: Pick<GrowthBucket, "key" | "title" | "color">;
+  model: GrowthModel;
+  appearance: "light" | "dark";
+  app?: string;
+  indexed: () => Promise<GrowthIndex | undefined>;
+  inApp?: boolean;
+}) {
+  const { push } = useNavigation();
+  const change = part.change;
+  return (
+    <List.Item
+      icon={
+        part.gone
+          ? { source: Icon.Folder, tintColor: Color.SecondaryText }
+          : ({ fileIcon: part.path } as Image.ImageLike)
+      }
+      title={part.title}
+      subtitle={inApp ? undefined : part.subtitle}
+      keywords={[part.subtitle ?? "", part.owner ?? "", shortPath(part.path)].filter(Boolean)}
+      accessories={[
+        change === null
+          ? { text: formatCompact(part.now) }
+          : Math.abs(change) < STEADY_BYTES && inApp
+            ? { text: formatSignedCompact(change) }
+            : { tag: { value: formatSignedCompact(change), color: bucket.color } },
+      ]}
+      detail={<PartDetail part={part} bucket={bucket} model={model} appearance={appearance} />}
+      actions={
+        <ActionPanel>
+          {part.gone ? null : <Action.ShowInFinder path={part.path} />}
+          {app && !inApp ? (
+            <Action
+              title={`Show All of ${app}`}
+              icon={Icon.AppWindowGrid2x2}
+              onAction={() => push(<AppParts app={app} model={model} indexed={indexed} />)}
+            />
+          ) : null}
+          {bucket.key !== "keep" ? (
+            <Action
+              title="Clean in Free Disk"
+              icon={Icon.HardDrive}
+              shortcut={{ modifiers: ["cmd"], key: "d" }}
+              onAction={() => openFreeDisk({ bucket: bucket.key })}
+            />
+          ) : null}
+          <Action.CopyToClipboard title="Copy Path" content={part.path} shortcut={Keyboard.Shortcut.Common.Copy} />
+          <Action
+            title="Open Mint"
+            icon={Icon.AppWindow}
+            shortcut={{ modifiers: ["cmd"], key: "o" } as Keyboard.Shortcut}
+            onAction={() => openMint()}
+          />
+        </ActionPanel>
+      }
+    />
+  );
+}
+
+function PartDetail({
+  part,
+  bucket,
+  model,
+  appearance,
+}: {
+  part: GrowthPart;
+  bucket: Pick<GrowthBucket, "key" | "title" | "color">;
+  model: GrowthModel;
+  appearance: "light" | "dark";
+}) {
+  const known = part.points.filter(([, bytes]) => bytes !== null);
+  const markdown =
+    part.change === null || known.length === 0
+      ? `## ${formatCompact(part.now)}\n\nIts size today.`
+      : (() => {
+          const chart = trendSVG({
+            appearance,
+            value: formatCompact(part.now),
+            change: changeWords(part.change, model.windowStart, model.newestAt),
+            color: bucket.key === "keep" && part.title.startsWith("All of ") ? accent(appearance) : bucket.color,
+            points: part.points.map(([at, bytes]) => ({ at, bytes })),
+            windowStart: model.windowStart,
+            windowLabel:
+              windowWords(model.windowStart, model.newestAt) === "in 7 days"
+                ? "7 days"
+                : windowWords(model.windowStart, model.newestAt),
+            format: formatCompact,
+            startLabel: shortDate(part.points[0]?.[0]),
+            endLabel: shortDate(part.points[part.points.length - 1]?.[0]),
+          });
+          return markdownImage(chart.svg, PANE_WIDTH, chart.height, part.title);
+        })();
+  return (
+    <List.Item.Detail
+      markdown={markdown}
+      metadata={
+        <List.Item.Detail.Metadata>
+          {part.title.startsWith("All of ") ? null : (
+            <List.Item.Detail.Metadata.TagList title="Bucket">
+              <List.Item.Detail.Metadata.TagList.Item text={bucket.title} color={bucket.color} />
+            </List.Item.Detail.Metadata.TagList>
+          )}
+          <List.Item.Detail.Metadata.Label title="Where" text={shortPath(part.path)} />
+          {part.grewMost.length ? (
+            <List.Item.Detail.Metadata.Label
+              title={part.change !== null && part.change < 0 ? "Shrank most" : "Grew most"}
+              text={part.grewMost.map((item) => `${item.title} ${formatSignedCompact(item.change)}`).join(" · ")}
+            />
+          ) : null}
+          {part.pattern ? <List.Item.Detail.Metadata.Label title="Pattern" text={part.pattern} /> : null}
+          {part.about ? <List.Item.Detail.Metadata.Label title="About" text={part.about} /> : null}
+          {part.gone ? <List.Item.Detail.Metadata.Label title="Now" text="Gone since the last Scan" /> : null}
+        </List.Item.Detail.Metadata>
+      }
+    />
+  );
+}
+
+function NothingGrew({ bucket, model }: { bucket: GrowthBucket; model: GrowthModel }) {
+  const since = windowWords(model.windowStart, model.newestAt);
+  return (
+    <List.Item
+      icon={{ source: Icon.CheckCircle, tintColor: bucket.color }}
+      title="Nothing grew"
+      accessories={[{ text: "—" }]}
+      detail={
+        <List.Item.Detail
+          markdown={`## Nothing grew in ${bucket.title}\n\nNothing here grew by ${formatCompact(STEADY_BYTES)} or more ${since}.\n\n${BLURBS[bucket.key]}`}
+        />
+      }
+      actions={
+        <ActionPanel>
+          {bucket.key === "keep" ? null : (
+            <Action
+              title="Open Free Disk"
+              icon={Icon.HardDrive}
+              onAction={() => openFreeDisk({ bucket: bucket.key })}
+            />
+          )}
+          <Action title="Open Mint" icon={Icon.AppWindow} onAction={() => openMint()} />
+        </ActionPanel>
+      }
+    />
+  );
+}
+
+/** One app part by part (⌘↵): every folder of it Mint records, in its bucket, and what Mint knows only the size of. */
+function AppParts({
+  app,
+  model,
+  indexed,
+}: {
+  app: string;
+  model: GrowthModel;
+  indexed: () => Promise<GrowthIndex | undefined>;
+}) {
+  const found = usePromise(async () => (await indexed())?.ownerParts(app));
+  const appearance = environment.appearance === "light" ? "light" : "dark";
+  const owned = found.data;
+  const colorOf = (key: GrowthKey) =>
+    model.buckets.find((bucket) => bucket.key === key) ?? { ...emptyBucket(key), key };
+  return (
+    <List isLoading={found.isLoading} isShowingDetail navigationTitle={app} searchBarPlaceholder={`Search ${app}…`}>
+      {owned ? (
+        <List.Section title={app} subtitle={formatCompact(owned.summary.now)}>
+          <PartRow
+            part={owned.summary}
+            bucket={{ key: "keep", title: "Keep", color: accent(appearance) }}
+            model={model}
+            appearance={appearance}
+            indexed={indexed}
+            inApp
+          />
+        </List.Section>
+      ) : null}
+      {owned
+        ? GROWTH_ORDER.map((key) => {
+            const parts = owned.parts.filter((part) => part.bucket === key);
+            if (!parts.length) return null;
+            const bucket = colorOf(key);
+            const moved = parts.reduce((sum, part) => sum + (part.change ?? 0), 0);
+            return (
+              <List.Section
+                key={key}
+                title={bucket.title}
+                subtitle={
+                  parts.some((part) => part.change !== null) && Math.abs(moved) >= STEADY_BYTES / 5
+                    ? formatSignedCompact(moved)
+                    : "about the same"
+                }
+              >
+                {parts.map((part) => (
+                  <PartRow
+                    key={`${key}:${part.path}`}
+                    part={part}
+                    bucket={bucket}
+                    model={model}
+                    appearance={appearance}
+                    indexed={indexed}
+                    inApp
+                  />
+                ))}
+              </List.Section>
+            );
+          })
+        : null}
+      {!found.isLoading && !owned ? (
+        <List.EmptyView icon={Icon.AppWindowGrid2x2} title={`Nothing of ${app} is on record yet`} />
+      ) : null}
+    </List>
+  );
+}
+
+/**
+ * What is growing by app, from the history Mint keeps of its whole-disk map (the view before buckets): shown with a
+ * first row that says what to do when the buckets cannot be drawn.
+ */
+function ByApp({ notice }: { notice: { title: string; description: string } }) {
   const [view, setView] = useState<GrowthView>("sources");
   const growth = usePromise(async () => {
     // No file yet is no history; any other failure is said as itself.
@@ -79,11 +475,11 @@ function DiskGrowth() {
       windowLabel: start
         ? sinceText(start.date) === "in 7 days"
           ? "7 days"
-          : `since ${shortDate(start.date)}`
+          : `since ${shortDate(Date.parse(start.date))}`
         : undefined,
       format: formatCompact,
-      startLabel: shortDate(lines[0]?.date),
-      endLabel: shortDate(lines[lines.length - 1]?.date),
+      startLabel: shortDate(lines[0] ? Date.parse(lines[0].date) : undefined),
+      endLabel: shortDate(lines.length ? Date.parse(lines[lines.length - 1].date) : undefined),
     });
     return markdownImage(chart.svg, PANE_WIDTH, chart.height, title);
   };
@@ -95,25 +491,21 @@ function DiskGrowth() {
       ) : null}
       {view === "vendors" ? (
         <Action
-          title="Optimize Storage"
+          title="Optimize in Free Disk"
           icon={Icon.Stars}
-          onAction={() => launchCommand({ name: "mint-optimize", type: LaunchType.UserInitiated })}
+          onAction={() => openFreeDisk({ bucket: "optimizable" })}
         />
       ) : (
-        <Action
-          title="Free Disk"
-          icon={Icon.HardDrive}
-          onAction={() => launchCommand({ name: "mint-scan", type: LaunchType.UserInitiated })}
-        />
+        <Action title="Open Free Disk" icon={Icon.HardDrive} onAction={() => openFreeDisk()} />
       )}
-      <Action title="Open Mint" icon={Icon.AppWindow} onAction={openMint} />
+      <Action title="Open Mint" icon={Icon.AppWindow} onAction={() => openMint()} />
     </ActionPanel>
   );
 
   return (
     <List
       isLoading={growth.isLoading}
-      isShowingDetail={lines.length > 0}
+      isShowingDetail
       navigationTitle="Disk Growth"
       searchBarPlaceholder="Search what grew"
       searchBarAccessory={
@@ -124,21 +516,28 @@ function DiskGrowth() {
         </List.Dropdown>
       }
     >
+      <List.Section title="By bucket">
+        <List.Item
+          icon={Icon.Info}
+          title={notice.title}
+          detail={<List.Item.Detail markdown={`## ${notice.title}\n\n${notice.description}`} />}
+          actions={
+            <ActionPanel>
+              <Action title="Open Free Disk" icon={Icon.HardDrive} onAction={() => openFreeDisk()} />
+              <Action title="Open Mint" icon={Icon.AppWindow} onAction={() => openMint()} />
+            </ActionPanel>
+          }
+        />
+      </List.Section>
       {growth.error ? (
-        <List.EmptyView
-          icon={Icon.Warning}
-          title="Mint's disk history could not be read"
-          description={growth.error.message}
-          actions={actionsFor()}
-        />
-      ) : null}
-      {!growth.isLoading && !growth.error && lines.length === 0 ? (
-        <List.EmptyView
-          icon={Icon.LineChart}
-          title="No history yet"
-          description="Mint draws this after its Scans. Scan once in Free Disk, and again in a few days."
-          actions={actionsFor()}
-        />
+        <List.Section title="By app">
+          <List.Item
+            icon={Icon.Warning}
+            title="Mint's disk history could not be read"
+            detail={<List.Item.Detail markdown={growth.error.message} />}
+            actions={actionsFor()}
+          />
+        </List.Section>
       ) : null}
       {usedNow !== undefined ? (
         <List.Section title="Whole disk">
@@ -222,10 +621,10 @@ function changeText(change: number | undefined, start: AtlasHistoryLine | undefi
 
 function sinceText(date: string): string {
   const days = Math.round((Date.now() - Date.parse(date)) / 86_400_000);
-  return days >= 6 && days <= 8 ? "in 7 days" : `since ${shortDate(date)}`;
+  return days >= 6 && days <= 8 ? "in 7 days" : `since ${shortDate(Date.parse(date))}`;
 }
 
-function shortDate(date: string | undefined): string {
-  if (!date) return "";
-  return new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric" }).format(new Date(date));
+function shortDate(ms: number | undefined): string {
+  if (ms === undefined || !Number.isFinite(ms)) return "";
+  return new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric" }).format(new Date(ms));
 }

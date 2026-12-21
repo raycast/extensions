@@ -1,0 +1,56 @@
+# Tailscale (tscli)
+
+Manage your Tailscale tailnet from Raycast through the **Tailscale API**, via the local [`tscli`](https://github.com/jaxxstorm/tscli) CLI. No local `tailscale` daemon is required, so it works where the official Tailscale client's CLI is unavailable — for example a Mac whose tunnel is managed by **Surge**.
+
+## Features
+
+- **Devices** — list/search all devices or just yours; rich detail (subnet routes, posture attributes); copy Tailscale IP / MagicDNS name; enable advertised routes; expire device keys; bulk-remove disconnected devices.
+- **Tailnet management** — DNS (MagicDNS, nameservers, search paths, split DNS), access keys, policy/ACL file (edit with a pre-edit archive and one-action rollback), tailnet settings, contacts, users, webhooks, OAuth apps.
+- **Multi-tailnet** — switch the tailnet every command operates on.
+- **Menu bar + widgets** — live status and device widgets with an adjustable background refresh cadence.
+- **Surge data-plane (optional, read-only)** — per-peer P2P / DERP-relay / latency badges from this machine's perspective, via Surge's embedded Tailscale runtime.
+- **Write Protection** — all write-type API calls are blocked by default (fail-closed); toggle at runtime when you intend to change something. Destructive actions always ask for confirmation.
+- **Report Issue / Feedback** — builds a privacy-safe diagnostic context you can copy into a GitHub issue or PR. Nothing is ever uploaded automatically.
+
+## Setup
+
+1. Install [`tscli`](https://github.com/jaxxstorm/tscli) and configure credentials (`~/.tscli.yaml` or environment). The extension never reads or stores your API key; credentials stay entirely tscli's business.
+2. Create a Tailscale **OAuth client** (Admin console → Settings → OAuth clients) and grant the scopes for the features you use. Scope requirements per feature are documented in the project's [API-SCOPES.md](https://github.com/skyjia/tscli-raycast/blob/main/docs/API-SCOPES.md). A missing scope surfaces as a "not found" error — **Run Doctor** explains what to grant.
+3. Optional: install Surge for macOS with CLI/external control enabled if you want the local data-plane badges.
+4. Run **Run Doctor** to verify the binary, credentials, tailnet reachability and self-device resolution.
+
+## Preferences
+
+| Preference | Purpose |
+|---|---|
+| tscli Path | Override binary discovery (a leading `~` is expanded). |
+| Tailnet Override | Pin every API call to one tailnet (`tscli -n`). |
+| Self Device Name | Explicitly bind "this machine" when auto-detection is ambiguous. |
+| Background Refresh Interval | Target API cadence for Status / Menu Bar / Widgets. |
+| Write Protection | Block write-type API calls by default (recommended ON). |
+| Debug Logging | Log tscli arguments + adapter diagnostics to the console (never credentials). |
+| Admin Console URL | Where "Open Admin Console" points. |
+| Surge Data-Plane / surge-cli Path | Opt-in local P2P/relay visibility and its binary path. |
+
+## Limitations
+
+- Actions that need the **local daemon** are intentionally absent: connect/disconnect, netcheck, and exit-node *activation*. Use Surge or the Tailscale client for those.
+- The exit-node list can be empty: tscli currently omits the exit-node flag from device records (upstream gap).
+- Targets the **Personal subscription** surface; paid-plan-only logging features are out of scope.
+- Single-device delete is not exposed by tscli; use **Cleanup Disconnected Devices** for bulk removal.
+
+## Screenshots
+
+![All Devices](media/devices.png)
+![Access Keys](media/keys.png)
+![Report Issue / Feedback](media/report-issue.png)
+![Widgets](media/widgets.png)
+![Preferences](media/preferences.png)
+
+Screenshots use redacted demo data (placeholder device names, IPs, emails).
+
+## Feedback & source
+
+Source, issue templates and the full feature comparison live at <https://github.com/skyjia/tscli-raycast>. Use the **Report Issue / Feedback** command to collect a safe diagnostic bundle, or open an issue/PR there.
+
+MIT licensed. Independent community extension — not affiliated with or endorsed by Tailscale Inc. or Raycast; "Tailscale" is a trademark of Tailscale Inc.
