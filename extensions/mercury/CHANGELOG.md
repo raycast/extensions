@@ -1,6 +1,6 @@
 # Mercury Changelog
 
-## [Widgets and More Accurate Cash Flow] - {PR_MERGE_DATE}
+## [Widgets and More Accurate Cash Flow] - 2026-12-21
 
 - Added three widgets: Mercury Balance shows your total or one account, Mercury Accounts lists your balances, and Mercury Balance Trend charts the last 30 days. Hide any balance from its widget or from Manage Accounts, or every balance at once from Mercury Accounts
 - Manage Accounts can now include or exclude an account from the menu bar total and the widgets
