@@ -1,0 +1,104 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "weekboard",
+  "title": "Weekboard",
+  "description": "See, plan and finish your weekboard tasks, and add new ones in a line.",
+  "icon": "icon.png",
+  "author": "mathis_beauville",
+  "platforms": [
+    "macOS"
+  ],
+  "categories": [
+    "Productivity"
+  ],
+  "license": "MIT",
+  "commands": [
+    {
+      "name": "tasks",
+      "title": "Tasks",
+      "subtitle": "Weekboard",
+      "description": "Today's tasks, the inbox and what is coming up. Finish, plan or move them.",
+      "mode": "view",
+      "keywords": [
+        "today",
+        "todo",
+        "inbox"
+      ]
+    },
+    {
+      "name": "add-task",
+      "title": "Add Task",
+      "subtitle": "Weekboard",
+      "description": "Add a task in one line. #tag, @person, ^fri, !doing and ~work set its fields.",
+      "mode": "no-view",
+      "keywords": [
+        "todo",
+        "capture"
+      ],
+      "arguments": [
+        {
+          "name": "text",
+          "type": "text",
+          "placeholder": "Release notes #launch ^fri",
+          "required": true
+        }
+      ]
+    },
+    {
+      "name": "note-retro-point",
+      "title": "Note Retro Point",
+      "subtitle": "Weekboard",
+      "description": "Note a private point for your next retro.",
+      "mode": "no-view",
+      "keywords": [
+        "sprint"
+      ],
+      "arguments": [
+        {
+          "name": "text",
+          "type": "text",
+          "placeholder": "What to bring up",
+          "required": true
+        }
+      ]
+    }
+  ],
+  "preferences": [
+    {
+      "name": "url",
+      "title": "Weekboard URL",
+      "description": "Where your weekboard runs.",
+      "type": "textfield",
+      "placeholder": "https://weekboard.example.com",
+      "required": true
+    },
+    {
+      "name": "token",
+      "title": "API Token",
+      "description": "Create one in weekboard: account menu, API tokens.",
+      "type": "password",
+      "placeholder": "wbt_...",
+      "required": true
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.18.1",
+    "@raycast/utils": "^2.3.3",
+    "effect": "4.2.0"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "26.6.5",
+    "@types/react": "19.3.0",
+    "eslint": "^10.0.0",
+    "prettier": "^3.0.0",
+    "typescript": "^6.0.0"
+  },
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "publish": "npx @raycast/api@latest publish"
+  }
+}
