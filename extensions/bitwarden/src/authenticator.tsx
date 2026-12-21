@@ -21,7 +21,6 @@ import { SessionProvider } from "~/context/session";
 import { useVaultContext, VaultProvider } from "~/context/vault";
 import { Item } from "~/types/vault";
 import { useItemIcon } from "~/components/searchVault/utils/useItemIcon";
-import VaultListenersProvider from "~/components/searchVault/context/vaultListeners";
 import { SENSITIVE_VALUE_PLACEHOLDER } from "~/constants/general";
 import VaultItemContext, { useSelectedVaultItem } from "~/components/searchVault/context/vaultItem";
 import useGetUpdatedVaultItem from "~/components/searchVault/utils/useGetUpdatedVaultItem";
@@ -40,11 +39,9 @@ const AuthenticatorCommand = () => (
   <RootErrorBoundary>
     <BitwardenProvider loadingFallback={<List searchBarPlaceholder="Search items" isLoading />}>
       <SessionProvider unlock>
-        <VaultListenersProvider>
-          <VaultProvider>
-            <AuthenticatorList />
-          </VaultProvider>
-        </VaultListenersProvider>
+        <VaultProvider>
+          <AuthenticatorList />
+        </VaultProvider>
       </SessionProvider>
     </BitwardenProvider>
   </RootErrorBoundary>
@@ -54,8 +51,8 @@ function AuthenticatorList() {
   const vault = useVaultContext();
   const { data: activeTabUrl, isLoading: isActiveTabLoading } = useActiveTab();
 
-  const vaultItems = vault.items.filter((item) => item.login?.totp);
-  const { setSearchText, filteredItems } = useVaultSearch(vaultItems);
+  const vaultItems = useMemo(() => vault.items.filter((item) => item.login?.totp), [vault.items]);
+  const { setSearchText, filteredItems } = useVaultSearch(vaultItems, vault.currentFolderId);
 
   const itemMatches = useMemo(() => {
     if (!activeTabUrl) return { items: filteredItems, tabItems: [] };

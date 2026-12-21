@@ -66,3 +66,15 @@ export const PAUSE_OPTIONS: { title: string; minutes?: number }[] = [
   { title: "4 Hours", minutes: 240 },
   { title: "Until Resumed" },
 ];
+
+/**
+ * Whether a break is past due without a break screen, which means the background scheduler hasn't run in time
+ * (macOS can delay it, e.g. after waking from sleep). A short grace period leaves room for the regular run.
+ */
+export function hasOverdueBreak(timeouts: Timeout[], state: RuntimeState, now = Date.now()): boolean {
+  if (state.activeBreak || isPaused(state, now)) return false;
+  return timeouts.some((timeout) => {
+    const runtime = state.timeouts[timeout.id];
+    return timeout.enabled && runtime && !runtime.outsideSchedule && runtime.nextBreakAt < now - 15_000;
+  });
+}

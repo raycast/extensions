@@ -4,8 +4,10 @@ import { access } from "fs/promises";
 import { win32 } from "path";
 import { Process } from "../types";
 import { killElevatedOnWindows, killOnWindows, KillResult, KillTarget } from "./kill";
+import type { MacProcessMetric } from "./mac-metrics";
 import type { CommandSpec } from "./platform";
 import {
+  isMac,
   isWindows,
   getKillAllCommand,
   getKillCommand,
@@ -68,15 +70,26 @@ async function isProcessRunning(processId: number): Promise<boolean> {
   }
 }
 
-async function waitForProcessExit(processId: number): Promise<void> {
+async function waitForProcessExit(processIds: number | number[]): Promise<void> {
   const timeoutAt = Date.now() + PROCESS_EXIT_TIMEOUT_MS;
+  let remaining = new Set(
+    (Array.isArray(processIds) ? processIds : [processIds]).filter((id) => Number.isInteger(id) && id > 0),
+  );
 
-  while (Date.now() < timeoutAt) {
-    if (!(await isProcessRunning(processId))) {
+  while (remaining.size > 0 && Date.now() < timeoutAt) {
+    const stillRunning = await Promise.all(
+      [...remaining].map(async (id) => ((await isProcessRunning(id)) ? id : null)),
+    );
+    remaining = new Set(stillRunning.filter((id): id is number => id !== null));
+    if (remaining.size === 0) {
       return;
     }
 
     await sleepForProcessExitPollInterval();
+  }
+
+  if (remaining.size === 0) {
+    return;
   }
 
   throw new Error("The process did not fully exit before restart.");
@@ -142,6 +155,35 @@ export function toProcesses(
   });
 }
 
+export function applyMacMetrics(processes: Process[], metricsByPid: Map<number, MacProcessMetric>): Process[] {
+  if (metricsByPid.size === 0) {
+    return processes;
+  }
+
+  return processes.map((process) => {
+    const metric = metricsByPid.get(process.id);
+    if (!metric) {
+      return process;
+    }
+
+    const updated: Process = {
+      ...process,
+      mem:
+        typeof metric.memKiB === "number" && Number.isFinite(metric.memKiB) && metric.memKiB > 0
+          ? metric.memKiB
+          : process.mem,
+    };
+    if (
+      typeof metric.responsiblePid === "number" &&
+      Number.isInteger(metric.responsiblePid) &&
+      metric.responsiblePid > 1
+    ) {
+      updated.responsiblePid = metric.responsiblePid;
+    }
+    return updated;
+  });
+}
+
 /**
  * Fetch all running processes.
  */
@@ -163,7 +205,7 @@ export async function fetchRunningProcesses(): Promise<Process[]> {
   const stdout = await executeCommandWithOutput(getProcessListCommandSpec());
   const parsed = stdout.split("\n").map(parseProcessLine).filter(Boolean) as Partial<Process>[];
 
-  return parsed
+  const processes = parsed
     .filter((p) => p?.processName)
     .map((p) => {
       const path = p.path || "";
@@ -182,6 +224,14 @@ export async function fetchRunningProcesses(): Promise<Process[]> {
       } as Process;
     })
     .filter((p) => p.processName !== "");
+
+  if (isMac && processes.length > 0) {
+    const { fetchMacProcessMetrics } = await import("./mac-metrics");
+    const metricsByPid = await fetchMacProcessMetrics(processes.map((item) => item.id));
+    return applyMacMetrics(processes, metricsByPid);
+  }
+
+  return processes;
 }
 
 export async function terminateProcess(processId: number, force = false): Promise<void> {
@@ -192,8 +242,55 @@ export async function terminateProcessesByName(processName: string, force = fals
   await executeCommand(getKillAllCommand(processName, force));
 }
 
-export async function terminateProcessTree(processId: number, force = false): Promise<void> {
-  await executeCommand(getKillTreeCommand(processId, force));
+export async function terminateProcessTree(
+  processIds: number | number[],
+  force = false,
+  descend = true,
+): Promise<void> {
+  await executeCommand(getKillTreeCommand(processIds, force, descend));
+}
+
+/**
+ * The grouped processes that Kill and Restart end along with a row. A macOS group can hold
+ * processes that are only responsible to the app, such as commands started in a terminal;
+ * those are left running.
+ */
+/**
+ * Whether ending a row also ends everything it started. A grouped app names the processes that
+ * belong to it, so its descendants outside them, such as a terminal's commands, stay running.
+ */
+function shouldDescend(process: Process): boolean {
+  return process.type !== "aggregatedApp" || process.killChildProcessIds === undefined;
+}
+
+export function getEndedChildProcessIds(process: Process): number[] {
+  if (process.type !== "aggregatedApp") {
+    return [];
+  }
+  return process.killChildProcessIds ?? process.childProcessIds ?? [];
+}
+
+/**
+ * Every positive process id a macOS kill or restart action should cover: the main process,
+ * the grouped processes that belong to the app, and any already-resolved target ids.
+ */
+export function getMacTargetProcessIds(process: Process, targets: KillTarget[]): number[] {
+  const ids = new Set<number>();
+  const add = (id: number) => {
+    if (Number.isInteger(id) && id > 0) {
+      ids.add(id);
+    }
+  };
+
+  add(process.id);
+  for (const childId of getEndedChildProcessIds(process)) {
+    add(childId);
+  }
+  for (const target of targets) {
+    add(target.id);
+  }
+
+  return [...ids];
 }
 
 /**
@@ -203,7 +300,7 @@ export async function terminateProcessTree(processId: number, force = false): Pr
  * the user was looking at even if their ids have been given to others since.
  */
 export function getKillTargets(process: Process, startedAtById: Map<number, string | undefined>): KillTarget[] {
-  const processIds = [process.id, ...(process.type === "aggregatedApp" ? (process.childProcessIds ?? []) : [])];
+  const processIds = [process.id, ...getEndedChildProcessIds(process)];
   return processIds.map((id) => ({ id, startedAt: startedAtById.get(id) ?? "" }));
 }
 
@@ -223,7 +320,7 @@ export async function killProcess(process: Process, targets: KillTarget[], force
   }
 
   if (process.type === "aggregatedApp") {
-    await terminateProcessTree(process.id, force);
+    await terminateProcessTree(getMacTargetProcessIds(process, targets), force, shouldDescend(process));
   } else {
     await terminateProcess(process.id, force);
   }
@@ -328,8 +425,9 @@ export async function restartProcess(process: Process, targets: KillTarget[], fo
     return;
   }
 
+  const targetIds = getMacTargetProcessIds(process, targets);
   try {
-    await terminateProcessTree(process.id, force);
+    await terminateProcessTree(targetIds, force, shouldDescend(process));
   } catch (error) {
     const help = getPlatformSpecificErrorHelp("restart", force);
     const details = error instanceof Error ? error.message : "Unknown error";
@@ -337,6 +435,6 @@ export async function restartProcess(process: Process, targets: KillTarget[], fo
     throw new Error(message);
   }
 
-  await waitForProcessExit(process.id);
+  await waitForProcessExit(targetIds);
   await relaunchProcess(process);
 }
