@@ -30,7 +30,7 @@ function OpenResilienceClub() {
   const taskListPages: Page[] = (taskLists ?? []).map((taskList) => ({
     id: `/tasks/${taskList.slug}`,
     keywords: [taskList.name, "tasks"],
-    title: taskList.name.toLocaleUpperCase(),
+    title: taskList.name,
   }));
 
   const { data: sortedHabitPages, visitItem: visitHabitPage } = useFrecencySorting(habitPages);
@@ -56,7 +56,7 @@ function OpenResilienceClub() {
         }
         key={page.id}
         keywords={page.keywords}
-        title={page.title}
+        title={page.title.toLocaleUpperCase()}
       />
     );
   }

@@ -3,7 +3,11 @@
 ## [Last List Fix] - {PR_MERGE_DATE}
 
 - Fixed Create Task opening on the first list instead of the list used last.
-- Task lists are shown in uppercase in Today, the menu bar, Open Resilience Club and the list pickers.
+- Task lists are shown in uppercase in Today, the menu bar and the list pickers.
+- Open Resilience Club shows its pages and task lists in uppercase.
+- Fixed the remaining count of Today, which counted paused habits while rest mode is on.
+- Editing a task no longer brings back notes that were turned off.
+- Signing out removes the habits, tasks and lists kept on the computer.
 
 ## [Last List Kept and Uppercase Names] - 2026-12-17
 

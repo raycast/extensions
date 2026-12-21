@@ -17,12 +17,13 @@ export default function TaskForm(props: {
 }) {
   const { data: taskLists, isLoading } = useCachedPromise(fetchTaskLists);
   const initialDeadline = getTaskDeadline(props.task);
+  const initialNotes = props.task?.notesActive ? props.task.notes : "";
 
   const { handleSubmit, itemProps, setValue, values } = useForm<TaskFormValues>({
     initialValues: {
       deadline: props.draftValues?.deadline ?? initialDeadline,
       name: props.task?.name ?? (props.initialName || props.draftValues?.name) ?? "",
-      notes: props.task?.notes ?? props.draftValues?.notes ?? "",
+      notes: props.task ? initialNotes : (props.draftValues?.notes ?? ""),
       taskListId: props.task ? String(props.task.taskListId) : (props.draftValues?.taskListId ?? getLastTaskListId()),
     },
     onSubmit: async (formValues) => {
@@ -44,8 +45,7 @@ export default function TaskForm(props: {
           task = await updateTask(props.task.id, {
             ...(!isDeadlineUntouched && getDeadlineFields(formValues.deadline)),
             name,
-            notes,
-            notesActive: notes !== "",
+            ...(notes !== initialNotes.trim() && { notes, notesActive: notes !== "" }),
             ...(taskListId !== props.task.taskListId && { taskListId }),
           });
         } else {
@@ -91,7 +91,7 @@ export default function TaskForm(props: {
     const preferredTaskList = getPreferredTaskList(taskLists ?? []);
     const isTaskListKnown = taskLists?.some((taskList) => String(taskList.id) === values.taskListId);
 
-    if (preferredTaskList && !isTaskListKnown) {
+    if (!props.task && preferredTaskList && !isTaskListKnown) {
       setValue("taskListId", String(preferredTaskList.id));
     }
   }, [taskLists]);
