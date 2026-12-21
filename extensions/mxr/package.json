@@ -152,6 +152,24 @@
   ],
   "preferences": [
     {
+      "name": "replyEditor",
+      "title": "Reply Editor",
+      "description": "Choose where to start a reply. You can switch editors while writing.",
+      "type": "dropdown",
+      "required": false,
+      "default": "split",
+      "data": [
+        {
+          "title": "Side by Side",
+          "value": "split"
+        },
+        {
+          "title": "Raycast Form",
+          "value": "form"
+        }
+      ]
+    },
+    {
       "name": "dataDirectory",
       "title": "mxr Data Directory",
       "description": "Choose a custom mxr data folder. Leave blank to use the default folder in Application Support.",
@@ -182,5 +200,8 @@
   },
   "allowScripts": {
     "esbuild@0.28.2": true
+  },
+  "overrides": {
+    "minimatch@>=9 <11": "^11.0.13"
   }
 }

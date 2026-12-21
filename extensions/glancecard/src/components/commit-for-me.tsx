@@ -24,6 +24,22 @@ const sentence = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 /** Markdown's code marks, which an alert or a toast would show as they are. */
 const plain = (s: string) => s.replace(/`/g, "");
 
+/** The confirmation's list: each step of the commit, in order. */
+export function confirmation({ repo, branch, writes, run }: Prepared): string {
+  const steps = [
+    ...(branch ? [] : [`creates ${repo}, public, with a README`]),
+    ...writes.map((w) => w.what),
+    ...(run
+      ? [
+          writes.some((w) => w.readme)
+            ? "runs the workflow once, which draws the new cards: your README shows them once it ends"
+            : "runs the workflow once",
+        ]
+      : []),
+  ];
+  return steps.map((s) => `• ${plain(sentence(s))}`).join("\n");
+}
+
 /** Commits the changes to `repo` after the viewer confirms the list of files, then follows the run they start. */
 export function CommitForMe({
   title,
@@ -58,14 +74,9 @@ export function CommitForMe({
             return;
           }
           await toast.hide();
-          const steps = [
-            ...(prepared.branch ? [] : [`creates ${repo}, public, with a README`]),
-            ...prepared.writes.map((w) => w.what),
-            ...(prepared.run ? ["runs the workflow once"] : []),
-          ];
           const confirmed = await confirmAlert({
             title: `Commit to ${repo}?`,
-            message: steps.map((s) => `• ${plain(sentence(s))}`).join("\n"),
+            message: confirmation(prepared),
             primaryAction: { title: prepared.run ? "Commit and Run" : "Commit" },
           });
           if (!confirmed) return;
@@ -100,18 +111,25 @@ const RUN_LABEL: Record<string, string> = {
 };
 
 /** The line about the run, as far as it is known. */
-function runLine({ started, runError }: Applied, run: Run | null, error: string | undefined, expired: boolean): string {
+export function runLine(
+  { started, runError, landed }: Applied,
+  run: Run | null,
+  error: string | undefined,
+  expired: boolean,
+): string {
   if (runError) {
     return `**The run** did not start (${runError}): the files are in, and the workflow runs on its schedule, or start it from the Actions tab.`;
   }
   if (!started) return "";
   if (started.id === null) return "**The run** has started: follow it in the Actions tab.";
   if (error) return `**The run**: could not follow it (${error}); see it in the Actions tab.`;
-  if (!run) return "**The run**: starting…";
+  // Until the run draws them, the README's new cards are missing images.
+  const meanwhile = landed.some((w) => w.readme) ? " Your README shows the new cards once it ends." : "";
+  if (!run) return `**The run**: starting…${meanwhile}`;
   if (run.status !== "completed") {
     return expired
       ? `**The run** is still ${RUN_LABEL[run.status] ?? run.status} after 12 minutes: follow it on GitHub.`
-      : `**The run**: ${RUN_LABEL[run.status] ?? run.status}…`;
+      : `**The run**: ${RUN_LABEL[run.status] ?? run.status}…${meanwhile}`;
   }
   if (run.conclusion === "success") {
     return "**The run**: done. The cards are on GitHub, and on your profile once GitHub's image cache catches up.";

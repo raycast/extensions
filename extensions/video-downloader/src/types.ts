@@ -1,7 +1,7 @@
 export type Format = {
   format_id: string;
-  vcodec: string;
-  acodec: string;
+  vcodec?: string | null;
+  acodec?: string | null;
   ext: string;
   video_ext: string;
   protocol: string;
@@ -16,8 +16,12 @@ export type Format = {
 };
 
 export type Video = {
+  id: string;
   title: string;
   duration: number;
   live_status: string | null;
   formats: Format[];
+  // Per language code, the files a site offers; only their presence and name are read.
+  subtitles?: Record<string, { ext?: string; name?: string }[]>;
+  automatic_captions?: Record<string, { ext?: string; name?: string }[]>;
 };

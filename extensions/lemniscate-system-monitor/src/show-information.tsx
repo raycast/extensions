@@ -1,86 +1,123 @@
-import { List, ActionPanel, Action, showToast, Toast, environment } from "@raycast/api";
-import { useEffect, useState } from "react";
+import { List, ActionPanel, Action, Alert, confirmAlert, showToast, Toast, environment, Icon } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
+import { useMemo, useRef, useState } from "react";
 import si from "systeminformation";
-import { exec } from "child_process";
-
-interface Proc {
-  pid: number;
-  name: string;
-  cpu: number;
-  mem: number;
-}
+import { groupByApp, killAll, type App } from "./apps";
+import { getUsage, type Usage } from "./usage";
+import { usePolling } from "./use-polling";
+import { createWindowsProcessReader, type Proc } from "./windows-processes";
 
 export default function Command() {
-  const [isLoading, setIsLoading] = useState(true);
+  const [searchText, setSearchText] = useState("");
+  const [readWindowsProcesses] = useState(createWindowsProcessReader);
+  const latestApps = useRef<App[]>([]);
 
-  const [stats, setStats] = useState<{ markdown: string; procs: Proc[] }>({
-    markdown: "",
-    procs: [],
-  });
+  const { data: usage } = usePolling(getUsage, 2000);
+  const markdown = useMemo(() => usage && buildMarkdown(usage), [usage]);
+  const {
+    data: apps,
+    error,
+    isLoading,
+  } = usePolling(async () => {
+    latestApps.current = groupByApp(await readProcesses()).sort((a, b) => b.cpu - a.cpu);
+    return latestApps.current;
+  }, 2000);
 
-  useEffect(() => {
-    async function load() {
-      try {
-        const [cpu, mem, procs] = await Promise.all([si.currentLoad(), si.mem(), si.processes()]);
-        const cores = cpu.cpus.map((c, i) => ({
-          name: `CPU${i}`,
-          value: c.load,
-        }));
-        const memUsed = (mem.active / mem.total) * 100;
-        const isDark = environment.appearance === "dark";
-        const svg = buildFullSvg([{ name: "Mem", value: memUsed }, ...cores], isDark);
-        const markdown = `![](data:image/svg+xml;utf8,${encodeURIComponent(svg)})`;
-        const top = procs.list
-          .sort((a, b) => b.cpu - a.cpu)
-          .slice(0, 10)
-          .map((p) => ({
-            pid: p.pid,
-            name: p.name,
-            cpu: p.cpu,
-            mem: p.mem,
-          }));
-        setStats({ markdown, procs: top });
-      } catch (error) {
-        showToast({
-          style: Toast.Style.Failure,
-          title: "Failed to load system information",
-          message: error instanceof Error ? error.message : String(error),
-        });
-      } finally {
-        setIsLoading(false);
-      }
+  async function readProcesses(): Promise<Proc[]> {
+    if (process.platform !== "win32") {
+      const { list } = await si.processes();
+      return list.map(({ pid, parentPid, name, cpu, mem, started }) => ({
+        pid,
+        parentPid,
+        started: Date.parse(started.replace(" ", "T")) || 0, // "2026-12-18 09:30:00", local time
+        name,
+        cpu,
+        mem,
+      }));
     }
+    return readWindowsProcesses();
+  }
 
-    load();
-    const interval = setInterval(load, 2000);
-    return () => clearInterval(interval);
-  }, []);
+  async function killApp({ pid, started, name, description, pids }: App) {
+    const title = description ?? name;
+    const isGroup = pids.length > 1;
+    const confirmed = await confirmAlert({
+      title: `Kill ${title}?`,
+      message: `${isGroup ? `All ${pids.length} processes of ${name}` : `${name} (PID ${pid})`} will be closed immediately. Unsaved changes will be lost.`,
+      primaryAction: { title: isGroup ? "Kill App" : "Kill Process", style: Alert.ActionStyle.Destructive },
+    });
+    if (!confirmed) return;
+
+    // The app may have opened or closed processes while the alert was open.
+    const current = latestApps.current.find((app) => app.pid === pid && app.started === started);
+    if (!current) {
+      await showToast({ title: `${title} was already closed` });
+      return;
+    }
+    try {
+      killAll(current.pids);
+      await showToast({ style: Toast.Style.Success, title: `Killed ${title}` });
+    } catch (error) {
+      await showFailureToast(error, { title: `Failed to kill ${title}` });
+    }
+  }
+
+  const words = searchText.toLowerCase().split(/\s+/).filter(Boolean);
+  const isSearching = words.length > 0;
+  const visibleApps = isSearching
+    ? apps?.filter((app) => {
+        const text = `${app.description ?? ""} ${app.name} ${app.pids.join(" ")}`.toLowerCase();
+        return words.every((word) => text.includes(word));
+      })
+    : apps?.slice(0, 10);
 
   return (
-    <List isLoading={isLoading} isShowingDetail>
-      <List.Item title="System Stats" detail={<List.Item.Detail markdown={stats.markdown} />} />
+    <List
+      isLoading={isLoading && !apps}
+      isShowingDetail
+      filtering={false}
+      onSearchTextChange={setSearchText}
+      searchBarPlaceholder="Search all apps and processes by name or PID"
+    >
+      {!isSearching && <List.Item title="System Stats" detail={<List.Item.Detail markdown={markdown} />} />}
 
-      <List.Section title="Top Processes">
-        {stats.procs.map((p) => (
+      <List.Section title={isSearching ? "Results" : "Top Apps and Processes"}>
+        {error && (
           <List.Item
-            key={p.pid}
-            title={p.name}
-            accessories={[{ text: p.cpu.toFixed(1) + " %" }]}
+            icon={Icon.Warning}
+            title="Couldn't load the processes"
+            detail={<List.Item.Detail markdown={`\`\`\`\n${error.message}\n\`\`\``} />}
+          />
+        )}
+        {visibleApps?.map((app) => (
+          <List.Item
+            key={app.pid}
+            title={app.description ?? app.name}
+            accessories={[{ text: app.cpu.toFixed(1) + " %" }]}
             detail={
               <List.Item.Detail
                 metadata={
                   <List.Item.Detail.Metadata>
-                    <List.Item.Detail.Metadata.Label title="PID" text={p.pid.toString()} />
-                    <List.Item.Detail.Metadata.Label title="CPU" text={`${p.cpu.toFixed(1)} %`} />
-                    <List.Item.Detail.Metadata.Label title="Memory" text={`${p.mem.toFixed(1)} %`} />
+                    <List.Item.Detail.Metadata.Label title="Process" text={app.name} />
+                    <List.Item.Detail.Metadata.Label title="Running Processes" text={app.pids.length.toString()} />
+                    <List.Item.Detail.Metadata.Label
+                      title={app.pids.length > 1 ? "Main PID" : "PID"}
+                      text={app.pid.toString()}
+                    />
+                    <List.Item.Detail.Metadata.Label title="CPU" text={`${app.cpu.toFixed(1)} %`} />
+                    <List.Item.Detail.Metadata.Label title="Memory" text={`${app.mem.toFixed(1)} %`} />
                   </List.Item.Detail.Metadata>
                 }
               />
             }
             actions={
               <ActionPanel>
-                <Action title="Kill Process" style={Action.Style.Destructive} onAction={() => killProcess(p.pid)} />
-                <Action.CopyToClipboard title="Copy PID" content={p.pid.toString()} />
+                <Action
+                  title={app.pids.length > 1 ? "Kill App" : "Kill Process"}
+                  style={Action.Style.Destructive}
+                  onAction={() => killApp(app)}
+                />
+                <Action.CopyToClipboard title="Copy PID" content={app.pid.toString()} />
               </ActionPanel>
             }
           />
@@ -90,19 +127,13 @@ export default function Command() {
   );
 }
 
-async function killProcess(pid: number) {
-  const command = process.platform === "win32" ? `taskkill /F /PID ${pid}` : `kill -9 ${pid}`;
-  exec(command, (err) => {
-    if (err) {
-      showToast({
-        style: Toast.Style.Failure,
-        title: `Failed to kill PID ${pid}`,
-        message: err.message,
-      });
-    } else {
-      showToast({ style: Toast.Style.Success, title: `Killed PID ${pid}` });
-    }
-  });
+function buildMarkdown({ cores, memUsed, memTotal }: Usage) {
+  const rows = cores.map((value, i) => ({ name: `CPU${i}`, value }));
+  const svg = buildFullSvg(
+    [{ name: "Mem", value: (memUsed / memTotal) * 100 }, ...rows],
+    environment.appearance === "dark",
+  );
+  return `![](data:image/svg+xml;utf8,${encodeURIComponent(svg)})`;
 }
 
 function buildFullSvg(allItems: { name: string; value: number }[], isDark: boolean) {

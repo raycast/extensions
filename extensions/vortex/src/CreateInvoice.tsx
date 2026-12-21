@@ -30,9 +30,9 @@ export default function CreateInvoice(props: LaunchProps<{ arguments: Arguments.
   const [connectionError, setConnectionError] = useState<unknown>(null);
   const [isSatDenomination, setSatDenomination] = useState(true);
 
-  const invoiceCheckerIntervalRef = useRef<NodeJS.Timeout>();
+  const invoiceCheckerIntervalRef = useRef<NodeJS.Timeout | undefined>(undefined);
   const invoiceCheckCounterRef = useRef(0);
-  const nwc = useRef<webln.NostrWebLNProvider>();
+  const nwc = useRef<webln.NostrWebLNProvider | undefined>(undefined);
 
   const fiatCurrency = getPreferenceValues<{ currency: string }>().currency;
 

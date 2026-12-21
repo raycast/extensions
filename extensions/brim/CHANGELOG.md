@@ -1,5 +1,9 @@
 # Brim Changelog
 
+## [Widgets] - 2026-12-17
+
+- Add seven Root Search widgets: Agent Limits, All Limits, Limit Status, Next Reset, Claude Code Cost, Claude Code Trend and Claude Code Session.
+
 ## [Initial Version] - 2026-12-17
 
 - Usage Limits comes first and reads from Brim, with no calls to Anthropic.

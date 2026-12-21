@@ -79,13 +79,15 @@ export default function MenuBar() {
   const todayTasks = pendingTasks.filter((task) => task.deadline === dayKey);
   const pendingCount = (data?.isResting ? 0 : pendingHabits.length) + pendingTasks.length;
 
-  const taskLists = new Map((data?.taskLists ?? []).map((taskList) => [taskList.id, taskList.name]));
+  const taskLists = new Map(
+    (data?.taskLists ?? []).map((taskList) => [taskList.id, taskList.name.toLocaleUpperCase()]),
+  );
 
   const subtitles = getDistinctSubtitles([
     ...(data?.isResting ? [] : pendingHabits).map((habit) => ({
       id: `habit-${habit.id}`,
       subtitle: habit.timeActive && habit.time ? formatTime(habit.time) : undefined,
-      title: withEmoji(habit),
+      title: withEmoji(habit).toLocaleUpperCase(),
     })),
     ...pendingTasks.map((task) => ({
       hint: taskLists.get(task.taskListId),
@@ -93,7 +95,7 @@ export default function MenuBar() {
       subtitle:
         (task.deadline < dayKey ? formatDayKey(task.deadline) : task.deadlineTime && formatTime(task.deadlineTime)) ||
         undefined,
-      title: task.name,
+      title: task.name.toLocaleUpperCase(),
     })),
   ]);
 
@@ -120,7 +122,7 @@ export default function MenuBar() {
         key={task.id}
         onAction={() => onCompleteTask(task)}
         subtitle={subtitles.get(`task-${task.id}`)}
-        title={task.name}
+        title={task.name.toLocaleUpperCase()}
         tooltip="Complete this task"
       />
     );
@@ -151,7 +153,7 @@ export default function MenuBar() {
               key={habit.id}
               onAction={() => onCompleteHabit(habit)}
               subtitle={subtitles.get(`habit-${habit.id}`)}
-              title={withEmoji(habit)}
+              title={withEmoji(habit).toLocaleUpperCase()}
               tooltip="Complete this habit"
             />
           ))}
