@@ -1,6 +1,6 @@
 # Highseat Changelog
 
-## [New API Routes] - {PR_MERGE_DATE}
+## [New API Routes] - 2026-12-21
 
 - Reads the Highseat API's renamed routes. Earlier versions stop loading stats once the API renames them
 
