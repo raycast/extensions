@@ -2,6 +2,7 @@ import { Action, ActionPanel, Clipboard, Form, PopToRootType, getSelectedText, s
 import { useForm, usePromise } from "@raycast/utils";
 
 import useAliases from "./useAliases";
+import { isDeletedAlias } from "./utils";
 
 type FormValues = {
   sender: string;
@@ -78,7 +79,7 @@ const CreateSender = () => {
         <>
           <Form.Dropdown {...itemProps.sender} title="Sender Alias" info="Select one of your Addy aliases to send from">
             {(aliases.data ?? [])
-              .filter((alias) => !alias.deleted_at)
+              .filter((alias) => !isDeletedAlias(alias))
               .map((alias) => (
                 <Form.Dropdown.Item
                   key={alias.id}

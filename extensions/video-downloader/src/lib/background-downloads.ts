@@ -1,4 +1,5 @@
 import fs from "node:fs";
+import path from "node:path";
 import {
   clearStatus,
   isCommandStatus,
@@ -30,6 +31,10 @@ export type StartBackgroundDownloadInput = DownloadMeta & {
   options: string[];
   // What downloadTarget() returned: the URL, after any options that go with it.
   target: string[];
+  // The download folder, which yt-dlp runs in: it expands variables in a path
+  // given in -o or -P, so a folder name with "$" in it must stay out of both.
+  folder: string;
+  // The file name template, relative to the folder.
   outputTemplate: string;
   videoId: string;
 };
@@ -51,14 +56,16 @@ const ALREADY_RUNNING: StartBackgroundDownloadResult = {
 export async function startBackgroundDownload(
   input: StartBackgroundDownloadInput,
 ): Promise<StartBackgroundDownloadResult> {
-  const id = downloadId(input.outputTemplate, input.videoId);
+  const id = downloadId(path.join(input.folder, input.outputTemplate), input.videoId);
   const { PYTHONUNBUFFERED, PATH } = getYtdlpEnv(input.ytdlPath);
   if (starting.has(id)) return ALREADY_RUNNING;
   starting.add(id);
   try {
+    fs.mkdirSync(input.folder, { recursive: true });
     await startCommand({
       id,
       argv: buildDownloadArgv(input.ytdlPath, input.options, input.target),
+      cwd: input.folder,
       filename: input.title,
       // Merged over the helper's own environment, which it inherits from Raycast.
       env: { PYTHONUNBUFFERED, PATH },

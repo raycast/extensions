@@ -8,6 +8,7 @@ import { execSync } from "child_process";
 import { homedir } from "os";
 import { delimiter, dirname } from "path";
 import { isOutdatedYtdlpError } from "./lib/doctor.js";
+import { configArgs } from "./lib/ytdlp-config.js";
 import {
   fetchPageHtml,
   isNoVideoOnPage,
@@ -210,6 +211,7 @@ export const {
   autoLoadUrlFromSelectedText,
   enableBrowserExtensionSupport,
   forceIpv4,
+  useYtdlpConfig,
   cookiesFromBrowser,
   ytdlPath: ytdlPathPreference,
   ffmpegPath: ffmpegPathPreference,
@@ -319,8 +321,13 @@ export type DownloadOptions = {
 //   would sleep before every media segment (e.g. +1s × hundreds of HLS
 //   segments). Use `throttle: true` only for extractor/metadata calls, where
 //   the retries and throttling actually help.
+// - `--ignore-config`, plus the user's own config file if they opt in: the extension depends on its own
+//   file names, folders, subtitle and progress options, and a config file can
+//   change any of them without the user seeing why.
 export function getCommonArgs({ throttle = false }: { throttle?: boolean } = {}): string[] {
   const args: string[] = [];
+
+  args.push(...configArgs(useYtdlpConfig));
 
   if (forceIpv4) args.push("--force-ipv4");
   if (cookiesFromBrowser && cookiesFromBrowser !== "none") {

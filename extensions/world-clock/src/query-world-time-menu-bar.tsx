@@ -7,7 +7,7 @@ import {
   openCommandPreferences,
   showHUD,
 } from "@raycast/api";
-import { calculateTimeInfoByOffset, formatMenubarDate, getMenubarAvatar, isEmpty } from "./utils/common-utils";
+import { buildFullDateTime, formatMenubarDate, getCurrentTime, getMenubarAvatar, isEmpty } from "./utils/common-utils";
 import { useMemo } from "react";
 import { showFirstTimezone } from "./types/preferences";
 import { useStarTimezones } from "./hooks/useStarTimezones";
@@ -19,9 +19,8 @@ export default function QueryWorldTime() {
 
   const menubarTitle = useMemo(() => {
     if (showFirstTimezone && starTimezones.length > 0) {
-      const timeInfo = calculateTimeInfoByOffset(Date.now(), starTimezones[0].utc_offset);
       const title = isEmpty(starTimezones[0].alias) ? starTimezones[0].timezone : starTimezones[0].alias + "";
-      return title + " " + formatMenubarDate(timeInfo.dateRaw);
+      return title + " " + formatMenubarDate(new Date(starTimezones[0].unixtime));
     } else {
       return "";
     }
@@ -35,11 +34,13 @@ export default function QueryWorldTime() {
     }
   }, [starTimezones]);
 
+  const utcDateTime = buildFullDateTime(new Date(getCurrentTime("UTC").dateTime));
+
   return (
     <MenuBarExtra isLoading={isLoading} icon={menubarIcon} title={menubarTitle}>
       {starTimezones.length === 0 && <MenuBarExtra.Item title={"No star timezone"} />}
       {starTimezones.map((value, index) => {
-        const timeInfo = calculateTimeInfoByOffset(Date.now(), value.utc_offset);
+        const dateTime = buildFullDateTime(new Date(value.unixtime));
         return (
           <MenuBarExtra.Submenu
             key={value.timezone + index}
@@ -58,19 +59,19 @@ export default function QueryWorldTime() {
             <MenuBarExtra.Item
               icon={Icon.Clock}
               title={"Date Time"}
-              subtitle={timeInfo.dateTime}
+              subtitle={dateTime}
               onAction={async () => {
                 await showHUD("Date Time is copied to clipboard");
-                await Clipboard.copy(timeInfo.dateTime);
+                await Clipboard.copy(dateTime);
               }}
             />
             <MenuBarExtra.Item
               icon={Icon.CricketBall}
               title={"UTC Time"}
-              subtitle={timeInfo.utc_datetime}
+              subtitle={utcDateTime}
               onAction={async () => {
                 await showHUD("UTC Time is copied to clipboard");
-                await Clipboard.copy(timeInfo.utc_datetime);
+                await Clipboard.copy(utcDateTime);
               }}
             />
             <MenuBarExtra.Item

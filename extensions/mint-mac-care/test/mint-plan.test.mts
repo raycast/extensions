@@ -84,12 +84,10 @@ test("the wall replaces an error only when it was Mint's plan refusal, read with
   assert.equal(refusedForPlan({ plan: false, allowed: true, remainingCleanupBytes: 400_000_000 }), false);
   assert.equal(refusedForPlan({ plan: true, allowed: true, remainingCleanupBytes: null }), false);
   assert.equal(refusedForPlan(undefined), false);
-  // Custom rules and Auto Care: their own flags, whatever the week says.
-  assert.equal(refusedForPlan({ plan: false, allowed: true, customRulesAllowed: false }, "rules"), true);
-  assert.equal(refusedForPlan({ plan: false, allowed: false, customRulesAllowed: true }, "rules"), false);
+  // Auto Care: its own flag, whatever the week says.
   assert.equal(refusedForPlan({ plan: false, automationAllowed: true }, "autocare"), false);
   assert.equal(refusedForPlan({ plan: false, automationAllowed: false }, "autocare"), true);
-  assert.equal(refusedForPlan({ plan: true, customRulesAllowed: false }, "rules"), false);
+  assert.equal(refusedForPlan({ plan: true, automationAllowed: false }, "autocare"), false);
 });
 
 test("a file left as it was opens the wall only when the week could not cover it", () => {
@@ -141,17 +139,22 @@ test("prices are the feed's, else the app's bundled ones, never $0", () => {
     monthly: "$9.99",
     paymentsToOwn: 4,
     monthlyTotal: "$39.96",
+    rent: "$4.99",
   });
+  // The live feed's Monthly plan (`rent`, DZG-954) is the website's; a feed without it keeps the bundled $4.99.
+  assert.equal(pricesFromFeed({ rent: { monthly: 5.49 } }).rent, "$5.49");
   const broken = pricesFromFeed({ one_time: { price: 0 }, rent_to_own: { monthly: "9.99", payments_to_own: 0 } });
   assert.equal(broken.oneTime, money(BUNDLED_PRICES.oneTime));
   assert.equal(broken.monthly, money(BUNDLED_PRICES.monthly));
   assert.equal(broken.paymentsToOwn, BUNDLED_PRICES.paymentsToOwn);
+  assert.equal(broken.rent, money(BUNDLED_PRICES.rent));
   assert.equal(pricesFromFeed(undefined).oneTime, "$39.99");
   assert.equal(money(40), "$40");
 });
 
-test("two tiles in the page's order: One-Time on ↵, Rent to Own on ⌘↵ with its terms", () => {
-  const tiles = planTiles(pricesFromFeed(undefined));
+test("two tiles in the page's order: One-Time on ↵, Rent to Own on ⌘↵ with its terms (a Mint that still sells it)", () => {
+  // Mint 1.2.1–1.2.4 answer plan.value without `rent`: their own checkout still sells Rent to Own.
+  const tiles = planTiles({ ...pricesFromFeed(undefined), rent: undefined });
   assert.deepEqual(
     tiles.map((tile) => [tile.mode, tile.price, tile.suffix, tile.line, tile.key]),
     [
@@ -163,6 +166,22 @@ test("two tiles in the page's order: One-Time on ↵, Rent to Own on ⌘↵ with
   assert.equal(tiles[1].terms, "4 payments, $39.96 total · then billing stops · plus tax");
   // Terms break only at their own separators, never inside a phrase.
   for (const line of wrapTerms(tiles[1].terms, 138, 10.5)) assert.ok(tiles[1].terms.includes(line), line);
+});
+
+test("the website's feed alone (Mint 1.2.0's wall) never offers Rent to Own: Monthly at $4.99", () => {
+  const [, monthly] = planTiles(pricesFromFeed(undefined));
+  assert.equal(monthly.mode, "monthly");
+  assert.equal(monthly.price, "$4.99");
+  assert.ok(!monthly.terms.includes("payments"));
+});
+
+test("the Stripe-capable app shows the Monthly plan without installments", () => {
+  const [, rent] = planTiles({ ...pricesFromFeed(undefined), rent: "$4.99" });
+  assert.equal(rent.mode, "monthly");
+  assert.equal(rent.line, "Monthly");
+  assert.equal(rent.price, "$4.99");
+  assert.equal(rent.suffix, "/mo");
+  assert.equal(rent.terms, "Renews monthly · Cancel anytime · Plus tax");
 });
 
 test("ready now: Mint's figure and split when it sent them, else the saved groups'", () => {
@@ -268,9 +287,9 @@ test("the wall says what Mint did, what is waiting and the plans, in that order"
     "Safe to clean",
     "$39.99",
     "Pay once",
-    "$9.99",
-    "×4",
-    "Monthly, then yours",
+    "$4.99",
+    "/mo",
+    "Monthly",
   ];
   let at = -1;
   for (const phrase of order) {
@@ -291,8 +310,10 @@ test("without Mint's value (Mint 1.2.0): no left side, the rest the same", () =>
   const said = words(svg);
   assert.ok(width < 680);
   assert.ok(!said.includes("Over 3 years") && !said.includes("$117") && !said.includes("so far"));
-  for (const phrase of ["Go unlimited", "ready now", "Pay once", "Monthly, then yours"])
+  for (const phrase of ["Go unlimited", "ready now", "Pay once", "Monthly", "$4.99"])
     assert.ok(said.includes(phrase), phrase);
+  // The website sells no Rent to Own: the wall never promises "then yours" or "billing stops".
+  assert.ok(!said.includes("Monthly, then yours") && !said.includes("billing stops"));
   // Nothing known to be ready: no "0 B ready now".
   const empty = planWallSVG({ ...input(false), ready: { bytes: 0, label: WORDS.readyNow, parts: [] } });
   assert.ok(!words(empty.svg).includes("ready now"));
@@ -356,23 +377,25 @@ test("on Mint 1.2.0 the left side is ready now plus 5 GB a month × 36, with no 
   assert.deepEqual(roomChart(BUNDLED_MODEL, 5, 0, 180).never[0], [0, 16]);
 });
 
-test("on Mint 1.2.0 a press opens the website's checkout handoff, labelled Raycast", () => {
-  const feed = {
-    one_time: { checkout_url: "https://pay.dzgapp.com/checkout/buy/7c6a3d82?enabled=1368304" },
-    rent_to_own: { checkout_url: "https://pay.dzgapp.com/checkout/buy/546aa2f9?enabled=1525994" },
-  };
-  const one = new URL(purchaseURL(feed, "one_time"));
-  assert.equal(`${one.origin}${one.pathname}`, "https://mintstorage.app/r/purchase/");
-  assert.equal(one.searchParams.get("enabled"), "1368304");
-  for (const [key, value] of Object.entries(ORDER_LABELS))
-    assert.equal(one.searchParams.get(`checkout[custom][${key}]`), value);
-  assert.equal(new URL(purchaseURL(feed, "rent_to_own")).searchParams.get("enabled"), "1525994");
-  // No feed, or a checkout on someone else's host: the plans page, still labelled Raycast.
-  assert.equal(purchaseURL(undefined, "one_time"), PRICING_PAGE_URL);
-  assert.equal(
-    purchaseURL({ one_time: { checkout_url: "https://evil.example/?enabled=1" } }, "one_time"),
-    PRICING_PAGE_URL,
+test("when Mint cannot open its own checkout, a press opens the Stripe handoff Mint 1.2.5+ opens, labelled Raycast", () => {
+  for (const mode of ["one_time", "monthly"] as const) {
+    const url = new URL(purchaseURL(mode, "0F8FAD5B-D9CB-469F-A165-70867728950E"));
+    assert.equal(`${url.origin}${url.pathname}`, "https://mintstorage.app/r/checkout");
+    assert.equal(url.searchParams.get("plan"), mode);
+    assert.equal(url.searchParams.get("a"), "0f8fad5b-d9cb-469f-a165-70867728950e");
+    assert.equal(url.searchParams.get("campaign"), ORDER_LABELS.campaign);
+    assert.equal(url.searchParams.get("entry"), "app_paywall_raycast");
+    assert.equal(url.searchParams.get("provider"), "stripe");
+    // Never a host the live feed has retired, never the old Lemon Squeezy handoff.
+    assert.ok(!url.toString().includes("pay.dzgapp.com") && !url.toString().includes("/r/purchase"));
+  }
+  // Each press is its own id, as Mint's own buttons send.
+  assert.notEqual(
+    new URL(purchaseURL("one_time")).searchParams.get("a"),
+    new URL(purchaseURL("one_time")).searchParams.get("a"),
   );
+  // Rent to Own is no longer sold on the website: the plans page, still labelled Raycast.
+  assert.equal(purchaseURL("rent_to_own"), PRICING_PAGE_URL);
   assert.equal(new URL(PRICING_PAGE_URL).searchParams.get("utm_source"), "Raycast");
 });
 

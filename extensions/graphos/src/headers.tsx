@@ -68,7 +68,7 @@ export function VariantHeadersAction(props: VariantHeadersProps) {
   return <Action.Push title="Manage Variant Headers" icon={Icon.Gear} target={<VariantHeaders {...props} />} />;
 }
 
-function VariantHeaders(props: VariantHeadersProps) {
+export function VariantHeaders(props: VariantHeadersProps) {
   const { data, errorView } = usePlatformList(loadVariantHeaders, [props.graphRef], "Couldn't load variant headers");
   if (errorView) {
     return errorView;
@@ -103,7 +103,7 @@ function VariantHeadersForm({ graphRef, onSave, initial }: VariantHeadersProps &
     >
       <Form.Description
         title={graphRef}
-        text="Sent with every operation on this variant. Headers in the run form take precedence."
+        text="Sent to the variant's endpoint by default. Headers in the run form take precedence."
       />
       {fields}
     </Form>
