@@ -1,8 +1,8 @@
 {
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "toneclone",
-  "title": "ToneClone",
-  "description": "Write with AI in your own voice and style using ToneClone, train your writing persona from text or browser tabs, and manage presets.",
+  "title": "ToneClone - AI Writing in Your Voice",
+  "description": "Draft and reply to emails, rewrite selected text and posts for LinkedIn and X, and remove common AI tells in your own voice with Raycast AI.",
   "icon": "toneclone-icon.png",
   "author": "jfox",
   "license": "MIT",
@@ -10,65 +10,252 @@
     "Productivity",
     "Communication"
   ],
-  "version": "1.0.1",
+  "version": "1.1.0",
   "commands": [
+    {
+      "name": "selection-actions",
+      "title": "ToneClone Selection Actions",
+      "description": "Choose whether to reply, rewrite, humanize, or train using selected text.",
+      "keywords": [
+        "menu",
+        "actions",
+        "selected text",
+        "reply",
+        "rewrite",
+        "humanize",
+        "highlight"
+      ],
+      "mode": "view"
+    },
+    {
+      "name": "rewrite-selection",
+      "title": "Rewrite Selection in My Voice",
+      "subtitle": "ToneClone",
+      "description": "Rewrite selected text in your voice and preview, paste, or copy the result.",
+      "mode": "no-view",
+      "arguments": [
+        {
+          "name": "instructions",
+          "type": "text",
+          "placeholder": "Instructions (optional)",
+          "required": false
+        }
+      ],
+      "keywords": [
+        "rephrase",
+        "paraphrase",
+        "improve",
+        "edit",
+        "shorter",
+        "polish",
+        "tone",
+        "voice"
+      ]
+    },
+    {
+      "name": "reply-to-selection",
+      "title": "Reply to Selection",
+      "subtitle": "ToneClone",
+      "description": "Draft an editable reply in your voice using a selected message and optional instructions.",
+      "keywords": [
+        "respond",
+        "message",
+        "email",
+        "slack",
+        "answer"
+      ],
+      "mode": "view",
+      "arguments": [
+        {
+          "name": "instructions",
+          "type": "text",
+          "placeholder": "Instructions (optional)",
+          "required": false
+        }
+      ]
+    },
+    {
+      "name": "humanize-selection",
+      "title": "Humanize Selection",
+      "subtitle": "ToneClone",
+      "description": "Remove unwanted words and phrases with StyleGuard and preview, paste, or copy the result.",
+      "mode": "no-view",
+      "keywords": [
+        "remove AI",
+        "AI tells",
+        "em dash",
+        "StyleGuard",
+        "cliches",
+        "clean",
+        "natural",
+        "humanizer"
+      ]
+    },
     {
       "name": "generate-text",
       "title": "Write with ToneClone",
-      "subtitle": "ToneClone",
-      "description": "Use ToneClone to write text for you in your unique voice and style. Write with AI without sounding like AI.",
-      "mode": "view"
+      "description": "Draft an email, reply, or post in your voice using a persona, Knowledge Cards, and saved prompts.",
+      "mode": "view",
+      "keywords": [
+        "compose",
+        "draft",
+        "email",
+        "reply",
+        "post",
+        "message",
+        "presets"
+      ]
     },
     {
       "name": "generate-from-browser",
       "title": "Write with Browser Tab Context",
       "subtitle": "ToneClone",
-      "description": "Use ToneClone to write text based on your active browser tab content, with domain-specific persona memory.",
-      "mode": "view"
+      "description": "Draft text in your voice using the active browser tab as context.",
+      "mode": "view",
+      "keywords": [
+        "repurpose",
+        "LinkedIn",
+        "Twitter",
+        "social post",
+        "webpage",
+        "respond",
+        "browser",
+        "tweet"
+      ]
     },
     {
       "name": "train-toneclone",
       "title": "Train ToneClone",
+      "description": "Train your persona with writing samples you paste or upload.",
+      "mode": "view",
+      "keywords": [
+        "samples",
+        "learn",
+        "voice",
+        "style",
+        "upload"
+      ]
+    },
+    {
+      "name": "train-from-selection",
+      "title": "Train from Selection",
       "subtitle": "ToneClone",
-      "description": "Train your writing persona with new text to learn your unique writing style in ToneClone",
+      "description": "Review selected writing and upload it as a sample for your persona.",
+      "keywords": [
+        "learn",
+        "sample",
+        "voice",
+        "style"
+      ],
       "mode": "view"
     },
     {
       "name": "train-from-browser",
       "title": "Train from Browser Tab",
       "subtitle": "ToneClone",
-      "description": "Train your writing persona using the content from your active browser tab",
-      "mode": "view"
+      "description": "Add the active browser page as a writing sample for your persona.",
+      "mode": "view",
+      "keywords": [
+        "samples",
+        "blog",
+        "website",
+        "learn"
+      ]
     },
     {
       "name": "manage-presets",
       "title": "Manage Presets",
       "subtitle": "ToneClone",
-      "description": "Create, edit, and reorder your preset prompts for faster writing with ToneClone",
-      "mode": "view"
+      "description": "Create, edit, reorder, and delete saved prompts for Write with ToneClone.",
+      "mode": "view",
+      "keywords": [
+        "prompts",
+        "templates",
+        "saved prompts"
+      ]
     },
     {
       "name": "manage-personas",
       "title": "Manage Personas",
       "subtitle": "ToneClone",
-      "description": "Opens the ToneClone personas management page in your browser",
-      "mode": "view"
+      "description": "Open persona management in the ToneClone web app.",
+      "mode": "view",
+      "keywords": [
+        "voices",
+        "styles"
+      ]
     },
     {
       "name": "manage-knowledge",
       "title": "Manage Knowledge",
       "subtitle": "ToneClone",
-      "description": "Edit knowledge card instructions and manage persona associations",
-      "mode": "view"
+      "description": "Create, edit, and delete Knowledge Cards.",
+      "mode": "view",
+      "keywords": [
+        "context",
+        "knowledge cards",
+        "facts",
+        "bio"
+      ]
+    }
+  ],
+  "tools": [
+    {
+      "name": "write-in-my-voice",
+      "title": "Write in My Voice",
+      "description": "Write new text such as emails, replies, and posts in the user's own voice using a ToneClone persona.",
+      "keywords": [
+        "draft",
+        "email",
+        "reply",
+        "compose",
+        "post",
+        "voice"
+      ]
+    },
+    {
+      "name": "rewrite-text",
+      "title": "Rewrite Text",
+      "description": "Rewrite existing text so it sounds like the user, optionally following an instruction like shorter or more formal.",
+      "keywords": [
+        "rephrase",
+        "paraphrase",
+        "polish",
+        "edit",
+        "shorter",
+        "voice"
+      ]
+    },
+    {
+      "name": "humanize-text",
+      "title": "Humanize Text",
+      "description": "Remove AI-sounding words and phrases from text with ToneClone StyleGuard without rewriting it.",
+      "keywords": [
+        "StyleGuard",
+        "AI tells",
+        "em dash",
+        "remove AI",
+        "clean"
+      ]
+    },
+    {
+      "name": "list-personas",
+      "title": "List Personas",
+      "description": "List the user's ToneClone personas (writing voices) by name.",
+      "keywords": [
+        "voices",
+        "styles",
+        "personas"
+      ]
     }
   ],
   "preferences": [
     {
       "name": "apiKey",
       "type": "password",
-      "required": true,
-      "title": "API Key",
-      "description": "Your ToneClone API key",
+      "required": false,
+      "title": "API Key (Optional)",
+      "description": "Leave blank to sign in through your browser. Enter an API key to use it instead; API access requires an eligible plan or trial.",
       "placeholder": "tc_..."
     },
     {
@@ -76,9 +263,39 @@
       "type": "textfield",
       "required": false,
       "title": "API URL (Advanced)",
-      "description": "ToneClone API base URL - only change if using a custom endpoint",
+      "description": "Use HTTPS with an API key for custom endpoints. HTTP is limited to localhost.",
       "default": "https://api.toneclone.ai",
       "placeholder": "https://api.toneclone.ai"
+    },
+    {
+      "name": "defaultPersona",
+      "type": "textfield",
+      "required": false,
+      "title": "Default Persona",
+      "description": "Default voice for writing and rewriting, and StyleGuard list for humanizing. Leave empty to use your last writing persona or global StyleGuard rules.",
+      "placeholder": "e.g. Work Email"
+    },
+    {
+      "name": "selectionOutput",
+      "type": "dropdown",
+      "required": false,
+      "title": "After Rewriting a Selection",
+      "description": "What Rewrite Selection and Humanize Selection do with the result.",
+      "default": "paste",
+      "data": [
+        {
+          "title": "Paste over the selection",
+          "value": "paste"
+        },
+        {
+          "title": "Copy to clipboard",
+          "value": "copy"
+        },
+        {
+          "title": "Preview first",
+          "value": "preview"
+        }
+      ]
     },
     {
       "name": "rememberSelections",
@@ -86,24 +303,27 @@
       "required": false,
       "title": "Remember Last Selections",
       "label": "Remember Last Selections",
-      "description": "Remember your last used persona and knowledge card selections",
+      "description": "Remember personas by app and hostname, plus Knowledge Card choices. Turning this off clears saved selections on next connection.",
       "default": true
     }
   ],
   "platforms": [
-    "macOS"
+    "macOS",
+    "Windows"
   ],
   "dependencies": {
-    "@raycast/api": "^1.103.2",
-    "@raycast/eslint-plugin": "github:raycast/eslint-plugin#main",
-    "@raycast/utils": "^2.2.0"
+    "@raycast/api": "^2.18.1",
+    "@raycast/utils": "^2.3.3"
   },
   "devDependencies": {
-    "@raycast/eslint-config": "^2.1.1",
-    "@types/node": "22.13.10",
-    "@types/react": "19.0.10",
+    "@raycast/eslint-config": "^2.2.0",
+    "@raycast/eslint-plugin": "^2.2.0",
+    "@types/node": "26.6.5",
+    "@types/react": "19.3.0",
     "eslint": "^9.22.0",
     "prettier": "^3.5.3",
+    "react-test-renderer": "^19.3.1",
+    "tsx": "^4.19.3",
     "typescript": "^5.8.2"
   },
   "scripts": {
@@ -113,6 +333,21 @@
     "lint": "ray lint",
     "prepublishOnly": "echo \"\\n\\nIt seems like you are trying to publish the Raycast extension to npm.\\n\\nIf you did intend to publish it to npm, remove the \\`prepublishOnly\\` script and rerun \\`npm publish\\` again.\\nIf you wanted to publish it to the Raycast Store instead, use \\`npm run publish\\` instead.\\n\\n\" && exit 1",
     "publish": "npx @raycast/api@latest publish",
-    "test": "echo 'No automated tests configured for the Raycast extension.'"
-  }
+    "test": "node scripts/run-tests.mjs src/__tests__ .test.ts && node --test scripts/run-ai-evals.test.mjs",
+    "test:ai": "node scripts/run-ai-evals.mjs"
+  },
+  "keywords": [
+    "writing assistant",
+    "email reply",
+    "paraphrase",
+    "rephrase",
+    "AI humanizer",
+    "brand voice",
+    "AI writing",
+    "writing style",
+    "copywriting",
+    "content repurposing",
+    "social media",
+    "MCP"
+  ]
 }

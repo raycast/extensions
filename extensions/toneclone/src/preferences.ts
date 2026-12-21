@@ -1,9 +1,10 @@
-import { LocalStorage } from "@raycast/api";
+import { getPreferenceValues, LocalStorage } from "@raycast/api";
 import { SavedPreferences } from "./types";
 
 const PREFERENCES_KEY = "toneclone-preferences";
 
 export async function getSavedPreferences(suppressLogging = false): Promise<SavedPreferences> {
+  if (getPreferenceValues<Preferences>().rememberSelections === false) return {};
   try {
     const stored = await LocalStorage.getItem<string>(PREFERENCES_KEY);
     if (stored) {
@@ -35,6 +36,7 @@ export async function getSavedPreferences(suppressLogging = false): Promise<Save
 }
 
 export async function saveLastPersona(command: string, personaId: string): Promise<void> {
+  if (getPreferenceValues<Preferences>().rememberSelections === false) return;
   try {
     const prefs = await getSavedPreferences();
     const updatedPrefs = {
@@ -57,6 +59,7 @@ export async function saveLastPersona(command: string, personaId: string): Promi
 
 // Internal function that throws errors for calling functions to handle
 async function getSavedPreferencesWithErrors(): Promise<SavedPreferences> {
+  if (getPreferenceValues<Preferences>().rememberSelections === false) return {};
   const stored = await LocalStorage.getItem<string>(PREFERENCES_KEY);
   if (stored) {
     try {
@@ -88,6 +91,7 @@ export async function getLastPersona(command: string): Promise<string | undefine
 
 // Save per-application persona preference
 export async function saveAppPersona(command: string, appName: string, personaId: string): Promise<void> {
+  if (getPreferenceValues<Preferences>().rememberSelections === false) return;
   try {
     const prefs = await getSavedPreferences();
     const updatedPrefs = {
@@ -125,6 +129,7 @@ function extractDomain(url: string): string {
 
 // Save per-domain persona preference
 export async function saveDomainPersona(command: string, url: string, personaId: string): Promise<void> {
+  if (getPreferenceValues<Preferences>().rememberSelections === false) return;
   try {
     const domain = extractDomain(url);
     const prefs = await getSavedPreferences();
@@ -153,6 +158,7 @@ export async function getDomainPersona(command: string, url: string): Promise<st
 }
 
 export async function saveLastKnowledgeCards(knowledgeCardIds: string[]): Promise<void> {
+  if (getPreferenceValues<Preferences>().rememberSelections === false) return;
   try {
     const prefs = await getSavedPreferences();
     const updatedPrefs = {
@@ -177,6 +183,7 @@ export async function getLastKnowledgeCards(): Promise<string[]> {
 }
 
 export async function saveLastInputType(inputType: "text" | "file"): Promise<void> {
+  if (getPreferenceValues<Preferences>().rememberSelections === false) return;
   try {
     const prefs = await getSavedPreferences();
     const updatedPrefs = {
@@ -202,6 +209,7 @@ export async function getLastInputType(): Promise<"text" | "file" | undefined> {
 
 // Save per-persona knowledge card preferences
 export async function savePersonaKnowledgeCards(personaId: string, knowledgeCardIds: string[]): Promise<void> {
+  if (getPreferenceValues<Preferences>().rememberSelections === false) return;
   try {
     const prefs = await getSavedPreferences();
     const updatedPrefs = {

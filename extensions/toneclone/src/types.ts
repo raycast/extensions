@@ -37,6 +37,18 @@ export interface QueryRequest {
   document?: string;
 }
 
+export interface RewriteRequest {
+  personaId: string;
+  text: string;
+  instructions?: string;
+  knowledgeCardIds?: string[];
+}
+
+export interface HumanizeRequest {
+  text: string;
+  personaId?: string;
+}
+
 export interface QueryResponse {
   content: string;
   personaId: string;
@@ -91,7 +103,7 @@ export type FileSource = "raycast";
 // Constants
 export const FILE_SOURCE_RAYCAST: FileSource = "raycast";
 export const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB
-export const ALLOWED_FILE_TYPES = [".txt", ".doc", ".docx", ".pdf", ".md", ".rtf"];
+export const ALLOWED_FILE_TYPES = [".txt", ".doc", ".docx", ".pdf", ".md", ".markdown"];
 
 export const DEFAULT_FORM_VALUES = {
   FORMALITY: 5,

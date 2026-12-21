@@ -1,3 +1,7 @@
+import { useInitialLoad } from "./utils/use-initial-load";
+import { browserSource, pagePreview } from "./utils/browser-source";
+import { signOut } from "./auth";
+import { withAuthentication } from "./components/AuthenticationGate";
 import {
   Action,
   ActionPanel,
@@ -9,20 +13,23 @@ import {
   useNavigation,
   closeMainWindow,
   popToRoot,
-  LocalStorage,
   openExtensionPreferences,
   BrowserExtension,
   open,
   getFrontmostApplication,
   type KeyEquivalent,
 } from "@raycast/api";
-import { useCallback, useEffect, useState } from "react";
+import { primaryShortcut } from "./utils/shortcuts";
+import { useCallback, useState } from "react";
 import { api } from "./api";
 import { Persona, QueryRequest, QueryPreset, KnowledgeCard } from "./types";
 import { savePersonaKnowledgeCards, saveDomainPersona, saveAppPersona, saveLastPersona } from "./preferences";
 import { getPersonaIcon } from "./utils/persona";
-import { loadInitialData, loadPersonaKnowledgeCards } from "./utils/data-loader";
+import { usePersonaCards } from "./utils/use-persona-cards";
+import { loadInitialData } from "./utils/data-loader";
 import { ErrorBoundary } from "./components/ErrorBoundary";
+import { failureToast } from "./utils/usage-limit";
+import { extensionDeeplink } from "./utils/deeplink";
 
 interface GenerateFromBrowserFormValues {
   personaId: string;
@@ -34,18 +41,22 @@ interface GenerateFromBrowserFormValues {
 function GenerateFromBrowserForm() {
   const { push } = useNavigation();
   const [personas, setPersonas] = useState<Persona[]>([]);
-  const [knowledgeCards, setKnowledgeCards] = useState<KnowledgeCard[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [defaultPersona, setDefaultPersona] = useState<string>("");
-  const [, setDefaultKnowledgeCards] = useState<string[]>([]);
-  const [selectedKnowledgeCards, setSelectedKnowledgeCards] = useState<string[]>([]);
-  const [currentPersona, setCurrentPersona] = useState<string>("");
+  const {
+    personaId: currentPersona,
+    cards: knowledgeCards,
+    ids: selectedKnowledgeCards,
+    initialize,
+    change: handlePersonaChange,
+    select: setSelectedKnowledgeCards,
+    snapshot,
+    loading: loadingCards,
+    failed: cardsFailed,
+  } = usePersonaCards(personas);
   const [, setActiveApp] = useState<string>("Unknown");
   const [activeTab, setActiveTab] = useState<string>("No tab info");
-  const [, setTabContent] = useState<string>("No content available");
   const [browserAvailable, setBrowserAvailable] = useState<boolean>(false);
-  const [, setCurrentDomain] = useState<string>("");
   const [currentUrl, setCurrentUrl] = useState<string>("");
   const [presets, setPresets] = useState<QueryPreset[]>([]);
   const [promptValue, setPromptValue] = useState<string>("");
@@ -53,8 +64,8 @@ function GenerateFromBrowserForm() {
 
   const handleSignOut = useCallback(async () => {
     try {
-      // Clear stored API key
-      await LocalStorage.removeItem("toneclone-api-key");
+      // Clear OAuth credentials and remembered account choices
+      await signOut();
 
       // Clear API key cache
       api.clearApiKeyCache();
@@ -84,12 +95,9 @@ function GenerateFromBrowserForm() {
       const activeTabInfo = tabs.find((tab) => tab.active);
 
       if (activeTabInfo) {
-        const url = activeTabInfo.url || "";
-        const domain = url ? new URL(url).hostname : "";
-
+        const { label, url } = browserSource(activeTabInfo.url);
         setCurrentUrl(url);
-        setCurrentDomain(domain);
-        setActiveTab(`${activeTabInfo.title || "No title"} - ${url || "No URL"}`);
+        setActiveTab(label);
 
         // Get tab content as markdown
         try {
@@ -97,57 +105,25 @@ function GenerateFromBrowserForm() {
             format: "markdown",
             tabId: activeTabInfo.id,
           });
-          setTabContent(content);
-          setEditableBrowserContent(content);
+          setEditableBrowserContent(pagePreview(content, activeTabInfo.url));
           setBrowserAvailable(true);
+          return url;
         } catch (contentError) {
           console.warn("Could not get tab content:", contentError);
-          setTabContent("Could not retrieve tab content");
           setBrowserAvailable(false);
         }
       } else {
         setActiveTab("No active tab found");
-        setTabContent("No active tab found");
         setCurrentUrl("");
-        setCurrentDomain("");
         setBrowserAvailable(false);
       }
     } catch (error) {
       console.warn("Browser extension not available:", error);
       setActiveTab("Browser extension not available");
-      setTabContent("Browser extension not available");
       setCurrentUrl("");
-      setCurrentDomain("");
       setBrowserAvailable(false);
     }
   }, []);
-
-  // Handle persona change to load persona-specific knowledge cards
-  const handlePersonaChange = useCallback(
-    async (newPersonaId: string) => {
-      setCurrentPersona(newPersonaId);
-
-      if (newPersonaId) {
-        try {
-          const { knowledgeCards: newKnowledgeCards, defaultKnowledgeCards: newDefaults } =
-            await loadPersonaKnowledgeCards(newPersonaId, personas);
-          setKnowledgeCards(newKnowledgeCards || []);
-          setDefaultKnowledgeCards(newDefaults || []);
-          setSelectedKnowledgeCards(newDefaults || []);
-        } catch (error) {
-          console.error("Browser: Error loading persona knowledge cards:", error);
-          setKnowledgeCards([]);
-          setDefaultKnowledgeCards([]);
-          setSelectedKnowledgeCards([]);
-        }
-      } else {
-        setKnowledgeCards([]);
-        setDefaultKnowledgeCards([]);
-        setSelectedKnowledgeCards([]);
-      }
-    },
-    [personas],
-  );
 
   const handlePresetSelect = useCallback((preset: QueryPreset) => {
     setPromptValue(preset.prompt);
@@ -162,11 +138,11 @@ function GenerateFromBrowserForm() {
       setIsLoading(true);
 
       // Load browser extension data for context
-      await loadBrowserData();
+      const url = await loadBrowserData();
 
       const data = await loadInitialData({
         command: "generate-browser",
-        url: currentUrl,
+        url,
         loadKnowledgeCards: true,
       });
 
@@ -175,11 +151,7 @@ function GenerateFromBrowserForm() {
       setActiveApp(data.frontmostApp?.name || "Unknown");
 
       if (data.selectedPersonaId) {
-        setDefaultPersona(data.selectedPersonaId);
-        setCurrentPersona(data.selectedPersonaId);
-        setKnowledgeCards(data.knowledgeCards || []);
-        setDefaultKnowledgeCards(data.defaultKnowledgeCards || []);
-        setSelectedKnowledgeCards(data.defaultKnowledgeCards || []);
+        initialize(data.selectedPersonaId, data.knowledgeCards, data.defaultKnowledgeCards, data.cardsFailed);
       }
     } catch (error) {
       await showToast({
@@ -190,14 +162,21 @@ function GenerateFromBrowserForm() {
     } finally {
       setIsLoading(false);
     }
-  }, [loadBrowserData, currentUrl]);
+  }, [loadBrowserData, initialize]);
 
-  useEffect(() => {
-    loadData();
-  }, [loadData]);
+  useInitialLoad(loadData);
 
   const handleSubmit = useCallback(
     async (values: GenerateFromBrowserFormValues) => {
+      if (cardsFailed && currentPersona === values.personaId) {
+        await handlePersonaChange(currentPersona);
+        return;
+      }
+      const active = snapshot(values.personaId);
+      if (!active) {
+        await showToast({ style: Toast.Style.Failure, title: "Wait for the selected persona to load" });
+        return;
+      }
       if (!values.personaId || !promptValue.trim()) {
         await showToast({
           style: Toast.Style.Failure,
@@ -238,16 +217,16 @@ function GenerateFromBrowserForm() {
           await saveDomainPersona("generate-browser", currentUrl, values.personaId);
         }
         await saveLastPersona("generate-browser", values.personaId);
-        await savePersonaKnowledgeCards(values.personaId, selectedKnowledgeCards || []);
+        await savePersonaKnowledgeCards(values.personaId, active.ids || []);
 
         // Build query request with browser content as context
         const request: QueryRequest = {
           personaId: values.personaId,
           prompt: promptValue,
           // Don't include knowledge cards for built-in personas
-          knowledgeCardIds: !isBuiltInPersona && selectedKnowledgeCards.length > 0 ? selectedKnowledgeCards : undefined,
-          context: `Browser tab context:\nTitle: ${activeTab}\n\nContent:\n${editableBrowserContent}`,
-          parentUrl: currentUrl,
+          knowledgeCardIds: !isBuiltInPersona && active.ids.length > 0 ? active.ids : undefined,
+          context: `Browser tab context:\nSource: ${activeTab}\n\nContent:\n${editableBrowserContent}`,
+          parentUrl: currentUrl || undefined,
         };
 
         // Show toast message when generation starts
@@ -272,7 +251,7 @@ function GenerateFromBrowserForm() {
             prompt={promptValue}
             personaName={personas.find((p) => p.personaId === values.personaId)?.name || "Unknown"}
             personaId={values.personaId}
-            knowledgeCardIds={selectedKnowledgeCards}
+            knowledgeCardIds={active.ids}
             personas={personas}
             knowledgeCards={knowledgeCards}
             browserContent={editableBrowserContent}
@@ -280,11 +259,7 @@ function GenerateFromBrowserForm() {
           />,
         );
       } catch (error) {
-        await showToast({
-          style: Toast.Style.Failure,
-          title: "Generation Failed",
-          message: error instanceof Error ? error.message : "Unknown error",
-        });
+        await showToast(failureToast(error, "Generation Failed"));
       } finally {
         setIsSubmitting(false);
       }
@@ -300,6 +275,10 @@ function GenerateFromBrowserForm() {
       promptValue,
       selectedKnowledgeCards,
       isBuiltInPersona,
+      snapshot,
+      cardsFailed,
+      currentPersona,
+      handlePersonaChange,
     ],
   );
 
@@ -309,10 +288,10 @@ function GenerateFromBrowserForm() {
       actions={
         <ActionPanel>
           <Action.SubmitForm
-            title="Write with Toneclone"
+            title={cardsFailed ? "Retry Loading Knowledge Cards" : "Write with ToneClone"}
             onSubmit={handleSubmit}
             icon="🌐"
-            shortcut={{ modifiers: ["cmd"], key: "return" }}
+            shortcut={primaryShortcut("return")}
           />
           {presets.length > 0 && (
             <ActionPanel.Section title="Quick Presets">
@@ -324,7 +303,7 @@ function GenerateFromBrowserForm() {
                     title={preset.name}
                     onAction={() => handlePresetSelect(preset)}
                     icon="📝"
-                    shortcut={{ modifiers: ["cmd"], key: shortcutKey }}
+                    shortcut={primaryShortcut(shortcutKey)}
                   />
                 );
               })}
@@ -334,29 +313,24 @@ function GenerateFromBrowserForm() {
             <Action
               title="Manage Presets"
               onAction={() => {
-                open(`${process.env.RAYCAST_SCHEME ?? "raycast"}://extensions/jfox/toneclone/manage-presets`);
+                open(extensionDeeplink("manage-presets"));
               }}
               icon="📝"
-              shortcut={{ modifiers: ["cmd", "shift"], key: "p" }}
+              shortcut={primaryShortcut("p", "shift")}
             />
           </ActionPanel.Section>
           <ActionPanel.Section title="Account">
-            <Action
-              title="Sign out"
-              onAction={handleSignOut}
-              icon="🚪"
-              shortcut={{ modifiers: ["cmd", "shift"], key: "q" }}
-            />
+            <Action title="Sign out" onAction={handleSignOut} icon="🚪" shortcut={primaryShortcut("q", "shift")} />
             <Action
               title="Extension Preferences"
               onAction={openExtensionPreferences}
               icon="⚙️"
-              shortcut={{ modifiers: ["cmd", "shift"], key: "," }}
+              shortcut={primaryShortcut(",", "shift")}
             />
           </ActionPanel.Section>
         </ActionPanel>
       }
-      isLoading={isSubmitting}
+      isLoading={isSubmitting || loadingCards}
     >
       <Form.TextArea
         id="prompt"
@@ -376,7 +350,7 @@ function GenerateFromBrowserForm() {
           <Form.Dropdown
             id="personaId"
             title="Persona"
-            defaultValue={defaultPersona}
+            value={currentPersona}
             onChange={handlePersonaChange}
             info="Select the writing persona to use for generation"
           >
@@ -409,7 +383,8 @@ function GenerateFromBrowserForm() {
             </Form.TagPicker>
           )}
 
-          {!isBuiltInPersona && knowledgeCards.length === 0 && !isLoading && (
+          {cardsFailed && <Form.Description text="Could not load Knowledge Cards. Press Return to retry." />}
+          {!cardsFailed && !loadingCards && !isBuiltInPersona && knowledgeCards.length === 0 && !isLoading && (
             <Form.Description text="No knowledge cards available for this persona." />
           )}
         </>
@@ -436,11 +411,11 @@ function GenerateFromBrowserForm() {
 function GeneratedTextDetail({
   content,
   prompt,
-  personaName,
-  personaId,
-  knowledgeCardIds,
+  personaName: initialName,
+  personaId: initialId,
+  knowledgeCardIds: initialIds,
   personas,
-  knowledgeCards,
+  knowledgeCards: initialCards,
   browserContent,
   activeTab,
 }: {
@@ -455,6 +430,12 @@ function GeneratedTextDetail({
   activeTab: string;
 }) {
   const { push } = useNavigation();
+  const [{ personaId, knowledgeCards, knowledgeCardIds }, setVoice] = useState({
+    personaId: initialId,
+    knowledgeCards: initialCards,
+    knowledgeCardIds: initialIds,
+  });
+  const personaName = personas.find((p) => p.personaId === personaId)?.name ?? initialName;
   const [editableContent, setEditableContent] = useState(content);
   const [isRegenerating, setIsRegenerating] = useState(false);
 
@@ -497,7 +478,7 @@ function GeneratedTextDetail({
           knowledgeCardIds:
             !isBuiltInForRegeneration && knowledgeCardsToUse.length > 0 ? knowledgeCardsToUse : undefined,
           document: editableContent, // Include the current draft in the textarea
-          context: `Browser tab context:\nTitle: ${activeTab}\n\nContent:\n${browserContent}`,
+          context: `Browser tab context:\nSource: ${activeTab}\n\nContent:\n${browserContent}`,
         };
 
         const response = await api.generateText(request);
@@ -513,11 +494,7 @@ function GeneratedTextDetail({
         setEditableContent(response.content);
         return response.content;
       } catch (error) {
-        await showToast({
-          style: Toast.Style.Failure,
-          title: "Regeneration Failed",
-          message: error instanceof Error ? error.message : "Unknown error",
-        });
+        await showToast(failureToast(error, "Regeneration Failed"));
         throw error; // Re-throw so the calling function can handle it
       } finally {
         setIsRegenerating(false);
@@ -560,7 +537,8 @@ function GeneratedTextDetail({
         knowledgeCardIds={knowledgeCardIds}
         personas={personas}
         knowledgeCards={knowledgeCards}
-        onSuccess={(newContent) => {
+        onSuccess={(newContent, voice) => {
+          setVoice(voice);
           setEditableContent(newContent);
         }}
       />,
@@ -584,48 +562,28 @@ function GeneratedTextDetail({
             title="Copy and Close"
             onAction={handleCopyAndClose}
             icon="✅"
-            shortcut={{ modifiers: ["cmd", "shift"], key: "return" }}
+            shortcut={primaryShortcut("return", "shift")}
           />
           <Action
             title="Copy to Clipboard"
             onAction={() => Clipboard.copy(editableContent)}
             icon="📋"
-            shortcut={{ modifiers: ["cmd"], key: "c" }}
+            shortcut={primaryShortcut("c")}
           />
           <Action
             title="Copy Original"
             onAction={() => Clipboard.copy(content)}
             icon="📄"
-            shortcut={{ modifiers: ["cmd", "shift"], key: "c" }}
+            shortcut={primaryShortcut("c", "shift")}
           />
 
           <ActionPanel.Section title="Regenerate Content">
-            <Action title="Rewrite" onAction={handleRewrite} icon="🔄" shortcut={{ modifiers: ["cmd"], key: "1" }} />
-            <Action
-              title="Custom Prompt"
-              onAction={handleCustomPrompt}
-              icon="💬"
-              shortcut={{ modifiers: ["cmd"], key: "2" }}
-            />
-            <Action
-              title="Make Shorter"
-              onAction={handleMakeShorter}
-              icon="✂️"
-              shortcut={{ modifiers: ["cmd"], key: "3" }}
-            />
-            <Action
-              title="Make Longer"
-              onAction={handleMakeLonger}
-              icon="➕"
-              shortcut={{ modifiers: ["cmd"], key: "4" }}
-            />
+            <Action title="Rewrite" onAction={handleRewrite} icon="🔄" shortcut={primaryShortcut("1")} />
+            <Action title="Custom Prompt" onAction={handleCustomPrompt} icon="💬" shortcut={primaryShortcut("2")} />
+            <Action title="Make Shorter" onAction={handleMakeShorter} icon="✂️" shortcut={primaryShortcut("3")} />
+            <Action title="Make Longer" onAction={handleMakeLonger} icon="➕" shortcut={primaryShortcut("4")} />
 
-            <Action
-              title="Improve Clarity"
-              onAction={handleImproveClarity}
-              icon="👁️"
-              shortcut={{ modifiers: ["cmd"], key: "5" }}
-            />
+            <Action title="Improve Clarity" onAction={handleImproveClarity} icon="👁️" shortcut={primaryShortcut("5")} />
           </ActionPanel.Section>
         </ActionPanel>
       }
@@ -660,15 +618,35 @@ function CustomPromptForm({
   knowledgeCardIds: string[];
   personas: Persona[];
   knowledgeCards: KnowledgeCard[];
-  onSuccess: (newContent: string) => void;
+  onSuccess: (
+    newContent: string,
+    voice: { personaId: string; knowledgeCardIds: string[]; knowledgeCards: KnowledgeCard[] },
+  ) => void;
 }) {
   const { pop } = useNavigation();
   const [customPrompt, setCustomPrompt] = useState("");
-  const [selectedPersonaId, setSelectedPersonaId] = useState(personaId);
-  const [selectedKnowledgeCardIds, setSelectedKnowledgeCardIds] = useState(knowledgeCardIds);
+  const {
+    personaId: selectedPersonaId,
+    ids: selectedKnowledgeCardIds,
+    cards,
+    change: setSelectedPersonaId,
+    select: setSelectedKnowledgeCardIds,
+    snapshot,
+    loading,
+    failed,
+  } = usePersonaCards(personas, { personaId, cards: knowledgeCards, ids: knowledgeCardIds });
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const handleSubmit = useCallback(async () => {
+  const handleSubmit = async () => {
+    if (failed) {
+      await setSelectedPersonaId(selectedPersonaId);
+      return;
+    }
+    const active = snapshot(selectedPersonaId);
+    if (!active) {
+      await showToast({ style: Toast.Style.Failure, title: "Wait for the selected persona to load" });
+      return;
+    }
     if (!customPrompt.trim()) {
       await showToast({
         style: Toast.Style.Failure,
@@ -680,28 +658,32 @@ function CustomPromptForm({
 
     try {
       setIsSubmitting(true);
-      const newContent = await onPromptSubmit(customPrompt.trim(), selectedPersonaId, selectedKnowledgeCardIds);
-      onSuccess(newContent);
+      const newContent = await onPromptSubmit(customPrompt.trim(), selectedPersonaId, active.ids);
+      onSuccess(newContent, {
+        personaId: selectedPersonaId,
+        knowledgeCards: cards,
+        knowledgeCardIds: active.ids,
+      });
       pop(); // Go back to the GeneratedTextDetail view
     } catch (error) {
-      await showToast({
-        style: Toast.Style.Failure,
-        title: "Custom Prompt Failed",
-        message: error instanceof Error ? error.message : "Unknown error",
-      });
+      await showToast(failureToast(error, "Custom Prompt Failed"));
     } finally {
       setIsSubmitting(false);
     }
-  }, [customPrompt, onPromptSubmit, onSuccess, pop]);
+  };
 
   return (
     <Form
       actions={
         <ActionPanel>
-          <Action.SubmitForm title="Apply Custom Prompt" onSubmit={handleSubmit} icon="✨" />
+          <Action.SubmitForm
+            title={failed ? "Retry Loading Knowledge Cards" : "Apply Custom Prompt"}
+            onSubmit={handleSubmit}
+            icon="✨"
+          />
         </ActionPanel>
       }
-      isLoading={isSubmitting}
+      isLoading={isSubmitting || loading}
     >
       <Form.TextArea
         id="customPrompt"
@@ -729,14 +711,16 @@ function CustomPromptForm({
         ))}
       </Form.Dropdown>
 
+      {failed && <Form.Description text="Could not load Knowledge Cards. Press Return to retry." />}
       <Form.TagPicker
+        key={selectedPersonaId}
         id="knowledgeCardIds"
         title="Knowledge"
         value={selectedKnowledgeCardIds}
         onChange={setSelectedKnowledgeCardIds}
         info="Knowledge cards to apply"
       >
-        {(knowledgeCards || []).map((knowledgeCard, index) => (
+        {cards.map((knowledgeCard, index) => (
           <Form.TagPicker.Item
             key={knowledgeCard.knowledgeCardId || `knowledgeCard-${index}`}
             value={knowledgeCard.knowledgeCardId}
@@ -764,4 +748,4 @@ function Command() {
   );
 }
 
-export default Command;
+export default withAuthentication(Command);
