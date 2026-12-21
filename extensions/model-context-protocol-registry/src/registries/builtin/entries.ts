@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "mesh",
+    title: "Mesh",
+    description:
+      "Search and manage the people in your Mesh personal CRM: find contacts by name, company or location, read notes, interactions, reminders and upcoming birthdays, and create or update contacts, notes and groups. Official server run by Mesh. Hosted Streamable HTTP server at https://mcp.me.sh/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in, no API key in the configuration. A Mesh account is required (me.sh).",
+    icon: "https://me.sh/apple-touch-icon.png",
+    homepage: "https://library.me.sh/knowledge-base/mcp-server/",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.me.sh/mcp"],
+    },
+    remoteUrl: "https://mcp.me.sh/mcp",
+  },
+  {
     name: "ojo-de-fuego-radar",
     title: "Ojo de Fuego Radar",
     description:
