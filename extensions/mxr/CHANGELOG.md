@@ -1,6 +1,6 @@
 # mxr changelog
 
-## [Brand Icon Update] - {PR_MERGE_DATE}
+## [Brand Icon Update] - 2026-12-21
 
 - Update the extension icon to the new Terminal Mail Primitive mxr logo used across the iOS, macOS, and web apps.
 
