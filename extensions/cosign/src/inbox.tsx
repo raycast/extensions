@@ -3,6 +3,7 @@ import { useState } from "react";
 import {
   Action,
   ActionPanel,
+  Alert,
   Color,
   confirmAlert,
   Detail,
@@ -126,6 +127,7 @@ function RequestActions({ request, settle }: { request: NetworkRequest; settle: 
       <Action
         title="Accept Connection"
         icon={Icon.CheckCircle}
+        style={isPrivate ? Action.Style.Destructive : undefined}
         onAction={async () => {
           const ok = await confirmAlert(
             isPrivate
@@ -133,7 +135,7 @@ function RequestActions({ request, settle }: { request: NetworkRequest; settle: 
                   title: `Accept ${request.display.name} and Reveal Who You Are?`,
                   message:
                     "This is a private introduction. Accepting shows them your identity, and you can't undo that.",
-                  primaryAction: { title: "Accept and Reveal" },
+                  primaryAction: { title: "Accept and Reveal", style: Alert.ActionStyle.Destructive },
                 }
               : {
                   title: `Accept ${request.display.name}?`,
