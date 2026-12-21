@@ -1,6 +1,6 @@
 # Opportunity Radar Changelog
 
-## [Personal Tracks and Widget Positions] - {PR_MERGE_DATE}
+## [Personal Tracks and Widget Positions] - 2026-12-21
 
 - Choose public channels and personal tracks for fixed positions in the widget.
 - Create, edit, stop, resume and delete tracks in Raycast. Changes sync with AgentRouter.
