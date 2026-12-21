@@ -5,7 +5,7 @@ import { createTask, fetchTaskLists, updateTask } from "./api";
 import { getDeadlineFields, getTaskDeadline } from "./deadlines";
 import { refreshMenuBar } from "./menu-bar-refresh";
 import SignOutAction from "./sign-out-action";
-import { getPreferredTaskList, rememberTaskList } from "./task-lists";
+import { getLastTaskListId, getPreferredTaskList, rememberTaskList } from "./task-lists";
 
 export default function TaskForm(props: {
   draftValues?: TaskFormValues;
@@ -23,7 +23,7 @@ export default function TaskForm(props: {
       deadline: props.draftValues?.deadline ?? initialDeadline,
       name: props.task?.name ?? (props.initialName || props.draftValues?.name) ?? "",
       notes: props.task?.notes ?? props.draftValues?.notes ?? "",
-      taskListId: props.task ? String(props.task.taskListId) : (props.draftValues?.taskListId ?? ""),
+      taskListId: props.task ? String(props.task.taskListId) : (props.draftValues?.taskListId ?? getLastTaskListId()),
     },
     onSubmit: async (formValues) => {
       const toast = await showToast({
@@ -89,8 +89,9 @@ export default function TaskForm(props: {
 
   useEffect(() => {
     const preferredTaskList = getPreferredTaskList(taskLists ?? []);
+    const isTaskListKnown = taskLists?.some((taskList) => String(taskList.id) === values.taskListId);
 
-    if (preferredTaskList && !values.taskListId) {
+    if (preferredTaskList && !isTaskListKnown) {
       setValue("taskListId", String(preferredTaskList.id));
     }
   }, [taskLists]);
@@ -121,7 +122,11 @@ export default function TaskForm(props: {
       ) : (
         <Form.Dropdown title="List" {...itemProps.taskListId}>
           {(values.taskListId ? (taskLists ?? []) : []).map((taskList) => (
-            <Form.Dropdown.Item key={taskList.id} title={taskList.name} value={String(taskList.id)} />
+            <Form.Dropdown.Item
+              key={taskList.id}
+              title={taskList.name.toLocaleUpperCase()}
+              value={String(taskList.id)}
+            />
           ))}
         </Form.Dropdown>
       )}

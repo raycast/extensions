@@ -1,5 +1,10 @@
 # Resilience Club Changelog
 
+## [Last List Fix] - {PR_MERGE_DATE}
+
+- Fixed Create Task opening on the first list instead of the list used last.
+- Task lists are shown in uppercase in Today, the menu bar, Open Resilience Club and the list pickers.
+
 ## [Last List Kept and Uppercase Names] - 2026-12-17
 
 - Create Task opens on the list used last, instead of the first one.
