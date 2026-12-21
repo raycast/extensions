@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add Mimon MCP Server] - {PR_MERGE_DATE}
+## [Add Mimon MCP Server] - 2026-12-21
 
 - Add Mimon to the official registry: Brands follow their Creator launches on X (Creators, posts, views, clicks, cost per 1,000 views) and draft a new launch; Creators see their offers and earnings. Hosted Streamable HTTP server at https://getmimon.com/api/mcp with OAuth 2.1 sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
 
