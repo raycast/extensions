@@ -84,7 +84,7 @@ export function hourLayers(spans: readonly Span[], start: number, end: number, t
     return { start: lo, end: hi, activity: state === "recorded" ? active[0].activity : null, state };
   });
 }
-function localHourEdges(start: number, end: number) {
+export function localHourEdges(start: number, end: number) {
   const marks = [start];
   // Step by actual minutes. This naturally sees both repeated DST hours, and
   // keeps boundaries of half-hour DST changes even if the local minute is :30.

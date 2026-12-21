@@ -1,4 +1,5 @@
 import { dateKey, shiftDay, type Entry, type WeekSummary } from "daily-karte";
+import { localHourEdges, MINUTE, type ChartRecord } from "./activity-views";
 
 export interface TimedChartPoint {
   time: number;
@@ -37,17 +38,16 @@ export interface ActivityWeekSeriesItem {
 }
 
 /**
- * The next whole local hour after `time`, found on a 15 minute grid because every time zone offset is a
- * multiple of that. A clock change can make an hour 30 or 90 minutes long, and the hour repeated when
- * clocks go back is a bucket of its own.
+ * Widgets read activity estimates only, without notes. Rebuild the entries the summaries expect from them.
  */
-function nextLocalHour(time: number): number {
-  const step = 15 * 60_000;
-  let next = time + step;
-  while (new Date(next).getMinutes() !== 0) {
-    next += step;
-  }
-  return next;
+export function recordsToEntries(records: readonly ChartRecord[]): Entry[] {
+  return records.map((record) => ({
+    ...record,
+    duration: record.start === null ? null : Math.round((record.end - record.start) / MINUTE),
+    note: "",
+    estimated: true,
+    createdAt: record.end,
+  }));
 }
 
 function localDayStart(day: string): number {
@@ -68,8 +68,11 @@ export function hourlyTodaySeries(entries: Entry[], day: string, now = Date.now(
   const points: TimedChartPoint[] = [];
   let timedMinutes = 0;
 
-  for (let hourStart = start; hourStart < end;) {
-    const hourEnd = Math.min(end, nextLocalHour(hourStart));
+  // The same hour boundaries as the day view, so clock changes of 30 minutes or a repeated hour line up.
+  const edges = localHourEdges(start, end);
+  for (let index = 0; index < edges.length - 1; index++) {
+    const hourStart = edges[index];
+    const hourEnd = edges[index + 1];
     if (hourStart <= cutoff || points.length === 0) {
       let bucketMinutes = 0;
       for (const entry of timedEntries) {
@@ -83,7 +86,6 @@ export function hourlyTodaySeries(entries: Entry[], day: string, now = Date.now(
       timedMinutes += bucketMinutes;
       points.push({ time: hourStart, value: rounded });
     }
-    hourStart = hourEnd;
   }
 
   // Widget.Charts needs at least two points to draw a line (e.g. during 00:00-00:59).

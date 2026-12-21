@@ -2,21 +2,24 @@ import { Color, Widget } from "@raycast/api";
 import { dateKey, formatDuration, summarizeDay, summarizeWeek } from "daily-karte";
 import { getWidgetSession } from "../auth";
 import { ACTIVITY_COLORS, activityIcon, useLoad } from "../components";
-import { activityWeekSeries, hourlyTodaySeries, weeklyTotalsSeries } from "../lib/charts";
-import { FirestoreClient } from "../lib/firestore";
+import { activityWeekSeries, hourlyTodaySeries, recordsToEntries, weeklyTotalsSeries } from "../lib/charts";
+import { readWidgetRecords } from "../lib/activity-query";
+import { periodBounds } from "../lib/activity-views";
 import { WidgetAuthActions, WidgetNavigationActions } from "./shared";
 
 async function loadChartsData() {
   const session = await getWidgetSession();
   if (!session) return null;
-  const today = dateKey();
-  const entries = await new FirestoreClient(session).week(today);
+  const now = Date.now();
+  const today = dateKey(now);
+  const { from, through } = periodBounds(now, "week");
+  const entries = recordsToEntries(await readWidgetRecords(session, from, through));
   const daySummary = summarizeDay(entries, today);
   const weekSummary = summarizeWeek(entries, today);
   return {
     today,
     daySummary,
-    todayHourly: hourlyTodaySeries(entries, today),
+    todayHourly: hourlyTodaySeries(entries, today, now),
     weekSeries: weeklyTotalsSeries(weekSummary, today),
     activities: activityWeekSeries(weekSummary, today, 10),
   };
@@ -61,9 +64,10 @@ export default function ActivityCharts() {
             min={value.todayHourly.min}
             max={value.todayHourly.max}
             accessories={[
-              value.daySummary.totalMinutes > 0
+              value.todayHourly.timedMinutes > 0
                 ? {
-                    text: formatDuration(value.daySummary.totalMinutes),
+                    // The plotted minutes, so an activity that crosses midnight is not counted twice.
+                    text: formatDuration(value.todayHourly.timedMinutes),
                     tooltip: `${recordCountLabel(value.daySummary.count)} today`,
                   }
                 : value.daySummary.count > 0

@@ -2,16 +2,19 @@ import { Widget } from "@raycast/api";
 import { dateKey, formatDuration } from "daily-karte";
 import { getWidgetSession } from "../auth";
 import { ACTIVITY_COLORS, activityIcon, useLoad } from "../components";
-import { dayTimelineItems, formatEntryTimeRange } from "../lib/charts";
-import { FirestoreClient } from "../lib/firestore";
+import { dayTimelineItems, formatEntryTimeRange, recordsToEntries } from "../lib/charts";
+import { readWidgetRecords } from "../lib/activity-query";
+import { periodBounds } from "../lib/activity-views";
 import { todayPresentation } from "../lib/presentation";
 import { WidgetAuthActions, WidgetNavigationActions } from "./shared";
 
 async function loadTimelineData() {
   const session = await getWidgetSession();
   if (!session) return null;
-  const day = dateKey();
-  const entries = await new FirestoreClient(session).day(day);
+  const now = Date.now();
+  const day = dateKey(now);
+  const { from, through } = periodBounds(now, "day");
+  const entries = recordsToEntries(await readWidgetRecords(session, from, through));
   const presentation = todayPresentation(entries, day);
   return {
     summary: presentation.summary,
