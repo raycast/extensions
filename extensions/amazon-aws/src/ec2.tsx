@@ -38,7 +38,9 @@ function EC2Instance({ instance }: { instance: Instance }) {
           <AwsAction.Console url={resourceToConsoleLink(instance.InstanceId, "AWS::EC2::Instance")} />
           <Action.OpenInBrowser
             title="Open in Session Manager"
-            url={createSsoLoginUri(`${AWS_URL_BASE}/systems-manager/session-manager/${instance.InstanceId}?region=${AWS_REGION}#:`)}
+            url={createSsoLoginUri(
+              `${AWS_URL_BASE}/systems-manager/session-manager/${instance.InstanceId}?region=${AWS_REGION}#:`,
+            )}
             shortcut={{
               Windows: { modifiers: ["ctrl"], key: "r" },
               macOS: { modifiers: ["cmd"], key: "r" },

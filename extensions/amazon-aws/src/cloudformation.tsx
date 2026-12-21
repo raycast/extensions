@@ -90,19 +90,13 @@ const CloudFormationStacks = ({ setResourceType }: SetResourceType) => {
                   icon={Icon.Eye}
                   title="Show Stack Resources"
                   target={<CloudFormationStackResources stack={s} />}
-                  shortcut={{
-                    Windows: { modifiers: ["ctrl"], key: "r" },
-                    macOS: { modifiers: ["cmd"], key: "r" },
-                  }}
+                  shortcut={{ modifiers: ["ctrl"], key: "r" }}
                   onPush={() => visit(s)}
                 />
                 <Action
                   icon={Icon.LockUnlocked}
                   title="Update Termination Protection"
-                  shortcut={{
-                    Windows: { modifiers: ["ctrl"], key: "t" },
-                    macOS: { modifiers: ["cmd"], key: "t" },
-                  }}
+                  shortcut={{ modifiers: ["ctrl"], key: "t" }}
                   onAction={async () => {
                     await visit(s);
                     await updateTerminationProtection(s.StackName || "");
