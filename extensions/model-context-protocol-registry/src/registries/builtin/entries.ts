@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "chargebackdesk",
+    title: "ChargebackDesk",
+    description:
+      "Work on the disputes (chargebacks) on your Stripe account from your AI assistant: list each dispute with its deadline, see what a response needs, save your answers to its questions, and read the response and evidence written from Stripe's records and yours. Responses are sent on the ChargebackDesk website, never from the chat; three tools change ChargebackDesk's own records only. Official server run by ChargebackDesk. Hosted Streamable HTTP server at https://app.thechargebackdesk.com/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth sign-in, no API key in the configuration. A ChargebackDesk account with your Stripe account connected is required; connecting costs nothing.",
+    icon: "https://thechargebackdesk.com/assets/apple-touch-icon.png",
+    homepage: "https://thechargebackdesk.com/assistants/mcp?ref=raycast",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://app.thechargebackdesk.com/mcp"],
+    },
+    remoteUrl: "https://app.thechargebackdesk.com/mcp",
+  },
+  {
     name: "pitstop",
     title: "Pitstop",
     description:
