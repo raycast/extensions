@@ -10,12 +10,12 @@ type Input = {
 }
 
 export default withAccessToken(highseat)(async ({ site, id }: Input) => {
-  await api.delete("/sites/{site}/reports/{id}", { path: { site, id } })
+  await api.delete("/sites/{site}/reports/{reportId}", { path: { site, reportId: id } })
   return { deleted: id }
 })
 
 export const confirmation = withAccessToken(highseat)(async ({ site, id }: Input) => {
-  const { data: report } = await api.get("/sites/{site}/reports/{id}", { path: { site, id } })
+  const { data: report } = await api.get("/sites/{site}/reports/{reportId}", { path: { site, reportId: id } })
   const label = report.name
 
   return {

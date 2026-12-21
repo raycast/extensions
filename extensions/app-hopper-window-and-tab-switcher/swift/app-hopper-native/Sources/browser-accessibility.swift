@@ -161,3 +161,48 @@ func discoverAXWindows(
   probeAXWindows(pid: pid, maxElementId: maxElementId, remaining: remaining, found: &found)
   return found
 }
+
+/// Focus commands share their arguments: app name, window ID, tab ID, expected title and an optional PID.
+/// Finds the target window among the browser's live processes before any tab is selected.
+func resolveBrowserFocusTarget(
+  args: [String],
+  domain: String,
+  browser: String,
+  maxElementId: UInt64,
+  enhancedUI: Bool = false,
+  isValidTabId: (String) -> Bool = { _ in true }
+) throws -> (appName: String, windowId: CGWindowID, tabId: String, expectedTitle: String, window: AXUIElement, pid: Int32) {
+  func failure(_ code: Int, _ message: String) -> NSError {
+    NSError(domain: domain, code: code, userInfo: [NSLocalizedDescriptionKey: message])
+  }
+  guard AXIsProcessTrusted() else {
+    throw failure(1, "Accessibility permission is required to switch \(browser) tabs.")
+  }
+  guard args.count >= 4 else { throw failure(2, "Missing arguments for focus command.") }
+
+  let appName = args[0]
+  let tabId = args[2]
+  guard isValidTabId(tabId) else { throw failure(3, "Invalid tab ID.") }
+  guard let rawWindowId = UInt32(args[1]), rawWindowId > 0 else {
+    throw failure(3, "Invalid \(browser) window ID.")
+  }
+  let windowId = CGWindowID(rawWindowId)
+
+  let pids: [Int32]
+  if args.count > 4, let pid = Int32(args[4]), pid > 0 {
+    pids = [pid]
+  } else {
+    pids = findBrowserPIDs(appName: appName, nativeWindows: [])
+  }
+  guard !pids.isEmpty else { throw failure(4, "Browser is not running") }
+
+  for pid in pids {
+    let discovered = discoverAXWindows(
+      pid: pid, expectedWindowIds: [windowId], maxElementId: maxElementId, enhancedUI: enhancedUI
+    )
+    if let window = discovered[windowId] {
+      return (appName, windowId, tabId, args[3], window, pid)
+    }
+  }
+  throw failure(5, "Browser window no longer exists")
+}

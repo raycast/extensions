@@ -60,8 +60,10 @@ export interface RuntimeState {
   /** Epoch ms until which all timeouts are paused; `-1` pauses indefinitely. */
   pausedUntil?: number;
   activeBreak?: ActiveBreak;
-  /** Epoch ms of the last scheduler run, used to detect sleep. */
+  /** Epoch ms of the last scheduler run. */
   lastTickAt?: number;
+  /** Epoch ms of the last wake from sleep that was already counted as a break. */
+  lastWakeHandledAt?: number;
 }
 
 /** The overlay writes one of these into the results folder when it closes. */
