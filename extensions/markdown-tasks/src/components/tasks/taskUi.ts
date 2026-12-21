@@ -5,6 +5,7 @@ import { openTarget, OPENER_NAMES } from "../../api/opener";
 import { DateTime } from "luxon";
 import { TaskRoot } from "../../api/taskRoot";
 import { childNotes, TaskStatus, MarkdownTask, withoutWaitingTag } from "../../api/tasks.service";
+import { Priority, PRIORITIES } from "../../api/priority";
 
 /** Things-style schedule options. */
 export const scheduleItems = {
@@ -18,6 +19,28 @@ export const statusIcons: Record<TaskStatus, Image.ImageLike> = {
   open: Icon.Circle,
   completed: { source: Icon.CheckCircle, tintColor: Color.Green },
   cancelled: { source: Icon.XMarkCircle, tintColor: Color.SecondaryText },
+};
+
+/** Priority options, highest first, Apple Reminders style. */
+export const priorityItems: Record<Priority, { title: string; icon: Image.ImageLike }> = {
+  highest: { title: "Highest", icon: { source: Icon.Exclamationmark3, tintColor: Color.Red } },
+  high: { title: "High", icon: { source: Icon.Exclamationmark2, tintColor: Color.Orange } },
+  medium: { title: "Medium", icon: { source: Icon.Exclamationmark, tintColor: Color.Yellow } },
+  low: { title: "Low", icon: { source: Icon.ChevronDown, tintColor: Color.Blue } },
+  lowest: { title: "Lowest", icon: { source: Icon.ChevronDownSmall, tintColor: Color.SecondaryText } },
+};
+export const priorityList = PRIORITIES.map((value) => ({ value, ...priorityItems[value] }));
+
+/** Row accessory for a task's priority; none when it has no priority. */
+export function priorityAccessory(task: Pick<MarkdownTask, "priority">): List.Item.Accessory[] {
+  if (!task.priority) return [];
+  const item = priorityItems[task.priority];
+  return [{ icon: item.icon, tooltip: `${item.title} priority` }];
+}
+
+export const PRIORITY_SHORTCUT: Keyboard.Shortcut = {
+  macOS: { modifiers: ["cmd", "shift"], key: "p" },
+  Windows: { modifiers: ["ctrl", "shift"], key: "p" },
 };
 
 export const waitingIcon: Image.ImageLike = { source: Icon.Hourglass, tintColor: Color.Orange };

@@ -23,6 +23,7 @@ test("dark-mode list icon allowlist contains exactly the requested agents", () =
     "grok-icon.svg",
     "opencode-go-icon.svg",
     "synthetic-icon.svg",
+    "vercel-token-pass-icon.svg",
     "zai-icon.svg",
   ]);
 

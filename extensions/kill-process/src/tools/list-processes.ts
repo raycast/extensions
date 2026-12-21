@@ -62,7 +62,12 @@ const validateResults = (processes: Process[], searchTerms?: string[]): void => 
  */
 export default async function listProcesses(input?: Input): Promise<Process[]> {
   // The creation time token only matters to this extension's own kill code.
-  const processes = (await fetchRunningProcesses()).map((item) => ({ ...item, startedAt: undefined }));
+  const processes = (await fetchRunningProcesses()).map((item) => ({
+    ...item,
+    startedAt: undefined,
+    responsiblePid: undefined,
+    childProcesses: undefined,
+  }));
 
   const filteredProcesses = filterProcessesBySearchTerm(processes, input?.searchTerm);
   validateResults(filteredProcesses, input?.searchTerm);

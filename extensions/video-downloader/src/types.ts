@@ -21,4 +21,7 @@ export type Video = {
   duration: number;
   live_status: string | null;
   formats: Format[];
+  // Per language code, the files a site offers; only their presence and name are read.
+  subtitles?: Record<string, { ext?: string; name?: string }[]>;
+  automatic_captions?: Record<string, { ext?: string; name?: string }[]>;
 };

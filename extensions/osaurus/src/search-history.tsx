@@ -1,18 +1,24 @@
-import { Action, ActionPanel, Icon, Keyboard, List, open, showToast, Toast } from "@raycast/api";
+import { Action, ActionPanel, Icon, Keyboard, List, openExtensionPreferences } from "@raycast/api";
 import { useCachedState, usePromise } from "@raycast/utils";
 import { useState } from "react";
 import { useSelectionDetail } from "./hooks/use-selection-detail";
 import { exportMarkdown, exportName, getTurns, searchSessions, type Turn } from "./lib/history";
 import { escapeMarkdown, saveMarkdownToDownloads } from "./lib/markdown";
-import { copyError } from "./lib/copy-error";
-import { appToStart, OsaurusNotFoundError } from "./lib/osaurus";
+import { errorView, ServerDownError } from "./lib/osaurus";
+import { openInOsaurus, OSAURUS_CHATS_SINCE, OSAURUS_CHATS_URL } from "./lib/server-toast";
+import { ServerDownEmptyView } from "./components/server-down";
 
 export default function Command() {
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState<string | null>(null);
   const [showDetail, setShowDetail] = useCachedState<boolean>("show-detail-history", true);
-  const { data: sessions, isLoading, error } = usePromise(searchSessions, [query]);
-  const { value: turns, error: turnsError, isLoading: isLoadingTurns } = useSelectionDetail(selected, getTurns);
+  const { data: sessions, isLoading, error, revalidate } = usePromise(searchSessions, [query]);
+  const {
+    value: turns,
+    error: turnsError,
+    isLoading: isLoadingTurns,
+    revalidate: reloadTurns,
+  } = useSelectionDetail(selected, getTurns);
 
   return (
     <List
@@ -24,8 +30,19 @@ export default function Command() {
       onSelectionChange={setSelected}
       searchBarPlaceholder="Search chats…"
     >
-      {error ? (
-        <List.EmptyView icon={Icon.Warning} title="Couldn't read your Osaurus history" description={error.message} />
+      {error instanceof ServerDownError ? (
+        <ServerDownEmptyView onReady={revalidate} />
+      ) : error ? (
+        <List.EmptyView
+          {...errorView(error, "Couldn't read your Osaurus history")}
+          description={error.message}
+          actions={
+            <ActionPanel>
+              <Action title="Try Again" icon={Icon.ArrowClockwise} onAction={revalidate} />
+              <Action title="Open Extension Preferences" icon={Icon.Gear} onAction={openExtensionPreferences} />
+            </ActionPanel>
+          }
+        />
       ) : (
         <List.EmptyView
           icon={Icon.Message}
@@ -39,7 +56,7 @@ export default function Command() {
           id={s.id}
           title={s.title}
           icon={s.pinned ? Icon.Tack : Icon.Message}
-          accessories={[{ date: new Date(s.updated_at * 1000) }]}
+          accessories={[{ date: new Date(s.updated_at) }]}
           detail={
             <List.Item.Detail
               isLoading={selected === s.id && isLoadingTurns}
@@ -53,17 +70,26 @@ export default function Command() {
               metadata={
                 <List.Item.Detail.Metadata>
                   <List.Item.Detail.Metadata.Label title="Model" text={s.selected_model ?? "—"} />
-                  <List.Item.Detail.Metadata.Label title="Messages" text={String(s.turn_count)} />
-                  <List.Item.Detail.Metadata.Label
-                    title="Started"
-                    text={new Date(s.created_at * 1000).toLocaleString()}
-                  />
+                  {selected === s.id && turns && (
+                    <List.Item.Detail.Metadata.Label title="Messages" text={String(turns.length)} />
+                  )}
+                  <List.Item.Detail.Metadata.Label title="Started" text={new Date(s.created_at).toLocaleString()} />
                 </List.Item.Detail.Metadata>
               }
             />
           }
           actions={
             <ActionPanel>
+              {selected === s.id && turnsError && (
+                <Action
+                  title="Try Again"
+                  icon={Icon.ArrowClockwise}
+                  onAction={() => {
+                    revalidate();
+                    reloadTurns();
+                  }}
+                />
+              )}
               {turns && (
                 <>
                   <Action.CopyToClipboard title="Copy Conversation as Markdown" content={exportMarkdown(s, turns)} />
@@ -76,20 +102,10 @@ export default function Command() {
                 </>
               )}
               <Action
-                title="Open Osaurus"
+                title="Open All Chats in Osaurus"
                 icon={Icon.AppWindow}
                 shortcut={Keyboard.Shortcut.Common.Open}
-                // The Osaurus you run. Osaurus has no link to a specific chat, and a bare osaurus:// opens pairing.
-                onAction={async () => {
-                  const app = await appToStart();
-                  if (app) await open(app);
-                  else
-                    await showToast({
-                      style: Toast.Style.Failure,
-                      title: "Couldn't find Osaurus",
-                      primaryAction: copyError(new OsaurusNotFoundError()),
-                    });
-                }}
+                onAction={() => openInOsaurus(OSAURUS_CHATS_URL, OSAURUS_CHATS_SINCE)}
               />
               <Action
                 title={showDetail ? "Hide Sidebar" : "Show Sidebar"}

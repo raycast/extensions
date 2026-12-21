@@ -16,6 +16,7 @@ import { execa } from "execa";
 import { format } from "date-fns";
 import {
   cookiesFromBrowser,
+  getCommonArgs,
   getffmpegPath,
   getffprobePath,
   getWingetPath,
@@ -189,7 +190,8 @@ async function runSetupChecks(): Promise<SetupCheck[]> {
   }
 
   const browser = cookiesFromBrowser && cookiesFromBrowser !== "none" ? cookiesFromBrowser : undefined;
-  const args = ["-v", ...(browser ? ["--cookies-from-browser", browser] : [])];
+  // The same shared options downloads get, so the config preference and cookies apply here too.
+  const args = ["-v", ...getCommonArgs()];
   // Same PATH the downloads run with, so a JavaScript runtime found here is one
   // a download will find.
   const { all = "" } = await execa(ytdlPath, args, { env: getYtdlpEnv(ytdlPath), all: true, reject: false });
