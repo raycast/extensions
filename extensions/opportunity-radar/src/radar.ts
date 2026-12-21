@@ -1,8 +1,14 @@
 import { Cache } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
-import { useEffect, useMemo } from "react";
-import { api, readChecks, SignInRequired } from "./account";
-import { type Feed, matches } from "./matching";
+import { useEffect, useMemo, useState } from "react";
+import {
+  api,
+  hasSession,
+  readChecks,
+  signedInAccount,
+  SignInRequired,
+} from "./account";
+import { type Feed } from "./matching";
 import { ageOf, type Story } from "./stories";
 
 type Match = Pick<
@@ -10,18 +16,56 @@ type Match = Pick<
   "id" | "channel" | "title" | "headline" | "source" | "summary" | "topics"
 > &
   Partial<Story> & { url: string; published: string };
-type Check = {
+export type Check = {
+  suggestedDescription?: string;
+  revision: number;
+  cron?: string;
+  timezone?: string;
+  dailyCap?: string;
+  running?: boolean;
+  summary?: Partial<Record<Story["source"], number>>;
+  limitReached?: boolean;
   id: string;
   status: "stopped" | "active" | "paused" | "error";
   warning?: "low" | "paused";
   filters: Omit<Feed, "id">;
   matches: Match[];
+  hour: number;
   cap: string;
   next?: string;
   cost?: string;
   checked?: string;
 };
-type Snapshot = { balance: string; feeds: Check[] };
+export type Snapshot = {
+  canManage: boolean;
+  enabled: boolean;
+  owner: string;
+  balance: string;
+  feeds: Check[];
+};
+
+// A new immediate search is due before the worker claims it on the next tick.
+export function searching(check?: Check) {
+  return (
+    !!check &&
+    (check.running ||
+      (check.status === "active" &&
+        !!check.next &&
+        Date.parse(check.next) <= Date.now()))
+  );
+}
+
+export function trackStatus(check: Check) {
+  if (searching(check)) return "Searching…";
+  if (check.status === "stopped") return "Stopped";
+  if (check.status === "paused") return "Paused · Add funds";
+  if (check.limitReached) return "Spending limit reached";
+  if (check.status === "error") return "Update failed";
+  if (!check.checked && check.next)
+    return "First search " + new Date(check.next).toLocaleString();
+  const n = check.matches.length;
+  return n + (n === 1 ? " match" : " matches");
+}
 const cache = new Cache({ namespace: "opportunity-public" });
 const key = "public-v7";
 const pacificDay = new Intl.DateTimeFormat("en-US", {
@@ -149,33 +193,123 @@ async function loadPublic() {
   return posts;
 }
 
-// Several commands can share one in-flight OAuth refresh. Private results stay in memory.
-let syncing: Promise<Snapshot | undefined> | undefined;
-function sync() {
-  syncing ??= (readChecks() as Promise<Snapshot | undefined>).finally(() => {
-    syncing = undefined;
-  });
-  return syncing;
+// Share one in-memory snapshot and one polling loop across all screens in a command.
+// Other commands and the widget receive only a change signal, never private data.
+type Personal = { data?: Snapshot; error?: unknown };
+type TrackSync = { settled?: Personal; pending: boolean };
+const changes = new Cache({ namespace: "opportunity-track-changes" });
+const listeners = new Set<(value: TrackSync) => void>();
+let generation = 0;
+let request: Promise<void> | undefined;
+let current: Personal | undefined;
+let timer: ReturnType<typeof setTimeout> | undefined;
+let unsubscribe: (() => void) | undefined;
+let sessionTimer: ReturnType<typeof setInterval> | undefined;
+let searchingSince = 0;
+let lastChange: string | undefined;
+
+function pollTracks() {
+  if (request) return request;
+  const version = generation;
+  clearTimeout(timer);
+  // Keep the last response visible while Raycast waits for the new one.
+  if (current) {
+    for (const listener of listeners)
+      listener({ settled: current, pending: true });
+  }
+  request = (async () => {
+    let next: Personal;
+    try {
+      next = { data: await readChecks() };
+    } catch (error) {
+      next = { error };
+    }
+    if (version !== generation) return;
+    request = undefined;
+    if (!listeners.size) return;
+    current = next;
+    for (const listener of listeners)
+      listener({ settled: next, pending: false });
+    if (next.data?.feeds.some(searching)) searchingSince ||= Date.now();
+    else searchingSince = 0;
+    const fast = searchingSince && Date.now() - searchingSince < 300000;
+    timer = setTimeout(pollTracks, fast ? 3000 : 15000);
+  })();
+  return request;
 }
 
-// Commands and widgets render errors inline, without a toast on every poll.
-const inlineErrors = { onError: () => undefined };
+function invalidate() {
+  generation++;
+  request = undefined;
+  return pollTracks();
+}
+export function tracksChanged() {
+  lastChange = String(Date.now());
+  try {
+    changes.set("updated", lastChange);
+  } catch {
+    // Other commands will catch up on the next poll. The server write succeeded.
+  }
+  return invalidate();
+}
+
+function useTracks() {
+  const [sync, setSync] = useState<TrackSync>({
+    settled: current,
+    pending: true,
+  });
+  useEffect(() => {
+    listeners.add(setSync);
+    if (current) setSync({ settled: current, pending: !!request });
+    if (listeners.size === 1) {
+      unsubscribe = changes.subscribe((_, value) => {
+        if (value !== lastChange) void invalidate();
+      });
+      // Native Logout bypasses our actions. Check local credentials while the
+      // widget is visible without increasing the rate of feed requests.
+      sessionTimer = setInterval(() => {
+        const previous = current;
+        if (!previous?.data) return;
+        void hasSession()
+          .then((active) => {
+            if (!active && current === previous) void invalidate();
+          })
+          .catch(() => undefined);
+      }, 2000);
+    }
+    void pollTracks();
+    return () => {
+      listeners.delete(setSync);
+      if (listeners.size) return;
+      clearTimeout(timer);
+      clearInterval(sessionTimer);
+      unsubscribe?.();
+      generation++;
+      request = undefined;
+      current = undefined;
+      searchingSince = 0;
+    };
+  }, []);
+  return sync;
+}
+
+export function useAccountEmail(owner?: string) {
+  const { data } = usePromise(signedInAccount, [owner], {
+    onError: () => undefined,
+  });
+  return owner && data?.id === owner ? data.email : undefined;
+}
 
 export function useRadar() {
-  const publicData = usePromise(loadPublic, [], inlineErrors);
-  const personal = usePromise(sync, [], inlineErrors);
+  const publicData = usePromise(loadPublic, [], { onError: () => undefined });
+  const { settled: personal, pending } = useTracks();
   const { revalidate: reloadPublic } = publicData;
-  const { revalidate: reloadPersonal } = personal;
   useEffect(() => {
-    const timer = setInterval(() => {
-      void reloadPublic();
-      void reloadPersonal();
-    }, 60000);
+    const timer = setInterval(() => void reloadPublic(), 60000);
     return () => clearInterval(timer);
-  }, [reloadPublic, reloadPersonal]);
-  function refresh() {
-    void reloadPublic();
-    void reloadPersonal();
+  }, [reloadPublic]);
+  async function refresh() {
+    await Promise.all([reloadPublic(), pollTracks()]);
   }
 
   const offline = !!publicData.error;
@@ -191,29 +325,40 @@ export function useRadar() {
       return true;
     });
   }, [channelPosts]);
-  const syncError = !!personal.error;
-  const snapshot = syncError ? undefined : personal.data;
+  const syncError = !!personal?.error;
+  const snapshot = personal?.data;
   // Raycast saves a widget as soon as loading ends, even with a cached snapshot.
-  const loading = publicData.isLoading || personal.isLoading;
+  const loading = publicData.isLoading || pending;
   const checks = snapshot?.feeds ?? [];
   const combined = [...checks.flatMap((c) => c.matches.map(story)), ...posts];
   const pool = [...new Map(combined.map((s) => [s.id, s])).values()];
   const label = offline ? (posts.length ? "Cached" : "Offline") : "Public";
   function forFeed(feed: Feed) {
     const check = checks.find((c) => c.id === feed.id);
-    return check ? check.matches.map(story) : matches(feed, posts);
+    return check ? check.matches.map(story) : [];
   }
   return {
     refresh,
     posts,
     channelPosts,
     checks,
+    // A signed-out account has no available tracks. Preserve unresolved
+    // columns only during a transient sync failure so the user can retry.
+    trackIds:
+      syncError && !(personal?.error instanceof SignInRequired)
+        ? undefined
+        : checks.map((c) => c.id),
+    owner: snapshot?.owner,
+    canManage: !!snapshot?.canManage,
+    enabled: !!snapshot?.enabled,
+    syncing: !personal,
+    refreshingTracks: pending,
     balance: snapshot?.balance,
     pool,
     label,
     loading,
     syncError,
-    needsSignIn: personal.error instanceof SignInRequired,
+    needsSignIn: personal?.error instanceof SignInRequired,
     forFeed,
   };
 }

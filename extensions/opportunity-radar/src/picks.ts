@@ -21,30 +21,42 @@ export function markOpened(story: Story) {
   history.set(key, JSON.stringify(Object.fromEntries(recent)));
 }
 
-export function publicPicks(posts: Story[], pageSize: 3 | 4) {
+// Raycast paginates this array itself. Empty cells must not shift later columns.
+export function fixedPages(columns: Story[][], compact: boolean) {
+  const perColumn = compact ? 3 : 1;
+  const perPage = columns.length * perColumn;
+  if (!perPage) return [];
+  const maxPages = Math.min(4, Math.floor(12 / perPage));
+  const pages = Math.min(
+    maxPages,
+    Math.max(1, ...columns.map((c) => Math.ceil(c.length / perColumn))),
+  );
+  const seen = new Set<string>();
   const read = opened();
-  function priority(p: Story) {
-    if (p.channel === "launches") return 0;
-    const seen = read[p.id];
-    const rising = (p.change ?? 0) >= 3 || (p.growth ?? 0) >= 15;
-    if (!seen || (rising && (p.sourceChecked ?? 0) > seen)) return 0;
-    return 1;
-  }
-  // Keep a spot in each group for the podium, independent of reading history.
-  const repos = posts.filter((p) => p.channel === "repos");
-  const byRead = posts
-    .filter((p) => p.channel !== "repos")
-    .sort((a, b) => priority(a) - priority(b));
-  const first = [
-    byRead.find((s) => s.channel === "pain"),
-    byRead.find((s) => s.channel === "switching"),
-    byRead.find((s) => s.channel === "launches"),
-    byRead.find((s) => s.channel === "requests"),
-  ].filter((s): s is Story => !!s);
-  const picks = [...first, ...byRead.filter((s) => !first.includes(s))];
-  repos
-    .slice(0, 3)
-    .forEach((repo, i) => picks.splice(2 + i * pageSize, 0, repo));
-  picks.push(...repos.slice(3));
-  return picks.slice(0, 3 * pageSize);
+  const lists = columns.map((items) =>
+    items
+      .map((story, index) => ({ story, index }))
+      .sort((a, b) => {
+        const seenBefore = (post: Story) =>
+          post.channel !== "launches" &&
+          post.channel !== "repos" &&
+          read[post.id] &&
+          !(
+            ((post.change ?? 0) >= 3 || (post.growth ?? 0) >= 15) &&
+            (post.sourceChecked ?? 0) > read[post.id]
+          )
+            ? 1
+            : 0;
+        return seenBefore(a.story) - seenBefore(b.story) || a.index - b.index;
+      })
+      .map((x) => x.story),
+  );
+  return Array.from({ length: pages * perPage }, (_, idx) => {
+    const column = Math.floor(idx / perColumn) % columns.length;
+    const items = lists[column];
+    while (items.length && seen.has(items[0].url)) items.shift();
+    const story = items.shift();
+    if (story) seen.add(story.url);
+    return { column, story };
+  });
 }
