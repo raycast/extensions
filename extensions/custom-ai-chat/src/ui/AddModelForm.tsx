@@ -62,13 +62,16 @@ export function AddModelForm({ onSaved, onDone, initialValues, enableDrafts, nav
   const groupInfo = useMemo(() => resolveAddGroup(baseUrl), [baseUrl]);
 
   useEffect(() => {
-    // Keep a restored draft alias if it is still valid for this Base URL;
-    // otherwise fall back to the first available key.
+    // Keep a restored draft alias only if it is still valid for this Base URL.
+    // NO_KEY_VALUE is an explicit "No API Key" choice — preserve it. A saved
+    // alias that no longer exists must NOT silently become the first key: reset
+    // to NO_KEY_VALUE so the user picks again instead of attaching a key they
+    // never chose.
     setSelectedAlias((current) => {
-      if (current !== NO_KEY_VALUE && keyOptions.some((option) => option.value === current)) {
-        return current;
+      if (current === NO_KEY_VALUE) {
+        return NO_KEY_VALUE;
       }
-      return keyOptions[0]?.value ?? NO_KEY_VALUE;
+      return keyOptions.some((option) => option.value === current) ? current : NO_KEY_VALUE;
     });
   }, [baseUrl, keyOptions]);
 
