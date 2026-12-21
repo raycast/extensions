@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add HeyAlgo MCP Server] - {PR_MERGE_DATE}
+## [Add HeyAlgo MCP Server] - 2026-12-21
 
 - Add HeyAlgo to the official registry: B2B buyer research, lead enrichment, multichannel outreach (Email, LinkedIn, SMS, AI Voice), and Master Inbox triage with approval before any live send. 130+ tools. Hosted Streamable HTTP server at https://app.heyalgo.ai/api/mcp with OAuth 2.1 sign-in (PKCE and dynamic client registration), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. A HeyAlgo account is required; free to start with 15,000 research credits.
 
