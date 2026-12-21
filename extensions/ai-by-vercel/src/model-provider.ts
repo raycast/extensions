@@ -2,6 +2,7 @@ import type { AI } from "@raycast/api";
 import { jsonSchema, streamText, tool, type ToolSet } from "ai";
 import { z } from "zod";
 import { createGateway } from "@ai-sdk/gateway";
+import { routingOptions, tokenPassModels } from "./token-pass";
 
 const catalogSchema = z.object({
   data: z.array(
@@ -19,24 +20,25 @@ const catalogSchema = z.object({
   ),
 });
 
-export function createModelProvider(options: { apiKey: string; fetch?: typeof fetch }) {
+export function createModelProvider(options: { apiKey: string; tokenPassOnly?: boolean; fetch?: typeof fetch }) {
+  const apiKey = options.apiKey?.trim();
+  if (!apiKey) throw new Error("Add your AI Gateway API key in extension preferences.");
   const fetcher = options.fetch ?? fetch;
-  const gateway = createGateway({ apiKey: options.apiKey, fetch: fetcher });
+  const gateway = createGateway({ apiKey, fetch: fetcher });
   const getModels: AI.GetModels = async () => {
     // The REST catalog includes context windows and capability tags omitted by SDK discovery.
-    const catalog = catalogSchema.parse(
-      await fetchCatalog("https://ai-gateway.vercel.sh/v1/models", options.apiKey, fetcher),
-    );
-    return catalog.data
+    const catalog = catalogSchema.parse(await fetchCatalog("https://ai-gateway.vercel.sh/v1/models", apiKey, fetcher));
+    const models = catalog.data
       .filter(
         (model) =>
           model.type === "language" &&
+          (!options.tokenPassOnly || tokenPassModels.includes(model.id)) &&
           (!model.modalities || (model.modalities.output.length === 1 && model.modalities.output[0] === "text")),
       )
       .map(
         (model): AI.RegisteredModel => ({
           id: model.id,
-          title: model.name,
+          title: `${model.name} (${tokenPassModels.includes(model.id) ? "Vercel · Token Pass" : "Vercel"})`,
           description: model.description ?? undefined,
           icon: "extension-icon.png",
           contextWindow: model.context_window || undefined,
@@ -53,10 +55,13 @@ export function createModelProvider(options: { apiKey: string; fetch?: typeof fe
           },
         }),
       );
+    if (!models.length) throw new Error("No matching AI Gateway models found. Check your model access and refresh.");
+    return models;
   };
   const streamCompletion: AI.StreamCompletion = (model, request) =>
     streamText({
       model: gateway(model.id),
+      providerOptions: routingOptions(model.id, options.tokenPassOnly),
       system: request.system,
       messages: request.messages ?? [],
       temperature: model.capabilities?.temperature?.supported ? request.temperature : undefined,

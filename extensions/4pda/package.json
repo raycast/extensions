@@ -120,5 +120,8 @@
     "lint": "ray lint",
     "publish": "npx @raycast/api@latest publish",
     "typecheck": "tsc --noEmit"
+  },
+  "overrides": {
+    "css-what": "^8.1.0"
   }
 }

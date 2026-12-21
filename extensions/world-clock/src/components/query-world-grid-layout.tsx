@@ -1,22 +1,22 @@
 import { Grid } from "@raycast/api";
-import { useMemo, useState } from "react";
-import { TimezoneId } from "../types/types";
+import { useMemo } from "react";
 import { filterTag } from "../utils/costants";
-import { isEmpty } from "../utils/common-utils";
 import { columns, rememberTag } from "../types/preferences";
 import { StarredTimeZoneGridItem, TimeZoneGridItem } from "./time-zone-grid-item";
 import { GridEmptyView } from "./grid-empty-view";
-import { useAllTimezones } from "../hooks/useAllTimezones";
 import { useStarTimezones } from "../hooks/useStarTimezones";
-import { useCurrentTime } from "../hooks/useCurrentTime";
+import { matchesStarred, searchCities, searchTimezones } from "../utils/city-timezones";
 
-export function QueryWorldGridLayout() {
-  const [tag, setTag] = useState<string>("");
-  const [region, setRegion] = useState<string>("");
-
-  const { data: allTimezonesData, isLoading: allTimezonesLoading } = useAllTimezones();
-
-  const timezones = Array.isArray(allTimezonesData) ? allTimezonesData : [];
+export function QueryWorldGridLayout(props: {
+  tag: string;
+  setTag: (tag: string) => void;
+  searchText: string;
+  setSearchText: (searchText: string) => void;
+}) {
+  const { tag, setTag, searchText, setSearchText } = props;
+  const cities = useMemo(() => searchCities(searchText), [searchText]);
+  // Raw timezones only show when no city matches, such as for "UTC" or "Europe/Rome".
+  const timezones = useMemo(() => (cities.length === 0 ? searchTimezones(searchText) : []), [cities, searchText]);
 
   const { data: starTimezonesData, isLoading: starTimezonesLoading, mutate: starTimezonesMutate } = useStarTimezones();
 
@@ -25,24 +25,19 @@ export function QueryWorldGridLayout() {
   };
 
   const starTimezones = Array.isArray(starTimezonesData) ? starTimezonesData : [];
-
-  const { data: currentTimeData } = useCurrentTime(region);
-  const currentTime = useMemo(() => {
-    return currentTimeData || undefined;
-  }, [currentTimeData]);
+  // Keep each starred timezone's index, because its actions edit starTimezones by index.
+  const starredIndexes = starTimezones.flatMap((value, index) => (matchesStarred(value, searchText) ? [index] : []));
 
   return (
     <Grid
-      inset={Grid.Inset.Small}
+      aspectRatio={"4/3"}
+      inset={Grid.Inset.Zero}
       columns={parseInt(columns)}
-      isLoading={starTimezonesLoading || allTimezonesLoading}
-      searchBarPlaceholder={"Search timezones"}
-      onSelectionChange={(id) => {
-        if (typeof id === "string" && !isEmpty(id)) {
-          setRegion((JSON.parse(id) as TimezoneId).region);
-        }
-      }}
-      throttle={true}
+      isLoading={starTimezonesLoading}
+      searchBarPlaceholder={"Search timezones or cities"}
+      filtering={false}
+      searchText={searchText}
+      onSearchTextChange={setSearchText}
       searchBarAccessory={
         starTimezones.length !== 0 ? (
           <Grid.Dropdown onChange={setTag} tooltip={"Filter tags"} storeValue={rememberTag}>
@@ -53,16 +48,20 @@ export function QueryWorldGridLayout() {
         ) : null
       }
     >
-      <GridEmptyView title={"No timezones"} command={true} extension={true} />
+      <GridEmptyView
+        title={searchText ? "No cities or timezones" : "Search for a city or timezone"}
+        command={true}
+        extension={true}
+        switchView={true}
+      />
       {(tag === "All" || tag === "Starred") && (
         <Grid.Section title={"Starred"}>
-          {starTimezones.map((value, index) => {
+          {starredIndexes.map((index) => {
             return (
               <StarredTimeZoneGridItem
                 key={index}
                 index={index}
-                timezone={value}
-                currentTime={currentTime}
+                timezone={starTimezones[index]}
                 starTimezones={starTimezones}
                 mutate={mutate}
               />
@@ -71,20 +70,35 @@ export function QueryWorldGridLayout() {
         </Grid.Section>
       )}
       {(tag === "All" || tag === "Other" || starTimezones.length === 0) && (
-        <Grid.Section title={starTimezones.length === 0 ? "All" : "Other"}>
-          {timezones.map((value, index) => {
-            return (
-              <TimeZoneGridItem
-                key={index}
-                index={index}
-                timezone={value}
-                currentTime={currentTime}
-                starTimezones={starTimezones}
-                mutate={mutate}
-              />
-            );
-          })}
-        </Grid.Section>
+        <>
+          <Grid.Section title={"Cities"}>
+            {cities.map((city, index) => {
+              return (
+                <TimeZoneGridItem
+                  key={index}
+                  index={index}
+                  timezone={city.timezone}
+                  city={city}
+                  starTimezones={starTimezones}
+                  mutate={mutate}
+                />
+              );
+            })}
+          </Grid.Section>
+          <Grid.Section title={"Timezones"}>
+            {timezones.map((value, index) => {
+              return (
+                <TimeZoneGridItem
+                  key={index}
+                  index={index}
+                  timezone={value}
+                  starTimezones={starTimezones}
+                  mutate={mutate}
+                />
+              );
+            })}
+          </Grid.Section>
+        </>
       )}
     </Grid>
   );

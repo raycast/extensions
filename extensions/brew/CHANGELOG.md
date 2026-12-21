@@ -1,6 +1,10 @@
 # Brew Changelog
 
-## [Add Homebrew widget] - {PR_MERGE_DATE}
+## [Run Upgrades in Terminal from Show Upgrades] - 2026-12-18
+
+- Added: in Show Upgrades, "Run Upgrade All / Selected in Terminal" (`⌘⌥T`) runs the selected upgrades in your configured terminal app
+
+## [Add Homebrew widget] - 2026-12-18
 
 - New: a Homebrew widget shows how many packages are outdated, split into formulae and casks, and how many Homebrew services are running. It reads what Homebrew already knows: it never runs `brew update` and sends no Homebrew analytics. Its actions open Show Upgrades and Manage Services, and refresh the counts
 

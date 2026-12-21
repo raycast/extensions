@@ -11,7 +11,7 @@ import {
   slashtype,
   type ImportResult,
 } from "./api";
-import { Connect } from "./connect";
+import { Connect, ExportActions } from "./connect";
 
 const MAX_BYTES = 1_000_000;
 
@@ -115,10 +115,11 @@ function ImportForm(props: { onImported?: () => void }) {
       actions={
         <ActionPanel>
           <Action.SubmitForm title="Import Snippets" icon={Icon.Download} onSubmit={handleSubmit} />
+          <ExportActions />
         </ActionPanel>
       }
     >
-      <Form.Description text="In Raycast, run Export Snippets. Then choose the file it saved. Snippets whose keyword is already in your library are left as they are." />
+      <Form.Description text="Run Export Snippets in Raycast. Use Actions to check one export or merge two in your browser. To add snippets, choose the file here and submit. Existing keywords are skipped." />
       <Form.FilePicker
         title="Snippets File"
         allowMultipleSelection={false}
@@ -138,6 +139,6 @@ function ImportForm(props: { onImported?: () => void }) {
 export default function Command(props: { onImported?: () => void }) {
   const { data: key, isLoading, revalidate } = usePromise(currentKey, []);
   if (isLoading) return <Form isLoading />;
-  if (!key) return <Connect onConnected={revalidate} />;
+  if (!key) return <Connect importing onConnected={revalidate} />;
   return <ImportForm {...props} />;
 }
