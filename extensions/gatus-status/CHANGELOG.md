@@ -1,6 +1,6 @@
 # Gatus Changelog
 
-## [Gatus Widgets] - {PR_MERGE_DATE}
+## [Gatus Widgets] - 2026-12-21
 
 - Add Gatus Overview, Gatus Endpoints, and Gatus Service widgets.
 - Choose an endpoint from Gatus Service and remember the selection for each Gatus instance.
