@@ -35,24 +35,24 @@ export default function AppSyncApiDetail({ apiId }: { apiId: string }) {
   const markdown = `# ${api.name}
 
 ## Overview
-**API ID:** ${api.apiId}  
-**ARN:** ${api.arn}  
-**Authentication:** ${authenticationType.text}  
+**API ID:** ${api.apiId}
+**ARN:** ${api.arn}
+**Authentication:** ${authenticationType.text}
 **Owner:** ${api.ownerContact || "Not specified"}
 
 ## Endpoints
-**GraphQL Endpoint:**  
+**GraphQL Endpoint:**
 \`${apiEndpoint}\`
 
 ${
   realtimeEndpoint
-    ? `**Realtime Endpoint:**  
+    ? `**Realtime Endpoint:**
 \`${realtimeEndpoint}\``
     : ""
 }
 
 ## Configuration
-**Logging:** ${api.logConfig?.cloudWatchLogsRoleArn ? "✅ Enabled" : "❌ Disabled"}  
+**Logging:** ${api.logConfig?.cloudWatchLogsRoleArn ? "✅ Enabled" : "❌ Disabled"}
 ${api.logConfig?.fieldLogLevel ? `**Log Level:** ${api.logConfig.fieldLogLevel}` : ""}
 ${api.logConfig?.excludeVerboseContent ? "**Exclude Verbose Content:** Yes" : ""}
 
@@ -120,8 +120,8 @@ ${Object.entries(api.tags)
             title="View API Keys"
             icon={Icon.Key}
             shortcut={{
-              Windows: { modifiers: ["ctrl"], key: "k" },
-              macOS: { modifiers: ["cmd"], key: "k" },
+              Windows: { modifiers: ["ctrl", "shift"], key: "k" },
+              macOS: { modifiers: ["cmd", "shift"], key: "k" },
             }}
             target={<AppSyncApiKeys apiId={api.apiId || ""} apiName={api.name || ""} />}
           />

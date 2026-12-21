@@ -72,8 +72,8 @@ function AppSyncApi({ api }: { api: GraphqlApi }) {
             title="View API Keys"
             icon={Icon.Key}
             shortcut={{
-              Windows: { modifiers: ["ctrl"], key: "k" },
-              macOS: { modifiers: ["cmd"], key: "k" },
+              Windows: { modifiers: ["ctrl", "shift"], key: "k" },
+              macOS: { modifiers: ["cmd", "shift"], key: "k" },
             }}
             target={<AppSyncApiKeys apiId={api.apiId || ""} apiName={api.name || ""} />}
           />

@@ -164,18 +164,15 @@ export default function SQS() {
                   target={<SendMessageForm {...{ queue, mutate }} />}
                   title="Send Message"
                   icon={Icon.Message}
-                  shortcut={{
-                    Windows: { modifiers: ["ctrl"], key: "m" },
-                    macOS: { modifiers: ["cmd"], key: "m" },
-                  }}
+                  shortcut={{ modifiers: ["ctrl"], key: "m" }}
                   onPush={() => visit(queue)}
                 />
                 <Action
                   icon={{ source: Icon.Trash, tintColor: Color.Red }}
                   title="Purge Queue"
                   shortcut={{
-                    Windows: { modifiers: ["ctrl"], key: "p" },
-                    macOS: { modifiers: ["cmd"], key: "p" },
+                    Windows: { modifiers: ["ctrl", "shift"], key: "p" },
+                    macOS: { modifiers: ["ctrl"], key: "p" },
                   }}
                   style={Action.Style.Destructive}
                   onAction={async () => {

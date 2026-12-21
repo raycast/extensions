@@ -52,7 +52,7 @@ function ECRImage({ repository }: { repository: Repository }) {
                     title="Copy Full Image URI"
                     content={`${repository.repositoryUri}:${image.imageTag}`}
                     shortcut={{
-                      Windows: { modifiers: ["ctrl", "shift"], key: "c" },
+                      Windows: { modifiers: ["ctrl", "alt"], key: "c" },
                       macOS: { modifiers: ["cmd", "ctrl"], key: "c" },
                     }}
                   />

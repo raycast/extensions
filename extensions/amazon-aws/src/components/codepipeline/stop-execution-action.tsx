@@ -26,10 +26,7 @@ export const StopExecutionAction = ({
     <ActionPanel.Submenu
       title="Stop Execution"
       icon={{ source: Icon.Stop, tintColor: Color.Red }}
-      shortcut={{
-        Windows: { modifiers: ["ctrl"], key: "s" },
-        macOS: { modifiers: ["cmd"], key: "s" },
-      }}
+      shortcut={{ modifiers: ["ctrl"], key: "s" }}
       isLoading={isLoading}
       onOpen={revalidate}
       filtering

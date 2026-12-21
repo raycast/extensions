@@ -63,7 +63,7 @@ export class AwsAction {
   }
 }
 
-function createSsoLoginUri(uri: string): string {
+export function createSsoLoginUri(uri: string): string {
   // from AWS SSO start page, start_url is https://my-sso-portal.awsapps.com/start/#
   // but in sso documentation its "https://my-sso-portal.awsapps.com/start",
   // so we should support both variants

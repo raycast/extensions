@@ -1,5 +1,6 @@
 import fs from "fs";
 import { homedir } from "os";
+import { join, basename } from "path";
 import { Readable } from "stream";
 import { ActionPanel, List, Action, Icon, showToast, Toast, Detail, Image, Keyboard } from "@raycast/api";
 import { useCachedPromise, useCachedState } from "@raycast/utils";
@@ -127,9 +128,9 @@ function S3BucketObjects({ bucket, prefix = "" }: { bucket: Bucket; prefix?: str
                           new GetObjectCommand({ Bucket: bucket.Name, Key: object.Key || "" }),
                         );
                         if (data.Body instanceof Readable) {
-                          data.Body.pipe(
-                            fs.createWriteStream(`${homedir()}/Downloads/${object.Key?.split("/").pop()}`),
-                          );
+                          const fileName = basename(object.Key || "");
+                          const downloadPath = join(homedir(), "Downloads", fileName);
+                          data.Body.pipe(fs.createWriteStream(downloadPath));
                         } else {
                           throw new Error("Could not download object");
                         }
