@@ -336,6 +336,16 @@ export async function loadWindowData(
   signal?: AbortSignal,
 ): Promise<void> {
   signal?.throwIfAborted();
+  // Launch Services order does not depend on the window list. Resolving both together
+  // usually lets the first live list appear in its final order.
+  let resolvedOrder: number[] | undefined;
+  const orderRequest = Promise.resolve()
+    .then(() => queries.getApplicationOrder(signal))
+    .then((order) => {
+      resolvedOrder = order;
+    });
+  // loadApplicationOrder reports the failure; a failed desktop query must not leave it unhandled.
+  orderRequest.catch(() => {});
   const { windows, applications } = await queries.queryDesktopSnapshot(signal);
   signal?.throwIfAborted();
 
@@ -372,7 +382,9 @@ export async function loadWindowData(
   let snapshot: WindowSearchData = {
     ...retainWindowData(previous, windows, applications),
     metadataByPid: initialMetadata,
+    ...(resolvedOrder ? { applicationOrder: resolvedOrder } : {}),
   };
+  const publishedOrder = resolvedOrder !== undefined;
   publish(snapshot);
 
   function update(data: Partial<WindowSearchData>) {
@@ -398,9 +410,11 @@ export async function loadWindowData(
   }
 
   async function loadApplicationOrder() {
+    if (publishedOrder) return;
     try {
       signal?.throwIfAborted();
-      update({ applicationOrder: await queries.getApplicationOrder(signal) });
+      await orderRequest;
+      update({ applicationOrder: resolvedOrder });
     } catch (error) {
       signal?.throwIfAborted();
       console.error("Failed to resolve application order:", error);

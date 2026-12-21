@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { strikePlan } from "./progress-estimate";
 import { progressFile } from "./use-progress";
 
 /** How long a struck row stays in place before it folds away, as in the app's drawer. */
@@ -21,7 +22,8 @@ export type Strike = {
 };
 
 /**
- * Rows leave one by one: each is struck, then folds away 0.42 s later, the
+ * Rows leave one by one, a long list a few at a time (`strikePlan`): each is
+ * struck, then folds away 0.42 s later, the
  * way the app's drawer removes what it cleans (2026-09-25). Mint 1.0.81
  * names each item as it finishes (`settled` in the request's progress file),
  * so rows go while the run goes on; an older Mint answers only at the end,
@@ -34,6 +36,7 @@ export function useStrike(): Strike {
   const queue = useRef<string[]>([]);
   const seen = useRef(new Set<string>());
   const pace = useRef(120);
+  const batch = useRef(1);
   const ticker = useRef<ReturnType<typeof setInterval> | undefined>(undefined);
   const poller = useRef<ReturnType<typeof setInterval> | undefined>(undefined);
   const folds = useRef<Array<ReturnType<typeof setTimeout>>>([]);
@@ -62,15 +65,20 @@ export function useStrike(): Strike {
   };
 
   const tick = () => {
-    const id = queue.current.shift();
-    if (id === undefined) {
+    const ids = queue.current.splice(0, batch.current);
+    if (ids.length === 0) {
       if (ticker.current) clearInterval(ticker.current);
       ticker.current = undefined;
       finishIfDrained();
       return;
     }
-    setStruck((current) => new Set(current).add(id));
-    folds.current.push(setTimeout(() => setGone((current) => new Set(current).add(id)), FOLD_DELAY_MS));
+    const add = (current: ReadonlySet<string>) => {
+      const next = new Set(current);
+      for (const id of ids) next.add(id);
+      return next;
+    };
+    setStruck(add);
+    folds.current.push(setTimeout(() => setGone(add), FOLD_DELAY_MS));
   };
 
   const enqueue = (ids: string[]) => {
@@ -87,7 +95,9 @@ export function useStrike(): Strike {
     settled.current = undefined;
     setActive(true);
     // Two seconds for the whole list, never faster than the eye can follow.
-    pace.current = Math.round(Math.min(180, Math.max(50, 2000 / Math.max(1, total))));
+    const plan = strikePlan(total);
+    pace.current = plan.pace;
+    batch.current = plan.batch;
     if (poller.current) clearInterval(poller.current);
     if (!token) return;
     poller.current = setInterval(() => {

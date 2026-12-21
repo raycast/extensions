@@ -66,13 +66,13 @@ export function useCalendar() {
           event.startDate = getStartDate();
         }
 
-        if (!event.endDate) {
-          event.endDate = getEndDate(event.startDate);
-        }
-
         if (timezone) {
           event.startDate = adjustDateForTimezone(event.startDate, timezone);
-          event.endDate = adjustDateForTimezone(event.endDate, timezone);
+          if (event.endDate) event.endDate = adjustDateForTimezone(event.endDate, timezone);
+        }
+
+        if (!event.endDate) {
+          event.endDate = getEndDate(event.startDate);
         }
 
         setResults([event]);
