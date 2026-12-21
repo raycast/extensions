@@ -1,5 +1,9 @@
 # GitHub Changelog
 
+## [Download files from branches with slashes] - 2026-12-20
+
+- Resolve branch names such as `feature/search` before downloading a file, folder or branch archive.
+
 ## [Pull Request Review Status and Reviewer Grouping] - 2026-12-19
 
 - Pull Request Detail now shows an overall **Review** status row and groups reviewers by state (**Changes Requested**, **Approved**, **Commented**, and **Pending Review**), using each reviewer's latest review instead of the oldest and placing re-requested reviewers under **Pending Review**.

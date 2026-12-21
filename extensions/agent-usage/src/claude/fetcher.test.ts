@@ -372,3 +372,11 @@ test("fetchClaudeUsage rejects malformed response bodies and present invalid win
     assert.equal(error?.type, "parse_error");
   }
 });
+
+test("fetchClaudeUsage identifies itself as Claude Code so the usage endpoint does not rate limit it", async (t) => {
+  const { fetchClaudeUsage } = await import("./fetcher.ts");
+  const fetchMock = t.mock.method(globalThis, "fetch", async () => Response.json({ five_hour: null, seven_day: null }));
+  await fetchClaudeUsage({ accessToken: "test-token" });
+  const init = fetchMock.mock.calls[0].arguments[1] as RequestInit;
+  assert.match((init.headers as Record<string, string>)["User-Agent"], /^claude-code\//);
+});
