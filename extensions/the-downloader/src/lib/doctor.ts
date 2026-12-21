@@ -52,6 +52,34 @@ export function toolVerdict(tool: ToolCheck, now: number): ToolVerdict {
   return { state: "ok", label: "OK" };
 }
 
+/**
+ * A tool nothing requires, listed for what it adds (desertant, for Transcript: Transcribe Locally Without Captions).
+ * Its absence is never a problem in the summary.
+ */
+export type OptionalTool = {
+  id: string;
+  purpose: string;
+  path: string;
+  found: boolean;
+  version?: string;
+  /** desertant's speech model: downloaded, not yet (its first use downloads it), or not known. */
+  model?: "downloaded" | "missing" | "unknown";
+  checking?: boolean;
+};
+
+/** What an optional tool's row and report line say about it. */
+export function optionalToolText(tool: OptionalTool): string {
+  if (!tool.found) return "Not installed (optional)";
+  if (tool.checking) return "Checking…";
+  const model =
+    tool.model === "downloaded"
+      ? "speech model downloaded"
+      : tool.model === "missing"
+        ? "speech model not downloaded yet (about 700 MB on first use)"
+        : "speech model state unknown";
+  return [tool.version ?? "version unknown", model].join(" · ");
+}
+
 /** The outcome of reading a test link with yt-dlp. */
 export type LinkTest = { ok: boolean; detail: string; seconds: number };
 
@@ -61,6 +89,8 @@ export type Diagnostics = {
   raycast: string;
   node: string;
   tools: ToolCheck[];
+  /** Tools nothing requires (see `OptionalTool`), where they can be used. */
+  optional?: OptionalTool[];
   /** The download folder, and whether files can be written to it. */
   folder: { path: string; writable: boolean };
   /** Settings that change how downloads run. Never secrets. */
@@ -104,6 +134,14 @@ export function diagnosticsReport(d: Diagnostics, now: number, home: string): st
     "",
     ...tools,
     "",
+    ...(d.optional?.length
+      ? [
+          "**Optional**",
+          "",
+          ...d.optional.map((tool) => `- ${tool.id}: ${optionalToolText(tool)} · ${clean(tool.path)}`),
+          "",
+        ]
+      : []),
     "**Settings**",
     "",
     ...d.settings.map((s) => `- ${s.label}: ${clean(s.value)}`),

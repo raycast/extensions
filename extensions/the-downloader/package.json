@@ -686,6 +686,45 @@
       ]
     },
     {
+      "name": "transcriptLocal",
+      "title": "Transcript: Transcribe Locally Without Captions",
+      "label": "Transcribe Videos Without Captions on This Mac",
+      "description": "Download's Transcript only: a video with no captions at all is transcribed on this Mac from its audio. It costs one audio download from the site (counted in the YouTube hourly limit like any audio download), and needs desertant, a third-party tool you install yourself (brew install desert-ant-labs/tap/desertant). Its first use downloads a speech model of about 700 MB. The audio and the text stay on this Mac, but the tool asks its maker for a license about once a month, sending a random install id. Apple Silicon Macs only: on an Intel Mac or on Windows this does nothing.",
+      "type": "checkbox",
+      "default": false,
+      "required": false
+    },
+    {
+      "name": "transcriptLocalMaxLength",
+      "title": "Transcript: Longest Video Transcribed Locally",
+      "description": "The longest video Transcribe Locally Without Captions takes: a longer one, or one whose length the site doesn't give, is not transcribed and nothing is downloaded. With No Limit any length is downloaded and transcribed. Not lifted by Disable Download Limits.",
+      "type": "dropdown",
+      "default": "4",
+      "required": false,
+      "data": [
+        {
+          "title": "1 Hour",
+          "value": "1"
+        },
+        {
+          "title": "2 Hours",
+          "value": "2"
+        },
+        {
+          "title": "4 Hours",
+          "value": "4"
+        },
+        {
+          "title": "8 Hours",
+          "value": "8"
+        },
+        {
+          "title": "No Limit",
+          "value": "none"
+        }
+      ]
+    },
+    {
       "name": "cookiesFromBrowser",
       "title": "Cookies from Browser",
       "description": "Use this browser's logins for Instagram, Reddit and other sites that need one (Download and Chat) — and for videos too when Video: Browser Cookies is on.",

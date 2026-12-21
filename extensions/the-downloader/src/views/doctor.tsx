@@ -20,6 +20,8 @@ import { usePromise } from "@raycast/utils";
 import {
   Diagnostics,
   LinkTest,
+  OptionalTool,
+  optionalToolText,
   ToolCheck,
   diagnosticsReport,
   summary,
@@ -53,6 +55,15 @@ import Updater from "./updater.js";
 import Installer from "./installer.js";
 import { runtimeFor } from "../lib/tool-setup.js";
 import { parseSponsorCut, sponsorCutTitle } from "../lib/sponsorblock.js";
+import { resolveBinary } from "../lib/binary.js";
+import {
+  DESERTANT,
+  DESERTANT_INSTALL_COMMAND,
+  LOCAL_PREFERENCE,
+  desertantModelReady,
+  desertantVersion,
+  localTranscriptPlatform,
+} from "../lib/local-transcript.js";
 
 /** A short, old, public video: reading its details shows whether yt-dlp, Deno and the network work together. */
 const TEST_LINK = "https://www.youtube.com/watch?v=jNQXAC9IVRw";
@@ -105,6 +116,25 @@ function systemName(): string {
   return `${name} ${os.release()} (${os.arch()})`;
 }
 
+/**
+ * desertant, for Transcript: Transcribe Locally Without Captions: listed on a Mac with Apple Silicon only (it has no
+ * other build that is used here), found or not, its version and whether its speech model is downloaded. Asked with
+ * `--version` and `info voz --json`, which read only what is on this Mac.
+ */
+async function checkDesertant(): Promise<OptionalTool | undefined> {
+  if (!localTranscriptPlatform()) return undefined;
+  const toolPath = resolveBinary(DESERTANT);
+  const base = { id: DESERTANT, purpose: "Transcribes videos without captions on this Mac (optional)", path: toolPath };
+  if (!fs.existsSync(toolPath)) return { ...base, found: false };
+  const [version, ready] = await Promise.all([desertantVersion(toolPath), desertantModelReady(toolPath)]);
+  return {
+    ...base,
+    found: true,
+    version,
+    model: ready === true ? "downloaded" : ready === false ? "missing" : "unknown",
+  };
+}
+
 /** Settings that change how downloads run. */
 function settings(): Diagnostics["settings"] {
   const prefs = getPreferenceValues<ExtensionPreferences>();
@@ -118,6 +148,7 @@ function settings(): Diagnostics["settings"] {
     { label: "Webpage: Save Mode", value: saveModeLabel(prefs.webpageSaveMode) },
     { label: "Force IPv4", value: onOff(prefs.forceIpv4) },
     { label: "yt-dlp Config", value: ytdlpConfigUsed() ? "Used" : "Ignored" },
+    ...(localTranscriptPlatform() ? [{ label: LOCAL_PREFERENCE, value: onOff(prefs.transcriptLocal) }] : []),
     { label: "Network Idle Timeout", value: `${Math.round(getIdleTimeoutMs() / 1000)}s` },
     { label: "Check for Tool Updates", value: onOff(prefs.checkToolUpdates) },
     ...limitLines().map((line) => ({
@@ -190,12 +221,28 @@ export function Doctor() {
   const now = Date.now();
   const home = os.homedir();
   const folders = usePromise(checkFolders);
+  // Asked again by Check Again (its revalidate).
+  const desertant = usePromise(checkDesertant);
+  const optional: OptionalTool[] = desertant.data
+    ? [desertant.data]
+    : localTranscriptPlatform() && desertant.isLoading
+      ? [
+          {
+            id: DESERTANT,
+            purpose: "Transcribes videos without captions on this Mac (optional)",
+            path: "",
+            found: true,
+            checking: true,
+          },
+        ]
+      : [];
   const folder = { path: downloadPath, writable: !!folders.data && !folders.data[0].issue };
   const diagnostics: Diagnostics = {
     system: systemName(),
     raycast: environment.raycastVersion,
     node: process.version,
     tools,
+    optional: optional.filter((tool) => !tool.checking),
     folder,
     settings: settings(),
     linkTest,
@@ -243,7 +290,7 @@ export function Doctor() {
   function checkAgain() {
     resetWingetPackagesCache();
     setRun((count) => count + 1);
-    return Promise.all([manager.revalidate(), folders.revalidate()]).then(() => undefined);
+    return Promise.all([manager.revalidate(), folders.revalidate(), desertant.revalidate()]).then(() => undefined);
   }
   const missing = tools.filter((tool) => !tool.found).map((tool) => tool.id);
   const shared = (
@@ -364,6 +411,66 @@ export function Doctor() {
           );
         })}
       </List.Section>
+      {optional.length > 0 && (
+        <List.Section title="Optional" subtitle="Nothing requires these">
+          {optional.map((tool) => (
+            <List.Item
+              key={tool.id}
+              title={tool.id}
+              subtitle={tool.purpose}
+              icon={
+                tool.checking
+                  ? { source: Icon.CircleProgress, tintColor: Color.Blue }
+                  : tool.found
+                    ? { source: Icon.CheckCircle, tintColor: Color.Green }
+                    : { source: Icon.Circle, tintColor: Color.SecondaryText }
+              }
+              accessories={[
+                ...(tool.model
+                  ? [
+                      {
+                        text:
+                          tool.model === "downloaded"
+                            ? "Model Downloaded"
+                            : tool.model === "missing"
+                              ? "Model Not Downloaded"
+                              : "Model Unknown",
+                        tooltip: optionalToolText(tool),
+                      },
+                    ]
+                  : []),
+                ...(tool.version ? [{ text: tool.version.split(" ")[0], tooltip: tool.version }] : []),
+                {
+                  tag: {
+                    value: tool.checking ? "Checking…" : tool.found ? "Installed" : "Not Installed",
+                    color: tool.found && !tool.checking ? Color.Green : Color.SecondaryText,
+                  },
+                  tooltip: optionalToolText(tool),
+                },
+              ]}
+              actions={
+                <ActionPanel>
+                  {!tool.found && (
+                    <Action.CopyToClipboard title="Copy Install Command" content={DESERTANT_INSTALL_COMMAND} />
+                  )}
+                  <Action title="Open Extension Preferences" icon={Icon.Gear} onAction={openExtensionPreferences} />
+                  {shared}
+                  {tool.found && tool.path && (
+                    <ActionPanel.Section>
+                      <Action.CopyToClipboard
+                        title="Copy Path"
+                        content={tool.path}
+                        shortcut={Keyboard.Shortcut.Common.CopyPath}
+                      />
+                      <Action.ShowInFinder path={tool.path} />
+                    </ActionPanel.Section>
+                  )}
+                </ActionPanel>
+              }
+            />
+          ))}
+        </List.Section>
+      )}
       <List.Section title="Limits" subtitle="What the Limits preferences come to">
         {limitLines().map((line) => (
           <List.Item

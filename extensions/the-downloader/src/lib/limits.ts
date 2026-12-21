@@ -17,6 +17,7 @@ import {
   YouTubeSessionKind,
 } from "./limit-constants.js";
 import { maxRecordingSeconds, recordingsAtOnce } from "./live-form.js";
+import { localMaxSeconds, localTranscriptPlatform } from "./local-transcript.js";
 
 /**
  * Download limits and polite pacing for The Downloader.
@@ -133,6 +134,22 @@ export function playlistMaxItems(mediaType: "video" | "audio"): number | undefin
  */
 export function liveMaxSeconds(): number | undefined {
   return maxRecordingSeconds(preferences().liveMaxRecordingLength);
+}
+
+/**
+ * Transcript: Transcribe Locally Without Captions, where it can apply: on a Mac with Apple Silicon. Elsewhere it does
+ * nothing, whatever the preference says.
+ */
+export function localTranscriptOn(): boolean {
+  return preferences().transcriptLocal === true && localTranscriptPlatform();
+}
+
+/**
+ * The longest video transcribed this way, in seconds (`Transcript: Longest Video Transcribed Locally`); undefined for
+ * No Limit. Not lifted by Disable Download Limits: it has its own No Limit.
+ */
+export function localTranscriptMaxSeconds(): number | undefined {
+  return localMaxSeconds(preferences().transcriptLocalMaxLength);
 }
 
 /** Most live recordings at once, waiting ones included (`Limits: Live Recordings at Once`); undefined with limits off. */

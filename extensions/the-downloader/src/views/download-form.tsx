@@ -34,6 +34,7 @@ import {
   chooseFiletype,
   defaultFiletype,
   filetypeGuidance,
+  hasCaptions,
   installedAlternatives,
   isMarkdownMode,
   isSingleVideo,
@@ -89,6 +90,8 @@ import {
   galleryLimits,
   galleryPickLimit,
   liveMaxSeconds,
+  localTranscriptMaxSeconds,
+  localTranscriptOn,
   liveRecordingsLimit,
   playlistMaxItems,
   playlistPickLimit,
@@ -121,6 +124,7 @@ import {
   AlreadyRunningError,
   SettledElsewhereError,
   jobOf,
+  readJob,
   runBackgroundJob,
   runVideoJob,
   runningRecordings,
@@ -157,6 +161,16 @@ import { QUALITY_VALUES, QualityValue, estimateQuality, maxHeight, qualityTitle 
 import { formatCount, qualityName } from "../lib/media-info.js";
 import { formatClock, plural, progressMessage } from "../lib/format.js";
 import { transcriptJobTools } from "../transcript.js";
+import {
+  DESERTANT,
+  DESERTANT_INSTALL_COMMAND,
+  LOCAL_TRANSCRIPT_FORMAT,
+  LocalStep,
+  localFailureTitle,
+  localTranscriptPlan,
+} from "../lib/local-transcript.js";
+import { downloadsCounted } from "../lib/job-outcome.js";
+import { resolveBinary } from "../lib/binary.js";
 import {
   downloadPath,
   getDenoPath,
@@ -584,7 +598,15 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
     : noMedia
       ? { kind: "no-media" }
       : undefined;
-  const linkOptions = probedFiletypes(source, linkProbe, validUrl ? normalizeUrl(url) : "");
+  // Transcript: Transcribe Locally Without Captions, on a Mac that can: a video without captions keeps Transcript.
+  const localOn = localTranscriptOn();
+  const localMax = localOn ? localTranscriptMaxSeconds() : undefined;
+  const linkOptions = probedFiletypes(
+    source,
+    linkProbe,
+    validUrl ? normalizeUrl(url) : "",
+    localOn ? { maxSeconds: localMax } : undefined,
+  );
   // A range is many files: File only, handed to Download Links.
   const filetypeOptions = range.kind === "none" ? linkOptions.options : (["file"] as Filetype[]);
   const unavailable = range.kind === "none" ? linkOptions.unavailable : [];
@@ -777,6 +799,11 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
   }
 
   const budgetText = budget ? youTubeBudgetLine(budget) : undefined;
+  // A video without captions that Transcript will transcribe on this Mac: say so, and what it asks of the site.
+  const localTranscriptLine =
+    localOn && filetype === "transcript" && !metaLoading && !liveStatus && video && !hasCaptions(video)
+      ? "This video has no captions, so it will be transcribed on this Mac from its audio: one audio download from the site, then desertant."
+      : undefined;
 
   // The adaptive status line, plus a details line once yt-dlp metadata is in.
   let statusLabel = "Status";
@@ -981,6 +1008,12 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
     // Not yet: with no list to pick from, this would start the whole playlist.
     if (asPlaylist && !listReady) {
       await showToast({ style: Toast.Style.Failure, title: "Still listing the playlist's videos…" });
+      return;
+    }
+    // Whether a video without captions is transcribed on this Mac is told by its details: until they are in, it would
+    // be a caption transcript only.
+    if (ft === "transcript" && localOn && shouldFetchMeta && metaLoading && submitUrl === normalizeUrl(url)) {
+      await showToast({ style: Toast.Style.Failure, title: "Still reading the video's details…" });
       return;
     }
 
@@ -1215,14 +1248,61 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
       return;
     }
     if (ft === "transcript") {
+      // A video the probe shows without any captions is transcribed on this Mac, when the person turned that on: the
+      // cap and the tool are checked, and the audio download's slot in the YouTube hour is reserved, before the job
+      // starts. Any other video is today's caption transcript, which reserves and counts nothing.
+      const probedHere = video && submitUrl === normalizeUrl(url) ? video : undefined;
+      const desertantPath = localOn ? resolveBinary(DESERTANT) : "";
+      const plan = localTranscriptPlan({
+        on: localOn,
+        video: probedHere,
+        maxSeconds: localMax,
+        desertantPath,
+        desertantFound: localOn && fs.existsSync(desertantPath),
+      });
+      if (plan.kind === "refuse") {
+        await showToast({
+          style: Toast.Style.Failure,
+          title: plan.title,
+          message: plan.message,
+          primaryAction: plan.install
+            ? {
+                title: "Copy Install Command",
+                onAction: async () => {
+                  await Clipboard.copy(DESERTANT_INSTALL_COMMAND);
+                  await showHUD("Copied the Install Command");
+                },
+              }
+            : { title: "Open Extension Preferences", onAction: openExtensionPreferences },
+        });
+        return;
+      }
+      const local = plan.kind === "local" ? plan.local : undefined;
+      // Downloads that finished while no command was open count in the hour first.
+      await settleOnStart();
+      const rateCheck = local
+        ? await reserveYouTubeDownload({
+            url: submitUrl,
+            cookiesFromBrowser: extras.cookiesFromBrowser,
+            count: 1,
+            video: probedHere,
+          })
+        : undefined;
+      if (rateCheck && !rateCheck.allowed) {
+        await showToast({ style: Toast.Style.Failure, title: rateCheck.title, message: rateCheck.message });
+        return;
+      }
       const toast = await showToast({ style: Toast.Style.Animated, title: "Extracting Transcript" });
       const session = openSession({ kind: "transcript", url: submitUrl, folder, format: "Plain text" }, true);
       const signal = startAbortable(toast, session);
       session.working();
       let job: { runId: string; dir: string } | undefined;
       let recorded: Promise<void> | undefined;
+      // What the audio download counts in the hour: nothing unless a transcript was made on this Mac (see
+      // `transcriptDownloads`). Another command that settled the job counted it.
+      let counted = 0;
+      let settledElsewhere = false;
       const tools = transcriptJobTools();
-      await settleOnStart();
       try {
         const started = await runBackgroundJob(
           jobEnv(),
@@ -1232,6 +1312,8 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
             language: "en",
             tools,
             cookiesFromBrowser: extras.cookiesFromBrowser,
+            local,
+            rateCheck,
           }),
           {
             stopSignal: signal,
@@ -1240,21 +1322,58 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
           },
         );
         job = { runId: started.runId, dir: started.dir };
-        const { filePath } = started.value;
+        const { filePath, local: madeHere } = started.value;
+        counted = madeHere ? 1 : 0;
+        // The history row says how it was made.
+        if (madeHere) session.become("transcript", { format: LOCAL_TRANSCRIPT_FORMAT });
         toast.style = Toast.Style.Success;
         toast.title = "Transcript Saved";
-        toast.message = path.basename(filePath);
+        toast.message = madeHere ? `${path.basename(filePath)} · transcribed on this Mac` : path.basename(filePath);
         toast.primaryAction = { title: "Open", onAction: () => open(filePath) };
         // The worker wrote the file: it is read when asked for, and may have been moved or deleted since.
         toast.secondaryAction = { title: "Copy Transcript", onAction: () => copyTranscript(filePath) };
         recorded = succeedSession(session, toast, filePath, undefined, job.runId);
       } catch (error) {
-        if (foreignJob(error, toast, session)) return;
+        if (foreignJob(error, toast, session)) {
+          settledElsewhere = error instanceof SettledElsewhereError;
+          return;
+        }
         // `job` is set already when painting the success threw after the job had finished.
         job = jobOf(error) ?? job;
+        // A transcript made on this Mac that failed or was stopped after its audio began to arrive still counts.
+        const ended = job && local ? readJob(job.dir) : undefined;
+        if (ended?.result) counted = downloadsCounted(ended.spec, ended.result);
         if (!interruptedToast(toast, error)) {
           // Rebuilt from the job's result, so it is named like the class but is not an instance of it.
-          if (
+          if (error instanceof Error && error.name === "LocalTranscriptError") {
+            const step = (error as { step?: LocalStep }).step;
+            // The site refused the audio: the cooldown starts, as for an audio download.
+            const notice =
+              step === "audio" && isYouTube(submitUrl) && isYouTubeRateLimitError(error)
+                ? await recordYouTubeRateLimitHit({
+                    url: submitUrl,
+                    cookiesFromBrowser: extras.cookiesFromBrowser,
+                    video: probedHere,
+                    error,
+                  })
+                : undefined;
+            toast.style = Toast.Style.Failure;
+            toast.title = notice?.title ?? localFailureTitle(step);
+            toast.message = notice?.message ?? error.message;
+            toast.primaryAction =
+              step === "tool"
+                ? {
+                    title: "Copy Install Command",
+                    onAction: async () => {
+                      await Clipboard.copy(DESERTANT_INSTALL_COMMAND);
+                      await showHUD("Copied the Install Command");
+                    },
+                  }
+                : step === "cap"
+                  ? { title: "Open Extension Preferences", onAction: openExtensionPreferences }
+                  : { title: "Copy Error", onAction: () => Clipboard.copy(error.message) };
+            toast.secondaryAction = undefined;
+          } else if (
             error instanceof Error &&
             error.name === "NoTranscriptError" &&
             (error as { reason?: string }).reason !== "failed"
@@ -1267,7 +1386,10 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
         }
         recorded = failSession(session, toast, error, job?.runId);
       } finally {
-        if (job) void markSettledAfter(job.dir, recorded);
+        if (rateCheck?.allowed && rateCheck.reservationId && !settledElsewhere) {
+          await settleYouTubeReservation({ reservationId: rateCheck.reservationId, actualCount: counted });
+        }
+        if (job && !settledElsewhere) void markSettledAfter(job.dir, recorded);
       }
       return;
     }
@@ -2125,6 +2247,7 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
         <Form.Description title="Live" text={liveStatusText(liveLink, scheduledStart(video))} />
       )}
       {recording && <Form.Description title="Length" text={liveLimitText(maxLiveSeconds)} />}
+      {localTranscriptLine && <Form.Description title="Transcript" text={localTranscriptLine} />}
       {backgroundLine && <Form.Description title="Background" text={backgroundLine} />}
       <Form.TextField
         id="url"
