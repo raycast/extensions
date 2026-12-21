@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.0.3] - 2026-12-22
+
+- Search placeholders added to every list and form field for clearer filtering and input hints.
+- Action titles standardized to Title Case; user-facing copy simplified (internal reference IDs removed from messages).
+- Updated to the latest Raycast API; minor stability and wording fixes.
+
 ## [Initial Version] - 2026-12-20
 
 - Device list/search (all or my devices), device detail with subnet routes and posture attributes, copy IP / MagicDNS name.
