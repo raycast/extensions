@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "searswilliam-healthcare-costs",
+    title: "Sears William U.S. Healthcare Costs",
+    description:
+      "Look up published U.S. healthcare cost data from your AI assistant: drug prices (CMS NADAC, Cost Plus Drugs, Medicare negotiated prices), Medicare procedure costs, hospital profiles, HealthCare.gov hospital networks and Medicare Advantage denial rates. 13 read-only tools; it never changes anything. Official server run by searswilliam.com. Hosted Streamable HTTP server at https://searswilliam.com/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Free, no account or API key needed.",
+    icon: "https://searswilliam.com/icons/searswilliam-logo-512.png",
+    homepage: "https://github.com/searswilliam/healthcare-costs-mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://searswilliam.com/mcp"],
+    },
+    remoteUrl: "https://searswilliam.com/mcp",
+  },
+  {
     name: "grades",
     title: "Grades.com Reviews MCP",
     description:
