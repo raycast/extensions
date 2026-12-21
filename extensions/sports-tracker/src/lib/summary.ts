@@ -1,6 +1,6 @@
-import { fetchTeamDetail, TeamDetail } from "../api/espn";
+import { fetchScoreboard, fetchTeamDetail, Game, TeamDetail } from "../api/espn";
 import { fetchSnapshot, FantasySnapshot, formatPoints, myMatchup, resolveMatchup, ResolvedSide } from "../api/fantasy";
-import { leagueByKey } from "./leagues";
+import { leagueByKey, LeagueDef } from "./leagues";
 import { FantasyLeagueConfig, FollowedTeam, getFantasyLeagues, getFollowedTeams } from "./storage";
 
 export interface TeamRow {
@@ -21,14 +21,36 @@ export interface LeagueRow {
   error?: string;
 }
 
-export async function loadTeamRows(): Promise<TeamRow[]> {
-  const followed = await getFollowedTeams();
+/**
+ * ESPN's team endpoint moves on to the following game once one tips off, so live games come from the scoreboard.
+ * If the scoreboard fails, teams still show their next game.
+ */
+async function fetchLiveGames(league: LeagueDef): Promise<Game[]> {
+  try {
+    return (await fetchScoreboard(league)).filter((g) => g.state === "in");
+  } catch {
+    return [];
+  }
+}
+
+export async function loadTeamRows(teams?: FollowedTeam[]): Promise<TeamRow[]> {
+  const followed = teams ?? (await getFollowedTeams());
+  const liveByLeague = new Map<string, Promise<Game[]>>();
+  for (const key of new Set(followed.map((t) => t.leagueKey))) {
+    const league = leagueByKey(key);
+    if (league) liveByLeague.set(key, fetchLiveGames(league));
+  }
   return Promise.all(
     followed.map(async (team): Promise<TeamRow> => {
       const league = leagueByKey(team.leagueKey);
       if (!league) return { team, error: "Unknown league" };
       try {
-        return { team, detail: await fetchTeamDetail(league, team.teamId) };
+        const [detail, live] = await Promise.all([
+          fetchTeamDetail(league, team.teamId),
+          liveByLeague.get(team.leagueKey) ?? [],
+        ]);
+        const current = live.find((g) => g.home.team.id === team.teamId || g.away.team.id === team.teamId);
+        return { team, detail: current ? { ...detail, nextGame: current } : detail };
       } catch (e) {
         return { team, error: e instanceof Error ? e.message : String(e) };
       }

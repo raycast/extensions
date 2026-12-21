@@ -1,26 +1,17 @@
 import { Action, ActionPanel, Color, Icon, List, Keyboard } from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
-import { fetchTeamDetail, TeamDetail } from "./api/espn";
+import { TeamDetail } from "./api/espn";
 import { matchupTitle, scorelineMarkdown, teamIcon } from "./components/game";
 import { TeamSchedule } from "./components/TeamSchedule";
 import { useFollowedTeams } from "./lib/hooks";
 import { openCommand } from "./lib/launch";
 import { leagueByKey } from "./lib/leagues";
 import { FollowedTeam, moveTeam, unfollowTeam } from "./lib/storage";
+import { loadTeamRows } from "./lib/summary";
 
 async function loadDetails(teams: FollowedTeam[]): Promise<Record<string, TeamDetail | { error: string }>> {
-  const entries = await Promise.all(
-    teams.map(async (t) => {
-      const league = leagueByKey(t.leagueKey);
-      if (!league) return [t.key, { error: "Unknown league" }] as const;
-      try {
-        return [t.key, await fetchTeamDetail(league, t.teamId)] as const;
-      } catch (e) {
-        return [t.key, { error: e instanceof Error ? e.message : String(e) }] as const;
-      }
-    }),
-  );
-  return Object.fromEntries(entries);
+  const rows = await loadTeamRows(teams);
+  return Object.fromEntries(rows.map((r) => [r.team.key, r.detail ?? { error: r.error ?? "Couldn't load" }]));
 }
 
 export default function MyTeams() {
