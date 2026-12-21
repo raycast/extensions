@@ -269,6 +269,14 @@ export default function Command() {
             {section.installs.map((install) => {
               const primaryDomain = install.primary_domain ?? undefined;
               const siteUrl = primaryDomain ? `https://${primaryDomain}` : undefined;
+              const purgeCacheAction = (
+                <Action
+                  title="Purge Cache"
+                  icon={Icon.Eraser}
+                  style={Action.Style.Destructive}
+                  onAction={() => handleCachePurge(install)}
+                />
+              );
 
               return (
                 <List.Item
@@ -298,7 +306,7 @@ export default function Command() {
                         {siteUrl ? (
                           <Action.OpenInBrowser title="Open WP Admin" icon={Icon.Gear} url={`${siteUrl}/wp-admin/`} />
                         ) : null}
-                        <Action title="Purge Cache" icon={Icon.Eraser} onAction={() => handleCachePurge(install)} />
+                        {siteUrl ? purgeCacheAction : null}
                       </ActionPanel.Section>
                       <ActionPanel.Section>
                         <Action.CopyToClipboard
@@ -316,6 +324,7 @@ export default function Command() {
                         ) : null}
                         {install.cname ? <Action.CopyToClipboard title="Copy CNAME" content={install.cname} /> : null}
                       </ActionPanel.Section>
+                      {!siteUrl ? <ActionPanel.Section>{purgeCacheAction}</ActionPanel.Section> : null}
                       <ActionPanel.Section>
                         <Action
                           title="Refresh Sites"
