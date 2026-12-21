@@ -363,7 +363,7 @@
       "type": "checkbox",
       "required": false,
       "label": "Ignore Battery Limit on power adapter",
-      "description": "The Battery Limit doesn't apply while the power adapter is connected",
+      "description": "The Battery Limit doesn't apply while the power adapter is connected. macOS only",
       "default": false
     },
     {

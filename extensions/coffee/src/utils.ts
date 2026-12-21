@@ -9,7 +9,7 @@ import {
 import { parseCaffeinateTimeout } from "./duration";
 import { getSleepOptions, SleepOptions } from "./sleepOptions";
 import { getUserStopDecision } from "./userStopPolicy";
-import { batteryRefusedMessage, batteryStoppedMessage, getBatteryBlock } from "./battery";
+import { batteryRefusedMessage, batteryStoppedMessage, getBatteryBlock, recordPowerSource } from "./battery";
 import {
   CaffeinationReason,
   CaffeinationState,
@@ -147,6 +147,8 @@ export type StartResult = Pick<CaffeinationState, "sessionId" | "prevention"> & 
  * Starts nothing while the Battery Limit applies. A start the user asked for then also ends the
  * session still running and says so; an automatic one changes nothing.
  *
+ * `pauseRunningSchedule` pauses today's schedule only if it's running, since pausing one that hasn't started would
+ * keep it off until the user resumes it. A start the Battery Limit refuses pauses nothing.
  * `onlyIfStopped` only applies on macOS.
  */
 export async function startCaffeinate(
@@ -154,7 +156,7 @@ export async function startCaffeinate(
   hudMessage?: string,
   additionalArgs?: string,
   reason?: CaffeinationReason,
-  options?: { automatic?: boolean; onlyIfStopped?: boolean },
+  options?: { automatic?: boolean; onlyIfStopped?: boolean; pauseRunningSchedule?: boolean },
 ): Promise<StartResult> {
   const limit = await getBatteryBlock();
   if (limit !== undefined) {
@@ -167,6 +169,7 @@ export async function startCaffeinate(
     await refresh;
     return { sessionId: null, batteryRefusal };
   }
+  if (options?.pauseRunningSchedule) await pauseRunningSchedule();
   const extraArgs = additionalArgs?.split(/\s+/).filter(Boolean) ?? [];
   const timeout = parseCaffeinateTimeout(extraArgs);
   let session: Pick<CaffeinationState, "sessionId" | "prevention">;
@@ -213,6 +216,7 @@ export async function stopCaffeinate(
     throw e;
   }
   state ??= await stateAfter(getCaffeinationState);
+  await recordPowerSource();
   // Windows reasons are tied to worker identity. Leave them in place so a
   // concurrent replacement cannot lose its metadata during this stop's cleanup.
   if (process.platform !== "win32") await LocalStorage.removeItem(CAFFEINATION_REASON_KEY);
@@ -266,8 +270,13 @@ export async function stopCaffeinateForBatteryLimit(updates: Updates, state: Caf
 async function stopForBatteryLimit(state: CaffeinationState): Promise<boolean> {
   if (!state.isManaged || !state.sessionId) return false;
   const { stopped } = await stopMacCaffeinateSession(state.sessionId);
-  // Still marked as running, the schedule would block Decaffeinate or be paused by it.
-  if (stopped && state.reason?.kind === "schedule") await markScheduleStopped(state.reason.day);
+  // Still marked as running, the schedule would block Decaffeinate or be paused by it. A session that replaced the
+  // schedule's own leaves today's schedule marked as running too.
+  if (stopped) {
+    await markScheduleStopped(
+      state.reason?.kind === "schedule" ? state.reason.day : numberToDayString(new Date().getDay()).toLowerCase(),
+    );
+  }
   return stopped;
 }
 

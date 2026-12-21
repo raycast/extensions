@@ -21,13 +21,19 @@ import {
   stopCaffeinateForBatteryLimit,
   Updates,
 } from "./utils";
-import { batteryStoppedMessage, getBatteryBlock, readPowerStatus } from "./battery";
+import {
+  batteryStoppedMessage,
+  getBatteryBlock,
+  getBatteryLimit,
+  parseStoredPowerSource,
+  POWER_SOURCE_KEY,
+  readPowerStatus,
+} from "./battery";
 import { withMacSessionLock } from "./caffeination";
 
 const AUTO_CAFFEINATE_PID_KEY = "autoCaffeinateRaycastPid";
 const SCHEDULE_MONITOR_LAST_RUN_KEY = "scheduleMonitorLastRun";
 const SCHEDULE_MONITOR_STALE_AFTER_MS = 2 * 60 * 1000;
-const POWER_SOURCE_KEY = "powerSource";
 
 /** Opens the status command once so Raycast activates its recurring background refresh. */
 export async function activateScheduleMonitor(returnToSchedule = false): Promise<boolean> {
@@ -231,9 +237,12 @@ export async function maybeAutoCaffeinate(isScheduled?: boolean): Promise<boolea
 
 /** Ends Coffee's session while the Battery Limit applies. */
 export async function checkBatteryLimit(updates: Updates): Promise<void> {
+  if (getBatteryLimit() === null) return;
+  // The session is read first, so a reading taken while a newer session starts can't end that one.
+  const state = await getCaffeinationState();
+  if (!state.isManaged || !state.sessionId) return;
   const limit = await getBatteryBlock();
   if (limit === undefined) return;
-  const state = await getCaffeinationState();
   // Only the command that stopped the session says so, when two check at once.
   if (await stopCaffeinateForBatteryLimit(updates, state)) await showHUD(batteryStoppedMessage(limit));
 }
@@ -259,7 +268,7 @@ export async function checkPowerConnected(isScheduled?: boolean): Promise<boolea
     "Coffee started: power adapter connected",
     undefined,
     undefined,
-    { onlyIfStopped: true },
+    { automatic: true, onlyIfStopped: true },
   );
   return sessionId !== null;
 }
@@ -283,17 +292,6 @@ async function claimPowerConnected(): Promise<boolean> {
     await LocalStorage.setItem(POWER_SOURCE_KEY, JSON.stringify(current));
     return previous?.raycast === current.raycast && previous.source === "battery" && current.source === "power";
   });
-}
-
-function parseStoredPowerSource(value: unknown): { source: string; raycast: string } | undefined {
-  if (typeof value !== "string") return undefined;
-  try {
-    const parsed = JSON.parse(value) as Record<string, unknown>;
-    if (typeof parsed.source !== "string" || typeof parsed.raycast !== "string") return undefined;
-    return { source: parsed.source, raycast: parsed.raycast };
-  } catch {
-    return undefined;
-  }
 }
 
 export default async function Command(props: {

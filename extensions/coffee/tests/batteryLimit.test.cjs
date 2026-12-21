@@ -78,6 +78,7 @@ test("the manifest adds the three settings, off by default, in the agreed places
     assert.equal(checkbox.label, label);
     assert.equal(checkbox.title, undefined);
     assert.equal(checkbox.default, false);
+    assert.match(checkbox.description, /macOS only$/);
   }
 });
 
@@ -87,6 +88,8 @@ test("reads the charge and the power source from pmset", () => {
   assert.deepEqual({ ...parsePowerStatus(pmsetOutput(onPower(100))) }, { onPower: true, percent: 100 });
   // A Mac without a battery.
   assert.deepEqual({ ...parsePowerStatus("Now drawing from 'AC Power'\n") }, { onPower: true });
+  // A desktop Mac on a UPS isn't on battery.
+  assert.deepEqual({ ...parsePowerStatus("Now drawing from 'UPS Power'\n") }, { onPower: true });
   assert.throws(() => parsePowerStatus("pmset: unexpected output"), /battery state/);
 });
 
@@ -194,6 +197,31 @@ for (const [label, power, preferences] of [
   });
 }
 
+test("the check reads no battery state while Coffee is off", async () => {
+  const h = powerHarness(onBattery(10));
+  await h.load("status.ts").checkBatteryLimit(quiet);
+  assert.equal(h.pmsetCalls(), 0);
+});
+
+test("the check doesn't end a session started on power while it reads the battery", async () => {
+  const h = powerHarness(onBattery(80), { ignoreBatteryLimitOnPower: true });
+  const utils = h.load("utils.ts");
+  await utils.startCaffeinate(quiet);
+  h.power = onBattery(45);
+  let reads = 0;
+  // While the check reads the battery, the user connects the power adapter and starts a new session.
+  h.duringPmset = () => {
+    if (++reads !== 1) return;
+    h.power = onPower(45);
+    return utils.startCaffeinate(quiet, undefined, "-t 3600");
+  };
+  await h.load("status.ts").checkBatteryLimit(quiet);
+  const state = await h.state();
+  assert.equal(state.isManaged, true);
+  assert.equal(state.totalSeconds, 3600);
+  assert.deepEqual(h.huds(), []);
+});
+
 test("the check ends a session on power when the power adapter isn't ignored", async () => {
   const h = powerHarness(onPower(80));
   await h.load("utils.ts").startCaffeinate(quiet);
@@ -251,6 +279,18 @@ test("a start refused below the limit marks the schedule it ended as not running
   h.power = onBattery(45);
   const result = await h.load("utils.ts").startCaffeinate(quiet, "Your Mac is now caffeinated");
   assert.equal(result.batteryRefusal, "Coffee stopped: battery below 50%");
+  assert.equal(JSON.parse(h.storage.get(day)).IsRunning, false);
+});
+
+test("the limit marks today's schedule as not running when it ends a session that replaced the schedule's", async () => {
+  const h = powerHarness(onBattery(80));
+  const day = addAllDaySchedule(h);
+  const status = h.load("status.ts");
+  await status.checkSchedule();
+  await h.load("utils.ts").startCaffeinate(quiet, undefined, "-t 3600");
+  h.power = onBattery(45);
+  await status.checkBatteryLimit(quiet);
+  assert.equal((await h.state()).isManaged, false);
   assert.equal(JSON.parse(h.storage.get(day)).IsRunning, false);
 });
 
@@ -313,15 +353,32 @@ test("connecting the power adapter doesn't start a session a schedule covers", a
   assert.equal(h.spawns(), 0);
 });
 
-test("connecting the power adapter below the limit says once that Coffee didn't start", async () => {
+test("connecting the power adapter below the limit starts nothing and says nothing", async () => {
   const h = powerHarness(onBattery(45), { startOnPowerConnected: true, ignoreBatteryLimitOnPower: false });
   const status = h.load("status.ts");
   await status.checkPowerConnected(false);
   h.power = onPower(45);
   assert.equal(await status.checkPowerConnected(false), false);
-  assert.equal(await status.checkPowerConnected(false), false);
   assert.equal(h.spawns(), 0);
-  assert.deepEqual(h.huds(), ["Coffee not started: battery below 50%"]);
+  assert.deepEqual(h.huds(), []);
+});
+
+test("connecting the power adapter below the limit keeps a session started while it checks", async () => {
+  const h = powerHarness(onBattery(45), { startOnPowerConnected: true, ignoreBatteryLimitOnPower: false });
+  const status = h.load("status.ts");
+  await status.checkPowerConnected(false);
+  h.power = onPower(45);
+  let reads = 0;
+  // The second read belongs to the start, after the check that Coffee is off. A session starts meanwhile.
+  h.duringPmset = async () => {
+    if (++reads !== 2) return;
+    h.power = onPower(80);
+    await h.load("utils.ts").startCaffeinate(quiet, undefined, "-t 3600");
+    h.power = onPower(45);
+  };
+  assert.equal(await status.checkPowerConnected(false), false);
+  assert.equal((await h.state()).totalSeconds, 3600);
+  assert.deepEqual(h.huds(), []);
 });
 
 test("connecting the power adapter works without a Battery Limit", async () => {
@@ -349,6 +406,38 @@ test("only a change from battery to the power adapter in the same Raycast sessio
     assert.equal(await h.load("status.ts").checkPowerConnected(false), false, label);
     assert.equal(h.spawns(), 0, label);
   }
+});
+
+test("stopping Coffee after connecting the power adapter doesn't start it again", async () => {
+  const h = powerHarness(onBattery(80), { startOnPowerConnected: true });
+  const status = h.load("status.ts");
+  const utils = h.load("utils.ts");
+  await status.checkPowerConnected(false);
+  await utils.startCaffeinate(quiet);
+  h.power = onPower(80);
+  await utils.stopCaffeinate(quiet);
+  assert.equal(await status.checkPowerConnected(false), false);
+  assert.equal(h.spawns(), 1);
+});
+
+test("connecting the power adapter after stopping Coffee still starts it", async () => {
+  const h = powerHarness(onBattery(80), { startOnPowerConnected: true });
+  const status = h.load("status.ts");
+  const utils = h.load("utils.ts");
+  await status.checkPowerConnected(false);
+  await utils.startCaffeinate(quiet);
+  await utils.stopCaffeinate(quiet);
+  h.power = onPower(80);
+  assert.equal(await status.checkPowerConnected(false), true);
+});
+
+test("a desktop Mac switching from its UPS back to AC power doesn't count as a connection", async () => {
+  const h = powerHarness("Now drawing from 'UPS Power'\n", { startOnPowerConnected: true });
+  const status = h.load("status.ts");
+  await status.checkPowerConnected(false);
+  h.power = "Now drawing from 'AC Power'\n";
+  assert.equal(await status.checkPowerConnected(false), false);
+  assert.equal(h.spawns(), 0);
 });
 
 test("two checks at once start one session for one connection", async () => {
@@ -419,6 +508,20 @@ test("Caffeinate below the limit doesn't pause the running schedule", async () =
   await h.load("caffeinate.ts").default();
   assert.equal(JSON.parse(h.storage.get(day)).IsManuallyDecafed, false);
   assert.deepEqual(h.huds(), ["Coffee not started: battery below 50%"]);
+});
+
+test("Caffeinate reads the battery once, so it pauses the running schedule only for a start that goes ahead", async () => {
+  const h = powerHarness(onBattery(80));
+  const day = today();
+  h.storage.set(day, JSON.stringify({ day, from: "00:00", to: "23:59", IsRunning: true, IsManuallyDecafed: false }));
+  // The battery falls below the limit right after the first read.
+  h.duringPmset = () => {
+    h.power = onBattery(45);
+  };
+  await h.load("caffeinate.ts").default();
+  assert.equal(h.pmsetCalls(), 1);
+  assert.equal(h.spawns(), 1);
+  assert.equal(JSON.parse(h.storage.get(day)).IsManuallyDecafed, true);
 });
 
 test("the AI tools answer with the refusal below the limit", async () => {

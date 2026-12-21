@@ -1,5 +1,8 @@
-import { getPreferenceValues } from "@raycast/api";
+import { getPreferenceValues, LocalStorage } from "@raycast/api";
 import { execFile } from "node:child_process";
+import { withMacSessionLock } from "./caffeination";
+
+export const POWER_SOURCE_KEY = "powerSource";
 
 export interface PowerStatus {
   onPower: boolean;
@@ -23,7 +26,8 @@ export function parsePowerStatus(output: string): PowerStatus {
   if (!source) throw new Error("Cannot read the battery state");
   const percent = /^\s*-InternalBattery-\d+\b.*?\s(\d{1,3})%;/m.exec(output)?.[1];
   return {
-    onPower: source === "AC Power",
+    // A desktop Mac on a UPS reports "UPS Power".
+    onPower: source !== "Battery Power",
     ...(percent !== undefined && { percent: Math.min(Number(percent), 100) }),
   };
 }
@@ -44,6 +48,37 @@ export function readPowerStatus(): Promise<PowerStatus> {
       },
     );
   });
+}
+
+export function parseStoredPowerSource(value: unknown): { source: string; raycast: string } | undefined {
+  if (typeof value !== "string") return undefined;
+  try {
+    const parsed = JSON.parse(value) as Record<string, unknown>;
+    if (typeof parsed.source !== "string" || typeof parsed.raycast !== "string") return undefined;
+    return { source: parsed.source, raycast: parsed.raycast };
+  } catch {
+    return undefined;
+  }
+}
+
+/** Stores the current power source, so connecting the power adapter before the user stopped Coffee doesn't start it. */
+export async function recordPowerSource(): Promise<void> {
+  if (process.platform === "win32" || !getPreferenceValues<Preferences>().startOnPowerConnected) return;
+  try {
+    const { onPower } = await readPowerStatus();
+    await withMacSessionLock(async () => {
+      const stored = parseStoredPowerSource(await LocalStorage.getItem(POWER_SOURCE_KEY));
+      // Without a stored source, the next check stores one and doesn't count it as a connection.
+      if (stored) {
+        await LocalStorage.setItem(
+          POWER_SOURCE_KEY,
+          JSON.stringify({ ...stored, source: onPower ? "power" : "battery" }),
+        );
+      }
+    });
+  } catch (error) {
+    console.error("Cannot record the power source:", error);
+  }
 }
 
 export function limitApplies(limit: number, power: PowerStatus, ignoreOnPower: boolean): boolean {

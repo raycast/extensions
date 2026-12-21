@@ -149,7 +149,7 @@ Coffee checks the battery about once a minute while the _Caffeinate Status_ or _
 
 ### 13. **Start on Power Adapter**
 
-Turn on **Start caffeination when power adapter is connected** to start an indefinite session whenever you plug in your Mac and Coffee is off. A running session stays as it is. Nothing starts if the adapter was already connected when Raycast started or your Mac went to sleep. If the Battery Limit applies, Coffee tells you it didn't start. Like the Battery Limit, this needs _Caffeinate Status_ or _Caffeinate Status Menu Bar_ enabled and can take about a minute to react. macOS only.
+Turn on **Start caffeination when power adapter is connected** to start an indefinite session whenever you plug in your Mac and Coffee is off. A running session stays as it is. Nothing starts if the adapter was already connected when Raycast started or your Mac went to sleep, or while the Battery Limit applies. Like the Battery Limit, this needs _Caffeinate Status_ or _Caffeinate Status Menu Bar_ enabled and can take about a minute to react. macOS only.
 
 ## Development
 
