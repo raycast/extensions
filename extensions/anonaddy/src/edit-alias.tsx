@@ -19,7 +19,7 @@ const EditAlias = ({ id }: Props) => {
             title="Edit Alias"
             onSubmit={async (values) => {
               try {
-                await api.alias.edit(alias?.id ?? "", { description: values.description });
+                await api.alias.edit(alias?.id ?? "", { description: values.description, from_name: values.from_name });
                 await showHUD("Alias edited", { popToRootType: PopToRootType.Immediate });
               } catch (error) {
                 captureException(error);
@@ -34,6 +34,12 @@ const EditAlias = ({ id }: Props) => {
     >
       <Form.Description text={alias?.email ?? ""} />
       <Form.TextField id="description" placeholder="Newsletter" title="Description" value={alias?.description ?? ""} />
+      <Form.TextField
+        id="from_name"
+        placeholder="Leave blank to use the alias as the From Name"
+        title="From Name"
+        value={alias?.from_name ?? ""}
+      />
     </Form>
   );
 };

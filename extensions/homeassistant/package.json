@@ -13,7 +13,8 @@
     "mikikiv",
     "techmaved",
     "mattiacolombomc",
-    "mateus_badalotti"
+    "mateus_badalotti",
+    "tioan"
   ],
   "license": "MIT",
   "description": "Control Home Assistant lights, switches, covers, climate, media players, scenes and scripts, chat with Assist, and show entities in the menu bar.",
@@ -591,6 +592,214 @@
           ]
         }
       ]
+    },
+    {
+      "name": "widget-entities",
+      "title": "Choose Widget Entities",
+      "description": "Choose the entities of the Entities widget",
+      "mode": "view"
+    },
+    {
+      "name": "climate-control",
+      "title": "Control Climate Device",
+      "description": "Temperature, mode, preset, fan and swing of a climate device",
+      "mode": "view",
+      "preferences": [
+        {
+          "name": "temperatureKeys",
+          "title": "Temperature Keys",
+          "description": "Keys which raise and lower the target temperature",
+          "type": "dropdown",
+          "required": false,
+          "default": "modifier",
+          "data": [
+            {
+              "title": "Command (Ctrl on Windows) + Arrow Keys",
+              "value": "modifier"
+            },
+            {
+              "title": "Arrow Keys Only",
+              "value": "arrows"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "add-todo-item",
+      "title": "Add To-Do Item",
+      "description": "Add an item to a to-do list",
+      "mode": "view"
+    }
+  ],
+  "widgets": [
+    {
+      "name": "climate",
+      "title": "Climate",
+      "description": "Current and target temperature of heating and climate devices",
+      "interval": "5m",
+      "preferences": [
+        {
+          "name": "includedEntities",
+          "title": "Included Entities",
+          "description": "Comma-separated list of climate entities to show, with wildcard support. The order is kept. To choose from a list, pick from the card actions (⌘K) in Root Search",
+          "type": "textfield",
+          "required": false,
+          "placeholder": "climate.*"
+        },
+        {
+          "name": "excludedEntities",
+          "title": "Excluded Entities",
+          "description": "Comma-separated list of climate entities to hide, with wildcard support",
+          "type": "textfield",
+          "required": false,
+          "placeholder": "climate.guest_room,climate.*_trv"
+        }
+      ]
+    },
+    {
+      "name": "todo",
+      "title": "To-Do List",
+      "description": "Open items of a to-do list",
+      "interval": "5m",
+      "preferences": [
+        {
+          "name": "entity",
+          "title": "To-Do List",
+          "description": "Entity ID of the to-do list. Leave empty to use the first one. To choose from a list, pick from the card actions (⌘K) in Root Search",
+          "type": "textfield",
+          "required": false,
+          "placeholder": "todo.shopping_list"
+        }
+      ]
+    },
+    {
+      "name": "entities",
+      "title": "Entities",
+      "description": "Current values of chosen entities",
+      "interval": "5m",
+      "preferences": [
+        {
+          "name": "includedEntities",
+          "title": "Entities",
+          "description": "Comma-separated list of entity IDs to show, with wildcard support. The order is kept. To choose from a list, use the command Choose Widget Entities",
+          "type": "textfield",
+          "required": false,
+          "placeholder": "sensor.outside_temperature,switch.coffee_machine"
+        }
+      ]
+    },
+    {
+      "name": "media-player",
+      "title": "Media Player",
+      "description": "What is playing, with playback controls",
+      "interval": "1m",
+      "preferences": [
+        {
+          "name": "includedEntities",
+          "title": "Included Entities",
+          "description": "Comma-separated list of media players to show, with wildcard support. The order is kept. To choose from a list, pick from the card actions (⌘K) in Root Search",
+          "type": "textfield",
+          "required": false,
+          "placeholder": "media_player.*"
+        },
+        {
+          "name": "excludedEntities",
+          "title": "Excluded Entities",
+          "description": "Comma-separated list of media players to hide, with wildcard support",
+          "type": "textfield",
+          "required": false,
+          "placeholder": "media_player.kitchen,media_player.bath*"
+        }
+      ]
+    },
+    {
+      "name": "batteries",
+      "title": "Batteries",
+      "description": "Lowest battery levels",
+      "interval": "30m",
+      "preferences": [
+        {
+          "name": "includedEntities",
+          "title": "Included Entities",
+          "description": "Comma-separated list of battery sensors to show, with wildcard support. The order is kept. To choose from a list, pick from the card actions (⌘K) in Root Search",
+          "type": "textfield",
+          "required": false,
+          "placeholder": "sensor.*"
+        },
+        {
+          "name": "excludedEntities",
+          "title": "Excluded Entities",
+          "description": "Comma-separated list of battery sensors to hide, with wildcard support",
+          "type": "textfield",
+          "required": false,
+          "placeholder": "sensor.mouse_battery,sensor.*_phone_battery"
+        }
+      ]
+    },
+    {
+      "name": "lights-covers",
+      "title": "Lights and Covers",
+      "description": "State of lights and covers",
+      "interval": "5m",
+      "preferences": [
+        {
+          "name": "includedEntities",
+          "title": "Included Entities",
+          "description": "Comma-separated list of lights and covers to show, with wildcard support. The order is kept. To choose from a list, pick from the card actions (⌘K) in Root Search",
+          "type": "textfield",
+          "required": false,
+          "placeholder": "light.*,cover.*"
+        },
+        {
+          "name": "excludedEntities",
+          "title": "Excluded Entities",
+          "description": "Comma-separated list of lights and covers to hide, with wildcard support",
+          "type": "textfield",
+          "required": false,
+          "placeholder": "light.hallway,cover.bath*"
+        }
+      ]
+    },
+    {
+      "name": "weather",
+      "title": "Weather",
+      "description": "Current weather conditions",
+      "interval": "30m",
+      "preferences": [
+        {
+          "name": "entity",
+          "title": "Weather Entity",
+          "description": "Entity ID of the weather entity. Leave empty to use the first one. To choose from a list, pick from the card actions (⌘K) in Root Search",
+          "type": "textfield",
+          "required": false,
+          "placeholder": "weather.home"
+        }
+      ]
+    },
+    {
+      "name": "calendar",
+      "title": "Calendar",
+      "description": "Upcoming events of your calendars",
+      "interval": "15m",
+      "preferences": [
+        {
+          "name": "includedEntities",
+          "title": "Included Entities",
+          "description": "Comma-separated list of calendars to show, with wildcard support. The order is kept. To choose from a list, pick from the card actions (⌘K) in Root Search",
+          "type": "textfield",
+          "required": false,
+          "placeholder": "calendar.*"
+        },
+        {
+          "name": "excludedEntities",
+          "title": "Excluded Entities",
+          "description": "Comma-separated list of calendars to hide, with wildcard support",
+          "type": "textfield",
+          "required": false,
+          "placeholder": "calendar.birthdays,calendar.holiday*"
+        }
+      ]
     }
   ],
   "tools": [
@@ -714,7 +923,7 @@
   ],
   "dependencies": {
     "@raycast-community/ui": "^0.1.1",
-    "@raycast/api": "^2.7.3",
+    "@raycast/api": "^2.18.0",
     "@raycast/utils": "^1.19.1",
     "echarts": "^6.0.0",
     "home-assistant-js-websocket": "^8.2.0",
@@ -737,7 +946,7 @@
     "@types/node-fetch": "^2.6.11",
     "@types/ping": "^0.4.4",
     "@types/plist": "^3.0.5",
-    "@types/react": "19.0.10",
+    "@types/react": "^19.3.0",
     "@types/url-join": "^4.0.3",
     "@types/ws": "^8.5.12",
     "eslint": "^9.23.0",
