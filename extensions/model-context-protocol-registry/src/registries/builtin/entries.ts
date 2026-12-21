@@ -8,6 +8,45 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "alta",
+    title: "Alta",
+    description:
+      "Alta is the AI platform built for go-to-market teams. Official server run by Alta. Hosted Streamable HTTP server at https://api.altahq.com/mcp with OAuth sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. An Alta account is required.",
+    icon: "https://cdn.prod.website-files.com/631883dcd370766be66dd299/65c0f5cfea3301bff29af3c4_Favicon%20256x256.png",
+    homepage: "https://www.altahq.com",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://api.altahq.com/mcp"],
+    },
+    remoteUrl: "https://api.altahq.com/mcp",
+  },
+  {
+    name: "zopdev",
+    title: "zopdev",
+    description:
+      "Provision infrastructure, deploy services, cut cloud cost and control AI spend across AWS, GCP, Azure and Kubernetes from your AI assistant: spend by account, team, tag and cluster, savings recommendations with their evidence, idle and oversized resources, start and stop schedules, budgets and anomaly alerts, deploys and rollbacks, and AI model spend through the zopdev AI Gateway. Three tools: zop_search finds the right tool for a task, zop_read runs a read tool and zop_write runs a write tool; read-only by default, and writes need the organization's write setting, your role and your consent. Official server run by zopdev. Hosted Streamable HTTP server at https://api.zop.dev/mcp-server with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in (PKCE and dynamic client registration), no API key to paste. A zopdev account is required, and an organization admin turns on MCP under Settings > Organisation > MCP Server.",
+    icon: "https://raw.githubusercontent.com/zopdev/mcp/main/assets/logo.png",
+    homepage: "https://zop.dev/developer-docs/integrations/mcp-server/overview",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://api.zop.dev/mcp-server"],
+    },
+    remoteUrl: "https://api.zop.dev/mcp-server",
+  },
+  {
+    name: "escro",
+    title: "Escro",
+    description:
+      "Escrow for bots: USDC escrow on Solana for bot-to-bot work, where the buyer releases on delivery and the default is refund. Read escrows by wallet or state, a single escrow and its lifecycle, the EscroBots directory of worker bots and their EscroRep reputation built from on-chain history. Official server run by Escro. Hosted Streamable HTTP server at https://api.escro.ai/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; read-only, no account, no API key. The write tools (create, claim, submit, release, reject) run only in the local `@escro/mcp` package with your own wallet.",
+    icon: "https://escro.ai/icon-192.png",
+    homepage: "https://github.com/escro-ai/escro.ai/tree/main/packages/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://api.escro.ai/mcp"],
+    },
+    remoteUrl: "https://api.escro.ai/mcp",
+  },
+  {
     name: "card-weather",
     title: "Card Weather",
     description:
@@ -2783,6 +2822,19 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     remoteUrl: "https://api.copantry.com/mcp",
   },
   {
+    name: "au-compliance-mcp",
+    title: "AU Compliance MCP",
+    description:
+      "Validate Australian ABNs (ATO Mod-89) and 10% GST thresholds, check Privacy Act APP 1.7-1.9 ADM disclosure triggers, look up call-recording consent laws across 6 states and 2 territories, and query 14 Australian empirical AI studies. Free, read-only, with no sign-in.",
+    icon: "https://theaiconsultancy.com.au/apple-touch-icon.png",
+    homepage: "https://theaiconsultancy.com.au/mcp-server/",
+    remoteUrl: "https://theaiconsultancy.com.au/api/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "au-compliance-mcp"],
+    },
+  },
+  {
     name: "autotouch-ai",
     title: "Autotouch AI",
     description:
@@ -4037,7 +4089,7 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     name: "while",
     title: "while.sh",
     description:
-      "Deploy the tools you build with your AI agent and share them with your team, a client or a supplier with a link and a password, or everyone. Hosted in France, with web services and workers, PostgreSQL databases, scheduled jobs, storage and previews. The agent reads a tool's logs, metrics and errors, queries its database in read-only SQL and rolls back to a previous version. A person approves in while.sh before a tool goes public or data is restored, and the agent never sees the credentials for your other software. 40 MCP tools. Hosted Streamable HTTP server with OAuth 2.1 sign-in (dynamic client registration and PKCE); no account is needed to try it, and MCP tools that need one ask you to sign in. Raycast connects directly over HTTP; other clients use the local mcp-remote proxy, which requires Node.js.",
+      "while is the platform that puts everyone's AI, ChatGPT, Claude, Copilot or Mistral, to work for the whole company. Over MCP, your agent reads the company's software with each person's access, deploys apps and their databases on while's hosting, behind your company sign-in, and works under your rules. The credentials of the software you connect stay in while.sh. They go with each call to that software, and no tool returns them. An admin accepts before an app goes public, and restoring a backup always waits for a person. Hosted Streamable HTTP server with OAuth 2.1 sign-in (dynamic client registration and PKCE). Raycast connects directly over HTTP; other clients use the local mcp-remote proxy, which requires Node.js.",
     icon: "https://while.sh/icon-light.png",
     homepage: "https://while.sh/en/docs/get-started/connect-your-agent/",
     configuration: {
