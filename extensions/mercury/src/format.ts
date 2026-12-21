@@ -56,3 +56,10 @@ export function alignedText(heading: string[], groups: Array<Array<[string, stri
 export function countOf(count: number, noun: string): string {
   return `${count} ${count === 1 ? noun : `${noun}s`}`;
 }
+
+/** "9:12 AM" today, or with the date on any other day. */
+export function formatTime(iso: string) {
+  const date = new Date(iso);
+  const sameDay = date.toDateString() === new Date().toDateString();
+  return sameDay ? date.toLocaleString("en-US", { timeStyle: "short" }) : formatDateTime(iso);
+}

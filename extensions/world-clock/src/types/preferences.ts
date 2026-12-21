@@ -3,7 +3,7 @@ import { getPreferenceValues } from "@raycast/api";
 export interface Preferences {
   itemLayout: string;
   columns: string;
-  cardStyle: "Icon" | "Digital" | "Analog";
+  cardStyle: string;
   showClock: boolean;
   rememberTag: boolean;
   showFirstTimezone: boolean;

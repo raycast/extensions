@@ -16,7 +16,7 @@ type Input = {
 }
 
 export default withAccessToken(highseat)(async ({ site, id, ...body }: Input) => {
-  if (id) return request("patch", "/sites/{site}/goals/{id}", { path: { site, id }, body })
+  if (id) return request("patch", "/sites/{site}/goals/{goalId}", { path: { site, goalId: id }, body })
   return request("post", "/sites/{site}/goals", { path: { site }, body })
 })
 
