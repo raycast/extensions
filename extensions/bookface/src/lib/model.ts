@@ -126,3 +126,8 @@ export function parseLaunchContext(value: unknown): SearchLaunchContext | undefi
 export function recordMarkdownLink(ref: RecordRef): string {
   return link(ref.name, ref.url);
 }
+
+// The Copy Markdown Link action's text, escaped for pasting outside Raycast.
+export function recordClipboardLink(model: Pick<RecordModel, "title" | "url">): string {
+  return link(model.title, model.url, { for: "clipboard" });
+}

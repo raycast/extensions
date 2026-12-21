@@ -109,7 +109,7 @@
   "dependencies": {
     "@chrismessina/raycast-kit": "^0.3.0",
     "@chrismessina/raycast-logger": "^2.0.0",
-    "@chrismessina/raycast-markdown-kit": "^0.1.1",
+    "@chrismessina/raycast-markdown-kit": "^0.1.2",
     "@raycast/api": "^2.16.2",
     "@raycast/utils": "^2.3.3"
   },
