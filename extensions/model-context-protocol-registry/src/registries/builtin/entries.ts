@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "anc",
+    title: "Agent Native (anc.dev)",
+    description:
+      "Scores websites and CLI tools against the agent-native standard and serves its principles, spec text and leaderboards over MCP. auth: none; no account or API key.",
+    icon: "https://anc.dev/logo-512.png",
+    homepage: "https://anc.dev/mcp-skill",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://anc.dev/mcp"],
+    },
+    remoteUrl: "https://anc.dev/mcp",
+  },
+  {
     name: "mario-radar",
     title: "Mario Radar",
     description:

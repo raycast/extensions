@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add Agent Native (anc.dev) MCP Server] - 2026-12-21
+
+- Add Agent Native (anc.dev) to the official registry. Scores websites and CLI tools against the agent-native standard and serves its principles, spec text and leaderboards over MCP. auth: none; no account or API key.
+
 ## [Add Mario Radar MCP Server] - 2026-12-21
 
 - Add Mario Radar to the official registry: breach and serious-flaw alerts on the services and packages a project depends on. Hosted Streamable HTTP server at https://marioradar.com/mcp with an API key as a Bearer header, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
