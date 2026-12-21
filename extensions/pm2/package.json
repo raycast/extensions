@@ -106,6 +106,11 @@
     "brace-expansion@2": "2.1.7",
     "brace-expansion@5": "5.0.12",
     "ip-address": "10.5.0",
-    "js-yaml@4": "4.3.2"
+    "js-yaml@4": "4.3.2",
+    "minimatch@>=9 <11": "^11.0.13",
+    "pm2": {
+      "semver": "7.8.6",
+      "ws": "8.23.3"
+    }
   }
 }

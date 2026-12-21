@@ -99,5 +99,8 @@
       "default": "/index.html",
       "placeholder": "/index.html"
     }
-  ]
+  ],
+  "overrides": {
+    "minimatch@>=9 <11": "^11.0.13"
+  }
 }

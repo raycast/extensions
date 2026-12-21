@@ -73,8 +73,7 @@ async function removeEntries(keys: string[]): Promise<void> {
   }
 }
 
-async function pruneHistory({ size, maxAgeDays }: ReturnType<typeof readLimits>, now: Date): Promise<HistoryEntry[]> {
-  const records = await readHistory();
+function applyLimits(records: StoredEntry[], { size, maxAgeDays }: ReturnType<typeof readLimits>, now: Date) {
   const cutoff = now.getTime() - maxAgeDays * DAY_MS;
   const retained: HistoryEntry[] = [];
   const remove: string[] = [];
@@ -89,8 +88,19 @@ async function pruneHistory({ size, maxAgeDays }: ReturnType<typeof readLimits>,
       seen.add(entry.id);
     }
   }
+  return { retained, remove };
+}
+
+async function pruneHistory(limits: ReturnType<typeof readLimits>, now: Date): Promise<HistoryEntry[]> {
+  const { retained, remove } = applyLimits(await readHistory(), limits, now);
   await removeEntries(remove);
   return retained;
+}
+
+/** The newest entry within both limits. Unlike `loadHistory`, it never removes anything. */
+export async function readNewestEntry(now = new Date()): Promise<HistoryEntry | undefined> {
+  const limits = readLimits(getPreferenceValues<Preferences>());
+  return applyLimits(await readHistory(), limits, now).retained[0];
 }
 
 /** Apply both limits to stored entries even when the user does not run another test. */

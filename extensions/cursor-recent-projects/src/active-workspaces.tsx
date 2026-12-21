@@ -298,7 +298,7 @@ export default function ActiveWorkspaces() {
           });
         }
         const subtitle = window.workspacePath ? tildify(window.workspacePath) : undefined;
-        const icon = window.workspacePath ? { fileIcon: window.workspacePath } : "cursor-icon.png";
+        const icon = window.workspacePath ? { fileIcon: window.workspacePath } : "icon.svg";
         return (
           <List.Item
             key={window.windowIndex}

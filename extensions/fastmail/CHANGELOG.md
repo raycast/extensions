@@ -1,5 +1,9 @@
 # Fastmail Changelog
 
+## [Fix Empty Inbox] - 2026-12-20
+
+- Fix the inbox sometimes showing as empty when opened
+
 ## [Initial Version] - 2026-11-30
 
 - Browse your inbox and search all mail with `from:`, `subject:`, `is:unread`, `has:attachment` and more
