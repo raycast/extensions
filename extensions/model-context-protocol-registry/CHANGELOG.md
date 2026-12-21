@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Fix Fastero Icon] - {PR_MERGE_DATE}
+
+- Point Fastero's icon at its new place in the fastero-mcp repository; the old address returns 404.
+
 ## [Add Fastero MCP Server] - 2026-12-08
 
 - Add Fastero to the official registry: dashboards, Streamlit apps and scheduled notebooks built on your own databases, which your team opens with their own login. Hosted Streamable HTTP server at https://api.fastero.com/api/v1/mcp with OAuth 2.1 sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
