@@ -1,5 +1,21 @@
 # 1Password Changelog
 
+## [Faster Loading and Reliable Auto Renew] - 2026-12-20
+
+### 💎 Improvements
+
+- **My Passwords and My Vaults**: Loading state appears immediately and lists fill in as data arrives, instead of an empty "No items found" view
+- **Windows**: Account lookup and the category dropdown no longer delay the item list; category templates load after your items
+- **Generate Password**: Keeps a loading Form on screen during the sign-in check instead of opening an empty List first
+- **Authentication Required**: Redesigned as a Detail view with the 1Password icon and centered layout
+- **Item Actions**: Copy, Open, and Edit actions use Raycast's standard keyboard shortcuts, and "Open in 1Password" shows the 1Password icon
+- **Auto Renew Authorization**: On Windows, renewal uses a single `op account get` call with a timeout and no longer blocks Raycast while waiting on a locked app or an unanswered prompt
+- **Auto Renew Authorization**: Skips background renewal once the CLI session has already expired, so after a long lock or sleep the authorization prompt waits for your next command instead of appearing on its own
+
+### 🐞 Fixes
+
+- **Windows**: The sign-in check no longer blocks the first render, so commands no longer stay blank for several seconds before showing their loading state
+
 ## [Remember Password Generator Settings] - 2026-12-16
 
 - Added a **Use as default** checkbox to **Generate Password**. When it is on, the length, numbers and symbols you choose are used the next time you open the command, like the 1Password app's password generator. It is off by default, so nothing changes unless you turn it on.

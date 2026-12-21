@@ -102,11 +102,11 @@ const BinDownloadLogger = (() => {
 })();
 
 export const cliInfo = {
-  version: "2026.4.2",
+  version: "2026.11.2",
   get sha256() {
-    if (platform === "windows") return "db30a5b7dfb8ab1c657e14c566a77649b1ef66864c1c09c5e5437b5667f9e014";
-    if (process.arch === "arm64") return "885b4b15074452f175ddf03d1315ec1fa8a83912ee3ac9267750a5a038292599";
-    return "1dc091b65494612a2c371e27a4267a6e29f9ebabc7f854f6323fa8f1ac344cb2";
+    if (platform === "windows") return "3df4c909169089a7dae44e7b023ddf6a256720535129e1d105181ac728afcf5e";
+    if (process.arch === "arm64") return "477495a420fe11d8b04dae4738410488d32e4722d7b65eb5040a98e8dcd5f8e0";
+    return "2297778036ae89b4f4c2e6e227a501c15a9683523e65f7299c6c60013e06a081";
   },
   downloadPage: "https://github.com/bitwarden/clients/releases",
   path: {
@@ -135,7 +135,7 @@ export const cliInfo = {
       archSuffix = process.arch === "arm64" ? "-arm64" : "";
     }
 
-    return `${this.downloadPage}/download/cli-v${this.version}/bw-${platform}${archSuffix}-${this.version}.zip`;
+    return `${this.downloadPage}/download/cli-v${this.version}/bw-oss-${platform}${archSuffix}-${this.version}.zip`;
   },
 } as const;
 
@@ -241,8 +241,8 @@ export class Bitwarden {
 
   private async retrieveAndCacheCliVersion(): Promise<void> {
     try {
-      const { error, result } = await this.getVersion();
-      if (!error) Cache.set(CACHE_KEYS.CLI_VERSION, result);
+      const version = this.cliPath === cliInfo.path.downloadedBin ? cliInfo.version : (await this.getVersion()).result;
+      if (version && Cache.get(CACHE_KEYS.CLI_VERSION) !== version) Cache.set(CACHE_KEYS.CLI_VERSION, version);
     } catch (error) {
       captureException("Failed to retrieve and cache cli version", error, { captureToRaycast: true });
     }
