@@ -8,6 +8,32 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "sendaro",
+    title: "Sendaro",
+    description:
+      "Send transactional email and read message status and delivery events. 3 tools: sendaro_send_email, sendaro_get_email and sendaro_list_emails; a person approves every send in the client first. Official server run by Sendaro. Hosted Streamable HTTP server at https://sendaro.email/api/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth sign-in or a Sendaro API key as a Bearer header. Pro plan required.",
+    icon: "https://sendaro.email/brand/sendaro-icon.png",
+    homepage: "https://sendaro.email/agents",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://sendaro.email/api/mcp"],
+    },
+    remoteUrl: "https://sendaro.email/api/mcp",
+  },
+  {
+    name: "nordtally",
+    title: "Nordtally",
+    description:
+      "Read-only cookieless web analytics for your AI assistant. 4 tools: list_sites, get_aggregate, get_timeseries and get_breakdown. Official server run by Nordtally. Hosted Streamable HTTP server at https://app.nordtally.com/api/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth sign-in with your Nordtally account or a Nordtally API key as a Bearer header. Available on all plans.",
+    icon: "https://nordtally.com/icons/icon-512.png",
+    homepage: "https://nordtally.com/docs/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://app.nordtally.com/api/mcp"],
+    },
+    remoteUrl: "https://app.nordtally.com/api/mcp",
+  },
+  {
     name: "yoodaai",
     title: "YoodaAI",
     description:
