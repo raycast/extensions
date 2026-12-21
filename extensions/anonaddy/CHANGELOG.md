@@ -1,6 +1,6 @@
 # Addy Changelog
 
-## [API error recovery] - {PR_MERGE_DATE}
+## [API error recovery] - 2026-12-21
 
 ### Improved
 
