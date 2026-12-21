@@ -28,6 +28,12 @@ Mole (`mo`) must be installed on your system:
 brew install mole
 ```
 
+## System Status Widget
+
+Open **Manage Widgets** in Raycast and add **Mole → System Status** to Root Search. CPU, memory, and primary disk usage stay together on the first page at every width. At half width, a second column shows the health score, memory pressure, and free disk space. At three-quarters or full width, a third column adds battery level, system power, and uptime.
+
+On narrower cards, page through the remaining columns. A dash means a reading is unavailable. The widget refreshes every minute while visible and requests background updates at the same interval. This schedule is independent of the System Status command and Health Menu Bar settings. Select the widget and press Return to open **System Status**, or choose **Refresh** from the action menu.
+
 ## Commands
 
 | Command                 | Description                                                                       |
