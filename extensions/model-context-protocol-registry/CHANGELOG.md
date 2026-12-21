@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add HeyAlgo MCP Server] - 2026-12-21
+
+- Add HeyAlgo to the official registry: B2B buyer research, lead enrichment, multichannel outreach (Email, LinkedIn, SMS, AI Voice), and Master Inbox triage with approval before any live send. 130+ tools. Hosted Streamable HTTP server at https://app.heyalgo.ai/api/mcp with OAuth 2.1 sign-in (PKCE and dynamic client registration), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. A HeyAlgo account is required; free to start with 15,000 research credits.
+
 ## [Add DARWIN Income MCP] - 2026-12-21
 
 - Add DARWIN Income MCP to the official registry: pay-per-call x402 server (17 tools) with scam and drainer fingerprint scans, EVM risk digests and bug-bounty scope intel; hosted Streamable HTTP at https://darwin-omega-wealth-swarm-grj8.onrender.com/income/mcp, billed per call in USDC on Base, no API key required. Official registry io.github.ryder777777/darwin-income-mcp.
