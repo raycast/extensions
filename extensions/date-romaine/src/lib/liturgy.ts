@@ -10,20 +10,19 @@ export function easter(year: number) {
   return Date.UTC(year, Math.floor(n / 31) - 1, (n % 31) + 1);
 }
 
-export function temporal(iso: string, traditional: boolean, language: "fr" | "en" = "fr") {
-  const translate = (en: string, fr: string) => (language === "en" ? en : fr);
+export function temporal(iso: string, traditional: boolean) {
   const days: Record<number, string> = {
-    [-46]: translate("Ash Wednesday · Feria IV Cinerum", "Mercredi des Cendres · Feria IV Cinerum"),
-    [-7]: translate("Palm Sunday · Dominica in Palmis", "Rameaux · Dominica in Palmis"),
-    [-3]: translate("Holy Thursday · Feria V in Cena Domini", "Jeudi saint · Feria V in Cena Domini"),
-    [-2]: translate("Good Friday · Feria VI in Passione Domini", "Vendredi saint · Feria VI in Passione Domini"),
-    [-1]: translate("Holy Saturday · Sabbatum Sanctum", "Samedi saint · Sabbatum Sanctum"),
-    0: translate("Easter · Dominica Resurrectionis", "Pâques · Dominica Resurrectionis"),
+    [-46]: "Ash Wednesday · Feria IV Cinerum",
+    [-7]: "Palm Sunday · Dominica in Palmis",
+    [-3]: "Holy Thursday · Feria V in Cena Domini",
+    [-2]: "Good Friday · Feria VI in Passione Domini",
+    [-1]: "Holy Saturday · Sabbatum Sanctum",
+    0: "Easter · Dominica Resurrectionis",
     39: "Ascension · Ascensio Domini",
-    49: translate("Pentecost · Dominica Pentecostes", "Pentecôte · Dominica Pentecostes"),
-    56: translate("Trinity Sunday · Sanctissima Trinitas", "Trinité · Sanctissima Trinitas"),
-    60: translate("Corpus Christi", "Fête-Dieu · Corpus Christi"),
-    68: translate("Sacred Heart · Sacratissimum Cor Iesu", "Sacré-Cœur · Sacratissimum Cor Iesu"),
+    49: "Pentecost · Dominica Pentecostes",
+    56: "Trinity Sunday · Sanctissima Trinitas",
+    60: "Corpus Christi",
+    68: "Sacred Heart · Sacratissimum Cor Iesu",
   };
 
   const y = Number(iso.slice(0, 4)),
@@ -34,65 +33,34 @@ export function temporal(iso: string, traditional: boolean, language: "fr" | "en
   const baptism = Date.UTC(y, 0, 6) + (7 - new Date(Date.UTC(y, 0, 6)).getUTCDay()) * 86400000;
   const season =
     timestamp >= christmas || timestamp <= (traditional ? Date.UTC(y, 0, 13) : baptism)
-      ? translate("Christmas season", "Temps de Noël")
+      ? "Christmas season"
       : timestamp >= advent
-        ? translate("Advent", "Avent")
+        ? "Advent"
         : delta < (traditional ? -63 : -46)
           ? traditional
-            ? translate("After Epiphany", "Après l’Épiphanie")
-            : translate("Ordinary Time", "Temps ordinaire")
+            ? "After Epiphany"
+            : "Ordinary Time"
           : delta < -46
-            ? translate("Septuagesima", "Septuagésime")
+            ? "Septuagesima"
             : traditional && delta >= -14 && delta < 0
-              ? translate("Passiontide", "Temps de la Passion")
+              ? "Passiontide"
               : delta < -3
-                ? translate("Lent", "Carême")
+                ? "Lent"
                 : delta < 0
-                  ? translate("Paschal Triduum", "Triduum pascal")
+                  ? "Paschal Triduum"
                   : delta <= (traditional ? 55 : 49)
-                    ? translate("Easter season", "Temps pascal")
+                    ? "Easter season"
                     : traditional
-                      ? translate("After Pentecost", "Après la Pentecôte")
-                      : translate("Ordinary Time", "Temps ordinaire");
+                      ? "After Pentecost"
+                      : "Ordinary Time";
   const feast =
     days[delta] ||
     (timestamp === christmas
-      ? translate("Christmas · Nativitas Domini", "Noël · Nativitas Domini")
+      ? "Christmas · Nativitas Domini"
       : traditional && delta === -63
         ? "Dominica in Septuagesima"
         : "");
   return { season, feast };
-}
-
-export function missal(html: string, language: "fr" | "en" = "fr") {
-  const plain = (s: string) =>
-    s
-      .replace(/<[^>]*>/g, " ")
-      .replace(/&amp;/g, "&")
-      .replace(/&#x27;|&#39;/g, "’")
-      .replace(/\s+/g, " ")
-      .trim();
-  const heading = plain(html.match(/<h2\b[^>]*>([\s\S]*?)<\/h2>/i)?.[1] ?? "");
-  if (!heading) throw Error("Fiche absente");
-  const text = plain(html).slice(0, 4000);
-  const rank = text.match(/([1-4])(?:st|nd|rd|th) class/i)?.[1];
-  const color = text.match(/(white|red|green|violet|purple|rose|black) vestments/i)?.[1].toLowerCase();
-  const colors: Record<string, string> = {
-    white: "blanc",
-    red: "rouge",
-    green: "vert",
-    violet: "violet",
-    purple: "violet",
-    rose: "rose",
-    black: "noir",
-  };
-  return [
-    heading,
-    rank && (language === "en" ? "Class " : "Classe ") + rank,
-    color && (language === "en" ? color : colors[color]),
-  ]
-    .filter(Boolean)
-    .join(" · ");
 }
 
 type Event = {
@@ -110,7 +78,7 @@ export function general(data: { litcal: Event[] }, iso: string, latin?: { litcal
     const date = Number.isFinite(stamp) ? new Date(stamp * (stamp < 1e11 ? 1000 : 1)).toISOString() : String(e.date);
     return date.startsWith(iso);
   });
-  if (!events.length) throw Error("Fiche absente");
+  if (!events.length) throw Error("No calendar entry found");
   return events
     .map((e) =>
       [

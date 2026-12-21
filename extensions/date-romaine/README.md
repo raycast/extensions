@@ -1,78 +1,41 @@
-# Date romaine — extension Raycast
+# Roman Date
 
-Convertit une date moderne en date romaine (Kalendes, Nones, Ides, A.V.C.) et réciproquement.
-Le calcul s’inspire du [calculateur de nunc.ch](https://nunc.ch/latin/numeri-tempus/calculateur-de-date-romaine/)
-(v0.7.0). La suite locale vérifie la cohérence aller-retour sur onze années témoins.
+Convert a date to Latin, read an inscription, or browse a month in the Roman calendar.
 
-## Language / Langue
+## Convert a date
 
-English is the default. In Raycast Settings → Extensions → Roman Date / Date romaine → Language / Langue, choose **English** or **Français**. Numeric dates use DD/MM/YYYY in both languages.
+Open **Convert to Roman Date** and enter `21 December 2026`, `2026-12-21`, `21/12/2026`, or `tomorrow`. Numeric dates with slashes use day/month/year. Leave the field empty for today. Use `15 March 44 BCE` for dates before the Common Era.
 
-L’anglais est la langue par défaut. Dans les réglages Raycast → Extensions → Roman Date / Date romaine → Language / Langue, sélectionne **Français** ou **English**. Les dates numériques conservent le format JJ/MM/AAAA. Les noms des commandes du lanceur et les préférences affichent les deux langues.
+For December 21, 2026, the default result is **a. d. XII Kal. Ian. MMDCCLXXIX A.V.C.** The Romans counted both the starting day and the next reference day, so December 21 and January 1 span twelve days in this count. The year belongs to the starting date.
 
-## Installation (mode développement)
+Open **Convert from Roman Date** and enter `Id. Mart. 44 BCE` or `pridie Kalendas Ianuarias 2027`. The latter means the day before January 1, 2027. If you omit the year, the current year is used.
 
-```sh
-cd raycast-date-romaine
-npm install
-npm run dev        # ouvre l'extension dans Raycast, avec rechargement à chaud
-```
+Use **Roman Date Calculator** to choose a day, month, year, and era separately. Press **⌘D** in the results to toggle details. Copy the abbreviation, full Latin text, inscription capitals, or English translation.
 
-Le compte auteur Raycast configuré pour la publication est `davidyannick`.
+## Explore the calendar
 
-## Ce qu'il y a dedans
+In **Monthly Roman Calendar**, enter `03/-44` for March 44 BCE. Use **⌘←** and **⌘→** to change months or **⌘T** to return to today. Search for a festival such as Saturnalia or a reference day such as the Ides.
 
-| Type | Nom | Rôle |
-| --- | --- | --- |
-| Commande | Convertir en date romaine | Saisie libre : `aujourd'hui`, `demain`, `21/12/2026`, `2026-12-21`, `21 décembre 2026`, `21 avril 753 av. J.-C.`, `21 avril -753`, `21 avril 1 A.V.C.` |
-| Commande | Convertir une date romaine | `a. d. XII Kal. Ian. MMDCCLXXIX A.V.C.`, `ante diem tertium Nonas Maias`, `pridie Idus Martias 44 av. J.-C.`, `Kalendis Ianuariis 2027`, le bloc copié depuis nunc.ch… |
-| Commande | Calculateur de date romaine | Le formulaire du site : jour, mois, année, ère, options, bouton « Aujourd'hui » (⌘T) |
-| Commande | Copier la date romaine du jour | Sans interface : copie `a. d. XII Kal. Ian. MMDCCLXXIX A.V.C.` |
-| Commande | Date romaine dans la barre des menus | Rafraîchie toutes les 10 min ; format réglable |
-| Widget | Date romaine du jour | Carte de Root Search (Manage Widgets), rafraîchie toutes les 10 minutes |
-| Outils AI | `@date-romaine` | `convert-date-to-roman`, `convert-roman-to-date`, `get-today-roman-date` |
+- The Kalends fall on the first day of each month.
+- The Nones fall on the fifth and the Ides on the thirteenth, except in March, May, July, and October, when they fall on the seventh and fifteenth.
+- In leap years, the sixth day before the Kalends of March occurs twice. February 25 is the second occurrence.
 
-## Options (préférences de l'extension, ⌘, dans Raycast)
+Use **Copy Today’s Roman Date** for a quick copy. You can also enable the menu bar command or add **Today’s Roman Date** in Manage Widgets.
 
-- **Compter les années** : fondation de Rome (A.V.C., défaut) ou notre ère (A.D. / A.C.N.).
-- **Chiffres romains** : soustractifs (IV, IX, défaut) ou additifs (IIII, VIIII).
-- **Décalage grégorien** : non (défaut, comme sur le site) = la date grégorienne est lue telle quelle
-  dans le calendrier julien ; oui = elle est d'abord convertie en julien (13 jours d'écart aujourd'hui).
-  Avant le 15 octobre 1582, la date saisie est toujours lue dans le calendrier julien.
+## Preferences and historical limits
 
-## Conventions (celles de nunc.ch)
+Choose years from the founding of Rome (A.V.C.) or Anno Domini (A.D.), additive or subtractive numerals, macrons, and grammar notes.
 
-- Jour exact à l'ablatif (*Kalendis Ianuariis*), compte à rebours à l'accusatif (*ante diem … Kalendas Ianuarias*).
-- Bissextile selon Celse : 24 février = a. d. VI, 25 février = a. d. **bis** VI Kal. Mart.
-- *Quinctilis* avant 44 av. J.-C., *Sextilis* avant 8 av. J.-C.
-- L'année affichée est celle du jour lui-même (le 31 décembre 2026 est *pridie Kalendas Ianuarias MMDCCLXXIX*).
-- Pas d'an zéro ; plage : 753 av. J.-C. (an I A.V.C.) à 3000.
-- Dans l'autre sens, une année en chiffres arabes sans marqueur est une année de notre ère ;
-  en chiffres romains sans marqueur, elle suit l'option « Compter les années ». Sans année, l'année en cours.
+The supported range is 753 BCE through 3000 CE, with no year zero. The civil calendar skips October 5–14, 1582. Enable Gregorian Adjustment to convert Gregorian dates to Julian dates before counting. With adjustment off, the displayed day and month are used directly. ISO export uses the proleptic Gregorian calendar and astronomical years. Dates before the Julian reform are approximations.
 
-## Widget et calendrier mensuel
+## Sources and privacy
 
-Dans **Manage Widgets**, ajoute Date romaine du jour. Avec un autre widget sur la rangée, sélectionne la carte et utilise ⌘+ ou ⌘−, ou déplace la séparation. Raycast fixe la hauteur et répartit les tuiles selon la largeur. La première copie la forme abrégée avec année et la deuxième le texte latin complet. Le widget fonctionne hors ligne.
+Conversions work offline. The calculation draws on [nunc.ch](https://nunc.ch/latin/numeri-tempus/calculateur-de-date-romaine/). Annual observances and market letters are approximate.
 
-Dans **Calendrier romain mensuel**, saisis 03/-44 pour mars 44 avant notre ère. Utilise ⌘← et ⌘→ pour changer de mois, ⌘T pour revenir au mois courant. Entrée copie la date. Les macrons et notes de grammaire sont facultatifs dans les préférences.
+Opening the current liturgical calendar requests the selected year from the [Liturgical Calendar API](https://litcal.johnromanodorazio.com/) in English and Latin. Local observances may differ. Reading links open the selected date on [Missale Meum](https://www.missalemeum.com/) or the [USCCB](https://bible.usccb.org/). The 1962 view calculates seasons locally.
 
-Le calendrier antique donne une sélection de fêtes et de statuts. Les lettres A à H sont projetées sur une année commune à partir du 1er janvier. Les statuts manquants ne sont pas extrapolés.
+### Ancient calendar references
 
-Dans le menu ⌘K d’un jour, ouvre le missel de 1962 (à partir de 1962) ou le calendrier général actuel (à partir de 1970). Le calcul local fournit des repères temporels et les principales fêtes mobiles aux dates générales, sans arbitrer les transferts diocésains. Pour le détail du jour, seule l’ouverture de la fiche lance une consultation de Missale Meum (date, anglais) ou de Liturgical Calendar API (année, langue choisie et latin). Les lectures AELF suivent le calendrier français. Les réponses peuvent être mises en cache par Raycast.
-
-La saisie civile française JJ/MM/AAAA suit le calendrier julien avant le 15 octobre 1582, sans année zéro. La copie ISO utilise le grégorien proleptique avec années astronomiques. Pour les dates anciennes positives, la saisie AAAA-MM-JJ reste civile et peut donc différer de l’export ISO. Les années ISO négatives à six chiffres et 0000 sont comprises comme astronomiques.
-
-## Vérification
-
-Avec Node 22.13 ou plus récent, lance npm test pour les tests locaux. Après npm ci, lance npm run build puis npm run dev pour vérifier le rendu dans Raycast.
-
-## Fichiers
-
-- `src/lib/roman-calendar.ts` : le moteur (sans dépendance à Raycast).
-- `src/*.tsx` : les commandes ; `src/widgets/today.tsx` : le widget ; `src/tools/*.ts` : les outils AI.
-
-### Sources des repères antiques
-Tableaux mensuels des fastes, statuts relevés pour les jours identifiés sans ambiguïté.
 - https://en.wikipedia.org/wiki/Ianuarius
 - https://en.wikipedia.org/wiki/Februarius
 - https://en.wikipedia.org/wiki/Martius_%28month%29

@@ -3,24 +3,15 @@ import { fromRomanDate } from "../lib/roman-calendar";
 import { toolOutput } from "../lib/tool-output";
 
 type Input = {
-  /**
-   * La date romaine telle qu'écrite, en latin : « a. d. XII Kal. Ian. MMDCCLXXIX A.V.C. »,
-   * « ante diem tertium Nonas Maias anno 2779 ab Urbe condita », « pridie Idus Martias 44 av. J.-C. »,
-   * « Kalendis Ianuariis 2027 ». L'année est facultative (année en cours par défaut).
-   * Une année en chiffres arabes sans marqueur est comptée depuis notre ère ; en chiffres romains sans marqueur,
-   * elle suit `yearCounting`.
-   */
+  /** Latin date, e.g. pridie Idus Martias 44 BCE. An omitted year defaults to the current year. */
   romanDate: string;
-  /** Comput des années quand l'année n'a pas de marqueur (A.V.C., A.D.) : "auc" ou "ad". */
+  /** Year numbering for Roman numerals without an era. */
   yearCounting?: "auc" | "ad";
-  /**
-   * Décalage grégorien : true pour rendre une date postérieure à 1582 dans le calendrier grégorien
-   * (la date romaine étant julienne), false pour garder les chiffres juliens tels quels.
-   */
+  /** Convert Julian dates to Gregorian after the reform. */
   gregorianShift?: boolean;
 };
 
-/** Convertit une date romaine en date moderne. */
+/** Convert a Latin Roman date to a civil date. */
 export default async function tool(input: Input) {
   const options = getRomanDateOptions({
     ...(input.yearCounting && { yearCounting: input.yearCounting }),

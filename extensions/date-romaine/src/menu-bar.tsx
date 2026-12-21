@@ -4,14 +4,15 @@ import {
   Icon,
   launchCommand,
   LaunchType,
+  showHUD,
   MenuBarExtra,
   openExtensionPreferences,
 } from "@raycast/api";
-import { getRomanDateOptions, t, formatCivilDate } from "./lib/preferences";
+import { getRomanDateOptions, formatCivilDate } from "./lib/preferences";
 import { toRomanDate, today } from "./lib/roman-calendar";
 
 export default function Command() {
-  const { menuBarFormat } = getPreferenceValues<{ menuBarFormat?: string }>();
+  const { menuBarFormat } = getPreferenceValues<Preferences.MenuBar>();
   const result = toRomanDate(today(), getRomanDateOptions());
   const title =
     menuBarFormat === "icon"
@@ -45,16 +46,24 @@ export default function Command() {
       </MenuBarExtra.Section>
       <MenuBarExtra.Section>
         <MenuBarExtra.Item
-          title={t("Convert Another Date…", "Convertir une autre date…")}
+          title="Convert Another Date…"
           icon={Icon.Calendar}
-          onAction={() => launchCommand({ name: "convert-to-roman", type: LaunchType.UserInitiated })}
+          onAction={() =>
+            launchCommand({ name: "convert-to-roman", type: LaunchType.UserInitiated }).catch(() =>
+              showHUD("Could not open the command"),
+            )
+          }
         />
         <MenuBarExtra.Item
-          title={t("Convert from Roman Date…", "Convertir une date romaine…")}
+          title="Convert from Roman Date…"
           icon={Icon.ArrowCounterClockwise}
-          onAction={() => launchCommand({ name: "convert-from-roman", type: LaunchType.UserInitiated })}
+          onAction={() =>
+            launchCommand({ name: "convert-from-roman", type: LaunchType.UserInitiated }).catch(() =>
+              showHUD("Could not open the command"),
+            )
+          }
         />
-        <MenuBarExtra.Item title={t("Preferences…", "Options…")} icon={Icon.Gear} onAction={openExtensionPreferences} />
+        <MenuBarExtra.Item title="Preferences…" icon={Icon.Gear} onAction={openExtensionPreferences} />
       </MenuBarExtra.Section>
     </MenuBarExtra>
   );

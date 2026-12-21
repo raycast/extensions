@@ -1,6 +1,6 @@
 import { calendarTiles } from "../lib/tiles";
-import { Action, ActionPanel, Clipboard, Icon, launchCommand, LaunchType, Widget } from "@raycast/api";
-import { getRomanDateOptions, t, formatCivilDate } from "../lib/preferences";
+import { Action, ActionPanel, Clipboard, Icon, launchCommand, LaunchType, showHUD, Widget } from "@raycast/api";
+import { getRomanDateOptions, formatCivilDate } from "../lib/preferences";
 import { toRomanDate, today } from "../lib/roman-calendar";
 
 export default function TodayWidget() {
@@ -13,25 +13,25 @@ export default function TodayWidget() {
       layout="tiles"
       actions={
         <ActionPanel>
+          <Action title="Copy Roman Date" icon={Icon.Clipboard} onAction={() => Clipboard.copy(abbreviated)} />
+          <Action title="Copy Full Latin Date" icon={Icon.Book} onAction={() => Clipboard.copy(r.full.join("\n"))} />
           <Action
-            title={t("Copy Roman Date", "Copier la date romaine")}
-            icon={Icon.Clipboard}
-            onAction={() => Clipboard.copy(abbreviated)}
-          />
-          <Action
-            title={t("Copy Full Latin Date", "Copier le latin complet")}
-            icon={Icon.Book}
-            onAction={() => Clipboard.copy(r.full.join("\n"))}
-          />
-          <Action
-            title={t("Open Month", "Ouvrir le mois")}
+            title="Open Month"
             icon={Icon.Calendar}
-            onAction={() => launchCommand({ name: "calendar", type: LaunchType.UserInitiated })}
+            onAction={() =>
+              launchCommand({ name: "calendar", type: LaunchType.UserInitiated }).catch(() =>
+                showHUD("Could not open the command"),
+              )
+            }
           />
           <Action
-            title={t("Convert Another Date", "Convertir une autre date")}
+            title="Convert Another Date"
             icon={Icon.Calendar}
-            onAction={() => launchCommand({ name: "convert-to-roman", type: LaunchType.UserInitiated })}
+            onAction={() =>
+              launchCommand({ name: "convert-to-roman", type: LaunchType.UserInitiated }).catch(() =>
+                showHUD("Could not open the command"),
+              )
+            }
           />
         </ActionPanel>
       }
@@ -44,11 +44,7 @@ export default function TodayWidget() {
           actions={
             <ActionPanel>
               <Action
-                title={
-                  tile.id === "latin"
-                    ? t("Copy Full Latin Date", "Copier le latin complet")
-                    : t("Copy Date", "Copier la date")
-                }
+                title={tile.id === "latin" ? "Copy Full Latin Date" : "Copy Date"}
                 icon={Icon.Clipboard}
                 onAction={() => Clipboard.copy(copy)}
               />
@@ -56,10 +52,7 @@ export default function TodayWidget() {
           }
         />
       ))}
-      <Widget.EmptyState
-        title={t("Roman Date", "Date romaine")}
-        subtitle={t("Unable to calculate date", "Calcul impossible")}
-      />
+      <Widget.EmptyState title="Roman Date" subtitle="Unable to calculate date" />
     </Widget.List>
   );
 }

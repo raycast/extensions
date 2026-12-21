@@ -3,11 +3,11 @@ import { toRomanDate, today } from "../lib/roman-calendar";
 import { toolOutput } from "../lib/tool-output";
 
 type Input = {
-  /** Décalage en jours par rapport à aujourd'hui : 0 aujourd'hui, 1 demain, -1 hier, 7 dans une semaine. */
+  /** Day offset from today. Use 1 for tomorrow or -1 for yesterday. */
   offsetDays?: number;
 };
 
-/** Donne la date romaine d'aujourd'hui (ou d'un jour proche). */
+/** Get the Roman date for today or a nearby day. */
 export default async function tool(input: Input) {
   const date = new Date();
   if (input.offsetDays) date.setDate(date.getDate() + Math.trunc(input.offsetDays));

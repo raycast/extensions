@@ -1,4 +1,4 @@
-import { t, formatCivilDate } from "../lib/preferences";
+import { formatCivilDate } from "../lib/preferences";
 import { Action, ActionPanel, Color, Icon, Keyboard, List, openExtensionPreferences } from "@raycast/api";
 import { RomanDateResult } from "../lib/roman-calendar";
 
@@ -7,7 +7,7 @@ export function optionsSummary(result: RomanDateResult): string {
   return [
     yearCounting === "auc" ? "A.V.C." : "A.D.",
     numerals === "subtractive" ? "IV, IX" : "IIII, VIIII",
-    gregorianShift ? t("adjustment on", "décalage : oui") : t("adjustment off", "décalage : non"),
+    gregorianShift ? "adjustment on" : "adjustment off",
   ].join(" · ");
 }
 
@@ -19,8 +19,8 @@ export function resultMarkdown(result: RomanDateResult): string {
     "",
     result.translation.join("<br>"),
     "",
-    `**${t("Civil date", "Date civile")}** : ${formatCivilDate(result.civil, true)}  `,
-    `**${t("Julian date used", "Date julienne utilisée")}** : ${formatCivilDate(result.julian)}  `,
+    `**Civil date** : ${formatCivilDate(result.civil, true)}  `,
+    `**Julian date used** : ${formatCivilDate(result.julian)}  `,
     `**Options** : ${optionsSummary(result)}`,
   ];
   if (result.notes.length) lines.push("", "---", "", ...result.notes.map((n) => `- ${n}`));
@@ -41,11 +41,11 @@ function CopyActions({
   return (
     <ActionPanel>
       <ActionPanel.Section>
-        <Action.CopyToClipboard title={t("Copy", "Copier")} content={text} />
-        <Action.Paste title={t("Paste into Active App", "Coller dans l'app au premier plan")} content={text} />
+        <Action.CopyToClipboard title="Copy" content={text} />
+        <Action.Paste title="Paste into Active App" content={text} />
         {onToggleDetail && (
           <Action
-            title={showingDetail ? t("Hide Details", "Masquer le détail") : t("Show Details", "Afficher le détail")}
+            title={showingDetail ? "Hide Details" : "Show Details"}
             icon={Icon.Sidebar}
             shortcut={{ modifiers: ["cmd"], key: "d" }}
             onAction={onToggleDetail}
@@ -54,24 +54,20 @@ function CopyActions({
       </ActionPanel.Section>
       <ActionPanel.Section>
         <Action.CopyToClipboard
-          title={t("Copy All (nunc.ch Format)", "Copier tout (comme sur nunc.ch)")}
+          title="Copy All (nunc.ch Format)"
           content={result.clipboardText}
           shortcut={Keyboard.Shortcut.Common.Copy}
         />
         <Action.CopyToClipboard
-          title={t("Copy Abbreviated Date with Year", "Copier la forme abrégée avec l'année")}
+          title="Copy Abbreviated Date with Year"
           content={`${result.abbreviated} ${result.yearAbbreviated}`}
           shortcut={{ modifiers: ["cmd", "shift"], key: "a" }}
         />
       </ActionPanel.Section>
       <ActionPanel.Section>
-        <Action
-          title={t("Preferences (Language, Year, Numerals, Adjustment)", "Options (A.V.C., chiffres, décalage)")}
-          icon={Icon.Gear}
-          onAction={openExtensionPreferences}
-        />
+        <Action title="Open Extension Preferences" icon={Icon.Gear} onAction={openExtensionPreferences} />
         <Action.OpenInBrowser
-          title={t("Open Calculator on nunc.ch", "Ouvrir le calculateur de nunc.ch")}
+          title="Open Calculator on nunc.ch"
           url="https://nunc.ch/latin/numeri-tempus/calculateur-de-date-romaine/"
         />
       </ActionPanel.Section>
@@ -95,14 +91,14 @@ export function RomanResultSections({
         <List.Item
           icon={{ source: Icon.Text, tintColor: Color.Red }}
           title={`${result.abbreviated} ${result.yearAbbreviated}`}
-          subtitle={t("abbreviated", "forme abrégée")}
+          subtitle="abbreviated"
           actions={<CopyActions text={`${result.abbreviated} ${result.yearAbbreviated}`} result={result} {...toggle} />}
           detail={detail}
         />
         <List.Item
           icon={{ source: Icon.Text, tintColor: Color.Orange }}
           title={result.capitals.join("  ")}
-          subtitle={t("inscription capitals", "capitales épigraphiques")}
+          subtitle="inscription capitals"
           actions={<CopyActions text={result.capitals.join("\n")} result={result} {...toggle} />}
           detail={detail}
         />
@@ -122,7 +118,7 @@ export function RomanResultSections({
         />
       </List.Section>
       {result.notes.length > 0 && (
-        <List.Section title={t("Notes", "Remarques")}>
+        <List.Section title="Notes">
           {result.notes.map((note) => (
             <List.Item
               key={note}

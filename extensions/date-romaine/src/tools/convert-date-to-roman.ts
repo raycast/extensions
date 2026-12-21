@@ -3,32 +3,23 @@ import { parseCivilDate, toRomanDate } from "../lib/roman-calendar";
 import { toolOutput } from "../lib/tool-output";
 
 type Input = {
-  /**
-   * Année civile. Négative avant notre ère, sans année zéro : -753 = 753 av. J.-C., -44 = 44 av. J.-C.
-   * Entre -753 et 3000. Si absente, utilise `text`.
-   */
+  /** Civil year from -753 to 3000, excluding zero. Negative years indicate BCE. */
   year?: number;
-  /** Mois de 1 (janvier) à 12 (décembre). */
+  /** Month number, January = 1. */
   month?: number;
-  /** Jour du mois, de 1 à 31. */
+  /** Day of the month, 1–31. */
   day?: number;
-  /**
-   * Date en texte libre si year/month/day ne sont pas donnés : « 21/12/2026 », « 2026-12-21 »,
-   * « 21 avril 753 av. J.-C. », « demain ». Sans année, l'année en cours.
-   */
+  /** Civil date or relative day, e.g. 21 April 753 BCE or tomorrow. */
   text?: string;
-  /** Comput des années : "auc" (ab Urbe condita, défaut des préférences) ou "ad" (Anno Domini). */
+  /** Year numbering system. */
   yearCounting?: "auc" | "ad";
-  /** Chiffres romains : "subtractive" (IV, IX) ou "additive" (IIII, VIIII). */
+  /** Roman numeral style. */
   numerals?: "subtractive" | "additive";
-  /**
-   * Décalage grégorien : true pour convertir d'abord une date grégorienne (après le 15 octobre 1582)
-   * dans le calendrier julien. false pour la lire telle quelle. Par défaut : les préférences.
-   */
+  /** Convert Gregorian input to Julian before counting. */
   gregorianShift?: boolean;
 };
 
-/** Convertit une date moderne en date romaine. */
+/** Convert a civil date to a Roman date. */
 export default async function tool(input: Input) {
   const civil =
     input.year !== undefined && input.month !== undefined && input.day !== undefined

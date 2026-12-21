@@ -19,9 +19,7 @@ export type YearCounting = "auc" | "ad";
 export type NumeralStyle = "subtractive" | "additive";
 export type ReferenceDay = "kal" | "non" | "id";
 
-export type Language = "en" | "fr";
 export interface RomanDateOptions {
-  language?: Language;
   macrons?: boolean;
   grammar?: boolean;
   /** Compter les années depuis la fondation de Rome (A.V.C.) ou depuis notre ère (A.D.). */
@@ -52,10 +50,8 @@ interface AstroDate {
 }
 
 export class RomanDateError extends Error {
-  readonly english: string;
-  constructor(message: string, english: string) {
+  constructor(message: string) {
     super(message);
-    this.english = english;
     this.name = "RomanDateError";
   }
 }
@@ -149,8 +145,7 @@ const ADDITIVE: [number, string][] = [
 ];
 
 export function toRomanNumeral(n: number, style: NumeralStyle = "subtractive"): string {
-  if (!Number.isSafeInteger(n) || n < 1 || n > 10000)
-    throw new RomanDateError("Nombre romain hors limites.", "Roman numeral out of range.");
+  if (!Number.isSafeInteger(n) || n < 1 || n > 10000) throw new RomanDateError("Roman numeral out of range.");
   let rest = n;
   let s = "";
   for (const [value, symbol] of style === "additive" ? ADDITIVE : SUBTRACTIVE) {
@@ -250,56 +245,19 @@ const LATIN_WEEKDAYS_ABBR = ["SOL.", "LVN.", "MART.", "MERC.", "IOV.", "VEN.", "
 export const ENGLISH_WEEKDAYS = "Sunday Monday Tuesday Wednesday Thursday Friday Saturday".split(" ");
 export const ENGLISH_MONTHS =
   "January February March April May June July August September October November December".split(" ");
-export const FRENCH_WEEKDAYS = ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"];
-export const FRENCH_MONTHS = [
-  "janvier",
-  "février",
-  "mars",
-  "avril",
-  "mai",
-  "juin",
-  "juillet",
-  "août",
-  "septembre",
-  "octobre",
-  "novembre",
-  "décembre",
-];
-const FRENCH_MONTHS_OF = [
-  "de janvier",
-  "de février",
-  "de mars",
-  "d'avril",
-  "de mai",
-  "de juin",
-  "de juillet",
-  "d'août",
-  "de septembre",
-  "d'octobre",
-  "de novembre",
-  "de décembre",
-];
-const FRENCH_REFERENCES: Record<ReferenceDay, string> = { kal: "calendes", non: "nones", id: "ides" };
-
 /** Capitales épigraphiques : U s'écrit V. */
 export const epigraphicCapitals = (t: string) => t.toUpperCase().replace(/U/g, "V");
 
-/** « 21 décembre 2026 », « 1er janvier 753 avant notre ère ». */
-export function formatCivilDate(date: CivilDate, withWeekday = false, language: Language = "fr"): string {
-  if (language === "en")
-    return (
-      (withWeekday ? ENGLISH_WEEKDAYS[weekdayOf(date)] + ", " : "") +
-      date.day +
-      " " +
-      ENGLISH_MONTHS[date.month - 1] +
-      " " +
-      (date.year < 0 ? -date.year + " BCE" : date.year)
-    );
-  const day = date.day === 1 ? "1er" : String(date.day);
-  const year = date.year < 0 ? `${-date.year} avant notre ère` : String(date.year);
-  const text = `${day} ${FRENCH_MONTHS[date.month - 1]} ${year}`;
-  if (!withWeekday) return text;
-  return `${FRENCH_WEEKDAYS[weekdayOf(date)]} ${text}`;
+/** Civil day, month, and year, optionally prefixed by the weekday. */
+export function formatCivilDate(date: CivilDate, withWeekday = false): string {
+  return (
+    (withWeekday ? ENGLISH_WEEKDAYS[weekdayOf(date)] + ", " : "") +
+    date.day +
+    " " +
+    ENGLISH_MONTHS[date.month - 1] +
+    " " +
+    (date.year < 0 ? -date.year + " BCE" : date.year)
+  );
 }
 
 /** Jour de la semaine (0 = dimanche) d'une date civile. */
@@ -423,9 +381,8 @@ export interface RomanDateResult {
   capitals: [string, string, string];
   /** Trois lignes en forme complète. */
   full: [string, string, string];
-  /** Trois lignes de traduction française. */
+  /** English weekday, reference day, and year. */
   translation: [string, string, string];
-  french: [string, string, string];
   /** Remarques historiques (décalage, calendrier pré-julien, etc.). */
   notes: string[];
   /** Bloc copié par le bouton « Copier » du site : capitales, ligne vide, forme complète. */
@@ -455,10 +412,6 @@ function englishTranslation(
     counting === "auc" ? `year ${auc} since the founding of Rome` : year <= 0 ? 1 - year + " BCE" : year + " CE",
   ];
 }
-function frenchOrdinal(n: number) {
-  return `${n}e`;
-}
-
 const quantities = new Map(
   (
     "diēs Sōlis Lūnae Mārtis Mercuriī Iovis Veneris Sāturnī annō Dominī nātum conditā " +
@@ -480,98 +433,55 @@ function buildResult(civil: CivilDate, jul: AstroDate, realJdn: number, options:
 
   let yearAbbreviated: string;
   let yearLatin: string;
-  let yearFrench: string;
   if (options.yearCounting === "ad") {
     const numeral = toRomanNumeral(yearEra, options.numerals);
     yearAbbreviated = `${numeral} ${beforeEra ? "A.C.N." : "A.D."}`;
     yearLatin = beforeEra ? `anno ${numeral} ante Christum natum` : `anno Domini ${numeral}`;
-    yearFrench = beforeEra ? `an ${yearEra} avant notre ère` : `an ${yearEra} de notre ère`;
   } else {
     yearAbbreviated = `${toRomanNumeral(auc, options.numerals)} A.V.C.`;
     yearLatin =
       auc >= 1
         ? `anno ${toRomanNumeral(auc, options.numerals)} ab Urbe condita`
         : `anno ${toRomanNumeral(1 - auc, options.numerals)} ante Urbem conditam`;
-    yearFrench = `an ${auc} depuis la fondation de Rome`;
   }
-
-  const monthFr =
-    rd.oldName === "quinct"
-      ? "de quintilis"
-      : rd.oldName === "sext"
-        ? "de sextilis"
-        : FRENCH_MONTHS_OF[rd.referenceMonth - 1];
-  const ref = FRENCH_REFERENCES[rd.type];
-  const dayFrench = rd.bis
-    ? `second ${frenchOrdinal(rd.n)} jour avant les ${ref} ${monthFr}`
-    : rd.n === 1
-      ? `${ref} ${monthFr}`
-      : rd.n === 2
-        ? `veille des ${ref} ${monthFr}`
-        : `${frenchOrdinal(rd.n)} jour avant les ${ref} ${monthFr}`;
 
   const julianCivil: CivilDate = { year: astroToCivil(jul.a), month: jul.m, day: jul.j };
   const civilAstro = civilToAstro(civil.year);
   const gregorianInput = isGregorianPeriod(civilAstro, civil.month, civil.day);
   const gap = gregorianInput ? jdn(civilAstro, civil.month, civil.day, true) - realJdn : 0;
 
-  const english = options.language === "en";
   const notes: string[] = [];
   if (gregorianInput && gap && !options.gregorianShift) {
-    notes.push(
-      english
-        ? `Date read as Julian without applying the ${gap}-day Gregorian adjustment.`
-        : `Date lue telle quelle dans le calendrier julien, sans le décalage de ${gap} jours avec le calendrier grégorien.`,
-    );
+    notes.push(`Date read as Julian without applying the ${gap}-day Gregorian adjustment.`);
   }
   if (gregorianInput && gap && options.gregorianShift) {
     notes.push(
-      english
-        ? `Gregorian ${formatCivilDate(civil, false, "en")} corresponds to Julian ${formatCivilDate(julianCivil, false, "en")} (a difference of ${gap} days).`
-        : `Le ${formatCivilDate(civil)} du calendrier grégorien correspond au ${formatCivilDate(julianCivil)} du calendrier julien (écart de ${gap} jours).`,
+      `Gregorian ${formatCivilDate(civil)} corresponds to Julian ${formatCivilDate(julianCivil)} (a difference of ${gap} days).`,
     );
   }
   if (!gregorianInput) {
-    notes.push(
-      english
-        ? `Dates before 15 October 1582 are read in the Julian calendar.`
-        : "Avant le 15 octobre 1582, la date est lue dans le calendrier julien, alors en usage.",
-    );
+    notes.push(`Dates before 15 October 1582 are read in the Julian calendar.`);
   }
   if (rd.double) {
     notes.push(
-      english
-        ? `In leap years the sixth day before the Kalends of March occurs twice (bis sextum). Legally the two days count as one. The second, 25 February, is the extra day (Celsus, Digest 50, 16, 98).`
-        : "Années bissextiles : le sixième jour avant les Kalendes de mars est compté deux fois (bis sextum). Les deux jours n'en font qu'un en droit, mais c'est le second, le 25 février, qui est intercalé (Celse, Digeste 50, 16, 98 : posterior dies intercalatur, non prior).",
+      `In leap years the sixth day before the Kalends of March occurs twice (bis sextum). Legally the two days count as one. The second, 25 February, is the extra day (Celsus, Digest 50, 16, 98).`,
     );
   }
   if (jul.a < -44) {
     notes.push(
-      english
-        ? `The Julian calendar took effect in 45 BCE. Earlier dates are extrapolated and differ from the Republican calendar.`
-        : "Le calendrier julien n'entre en vigueur qu'en 45 avant notre ère. Pour une date antérieure, le calcul prolonge le calendrier julien ; le calendrier républicain de l'époque donnait une autre date.",
+      `The Julian calendar took effect in 45 BCE. Earlier dates are extrapolated and differ from the Republican calendar.`,
     );
   }
   if (jul.a >= -44 && jul.a < 8) {
     notes.push(
-      english
-        ? `From 45 BCE until the early Common Era, the pontiffs initially added a day every three years instead of four. Actual dates may differ by one to three days.`
-        : "Entre 45 avant notre ère et le début de notre ère, les pontifes ont d'abord intercalé un jour tous les trois ans au lieu de quatre. La date réelle peut différer d'un à trois jours.",
+      `From 45 BCE until the early Common Era, the pontiffs initially added a day every three years instead of four. Actual dates may differ by one to three days.`,
     );
   }
   if (jul.a < 1) {
-    notes.push(
-      english
-        ? `The planetary week spread in Rome only in the first century CE.`
-        : "La semaine planétaire ne se répand à Rome qu'au Ier siècle de notre ère.",
-    );
+    notes.push(`The planetary week spread in Rome only in the first century CE.`);
   }
   if (options.yearCounting === "ad") {
-    notes.push(
-      english
-        ? `Dionysius Exiguus introduced Anno Domini dating in the sixth century, long after ancient Rome.`
-        : "Le comput Anno Domini a été établi par Denys le Petit au VIe siècle ; les Romains de l'Antiquité ne l'utilisaient pas.",
-    );
+    notes.push(`Dionysius Exiguus introduced Anno Domini dating in the sixth century, long after ancient Rome.`);
   }
 
   const capitals: [string, string, string] = [
@@ -585,23 +495,13 @@ function buildResult(civil: CivilDate, jul: AstroDate, realJdn: number, options:
   }
   if (options.grammar) {
     notes.unshift(
-      english
-        ? rd.n === 1
-          ? "Ablative plural of time. The date falls on the reference day itself."
-          : rd.n === 2
-            ? "Prīdiē takes the accusative plural and indicates the preceding day."
-            : `Ante diem takes the accusative, as does the reference day. The ordinal agrees with diem. The count includes both dates (${rd.n} days), counting a repeated sixth day only once.`
-        : rd.n === 1
-          ? "Ablatif pluriel de temps. La date tombe sur le repère lui-même."
-          : rd.n === 2
-            ? "Prīdiē suivi de l’accusatif pluriel indique la veille du repère."
-            : "Ante diem et le repère se construisent ici avec l’accusatif. L’ordinal s’accorde avec diem. " +
-              "Le décompte inclut le jour de départ et le repère (" +
-              rd.n +
-              " jours, avec le sixième compté une seule fois en cas de doublement).",
+      rd.n === 1
+        ? "Ablative plural of time. The date falls on the reference day itself."
+        : rd.n === 2
+          ? "Prīdiē takes the accusative plural and indicates the preceding day."
+          : `Ante diem takes the accusative, as does the reference day. The ordinal agrees with diem. The count includes both dates (${rd.n} days), counting a repeated sixth day only once.`,
     );
   }
-  const french: [string, string, string] = [FRENCH_WEEKDAYS[weekday], dayFrench, yearFrench];
 
   return {
     civil,
@@ -620,8 +520,7 @@ function buildResult(civil: CivilDate, jul: AstroDate, realJdn: number, options:
     weekdayLatinAbbreviated: LATIN_WEEKDAYS_ABBR[weekday],
     capitals,
     full,
-    french,
-    translation: english ? englishTranslation(rd, weekday, options.yearCounting, auc, jul.a) : french,
+    translation: englishTranslation(rd, weekday, options.yearCounting, auc, jul.a),
     notes,
     clipboardText: `${capitals.join("\n")}\n\n${full.join("\n")}`,
   };
@@ -631,32 +530,23 @@ function buildResult(civil: CivilDate, jul: AstroDate, realJdn: number, options:
 export function toRomanDate(civil: CivilDate, options: RomanDateOptions = DEFAULT_OPTIONS): RomanDateResult {
   const { year, month, day } = civil;
   if (!Number.isInteger(year) || !Number.isInteger(month) || !Number.isInteger(day)) {
-    throw new RomanDateError("Entre une date complète.", "Enter a complete date.");
+    throw new RomanDateError("Enter a complete date.");
   }
   if (year === 0) {
-    throw new RomanDateError(
-      "Il n'y a pas d'année 0 : l'an 1 avant notre ère précède directement l'an 1 de notre ère.",
-      "There is no year zero. 1 BCE is followed by 1 CE.",
-    );
+    throw new RomanDateError("There is no year zero. 1 BCE is followed by 1 CE.");
   }
-  if (month < 1 || month > 12) throw new RomanDateError("Ce mois n'existe pas.", "Invalid month.");
+  if (month < 1 || month > 12) throw new RomanDateError("Invalid month.");
   const a = civilToAstro(year);
   if (a < ASTRO_YEAR_MIN || a > ASTRO_YEAR_MAX) {
-    throw new RomanDateError(
-      "Choisis une année entre 753 avant notre ère et 3000 de notre ère.",
-      "Choose a year between 753 BCE and 3000 CE.",
-    );
+    throw new RomanDateError("Choose a year between 753 BCE and 3000 CE.");
   }
   const key = a * 10000 + month * 100 + day;
   if (key > 15821004 && key < 15821015) {
-    throw new RomanDateError(
-      "Ce jour n'existe pas : en 1582, on est passé directement du 4 au 15 octobre.",
-      "This day was skipped in 1582, when 4 October was followed by 15 October.",
-    );
+    throw new RomanDateError("This day was skipped in 1582, when 4 October was followed by 15 October.");
   }
   const gregorian = key >= 15821015;
   if (day < 1 || day > monthLength(a, month, !gregorian)) {
-    throw new RomanDateError("Ce jour n'existe pas dans ce mois.", "This day does not exist in the selected month.");
+    throw new RomanDateError("This day does not exist in the selected month.");
   }
 
   const realJdn = jdn(a, month, day, !gregorian);
@@ -757,7 +647,7 @@ const WEEKDAY_STEMS: [RegExp, number][] = [
  */
 export function parseRomanDate(source: string, options: RomanDateOptions = DEFAULT_OPTIONS): ParsedRomanDate {
   const raw = source.trim();
-  if (!raw) throw new RomanDateError("Saisis une date romaine.", "Enter a Roman date.");
+  if (!raw) throw new RomanDateError("Enter a Roman date.");
 
   // Normalisations des abréviations à points avant de retirer la ponctuation.
   let text = raw
@@ -785,7 +675,7 @@ export function parseRomanDate(source: string, options: RomanDateOptions = DEFAU
       tokens = tokens.slice(2);
     }
   }
-  if (tokens.length === 0) throw new RomanDateError("La date romaine est incomplète.", "The Roman date is incomplete.");
+  if (tokens.length === 0) throw new RomanDateError("The Roman date is incomplete.");
 
   // Repérer la fin de la partie « jour » : le premier mot de mois.
   let l = lower();
@@ -818,26 +708,11 @@ export function parseRomanDate(source: string, options: RomanDateOptions = DEFAU
       n = ORDINAL_LOOKUP[l[i]];
       i += 1;
     } else {
-      throw new RomanDateError(
-        `« ${tokens[i] ?? ""} » n'est ni un chiffre romain ni un ordinal latin reconnu.`,
-        `“${tokens[i] ?? ""}” is neither a Roman numeral nor a recognized Latin ordinal.`,
-      );
+      throw new RomanDateError(`“${tokens[i] ?? ""}” is neither a Roman numeral nor a recognized Latin ordinal.`);
     }
-    if (bis && n !== 6)
-      throw new RomanDateError(
-        "« bis » ne s'emploie qu'avec le sixième jour (a. d. bis VI Kal. Mart.).",
-        "Use “bis” only with the sixth day (a. d. bis VI Kal. Mart.).",
-      );
-    if (n === 2)
-      throw new RomanDateError(
-        "La veille d'un repère s'écrit « pridie », et non « ante diem secundum ».",
-        "Use “pridie” for the preceding day, instead of “ante diem secundum”.",
-      );
-    if (n < 2 || n > 19)
-      throw new RomanDateError(
-        "Ce compte inclusif ne désigne aucun jour romain possible.",
-        "This inclusive count does not correspond to a Roman date.",
-      );
+    if (bis && n !== 6) throw new RomanDateError("Use “bis” only with the sixth day (a. d. bis VI Kal. Mart.).");
+    if (n === 2) throw new RomanDateError("Use “pridie” for the preceding day, instead of “ante diem secundum”.");
+    if (n < 2 || n > 19) throw new RomanDateError("This inclusive count does not correspond to a Roman date.");
   } else if (l[0] === "pridie") {
     n = 2;
     i = 1;
@@ -845,18 +720,11 @@ export function parseRomanDate(source: string, options: RomanDateOptions = DEFAU
 
   const type = parseReferenceWord(tokens[i] ?? "");
   if (!type) {
-    throw new RomanDateError(
-      `« ${tokens[i] ?? ""} » n'est pas une forme des Kalendes, des Nones ou des Ides (Kal., Non., Id.).`,
-      `Expected Kalends, Nones or Ides (Kal., Non., Id.) instead of “${tokens[i] ?? ""}”.`,
-    );
+    throw new RomanDateError(`Expected Kalends, Nones or Ides (Kal., Non., Id.) instead of “${tokens[i] ?? ""}”.`);
   }
   i++;
   const referenceMonth = parseMonthWord(tokens[i] ?? "");
-  if (!referenceMonth)
-    throw new RomanDateError(
-      `Le mois latin « ${tokens[i] ?? ""} » n'est pas reconnu.`,
-      `Unrecognized Latin month “${tokens[i] ?? ""}”.`,
-    );
+  if (!referenceMonth) throw new RomanDateError(`Unrecognized Latin month “${tokens[i] ?? ""}”.`);
   i++;
 
   const astroYear = parseYearPart(tokens.slice(i), options);
@@ -874,7 +742,7 @@ function parseYearPart(rest: string[], options: RomanDateOptions): number | unde
   let value: number | undefined;
   let arabic = false;
   function era(mode: YearCounting, negative = false) {
-    if (counting !== undefined) throw new RomanDateError("Indique une seule ère.", "Specify only one era.");
+    if (counting !== undefined) throw new RomanDateError("Specify only one era.");
     counting = mode;
     before = negative;
   }
@@ -889,21 +757,17 @@ function parseYearPart(rest: string[], options: RomanDateOptions): number | unde
     else if (["acn", "bce", "bc", "ac"].includes(w)) era("ad", true);
     else if (["domini", "ce", "ad_era", "ad"].includes(w)) era("ad");
     else {
-      if (value !== undefined) throw new RomanDateError("Indique une seule année.", "Specify only one year.");
+      if (value !== undefined) throw new RomanDateError("Specify only one year.");
       arabic = /^-?\d+$/.test(w);
       value = arabic ? Math.abs(Number(w)) : parseRomanNumeral(tokens[k]);
-      if (value === undefined)
-        throw new RomanDateError("Année incorrecte : " + tokens[k], `Invalid year — ${tokens[k]}`);
+      if (value === undefined) throw new RomanDateError(`Invalid year — ${tokens[k]}`);
       if (w.startsWith("-")) era("ad", true);
     }
   }
   if (value === undefined) {
-    throw new RomanDateError(
-      "L'année est incomplète : indique un nombre (MMDCCLXXIX, 2779, MMXXVI…).",
-      "Enter a year as a number (MMDCCLXXIX, 2779, MMXXVI…).",
-    );
+    throw new RomanDateError("Enter a year as a number (MMDCCLXXIX, 2779, MMXXVI…).");
   }
-  if (value === 0) throw new RomanDateError("Il n'y a pas d'année 0.", "There is no year zero.");
+  if (value === 0) throw new RomanDateError("There is no year zero.");
   // Sans marqueur, une année en chiffres arabes est une année de notre ère (« Kal. Ian. 2027 ») ;
   // une année en chiffres romains suit le comput choisi dans les préférences.
   const mode = counting ?? (arabic ? "ad" : options.yearCounting);
@@ -935,10 +799,7 @@ export function fromRomanDate(
   const yearAssumed = parsed.astroYear === undefined;
   const a = parsed.astroYear ?? currentJulianAstroYear(now, options);
   if (a < ASTRO_YEAR_MIN || a > ASTRO_YEAR_MAX) {
-    throw new RomanDateError(
-      "Choisis une année entre 753 avant notre ère (an I A.V.C.) et 3000 de notre ère.",
-      "Choose a year between 753 BCE (I A.V.C.) and 3000 CE.",
-    );
+    throw new RomanDateError("Choose a year between 753 BCE (I A.V.C.) and 3000 CE.");
   }
 
   const jul = julianDayFromRoman(parsed, a);
@@ -951,16 +812,12 @@ export function fromRomanDate(
     civilAstro = jul;
     if (isGregorianPeriod(jul.a, jul.m, jul.j) && jul.j > monthLength(jul.a, jul.m, false)) {
       throw new RomanDateError(
-        `Le ${jul.j} ${FRENCH_MONTHS[jul.m - 1]} ${jul.a} existe dans le calendrier julien mais pas dans le grégorien : active le décalage grégorien.`,
         `${jul.j} ${ENGLISH_MONTHS[jul.m - 1]} ${jul.a} exists only in the Julian calendar. Enable Gregorian adjustment.`,
       );
     }
     const key = jul.a * 10000 + jul.m * 100 + jul.j;
     if (key > 15821004 && key < 15821015) {
-      throw new RomanDateError(
-        "Ce jour n'existe pas : en 1582, on est passé directement du 4 au 15 octobre.",
-        "This day was skipped in 1582, when 4 October was followed by 15 October.",
-      );
+      throw new RomanDateError("This day was skipped in 1582, when 4 October was followed by 15 October.");
     }
   }
   const civil: CivilDate = { year: astroToCivil(civilAstro.a), month: civilAstro.m, day: civilAstro.j };
@@ -998,35 +855,21 @@ function julianDayFromRoman(p: ParsedRomanDate, a: number): AstroDate {
         j = p.bis ? 25 : p.n <= 5 ? 31 - p.n : 30 - p.n;
       } else {
         if (p.bis) {
-          throw new RomanDateError(
-            "« bis sextum » n'est valide qu'avant les Kalendes de mars d'une année bissextile.",
-            "“Bis sextum” is valid only before the Kalends of March in a leap year.",
-          );
+          throw new RomanDateError("“Bis sextum” is valid only before the Kalends of March in a leap year.");
         }
         j = length - p.n + 2;
       }
       const prevNones = m === 3 || m === 5 || m === 7 || m === 10 ? 7 : 5;
-      if (j <= prevNones + 8)
-        throw new RomanDateError(
-          "Ce compte inclusif dépasse les Ides précédentes.",
-          "This count goes past the preceding Ides.",
-        );
+      if (j <= prevNones + 8) throw new RomanDateError("This count goes past the preceding Ides.");
       result = { a, m, j };
     }
   } else {
-    if (p.bis)
-      throw new RomanDateError(
-        "« bis » ne s'emploie qu'avec les Kalendes de mars.",
-        "Use “bis” only with the Kalends of March.",
-      );
+    if (p.bis) throw new RomanDateError("Use “bis” only with the Kalends of March.");
     const anchor = p.type === "non" ? nones : ides;
     const j = anchor - p.n + 1;
     const floor = p.type === "non" ? 1 : nones;
     if (j <= floor) {
       throw new RomanDateError(
-        p.type === "non"
-          ? "Ce compte inclusif dépasse les Kalendes précédentes."
-          : "Ce compte inclusif dépasse les Nones précédentes.",
         p.type === "non" ? "This count goes past the preceding Kalends." : "This count goes past the preceding Nones.",
       );
     }
@@ -1036,10 +879,7 @@ function julianDayFromRoman(p: ParsedRomanDate, a: number): AstroDate {
   // Contrôle par l'aller-retour : la forme canonique doit redonner la même chose.
   const check = romanDay(result.a, result.m, result.j, "subtractive");
   if (check.type !== p.type || check.n !== p.n || check.bis !== p.bis || check.referenceMonth !== p.referenceMonth) {
-    throw new RomanDateError(
-      "Cette formule ne désigne aucune date romaine cohérente.",
-      "This expression does not describe a valid Roman date.",
-    );
+    throw new RomanDateError("This expression does not describe a valid Roman date.");
   }
   return result;
 }
@@ -1110,7 +950,7 @@ export function parseCivilDate(source: string, now: Date = new Date()): CivilDat
   if (extended && !era) {
     const [, y, m, d] = extended.map(Number);
     if (y < -753 || m < 1 || m > 12 || d < 1 || d > monthLength(y, m, false))
-      throw new RomanDateError("Date ISO incorrecte.", "Invalid ISO date.");
+      throw new RomanDateError("Invalid ISO date.");
     const jul = jdnToJulian(jdn(y, m, d, false));
     return { year: astroToCivil(jul.a), month: jul.m, day: jul.j };
   }
@@ -1118,11 +958,7 @@ export function parseCivilDate(source: string, now: Date = new Date()): CivilDat
   let month: number | undefined;
   let yearText: string | undefined;
 
-  if (/^\d{1,2}-\d{1,2}-\d{1,2}$/.test(body))
-    throw new RomanDateError(
-      "Date ambiguë. Utilise JJ/MM/AAAA ou AAAA-MM-JJ.",
-      "Ambiguous date. Use DD/MM/YYYY or YYYY-MM-DD.",
-    );
+  if (/^\d{1,2}-\d{1,2}-\d{1,2}$/.test(body)) throw new RomanDateError("Ambiguous date. Use DD/MM/YYYY or YYYY-MM-DD.");
   let m: RegExpMatchArray | null;
   if ((m = body.match(/^(-?\d{4})-(\d{1,2})-(\d{1,2})$/))) {
     yearText = m[1];
@@ -1145,33 +981,23 @@ export function parseCivilDate(source: string, now: Date = new Date()): CivilDat
   }
 
   if (!day || !month) {
-    throw new RomanDateError(
-      "Saisis une date comme « 21 décembre 2026 », « 21/12/2026 », « 21 avril 753 av. J.-C. » ou « aujourd'hui ».",
-      "Enter a date such as “21 December 2026”, “21/12/2026”, “21 April 753 BCE” or “today”.",
-    );
+    throw new RomanDateError("Enter a date such as “21 December 2026”, “21/12/2026”, “21 April 753 BCE” or “today”.");
   }
 
   let year: number;
   if (yearText === undefined) {
-    if (era) throw new RomanDateError("Indique l'année.", "Specify the year.");
+    if (era) throw new RomanDateError("Specify the year.");
     year = now.getFullYear();
   } else {
     const value = Number(yearText);
     if (value === 0) {
-      throw new RomanDateError(
-        "Il n'y a pas d'année 0 : l'an 1 avant notre ère précède directement l'an 1 de notre ère.",
-        "There is no year zero. 1 BCE is followed by 1 CE.",
-      );
+      throw new RomanDateError("There is no year zero. 1 BCE is followed by 1 CE.");
     }
     if (era === "bce") {
-      if (value < 0)
-        throw new RomanDateError(
-          "Utilise soit une année négative, soit « av. J.-C. », pas les deux.",
-          "Use either a negative year or BCE.",
-        );
+      if (value < 0) throw new RomanDateError("Use either a negative year or BCE.");
       year = -value;
     } else if (era === "auc") {
-      if (value < 1) throw new RomanDateError("Une année A.V.C. commence à 1.", "A.V.C. years start at 1.");
+      if (value < 1) throw new RomanDateError("A.V.C. years start at 1.");
       year = astroToCivil(value - 753);
     } else {
       year = value;
@@ -1182,7 +1008,6 @@ export function parseCivilDate(source: string, now: Date = new Date()): CivilDat
 
 /** Lit les préférences brutes de Raycast. */
 export function optionsFrom(prefs: {
-  language?: string;
   macrons?: boolean;
   grammar?: boolean;
   yearCounting?: string;
@@ -1190,7 +1015,6 @@ export function optionsFrom(prefs: {
   gregorianShift?: boolean;
 }): RomanDateOptions {
   return {
-    language: prefs.language === "fr" ? "fr" : "en",
     yearCounting: prefs.yearCounting === "ad" ? "ad" : "auc",
     numerals: prefs.numerals === "additive" ? "additive" : "subtractive",
     gregorianShift: !!prefs.gregorianShift,
