@@ -8,6 +8,32 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "edge-signals",
+    title: "Edge Signals",
+    description:
+      "Remote MCP server for AI agents: live gas fees, token risk and graded token verdicts, wallet balances, token prices, crypto news brief, Polymarket odds, and DeFi funding signals. Hosted Streamable HTTP server at https://signals.edge.report/mcp. No API key or account required: connecting, listing tools, and calling the free edge_signals_market_pulse preview tool (live health, catalog, and coarse Base/Ethereum gas bands) work directly in Raycast; optional paid data tools use x402 USDC on Base starting at $0.001 per call (up to $0.16). Official server run by its operator.",
+    icon: "https://signals.edge.report/icon.png",
+    homepage: "https://signals.edge.report",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://signals.edge.report/mcp"],
+    },
+    remoteUrl: "https://signals.edge.report/mcp",
+  },
+  {
+    name: "pathmint",
+    title: "Pathmint",
+    description:
+      "Remote MCP server that checks an x402 seller before an agent pays: live vs ghost ping, listing-check, seller-payments, x402 pay clearance, Messari gate, and token risk verdicts. Hosted Streamable HTTP server at https://pathmint.edge.report/mcp. No API key or account required: connecting, listing tools, and calling the free pathmint_probe_basic preview tool (HTTPS reachability, HTTP 402/PAYMENT-REQUIRED header, and /.well-known/x402 check) work directly in Raycast; optional paid audit tools use x402 USDC on Base starting at $0.01 per call (up to $0.55). Official server run by its operator.",
+    icon: "https://pathmint.edge.report/icon.png",
+    homepage: "https://pathmint.edge.report",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://pathmint.edge.report/mcp"],
+    },
+    remoteUrl: "https://pathmint.edge.report/mcp",
+  },
+  {
     name: "sphere-vault",
     title: "Sphere Vault",
     description:

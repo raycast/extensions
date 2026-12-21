@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add Edge Signals and Pathmint MCP servers] - {PR_MERGE_DATE}
+
+- Add Edge Signals (on-chain and market data for AI agents, with a free `edge_signals_market_pulse` preview tool and optional x402 paid tools from $0.001 USDC on Base) and Pathmint (checks x402 sellers before an agent pays, with a free `pathmint_probe_basic` preview tool and optional x402 paid tools from $0.01 USDC on Base) to the official registry.
+
 ## [Add Sphere Vault MCP Server] - 2026-12-21
 
 - Add Sphere Vault to the official registry: one secure vault for connectors and credentials shared across AI assistants, 411 tools, connect once and control read/write access, AI never sees raw credentials. Hosted Streamable HTTP server at https://mcp.getsphere.xyz/mcp with OAuth sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
