@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add YoodaAI MCP Server] - 2026-12-21
+
+- Add YoodaAI to the official registry: interview prep with your YoodaAI account, including mock interview reports, an interview question bank by role and resume tailoring. 11 tools and 3 prompts. Hosted Streamable HTTP server at https://app.yoodaai.pro/api/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth sign-in, and a free account works.
+
 ## [Add AI SEO Lab Notes MCP Server] - 2026-12-21
 
 - Add AI SEO Lab Notes to the official registry: check what AI crawlers and assistants (ChatGPT, Claude, Perplexity) meet on a website, from robots.txt, one page, llms.txt and the sitemap, and search the site's notes on AI search. 3 read-only tools. Hosted Streamable HTTP server at https://aiseolabnotes.com/mcp with no sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
