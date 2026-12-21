@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "embassys",
+    title: "Embassys",
+    description:
+      "Use your email, calendar, documents and tasks as you allow, and ask other people for theirs. Every use is recorded. Works with Gmail, Google Calendar, Google Docs, Outlook mail and calendar, and Todoist. Official server run by Embassys (EMBASSYS AI LIMITED). Hosted Streamable HTTP server at https://app.embassys.ai/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in (PKCE, Client ID Metadata Documents and dynamic client registration), no API key.",
+    icon: "https://raw.githubusercontent.com/embassys/embassys-plugin/main/assets/logo.png",
+    homepage: "https://embassys.ai",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://app.embassys.ai/mcp"],
+    },
+    remoteUrl: "https://app.embassys.ai/mcp",
+  },
+  {
     name: "lazyedge",
     title: "LazyEdge",
     description:
