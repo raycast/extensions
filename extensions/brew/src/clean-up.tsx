@@ -72,8 +72,7 @@ function CleanUpContent() {
   const plan = data && planCleanup(data.items, data.blocked);
   const blocked = outcome?.blocked ?? data?.blocked ?? [];
   const skipped = outcome?.skipped ?? data?.skipped ?? [];
-  const blockedPaths = new Set(blocked.map((keg) => keg.path));
-  const blockedDependencies = new Set(blocked.filter((keg) => keg.dependency).map((keg) => keg.name));
+  const waiting = data?.waiting ?? [];
   const command = brewCleanupCommand(pruneAll);
   // A terminal would not know what this view is holding back.
   const canRunInTerminal = ready && blocked.length === 0 && data?.skips.length === 0;
@@ -124,6 +123,19 @@ function CleanUpContent() {
       </ActionPanel.Section>
     );
 
+  const fixPermissions = (keg: BlockedKeg) =>
+    ready && (
+      <ActionPanel.Section>
+        <Action.Push
+          title="Fix Permissions"
+          icon={Icon.Hammer}
+          target={
+            <FixKeg kegs={fixGroup(keg, blocked)} exclusively={cleanup.exclusively} onChanged={() => rescan(true)} />
+          }
+        />
+      </ActionPanel.Section>
+    );
+
   const blockedRow = (keg: BlockedKeg) => (
     <List.Item
       key={keg.path}
@@ -137,13 +149,7 @@ function CleanUpContent() {
       ]}
       actions={
         <ActionPanel>
-          <ActionPanel.Section>
-            <Action.Push
-              title="Fix Permissions"
-              icon={Icon.Hammer}
-              target={<FixKeg kegs={fixGroup(keg, blocked)} onChanged={() => rescan(true)} />}
-            />
-          </ActionPanel.Section>
+          {fixPermissions(keg)}
           {fileActions(keg.path)}
           <ActionPanel.Section>
             {cleanUpAll}
@@ -155,6 +161,35 @@ function CleanUpContent() {
       }
     />
   );
+
+  /** Nothing wrong with this one, but brew exempts a formula with all its versions. */
+  const waitingRow = (item: CleanupItem) => {
+    const keg = blocked.find((each) => each.name === item.name);
+    return (
+      <List.Item
+        key={`waiting:${item.id}`}
+        icon={PENDING_ICON}
+        title={item.name}
+        subtitle={item.version ?? item.detail}
+        accessories={[
+          { tag: { value: `Waiting for ${keg?.version ?? "permission"} fix`, color: STATUS_COLOR.attention } },
+          { text: item.size },
+        ]}
+        actions={
+          <ActionPanel>
+            {keg && fixPermissions(keg)}
+            {fileActions(item.path)}
+            <ActionPanel.Section>
+              {cleanUpAll}
+              {skipAction(item.name)}
+              {copyLogs}
+              {refresh}
+            </ActionPanel.Section>
+          </ActionPanel>
+        }
+      />
+    );
+  };
 
   const skippedRow = (skip: CleanupSkip) => (
     <List.Item
@@ -298,9 +333,6 @@ function CleanUpContent() {
       );
     });
 
-  const reviewItems = (data?.items ?? []).filter(
-    (item) => !blockedPaths.has(item.id) && !(item.kind === "dependency" && blockedDependencies.has(item.name)),
-  );
   // The preferred choice comes first: Raycast reports the FIRST item on mount,
   // whatever `value` says, which would otherwise switch modes by itself.
   const modes = [
@@ -366,8 +398,9 @@ function CleanUpContent() {
       ) : (
         <>
           {blocked.length > 0 && (
-            <List.Section title="Needs Permission" subtitle={String(blocked.length)}>
+            <List.Section title="Needs Permission" subtitle={String(blocked.length + waiting.length)}>
               {blocked.map(blockedRow)}
+              {waiting.map(waitingRow)}
             </List.Section>
           )}
           {outcome && outcome.failed.length > 0 && (
@@ -399,7 +432,7 @@ function CleanUpContent() {
             </List.Section>
           ) : (
             <>
-              {sections(reviewItems, reviewRow)}
+              {sections(plan?.items ?? [], reviewRow)}
               {data && data.skips.length > 0 && (
                 <List.Section title="Skipped by You" subtitle={String(data.skips.length)}>
                   {data.skips.map(skippedByYouRow)}

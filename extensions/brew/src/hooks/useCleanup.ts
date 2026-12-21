@@ -67,7 +67,7 @@ export function useCleanup(pruneAll: boolean) {
   const toastRun = useRef(0);
   // A re-scan after a run must not cover the toast that reports the run.
   const quietScan = useRef(false);
-  // One thing at a time: a cleanup or an upgrade, from its confirmation on.
+  // One thing at a time: a cleanup, an upgrade or a permission fix, from its confirmation on.
   const running = useRef(false);
   const [generation, setGeneration] = useState(0);
   const [run, setRun] = useState<CleanupRun>();
@@ -145,7 +145,7 @@ export function useCleanup(pruneAll: boolean) {
           await checking.hide();
         }
         const plan = planCleanup(items, data.blocked);
-        if (!(await confirmAlert(confirmation(plan, data.blocked, only)))) return;
+        if (!(await confirmAlert(confirmation(plan, data, only)))) return;
 
         const toast = showActionToast({ title: "Cleaning up…", cancelable: true });
         runAbort.current = toast.abort;
@@ -198,7 +198,15 @@ export function useCleanup(pruneAll: boolean) {
             await toast.showSuccessHUD(done);
           }
           if (only) rescan(true);
-          else setOutcome({ ...result, blocked: [...data.blocked, ...result.denied] });
+          else {
+            // The run left blocked formulae out, so what brew said about them comes from the scan.
+            const kept = data.skipped.filter((skip) => data.blocked.some((keg) => keg.name === skip.name));
+            setOutcome({
+              ...result,
+              skipped: [...kept, ...result.skipped],
+              blocked: [...data.blocked, ...result.denied],
+            });
+          }
         } catch (err) {
           clearInterval(timer);
           const error = ensureError(err);
@@ -278,9 +286,21 @@ export function useCleanup(pruneAll: boolean) {
     [rescan],
   );
 
+  /** Run a permission fix under the same lock. False if something else has it. */
+  const exclusively = useCallback(async (task: () => Promise<void>): Promise<boolean> => {
+    if (running.current) return false;
+    running.current = true;
+    try {
+      await task();
+    } finally {
+      running.current = false;
+    }
+    return true;
+  }, []);
+
   /** The same question, for a run that happens in the terminal instead. */
   const confirmAll = useCallback(
-    async () => data !== undefined && confirmAlert(confirmation(planCleanup(data.items, data.blocked), data.blocked)),
+    async () => data !== undefined && confirmAlert(confirmation(planCleanup(data.items, data.blocked), data)),
     [data],
   );
 
@@ -298,6 +318,7 @@ export function useCleanup(pruneAll: boolean) {
                 (item) => item.name !== name || (item.kind !== "keg" && item.kind !== "dependency"),
               ),
               blocked: current.blocked.filter((keg) => keg.name !== name),
+              waiting: current.waiting.filter((item) => item.name !== name),
               skips: [...current.skips, name].sort(),
             };
           },
@@ -319,6 +340,7 @@ export function useCleanup(pruneAll: boolean) {
     outcome,
     cleanUp,
     upgrade,
+    exclusively,
     confirmAll,
     cancel: () => runAbort.current?.abort(),
     rescan,
@@ -326,7 +348,9 @@ export function useCleanup(pruneAll: boolean) {
   };
 }
 
-function confirmation(plan: { items: CleanupItem[]; bytes: number }, blocked: BlockedKeg[], only?: string) {
+function confirmation(plan: { items: CleanupItem[]; bytes: number }, data: CleanupScan, only?: string) {
+  const { blocked, waiting } = data;
+  const staying = blocked.length + waiting.length;
   const dependencies = plan.items.filter((item) => item.kind === "dependency").length;
   const downloads = plan.items.filter((item) => item.kind === "download").length;
   const message = [
@@ -339,9 +363,9 @@ function confirmation(plan: { items: CleanupItem[]; bytes: number }, blocked: Bl
       : undefined,
     only || blocked.length === 0
       ? undefined
-      : blocked.length === 1
+      : staying === 1
         ? `${blocked[0].name} ${blocked[0].version} stays until you fix its permissions.`
-        : `${blocked.length} versions stay until you fix their permissions.`,
+        : `${staying} items stay until you fix permissions.`,
   ];
   // Named from brew's own dry run: after a rename, the name points to another formula.
   const names = [...new Set(plan.items.map((item) => item.name))].join(", ");

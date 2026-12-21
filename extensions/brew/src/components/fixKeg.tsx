@@ -5,7 +5,7 @@
  */
 
 import { useEffect, useRef, useState } from "react";
-import { Action, ActionPanel, Detail, Icon, Keyboard, popToRoot, useNavigation } from "@raycast/api";
+import { Action, ActionPanel, Detail, Icon, Keyboard, popToRoot, showToast, Toast, useNavigation } from "@raycast/api";
 import {
   brewFixKegs,
   brewKegFixCommands,
@@ -28,8 +28,13 @@ function reason(keg: BlockedKeg): string {
   return "Your account doesn't have permission to delete some of its files.";
 }
 
-export function FixKeg(props: { kegs: BlockedKeg[]; onChanged: () => void }) {
-  const { kegs, onChanged } = props;
+export function FixKeg(props: {
+  kegs: BlockedKeg[];
+  /** Holds the list's lock for the whole fix. False if a cleanup or an upgrade has it. */
+  exclusively: (task: () => Promise<void>) => Promise<boolean>;
+  onChanged: () => void;
+}) {
+  const { kegs, exclusively, onChanged } = props;
   const [keg] = kegs;
   const several = kegs.length > 1;
   const { pop } = useNavigation();
@@ -64,6 +69,15 @@ export function FixKeg(props: { kegs: BlockedKeg[]; onChanged: () => void }) {
 
   const fix = async () => {
     if (fixing.current) return;
+    if (await exclusively(runFix)) return;
+    await showToast({
+      style: Toast.Style.Failure,
+      title: "Homebrew Is Busy",
+      message: "Try again when the current cleanup or upgrade finishes.",
+    });
+  };
+
+  const runFix = async () => {
     fixing.current = true;
     setIsFixing(true);
     const toast = showActionToast({ title: words.doing, cancelable: true });
@@ -91,7 +105,7 @@ export function FixKeg(props: { kegs: BlockedKeg[]; onChanged: () => void }) {
     `# ${escapeMarkdown(title)} ${keg.ownedByRoot ? `${several ? "are" : "is"} owned by root` : "can't be deleted"}`,
     failed ? "**The fix failed.** Choose Copy Logs on the toast to see why." : "",
     reason(keg),
-    codeBlock(commands.join("\n"), "sh"),
+    commands.length > 0 ? codeBlock(commands.join("\n"), "sh") : "",
     keg.dependency
       ? "This only changes the owner. No other package needs this one, so the list then offers to uninstall it."
       : `This changes the owner of ${several ? "these old versions" : "this old version"}. Homebrew then cleans up outdated downloads of ${escapeMarkdown(keg.name)} and any old versions that no other package needs. The version in use isn't changed.`,
@@ -135,7 +149,7 @@ export function FixKeg(props: { kegs: BlockedKeg[]; onChanged: () => void }) {
             />
             <Action.ShowInFinder path={keg.path} shortcut={Keyboard.Shortcut.Common.Open} />
           </ActionPanel.Section>
-          {!isFixing && (
+          {!isFixing && commands.length > 0 && (
             <ActionPanel.Section>
               <Action
                 title={`Run Fix in ${terminalName}`}

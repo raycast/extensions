@@ -13,7 +13,9 @@ import {
   cleanupEnv,
   findBlocked,
   fixCommands,
+  heldBack,
   inspectKeg,
+  stillInstalled,
   settleCleanup,
   snapshotCleanup,
   type BlockedKeg,
@@ -242,6 +244,8 @@ export interface CleanupScan {
   items: CleanupItem[];
   skipped: CleanupSkip[];
   blocked: BlockedKeg[];
+  /** Held back only because another version of the same formula is blocked. */
+  waiting: CleanupItem[];
 }
 
 const cleanupRoots = () => ({
@@ -262,15 +266,20 @@ async function cleanupDryRun(pruneAll: boolean, exempt: string[], cancel?: Abort
  * folders the user can't delete, which brew only discovers halfway through.
  */
 export async function brewCleanupScan(pruneAll: boolean, exempt: string[], cancel?: AbortSignal): Promise<CleanupScan> {
-  let { items, skipped } = await cleanupDryRun(pruneAll, exempt, cancel);
-  const blocked = await findBlocked(items, cleanupRoots());
+  const { items: listed, skipped } = await cleanupDryRun(pruneAll, exempt, cancel);
+  const blocked = await findBlocked(listed, cleanupRoots());
   // A blocked formula sits the run out, and brew then keeps what it depends on
-  // too. Only brew knows what that is, so ask again the way the run will.
-  if (blocked.length > 0 && items.some((item) => item.kind === "dependency")) {
-    ({ items, skipped } = await cleanupDryRun(pruneAll, [...exempt, ...blocked.map((keg) => keg.name)], cancel));
+  // too. Only brew knows what that is, so ask again the way the run will. Take
+  // nothing else from that answer: it says nothing at all about a blocked formula.
+  let items = listed;
+  if (blocked.length > 0 && listed.some((item) => item.kind === "dependency")) {
+    const names = new Set(blocked.map((keg) => keg.name));
+    const again = await cleanupDryRun(pruneAll, [...exempt, ...names], cancel);
+    const going = new Set(again.items.map((item) => item.id));
+    items = listed.filter((item) => item.kind !== "dependency" || names.has(item.name) || going.has(item.id));
   }
   actionsLogger.log("Cleanup scan finished", { pruneAll, exempt, items: items.length, blocked: blocked.length });
-  return { items, skipped, blocked };
+  return { items, skipped, blocked, waiting: heldBack(items, blocked) };
 }
 
 /**
@@ -402,9 +411,11 @@ export async function brewCleanup(options: {
   };
 }
 
-/** The commands that fix a blocked old version, as shown to the user. */
-export const brewKegFixCommands = (kegs: BlockedKeg[]) =>
-  fixCommands(kegs, userInfo().username, cleanupRoots().cellar, brewExecutable());
+/** The commands that fix a blocked old version, as shown to the user. None when they are all gone. */
+export function brewKegFixCommands(kegs: BlockedKeg[], sudo?: string): string[] {
+  const left = stillInstalled(kegs);
+  return left.length > 0 ? fixCommands(left, userInfo().username, cleanupRoots().cellar, brewExecutable(), sudo) : [];
+}
 
 /** The whole cleanup as a terminal command, for the same Homebrew that was scanned. */
 export const brewCleanupCommand = (pruneAll: boolean) =>
@@ -416,14 +427,14 @@ export const brewCleanupCommand = (pruneAll: boolean) =>
  * extension's own dialog. Success is read off the disk, not an exit code.
  */
 export async function brewFixKegs(kegs: BlockedKeg[], cancel?: AbortSignal): Promise<void> {
-  const [fix] = brewKegFixCommands(kegs);
+  const [fix] = brewKegFixCommands(kegs, "sudo -A");
   const [{ name, dependency }] = kegs;
   actionsLogger.log("Taking ownership of blocked versions", { paths: kegs.map((keg) => keg.path) });
   await changingHomebrew(async () => {
-    await execBrew(fix.replace(/^sudo /, "sudo -A "), { signal: cancel, raw: true });
+    if (fix) await execBrew(fix, { signal: cancel, raw: true });
     if (!dependency) await brewCleanup({ pruneAll: false, exempt: [], only: name, cancel });
     for (const keg of kegs) {
-      if (dependency ? await inspectKeg(keg.path) : existsSync(keg.path)) {
+      if (dependency ? await inspectKeg(keg.path) : stillInstalled([keg]).length > 0) {
         throw new Error(`${name} ${keg.version} still can't be deleted`);
       }
     }

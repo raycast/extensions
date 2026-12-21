@@ -21,6 +21,8 @@ export interface BlockedKeg {
   ownedByRoot: boolean;
   /** `brew services` run with sudo marks what it takes over with the sticky bit. */
   fromRootService: boolean;
+  /** `Cellar/<name>` itself refuses the delete, whatever the version's own folders allow. */
+  rackBlocked?: true;
   /** In use until now, so `brew cleanup <name>` would not remove it; only a full run does. */
   dependency?: true;
   size?: string;
@@ -117,6 +119,17 @@ export function planCleanup(items: CleanupItem[], blocked: BlockedKeg[]): { item
   return { items: planned, bytes: planned.reduce((sum, item) => sum + item.bytes, 0) };
 }
 
+const hasOwnRow = (item: CleanupItem, blocked: BlockedKeg[]): boolean =>
+  blocked.some(
+    (keg) => keg.path === item.id || (item.kind === "dependency" && keg.dependency && keg.name === item.name),
+  );
+
+/** What `planCleanup` leaves out only because another version of the same formula is blocked. */
+export function heldBack(items: CleanupItem[], blocked: BlockedKeg[]): CleanupItem[] {
+  const planned = new Set(planCleanup(items, blocked).items);
+  return items.filter((item) => !planned.has(item) && !hasOwnRow(item, blocked));
+}
+
 /**
  * Environment for a cleanup that leaves `exempt` formulae alone. Keeps whatever
  * the user already exempts. A value in a `brew.env` file still wins over this.
@@ -141,18 +154,39 @@ export const fixGroup = (keg: BlockedKeg, blocked: BlockedKeg[]): BlockedKeg[] =
   ...blocked.filter((other) => other !== keg && other.name === keg.name && other.dependency === keg.dependency),
 ];
 
+/** Without the versions that are gone, say because an earlier try removed them: `chown` fails on a missing path. */
+export const stillInstalled = (kegs: BlockedKeg[]): BlockedKeg[] =>
+  kegs.filter((keg) => identify(keg.path) !== undefined);
+
 /**
  * Give a `fixGroup` back to the user, then let brew remove it if these are old
  * versions. Refuses any path that is not a single keg, because it ends up in
  * `sudo chown -R`. `brew` is a full path: a terminal may find a different
  * Homebrew first, on a Mac that has both the Intel and Apple silicon ones.
+ *
+ * The folder above is never fixed with `-R`: it also holds the version in use.
  */
-export function fixCommands(kegs: BlockedKeg[], username: string, cellar: string, brew: string): string[] {
+export function fixCommands(
+  kegs: BlockedKeg[],
+  username: string,
+  cellar: string,
+  brew: string,
+  sudo = "sudo",
+): string[] {
   const stray = kegs.find((keg) => !isCellarKeg(keg.path, cellar));
   if (stray || kegs.length === 0) throw new Error(`Not an installed version: ${stray?.path}`);
-  const paths = kegs.map((keg) => shellQuote(keg.path));
+  const paths = kegs.map((keg) => shellQuote(keg.path)).join(" ");
+  const user = shellQuote(username);
+  const rack = kegs.some((keg) => keg.rackBlocked) && shellQuote(dirname(kegs[0].path));
   // chown alone leaves a folder you already own read-only (mode 0555); chmod needs no sudo once it is yours.
-  const fix = `sudo chown -R ${shellQuote(username)} ${paths.join(" ")} && chmod -R u+rwX ${paths.join(" ")}`;
+  const fix = [
+    rack && `${sudo} chown ${user} ${rack}`,
+    `${sudo} chown -R ${user} ${paths}`,
+    rack && `chmod u+rwX ${rack}`,
+    `chmod -R u+rwX ${paths}`,
+  ]
+    .filter(Boolean)
+    .join(" && ");
   return kegs[0].dependency ? [fix] : [fix, `${shellQuote(brew)} cleanup ${shellQuote(kegs[0].name)}`];
 }
 
@@ -175,11 +209,19 @@ export async function findBlocked(items: CleanupItem[], roots: Roots): Promise<B
  * Find the folder that would stop brew deleting this keg, if there is one.
  *
  * Deleting a file needs write access to its FOLDER, and in a folder with the
- * sticky bit also ownership, so only folders are checked.
+ * sticky bit also ownership, so only folders are checked. That includes the one
+ * above: brew would empty the version's folder and then fail to remove it.
  */
 export async function inspectKeg(path: string): Promise<BlockedKeg | undefined> {
+  if (identify(path) === undefined) return undefined; // gone already
+  const rack = await inspectFolders(path, dirname(path), false);
+  const inside = await inspectFolders(path, path, true);
+  return rack ? { ...(inside ?? rack), rackBlocked: true } : inside;
+}
+
+async function inspectFolders(path: string, from: string, nested: boolean): Promise<BlockedKeg | undefined> {
   const uid = process.getuid?.();
-  const pending = [path];
+  const pending = [from];
   for (let folder = pending.pop(); folder !== undefined; folder = pending.pop()) {
     let stats: Stats;
     try {
@@ -203,6 +245,7 @@ export async function inspectKeg(path: string): Promise<BlockedKeg | undefined> 
     } catch {
       return blocked();
     }
+    if (!nested) return undefined;
     for (const entry of await readdir(folder, { withFileTypes: true })) {
       if (entry.isDirectory()) pending.push(join(folder, entry.name));
     }

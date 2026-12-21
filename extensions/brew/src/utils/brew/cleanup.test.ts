@@ -15,6 +15,7 @@ import {
   findBlocked,
   fixCommands,
   fixGroup,
+  heldBack,
   inspectKeg,
   kegTap,
   singleCleanupProblem,
@@ -22,6 +23,7 @@ import {
   planCleanup,
   settleCleanup,
   snapshotCleanup,
+  stillInstalled,
   type BlockedKeg,
 } from "./cleanup";
 import { parseCleanup, type CleanupItem } from "./cleanup-output";
@@ -47,6 +49,27 @@ describe("planCleanup", () => {
       "/Users/me/Library/Caches/Homebrew/caddy--2.11.4",
     ]);
     expect(plan.bytes).toBe(12_700_000);
+  });
+});
+
+describe("heldBack", () => {
+  const item = (kind: string, name: string, id = `${kind}:${name}`) => ({ kind, name, id }) as CleanupItem;
+  const keg = (path: string, dependency?: true) => ({ path, name: "caddy", dependency }) as BlockedKeg;
+
+  it("finds the versions that wait for another version's fix", () => {
+    const items = [
+      item("keg", "caddy", "/c/1"),
+      item("keg", "caddy", "/c/2"),
+      item("download", "caddy"),
+      item("keg", "jq"),
+    ];
+    expect(heldBack(items, [keg("/c/1")]).map((each) => each.id)).toEqual(["/c/2"]);
+  });
+
+  it("leaves out an unused dependency that has a blocked row of its own", () => {
+    const items = [item("dependency", "caddy")];
+    expect(heldBack(items, [keg("/c/1", true)])).toEqual([]);
+    expect(heldBack(items, [keg("/c/1")])).toEqual(items);
   });
 });
 
@@ -206,6 +229,7 @@ describe("inspectKeg", () => {
   const made: string[] = [];
   afterEach(() => {
     for (const dir of made.splice(0)) {
+      chmodSync(join(dir, "caddy"), 0o755);
       chmodSync(join(dir, "caddy/2.11.4/bin"), 0o755);
       rmSync(dir, { recursive: true });
     }
@@ -251,6 +275,33 @@ describe("inspectKeg", () => {
     const blocked = await findBlocked(parseCleanup(dryRun, "", disk).items, disk);
     expect(blocked).toMatchObject([{ path, size: "46.5MB" }]);
     expect(blocked[0].dependency).toBeUndefined();
+  });
+
+  it("finds a read-only folder above the version, and fixes it without touching the other versions", async () => {
+    const path = keg(0o755);
+    const rack = join(path, "..");
+    chmodSync(rack, 0o555);
+    const blocked = (await inspectKeg(path)) as BlockedKeg;
+    expect(blocked).toMatchObject({ path, folder: rack, rackBlocked: true });
+    const [fix] = fixCommands([blocked], "me", join(rack, ".."), "brew");
+    expect(fix).toBe(
+      `sudo chown me ${rack} && sudo chown -R me ${path} && chmod u+rwX ${rack} && chmod -R u+rwX ${path}`,
+    );
+    execSync(fix.split(" && ").slice(2).join(" && "));
+    expect(await inspectKeg(path)).toBeUndefined();
+  });
+
+  it("notices the folder above even when the version itself is blocked too", async () => {
+    const path = keg(0o555);
+    chmodSync(join(path, ".."), 0o555);
+    expect(await inspectKeg(path)).toMatchObject({ folder: join(path, "bin"), rackBlocked: true });
+  });
+
+  it("drops a version that is already gone, so a retry does not fail on it", () => {
+    const path = keg(0o755);
+    const [here, gone] = [path, join(path, "../2.11.3")].map((each) => ({ path: each }) as BlockedKeg);
+    expect(stillInstalled([gone, here])).toEqual([here]);
+    expect(stillInstalled([gone])).toEqual([]);
   });
 
   it("passes a keg the user can delete", async () => {

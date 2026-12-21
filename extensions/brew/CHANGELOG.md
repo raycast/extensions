@@ -8,6 +8,7 @@
 - New: "Clean up <name> Only" removes one package's old versions and cached downloads, after showing exactly what Homebrew would remove
 - Improved: the list includes unused dependencies that `brew cleanup` uninstalls, and lets you include all cached downloads and logs
 - Fixed: the password dialog now accepts passwords that contain colons, backslashes or repeated spaces
+- Fixed: canceling a fix in Run Doctor now closes its password dialog. A password entered after the cancel used to run the command anyway
 - Fixed: an error that lists paths on the lines below it now shows the first path instead of ending at a colon
 - Fixed: install, upgrade and uninstall progress no longer skips or garbles a step when Homebrew's output arrives in pieces
 - Fixed: Open Formula, Open Cask and their Copy URL actions now link a third-party tap's package to its file in the tap's repository. They used to open a missing page on formulae.brew.sh
