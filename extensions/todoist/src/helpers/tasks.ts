@@ -123,3 +123,35 @@ function isTodayOrOverdue(date?: string) {
   // Only show tasks due today, deadline today, or overdue
   return taskDateMidnight <= today;
 }
+
+const MARKDOWN_LINK = /\[[^\]]*\]\(\s*<?(https?:\/\/[^\s)>]+)>?[^)]*\)/gi;
+const BARE_URL = /https?:\/\/[^\s<>()[\]]+/gi;
+
+/**
+ * The web links in a task title, in order and without duplicates. Todoist stores a title as Markdown, so
+ * both `[label](https://…)` links and bare URLs count. Trailing punctuation is not part of a bare URL.
+ */
+export function getTaskContentUrls(content: string): string[] {
+  const urls: string[] = [];
+  const add = (candidate: string) => {
+    const url = candidate.replace(/[.,;:!?'"]+$/, "");
+    try {
+      const { protocol } = new URL(url);
+      if ((protocol === "http:" || protocol === "https:") && !urls.includes(url)) {
+        urls.push(url);
+      }
+    } catch {
+      // Not a valid URL.
+    }
+  };
+
+  const withoutLinks = content.replace(MARKDOWN_LINK, (_match, url: string) => {
+    add(url);
+    return " ";
+  });
+  for (const match of withoutLinks.matchAll(BARE_URL)) {
+    add(match[0]);
+  }
+
+  return urls;
+}
