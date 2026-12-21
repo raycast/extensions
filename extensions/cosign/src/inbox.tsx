@@ -23,28 +23,25 @@ import {
   fetchConversations,
   fetchNetworkRequests,
   fetchThread,
+  type PersonReference,
 } from "./lib/api";
 import { day } from "./lib/format";
 import {
   absolute,
   connectionSentence,
   escapeMd,
-  nomineeIdFromPath,
+  experienceTitle,
   OPEN_REQUESTS_URL,
+  personIdFromPath,
   quote,
-  signalLabel,
   threadMarkdown,
-  xProfile,
 } from "./lib/inbox";
 import { avatar, type MetaItem } from "./lib/meta";
 import type { Conversation, NetworkRequest } from "./lib/types";
 
-function ProfileAction({ profileUrl }: { profileUrl: string }) {
-  const nomineeId = nomineeIdFromPath(profileUrl);
-  return nomineeId ? (
-    <Action.Push title="Show Full Profile" icon={Icon.Person} target={<PersonView nomineeId={nomineeId} />} />
-  ) : null;
-}
+const profileAction = (person: PersonReference) => (
+  <Action.Push title="Show Full Profile" icon={Icon.Person} target={<PersonView {...person} />} />
+);
 
 /**
  * A pushed thread. Reading it here does not mark it read on Cosign (`read_conversations` says so), so the inbox keeps
@@ -78,6 +75,7 @@ function ThreadView({ conversation }: { conversation: Conversation }) {
 }
 
 function ConversationActions({ conversation, replyFirst }: { conversation: Conversation; replyFirst?: boolean }) {
+  const personIdentityId = personIdFromPath(conversation.counterpart.profileUrl);
   const reply = (
     <Action.OpenInBrowser key="reply" title="Reply on Cosign" icon={Icon.Reply} url={absolute(conversation.url)} />
   );
@@ -93,7 +91,7 @@ function ConversationActions({ conversation, replyFirst }: { conversation: Conve
         />
       )}
       {replyFirst ? null : reply}
-      <ProfileAction profileUrl={conversation.counterpart.profileUrl} />
+      {personIdentityId ? profileAction({ personIdentityId }) : null}
       <Action.CopyToClipboard title="Copy Conversation Link" content={absolute(conversation.url)} />
     </>
   );
@@ -101,7 +99,7 @@ function ConversationActions({ conversation, replyFirst }: { conversation: Conve
 
 /** Accept answers with the new chat; archive has no chat to open. */
 type Chat = { threadId: string; url: string } | null;
-type Settle = (reviewKey: string, pending: Promise<Chat>) => Promise<Chat>;
+type Settle = (requestId: string, pending: Promise<Chat>) => Promise<Chat>;
 
 async function actOnRequest(
   request: NetworkRequest,
@@ -111,10 +109,10 @@ async function actOnRequest(
 ) {
   const toast = await showToast({ style: Toast.Style.Animated, title: verb.progress });
   try {
-    const chat = await settle(request.reviewKey, run());
+    const chat = await settle(request.id, run());
     toast.style = Toast.Style.Success;
     toast.title = verb.done;
-    toast.message = request.name;
+    toast.message = request.display.name;
     if (chat) toast.primaryAction = { title: "Open Conversation", onAction: () => openUrl(absolute(chat.url)) };
   } catch (error) {
     failToast(toast, error, { title: verb.failed });
@@ -122,28 +120,38 @@ async function actOnRequest(
 }
 
 function RequestActions({ request, settle }: { request: NetworkRequest; settle: Settle }) {
+  const isPrivate = request.category === "private_introduction";
   return (
     <>
       <Action
         title="Accept Connection"
         icon={Icon.CheckCircle}
         onAction={async () => {
-          const ok = await confirmAlert({
-            title: `Accept ${request.name}?`,
-            message: "They will be told you accepted, and you can message each other on Cosign.",
-            primaryAction: { title: "Accept" },
-          });
+          const ok = await confirmAlert(
+            isPrivate
+              ? {
+                  title: `Accept ${request.display.name} and Reveal Who You Are?`,
+                  message:
+                    "This is a private introduction. Accepting shows them your identity, and you can't undo that.",
+                  primaryAction: { title: "Accept and Reveal" },
+                }
+              : {
+                  title: `Accept ${request.display.name}?`,
+                  message: "They will be told you accepted, and you can message each other on Cosign.",
+                  primaryAction: { title: "Accept" },
+                },
+          );
           if (!ok) return;
           await actOnRequest(
             request,
             { progress: "Accepting…", done: "Accepted", failed: "Couldn't accept request" },
-            () => acceptNetworkRequest(request),
+            () => acceptNetworkRequest(request.id, isPrivate),
             settle,
           );
         }}
       />
-      <ProfileAction profileUrl={request.profileUrl} />
-      <Action.OpenInBrowser title="Open on Cosign" url={absolute(request.profileUrl)} />
+      {request.display.kind === "person" ? profileAction({ profileUrl: request.display.path }) : null}
+      <Action.OpenInBrowser title="Open on Cosign" url={absolute(request.display.path)} />
       <Action
         title="Archive Request"
         icon={Icon.Tray}
@@ -153,7 +161,7 @@ function RequestActions({ request, settle }: { request: NetworkRequest; settle: 
           actOnRequest(
             request,
             { progress: "Archiving…", done: "Archived", failed: "Couldn't archive request" },
-            () => archiveNetworkRequest(request, true).then(() => null),
+            () => archiveNetworkRequest(request.id),
             settle,
           )
         }
@@ -162,19 +170,17 @@ function RequestActions({ request, settle }: { request: NetworkRequest; settle: 
   );
 }
 
-function requestMarkdown(r: NetworkRequest): string {
-  const jobs = r.experiences
-    .map(
-      (e) =>
-        `- ${escapeMd(e.title)} at ${escapeMd(e.organizationName)}${e.dateRange ? ` (${escapeMd(e.dateRange)})` : ""}`,
-    )
+function requestMarkdown({ display, message }: NetworkRequest): string {
+  const jobs = display.experiences
+    .map((e) => {
+      const dates = [e.startDate, e.endDate].filter(Boolean).join(" – ");
+      return `- ${escapeMd(experienceTitle(e))}${dates ? ` (${escapeMd(dates)})` : ""}`;
+    })
     .join("\n");
-  const mutual = (r.mutualConnections ?? []).map((m) => escapeMd(m.name)).join(", ");
   return [
-    `# ${escapeMd(r.name)}`,
-    r.tagline ? escapeMd(r.tagline) : "",
-    r.signalKinds.length ? `**Signal:** ${r.signalKinds.map((k) => escapeMd(signalLabel(k))).join(", ")}` : "",
-    mutual ? `**Mutual connections:** ${mutual}` : "",
+    `# ${escapeMd(display.name)}`,
+    display.tagline ? escapeMd(display.tagline) : "",
+    message.trim() ? quote(message) : "",
     jobs ? `## Experience\n\n${jobs}` : "",
   ]
     .filter(Boolean)
@@ -182,8 +188,8 @@ function requestMarkdown(r: NetworkRequest): string {
 }
 
 function requestMeta(r: NetworkRequest): MetaItem[] {
-  const meta: MetaItem[] = [{ kind: "label", title: "Latest signal", text: day(r.latestSignalAt) }];
-  if (r.verified) meta.push({ kind: "label", title: "Verified", icon: Icon.CheckCircle, text: "Yes" });
+  const meta: MetaItem[] = [{ kind: "label", title: "Sent", text: day(r.sentAt) }];
+  if (r.category === "private_introduction") meta.push({ kind: "label", title: "Type", text: "Private introduction" });
   return meta;
 }
 
@@ -195,9 +201,9 @@ function conversationMeta(c: Conversation): MetaItem[] {
   meta.push({ kind: "label", title: "Last message", text: day(c.lastMessageAt) });
   const because = connectionSentence(c);
   if (because) meta.push({ kind: "label", title: "Connected because", text: because });
-  if (c.counterpart.xUsername) {
-    const x = xProfile(c.counterpart.xUsername);
-    meta.push({ kind: "link", title: "X", text: x.label, target: x.url });
+  const { cosignHandle, profileUrl } = c.counterpart;
+  if (cosignHandle) {
+    meta.push({ kind: "link", title: "Cosign", text: `@${cosignHandle}`, target: absolute(profileUrl ?? "") });
   }
   return meta;
 }
@@ -214,7 +220,7 @@ export default function Command() {
   const { showDetail, viewSection, metadata } = useDetailPane("show-detail-inbox");
   // Requests already accepted or archived this session stay hidden even if an older read lands afterward.
   const [handled, setHandled] = useState<string[]>([]);
-  const open = (requests.data?.page ?? []).filter((r) => !r.closed && !handled.includes(r.reviewKey));
+  const open = (requests.data?.page ?? []).filter((r) => !handled.includes(r.id));
   const threads = conversations.data ?? [];
   // More request pages exist than the extension follows; say so instead of presenting the list as complete.
   const requestsTruncated = requests.data?.isDone === false;
@@ -225,9 +231,9 @@ export default function Command() {
   const [focus, setFocus] = useState<string>();
   // Re-read only what changed: requests always; conversations only after Accept, which opens a chat. Then move the
   // selection to the new chat. Cosign stays the source of truth, so no local edit of the cache can go stale.
-  const settle: Settle = async (reviewKey, pending) => {
+  const settle: Settle = async (requestId, pending) => {
     const chat = await pending;
-    setHandled((ids) => [...ids, reviewKey]);
+    setHandled((ids) => [...ids, requestId]);
     requests.revalidate();
     if (chat) {
       setFocus(`thread:${chat.threadId}`);
@@ -257,20 +263,13 @@ export default function Command() {
       <List.Section title="Connection Requests" subtitle={open.length ? String(open.length) : undefined}>
         {open.map((r) => (
           <List.Item
-            key={r.reviewKey}
-            id={`request:${r.reviewKey}`}
-            icon={avatar(r.imageUrl)}
-            title={r.name}
-            subtitle={showDetail ? undefined : (r.tagline ?? undefined)}
-            keywords={r.tagline ? [r.tagline] : undefined}
-            accessories={
-              showDetail
-                ? undefined
-                : [
-                    ...(r.verified ? [{ icon: Icon.CheckCircle, tooltip: "Verified" }] : []),
-                    { date: new Date(r.latestSignalAt), tooltip: "Latest signal" },
-                  ]
-            }
+            key={r.id}
+            id={`request:${r.id}`}
+            icon={avatar(r.display.imageUrl)}
+            title={r.display.name}
+            subtitle={showDetail ? undefined : (r.display.tagline ?? undefined)}
+            keywords={r.display.tagline ? [r.display.tagline] : undefined}
+            accessories={showDetail ? undefined : [{ date: new Date(r.sentAt), tooltip: "Sent" }]}
             detail={<List.Item.Detail markdown={requestMarkdown(r)} metadata={metadata(requestMeta(r))} />}
             actions={
               <ActionPanel>
@@ -303,7 +302,7 @@ export default function Command() {
             icon={avatar(c.counterpart.imageUrl)}
             title={c.counterpart.name}
             subtitle={showDetail ? undefined : (c.lastMessagePreview ?? undefined)}
-            keywords={[c.counterpart.xUsername ?? "", c.lastMessagePreview ?? ""].filter(Boolean)}
+            keywords={[c.counterpart.cosignHandle ?? "", c.lastMessagePreview ?? ""].filter(Boolean)}
             accessories={
               showDetail
                 ? undefined

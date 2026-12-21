@@ -1,5 +1,19 @@
 # Cosign Changelog
 
+## [Works With Cosign Again] - {PR_MERGE_DATE}
+
+- Updated for Cosign's new tools and ids, so profiles, favorites, funding and the inbox work again
+- Investors moved from its own screen to a menu on each company
+- Removed Portfolio and Investments, which Cosign no longer shares with extensions
+- Connection requests show the sender's message
+- Accepting a private introduction asks first, because it reveals who you are
+- Profiles link to the person's Cosign page instead of X, because Cosign no longer provides X handles
+- Company profiles show more facts, such as the founding year and valuation
+- Names, headlines, bios and quotes show exactly as written, and can no longer load a remote image
+- Removing a favorite clears its star in search results right away
+- New Strict Redaction setting hides more in debug logs
+- Clearer message when Cosign changes and the extension needs an update
+
 ## [Sign Out and Profile Photos] - 2026-11-08
 
 - New command: Sign Out
