@@ -1,6 +1,6 @@
 # Bright Data Changelog
 
-## [Initial Version] - {PR_MERGE_DATE}
+## [Initial Version] - 2026-12-21
 
 - Search Web command: search Google or Bing and read results as Markdown
 - Read Web Page command: read any public page as Markdown
