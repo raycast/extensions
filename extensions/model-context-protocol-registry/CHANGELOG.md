@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add Card Weather MCP Server] - {PR_MERGE_DATE}
+## [Add Card Weather MCP Server] - 2026-12-21
 
 - Add Card Weather to the official registry: dated, sourced rules for 17 crypto debit and credit cards (fees, FX, cashback, limits, countries and recent changes), each with a truth label, source URL and check date. Hosted Streamable HTTP server at https://mcp.cardweather.com with no sign-in or API key; connects directly in Raycast, with an `mcp-remote` fallback for other clients.
 
