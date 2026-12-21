@@ -10,6 +10,7 @@ import {
   getReadableStatus,
   getPaymentMethodDisplay,
 } from "./utils/formatting";
+import { metadataText } from "./utils/metadata";
 
 function getPaymentStatusBadgeColor(status: string): Color {
   switch (status.toLowerCase()) {
@@ -131,11 +132,7 @@ function PaymentsList() {
             source: Icon.CreditCard,
             tintColor: getPaymentStatusBadgeColor(payment.status || "unknown"),
           }}
-          title={
-            (payment.metadata?.description && String(payment.metadata.description)) ||
-            payment.customer.name ||
-            "Payment"
-          }
+          title={metadataText(payment.metadata?.description) || payment.customer.name || "Payment"}
           accessories={[
             {
               text: formatCurrencyAndAmount(payment.total_amount, payment.currency),

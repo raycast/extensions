@@ -5,6 +5,7 @@ import { withAuthGuard } from "./hooks/useAuthGuard";
 import { useInfiniteSubscriptions } from "./hooks/useQueries";
 import type { SubscriptionListResponse } from "dodopayments/resources";
 import { formatCurrencyAndAmount, formatDateShort, getReadableStatus } from "./utils/formatting";
+import { metadataText } from "./utils/metadata";
 
 function getStatusBadgeColor(status: string): Color {
   switch (status.toLowerCase()) {
@@ -26,9 +27,9 @@ function getStatusBadgeColor(status: string): Color {
 
 function getBillingFrequency(subscription: SubscriptionListResponse): string {
   // Try to determine billing frequency from metadata or other fields
-  const metadata = subscription.metadata;
-  if (metadata?.billing_frequency) {
-    return String(metadata.billing_frequency);
+  const billingFrequency = metadataText(subscription.metadata?.billing_frequency);
+  if (billingFrequency !== undefined) {
+    return billingFrequency;
   }
 
   // Check if subscription has billing interval information
@@ -86,9 +87,9 @@ function getBillingFrequency(subscription: SubscriptionListResponse): string {
 
 function getBillingFrequencyForBadge(subscription: SubscriptionListResponse): string {
   // For badges, use a more compact and capitalized version
-  const metadata = subscription.metadata;
-  if (metadata?.billing_frequency) {
-    return String(metadata.billing_frequency);
+  const billingFrequency = metadataText(subscription.metadata?.billing_frequency);
+  if (billingFrequency !== undefined) {
+    return billingFrequency;
   }
 
   // Handle structured billing interval data
@@ -141,9 +142,9 @@ function getBillingFrequencyForBadge(subscription: SubscriptionListResponse): st
 
 function getBillingFrequencyBadgeColor(subscription: SubscriptionListResponse): Color {
   // Check metadata first
-  const metadata = subscription.metadata;
-  if (metadata?.billing_frequency) {
-    const frequency = String(metadata.billing_frequency).toLowerCase();
+  const billingFrequency = metadataText(subscription.metadata?.billing_frequency);
+  if (billingFrequency !== undefined) {
+    const frequency = billingFrequency.toLowerCase();
     switch (frequency) {
       case "daily":
         return Color.Red;
@@ -253,11 +254,7 @@ function SubscriptionsList() {
             source: Icon.Repeat,
             tintColor: getStatusBadgeColor(subscription.status),
           }}
-          title={
-            (subscription.metadata?.description && String(subscription.metadata.description)) ||
-            subscription.customer.name ||
-            "Subscription"
-          }
+          title={metadataText(subscription.metadata?.description) || subscription.customer.name || "Subscription"}
           accessories={[
             {
               text: `${formatCurrencyAndAmount(
