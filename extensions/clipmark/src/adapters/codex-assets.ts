@@ -30,7 +30,7 @@ async function scopeReferences(text: string, used: Set<string>) {
   let serial = used.size;
   for (const node of nodes) {
     if (node.type !== "definition" || names.has(node.identifier)) continue;
-    let name = node.identifier;
+    let name = `clipmark-${++serial}`;
     while (used.has(name)) name = `clipmark-${++serial}`;
     used.add(name);
     names.set(node.identifier, name);
@@ -43,7 +43,7 @@ async function scopeReferences(text: string, used: Set<string>) {
     const name = names.get(node.identifier);
     const start = node.position?.start.offset;
     const end = node.position?.end.offset;
-    if (!name || name === node.identifier || start === undefined || end === undefined) continue;
+    if (!name || start === undefined || end === undefined) continue;
     const raw = text.slice(start, end);
     const original =
       node.type === "definition"
@@ -65,9 +65,16 @@ async function scopeReferences(text: string, used: Set<string>) {
 }
 
 export async function markdownDocument(title: string, messages: ChatMessage[], render = plainMarkdown) {
-  const used = new Set<string>();
   const sections = [`# ${title}`];
-  for (const message of messages) sections.push(await scopeReferences(await render(message), used));
+  for (const message of messages) sections.push(await render(message));
+  if (messages.length > 1 || title.includes("[")) {
+    // Reserve literal labels before assigning names so even a later [clipmark-1] stays plain text.
+    const used = new Set<string>();
+    for (const section of sections) {
+      for (const [label] of section.matchAll(/clipmark-\d+/gi)) used.add(label.toLowerCase());
+    }
+    for (let i = 1; i < sections.length; i++) sections[i] = await scopeReferences(sections[i], used);
+  }
   return sections.join("\n\n") + "\n";
 }
 

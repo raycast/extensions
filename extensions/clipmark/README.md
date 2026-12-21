@@ -54,7 +54,7 @@ Saving reads the matching session under `~/.codex/sessions`. Choose a format bas
 
 With **Markdown with Assets**, **⌘⇧C** copies the entire folder. If you enable **Copy a Markdown link to the saved file**, saving to a destination copies a link to the new `Conversation.md` inside that folder. Existing folders are preserved and new copies receive a numbered suffix.
 
-Both Markdown formats keep references in separate messages distinct. If two answers use the same reference label for different sources, each link still opens the source cited in that answer.
+Both Markdown formats keep references local to each message. If two answers reuse a label, each link still opens its own source. A citation in one answer also leaves plain text such as `[1]` in another message unchanged.
 
 All three formats omit tool logs. Clipmark filters some potentially sensitive messages. Review the conversation and any accompanying files before sharing them.
 
