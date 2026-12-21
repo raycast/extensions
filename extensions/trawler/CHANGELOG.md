@@ -1,6 +1,6 @@
 # Trawler Changelog
 
-## [Initial Version] - {PR_MERGE_DATE}
+## [Initial Version] - 2026-12-21
 
 - Find Files: see Trawler's matches in Raycast as you type, with actions to open, show in Finder, preview and copy.
 - Narrow Find Files by kind: documents, pictures, videos, audio, folders, archives, apps and programs.
