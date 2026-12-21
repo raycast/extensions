@@ -1,25 +1,13 @@
 /**
- * Email handling module for 2FA code detection
- * Provides functionality to fetch and process 2FA codes from both Apple Mail and Gmail
+ * Apple Mail reads and incremental updates for 2FA code detection.
  */
 
-import { getPreferenceValues, Icon, Color } from "@raycast/api";
+import { getPreferenceValues } from "@raycast/api";
 import { Message, Preferences, SearchType } from "./types";
 import { calculateLookBackMinutes, extractCode, extractVerificationLink } from "./utils";
 import { useState, useEffect, useCallback, useRef } from "react";
 import { runAppleScript } from "@raycast/utils";
-import { getGmailMessages, checkGmailAuth, processGmailContent } from "./gmail";
-import { ErrorView } from "./components/ErrorView";
-import React from "react";
-
-/**
- * Storage interface for managing email message state
- * Tracks processed messages to avoid duplicate processing
- */
-// interface MessageStorage {
-//   hasCode: Record<string, boolean>; // Maps message IDs to whether they contain codes
-//   latestTimestamp?: number; // Most recent message timestamp for incremental updates
-// }
+import { processGmailContent } from "./gmail";
 
 /**
  * Fetches emails from Apple Mail using AppleScript
@@ -153,7 +141,6 @@ async function getAppleMailMessages(
  * Options for email hook configuration
  */
 interface UseEmailsOptions {
-  searchText?: string; // Optional text to filter messages
   searchType: SearchType; // Type of search (all or code-only)
   enabled?: boolean; // Whether email source is enabled
 }
@@ -164,12 +151,10 @@ interface UseEmailsOptions {
  * - Uses incremental updates based on message timestamps
  * - Integrates with Raycast's search and filtering capabilities
  */
-export function useEmails(options: UseEmailsOptions) {
+export function useAppleMail(options: UseEmailsOptions) {
   const preferences = getPreferenceValues<Preferences>();
-  const emailSource = preferences.emailSource || "applemail";
   const [data, setData] = useState<Message[]>([]);
   const [isInitialLoadComplete, setIsInitialLoadComplete] = useState(false);
-  const [permissionView, setPermissionView] = useState<React.ReactElement | null>(null);
 
   // Simple cache to track processed messages
   const messageCache = useRef<Set<string>>(new Set());
@@ -245,49 +230,7 @@ export function useEmails(options: UseEmailsOptions) {
           cutoffTime = new Date(latestTimestamp.current || Date.now() - 60 * 1000);
         }
 
-        let emails: Message[] = [];
-        if (emailSource === "gmail") {
-          if (!preferences.gmailClientId) {
-            setData([]);
-            setPermissionView(
-              React.createElement(ErrorView, {
-                icon: { source: Icon.ExclamationMark, tintColor: Color.Red },
-                title: "Gmail Configuration Required",
-                description: "Please add your Gmail OAuth Client ID in the extension preferences.",
-              })
-            );
-            return;
-          }
-
-          try {
-            const isAuthed = await checkGmailAuth();
-            if (!isAuthed) {
-              setData([]);
-              setPermissionView(
-                React.createElement(ErrorView, {
-                  icon: { source: Icon.Person, tintColor: Color.Blue },
-                  title: "Gmail Authorization Required",
-                  description: "Please authorize access to your Gmail account.",
-                })
-              );
-              return;
-            }
-            emails = await getGmailMessages(options.searchType, cutoffTime);
-          } catch (error) {
-            setData([]);
-            setPermissionView(
-              React.createElement(ErrorView, {
-                icon: { source: Icon.ExclamationMark, tintColor: Color.Red },
-                title: "Gmail Error",
-                description: "Failed to fetch messages from Gmail. Please try again.",
-              })
-            );
-            return;
-          }
-        } else {
-          emails = await getAppleMailMessages(options.searchType, cutoffTime, Array.from(messageCache.current));
-        }
-
+        const emails = await getAppleMailMessages(options.searchType, cutoffTime, Array.from(messageCache.current));
         processNewEmails(emails);
 
         if (emails.length > 0) {
@@ -309,7 +252,7 @@ export function useEmails(options: UseEmailsOptions) {
         isLoadingRef.current = false;
       }
     },
-    [options.enabled, options.searchType, processNewEmails, emailSource, preferences.enableVerificationLinks]
+    [options.enabled, options.searchType, processNewEmails, preferences.enableVerificationLinks]
   );
 
   // Initial load
@@ -319,25 +262,9 @@ export function useEmails(options: UseEmailsOptions) {
     }
   }, [fetchEmails, options.enabled, isInitialLoadComplete]);
 
-  // Reset state when search parameters change
-  useEffect(() => {
-    setIsInitialLoadComplete(false);
-  }, [options.searchText, options.searchType]);
-
-  // Set up polling for updates
-  useEffect(() => {
-    if (!options.enabled || !isInitialLoadComplete) {
-      return;
-    }
-
-    const interval = setInterval(() => fetchEmails(false), 1000);
-    return () => clearInterval(interval);
-  }, [fetchEmails, options.enabled, isInitialLoadComplete]);
-
   return {
     data,
     isLoading: !isInitialLoadComplete,
-    permissionView,
     isInitialLoadComplete,
     revalidate: () => fetchEmails(false),
   };

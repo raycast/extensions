@@ -3,16 +3,18 @@
  * Provides functionality to fetch and process 2FA codes from iMessage database
  */
 
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
 import { homedir } from "os";
 import { resolve } from "path";
-import React, { useMemo } from "react";
-import { showFailureToast, useSQL } from "@raycast/utils";
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import { showFailureToast } from "@raycast/utils";
 import { Message, Preferences, SearchType } from "./types";
 import { getPreferenceValues } from "@raycast/api";
 import { calculateLookBackMinutes, combineMessageText, decodeAttributedBody } from "./utils";
 import { FullDiskAccessView } from "./components/FullDiskAccessView";
 
-// Path to the iMessage database
+const run = promisify(execFile);
 const DB_PATH = resolve(homedir(), "Library/Messages/chat.db");
 
 // Same candidate check the code search used to run in SQL: at least 3 consecutive digits/capitals
@@ -50,30 +52,26 @@ interface MessageRow {
  * Applies time-based filtering based on user preferences. Text filtering happens after
  * decoding, since on recent macOS versions most messages only have a body in `attributedBody`
  */
-function getQuery() {
-  const preferences = getPreferenceValues<Preferences>();
+function getQuery(preferences: Preferences) {
   const lookBackUnit = preferences.lookBackUnit;
-  const lookBackAmount = parseInt(preferences?.lookBackAmount || "1");
-  const lookBackMinutes = calculateLookBackMinutes(lookBackUnit, lookBackAmount);
+  const amount = parseInt(preferences.lookBackAmount, 10);
+  const lookBackMinutes = calculateLookBackMinutes(lookBackUnit, amount > 0 ? amount : 10);
 
+  // Convert the cutoff to Apple's nanosecond epoch so SQLite can use the date index.
   let query = `
     select
       message.guid,
-      message.rowid,
       ifnull(handle.uncanonicalized_id, chat.chat_identifier) AS sender,
-      message.service,
       datetime(message.date / 1000000000 + 978307200, 'unixepoch', 'localtime') AS message_date,
       message.text,
-      hex(message.attributedBody) AS attributed_body,
-      message.is_read
+      hex(message.attributedBody) AS attributed_body
     from message
       left join chat_message_join on chat_message_join.message_id = message.ROWID
       left join chat on chat.ROWID = chat_message_join.chat_id
       left join handle on message.handle_id = handle.ROWID
     where message.is_from_me = 0
       and (message.text is not null or message.attributedBody is not null)
-      and datetime(message.date / 1000000000 + strftime('%s', '2001-01-01'), 'unixepoch', 'localtime') >= datetime('now', '-${lookBackMinutes} minutes', 'localtime')
-	`;
+      and message.date >= (strftime('%s', 'now') - 978307200 - ${lookBackMinutes} * 60) * 1000000000`;
   if (preferences.ignoreRead) query += " and message.is_read = 0";
 
   return `${query} \norder by message.date desc limit ${SCAN_LIMIT}`.trim();
@@ -87,52 +85,119 @@ function toMessage({ attributed_body, ...row }: MessageRow): Message {
   return { ...row, text, displayText: text };
 }
 
-/**
- * Whether the database could not be opened because Raycast lacks Full Disk Access
- * `useSQL` only shows its permission screen when sqlite3 says "authorization denied". When macOS
- * refuses the file, sqlite3 says "unable to open database" instead, and the copy `useSQL` makes
- * when that message contains a "5" or "14" (for example in the user name) fails with EPERM
- */
-function isDiskAccessError(error: unknown): boolean {
-  return (
-    error instanceof Error &&
-    (error.message.includes("unable to open database") || (error as NodeJS.ErrnoException).code === "EPERM")
+// Read in place. Raycast's SQL helper can copy the entire database to a temp
+// folder on a lock. Here a busy database just waits briefly or retries next tick.
+export async function readMessages(path: string, preferences: Preferences, signal: AbortSignal): Promise<MessageRow[]> {
+  const { stdout } = await run(
+    "/usr/bin/sqlite3",
+    [
+      "-batch",
+      "-init",
+      "/dev/null",
+      "-readonly",
+      "-json",
+      "-cmd",
+      ".timeout 750",
+      path,
+      "PRAGMA temp_store=MEMORY; " + getQuery(preferences),
+    ],
+    { signal, timeout: 5000, maxBuffer: 16 * 1024 * 1024 }
   );
+  return JSON.parse(stdout.trim() || "[]");
 }
 
-/**
- * React hook for managing iMessage data and 2FA code detection
- * Provides real-time message monitoring using SQLite database
- */
-export function useMessages(options: UseMessagesOptions) {
-  const enabled = options.enabled ?? true;
+interface MessageState {
+  data: Message[];
+  denied: boolean;
+}
 
-  if (!enabled) {
-    return {
-      data: [],
-      permissionView: null,
-      revalidate: async () => Promise.resolve(),
-    };
+const empty: MessageState = { data: [], denied: false };
+
+function sameMessage(a: Message, b: Message) {
+  return a.guid === b.guid && a.message_date === b.message_date && a.sender === b.sender && a.text === b.text;
+}
+
+// Keep the in-flight flag outside React. A timer tick with no visible change
+// should never redraw the list, and a slow read should finish before the next.
+export function createMessagePoller(
+  read: (signal: AbortSignal) => Promise<MessageRow[]>,
+  publish: (state: MessageState) => void,
+  searchType: SearchType
+) {
+  const controller = new AbortController();
+  const { signal } = controller;
+  let previous = empty;
+  let reading = false;
+  let reportedError = false;
+
+  async function refresh() {
+    if (signal.aborted || reading) return;
+    reading = true;
+    try {
+      const rows = await read(signal);
+      if (signal.aborted) return;
+      reportedError = false;
+      const data = rows
+        .map(toMessage)
+        .filter((m) => m.text && (searchType !== "code" || CODE_CANDIDATE_REGEX.test(m.text)));
+      if (
+        !previous.denied &&
+        data.length === previous.data.length &&
+        data.every((m, i) => sameMessage(m, previous.data[i]))
+      )
+        return;
+      previous = { data, denied: false };
+      publish(previous);
+    } catch (error) {
+      if (signal.aborted) return;
+      const message = error instanceof Error ? error.message : "";
+      const code = (error as NodeJS.ErrnoException)?.code;
+      if (
+        /authorization denied|unable to open database|operation not permitted|permission denied/i.test(message) ||
+        code === "EPERM" ||
+        code === "EACCES"
+      ) {
+        if (previous.denied) return;
+        previous = { data: [], denied: true };
+        publish(previous);
+      } else if (!reportedError && !/database (?:is )?(?:locked|busy)/i.test(message)) {
+        // Do not include sqlite's stdout, which may contain private messages.
+        reportedError = true;
+        void showFailureToast(new Error("The next refresh will try again."), { title: "Could Not Read iMessage" });
+      }
+    } finally {
+      reading = false;
+    }
   }
 
-  const result = useSQL<MessageRow>(DB_PATH, getQuery(), {
-    onError: (error) => {
-      if (!isDiskAccessError(error)) showFailureToast(error, { title: "Cannot query the data" });
-    },
-  });
+  return { refresh, stop: () => controller.abort() };
+}
+
+export function useMessages({ enabled = true, searchText, searchType }: UseMessagesOptions) {
+  const [state, setState] = useState(empty);
+  const poller = useRef<ReturnType<typeof createMessagePoller>>();
+  useEffect(() => {
+    setState(empty);
+    if (!enabled) return;
+    const preferences = getPreferenceValues<Preferences>();
+    const reader = createMessagePoller((signal) => readMessages(DB_PATH, preferences, signal), setState, searchType);
+    poller.current = reader;
+    void reader.refresh();
+    return () => {
+      reader.stop();
+      poller.current = undefined;
+    };
+  }, [enabled, searchType]);
 
   const data = useMemo(() => {
-    const searchText = options.searchText?.toLowerCase();
-    return result.data
-      ?.map(toMessage)
-      .filter((message) => message.text.length > 0)
-      .filter((message) => options.searchType !== "code" || CODE_CANDIDATE_REGEX.test(message.text))
-      .filter((message) => !searchText || message.text.toLowerCase().includes(searchText))
-      .slice(0, RESULT_LIMIT);
-  }, [result.data, options.searchText, options.searchType]);
+    const query = searchText?.toLowerCase();
+    const matches = query ? state.data.filter((m) => m.text.toLowerCase().includes(query)) : state.data;
+    return matches.slice(0, RESULT_LIMIT);
+  }, [state.data, searchText]);
 
-  const permissionView =
-    result.permissionView ?? (isDiskAccessError(result.error) ? React.createElement(FullDiskAccessView) : undefined);
-
-  return { ...result, data, permissionView };
+  return {
+    data,
+    permissionView: enabled && state.denied ? React.createElement(FullDiskAccessView) : undefined,
+    revalidate: () => poller.current?.refresh(),
+  };
 }

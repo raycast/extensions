@@ -15,21 +15,22 @@ View 2FA codes from iMessage and Email (Apple Mail or Gmail) in Raycast.
 
 ### Basic Setup
 
-1. By default, the extension uses Apple Mail as the email source, but you can change that to be Gmail OAuth
-2. If you want to avoid the Mail app being opened, you can set "Enabled Sources" to "iMessage" only in the extension settings and only iMessage will be taken into account
+1. Choose which messages to check in **Enabled Sources**. For email, select **Gmail** or **Apple Mail** in **Email Source**.
+2. Choose **iMessage Only** to skip email checks. Raycast needs Full Disk Access to read Messages.
 
 ## Preferences
 
-All preferences can be customized through `Raycast Settings > Extensions > iMessage 2FA`
+All preferences can be customized through `Raycast Settings > Extensions > 2FA Code Finder`
 
 | Name | Description | Default Value | Required |
 | --- | --- | --- | --- |
-| `Enabled Sources` | Choose between iMessage, Email, or both | `both` | `true` |
-| `Email Source` | Choose between Apple Mail or Gmail | `applemail` | `true` |
+| `Enabled Sources` | Choose between iMessage, Email, or both | `imessage` | `false` |
+| `Email Source` | Choose between Apple Mail or Gmail | `applemail` | `false` |
 | `Gmail OAuth Client ID` | Client ID for Gmail authentication | - | Only if using Gmail |
 | `Default View` | Default source to show when both are enabled | `all` | `false` |
-| `Search unit for 2FA` | Time unit for searching messages (minutes/hours/days) | `minutes` | `true` |
-| `Search amount for 2FA` | Number of units to look back for codes | `5` | `true` |
+| `Enable Verification Links` | Show verification and sign-in links | `true` | `false` |
+| `Search unit for 2FA` | Time unit for searching messages (minutes/hours/days) | `minutes` | `false` |
+| `Search amount for 2FA` | Number of units to look back for codes | `10` | `false` |
 | `Ignore already read messages` | Skip messages that have been read | `false` | `false` |
 
 ### Using Gmail (Optional)
@@ -38,9 +39,23 @@ The extension supports Gmail as an alternative to Apple Mail. The main advantage
 
 To use Gmail:
 
-1. In the extension preferences, change the "Email Source" to "Gmail"
-2. Set up a Gmail OAuth Client ID (see below)
-3. Enter your OAuth Client ID in the extension preferences
+1. Enable email in **Enabled Sources** and choose **Gmail** in **Email Source**.
+2. Set up a Gmail OAuth client ID (see below). If you already use Gmail in this extension, keep your existing client ID and skip to step 4.
+3. Paste the client ID once in **Gmail OAuth Client ID**.
+4. Run **View 2FA Codes**. Choose **Add Gmail Account** if it appears. Otherwise, open **Manage Gmail Accounts** from the empty screen or the Actions menu (⌘ K), then choose **Add Gmail Account**. Google opens in your browser. Choose the address you want and approve read-only Gmail access.
+5. Repeat **Add Gmail Account** for each additional inbox. Press Escape to return to your codes.
+
+All connected inboxes are checked automatically. With multiple inboxes, each Gmail code or link shows which inbox received it. Type part of an address to filter the results.
+
+To stop checking one inbox, select it in **Manage Gmail Accounts** and choose **Remove Gmail Account** from Actions. This clears its local login. To revoke access at Google, use [Google Account connections](https://myaccount.google.com/connections).
+
+If a login expires, choose **Reconnect Gmail Account** for that address. Automatic updates never start sign-in. A connection error retries on its own.
+
+**Google project settings.** Your Gmail address can be a regular consumer account. For several addresses, choose an **External** project under [Google Auth Platform → Audience](https://console.cloud.google.com/auth/audience). In **Testing**, list each address as a test user. Gmail access in that mode expires after seven days. **Personal** mode limits a project to its creator and cannot be converted to External. [Google explains these settings](https://support.google.com/cloud/answer/15549945?hl=en).
+
+**What the command reads.** Each check lists up to 50 recent message IDs per inbox. The command downloads the contents of messages it hasn't checked yet, including some that contain no code. Matching results stay in memory until they leave the time window or the command unloads. Reopening the command may fetch those messages again. Gmail access is read-only.
+
+**What the command saves.** Raycast stores account addresses and identifiers in local storage and credentials in its OAuth store. Code Finder doesn't write Gmail bodies or codes to disk. If you choose a copy action, the selected content goes to your clipboard.
 
 #### How to get a Gmail OAuth Client ID
 
@@ -72,7 +87,7 @@ You can search on Google or YouTube to get a better process description like e.g
   5. In `User Support Mail` type your own email address
   6. In `Developer Contact Info` type your own email address
   7. Press `Save and Continue`
-  8. Goto to `Test Users` and add the email address you wanna manage via Raycast
+  8. If the project is in Testing, add each Gmail address under `Test Users`.
   9. Click on `Credentials` on the left side
   10. Click on the `Create Credentials` on the top (blue text)
   11. Press `OAuth client ID`

@@ -1,114 +1,6 @@
-/**
- * Gmail API integration for 2FA code detection
- * Provides functionality to fetch and process 2FA codes from Gmail
- */
-
-import { OAuth, getPreferenceValues, Icon } from "@raycast/api";
-import { gmail as gmailClient, auth, gmail_v1 } from "@googleapis/gmail";
-import { Message, Preferences, SearchType } from "./types";
-import { useState, useEffect, useCallback, useRef } from "react";
-import { calculateLookBackMinutes, stripHtmlTags, extractVerificationLink } from "./utils";
-import fetch from "node-fetch";
-
-// Create an OAuth client ID via https://console.developers.google.com/apis/credentials
-// As application type choose "iOS" (required for PKCE)
-const client = new OAuth.PKCEClient({
-  redirectMethod: OAuth.RedirectMethod.AppURI,
-  providerName: "Google",
-  providerIcon: Icon.Link,
-  providerId: "google",
-  description: "Connect your Google account to access 2FA codes",
-});
-
-function getClientId() {
-  const prefs = getPreferenceValues<Preferences>();
-  return prefs.gmailClientId || "";
-}
-
-async function authorize(): Promise<void> {
-  const tokenSet = await client.getTokens();
-  if (tokenSet?.accessToken) {
-    if (tokenSet.refreshToken && tokenSet.isExpired()) {
-      try {
-        await client.setTokens(await refreshTokens(tokenSet.refreshToken));
-      } catch (error) {
-        await client.removeTokens();
-        throw new Error("Failed to refresh tokens");
-      }
-    }
-    return;
-  }
-
-  const authRequest = await client.authorizationRequest({
-    endpoint: "https://accounts.google.com/o/oauth2/v2/auth",
-    clientId: getClientId(),
-    scope: "https://www.googleapis.com/auth/gmail.readonly",
-  });
-  const { authorizationCode } = await client.authorize(authRequest);
-  await client.setTokens(await fetchTokens(authRequest, authorizationCode));
-}
-
-async function fetchTokens(authRequest: OAuth.AuthorizationRequest, authCode: string): Promise<OAuth.TokenResponse> {
-  const params = new URLSearchParams();
-  params.append("client_id", getClientId());
-  params.append("code", authCode);
-  params.append("verifier", authRequest.codeVerifier);
-  params.append("grant_type", "authorization_code");
-  params.append("redirect_uri", authRequest.redirectURI);
-
-  const response = await fetch("https://oauth2.googleapis.com/token", {
-    method: "POST",
-    body: params.toString(),
-    headers: {
-      "Content-Type": "application/x-www-form-urlencoded",
-    },
-  });
-  if (!response.ok) {
-    console.error("fetch tokens error:", await response.text());
-    throw new Error(response.statusText);
-  }
-  return await response.json();
-}
-
-async function refreshTokens(refreshToken: string): Promise<OAuth.TokenResponse> {
-  const params = new URLSearchParams();
-  params.append("client_id", getClientId());
-  params.append("refresh_token", refreshToken);
-  params.append("grant_type", "refresh_token");
-
-  const response = await fetch("https://oauth2.googleapis.com/token", {
-    method: "POST",
-    body: params.toString(),
-    headers: {
-      "Content-Type": "application/x-www-form-urlencoded",
-    },
-  });
-  if (!response.ok) {
-    console.error("refresh tokens error:", await response.text());
-    throw new Error(response.statusText);
-  }
-  const tokenResponse = await response.json();
-  tokenResponse.refresh_token = tokenResponse.refresh_token ?? refreshToken;
-  return tokenResponse;
-}
-
-async function getAuthorizedGmailClient() {
-  await authorize();
-  const tokens = await client.getTokens();
-  if (!tokens?.accessToken) {
-    throw new Error("Not authorized");
-  }
-
-  const oAuth2Client = new auth.OAuth2(getClientId());
-  oAuth2Client.setCredentials({
-    access_token: tokens.accessToken,
-    refresh_token: tokens.refreshToken,
-    scope: tokens.scope,
-    expiry_date: tokens.expiresIn,
-  });
-
-  return gmailClient({ version: "v1", auth: oAuth2Client });
-}
+import type { gmail_v1 } from "@googleapis/gmail";
+import { Message } from "./types";
+import { extractCode, stripHtmlTags, extractVerificationLink } from "./utils";
 
 /**
  * Find the most appropriate body parts from the payload.
@@ -237,9 +129,8 @@ export function processGmailContent(
   // Only apply time window filtering if lookbackMinutes is provided
   if (lookbackMinutes > 0) {
     // Ensure message isn't older than our lookback window
-    const now = new Date();
     const maxAge = lookbackMinutes * 60 * 1000;
-    if (now.getTime() - msgTime > maxAge) {
+    if (Date.now() - msgTime > maxAge) {
       return null;
     }
   }
@@ -287,184 +178,85 @@ export function processGmailContent(
   return msgObject;
 }
 
-/**
- * Fetches emails from Gmail API within a specific time window
- * @param searchType - Type of search (all messages or code-only)
- * @param since - Only fetch messages after this timestamp
- */
-export async function getGmailMessages(searchType: SearchType, since: Date): Promise<Message[]> {
-  try {
-    const gmail = await getAuthorizedGmailClient();
-    const prefs = getPreferenceValues<Preferences>();
+function messageFromGmail(msg: gmail_v1.Schema$Message, guid: string, email: string, lookback: number) {
+  const header = (name: string) => msg.payload?.headers?.find((h) => h.name?.toLowerCase() === name)?.value || "";
+  const parts = findBodyParts(msg.payload || {});
+  const date = new Date(Number(msg.internalDate || 0));
+  if (Number.isNaN(date.getTime())) return null;
+  const message = processGmailContent(
+    guid,
+    header("subject"),
+    header("from"),
+    date,
+    parts.htmlPart && decodeBody(parts.htmlPart),
+    parts.plainPart && decodeBody(parts.plainPart),
+    msg.snippet || "",
+    lookback
+  );
+  return message && { ...message, account: email };
+}
 
-    // Convert cutoff time to Unix timestamp for Gmail query
-    const queryTime = Math.floor(since.getTime() / 1000);
-    const query = `after:${queryTime}`;
+// The cache belongs to one inbox and one open command. A null entry means this
+// message was checked and had no match. Failed downloads never enter the cache.
+export class InboxCache {
+  private entries = new Map<string, Message | null>();
 
-    // Fetch message IDs first (more efficient than full messages)
-    const response = await gmail.users.messages.list({
-      userId: "me",
-      q: query,
-      maxResults: 50, // Limit results for performance
-    });
-
-    if (!response.data.messages) {
-      return [];
+  results(since: number) {
+    const matches: Message[] = [];
+    for (const [id, message] of this.entries) {
+      if (!message) continue;
+      if (Date.parse(message.message_date) < since) this.entries.set(id, null);
+      else matches.push(message);
     }
+    return matches;
+  }
 
-    // Process messages in batches to avoid rate limits
-    const messages: gmail_v1.Schema$Message[] = [];
-    for (let i = 0; i < response.data.messages.length; i += 10) {
-      const batch = response.data.messages.slice(i, i + 10);
-
-      const details = await Promise.all(
-        batch.map(async (msg: gmail_v1.Schema$Message) => {
-          try {
-            const detail = await gmail.users.messages.get({
-              userId: "me",
-              id: msg.id || "",
-              format: "full", // Already fetching full format
-            });
-            return detail.data;
-          } catch (error) {
-            console.error("Failed to fetch message details:", error);
-            return null;
-          }
+  async read(
+    api: gmail_v1.Gmail,
+    account: { id: string; email: string },
+    options: { minutes: number; unread: boolean; links: boolean },
+    publish: () => void,
+    signal: AbortSignal
+  ) {
+    // Recheck IDs across the rolling window so late delivery and read-state
+    // changes are visible even when a newer message arrived in another inbox.
+    const since = Date.now() - options.minutes * 60000;
+    const { data } = await api.users.messages.list(
+      {
+        userId: "me",
+        q: `after:${Math.floor(since / 1000)}${options.unread ? " is:unread" : ""}`,
+        maxResults: 50,
+        fields: "messages/id",
+      },
+      { signal }
+    );
+    if (signal.aborted) return;
+    const ids = new Set((data.messages ?? []).flatMap((m) => (m.id ? [m.id] : [])));
+    for (const id of this.entries.keys()) {
+      if (!ids.has(id)) this.entries.delete(id);
+    }
+    publish();
+    const pending = [...ids].filter((id) => !this.entries.has(id));
+    let failure: unknown;
+    for (let i = 0; i < pending.length && !signal.aborted; i += 3) {
+      const batch = await Promise.allSettled(
+        pending.slice(i, i + 3).map(async (id) => {
+          const response = await api.users.messages.get({ userId: "me", id, format: "full" }, { signal });
+          if (signal.aborted) return;
+          const msg = messageFromGmail(response.data, `${account.id}:${id}`, account.email, options.minutes);
+          const match = msg && (extractCode(msg.displayText) || (options.links && extractVerificationLink(msg.text)));
+          this.entries.set(id, match ? msg : null);
+          if (match) publish();
         })
       );
-      messages.push(...details.filter((d: gmail_v1.Schema$Message | null): d is gmail_v1.Schema$Message => d !== null));
+      for (const result of batch) {
+        if (result.status !== "rejected") continue;
+        const status = result.reason?.response?.status;
+        if (status === 404) continue; // Deleted between listing and reading.
+        if (status === 401 || status === 403 || status === 429) throw result.reason;
+        failure = result.reason;
+      }
     }
-
-    // Convert Gmail messages to our internal format and apply time filters
-    const convertedMessages = messages.map((msg): Message | null => {
-      const headers = msg.payload?.headers || [];
-      const subject = headers.find((h) => h.name?.toLowerCase() === "subject")?.value || "";
-      const from = headers.find((h) => h.name?.toLowerCase() === "from")?.value || "";
-      const date = new Date(parseInt(msg.internalDate || "0"));
-
-      // Find and decode both HTML and plain text parts
-      let htmlBody = "";
-      let plainBody = "";
-      if (msg.payload) {
-        const { htmlPart, plainPart } = findBodyParts(msg.payload);
-        htmlBody = decodeBody(htmlPart);
-        plainBody = decodeBody(plainPart);
-      }
-
-      // Fallback to snippet if both body extractions failed
-      if (!htmlBody && !plainBody) {
-        plainBody = msg.snippet || ""; // Use snippet as plain text fallback
-      }
-
-      // Use the extracted processing function
-      const lookbackMinutes = calculateLookBackMinutes(prefs.lookBackUnit, parseInt(prefs.lookBackAmount || "1", 10));
-
-      return processGmailContent(
-        msg.id || "",
-        subject,
-        from,
-        date,
-        htmlBody || null,
-        plainBody || null,
-        msg.snippet || "",
-        lookbackMinutes
-      );
-    });
-
-    return convertedMessages.filter((msg): msg is Message => msg !== null);
-  } catch (error) {
-    console.error("Failed to fetch Gmail messages:", error);
-    throw error;
+    if (failure) throw failure;
   }
-}
-
-/**
- * Checks if Gmail OAuth is configured and authenticated
- */
-export async function checkGmailAuth(): Promise<boolean> {
-  try {
-    const tokens = await client.getTokens();
-    if (!tokens?.accessToken) {
-      // Trigger authorization if no tokens
-      await authorize();
-      return true;
-    }
-    return true;
-  } catch (error) {
-    console.error("Gmail auth check failed:", error);
-    return false;
-  }
-}
-
-export function useGmail(options: { searchText?: string; searchType: SearchType; enabled?: boolean }) {
-  const [data, setData] = useState<Message[]>([]);
-  const [isInitialLoadComplete, setIsInitialLoadComplete] = useState(false);
-  const [isInitialLoadStarted, setIsInitialLoadStarted] = useState(false);
-  const isLoadingRef = useRef(false);
-
-  // Calculate the cutoff time based on preferences
-  const getCutoffTime = useCallback(() => {
-    const prefs = getPreferenceValues<Preferences>();
-    const lookbackMinutes = calculateLookBackMinutes(prefs.lookBackUnit, parseInt(prefs.lookBackAmount || "1", 10));
-    return new Date(Date.now() - lookbackMinutes * 60 * 1000);
-  }, []);
-
-  const fetchMessages = useCallback(async () => {
-    if (!options.enabled || isLoadingRef.current) {
-      console.log("Skipping Gmail fetch - disabled or already loading");
-      return;
-    }
-
-    try {
-      console.log("Starting Gmail fetch...");
-      isLoadingRef.current = true;
-      const cutoffTime = getCutoffTime();
-      const messages = await getGmailMessages(options.searchType, cutoffTime);
-
-      if (messages.length > 0) {
-        setData(messages);
-      }
-
-      setIsInitialLoadComplete(true);
-    } catch (error) {
-      console.error("Failed to fetch Gmail messages:", error);
-      if (!isInitialLoadComplete) {
-        setIsInitialLoadComplete(true);
-      }
-    } finally {
-      isLoadingRef.current = false;
-    }
-  }, [options.enabled, options.searchType, getCutoffTime]);
-
-  // Reset state when search parameters change
-  useEffect(() => {
-    console.log("Search parameters changed, resetting Gmail state");
-    setData([]);
-    setIsInitialLoadComplete(false);
-    setIsInitialLoadStarted(false);
-  }, [options.searchText, options.searchType]);
-
-  // Initial load
-  useEffect(() => {
-    if (!isInitialLoadStarted && options.enabled) {
-      console.log("Starting initial Gmail load");
-      setIsInitialLoadStarted(true);
-      fetchMessages();
-    }
-  }, [fetchMessages, options.enabled, isInitialLoadStarted]);
-
-  // Periodic refresh
-  useEffect(() => {
-    if (!isInitialLoadComplete || !options.enabled) return;
-
-    console.log("Setting up Gmail polling");
-    const interval = setInterval(fetchMessages, 10000);
-    return () => clearInterval(interval);
-  }, [fetchMessages, isInitialLoadComplete, options.enabled]);
-
-  return {
-    data,
-    revalidate: fetchMessages,
-    isLoading: !isInitialLoadComplete,
-  };
 }
