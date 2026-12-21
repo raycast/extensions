@@ -8,6 +8,71 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "lodol",
+    title: "Lodol",
+    description:
+      "Build, run and fix workflows that keep running across 4,000+ apps, from any AI assistant. Describe an automation and Lodol saves it as a workflow in your workspace, checked against the apps, actions and fields that exist, then runs it on its trigger or schedule whether or not your AI is open. Find, explain, change and run workflows, read each run step by step and fix the ones that fail, and keep values between runs. It can't connect apps or see your secrets, and it can delete only if you allow that when you connect. Official server run by Lodol. Hosted Streamable HTTP server at https://mcp.lodol.com/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth sign-in with your Lodol account (PKCE and dynamic client registration), no API key to paste. A free Lodol account works.",
+    icon: "https://www.lodol.com/icon.png",
+    homepage: "https://docs.lodol.com/docs/build-with-ai",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.lodol.com/mcp"],
+    },
+    remoteUrl: "https://mcp.lodol.com/mcp",
+  },
+  {
+    name: "american-spend",
+    title: "American Spend",
+    description:
+      "Daily US consumer card spending by merchant, brand, category and place, plus CPI benchmarks. Official server run by American Spend. Hosted Streamable HTTP server at https://platform.americanspend.com/mcp with a direct HTTP connection in Raycast and an mcp-remote fallback for other clients. Sign in with OAuth, or send an American Spend API key as a Bearer token.",
+    icon: "https://platform.americanspend.com/favicon-512x512.png",
+    homepage: "https://docs.americanspend.com/products/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://platform.americanspend.com/mcp"],
+    },
+    remoteUrl: "https://platform.americanspend.com/mcp",
+  },
+  {
+    name: "rankglass",
+    title: "Rankglass",
+    description:
+      "Ask your AI assistant about your App Store and Google Play ASO data with your Rankglass workspace: tracked keyword ranks and rank changes per store and country, followed competitors and the keywords they rank for, competitors' store page changes, estimated downloads and revenue ranges, your ASO score with what to fix first, the weekly brief and keyword game plans. 11 tools, all read-only. Official server run by Rankglass. Hosted Streamable HTTP server at https://app.rankglass.com/api/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth sign-in with your Rankglass account, no API key. Needs a Rankglass plan with API access.",
+    icon: "https://rankglass.com/images/brand/rankglass-logo-512.png",
+    homepage: "https://rankglass.com/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://app.rankglass.com/api/mcp"],
+    },
+    remoteUrl: "https://app.rankglass.com/api/mcp",
+  },
+  {
+    name: "sendaro",
+    title: "Sendaro",
+    description:
+      "Send transactional email and read message status and delivery events. 3 tools: sendaro_send_email, sendaro_get_email and sendaro_list_emails; a person approves every send in the client first. Official server run by Sendaro. Hosted Streamable HTTP server at https://sendaro.email/api/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth sign-in or a Sendaro API key as a Bearer header. Pro plan required.",
+    icon: "https://sendaro.email/brand/sendaro-icon.png",
+    homepage: "https://sendaro.email/agents",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://sendaro.email/api/mcp"],
+    },
+    remoteUrl: "https://sendaro.email/api/mcp",
+  },
+  {
+    name: "nordtally",
+    title: "Nordtally",
+    description:
+      "Read-only cookieless web analytics for your AI assistant. 4 tools: list_sites, get_aggregate, get_timeseries and get_breakdown. Official server run by Nordtally. Hosted Streamable HTTP server at https://app.nordtally.com/api/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth sign-in with your Nordtally account or a Nordtally API key as a Bearer header. Available on all plans.",
+    icon: "https://nordtally.com/icons/icon-512.png",
+    homepage: "https://nordtally.com/docs/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://app.nordtally.com/api/mcp"],
+    },
+    remoteUrl: "https://app.nordtally.com/api/mcp",
+  },
+  {
     name: "yoodaai",
     title: "YoodaAI",
     description:

@@ -788,6 +788,7 @@
 /extensions/deluxhost                                               @xmok
 /extensions/demo-flow                                               @1weiho
 /extensions/deno-deploy                                             @j3lte @pernielsentikaer
+/extensions/denon-ceol-remote                                       @mwielondek
 /extensions/deployhq                                                @MelvinBrem @olafvanmidden
 /extensions/descript                                                @luarmr
 /extensions/descript-to-youtube-chapters                            @peduarte
@@ -2454,6 +2455,7 @@
 /extensions/phone                                                   @Amir-HM
 /extensions/phonenumber-in-im                                       @TimonPeng
 /extensions/phonetic-typing                                         @pgyogesh
+/extensions/phosphene                                               @mrbizarro
 /extensions/phosphor-icons                                          @marinsokol @xmok @ridemountainpig
 /extensions/photoroom-image-editing                                 @ubuntudroid
 /extensions/photoshop-projects                                      @YashDoesCode
@@ -2797,6 +2799,7 @@
 /extensions/rebrandly                                               @grikomsn @xmok
 /extensions/recap                                                   @kvzivn
 /extensions/recast-text-rewriter                                    @msakowski
+/extensions/receiptedit                                             @receiptedit
 /extensions/recent-excel                                            @aradbm
 /extensions/recents                                                 @GastroGeek @kgrhartlage @anwarulislam
 /extensions/reclaim-ai                                              @lightbody @ajohnson1200 @gunrein @clayton-knapp @clayton-knapp @SandyGifford @clayton-knapp
@@ -2981,6 +2984,7 @@
 /extensions/security-search                                         @benekuehn
 /extensions/seedsnote                                               @nanbingxyz
 /extensions/sefaria                                                 @danyeric123
+/extensions/sefirah                                                 @Perlsowisdom
 /extensions/selfh-st-icons                                          @greirson @xmok @yusifaliyevpro
 /extensions/semantic-file-search                                    @nikusti
 /extensions/semantic-scholar                                        @blainerothrock
