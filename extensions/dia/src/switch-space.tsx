@@ -5,6 +5,7 @@ import { focusSpace, getSpaces } from "./dia";
 import { toAutomationError } from "./find-tab";
 import { getProfileColors } from "./profiles";
 import { getSpaceTint } from "./utils";
+import { isWindows } from "./platform";
 
 async function loadSpaces() {
   const [spaces, colors] = await Promise.all([
@@ -19,8 +20,8 @@ async function loadSpaces() {
 async function switchTo(space: string) {
   try {
     await closeMainWindow();
-    // An empty window ID switches the front window, and opens one when Dia has none
-    await focusSpace(space, "");
+    // An empty window ID switches the front window; on macOS Dia opens one when it has none
+    await focusSpace(space, "", { openWindow: true });
   } catch (error) {
     await showFailureToast(toAutomationError(error), { title: `Could not switch to ${space}` });
   }
@@ -37,8 +38,11 @@ export default function Command() {
   }, [data]);
 
   const hasWindow = Boolean(data?.names.length);
-  const names = hasWindow ? data!.names : knownSpaces;
-  const activeSpaces = new Set(Object.values(data?.activeByWindow ?? {}));
+  // Only macOS can open a window for a remembered space, and only a missing window (not an error) warrants it
+  const showKnown = !hasWindow && !error && !isWindows;
+  const names = hasWindow ? data!.names : showKnown ? knownSpaces : [];
+  // Active tags from the previous run can be stale until the reload finishes
+  const activeSpaces = new Set(isLoading ? [] : Object.values(data?.activeByWindow ?? {}));
   const retryActions = (
     <ActionPanel>
       <Action title="Try Again" icon={Icon.ArrowClockwise} onAction={revalidate} />
@@ -47,7 +51,7 @@ export default function Command() {
 
   return (
     <List isLoading={isLoading} searchBarPlaceholder="Search spaces...">
-      {error ? (
+      {isLoading ? null : error ? (
         <List.EmptyView
           icon={{ source: Icon.Warning, tintColor: Color.Red }}
           title="Could not read Dia spaces"
@@ -58,11 +62,15 @@ export default function Command() {
         <List.EmptyView
           icon={Icon.AppWindow}
           title="No Dia window is open"
-          description="Open a Dia window once so Raycast can learn your spaces, then try again."
+          description={
+            isWindows
+              ? "Open a Dia window and try again."
+              : "Open a Dia window once so Raycast can learn your spaces, then try again."
+          }
           actions={retryActions}
         />
       )}
-      <List.Section title={hasWindow || isLoading ? undefined : "No Dia window is open. Selecting a space opens one."}>
+      <List.Section title={showKnown && !isLoading ? "No Dia window is open. Selecting a space opens one." : undefined}>
         {names.map((name) => (
           <List.Item
             key={name}
