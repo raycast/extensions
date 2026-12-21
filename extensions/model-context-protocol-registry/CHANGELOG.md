@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add Terno MCP Server] - {PR_MERGE_DATE}
+## [Add Terno MCP Server] - 2026-12-21
 
 - Add Terno to the official registry to search and read email across connected accounts using the local MCP server bundled with Terno for macOS.
 
