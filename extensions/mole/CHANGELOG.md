@@ -1,5 +1,9 @@
 # Mole Changelog
 
+## [Add System Health Widget] - {PR_MERGE_DATE}
+
+- Added a System Health widget that shows up to nine readings in Root Search, with CPU, memory, and disk usage together at every width.
+
 ## [Add Ask AI Raycast Command] - 2026-09-27
 
 - Added Ask Mole AI tool to open Clean System, Purge Dev Artifacts, Clean Installers, Uninstall App, and Optimize System with their existing review flows
