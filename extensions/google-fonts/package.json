@@ -86,6 +86,7 @@
       "title": "Google Fonts API Key",
       "description": "Optional. Used if the fonts.google.com catalog is unavailable",
       "type": "password",
+      "placeholder": "Enter Your Google Fonts API Key",
       "required": false
     },
     {

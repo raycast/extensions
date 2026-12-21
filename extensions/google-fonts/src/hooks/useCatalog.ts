@@ -30,13 +30,17 @@ async function fetchAndStore(previous: Catalog | undefined): Promise<Catalog> {
  * without a new extension build.
  *
  * Surfaces, one per case:
- * - no cache, fetch fails → the caller's empty view (from `error`); no toast
+ * - no cache, fetch fails → the caller shows `error`: the empty view, or a toast when Manage has rows to list
  * - cache shown, background refresh fails → failure toast, cache stays on screen
  * - manual refresh → progress toast, then what changed
+ *
+ * Hand-written rather than `useCachedPromise`: the cache is a file that both commands share, and it is written whole
+ * or not at all; it refreshes by itself only once that file is a day old; and a manual refresh can take over a
+ * background one that is already running, which changes what the user is told when it ends.
  */
 export function useCatalog() {
   const [catalog, setCatalog] = useState<Catalog | undefined>(() => readCatalog());
-  const [isLoading, setIsLoading] = useState(false);
+  const [isLoading, setIsLoading] = useState(!catalog);
   const [error, setError] = useState<string>();
   const catalogRef = useRef(catalog);
   const modeRef = useRef<Mode>("background");

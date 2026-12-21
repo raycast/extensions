@@ -44,8 +44,10 @@ export function listSystemFonts(): FontFile[] {
 
 /**
  * Google's filenames start with the family name minus spaces, then `-`, `_`, or `[`:
- * `InstrumentSans-VariableFont_wdth,wght.ttf`, `Roboto_Condensed-Bold.ttf`, `Geist[wght].ttf`. The delimiter keeps
- * `Roboto` from matching `RobotoFlex-…`. A heuristic: it reads names, not font metadata.
+ * `InstrumentSans-VariableFont_wdth,wght.ttf`, `Geist[wght].ttf`. The delimiter keeps `Roboto` from matching
+ * `RobotoFlex-…`. An underscore marks a width of the same family: `Roboto_Condensed-Bold.ttf` is in Roboto's own
+ * download, while the family Roboto Condensed ships `RobotoCondensed-Bold.ttf`.
+ * A heuristic: it reads names, not font metadata.
  */
 export function matchesFamily(familyName: string, fileName: string): boolean {
   const prefix = familyName.replace(/\s+/g, "").toLowerCase();

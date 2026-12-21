@@ -1,8 +1,8 @@
 import { useMemo, useState } from "react";
-import { Action, ActionPanel, Grid, Icon, Keyboard, openExtensionPreferences, type LaunchProps } from "@raycast/api";
+import { Action, ActionPanel, Grid, Icon, Keyboard, type LaunchProps } from "@raycast/api";
 import { useCachedState } from "@raycast/utils";
 import { FontActions } from "./actions/FontActions";
-import { cmdShift, CopyErrorAction } from "./components/actions";
+import { CatalogErrorActions, cmdShift } from "./components/actions";
 import { previewContent, stateBadge, TINT } from "./components/badges";
 import { useCatalog } from "./hooks/useCatalog";
 import { useInstalled } from "./hooks/useInstalled";
@@ -160,14 +160,8 @@ export default function Command(props: LaunchProps) {
         <Grid.EmptyView
           icon={Icon.WifiDisabled}
           title="Couldn't Load Google Fonts"
-          description="Check your connection, then try again."
-          actions={
-            <ActionPanel>
-              <Action title="Try Again" icon={Icon.ArrowClockwise} onAction={retry} />
-              <CopyErrorAction message={error} />
-              <Action title="Add a Google Fonts API Key" icon={Icon.Key} onAction={openExtensionPreferences} />
-            </ActionPanel>
-          }
+          description={error}
+          actions={<CatalogErrorActions error={error} retry={retry} />}
         />
       ) : families.length > 0 && results.length === 0 ? (
         <Grid.EmptyView

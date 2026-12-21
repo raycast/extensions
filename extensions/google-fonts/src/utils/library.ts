@@ -161,17 +161,18 @@ export async function installToLibrary(family: Family): Promise<void> {
  */
 export async function updateInLibrary(family: Family, previous: LibraryEntry): Promise<void> {
   const { staging, names } = await stage(family);
-  const wasActive = (await activeFiles(previous.files)).size > 0;
   const backup = join(LIBRARY_DIR, `.backup-${process.pid}-${Date.now()}`);
-  log.info(`Updating ${family.family}`, {
-    from: previous.lastModified || "unknown",
-    to: family.lastModified,
-    wasActive,
-    backup: tilde(backup),
-  });
   const files = names.map((n) => join(previous.folder, n));
+  let wasActive = false;
 
   try {
+    wasActive = (await activeFiles(previous.files)).size > 0;
+    log.info(`Updating ${family.family}`, {
+      from: previous.lastModified || "unknown",
+      to: family.lastModified,
+      wasActive,
+      backup: tilde(backup),
+    });
     if (wasActive) await unregisterFonts(previous.files);
     renameSync(previous.folder, backup);
   } catch (error) {

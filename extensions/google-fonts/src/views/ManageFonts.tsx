@@ -2,12 +2,12 @@ import { escapeMarkdown, image } from "@chrismessina/raycast-markdown-kit";
 import { existsSync } from "node:fs";
 import { dirname } from "node:path";
 import { pathToFileURL } from "node:url";
-import { type ReactNode, useMemo, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { Action, ActionPanel, Color, Icon, Keyboard, List } from "@raycast/api";
 import { useCachedPromise, useCachedState } from "@raycast/utils";
 import { FontActions, type Lifecycle, lifecycleActions } from "../actions/FontActions";
 import { updateAll } from "../actions/lifecycle";
-import { cmdShift, CopyErrorAction } from "../components/actions";
+import { CatalogErrorActions, cmdShift } from "../components/actions";
 import { stateBadge } from "../components/badges";
 import { FamilyMetadata } from "../components/FamilyMetadata";
 import { useInstalled } from "../hooks/useInstalled";
@@ -20,6 +20,7 @@ import { canInstall } from "../utils/install";
 import type { InstallState } from "../utils/installState";
 import { openSearchFonts } from "../utils/launch";
 import { previewPath } from "../utils/preview";
+import { showFailure } from "../utils/toast";
 
 type Row = { name: string; family: Family | undefined; state: InstallState };
 type Filter = "all" | "active" | "inactive" | "outdated" | "system";
@@ -46,7 +47,15 @@ const size = (bytes: number) =>
  * The sidebar. Every row renders one, but only the selected row's is shown, so only that one asks
  * Google, reads its font files, and looks for its preview.
  */
-function ManageDetail({ row, catalogReady, selected }: { row: Row; catalogReady: boolean; selected: boolean }) {
+function ManageDetail({
+  row,
+  catalog,
+  selected,
+}: {
+  row: Row;
+  catalog: "ready" | "loading" | "failed";
+  selected: boolean;
+}) {
   const { name, family, state } = row;
   // Same function and key as Show About, so the two share one cache.
   const about = useCachedPromise(fetchAbout, [name], { execute: selected && !!family, onError: () => undefined });
@@ -94,7 +103,13 @@ function ManageDetail({ row, catalogReady, selected }: { row: Row; catalogReady:
           ) : (
             <List.Item.Detail.Metadata.Label
               title="Catalog"
-              text={catalogReady ? "No longer on Google Fonts" : "Loading…"}
+              text={
+                catalog === "ready"
+                  ? "No longer on Google Fonts"
+                  : catalog === "failed"
+                    ? "Couldn't load. Refresh to try again."
+                    : "Loading…"
+              }
             />
           )}
           <List.Item.Detail.Metadata.Separator />
@@ -155,6 +170,7 @@ export function ManageFonts({
   families,
   catalogLoading = false,
   catalogError,
+  retryCatalog,
   select,
   onChanged,
 }: {
@@ -162,6 +178,7 @@ export function ManageFonts({
   catalogLoading?: boolean;
   /** Set when the catalog couldn't load: Google families in the macOS font folders can't be recognized. */
   catalogError?: string;
+  retryCatalog?: () => void;
   select?: string;
   onChanged?: () => void;
 }) {
@@ -184,6 +201,13 @@ export function ManageFonts({
   const firstShown = shown[0]?.name;
   const installedFamilies = useMemo(() => rows.flatMap((r) => (r.family ? [r.family] : [])), [rows]);
   usePreviews(installedFamilies, installedFamilies);
+
+  // With nothing to list, the error has the whole view. With rows on screen it needs a toast, whatever the
+  // filter or sidebar shows.
+  const hasRows = rows.length > 0;
+  useEffect(() => {
+    if (catalogError && hasRows) showFailure("Couldn't load Google Fonts", catalogError).catch(() => undefined);
+  }, [catalogError, hasRows]);
 
   const changed = async () => {
     await refresh();
@@ -222,7 +246,10 @@ export function ManageFonts({
         title="Refresh"
         icon={Icon.ArrowClockwise}
         shortcut={Keyboard.Shortcut.Common.Refresh}
-        onAction={changed}
+        onAction={() => {
+          if (catalogError) retryCatalog?.();
+          return changed();
+        }}
       />
     </>
   );
@@ -255,18 +282,14 @@ export function ManageFonts({
           title="Managing Fonts Needs macOS"
           description="Search Fonts can still copy embed code and download files."
         />
-      ) : catalogError && families.length === 0 && rows.length === 0 ? (
+      ) : isLoading || (catalogLoading && families.length === 0) ? null : catalogError && families.length === 0 ? (
         <List.EmptyView
           icon={Icon.WifiDisabled}
           title="Couldn't Load Google Fonts"
-          description="Fonts in ~/Library/Fonts can't be recognized without the catalog."
-          actions={
-            <ActionPanel>
-              <CopyErrorAction message={catalogError} />
-            </ActionPanel>
-          }
+          description={catalogError}
+          actions={<CatalogErrorActions error={catalogError} retry={() => retryCatalog?.()} />}
         />
-      ) : rows.length === 0 && !isLoading && !catalogLoading ? (
+      ) : rows.length === 0 ? (
         <List.EmptyView
           icon={Icon.Text}
           title="No Google Fonts Installed"
@@ -331,7 +354,7 @@ export function ManageFonts({
                   <ManageDetail
                     row={row}
                     selected={(selected ?? firstShown) === row.name}
-                    catalogReady={!catalogLoading && families.length > 0}
+                    catalog={families.length > 0 ? "ready" : catalogError ? "failed" : "loading"}
                   />
                 }
                 actions={
