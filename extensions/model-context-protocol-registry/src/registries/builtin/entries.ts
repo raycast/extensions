@@ -9770,6 +9770,19 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     },
     remoteUrl: "https://healthvietnam.com/mcp",
   },
+  {
+    name: "nodewright-registry",
+    title: "NodeWright Registry",
+    description:
+      "Search, browse, and inspect servers in the official MCP Registry, and live-check whether their remote endpoints are reachable and need a sign-in. 5 read-only tools. Hosted Streamable HTTP server at https://mcp.nodewright.com/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; no sign-in, no API key. MIT. Independent project by NodeWright LLC, not affiliated with the Model Context Protocol project, Anthropic, OpenAI, or GitHub.",
+    icon: "https://raw.githubusercontent.com/nodewright-llc/mcp-registry/main/assets/logo.svg",
+    homepage: "https://mcp.nodewright.com",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.nodewright.com/mcp"],
+    },
+    remoteUrl: "https://mcp.nodewright.com/mcp",
+  },
 ];
 
 export const COMMUNITY_ENTRIES: RegistryEntry[] = [
