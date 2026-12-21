@@ -113,10 +113,16 @@ export function openMixer() {
   return open("soundbar://open");
 }
 
-/** Minutes or a percent typed as an argument, within what SoundBar takes; undefined when it isn't a number in range. */
+/**
+ * Minutes or a percent typed as an argument, within what SoundBar takes; undefined when it isn't a
+ * whole number in range. The whole of what was typed is checked, so "1e2" or "40abc" is refused
+ * rather than read as 1 or 40. A trailing % is allowed.
+ */
 export function wholeNumber(text: string | undefined, min: number, max: number): number | undefined {
-  const value = Number.parseInt((text ?? "").replace("%", "").trim(), 10);
-  return Number.isFinite(value) && value >= min && value <= max ? value : undefined;
+  const typed = (text ?? "").trim();
+  if (!/^\d{1,4}%?$/.test(typed)) return undefined;
+  const value = Number(typed.replace("%", ""));
+  return value >= min && value <= max ? value : undefined;
 }
 
 // MARK: - The sleep timer's length
@@ -126,11 +132,15 @@ export function wholeNumber(text: string | undefined, min: number, max: number):
 const cache = new Cache();
 const TIMER_KEY = "sleep-timer";
 
-/** Starts a sleep timer of this many minutes, or cancels one with "off", and remembers its length. */
+/** The words that start a sleep timer of this many minutes, or cancel one with "off". */
 export function sleepWords(minutes: number | "off"): string[] {
+  return ["sleep", String(minutes)];
+}
+
+/** Remembers the timer SoundBar just accepted, or forgets it once one was cancelled. */
+export function rememberSleep(minutes: number | "off") {
   if (minutes === "off") cache.remove(TIMER_KEY);
   else cache.set(TIMER_KEY, JSON.stringify({ minutes, at: Date.now() }));
-  return ["sleep", String(minutes)];
 }
 
 /** The length in milliseconds of the timer that ends at `endsAt`, if Raycast started it. */

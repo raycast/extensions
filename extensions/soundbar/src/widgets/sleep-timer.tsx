@@ -2,9 +2,9 @@ import { Action, ActionPanel, Icon, Widget } from "@raycast/api";
 import { useRef } from "react";
 import { useSoundBar } from "../lib/live";
 import { tint } from "../lib/look";
-import { sleepLength, sleepWords } from "../lib/soundbar";
+import { rememberSleep, sleepLength, sleepWords } from "../lib/soundbar";
 import { Status } from "../lib/types";
-import { actor, emptyFor } from "../lib/widget";
+import { RetryAction, actor, emptyFor } from "../lib/widget";
 
 const MINUTES = [15, 30, 45, 60, 90];
 
@@ -36,16 +36,21 @@ export default function SleepTimerWidget() {
       actions={
         <ActionPanel>
           {left !== null && (
-            <Action title="Cancel Sleep Timer" icon={Icon.XMarkCircle} onAction={() => act(sleepWords("off"))} />
+            <Action
+              title="Cancel Sleep Timer"
+              icon={Icon.XMarkCircle}
+              onAction={async () => (await act(sleepWords("off"))) && rememberSleep("off")}
+            />
           )}
           {MINUTES.map((minutes) => (
             <Action
               key={minutes}
               title={`${minutes} Minutes`}
               icon={Icon.Clock}
-              onAction={() => act(sleepWords(minutes))}
+              onAction={async () => (await act(sleepWords(minutes))) && rememberSleep(minutes)}
             />
           ))}
+          <RetryAction onRetry={revalidate} />
         </ActionPanel>
       }
     >

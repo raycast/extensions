@@ -2,7 +2,7 @@ import { Action, ActionPanel, Icon, Widget } from "@raycast/api";
 import { useSoundBar } from "../lib/live";
 import { micColor, mutedColor, percent } from "../lib/look";
 import { Status } from "../lib/types";
-import { actor, emptyFor, show } from "../lib/widget";
+import { OpenSoundBarAction, RetryAction, actor, emptyFor, show } from "../lib/widget";
 
 /** The Mac's microphone: which one, its input level, and mute for every app a click away. */
 export default function MicrophoneWidget() {
@@ -10,14 +10,18 @@ export default function MicrophoneWidget() {
   const act = actor(revalidate);
   const input = data?.input;
   const empty = (!data && emptyFor(error)) || { title: "No microphone", subtitle: "Connect one to see it here" };
-  const actions = input && (
+  const actions = (
     <ActionPanel>
-      <Action
-        title={input.muted ? "Unmute the Microphone" : "Mute the Microphone"}
-        icon={input.muted ? Icon.Microphone : Icon.MicrophoneDisabled}
-        onAction={() => act(["mic", input.muted ? "unmute" : "mute"])}
-      />
+      {input && (
+        <Action
+          title={input.muted ? "Unmute the Microphone" : "Mute the Microphone"}
+          icon={input.muted ? Icon.Microphone : Icon.MicrophoneDisabled}
+          onAction={() => act(["mic", input.muted ? "unmute" : "mute"])}
+        />
+      )}
       <Action title="Switch Microphone" icon={Icon.Switch} onAction={show("input")} />
+      <RetryAction onRetry={revalidate} />
+      <OpenSoundBarAction />
     </ActionPanel>
   );
   return (

@@ -1,4 +1,4 @@
-import { Action, ActionPanel, Color, Icon, Keyboard, List } from "@raycast/api";
+import { Action, ActionPanel, Color, Icon, List } from "@raycast/api";
 import { Unavailable } from "./lib/components";
 import { changer, useSoundBar } from "./lib/live";
 import { batteryColor, batteryText, connectionText, deviceIcon, levelAccessory, tint } from "./lib/look";
@@ -85,12 +85,7 @@ export default function OutputCommand() {
               )}
             </ActionPanel.Section>
             <ActionPanel.Section>
-              <Action
-                title="Open SoundBar"
-                icon={Icon.AppWindow}
-                shortcut={Keyboard.Shortcut.Common.Save}
-                onAction={openMixer}
-              />
+              <Action title="Open SoundBar" icon={Icon.AppWindow} onAction={openMixer} />
             </ActionPanel.Section>
           </ActionPanel>
         }

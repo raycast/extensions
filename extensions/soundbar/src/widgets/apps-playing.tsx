@@ -3,7 +3,7 @@ import { useSoundBar } from "../lib/live";
 import { appIcon, mutedColor, percent, tint, useApps } from "../lib/look";
 import { openMixer } from "../lib/soundbar";
 import { Status } from "../lib/types";
-import { actor, emptyFor, show } from "../lib/widget";
+import { RetryAction, actor, emptyFor, show } from "../lib/widget";
 
 /** The apps playing sound now, each app's icon in a ring filled to its volume, and mute a click away. */
 export default function AppsPlayingWidget() {
@@ -24,6 +24,7 @@ export default function AppsPlayingWidget() {
         <ActionPanel>
           <Action title="Show Volume Mixer" icon={Icon.List} onAction={show("mixer")} />
           <Action title="Open SoundBar" icon={Icon.AppWindow} onAction={openMixer} />
+          <RetryAction onRetry={revalidate} />
         </ActionPanel>
       }
     >

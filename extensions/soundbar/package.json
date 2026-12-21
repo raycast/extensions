@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "soundbar",
   "title": "SoundBar",
-  "description": "Each app's volume, mute, equalizer and output on your Mac, from SoundBar, a paid Mac app with a 3-day free trial.",
+  "description": "Control each app's volume, mute apps, and switch output devices with SoundBar, a paid Mac app with a 3-day free trial.",
   "icon": "icon.png",
   "author": "attacomsian",
   "categories": [

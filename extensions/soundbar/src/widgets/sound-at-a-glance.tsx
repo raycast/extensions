@@ -3,12 +3,12 @@ import { useSoundBar } from "../lib/live";
 import { batteryParts, batteryText, chargeColor, micColor, mutedColor, percent, tint } from "../lib/look";
 import { openMixer } from "../lib/soundbar";
 import { Devices, Status } from "../lib/types";
-import { actor, emptyFor, show } from "../lib/widget";
+import { RetryAction, actor, emptyFor, show } from "../lib/widget";
 
 /** Where the Mac plays and how loud, the microphone, how many apps are playing, and the headphones' battery. */
 export default function SoundAtAGlanceWidget() {
   const { data: s, error, isLoading, revalidate } = useSoundBar<Status>(["status"], 3_000);
-  const { data: devices } = useSoundBar<Devices>(["devices"], 30_000);
+  const { data: devices, isLoading: devicesLoading } = useSoundBar<Devices>(["devices"], 30_000);
   const empty = (!s && emptyFor(error)) || { title: "No sound devices", subtitle: "SoundBar found nothing to play on" };
   const stale = Boolean(error && s);
   const act = actor(revalidate);
@@ -29,7 +29,7 @@ export default function SoundAtAGlanceWidget() {
     </ActionPanel>
   );
   return (
-    <Widget.Stats isLoading={isLoading} actions={actions()}>
+    <Widget.Stats isLoading={isLoading || devicesLoading} actions={actions(<RetryAction onRetry={revalidate} />)}>
       <Widget.EmptyState title={empty.title} subtitle={empty.subtitle} />
       {output && (
         <Widget.Stats.Item

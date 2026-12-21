@@ -88,12 +88,7 @@ export default function Mixer(props: LaunchProps<{ launchContext?: { detail?: bo
         shortcut={{ modifiers: ["cmd", "shift"], key: "m" }}
         onAction={() => run([everythingMuted ? "unmute" : "mute", "all"], "Couldn't change every app")}
       />
-      <Action
-        title="Open SoundBar"
-        icon={Icon.AppWindow}
-        shortcut={Keyboard.Shortcut.Common.Save}
-        onAction={openMixer}
-      />
+      <Action title="Open SoundBar" icon={Icon.AppWindow} onAction={openMixer} />
       <Action
         title="Refresh"
         icon={Icon.ArrowClockwise}

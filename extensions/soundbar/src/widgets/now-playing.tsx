@@ -4,7 +4,7 @@ import { useSoundBar } from "../lib/live";
 import { appIcon, songApp, songCover, useApps } from "../lib/look";
 import { openMixer } from "../lib/soundbar";
 import { Status } from "../lib/types";
-import { actor, emptyFor, show } from "../lib/widget";
+import { RetryAction, actor, emptyFor, show } from "../lib/widget";
 
 /** The song SoundBar shows, with its cover and how far into it the player is, and play, pause, next and previous. */
 export default function NowPlayingWidget() {
@@ -42,13 +42,14 @@ export default function NowPlayingWidget() {
             }
           : undefined
       }
-      onTogglePlayback={() => act(["play-pause"])}
-      onNext={() => act(["next"])}
-      onPrevious={() => act(["previous"])}
+      onTogglePlayback={async () => void (await act(["play-pause"]))}
+      onNext={async () => void (await act(["next"]))}
+      onPrevious={async () => void (await act(["previous"]))}
       actions={
         <ActionPanel>
           <Action title="Show Volume Mixer" icon={Icon.List} onAction={show("mixer")} />
           <Action title="Open SoundBar" icon={Icon.AppWindow} onAction={openMixer} />
+          <RetryAction onRetry={revalidate} />
         </ActionPanel>
       }
     >

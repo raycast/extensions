@@ -2,7 +2,7 @@ import { Action, ActionPanel, Color, Icon, List, open } from "@raycast/api";
 import { Unavailable } from "./lib/components";
 import { changer, useSoundBar } from "./lib/live";
 import { tint } from "./lib/look";
-import { sleepWords } from "./lib/soundbar";
+import { rememberSleep, sleepWords } from "./lib/soundbar";
 import { Status } from "./lib/types";
 import { SWITCHES } from "./lib/switches";
 
@@ -76,7 +76,9 @@ export default function SettingsCommand() {
                   <Action
                     title="Cancel Sleep Timer"
                     icon={Icon.XMarkCircle}
-                    onAction={() => run(sleepWords("off"), "Couldn't cancel the timer")}
+                    onAction={async () =>
+                      (await run(sleepWords("off"), "Couldn't cancel the timer")) && rememberSleep("off")
+                    }
                   />
                 )}
                 {TIMER.map((minutes) => (
@@ -84,7 +86,9 @@ export default function SettingsCommand() {
                     key={minutes}
                     title={`${minutes} Minutes`}
                     icon={Icon.Clock}
-                    onAction={() => run(sleepWords(minutes), "Couldn't start the timer")}
+                    onAction={async () =>
+                      (await run(sleepWords(minutes), "Couldn't start the timer")) && rememberSleep(minutes)
+                    }
                   />
                 ))}
               </ActionPanel>

@@ -3,11 +3,11 @@ import { useSoundBar } from "../lib/live";
 import { batteryParts, batteryText, chargeColor } from "../lib/look";
 import { openMixer } from "../lib/soundbar";
 import { Devices } from "../lib/types";
-import { emptyFor, show } from "../lib/widget";
+import { RetryAction, emptyFor, show } from "../lib/widget";
 
 /** The battery of your headphones: each AirPod and the case, or one ring for each pair connected. */
 export default function HeadphonesBatteryWidget() {
-  const { data, error, isLoading } = useSoundBar<Devices>(["devices"], 30_000);
+  const { data, error, isLoading, revalidate } = useSoundBar<Devices>(["devices"], 30_000);
   const empty = (!data && emptyFor(error)) || {
     title: "No headphones connected",
     subtitle: "Their battery shows here when they are",
@@ -23,6 +23,7 @@ export default function HeadphonesBatteryWidget() {
     <ActionPanel>
       <Action title="Switch Output Device" icon={Icon.Headphones} onAction={show("output")} />
       <Action title="Open SoundBar" icon={Icon.AppWindow} onAction={openMixer} />
+      <RetryAction onRetry={revalidate} />
     </ActionPanel>
   );
   const gauges =

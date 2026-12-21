@@ -2,12 +2,12 @@ import { Action, ActionPanel, Color, Icon, Widget } from "@raycast/api";
 import { useSoundBar } from "../lib/live";
 import { batteryColor, batteryText, connectionText, deviceIcon, mutedColor, percent, tint } from "../lib/look";
 import { Devices, OutputDevice, Status } from "../lib/types";
-import { actor, emptyFor, show } from "../lib/widget";
+import { RetryAction, actor, emptyFor, show } from "../lib/widget";
 
 /** Every output device, the one the Mac plays on first, each a click from being the output. */
 export default function OutputDevicesWidget() {
   const { data, error, isLoading, revalidate } = useSoundBar<Devices>(["devices"], 5_000);
-  const { data: status, revalidate: again } = useSoundBar<Status>(["status"], 5_000);
+  const { data: status, isLoading: statusLoading, revalidate: again } = useSoundBar<Status>(["status"], 5_000);
   const act = actor(() => {
     revalidate();
     again();
@@ -27,11 +27,12 @@ export default function OutputDevicesWidget() {
   const sorted = [...outputs.filter(isOn), ...outputs.filter((device) => !isOn(device))].slice(0, 12);
   return (
     <Widget.List
-      isLoading={isLoading}
+      isLoading={isLoading || statusLoading}
       layout={Widget.List.Layout.Rows}
       actions={
         <ActionPanel>
           <Action title="Switch Output Device" icon={Icon.Headphones} onAction={show("output")} />
+          <RetryAction onRetry={revalidate} />
         </ActionPanel>
       }
     >

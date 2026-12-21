@@ -3,7 +3,7 @@ import { useSoundBar } from "../lib/live";
 import { tint } from "../lib/look";
 import { SWITCHES } from "../lib/switches";
 import { Status } from "../lib/types";
-import { actor, emptyFor, show } from "../lib/widget";
+import { RetryAction, actor, emptyFor, show } from "../lib/widget";
 
 /** Night mode and SoundBar's other switches, each on or off with a click. */
 export default function SoundSettingsWidget() {
@@ -17,6 +17,7 @@ export default function SoundSettingsWidget() {
       actions={
         <ActionPanel>
           <Action title="Show Sound Settings" icon={Icon.Gear} onAction={show("settings")} />
+          <RetryAction onRetry={revalidate} />
         </ActionPanel>
       }
     >

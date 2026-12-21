@@ -2,7 +2,7 @@ import { Action, ActionPanel, Icon, Widget, open } from "@raycast/api";
 import { useSoundBar } from "../lib/live";
 import { tint } from "../lib/look";
 import { Profiles } from "../lib/types";
-import { actor, emptyFor, show } from "../lib/widget";
+import { RetryAction, actor, emptyFor, show } from "../lib/widget";
 
 /** Your SoundBar profiles, each a whole mix applied with a click. */
 export default function ProfilesWidget() {
@@ -24,6 +24,7 @@ export default function ProfilesWidget() {
             icon={Icon.Gear}
             onAction={() => open("soundbar://settings?page=profiles")}
           />
+          <RetryAction onRetry={revalidate} />
         </ActionPanel>
       }
     >
