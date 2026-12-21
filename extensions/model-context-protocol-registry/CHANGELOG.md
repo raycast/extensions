@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add Roost MCP Server] - {PR_MERGE_DATE}
+## [Add Roost MCP Server] - 2026-12-21
 
 - Add Roost to the official registry: search and read the mail in Roost, the Mac mail app for many inboxes, and save drafts. Local stdio server inside the app at /Applications/Roost.app/Contents/MacOS/Roost with `--mcp`, Mac only, no API key.
 
