@@ -1,8 +1,8 @@
+import { escapeMarkdown, link } from "@chrismessina/raycast-markdown-kit";
 import { useMemo, type ReactElement } from "react";
 import { Action, ActionPanel, Detail, Icon, List } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
 import { YcFailureDetail } from "../lib/empty-states";
-import { escapeMarkdown, markdownLink } from "../lib/format";
 import { modelKey, type Meta, type RecordModel, type RecordRef } from "../lib/model";
 import { cachedProfile, cachedRecord, heldRecord, rememberRecords } from "../lib/record-cache";
 import { modelFromItem } from "../lib/rich-models";
@@ -86,8 +86,8 @@ export function CopyActions({ model }: { model: RecordModel }) {
         shortcut={{ modifiers: ["cmd", "shift"], key: "." }}
       />
       <Action.CopyToClipboard
-        title="Copy as Markdown"
-        content={markdownLink(model.title, model.url)}
+        title="Copy Markdown Link"
+        content={link(model.title, model.url, { for: "clipboard" })}
         shortcut={{ modifiers: ["cmd", "shift"], key: "m" }}
       />
       {model.copies.map((c) => (
