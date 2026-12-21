@@ -17,7 +17,8 @@
     "vimtor",
     "pavelas",
     "tharropoulos",
-    "adriamontoto"
+    "adriamontoto",
+    "muhammadrizo"
   ],
   "past_contributors": [
     "Davidwalser",
@@ -27,7 +28,13 @@
     "Logan-8f"
   ],
   "categories": [
-    "Security"
+    "Security",
+    "Applications",
+    "Developer Tools"
+  ],
+  "platforms": [
+    "macOS",
+    "Windows"
   ],
   "license": "MIT",
   "commands": [
@@ -48,7 +55,7 @@
       "name": "renew-auth",
       "title": "Auto Renew Authorization",
       "subtitle": "1Password",
-      "description": "Renews the authorization each 9 minutes. Avoiding the prompt for user's password each use after 10 minutes.",
+      "description": "Renews the authorization every 9 minutes so the prompt doesn't return while the 10-minute window is still active.",
       "keywords": [
         "1p",
         "1password",
@@ -217,18 +224,18 @@
     }
   ],
   "dependencies": {
-    "@1password/sdk": "^0.4.0",
-    "@raycast/api": "^1.103.6",
-    "@raycast/utils": "^2.2.2",
+    "@1password/sdk": "^0.6.0",
+    "@raycast/api": "^2.18.0",
+    "@raycast/utils": "^2.2.3",
     "fast-glob": "^3.3.3"
   },
   "devDependencies": {
-    "@raycast/eslint-config": "^2.1.1",
-    "@types/node": "22.13.10",
-    "@types/react": "19.0.10",
-    "eslint": "^9.22.0",
-    "prettier": "^3.5.3",
-    "typescript": "^5.8.2"
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "26.6.12",
+    "@types/react": "19.3.3",
+    "eslint": "^10.17.0",
+    "prettier": "^3.10.3",
+    "typescript": "^6.0.3"
   },
   "scripts": {
     "build": "ray build",
@@ -237,9 +244,5 @@
     "lint": "ray lint",
     "prepublishOnly": "echo \"\\n\\nIt seems like you are trying to publish the Raycast extension to npm.\\n\\nIf you did intend to publish it to npm, remove the \\`prepublishOnly\\` script and rerun \\`npm publish\\` again.\\nIf you wanted to publish it to the Raycast Store instead, use \\`npm run publish\\` instead.\\n\\n\" && exit 1",
     "publish": "npx @raycast/api@latest publish"
-  },
-  "platforms": [
-    "macOS",
-    "Windows"
-  ]
+  }
 }

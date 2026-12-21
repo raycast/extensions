@@ -5,7 +5,8 @@
   "description": "Play a YouTube video without its playlist, search YouTube with your clipboard text, or open your YouTube subscriptions.",
   "icon": "command-icon.png",
   "author": "sasivarnan",
-  "contributors": [
+  "contributors": [],
+  "pastContributors": [
     "yusifaliyevpro"
   ],
   "categories": [
