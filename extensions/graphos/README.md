@@ -1,8 +1,8 @@
-# Apollo GraphOS for Raycast
+# Graph Tools for Apollo GraphOS
 
 Find a graph across your GraphOS organizations, browse its schema, check a launch, or run a GraphQL operation without leaving Raycast. You can also open the graph in Apollo Studio or copy its graph ref, such as `storefront@staging`.
 
-An Apollo engineer created this community-maintained extension. It is not an official Apollo product.
+Created by an Apollo engineer and maintained as a community project. This is not an official GraphOS product, and Apollo does not endorse or provide technical support for this extension.
 
 The free GraphOS plan includes the schema registry and one day of history for checks and insights. Paid plans keep that history longer. Access to proposals and contracts depends on your plan. See [Apollo GraphOS pricing](https://www.apollographql.com/pricing) for details.
 
@@ -11,6 +11,22 @@ The free GraphOS plan includes the schema registry and one day of history for ch
 Open Search Graphs in Raycast. By default, the extension prompts you to sign in with GraphOS in your browser.
 
 To use a Personal API key instead, paste only the key into the Personal API Key field in the extension preferences. The extension does not accept graph API keys. Clear the field to use Sign in with GraphOS again.
+
+## Ask Raycast AI
+
+Open **Ask Graph Tools for Apollo GraphOS** in Raycast. The AI tools use the same Sign in with GraphOS or Personal API key as Search Graphs. If you are not signed in, open Search Graphs to connect first.
+
+Try these prompts with a graph ref you can access:
+
+- “Find the staging variant for Storefront. What arguments does its `Query.product` field take?”
+- “Does this GraphQL operation match the published schema for `storefront@staging`?”
+- “Why did the latest failed schema check for `storefront@staging` fail?”
+- “What changed in the latest launch? What schema proposals are open?”
+- “Which operations had the most errors last hour? Which clients use `Product.price`?”
+
+Raycast AI receives the GraphOS data returned by these tools. It does not receive your GraphOS credentials. Use Search Graphs instead if you do not want to share graph data with Raycast AI.
+
+The AI tools do not run operations, start checks, or make changes in GraphOS.
 
 ## Explore a variant
 
