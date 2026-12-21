@@ -12703,15 +12703,11 @@ function buildLocalAudioArgs(o2) {
     PROGRESS_TEMPLATE,
     "-o",
     o2.outputTemplate,
-    ...o2.infoFile ? ["--load-info-json", o2.infoFile] : [ytdlpTarget(o2.url, o2.cookiesFromBrowser)]
+    // The link, read afresh: not the details the caption path read (`--load-info-json`). YouTube refuses stream
+    // addresses from an earlier read (a real probe: HTTP Error 403 two minutes after the read, the link itself fine),
+    // and trying the link after such a failure would be a second request for the same audio.
+    ytdlpTarget(o2.url, o2.cookiesFromBrowser)
   ];
-}
-function infoJsonOf(video) {
-  const info = video;
-  if (typeof info.extractor !== "string" || !Array.isArray(video.formats) || video.formats.length === 0)
-    return void 0;
-  if (info._type !== void 0 && info._type !== "video") return void 0;
-  return JSON.stringify(video);
 }
 function buildConvertArgs(input, output) {
   return [
@@ -12882,18 +12878,14 @@ async function transcribeLocally(tools, o2) {
   import_node_fs13.default.mkdirSync(workDir, { recursive: true, mode: 448 });
   const destinations = [];
   const speech = import_node_path13.default.join(workDir, "speech.m4a");
-  const infoFile = import_node_path13.default.join(workDir, "info.json");
-  const extras = () => [...destinations, speech, infoFile];
+  const extras = () => [...destinations, speech];
   try {
     o2.onFiles?.([], extras());
-    const info = infoJsonOf(o2.video);
-    if (info) import_node_fs13.default.writeFileSync(infoFile, info, { mode: 384 });
     o2.onStage?.("audio");
     const download = await runWithWatchdog(
       tools.ytdlPath,
       buildLocalAudioArgs({
         url: o2.url,
-        infoFile: info ? infoFile : void 0,
         playlistIndex: o2.video.playlist_index,
         format: localAudioFormat(o2.video),
         outputTemplate: import_node_path13.default.join(workDir, "audio.%(ext)s"),
@@ -12943,7 +12935,6 @@ async function transcribeLocally(tools, o2) {
       throw new LocalTranscriptError(`ffmpeg couldn't prepare the audio${said ? `: ${said}` : "."}`, "convert");
     }
     import_node_fs13.default.rmSync(audio, { force: true });
-    import_node_fs13.default.rmSync(infoFile, { force: true });
     o2.onStage?.("transcribe", modelReady);
     const seconds = o2.video.duration > 0 ? o2.video.duration : converted;
     const limitMs = o2.transcribeLimitMs ?? transcribeLimitMs(seconds, modelReady);

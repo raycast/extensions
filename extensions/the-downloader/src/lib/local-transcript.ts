@@ -128,14 +128,11 @@ const MAX_DOWNLOADS_EXIT = 101;
 
 /**
  * yt-dlp arguments for the audio: one file of one video, into `outputTemplate`, with the caption path's settings.
- * `infoFile`: the details the caption path just read, saved as yt-dlp's info JSON, so the audio run asks the site for
- * the audio only (`--load-info-json`) instead of reading the page again; without it, the link. yt-dlp's configuration
- * file is always ignored here, whatever Advanced: Use yt-dlp Config File says: a `--download-archive` in it would
+ * yt-dlp's configuration file is always ignored here, whatever Advanced: Use yt-dlp Config File says: a `--download-archive` in it would
  * record the video (and a later real download would skip it), and a temporary path would put parts outside the job.
  */
 export function buildLocalAudioArgs(o: {
   url: string;
-  infoFile?: string;
   playlistIndex?: number | null;
   format: string;
   outputTemplate: string;
@@ -170,20 +167,11 @@ export function buildLocalAudioArgs(o: {
     PROGRESS_TEMPLATE,
     "-o",
     o.outputTemplate,
-    ...(o.infoFile ? ["--load-info-json", o.infoFile] : [ytdlpTarget(o.url, o.cookiesFromBrowser)]),
+    // The link, read afresh: not the details the caption path read (`--load-info-json`). YouTube refuses stream
+    // addresses from an earlier read (a real probe: HTTP Error 403 two minutes after the read, the link itself fine),
+    // and trying the link after such a failure would be a second request for the same audio.
+    ytdlpTarget(o.url, o.cookiesFromBrowser),
   ];
-}
-
-/**
- * The caption path's details as an info JSON for `--load-info-json`, or undefined when they are not a whole yt-dlp
- * dump of one video (no extractor, no formats): then the link is read again.
- */
-export function infoJsonOf(video: Video): string | undefined {
-  const info = video as Video & { extractor?: unknown; _type?: unknown };
-  if (typeof info.extractor !== "string" || !Array.isArray(video.formats) || video.formats.length === 0)
-    return undefined;
-  if (info._type !== undefined && info._type !== "video") return undefined;
-  return JSON.stringify(video);
 }
 
 /**
@@ -485,19 +473,15 @@ export async function transcribeLocally(tools: LocalTools, o: LocalRun): Promise
   fs.mkdirSync(workDir, { recursive: true, mode: 0o700 });
   const destinations: string[] = [];
   const speech = path.join(workDir, "speech.m4a");
-  const infoFile = path.join(workDir, "info.json");
-  const extras = () => [...destinations, speech, infoFile];
+  const extras = () => [...destinations, speech];
   try {
     o.onFiles?.([], extras());
-    // 1. The audio: one download from the site, of the details the caption path just read when they are whole.
-    const info = infoJsonOf(o.video);
-    if (info) fs.writeFileSync(infoFile, info, { mode: 0o600 });
+    // 1. The audio: one download from the site.
     o.onStage?.("audio");
     const download = await runWithWatchdog(
       tools.ytdlPath,
       buildLocalAudioArgs({
         url: o.url,
-        infoFile: info ? infoFile : undefined,
         playlistIndex: o.video.playlist_index,
         format: localAudioFormat(o.video),
         outputTemplate: path.join(workDir, "audio.%(ext)s"),
@@ -550,7 +534,6 @@ export async function transcribeLocally(tools: LocalTools, o: LocalRun): Promise
     }
     // Only the converted file is needed from here on.
     fs.rmSync(audio, { force: true });
-    fs.rmSync(infoFile, { force: true });
 
     // 3. The transcript, on this Mac.
     o.onStage?.("transcribe", modelReady);

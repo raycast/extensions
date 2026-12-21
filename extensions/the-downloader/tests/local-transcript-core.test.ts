@@ -12,7 +12,6 @@ import {
   buildDesertantArgs,
   buildLocalAudioArgs,
   desertantFailure,
-  infoJsonOf,
   localAudioFormat,
   localCapReason,
   localFailureTitle,
@@ -126,29 +125,6 @@ describe("the audio format", () => {
     expect(plain[plain.indexOf("--playlist-items") + 1]).toBe("1");
     // yt-dlp's configuration file is never read here: no argument can turn it on.
     expect(plain[0]).toBe("--ignore-config");
-  });
-
-  it("hands yt-dlp the details read already instead of the link, with the same format, sort and refusals", () => {
-    const args = buildLocalAudioArgs({
-      url: "https://www.youtube.com/watch?v=abc",
-      infoFile: "/jobs/run/local-transcript/info.json",
-      format: "bestaudio/best",
-      outputTemplate: "/jobs/run/local-transcript/audio.%(ext)s",
-      ffmpegPath: "/bin/ffmpeg",
-    });
-    expect(args.slice(-2)).toEqual(["--load-info-json", "/jobs/run/local-transcript/info.json"]);
-    expect(args).not.toContain("https://www.youtube.com/watch?v=abc");
-    expect(args[0]).toBe("--ignore-config");
-    expect(args[args.indexOf("--max-downloads") + 1]).toBe("1");
-    expect(args[args.indexOf("--match-filter") + 1]).toBe("!is_live");
-    expect(args[args.indexOf("--format-sort") + 1]).toBe("lang,+abr,+size,+res");
-  });
-
-  it("writes an info file only for a whole dump of one video", () => {
-    expect(infoJsonOf(video({ extractor: "generic" } as Partial<Video>))).toContain('"extractor":"generic"');
-    expect(infoJsonOf(video())).toBeUndefined();
-    expect(infoJsonOf(video({ extractor: "youtube", formats: [] } as Partial<Video>))).toBeUndefined();
-    expect(infoJsonOf(video({ extractor: "youtube", _type: "playlist" } as Partial<Video>))).toBeUndefined();
   });
 
   it("counts no live-chat replay as captions", () => {

@@ -81,7 +81,7 @@ const leftovers = (dir: string): string[] =>
   fs
     .readdirSync(dir, { recursive: true })
     .map(String)
-    .filter((name) => /audio\.|speech\.m4a|info\.json|local-transcript/.test(name));
+    .filter((name) => /audio\.|speech\.m4a|local-transcript/.test(name));
 
 async function until(test: () => boolean, ms = 10_000): Promise<void> {
   const deadline = Date.now() + ms;
@@ -119,9 +119,9 @@ describe("a transcript job that may transcribe on this Mac", () => {
     expect(audioRuns(log)).toHaveLength(1);
     const audio = audioRuns(log)[0];
     expect(audio[audio.indexOf("-o") + 1]).toBe(path.join(dir, "local-transcript", "audio.%(ext)s"));
-    // The details the caption path read, handed over: the audio run reads no page, and never the config file.
-    expect(audio.slice(-2)).toEqual(["--load-info-json", path.join(dir, "local-transcript", "info.json")]);
-    expect(audio).not.toContain(URL);
+    // The link itself (never details read earlier), and never the config file.
+    expect(audio.at(-1)).toBe(URL);
+    expect(audio).not.toContain("--load-info-json");
     expect(audio[0]).toBe("--ignore-config");
     const [ffmpeg] = toolRuns(log, "ffmpeg");
     expect(ffmpeg.at(-1)).toBe(path.join(dir, "local-transcript", "speech.m4a"));
@@ -299,23 +299,6 @@ describe("a transcript job that may transcribe on this Mac", () => {
     }, 20_000);
   }
 
-  it("hands the audio run the caption path's details as an info file, and reads the link when they are not whole", async () => {
-    const { dir, log } = job();
-    const seen = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "local-info-")), "info.json");
-    process.env.FAKE_INFO_SEEN = seen;
-    await run(dir);
-    expect(JSON.parse(fs.readFileSync(seen, "utf8"))).toMatchObject({ id: "abc", extractor: "generic", duration: 60 });
-    expect(leftovers(dir)).toEqual([]);
-
-    const partial = job();
-    process.env.FAKE_INFO = JSON.stringify({ id: "abc", title: "Talk", duration: 60 });
-    await run(partial.dir);
-    const [audio] = audioRuns(partial.log);
-    expect(audio).not.toContain("--load-info-json");
-    expect(audio.at(-1)).toBe(URL);
-    expect(runs(log).length).toBeGreaterThan(0);
-  });
-
   it("ignores yt-dlp's configuration file in the audio run whatever the preference says", async () => {
     const { dir, log, spec } = job();
     writeJsonAtomic(path.join(dir, "job.json"), { ...spec, tools: { ...spec.tools, useConfig: true } });
@@ -426,11 +409,7 @@ describe("a transcript job that may transcribe on this Mac", () => {
     const { cleanup } = stateOf(dir)!;
     const audio = path.join(dir, "local-transcript", "audio.webm");
     expect(cleanup.destinations).toEqual([audio]);
-    expect(cleanup.extras).toEqual([
-      audio,
-      path.join(dir, "local-transcript", "speech.m4a"),
-      path.join(dir, "local-transcript", "info.json"),
-    ]);
+    expect(cleanup.extras).toEqual([audio, path.join(dir, "local-transcript", "speech.m4a")]);
     fs.writeFileSync(path.join(dir, STOP_FILE), "cancel");
     await running;
   }, 20_000);
