@@ -1,6 +1,6 @@
 # WP Engine Sites Changelog
 
-## [Initial Version] - {PR_MERGE_DATE}
+## [Initial Version] - 2026-12-21
 
 - Search all WP Engine installs you have access to, grouped per account
 - Show environment, WordPress/PHP version and multisite status per install
