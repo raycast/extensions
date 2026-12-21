@@ -1,36 +1,91 @@
 import type { context as Context, getOctokit } from "@actions/github";
-import type * as Core from "@actions/core";
 import type { PullRequestEvent } from "@octokit/webhooks-types";
 
+type GitHub = ReturnType<typeof getOctokit>;
+type Repo = typeof Context.repo;
+type Head = { sha: string; ref: string; repo: { clone_url: string; name: string } | null };
 type API = {
-  github: ReturnType<typeof getOctokit>;
-  context: typeof Context & {
-    payload: PullRequestEvent;
+  github: GitHub;
+  context: {
+    repo: Repo;
+    issue: Repo & { number: number };
+    head: Head;
+    sender: string;
   };
-  core: typeof Core;
+};
+type Files = { filename: string; status: string }[];
+
+export default async ({ github, context }: {
+  github: GitHub;
+  context: typeof Context & { payload: PullRequestEvent };
+}) => {
+  if (context.eventName === "schedule") {
+    return recoverMissedReplies(github, context.repo);
+  }
+
+  await processPullRequest({
+    github,
+    context: {
+      repo: context.repo,
+      issue: context.issue,
+      head: context.payload.pull_request.head,
+      sender: context.payload.sender.login,
+    },
+  });
 };
 
-export default async ({ github, context }: API) => {
-  /*
-  const assignReadyForReviewTo = "pernielsentikaer";
+async function recoverMissedReplies(github: GitHub, repo: Repo) {
+  const now = Date.now();
+  const failures: number[] = [];
+  const cutoff = now - 2 * 60 * 60_000;
+  // Overlap scans to tolerate delayed schedules. Give active event runs time to finish.
+  pages: for await (const { data } of github.paginate.iterator(github.rest.pulls.list, {
+    ...repo,
+    state: "open",
+    sort: "created",
+    direction: "desc",
+    per_page: 100,
+  })) {
+    for (const pr of data) {
+      if (Date.parse(pr.created_at) < cutoff) break pages;
+      if (now - Date.parse(pr.updated_at) < 5 * 60_000) continue;
+      if (!["main", "master"].includes(pr.base.ref) || !pr.user || pr.user.login === "raycastbot") continue;
 
-  if (context.payload.action === "ready_for_review" && !context.payload.pull_request.draft) {
-    try {
-      await github.rest.issues.addAssignees({
-        owner: context.repo.owner,
-        repo: context.repo.repo,
-        issue_number: context.issue.number,
-        assignees: [assignReadyForReviewTo],
-      });
-      console.log(`Successfully assigned PR to ${assignReadyForReviewTo}`);
-    } catch (error) {
-      console.error(`Failed to assign PR to ${assignReadyForReviewTo}:`, error);
+      const api = {
+        github,
+        context: {
+          repo,
+          issue: { ...repo, number: pr.number },
+          head: pr.head,
+          sender: pr.user.login,
+        },
+      };
+      try {
+        if (await findBotComment(api)) continue;
+        await processPullRequest(api, true);
+      } catch (error) {
+        console.error(`Failed to recover PR #${pr.number}`, error);
+        failures.push(pr.number);
+      }
     }
   }
-  */
+  if (failures.length) throw new Error(`Failed to recover PRs: ${failures.join(", ")}`);
+}
 
-  const isDocsPR = await checkForDocsInPullRequestDiff({ github, context });
-  if (isDocsPR) {
+async function processPullRequest({ github, context }: API, recovery = false) {
+  const files = await github.paginate(github.rest.pulls.listFiles, {
+    ...context.repo,
+    pull_number: context.issue.number,
+    per_page: 100,
+  });
+  const touchedExtensions = new Set<string>();
+  for (const { filename } of files) {
+    const folder = /^extensions\/([^/]+)\//.exec(filename)?.[1];
+    if (folder) touchedExtensions.add(folder);
+  }
+  if (recovery && touchedExtensions.size !== 1) return;
+
+  if (files.some((file) => file.filename.startsWith("docs/"))) {
     try {
       await github.rest.issues.addLabels({
         issue_number: context.issue.number,
@@ -44,49 +99,19 @@ export default async ({ github, context }: API) => {
     }
   }
 
-  console.log("changed extensions", process.env.CHANGED_EXTENSIONS);
-
-  if (!process.env.CHANGED_EXTENSIONS) {
-    console.log("No changed extensions");
-    return;
-  }
-  const touchedExtensions = new Set(
-    process.env.CHANGED_EXTENSIONS?.split(",")
-      .map((x) => x.split("/").at(-2))
-      .filter(Boolean) as string[]
-  );
-  console.log("changed extensions", touchedExtensions);
-
-  if (touchedExtensions.size > 1) {
-    console.log("We only notify people when updating a single extension");
-    return;
-  }
+  if (touchedExtensions.size !== 1) return;
 
   // Previous expectations: Due to our current reduced availability, the initial review may take up to 10 business days.
   const expectations = "We're currently experiencing a high volume of incoming requests. As a result, the initial review may take up to 15 business days.";
 
   const codeowners = await getCodeOwners({ github, context });
 
-  const sender = context.payload.sender.login;
+  const sender = context.sender;
 
   if (sender === "raycastbot") {
     console.log("We don't notify people when raycastbot is doing its stuff (usually merging the PR)");
     return;
   }
-
-  const opts = github.rest.issues.listForRepo.endpoint.merge({
-    ...context.issue,
-    creator: sender,
-    state: "all",
-  });
-  const issues = await github.paginate<{
-    owner: string;
-    repo: string;
-    number: number;
-    pull_request: boolean;
-  }>(opts);
-
-  const isFirstContribution = issues.every((issue) => issue.number === context.issue.number || !issue.pull_request);
 
   for (const extensionFolder of touchedExtensions) {
     const owners = codeowners[`/extensions/${extensionFolder}`];
@@ -107,7 +132,7 @@ export default async ({ github, context }: API) => {
       });
 
       // because it's a new extension, let's check for AI stuff in the PR diff
-      aiFilesOrToolsExist = await checkForAiInPullRequestDiff(extensionFolder, { github, context });
+      aiFilesOrToolsExist = await checkForAiInPullRequestDiff(extensionFolder, files, { github, context });
 
       if (aiFilesOrToolsExist) {
         console.log(`adding AI Extension label because ai files or tools exist for ${extensionFolder}`);
@@ -121,7 +146,7 @@ export default async ({ github, context }: API) => {
       }
 
       // same for widgets
-      widgetsExist = await checkForWidgetsInPullRequestDiff(extensionFolder, { github, context });
+      widgetsExist = await checkForWidgetsInPullRequestDiff(extensionFolder, files, { github, context });
 
       if (widgetsExist) {
         console.log(`adding Widget label because widgets exist for ${extensionFolder}`);
@@ -135,7 +160,7 @@ export default async ({ github, context }: API) => {
       }
 
       // Check platforms for new extensions from PR diff
-      platforms = await getPlatformsFromPullRequestDiff(extensionFolder, { github, context });
+      platforms = await getPlatformsFromPullRequestDiff(extensionFolder, files, { github, context });
 
       // Add platform labels
       await addPlatformLabels(platforms, { github, context });
@@ -174,7 +199,7 @@ export default async ({ github, context }: API) => {
 
     // For existing extensions, also check if package.json was modified in PR
     // This will override the existing platforms if they were changed
-    const platformsFromPR = await getPlatformsFromPullRequestDiff(extensionFolder, { github, context });
+    const platformsFromPR = await getPlatformsFromPullRequestDiff(extensionFolder, files, { github, context });
     if (platformsFromPR.length > 0) {
       platforms = platformsFromPR;
       console.log(`Using platforms from PR diff: ${platforms.join(", ")}`);
@@ -209,7 +234,7 @@ export default async ({ github, context }: API) => {
 
     if (!aiFilesOrToolsExist) {
       // If we didn't find any AI files or tools in the package.json, let's check the PR diff
-      aiFilesOrToolsExist = await checkForAiInPullRequestDiff(extensionFolder, { github, context });
+      aiFilesOrToolsExist = await checkForAiInPullRequestDiff(extensionFolder, files, { github, context });
     }
 
     if (aiFilesOrToolsExist) {
@@ -223,7 +248,7 @@ export default async ({ github, context }: API) => {
 
     if (!widgetsExist) {
       // If the published package.json has no widgets, let's check the PR diff
-      widgetsExist = await checkForWidgetsInPullRequestDiff(extensionFolder, { github, context });
+      widgetsExist = await checkForWidgetsInPullRequestDiff(extensionFolder, files, { github, context });
     }
 
     if (widgetsExist) {
@@ -237,6 +262,14 @@ export default async ({ github, context }: API) => {
 
     // Add platform labels for existing extensions
     await addPlatformLabels(platforms, { github, context });
+
+    const issues = await github.paginate(github.rest.issues.listForRepo, {
+      ...context.repo,
+      creator: sender,
+      state: "all",
+      per_page: 100,
+    });
+    const isFirstContribution = issues.every((issue) => issue.number === context.issue.number || !issue.pull_request);
 
     if (!owners.length) {
       console.log("no maintainer for this extension");
@@ -294,9 +327,9 @@ ${expectations}`,
 
     return;
   }
-};
+}
 
-async function getCodeOwners({ github, context }: Pick<API, "github" | "context">) {
+async function getCodeOwners({ github, context }: API) {
   const codeowners = await getGitHubFile(".github/CODEOWNERS", { github, context });
 
   const regex = /(\/extensions\/[\w-]+) +(.*)/g;
@@ -311,12 +344,12 @@ async function getCodeOwners({ github, context }: Pick<API, "github" | "context"
   }, {});
 }
 
-async function getExtensionName2Folder({ github, context }: Pick<API, "github" | "context">) {
+async function getExtensionName2Folder({ github, context }: API) {
   const file = await getGitHubFile(".github/extensionName2Folder.json", { github, context });
   return JSON.parse(file) as { [key: string]: string };
 }
 
-async function getGitHubFile(path: string, { github, context }: Pick<API, "github" | "context">) {
+async function getGitHubFile(path: string, { github, context }: API) {
   const { data } = await github.rest.repos.getContent({
     mediaType: {
       format: "raw",
@@ -332,15 +365,9 @@ async function getGitHubFile(path: string, { github, context }: Pick<API, "githu
 
 async function checkForAiInPullRequestDiff(
   extensionFolder: string,
-  { github, context }: Pick<API, "github" | "context">
+  files: Files,
+  { github, context }: API
 ) {
-  const files = await github.paginate(github.rest.pulls.listFiles, {
-    owner: context.repo.owner,
-    repo: context.repo.repo,
-    pull_number: context.issue.number,
-    per_page: 100,
-  });
-
   let aiFilesOrToolsExist: boolean = false;
 
   for (const file of files) {
@@ -362,7 +389,7 @@ async function checkForAiInPullRequestDiff(
             owner: context.repo.owner,
             repo: context.repo.repo,
             path: filePath,
-            ref: context.payload.pull_request.head.sha,
+            ref: context.head.sha,
           });
 
           const packageJsonObj = JSON.parse(content as unknown as string);
@@ -393,15 +420,9 @@ function hasWidgets(packageJsonObj: { widgets?: unknown }) {
 // https://developers.raycast.com/widgets/getting-started
 async function checkForWidgetsInPullRequestDiff(
   extensionFolder: string,
-  { github, context }: Pick<API, "github" | "context">
+  files: Files,
+  { github, context }: API
 ) {
-  const files = await github.paginate(github.rest.pulls.listFiles, {
-    owner: context.repo.owner,
-    repo: context.repo.repo,
-    pull_number: context.issue.number,
-    per_page: 100,
-  });
-
   const packageJsonPath = `extensions/${extensionFolder}/package.json`;
   const packageJsonFile = files.find(
     (file) => file.filename === packageJsonPath && (file.status === "added" || file.status === "modified")
@@ -419,7 +440,7 @@ async function checkForWidgetsInPullRequestDiff(
       owner: context.repo.owner,
       repo: context.repo.repo,
       path: packageJsonPath,
-      ref: context.payload.pull_request.head.sha,
+      ref: context.head.sha,
     });
 
     return hasWidgets(JSON.parse(content as unknown as string));
@@ -429,34 +450,11 @@ async function checkForWidgetsInPullRequestDiff(
   }
 }
 
-async function checkForDocsInPullRequestDiff(
-  { github, context }: Pick<API, "github" | "context">
-): Promise<boolean> {
-  try {
-    const files = await github.paginate(github.rest.pulls.listFiles, {
-      owner: context.repo.owner,
-      repo: context.repo.repo,
-      pull_number: context.issue.number,
-      per_page: 100,
-    });
-    return files.some((file) => file.filename.startsWith("docs/"));
-  } catch (error) {
-    console.error("Failed to check for docs in PR diff:", error);
-    return false;
-  }
-}
-
 async function getPlatformsFromPullRequestDiff(
   extensionFolder: string,
-  { github, context }: Pick<API, "github" | "context">
+  files: Files,
+  { github, context }: API
 ): Promise<string[]> {
-  const files = await github.paginate(github.rest.pulls.listFiles, {
-    owner: context.repo.owner,
-    repo: context.repo.repo,
-    pull_number: context.issue.number,
-    per_page: 100,
-  });
-
   for (const file of files) {
     const filePath = file.filename;
 
@@ -476,7 +474,7 @@ async function getPlatformsFromPullRequestDiff(
             owner: context.repo.owner,
             repo: context.repo.repo,
             path: filePath,
-            ref: context.payload.pull_request.head.sha,
+            ref: context.head.sha,
           });
 
           const packageJsonObj = JSON.parse(content as unknown as string);
@@ -497,7 +495,7 @@ async function getPlatformsFromPullRequestDiff(
 
 async function addPlatformLabels(
   platforms: string[],
-  { github, context }: Pick<API, "github" | "context">
+  { github, context }: API
 ) {
   // First, get all current labels on the PR
   const { data: currentLabels } = await github.rest.issues.listLabelsOnIssue({
@@ -560,18 +558,18 @@ async function addPlatformLabels(
   }
 }
 
-// Create a new comment or update the existing one
-async function comment({ github, context, comment: commentText }: Pick<API, "github" | "context"> & { comment: string }) {
-  // Get the existing comments on the PR
-  const { data: comments } = await github.rest.issues.listComments({
-    owner: context.repo.owner,
-    repo: context.repo.repo,
+async function findBotComment({ github, context }: API) {
+  const comments = await github.paginate(github.rest.issues.listComments, {
+    ...context.repo,
     issue_number: context.issue.number,
+    per_page: 100,
   });
+  return comments.find((comment) => comment.user?.login === "raycastbot");
+}
 
-  // Find any comment already made by the bot
-  const botComment = comments.find((comment) => comment.user?.login === "raycastbot");
-
+// Recheck immediately before writing in case another run replied during processing.
+async function comment({ github, context, comment: commentText }: API & { comment: string }) {
+  const botComment = await findBotComment({ github, context });
   if (botComment) {
     await github.rest.issues.updateComment({
       owner: context.repo.owner,
@@ -593,12 +591,10 @@ function getCheckoutInstructions(
   extensionFolder: string,
   { context }: Pick<API, "context">
 ): string {
-  const pullRequest = context.payload.pull_request;
-  
   // head.repo can be null if the fork was deleted
-  const forkUrl = pullRequest.head.repo?.clone_url;
-  const branch = pullRequest.head.ref;
-  const repoName = pullRequest.head.repo?.name;
+  const forkUrl = context.head.repo?.clone_url;
+  const branch = context.head.ref;
+  const repoName = context.head.repo?.name;
 
   if (!forkUrl || !branch || !extensionFolder || !repoName) {
     console.log("Missing data for checkout instructions:", { forkUrl, branch, extensionFolder, repoName });
@@ -627,7 +623,7 @@ npm install && npm run dev
 `;
 }
 
-async function extensionLabel(extensionFolder: string, api: Pick<API, "github" | "context">) {
+async function extensionLabel(extensionFolder: string, api: API) {
   const extensionName2Folder = await getExtensionName2Folder(api);
 
   const extension = Object.values(extensionName2Folder).find(([name, folder]) => folder === extensionFolder)?.[0];

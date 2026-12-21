@@ -1,5 +1,8 @@
 name: PR Bot
 on:
+  # Recover missed opening events without waiting for another push.
+  schedule:
+    - cron: "7,22,37,52 * * * *"
   pull_request_target:
     types: [opened, synchronize, reopened, ready_for_review]
     paths:
@@ -12,15 +15,9 @@ jobs:
     if: github.repository == 'raycast/extensions'
     name: "PR Bot"
     runs-on: ubuntu-latest
+    concurrency:
+      group: pr-bot-${{ github.event.pull_request.number || 'recovery' }}
     steps:
-      - name: Get changed extensions
-        id: get_changed_extensions
-        uses: raycast/github-actions/get-changed-extensions@v1.18.0
-        with:
-          github_event_name: ${{ github.event_name }}
-
-      # The step above can check out the PR's code into the workspace root, so run the bot from
-      # a separate checkout of the default branch to never execute PR code with our secrets.
       - name: Checkout bot scripts
         uses: actions/checkout@v7
         with:
@@ -42,7 +39,6 @@ jobs:
         run: node run.ts pr-bot.ts
         env:
           GITHUB_ACCESS_TOKEN: ${{ secrets.RAYCAST_BOT_API_ACCESS_TOKEN }}
-          CHANGED_EXTENSIONS: ${{ steps.get_changed_extensions.outputs.paths }}
 
       - name: Set SHORT_SHA
         if: always()
