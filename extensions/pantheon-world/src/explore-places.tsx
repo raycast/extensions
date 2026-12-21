@@ -16,7 +16,7 @@ export default function ExplorePlaces() {
     (options) =>
       `https://api.pantheon.world/place?` +
       new URLSearchParams({ offset: String(options.page * LIMIT), limit: LIMIT.toString() }).toString() +
-      (ftsQuery ? `&place=fts.${ftsQuery}` : ""),
+      (ftsQuery ? `&place=${encodeURIComponent(`fts.${ftsQuery}`)}` : ""),
     {
       mapResult(result: Place[]) {
         return {
