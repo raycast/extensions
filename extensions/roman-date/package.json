@@ -1,6 +1,6 @@
 {
   "$schema": "https://www.raycast.com/schemas/extension.json",
-  "name": "date-romaine",
+  "name": "roman-date",
   "title": "Roman Date",
   "description": "Convert dates to and from Latin, explore the Roman calendar, and copy today’s Roman date.",
   "icon": "roman-date.png",
@@ -157,10 +157,10 @@
     }
   ],
   "ai": {
-    "instructions": "Always use the conversion tools for dates. Give the abbreviated and full Latin forms with the translation returned by the tool in the user’s preferred language. Use negative years for BCE. There is no year zero. Include relevant historical notes and respect the user’s preferences unless they request different options.",
+    "instructions": "Always use the conversion tools for dates. Give the abbreviated and full Latin forms with the English translation. Use negative years for BCE. There is no year zero. Include relevant historical notes and respect the user’s preferences unless they request different options.",
     "evals": [
       {
-        "input": "@date-romaine What is the Roman date for March 15, 44 BCE?",
+        "input": "@roman-date What is the Roman date for March 15, 44 BCE?",
         "mocks": {
           "convert-date-to-roman": {
             "date": "15 March 44 BCE",
@@ -187,7 +187,7 @@
         ]
       },
       {
-        "input": "@date-romaine What date is pridie Kalendas Ianuarias MMDCCLXXIX A.V.C.?",
+        "input": "@roman-date What date is pridie Kalendas Ianuarias MMDCCLXXIX A.V.C.?",
         "mocks": {
           "convert-roman-to-date": {
             "date": "Thursday, 31 December 2026",
@@ -204,7 +204,7 @@
         ]
       },
       {
-        "input": "@date-romaine What is today’s date in Latin?",
+        "input": "@roman-date What is today’s date in Latin?",
         "mocks": {
           "get-today-roman-date": {
             "date": "Monday, 21 December 2026",
@@ -224,24 +224,6 @@
     ]
   },
   "preferences": [
-    {
-      "name": "translationLanguage",
-      "title": "Translation Language",
-      "description": "Choose the language of the translation shown alongside the Latin date.",
-      "type": "dropdown",
-      "required": false,
-      "default": "en",
-      "data": [
-        {
-          "title": "English",
-          "value": "en"
-        },
-        {
-          "title": "French",
-          "value": "fr"
-        }
-      ]
-    },
     {
       "name": "yearCounting",
       "title": "Year Reckoning",

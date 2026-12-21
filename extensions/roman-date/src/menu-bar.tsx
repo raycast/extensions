@@ -29,7 +29,7 @@ export default function Command() {
       title={title}
       tooltip={result.full.join(", ")}
     >
-      <MenuBarExtra.Section title={formatCivilDate(result.civil, true, result.options.translationLanguage)}>
+      <MenuBarExtra.Section title={formatCivilDate(result.civil, true)}>
         <MenuBarExtra.Item
           title={`${result.abbreviated} ${result.yearAbbreviated}`}
           onAction={() => Clipboard.copy(`${result.abbreviated} ${result.yearAbbreviated}`)}
@@ -65,6 +65,7 @@ export default function Command() {
           }
         />
         <MenuBarExtra.Item title="Preferences…" icon={Icon.Gear} onAction={openExtensionPreferences} />
+        <MenuBarExtra.Item title={result.weekdayNames} onAction={() => Clipboard.copy(result.weekdayNames)} />
       </MenuBarExtra.Section>
     </MenuBarExtra>
   );

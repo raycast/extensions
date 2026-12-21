@@ -7,18 +7,11 @@ export function optionsSummary(result: RomanDateResult): string {
   return [
     yearCounting === "auc" ? "A.V.C." : "A.D.",
     numerals === "subtractive" ? "IV, IX" : "IIII, VIIII",
-    result.options.translationLanguage === "fr"
-      ? gregorianShift
-        ? "décalage activé"
-        : "sans décalage"
-      : gregorianShift
-        ? "adjustment on"
-        : "adjustment off",
+    gregorianShift ? "adjustment on" : "adjustment off",
   ].join(" · ");
 }
 
 export function resultMarkdown(result: RomanDateResult): string {
-  const french = result.options.translationLanguage === "fr";
   const lines = [
     `## ${result.capitals.join("<br>")}`,
     "",
@@ -28,8 +21,8 @@ export function resultMarkdown(result: RomanDateResult): string {
     "",
     result.translation.join("<br>"),
     "",
-    `**${french ? "Date civile" : "Civil date"}** : ${formatCivilDate(result.civil, true, result.options.translationLanguage)}  `,
-    `**${french ? "Date julienne utilisée" : "Julian date used"}** : ${formatCivilDate(result.julian, false, result.options.translationLanguage)}  `,
+    `**Civil date** : ${formatCivilDate(result.civil, true)}  `,
+    `**Julian date used** : ${formatCivilDate(result.julian)}  `,
     `**Options** : ${optionsSummary(result)}`,
   ];
   if (result.notes.length) lines.push("", "---", "", ...result.notes.map((n) => `- ${n}`));
@@ -91,8 +84,7 @@ export function RomanResultSections({
   showingDetail,
   onToggleDetail,
 }: { result: RomanDateResult; title?: string } & DetailToggle) {
-  const french = result.options.translationLanguage === "fr";
-  const header = title ?? formatCivilDate(result.civil, true, result.options.translationLanguage);
+  const header = title ?? formatCivilDate(result.civil, true);
   const detail = <List.Item.Detail markdown={resultMarkdown(result)} />;
   const toggle = { showingDetail, onToggleDetail };
   return (
@@ -101,14 +93,14 @@ export function RomanResultSections({
         <List.Item
           icon={{ source: Icon.Text, tintColor: Color.Red }}
           title={`${result.abbreviated} ${result.yearAbbreviated}`}
-          subtitle={french ? "forme abrégée" : "abbreviated"}
+          subtitle="abbreviated"
           actions={<CopyActions text={`${result.abbreviated} ${result.yearAbbreviated}`} result={result} {...toggle} />}
           detail={detail}
         />
         <List.Item
           icon={{ source: Icon.Text, tintColor: Color.Orange }}
           title={result.capitals.join("  ")}
-          subtitle={french ? "capitales épigraphiques" : "inscription capitals"}
+          subtitle="inscription capitals"
           actions={<CopyActions text={result.capitals.join("\n")} result={result} {...toggle} />}
           detail={detail}
         />
@@ -134,7 +126,7 @@ export function RomanResultSections({
         />
       </List.Section>
       {result.notes.length > 0 && (
-        <List.Section title={french ? "Remarques" : "Notes"}>
+        <List.Section title="Notes">
           {result.notes.map((note) => (
             <List.Item
               key={note}
@@ -144,6 +136,12 @@ export function RomanResultSections({
               detail={detail}
             />
           ))}
+          <List.Item
+            icon={{ source: Icon.Calendar, tintColor: Color.Green }}
+            title={result.weekdayNames}
+            actions={<CopyActions text={result.weekdayNames} result={result} {...toggle} />}
+            detail={detail}
+          />
         </List.Section>
       )}
     </>

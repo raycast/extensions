@@ -9,7 +9,6 @@ import {
   astroToCivil,
   civilToAstro,
   ENGLISH_MONTHS,
-  FRENCH_MONTHS,
   isoDate,
   monthLength,
   toRomanDate,
@@ -45,7 +44,7 @@ function Liturgy({ r, old }: { r: RomanDateResult; old: boolean }) {
       ? "https://bible.usccb.org/bible/readings/" + iso.slice(5, 7) + iso.slice(8) + iso.slice(2, 4) + ".cfm"
       : undefined;
   const markdown = [
-    "# " + formatCivilDate(r.civil, true, r.options.translationLanguage),
+    "# " + formatCivilDate(r.civil, true),
     old ? "1962 Missal" : "Current General Roman Calendar",
     "## " + season,
     feast,
@@ -104,11 +103,7 @@ export default function Calendar() {
     setIndex(next);
     setQuery("");
   };
-  const french = options.translationLanguage === "fr";
-  const title =
-    (french ? FRENCH_MONTHS : ENGLISH_MONTHS)[month - 1] +
-    " " +
-    (year < 0 ? -year + (french ? " av. J.-C." : " BCE") : year);
+  const title = ENGLISH_MONTHS[month - 1] + " " + (year < 0 ? -year + " BCE" : year);
   const navigation = (
     <>
       {pos > -752 * 12 && (
@@ -152,12 +147,12 @@ export default function Calendar() {
           const { day } = r.civil;
           const antique = fasti(r.julian);
           const exact = r.n === 1;
-          const marker = { kal: french ? "Calendes" : "Kalends", non: "Nones", id: "Ides" }[r.type];
+          const marker = { kal: "Kalends", non: "Nones", id: "Ides" }[r.type];
           const event = year >= 1970 ? temporal(isoDate(r.civil), false).feast : "";
           const search = [day, r.abbreviated, r.latin, antique.event, event, exact && marker].join(" ");
           if (!jump && !search.toLowerCase().includes(query.trim().toLowerCase())) return null;
           const markdown = [
-            "# " + formatCivilDate(r.civil, true, r.options.translationLanguage),
+            "# " + formatCivilDate(r.civil, true),
             resultMarkdown(r),
             "### Ancient Rome",
             antique.event,
