@@ -1,5 +1,13 @@
 # Custom AI Chat Changelog
 
+## [View and Model Detail Polish] - {PR_MERGE_DATE}
+
+- Default Layout now starts in the view you last used; All Chats and Single Chat are still available
+- Manage Models now always shows a model's display name in its detail pane, even when it matches the model ID
+- Documented the list/detail view toggle (⌘⇧V) and the Default Layout preference (All Chats / Single Chat / Last used) in the README
+- Fixed an issue where switching conversations while chat history was still loading could leave message sending blocked until the command was restarted
+- Fixed Add Model drafts losing the selected existing API key on restore, which could create a model without a key
+
 ## [Widgets, Connection Tests and Usage Tracking] - 2026-12-17
 
 - Added two Root Search widgets: Model Availability (availability ring + usage) and Usage by Provider (per-provider health), both configurable with click actions

@@ -49,9 +49,11 @@ function resolveAddGroup(baseUrl: string): GroupInfo {
 export function AddModelForm({ onSaved, onDone, initialValues, enableDrafts, navigationTitle }: AddModelFormProps) {
   const { pop } = useNavigation();
   const [baseUrl, setBaseUrl] = useState(typeof initialValues?.baseUrl === "string" ? initialValues.baseUrl : "");
-  const [useExistingKey, setUseExistingKey] = useState(false);
+  const [useExistingKey, setUseExistingKey] = useState(initialValues?.useExistingKey === true);
   const [apiKey, setApiKey] = useState(typeof initialValues?.apiKey === "string" ? initialValues.apiKey : "");
-  const [selectedAlias, setSelectedAlias] = useState(NO_KEY_VALUE);
+  const [selectedAlias, setSelectedAlias] = useState(
+    typeof initialValues?.existingKey === "string" ? initialValues.existingKey : NO_KEY_VALUE,
+  );
   const [testResult, setTestResult] = useState<ConnectionResult | null>(null);
   const [isTesting, setIsTesting] = useState(false);
   const testingRef = useRef(false);
@@ -60,7 +62,14 @@ export function AddModelForm({ onSaved, onDone, initialValues, enableDrafts, nav
   const groupInfo = useMemo(() => resolveAddGroup(baseUrl), [baseUrl]);
 
   useEffect(() => {
-    setSelectedAlias(keyOptions[0]?.value ?? NO_KEY_VALUE);
+    // Keep a restored draft alias if it is still valid for this Base URL;
+    // otherwise fall back to the first available key.
+    setSelectedAlias((current) => {
+      if (current !== NO_KEY_VALUE && keyOptions.some((option) => option.value === current)) {
+        return current;
+      }
+      return keyOptions[0]?.value ?? NO_KEY_VALUE;
+    });
   }, [baseUrl, keyOptions]);
 
   const { handleSubmit, itemProps, values } = useForm<AddModelValues>({

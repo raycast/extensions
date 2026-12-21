@@ -108,7 +108,6 @@ export function useConversationStore({
     if (isLoadingSavedConversationId || loadedOnceRef.current) {
       return;
     }
-    loadedOnceRef.current = true;
     let cancelled = false;
 
     void (async () => {
@@ -164,6 +163,10 @@ export function useConversationStore({
         }
       } finally {
         if (!cancelled) {
+          // Only a completed load marks this done and releases the sending lock.
+          // A cancelled load leaves loadedOnceRef false so the effect can retry
+          // once isLoadingSavedConversationId settles, and keeps the lock held.
+          loadedOnceRef.current = true;
           setIsLoadingConversations(false);
         }
       }
