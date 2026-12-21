@@ -1,8 +1,9 @@
 import { FantasyLeagueConfig, FantasyProvider } from "../../lib/storage";
+import { fetchNflWeek } from "../espn";
 import { fetchEspnPlayers, fetchEspnSnapshot } from "./espn";
 import { fetchFleaflickerPlayers, fetchFleaflickerSnapshot } from "./fleaflicker";
 import { fetchSleeperPlayers, fetchSleeperSnapshot } from "./sleeper";
-import { FantasyMatchup, FantasySnapshot, FantasyTeam, MatchupPlayers } from "./types";
+import { FantasyMatchup, FantasySnapshot, FantasyTeam, MatchupPlayers, PlayerScore } from "./types";
 import { fetchYahooPlayers, fetchYahooSnapshot } from "./yahoo";
 
 export * from "./types";
@@ -27,7 +28,7 @@ export function fetchSnapshot(cfg: FantasyLeagueConfig): Promise<FantasySnapshot
   }
 }
 
-export function fetchMatchupPlayers(
+function fetchProviderPlayers(
   cfg: FantasyLeagueConfig,
   snap: FantasySnapshot,
   matchup: FantasyMatchup,
@@ -42,6 +43,34 @@ export function fetchMatchupPlayers(
     case "fleaflicker":
       return fetchFleaflickerPlayers(cfg, matchup);
   }
+}
+
+const isFootball = (cfg: FantasyLeagueConfig) => ["nfl", "ffl"].includes(cfg.sport.toLowerCase());
+
+/** Abbreviations that differ from ESPN's. */
+const NFL_ALIASES: Record<string, string> = { WAS: "WSH", JAC: "JAX", LA: "LAR" };
+
+export async function fetchMatchupPlayers(
+  cfg: FantasyLeagueConfig,
+  snap: FantasySnapshot,
+  matchup: FantasyMatchup,
+): Promise<MatchupPlayers> {
+  const checkSchedule = isFootball(cfg) && snap.inSeason && snap.week !== undefined;
+  const [players, games] = await Promise.all([
+    fetchProviderPlayers(cfg, snap, matchup),
+    // Without the schedule, players still show with the provider's own points.
+    checkSchedule ? fetchNflWeek(snap.week as number).catch(() => []) : [],
+  ]);
+
+  const teams = games.flatMap((g) => [g.home, g.away].map((s) => ({ ...s.team, state: g.state })));
+  const withSchedule = (p: PlayerScore): PlayerScore => {
+    const abbreviation = p.proTeam && (NFL_ALIASES[p.proTeam] ?? p.proTeam);
+    const team = teams.find((t) => (p.proTeamId ? t.id === p.proTeamId : t.abbreviation === abbreviation));
+    if (!team) return p;
+    // Providers send 0 for players whose game hasn't started, which looks like a bad game.
+    return { ...p, proTeam: p.proTeam ?? team.abbreviation, points: team.state === "pre" ? undefined : p.points };
+  };
+  return Object.fromEntries(Object.entries(players).map(([id, list]) => [id, list.map(withSchedule)]));
 }
 
 export interface ResolvedSide {

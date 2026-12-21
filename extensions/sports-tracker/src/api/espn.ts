@@ -218,6 +218,12 @@ export async function fetchScoreboard(league: LeagueDef, date?: Date): Promise<G
   return (data.events ?? []).map(mapEvent).filter((g): g is Game => !!g);
 }
 
+/** All games of one regular-season NFL week. */
+export async function fetchNflWeek(week: number): Promise<Game[]> {
+  const data = await getJson<{ events?: RawEvent[] }>(`${BASE}/football/nfl/scoreboard?seasontype=2&week=${week}`);
+  return (data.events ?? []).map(mapEvent).filter((g): g is Game => !!g);
+}
+
 /** One-line summary from the perspective of `teamId`, e.g. "KC 21–17 DEN · Q3 4:12" */
 export function gameLine(game: Game, teamId?: string): string {
   const us = teamId && game.away.team.id === teamId ? game.away : game.home;

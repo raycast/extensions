@@ -38,6 +38,7 @@ interface RawEntry {
     player?: {
       fullName?: string;
       defaultPositionId?: number;
+      proTeamId?: number;
     };
   };
 }
@@ -218,6 +219,7 @@ export async function fetchEspnPlayers(
           name: player?.fullName ?? `Player ${e.playerId}`,
           slot: football ? FOOTBALL_SLOTS[e.lineupSlotId] : undefined,
           position: football ? FOOTBALL_POSITIONS[player?.defaultPositionId ?? -1] : undefined,
+          proTeamId: football && player?.proTeamId ? String(player.proTeamId) : undefined,
           points: e.playerPoolEntry?.appliedStatTotal,
           starter: !reserve.includes(e.lineupSlotId),
         };

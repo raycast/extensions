@@ -32,6 +32,9 @@ export interface PlayerScore {
   position?: string;
   /** Real-life team abbreviation */
   proTeam?: string;
+  /** ESPN's id for that team, when the provider sends an id instead of an abbreviation */
+  proTeamId?: string;
+  /** Missing until the player's game starts */
   points?: number;
   starter: boolean;
 }

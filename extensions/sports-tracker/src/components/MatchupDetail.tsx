@@ -45,7 +45,7 @@ function playerCell(p?: PlayerScore) {
 
 /** The higher score of a pair is bold. */
 function pointsCell(p?: PlayerScore, other?: PlayerScore) {
-  if (p?.points === undefined) return "–";
+  if (p?.points === undefined) return "--";
   const text = p.points.toFixed(2);
   return p.points > (other?.points ?? 0) ? `**${text}**` : text;
 }
