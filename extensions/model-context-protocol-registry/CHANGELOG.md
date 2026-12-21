@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add Corveil MCP Server] - 2026-12-21
+
+- Add Corveil to the official registry: your organization's shared memory for people and agents. Hosted Streamable HTTP server at https://corveil.io/mcp with OAuth 2.1 sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
 ## [Update RZLT MCP Server] - 2026-12-21
 
 - Update RZLT to 1.5.0: free GEO & AEO checks of any website, the fix list by email, 9 tools. Hosted Streamable HTTP server, no sign-in.
