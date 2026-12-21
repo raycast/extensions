@@ -1,6 +1,6 @@
 # Agent Usage Changelog
 
-## [Fix Claude "HTTP 429"] - {PR_MERGE_DATE}
+## [Fix Claude "HTTP 429"] - 2026-12-21
 
 - Identify the Claude usage request as Claude Code, which the Anthropic usage endpoint now requires, so Claude quotas load again instead of failing with "HTTP 429"
 
