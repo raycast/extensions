@@ -318,6 +318,18 @@
               "value": "synthetic:tools"
             },
             {
+              "title": "Vercel Token Pass · Tightest Limit",
+              "value": "vercel-token-pass"
+            },
+            {
+              "title": "Vercel Token Pass · 5-Hour Window",
+              "value": "vercel-token-pass:5h"
+            },
+            {
+              "title": "Vercel Token Pass · Monthly Allowance",
+              "value": "vercel-token-pass:month"
+            },
+            {
               "title": "z.ai · Tightest Limit",
               "value": "zai"
             },
@@ -572,6 +584,18 @@
               "value": "synthetic:tools"
             },
             {
+              "title": "Vercel Token Pass · Tightest Limit",
+              "value": "vercel-token-pass"
+            },
+            {
+              "title": "Vercel Token Pass · 5-Hour Window",
+              "value": "vercel-token-pass:5h"
+            },
+            {
+              "title": "Vercel Token Pass · Monthly Allowance",
+              "value": "vercel-token-pass:month"
+            },
+            {
               "title": "z.ai · Tightest Limit",
               "value": "zai"
             },
@@ -824,6 +848,18 @@
             {
               "title": "Synthetic · Free Tool Calls",
               "value": "synthetic:tools"
+            },
+            {
+              "title": "Vercel Token Pass · Tightest Limit",
+              "value": "vercel-token-pass"
+            },
+            {
+              "title": "Vercel Token Pass · 5-Hour Window",
+              "value": "vercel-token-pass:5h"
+            },
+            {
+              "title": "Vercel Token Pass · Monthly Allowance",
+              "value": "vercel-token-pass:month"
             },
             {
               "title": "z.ai · Tightest Limit",
@@ -1150,6 +1186,21 @@
       "type": "password",
       "title": "Synthetic API Token (Optional)",
       "description": "Auto-detected from OpenCode login (synthetic). Fallback: paste your Synthetic API key from https://synthetic.new/billing.",
+      "required": false
+    },
+    {
+      "name": "showVercelTokenPass",
+      "type": "checkbox",
+      "label": "Show Vercel Token Pass",
+      "description": "Show Vercel Token Pass usage in the list",
+      "default": true,
+      "required": false
+    },
+    {
+      "name": "vercelAiGatewayApiKey",
+      "type": "password",
+      "title": "Vercel AI Gateway API Key",
+      "description": "Create a standard AI Gateway API key at vercel.com → AI Gateway → API Keys, then paste it here. Only the Token Pass allowance is read; AI Gateway credits are ignored. Token Pass-scoped keys can't read usage.",
       "required": false
     },
     {

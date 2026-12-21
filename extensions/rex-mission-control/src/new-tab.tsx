@@ -1,6 +1,7 @@
-import { Action, ActionPanel, Form, getPreferenceValues, Icon, List } from "@raycast/api";
+import { Action, ActionPanel, Form, Icon, List } from "@raycast/api";
 import { useForm } from "@raycast/utils";
 import { useEffect, useRef, useState } from "react";
+import { commands } from "./lib/commands";
 import { SESSION_ICON, TAB_ICON } from "./lib/icons";
 import { reveal } from "./lib/open";
 import { useSessions } from "./lib/sessions";
@@ -9,15 +10,14 @@ import { openCommand, RunRexDoctorAction, showError } from "./lib/setup";
 // A session's value in the dropdown: its host and its ID
 const key = (host: string, id: string) => JSON.stringify([host, id]);
 
-/** Opens a new tab in a chosen session, with the New Tab Command typed into it */
+/** Opens a new tab in a chosen session, with the first of the New Tab Commands typed into it */
 export default function Command() {
-  const { command } = getPreferenceValues<Preferences>();
   const { hosts, isLoading, retry } = useSessions();
   const busy = useRef(false);
   const [isOpening, setOpening] = useState(false);
   const sessions = hosts.filter((h) => !h.error).flatMap((h) => h.sessions);
   const { handleSubmit, itemProps, setValue, values } = useForm<{ session: string; command: string }>({
-    initialValues: { session: "", command: command?.trim() ?? "" },
+    initialValues: { session: "", command: commands()[0] ?? "" },
     validation: { session: (value) => (value ? undefined : "Choose a session") },
     async onSubmit(values) {
       const [host, id] = JSON.parse(values.session) as [string, string];
@@ -102,7 +102,7 @@ export default function Command() {
       <Form.TextField
         title="Command"
         placeholder="Leave empty for a plain shell"
-        info="Typed into the new tab. It starts as your New Tab Command preference."
+        info="Typed into the new tab. It starts as the first of your New Tab Commands, in the preferences."
         {...itemProps.command}
       />
     </Form>

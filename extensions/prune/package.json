@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "prune",
   "title": "Prune",
-  "description": "Find large project files, review developer caches, and see local servers on your Mac.",
+  "description": "Find large files and developer caches, then review what to move to the Trash, right in Raycast.",
   "icon": "prune.png",
   "author": "gh0sty",
   "categories": [

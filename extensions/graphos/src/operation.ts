@@ -83,11 +83,25 @@ function requestHeaders(rows: OperationHeader[]): Headers {
   return headers;
 }
 
+const REQUEST_TIMEOUT_MS = 30_000;
+
 export type OperationResponse = {
   status: number;
   elapsedMs: number;
   body: string;
 };
+
+export function parseEndpoint(value: string): URL | undefined {
+  const url = URL.parse(value);
+  if (url && (url.protocol === "http:" || url.protocol === "https:") && !url.username && !url.password) {
+    return url;
+  }
+}
+
+export function overrideOrigin(endpoint: string, variantEndpoint: string): string | undefined {
+  const url = parseEndpoint(endpoint);
+  return url && url.origin !== parseEndpoint(variantEndpoint)?.origin ? url.origin : undefined;
+}
 
 export async function sendOperation(request: OperationRequest): Promise<OperationResponse> {
   const operations = parseOperations(request.query);
@@ -100,8 +114,8 @@ export async function sendOperation(request: OperationRequest): Promise<Operatio
     throw new UnsupportedOperationError();
   }
 
-  const endpoint = URL.parse(request.endpoint);
-  if (!endpoint || !["http:", "https:"].includes(endpoint.protocol) || endpoint.username || endpoint.password) {
+  const endpoint = parseEndpoint(request.endpoint);
+  if (!endpoint) {
     throw new Error("Enter an HTTP or HTTPS endpoint without embedded credentials.");
   }
 
@@ -112,12 +126,23 @@ export async function sendOperation(request: OperationRequest): Promise<Operatio
   };
   const headers = requestHeaders(request.headers);
   const start = performance.now();
-  const response = await fetch(endpoint, {
-    method: "POST",
-    headers,
-    body: JSON.stringify(body),
-    redirect: "error",
-  });
-  const text = await response.text();
-  return { status: response.status, elapsedMs: Math.round(performance.now() - start), body: text };
+  const signal = AbortSignal.timeout(REQUEST_TIMEOUT_MS);
+  try {
+    const response = await fetch(endpoint, {
+      method: "POST",
+      headers,
+      body: JSON.stringify(body),
+      redirect: "error",
+      signal,
+    });
+    const text = await response.text();
+    return { status: response.status, elapsedMs: Math.round(performance.now() - start), body: text };
+  } catch (error) {
+    if (signal.aborted) {
+      throw new Error(
+        `No complete response after ${REQUEST_TIMEOUT_MS / 1000} seconds. The endpoint may still process the operation.`,
+      );
+    }
+    throw error;
+  }
 }
