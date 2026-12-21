@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Update while.sh MCP Server] - 2026-12-21
+
+- Update while.sh in the official registry: the agent reads the company's software with each person's access, deploys apps and their databases on while's hosting, and works under your rules. Same hosted Streamable HTTP server at https://app.while.sh/mcp, with OAuth sign-in.
+
 ## [Add AU Compliance MCP Server] - 2026-12-21
 
 - Add AU Compliance MCP, a free read-only hosted Streamable HTTP server for Australian ATO Mod-89 ABN & 10% GST checks, Privacy Act APP 1.7-1.9 ADM scope, call-recording consent laws across 6 states and 2 territories, and 14 Australian AI studies. Works without credentials or sign-in, with an offline MIT stdio fallback (`npx -y au-compliance-mcp`).
