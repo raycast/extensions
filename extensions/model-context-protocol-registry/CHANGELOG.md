@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add DARWIN Income MCP] - {PR_MERGE_DATE}
+## [Add DARWIN Income MCP] - 2026-12-21
 
 - Add DARWIN Income MCP to the official registry: pay-per-call x402 server (17 tools) with scam and drainer fingerprint scans, EVM risk digests and bug-bounty scope intel; hosted Streamable HTTP at https://darwin-omega-wealth-swarm-grj8.onrender.com/income/mcp, billed per call in USDC on Base, no API key required. Official registry io.github.ryder777777/darwin-income-mcp.
 
