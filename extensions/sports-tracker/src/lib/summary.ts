@@ -1,5 +1,12 @@
 import { fetchScoreboard, fetchTeamDetail, Game, TeamDetail } from "../api/espn";
-import { fetchSnapshot, FantasySnapshot, formatPoints, myMatchup, resolveMatchup, ResolvedSide } from "../api/fantasy";
+import {
+  fetchSnapshot,
+  FantasySnapshot,
+  formatPoints,
+  findMatchup,
+  resolveMatchup,
+  ResolvedSide,
+} from "../api/fantasy";
 import { leagueByKey, LeagueDef } from "./leagues";
 import { FantasyLeagueConfig, FollowedTeam, getFantasyLeagues, getFollowedTeams } from "./storage";
 
@@ -23,6 +30,23 @@ export interface LeagueRow {
 
 /** Measured from the start time, since ESPN doesn't report when a game ended. Leaves a final up for roughly three hours. */
 const SHOW_FINAL_UNTIL_MS = 6 * 60 * 60 * 1000;
+const isRecentFinal = (g: Game) => g.completed && Date.now() - g.date.getTime() < SHOW_FINAL_UNTIL_MS;
+
+/** Live games, then followed teams, then games that just finished, upcoming games (soonest first) and older finals (newest first). */
+export function sortScores(games: Game[], isMine: (g: Game) => boolean): Game[] {
+  const rank = (g: Game) => {
+    if (g.state === "in") return 0;
+    if (isMine(g)) return 1;
+    if (isRecentFinal(g)) return 2;
+    return g.state === "pre" ? 3 : 4;
+  };
+  return [...games].sort((a, b) => {
+    if (rank(a) !== rank(b)) return rank(a) - rank(b);
+    if (a.state === "in") return Number(isMine(b)) - Number(isMine(a)) || a.date.getTime() - b.date.getTime();
+    if (a.state === "post" && b.state === "post") return b.date.getTime() - a.date.getTime();
+    return a.date.getTime() - b.date.getTime();
+  });
+}
 
 /**
  * ESPN's team endpoint moves on to the following game once one starts, so live games and recent finals come from the
@@ -30,7 +54,6 @@ const SHOW_FINAL_UNTIL_MS = 6 * 60 * 60 * 1000;
  */
 async function fetchCurrentGames(league: LeagueDef): Promise<Game[]> {
   try {
-    const isRecentFinal = (g: Game) => g.completed && Date.now() - g.date.getTime() < SHOW_FINAL_UNTIL_MS;
     return (await fetchScoreboard(league))
       .filter((g) => g.state === "in" || isRecentFinal(g))
       .sort((a, b) => Number(b.state === "in") - Number(a.state === "in") || b.date.getTime() - a.date.getTime());
@@ -76,7 +99,7 @@ export async function loadLeagueRows(inSeasonOnly = false): Promise<LeagueRow[]>
     leagues.map(async (league): Promise<LeagueRow> => {
       try {
         const snap = await fetchSnapshot(league);
-        const m = myMatchup(snap, league.myTeamId);
+        const m = findMatchup(snap, league.myTeamId);
         if (!m) return { league, snap };
         const [me, opp] = resolveMatchup(m, snap, league.myTeamId);
         if (!me || !opp) return { league, snap, me };

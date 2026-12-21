@@ -1,6 +1,6 @@
 import { Action, ActionPanel, Detail, Icon, Keyboard } from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
-import { BoxScore, BoxSide, fetchBoxScore } from "../api/boxscore";
+import { BoxScore, BoxSide, fetchBoxScore, forgetBoxScore } from "../api/boxscore";
 import { leagueByKey } from "../lib/leagues";
 import { escapeMarkdown, markdownTable } from "../lib/markdown";
 
@@ -60,6 +60,12 @@ export function GameDetail({
 }) {
   const { data, isLoading, error, revalidate } = useCachedPromise(loadBoxScore, [leagueKey, eventId]);
 
+  const refresh = () => {
+    const league = leagueByKey(leagueKey);
+    if (league) forgetBoxScore(league, eventId);
+    revalidate();
+  };
+
   const markdown = data
     ? boxScoreMarkdown(data)
     : error
@@ -77,7 +83,7 @@ export function GameDetail({
             title={error && !data ? "Try Again" : "Refresh"}
             icon={Icon.ArrowClockwise}
             shortcut={Keyboard.Shortcut.Common.Refresh}
-            onAction={revalidate}
+            onAction={refresh}
           />
           {data?.url && <Action.OpenInBrowser title="Open Game on ESPN" url={data.url} />}
         </ActionPanel>

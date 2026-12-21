@@ -32,9 +32,9 @@ function Scoreboard() {
     error,
     revalidate,
   } = useCachedPromise(
-    (key: string, offset: number) =>
-      fetchScoreboard(leagueByKey(key)!, offset === 0 ? undefined : shiftDays(new Date(), offset)),
-    [league.key, dayOffset],
+    // Keyed by date rather than by offset, or tomorrow's "previous day" would first show today's saved one.
+    (key: string, day?: string) => fetchScoreboard(leagueByKey(key)!, day ? new Date(day) : undefined),
+    [league.key, date?.toDateString()],
   );
   const { data: followed = [] } = useFollowedTeams();
   const followedIds = new Set(followed.filter((f) => f.leagueKey === league.key).map((f) => f.teamId));

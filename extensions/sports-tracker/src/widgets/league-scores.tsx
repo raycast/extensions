@@ -4,21 +4,15 @@ import { openCommand, openGame } from "../lib/launch";
 import { fetchScoreboard, Game } from "../api/espn";
 import { LEAGUES, leagueByKey } from "../lib/leagues";
 import { getFollowedTeams } from "../lib/storage";
+import { sortScores } from "../lib/summary";
 
 async function loadScores(leagueKey: string) {
   const league = leagueByKey(leagueKey) ?? LEAGUES[0];
   const [games, followed] = await Promise.all([fetchScoreboard(league), getFollowedTeams()]);
   const mine = new Set(followed.filter((f) => f.leagueKey === league.key).map((f) => f.teamId));
   const isMine = (g: Game) => mine.has(g.home.team.id) || mine.has(g.away.team.id);
-  const stateOrder = { in: 0, pre: 1, post: 2 } as const;
-  const sorted = games.sort(
-    (a, b) =>
-      Number(isMine(b)) - Number(isMine(a)) ||
-      stateOrder[a.state] - stateOrder[b.state] ||
-      a.date.getTime() - b.date.getTime(),
-  );
   // An array, not a Set: cached results are stored as JSON.
-  return { league, games: sorted.slice(0, 12), followedIds: [...mine] };
+  return { league, games: sortScores(games, isMine).slice(0, 12), followedIds: [...mine] };
 }
 
 function score(g: Game) {

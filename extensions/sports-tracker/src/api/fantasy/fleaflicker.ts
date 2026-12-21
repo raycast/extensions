@@ -1,4 +1,5 @@
 import { getJson } from "../../lib/http";
+import { forgetSaved, getSaved, setSaved } from "../../lib/saved";
 import { FantasyLeagueConfig } from "../../lib/storage";
 import { DiscoveredLeague, FantasyMatchup, FantasySnapshot, FantasyTeam, MatchupPlayers, PlayerScore } from "./types";
 
@@ -23,6 +24,19 @@ interface RawTeam {
   pointsFor?: Num;
   pointsAgainst?: Num;
   owners?: { displayName?: string }[];
+}
+interface RawDay {
+  duration?: string;
+  ordinal?: number;
+  startEpochMilli?: string;
+  isNow?: boolean;
+}
+interface RawPeriod {
+  ordinal?: number;
+  value?: number;
+  containsNow?: boolean;
+  low?: RawDay;
+  high?: RawDay;
 }
 interface RawGame {
   id: string;
@@ -58,7 +72,7 @@ export async function fetchFleaflickerSnapshot(cfg: FantasyLeagueConfig): Promis
   const [standings, board] = await Promise.all([
     getJson<{ league?: { name?: string }; divisions?: { teams: RawTeam[] }[] }>(`${API}/FetchLeagueStandings?${q}`),
     getJson<{
-      schedulePeriod?: { ordinal?: number; value?: number; containsNow?: boolean; low?: { isNow?: boolean } };
+      schedulePeriod?: RawPeriod;
       games?: RawGame[];
     }>(`${API}/FetchLeagueScoreboard?${q}`),
   ]);
@@ -95,6 +109,7 @@ export async function fetchFleaflickerSnapshot(cfg: FantasyLeagueConfig): Promis
     teams,
     matchups,
     url: `https://www.fleaflicker.com/${cfg.sport.toLowerCase()}/leagues/${cfg.leagueId}`,
+    days: startedDays(board.schedulePeriod),
   };
 }
 
@@ -105,8 +120,9 @@ interface RawLineupPlayer {
 
 interface RawBoxscore {
   game?: { away: RawTeam; home: RawTeam };
-  scoringPeriod?: { ordinal?: number };
-  eligiblePeriods?: { ordinal: number; duration?: string; startEpochMilli?: string }[];
+  /** Totals for the whole matchup, whichever day was requested */
+  pointsAway?: { total?: { value?: Num } };
+  pointsHome?: { total?: { value?: Num } };
   lineups?: {
     group?: string;
     slots?: { position?: { label?: string }; away?: RawLineupPlayer; home?: RawLineupPlayer }[];
@@ -149,29 +165,79 @@ function sumDays(days: PlayerScore[][]): PlayerScore[] {
   return [...totals.values()];
 }
 
+interface DayLineups {
+  away: PlayerScore[];
+  home: PlayerScore[];
+}
+
+const savedDaysKey = (cfg: FantasyLeagueConfig, matchupId: string) =>
+  `flea-days:${cfg.sport}:${cfg.leagueId}:${matchupId}`;
+
+export function forgetFleaflickerDays(cfg: FantasyLeagueConfig, matchupId: string) {
+  forgetSaved(savedDaysKey(cfg, matchupId));
+}
+
 export async function fetchFleaflickerPlayers(
   cfg: FantasyLeagueConfig,
+  snap: FantasySnapshot,
   matchup: FantasyMatchup,
 ): Promise<MatchupPlayers> {
   const url = `${API}/FetchLeagueBoxscore?sport=${cfg.sport}&league_id=${cfg.leagueId}&fantasy_game_id=${matchup.id}`;
-  const box = await getJson<RawBoxscore>(url);
-  if (!box.game) throw new Error("Fleaflicker didn't return a box score for this matchup.");
-  const { away, home } = box.game;
+  const fetchBox = async (day?: number) => {
+    const box = await getJson<RawBoxscore>(day === undefined ? url : `${url}&scoring_period=${day}`);
+    if (!box.game) throw new Error("Fleaflicker didn't return a box score for this matchup.");
+    return box as RawBoxscore & Required<Pick<RawBoxscore, "game">>;
+  };
+  const lineups = (box: RawBoxscore): DayLineups => ({
+    away: boxscorePlayers(box, "away"),
+    home: boxscorePlayers(box, "home"),
+  });
 
   // Outside football a matchup spans several days, and each box score covers one of them.
-  const otherDays = (box.eligiblePeriods ?? []).filter(
-    (p) =>
-      p.duration === "DAY" && p.ordinal !== box.scoringPeriod?.ordinal && Number(p.startEpochMilli ?? 0) <= Date.now(),
-  );
-  if (otherDays.length === 0) {
-    return { [String(away.id)]: boxscorePlayers(box, "away"), [String(home.id)]: boxscorePlayers(box, "home") };
-  }
-  const others = await Promise.all(
-    otherDays.reverse().map((p) => getJson<RawBoxscore>(`${url}&scoring_period=${p.ordinal}`)),
-  );
-  const days = [box, ...others];
-  return {
-    [String(away.id)]: sumDays(days.map((d) => boxscorePlayers(d, "away"))),
-    [String(home.id)]: sumDays(days.map((d) => boxscorePlayers(d, "home"))),
+  const [today, ...pastDays] = snap.days ?? [];
+  const key = savedDaysKey(cfg, matchup.id);
+  const saved = getSaved<Record<string, DayLineups>>(key) ?? {};
+  const loadPastDays = (known: Record<string, DayLineups>) =>
+    Promise.all(pastDays.map(async (day) => known[day] ?? lineups(await fetchBox(day))));
+
+  const [box, loaded] = await Promise.all([fetchBox(today), loadPastDays(saved)]);
+  const { away, home } = box.game;
+  const total = (past: DayLineups[]) => {
+    const days = [lineups(box), ...past];
+    return { away: sumDays(days.map((d) => d.away)), home: sumDays(days.map((d) => d.home)) };
   };
+
+  let past = loaded;
+  let players = past.length ? total(past) : lineups(box);
+  if (past.length) {
+    // Saved days can miss a later stat correction. Every box score has the matchup's total, so compare with that.
+    const matches =
+      addsUpTo(players.away, box.pointsAway?.total?.value?.value) &&
+      addsUpTo(players.home, box.pointsHome?.total?.value?.value);
+    if (!matches && pastDays.some((day) => saved[day])) {
+      past = await loadPastDays({});
+      players = total(past);
+    }
+    if (past !== loaded || pastDays.some((day) => !saved[day])) {
+      setSaved(key, Object.fromEntries(pastDays.map((day, i) => [day, past[i]])));
+    }
+  }
+  return { [String(away.id)]: players.away, [String(home.id)]: players.home };
+}
+
+function addsUpTo(players: PlayerScore[], expected?: number): boolean {
+  if (expected === undefined) return true;
+  const sum = players.reduce((acc, p) => acc + (p.starter ? (p.points ?? 0) : 0), 0);
+  return Math.abs(sum - expected) < 0.05;
+}
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** Days of a multi-day matchup that have started, newest first. */
+function startedDays(period?: RawPeriod): number[] | undefined {
+  const { low, high } = period ?? {};
+  if (low?.duration !== "DAY" || low.ordinal === undefined || high?.ordinal === undefined) return undefined;
+  const elapsed = Math.floor((Date.now() - Number(low.startEpochMilli)) / DAY_MS);
+  const last = Math.max(low.ordinal, Math.min(high.ordinal, low.ordinal + elapsed));
+  return Array.from({ length: last - low.ordinal + 1 }, (_, i) => last - i);
 }

@@ -1,5 +1,6 @@
 import { getJson } from "../lib/http";
 import { LeagueDef } from "../lib/leagues";
+import { forgetSaved, getSaved, setSaved } from "../lib/saved";
 import { BASE, formatStart, GameState } from "./espn";
 
 export interface BoxSide {
@@ -33,12 +34,12 @@ export interface BoxScore {
 }
 
 interface RawSummary {
-  header: {
+  header?: {
     links?: { href: string }[];
     competitions: {
       date: string;
       timeValid?: boolean;
-      status: { type: { state: GameState; shortDetail?: string } };
+      status: { type: { state: GameState; completed?: boolean; shortDetail?: string } };
       competitors: {
         homeAway: "home" | "away";
         score?: string;
@@ -104,9 +105,21 @@ const TEAM_STATS: Record<string, string[]> = {
 
 const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1).toLowerCase();
 
+const savedKey = (league: LeagueDef, eventId: string) => `box:${league.key}:${eventId}`;
+
+/** Finished games are saved a day after they start, once late stat corrections are in. */
+const SAVE_AFTER_MS = 24 * 60 * 60 * 1000;
+
+export function forgetBoxScore(league: LeagueDef, eventId: string) {
+  forgetSaved(savedKey(league, eventId));
+}
+
 export async function fetchBoxScore(league: LeagueDef, eventId: string): Promise<BoxScore> {
+  const saved = getSaved<BoxScore>(savedKey(league, eventId));
+  if (saved) return saved;
+
   const data = await getJson<RawSummary>(`${BASE}/${league.sport}/${league.league}/summary?event=${eventId}`);
-  const comp = data.header.competitions[0];
+  const comp = data.header?.competitions?.[0];
   const away = comp?.competitors.find((c) => c.homeAway === "away");
   const home = comp?.competitors.find((c) => c.homeAway === "home");
   if (!comp || !away || !home) throw new Error("ESPN has no details for this game.");
@@ -160,11 +173,11 @@ export async function fetchBoxScore(league: LeagueDef, eventId: string): Promise
       ? [...awayStats.keys()].slice(0, 10)
       : (TEAM_STATS[league.sport] ?? []).filter((l) => awayStats.has(l));
 
-  return {
+  const box: BoxScore = {
     state,
     detail: state === "pre" ? formatStart(new Date(comp.date), comp.timeValid !== false) : (shortDetail ?? "Live"),
     venue: data.gameInfo?.venue?.fullName,
-    url: data.header.links?.[0]?.href,
+    url: data.header?.links?.[0]?.href,
     away: side(away),
     home: side(home),
     goals: (data.keyEvents ?? [])
@@ -177,4 +190,8 @@ export async function fetchBoxScore(league: LeagueDef, eventId: string): Promise
       homeStats.get(l) ?? "–",
     ]),
   };
+  if (comp.status.type.completed && Date.now() - new Date(comp.date).getTime() > SAVE_AFTER_MS) {
+    setSaved(savedKey(league, eventId), box);
+  }
+  return box;
 }

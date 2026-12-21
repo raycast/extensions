@@ -1,7 +1,16 @@
 import { Cache } from "@raycast/api";
 import { getJson } from "../../lib/http";
+import { getSaved, setSaved } from "../../lib/saved";
 import { FantasyLeagueConfig } from "../../lib/storage";
-import { DiscoveredLeague, FantasyMatchup, FantasySnapshot, FantasyTeam, MatchupPlayers } from "./types";
+import {
+  DiscoveredLeague,
+  FantasyMatchup,
+  FantasySnapshot,
+  FantasyTeam,
+  findMatchup,
+  LoadedMatchup,
+  MatchupPlayers,
+} from "./types";
 
 const API = "https://api.sleeper.app/v1";
 const avatarUrl = (id?: string | null) => (id ? `https://sleepercdn.com/avatars/thumbs/${id}` : undefined);
@@ -88,13 +97,50 @@ export async function discoverSleeperLeagues(
 
 const pts = (whole?: number, dec?: number) => (whole ?? 0) + (dec ?? 0) / 100;
 
-export async function fetchSleeperSnapshot(cfg: FantasyLeagueConfig): Promise<FantasySnapshot> {
+interface SleeperData {
+  league: SleeperLeague;
+  rosters: SleeperRoster[];
+  users: SleeperUser[];
+  isCurrent: boolean;
+  week: number;
+  matchups: SleeperMatchup[];
+}
+
+async function fetchLeagueData(cfg: FantasyLeagueConfig): Promise<SleeperData> {
+  const fetchWeek = async (week: number) =>
+    (await getJson<SleeperMatchup[] | null>(`${API}/league/${cfg.leagueId}/matchups/${week}`)) ?? [];
+
+  // The week is only known after the first response, so start with last time's and refetch if it has changed.
+  const weekKey = `sleeper-week:${cfg.leagueId}`;
+  const lastWeek = getSaved<number>(weekKey);
+  const guess = lastWeek === undefined ? undefined : fetchWeek(lastWeek).catch(() => undefined);
+
   const [league, rosters, users, state] = await Promise.all([
     getJson<SleeperLeague>(`${API}/league/${cfg.leagueId}`),
     getJson<SleeperRoster[]>(`${API}/league/${cfg.leagueId}/rosters`),
     getJson<SleeperUser[]>(`${API}/league/${cfg.leagueId}/users`),
     getSleeperState(cfg.sport),
   ]);
+  // Past seasons: show the final week that was scored instead of the live NFL week.
+  const isCurrent = league.season === state.season;
+  const week = isCurrent
+    ? Math.max(1, state.display_week ?? state.week)
+    : (league.settings?.last_scored_leg ?? league.settings?.leg ?? 1);
+
+  let matchups: SleeperMatchup[] = [];
+  if (league.status !== "pre_draft" && league.status !== "drafting") {
+    matchups = (week === lastWeek ? await guess : undefined) ?? (await fetchWeek(week));
+    if (week !== lastWeek) setSaved(weekKey, week);
+  }
+  return { league, rosters, users, isCurrent, week, matchups };
+}
+
+export async function fetchSleeperSnapshot(cfg: FantasyLeagueConfig): Promise<FantasySnapshot> {
+  return toSnapshot(cfg, await fetchLeagueData(cfg));
+}
+
+function toSnapshot(cfg: FantasyLeagueConfig, data: SleeperData): FantasySnapshot {
+  const { league, rosters, users, isCurrent, week } = data;
   const userById = new Map(users.map((u) => [u.user_id, u]));
 
   const teams: FantasyTeam[] = rosters.map((r) => {
@@ -112,25 +158,15 @@ export async function fetchSleeperSnapshot(cfg: FantasyLeagueConfig): Promise<Fa
     };
   });
 
-  // Past seasons: show the final week that was scored instead of the live NFL week.
-  const isCurrent = league.season === state.season;
-  const week = isCurrent
-    ? Math.max(1, state.display_week ?? state.week)
-    : (league.settings?.last_scored_leg ?? league.settings?.leg ?? 1);
-
-  let matchups: FantasyMatchup[] = [];
-  if (league.status !== "pre_draft" && league.status !== "drafting") {
-    const raw = await getJson<SleeperMatchup[] | null>(`${API}/league/${cfg.leagueId}/matchups/${week}`);
-    const byId = new Map<number, SleeperMatchup[]>();
-    for (const m of raw ?? []) {
-      if (m.matchup_id == null) continue;
-      byId.set(m.matchup_id, [...(byId.get(m.matchup_id) ?? []), m]);
-    }
-    matchups = [...byId.entries()].map(([id, sides]) => ({
-      id: String(id),
-      sides: sides.map((s) => ({ teamId: String(s.roster_id), score: s.custom_points ?? s.points ?? 0 })),
-    }));
+  const byId = new Map<number, SleeperMatchup[]>();
+  for (const m of data.matchups) {
+    if (m.matchup_id == null) continue;
+    byId.set(m.matchup_id, [...(byId.get(m.matchup_id) ?? []), m]);
   }
+  const matchups: FantasyMatchup[] = [...byId.entries()].map(([id, sides]) => ({
+    id: String(id),
+    sides: sides.map((s) => ({ teamId: String(s.roster_id), score: s.custom_points ?? s.points ?? 0 })),
+  }));
 
   return {
     leagueName: league.name,
@@ -151,10 +187,18 @@ type PlayerIndex = Record<string, PlayerInfo>;
 const playerCache = new Cache({ namespace: "sleeper-players" });
 const DAY_MS = 24 * 60 * 60 * 1000;
 
+function readPlayerCache(sport: string): { at: number; players: PlayerIndex } | undefined {
+  try {
+    return JSON.parse(playerCache.get(sport) ?? "") as { at: number; players: PlayerIndex };
+  } catch {
+    // Nothing saved yet, or the entry is damaged: download it again.
+    return undefined;
+  }
+}
+
 /** Sleeper only returns its whole player list (about 15 MB) and asks for at most one download a day, so keep the few fields we show. */
 async function getPlayerIndex(sport: string): Promise<PlayerIndex> {
-  const raw = playerCache.get(sport);
-  const cached = raw ? (JSON.parse(raw) as { at: number; players: PlayerIndex }) : undefined;
+  const cached = readPlayerCache(sport);
   if (cached && Date.now() - cached.at < DAY_MS) return cached.players;
   try {
     const all = await getJson<
@@ -162,7 +206,7 @@ async function getPlayerIndex(sport: string): Promise<PlayerIndex> {
         string,
         { full_name?: string; first_name?: string; last_name?: string; position?: string | null; team?: string | null }
       >
-    >(`${API}/players/${sport}`);
+    >(`${API}/players/${sport}`, undefined, 30_000);
     const players: PlayerIndex = {};
     for (const [id, p] of Object.entries(all)) {
       const name = p.full_name || [p.first_name, p.last_name].filter(Boolean).join(" ");
@@ -179,21 +223,28 @@ async function getPlayerIndex(sport: string): Promise<PlayerIndex> {
 const NON_STARTING_SLOTS = new Set(["BN", "IR", "TAXI"]);
 const slotLabel = (slot?: string) => slot?.replace("SUPER_FLEX", "SFLEX").replace("_", " ");
 
-export async function fetchSleeperPlayers(
-  cfg: FantasyLeagueConfig,
-  snap: FantasySnapshot,
+/** The league and the players of `teamId`'s current matchup. */
+export async function fetchSleeperMatchup(cfg: FantasyLeagueConfig, teamId?: string): Promise<LoadedMatchup> {
+  const indexRequest = getPlayerIndex(cfg.sport);
+  // Reported below when it's needed; without this a failure would go unhandled while the league loads.
+  indexRequest.catch(() => undefined);
+
+  const data = await fetchLeagueData(cfg);
+  const snap = toSnapshot(cfg, data);
+  const matchup = findMatchup(snap, teamId);
+  return { snap, matchup, players: matchup ? matchupPlayers(data, matchup, await indexRequest) : {} };
+}
+
+function matchupPlayers(
+  { league, matchups }: SleeperData,
   matchup: FantasyMatchup,
-): Promise<MatchupPlayers> {
-  const [league, raw, index] = await Promise.all([
-    getJson<SleeperLeague>(`${API}/league/${cfg.leagueId}`),
-    getJson<SleeperMatchup[] | null>(`${API}/league/${cfg.leagueId}/matchups/${snap.week ?? 1}`),
-    getPlayerIndex(cfg.sport),
-  ]);
+  index: PlayerIndex,
+): MatchupPlayers {
   const slots = (league.roster_positions ?? []).filter((p) => !NON_STARTING_SLOTS.has(p));
 
   const result: MatchupPlayers = {};
   for (const { teamId } of matchup.sides) {
-    const side = raw?.find((m) => String(m.roster_id) === teamId);
+    const side = matchups.find((m) => String(m.roster_id) === teamId);
     const starters = side?.starters ?? [];
     const player = (id: string, starter: boolean, slot?: string) => {
       const [name, position, proTeam] = index[id] ?? [`Player ${id}`, "", ""];

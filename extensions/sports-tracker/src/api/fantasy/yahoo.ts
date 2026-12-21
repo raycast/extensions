@@ -1,5 +1,5 @@
 import { getPreferenceValues, OAuth } from "@raycast/api";
-import { getJson } from "../../lib/http";
+import { getJson, HttpError } from "../../lib/http";
 import { FantasyLeagueConfig } from "../../lib/storage";
 import { DiscoveredLeague, FantasyMatchup, FantasySnapshot, FantasyTeam, MatchupPlayers } from "./types";
 
@@ -25,14 +25,34 @@ async function tokenRequest(params: Record<string, string>): Promise<OAuth.Token
   const { clientId, clientSecret } = credentials();
   const res = await fetch(TOKEN_URL, {
     method: "POST",
+    signal: AbortSignal.timeout(10_000),
     headers: {
       "Content-Type": "application/x-www-form-urlencoded",
       Authorization: `Basic ${Buffer.from(`${clientId}:${clientSecret}`).toString("base64")}`,
     },
     body: new URLSearchParams({ client_id: clientId, client_secret: clientSecret, ...params }),
   });
-  if (!res.ok) throw new Error(`Yahoo sign-in failed: ${res.status} ${await res.text()}`);
+  if (!res.ok) throw new HttpError(res.status, `Yahoo sign-in failed: ${res.status} ${await res.text()}`);
   return (await res.json()) as OAuth.TokenResponse;
+}
+
+let refreshing: Promise<string | undefined> | undefined;
+
+/** Returns a new access token, or undefined when Yahoo no longer accepts the refresh token. Other failures keep the sign-in. */
+async function refreshTokens(refreshToken: string): Promise<string | undefined> {
+  try {
+    const refreshed = await tokenRequest({ grant_type: "refresh_token", refresh_token: refreshToken });
+    // Yahoo does not always return a new refresh token; keep the old one.
+    await client.setTokens({ ...refreshed, refresh_token: refreshed.refresh_token ?? refreshToken });
+    return refreshed.access_token;
+  } catch (e) {
+    if (!(e instanceof HttpError) || (e.status !== 400 && e.status !== 401)) throw e;
+    // A widget or the menu bar may have refreshed at the same moment.
+    const latest = await client.getTokens();
+    if (latest?.accessToken && !latest.isExpired()) return latest.accessToken;
+    await client.removeTokens();
+    return undefined;
+  }
 }
 
 export const YAHOO_SIGNED_OUT = "Signed out of Yahoo. Sign in again with Add Fantasy League → Yahoo.";
@@ -48,14 +68,12 @@ async function authorize(interactive: boolean): Promise<string> {
   if (tokens?.accessToken && !tokens.isExpired()) return tokens.accessToken;
 
   if (tokens?.refreshToken) {
-    try {
-      const refreshed = await tokenRequest({ grant_type: "refresh_token", refresh_token: tokens.refreshToken });
-      // Yahoo does not always return a new refresh token; keep the old one.
-      await client.setTokens({ ...refreshed, refresh_token: refreshed.refresh_token ?? tokens.refreshToken });
-      return refreshed.access_token;
-    } catch {
-      await client.removeTokens();
-    }
+    // Requests run in parallel, so they share one refresh: Yahoo may reject a second use of the same token.
+    refreshing ??= refreshTokens(tokens.refreshToken).finally(() => {
+      refreshing = undefined;
+    });
+    const accessToken = await refreshing;
+    if (accessToken) return accessToken;
   }
 
   if (!interactive) throw new Error(YAHOO_SIGNED_OUT);

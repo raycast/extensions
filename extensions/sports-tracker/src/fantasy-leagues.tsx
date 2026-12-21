@@ -5,7 +5,7 @@ import {
   fetchSnapshot,
   FantasySnapshot,
   formatPoints,
-  myMatchup,
+  findMatchup,
   PROVIDERS,
   recordString,
   resolveMatchup,
@@ -76,7 +76,7 @@ function FantasyLeagues() {
             const s = snaps[l.key];
             const snap = s && !("error" in s) ? s : undefined;
             const me = snap?.teams.find((t) => t.id === l.myTeamId);
-            const m = snap ? myMatchup(snap, l.myTeamId) : undefined;
+            const m = snap ? findMatchup(snap, l.myTeamId) : undefined;
             const sides = m && snap ? resolveMatchup(m, snap, l.myTeamId) : [];
             const [mine, opp] = sides;
             const accessories: List.Item.Accessory[] = [];

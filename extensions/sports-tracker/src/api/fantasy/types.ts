@@ -51,6 +51,19 @@ export interface FantasySnapshot {
   teams: FantasyTeam[];
   matchups: FantasyMatchup[];
   url?: string;
+  /** Fleaflicker, outside football: days of the matchup that have started, newest first */
+  days?: number[];
+}
+
+export interface LoadedMatchup {
+  snap: FantasySnapshot;
+  /** Missing when the team has no matchup this week */
+  matchup?: FantasyMatchup;
+  players: MatchupPlayers;
+}
+
+export function findMatchup(snap: FantasySnapshot, teamId?: string): FantasyMatchup | undefined {
+  return teamId ? snap.matchups.find((m) => m.sides.some((s) => s.teamId === teamId)) : undefined;
 }
 
 /** A league found while browsing a provider account, ready to be saved. */

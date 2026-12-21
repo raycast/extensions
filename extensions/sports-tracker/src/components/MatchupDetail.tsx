@@ -1,23 +1,19 @@
 import { Action, ActionPanel, Detail, Icon, Keyboard } from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
-import {
-  fetchMatchupPlayers,
-  fetchSnapshot,
-  formatPoints,
-  MatchupPlayers,
-  PlayerScore,
-  PROVIDERS,
-  resolveMatchup,
-} from "../api/fantasy";
+import { fetchMatchup, forgetSavedMatchup, formatPoints, PlayerScore, PROVIDERS, resolveMatchup } from "../api/fantasy";
 import { escapeMarkdown, markdownTable } from "../lib/markdown";
 import { FantasyLeagueConfig } from "../lib/storage";
 import { LeagueDetail } from "./LeagueDetail";
 
 async function loadMatchup(league: FantasyLeagueConfig, teamId?: string) {
-  const snap = await fetchSnapshot(league);
-  const matchup = teamId ? snap.matchups.find((m) => m.sides.some((s) => s.teamId === teamId)) : undefined;
-  const players: MatchupPlayers = matchup ? await fetchMatchupPlayers(league, snap, matchup) : {};
-  return { url: snap.url, week: snap.week, sides: matchup ? resolveMatchup(matchup, snap, teamId) : [], players };
+  const { snap, matchup, players } = await fetchMatchup(league, teamId);
+  return {
+    url: snap.url,
+    week: snap.week,
+    matchupId: matchup?.id,
+    sides: matchup ? resolveMatchup(matchup, snap, teamId) : [],
+    players,
+  };
 }
 
 type Pair = [left?: PlayerScore, right?: PlayerScore];
@@ -109,6 +105,11 @@ export function MatchupDetail({
 }) {
   const { data, isLoading, error, revalidate } = useCachedPromise(loadMatchup, [league, teamId]);
 
+  const refresh = () => {
+    if (data?.matchupId) forgetSavedMatchup(league, data.matchupId);
+    revalidate();
+  };
+
   const markdown = data
     ? matchupMarkdown(data)
     : error
@@ -126,7 +127,7 @@ export function MatchupDetail({
             title={error && !data ? "Try Again" : "Refresh"}
             icon={Icon.ArrowClockwise}
             shortcut={Keyboard.Shortcut.Common.Refresh}
-            onAction={revalidate}
+            onAction={refresh}
           />
           <Action.Push title="Show League" icon={Icon.List} target={<LeagueDetail league={league} />} />
           {data?.url && <Action.OpenInBrowser title={`Open in ${PROVIDERS[league.provider].title}`} url={data.url} />}

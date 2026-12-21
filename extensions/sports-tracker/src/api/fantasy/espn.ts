@@ -1,7 +1,7 @@
 import { getPreferenceValues } from "@raycast/api";
 import { getJson, HttpError } from "../../lib/http";
 import { FantasyLeagueConfig } from "../../lib/storage";
-import { FantasyMatchup, FantasySnapshot, FantasyTeam, MatchupPlayers } from "./types";
+import { FantasyMatchup, FantasySnapshot, FantasyTeam, findMatchup, LoadedMatchup, MatchupPlayers } from "./types";
 
 export const ESPN_GAMES = [
   { value: "ffl", title: "Football", site: "football" },
@@ -113,7 +113,10 @@ export function espnLeagueName(league: RawLeague) {
 }
 
 export async function fetchEspnSnapshot(cfg: FantasyLeagueConfig): Promise<FantasySnapshot> {
-  const league = await fetchEspnLeague(cfg.sport, cfg.leagueId, cfg.season);
+  return toSnapshot(cfg, await fetchEspnLeague(cfg.sport, cfg.leagueId, cfg.season));
+}
+
+function toSnapshot(cfg: FantasyLeagueConfig, league: RawLeague): FantasySnapshot {
   const members = new Map((league.members ?? []).map((m) => [m.id, m]));
 
   const teams: FantasyTeam[] = (league.teams ?? []).map((t) => {
@@ -189,16 +192,22 @@ const FOOTBALL_POSITIONS: Record<number, string> = {
   16: "D/ST",
 };
 
-export async function fetchEspnPlayers(
-  cfg: FantasyLeagueConfig,
-  snap: FantasySnapshot,
-  matchup: FantasyMatchup,
-): Promise<MatchupPlayers> {
-  // mBoxscore includes points per player. mMatchup does too, but is over ten times larger.
-  const filter = { schedule: { filterMatchupPeriodIds: { value: [snap.week ?? 1] } } };
-  const league = await fetchEspnLeague(cfg.sport, cfg.leagueId, cfg.season, ["mBoxscore"], {
-    "X-Fantasy-Filter": JSON.stringify(filter),
-  });
+/** The league and the players of `teamId`'s current matchup, in one request. */
+export async function fetchEspnMatchup(cfg: FantasyLeagueConfig, teamId?: string): Promise<LoadedMatchup> {
+  // mBoxscore includes points per player. Unfiltered it returns every week of the season (several MB).
+  const league = await fetchEspnLeague(
+    cfg.sport,
+    cfg.leagueId,
+    cfg.season,
+    ["mTeam", "mSettings", "mStatus", "mMatchupScore", "mBoxscore"],
+    { "X-Fantasy-Filter": JSON.stringify({ schedule: { filterCurrentMatchupPeriod: { value: true } } }) },
+  );
+  const snap = toSnapshot(cfg, league);
+  const matchup = findMatchup(snap, teamId);
+  return { snap, matchup, players: matchup ? matchupPlayers(cfg, league, matchup) : {} };
+}
+
+function matchupPlayers(cfg: FantasyLeagueConfig, league: RawLeague, matchup: FantasyMatchup): MatchupPlayers {
   const raw = league.schedule?.find((m) => String(m.id) === matchup.id);
   const reserve = RESERVE_SLOTS[cfg.sport] ?? [];
   const football = cfg.sport === "ffl";
