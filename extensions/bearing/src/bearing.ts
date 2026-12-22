@@ -78,6 +78,8 @@ export type Task = {
   done: boolean;
   priority: number;
   due?: string;
+  /** "17:00", when it is due at a time of day. */
+  time?: string;
   area?: string;
   sub_project?: string;
   goal?: string;
@@ -118,7 +120,8 @@ const storedToken = async (remote: boolean) => {
 export async function call(name: string, args: Record<string, unknown> = {}, silent = false): Promise<string> {
   const remote = await cloud();
   if (remote && (name === "start_focus" || name === "stop_focus")) throw new Error(FOCUS);
-  if (remote) args = { ...args, offset: new Date().getTimezoneOffset() }; // the cloud works in UTC; this keeps "today" yours
+  if (remote)
+    args = { ...args, offset: new Date().getTimezoneOffset(), tz: Intl.DateTimeFormat().resolvedOptions().timeZone }; // the cloud works in UTC; this keeps "today" yours
   const token = silent ? await storedToken(remote) : await signIn({ remote });
   const post = async (method: string, params: object) => {
     // Checked again right before each send, because signing in can take minutes.
@@ -208,6 +211,19 @@ export const at = (s: string) => new Date(s.replace(" ", "T"));
 export const clock = (s: string) => at(s).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
 export const key = (d: Date) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+export const lifeAreas = ["Work", "Money", "Learning", "Body", "Mind", "Rest", "Partner", "Family", "Friends", "Joy"];
+export type Rituals = {
+  one_thing?: { title: string; done: boolean };
+  week_review?: { date: string; wins: string[]; improve: string[]; top: string[] };
+  life_check?: { date: string; scores: Record<string, number>; lowest: string[] };
+};
+/** When a task is due, midnight if it has no time. */
+export const dueAt = (t: { due: string; time?: string }) => new Date(`${t.due}T${t.time ?? "00:00"}`);
+/** "17:00", or empty for midnight, which stands for no time. */
+export const timeOf = (d: Date) => {
+  const t = `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+  return t === "00:00" ? "" : t;
+};
 /** "in 25 min", "in 2 h 5 min". */
 export const until = (ms: number) => {
   const m = ms <= 0 ? 0 : Math.max(1, Math.round(ms / 60_000));

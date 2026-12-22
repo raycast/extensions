@@ -1,8 +1,8 @@
 import { Action, ActionPanel, Form, Icon, popToRoot, useNavigation } from "@raycast/api";
 import { useCachedPromise, useForm } from "@raycast/utils";
-import { act, call, day, key, priorities, read, Task } from "./bearing";
+import { act, call, dueAt, key, priorities, read, Task, timeOf } from "./bearing";
+import { addParsed, Overview } from "./parse";
 
-type Overview = { classes: { name: string; sub_projects?: string[] }[]; projects: { name: string }[] };
 type Values = { title: string; area: string; due: Date | null; priority: string; notes: string };
 
 /** Adds a task, or changes one when `task` is given. */
@@ -13,7 +13,7 @@ export function TaskForm({ task, onSaved }: { task?: Task; onSaved?: () => void 
     initialValues: {
       title: task?.title ?? "",
       area: task?.area ?? "",
-      due: task?.due ? day(task.due) : null,
+      due: task?.due ? dueAt({ due: task.due, time: task.time }) : null,
       priority: String(task?.priority ?? 1),
       notes: "",
     },
@@ -23,12 +23,17 @@ export function TaskForm({ task, onSaved }: { task?: Task; onSaved?: () => void 
         title: v.title.trim(),
         area: v.area,
         due: v.due ? key(v.due) : "",
+        ...(v.due && { time: timeOf(v.due) }),
         priority: Number(v.priority),
         ...((v.notes ?? "").trim() ? { notes: (v.notes ?? "").trim() } : {}), // the Notes field only shows for new tasks
       };
       const ok = task
         ? await act("Saving", () => call("update_task", { id: task.id, ...args }), "Saved")
-        : await act("Adding", () => call("add_task", { ...args, typed: !v.area && !v.due }), `Added ${args.title}`);
+        : await act(
+            "Adding",
+            async () => call("add_task", v.area || v.due ? args : { ...args, ...(await addParsed(args.title)) }),
+            `Added ${args.title}`,
+          );
       if (!ok) return;
       onSaved?.();
       if (task || onSaved)
@@ -56,7 +61,7 @@ export function TaskForm({ task, onSaved }: { task?: Task; onSaved?: () => void 
           <Form.Dropdown.Item key={a} value={a} title={a} icon={Icon.Folder} />
         ))}
       </Form.Dropdown>
-      <Form.DatePicker {...itemProps.due} title="Due" type={Form.DatePicker.Type.Date} />
+      <Form.DatePicker {...itemProps.due} title="Due" />
       <Form.Dropdown {...itemProps.priority} title="Priority">
         {priorities.map((p) => (
           <Form.Dropdown.Item

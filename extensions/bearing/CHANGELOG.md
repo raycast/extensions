@@ -1,5 +1,12 @@
 # Bearing Changelog
 
+## [Typed Dates and New Commands] - {PR_MERGE_DATE}
+
+- Quick Add reads due dates and times ("next Fri 5pm", "in 3 days", "eod", "the 1st"), priorities ("p1", "!!", "urgent") and your classes and projects ("#bio", "for Biology") out of what you type.
+- Due times are saved with the task, on this Mac and in the cloud.
+- Just 5 Minutes, Set Today's One Thing, Weekly Review and Life Check commands.
+- AI tools to read your one thing, weekly review and life check, and to set today's one thing.
+
 ## [Initial Version] - 2026-12-21
 
 - Day Overview in the menu bar: now and next, focus timer, tasks due.

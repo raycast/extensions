@@ -1,7 +1,7 @@
 import { Action, ActionPanel, Alert, Color, confirmAlert, Icon, Keyboard, List } from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
 import { useState } from "react";
-import { act, call, day, key, priorities, read, run, Task, tint } from "./bearing";
+import { act, call, clock, day, key, priorities, read, run, Task, tint } from "./bearing";
 import { TaskForm } from "./new-task";
 
 const plus = (n: number) => {
@@ -75,6 +75,7 @@ export default function Tasks() {
               keywords={[t.area, t.sub_project, t.goal].filter((x): x is string => !!x)}
               accessories={[
                 ...(t.goal ? [{ icon: Icon.Flag, tooltip: `Goal: ${t.goal}` }] : []),
+                ...(t.due && t.time ? [{ text: clock(`${t.due} ${t.time}`) }] : []),
                 ...(t.due
                   ? [{ date: { value: day(t.due), color: t.due < today ? Color.Red : undefined }, tooltip: "Due" }]
                   : []),
