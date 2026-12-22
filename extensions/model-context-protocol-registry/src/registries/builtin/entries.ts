@@ -8127,6 +8127,18 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     },
   },
   {
+    name: "skipcalls",
+    title: "SkipCalls",
+    description:
+      "Run your SkipCalls AI phone receptionist: review calls and transcripts, update the greeting and transfer numbers, book appointments and send texts to callers. Hosted remote server with OAuth sign-in in the browser, no API key to paste. A SkipCalls account is required.",
+    icon: "https://skipcalls.com/icon.svg",
+    homepage: "https://skipcalls.com",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://be.skipcalls.com/mcp"],
+    },
+  },
+  {
     name: "skycloak",
     title: "Skycloak",
     description:
