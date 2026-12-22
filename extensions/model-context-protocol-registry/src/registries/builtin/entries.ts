@@ -10126,6 +10126,19 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     },
     remoteUrl: "https://mcp.nodewright.com/mcp",
   },
+  {
+    name: "pdata-prediction-markets",
+    title: "pdata Prediction Markets",
+    description:
+      "Read-only prediction-market odds, volume, history, rules and results from 14 venues including Polymarket and Kalshi. Official server run by pdata.world. Hosted Streamable HTTP server at https://api.pdata.world/mcp with no account or API key, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. All 20 tools are read-only.",
+    icon: "https://pdata.world/icon",
+    homepage: "https://pdata.world/agents",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://api.pdata.world/mcp"],
+    },
+    remoteUrl: "https://api.pdata.world/mcp",
+  },
 ];
 
 export const COMMUNITY_ENTRIES: RegistryEntry[] = [
