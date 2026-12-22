@@ -113,6 +113,7 @@ export const MOCK_ITEMS: Item[] = [
     vaultName: "Work",
     email: "john@company.io",
     hasTotp: true,
+    pinned: true,
   },
   {
     shareId: "vault-2",
