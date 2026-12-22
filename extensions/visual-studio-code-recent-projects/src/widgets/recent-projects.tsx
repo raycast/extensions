@@ -12,6 +12,7 @@ import { build, closeOtherWindows } from "../lib/preferences";
 import { EntryLike } from "../lib/types";
 import {
   filterUnpinnedEntries,
+  getErrorMessage,
   isFileEntry,
   isFolderEntry,
   isRemoteEntry,
@@ -149,16 +150,16 @@ function openRecentProjects() {
 }
 
 export default function RecentProjectsWidget() {
-  const [state, setState] = useState<{ projects: WidgetProject[]; failed: boolean }>();
+  const [state, setState] = useState<{ projects: WidgetProject[]; error?: string }>();
   const { data: editorApp } = usePromise(() => getEditorApplication(build));
 
   const refresh = useCallback(async () => {
     try {
       const projects = await loadProjects();
-      setState({ projects, failed: false });
-    } catch {
-      // Keep showing the last projects if a later refresh fails.
-      setState((previous) => ({ projects: previous?.projects ?? [], failed: true }));
+      setState({ projects });
+    } catch (error) {
+      // Keep showing the last projects if a later refresh fails; the empty state only shows when there are none.
+      setState((previous) => ({ projects: previous?.projects ?? [], error: getErrorMessage(error) }));
     }
   }, []);
 
@@ -174,15 +175,22 @@ export default function RecentProjectsWidget() {
       isLoading={!state}
       layout={Widget.List.Layout.Rows}
       actions={
-        <ActionPanel>
-          <Action title="Search Recent Projects" icon={Icon.MagnifyingGlass} onAction={openRecentProjects} />
-          <Action title="Refresh" icon={Icon.ArrowClockwise} onAction={refresh} />
-        </ActionPanel>
+        state?.error ? (
+          <ActionPanel>
+            <Action title="Retry" icon={Icon.ArrowClockwise} onAction={refresh} />
+            <Action title="Search Recent Projects" icon={Icon.MagnifyingGlass} onAction={openRecentProjects} />
+          </ActionPanel>
+        ) : (
+          <ActionPanel>
+            <Action title="Search Recent Projects" icon={Icon.MagnifyingGlass} onAction={openRecentProjects} />
+            <Action title="Refresh" icon={Icon.ArrowClockwise} onAction={refresh} />
+          </ActionPanel>
+        )
       }
     >
       <Widget.EmptyState
-        title={state?.failed ? "Couldn't Load Recent Projects" : "No Recent Projects"}
-        subtitle={state?.failed ? `Check that ${build} is installed and its Build preference is correct` : undefined}
+        title={state?.error ? "Couldn't Load Recent Projects" : "No Recent Projects"}
+        subtitle={state?.error ?? `Projects you open in ${build} appear here`}
       />
       {state?.projects.map((project) => (
         <Widget.List.Item
