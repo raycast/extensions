@@ -38,8 +38,9 @@ export default function YearlyReport() {
         title={error ? "Couldn't read your counts" : (setup?.title ?? "Nothing counted yet")}
         description={error?.message ?? setup?.description ?? "Type for a minute, then come back."}
         actions={
-          setup && (
+          (error || setup) && (
             <ActionPanel>
+              {error && <Action title="Retry" icon={Icon.ArrowClockwise} onAction={refresh} />}
               <SetupAction status={status} onDone={refresh} />
             </ActionPanel>
           )

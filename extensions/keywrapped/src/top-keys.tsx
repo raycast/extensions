@@ -39,8 +39,9 @@ export default function TopKeys() {
         title={error ? "Couldn't read your counts" : (setup?.title ?? "No keys here yet")}
         description={error?.message ?? setup?.description ?? "New presses show up when you pause typing."}
         actions={
-          setup && (
+          (error || setup) && (
             <ActionPanel>
+              {error && <Action title="Retry" icon={Icon.ArrowClockwise} onAction={refresh} />}
               <SetupAction status={status} onDone={refresh} />
             </ActionPanel>
           )

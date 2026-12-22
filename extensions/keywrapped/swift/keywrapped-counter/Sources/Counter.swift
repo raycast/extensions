@@ -122,7 +122,8 @@ func blockNetwork() throws {
     typealias SandboxInit = @convention(c) (
         UnsafePointer<CChar>, UInt64, UnsafeMutablePointer<UnsafeMutablePointer<CChar>?>?
     ) -> Int32
-    // Not visible to Swift as a header, so look them up in the system library.
+    // Not visible to Swift as a header, so look them up in the system library. The profile is declared
+    // as `const char kSBXProfileNoNetwork[]`, an array, so its address is the name itself.
     guard
         let system = dlopen(nil, RTLD_NOW),
         let function = dlsym(system, "sandbox_init"),
