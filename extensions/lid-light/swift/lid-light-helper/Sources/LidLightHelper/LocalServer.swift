@@ -6,7 +6,11 @@ final class LocalServer {
     private let listener: NWListener
     private let lock: Int32
 
-    init(directory: String, handle: @escaping @MainActor (Data) async -> Data) throws {
+    init(
+        directory: String,
+        onFailure: @escaping @MainActor () -> Void,
+        handle: @escaping @MainActor (Data) async -> Data
+    ) throws {
         if mkdir(directory, 0o700) != 0, errno != EEXIST { throw Self.systemError() }
         var info = stat()
         guard lstat(directory, &info) == 0, info.st_uid == getuid(),
@@ -39,7 +43,7 @@ final class LocalServer {
         listener.stateUpdateHandler = { state in
             if case .failed(let error) = state {
                 NSLog("Lid Light listener failed: %@", error.localizedDescription)
-                Task { @MainActor in NSApp.terminate(nil) }
+                Task { @MainActor in onFailure() }
             }
         }
         listener.start(queue: .main)

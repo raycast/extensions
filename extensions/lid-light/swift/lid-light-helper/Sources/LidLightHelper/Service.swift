@@ -50,6 +50,7 @@ struct CommandError: LocalizedError {
 
 @MainActor
 final class LidLightService {
+    private let onStop: @MainActor () -> Void
     private let controller: LogoController
     private let defaults: UserDefaults
     private let reader = LogoStatusReader()
@@ -67,7 +68,8 @@ final class LidLightService {
     private var soundError: String?
     private let frameNudge = FrameNudge()
 
-    init() {
+    init(onStop: @escaping @MainActor () -> Void) {
+        self.onStop = onStop
         let defaults = UserDefaults(suiteName: "local.raycast.lidlight.helper") ?? .standard
         self.defaults = defaults
         controller = LogoController.live(mappingStore: DefaultsMappingStore(defaults: defaults))
@@ -126,7 +128,7 @@ final class LidLightService {
             MainActor.assumeIsolated {
                 guard let self, self.active else { return }
                 self.yielding = true
-                NSApp.terminate(nil)
+                self.onStop()
             }
         })
     }
@@ -156,7 +158,7 @@ final class LidLightService {
             if busy { throw CommandError("Wait for the current change to finish before stopping the helper.") }
             stopping = true
             // Give the connection time to send its reply.
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { NSApp.terminate(nil) }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { [onStop] in onStop() }
             return snapshot()
         case .status:
             start()
