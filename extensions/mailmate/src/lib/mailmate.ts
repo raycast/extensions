@@ -80,13 +80,22 @@ export async function quickSearchInMailMate(text: string) {
   await open(quickSearchUrl(text), BUNDLE_ID);
 }
 
+/** Runs a program with `input` as its standard input. Fails with what the program wrote to standard error, if any. */
+export const runWithInput = (file: string, args: string[], input: string) =>
+  new Promise<void>((resolve, reject) => {
+    let inputError: Error | undefined;
+    const child = execFile(file, args, { timeout: 30_000 }, (error, _out, stderr) => {
+      const failure = error ? new Error(stderr.trim() || error.message) : inputError;
+      if (failure) reject(failure);
+      else resolve();
+    });
+    // Without a listener, a program that stops before it reads the input (EPIPE) would crash the command.
+    child.stdin?.on("error", (error) => (inputError = error));
+    child.stdin?.end(input);
+  });
+
 /** Opens a new message in MailMate with the draft's fields. MailMate does not send it. */
 export async function composeInMailMate(draft: Draft) {
   const emate = path.join(await mailMatePath(), "Contents", "Resources", "emate");
-  await new Promise<void>((resolve, reject) => {
-    const child = execFile(emate, emateArguments(draft), { timeout: 30_000 }, (error, _out, stderr) =>
-      error ? reject(new Error(stderr.trim() || error.message)) : resolve(),
-    );
-    child.stdin?.end(draft.body ?? "");
-  });
+  await runWithInput(emate, emateArguments(draft), draft.body ?? "");
 }

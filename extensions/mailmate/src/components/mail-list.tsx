@@ -12,7 +12,7 @@ import {
 } from "../lib/index-db";
 import { refreshIndex, Scope, searchMessages, SORT_ORDERS, SortOrder } from "../lib/index-db";
 import { accountsAndMailboxes, dateOf, readMessageContent, scopeFromValue, scopeToValue } from "../lib/mail";
-import { senderOf, sortTime, subjectOf } from "../lib/mail";
+import { readReplyAddresses, senderOf, sortTime, subjectOf } from "../lib/mail";
 import { bareMessageId, composeInMailMate, messageUrl, openInMailMate, replySubject } from "../lib/mailmate";
 
 type Status = { kind: "loading" | "ready" } | { kind: "no-folder" | "error"; message: string };
@@ -105,7 +105,8 @@ export function OpenAction({ message: { messageId: id } }: { message: Message })
 function MessageActions({ message }: { message: Message }) {
   const { messageId: id, fromAddress: from } = message;
   const reply = run("Could not open a reply", async () => {
-    await composeInMailMate({ to: [from], subject: replySubject(message.subject), inReplyTo: id });
+    const to = await readReplyAddresses(message.path, from);
+    await composeInMailMate({ to, subject: replySubject(message.subject), inReplyTo: id });
     await showToast({ title: "Reply opened in MailMate" });
   });
   const copies: [string, string | undefined, Keyboard.Shortcut?][] = [

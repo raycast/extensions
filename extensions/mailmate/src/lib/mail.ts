@@ -1,5 +1,5 @@
 import { promises as fs } from "node:fs";
-import { NodeHtmlMarkdown } from "node-html-markdown";
+import { NodeHtmlMarkdown, TranslatorConfigFactory } from "node-html-markdown";
 import PostalMime from "postal-mime";
 import { isInbox, Message, Scope } from "./index-db";
 
@@ -11,13 +11,28 @@ export const escapePlainText = (text: string) =>
     .map((line) => line.replace(/([\\`*_{}[\]<>#|])/g, "\\$1").replace(/^(\s*)([-+]|\d+\.)(\s)/, "$1\\$2$3"))
     .join("  \n");
 
-/** The body as Markdown: the HTML part converted without remote images, or the text part. At most 60,000 characters. */
+/** An image as its alternative text, so that its address never reaches the Markdown. */
+const imageAsText: TranslatorConfigFactory = ({ node }) => {
+  const alt = (node.getAttribute("alt") ?? "").replace(/\s+/g, " ").trim();
+  return alt ? { content: escapePlainText(`[image: ${alt}]`), recurse: false } : { ignore: true };
+};
+
+const converter = new NodeHtmlMarkdown({ ignore: ["style", "script", "head"] }, { img: imageAsText });
+// Links and table cells have rules of their own, which `ignore` and the custom rules above do not change.
+converter.aTagTranslators.set("img", imageAsText);
+converter.tableCellTranslators.set("img", imageAsText);
+
+/**
+ * Stops text that looks like an image or an HTML tag from working as one, such as a written-out `<img src=…>`. A
+ * zero-width space does this also inside code, where a backslash would show. Links such as `<https://…>` stay.
+ */
+const withoutImagesAndTags = (markdown: string) =>
+  markdown.replace(/!(?=\[)|<(?=[a-z/!?])(?!(?:https?|mailto):[^\s<>]*>)/gi, "$&\u200b");
+
+/** The body as Markdown: the HTML part converted without images, or the text part. At most 60,000 characters. */
 export function bodyToMarkdown(email: Pick<PostalMime.Email, "html" | "text">): string {
   const markdown = email.html
-    ? NodeHtmlMarkdown.translate(email.html, { ignore: ["style", "script", "head"] }).replace(
-        /!\[([^\]]*)\]\([^)]*\)/g,
-        (_, alt: string) => (alt ? `[image: ${alt}]` : ""),
-      )
+    ? withoutImagesAndTags(converter.translate(email.html))
     : escapePlainText(email.text ?? "");
   return markdown.trim().length > 60_000 ? `${markdown.trim().slice(0, 60_000)}\n\n…` : markdown.trim();
 }
@@ -38,6 +53,13 @@ export async function readMessageContent(file: string) {
       .map((a) => a.filename ?? "Untitled"),
     cc: formatAddresses(email.cc),
   };
+}
+
+/** The addresses that an answer to a message file goes to: its Reply-To, else `from`. */
+export async function readReplyAddresses(file: string, from: string): Promise<string[]> {
+  const { replyTo = [] } = await PostalMime.parse(await fs.readFile(file));
+  const addresses = replyTo.flatMap((a) => a.group ?? [a]).flatMap(({ address }) => address || []);
+  return addresses.length > 0 ? addresses : [from];
 }
 
 /** Short date: the time today, day and month this year, else day, month and year. */

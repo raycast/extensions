@@ -44,3 +44,5 @@ MailMate does not save which messages are read in those files, so Recent Mail sh
 ## Preferences
 
 - **MailMate Messages Folder**: leave it empty to use MailMate's own folder (`~/Library/Application Support/MailMate/Messages/IMAP`). Set it if your messages are somewhere else.
+- **Account** of **Recent Mail in Menu Bar**: the email address of one account, to show only its inbox in the menu bar. Leave it empty to show the inboxes of all accounts.
+- **Account** of the **Recent Mail** widget: the same choice for the widget. The widget and the menu bar each have their own setting.
