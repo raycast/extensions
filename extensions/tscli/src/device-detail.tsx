@@ -10,7 +10,8 @@ import {
   resolveSelfDevice,
 } from "./api/tscli";
 import { ErrorList } from "./components/ErrorList";
-import { deviceLabel, deviceStateLabel, relTime, statusIcon } from "./lib/format";
+import { deviceLabel, deviceStateLabel, relTime, selfStatusIcon, statusIcon } from "./lib/format";
+import { syncDevicesWidgetSnapshot } from "./lib/widgetSync";
 import { ApiRecord, dataplaneBadge, Device, DeviceRoute } from "./types";
 
 /**
@@ -19,7 +20,11 @@ import { ApiRecord, dataplaneBadge, Device, DeviceRoute } from "./types";
  * complementing the inline detail in All Devices.
  */
 export default function DeviceDetail() {
-  const { data, isLoading, error, revalidate } = usePromise(() => listDevices(), []);
+  const { data, isLoading, error, revalidate } = usePromise(async () => {
+    const devices = await listDevices();
+    void syncDevicesWidgetSnapshot(); // foreground fetch = widget freshness signal (see lib/widgetSync)
+    return devices;
+  }, []);
   const { data: dp } = usePromise(async () => getDataplane(), []);
   const { data: self } = usePromise(() => resolveSelfDevice(), []);
   if (error) return <ErrorList error={error} onRetry={() => void revalidate()} originalTitle="Device Detail" />;
@@ -38,7 +43,7 @@ export default function DeviceDetail() {
               title={deviceLabel(d)}
               subtitle={`${isSelf ? "This machine · " : ""}${deviceStateLabel(d)} · ${d.os ?? "?"}`}
               accessories={badge ? [{ text: badge }] : undefined}
-              icon={isSelf ? Icon.Monitor : statusIcon(d.online)}
+              icon={isSelf ? selfStatusIcon(d.online) : statusIcon(d.online)}
               keywords={[d.name, d.hostname, ...d.ips]}
               actions={
                 <ActionPanel>

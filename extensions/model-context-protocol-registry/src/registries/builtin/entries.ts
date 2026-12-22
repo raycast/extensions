@@ -8,6 +8,71 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "nodehelix",
+    title: "NodeHelix",
+    description:
+      "Deploy and manage cloud servers and run AI models from chat: create a VPS, start, stop and reboot it, manage firewall rules, snapshots and SSH keys, generate AI images and video, run chat models, and check wallet balance. Official server run by NodeHelix. Hosted Streamable HTTP server at https://nodehelix.io/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in with per-connection permissions and spend caps. A NodeHelix account is required; usage is billed from prepaid balance.",
+    icon: "https://nodehelix.io/brand/nodehelix-logo-512.png",
+    homepage: "https://nodehelix.io",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://nodehelix.io/mcp"],
+    },
+    remoteUrl: "https://nodehelix.io/mcp",
+  },
+  {
+    name: "nordai",
+    title: "NordAI",
+    description:
+      "Legal sources for your AI assistant: EU and Dutch legislation by provision and version, case law, documents of regulators, Dutch parliamentary papers and pending proposals, each with its exact citation, legal status and a link to the official text; sources, not legal advice. Requires a NordAI account and OAuth sign-in.",
+    icon: "https://nordai.eu/icoon.png",
+    homepage: "https://nordai.eu/en/help/",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.nordai.eu/mcp"],
+    },
+    remoteUrl: "https://mcp.nordai.eu/mcp",
+  },
+  {
+    name: "xoxi",
+    title: "XOXI",
+    description:
+      "Portfolio and hiring platform in your AI assistant: search jobs, people, articles and portfolio themes and read public portfolios without an account. Signed in, build and update your portfolio (work, education, projects, design), apply to jobs and follow your applications, write articles, read XOXI Mail, and as a business draft and publish job posts and review applicants. No tool returns an email address or phone number, and no tool scores or ranks people. Changes show a preview that the person confirms. Official server run by XOXI. Hosted Streamable HTTP server at https://mcp.xoxi.me/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; public tools need no account, account tools use OAuth 2.1 sign-in (dynamic client registration and PKCE) with a free XOXI account.",
+    icon: "https://mcp.xoxi.me/logo-512.png",
+    homepage: "https://mcp.xoxi.me/",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.xoxi.me/mcp"],
+    },
+    remoteUrl: "https://mcp.xoxi.me/mcp",
+  },
+  {
+    name: "yepcodes",
+    title: "YepCodes",
+    description:
+      "Coupon codes for online stores, each shown with its record: how many reported tries worked and when it last worked; a code nobody has tried yet is labelled unverified. Find a store by name or web address, see its live codes, deals that need no code and sign-up offers, search offers by keyword, and find store guides and comparisons. Five read-only tools; nothing is bought through the assistant. Store links go through yepcodes.com, and YepCodes may earn a commission from the store when you buy; each result says so. Official server run by YepCodes. Hosted Streamable HTTP server at https://mcp.yepcodes.com/mcp with no account or API key, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.",
+    icon: "https://mcp.yepcodes.com/logo-512.png",
+    homepage: "https://mcp.yepcodes.com/",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.yepcodes.com/mcp"],
+    },
+    remoteUrl: "https://mcp.yepcodes.com/mcp",
+  },
+  {
+    name: "digital-silk-route",
+    title: "Digital Silk Route",
+    description:
+      "DSR Academy courses, a software marketplace, ready business Solutions, a blog and the Problem Bazaar in your AI assistant. Without an account: search courses and read a syllabus, check scholarships, search products and Solutions and read their plans, read the blog, browse problems and verify a DSR certificate. Signed in: see your learning progress, certificates and library, enrol in a free course, open a support request, post or vote on a problem, and as a seller draft a listing and submit it for review. No tool returns an email address or phone number or takes a payment. Changes show a preview that the person confirms. Official server run by Digital Silk Route. Hosted Streamable HTTP server at https://mcp.digitalsilkroute.com/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; public tools need no account, account tools use OAuth 2.1 sign-in (dynamic client registration and PKCE) with a free DSR account.",
+    icon: "https://mcp.digitalsilkroute.com/logo-512.png",
+    homepage: "https://mcp.digitalsilkroute.com/",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.digitalsilkroute.com/mcp"],
+    },
+    remoteUrl: "https://mcp.digitalsilkroute.com/mcp",
+  },
+  {
     name: "sphere-vault",
     title: "Sphere Vault",
     description:
@@ -3855,10 +3920,9 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     name: "chime-scheduler",
     title: "Chime Scheduler",
     description:
-      'Free social media scheduler for your AI assistant: write a post in chat, say when it should go out in your own words ("Tuesday at 9am"), and Chime Scheduler publishes it to LinkedIn, X, YouTube, Pinterest (business accounts), Google Business Profile, Bluesky, Mastodon, WordPress, Hashnode, Dev.to, Slack, Discord, Telegram, Nostr or Lemmy at that time. Schedule one post to several networks, save drafts, publish now, add images or video, and list, reschedule, edit or cancel posts. Posts go out only when you ask; it never reads your feeds, messages or connections. Hosted Streamable HTTP server at https://schedule.getchime.co/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth sign-in, no API key to paste. Free on every network except X (5 cents a post, 75 cents with a link).',
+      'Free social media scheduler for your AI assistant: write a post in chat, say when it should go out in your own words ("Tuesday at 9am"), and Chime Scheduler publishes it to LinkedIn, X, Facebook Pages, Instagram, Threads, YouTube, Pinterest (business accounts), Google Business Profile, Bluesky, Mastodon, WordPress, Hashnode, Dev.to, Slack, Discord, Telegram, Nostr or Lemmy at that time. Schedule one post to several networks, save drafts, publish now, add images or video, and list, reschedule, edit or cancel posts. Posts go out only when you ask; it never reads your feeds, messages or connections. Hosted Streamable HTTP server at https://schedule.getchime.co/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth sign-in, no API key to paste. Free on every network except X (5 cents a post, 75 cents with a link).',
     icon: "https://raw.githubusercontent.com/wednesday-solutions/chime-scheduler/9ec3d18adc67a156a1c2d9f852eceed8514619f5/store-logo.png",
-    homepage:
-      "https://schedule.getchime.co/?utm_source=raycast_mcp&utm_medium=directory&utm_campaign=scheduler_listings",
+    homepage: "https://schedule.getchime.co/?utm_source=raycast&utm_medium=directory&utm_campaign=scheduler_listings",
     configuration: {
       command: "npx",
       args: ["-y", "mcp-remote", "https://schedule.getchime.co/mcp"],
@@ -5230,6 +5294,19 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
       args: ["-y", "mcp-remote", "https://mcp.runningcompass.com/mcp"],
     },
     remoteUrl: "https://mcp.runningcompass.com/mcp",
+  },
+  {
+    name: "gradually-ai-benchmarks",
+    title: "Gradually AI Benchmarks",
+    description:
+      "Compare AI models with the benchmarks published on gradually.ai: the Gradually Meta-Score for language models and the GraduallyBench tests for image generation, decisions, speech to text and text to speech. Read-only, no account or API key required.",
+    icon: "https://mcp.gradually.ai/icon.png",
+    homepage: "https://www.gradually.ai/",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.gradually.ai/mcp"],
+    },
+    remoteUrl: "https://mcp.gradually.ai/mcp",
   },
   {
     name: "paper-plane-post",

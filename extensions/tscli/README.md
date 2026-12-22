@@ -14,10 +14,11 @@ Manage your Tailscale tailnet from Raycast through the **Tailscale API**, via th
 
 ## Setup
 
-1. Install [`tscli`](https://github.com/jaxxstorm/tscli) and configure credentials (`~/.tscli.yaml` or environment). The extension never reads or stores your API key; credentials stay entirely tscli's business.
-2. Create a Tailscale **OAuth client** (Admin console → Settings → OAuth clients) and grant the scopes for the features you use. Scope requirements per feature are documented in the project's [API-SCOPES.md](https://github.com/skyjia/tscli-raycast/blob/main/docs/API-SCOPES.md). A missing scope surfaces as a "not found" error — **Run Doctor** explains what to grant.
-3. Optional: install Surge for macOS with CLI/external control enabled if you want the local data-plane badges.
-4. Run **Run Doctor** to verify the binary, credentials, tailnet reachability and self-device resolution.
+1. **Install tscli** (≥ 0.12.0): `brew install tscli` — or another method from the [tscli README](https://github.com/jaxxstorm/tscli).
+2. **Configure credentials once** so `tscli` works in a plain terminal: run `tscli config setup` (stores them in `~/.tscli.yaml`), or export `TAILSCALE_API_KEY` / `TAILSCALE_TAILNET`. The extension never reads or stores your API key — it only spawns `tscli`, so credentials stay entirely tscli's business.
+3. **Grant OAuth scopes** for the management features you use: Admin console → Settings → OAuth clients. Scope requirements per feature are in [API-SCOPES.md](https://github.com/skyjia/tscli-raycast/blob/main/docs/API-SCOPES.md). A missing scope surfaces as a "not found" error — **Run Doctor** explains what to grant.
+4. Optional: install Surge for macOS with CLI/external control enabled if you want the local data-plane badges.
+5. **Verify:** run the **Run Doctor** command — it checks the binary, credentials, tailnet reachability and self-device resolution.
 
 ## Preferences
 
