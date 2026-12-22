@@ -22,5 +22,5 @@ export const CONTACT_CONFIG: ModelConfig = {
     { field: "parent_id", label: "Related Company" },
   ],
   detailFields: ["name", "email", "phone", "parent_id", "country_id", "city", "vat", "ref"],
-  searchPlaceholder: "Search by name, email, phone or VAT...",
+  searchPlaceholder: "Search by name, email, phone, VAT, company or country...",
 };

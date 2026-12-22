@@ -8,7 +8,7 @@ import {
   pickDetailFields,
   DetailRelationRow,
 } from "../lib/detail";
-import { isAbortError, OdooError } from "../lib/errors";
+import { isAbortError, OdooError, toUserMessage } from "../lib/errors";
 import { getProfileById } from "../lib/profiles";
 import { raycastStore } from "../lib/raycast-storage";
 import { createClientForProfile } from "../lib/runtime";
@@ -21,7 +21,6 @@ async function loadDetailRelationRows(
   client: ReturnType<typeof createClientForProfile>,
   config: ModelConfig,
   record: OdooRecord,
-  signal?: AbortSignal,
 ): Promise<DetailRelationRow[]> {
   const rows: DetailRelationRow[] = [];
   for (const relation of config.detailRelations ?? []) {
@@ -30,21 +29,13 @@ async function loadDetailRelationRows(
     if (ids.length === 0) {
       continue;
     }
-    try {
-      const related = await client.searchRead<OdooRecord>(
-        relation.model,
-        [["id", "in", ids]],
-        { fields: relation.fields ?? ["display_name"], order: "id asc" },
-        signal,
-      );
-      const byId = new Map(related.map((item) => [item.id, item]));
-      const ordered = ids.map((id) => byId.get(id)).filter((item): item is OdooRecord => Boolean(item));
-      rows.push(...formatDetailRelationRows(ordered, relation));
-    } catch (error) {
-      if (isAbortError(error)) {
-        throw error;
-      }
-    }
+    const related = await client.searchRead<OdooRecord>(relation.model, [["id", "in", ids]], {
+      fields: relation.fields ?? ["display_name"],
+      order: "id asc",
+    });
+    const byId = new Map(related.map((item) => [item.id, item]));
+    const ordered = ids.map((id) => byId.get(id)).filter((item): item is OdooRecord => Boolean(item));
+    rows.push(...formatDetailRelationRows(ordered, relation));
   }
   return rows;
 }
@@ -83,17 +74,32 @@ export default function RecordDetail({ config, recordId, profileId, onProfilesCh
         signal,
         config.optionalFields,
       );
-      const relationRows = await loadDetailRelationRows(client, config, record, signal);
-      return { record, meta, fields, relationRows };
+      return { record, meta, fields, client };
     },
     [config.model, recordId, profile ?? null],
     { abortable, execute: profile !== undefined, onError: () => undefined },
   );
 
+  const recordData = recordState.data;
+  const relationsState = usePromise(
+    async (data: { client: ReturnType<typeof createClientForProfile>; record: OdooRecord } | undefined) => {
+      if (!data) {
+        return [];
+      }
+      return loadDetailRelationRows(data.client, config, data.record);
+    },
+    [recordData],
+    {
+      execute: Boolean(recordData && (config.detailRelations?.length ?? 0) > 0),
+      onError: () => undefined,
+    },
+  );
+
   const reload = useCallback(() => {
     void profileState.revalidate();
     void recordState.revalidate();
-  }, [profileState.revalidate, recordState.revalidate]);
+    void relationsState.revalidate();
+  }, [profileState.revalidate, recordState.revalidate, relationsState.revalidate]);
 
   const handleProfilesChanged = useCallback(() => {
     void profileState.revalidate();
@@ -123,7 +129,14 @@ export default function RecordDetail({ config, recordId, profileId, onProfilesCh
   const record = recordState.data?.record;
   const meta = recordState.data?.meta ?? {};
   const fields = recordState.data?.fields ?? pickDetailFields(config, {});
-  const relationRows = recordState.data?.relationRows ?? [];
+  const relationError = relationsState.error && !isAbortError(relationsState.error) ? relationsState.error : undefined;
+  const relationRows: DetailRelationRow[] = [...(relationsState.data ?? [])];
+  if (relationError) {
+    relationRows.push({
+      label: "Attributes",
+      value: `Could not load attributes (${toUserMessage(relationError).title}). Choose Retry Attributes to try again.`,
+    });
+  }
   const { title, markdown } = record
     ? buildDetailMarkdown(record, fields, meta, config, relationRows)
     : { title: "", markdown: "" };
@@ -147,6 +160,13 @@ export default function RecordDetail({ config, recordId, profileId, onProfilesCh
             <Action.CopyToClipboard title="Copy ID" content={String(recordId)} icon={Icon.CopyClipboard} />
           </ActionPanel.Section>
           <ActionPanel.Section>
+            {relationError ? (
+              <Action
+                title="Retry Attributes"
+                icon={Icon.ArrowClockwise}
+                onAction={() => void relationsState.revalidate()}
+              />
+            ) : null}
             <Action
               title="Refresh"
               icon={Icon.ArrowClockwise}
