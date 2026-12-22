@@ -13,6 +13,7 @@ export type Search = {
 export type Offer = {
   vendor: string;
   isOfficialSite: boolean;
+  pricePerNight: number | null;
   pricePerNightDisplay: string | null;
   totalPrice: number | null;
   totalPriceDisplay: string | null;
@@ -26,6 +27,7 @@ export type Hotel = {
   hotelClass: string | null;
   rating: number | null;
   reviewCount: number | null;
+  pricePerNight: number | null;
   pricePerNightDisplay: string | null;
   totalPrice: number | null;
   totalPriceDisplay: string | null;
@@ -99,11 +101,17 @@ export function ratingText(h: Hotel): string | undefined {
   return h.rating.toFixed(1) + (h.reviewCount ? ` (${h.reviewCount.toLocaleString("en-US")})` : "");
 }
 
+/** Google's own price text. When only the amount came, it is written in the currency of the search. */
+export function priceText(display: string | null, amount: number | null, currency: string): string | undefined {
+  if (display) return display;
+  if (amount == null) return undefined;
+  return amount.toLocaleString("en-US", { style: "currency", currency, maximumFractionDigits: 0 });
+}
+
 export function summary(h: Hotel, s: Search): string {
-  const price = [
-    h.pricePerNightDisplay && `${h.pricePerNightDisplay} per night`,
-    h.totalPriceDisplay && `${h.totalPriceDisplay} for ${nightsText(s.nights)}`,
-  ];
+  const night = priceText(h.pricePerNightDisplay, h.pricePerNight, s.currency);
+  const total = priceText(h.totalPriceDisplay, h.totalPrice, s.currency);
+  const price = [night && `${night} per night`, total && `${total} for ${nightsText(s.nights)}`];
   return [h.name, h.hotelClass, ratingText(h), ...price, `check-in ${s.checkIn}`, h.googleHotelsUrl]
     .filter(Boolean)
     .join(", ");

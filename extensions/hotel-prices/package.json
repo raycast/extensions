@@ -18,7 +18,6 @@
     {
       "name": "search-hotels",
       "title": "Search Hotel Prices",
-      "subtitle": "Hotel Prices",
       "description": "Find hotels in a city or near a place for your dates, then compare the booking sites for the one you like.",
       "mode": "view",
       "arguments": [

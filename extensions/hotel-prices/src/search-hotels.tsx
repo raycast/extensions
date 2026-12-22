@@ -16,6 +16,7 @@ import {
   Hotel,
   isoDay,
   nightsText,
+  priceText,
   ratingText,
   Search,
   searchHotels,
@@ -53,40 +54,48 @@ function Sites({ hotel, search }: { hotel: Hotel; search: Search }) {
   );
   return (
     <List isLoading={isLoading} navigationTitle={hotel.name} searchBarPlaceholder="Filter booking sites">
-      <List.EmptyView
-        icon={error ? Icon.Warning : Icon.Globe}
-        title={isLoading ? "Asking the booking sites…" : error ? "No answer" : "No booking-site prices for these dates"}
-        description={error?.message}
-        actions={
-          !isLoading && (
-            <ActionPanel>
-              <Action title="Try Again" icon={Icon.ArrowClockwise} onAction={revalidate} />
-            </ActionPanel>
-          )
-        }
-      />
-      <List.Section title={`${search.checkIn}, ${nightsText(search.nights)}`}>
-        {data?.map((o, i) => (
-          <List.Item
-            key={`${o.vendor}-${i}`}
-            title={o.vendor}
-            subtitle={o.freeCancellationUntil ? `Free cancellation until ${o.freeCancellationUntil}` : undefined}
-            accessories={[
-              ...(o.isOfficialSite ? [{ tag: { value: "Official site", color: Color.Blue } }] : []),
-              ...(o.pricePerNightDisplay ? [{ text: `${o.pricePerNightDisplay} / night` }] : []),
-              { tag: { value: o.totalPriceDisplay ?? "No price", color: i === 0 ? Color.Green : Color.SecondaryText } },
-            ]}
-            actions={
+      {!data?.length && (
+        <List.EmptyView
+          icon={error ? Icon.Warning : Icon.Globe}
+          title={
+            isLoading ? "Asking the booking sites…" : error ? "No answer" : "No booking-site prices for these dates"
+          }
+          description={error?.message}
+          actions={
+            !isLoading && (
               <ActionPanel>
-                {o.bookingUrl && <Action.OpenInBrowser title="Open Offer" url={o.bookingUrl} />}
-                <Action.CopyToClipboard
-                  title="Copy Price"
-                  content={`${hotel.name}: ${o.totalPriceDisplay ?? "no price"} on ${o.vendor}, ${search.checkIn}, ${nightsText(search.nights)}`}
-                />
+                <Action title="Try Again" icon={Icon.ArrowClockwise} onAction={revalidate} />
               </ActionPanel>
-            }
-          />
-        ))}
+            )
+          }
+        />
+      )}
+      <List.Section title={`${search.checkIn}, ${nightsText(search.nights)}`}>
+        {data?.map((o, i) => {
+          const night = priceText(o.pricePerNightDisplay, o.pricePerNight, search.currency);
+          const total = priceText(o.totalPriceDisplay, o.totalPrice, search.currency);
+          return (
+            <List.Item
+              key={`${o.vendor}-${i}`}
+              title={o.vendor}
+              subtitle={o.freeCancellationUntil ? `Free cancellation until ${o.freeCancellationUntil}` : undefined}
+              accessories={[
+                ...(o.isOfficialSite ? [{ tag: { value: "Official site", color: Color.Blue } }] : []),
+                ...(night ? [{ text: `${night} / night` }] : []),
+                { tag: { value: total ?? "No price", color: i === 0 ? Color.Green : Color.SecondaryText } },
+              ]}
+              actions={
+                <ActionPanel>
+                  {o.bookingUrl && <Action.OpenInBrowser title="Open Offer" url={o.bookingUrl} />}
+                  <Action.CopyToClipboard
+                    title="Copy Price"
+                    content={`${hotel.name}: ${total ?? "no price"} on ${o.vendor}, ${search.checkIn}, ${nightsText(search.nights)}`}
+                  />
+                </ActionPanel>
+              }
+            />
+          );
+        })}
       </List.Section>
     </List>
   );
@@ -114,53 +123,65 @@ function Results({ search }: { search: Search }) {
         </List.Dropdown>
       }
     >
-      <List.EmptyView
-        icon={error ? Icon.Warning : Icon.House}
-        title={
-          isLoading ? "Searching hotels…" : error ? "The search did not work" : "No hotels with a price for these dates"
-        }
-        description={
-          error ? error.message : isLoading ? "This takes about 10 seconds" : "Try other dates or a larger place"
-        }
-        actions={
-          !isLoading && (
-            <ActionPanel>
-              <Action title="Try Again" icon={Icon.ArrowClockwise} onAction={revalidate} />
-            </ActionPanel>
-          )
-        }
-      />
-      <List.Section title={`${search.checkIn}, ${nightsText(search.nights)}`}>
-        {sortHotels(data ?? [], order).map((h, i) => (
-          <List.Item
-            key={h.hotelId ?? `${h.name}-${i}`}
-            title={h.name}
-            subtitle={h.hotelClass ?? undefined}
-            accessories={[
-              ...(h.dealLabel ? [{ tag: { value: h.dealLabel, color: Color.Green } }] : []),
-              ...(ratingText(h) ? [{ icon: Icon.Star, text: ratingText(h) }] : []),
-              {
-                text: h.pricePerNightDisplay ? `${h.pricePerNightDisplay} / night` : "No price",
-                tooltip: h.totalPriceDisplay ? `${h.totalPriceDisplay} for ${nightsText(search.nights)}` : undefined,
-              },
-            ]}
-            actions={
+      {!data?.length && (
+        <List.EmptyView
+          icon={error ? Icon.Warning : Icon.House}
+          title={
+            isLoading
+              ? "Searching hotels…"
+              : error
+                ? "The search did not work"
+                : "No hotels with a price for these dates"
+          }
+          description={
+            error ? error.message : isLoading ? "This takes about 10 seconds" : "Try other dates or a larger place"
+          }
+          actions={
+            !isLoading && (
               <ActionPanel>
-                {h.hotelId && (
-                  <Action.Push
-                    title="Compare Booking Sites"
-                    icon={Icon.Coins}
-                    target={<Sites hotel={h} search={search} />}
-                  />
-                )}
-                {h.googleHotelsUrl && <Action.OpenInBrowser title="Open in Google Hotels" url={h.googleHotelsUrl} />}
-                {h.website && <Action.OpenInBrowser title="Open Hotel Website" url={h.website} />}
-                {h.googleMapsUrl && <Action.OpenInBrowser title="Show on Map" icon={Icon.Map} url={h.googleMapsUrl} />}
-                <Action.CopyToClipboard title="Copy Summary" content={summary(h, search)} />
+                <Action title="Try Again" icon={Icon.ArrowClockwise} onAction={revalidate} />
               </ActionPanel>
-            }
-          />
-        ))}
+            )
+          }
+        />
+      )}
+      <List.Section title={`${search.checkIn}, ${nightsText(search.nights)}`}>
+        {sortHotels(data ?? [], order).map((h, i) => {
+          const night = priceText(h.pricePerNightDisplay, h.pricePerNight, search.currency);
+          const total = priceText(h.totalPriceDisplay, h.totalPrice, search.currency);
+          return (
+            <List.Item
+              key={h.hotelId ?? `${h.name}-${i}`}
+              title={h.name}
+              subtitle={h.hotelClass ?? undefined}
+              accessories={[
+                ...(h.dealLabel ? [{ tag: { value: h.dealLabel, color: Color.Green } }] : []),
+                ...(ratingText(h) ? [{ icon: Icon.Star, text: ratingText(h) }] : []),
+                {
+                  text: night ? `${night} / night` : "No price",
+                  tooltip: total ? `${total} for ${nightsText(search.nights)}` : undefined,
+                },
+              ]}
+              actions={
+                <ActionPanel>
+                  {h.hotelId && (
+                    <Action.Push
+                      title="Compare Booking Sites"
+                      icon={Icon.Coins}
+                      target={<Sites hotel={h} search={search} />}
+                    />
+                  )}
+                  {h.googleHotelsUrl && <Action.OpenInBrowser title="Open in Google Hotels" url={h.googleHotelsUrl} />}
+                  {h.website && <Action.OpenInBrowser title="Open Hotel Website" url={h.website} />}
+                  {h.googleMapsUrl && (
+                    <Action.OpenInBrowser title="Show on Map" icon={Icon.Map} url={h.googleMapsUrl} />
+                  )}
+                  <Action.CopyToClipboard title="Copy Summary" content={summary(h, search)} />
+                </ActionPanel>
+              }
+            />
+          );
+        })}
       </List.Section>
     </List>
   );
@@ -212,8 +233,8 @@ export default function Command(props: LaunchProps<{ arguments: Arguments.Search
     >
       <Form.TextField title="Place" placeholder="Barcelona, or hotels near Times Square" {...itemProps.place} />
       <Form.DatePicker title="Check-In" type={Form.DatePicker.Type.Date} min={new Date()} {...itemProps.checkIn} />
-      <Form.TextField title="Nights" {...itemProps.nights} />
-      <Form.TextField title="Adults" {...itemProps.adults} />
+      <Form.TextField title="Nights" placeholder="Number of nights" {...itemProps.nights} />
+      <Form.TextField title="Adults" placeholder="Number of adults" {...itemProps.adults} />
       <Form.Dropdown title="Currency" storeValue {...itemProps.currency}>
         {CURRENCIES.map((c) => (
           <Form.Dropdown.Item key={c} value={c} title={c} />
