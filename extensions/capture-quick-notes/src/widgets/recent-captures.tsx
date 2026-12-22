@@ -5,25 +5,24 @@ import {
   LaunchType,
   Widget,
 } from "@raycast/api";
-import { useEffect, useState } from "react";
-import { CaptureDTO, errorMessage, listCaptures } from "../capture-cli";
+import { useCachedPromise } from "@raycast/utils";
+import { listCaptures } from "../capture-cli";
 
 export default function RecentCaptures() {
-  const [captures, setCaptures] = useState<CaptureDTO[]>();
-  const [error, setError] = useState<string>();
-
-  useEffect(() => {
-    listCaptures("", 12)
-      .then(setCaptures)
-      .catch((error) => setError(errorMessage(error)));
-  }, []);
+  const {
+    data: captures,
+    error,
+    isLoading,
+    revalidate,
+  } = useCachedPromise(listCaptures, ["", 12]);
 
   return (
     <Widget.List
       layout={Widget.List.Layout.Rows}
-      isLoading={!captures && !error}
+      isLoading={isLoading}
       actions={
         <ActionPanel>
+          {error ? <Action title="Retry" onAction={revalidate} /> : null}
           <Action
             title="Add Capture"
             onAction={() =>
@@ -47,7 +46,7 @@ export default function RecentCaptures() {
     >
       <Widget.EmptyState
         title={error ? "Could not load captures" : "No captures yet"}
-        subtitle={error}
+        subtitle={error?.message}
       />
       {captures?.map((capture) => (
         <Widget.List.Item
@@ -68,7 +67,12 @@ export default function RecentCaptures() {
               />
               <Action.CopyToClipboard
                 title="Copy Content"
-                content={capture.content}
+                content={
+                  capture.content ||
+                  capture.urls[0] ||
+                  capture.phoneNumbers?.join("\n") ||
+                  ""
+                }
               />
             </ActionPanel>
           }
