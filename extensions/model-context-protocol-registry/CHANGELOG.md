@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add pdata MCP server] - {PR_MERGE_DATE}
+
+- Add pdata Prediction Markets to the official registry: read-only prediction-market odds, volume, history, rules and results from 14 venues including Polymarket and Kalshi. Official server run by pdata.world. Hosted Streamable HTTP server at https://api.pdata.world/mcp with no account or API key, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. All 20 tools are read-only. Data is read directly from each venue's own servers.
+
 ## [Add Plunko MCP Server] - 2026-12-22
 
 - Add Plunko to the official registry: covers every company in Norway with roles, annual accounts and company events. Agents search Norwegian companies, look up a company by organization number, save searches as tables, follow signals and enrich rows after confirming credit cost. Answers are in Norwegian. Hosted Streamable HTTP server at https://plunko.no/api/mcp with OAuth 2.1 sign-in with PKCE, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
