@@ -8,7 +8,8 @@ import axios, {
 } from "axios";
 import { v1 as uuidv1 } from "uuid";
 
-import { SRP, SrpClient } from "fast-srp-hap";
+import { SRP } from "fast-srp-hap";
+import { SrpClient } from "../../vendor/fast-srp-hap/client";
 import { CookieJar } from "tough-cookie";
 import { wrapper } from "axios-cookiejar-support";
 import { HideMyEmailService } from "./hide-my-email";
